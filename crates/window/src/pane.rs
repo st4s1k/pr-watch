@@ -16,6 +16,7 @@ pub enum Pane {
     Queue,
     Detail,
     Recent,
+    Terminal,
     Logs,
     Sessions,
     #[cfg(feature = "dev")]
@@ -51,6 +52,7 @@ impl Pane {
         Pane::Tickets,
         Pane::Detail,
         Pane::Recent,
+        Pane::Terminal,
         Pane::Logs,
         Pane::Sessions,
         Pane::Errors,
@@ -85,6 +87,7 @@ impl Pane {
             | Pane::Queue
             | Pane::Detail
             | Pane::Recent
+            | Pane::Terminal
             | Pane::Logs
             | Pane::Sessions
             | Pane::Settings
@@ -117,6 +120,7 @@ impl Pane {
             Pane::Activity => Some(Tool::Activity),
             Pane::Errors => Some(Tool::Errors),
             Pane::Recent => Some(Tool::Recent),
+            Pane::Terminal => Some(Tool::Terminal),
             #[cfg(feature = "dev")]
             Pane::BuildUsage => Some(Tool::BuildUsage),
             #[cfg(feature = "dev")]
@@ -150,6 +154,7 @@ impl Pane {
             | Pane::Queue
             | Pane::Detail
             | Pane::Recent
+            | Pane::Terminal
             | Pane::Logs
             | Pane::Sessions
             | Pane::Tickets
@@ -178,6 +183,7 @@ impl Pane {
             | Pane::Queue
             | Pane::Detail
             | Pane::Recent
+            | Pane::Terminal
             | Pane::Logs
             | Pane::Sessions
             | Pane::Settings
@@ -212,6 +218,7 @@ impl Pane {
             | Pane::Queue
             | Pane::Detail
             | Pane::Recent
+            | Pane::Terminal
             | Pane::Logs
             | Pane::Sessions
             | Pane::UiKit
@@ -236,6 +243,7 @@ impl Pane {
             | Pane::Queue
             | Pane::Detail
             | Pane::Recent
+            | Pane::Terminal
             | Pane::Logs
             | Pane::Sessions
             | Pane::Errors
@@ -263,6 +271,7 @@ impl Pane {
             Pane::Queue => "Review queue",
             Pane::Detail => "Detail",
             Pane::Recent => "Recent",
+            Pane::Terminal => "Terminal",
             Pane::Logs => "Logs",
             Pane::Sessions => "Sessions",
             #[cfg(feature = "dev")]

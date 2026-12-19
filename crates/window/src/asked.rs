@@ -20,6 +20,7 @@ use crate::sessions::SessionsOut;
 use crate::sessionspane::SessionsGo;
 use crate::settings::{Section, SettingsAsk};
 use crate::stages::{StagesView, REVIEW};
+use crate::terminal::TerminalGo;
 use crate::tickets::TicketsRead;
 use crate::tool::Tool;
 use crate::usagepane::UsageGo;
@@ -41,6 +42,7 @@ pub struct Asked {
     pub queue_go: Option<QueueGo>,
     pub usage_go: Option<UsageGo>,
     pub recent_go: Option<RecentGo>,
+    pub terminal_go: Option<TerminalGo>,
     pub chat_go: Option<ChatGo>,
     pub close_tool: Option<Tool>,
 }
@@ -112,6 +114,12 @@ impl Asked {
         }
         if let Some(go) = self.chat_go.take() {
             Self::chat(go, app, ctx);
+        }
+        if let Some(go) = self.terminal_go.take() {
+            let fallback = app.preferred_terminal_cwd();
+            if let Some(copied) = app.state.terminal.go(go, &*app.prw, fallback) {
+                ctx.copy_text(copied);
+            }
         }
         if let Some(tool) = self.close_tool.take() {
             app.toggle_tool(tool);

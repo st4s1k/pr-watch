@@ -54,3 +54,38 @@ fn dev_chat_icon_paints_more_ink_than_comment() {
         "DevChat ({dev_chat_ink} px) should paint more ink than Comment ({comment_ink} px)"
     );
 }
+
+#[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
+fn sessions_and_terminal_icons_paint_distinct_ink() {
+    let render = |icon: Icon| {
+        let mut harness = Harness::builder()
+            .with_size(vec2(32.0, 32.0))
+            .build_ui(move |ui| {
+                egui_extras::install_image_loaders(ui.ctx());
+                let rect = egui::Rect::from_min_size(egui::pos2(4.0, 4.0), vec2(24.0, 24.0));
+                icon.paint(ui, rect, Color32::WHITE);
+            });
+        harness.run_steps(4);
+        harness.render().expect("render icon")
+    };
+    let sessions = render(Icon::Sessions);
+    let terminal = render(Icon::Terminal);
+    let sessions_bg = *sessions.get_pixel(0, 0);
+    let terminal_bg = *terminal.get_pixel(0, 0);
+    let sessions_ink = sessions.pixels().filter(|p| **p != sessions_bg).count();
+    let terminal_ink = terminal.pixels().filter(|p| **p != terminal_bg).count();
+    assert!(
+        sessions_ink > 10,
+        "Sessions painted only {sessions_ink} pixels"
+    );
+    assert!(
+        terminal_ink > 10,
+        "Terminal painted only {terminal_ink} pixels"
+    );
+    assert_ne!(
+        sessions.as_raw(),
+        terminal.as_raw(),
+        "Sessions and Terminal should paint distinct icons"
+    );
+}

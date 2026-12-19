@@ -3,6 +3,7 @@ pub mod backend;
 #[cfg(feature = "dev")]
 pub mod devchat;
 pub mod layoutstore;
+mod localterminal;
 #[cfg(target_os = "macos")]
 pub mod notifier;
 pub mod parts;

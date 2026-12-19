@@ -32,6 +32,7 @@ use crate::sessions::{SessionsState, Watch};
 use crate::settings::{Section, SettingsAsk, SettingsState};
 use crate::stages::StagesView;
 use crate::startask::StartAsk;
+use crate::terminal::TerminalState;
 use crate::ticketlist::TicketsState;
 use crate::tools::ToolAsk;
 #[cfg(feature = "dev")]
@@ -90,6 +91,7 @@ pub struct State {
     pub merged: MergedState,
     pub history: HistoryState,
     pub recent: RecentState,
+    pub terminal: TerminalState,
     pub chats: ChatTabs,
     pub draw_lag: DrawLag,
 }
@@ -149,6 +151,7 @@ impl State {
             merged: MergedState::default(),
             history: HistoryState::default(),
             recent: RecentState::default(),
+            terminal: TerminalState::default(),
             chats: ChatTabs::default(),
             draw_lag: DrawLag::default(),
         }

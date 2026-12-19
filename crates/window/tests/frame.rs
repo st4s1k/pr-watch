@@ -1434,7 +1434,13 @@ fn a_moved_tool_sits_once_in_its_new_slot_at_the_place_given() {
     assert_eq!(frame.right_top.tools, expected);
     assert_eq!(
         frame.left_bottom.tools,
-        [Tool::Logs, Tool::Activity, Tool::Errors, Tool::Recent]
+        [
+            Tool::Logs,
+            Tool::Activity,
+            Tool::Errors,
+            Tool::Recent,
+            Tool::Terminal
+        ]
     );
     let once = frame.clone();
     frame.move_tool(Tool::Sessions, Slot::RightTop, 1);

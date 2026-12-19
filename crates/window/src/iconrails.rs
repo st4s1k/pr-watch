@@ -472,7 +472,8 @@ impl IconRails<'_> {
             | Tool::Chat
             | Tool::Logs
             | Tool::Activity
-            | Tool::Recent => (plain, None),
+            | Tool::Recent
+            | Tool::Terminal => (plain, None),
             #[cfg(feature = "dev")]
             Tool::BuildUsage
             | Tool::BuildActivity

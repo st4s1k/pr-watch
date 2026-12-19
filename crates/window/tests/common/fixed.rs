@@ -19,8 +19,9 @@ use prw_window::queue::QueueAnswer;
 use prw_window::rebaseask::RebaseFacts;
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
-use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
+use prw_window::sessions::{RunStyle, Screen, ScreenHue, ScreenRun, ScreenSize, SessionsAnswer};
 use prw_window::stages::StagesAnswer;
+use prw_window::terminaldata::{TermCursor, TerminalError, TerminalFolder, TerminalSnapshot};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::updateline::{InstallDone, UpdateLine};
 use prw_window::usage::UsageAnswer;
@@ -113,6 +114,12 @@ pub type HeldMyPrs = Arc<Mutex<Vec<mpsc::Sender<Result<MyPrs, String>>>>>;
 
 pub type HeldInstallPlus = Arc<Mutex<Vec<mpsc::Sender<Result<InstallDone, String>>>>>;
 
+#[derive(Default)]
+struct FakeTerm {
+    next_id: u64,
+    tabs: BTreeMap<u64, TerminalSnapshot>,
+}
+
 pub struct Fixed {
     pub prs: MyPrs,
     pub tickets: &'static str,
@@ -134,6 +141,7 @@ pub struct Fixed {
     pub install_plus_held: Option<HeldInstallPlus>,
     pub hold_presses: Arc<AtomicBool>,
     parked: Arc<Mutex<Vec<Box<dyn Any + Send>>>>,
+    terminal: Arc<Mutex<FakeTerm>>,
 }
 
 impl Fixed {
@@ -159,6 +167,7 @@ impl Fixed {
             install_plus_held: None,
             hold_presses: Arc::new(AtomicBool::new(false)),
             parked: Arc::new(Mutex::new(Vec::new())),
+            terminal: Arc::new(Mutex::new(FakeTerm::default())),
         }
     }
 
@@ -839,5 +848,78 @@ impl Prw for Fixed {
         path: std::path::PathBuf,
     ) -> Box<dyn prw_window::profile::ProfileStore> {
         Box::new(super::FileProfileStore(path))
+    }
+
+    fn terminal_spawn(
+        &self,
+        _cwd: std::path::PathBuf,
+        size: ScreenSize,
+    ) -> Result<u64, TerminalError> {
+        let mut term = self.terminal.lock().unwrap();
+        term.next_id += 1;
+        let id = term.next_id;
+        term.tabs.insert(
+            id,
+            TerminalSnapshot {
+                rows: vec![vec![ScreenRun {
+                    text: "ready $ ".into(),
+                    fg: ScreenHue::Text,
+                    bg: ScreenHue::Ground,
+                    bold: false,
+                    dim: false,
+                    style: RunStyle::default(),
+                }]],
+                cursor: TermCursor {
+                    row: 0,
+                    col: 8,
+                    visible: true,
+                },
+                size,
+                version: 1,
+                bracketed_paste: false,
+                exited: None,
+            },
+        );
+        Ok(id)
+    }
+
+    fn terminal_clear(&self, id: u64) {
+        let mut term = self.terminal.lock().unwrap();
+        if let Some(snap) = term.tabs.get_mut(&id) {
+            snap.rows.clear();
+            snap.cursor = TermCursor {
+                row: 0,
+                col: 0,
+                visible: true,
+            };
+            snap.version += 1;
+        }
+    }
+
+    fn terminal_close(&self, id: u64) {
+        self.terminal.lock().unwrap().tabs.remove(&id);
+    }
+
+    fn terminal_close_all(&self) {
+        self.terminal.lock().unwrap().tabs.clear();
+    }
+
+    fn terminal_snapshot(&self, id: u64, since_version: Option<u64>) -> Option<TerminalSnapshot> {
+        let term = self.terminal.lock().unwrap();
+        let snap = term.tabs.get(&id)?;
+        (since_version != Some(snap.version)).then(|| snap.clone())
+    }
+
+    fn terminal_folders(&self) -> Vec<TerminalFolder> {
+        vec![
+            TerminalFolder {
+                label: "Home".into(),
+                path: std::path::PathBuf::from("/fake/Home"),
+            },
+            TerminalFolder {
+                label: "workspace".into(),
+                path: std::path::PathBuf::from("/fake/workspace"),
+            },
+        ]
     }
 }

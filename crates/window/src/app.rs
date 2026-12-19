@@ -317,6 +317,7 @@ impl App {
                 .recent
                 .poll_pane(&*app.prw, app.on_screen(Pane::Recent), repo.as_deref());
         });
+        self.timed("poll_terminal", Self::poll_terminal);
         self.timed("poll_chat", |app| {
             let (chat, draft) = (app.on_screen(Pane::Chat), app.on_screen(Pane::Draft));
             if app.state.poll_chat(ctx, &*app.prw, now, chat, draft) {
@@ -333,8 +334,13 @@ impl App {
     }
 
     fn handle_keys(&mut self, ctx: &Context) {
+        let terminal_focused =
+            self.on_screen(Pane::Terminal) && self.state.terminal.is_focused(ctx);
         let doubled = Keys::double_shift(ctx, &mut self.double_shift);
-        if !self.state.settings.keys.is_recording() && self.state.search.is_none() {
+        if !terminal_focused
+            && !self.state.settings.keys.is_recording()
+            && self.state.search.is_none()
+        {
             #[cfg(feature = "dev")]
             self.profiler.press(ctx);
             if doubled {
@@ -349,6 +355,71 @@ impl App {
         }
         self.state.chats.forget(ctx);
         self.timing.step("keys");
+    }
+
+    fn poll_terminal(&mut self) {
+        if self.on_screen(Pane::Terminal) {
+            if !self.state.terminal.was_open {
+                self.state.terminal.was_open = true;
+                self.state.terminal.refresh_folders(&*self.prw);
+            }
+            if self.state.terminal.tabs.is_empty()
+                && !self.state.terminal.user_closed_all
+                && self.state.terminal.error.is_none()
+            {
+                let cwd = self.preferred_terminal_cwd();
+                self.state.terminal.open_default(&*self.prw, cwd);
+            }
+            self.state.terminal.poll(&*self.prw);
+        } else {
+            self.state.terminal.was_open = false;
+            self.state.terminal.user_closed_all = false;
+            self.state.terminal.error = None;
+        }
+    }
+
+    pub fn preferred_terminal_cwd(&self) -> PathBuf {
+        let selected_repo = match self.frame.view {
+            MainView::Reviews => self.state.reviews.picked_row().map(|row| row.repo.as_str()),
+            MainView::MyPrs | MainView::MyTickets => self
+                .state
+                .selected
+                .as_deref()
+                .and_then(|key| self.state.my_prs.as_ref()?.band.card(key))
+                .map(|card| card.repo.as_str()),
+            #[cfg(feature = "dev")]
+            MainView::Lanes | MainView::UiKit => None,
+        }
+        .or(self.state.repo_filter.as_deref());
+        if let Some(repo) = selected_repo {
+            if let Some(folder) = self
+                .state
+                .terminal
+                .folders
+                .iter()
+                .find(|folder| folder.label == repo && folder.path.is_dir())
+            {
+                return folder.path.clone();
+            }
+        }
+        if let Some(home) = self
+            .state
+            .terminal
+            .folders
+            .iter()
+            .find(|folder| folder.label == "Home")
+        {
+            return home.path.clone();
+        }
+        if let Some(first) = self.state.terminal.folders.first() {
+            return first.path.clone();
+        }
+        std::env::var_os("HOME")
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_else(|| PathBuf::from("."))
     }
 
     fn timed<T>(&mut self, step: &'static str, work: impl FnOnce(&mut Self) -> T) -> T {
@@ -823,6 +894,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
+        self.prw.terminal_close_all();
         self.shell.on_exit();
         self.keep_layout();
     }

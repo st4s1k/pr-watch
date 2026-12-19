@@ -120,6 +120,7 @@ mod slottitle;
 #[cfg(feature = "plus")]
 mod stages;
 mod status;
+mod terminal;
 #[cfg(feature = "plus")]
 mod ticketactions;
 #[cfg(feature = "plus")]

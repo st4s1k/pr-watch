@@ -8,6 +8,7 @@ mod hosterror;
 pub mod hoststart;
 pub mod launch;
 pub mod launchd;
+pub mod localpty;
 pub mod relay;
 pub mod sessionhost;
 

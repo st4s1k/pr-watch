@@ -1,3 +1,4 @@
+use crate::localterminal::LocalTerminal;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
@@ -33,6 +34,7 @@ use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_window::stages::{StagesAnswer, REVIEW, TICKET};
+use prw_window::terminaldata::{TerminalError, TerminalFolder, TerminalSnapshot};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::updateline::{InstallDone, UpdateLine};
 use prw_window::usage::UsageAnswer;
@@ -44,11 +46,17 @@ use serde_json::{json, Value};
 pub struct BackendPrw {
     pub(crate) runtime: Arc<AppRuntime>,
     pub(crate) wake: Wake,
+    terminal: LocalTerminal,
 }
 
 impl BackendPrw {
     pub fn new(runtime: Arc<AppRuntime>, wake: Wake) -> Self {
-        Self { runtime, wake }
+        let terminal = LocalTerminal::new(runtime.state_dir.clone(), wake.clone());
+        Self {
+            runtime,
+            wake,
+            terminal,
+        }
     }
 
     fn word_press(
@@ -873,6 +881,38 @@ impl Prw for BackendPrw {
     #[cfg(feature = "dev")]
     fn profile_store(&self, path: PathBuf) -> Box<dyn ProfileStore> {
         Box::new(crate::profilestore::FileProfileStore(path))
+    }
+
+    fn terminal_spawn(&self, cwd: PathBuf, size: ScreenSize) -> Result<u64, TerminalError> {
+        self.terminal.spawn(&cwd, size)
+    }
+
+    fn terminal_write(&self, id: u64, bytes: Vec<u8>) {
+        self.terminal.write(id, bytes);
+    }
+
+    fn terminal_resize(&self, id: u64, size: ScreenSize) {
+        self.terminal.resize(id, size);
+    }
+
+    fn terminal_clear(&self, id: u64) {
+        self.terminal.clear(id);
+    }
+
+    fn terminal_close(&self, id: u64) {
+        self.terminal.close(id);
+    }
+
+    fn terminal_close_all(&self) {
+        self.terminal.close_all();
+    }
+
+    fn terminal_snapshot(&self, id: u64, since_version: Option<u64>) -> Option<TerminalSnapshot> {
+        self.terminal.snapshot(id, since_version)
+    }
+
+    fn terminal_folders(&self) -> Vec<TerminalFolder> {
+        self.terminal.folders()
     }
 }
 

@@ -181,6 +181,12 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 ### Recent
 - page only: the timeline rows and the pager.
 
+### Local terminal
+- Terminal button (button) · no request · rust-window · test: terminal · window: Icon bar › Terminal
+- Clear buffer (button) · no request · rust-window · test: terminal · window: Terminal › Clear
+- New terminal tab (button) · no request · rust-window · test: terminal · window: Terminal › New terminal
+- Folder picker (button) · no request · rust-window · test: terminal · window: Terminal › Folder
+
 ### Activity
 - Kind and Repo filters, the pager (menu) · `GET /api/activity` · rust-check-loop · test: errors_health · window: Activity › Kind · window: Activity › Older
 - Learned rules Undo, Move to Every repo, Dismiss (link) · `POST /api/activity/learned/undo` `POST /api/activity/learned/promote` · rust-sessions · test: activity · window: Activity › Undo · sends POST /api/activity/learned/undo · window: Activity › Move to Every repo · sends POST /api/activity/learned/promote · window: Activity › Dismiss · sends POST /api/activity/learned/promote

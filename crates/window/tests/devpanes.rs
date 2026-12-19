@@ -593,7 +593,7 @@ fn dev_tools_default_to_right_top_after_standard_tools_and_omit_lanes() {
     for tool in DEV_TOOLS {
         assert_eq!(tool.default_slot(), Slot::RightTop, "{tool:?}");
     }
-    assert_eq!(Tool::ALL.len(), 14);
+    assert_eq!(Tool::ALL.len(), 15);
     assert!(Tool::ALL.iter().all(|t| t.pane() != Pane::Lanes));
 
     let frame = FrameLayout::default();

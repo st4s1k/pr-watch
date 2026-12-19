@@ -25,6 +25,7 @@ use crate::reviewnow::Pressed;
 use crate::reviews::Reviews;
 use crate::sessions::{Screen, ScreenSize, SessionsAnswer};
 use crate::stages::StagesAnswer;
+use crate::terminaldata::{TerminalError, TerminalFolder, TerminalSnapshot};
 use crate::tickets::{Tickets, TicketsRead};
 use crate::updateline::{InstallDone, UpdateLine};
 use crate::usage::UsageAnswer;
@@ -642,5 +643,27 @@ pub trait Prw {
     #[cfg(feature = "dev")]
     fn profile_store(&self, _path: PathBuf) -> Box<dyn ProfileStore> {
         Box::new(MemProfileStore::default())
+    }
+
+    fn terminal_spawn(&self, _cwd: PathBuf, _size: ScreenSize) -> Result<u64, TerminalError> {
+        Err(TerminalError("no local terminal".into()))
+    }
+
+    fn terminal_write(&self, _id: u64, _bytes: Vec<u8>) {}
+
+    fn terminal_resize(&self, _id: u64, _size: ScreenSize) {}
+
+    fn terminal_clear(&self, _id: u64) {}
+
+    fn terminal_close(&self, _id: u64) {}
+
+    fn terminal_close_all(&self) {}
+
+    fn terminal_snapshot(&self, _id: u64, _since_version: Option<u64>) -> Option<TerminalSnapshot> {
+        None
+    }
+
+    fn terminal_folders(&self) -> Vec<TerminalFolder> {
+        Vec::new()
     }
 }

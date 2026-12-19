@@ -16,6 +16,7 @@ use crate::sessionspane::SessionsPane;
 use crate::settings::Settings;
 use crate::sidebar::Sidebar;
 use crate::state::State;
+use crate::terminalpane::TerminalPane;
 use crate::ticketlist::MyTickets;
 use crate::tool::Tool;
 #[cfg(feature = "dev")]
@@ -48,7 +49,8 @@ impl Look<'_> {
             | Tool::Logs
             | Tool::Activity
             | Tool::Errors
-            | Tool::Recent => Cow::Borrowed(pane.title()),
+            | Tool::Recent
+            | Tool::Terminal => Cow::Borrowed(pane.title()),
             #[cfg(feature = "dev")]
             Tool::BuildUsage
             | Tool::BuildActivity
@@ -93,6 +95,13 @@ impl Look<'_> {
                 })
                 .controls(ui);
                 self.asked.chat_go = go.or(self.asked.chat_go.take());
+            }
+            Tool::Terminal => {
+                let go = (TerminalPane {
+                    state: &mut self.state.terminal,
+                })
+                .controls(ui);
+                self.asked.terminal_go = go.or(self.asked.terminal_go.take());
             }
             Tool::Repos | Tool::Detail | Tool::Logs | Tool::Errors | Tool::Recent => {}
             #[cfg(feature = "dev")]
@@ -183,6 +192,7 @@ impl Look<'_> {
             Pane::Detail if self.view == MainView::Reviews => self.review_detail(ui),
             Pane::Detail => self.detail(ui),
             Pane::Recent => self.recent(ui),
+            Pane::Terminal => self.terminal(ui),
             Pane::Logs => self.logs(ui),
             Pane::Activity => self.activity(ui),
             Pane::Usage => self.usage(ui),
@@ -263,6 +273,16 @@ impl Look<'_> {
         .ui(ui)
         {
             self.asked.recent_go = Some(go);
+        }
+    }
+
+    fn terminal(&mut self, ui: &mut Ui) {
+        if let Some(go) = (TerminalPane {
+            state: &mut self.state.terminal,
+        })
+        .ui(ui)
+        {
+            self.asked.terminal_go = self.asked.terminal_go.take().or(Some(go));
         }
     }
 

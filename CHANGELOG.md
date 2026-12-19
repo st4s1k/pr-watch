@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Bottom-left Terminal panel and updated Sessions icon
+- **Added** You can open a **Terminal** panel at the bottom of the left icon bar for local shell tabs.
+  Tabs open in the selected pull request folder or your home folder.
+  You can pick another folder with **Folder**, copy and paste text, or clear output with **Clear**.
+- **Changed** The **Sessions** button now uses a stacked cards icon, and **Terminal** uses the rounded box prompt icon.
+
 ### A typed Settings value is saved when you switch to another section or tab
 
 - **Fixed** A value you type in Settings now saves when you switch to another section or tab, close Settings, or hide the window. Before, typing in Working hours, Jira-move cells, Repo details, or Rule author and switching away kept the text on screen without saving it.

@@ -1,5 +1,5 @@
 use crate::icons::Icon;
-use crate::tabs::{TabGo, TabMark, TabStrip, Washes};
+use crate::tabs::{TabGo, TabLabels, TabMark, TabStrip, Washes};
 use crate::theme;
 use crate::widgets;
 use egui::{Frame, Popup, PopupCloseBehavior, RectAlign, Response, Stroke, Ui, Vec2};
@@ -7,11 +7,12 @@ use egui::{Frame, Popup, PopupCloseBehavior, RectAlign, Response, Stroke, Ui, Ve
 pub struct TabList<'a> {
     pub strip: &'a TabStrip<'a>,
     pub news: Option<TabMark>,
+    pub labels: TabLabels<'a>,
 }
 
 impl TabList<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<TabGo> {
-        let button = widgets::icon_button(ui, Icon::Down, "More chats", false);
+        let button = widgets::icon_button(ui, Icon::Down, self.labels.more, false);
         self.news_dot(ui, &button);
         let t = theme::tokens(ui.ctx());
         Popup::from_toggle_button_response(&button)
@@ -50,7 +51,10 @@ impl TabList<'_> {
         let mut go = None;
         for (at, (title, _)) in self.strip.tabs.iter().enumerate() {
             let label = format!("Open {title}");
-            go = self.strip.entry(ui, at, &label, width, washes).or(go);
+            go = self
+                .strip
+                .entry(ui, at, &label, self.labels.close_verb, width, washes)
+                .or(go);
         }
         if matches!(go, Some(TabGo::Pick(_))) {
             ui.close();

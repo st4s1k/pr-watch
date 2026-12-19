@@ -82,7 +82,7 @@ const DETAIL: &str = svg!(
 );
 const LOGS: &str = svg!(r#"<path d="M2.5 4h11M2.5 8h11M2.5 12h7"/>"#);
 const SESSIONS: &str = svg!(
-    r#"<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M4.5 6l2 2-2 2"/><path d="M8 10h3.5"/>"#
+    r#"<rect x="2" y="2.5" width="10" height="7" rx="1.5"/><path d="M4.5 6h5"/><path d="M4.5 11.5v1a1.5 1.5 0 0 0 1.5 1.5h6.5a1.5 1.5 0 0 0 1.5-1.5V6.5a1.5 1.5 0 0 0-1.5-1.5H12"/>"#
 );
 const SEND: &str = svg!(r#"<path d="M14 2L7.2 8.8"/><path d="M14 2L9.5 14L7.2 8.8L2 6.5Z"/>"#);
 const UI_KIT: &str = svg!(
@@ -134,7 +134,9 @@ const GAUGE: &str = svg!(
 const LIST: &str = svg!(
     r#"<circle cx="3" cy="4.5" r=".7"/><circle cx="3" cy="8" r=".7"/><circle cx="3" cy="11.5" r=".7"/><path d="M6 4.5h7.5M6 8h7.5M6 11.5h7.5"/>"#
 );
-const TERMINAL: &str = svg!(r#"<path d="M3 4.5L7 8l-4 3.5"/><path d="M8 11.5h5"/>"#);
+const TERMINAL: &str = svg!(
+    r#"<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M4.5 6l2 2-2 2"/><path d="M8 10h3.5"/>"#
+);
 const NOTEBOOK: &str = svg!(
     r#"<rect x="3.5" y="2.5" width="9.5" height="11" rx="1.5"/><path d="M2 5.5h2.5M2 8h2.5M2 10.5h2.5M6.5 6h4M6.5 9h4"/>"#
 );

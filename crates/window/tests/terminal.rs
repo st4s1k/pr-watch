@@ -1,0 +1,652 @@
+use crate::common;
+
+use common::watching::{fresh, window_on, Watching};
+use eframe::egui::{vec2, Event, Key, Modifiers};
+use eframe::App as _;
+use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::Harness;
+use prw_ui::icons::Icon;
+use prw_window::app::App;
+use prw_window::framelayout::FrameLayout;
+use prw_window::myprs::{Band, Card, MyPrs};
+use prw_window::pane::Pane;
+use prw_window::prw::Prw;
+use prw_window::sessions::{RunStyle, ScreenHue, ScreenRun, ScreenSize};
+use prw_window::slot::Slot;
+use prw_window::terminal::TermSelection;
+use prw_window::terminaldata::{
+    TermCursor, TermPos, TerminalError, TerminalFolder, TerminalSnapshot,
+};
+use prw_window::tool::Tool;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
+
+#[derive(Default)]
+struct FakeTermLog {
+    next_id: u64,
+    spawn_calls: usize,
+    snapshot_calls: usize,
+    snapshot_returns: usize,
+    spawns: Vec<PathBuf>,
+    writes: Vec<(u64, Vec<u8>)>,
+    resizes: Vec<(u64, ScreenSize)>,
+    clears: Vec<u64>,
+    closes: Vec<u64>,
+    close_all_calls: usize,
+    tabs: BTreeMap<u64, TerminalSnapshot>,
+}
+
+struct FakeTerminalPrw {
+    log: Arc<Mutex<FakeTermLog>>,
+    folders: Arc<Mutex<Vec<TerminalFolder>>>,
+    fail_spawn: Arc<AtomicBool>,
+    my_prs: Option<MyPrs>,
+}
+
+impl FakeTerminalPrw {
+    fn new(folders: Vec<TerminalFolder>, my_prs: Option<MyPrs>) -> (Self, Arc<Mutex<FakeTermLog>>) {
+        let log = Arc::new(Mutex::new(FakeTermLog::default()));
+        (
+            Self {
+                log: Arc::clone(&log),
+                folders: Arc::new(Mutex::new(folders)),
+                fail_spawn: Arc::new(AtomicBool::new(false)),
+                my_prs,
+            },
+            log,
+        )
+    }
+
+    fn run(text: &str) -> ScreenRun {
+        ScreenRun {
+            text: text.to_string(),
+            fg: ScreenHue::Text,
+            bg: ScreenHue::Ground,
+            bold: false,
+            dim: false,
+            style: RunStyle::default(),
+        }
+    }
+}
+
+impl Prw for FakeTerminalPrw {
+    fn layout_store(&self, path: PathBuf) -> Box<dyn prw_window::layout::LayoutStore> {
+        Box::new(common::FileLayoutStore(path))
+    }
+
+    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
+        let (send, recv) = mpsc::channel();
+        if let Some(prs) = &self.my_prs {
+            let _ = send.send(Ok(prs.clone()));
+        }
+        recv
+    }
+
+    fn terminal_spawn(&self, cwd: PathBuf, size: ScreenSize) -> Result<u64, TerminalError> {
+        let mut log = self.log.lock().unwrap();
+        log.spawn_calls += 1;
+        if self.fail_spawn.load(Ordering::SeqCst) {
+            return Err(TerminalError("spawn failed".into()));
+        }
+        log.next_id += 1;
+        let id = log.next_id;
+        log.spawns.push(cwd);
+        log.tabs.insert(
+            id,
+            TerminalSnapshot {
+                rows: vec![vec![Self::run("prompt $ hello")]],
+                cursor: TermCursor {
+                    row: 0,
+                    col: 14,
+                    visible: true,
+                },
+                size,
+                version: 1,
+                bracketed_paste: false,
+                exited: None,
+            },
+        );
+        Ok(id)
+    }
+
+    fn terminal_write(&self, id: u64, bytes: Vec<u8>) {
+        self.log.lock().unwrap().writes.push((id, bytes));
+    }
+
+    fn terminal_resize(&self, id: u64, size: ScreenSize) {
+        let mut log = self.log.lock().unwrap();
+        log.resizes.push((id, size));
+        if let Some(snap) = log.tabs.get_mut(&id) {
+            snap.size = size;
+            snap.version += 1;
+        }
+    }
+
+    fn terminal_clear(&self, id: u64) {
+        let mut log = self.log.lock().unwrap();
+        log.clears.push(id);
+        if let Some(snap) = log.tabs.get_mut(&id) {
+            snap.rows.clear();
+            snap.cursor = TermCursor {
+                row: 0,
+                col: 0,
+                visible: true,
+            };
+            snap.version += 1;
+        }
+    }
+
+    fn terminal_close(&self, id: u64) {
+        let mut log = self.log.lock().unwrap();
+        log.closes.push(id);
+        log.tabs.remove(&id);
+    }
+
+    fn terminal_close_all(&self) {
+        let mut log = self.log.lock().unwrap();
+        log.close_all_calls += 1;
+        log.tabs.clear();
+    }
+
+    fn terminal_snapshot(&self, id: u64, since_version: Option<u64>) -> Option<TerminalSnapshot> {
+        let mut log = self.log.lock().unwrap();
+        log.snapshot_calls += 1;
+        let snap = log.tabs.get(&id)?.clone();
+        if since_version == Some(snap.version) {
+            return None;
+        }
+        log.snapshot_returns += 1;
+        Some(snap)
+    }
+
+    fn terminal_folders(&self) -> Vec<TerminalFolder> {
+        self.folders.lock().unwrap().clone()
+    }
+}
+
+fn temp_dir(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("terminal-tests")
+        .join(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn harness_with(prw: FakeTerminalPrw, name: &str) -> Harness<'static, App> {
+    let layout = fresh(name);
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
+        .with_size(vec2(1400.0, 900.0))
+        .with_accessibility_check(true)
+        .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(3);
+    harness
+}
+
+fn icon_button_top(harness: &Harness<'static, App>, name: &str) -> f32 {
+    harness
+        .query_all_by_label(name)
+        .find(|node| node.accesskit_node().toggled().is_some())
+        .unwrap_or_else(|| panic!("icon bar button {name}"))
+        .rect()
+        .top()
+}
+
+#[test]
+fn terminal_button_sits_at_bottom_of_left_bottom_below_recent() {
+    assert_eq!(Tool::Sessions.icon(), Icon::Sessions);
+    assert_eq!(Tool::Terminal.icon(), Icon::Terminal);
+    assert_eq!(Tool::Terminal.default_slot(), Slot::LeftBottom);
+
+    let (prw, _) = Watching::new();
+    let harness = window_on(fresh("term-pos.json"), prw, vec2(1400.0, 900.0));
+    let recent_top = icon_button_top(&harness, "Recent");
+    let terminal_top = icon_button_top(&harness, "Terminal");
+    assert!(recent_top < terminal_top);
+    let bottom = harness.ctx.content_rect().bottom();
+    assert!(terminal_top > bottom - 100.0);
+}
+
+#[test]
+fn saved_layout_without_terminal_normalizes_with_terminal_at_end_of_left_bottom() {
+    let saved = r#"{
+        "view": "MyPrs",
+        "left_top": {"tools": [], "open": null},
+        "right_top": {"tools": ["Repos", "Detail", "ReviewQueue", "Chat"], "open": null},
+        "left_bottom": {"tools": ["Sessions", "Logs", "Activity", "Errors", "Recent"], "open": null},
+        "right_bottom": {"tools": [], "open": null}
+    }"#;
+    let mut frame: FrameLayout = serde_json::from_str(saved).unwrap();
+    frame.normalize();
+    assert_eq!(
+        frame.left_bottom.tools.last().copied(),
+        Some(Tool::Terminal)
+    );
+    assert_eq!(frame.slot_of(Tool::Terminal), Some(Slot::LeftBottom));
+}
+
+#[test]
+fn opening_terminal_auto_spawns_in_selected_pr_repo_folder_and_falls_back_to_home() {
+    let root = temp_dir("auto-spawn");
+    let orders = root.join("orders");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&orders).unwrap();
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![
+        TerminalFolder {
+            label: "orders".into(),
+            path: orders.clone(),
+        },
+        TerminalFolder {
+            label: "Home".into(),
+            path: home.clone(),
+        },
+    ];
+    let prs = MyPrs {
+        band: Band {
+            cards: vec![Card {
+                key: "orders#12".into(),
+                repo: "orders".into(),
+                number: prw_types::PrNumber::new(12),
+                title: "Fix order state".into(),
+                ..Card::default()
+            }],
+            ..Band::default()
+        },
+        ..MyPrs::default()
+    };
+    let (prw, log) = FakeTerminalPrw::new(folders.clone(), Some(prs));
+    let mut harness = harness_with(prw, "term-selected-pr.json");
+    harness.state_mut().state.selected = Some("orders#12".into());
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+    assert_eq!(log.lock().unwrap().spawns, vec![orders]);
+
+    let (prw2, log2) = FakeTerminalPrw::new(folders, None);
+    let mut harness2 = harness_with(prw2, "term-fallback-home.json");
+    harness2.state_mut().focus_pane(Pane::Terminal);
+    harness2.run_steps(4);
+    assert_eq!(log2.lock().unwrap().spawns, vec![home]);
+}
+
+#[test]
+fn tab_add_switch_and_close_work_through_tab_strip() {
+    let root = temp_dir("tabs");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, log) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-tabs.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+    assert_eq!(harness.state().state.terminal.tabs.len(), 1);
+
+    harness.get_by_label("New terminal").click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().state.terminal.tabs.len(), 2);
+    assert_eq!(harness.state().state.terminal.picked, 1);
+
+    harness.get_by_label("Home").click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().state.terminal.picked, 0);
+
+    harness.get_by_label("Close Home (2)").click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().state.terminal.tabs.len(), 1);
+    assert_eq!(log.lock().unwrap().closes, vec![2]);
+}
+
+#[test]
+fn folder_picker_spawns_tab_in_chosen_folder() {
+    let root = temp_dir("folder-picker");
+    let home = root.join("Home");
+    let orders = root.join("orders");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&orders).unwrap();
+    let folders = vec![
+        TerminalFolder {
+            label: "Home".into(),
+            path: home,
+        },
+        TerminalFolder {
+            label: "orders".into(),
+            path: orders.clone(),
+        },
+    ];
+    let (prw, log) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-folder.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+
+    harness.get_by_label("Folder").click();
+    harness.run_steps(4);
+    harness.get_by_label("orders").click();
+    harness.run_steps(4);
+    assert_eq!(log.lock().unwrap().spawns.last(), Some(&orders));
+    assert_eq!(harness.state().state.terminal.tabs.len(), 2);
+}
+
+#[test]
+fn keyboard_routing_sends_ctrl_c_esc_paste_and_handles_cmd_k_clear_and_cmd_c_copy() {
+    let root = temp_dir("keys");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, log) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-keys.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+
+    let send_key = |harness: &mut Harness<'static, App>, event: Event| {
+        harness.input_mut().events.push(event);
+        harness.run_steps(2);
+    };
+
+    send_key(
+        &mut harness,
+        Event::Key {
+            key: Key::C,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::CTRL,
+        },
+    );
+    send_key(
+        &mut harness,
+        Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        },
+    );
+    send_key(&mut harness, Event::Paste("ls -la".into()));
+    {
+        let writes = &log.lock().unwrap().writes;
+        assert_eq!(writes[0].1, b"\x03");
+        assert_eq!(writes[1].1, b"\x1b");
+        assert_eq!(writes[2].1, b"ls -la");
+    }
+
+    harness.state_mut().state.terminal.tabs[0].selection = Some(TermSelection {
+        start: TermPos { row: 0, col: 9 },
+        end: TermPos { row: 0, col: 14 },
+    });
+    harness.input_mut().events.push(Event::Copy);
+    harness.step();
+    let copied = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|cmd| match cmd {
+            eframe::egui::OutputCommand::CopyText(text) => Some(text.clone()),
+            _ => None,
+        });
+    assert_eq!(copied.as_deref(), Some("hello"));
+    harness.run_steps(2);
+
+    send_key(
+        &mut harness,
+        Event::Key {
+            key: Key::K,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        },
+    );
+    assert_eq!(log.lock().unwrap().clears, vec![1]);
+}
+
+#[test]
+fn exited_shell_shows_banner_and_supports_restart_and_close() {
+    let root = temp_dir("exit-banner");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, log) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-exit.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+
+    {
+        let mut guard = log.lock().unwrap();
+        let snap = guard.tabs.get_mut(&1).unwrap();
+        snap.exited = Some(42);
+        snap.version += 1;
+    }
+    harness.run_steps(4);
+    harness.get_by_label("Process exited (42)");
+
+    harness.get_by_label("Restart").click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().state.terminal.tabs[0].id, 2);
+    assert!(harness.query_by_label("Process exited (42)").is_none());
+
+    {
+        let mut guard = log.lock().unwrap();
+        let snap = guard.tabs.get_mut(&2).unwrap();
+        snap.exited = Some(0);
+        snap.version += 1;
+    }
+    harness.run_steps(4);
+    harness.get_by_label("Process exited (0)");
+    harness.get_by_label("Close").click();
+    harness.run_steps(4);
+    assert!(harness.state().state.terminal.tabs.is_empty());
+}
+
+#[test]
+fn closing_app_calls_terminal_close_all() {
+    let (prw, log) = FakeTerminalPrw::new(Vec::new(), None);
+    let mut app = App::new(fresh("term-exit-app.json"), Box::new(prw));
+    app.on_exit();
+    assert_eq!(log.lock().unwrap().close_all_calls, 1);
+}
+
+#[test]
+fn failed_terminal_spawn_does_not_retry_every_frame_and_resets_on_reopen() {
+    let root = temp_dir("fail-spawn");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, log) = FakeTerminalPrw::new(folders, None);
+    prw.fail_spawn.store(true, Ordering::SeqCst);
+    let fail = Arc::clone(&prw.fail_spawn);
+    let mut harness = harness_with(prw, "term-fail-spawn.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(6);
+    assert_eq!(log.lock().unwrap().spawn_calls, 1);
+    harness.get_by_label("spawn failed");
+
+    harness.state_mut().close_pane(Pane::Terminal);
+    harness.run_steps(2);
+    fail.store(false, Ordering::SeqCst);
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+    assert_eq!(log.lock().unwrap().spawn_calls, 2);
+    assert_eq!(harness.state().state.terminal.tabs.len(), 1);
+}
+
+#[test]
+fn clicking_tab_bar_still_renders_terminal_body_on_that_frame() {
+    let root = temp_dir("no-flash");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, _) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-no-flash.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+    harness.get_by_label("prompt $ hello");
+
+    harness.get_by_label("New terminal").click();
+    harness.step();
+    harness.get_by_label("prompt $ hello");
+}
+
+#[test]
+fn clear_header_button_is_not_dropped_when_body_also_resizes() {
+    let root = temp_dir("clear-with-resize");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, log) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-clear-resize.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+
+    let pos = harness.get_by_label("Clear").rect().center();
+    harness.state_mut().state.terminal.tabs[0].size = ScreenSize { cols: 10, rows: 2 };
+    harness.input_mut().events.push(Event::PointerMoved(pos));
+    harness.input_mut().events.push(Event::PointerButton {
+        pos,
+        button: eframe::egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    });
+    harness.input_mut().events.push(Event::PointerButton {
+        pos,
+        button: eframe::egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    harness.run_steps(2);
+    assert_eq!(log.lock().unwrap().clears, vec![1]);
+}
+
+#[test]
+fn poll_skips_unchanged_snapshots_by_version() {
+    let root = temp_dir("poll-version");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, log) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-poll-version.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+
+    let v0 = harness.state().state.terminal.tabs[0]
+        .snapshot
+        .as_ref()
+        .unwrap()
+        .version;
+    let (before_calls, before_returns) = {
+        let guard = log.lock().unwrap();
+        (guard.snapshot_calls, guard.snapshot_returns)
+    };
+    harness.run_steps(3);
+    {
+        let guard = log.lock().unwrap();
+        assert!(guard.snapshot_calls > before_calls);
+        assert_eq!(guard.snapshot_returns, before_returns);
+    }
+
+    {
+        let mut guard = log.lock().unwrap();
+        let tab = guard.tabs.get_mut(&1).unwrap();
+        tab.rows = vec![vec![FakeTerminalPrw::run("updated output")]];
+        tab.version = v0 + 1;
+    }
+    harness.run_steps(2);
+    harness.get_by_label("updated output");
+    assert_eq!(
+        harness.state().state.terminal.tabs[0]
+            .snapshot
+            .as_ref()
+            .unwrap()
+            .version,
+        v0 + 1
+    );
+    assert_eq!(log.lock().unwrap().snapshot_returns, before_returns + 1);
+}
+
+#[test]
+fn folder_list_refreshes_on_reopen_and_folder_picker_open() {
+    let root = temp_dir("refresh-folders");
+    let home = root.join("Home");
+    let added = root.join("added-repo");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&added).unwrap();
+    let (prw, _) = FakeTerminalPrw::new(
+        vec![TerminalFolder {
+            label: "Home".into(),
+            path: home,
+        }],
+        None,
+    );
+    let shared_folders = Arc::clone(&prw.folders);
+    let mut harness = harness_with(prw, "term-refresh-folders.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+    assert_eq!(harness.state().state.terminal.folders.len(), 1);
+
+    shared_folders.lock().unwrap().push(TerminalFolder {
+        label: "added-repo".into(),
+        path: added,
+    });
+    harness.get_by_label("Folder").click();
+    harness.run_steps(4);
+    harness.get_by_label("added-repo");
+}
+
+#[test]
+fn copy_event_without_selection_sends_sigint_when_ctrl_held_and_not_for_mac_cmd() {
+    let root = temp_dir("copy-sigint");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, log) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-copy-sigint.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+
+    harness
+        .input_mut()
+        .events
+        .push(Event::ModifiersChanged(Modifiers::CTRL));
+    harness.input_mut().events.push(Event::Copy);
+    harness.run_steps(2);
+    assert_eq!(log.lock().unwrap().writes, vec![(1, b"\x03".to_vec())]);
+
+    #[cfg(target_os = "macos")]
+    {
+        log.lock().unwrap().writes.clear();
+        harness
+            .input_mut()
+            .events
+            .push(Event::ModifiersChanged(Modifiers::MAC_CMD));
+        harness.input_mut().events.push(Event::Copy);
+        harness.run_steps(2);
+        assert_eq!(log.lock().unwrap().writes, Vec::new());
+    }
+}

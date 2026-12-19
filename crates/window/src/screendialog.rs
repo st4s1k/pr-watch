@@ -1,6 +1,6 @@
 use crate::prw::Prw;
 use crate::sessionkeys::SessionKeys;
-use crate::sessions::{Input, ScreenRun, ScreenView, SCREEN_EVERY};
+use crate::sessions::{Input, ScreenRun, ScreenSize, ScreenView, SCREEN_EVERY};
 use eframe::egui::{
     self,
     containers::Sides,
@@ -32,6 +32,12 @@ const ALL_KEYS: EventFilter = EventFilter {
     vertical_arrows: true,
     escape: true,
 };
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct CellMetrics {
+    pub width: f32,
+    pub height: f32,
+}
 
 pub struct ScreenDialog;
 
@@ -199,21 +205,34 @@ impl ScreenDialog {
         })
     }
 
-    fn font() -> FontId {
+    pub(crate) fn font() -> FontId {
         FontId::monospace(theme::CODE_SIZE)
     }
 
-    fn room(ui: &Ui) -> (u16, u16) {
+    pub(crate) fn cell_metrics(ui: &Ui) -> CellMetrics {
         let font = Self::font();
         let (width, height) =
             ui.fonts_mut(|fonts| (fonts.glyph_width(&font, 'm'), fonts.row_height(&font)));
+        CellMetrics { width, height }
+    }
+
+    pub(crate) fn room_size(ui: &Ui) -> ScreenSize {
+        let metrics = Self::cell_metrics(ui);
         let space = ui.available_size();
         let cells = |fit: f32| {
             fit.clamp(0.0, f32::from(u16::MAX))
                 .to_u16()
                 .unwrap_or_default()
         };
-        (cells(space.x / width), cells(space.y / height))
+        ScreenSize {
+            cols: cells(space.x / metrics.width),
+            rows: cells(space.y / metrics.height),
+        }
+    }
+
+    pub(crate) fn room(ui: &Ui) -> (u16, u16) {
+        let size = Self::room_size(ui);
+        (size.cols, size.rows)
     }
 
     fn screen(ui: &mut Ui, view: &mut ScreenView) {
@@ -301,7 +320,7 @@ impl ScreenDialog {
         });
     }
 
-    fn job(row: &[ScreenRun], dim: bool, t: &Palette) -> LayoutJob {
+    pub(crate) fn job(row: &[ScreenRun], dim: bool, t: &Palette) -> LayoutJob {
         let font = Self::font();
         let mut job = LayoutJob::default();
         for run in row {

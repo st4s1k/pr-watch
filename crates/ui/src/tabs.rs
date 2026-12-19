@@ -113,6 +113,26 @@ impl Washes {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct TabLabels<'a> {
+    pub add: &'a str,
+    pub close_verb: &'a str,
+    pub more: &'a str,
+}
+
+impl TabLabels<'static> {
+    pub const CHAT: Self = Self {
+        add: "New chat",
+        close_verb: "Hide",
+        more: "More chats",
+    };
+    pub const TERMINAL: Self = Self {
+        add: "New terminal",
+        close_verb: "Close",
+        more: "More terminals",
+    };
+}
+
 pub struct TabStrip<'a> {
     pub tabs: &'a [(String, TabMark)],
     pub picked: usize,
@@ -121,13 +141,33 @@ pub struct TabStrip<'a> {
 
 impl TabStrip<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<TabGo> {
+        self.show_with(ui, TabLabels::CHAT)
+    }
+
+    pub fn show_with(&self, ui: &mut Ui, labels: TabLabels<'_>) -> Option<TabGo> {
+        self.show_with_extra(ui, labels, 0.0, |_| {})
+    }
+
+    pub fn show_with_extra(
+        &self,
+        ui: &mut Ui,
+        labels: TabLabels<'_>,
+        extra_w: f32,
+        extra: impl FnOnce(&mut Ui),
+    ) -> Option<TabGo> {
         let avail = ui.available_width().max(0.0);
+        let extra_take = if extra_w > 0.0 {
+            extra_w + theme::TIGHT_GAP
+        } else {
+            0.0
+        };
+        let strip_avail = (avail - extra_take).max(0.0);
         let widths: Vec<f32> = self
             .tabs
             .iter()
             .map(|(title, _)| Self::box_width(ui, title))
             .collect();
-        let shown = self.shown(&widths, avail);
+        let shown = self.shown(&widths, strip_avail);
         let has_more = shown.len() < self.tabs.len();
         let right_w = if has_more {
             SplitRow::icon_button_w()
@@ -140,9 +180,9 @@ impl TabStrip<'_> {
             theme::NO_GAP
         };
         let left_avail = if has_more {
-            (avail - right_w - gap).max(0.0)
+            (strip_avail - right_w - gap).max(0.0)
         } else {
-            avail
+            strip_avail
         };
         let chrome = 2.0 * theme::TAB_EDGE + theme::MARK_BOX + theme::ICON_BUTTON.x;
         let single_cap = (shown.len() == 1)
@@ -156,17 +196,23 @@ impl TabStrip<'_> {
                     ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
                     let mut go = None;
                     for &at in &shown {
-                        go = self.tab_box(ui, at, single_cap).or(go);
+                        go = self.tab_box(ui, at, single_cap, labels.close_verb).or(go);
                     }
-                    if widgets::icon_button(ui, Icon::Plus, "New chat", false).clicked() {
+                    if widgets::icon_button(ui, Icon::Plus, labels.add, false).clicked() {
                         go = Some(TabGo::Add);
                     }
+                    extra(ui);
                     go
                 },
                 |ui| {
                     if has_more {
                         let news = self.hidden_news(&shown);
-                        TabList { strip: self, news }.show(ui)
+                        TabList {
+                            strip: self,
+                            news,
+                            labels,
+                        }
+                        .show(ui)
                     } else {
                         None
                     }
@@ -222,12 +268,12 @@ impl TabStrip<'_> {
         2.0 * theme::TAB_EDGE + theme::MARK_BOX + Self::name_width(ui, title) + theme::ICON_BUTTON.x
     }
 
-    fn tab_box(&self, ui: &mut Ui, at: usize, cap: Option<f32>) -> Option<TabGo> {
+    fn tab_box(&self, ui: &mut Ui, at: usize, cap: Option<f32>, close_verb: &str) -> Option<TabGo> {
         let title = &self.tabs[at].0;
         let natural = Self::name_width(ui, title);
         let width = cap.map_or(natural, |max| natural.min(max));
         let washes = Washes::of_tab(ui.visuals());
-        self.entry(ui, at, title, width, washes)
+        self.entry(ui, at, title, close_verb, width, washes)
     }
 
     pub(crate) fn entry(
@@ -235,6 +281,7 @@ impl TabStrip<'_> {
         ui: &mut Ui,
         at: usize,
         label: &str,
+        close_verb: &str,
         name_width: f32,
         washes: Washes,
     ) -> Option<TabGo> {
@@ -264,7 +311,7 @@ impl TabStrip<'_> {
                 if Self::name(ui, title, label, name_width, ink, on).clicked() {
                     go = Some(TabGo::Pick(at));
                 }
-                if controls::close_mark(ui, &format!("Hide {title}")).clicked() {
+                if controls::close_mark(ui, &format!("{close_verb} {title}")).clicked() {
                     go = Some(TabGo::Hide(at));
                 }
                 go

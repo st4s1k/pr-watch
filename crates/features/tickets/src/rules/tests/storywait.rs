@@ -102,3 +102,37 @@ fn said_finishing_red_and_unread_format_plain_lines() {
         "Main's run was not read: boom; tried again at the next check"
     );
 }
+
+#[test]
+fn finishing_ticket_returns_none_when_no_merged_in_finishing() {
+    let candidates = [WaitCandidate {
+        ticket: "PRJ-1",
+        has_merged: false,
+        is_finishing_step: true,
+    }];
+    assert_eq!(WaitCheck::finishing_ticket(&candidates), None);
+}
+
+#[test]
+fn from_run_shortens_long_sha_to_seven_chars() {
+    let out = WaitCheck::from_run(
+        "abcdef1234567",
+        &json!({"state": "red", "failing": [{"name": "lint", "url": "https://ci/3"}]}),
+    );
+    assert_eq!(
+        out,
+        RunStatus::Red {
+            name: "lint".into(),
+            url: "https://ci/3".into(),
+            sha: "abcdef1".into(),
+        }
+    );
+}
+
+#[test]
+fn from_run_maps_missing_state_without_error_to_unread() {
+    assert_eq!(
+        WaitCheck::from_run("abcdef1234567", &json!({})),
+        RunStatus::Unread("unknown".into())
+    );
+}

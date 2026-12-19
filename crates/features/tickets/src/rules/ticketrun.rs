@@ -13,6 +13,13 @@ pub enum StepGate {
     Refused(String),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RowOwner {
+    Missing,
+    NotMine,
+    Mine,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum RowGate {
     Ok,
@@ -54,17 +61,15 @@ impl StartPlan {
 
     pub fn row_gate(
         key: &str,
-        in_read: bool,
-        mine: bool,
+        owner: RowOwner,
         you: bool,
         in_progress: bool,
         on_origin: Option<&str>,
     ) -> RowGate {
-        if !in_read {
-            return RowGate::NotAmongYours;
-        }
-        if !mine {
-            return RowGate::Refused(format!("{key} is not yours in Jira"));
+        match owner {
+            RowOwner::Missing => return RowGate::NotAmongYours,
+            RowOwner::NotMine => return RowGate::Refused(format!("{key} is not yours in Jira")),
+            RowOwner::Mine => {}
         }
         if you && in_progress {
             if let Some(line) = on_origin {

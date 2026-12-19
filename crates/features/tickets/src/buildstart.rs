@@ -116,9 +116,12 @@ impl BuildStart<'_> {
             session.as_ref().map(|one| one.id.as_str()),
             session.as_ref().map(|one| one.kind),
         );
-        let session = match choice {
-            BuildChoice::NoSession(line) => return Ok(line),
-            BuildChoice::ResumeBuild(_) | BuildChoice::FromPlan(_) => session.unwrap(),
+        let (choice, session) = match (choice, session) {
+            (BuildChoice::NoSession(line), _) => return Ok(line),
+            (choice, Some(session)) => (choice, session),
+            (BuildChoice::ResumeBuild(line) | BuildChoice::FromPlan(line), None) => {
+                return Ok(line);
+            }
         };
         let input = self.run.build_input_in(lane, key, &session)?;
         let input = input.as_str();

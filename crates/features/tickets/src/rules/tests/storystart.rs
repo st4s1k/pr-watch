@@ -103,3 +103,17 @@ fn shown_enables_stop_when_running_and_start_button_when_first_is_idle() {
     assert!(!shown.stop);
     assert!(shown.start_button);
 }
+
+#[test]
+fn shown_hides_buttons_when_story_is_done() {
+    let idle = [child("PRJ-2", None)];
+    let shown = StoryPlan::shown(true, &["PRJ-2"], &idle);
+    assert!(!shown.stop);
+    assert!(!shown.start_button);
+}
+
+#[test]
+fn turn_marks_first_subtask_without_before() {
+    let turn = StoryPlan::turn(1, None, false, None);
+    assert_eq!(turn["place"], "1st");
+}

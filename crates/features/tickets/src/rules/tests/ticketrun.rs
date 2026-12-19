@@ -35,19 +35,19 @@ fn start_hold_and_row_gates_check_claims_ownership_and_origin() {
         Some("held".into())
     );
     assert_eq!(
-        StartPlan::row_gate("PRJ-1", false, true, true, false, None),
+        StartPlan::row_gate("PRJ-1", RowOwner::Missing, true, false, None),
         RowGate::NotAmongYours
     );
     assert_eq!(
-        StartPlan::row_gate("PRJ-1", true, false, true, false, None),
+        StartPlan::row_gate("PRJ-1", RowOwner::NotMine, true, false, None),
         RowGate::Refused("PRJ-1 is not yours in Jira".into())
     );
     assert_eq!(
-        StartPlan::row_gate("PRJ-1", true, true, true, true, Some("on origin")),
+        StartPlan::row_gate("PRJ-1", RowOwner::Mine, true, true, Some("on origin")),
         RowGate::Refused("on origin".into())
     );
     assert_eq!(
-        StartPlan::row_gate("PRJ-1", true, true, false, true, Some("on origin")),
+        StartPlan::row_gate("PRJ-1", RowOwner::Mine, false, true, Some("on origin")),
         RowGate::Ok
     );
 }
@@ -175,4 +175,46 @@ fn finish_plan_clears_on_typed_and_keeps_on_waits() {
         FinishPlan::on_err("PRJ-2", "boom"),
         "PRJ-2: the session was not told: boom"
     );
+}
+
+#[test]
+fn start_step_gate_allows_none_and_refuses_active_step() {
+    assert_eq!(
+        StartPlan::step_gate("PRJ-1", None, true, false, false),
+        StepGate::Continue
+    );
+    assert_eq!(
+        StartPlan::step_gate("PRJ-1", Some("not_yours"), true, false, false),
+        StepGate::Refused("PRJ-1 is already not yours".into())
+    );
+}
+
+#[test]
+fn start_hold_gate_prefers_claim_then_pr_hold_then_teammate() {
+    assert_eq!(
+        StartPlan::hold_gate(None, Some("pr held"), Some("teammate")),
+        Some("pr held".into())
+    );
+    assert_eq!(
+        StartPlan::hold_gate(None, None, Some("teammate")),
+        Some("teammate".into())
+    );
+    assert_eq!(StartPlan::hold_gate(None, None, None), None);
+}
+
+#[test]
+fn pick_up_never_builds_from_plan_for_done_or_pr_steps() {
+    assert!(!PickUp::should_build_from_plan(Kind::Plan, Some(Step::Pr)));
+    assert!(!PickUp::should_build_from_plan(Kind::Plan, None));
+}
+
+#[test]
+fn build_plan_uses_plain_word_without_told_notes() {
+    assert_eq!(BuildPlan::build_ask("Build".into(), None), "Build");
+}
+
+#[test]
+fn pr_filter_skips_non_reworking_and_live_prs() {
+    assert!(!PrFilter::should_stop("fixing"));
+    assert!(!PrFilter::should_resume(true, None));
 }

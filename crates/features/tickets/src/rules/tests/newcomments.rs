@@ -225,3 +225,37 @@ fn link_press_seen_ignores_older_comment_and_reopens_on_newer_comment() {
         }]
     );
 }
+
+#[test]
+fn comment_line_formats_author_ask_word() {
+    let line = CommentLine::of(
+        &json!({"who": "Ana", "asks": true, "url": "https://j/1"}),
+        "2h",
+    );
+    assert_eq!(line["text"], "Ana asks you");
+}
+
+#[test]
+fn seen_updates_print_only_when_no_newer_comment_arrived() {
+    let seen = Seen {
+        updated: "u1",
+        print: &json!({"updated": "u1", "since": T0}),
+        state: Some(NewComment::Seen),
+        version: 1,
+        comments: &[&ana(T0)],
+        me: None,
+        site: "https://j.test",
+        key: KEY,
+        now: T0 + 60,
+    };
+    let decision = seen.decide();
+    assert_eq!(decision.actions, Vec::new());
+    assert_eq!(
+        decision.changes,
+        vec![Change::Note {
+            kind: PRINT,
+            key: KEY.into(),
+            value: json!({"updated": "u1", "since": T0}),
+        }]
+    );
+}

@@ -271,7 +271,7 @@ impl Moves<'_> {
             None => self.clear(conn, key),
         }
         if let Some(Left { hand_at, closed }) = settled.left {
-            lines.extend(self.left(reg, conn, check, key, hand_at, closed));
+            lines.extend(self.left(reg, conn, check, key, hand_at.as_deref(), closed));
         }
         if let Some((event, why)) = settled.next {
             lines.extend(Self::step_on(reg, conn, key, event, &why, check.now));
@@ -285,14 +285,14 @@ impl Moves<'_> {
         conn: &mut Db,
         check: &Check,
         key: &str,
-        hand_at: Option<String>,
+        hand_at: Option<&str>,
         closed: bool,
     ) -> Option<String> {
         let at = Standing::of(check.round.read, key);
         match (LeftCheck {
             closed,
             done_in_jira: at.category == read::DONE,
-            hand_at: hand_at.as_deref(),
+            hand_at,
             jira_status: &at.status,
         }
         .decide())
@@ -533,14 +533,14 @@ impl Moves<'_> {
         reg: &Registry,
         conn: &mut Db,
         slot: Slot<'_>,
-        flag: Value,
+        flag: &Value,
     ) -> (bool, String) {
         let Slot { key, point } = slot;
         match (DeclineCheck {
             step: Ticket::of(conn, key).step(),
             owes_one: self.owes_one(conn, key),
             point,
-            flag: &flag,
+            flag,
         }
         .decide())
         {
@@ -599,7 +599,7 @@ impl Moves<'_> {
                         key: &key,
                         point: &point,
                     },
-                    flag,
+                    &flag,
                 )
             });
         }

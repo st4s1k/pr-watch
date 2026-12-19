@@ -15,16 +15,10 @@ use prw_types::{clock, uncounted};
 use crate::event::StepEvent;
 use crate::flow::TABLE;
 use crate::prs::Pr;
+use crate::rules::finishlate::{FinishCheck, LateOutcome, LATE_KIND};
 use crate::ticket::Ticket;
 
-const LATE_KIND: &str = "finish late";
-const LATE_STALE: i64 = clock::DAY;
 const LATE_BY: Who = Who::Check;
-
-fn due(since: i64, now: i64, limit: i64, reported: Option<i64>) -> bool {
-    let waited = uncounted::awake(since, now);
-    (limit..=limit + LATE_STALE).contains(&waited) && reported != Some(since)
-}
 
 pub(crate) struct FinishLate<'a> {
     pub state_dir: &'a StateDir,
@@ -45,13 +39,9 @@ impl FinishLate<'_> {
 
     fn report_late(&self, conn: &mut Db, key: &str, since: i64, limit: i64) -> String {
         let number = Pr::merged_number(conn, key);
-        let what =
-            format!("{key}: its session did not finish the delivery after PR #{number} merged");
+        let what = FinishCheck::report_what(key, &number);
         let mut error = Report::new(&format!("finish-late:{key}"), "error", &what);
-        error.detail = Some(format!(
-            "It did not say `step {key} done` within {} hours of the merge.",
-            limit / 3600
-        ));
+        error.detail = Some(FinishCheck::report_detail(key, limit));
         error.send(self.state_dir);
         keep::Keep::on(conn)
             .note_put(LATE_KIND, key, &since.to_string())
@@ -83,23 +73,32 @@ impl FinishLate<'_> {
                 continue;
             };
             let ticket = Ticket::of(conn, &one.key);
-            let why = if !ticket.told(conn, state_dir) {
-                "no session of PR Watch's is on it"
-            } else if finishing.overdue(since, now, &settings) {
-                if due(since, now, limit, Self::reported(conn, &one.key)) {
-                    lines.push(self.report_late(conn, &one.key, since, limit));
-                }
-                for session in ticket.sessions(conn) {
-                    if let Err(why) = End::of(state_dir, sessions, programs).close(conn, &session) {
-                        lines.push(format!(
-                            "{}: session {} did not end: {why}",
-                            one.key, session.id
-                        ));
+            let told = ticket.told(conn, state_dir);
+            let overdue = told && finishing.overdue(since, now, &settings);
+            let why = match FinishCheck::decide(told, overdue) {
+                LateOutcome::Untold(why) => why,
+                LateOutcome::Overdue(why) => {
+                    if FinishCheck::due(
+                        uncounted::awake(since, now),
+                        since,
+                        limit,
+                        Self::reported(conn, &one.key),
+                    ) {
+                        lines.push(self.report_late(conn, &one.key, since, limit));
                     }
+                    for session in ticket.sessions(conn) {
+                        if let Err(why) =
+                            End::of(state_dir, sessions, programs).close(conn, &session)
+                        {
+                            lines.push(format!(
+                                "{}: session {} did not end: {why}",
+                                one.key, session.id
+                            ));
+                        }
+                    }
+                    why
                 }
-                "its session did not finish the delivery"
-            } else {
-                continue;
+                LateOutcome::KeepWaiting => continue,
             };
             match ticket.advance(conn, reg, StepEvent::Late, why, LATE_BY, now) {
                 Ok(Moved::Moved { from, to, .. }) => {

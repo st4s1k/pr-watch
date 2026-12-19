@@ -296,7 +296,7 @@ impl Check<'_> {
                 key: &session.key.to_string(),
                 cli_name: session.cli.name(),
                 said: &said,
-                next_id: next_id.as_ref().map(|id| id.as_str()),
+                next_id: next_id.as_ref().map(prw_types::SessionId::as_str),
                 now,
             };
             if let Some((reset, line)) = notice.decide() {

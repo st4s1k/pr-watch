@@ -20,7 +20,7 @@ pub use crate::rules::round::One;
 
 const ROUND: &str = "ticket-round";
 
-fn map_err(err: RoundError) -> Error {
+fn map_err(err: &RoundError) -> Error {
     match err {
         RoundError::EmptyRound => Error::Refused("a round has at least one question".into()),
         RoundError::QuestionLength => Error::Refused(format!(
@@ -35,7 +35,7 @@ fn map_err(err: RoundError) -> Error {
 }
 
 pub fn lines(asked: &[One]) -> Result<(String, Vec<Value>), Error> {
-    RoundPlan::lines(asked).map_err(map_err)
+    RoundPlan::lines(asked).map_err(|err| map_err(&err))
 }
 
 pub struct Round;
@@ -127,8 +127,8 @@ impl Round {
     ) -> Result<String, Error> {
         let (questions, kept) = Self::open(conn, key)
             .ok_or_else(|| Error::Refused("It asks you nothing now".into()))?;
-        let marks =
-            RoundPlan::marked(&questions, &kept, asked, Others::LONGEST).map_err(map_err)?;
+        let marks = RoundPlan::marked(&questions, &kept, asked, Others::LONGEST)
+            .map_err(|err| map_err(&err))?;
         let text = Question::asked(conn, key).unwrap_or_default();
         if !RoundPlan::all_marked(&marks) {
             keep::Keep::on(conn).note_put(
@@ -169,8 +169,8 @@ impl Round {
                 Ticket::of(conn, key).tell_cli(conn),
             ))
         })??;
-        let marks =
-            RoundPlan::marked(&questions, &kept, asked, Others::LONGEST).map_err(map_err)?;
+        let marks = RoundPlan::marked(&questions, &kept, asked, Others::LONGEST)
+            .map_err(|err| map_err(&err))?;
         let all_marked = RoundPlan::all_marked(&marks);
         let told = answer_word(key, &RoundPlan::composed(&questions, &marks), cli);
         let (note, own, asked_text) = (

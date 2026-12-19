@@ -185,13 +185,13 @@ impl GiveBackPlan {
     }
 
     pub fn reply(key: &str, kept_prs: &[String]) -> String {
-        if !kept_prs.is_empty() {
+        if kept_prs.is_empty() {
+            format!("{key}: let go. PR Watch may start on it again.")
+        } else {
             format!(
                 "{key}: given back. PR Watch looks after {}.",
                 kept_prs.join(", ")
             )
-        } else {
-            format!("{key}: let go. PR Watch may start on it again.")
         }
     }
 }

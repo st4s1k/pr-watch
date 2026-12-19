@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ticket flow decisions moved to pure rules and mocks are now counted
+
+- **Changed** Nothing changes for you. The rest of the ticket flow now decides in pure rule types with unit tests and fewer mock tests.
+- **Changed** The code guard now counts mock setups per crate and refuses any change that raises a crate's count.
+
 ### A check that timed out is run again, as a failed one is
 
 - **Fixed** A GitHub Actions run of your open PR that timed out is now run again once per commit, like a failed run. Before, only failed runs were found, so a timed-out PR stayed red until you pressed Re-run.

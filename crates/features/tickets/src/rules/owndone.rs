@@ -1,9 +1,15 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OwnClaim {
+    OwnTask,
+    Other,
+}
+
 pub struct OwnDoneRow<'a> {
     pub key: &'a str,
     pub mine: bool,
     pub not_yours: bool,
     pub has_open_pr: bool,
-    pub is_own_task: bool,
+    pub claim: OwnClaim,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -18,7 +24,9 @@ pub struct OwnDonePlan;
 impl OwnDonePlan {
     pub fn ended(rows: &[OwnDoneRow<'_>]) -> Vec<String> {
         rows.iter()
-            .filter(|row| row.mine && row.not_yours && row.has_open_pr && row.is_own_task)
+            .filter(|row| {
+                row.mine && row.not_yours && row.has_open_pr && row.claim == OwnClaim::OwnTask
+            })
             .map(|row| row.key.to_string())
             .collect()
     }

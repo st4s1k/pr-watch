@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use crate::claims::{Claims, GiveBack};
 use crate::prs::{self, Pr};
-use crate::rules::owndone::{OwnDoneNote, OwnDonePlan, OwnDoneRow};
+use crate::rules::owndone::{OwnClaim, OwnDoneNote, OwnDonePlan, OwnDoneRow};
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 
@@ -35,7 +35,11 @@ impl OwnDone<'_> {
                     mine: row["mine"] == true,
                     not_yours: steps.get(key).is_some_and(|one| one.id() == "not_yours"),
                     has_open_pr: prs.get(key).is_some_and(|of| prs::open(of).is_some()),
-                    is_own_task: Claims::own_task(conn, key).is_some(),
+                    claim: if Claims::own_task(conn, key).is_some() {
+                        OwnClaim::OwnTask
+                    } else {
+                        OwnClaim::Other
+                    },
                 })
             })
             .collect();

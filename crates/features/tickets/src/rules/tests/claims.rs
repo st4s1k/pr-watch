@@ -112,3 +112,38 @@ fn give_back_plan_refuses_ended_not_yours_and_chooses_hand_step() {
         "PRJ-1: let go. PR Watch may start on it again."
     );
 }
+
+#[test]
+fn give_back_reply_formats_multiple_open_prs() {
+    assert_eq!(
+        GiveBackPlan::reply("PRJ-1", &["#10".into(), "#11".into()]),
+        "PRJ-1: given back. PR Watch looks after #10, #11."
+    );
+}
+
+#[test]
+fn take_message_for_claim_without_prs_replans() {
+    assert!(ClaimMessage::take_message("PRJ-2", &[]).contains("PR Watch plans it again"));
+}
+
+#[test]
+fn claim_list_uses_holder_name_for_live_tool() {
+    let formatted = ClaimList::format_all(&[ClaimRow {
+        key: "PRJ-1",
+        named: "the board",
+        since: "now",
+        state: "no session",
+        own: None,
+    }]);
+    assert_eq!(formatted, "PRJ-1  the board  since now  no session\n");
+}
+
+#[test]
+fn reach_skips_parent_siblings_of_other_stories() {
+    let rows = [ReachRow {
+        key: "PRJ-9",
+        parent: Some("OTHER"),
+        mine: true,
+    }];
+    assert_eq!(ReachPlan::reach(&rows, "PRJ-1"), vec!["PRJ-1"]);
+}

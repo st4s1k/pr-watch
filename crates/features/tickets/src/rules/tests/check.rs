@@ -125,3 +125,39 @@ fn handover_notice_sets_reset_only_when_continued() {
         ))
     );
 }
+
+#[test]
+fn failed_read_preserves_kept_rows_on_failure() {
+    let fail = Fail::NoSite("missing".into());
+    let read = FailedRead {
+        kept: &json!({"rows": [{"key": "PRJ-9"}], "other": 1}),
+        fail: &fail,
+        stamp: "2026-11-02T09:00:00Z",
+        seconds: 0.1,
+    };
+    let updated = read.updated_kept();
+    assert_eq!(updated["rows"][0]["key"], "PRJ-9");
+}
+
+#[test]
+fn login_check_returns_none_for_network_error() {
+    let fail = Fail::Network {
+        reach: Reach::Lost,
+        line: "offline".into(),
+    };
+    assert_eq!(LoginCheck::skip_reason(&fail), None);
+}
+
+#[test]
+fn is_young_returns_true_at_zero_elapsed() {
+    assert!(TicketAge::is_young(Some(1000), true, 1000));
+}
+
+#[test]
+fn step_record_formats_ok_duration_note() {
+    let ok = Ok(json!({"rows": []}));
+    assert!(matches!(
+        FetchApply::decide(&ok),
+        ApplyOutcome::KeepAndClose(_)
+    ));
+}

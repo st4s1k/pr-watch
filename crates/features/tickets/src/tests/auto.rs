@@ -140,7 +140,10 @@ fn follow_wires_working_hours_idle_branch_check_and_build_session() {
     };
     let auto = Auto { state_dir: &dir };
 
-    assert!(auto.follow(&reg, &mut conn, &run, &data, night).is_empty());
+    assert_eq!(
+        auto.follow(&reg, &mut conn, &run, &data, night),
+        Vec::<String>::new()
+    );
     assert_eq!(Ticket::of(&conn, "PRJ-10").kept_state(), Some("plan_ready"));
 
     let lines = auto.follow(&reg, &mut conn, &run, &data, morning);

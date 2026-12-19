@@ -133,11 +133,18 @@ fn mirror_card_clears_unsent_partial_marks_when_closed_and_keeps_sent_or_open() 
 }
 
 #[test]
-fn reply_word_formats_partial_chat_reply() {
+fn reply_word_includes_ticket_and_reply() {
     let msg = RoundPlan::reply_word(
         "PRJ-3001",
         "1. Which flag?\n   Accepted your recommended answer: A nullable one",
     );
     assert!(msg.contains("PRJ-3001"));
     assert!(msg.contains("Accepted your recommended answer: A nullable one"));
+}
+
+#[test]
+fn reply_word_contains_ticket_and_answers() {
+    let msg = RoundPlan::reply_word("PRJ-1", "hi");
+    assert!(msg.contains("PRJ-1 in PR Watch's chat"));
+    assert!(msg.ends_with("Their reply in the chat covers the rest."));
 }

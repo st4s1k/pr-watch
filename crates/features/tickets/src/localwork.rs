@@ -3,9 +3,10 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::prs::Pr;
+pub(crate) use crate::rules::localwork::{LocalWorkRule, NoteBlock, Part};
 use crate::step::Step;
 use crate::ticket::Ticket;
 use crate::work::Work;
@@ -13,20 +14,6 @@ use crate::{LocalWorkError, WorkError};
 
 const NOTE: &str = "local-work";
 const FILE: &str = "local.json";
-
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Outcome {
-    Pass,
-    Fail,
-    Yours,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Part {
-    pub what: String,
-    pub outcome: Outcome,
-    pub why: String,
-}
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct LocalWork {
@@ -42,31 +29,6 @@ pub(crate) trait Launches {
         hand: &str,
         merged: &[String],
     ) -> Result<String, WorkError>;
-}
-
-impl Part {
-    fn of(one: &Value) -> Result<Part, LocalWorkError> {
-        let part = one["part"].as_str().unwrap_or("").trim();
-        if part.is_empty() {
-            return Err(LocalWorkError::NoPart);
-        }
-        let outcome = match one["result"].as_str().unwrap_or("") {
-            "pass" => Outcome::Pass,
-            "fail" => Outcome::Fail,
-            "yours" => Outcome::Yours,
-            other => {
-                return Err(LocalWorkError::BadResult {
-                    part: part.into(),
-                    result: other.into(),
-                })
-            }
-        };
-        Ok(Part {
-            what: part.into(),
-            outcome,
-            why: one["why"].as_str().unwrap_or("").trim().into(),
-        })
-    }
 }
 
 impl LocalWork {
@@ -91,14 +53,9 @@ impl LocalWork {
         })?;
         let body: Value =
             serde_json::from_str(&text).map_err(|why| LocalWorkError::NotJson { file, why })?;
-        let Some(list) = body["parts"].as_array() else {
-            return Err(LocalWorkError::NoList);
-        };
-        let parts = list.iter().map(Part::of).collect::<Result<Vec<_>, _>>()?;
-        if parts.is_empty() {
-            return Err(LocalWorkError::Empty);
-        }
-        Ok(Self { parts })
+        Ok(Self {
+            parts: LocalWorkRule::parse_parts(&body)?,
+        })
     }
 
     pub(crate) fn clear(state_dir: &StateDir, conn: &Db, key: &str) {
@@ -113,21 +70,15 @@ impl LocalWork {
     }
 
     pub fn passed(state_dir: &StateDir, key: &str) -> Vec<String> {
-        Self::of(state_dir, key).map_or_else(Vec::new, |work| {
-            work.parts
-                .into_iter()
-                .filter(|part| part.outcome == Outcome::Pass)
-                .map(|part| part.what)
-                .collect()
-        })
+        Self::of(state_dir, key).map_or_else(Vec::new, |work| LocalWorkRule::passed(&work.parts))
     }
 
     pub(crate) fn failed(&self) -> Option<&Part> {
-        self.parts.iter().find(|one| one.outcome == Outcome::Fail)
+        LocalWorkRule::failed(&self.parts)
     }
 
     pub(crate) fn failed_at(state_dir: &StateDir, key: &str, step: Option<&str>) -> Option<String> {
-        if !matches!(step, Some("local" | "over")) {
+        if !LocalWorkRule::shows_failed(step) {
             return None;
         }
         Self::of(state_dir, key)?
@@ -136,22 +87,12 @@ impl LocalWork {
     }
 
     pub(crate) fn yours(&self) -> Option<String> {
-        let words: Vec<&str> = self
-            .parts
-            .iter()
-            .filter(|one| one.outcome == Outcome::Yours)
-            .map(|one| one.what.as_str())
-            .collect();
-        (!words.is_empty()).then(|| words.join("; "))
+        LocalWorkRule::yours(&self.parts)
     }
 
     pub(crate) fn waiting_skill(conn: &Db, key: &str) -> Option<String> {
         let raw = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten()?;
-        let kept: Value = serde_json::from_str(&raw).ok()?;
-        kept["skill"]
-            .as_str()
-            .filter(|skill| !skill.is_empty())
-            .map(|skill| skill.strip_prefix("prw:").unwrap_or(skill).to_string())
+        LocalWorkRule::waiting_skill(&raw)
     }
 
     fn skill_folder_state(state_dir: &StateDir) -> String {
@@ -177,22 +118,17 @@ impl LocalWork {
     }
 
     fn note_blocks(conn: &Db, key: &str, folder_state: &str) -> bool {
-        let Some(raw) = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten() else {
-            return false;
-        };
-        if raw == "started" {
-            return true;
+        let raw = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten();
+        match LocalWorkRule::note_blocks(raw.as_deref(), folder_state) {
+            NoteBlock::Allow => false,
+            NoteBlock::Block => true,
+            NoteBlock::ClearAndAllow => {
+                keep::Keep::on(conn)
+                    .note_del(NOTE, key)
+                    .or_log("local work note");
+                false
+            }
         }
-        let Ok(kept) = serde_json::from_str::<Value>(&raw) else {
-            return true;
-        };
-        if kept["state"].as_str() == Some(folder_state) {
-            return true;
-        }
-        keep::Keep::on(conn)
-            .note_del(NOTE, key)
-            .or_log("local work note");
-        false
     }
 
     pub(crate) fn start_all(
@@ -208,9 +144,13 @@ impl LocalWork {
         for row in rows {
             let key = row["key"].as_str().unwrap_or("");
             let at_local = steps.get(key).and_then(Ticket::step) == Some(Step::Local);
-            if !at_local
-                || Self::note_blocks(conn, key, &folder_state)
-                || Self::file(state_dir, key).is_file()
+            if !LocalWorkRule::should_start(at_local, false, false)
+                || !LocalWorkRule::should_start(
+                    true,
+                    Self::note_blocks(conn, key, &folder_state),
+                    false,
+                )
+                || !LocalWorkRule::should_start(true, false, Self::file(state_dir, key).is_file())
             {
                 continue;
             }
@@ -238,7 +178,7 @@ impl LocalWork {
                 }
                 Err(why) => {
                     if let WorkError::Sessions(prw_sessions::Error::SkillMissing(ref skill)) = why {
-                        let note = json!({"skill": skill, "state": folder_state}).to_string();
+                        let note = LocalWorkRule::missing_skill_note(skill, &folder_state);
                         keep::Keep::on(conn)
                             .note_put(NOTE, key, &note)
                             .or_log("local work note");

@@ -11,6 +11,7 @@ use std::fmt::Write as _;
 use crate::flow::TABLE;
 use crate::prs::TicketPrs;
 use crate::reopen::Reopen;
+use crate::rules::reread::{NextStep, RereadPlan, WatchResult};
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 
@@ -50,35 +51,46 @@ impl Reread<'_> {
             .waits(conn, &prs);
             let found = if waiting {
                 Found {
-                    words: "Jira reopened it: it waits for Start or its chat".into(),
+                    words: RereadPlan::waiting_words().into(),
                     to: None,
                 }
             } else {
                 ticket.reread(conn)
             };
-            let mut line = format!("{}: read again at its limit: {}", one.key, found.words);
+            let mut line = RereadPlan::line(&one.key, &found.words);
             let mut looking = false;
-            if let Some(event) = found.to {
-                let why = format!("read again at its limit: {}", found.words);
-                match ticket.advance(conn, reg, event, &why, Who::Check, now) {
-                    Ok(Moved::Moved { to, .. }) => {
-                        let _ = write!(line, ", moved to {to}");
-                    }
-                    Ok(Moved::Same { .. }) => {}
-                    Err(why) => {
-                        let _ = write!(line, ", not moved: {why}");
+            match (
+                RereadPlan::next_step(
+                    waiting,
+                    found.to.is_some(),
+                    !ticket.sessions(conn).is_empty(),
+                ),
+                found.to,
+            ) {
+                (NextStep::Move, Some(event)) => {
+                    let why = RereadPlan::move_why(&found.words);
+                    match ticket.advance(conn, reg, event, &why, Who::Check, now) {
+                        Ok(Moved::Moved { to, .. }) => {
+                            let _ = write!(line, ", moved to {to}");
+                        }
+                        Ok(Moved::Same { .. }) => {}
+                        Err(why) => {
+                            let _ = write!(line, ", not moved: {why}");
+                        }
                     }
                 }
-            } else if !waiting && ticket.sessions(conn).is_empty() {
-                let look = KeyLook {
-                    tbl: TABLE,
-                    key: &one.key,
-                    state: def.word,
-                    found: &found.words,
-                };
-                let (said, again) = self.look(conn, &look);
-                line.push_str(&said);
-                looking = again;
+                (NextStep::WakeWatch, _) => {
+                    let look = KeyLook {
+                        tbl: TABLE,
+                        key: &one.key,
+                        state: def.word,
+                        found: &found.words,
+                    };
+                    let outcome = self.look(conn, &look);
+                    line.push_str(&outcome.suffix);
+                    looking = outcome.looking;
+                }
+                (NextStep::Move, None) | (NextStep::KeepOnly, _) => {}
             }
             let keep = if looking {
                 Said::keep_looking
@@ -96,7 +108,7 @@ impl Reread<'_> {
 }
 
 impl Reread<'_> {
-    fn look(&self, conn: &mut Db, look: &KeyLook) -> (String, bool) {
+    fn look(&self, conn: &mut Db, look: &KeyLook) -> WatchResult {
         let started = Judge {
             state_dir: self.run.state_dir,
             sessions: self.run.sessions,
@@ -108,22 +120,20 @@ impl Reread<'_> {
         }
         .wake_key(look, self.now);
         match started {
-            Ok(true) => (", the watch looks at it".into(), true),
+            Ok(true) => RereadPlan::watch_started(),
             Ok(false) => {
-                let why = format!("the watch looked at it {}", Judge::limit_words());
-                let said = match (door::ParkedLine {
+                let why = RereadPlan::watch_park_why(&Judge::limit_words());
+                let park_err = (door::ParkedLine {
                     tbl: look.tbl,
                     key: look.key,
                     line: &why,
                 }
                 .park(conn))
-                {
-                    Ok(_) => format!(", Your call: {why}"),
-                    Err(err) => format!(", not sent to Your call: {}", err.line),
-                };
-                (said, false)
+                .err()
+                .map(|err| err.line);
+                RereadPlan::watch_parked(&why, park_err.as_deref())
             }
-            Err(why) => (format!(", the watch did not start: {why}"), true),
+            Err(why) => RereadPlan::watch_failed(&why.to_string()),
         }
     }
 }

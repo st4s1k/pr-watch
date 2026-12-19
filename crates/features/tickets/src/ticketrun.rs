@@ -28,7 +28,7 @@ use serde_json::Value;
 
 use crate::rules::ticketrun::{
     BeginPlanGuard, BeginPlanOutcome, BuildPlan, FinishOutcome, FinishPlan, PickUp, PrFilter,
-    ReworkPlan, ReworkResume, RowGate, StartPlan, StepGate,
+    ReworkPlan, ReworkResume, RowGate, RowOwner, StartPlan, StepGate,
 };
 use crate::ticket::{build_it_word, merged_word, Hearer, Ticket};
 use crate::{
@@ -142,26 +142,25 @@ impl TicketRun<'_> {
         let data = Read::kept(conn);
         let rows = read::all(&data);
         let row = rows.iter().find(|row| row["key"] == key);
-        let mine = row.is_some_and(|row| row["mine"] == true);
+        let owner = match row {
+            None => RowOwner::Missing,
+            Some(row) if row["mine"] == true => RowOwner::Mine,
+            Some(_) => RowOwner::NotMine,
+        };
         let in_progress = row.is_some_and(|row| row["category"] == read::PROGRESS);
-        let on_origin = if row.is_some() && mine && you && in_progress {
+        let on_origin = if owner == RowOwner::Mine && you && in_progress {
             ticket.on_origin(state_dir, self.branches)?
         } else {
             None
         };
-        match StartPlan::row_gate(
-            key,
-            row.is_some(),
-            mine,
-            you,
-            in_progress,
-            on_origin.as_deref(),
-        ) {
+        match StartPlan::row_gate(key, owner, you, in_progress, on_origin.as_deref()) {
             RowGate::Ok => {}
             RowGate::NotAmongYours => return Err(Error::NotAmongYours(key.to_string())),
             RowGate::Refused(line) => return Err(Error::Refused(line)),
         }
-        let row = row.unwrap();
+        let Some(row) = row else {
+            return Err(Error::NotAmongYours(key.to_string()));
+        };
         let work = Work::prepare(state_dir, conn, self.git, self.branches, self.reads, row)?;
         Ok(Begun::Fresh(Fresh {
             pinned,
@@ -250,11 +249,10 @@ impl TicketRun<'_> {
             .decide();
             Ok::<_, Error>((outcome, last))
         })??;
-        match outcome {
-            BeginPlanOutcome::Busy(busy) => Ok(busy),
-            BeginPlanOutcome::Refused(line) => Err(Error::Refused(line)),
-            BeginPlanOutcome::GoOnLast => {
-                let session = last.unwrap();
+        match (outcome, last) {
+            (BeginPlanOutcome::Busy(busy), _) => Ok(busy),
+            (BeginPlanOutcome::Refused(line), _) => Err(Error::Refused(line)),
+            (BeginPlanOutcome::GoOnLast, Some(session)) => {
                 self.go_on_in(
                     lane,
                     key,
@@ -263,7 +261,7 @@ impl TicketRun<'_> {
                 )?;
                 Ok(format!("{key}: session {} goes on", session.id))
             }
-            BeginPlanOutcome::LaunchFresh => {
+            _ => {
                 let work = self.work_for_in(lane, key, row)?;
                 let launcher = self.launcher();
                 Ok(lane.read(|conn| work.launch_plan(&launcher, state_dir, conn, row, true))??)
@@ -510,28 +508,30 @@ impl TicketRun<'_> {
         if was_stopped {
             moves(StepEvent::ChangeAsked)??;
         }
-        let outcome = match ReworkPlan::resume_step(
-            key,
-            session.as_ref().map(|one| one.id.as_str()),
-            session.as_ref().is_some_and(|one| one.state == "ended"),
-            ticket.is_some(),
+        let outcome = match (
+            ReworkPlan::resume_step(
+                key,
+                session.as_ref().map(|one| one.id.as_str()),
+                session.as_ref().is_some_and(|one| one.state == "ended"),
+                ticket.is_some(),
+            ),
+            session,
+            ticket.as_ref(),
         ) {
-            ReworkResume::ResumeSession(line) => {
-                let session = session.unwrap();
-                match session.go_on(
-                    self.state_dir,
-                    self.sessions,
-                    self.programs,
-                    self.git.ok_or(&GitError::NoGit),
-                    session.go_on_words(),
-                ) {
-                    Ok(()) | Err(prw_sessions::Error::RunsAlready(_)) => Ok(line),
-                    Err(why) => Err(Error::from(why)),
-                }
-            }
-            ReworkResume::AlreadyRunning(line) => Ok(line),
-            ReworkResume::FreshPlan => self.fresh_plan_in(lane, ticket.as_ref().unwrap().as_str()),
-            ReworkResume::MissingSession(line) => Err(Error::Refused(line)),
+            (ReworkResume::ResumeSession(line), Some(session), _) => match session.go_on(
+                self.state_dir,
+                self.sessions,
+                self.programs,
+                self.git.ok_or(&GitError::NoGit),
+                session.go_on_words(),
+            ) {
+                Ok(()) | Err(prw_sessions::Error::RunsAlready(_)) => Ok(line),
+                Err(why) => Err(Error::from(why)),
+            },
+            (ReworkResume::AlreadyRunning(line), _, _) => Ok(line),
+            (ReworkResume::FreshPlan, _, Some(ticket)) => self.fresh_plan_in(lane, ticket.as_str()),
+            (ReworkResume::MissingSession(line), _, _) => Err(Error::Refused(line)),
+            _ => Err(Error::Refused(format!("{key}: no build session to resume"))),
         };
         if ReworkPlan::should_rollback(was_stopped, outcome.is_err()) {
             if let Ok(stopped) = moves(StepEvent::Stop) {

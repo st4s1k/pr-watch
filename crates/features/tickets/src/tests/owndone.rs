@@ -140,7 +140,7 @@ fn own_done_ends_own_task_keeps_plain_and_notes_teammate_refusal_once() {
         .unwrap()
         .unwrap()
         .contains("PR #40 by ana"));
-    assert!(own_done.run(&mut conn).is_empty());
+    assert_eq!(own_done.run(&mut conn), Vec::<String>::new());
 
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

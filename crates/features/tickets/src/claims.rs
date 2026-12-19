@@ -100,14 +100,13 @@ impl Claims<'_> {
         now: i64,
     ) -> Result<String, Error> {
         match OwnGuard::validate_input(key, why) {
-            Ok(()) => {}
+            Ok(()) | Err(OwnErr::IsStory) => {}
             Err(OwnErr::BadKey) => return Err(Error::NoJiraKey(key.to_string())),
             Err(OwnErr::EmptyWhy) => {
                 return Err(Error::Refused(
                     "yield needs the reason: ticket-workflow yield <KEY> \"<why>\"".into(),
                 ))
             }
-            Err(OwnErr::IsStory) => {}
         }
         let story = lane.read(|conn| {
             let data = Read::kept(conn);
@@ -203,7 +202,7 @@ impl Claims<'_> {
         if let Some(before) = lane.read(|conn| claimed::Claims(conn).kept(&ticket))? {
             return Ok(ClaimMessage::already_claimed(
                 key,
-                &before.name(),
+                before.name(),
                 &before.at,
             ));
         }

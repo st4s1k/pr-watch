@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat opened during a usage hold gets its quick questions once the hold ends
+
+- **Fixed** A new chat opened while the chat model was on hold showed no quick questions, and still showed none when you opened it again after the hold ended. Now they come the next time you open it. A chat whose quick questions failed for another reason still asks only once.
+
 ### Ended ticket session after park or answered question
 
 - **Fixed** A parked ticket in `Planning` whose session ended and question you answered no longer shows `Its session ended` or `Resume`. It now shows `Planning · parked` and offers `Stop` directly on the row.

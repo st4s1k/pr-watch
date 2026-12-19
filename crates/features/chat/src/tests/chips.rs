@@ -508,3 +508,56 @@ fn respects_agy_quota_hold_and_falls_back_on_claude_hold() {
     assert_eq!(recorded[0].model, "gemini-4-hydrogen");
     assert_eq!(recorded[0].effort, "low");
 }
+
+#[test]
+fn a_chat_opened_during_a_hold_gets_its_chips_once_the_hold_ends() {
+    let reply = chip_line(3, "chips", "say");
+    let mut w = World::new("chips-after-hold");
+    std::fs::write(
+        w.state_dir.config(),
+        r#"{"sessions":{"cli":"claude","usage_fallback":false}}"#,
+    )
+    .unwrap();
+    Keep::on(&w.conn)
+        .note_put("plan-until", "claude", &(NOW + 600).to_string())
+        .unwrap();
+    let (provider, calls) = FakeProvider::returning(&reply);
+    assert!(!Chips::ask(
+        &w.state_dir,
+        &mut w.conn,
+        &w.chat,
+        "",
+        NOW,
+        &provider,
+        &MockNotifier::new(),
+    ));
+
+    let kept = Chips::ask(
+        &w.state_dir,
+        &mut w.conn,
+        &w.chat,
+        "",
+        NOW + 700,
+        &provider,
+        &MockNotifier::new(),
+    );
+    let other = Chat::open_record(&mut w.conn, &json!({"pr": "made-up/repo#7"}), NOW).unwrap();
+    assert!(
+        Chips::ask(
+            &w.state_dir,
+            &mut w.conn,
+            &other,
+            "",
+            NOW + 700,
+            &provider,
+            &MockNotifier::new(),
+        ),
+        "the hold has not ended at NOW + 700"
+    );
+
+    assert!(
+        kept,
+        "the empty chat has no chips after the hold ended: {} turns asked",
+        calls.lock().unwrap().len()
+    );
+}

@@ -103,6 +103,7 @@ impl Chips {
         let Ok(pick) =
             Handover::before_start(conn, state_dir, pick, Kind::Chat, now, provider, notifier)
         else {
+            Keep::on(conn).note_del(ASKED, &chat.id).ok();
             return None;
         };
         let small = pick.cli.provider().info().smallest;

@@ -1142,6 +1142,7 @@ mod refs {
         open_started(&server, "Ticket", &json!({"key": "PRJ-2121"}));
         assert!(wait(|| w.sessions().len() >= 2));
         server.stop();
+        w.s.prw(&["auto-review-off"]);
         let table = w.s.prw(&["paths", "--json"]).json();
         let rows: Vec<String> = table["files"]
             .as_array()

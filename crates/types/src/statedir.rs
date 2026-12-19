@@ -57,6 +57,10 @@ impl StateDir {
         self.join("jira-comment.lock")
     }
 
+    pub fn config_lock(&self) -> PathBuf {
+        self.join("config.json.lock")
+    }
+
     pub fn db(&self) -> PathBuf {
         self.join("pr-watch.db")
     }
@@ -160,3 +164,7 @@ impl From<&Path> for StateDir {
         StateDir(path.to_path_buf())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/statedir.rs"]
+mod tests;

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `prw paths` lists the settings lock file
+
+- **Fixed** `prw paths` now lists `config.json.lock`, the file PR Watch makes in its state folder while it saves the settings.
+
 ### PR Watch keeps its speed while its window is hidden
 
 - **Fixed** On a Mac, PR Watch no longer slows down when its window is hidden: macOS App Nap no longer slows its checks.

@@ -4,7 +4,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 35] = [
+pub const ENTRIES: [Entry; 36] = [
     Entry {
         path: "app.lock",
         owner: "prw-store's app lock",
@@ -129,6 +129,11 @@ pub const ENTRIES: [Entry; 35] = [
         path: "config.json.bak, config.json.broken",
         owner: "prw-settings: the version before the last Save (a file that does not read goes to .broken)",
         lifetime: "kept until the next Save; Undo last save puts the .bak back",
+    },
+    Entry {
+        path: "config.json.lock",
+        owner: "prw-core's settings lock: a Save, a switch word or a settings repair",
+        lifetime: "locked while the settings file is written, so one write runs at a time; the system drops the lock with the process",
     },
     Entry {
         path: "presets.json",

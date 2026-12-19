@@ -16,7 +16,7 @@ impl ConfigLock {
     pub fn acquire(state: &StateDir) -> std::io::Result<ConfigLock> {
         let thread = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
         fs::create_dir_all(state)?;
-        let path = state.config().with_extension("json.lock");
+        let path = state.config_lock();
         let file = FileLock::wait(&path).map_err(|why| std::io::Error::other(why.to_string()))?;
         Ok(ConfigLock {
             _thread: thread,

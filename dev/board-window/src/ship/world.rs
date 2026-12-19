@@ -18,9 +18,10 @@ use super::prw::Prw;
 use super::queue::ShipQueue;
 use super::queueby::QueueBy;
 use super::rebase::{Rebase, RebaseWorld as _};
-use super::release::{ReleaseCut, ScanStop, ShipRelease};
+use super::release::{ReleaseCut, ScanStop, ShipRelease, SymbolsKeep};
 use super::sessionend::SessionEnd;
 use super::suite::Suite;
+use super::symbols::Symbols;
 use super::trylock::TryLock;
 use super::undoes::UndoesMain;
 use super::{short, Commit, Replayed, ShipJoins, ShipWorld, MAIN};
@@ -1107,6 +1108,18 @@ impl ScanStop for Real {
                 "release",
                 "",
             );
+        }
+    }
+}
+
+impl SymbolsKeep for Real {
+    fn keep_symbols(&self, version: &str) {
+        let dev_home = DevHome::of(&self.q.tools);
+        let source = self
+            .work
+            .join("release/target/aarch64-apple-darwin/release/pr-watch-app.dSYM");
+        if let Err(why) = Symbols::keep(&dev_home, &source, version) {
+            self.say(&format!("  symbols {version}: not kept ({why})"));
         }
     }
 }

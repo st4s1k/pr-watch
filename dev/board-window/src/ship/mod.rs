@@ -38,6 +38,7 @@ pub mod shipped;
 pub mod shipping;
 pub mod shipworld;
 pub mod suite;
+pub mod symbols;
 pub mod train;
 pub mod trainworld;
 pub mod trylock;

@@ -21,7 +21,11 @@ pub trait ScanStop {
     fn lift_scan_pause(&self);
 }
 
-pub trait ShipRelease: LandingTurn + CutLock + ScanStop {
+pub trait SymbolsKeep {
+    fn keep_symbols(&self, version: &str);
+}
+
+pub trait ShipRelease: LandingTurn + CutLock + ScanStop + SymbolsKeep {
     fn hold(&self, what: &str, next: &str);
     fn let_go(&self);
     fn say(&self, line: &str);
@@ -231,7 +235,9 @@ impl ReleaseCut {
                     Self::spend(release, kind);
                     Freeze::reset(queue);
                     release.lift_scan_pause();
-                    return release.say(&format!("  released {next}"));
+                    release.say(&format!("  released {next}"));
+                    release.keep_symbols(next);
+                    return;
                 }
                 CutEnd::ScanStopped(said) => {
                     let log = release.keep_failed(next);

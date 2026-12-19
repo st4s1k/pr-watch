@@ -16,7 +16,7 @@ use prw_dev::ship::park::Park;
 use prw_dev::ship::parsed::Parsed;
 use prw_dev::ship::push::{Landing, Push, Who};
 use prw_dev::ship::queue::{QueuedFailures, ShipQueue};
-use prw_dev::ship::release::{ReleaseCut, ScanStop, ShipRelease};
+use prw_dev::ship::release::{ReleaseCut, ScanStop, ShipRelease, SymbolsKeep};
 use prw_dev::ship::sessionend::SessionEnd;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
@@ -27,6 +27,12 @@ use prw_dev::Error;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+
+#[derive(Clone)]
+pub struct SymbolsPaths {
+    pub dev_home: std::path::PathBuf,
+    pub source: std::path::PathBuf,
+}
 
 pub struct Kit {
     pub steps: Vec<String>,
@@ -108,6 +114,7 @@ pub struct Kit {
         prw_dev::standing::Stage,
         Option<prw_dev::standing::CheckKind>,
     )>,
+    pub symbols_paths: Option<SymbolsPaths>,
 }
 
 pub fn ended(result: &str, model: &str) -> SessionEnd {
@@ -203,6 +210,7 @@ pub fn kit() -> Kit {
         ci_checks: vec![],
         ci_calls: vec![],
         standing_log: vec![],
+        symbols_paths: None,
     }
 }
 
@@ -720,6 +728,19 @@ impl ScanStop for Roles {
             .is_some_and(|(_, by_scan)| *by_scan)
         {
             w.release_pause = None;
+        }
+    }
+}
+
+impl SymbolsKeep for Roles {
+    fn keep_symbols(&self, version: &str) {
+        let paths = self.borrow().symbols_paths.clone();
+        if let Some(paths) = paths {
+            if let Err(why) =
+                prw_dev::ship::symbols::Symbols::keep(&paths.dev_home, &paths.source, version)
+            {
+                self.say(&format!("  symbols {version}: not kept ({why})"));
+            }
         }
     }
 }

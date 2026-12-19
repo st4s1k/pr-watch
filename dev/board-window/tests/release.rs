@@ -1379,3 +1379,121 @@ fn a_red_suite_with_mixed_skipped_and_fresh_failures_counts_only_the_queued_ones
         "  release waits: the suite on main0 is red: 1 failure, queued in the tests lane"
     );
 }
+
+struct TempDir(std::path::PathBuf);
+
+impl TempDir {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("prw-symbols-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn symbols_prune_sorts_by_semver_not_name() {
+    let names = ["1.9.0", "1.10.0", "1.8.0"].map(String::from).to_vec();
+    assert_eq!(
+        prw_dev::ship::symbols::Symbols::prune(&names, 2),
+        vec!["1.8.0"]
+    );
+}
+
+#[test]
+fn symbols_kept_after_cut_prunes_to_two_newest() {
+    let temp = TempDir::new("prune");
+    let dev_home = temp.path().join("dev-home");
+    let symbols = dev_home.join("symbols");
+    for old in ["1.0.0", "1.1.0", "1.2.0"] {
+        fs::create_dir_all(symbols.join(old).join("pr-watch-app.dSYM")).unwrap();
+    }
+    let source = temp.path().join("pr-watch-app.dSYM");
+    fs::create_dir_all(source.join("Contents/Resources/DWARF")).unwrap();
+    fs::write(source.join("Contents/Resources/DWARF/pr-watch-app"), b"sym").unwrap();
+
+    let mut w = kit();
+    w.symbols_paths = Some(shipkit::SymbolsPaths {
+        dev_home: dev_home.clone(),
+        source,
+    });
+    shipkit::release_cut(&mut w);
+
+    assert_eq!(told(&w), ["  released v1.3.0"]);
+    assert!(symbols
+        .join("1.3.0/pr-watch-app.dSYM/Contents/Resources/DWARF/pr-watch-app")
+        .is_file());
+    assert!(symbols.join("1.2.0").is_dir());
+    assert!(!symbols.join("1.1.0").exists());
+    assert!(!symbols.join("1.0.0").exists());
+}
+
+#[test]
+fn symbols_not_written_when_dev_home_missing() {
+    let temp = TempDir::new("no-home");
+    let dev_home = temp.path().join("no-such-dev-home");
+    let source = temp.path().join("pr-watch-app.dSYM");
+    fs::create_dir_all(&source).unwrap();
+
+    let mut w = kit();
+    w.symbols_paths = Some(shipkit::SymbolsPaths {
+        dev_home: dev_home.clone(),
+        source,
+    });
+    shipkit::release_cut(&mut w);
+
+    assert!(!dev_home.exists());
+    assert_eq!(told(&w), ["  released v1.3.0"]);
+}
+
+#[test]
+fn symbols_missing_source_logs_and_still_releases() {
+    let temp = TempDir::new("missing-src");
+    let dev_home = temp.path().join("dev-home");
+    fs::create_dir_all(&dev_home).unwrap();
+    let source = temp.path().join("missing.dSYM");
+
+    let mut w = kit();
+    w.kind = "minor".into();
+    w.symbols_paths = Some(shipkit::SymbolsPaths { dev_home, source });
+    shipkit::release_cut(&mut w);
+
+    assert_eq!(w.kind, "");
+    let lines = told(&w);
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0], "  released v1.3.0");
+    assert!(
+        lines[1].starts_with("  symbols v1.3.0: not kept ("),
+        "{}",
+        lines[1]
+    );
+}
+
+#[test]
+fn symbols_not_copied_on_failed_cut() {
+    let temp = TempDir::new("failed-cut");
+    let dev_home = temp.path().join("dev-home");
+    fs::create_dir_all(&dev_home).unwrap();
+    let source = temp.path().join("pr-watch-app.dSYM");
+    fs::create_dir_all(&source).unwrap();
+
+    let mut w = kit();
+    w.cuts = vec![CutEnd::Failed];
+    w.symbols_paths = Some(shipkit::SymbolsPaths {
+        dev_home: dev_home.clone(),
+        source,
+    });
+    shipkit::release_cut(&mut w);
+
+    assert!(!dev_home.join("symbols").exists());
+}

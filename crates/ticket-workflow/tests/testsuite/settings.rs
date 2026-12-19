@@ -662,13 +662,26 @@ fn a_set_of_a_key_that_is_no_setting_is_refused() {
     assert_eq!(config_file(&s), before);
 }
 
+fn after_the_first_look(server: &Server) -> Value {
+    let mut answer = Value::Null;
+    for _ in 0..100 {
+        answer = server.api("GET", "/api/settings", &json!({})).json();
+        let claude = &answer["provider"]["claude"];
+        if claude["signedIn"] == true || claude["why"] != "" || !claude["noAnswer"].is_null() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    answer
+}
+
 #[test]
 fn the_settings_answer_names_the_gh_login_and_claude_code_s() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
     world(&s);
     let server = Server::start(&s, &[]);
-    let answer = server.api("GET", "/api/settings", &json!({})).json();
+    let answer = after_the_first_look(&server);
     assert_eq!(answer["github"]["hosts"][0]["host"], "github.com");
     assert_eq!(answer["github"]["hosts"][0]["signedIn"], "me");
     assert_eq!(answer["github"]["hosts"][0]["answered"], true);
@@ -681,7 +694,7 @@ fn the_settings_answer_names_the_gh_login_and_claude_code_s() {
     server.stop();
 
     let server = Server::start(&s, &[("FAKE_CLAUDE_LOGGED_OUT", "1")]);
-    let answer = server.api("GET", "/api/settings", &json!({})).json();
+    let answer = after_the_first_look(&server);
     assert!(answer["credentials"].is_null(), "{answer}");
     assert_eq!(answer["provider"]["claude"]["signedIn"], false, "{answer}");
     assert_eq!(

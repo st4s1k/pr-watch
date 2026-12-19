@@ -746,3 +746,52 @@ fn round_pauses_only_on_network_flag_not_error_words() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[cfg(unix)]
+#[test]
+fn each_check_looks_again_at_a_program_that_gave_no_answer_and_only_then() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!("prw-loop-misses-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    let state_path = dir.join("state");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&state_path).unwrap();
+    let count = dir.join("count");
+    let claude = bin.join("claude");
+    std::fs::write(
+        &claude,
+        format!("#!/bin/sh\necho x >> '{}'\nexit 1\n", count.display()),
+    )
+    .unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let state_dir = StateDir::new(&state_path);
+    std::fs::write(state_dir.config(), "{}").unwrap();
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    std::env::set_var("PRW_CLAUDE_URL", "http://127.0.0.1:1/");
+    prw_core::cli::providers::Providers::clear_cache();
+    let runs = || std::fs::read_to_string(&count).map_or(0, |text| text.lines().count());
+
+    let round = || {
+        Outcome::run(
+            &state_dir,
+            &FourSteps,
+            &FixedClock(1_798_000_000),
+            &MockNotifier::new(),
+            None,
+            false,
+            &Scripted::gauge(&[], None),
+        )
+    };
+    round();
+    let after_first = runs();
+    round();
+    let after_second = runs();
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(after_first, 1);
+    assert_eq!(after_second, 2);
+}

@@ -1,3 +1,4 @@
+use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
@@ -113,6 +114,7 @@ impl Outcome {
         probe_github: bool,
         gauge: &Gauge,
     ) -> Self {
+        Providers::look_again_at_misses();
         if let Some(place) = Place::waiting_for(state_dir, account, probe_github) {
             checker.offline();
             return Self::paused(place);

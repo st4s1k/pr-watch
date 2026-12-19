@@ -91,6 +91,9 @@ impl Reports {
         ask: &HashMap<String, String>,
     ) -> (u16, Value) {
         let fresh = ask.get("fresh").is_some_and(|v| v == "1");
+        if fresh {
+            Providers::look_again();
+        }
         let found = prw_health::Health::answer(
             state_dir,
             registry,

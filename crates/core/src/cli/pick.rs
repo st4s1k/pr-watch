@@ -2,6 +2,7 @@ use crate::cli::models::Models;
 use crate::cli::providerrule::ProviderRule;
 use crate::cli::providers::Providers;
 use crate::cli::runson::RunsOn;
+use crate::cli::standing::Standing;
 use crate::cli::Cli;
 use crate::config::Settings;
 use crate::session::Kind;
@@ -44,16 +45,16 @@ impl Pick {
     }
 
     pub fn of(settings: &Settings, kind: Kind) -> Pick {
-        Self::resolve(settings, kind, &|_| true)
+        Self::resolve(settings, kind, &|_| Standing::In)
     }
 
     pub fn for_state(state_dir: &StateDir, settings: &Settings, kind: Kind) -> Pick {
         let net = Providers::new(state_dir);
-        Self::resolve(settings, kind, &|cli| net.login_state_for(cli).is_none())
+        Self::resolve(settings, kind, &|cli| net.standing_for(cli))
     }
 
-    pub fn resolve(settings: &Settings, kind: Kind, signed_in: &dyn Fn(Cli) -> bool) -> Pick {
-        let default_cli = Cli::default_for(settings, signed_in);
+    pub fn resolve(settings: &Settings, kind: Kind, standing: &dyn Fn(Cli) -> Standing) -> Pick {
+        let default_cli = Cli::default_for(settings, standing);
         let rules = ProviderRule::list(settings);
         let best = rules.into_iter().find(|rule| rule.matches(kind));
         let Some(rule) = best else {
@@ -62,7 +63,7 @@ impl Pick {
         let Some(rule_cli) = rule.provider() else {
             return Pick::plain(default_cli);
         };
-        if !signed_in(rule_cli) {
+        if standing(rule_cli).is_out() {
             return Pick {
                 why: format!(
                     "{} is signed out, running on {}",

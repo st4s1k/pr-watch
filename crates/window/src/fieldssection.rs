@@ -115,8 +115,8 @@ impl FieldsSection<'_> {
     ) {
         let accounts = self.settings.accounts.as_ref().map(|acc| {
             (
-                acc.provider.claude.signed_in,
-                acc.provider.agy.as_ref().is_some_and(|a| a.signed_in),
+                !acc.provider.claude.signed_out(),
+                acc.provider.agy.as_ref().is_some_and(|a| !a.signed_out()),
             )
         });
         let single_provider = accounts.is_some_and(|(c, a)| !(c && a));
@@ -201,7 +201,13 @@ impl FieldsSection<'_> {
         let signing_in = self.settings.row_signing_in(target, login.sign_in.as_ref());
         let failure = self.settings.row_failure(target, login.sign_in.as_ref());
         ui.horizontal_wrapped(|ui| {
-            let colour = if login.signed_in { t.green } else { t.red };
+            let colour = if login.no_answer.is_some() {
+                t.amber
+            } else if login.signed_in {
+                t.green
+            } else {
+                t.red
+            };
             controls::dot(ui, colour, true);
             ui.label(
                 RichText::new(name)
@@ -210,7 +216,10 @@ impl FieldsSection<'_> {
             );
             if login.signed_in {
                 ui.label(RichText::new(login.account_shown()).color(t.text));
-            } else {
+            }
+            if let Some(miss) = &login.no_answer {
+                ui.label(RichText::new(miss.words()).color(t.amber));
+            } else if !login.signed_in {
                 let why = if login.why.is_empty() {
                     fallback_why
                 } else {
@@ -220,7 +229,7 @@ impl FieldsSection<'_> {
                 SignInBox::show_button(ui, target, signing_in, failure.is_some(), asks);
             }
         });
-        if !login.signed_in {
+        if login.signed_out() {
             if let Some(sign_in) = login.sign_in.as_ref().filter(|s| s.running()) {
                 SignInBox {
                     target,
@@ -253,8 +262,8 @@ impl FieldsSection<'_> {
             ui.add_space(theme::ROW_GAP);
             self.sign_in_provider_row(ui, "agy", "Antigravity", agy, "Not signed in", asks);
         }
-        let claude_in = provider.claude.signed_in;
-        let agy_in = provider.agy.as_ref().is_some_and(|a| a.signed_in);
+        let claude_in = !provider.claude.signed_out();
+        let agy_in = provider.agy.as_ref().is_some_and(|a| !a.signed_out());
         if show_line && !(claude_in && agy_in) {
             let line = match (claude_in, agy_in) {
                 (true, false) => "New sessions run on Claude Code.",

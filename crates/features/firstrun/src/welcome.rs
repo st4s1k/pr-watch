@@ -43,17 +43,17 @@ impl Missing {
     ) -> Missing {
         let mut found = Missing::of(state_dir, programs, account, board, include_jira);
         let net = Providers::new(state_dir);
-        let claude_in = net.login_state_for(Cli::Claude).is_none();
-        let agy_in = net.login_state_for(Cli::Agy).is_none();
+        let claude = net.standing_for(Cli::Claude);
+        let agy = net.standing_for(Cli::Agy);
         let settings = Settings::of(state_dir);
         let unset = settings.setting("sessions").get("cli").is_none();
         found.provider_targets = [Cli::Claude, Cli::Agy]
             .into_iter()
-            .filter(|cli| programs.find(cli.word()).is_some())
+            .filter(|cli| programs.find(cli.word()).is_some() || cli.program().is_ok())
             .collect();
-        found.provider = if claude_in && agy_in && unset {
+        found.provider = if claude.is_in() && agy.is_in() && unset {
             ProviderPrompt::Pick
-        } else if !claude_in && !agy_in && net.wanted() && found.watched == 0 {
+        } else if claude.is_out() && agy.is_out() && net.wanted() && found.watched == 0 {
             ProviderPrompt::None
         } else {
             ProviderPrompt::Ready

@@ -250,8 +250,22 @@ impl<'a> Launcher<'a> {
             resume,
             pick: &pick,
         };
-        self.go(&mut conn, &args)?;
+        self.go(&mut conn, &args)
+            .map_err(|failure| self.told_with_look(failure, session.cli))?;
         Ok(Started::Started(id))
+    }
+
+    fn told_with_look(&self, failure: Error, cli: Cli) -> Error {
+        let miss = prw_core::cli::providers::Providers::new(self.state_dir)
+            .login_for(cli)
+            .no_answer;
+        match (failure, miss) {
+            (Error::Start(failure), Some(miss)) => Error::Stored(format!(
+                "{failure} (sign-in check: no answer, {})",
+                miss.why
+            )),
+            (failure, _) => failure,
+        }
     }
 
     pub fn resume(&self, id: &SessionId) -> Result<(), Error> {

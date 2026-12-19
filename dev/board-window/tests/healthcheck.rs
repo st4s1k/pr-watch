@@ -209,11 +209,25 @@ fn a_green_login_is_not_probed_again_for_ten_minutes() {
 
 #[test]
 fn a_red_uncached_or_expired_login_is_probed_at_once() {
+    use prw_core::cli::loginstatus::LoginStatus;
     use prw_dev::cmds::healthcheck::green_login;
 
-    assert_eq!(green_login(None, 1000, || true), Some(1000));
-    assert_eq!(green_login(None, 1030, || false), None);
-    assert_eq!(green_login(Some(1000), 1600, || true), Some(1600));
-    assert_eq!(green_login(Some(1000), 1600, || false), None);
-    assert_eq!(green_login(Some(1000), 999, || false), None);
+    let signed_in = || LoginStatus::SignedIn("Signed in".into(), None);
+    let signed_out = || LoginStatus::SignedOut("claude is not logged in".into());
+    assert_eq!(green_login(None, 1000, signed_in), Some(1000));
+    assert_eq!(green_login(None, 1030, signed_out), None);
+    assert_eq!(green_login(Some(1000), 1600, signed_in), Some(1600));
+    assert_eq!(green_login(Some(1000), 1600, signed_out), None);
+    assert_eq!(green_login(Some(1000), 999, signed_out), None);
+}
+
+#[test]
+fn a_login_look_without_an_answer_keeps_the_last_green_and_never_makes_one() {
+    use prw_core::cli::loginstatus::LoginStatus;
+    use prw_dev::cmds::healthcheck::green_login;
+
+    let no_answer = || LoginStatus::NoAnswer("claude did not answer in time".into());
+    assert_eq!(green_login(Some(1000), 1600, no_answer), Some(1000));
+    assert_eq!(green_login(Some(1000), 9000, no_answer), Some(1000));
+    assert_eq!(green_login(None, 1600, no_answer), None);
 }

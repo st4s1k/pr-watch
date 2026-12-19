@@ -9,7 +9,6 @@ use prw_core::cli::provider::{Provider, MESSAGE_LIMIT};
 use prw_core::cli::Cli;
 use prw_core::plan::{parse, Plan, LONGEST_WAIT, SHORTEST_WAIT};
 use prw_core::process::{self, Failed};
-use prw_core::programs::find;
 use prw_core::session::env;
 use prw_core::turn::Turn;
 use prw_core::{PlanError, TurnError};
@@ -80,7 +79,7 @@ impl HostProvider {
     }
 
     fn claude_turn(turn: &Turn) -> Result<String, TurnError> {
-        let claude = find("claude").ok_or(TurnError::NoClaudeCode)?;
+        let claude = Cli::Claude.program().map_err(|_| TurnError::NoClaudeCode)?;
         let (tools, folders, allow) = Self::claude_scope(turn);
         let settings =
             json!({"permissions": {"blockReadsOutsideWorkingDirectories": true, "allow": allow}});
@@ -122,7 +121,7 @@ impl HostProvider {
     }
 
     fn agy_turn(turn: &Turn) -> Result<String, TurnError> {
-        let agy = find("agy").ok_or(TurnError::NoAgy)?;
+        let agy = Cli::Agy.program().map_err(|_| TurnError::NoAgy)?;
         let mut command = Command::new(agy);
         env::quiet(&mut command)
             .args(agy_args(turn))

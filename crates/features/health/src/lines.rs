@@ -1,5 +1,4 @@
 use prw_core::cli::loginends::LoginEnds;
-use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
 use prw_types::clock;
@@ -7,6 +6,8 @@ use prw_types::statedir::StateDir;
 
 use crate::local::Local;
 use crate::problem::Problem;
+
+const NO_ANSWER_FIX: &str = "PR Watch looks again at its next check. Check again looks now.";
 
 pub struct Line {
     pub id: String,
@@ -78,17 +79,22 @@ impl Line {
         let now = clock::now();
         if net.wanted() && settings.setting("auto_review")["background"] != false {
             for cli in net.used_clis() {
+                let sign_in_fix = format!("Run {} in a terminal.", cli.sign_in_command_text());
                 let mut line = Line::new(
                     Local::background_id(cli),
                     &format!("Background reviews ({})", cli.name()),
-                    format!("Run {} in a terminal.", cli.sign_in_command_text()),
+                    sign_in_fix.clone(),
                 );
-                if let LoginStatus::SignedIn(_, Some(end)) = net.login_status_for(cli) {
-                    if let Some(words) = LoginEnds::words(end, now) {
-                        line.warning = Some(words);
-                        line.sign_in = Some(cli.word().to_string());
-                        line.command = Some(cli.sign_in_command_text());
-                    }
+                let login = net.login_for(cli);
+                if let Some(miss) = &login.no_answer {
+                    line.warning = Some(miss.words_with_why());
+                    line.fix = NO_ANSWER_FIX.into();
+                }
+                if let Some(words) = login.end().and_then(|end| LoginEnds::words(end, now)) {
+                    line.warning = Some(words);
+                    line.fix = sign_in_fix;
+                    line.sign_in = Some(cli.word().to_string());
+                    line.command = Some(cli.sign_in_command_text());
                 }
                 lines.push(line);
             }

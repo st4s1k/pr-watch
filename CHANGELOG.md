@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A sign-in check that gets no answer no longer counts as signed out
+
+- **Fixed** A sign-in check of Claude Code or Antigravity that gets no answer, for example on a bad network, no longer counts as signed out. PR Watch keeps what it knew: the program, the account and the settings page stay as they were. The Health row "Background reviews" turns amber with "no answer since" and the time, never red, and the next check looks again.
+- **Fixed** Claude Code installed in `~/.claude/local` or `~/.npm-global` is now found by the sign-in check too. Before, it read as not installed.
+
 ### A review's end posts nothing when GitHub does not answer a read
 
 - **Fixed** `end-pass --verdict approve` no longer approves a PR into a branch other than the default one when GitHub does not answer the read of its base. The end now stops with the reason, nothing is noted or posted, and the same command runs again.

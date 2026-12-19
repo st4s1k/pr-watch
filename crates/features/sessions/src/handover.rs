@@ -156,7 +156,7 @@ impl Handover {
     pub fn starts_on(conn: &Db, state_dir: &StateDir, pick: Pick, kind: Kind, now: i64) -> Pick {
         let net = Providers::new(state_dir);
         Self::starts_on_with(conn, state_dir, pick, kind, now, &|cli| {
-            net.login_state_for(cli).is_none()
+            net.standing_for(cli).is_in()
         })
     }
 
@@ -204,7 +204,7 @@ impl Handover {
                 let candidate = Self::candidate(cli, picked_cli, &picked_model);
                 Self::exhausted(conn, state_dir, &candidate, kind, now, claude, notifier)
             },
-            &|cli| net.login_state_for(cli).is_none(),
+            &|cli| net.standing_for(cli).is_in(),
         )
     }
 
@@ -320,7 +320,7 @@ impl Handover {
                 .flatten()
                 .is_some()
             },
-            &|cli| net.login_state_for(cli).is_none(),
+            &|cli| net.standing_for(cli).is_in(),
         )
     }
 

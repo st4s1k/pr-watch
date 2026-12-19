@@ -44,7 +44,9 @@ fn first_seen_single_provider_persists_default_cli_so_later_second_sign_in_keeps
     });
     assert_eq!(first, Value::Null);
     assert_eq!(
-        Cli::default_for(&Settings::of(&state_dir), &|_| true),
+        Cli::default_for(&Settings::of(&state_dir), &|_| {
+            prw_core::cli::standing::Standing::In
+        }),
         Cli::Agy
     );
 
@@ -56,7 +58,9 @@ fn first_seen_single_provider_persists_default_cli_so_later_second_sign_in_keeps
         json!({"other": "Claude Code", "default": "Antigravity"})
     );
     assert_eq!(
-        Cli::default_for(&Settings::of(&state_dir), &|_| true),
+        Cli::default_for(&Settings::of(&state_dir), &|_| {
+            prw_core::cli::standing::Standing::In
+        }),
         Cli::Agy
     );
     let _ = fs::remove_dir_all(&state_dir);
@@ -476,4 +480,32 @@ async fn recent_reads_cached_timeline_without_reading_state() {
 
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_provider_without_an_answer_writes_no_first_look_and_no_default_program() {
+    use std::os::unix::fs::PermissionsExt;
+    let (state_dir, conn) = world("provider-no-answer");
+    let bin = state_dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    for (program, body) in [("claude", "exit 1"), ("agy", "echo 'model-a  Model A'")] {
+        let path = bin.join(program);
+        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+    fs::write(state_dir.config(), "{}").unwrap();
+
+    let note = CardRoutes::provider_note(&state_dir, &conn, &|value| {
+        Keep::on(&conn).serve_put("providers_seen", value).unwrap();
+    });
+
+    assert_eq!(note, Value::Null);
+    assert_eq!(Keep::on(&conn).serve_get("providers_seen").unwrap(), None);
+    assert_eq!(fs::read_to_string(state_dir.config()).unwrap(), "{}");
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = fs::remove_dir_all(&state_dir);
 }

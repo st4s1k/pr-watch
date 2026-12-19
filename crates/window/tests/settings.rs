@@ -292,6 +292,7 @@ impl Prw for Fake {
                 why: String::new(),
                 account: "lena@acme.test · Pro plan".into(),
                 sign_in: None,
+                no_answer: None,
             };
         }
         let (send, receive) = mpsc::channel();
@@ -1288,4 +1289,101 @@ fn provider_models_from_fields() {
     let (claude, agy) = state.provider_models();
     assert_eq!(claude.items()[0].id, "custom-claude");
     assert_eq!(agy.items()[0].id, "custom-agy");
+}
+
+fn no_answer(since: &str, why: &str) -> prw_window::accounts::NoAnswer {
+    prw_window::accounts::NoAnswer {
+        since: since.into(),
+        why: why.into(),
+    }
+}
+
+fn no_answer_world() -> Accounts {
+    let mut acc = world();
+    acc.provider.claude = Login {
+        signed_in: true,
+        account: "lena@acme.test · Pro plan".into(),
+        no_answer: Some(no_answer("11:39", "Claude Code did not answer in 30 s")),
+        ..Default::default()
+    };
+    acc.provider.agy = Some(Login {
+        no_answer: Some(no_answer(
+            "11:39",
+            "Antigravity gave an empty list of models",
+        )),
+        ..Default::default()
+    });
+    acc
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_sign_in_check_with_no_answer_shows_amber_words_and_no_signed_out_mark_or_button() {
+    let prw = Fake::new(no_answer_world());
+    let mut h = harness("no-answer.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "AI provider")
+        .click();
+    h.run_steps(3);
+
+    h.get_by_label("lena@acme.test · Pro plan");
+    assert_eq!(h.get_all_by_label("no answer since 11:39").count(), 2);
+    assert!(h.query_by_label("Not signed in").is_none());
+    assert!(h.query_by_label("Sign in").is_none());
+    assert!(h
+        .query_by_label("Sign in to Claude Code or Antigravity to start sessions.")
+        .is_none());
+    assert!(h.query_by_label("⚠ signed out").is_none());
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_program_with_no_answer_and_nothing_known_can_still_be_picked() {
+    let mut acc = no_answer_world();
+    acc.provider.claude = Login {
+        no_answer: Some(no_answer("11:39", "Claude Code did not answer in 30 s")),
+        ..Default::default()
+    };
+    let prw = Fake::new(acc);
+    let mut h = harness("no-answer-pick.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "AI provider")
+        .click();
+    h.run_steps(3);
+
+    assert!(h
+        .query_by_label("New sessions run on Antigravity.")
+        .is_none());
+    h.get_by_label("Rules");
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn sign_in_no_answer_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    for (palette, shade) in [
+        (&prw_ui::theme::SPRING_NIGHT, "dark"),
+        (&prw_ui::themes::LIGHT, "light"),
+    ] {
+        let layout = fresh(&format!("no-answer-picture-{shade}.json"));
+        let prw = Fake::new(no_answer_world());
+        let mut h = prw_ui::kit_harness::builder(palette, crate::common::setup)
+            .with_size(egui::vec2(980.0, 470.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+        h.run_steps(3);
+        h.get_by_label("Settings").click();
+        h.run_steps(4);
+        h.get_by_role_and_label(egui::Role::Button, "AI provider")
+            .click();
+        h.run_steps(6);
+        h.render()
+            .expect("draw Settings")
+            .save(std::path::Path::new(&folder).join(format!("settings-accounts-{shade}.png")))
+            .unwrap();
+    }
 }

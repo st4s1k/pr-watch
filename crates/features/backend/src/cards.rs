@@ -555,10 +555,17 @@ impl CardRoutes {
         save_seen: &dyn Fn(&str),
     ) -> Value {
         let net = prw_core::cli::providers::Providers::new(state_dir);
-        let signed: Vec<&str> = prw_core::cli::Cli::ALL
-            .into_iter()
-            .filter(|cli| net.login_state_for(*cli).is_none())
-            .map(prw_core::cli::Cli::word)
+        let standings = prw_core::cli::Cli::ALL.map(|cli| (cli, net.standing_for(cli)));
+        if standings
+            .iter()
+            .any(|(_, standing)| *standing == prw_core::cli::standing::Standing::Unknown)
+        {
+            return Value::Null;
+        }
+        let signed: Vec<&str> = standings
+            .iter()
+            .filter(|(_, standing)| standing.is_in())
+            .map(|(cli, _)| cli.word())
             .collect();
         Self::provider_note_for(state_dir, conn, &signed, save_seen)
     }

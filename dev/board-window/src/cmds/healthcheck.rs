@@ -1,6 +1,7 @@
 use crate::cmds::devhome::DevHome;
 use crate::slow;
 use num_traits::ToPrimitive;
+use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::cli::Cli;
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
@@ -29,9 +30,19 @@ const TIME: &str = "%Y-%m-%dT%H:%M:%S";
 const LOGINS: &str = "health-logins.json";
 const GREEN_LOGIN_SECONDS: i64 = 600;
 
-pub fn green_login(kept: Option<i64>, now: i64, probe: impl FnOnce() -> bool) -> Option<i64> {
-    kept.filter(|at| (0..GREEN_LOGIN_SECONDS).contains(&(now - at)))
-        .or_else(|| probe().then_some(now))
+pub fn green_login(
+    kept: Option<i64>,
+    now: i64,
+    probe: impl FnOnce() -> LoginStatus,
+) -> Option<i64> {
+    if let Some(at) = kept.filter(|at| (0..GREEN_LOGIN_SECONDS).contains(&(now - at))) {
+        return Some(at);
+    }
+    match probe() {
+        LoginStatus::SignedIn(_, _) => Some(now),
+        LoginStatus::SignedOut(_) => None,
+        LoginStatus::NoAnswer(_) => kept,
+    }
 }
 
 pub fn evaluate(github_ok: bool, providers: &[ProviderHealth]) -> Vec<String> {
@@ -196,10 +207,7 @@ fn check(tools: &Path, file: &Path) -> Health {
                         let login = inner.spawn(|| {
                             let kept = logins.get(name).and_then(Value::as_i64);
                             green_login(kept, now, || {
-                                provider
-                                    .login_status(&StateDir::new(state_dir.clone()))
-                                    .problem()
-                                    .is_none()
+                                provider.login_status(&StateDir::new(state_dir.clone()))
                             })
                         });
                         (net.join().unwrap_or(false), login.join().ok().flatten())

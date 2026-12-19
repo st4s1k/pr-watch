@@ -162,9 +162,9 @@ impl RoundHolds {
             return Ok(false);
         }
         let other = cli.other();
-        if prw_core::cli::providers::Providers::new(start.parts.state_dir)
-            .login_state_for(other)
-            .is_some()
+        if !prw_core::cli::providers::Providers::new(start.parts.state_dir)
+            .standing_for(other)
+            .is_in()
         {
             return Ok(false);
         }

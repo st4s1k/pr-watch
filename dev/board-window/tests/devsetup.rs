@@ -461,7 +461,7 @@ fn check_part_passes_when_both_clis_installed_and_only_one_logged_in() {
     for exe in [&agy, &claude] {
         fs::set_permissions(exe, fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let (api_url, security, server) = mock_github_user(&top, 2);
+    let (api_url, security, server) = mock_github_user(&top, 3);
     for args in [
         &["init", "-q"][..],
         &["remote", "add", "origin", "https://github.com/o/r"][..],
@@ -501,7 +501,10 @@ fn check_part_passes_when_both_clis_installed_and_only_one_logged_in() {
     );
     assert!(!text.contains("Still needed on this Mac"), "{text}");
 
-    write(&agy, "#!/bin/sh\nexit 0\n");
+    write(
+        &agy,
+        "#!/bin/sh\necho 'Error: Please sign in to view available models.' >&2\nexit 1\n",
+    );
     fs::set_permissions(&agy, fs::Permissions::from_mode(0o755)).unwrap();
     let out = setup(
         &top,
@@ -514,7 +517,6 @@ fn check_part_passes_when_both_clis_installed_and_only_one_logged_in() {
             ("PRW_SECURITY_COMMAND", &sec),
         ],
     );
-    server.join().unwrap();
     let text = said(&out);
     assert_eq!(out.status.code(), Some(1), "{text}");
     assert!(
@@ -525,6 +527,24 @@ fn check_part_passes_when_both_clis_installed_and_only_one_logged_in() {
         text.contains("Run agy acp --login in a terminal."),
         "{text}"
     );
+
+    write(&agy, "#!/bin/sh\nexit 0\n");
+    write(&claude, "#!/bin/sh\necho '{\"loggedIn\":true}'\n");
+    let out = setup(
+        &top,
+        &repo,
+        "check",
+        &[
+            ("PATH", &path),
+            ("PRW_PLACES", ""),
+            ("PRW_GITHUB_API", &api_url),
+            ("PRW_SECURITY_COMMAND", &sec),
+        ],
+    );
+    let text = said(&out);
+    assert!(text.contains("Antigravity: no answer"), "{text}");
+    assert!(!text.contains("Run agy acp --login"), "{text}");
+    server.join().unwrap();
     let _ = fs::remove_dir_all(&top);
 }
 

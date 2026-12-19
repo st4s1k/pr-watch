@@ -4,10 +4,21 @@ use crate::cli::launch::Launch;
 use crate::cli::models::Models;
 use crate::cli::pick::Pick;
 use crate::cli::providerrule::ProviderRule;
+use crate::cli::standing::Standing;
 use crate::cli::Cli;
 use crate::config::Settings;
 use crate::session::Kind;
 use prw_types::statedir::StateDir;
+
+fn only(signed: Cli) -> impl Fn(Cli) -> Standing {
+    move |cli| {
+        if cli == signed {
+            Standing::In
+        } else {
+            Standing::Out
+        }
+    }
+}
 
 #[test]
 fn provider_rule_matches_session_kind_and_leaves_other_kinds_on_default() {
@@ -19,7 +30,7 @@ fn provider_rule_matches_session_kind_and_leaves_other_kinds_on_default() {
             ]
         }
     }));
-    let review = Pick::resolve(&settings, Kind::Review, &|_| true);
+    let review = Pick::resolve(&settings, Kind::Review, &|_| Standing::In);
     assert_eq!(review.cli, Cli::Agy);
     assert_eq!(review.model, "gemini-4-neon");
     assert_eq!(review.effort, "high");
@@ -28,7 +39,7 @@ fn provider_rule_matches_session_kind_and_leaves_other_kinds_on_default() {
         "Antigravity · gemini-4-neon, by a rule for Review"
     );
 
-    let fix = Pick::resolve(&settings, Kind::Fix, &|_| true);
+    let fix = Pick::resolve(&settings, Kind::Fix, &|_| Standing::In);
     assert_eq!(fix.cli, Cli::Claude);
     assert_eq!(fix.model, "");
     assert_eq!(fix.effort, "");
@@ -43,9 +54,9 @@ fn provider_rule_matches_session_kind_and_leaves_other_kinds_on_default() {
             ]
         }
     }));
-    let review_legacy = Pick::resolve(&legacy, Kind::Review, &|_| true);
+    let review_legacy = Pick::resolve(&legacy, Kind::Review, &|_| Standing::In);
     assert_eq!(review_legacy.cli, Cli::Claude);
-    let build_legacy = Pick::resolve(&legacy, Kind::Build, &|_| true);
+    let build_legacy = Pick::resolve(&legacy, Kind::Build, &|_| Standing::In);
     assert_eq!(build_legacy.cli, Cli::Agy);
     assert_eq!(build_legacy.model, "gemini-4-neon");
 }
@@ -117,13 +128,10 @@ fn provider_rule_validation_rejects_unknown_mine_and_duplicate_kinds() {
 #[test]
 fn default_picks_first_signed_in_provider_and_falls_back_when_rule_signed_out() {
     let empty = Settings::from(json!({}));
-    assert_eq!(Cli::default_for(&empty, &|cli| cli == Cli::Agy), Cli::Agy);
-    assert_eq!(
-        Cli::default_for(&empty, &|cli| cli == Cli::Claude),
-        Cli::Claude
-    );
-    assert_eq!(Cli::default_for(&empty, &|_| true), Cli::Claude);
-    assert_eq!(Cli::default_for(&empty, &|_| false), Cli::Claude);
+    assert_eq!(Cli::default_for(&empty, &only(Cli::Agy)), Cli::Agy);
+    assert_eq!(Cli::default_for(&empty, &only(Cli::Claude)), Cli::Claude);
+    assert_eq!(Cli::default_for(&empty, &|_| Standing::In), Cli::Claude);
+    assert_eq!(Cli::default_for(&empty, &|_| Standing::Out), Cli::Claude);
 
     let with_rule = Settings::from(json!({
         "sessions": {
@@ -133,24 +141,24 @@ fn default_picks_first_signed_in_provider_and_falls_back_when_rule_signed_out() 
             ]
         }
     }));
-    let fallback = Pick::resolve(&with_rule, Kind::Build, &|cli| cli == Cli::Claude);
+    let fallback = Pick::resolve(&with_rule, Kind::Build, &only(Cli::Claude));
     assert_eq!(fallback.cli, Cli::Claude);
     assert_eq!(fallback.model, "");
     assert!(fallback.why.contains("Antigravity is signed out"));
 
     let saved_claude = Settings::from(json!({"sessions": {"cli": "claude"}}));
+    assert_eq!(Cli::default_for(&saved_claude, &only(Cli::Agy)), Cli::Agy);
     assert_eq!(
-        Cli::default_for(&saved_claude, &|cli| cli == Cli::Agy),
-        Cli::Agy
+        Cli::default_for(&saved_claude, &|_| Standing::Out),
+        Cli::Claude
     );
-    assert_eq!(Cli::default_for(&saved_claude, &|_| false), Cli::Claude);
 
     let saved_agy = Settings::from(json!({"sessions": {"cli": "agy"}}));
     assert_eq!(
-        Cli::default_for(&saved_agy, &|cli| cli == Cli::Claude),
+        Cli::default_for(&saved_agy, &only(Cli::Claude)),
         Cli::Claude
     );
-    assert_eq!(Cli::default_for(&saved_agy, &|_| false), Cli::Agy);
+    assert_eq!(Cli::default_for(&saved_agy, &|_| Standing::Out), Cli::Agy);
 }
 
 #[test]
@@ -462,15 +470,15 @@ fn claude_login_status_caches_account_label_without_respawning() {
     let state = StateDir::new(&state_path);
     std::fs::write(state.config(), "{}").unwrap();
     let net = crate::cli::providers::Providers::new(&state);
-    let first = net.login_status_for(Cli::Claude);
-    let second = net.login_status_for(Cli::Claude);
+    let first = net.login_for(Cli::Claude).known.unwrap();
+    let second = net.login_for(Cli::Claude).known.unwrap();
     let runs_before_clear = std::fs::read_to_string(&count_file)
         .unwrap()
         .lines()
         .count();
 
     crate::cli::providers::Providers::clear_cache();
-    let third = net.login_status_for(Cli::Claude);
+    let third = net.login_for(Cli::Claude).known.unwrap();
     let runs_after_clear = std::fs::read_to_string(&count_file)
         .unwrap()
         .lines()
@@ -571,7 +579,7 @@ fn claude_expiring_soon_does_not_hold_sessions() {
     assert_eq!(net.active_cli(), Cli::Claude);
     let settings = Settings::of(&state);
     assert_eq!(
-        Cli::default_for(&settings, &|cli| net.login_state_for(cli).is_none()),
+        Cli::default_for(&settings, &|cli| net.standing_for(cli)),
         Cli::Claude
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -587,7 +595,7 @@ fn source_words_setting_antigravity_gives_antigravity() {
     let words = crate::cli::sourcewords::SourceWords::resolve(
         &no_state(),
         &settings,
-        &|_| true,
+        &|_| Standing::In,
         &|_, pick| pick,
     );
     assert_eq!(words.label, "Sessions: Antigravity");
@@ -599,7 +607,7 @@ fn source_words_setting_claude_gives_claude_code() {
     let words = crate::cli::sourcewords::SourceWords::resolve(
         &no_state(),
         &settings,
-        &|_| true,
+        &|_| Standing::In,
         &|_, pick| pick,
     );
     assert_eq!(words.label, "Sessions: Claude Code");
@@ -611,7 +619,7 @@ fn source_words_only_antigravity_signed_in_gives_antigravity() {
     let words = crate::cli::sourcewords::SourceWords::resolve(
         &no_state(),
         &settings,
-        &|cli| cli == Cli::Agy,
+        &only(Cli::Agy),
         &|_, pick| pick,
     );
     assert_eq!(words.label, "Sessions: Antigravity");
@@ -623,7 +631,7 @@ fn source_words_no_setting_both_signed_in_gives_claude_code() {
     let words = crate::cli::sourcewords::SourceWords::resolve(
         &no_state(),
         &settings,
-        &|_| true,
+        &|_| Standing::In,
         &|_, pick| pick,
     );
     assert_eq!(words.label, "Sessions: Claude Code");
@@ -642,7 +650,7 @@ fn source_words_rule_to_other_cli_shows_both_with_default_first() {
     let words = crate::cli::sourcewords::SourceWords::resolve(
         &no_state(),
         &settings,
-        &|_| true,
+        &|_| Standing::In,
         &|_, pick| pick,
     );
     assert_eq!(words.label, "Sessions: Claude Code + Antigravity");
@@ -661,7 +669,7 @@ fn source_words_rule_to_signed_out_cli_keeps_default_alone() {
     let words = crate::cli::sourcewords::SourceWords::resolve(
         &no_state(),
         &settings,
-        &|cli| cli == Cli::Claude,
+        &only(Cli::Claude),
         &|_, pick| pick,
     );
     assert_eq!(words.label, "Sessions: Claude Code");
@@ -680,7 +688,7 @@ fn source_words_hover_lists_each_started_kind_with_cli_and_model() {
     let words = crate::cli::sourcewords::SourceWords::resolve(
         &no_state(),
         &settings,
-        &|_| true,
+        &|_| Standing::In,
         &|_, pick| pick,
     );
     assert_eq!(words.hover.len(), Kind::STARTED.len());
@@ -709,7 +717,7 @@ fn source_words_hover_shows_the_config_row_of_a_kind() {
     let words = crate::cli::sourcewords::SourceWords::resolve(
         &no_state(),
         &settings,
-        &|_| true,
+        &|_| Standing::In,
         &|_, pick| pick,
     );
     assert!(
@@ -727,7 +735,7 @@ fn source_words_hover_shows_the_provider_default_without_a_config_row() {
     let words = crate::cli::sourcewords::SourceWords::resolve(
         &no_state(),
         &settings,
-        &|_| true,
+        &|_| Standing::In,
         &|_, pick| pick,
     );
     let default = Cli::Claude.provider().info().default_for("watch");
@@ -745,7 +753,7 @@ fn source_words_name_the_cli_a_start_falls_back_to_with_its_model_and_effort() {
     let words = crate::cli::sourcewords::SourceWords::resolve(
         &no_state(),
         &settings,
-        &|_| true,
+        &|_| Standing::In,
         &fall_back,
     );
     assert_eq!(words.label, "Sessions: Antigravity");
@@ -781,7 +789,7 @@ fn source_words_hover_matches_the_config_answer_for_every_kind() {
     let words = crate::cli::sourcewords::SourceWords::resolve(
         &no_state(),
         &settings,
-        &|_| true,
+        &|_| Standing::In,
         &|_, pick| pick,
     );
     for (kind, line) in Kind::STARTED.into_iter().zip(&words.hover) {

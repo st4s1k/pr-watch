@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A typo in a review's findings no longer closes the open ones
+
+- **Fixed** A findings file the app refuses, a wrong severity for example, changes nothing. Fix the file and end again: the same kind of pass goes on and the open code findings stay open.
+- **Fixed** A review that dies, runs out of time or meets the usage limit is tried again as the same kind of pass: it shows the same "what changed" lines, a short pass stays short and a decision recheck stays a recheck.
+- **Fixed** The card keeps "Changed since its private review" until a pass ends, also while the pass runs, for a ticket or a text edit as well.
+
 ### Your approval comes back whenever a review's lock goes off
 
 - **Fixed** A review's lock no longer leaves your approval gone. When the lock goes off on Comments only, with no verdict, after Stop, a crash, a time or plan limit, or a cancelled start, your approval of that commit counts again.

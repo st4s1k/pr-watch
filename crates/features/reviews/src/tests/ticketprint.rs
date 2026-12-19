@@ -39,8 +39,9 @@ fn reviewed(name: &str, board: Option<&MockTicketBoard>) -> World {
     });
     world.ctx(|_, _, _, ctx| {
         TicketPrint::of(board.map(|board| board as &dyn TicketBoard))
-            .take(ctx, KEY, "ORD-5")
+            .take(ctx, KEY, "ORD-5", false)
             .unwrap();
+        TicketPrint::finish(ctx, KEY).unwrap();
         PrivateHead::set(ctx.conn, KEY, "abc1230").unwrap();
     });
     world

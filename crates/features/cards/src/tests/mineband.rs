@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 
 use super::MineBand;
+use crate::minestate::Kind;
 
 fn answer() -> Value {
     let behind = |number: u32| {
@@ -206,4 +207,63 @@ fn last_read_reaches_mine_card_and_grows_with_now() {
 
     let later = &MineBand::window(&one, at + 3600)["cards"][0];
     assert_eq!(later["lastRead"]["age"], "1 h");
+}
+
+fn pills(cards: Vec<Value>) -> Value {
+    let rows: Vec<Value> = cards
+        .into_iter()
+        .enumerate()
+        .map(|(at, state)| json!({"repo": "orders", "number": at + 1, "mineState": state}))
+        .collect();
+    MineBand::band(&json!({"myPrs": rows}), 0)
+}
+
+fn shaped(kind: Kind, needs: bool) -> Value {
+    json!({"kind": kind.name(), "needs": needs})
+}
+
+#[test]
+fn every_card_lands_in_a_pill_whatever_its_kind_and_whether_it_needs_you() {
+    for kind in Kind::ALL {
+        for needs in [false, true] {
+            let band = pills(vec![shaped(kind, needs)]);
+            let sum: u64 = band["counts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|pill| pill["count"].as_u64().unwrap())
+                .sum();
+            assert_eq!(
+                sum,
+                band["count"].as_u64().unwrap(),
+                "{} needs {needs}",
+                kind.name()
+            );
+        }
+    }
+}
+
+#[test]
+fn a_calm_findings_card_is_a_pill_of_its_own() {
+    let band = pills(vec![shaped(Kind::Findings, false)]);
+    assert_eq!(
+        band["counts"],
+        json!([{"count": 1, "word": "findings", "strong": false}])
+    );
+}
+
+#[test]
+fn the_pills_keep_their_order() {
+    let band = pills(vec![
+        shaped(Kind::Clean, false),
+        shaped(Kind::Stopped, true),
+        shaped(Kind::Findings, true),
+    ]);
+    let words: Vec<&str> = band["counts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pill| pill["word"].as_str().unwrap())
+        .collect();
+    assert_eq!(words, ["need you", "stopped", "clean"]);
 }

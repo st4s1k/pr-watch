@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A card that says "Your go" counts as waiting for you
+
+- **Fixed** A card that says "Your go" now counts under "need you", in the menu-bar icon and in the panel. A card that says "Waits for" a teammate never does, also when its PR is red.
+- **Fixed** The header of My PRs now has a pill for "findings" and one for "behind", so its counts add up to the number of PRs.
+
 ### A review keeps its claim while the Mac sleeps or the review is paused
 
 - **Fixed** A Mac that sleeps for hours no longer makes a live review lose its claim. Before, the next tidy took its lock off GitHub as "stopped early", and ending the pass lost its verdict and note.

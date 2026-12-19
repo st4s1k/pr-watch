@@ -3,15 +3,7 @@ use serde_json::{json, Value};
 use crate::minebehind::BehindBody;
 use crate::mineentry::list;
 use crate::minerow::Row;
-
-const COUNTS: [(&[&str], &str); 6] = [
-    (&["reviewing"], "reviewing"),
-    (&["queued"], "queued"),
-    (&["basemoved"], "base moved"),
-    (&["unreviewed"], "not reviewed"),
-    (&["waiting"], "waiting"),
-    (&["clean", "checks"], "clean"),
-];
+use crate::minestate::Kind;
 
 pub struct MineBand;
 
@@ -45,21 +37,31 @@ impl MineBand {
 
     fn counts(rows: &[Row]) -> Vec<Value> {
         let said = |count: usize, word: &str, strong: bool| json!({"count": count, "word": word, "strong": strong});
-        let calm = |kinds: &[&str]| {
-            let counted = |row: &&Row| !row.needs() && kinds.contains(&row.kind());
-            rows.iter().filter(counted).count()
-        };
         let needing = rows
             .iter()
             .filter(|row| row.needs() && row.kind() != "stopped")
             .count();
         let stopped = rows.iter().filter(|row| row.kind() == "stopped").count();
-        let rest = COUNTS
-            .iter()
-            .map(|(kinds, word)| said(calm(kinds), word, false));
+        let mut calm: Vec<(&str, usize)> = Vec::new();
+        for kind in Kind::ALL {
+            let Some(word) = kind.count_word() else {
+                continue;
+            };
+            let here = rows
+                .iter()
+                .filter(|row| !row.needs() && Kind::named(row.kind()) == Some(kind))
+                .count();
+            match calm.iter_mut().find(|(known, _)| *known == word) {
+                Some((_, count)) => *count += here,
+                None => calm.push((word, here)),
+            }
+        }
         let all = std::iter::once(said(needing, "need you", true))
             .chain(std::iter::once(said(stopped, "stopped", false)))
-            .chain(rest);
+            .chain(
+                calm.into_iter()
+                    .map(|(word, count)| said(count, word, false)),
+            );
         all.filter(|part| part["count"] != 0).collect()
     }
 }

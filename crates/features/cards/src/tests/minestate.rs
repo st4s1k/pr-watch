@@ -706,8 +706,8 @@ fn a_wait_mark_goes_over_every_other_state() {
     assert_eq!(s["say"], format!("Waits for Lena: {what}"));
     assert_eq!(
         (&s["shut"], &s["needs"], &s["rank"]),
-        (&json!(false), &json!(true), &json!(0)),
-        "what needs you still opens the card"
+        (&json!(false), &json!(false), &json!(0)),
+        "a teammate's wait is not yours to answer"
     );
     assert_eq!(
         s["line"],
@@ -895,4 +895,39 @@ fn rerequested_reviewer_without_open_threads_on_new_head_clears_changes_requeste
     let team =
         crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", not_requested)).json();
     assert_eq!(team["changesRequested"], json!(["lena"]));
+}
+
+#[test]
+fn a_wait_mark_counts_for_you_only_when_it_is_yours() {
+    let mark = |yours: bool, extra: Value| {
+        let mut mark =
+            json!({"who": "Lena", "what": "which orders count as gifts?", "yours": yours});
+        for (key, value) in extra.as_object().into_iter().flatten() {
+            mark[key] = value.clone();
+        }
+        mark
+    };
+    let failing = json!({"ci": {"failing": [{"name": "build", "required": true}]}});
+    for extra in [json!({}), json!({"met": 1, "of": 3})] {
+        let own = state(&reviewed(
+            json!([]),
+            json!({"wait": {"mark": mark(true, extra.clone())}}),
+        ));
+        assert_eq!(
+            (&own["kind"], &own["needs"]),
+            (&json!("waiting"), &json!(true))
+        );
+        assert!(own["word"].as_str().unwrap().starts_with("Your go"));
+        let mut red = reviewed(json!([]), json!({"wait": {"mark": mark(false, extra)}}));
+        red["ci"] = failing["ci"].clone();
+        let theirs = state(&red);
+        assert_eq!(
+            (&theirs["kind"], &theirs["needs"]),
+            (&json!("waiting"), &json!(false))
+        );
+        assert!(theirs["word"]
+            .as_str()
+            .unwrap()
+            .starts_with("Waits for Lena"));
+    }
 }

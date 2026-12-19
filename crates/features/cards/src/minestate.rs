@@ -25,7 +25,20 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    fn name(self) -> &'static str {
+    pub(crate) const ALL: [Kind; 10] = [
+        Kind::Reviewing,
+        Kind::Queued,
+        Kind::Findings,
+        Kind::Behind,
+        Kind::BaseMoved,
+        Kind::Unreviewed,
+        Kind::Waiting,
+        Kind::Clean,
+        Kind::Checks,
+        Kind::Stopped,
+    ];
+
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Kind::Reviewing => "reviewing",
             Kind::Queued => "queued",
@@ -37,6 +50,24 @@ impl Kind {
             Kind::Checks => "checks",
             Kind::Waiting => "waiting",
             Kind::Stopped => "stopped",
+        }
+    }
+
+    pub(crate) fn named(name: &str) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
+    pub(crate) fn count_word(self) -> Option<&'static str> {
+        match self {
+            Kind::Reviewing => Some("reviewing"),
+            Kind::Queued => Some("queued"),
+            Kind::Findings => Some("findings"),
+            Kind::Behind => Some("behind"),
+            Kind::BaseMoved => Some("base moved"),
+            Kind::Unreviewed => Some("not reviewed"),
+            Kind::Waiting => Some("waiting"),
+            Kind::Clean | Kind::Checks => Some("clean"),
+            Kind::Stopped => None,
         }
     }
 }
@@ -51,7 +82,7 @@ pub(crate) enum Colour {
 }
 
 impl Colour {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Colour::Blue => "blue",
             Colour::Grey => "grey",
@@ -69,7 +100,7 @@ pub(crate) enum Icon {
 }
 
 impl Icon {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Icon::Spinner => "spinner",
             Icon::Pause => "pause",
@@ -358,6 +389,7 @@ impl MineState {
         }
         let (who, what) = (text(&mark["who"]), text(&mark["what"]));
         let yours = truthy(&mark["yours"]);
+        self.needs = yours;
         self.kind = Kind::Waiting;
         self.colour = Colour::Amber;
         self.icon = None;

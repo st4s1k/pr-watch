@@ -13,6 +13,7 @@ use crate::auto::Auto;
 use crate::look::{self, Cfg, Look};
 use crate::rebuild::Rebuild;
 use crate::releases::Edition;
+use crate::system::System;
 use crate::whatsnew::WhatsNew;
 use crate::How;
 
@@ -54,6 +55,7 @@ impl<'a> Updates<'a> {
             feed: self.feed,
             programs: self.programs,
             notifier: self.notifier,
+            system: System::current(),
         }
     }
 

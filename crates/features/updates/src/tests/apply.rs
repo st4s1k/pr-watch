@@ -10,6 +10,7 @@ use super::Apply;
 use crate::appswap::AppSwap;
 use crate::migration::Migration;
 use crate::releases::Edition;
+use crate::system::System;
 use crate::world::{write_asset, zipped, World, INSIDE, NEWEST};
 use crate::How;
 
@@ -22,6 +23,7 @@ fn apply<'a>(world: &'a World, here: &'a Here) -> Apply<'a> {
         feed: Some(&world.feed),
         programs: &world.programs,
         notifier: &world.notifier,
+        system: System::Mac,
     }
 }
 

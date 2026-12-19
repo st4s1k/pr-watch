@@ -19,6 +19,7 @@ use crate::notes::Notes;
 use crate::releases::{Edition, Release};
 use crate::saved::Saved;
 use crate::skilledits::SkillEdits;
+use crate::system::System;
 use crate::Error;
 
 pub const NO_UPSTREAM: &str = "this copy does not say where its releases are";
@@ -73,6 +74,7 @@ pub struct Look<'a> {
     pub git: Option<&'a dyn Git>,
     pub feed: Option<&'a dyn ReleaseFeed>,
     pub edition: Edition,
+    pub system: System,
     pub migrate_to_plus: bool,
 }
 
@@ -97,6 +99,7 @@ impl<'a> Look<'a> {
             git,
             feed,
             edition,
+            system: System::current(),
             migrate_to_plus,
         }
     }
@@ -114,7 +117,11 @@ impl<'a> Look<'a> {
         if here.app.is_some() {
             let (host, repo) = upstream.ok_or(Error::NoUpstream)?;
             let feed = self.feed.ok_or(HostError::NoProgram)?;
-            let found = Release::updates(&Release::list(feed, &host, &repo)?, self.edition);
+            let found = Release::updates(
+                &Release::list(feed, &host, &repo)?,
+                self.edition,
+                self.system,
+            );
             return Ok(json!({"releases": found.iter().map(Release::to_json).collect::<Vec<_>>()}));
         }
         let git = self.git.ok_or(Error::NoGit)?;

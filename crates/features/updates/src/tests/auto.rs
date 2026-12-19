@@ -1,6 +1,7 @@
 use prw_core::log;
 
 use super::Auto;
+use crate::system::System;
 use crate::world::World;
 use crate::{apply::Apply, How};
 
@@ -30,6 +31,7 @@ fn an_installed_update_is_told_once_and_not_tried_again() {
             feed: Some(&world.feed),
             programs: &world.programs,
             notifier: &world.notifier,
+            system: System::Mac,
         },
     };
 
@@ -77,6 +79,7 @@ fn the_automatic_update_installs_while_a_session_works_and_says_so() {
             feed: Some(&world.feed),
             programs: &world.programs,
             notifier: &world.notifier,
+            system: System::Mac,
         },
     };
     let (installed, lines) = log::captured(|| auto.run());
@@ -116,7 +119,8 @@ fn bridge_auto_update_defers_to_update_dialog_instead_of_silent_install() {
         .to_string())
     });
 
-    let look = crate::look::Look::of(&world.state_dir, &here, None, Some(&world.feed));
+    let mut look = crate::look::Look::of(&world.state_dir, &here, None, Some(&world.feed));
+    look.system = System::Mac;
     look.check(false);
     let auto = Auto {
         apply: Apply {
@@ -127,6 +131,7 @@ fn bridge_auto_update_defers_to_update_dialog_instead_of_silent_install() {
             feed: Some(&world.feed),
             programs: &world.programs,
             notifier: &world.notifier,
+            system: System::Mac,
         },
     };
     let result = auto.run();

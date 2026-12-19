@@ -70,7 +70,9 @@ impl Auto<'_> {
 
     fn look(&self) -> Look<'_> {
         let apply = &self.apply;
-        Look::of(apply.state_dir, apply.here, apply.git, apply.feed)
+        let mut look = Look::of(apply.state_dir, apply.here, apply.git, apply.feed);
+        look.system = apply.system;
+        look
     }
 
     pub fn run(&self) -> Value {

@@ -6,10 +6,13 @@ use prw_types::reposlug::RepoSlug;
 use serde_json::json;
 
 use super::Look;
+use crate::system::System;
 use crate::world::{World, NEWEST};
 
 fn look<'a>(world: &'a World, here: &'a Here) -> Look<'a> {
-    Look::of(&world.state_dir, here, Some(&world.git), Some(&world.feed))
+    let mut look = Look::of(&world.state_dir, here, Some(&world.git), Some(&world.feed));
+    look.system = System::Mac;
+    look
 }
 
 fn releases() -> String {
@@ -150,4 +153,65 @@ fn a_release_tag_git_cannot_resolve_is_the_looks_error() {
 
     assert_eq!(said["ok"], false);
     assert_eq!(said["message"], "the release v1.1.0 names no commit");
+}
+
+#[test]
+fn linux_and_windows_offer_nothing_without_error_when_only_mac_files_exist() {
+    for system in [System::Linux, System::Windows] {
+        let mut world = World::new("no-archive");
+        let here = world.app("github.com/acme/pr-watch");
+        world.feed.expect_list().returning(|_, _| Ok(releases()));
+        let mut look = Look::of(&world.state_dir, &here, None, Some(&world.feed));
+        look.system = system;
+
+        let said = look.look_now();
+
+        assert_eq!(said["ok"], true, "{said}");
+        assert!(said["update"]["newVersion"].is_null(), "{said}");
+        assert_eq!(said["update"]["behind"], 0, "{said}");
+        assert!(said["update"]["error"].is_null(), "{said}");
+        let db = prw_store::store::open(&world.state_dir.db()).expect("a db");
+        let errors = prw_errors::Record::list(&db, true).expect("error list");
+        assert!(errors.is_empty(), "{errors:?}");
+    }
+}
+
+#[test]
+fn linux_and_windows_offer_own_archive_with_whats_new_and_no_error() {
+    let mixed = json!([{
+        "tag_name": "v1.1.0",
+        "draft": false,
+        "prerelease": false,
+        "published_at": "2026-12-17T00:00:00Z",
+        "body": "- **Fixed** Updates work on Linux and Windows.",
+        "html_url": "https://github.com/acme/pr-watch/releases/tag/v1.1.0",
+        "assets": [
+            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz"},
+            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz.sha256"},
+            {"name": "PR-Watch-v1.1.0-windows-x86_64.zip"},
+            {"name": "PR-Watch-v1.1.0-windows-x86_64.zip.sha256"}
+        ]
+    }])
+    .to_string();
+
+    for system in [System::Linux, System::Windows] {
+        let mut world = World::new("own-archive");
+        let here = world.app("github.com/acme/pr-watch");
+        let payload = mixed.clone();
+        world
+            .feed
+            .expect_list()
+            .returning(move |_, _| Ok(payload.clone()));
+        let mut look = Look::of(&world.state_dir, &here, None, Some(&world.feed));
+        look.system = system;
+
+        let said = look.look_now();
+
+        assert_eq!(said["ok"], true, "{said}");
+        assert_eq!(said["message"], "v1.1.0 is available");
+        assert_eq!(said["update"]["newVersion"], "v1.1.0");
+        assert_eq!(said["update"]["behind"], 1);
+        assert_eq!(said["update"]["changes"].as_array().map(Vec::len), Some(1));
+        assert!(said["update"]["error"].is_null(), "{said}");
+    }
 }

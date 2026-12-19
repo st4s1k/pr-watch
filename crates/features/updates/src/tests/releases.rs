@@ -9,6 +9,7 @@ use serde_json::json;
 use super::{Edition, Release};
 use crate::look::Look;
 use crate::migration::Migration;
+use crate::system::System;
 
 fn release_entry(tag: &str, assets: &[&str]) -> serde_json::Value {
     let assets: Vec<_> = assets.iter().map(|name| json!({"name": name})).collect();
@@ -37,7 +38,7 @@ fn app_edition_picks_app_zip_when_dev_zip_is_present() {
         ],
     )];
 
-    let found = Release::updates(&entries, Edition::App);
+    let found = Release::updates(&entries, Edition::App, System::Mac);
 
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].archive, "PR-Watch-v1.0.0.zip");
@@ -58,7 +59,7 @@ fn edition_plus_assets() {
         ],
     )];
 
-    let found = Release::updates(&entries, Edition::Plus);
+    let found = Release::updates(&entries, Edition::Plus, System::Mac);
 
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].archive, "PR-Watch-Plus-v1.0.0.zip");
@@ -80,7 +81,7 @@ fn dev_edition_picks_dev_zip_when_both_are_present() {
         ],
     )];
 
-    let found = Release::updates(&entries, Edition::Dev);
+    let found = Release::updates(&entries, Edition::Dev, System::Mac);
 
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].archive, "PR-Watch-Dev-v1.0.0.zip");
@@ -98,10 +99,61 @@ fn each_edition_skips_releases_without_its_own_zip() {
         &["PR-Watch-Dev-v1.0.0.zip", "PR-Watch-Dev-v1.0.0.zip.sha256"],
     )];
 
-    assert!(Release::updates(&app_only, Edition::Dev).is_empty());
-    assert!(Release::updates(&app_only, Edition::Plus).is_empty());
-    assert!(Release::updates(&dev_only, Edition::App).is_empty());
-    assert!(Release::updates(&dev_only, Edition::Plus).is_empty());
+    assert!(Release::updates(&app_only, Edition::Dev, System::Mac).is_empty());
+    assert!(Release::updates(&app_only, Edition::Plus, System::Mac).is_empty());
+    assert!(Release::updates(&dev_only, Edition::App, System::Mac).is_empty());
+    assert!(Release::updates(&dev_only, Edition::Plus, System::Mac).is_empty());
+}
+
+#[test]
+fn each_system_picks_its_own_archive_from_a_mixed_release() {
+    let entries = [release_entry(
+        "v1.2.0",
+        &[
+            "PR-Watch-v1.2.0.zip",
+            "PR-Watch-v1.2.0.zip.sha256",
+            "PR-Watch-Plus-v1.2.0.zip",
+            "PR-Watch-Plus-v1.2.0.zip.sha256",
+            "PR-Watch-Dev-v1.2.0.zip",
+            "PR-Watch-Dev-v1.2.0.zip.sha256",
+            "PR-Watch-v1.2.0-linux-x86_64.tar.gz",
+            "PR-Watch-v1.2.0-linux-x86_64.tar.gz.sha256",
+            "PR-Watch-v1.2.0-windows-x86_64.zip",
+            "PR-Watch-v1.2.0-windows-x86_64.zip.sha256",
+        ],
+    )];
+
+    let mac = Release::updates(&entries, Edition::Plus, System::Mac);
+    assert_eq!(mac.len(), 1);
+    assert_eq!(mac[0].archive, "PR-Watch-Plus-v1.2.0.zip");
+
+    for edition in [Edition::App, Edition::Plus, Edition::Dev] {
+        let linux = Release::updates(&entries, edition, System::Linux);
+        assert_eq!(linux.len(), 1);
+        assert_eq!(linux[0].archive, "PR-Watch-v1.2.0-linux-x86_64.tar.gz");
+        assert_eq!(linux[0].sha, "PR-Watch-v1.2.0-linux-x86_64.tar.gz.sha256");
+
+        let windows = Release::updates(&entries, edition, System::Windows);
+        assert_eq!(windows.len(), 1);
+        assert_eq!(windows[0].archive, "PR-Watch-v1.2.0-windows-x86_64.zip");
+        assert_eq!(windows[0].sha, "PR-Watch-v1.2.0-windows-x86_64.zip.sha256");
+    }
+}
+
+#[test]
+fn linux_and_windows_skip_releases_with_only_mac_files() {
+    let mac_only = [release_entry(
+        "v1.2.0",
+        &[
+            "PR-Watch-v1.2.0.zip",
+            "PR-Watch-v1.2.0.zip.sha256",
+            "PR-Watch-Plus-v1.2.0.zip",
+            "PR-Watch-Plus-v1.2.0.zip.sha256",
+        ],
+    )];
+
+    assert!(Release::updates(&mac_only, Edition::Plus, System::Linux).is_empty());
+    assert!(Release::updates(&mac_only, Edition::Plus, System::Windows).is_empty());
 }
 
 #[test]
@@ -142,7 +194,8 @@ fn bridge_plus_user_picks_plus_zip() {
         .to_string())
     });
 
-    let look = Look::of(&state_dir, &here, None, Some(&feed));
+    let mut look = Look::of(&state_dir, &here, None, Some(&feed));
+    look.system = System::Mac;
     if cfg!(all(feature = "plus", not(feature = "dev"))) {
         assert_eq!(look.edition, Edition::Plus);
         assert!(look.migrate_to_plus);

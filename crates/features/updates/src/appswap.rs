@@ -18,6 +18,7 @@ use crate::saved::Saved;
 pub struct Refusal {
     pub step: &'static str,
     pub why: String,
+    pub retry: bool,
 }
 
 impl Refusal {
@@ -25,6 +26,15 @@ impl Refusal {
         Refusal {
             step,
             why: why.into(),
+            retry: true,
+        }
+    }
+
+    pub(crate) fn permanent(step: &'static str, why: impl Into<String>) -> Refusal {
+        Refusal {
+            step,
+            why: why.into(),
+            retry: false,
         }
     }
 

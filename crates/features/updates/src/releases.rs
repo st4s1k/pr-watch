@@ -6,6 +6,7 @@ use prw_types::reposlug::RepoSlug;
 use prw_types::version::Version;
 use serde_json::Value;
 
+use crate::system::System;
 use crate::Error;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,7 +137,7 @@ impl Release {
         (has(archive) && has(&sha)).then_some(sha)
     }
 
-    pub fn updates(entries: &[Value], edition: Edition) -> Vec<Release> {
+    pub fn updates(entries: &[Value], edition: Edition, system: System) -> Vec<Release> {
         let mut found: Vec<Release> = entries
             .iter()
             .filter(|entry| entry["draft"] != true)
@@ -144,7 +145,7 @@ impl Release {
                 let tag = entry["tag_name"]
                     .as_str()
                     .filter(|tag| Version::is_release(tag))?;
-                let archive = edition.zip_name(tag);
+                let archive = system.archive_name(edition, tag);
                 let sha = Self::verified_assets(entry, &archive)?;
                 Some(Self::from_entry(entry, tag, archive, sha))
             })

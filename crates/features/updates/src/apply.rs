@@ -26,6 +26,7 @@ use crate::look::Look;
 use crate::releases::{Edition, Release};
 use crate::saved::Saved;
 use crate::skilledits::SkillEdits;
+use crate::system::System;
 
 const SKILLS_LIMIT: Duration = Duration::from_secs(60);
 
@@ -37,6 +38,7 @@ pub struct Apply<'a> {
     pub feed: Option<&'a dyn ReleaseFeed>,
     pub programs: &'a dyn Programs,
     pub notifier: &'a dyn Notifier,
+    pub system: System,
 }
 
 impl Apply<'_> {
@@ -59,6 +61,7 @@ impl Apply<'_> {
             AppSwap::sweep(state_dir);
         }
         let mut look = Look::of(state_dir, self.here, self.git, self.feed);
+        look.system = self.system;
         if let Some(edition) = requested {
             look.edition = edition;
             look.migrate_to_plus =
@@ -168,6 +171,7 @@ impl Apply<'_> {
         Saved(state_dir).forget("installing");
         AppSwap::sweep(state_dir);
         let mut look = Look::of(state_dir, self.here, self.git, self.feed);
+        look.system = self.system;
         look.edition = Edition::Plus;
         look.migrate_to_plus = false;
         let found = match look.fetch() {
@@ -245,7 +249,7 @@ impl Apply<'_> {
     }
 
     fn refused_report(&self, entry: &Release, release: &str, refusal: &Refusal) -> Value {
-        let Refusal { step, why } = refusal;
+        let Refusal { step, why, retry } = refusal;
         let mut report = Report::new(
             "updates",
             if *step == "download" {
@@ -260,7 +264,17 @@ impl Apply<'_> {
         report.link = Some(entry.url.clone()).filter(|url| !url.is_empty());
         report.quiet = self.how.quiet();
         report.send(self.state_dir);
-        json!({"ok": false, "retry": true, "message": format!("not updated: {why}")})
+        let message = if !retry && !entry.url.is_empty() {
+            format!("not updated: {why} ({})", entry.url)
+        } else {
+            format!("not updated: {why}")
+        };
+        json!({
+            "ok": false,
+            "retry": retry,
+            "link": (!entry.url.is_empty()).then_some(&entry.url),
+            "message": message
+        })
     }
 
     fn install_app(&self, found: &Value, info: &Value) -> Value {
@@ -280,6 +294,16 @@ impl Apply<'_> {
                 "not updated: {release} is no longer listed with its archive"
             ));
         };
+        if self.system != System::Mac {
+            return self.refused_report(
+                &entry,
+                release,
+                &Refusal::permanent(
+                    "manual",
+                    "automatic updates on this system are not ready yet; download the new release from the release page",
+                ),
+            );
+        }
         let swapped = self
             .feed
             .ok_or_else(|| Refusal::new("download", HostError::NoProgram.to_string()))

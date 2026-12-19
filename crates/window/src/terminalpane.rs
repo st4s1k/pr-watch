@@ -119,7 +119,10 @@ impl TerminalPane<'_> {
 
     fn folder_picker(&self, ui: &mut Ui) -> Option<TerminalGo> {
         let t = theme::tokens(ui.ctx());
-        let button = ui.add(controls::chevron_face("Folder", t));
+        let button = ui.add(
+            controls::flat_chevron_face("Folder", t)
+                .frame_when_inactive(theme::forced_hover(ui.ctx())),
+        );
         button.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Folder"));
         let mut picked = button.clicked().then_some(TerminalGo::RefreshFolders);
         Popup::from_toggle_button_response(&button)

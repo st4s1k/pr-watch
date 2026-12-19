@@ -169,6 +169,14 @@ pub fn chevron_face<'a>(words: &str, t: &Palette) -> egui::Button<'a> {
         .min_size(vec2(theme::NO_GAP, theme::COMPOSER_BUTTON.y))
 }
 
+pub fn flat_chevron_face<'a>(words: &str, t: &Palette) -> egui::Button<'a> {
+    let name = RichText::new(words).color(t.muted);
+    button((name, Icon::Down.image(theme::ICON)))
+        .image_tint_follows_text_color(true)
+        .frame_when_inactive(false)
+        .min_size(vec2(theme::NO_GAP, theme::ICON_BUTTON.y))
+}
+
 pub fn key_face<'a>(words: String, colour: Color32, recording: bool) -> egui::Button<'a> {
     button(RichText::new(words).color(colour))
         .min_size(vec2(theme::KEY_FACE_WIDTH, theme::ROW))

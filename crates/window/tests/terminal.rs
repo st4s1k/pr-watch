@@ -650,3 +650,128 @@ fn copy_event_without_selection_sends_sigint_when_ctrl_held_and_not_for_mac_cmd(
         assert_eq!(log.lock().unwrap().writes, Vec::new());
     }
 }
+
+fn collect_rect_shapes(
+    shapes: &[eframe::egui::epaint::ClippedShape],
+    inside: eframe::egui::Rect,
+) -> Vec<(eframe::egui::Color32, eframe::egui::Stroke)> {
+    fn visit(
+        shape: &eframe::egui::Shape,
+        inside: eframe::egui::Rect,
+        out: &mut Vec<(eframe::egui::Color32, eframe::egui::Stroke)>,
+    ) {
+        match shape {
+            eframe::egui::Shape::Rect(r) => {
+                if inside.intersects(r.rect)
+                    && (r.rect.width() - inside.width()).abs() <= 2.0
+                    && (r.rect.height() - inside.height()).abs() <= 2.0
+                {
+                    out.push((r.fill, r.stroke));
+                }
+            }
+            eframe::egui::Shape::Vec(list) => {
+                for item in list {
+                    visit(item, inside, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for clipped in shapes {
+        visit(&clipped.shape, inside, &mut out);
+    }
+    out
+}
+
+#[test]
+fn folder_button_lines_up_with_tabs_and_is_flat_at_rest() {
+    let root = temp_dir("folder-button-align");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, _) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-folder-align.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+
+    let folder_rect = harness.get_by_label("Folder").rect();
+    let add_rect = harness.get_by_label("New terminal").rect();
+    let tab_rect = harness.get_by_label("Home").rect();
+
+    assert!(
+        (folder_rect.height() - add_rect.height()).abs() <= 0.5,
+        "folder height {} != add height {}",
+        folder_rect.height(),
+        add_rect.height()
+    );
+    assert!(
+        (folder_rect.height() - prw_ui::theme::ICON_BUTTON.y).abs() <= 0.5,
+        "folder height {} != {}",
+        folder_rect.height(),
+        prw_ui::theme::ICON_BUTTON.y
+    );
+    assert!(
+        (folder_rect.center().y - tab_rect.center().y).abs() <= 0.5,
+        "folder center y {} != tab center y {}",
+        folder_rect.center().y,
+        tab_rect.center().y
+    );
+
+    let rest_shapes = collect_rect_shapes(&harness.output().shapes, folder_rect);
+    assert!(
+        rest_shapes.iter().all(|(fill, stroke)| {
+            *fill == eframe::egui::Color32::TRANSPARENT
+                && (stroke.width == 0.0 || stroke.color == eframe::egui::Color32::TRANSPARENT)
+        }),
+        "expected no fill or stroke at rest, got {rest_shapes:?}"
+    );
+
+    harness.get_by_label("Folder").hover();
+    harness.run_steps(2);
+    let hover_shapes = collect_rect_shapes(&harness.output().shapes, folder_rect);
+    assert!(
+        hover_shapes
+            .iter()
+            .any(|(fill, _)| *fill != eframe::egui::Color32::TRANSPARENT),
+        "expected hover wash when hovered, got {hover_shapes:?}"
+    );
+}
+
+#[test]
+fn chat_model_picker_keeps_composer_button_height() {
+    let model = prw_window::chatmodel::ChatModel {
+        id: "alpha".into(),
+        effort: "medium".into(),
+        face: "Alpha \u{b7} medium".into(),
+        models: vec![prw_window::chatmodel::Offer {
+            id: "alpha".into(),
+            name: "Alpha".into(),
+            efforts: vec!["medium".into()],
+        }],
+        restart: false,
+    };
+    let mut harness = Harness::builder()
+        .with_size(vec2(320.0, 120.0))
+        .build_ui(move |ui| {
+            prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
+            egui_extras::install_image_loaders(ui.ctx());
+            prw_window::chatmodel::ChatModelPicker {
+                model: &model,
+                busy: false,
+                waits: false,
+            }
+            .show(ui);
+        });
+    harness.run_steps(2);
+    let rect = harness.get_by_label("Alpha \u{b7} medium").rect();
+    assert!(
+        (rect.height() - prw_ui::theme::COMPOSER_BUTTON.y).abs() <= 0.5,
+        "chat model picker height {} != {}",
+        rect.height(),
+        prw_ui::theme::COMPOSER_BUTTON.y
+    );
+}

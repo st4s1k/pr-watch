@@ -39,6 +39,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("controls.rs::toggle_face", "plain-button"),
     ("controls.rs::pill_face", "dropdown"),
     ("controls.rs::chevron_face", "dropdown"),
+    ("controls.rs::flat_chevron_face", "dropdown"),
     ("controls.rs::key_face", "plain-button"),
     ("controls.rs::box_button", "box-button"),
     ("controls.rs::danger_button", "danger-button"),

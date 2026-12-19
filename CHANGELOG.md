@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Terminal panel's Folder button lines up with its tabs
+
+- **Fixed** The Terminal panel's Folder button now matches the tab row's height and sits flat at rest like the `+` button beside it.
+
 ### Window frames stay under 0.1 s during menu-bar updates
 
 - **Fixed** Updating the menu-bar tooltip or count no longer re-renders the icon or resets unchanged AppKit fields.

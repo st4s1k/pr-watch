@@ -250,6 +250,9 @@ impl Watcher {
     async fn check(&self) {
         let probe_github = {
             let mut mark = self.mark();
+            if self.off.load(Ordering::SeqCst) {
+                return;
+            }
             mark.begun += 1;
             mark.asked = false;
             mark.running = true;
@@ -377,8 +380,11 @@ impl Watcher {
         match button {
             LoopButton::Run => self.check_now().await,
             LoopButton::Shutdown => {
-                self.off.store(true, Ordering::SeqCst);
-                self.mark().asked = false;
+                {
+                    let mut mark = self.mark();
+                    self.off.store(true, Ordering::SeqCst);
+                    mark.asked = false;
+                }
                 Self::kept(Power::of(&self.state_dir).set(false), "shut down")
             }
             LoopButton::Reopen if self.off.load(Ordering::SeqCst) => {

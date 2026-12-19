@@ -692,3 +692,18 @@ async fn a_daily_cleanup_that_still_runs_after_its_stop_asks_for_a_restart_and_n
     drop((let_go, release));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test]
+async fn a_check_that_enters_after_shutdown_starts_nothing() {
+    let dir = every_minute("shutdown-race");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+
+    let down = watcher.act(LoopButton::Shutdown).await;
+    assert_eq!(down["ok"], true, "{down}");
+    watcher.check().await;
+
+    assert_eq!(watcher.mark().begun, 0, "a check ran while shut down");
+    assert_eq!(*watcher.ended.borrow(), 0);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

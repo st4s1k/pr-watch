@@ -192,27 +192,14 @@ fn uses_plus_features_true_on_config_and_db() {
     ] {
         std::fs::write(state_dir.config(), cfg).unwrap();
         assert!(
-            Migration::uses_plus_features_at(&state_dir, None, None),
+            Migration::uses_plus_features(&state_dir, None),
             "{name} should count as Plus"
         );
     }
 
     std::fs::write(state_dir.config(), "{}").unwrap();
-    let creds = root.join("jira-creds");
-    std::fs::write(&creds, "user@example.com\ntoken\n").unwrap();
-    assert!(Migration::uses_plus_features_at(
-        &state_dir,
-        None,
-        Some(&creds)
-    ));
-    let _ = std::fs::remove_file(&creds);
-
     let db = store::open(&state_dir.db()).unwrap();
-    assert!(!Migration::uses_plus_features_at(
-        &state_dir,
-        Some(&db),
-        None
-    ));
+    assert!(!Migration::uses_plus_features(&state_dir, Some(&db)));
     assert!(!Migration::is_dismissed(&db));
     Migration::dismiss(&db).unwrap();
     assert!(Migration::is_dismissed(&db));
@@ -224,11 +211,7 @@ fn uses_plus_features_true_on_config_and_db() {
         )
     })
     .unwrap();
-    assert!(Migration::uses_plus_features_at(
-        &state_dir,
-        Some(&db),
-        None
-    ));
+    assert!(Migration::uses_plus_features(&state_dir, Some(&db)));
 
     let db_links = StateDir::new(root.join("links"));
     std::fs::create_dir_all(&*db_links).unwrap();
@@ -241,11 +224,7 @@ fn uses_plus_features_true_on_config_and_db() {
             )
         })
         .unwrap();
-    assert!(Migration::uses_plus_features_at(
-        &db_links,
-        Some(&conn_links),
-        None
-    ));
+    assert!(Migration::uses_plus_features(&db_links, Some(&conn_links)));
 
     let db_asks = StateDir::new(root.join("asks"));
     std::fs::create_dir_all(&*db_asks).unwrap();
@@ -253,11 +232,7 @@ fn uses_plus_features_true_on_config_and_db() {
     conn_asks
         .write(|tx| tx.exec("INSERT INTO ticket_asks (id, data) VALUES ('a1', '{}')", []))
         .unwrap();
-    assert!(Migration::uses_plus_features_at(
-        &db_asks,
-        Some(&conn_asks),
-        None
-    ));
+    assert!(Migration::uses_plus_features(&db_asks, Some(&conn_asks)));
 
     let db_staged = StateDir::new(root.join("staged"));
     std::fs::create_dir_all(&*db_staged).unwrap();
@@ -270,10 +245,9 @@ fn uses_plus_features_true_on_config_and_db() {
             )
         })
         .unwrap();
-    assert!(Migration::uses_plus_features_at(
+    assert!(Migration::uses_plus_features(
         &db_staged,
-        Some(&conn_staged),
-        None
+        Some(&conn_staged)
     ));
 
     let db_replies = StateDir::new(root.join("replies"));
@@ -287,10 +261,9 @@ fn uses_plus_features_true_on_config_and_db() {
             )
         })
         .unwrap();
-    assert!(Migration::uses_plus_features_at(
+    assert!(Migration::uses_plus_features(
         &db_replies,
-        Some(&conn_replies),
-        None
+        Some(&conn_replies)
     ));
 
     let _ = std::fs::remove_dir_all(&root);
@@ -304,11 +277,7 @@ fn uses_plus_features_false_on_clean() {
     let state_dir = StateDir::new(&root);
     let db = store::open(&state_dir.db()).unwrap();
 
-    assert!(!Migration::uses_plus_features_at(
-        &state_dir,
-        Some(&db),
-        None
-    ));
+    assert!(!Migration::uses_plus_features(&state_dir, Some(&db)));
 
     std::fs::write(
         state_dir.config(),
@@ -343,11 +312,7 @@ fn uses_plus_features_false_on_clean() {
         .to_string(),
     )
     .unwrap();
-    assert!(!Migration::uses_plus_features_at(
-        &state_dir,
-        Some(&db),
-        None
-    ));
+    assert!(!Migration::uses_plus_features(&state_dir, Some(&db)));
 
     db.write(|tx| {
         tx.exec(
@@ -356,11 +321,7 @@ fn uses_plus_features_false_on_clean() {
         )
     })
     .unwrap();
-    assert!(!Migration::uses_plus_features_at(
-        &state_dir,
-        Some(&db),
-        None
-    ));
+    assert!(!Migration::uses_plus_features(&state_dir, Some(&db)));
 
     db.write(|tx| {
         tx.exec(
@@ -369,11 +330,7 @@ fn uses_plus_features_false_on_clean() {
         )
     })
     .unwrap();
-    assert!(!Migration::uses_plus_features_at(
-        &state_dir,
-        Some(&db),
-        None
-    ));
+    assert!(!Migration::uses_plus_features(&state_dir, Some(&db)));
 
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -137,6 +137,8 @@ pub struct JiraAccount {
     #[serde(deserialize_with = "null_default")]
     pub token_saved: bool,
     #[serde(deserialize_with = "null_default")]
+    pub token_place: TokenPlace,
+    #[serde(deserialize_with = "null_default")]
     pub signed_in: bool,
 }
 

@@ -1,15 +1,21 @@
-use std::path::PathBuf;
-
 use serde_json::Value;
 
 use super::ticket::Person;
+use crate::tokens::TokenPlace;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct BoardLogin {
     pub site: String,
     pub email: String,
     pub has_token: bool,
-    pub file: PathBuf,
+    pub place: TokenPlace,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JiraCredential {
+    pub site: String,
+    pub email: String,
+    pub token: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

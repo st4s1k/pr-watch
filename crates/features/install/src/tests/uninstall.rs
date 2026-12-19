@@ -245,15 +245,13 @@ fn keep_off_forgets_each_host_and_jira_before_removing_config() {
         done.lines
     );
     assert!(
-        done.lines
-            .iter()
-            .any(|line| line == "Jira login file: removed"),
+        done.lines.iter().any(|line| line == "Jira login: removed"),
         "{:?}",
         done.lines
     );
     let closing = done.lines.last().unwrap();
     assert!(
-        closing.contains("Tokens stay valid until you revoke them at GitHub and Jira."),
+        closing.contains("Tokens stay valid until you revoke them at GitHub and Atlassian."),
         "{closing}"
     );
     assert!(!state.exists());
@@ -322,7 +320,7 @@ fn dry_run_with_keep_off_lists_tokens_and_deletes_nothing() {
     assert!(
         done.lines
             .iter()
-            .any(|line| line == "would remove Jira login file"),
+            .any(|line| line == "would remove Jira login"),
         "{:?}",
         done.lines
     );
@@ -368,7 +366,7 @@ fn a_failing_token_delete_is_reported_and_the_rest_still_goes() {
     assert!(
         done.lines
             .iter()
-            .any(|line| line == "Jira login file: not removed: permission denied"),
+            .any(|line| line == "Jira login: not removed: permission denied"),
         "{:?}",
         done.lines
     );

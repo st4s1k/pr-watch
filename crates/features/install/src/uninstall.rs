@@ -131,7 +131,7 @@ impl<'a> Uninstall<'a> {
             for host in hosts {
                 lines.push(format!("would remove GitHub token for {host}"));
             }
-            lines.push("would remove Jira login file".into());
+            lines.push("would remove Jira login".into());
             lines.push(format!(
                 "would remove {} and everything in it",
                 state_dir.display()
@@ -145,8 +145,8 @@ impl<'a> Uninstall<'a> {
             }
         }
         match self.tokens.forget_jira() {
-            Ok(()) => lines.push("Jira login file: removed".into()),
-            Err(why) => lines.push(format!("Jira login file: not removed: {why}")),
+            Ok(()) => lines.push("Jira login: removed".into()),
+            Err(why) => lines.push(format!("Jira login: not removed: {why}")),
         }
         for file in [
             state_dir.config(),
@@ -187,7 +187,7 @@ impl<'a> Uninstall<'a> {
         let revoke = if ask.keep {
             ""
         } else {
-            " Tokens stay valid until you revoke them at GitHub and Jira."
+            " Tokens stay valid until you revoke them at GitHub and Atlassian."
         };
         format!("Removed {what}.{app}{revoke}")
     }

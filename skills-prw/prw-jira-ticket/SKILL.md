@@ -32,23 +32,21 @@ Jira needs auth. Anonymous `curl` returns **HTTP 202 with an empty body**, and t
 302-redirects to `id.atlassian.com` — both look like "it worked" if you do not check. Browser
 cookies are not an option (reading a browser cookie store is blocked, correctly).
 
-Use an API token. The site is `jira_site` in the PR Watch settings (one place only); the credentials file
-keeps just the email and the token:
+Use an API token. The site is `jira_site` in the PR Watch settings (one place only); PR Watch keeps your
+email and token in the system's password store (or a private file if there is none):
 
 ```bash
 # The user creates the token once at:
 #   https://id.atlassian.com/manage-profile/security/api-tokens
-# then, in a terminal (asks for the work email and the token, writes the file with mode 600):
+# then, in a terminal (asks for the work email and the token, saves them to the store):
 ticket-workflow jira login
-# the file it writes, ~/.config/jira/credentials:
-#   JIRA_EMAIL=<the atlassian account email>
-#   JIRA_TOKEN=<the api token>
 ```
 
-PR Watch's Settings › Jira does the same and tests the token. The site comes only from `jira_site` in the config.
+PR Watch's Settings › Jira does the same and tests the token. Tools outside the app read the saved login with
+`ticket-workflow jira credential`. The site comes only from `jira_site` in the config.
 
-If that file is missing, **stop and ask for it** — do not guess, do not fall back to scraping, and
-do not claim to know the ticket. Say exactly which file is missing and the URL to create the token.
+If no login is saved, **stop and ask for it** — do not guess, do not fall back to scraping, and
+do not claim to know the ticket. Say that the Jira login is missing and share the URL to create the token.
 
 ## 2. Fetch
 
@@ -226,7 +224,7 @@ comments and pick the one it follows up; only a note that follows up no one's co
 the normal reply feature? check skills".
 **A comment of ours posted in the wrong place is deleted without asking**, once the right one is posted: a top-level
 duplicate of a reply, a note on the wrong ticket, a second copy. Check first that nobody replied under it, then
-`DELETE /rest/api/3/issue/<KEY>/comment/<id>` (credentials from `~/.config/jira/credentials`) and confirm with a GET
+`DELETE /rest/api/3/issue/<KEY>/comment/<id>` (credentials from `ticket-workflow jira credential`) and confirm with a GET
 that answers 404. Say the deleted ids in the reply. **Why:** 2026-10-08, asked to delete two top-level duplicates:
 "yes, delete both never ask please make it a rule somewhere".
 Our own comment can be edited in place (`--update <id>`, or a PUT of its ADF), for example to add a

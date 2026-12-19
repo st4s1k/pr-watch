@@ -611,26 +611,39 @@ mod jira_words {
     }
 
     #[test]
-    fn login_saves_the_email_and_token_where_only_you_can_read_them() {
+    fn login_saves_the_email_and_token_in_the_password_store() {
         let s = Sandbox::new(PRW);
         let run = s.prw_with(&[], "me@example.test\nsecret-token\n", &["jira", "login"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        let file = s.home().join(".config/jira/credentials");
-        let text = std::fs::read_to_string(&file).expect("the credentials");
+        assert!(run.out.contains("Saved. Kept in"), "{}", run.out);
+        assert!(!s.home().join(".config/jira/credentials").exists());
+        let stored = s.github_tokens();
+        let body = stored["pr-watch-jira/jira"].as_str().expect("stored jira");
         assert!(
-            text.contains("JIRA_EMAIL=me@example.test") && text.contains("JIRA_TOKEN=secret-token")
+            body.contains("me@example.test") && body.contains("secret-token"),
+            "{body}"
         );
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            assert_eq!(
-                std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
-                0o600
-            );
-        }
         assert!(!std::fs::read_to_string(s.state().join("config.json"))
             .unwrap()
             .contains("secret-token"));
+    }
+
+    #[test]
+    fn credential_prints_site_email_and_token_or_fails_with_empty_stdout() {
+        let s = Sandbox::new(PRW);
+        let missing = s.prw(&["jira", "credential"]);
+        assert_eq!(missing.code, 1);
+        assert!(missing.out.is_empty(), "{}", missing.out);
+        assert_eq!(missing.err.lines().count(), 1, "{}", missing.err);
+
+        s.config(&json!({"jira_site": "https://acme.atlassian.net/"}).to_string());
+        s.jira_login();
+        let got = s.prw(&["jira", "credential"]);
+        assert_eq!(got.code, 0, "{}", got.err);
+        assert_eq!(
+            got.out,
+            "JIRA_SITE=https://acme.atlassian.net\nJIRA_EMAIL=me@example.test\nJIRA_TOKEN=secret-token\n"
+        );
     }
 
     #[test]

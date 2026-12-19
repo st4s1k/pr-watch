@@ -654,3 +654,32 @@ fn every_usage_file_operand_and_valued_file_flag_has_a_rule() {
         }
     }
 }
+
+#[test]
+fn every_guarded_kind_refuses_jira_credential_and_reading_tokens_folder() {
+    let (s, folder) = world();
+    let tokens_dir = s.state_dir.tokens();
+    std::fs::create_dir_all(&tokens_dir).unwrap();
+    let jira_token = tokens_dir.join("jira");
+    std::fs::write(&jira_token, r#"{"email":"a@b.c","token":"secret"}"#).unwrap();
+
+    for kind in crate::kinds::guarded() {
+        let bin = kind.binary();
+        let own = limits(kind.word(), &folder, &["PRJ-1"]);
+        assert!(
+            refused(&bash(&s, &own, &folder, &format!("{bin} jira credential"))),
+            "{}: jira credential must be refused",
+            kind.word()
+        );
+        assert!(
+            own.may_read(jira_token.to_str().unwrap(), &folder) == false,
+            "{}: may_read on tokens/jira must be false",
+            kind.word()
+        );
+        assert!(
+            own.may_read("~/.pr-watch/tokens/jira", &folder) == false,
+            "{}: may_read on ~/.pr-watch/tokens/jira must be false",
+            kind.word()
+        );
+    }
+}

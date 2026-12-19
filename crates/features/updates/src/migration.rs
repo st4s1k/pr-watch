@@ -1,9 +1,7 @@
 use std::fs;
-use std::path::{Path, PathBuf};
 
 use prw_store::keep::Keep;
 use prw_store::store::{Db, Store};
-use prw_types::computer::Computer;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
@@ -13,10 +11,6 @@ const DISMISSED_KEY: &str = "migration_plus_dismissed";
 pub struct Migration;
 
 impl Migration {
-    pub fn jira_credentials_path() -> Option<PathBuf> {
-        Computer::user_dir().map(|home| home.join(".config").join("jira").join("credentials"))
-    }
-
     pub fn uses_plus_in_state(state_dir: &StateDir) -> bool {
         let db = state_dir
             .db()
@@ -27,17 +21,6 @@ impl Migration {
     }
 
     pub fn uses_plus_features(state_dir: &StateDir, db: Option<&Db>) -> bool {
-        Self::uses_plus_features_at(state_dir, db, Self::jira_credentials_path().as_deref())
-    }
-
-    pub fn uses_plus_features_at(
-        state_dir: &StateDir,
-        db: Option<&Db>,
-        jira_creds: Option<&Path>,
-    ) -> bool {
-        if jira_creds.is_some_and(Path::is_file) {
-            return true;
-        }
         if Self::config_uses_plus(state_dir) {
             return true;
         }

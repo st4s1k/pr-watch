@@ -86,10 +86,7 @@ impl JiraLogin {
             return Self::said(false, "Write your work email.");
         }
         match board.save_login(email, token) {
-            Ok(file) => Self::said(
-                true,
-                format!("Saved to {}, readable only by you.", file.display()),
-            ),
+            Ok(place) => Self::said(true, place.saved_line()),
             Err(Fail::NoLogin(why)) => Self::said(false, why),
             Err(Fail::Failed { line, .. }) => Self::said(false, format!("Not saved: {line}")),
             Err(other) => Self::said(false, format!("Not saved: {other}")),

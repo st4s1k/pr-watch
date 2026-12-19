@@ -91,6 +91,7 @@ impl<'a> Word<'a> {
     pub fn run(&self, said: Parsed<JiraWord>) -> Reply {
         match said? {
             JiraWord::Login => self.login(),
+            JiraWord::Credential => self.credential(),
             JiraWord::Fetch { key, file } => self.export(|export| export.fetch(key, file)),
             JiraWord::Root(keys) => self.export(|export| export.root(keys)),
             JiraWord::Sync { key, service } => {
@@ -141,13 +142,18 @@ impl<'a> Word<'a> {
         if email.is_empty() || token.is_empty() {
             return Err(usage("the email and the token are both needed"));
         }
-        let file = self
+        let place = self
             .board
             .save_login(&email, &token)
             .map_err(|why| usage(format!("the login was not saved: {why}")))?;
+        Ok(format!("\n{}\n", place.saved_line()))
+    }
+
+    fn credential(&self) -> Reply {
+        let cred = self.board.credential().map_err(failure)?;
         Ok(format!(
-            "\nSaved to {}, readable only by you.\n",
-            file.display()
+            "JIRA_SITE={}\nJIRA_EMAIL={}\nJIRA_TOKEN={}\n",
+            cred.site, cred.email, cred.token
         ))
     }
 }

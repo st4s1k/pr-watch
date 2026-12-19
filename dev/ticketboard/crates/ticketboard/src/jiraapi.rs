@@ -1,19 +1,33 @@
 use std::fmt;
-use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::Duration;
 
 use reqwest::blocking::{Client, RequestBuilder};
 use serde_json::Value;
 
 use crate::config::{home, Config};
+use crate::process;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const LONG: Duration = Duration::from_secs(60);
 
+const PLACES: [&str; 9] = [
+    "/Applications/PR Watch (Dev).app/Contents/Resources/pr-watch/bin/ticket-workflow",
+    "/Applications/PR Watch Plus.app/Contents/Resources/pr-watch/bin/ticket-workflow",
+    "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow",
+    "/opt/homebrew/bin/ticket-workflow",
+    "/usr/local/bin/ticket-workflow",
+    "C:\\Program Files\\PR Watch (Dev)\\bin\\ticket-workflow.exe",
+    "C:\\Program Files\\PR Watch Plus\\bin\\ticket-workflow.exe",
+    "C:\\Program Files\\PR Watch\\bin\\ticket-workflow.exe",
+    "C:\\Program Files\\PR Watch\\ticket-workflow.exe",
+];
+
 pub const NO_LOGIN: &str =
-    "no Jira login: write JIRA_SITE, JIRA_EMAIL and JIRA_TOKEN in ~/.config/jira/credentials";
-const LOGIN_HINT: &str = "check JIRA_EMAIL and JIRA_TOKEN in ~/.config/jira/credentials";
+    "no Jira login: run ticket-workflow jira login or save it in Settings › Jira";
+const LOGIN_HINT: &str =
+    "check your Jira login in Settings › Jira or run ticket-workflow jira login";
 
 pub struct Login {
     pub email: String,
@@ -27,8 +41,15 @@ struct Credentials {
 }
 
 impl Credentials {
-    fn read(home: &Path) -> Credentials {
-        let text = fs::read_to_string(home.join(".config/jira/credentials")).unwrap_or_default();
+    fn read(program: &Path) -> Result<Credentials, Fail> {
+        let mut command = Command::new(program);
+        command.args(["jira", "credential"]);
+        let text = process::run(command, "ticket-workflow", TIMEOUT)
+            .map_err(|_| Fail::NoLogin(NO_LOGIN.into()))?;
+        Ok(Self::parse(&text))
+    }
+
+    fn parse(text: &str) -> Credentials {
         let value = |name: &str| {
             text.lines()
                 .map(|line| line.trim().trim_start_matches("export "))
@@ -43,6 +64,14 @@ impl Credentials {
             token: value("JIRA_TOKEN"),
         }
     }
+}
+
+fn find_program() -> Option<PathBuf> {
+    let local = home().join(".local").join("bin").join("ticket-workflow");
+    if local.is_file() {
+        return Some(local);
+    }
+    process::find("ticket-workflow", &PLACES)
 }
 
 #[derive(Debug)]
@@ -70,11 +99,12 @@ pub struct Jira {
 
 impl Jira {
     pub fn open(config: &Config) -> Result<Jira, Fail> {
-        Self::open_in(&home(), config)
+        let program = find_program().ok_or_else(|| Fail::NoLogin(NO_LOGIN.into()))?;
+        Self::open_with(&program, config)
     }
 
-    pub fn open_in(home: &Path, config: &Config) -> Result<Jira, Fail> {
-        let saved = Credentials::read(home);
+    pub fn open_with(program: &Path, config: &Config) -> Result<Jira, Fail> {
+        let saved = Credentials::read(program)?;
         let site = saved.site.unwrap_or_else(|| config.jira_site.clone());
         match (saved.email, saved.token) {
             (Some(email), Some(token)) if !site.is_empty() => {

@@ -155,17 +155,13 @@ fn provider_none_multi_provider_row_has_no_command() {
     assert!(rows[0].get("command").is_none(), "{rows:?}");
 }
 
-fn saved(name: &str, config: &str, jira_login: bool) -> StateDir {
+fn saved(name: &str, config: &str, _jira_login: bool) -> StateDir {
     let folder = std::env::temp_dir().join(format!("prw-welcome-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
-    let home = folder.join("home/.config/jira");
+    let home = folder.join("home");
     fs::create_dir_all(&home).expect("a home");
     fs::create_dir_all(folder.join("state")).expect("a state folder");
-    if jira_login {
-        let login = "JIRA_EMAIL=me@example.test\nJIRA_TOKEN=secret\n";
-        fs::write(home.join("credentials"), login).expect("a login");
-    }
-    std::env::set_var("HOME", folder.join("home"));
+    std::env::set_var("HOME", &home);
     let state_dir = StateDir::new(folder.join("state"));
     fs::write(state_dir.config(), config).expect("a config");
     state_dir

@@ -131,6 +131,9 @@ impl<'a> ToolCall<'a> {
 
     pub(crate) fn read(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
+        if limits.is_tokens_path(path, cwd) {
+            return Err(limits.outside_read(path, cwd));
+        }
         if limits.may_read(path, cwd)
             || limits.is_own_tool_output(path, cwd, self.session.as_ref())
             || limits.is_own_scratchpad(path, cwd, self.session.as_ref())

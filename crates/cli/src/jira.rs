@@ -23,6 +23,7 @@ impl JiraReads<'_> {
             | JiraWord::Attachments { .. }
             | JiraWord::Render(_) => true,
             JiraWord::Login
+            | JiraWord::Credential
             | JiraWord::Sync { .. }
             | JiraWord::Comment { .. }
             | JiraWord::Qa { .. }

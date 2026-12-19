@@ -1,3 +1,5 @@
+use std::fs;
+
 use super::*;
 
 #[test]
@@ -213,45 +215,58 @@ fn jira_drop_cut_and_timeout_are_network_failures() {
     }
 }
 
-#[cfg(unix)]
 #[test]
-fn saving_over_a_wider_login_file_leaves_it_readable_by_the_owner_only() {
-    use std::os::unix::fs::PermissionsExt;
-    let root = std::env::temp_dir().join(format!("prw-jira-save-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
-    for mode in [0o644, 0o640, 0o666] {
-        let file = root.join(format!("credentials-{mode:o}"));
-        fs::write(&file, "JIRA_EMAIL=old@b.c\nJIRA_TOKEN=old\n").unwrap();
-        fs::set_permissions(&file, fs::Permissions::from_mode(mode)).unwrap();
-        write_login(&file, "a@b.c", "new").unwrap();
-        assert_eq!(
-            fs::metadata(&file).unwrap().permissions().mode() & 0o777,
-            0o600,
-            "{mode:o}"
-        );
-        assert_eq!(
-            fs::read_to_string(&file).unwrap(),
-            "JIRA_EMAIL=a@b.c\nJIRA_TOKEN=new\n"
-        );
+fn save_and_read_jira_login_keep_token_out_of_argv_and_preserve_when_empty() {
+    use prw_core::ticketboard::TicketBoard;
+    use prw_core::tokens::TokenPlace;
+
+    let s = testkit::Sandbox::answering(&serde_json::json!([]));
+    let state_dir = StateDir::new(s.state());
+    let board = RestBoard::new(&state_dir);
+
+    let place = board.save_login("a@b.c", "made-up-jira-token").unwrap();
+    assert_eq!(place, TokenPlace::Store);
+    for call in s.security_calls() {
+        assert!(!call.join(" ").contains("made-up-jira-token"), "{call:?}");
     }
-    let fresh = root.join("credentials-new");
-    write_login(&fresh, "a@b.c", "new").unwrap();
-    assert_eq!(
-        fs::metadata(&fresh).unwrap().permissions().mode() & 0o777,
-        0o600
-    );
-    let _ = fs::remove_dir_all(&root);
+
+    let cred = board.credential().unwrap();
+    assert_eq!(cred.email, "a@b.c");
+    assert_eq!(cred.token, "made-up-jira-token");
+
+    let place_keep = board.save_login("b@b.c", "").unwrap();
+    assert_eq!(place_keep, TokenPlace::Store);
+    let kept = board.credential().unwrap();
+    assert_eq!(kept.email, "b@b.c");
+    assert_eq!(kept.token, "made-up-jira-token");
+
+    let info = board.login_info();
+    assert_eq!(info.email, "b@b.c");
+    assert!(info.has_token);
+    assert_eq!(info.place, TokenPlace::Store);
 }
 
+#[cfg(unix)]
 #[test]
-fn forget_removes_the_saved_jira_file_and_ignores_a_missing_one() {
-    let _s = testkit::Sandbox::answering(&serde_json::json!([]));
-    let file = save("a@b.c", "made-up-jira-token").unwrap();
-    assert!(file.exists());
+fn jira_login_falls_back_to_private_0600_file_when_store_fails() {
+    use prw_core::ticketboard::TicketBoard;
+    use prw_core::tokens::TokenPlace;
+    use std::os::unix::fs::PermissionsExt;
 
-    forget().expect("removed");
-    assert!(!file.exists());
+    let s = testkit::Sandbox::answering(&serde_json::json!([]));
+    let state_dir = StateDir::new(s.state());
+    let board = RestBoard::new(&state_dir);
 
-    forget().expect("missing file is done");
+    std::env::set_var("FAKE_SECURITY_FAIL", "store locked");
+    let place = board.save_login("a@b.c", "tok-private-jira").unwrap();
+    std::env::remove_var("FAKE_SECURITY_FAIL");
+
+    assert_eq!(place, TokenPlace::File);
+    let file = state_dir.tokens().join("jira");
+    assert_eq!(
+        fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(board.login_info().place, TokenPlace::File);
+    assert_eq!(board.credential().unwrap().token, "tok-private-jira");
 }

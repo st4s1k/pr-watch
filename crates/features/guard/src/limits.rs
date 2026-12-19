@@ -1,4 +1,5 @@
 use prw_types::binary::Binary;
+use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
@@ -236,7 +237,21 @@ impl Limits {
         }
     }
 
+    pub fn is_tokens_path(&self, path: &str, cwd: &Path) -> bool {
+        let resolved = resolve(&expand(path), cwd);
+        let default_tokens = resolve(&expand("~/.pr-watch/tokens"), Path::new("/"));
+        if inside(&resolved, &[default_tokens]) {
+            return true;
+        }
+        StateDir::find(None)
+            .ok()
+            .is_some_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), Path::new("/"))]))
+    }
+
     pub fn may_read(&self, path: &str, cwd: &Path) -> bool {
+        if self.is_tokens_path(path, cwd) {
+            return false;
+        }
         let path = resolve(&expand(path), cwd);
         path == Path::new("/dev/null")
             || (!Claude::is_temp_root(&path) && inside(&path, &self.readable))

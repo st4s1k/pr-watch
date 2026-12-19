@@ -60,6 +60,14 @@ fn the_board_answers_with_no_prw_on_path() {
 #[test]
 fn the_card_without_credentials_says_one_line() {
     let (home, repo) = world();
+    let tw = home.0.join(".local/bin/ticket-workflow");
+    fs::create_dir_all(tw.parent().unwrap()).unwrap();
+    fs::write(&tw, "#!/bin/sh\necho 'no Jira login saved' >&2\nexit 1\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&tw, fs::Permissions::from_mode(0o755)).unwrap();
+    }
     let ask = r#"{"key":"","seen":{},"fresh":false}"#;
     let run = board(&home, &["jira", &repo, ask]);
     assert_eq!(
@@ -71,7 +79,7 @@ fn the_card_without_credentials_says_one_line() {
     let card = said(&run);
     assert_eq!(card["ok"], false);
     let why = card["why"].as_str().expect("a line");
-    assert!(why.contains("~/.config/jira/credentials"), "{why}");
+    assert!(why.contains("ticket-workflow jira login"), "{why}");
     assert!(!why.contains('\n'), "{why}");
 }
 
@@ -126,6 +134,14 @@ fn hooks_ask(word: &str) -> String {
 #[test]
 fn the_asks_the_hooks_make_are_taken_by_each_word() {
     let (home, repo) = world();
+    let tw = home.0.join(".local/bin/ticket-workflow");
+    fs::create_dir_all(tw.parent().unwrap()).unwrap();
+    fs::write(&tw, "#!/bin/sh\necho 'no Jira login saved' >&2\nexit 1\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&tw, fs::Permissions::from_mode(0o755)).unwrap();
+    }
     let probe = board(&home, &["probe", &repo]);
     assert_eq!(said(&probe)["key"], "ABC-100");
     let drawn = said(&board(&home, &["board", &repo, &hooks_ask("board")]));
@@ -141,7 +157,7 @@ fn the_asks_the_hooks_make_are_taken_by_each_word() {
     assert!(
         said["why"]
             .as_str()
-            .is_some_and(|why| why.contains("credentials")),
+            .is_some_and(|why| why.contains("no Jira login")),
         "{said}"
     );
     let moves = board(&home, &["moves", &repo, &hooks_ask("moves")]);

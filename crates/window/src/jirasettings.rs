@@ -191,6 +191,7 @@ impl JiraSection<'_> {
     }
 
     fn token_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool) {
+        let t = theme::tokens(ui.ctx());
         ui.add_space(theme::KIT_SECTION_GAP);
         let token_hint = if jira.token_saved {
             "saved (leave empty to keep)"
@@ -216,6 +217,10 @@ impl JiraSection<'_> {
                 }
             },
         );
+        if let Some(note) = jira.token_place.note() {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(RichText::new(note).color(t.muted));
+        }
     }
 
     fn token_actions(
@@ -271,10 +276,8 @@ impl JiraSection<'_> {
         });
         ui.add_space(theme::ROW_GAP);
         ui.label(
-            RichText::new(
-                "Made on Atlassian's token page. Test asks Jira and saves nothing. Kept where only you can read it, never in config.json.",
-            )
-            .color(t.muted),
+            RichText::new("Made on Atlassian's token page. Test asks Jira and saves nothing.")
+                .color(t.muted),
         );
     }
 

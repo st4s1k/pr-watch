@@ -87,6 +87,7 @@ impl<'a> Accounts<'a> {
         let login = self.board.login_info();
         let jira_email = login.email;
         let token_saved = login.has_token;
+        let jira_place = login.place;
         let jira_signed_in = self.board.signed_in();
         json!({
             "stamp": stamp,
@@ -98,6 +99,7 @@ impl<'a> Accounts<'a> {
                 "team": jira_team,
                 "email": jira_email,
                 "tokenSaved": token_saved,
+                "tokenPlace": jira_place,
                 "signedIn": jira_signed_in,
             },
             "provider": {

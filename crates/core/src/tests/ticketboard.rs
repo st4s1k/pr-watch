@@ -1,10 +1,9 @@
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Barrier, Mutex};
 
 use serde_json::json;
 
-use crate::jira::metadata::{BoardLogin, StatusSpec, Transition};
+use crate::jira::metadata::{BoardLogin, JiraCredential, StatusSpec, Transition};
 use crate::jira::ticket::{Comment, LinkSide, Person, Ticket, TicketList};
 use crate::jira::{Fail, WorklogEntry};
 use crate::ticketboard::batch::Batch;
@@ -12,6 +11,7 @@ use crate::ticketboard::capability::Capability;
 use crate::ticketboard::richtext::RichText;
 use crate::ticketboard::ticketfields::TicketFields;
 use crate::ticketboard::{TicketBoard, TicketScope};
+use crate::tokens::TokenPlace;
 use prw_types::ticketkey::TicketKey;
 
 struct FakeSingle {
@@ -61,8 +61,16 @@ impl TicketBoard for FakeSingle {
         Ok(Person::default())
     }
 
-    fn save_login(&self, _: &str, _: &str) -> Result<PathBuf, Fail> {
-        Ok(PathBuf::new())
+    fn save_login(&self, _: &str, _: &str) -> Result<TokenPlace, Fail> {
+        Ok(TokenPlace::Store)
+    }
+
+    fn credential(&self) -> Result<JiraCredential, Fail> {
+        Ok(JiraCredential {
+            site: String::new(),
+            email: String::new(),
+            token: String::new(),
+        })
     }
 
     fn me(&self) -> Result<Person, Fail> {
@@ -547,8 +555,15 @@ fn round_me_serializes_concurrent_me_calls() {
         fn test_login(&self, _: &str, _: &str, _: &str) -> Result<Person, Fail> {
             Ok(Person::default())
         }
-        fn save_login(&self, _: &str, _: &str) -> Result<PathBuf, Fail> {
-            Ok(PathBuf::new())
+        fn save_login(&self, _: &str, _: &str) -> Result<TokenPlace, Fail> {
+            Ok(TokenPlace::Store)
+        }
+        fn credential(&self) -> Result<JiraCredential, Fail> {
+            Ok(JiraCredential {
+                site: String::new(),
+                email: String::new(),
+                token: String::new(),
+            })
         }
         fn me(&self) -> Result<Person, Fail> {
             self.calls.fetch_add(1, Ordering::SeqCst);

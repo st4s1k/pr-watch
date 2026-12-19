@@ -910,15 +910,25 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
     );
     assert_eq!(saved_login.code, 200, "{}", saved_login.body);
     assert_eq!(saved_login.json()["ok"], true);
-    let file = fs::read_to_string(&creds).unwrap();
-    assert!(file.contains("JIRA_EMAIL=octo@work.test"), "{file}");
-    assert!(file.contains("JIRA_TOKEN=tok-1"), "{file}");
+    assert!(
+        !creds.exists(),
+        "login lives in password store, not old file"
+    );
+    let stored = s.github_tokens()["pr-watch-jira/jira"]
+        .as_str()
+        .expect("stored jira")
+        .to_string();
+    assert!(
+        stored.contains("octo@work.test") && stored.contains("tok-1"),
+        "{stored}"
+    );
 
     let signed = server.api("GET", "/api/settings", &json!({}));
     assert!(!signed.body.contains("tok-1"), "token never sent on wire");
     let signed_json = signed.json();
     assert_eq!(signed_json["jira"]["email"], "octo@work.test");
     assert_eq!(signed_json["jira"]["tokenSaved"], true);
+    assert_eq!(signed_json["jira"]["tokenPlace"], "store");
     assert_eq!(signed_json["jira"]["signedIn"], true);
 
     let prs_signed = server.api("GET", "/api/my-prs", &json!({})).json();
@@ -930,9 +940,14 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
         &json!({"email": "new@work.test", "token": ""}),
     );
     assert_eq!(keep_tok.code, 200, "{}", keep_tok.body);
-    let file = fs::read_to_string(&creds).unwrap();
-    assert!(file.contains("JIRA_EMAIL=new@work.test"), "{file}");
-    assert!(file.contains("JIRA_TOKEN=tok-1"), "{file}");
+    let stored = s.github_tokens()["pr-watch-jira/jira"]
+        .as_str()
+        .expect("stored jira")
+        .to_string();
+    assert!(
+        stored.contains("new@work.test") && stored.contains("tok-1"),
+        "{stored}"
+    );
 
     let test_saved = server.api(
         "POST",

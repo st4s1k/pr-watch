@@ -1,16 +1,13 @@
-use std::fs;
-use std::io;
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use reqwest::blocking::{Client, RequestBuilder};
 use serde_json::Value;
 
+use crate::keychain::{jira::KeptJira, Keychain};
 use prw_core::config::Settings;
 use prw_core::jira::{adf, Fail, Wrote};
 use prw_core::reach::Reach;
 use prw_types::clock;
-use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
 
@@ -31,63 +28,8 @@ struct Login {
     token: String,
 }
 
-fn credentials_file() -> Option<PathBuf> {
-    Computer::user_dir().map(|home| home.join(".config").join("jira").join("credentials"))
-}
-
-pub fn forget() -> io::Result<()> {
-    let Some(file) = credentials_file() else {
-        return Ok(());
-    };
-    match fs::remove_file(file) {
-        Ok(()) => Ok(()),
-        Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(why) => Err(why),
-    }
-}
-
-fn saved() -> Option<Login> {
-    let text = fs::read_to_string(credentials_file()?).ok()?;
-    let value = |name: &str| {
-        text.lines()
-            .filter_map(|line| line.split_once('='))
-            .find(|(key, _)| key.trim() == name)
-            .map(|(_, value)| value.trim().trim_matches(['"', '\'']).to_string())
-            .filter(|value| !value.is_empty())
-    };
-    Some(Login {
-        email: value("JIRA_EMAIL")?,
-        token: value("JIRA_TOKEN")?,
-    })
-}
-
-fn save(email: &str, token: &str) -> io::Result<PathBuf> {
-    let file =
-        credentials_file().ok_or_else(|| io::Error::other("the home folder is not known"))?;
-    if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    write_login(&file, email, token)?;
-    Ok(file)
-}
-
-fn write_login(file: &Path, email: &str, token: &str) -> io::Result<()> {
-    let body = format!("JIRA_EMAIL={email}\nJIRA_TOKEN={token}\n");
-    #[cfg(unix)]
-    {
-        use std::io::Write;
-        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-        let mut out = fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(file)?;
-        out.set_permissions(fs::Permissions::from_mode(0o600))?;
-        out.write_all(body.as_bytes())
-    }
-    #[cfg(not(unix))]
-    fs::write(file, body)
+fn saved(state_dir: &StateDir) -> Option<KeptJira> {
+    Keychain::in_dir(state_dir).get_jira()
 }
 
 const LOGIN_HINT: &str = "paste a token in Settings › Jira";
@@ -121,11 +63,11 @@ impl Jira {
     }
 
     fn signed_in(state_dir: &StateDir) -> bool {
-        !Self::site_of(state_dir).is_empty() && saved().is_some()
+        !Self::site_of(state_dir).is_empty() && saved(state_dir).is_some()
     }
 
     fn wants_login(state_dir: &StateDir) -> bool {
-        !Self::site_of(state_dir).is_empty() && saved().is_none()
+        !Self::site_of(state_dir).is_empty() && saved(state_dir).is_none()
     }
 
     fn credentials(state_dir: &StateDir) -> Result<(String, Login), Fail> {
@@ -135,9 +77,15 @@ impl Jira {
                 "no Jira site: write it in Settings › Jira, then {LOGIN_HINT}"
             )));
         }
-        let login =
-            saved().ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {LOGIN_HINT}")))?;
-        Ok((site, login))
+        let kept = saved(state_dir)
+            .ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {LOGIN_HINT}")))?;
+        Ok((
+            site,
+            Login {
+                email: kept.login.email,
+                token: kept.login.token,
+            },
+        ))
     }
 
     fn client() -> Result<Client, Fail> {

@@ -5,6 +5,7 @@ use prw_types::failure::usage;
 #[test]
 fn a_word_of_jira_parses_into_its_ticket_and_its_own_fields() {
     assert_eq!(parse(&["login"]), Ok(JiraWord::Login));
+    assert_eq!(parse(&["credential"]), Ok(JiraWord::Credential));
     assert_eq!(
         parse(&["search", "SHP-768"]),
         Ok(JiraWord::Search("SHP-768"))

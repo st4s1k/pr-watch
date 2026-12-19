@@ -62,7 +62,7 @@ impl Adapters {
             notifier: Arc::new(HostNotifier),
             clock: Arc::new(SystemClock),
             board: RestBoard::new(state_dir),
-            tokens: HostTokens,
+            tokens: HostTokens::new(state_dir),
         }
     }
 

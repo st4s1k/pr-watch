@@ -227,6 +227,16 @@ impl Sandbox {
     }
 
     pub fn jira_login(&self) {
+        let mut items = self.github_tokens();
+        items.insert(
+            "pr-watch-jira/jira".into(),
+            json!(r#"{"email":"me@example.test","token":"secret-token"}"#),
+        );
+        fs::write(self.security_store(), Value::Object(items).to_string())
+            .unwrap_or_else(|why| panic!("the keychain store: {why}"));
+    }
+
+    pub fn old_jira_file(&self) {
         let folder = self.home().join(".config").join("jira");
         fs::create_dir_all(&folder).unwrap_or_else(|why| panic!("the jira folder: {why}"));
         fs::write(

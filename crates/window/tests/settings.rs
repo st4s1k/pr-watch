@@ -90,9 +90,7 @@ impl Fake {
             jira_tests: Arc::new(Mutex::new(Vec::new())),
             jira_test_reply: Arc::new(Mutex::new(Ok("Connected as Octo Reviewer".into()))),
             jira_saves: Arc::new(Mutex::new(Vec::new())),
-            jira_save_reply: Mutex::new(Ok(
-                "Saved to ~/.config/jira/credentials, readable only by you.".into(),
-            )),
+            jira_save_reply: Mutex::new(Ok(TokenPlace::Store.saved_line())),
             github_saves: Arc::new(Mutex::new(Vec::new())),
             github_save_reply: Mutex::new(Ok("Signed in as octo on github.com".into())),
         }
@@ -941,6 +939,42 @@ fn github_hosts_show_where_kept_tokens_live_and_hide_when_none() {
 
 #[cfg(feature = "plus")]
 #[test]
+fn settings_jira_shows_token_place_note_and_drops_old_file_sentence() {
+    for place in [TokenPlace::Store, TokenPlace::File, TokenPlace::None] {
+        let mut acc = world();
+        acc.jira.token_place = place;
+        let mut h = harness("jira-token-place.json", Fake::new(acc));
+        h.get_by_label("Settings").click();
+        h.run_steps(4);
+        h.get_by_role_and_label(egui::Role::Button, "Accounts")
+            .click();
+        h.run_steps(4);
+
+        assert!(
+            h.query_by_label(
+                "Made on Atlassian's token page. Test asks Jira and saves nothing. Kept where only you can read it, never in config.json."
+            )
+            .is_none()
+        );
+        h.get_by_label("Made on Atlassian's token page. Test asks Jira and saves nothing.");
+        match place.note() {
+            Some(note) => {
+                h.get_by_label(&note);
+            }
+            None => {
+                assert!(h
+                    .query_by_label(&TokenPlace::Store.note().unwrap())
+                    .is_none());
+                assert!(h
+                    .query_by_label(&TokenPlace::File.note().unwrap())
+                    .is_none());
+            }
+        }
+    }
+}
+
+#[cfg(feature = "plus")]
+#[test]
 fn while_jira_is_signed_out_no_ticket_view_or_tab_is_listed() {
     let prw = Fake::new(world());
     let h = harness("jira-hidden.json", prw);
@@ -955,6 +989,7 @@ fn while_jira_is_signed_out_no_ticket_view_or_tab_is_listed() {
         team: String::new(),
         email: "octo@work.test".into(),
         token_saved: true,
+        token_place: TokenPlace::Store,
         signed_in: true,
     };
     let prw = Fake::new(signed_in_world);

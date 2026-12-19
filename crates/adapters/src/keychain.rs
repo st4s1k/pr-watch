@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use prw_core::process::Failed;
@@ -8,9 +8,11 @@ use prw_types::clock;
 use prw_types::statedir::StateDir;
 
 mod file;
+pub mod jira;
 mod store;
 
 use file::PrivateFiles;
+use jira::{JiraLoginData, KeptJira, ACCOUNT_JIRA, SERVICE_JIRA};
 use store::{SecretStore, SystemStore};
 
 const SERVICE_GITHUB: &str = "pr-watch-github";
@@ -238,15 +240,90 @@ impl<S: SecretStore> TokenStore<S> {
             let Some(entry) = files.read_entry(&name) else {
                 continue;
             };
-            if name == "jira" || entry.account == "jira" {
+            if name == ACCOUNT_JIRA || entry.account == ACCOUNT_JIRA {
+                if let Ok(data) = serde_json::from_str::<JiraLoginData>(&entry.value) {
+                    if !data.email.is_empty() && !data.token.is_empty() {
+                        let _ = self.put_jira(&data.email, &data.token);
+                    }
+                }
                 continue;
             }
-            let _ = self.put_item(
-                SERVICE_GITHUB,
-                &entry.account,
-                &entry.account,
-                &entry.value,
-            );
+            let _ = self.put_item(SERVICE_GITHUB, &entry.account, &entry.account, &entry.value);
+        }
+    }
+
+    pub(crate) fn put_jira(&self, email: &str, token: &str) -> Result<TokenPlace, Failed> {
+        let body = serde_json::to_string(&JiraLoginData {
+            email: email.to_string(),
+            token: token.to_string(),
+        })
+        .map_err(|why| Failed::Said(format!("cannot encode Jira login: {why}")))?;
+        self.put_item(SERVICE_JIRA, ACCOUNT_JIRA, ACCOUNT_JIRA, &body)
+    }
+
+    pub(crate) fn get_jira_owner_only(&self) -> Option<KeptJira> {
+        let kept = self.get_item(SERVICE_JIRA, ACCOUNT_JIRA, ACCOUNT_JIRA)?;
+        let login: JiraLoginData = serde_json::from_str(&kept.value).ok()?;
+        if login.email.is_empty() || login.token.is_empty() {
+            return None;
+        }
+        Some(KeptJira {
+            login,
+            place: kept.place,
+        })
+    }
+
+    pub(crate) fn get_jira_with_old(&self, old_file: Option<&Path>) -> Option<KeptJira> {
+        if let Some(kept) = self.get_jira_owner_only() {
+            return Some(kept);
+        }
+        let login = old_file.and_then(jira::parse_old_credentials)?;
+        Some(KeptJira {
+            login,
+            place: TokenPlace::File,
+        })
+    }
+
+    pub(crate) fn forget_jira_with_old(&self, old_file: Option<&Path>) -> Result<(), Failed> {
+        let owner_err = self
+            .forget_item(SERVICE_JIRA, ACCOUNT_JIRA, ACCOUNT_JIRA)
+            .err();
+        let old_err = old_file.and_then(|path| jira::remove_old_file(path).err());
+        match (owner_err, old_err) {
+            (None, None) => Ok(()),
+            (Some(err), None) => Err(err),
+            (None, Some(err)) => Err(Failed::Said(format!(
+                "cannot remove old Jira login file: {err}"
+            ))),
+            (Some(owner_err), Some(old_err)) => {
+                Err(Failed::Said(format!("{owner_err}; {old_err}")))
+            }
+        }
+    }
+
+    pub(crate) fn migrate_old_jira_from(&self, old_file: &Path) {
+        let Some(old) = jira::parse_old_credentials(old_file) else {
+            return;
+        };
+        if let Some(existing) = self.get_jira_owner_only() {
+            if existing.login == old {
+                let _ = jira::remove_old_file(old_file);
+            } else {
+                tracing::warn!(
+                    "old Jira credentials file differs from saved login; leaving file untouched"
+                );
+            }
+            return;
+        }
+        if self.put_jira(&old.email, &old.token).is_err() {
+            return;
+        }
+        self.drop_cached(SERVICE_JIRA, ACCOUNT_JIRA);
+        if self
+            .get_jira_owner_only()
+            .is_some_and(|kept| kept.login == old)
+        {
+            let _ = jira::remove_old_file(old_file);
         }
     }
 }
@@ -314,6 +391,32 @@ impl Keychain {
 
     pub fn promote_private_files(&self) {
         self.store().promote_private_files();
+    }
+
+    pub fn on_start(&self) {
+        let store = self.store();
+        if let Some(old_file) = jira::old_credentials_file() {
+            store.migrate_old_jira_from(&old_file);
+        }
+        store.promote_private_files();
+    }
+
+    pub fn get_jira(&self) -> Option<KeptJira> {
+        self.store()
+            .get_jira_with_old(jira::old_credentials_file().as_deref())
+    }
+
+    pub fn put_jira(&self, email: &str, token: &str) -> Result<TokenPlace, Failed> {
+        self.store().put_jira(email, token)
+    }
+
+    pub fn jira_place(&self) -> TokenPlace {
+        self.get_jira().map_or(TokenPlace::None, |kept| kept.place)
+    }
+
+    pub fn forget_jira(&self) -> Result<(), Failed> {
+        self.store()
+            .forget_jira_with_old(jira::old_credentials_file().as_deref())
     }
 
     pub fn get(host: &str) -> Option<String> {

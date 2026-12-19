@@ -3,9 +3,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use prw_core::jira::ticket::Person;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_core::tokens::TokenPlace;
 use prw_types::statedir::StateDir;
 
 use super::JiraLogin;
+
+fn mock_board() -> MockTicketBoard {
+    MockTicketBoard::new()
+}
 
 fn tested(
     site: &str,
@@ -28,7 +33,7 @@ fn tested(
         )
         .unwrap();
     }
-    let mut board = MockTicketBoard::new();
+    let mut board = mock_board();
     match answer {
         Some(answer) => board
             .expect_test_login()
@@ -135,4 +140,19 @@ fn an_https_site_is_asked_once() {
         Some(|| Ok(Person::default())),
     );
     assert_eq!(said, (true, "Connected as token works".into()));
+}
+
+#[test]
+fn save_reports_where_the_jira_login_is_kept() {
+    for place in [TokenPlace::Store, TokenPlace::File] {
+        let mut board = mock_board();
+        board
+            .expect_save_login()
+            .times(1)
+            .returning(move |_, _| Ok(place));
+        assert_eq!(
+            JiraLogin::save(&board, "octo@example.test", "tok"),
+            (true, place.saved_line())
+        );
+    }
 }

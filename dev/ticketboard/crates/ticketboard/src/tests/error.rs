@@ -53,12 +53,11 @@ fn a_jira_failure_says_the_cards_words() {
         )
     );
     let no_site = Fail::NoLogin(
-        "no Jira login: write JIRA_SITE, JIRA_EMAIL and JIRA_TOKEN in ~/.config/jira/credentials"
-            .into(),
+        "no Jira login: run ticket-workflow jira login or save it in Settings › Jira".into(),
     );
     assert_eq!(
         Error::jira_open(&no_site).to_string(),
-        "no Jira login: write JIRA_SITE, JIRA_EMAIL and JIRA_TOKEN in ~/.config/jira/credentials"
+        "no Jira login: run ticket-workflow jira login or save it in Settings › Jira"
     );
     assert!(Error::jira_open(&Fail::Refused("HTTP 401".into()))
         .to_string()

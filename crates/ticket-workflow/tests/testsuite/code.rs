@@ -5110,11 +5110,10 @@ pub fn point(number: u32) {}
 mod jira_board_layer {
     use super::code_shape::sources;
 
-    const FORBIDDEN: [&str; 11] = [
+    const FORBIDDEN: [&str; 10] = [
         "Jira::",
         "jira::saved",
         "jira::save(",
-        "jira::credentials_file",
         "JiraRest",
         "prw_jira::Tracker",
         "JiraTracker",
@@ -5149,7 +5148,6 @@ mod jira_board_layer {
 let _ = Jira::signed_in(dir);
 let _ = jira::saved();
 let _ = jira::save(email, token);
-let _ = jira::credentials_file();
 fn f(x: &dyn JiraRest, y: &dyn prw_jira::Tracker, z: JiraTracker) {}
 let _ = RestBoard::new(dir);
 const A: &str = \"/rest/api/3/myself\";

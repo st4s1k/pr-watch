@@ -432,3 +432,37 @@ fn masks_reference_repo_urls_and_paths() {
         }
     }
 }
+
+#[test]
+fn support_bundle_excludes_tokens_folder_and_token_secrets() {
+    let state = scratch("tokens-excluded");
+    fs::write(state.config(), "{}").unwrap();
+    let tokens_dir = state.tokens();
+    fs::create_dir_all(&tokens_dir).unwrap();
+    fs::write(tokens_dir.join("github.com"), "ghp-private-secret-123").unwrap();
+    fs::write(
+        tokens_dir.join("jira"),
+        r#"{"email":"a@b.c","token":"jira-private-secret-456"}"#,
+    )
+    .unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, None)
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    for (name, body) in &entries {
+        assert!(!name.starts_with("tokens/"), "tokens entry leaked: {name}");
+        assert!(
+            !body.contains("ghp-private-secret-123"),
+            "github token leaked in {name}"
+        );
+        assert!(
+            !body.contains("jira-private-secret-456"),
+            "jira token leaked in {name}"
+        );
+    }
+}

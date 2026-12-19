@@ -668,9 +668,12 @@ fn uninstall_with_keep_off_removes_saved_github_and_jira_tokens() {
     .unwrap();
     w.s.github_token("github.com", Some("tok-gh"));
     w.s.github_token("ghe.corp.example", Some("tok-ghe"));
+    w.s.jira_login();
+    let private_gh = w.s.state().join("tokens").join("ghe.corp.example");
+    fs::create_dir_all(private_gh.parent().unwrap()).unwrap();
+    fs::write(&private_gh, "tok-priv").unwrap();
+    w.s.old_jira_file();
     let jira_file = w.s.home().join(".config").join("jira").join("credentials");
-    fs::create_dir_all(jira_file.parent().unwrap()).unwrap();
-    fs::write(&jira_file, "JIRA_EMAIL=a@b.c\nJIRA_TOKEN=tok-jira\n").unwrap();
 
     let kept = w.prw(&["uninstall", "--keep"]);
     assert_eq!(kept.code, 0, "{}{}", kept.out, kept.err);
@@ -680,6 +683,7 @@ fn uninstall_with_keep_off_removes_saved_github_and_jira_tokens() {
         w.s.security_calls()
     );
     assert!(jira_file.exists());
+    assert!(private_gh.exists());
 
     let gone = w.prw(&["uninstall"]);
     assert_eq!(gone.code, 0, "{}{}", gone.out, gone.err);
@@ -705,12 +709,23 @@ fn uninstall_with_keep_off_removes_saved_github_and_jira_tokens() {
                 "-a".into(),
                 "github.com".into(),
             ],
+            vec![
+                "delete-generic-password".to_string(),
+                "-s".into(),
+                "pr-watch-jira".into(),
+                "-a".into(),
+                "jira".into(),
+            ],
         ]
     );
-    assert!(!jira_file.exists(), "Jira login file should be removed");
+    assert!(!jira_file.exists(), "old Jira login file should be removed");
+    assert!(
+        !private_gh.exists(),
+        "private token files should be removed"
+    );
     assert!(
         gone.out
-            .contains("Tokens stay valid until you revoke them at GitHub and Jira."),
+            .contains("Tokens stay valid until you revoke them at GitHub and Atlassian."),
         "{}",
         gone.out
     );

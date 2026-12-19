@@ -1,11 +1,11 @@
-use std::path::PathBuf;
-
 use crate::jira::confluence::ConfluencePage;
 use crate::jira::metadata::{
-    BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
+    BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, JiraCredential, LinkTypeSpec, StatusSpec,
+    Transition,
 };
 use crate::jira::ticket::{Comment, Person, Sprint, Ticket, TicketList};
 use crate::jira::{Fail, WorklogEntry, Wrote};
+use crate::tokens::TokenPlace;
 use prw_types::accountid::AccountId;
 use prw_types::ticketkey::TicketKey;
 
@@ -84,7 +84,8 @@ pub trait TicketBoard: Send + Sync {
     fn check_login(&self) -> Result<(), Fail>;
     fn login_info(&self) -> BoardLogin;
     fn test_login(&self, site: &str, email: &str, token: &str) -> Result<Person, Fail>;
-    fn save_login(&self, email: &str, token: &str) -> Result<PathBuf, Fail>;
+    fn save_login(&self, email: &str, token: &str) -> Result<TokenPlace, Fail>;
+    fn credential(&self) -> Result<JiraCredential, Fail>;
     fn me(&self) -> Result<Person, Fail>;
 
     fn read_ticket(&self, key: &TicketKey, scope: TicketScope) -> Result<Ticket, Fail>;

@@ -184,16 +184,24 @@ fn forget_reports_a_keychain_error() {
     assert!(err.to_string().contains("keychain locked"), "{err}");
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct StoreKey {
+    service: String,
+    account: String,
+}
+
 enum StoreRule {
     Working,
     FailAll(&'static str),
+    FailPut(&'static str),
     DropOnPut,
     WrongReadBack(&'static str),
 }
 
 struct FakeSecretStore {
     rule: Mutex<StoreRule>,
-    items: Mutex<HashMap<(String, String), String>>,
+    items: Mutex<HashMap<StoreKey, String>>,
+    calls: Mutex<Vec<String>>,
     reads: AtomicUsize,
 }
 
@@ -202,7 +210,15 @@ impl FakeSecretStore {
         Self {
             rule: Mutex::new(rule),
             items: Mutex::new(HashMap::new()),
+            calls: Mutex::new(Vec::new()),
             reads: AtomicUsize::new(0),
+        }
+    }
+
+    fn key(service: &str, account: &str) -> StoreKey {
+        StoreKey {
+            service: service.into(),
+            account: account.into(),
         }
     }
 
@@ -210,7 +226,7 @@ impl FakeSecretStore {
         self.items
             .lock()
             .unwrap()
-            .insert((service.into(), account.into()), value.into());
+            .insert(Self::key(service, account), value.into());
     }
 
     fn set_rule(&self, rule: StoreRule) {
@@ -221,11 +237,15 @@ impl FakeSecretStore {
         self.reads.load(Ordering::SeqCst)
     }
 
+    fn call_log(&self) -> Vec<String> {
+        self.calls.lock().unwrap().clone()
+    }
+
     fn stored(&self, service: &str, account: &str) -> Option<String> {
         self.items
             .lock()
             .unwrap()
-            .get(&(service.into(), account.into()))
+            .get(&Self::key(service, account))
             .cloned()
     }
 }
@@ -233,12 +253,16 @@ impl FakeSecretStore {
 impl SecretStore for FakeSecretStore {
     fn get(&self, service: &str, account: &str) -> Result<Option<String>, Failed> {
         self.reads.fetch_add(1, Ordering::SeqCst);
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("get:{service}/{account}"));
         match *self.rule.lock().unwrap() {
-            StoreRule::Working => Ok(self
+            StoreRule::Working | StoreRule::FailPut(_) => Ok(self
                 .items
                 .lock()
                 .unwrap()
-                .get(&(service.into(), account.into()))
+                .get(&Self::key(service, account))
                 .cloned()),
             StoreRule::FailAll(why) => Err(Failed::Said(why.into())),
             StoreRule::DropOnPut => Ok(None),
@@ -247,29 +271,37 @@ impl SecretStore for FakeSecretStore {
     }
 
     fn put(&self, service: &str, account: &str, value: &str) -> Result<(), Failed> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("put:{service}/{account}"));
         match *self.rule.lock().unwrap() {
             StoreRule::Working => {
                 self.items
                     .lock()
                     .unwrap()
-                    .insert((service.into(), account.into()), value.into());
+                    .insert(Self::key(service, account), value.into());
                 Ok(())
             }
-            StoreRule::FailAll(why) => Err(Failed::Said(why.into())),
+            StoreRule::FailAll(why) | StoreRule::FailPut(why) => Err(Failed::Said(why.into())),
             StoreRule::DropOnPut | StoreRule::WrongReadBack(_) => Ok(()),
         }
     }
 
     fn delete(&self, service: &str, account: &str) -> Result<(), Failed> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("delete:{service}/{account}"));
         match *self.rule.lock().unwrap() {
             StoreRule::Working | StoreRule::DropOnPut | StoreRule::WrongReadBack(_) => {
                 self.items
                     .lock()
                     .unwrap()
-                    .remove(&(service.into(), account.into()));
+                    .remove(&Self::key(service, account));
                 Ok(())
             }
-            StoreRule::FailAll(why) => Err(Failed::Said(why.into())),
+            StoreRule::FailAll(why) | StoreRule::FailPut(why) => Err(Failed::Said(why.into())),
         }
     }
 }
@@ -575,4 +607,89 @@ fn promote_preserves_unsanitized_host_account_with_port() {
     assert_eq!(kept.value, "tok-port");
     assert_eq!(kept.place, TokenPlace::Store);
     let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}
+
+#[test]
+fn old_jira_file_moves_in_strict_order_and_recovers_after_interruption() {
+    let dir = temp_tokens_dir("jira-migrate");
+    let root = dir.parent().unwrap().to_path_buf();
+    let old_file = root.join(".config").join("jira").join("credentials");
+    std::fs::create_dir_all(old_file.parent().unwrap()).unwrap();
+    std::fs::write(&old_file, "JIRA_EMAIL=a@b.c\nJIRA_TOKEN=tok-old\n").unwrap();
+
+    let failing_put =
+        TokenStore::with_local_cache(FakeSecretStore::new(StoreRule::FailPut("store down")), None);
+    failing_put.migrate_old_jira_from(&old_file);
+    assert!(
+        old_file.is_file(),
+        "put failed with no fallback -> file untouched"
+    );
+
+    let wrong_readback = TokenStore::with_local_cache(
+        FakeSecretStore::new(StoreRule::WrongReadBack(
+            "{\"email\":\"a@b.c\",\"token\":\"other\"}",
+        )),
+        None,
+    );
+    wrong_readback.migrate_old_jira_from(&old_file);
+    assert!(old_file.is_file(), "read-back mismatch -> file untouched");
+
+    let working =
+        TokenStore::with_local_cache(FakeSecretStore::new(StoreRule::Working), Some(dir.clone()));
+    working.migrate_old_jira_from(&old_file);
+    assert!(!old_file.exists(), "equal read-back deletes old file");
+    assert!(old_file.parent().unwrap().is_dir(), "folder stays");
+    assert_eq!(
+        working.store.call_log(),
+        vec![
+            "get:pr-watch-jira/jira",
+            "put:pr-watch-jira/jira",
+            "get:pr-watch-jira/jira",
+            "get:pr-watch-jira/jira",
+        ]
+    );
+    let kept = working.get_jira_owner_only().unwrap();
+    assert_eq!(kept.login.email, "a@b.c");
+    assert_eq!(kept.login.token, "tok-old");
+    assert_eq!(kept.place, TokenPlace::Store);
+
+    let reads_before = working.store.read_count();
+    working.migrate_old_jira_from(&old_file);
+    assert_eq!(
+        working.store.read_count(),
+        reads_before,
+        "second start does nothing"
+    );
+
+    std::fs::write(&old_file, "JIRA_EMAIL=a@b.c\nJIRA_TOKEN=tok-old\n").unwrap();
+    working.migrate_old_jira_from(&old_file);
+    assert!(!old_file.exists(), "resumed start removes equal old file");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn old_jira_file_stays_when_owner_holds_a_different_login_and_serves_before_move() {
+    let dir = temp_tokens_dir("jira-conflict");
+    let root = dir.parent().unwrap().to_path_buf();
+    let old_file = root.join(".config").join("jira").join("credentials");
+    std::fs::create_dir_all(old_file.parent().unwrap()).unwrap();
+    std::fs::write(&old_file, "JIRA_EMAIL=old@b.c\nJIRA_TOKEN=tok-old\n").unwrap();
+
+    let empty_owner =
+        TokenStore::with_local_cache(FakeSecretStore::new(StoreRule::Working), Some(dir.clone()));
+    let fallback = empty_owner.get_jira_with_old(Some(&old_file)).unwrap();
+    assert_eq!(fallback.login.email, "old@b.c");
+    assert_eq!(fallback.login.token, "tok-old");
+    assert_eq!(fallback.place, TokenPlace::File);
+
+    let conflict =
+        TokenStore::with_local_cache(FakeSecretStore::new(StoreRule::Working), Some(dir.clone()));
+    conflict.put_jira("new@b.c", "tok-new").unwrap();
+    conflict.migrate_old_jira_from(&old_file);
+
+    assert!(old_file.is_file(), "different owner login keeps old file");
+    let kept = conflict.get_jira_owner_only().unwrap();
+    assert_eq!(kept.login.email, "new@b.c");
+    assert_eq!(kept.login.token, "tok-new");
+    let _ = std::fs::remove_dir_all(&root);
 }

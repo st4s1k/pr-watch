@@ -1,21 +1,23 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use reqwest::blocking::Client;
 use serde_json::{json, Value};
 
-use super::{credentials_file, save, saved, Jira, Login};
+use super::{saved, Jira, Login, LOGIN_HINT};
+use crate::keychain::Keychain;
 use prw_core::jira::confluence::{parse_page_json, ConfluencePage};
 use prw_core::jira::metadata::{
-    BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
+    BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, JiraCredential, LinkTypeSpec, StatusSpec,
+    Transition,
 };
 use prw_core::jira::ticket::{Comment, Person, Sprint, Ticket, TicketList};
 use prw_core::jira::{Fail, WorklogEntry, Wrote};
 use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{BatchItem, TicketBoard, TicketScope};
+use prw_core::tokens::TokenPlace;
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
 
@@ -84,6 +86,16 @@ impl RestBoard {
         match &self.mode {
             Mode::State(state_dir) => Jira::credentials(state_dir),
             Mode::Direct { site, login } => Ok((site.clone(), login.clone())),
+        }
+    }
+
+    fn saved_login(&self) -> Option<Login> {
+        match &self.mode {
+            Mode::State(state_dir) => saved(state_dir).map(|kept| Login {
+                email: kept.login.email,
+                token: kept.login.token,
+            }),
+            Mode::Direct { login, .. } => Some(login.clone()),
         }
     }
 
@@ -329,26 +341,29 @@ impl TicketBoard for RestBoard {
     fn login_info(&self) -> BoardLogin {
         let site = self.site();
         match &self.mode {
-            Mode::State(_) => {
-                let kept = saved();
+            Mode::State(state_dir) => {
+                let kept = saved(state_dir);
                 BoardLogin {
                     site,
-                    email: kept.as_ref().map(|l| l.email.clone()).unwrap_or_default(),
+                    email: kept
+                        .as_ref()
+                        .map(|l| l.login.email.clone())
+                        .unwrap_or_default(),
                     has_token: kept.is_some(),
-                    file: credentials_file().unwrap_or_default(),
+                    place: kept.map_or(TokenPlace::None, |l| l.place),
                 }
             }
             Mode::Direct { login, .. } => BoardLogin {
                 site,
                 email: login.email.clone(),
                 has_token: !login.token.is_empty(),
-                file: PathBuf::new(),
+                place: TokenPlace::None,
             },
         }
     }
 
     fn test_login(&self, site: &str, email: &str, token: &str) -> Result<Person, Fail> {
-        let kept = saved();
+        let kept = self.saved_login();
         let pick = |typed: &str, kept: Option<&str>| {
             let trimmed = typed.trim();
             if trimmed.is_empty() {
@@ -371,19 +386,36 @@ impl TicketBoard for RestBoard {
         Ok(Person::from_rest(&body))
     }
 
-    fn save_login(&self, email: &str, token: &str) -> Result<PathBuf, Fail> {
+    fn save_login(&self, email: &str, token: &str) -> Result<TokenPlace, Fail> {
         let typed_token = token.trim();
         let token = if typed_token.is_empty() {
-            saved().map(|one| one.token).unwrap_or_default()
+            self.saved_login().map(|one| one.token).unwrap_or_default()
         } else {
             typed_token.to_string()
         };
         if token.is_empty() {
             return Err(Fail::NoLogin("Paste the token: none is saved yet.".into()));
         }
-        save(email.trim(), &token).map_err(|why| Fail::Failed {
-            status: None,
-            line: why.to_string(),
+        match &self.mode {
+            Mode::State(state_dir) => Keychain::in_dir(state_dir)
+                .put_jira(email.trim(), &token)
+                .map_err(|why| Fail::Failed {
+                    status: None,
+                    line: why.to_string(),
+                }),
+            Mode::Direct { .. } => Ok(TokenPlace::None),
+        }
+    }
+
+    fn credential(&self) -> Result<JiraCredential, Fail> {
+        let site = self.site();
+        let login = self
+            .saved_login()
+            .ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {LOGIN_HINT}")))?;
+        Ok(JiraCredential {
+            site,
+            email: login.email,
+            token: login.token,
         })
     }
 

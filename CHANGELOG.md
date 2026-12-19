@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Messages typed into a session's terminal arrive as plain text
+
+- **Fixed** Messages PR Watch types into a session now arrive as plain text.
+
 ### Review discovery reads the paused reviews once, not once per PR
 
 - **Fixed** Looking for PRs to review, a check read the list of paused reviews again for every PR, so the work grew with the square of the number of PRs. Now it reads the list once per check. A check with many PRs uses less CPU.

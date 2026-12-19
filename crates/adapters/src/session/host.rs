@@ -372,12 +372,20 @@ fn screen(terminal: &Shared, since: Option<&str>) -> serde_json::Value {
     lock(terminal).screen.answer(since)
 }
 
+fn plain_text(text: &[u8]) -> String {
+    String::from_utf8_lossy(text)
+        .chars()
+        .filter(|&c| matches!(c, '\n' | '\t') || !c.is_control())
+        .collect()
+}
+
 fn message(terminal: &Shared, text: &[u8]) -> bool {
     let paste = lock(terminal).screen.bracketed_paste();
+    let clean = plain_text(text);
     let bytes = if paste {
-        [b"\x1b[200~", text, b"\x1b[201~"].concat()
+        [b"\x1b[200~", clean.as_bytes(), b"\x1b[201~"].concat()
     } else {
-        text.to_vec()
+        clean.into_bytes()
     };
     lock(terminal).type_in(Input::Message(bytes))
 }

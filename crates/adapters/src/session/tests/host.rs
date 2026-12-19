@@ -565,3 +565,87 @@ fn host_stays_reachable_after_an_accept_error() {
     let info = answer.expect("host must stay reachable after an accept error");
     assert_eq!(info["id"], "accept-err");
 }
+
+mod plain_text {
+    use super::*;
+
+    #[derive(Clone, Debug)]
+    struct DummyKiller;
+
+    impl ChildKiller for DummyKiller {
+        fn kill(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+
+        fn clone_killer(&self) -> Box<dyn ChildKiller + Send + Sync> {
+            Box::new(self.clone())
+        }
+    }
+
+    fn fake_terminal(bracketed_paste: bool) -> (Shared, std::sync::mpsc::Receiver<Input>) {
+        let pair = native_pty_system()
+            .openpty(PtySize {
+                rows: START_SIZE.1,
+                cols: START_SIZE.0,
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .unwrap();
+        let (keys, typed) = std::sync::mpsc::sync_channel::<Input>(KEYS_CAPACITY);
+        let mut screen = TermScreen::new(START_SIZE.0, START_SIZE.1);
+        if bracketed_paste {
+            screen.process(b"\x1b[?2004h");
+        }
+        let terminal: Shared = Arc::new(Mutex::new(Terminal {
+            keys,
+            master: pair.master,
+            killer: Box::new(DummyKiller),
+            child_pid: None,
+            screen,
+            watchers: Vec::new(),
+            count: 0,
+        }));
+        (terminal, typed)
+    }
+
+    fn sent_message(bracketed_paste: bool, text: &[u8]) -> Vec<u8> {
+        let (terminal, typed) = fake_terminal(bracketed_paste);
+        assert!(message(&terminal, text));
+        match typed.try_recv().unwrap() {
+            Input::Message(bytes) => bytes,
+            Input::Keys(_) => panic!("expected Input::Message"),
+        }
+    }
+
+    #[test]
+    fn control_characters_are_dropped_with_and_without_bracketed_paste() {
+        let dirty = "hi\x1b[201~a\rb\x03c\x7fd\u{0085}e";
+        let expected = b"hi[201~abcde";
+
+        let raw = sent_message(false, dirty.as_bytes());
+        assert_eq!(raw, expected);
+
+        let pasted = sent_message(true, dirty.as_bytes());
+        let expected_pasted = [b"\x1b[200~".as_slice(), expected, b"\x1b[201~"].concat();
+        assert_eq!(pasted, expected_pasted);
+    }
+
+    #[test]
+    fn newlines_tabs_and_unicode_stay_byte_equal() {
+        let text = "line1\n\tline2 é ß 🚀 中";
+        let raw = sent_message(false, text.as_bytes());
+        assert_eq!(raw, text.as_bytes());
+    }
+
+    #[test]
+    fn invalid_utf8_does_not_panic_and_holds_no_control_char() {
+        let raw = sent_message(false, b"a\xff\x1bb\x80c");
+        let text = std::str::from_utf8(&raw).expect("cleaned message must be valid utf-8");
+        assert!(text
+            .chars()
+            .all(|c| matches!(c, '\n' | '\t') || !c.is_control()));
+        assert!(text.contains('\u{FFFD}'));
+        assert!(text.starts_with('a'));
+        assert!(text.ends_with('c'));
+    }
+}

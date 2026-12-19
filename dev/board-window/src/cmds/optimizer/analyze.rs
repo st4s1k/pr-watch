@@ -1,4 +1,4 @@
-use super::scorecard::{Budgets, DayMetrics, LockSums, Percentile};
+use super::scorecard::{AppDay, Budgets, DayMetrics, LockSums, Percentile};
 use crate::cmds::tracetally::{Tally, TraceDay};
 use crate::whole::Whole;
 use prw_core::trace::Line;
@@ -20,6 +20,7 @@ pub enum FindingKind {
     Fails,
     Refusals,
     AppSpan,
+    AppHunt,
     SlowTest,
 }
 
@@ -55,6 +56,7 @@ impl Finding {
             FindingKind::Fails => "fails",
             FindingKind::Refusals => "refusals",
             FindingKind::AppSpan => "span",
+            FindingKind::AppHunt => "app",
             FindingKind::SlowTest => "slow",
         }
     }
@@ -68,6 +70,14 @@ impl Finding {
             FindingKind::Fails => format!("Find why {} fails again and again", self.what),
             FindingKind::Refusals => format!("Check why {} refuses so often", self.what),
             FindingKind::AppSpan => format!("Make the span {} faster", self.what),
+            FindingKind::AppHunt => match self.key.as_str() {
+                "app:rest-cpu" => "Cut app rest CPU".to_string(),
+                "app:round-cpu" => "Cut check round CPU".to_string(),
+                "app:round" => "Make check rounds faster".to_string(),
+                "app:frames" => "Cut slow window frames".to_string(),
+                "app:memory" => "Cut app memory use".to_string(),
+                _ => format!("Bring {} under budget", self.what),
+            },
             FindingKind::SlowTest => format!("Make the test {} faster", self.what),
         }
     }
@@ -81,8 +91,19 @@ impl Finding {
 pub struct Analysis {
     pub metrics: DayMetrics,
     pub observed: BTreeMap<String, u64>,
+    pub app: Option<AppDay>,
+    pub app_observed: BTreeMap<String, u64>,
     pub findings: Vec<Finding>,
     pub spans_day: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SpansResult {
+    pub spans_day: Option<String>,
+    pub p95_map: BTreeMap<String, u64>,
+    pub app: Option<AppDay>,
+    pub app_observed: BTreeMap<String, u64>,
+    pub findings: Vec<Finding>,
 }
 
 pub struct Analyzer;
@@ -125,15 +146,124 @@ impl Analyzer {
         all
     }
 
-    pub fn spans_of(
+    fn round_u64(v: f64) -> u64 {
+        Whole::unsigned(v.round().max(0.0))
+    }
+
+    fn tenths_u64(v: f64) -> u64 {
+        Whole::unsigned((v * 10.0).round().max(0.0))
+    }
+
+    fn find_span<'a>(spans: &'a [Value], name: &str) -> Option<&'a Value> {
+        spans.iter().find(|row| row["span"].as_str() == Some(name))
+    }
+
+    fn app_day_of(
         day: &Value,
-        read_day: &str,
-    ) -> (Option<String>, BTreeMap<String, u64>, Vec<Finding>) {
-        let Some(kept_day) = day["day"].as_str().filter(|kept| *kept != read_day) else {
+        budgets: &Budgets,
+    ) -> (Option<AppDay>, BTreeMap<String, u64>, Vec<Finding>) {
+        let (version, spans, weight) =
+            if let Some(versions) = day["versions"].as_array().filter(|v| !v.is_empty()) {
+                let Some(chosen) = versions.iter().rev().find(|entry| {
+                    entry["spans"]
+                        .as_array()
+                        .is_some_and(|rows| Self::find_span(rows, "check.round").is_some())
+                }) else {
+                    return (None, BTreeMap::new(), Vec::new());
+                };
+                (
+                    chosen["v"].as_str().map(String::from),
+                    chosen["spans"].as_array(),
+                    chosen.get("weight").filter(|w| w.is_object()),
+                )
+            } else {
+                (
+                    None,
+                    day["spans"].as_array(),
+                    day.get("weight").filter(|w| w.is_object()),
+                )
+            };
+
+        let Some(rows) = spans else {
             return (None, BTreeMap::new(), Vec::new());
         };
-        let mut p95_map = BTreeMap::new();
+        let Some(round_row) = Self::find_span(rows, "check.round") else {
+            return (None, BTreeMap::new(), Vec::new());
+        };
+
+        let round_p50_ms = round_row["p50_ms"].as_f64().map(Self::round_u64);
+        let round_p95_ms = round_row["p95_ms"].as_f64().map(Self::round_u64);
+        let frames_over = Self::find_span(rows, "window.frame")
+            .and_then(|row| row["over"].as_u64())
+            .or(Some(0));
+        let rest_cpu_tenths = weight
+            .and_then(|w| w["rest_cpu_pct"].as_f64())
+            .map(Self::tenths_u64);
+        let round_cpu_p95_ms = weight
+            .and_then(|w| w["round_cpu_p95_ms"].as_f64())
+            .map(Self::round_u64);
+        let mem_p95_mb = weight
+            .and_then(|w| w["mem_p95_mb"].as_f64())
+            .map(Self::round_u64);
+        let round_within_20s_tenths = weight
+            .and_then(|w| w["round_within_20s_pct"].as_f64())
+            .map(Self::tenths_u64);
+
+        let mut app_observed = BTreeMap::new();
         let mut findings = Vec::new();
+        for (key, what, unit, val) in [
+            (
+                "app:rest-cpu",
+                "rest-cpu",
+                "tenths of % CPU at rest",
+                rest_cpu_tenths,
+            ),
+            (
+                "app:round-cpu",
+                "round-cpu",
+                "ms CPU per round at p95",
+                round_cpu_p95_ms,
+            ),
+            ("app:round", "round", "ms per round at p95", round_p95_ms),
+            ("app:frames", "frames", "slow frames a day", frames_over),
+            ("app:memory", "memory", "MB at p95", mem_p95_mb),
+        ] {
+            if let Some(number) = val {
+                app_observed.insert(key.to_string(), number);
+                if let Some(limit) = budgets.limit_for(key) {
+                    if number > limit {
+                        findings.push(Finding {
+                            kind: FindingKind::AppHunt,
+                            key: key.to_string(),
+                            what: what.to_string(),
+                            number,
+                            budget: limit,
+                            unit: unit.to_string(),
+                        });
+                    }
+                }
+            }
+        }
+
+        let app = AppDay {
+            version,
+            rest_cpu_tenths,
+            round_cpu_p95_ms,
+            round_p50_ms,
+            round_p95_ms,
+            round_within_20s_tenths,
+            frames_over,
+            mem_p95_mb,
+        };
+        (Some(app), app_observed, findings)
+    }
+
+    pub fn spans_of(day: &Value, read_day: &str, budgets: &Budgets) -> SpansResult {
+        let Some(kept_day) = day["day"].as_str().filter(|kept| *kept != read_day) else {
+            return SpansResult::default();
+        };
+        let mut p95_map = BTreeMap::new();
+        let mut span_findings = Vec::new();
         for row in day["spans"].as_array().into_iter().flatten() {
             let Some(name) = row["span"].as_str() else {
                 continue;
@@ -141,12 +271,15 @@ impl Analyzer {
             let Some(p95_ms) = row["p95_ms"].as_f64() else {
                 continue;
             };
-            p95_map.insert(name.to_string(), Whole::unsigned(p95_ms.round().max(0.0)));
+            let p95 = Self::round_u64(p95_ms);
+            p95_map.insert(name.to_string(), p95);
+            if matches!(name, "check.round" | "window.frame") {
+                continue;
+            }
             if let Some(budget_ms) = row["budget_ms"].as_f64() {
-                let p95 = Whole::unsigned(p95_ms.round().max(0.0));
                 let budget = Whole::unsigned(budget_ms.round().max(1.0));
                 if p95 > budget {
-                    findings.push(Finding {
+                    span_findings.push(Finding {
                         kind: FindingKind::AppSpan,
                         key: format!("span:{name}"),
                         what: name.to_string(),
@@ -157,13 +290,23 @@ impl Analyzer {
                 }
             }
         }
-        findings.sort_by(|a, b| {
+        span_findings.sort_by(|a, b| {
             Reverse(a.number - a.budget)
                 .cmp(&Reverse(b.number - b.budget))
                 .then_with(|| a.key.cmp(&b.key))
         });
-        findings.truncate(TOP);
-        (Some(kept_day.to_string()), p95_map, findings)
+        span_findings.truncate(TOP);
+
+        let (app, app_observed, app_findings) = Self::app_day_of(day, budgets);
+        span_findings.extend(app_findings);
+
+        SpansResult {
+            spans_day: Some(kept_day.to_string()),
+            p95_map,
+            app,
+            app_observed,
+            findings: span_findings,
+        }
     }
 
     pub fn analyze(
@@ -431,14 +574,16 @@ impl Analyzer {
             "refusals a day",
         );
 
-        let (spans_day, app_spans_p95_ms, span_findings) = app_spans.map_or_else(
-            || (None, BTreeMap::new(), Vec::new()),
-            |val| Self::spans_of(val, last_spans_day),
-        );
-        for (k, v) in &app_spans_p95_ms {
+        let spans_res = app_spans
+            .map(|val| Self::spans_of(val, last_spans_day, budgets))
+            .unwrap_or_default();
+        for (k, v) in &spans_res.p95_map {
             observed.insert(format!("span:{k}"), *v);
         }
-        findings.extend(span_findings);
+        for (k, v) in &spans_res.app_observed {
+            observed.insert(k.clone(), *v);
+        }
+        findings.extend(spans_res.findings);
 
         let slow_list = Self::slow_tests_of(cargo_log);
         let mut slow_tests_s = BTreeMap::new();
@@ -489,13 +634,16 @@ impl Analyzer {
                 tokens_per_shipped_k,
                 retry_park_pct,
                 overhead_pct,
-                app_spans_p95_ms,
+                app_spans_p95_ms: spans_res.p95_map,
                 slow_tests_s,
                 active,
+                app: spans_res.app.clone(),
             },
             observed,
+            app: spans_res.app,
+            app_observed: spans_res.app_observed,
             findings,
-            spans_day,
+            spans_day: spans_res.spans_day,
         }
     }
 

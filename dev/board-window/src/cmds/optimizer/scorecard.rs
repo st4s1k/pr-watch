@@ -25,6 +25,26 @@ pub struct LockSums {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppDay {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rest_cpu_tenths: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_cpu_p95_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_p50_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_p95_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_within_20s_tenths: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frames_over: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mem_p95_mb: Option<u64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DayMetrics {
     pub day: String,
     pub pushes: u64,
@@ -40,6 +60,8 @@ pub struct DayMetrics {
     pub app_spans_p95_ms: BTreeMap<String, u64>,
     pub slow_tests_s: BTreeMap<String, u64>,
     pub active: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<AppDay>,
 }
 
 fn zero_when_absent(key: &str) -> bool {
@@ -119,6 +141,11 @@ impl Default for Budgets {
             ("tokens:agent:*", 3_000, 800),
             ("overhead:pct", 20, 5),
             ("retries:pct", 10, 2),
+            ("app:rest-cpu", 20, 5),
+            ("app:round-cpu", 4_000, 1_000),
+            ("app:round", 20_000, 8_000),
+            ("app:frames", 0, 0),
+            ("app:memory", 300, 150),
         ] {
             rules.insert(key.to_string(), BudgetRule::new(limit, floor));
         }
@@ -157,10 +184,25 @@ impl Budgets {
         }
         let mut tightened = Vec::new();
         for (key, rule) in &mut self.rules {
-            if key.ends_with(":*") {
+            if key.ends_with(":*") || key.starts_with("app:") {
                 continue;
             }
             if let Some(val) = measured(key, observed, true) {
+                if rule.record_day(val, true) {
+                    tightened.push(format!("{key} -> {}", rule.limit));
+                }
+            }
+        }
+        tightened
+    }
+
+    pub fn apply_app_day(&mut self, observed: &BTreeMap<String, u64>) -> Vec<String> {
+        let mut tightened = Vec::new();
+        for (key, rule) in &mut self.rules {
+            if !key.starts_with("app:") {
+                continue;
+            }
+            if let Some(&val) = observed.get(key) {
                 if rule.record_day(val, true) {
                     tightened.push(format!("{key} -> {}", rule.limit));
                 }
@@ -215,8 +257,55 @@ impl Scorecard {
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
-        card.budgets.ensure_defaults();
+        card.ensure_defaults();
         card
+    }
+
+    pub fn ensure_defaults(&mut self) {
+        let adding_app_rules = !self.budgets.rules.contains_key("app:round");
+        self.budgets.ensure_defaults();
+        if adding_app_rules {
+            self.seed_hunt_tracked();
+        }
+    }
+
+    fn seed_hunt_tracked(&mut self) {
+        for (key, item_id) in [
+            ("app:round", "measure-check-rounds-ask-github-and-jira"),
+            ("app:round", "a-check-ends-while-a-rebase-a-push-or-a"),
+            ("app:round", "a-slow-repo-keeps-its-last-cards-shows-t"),
+            ("app:rest-cpu", "the-board-reads-only-when-something-it-s"),
+            ("app:round-cpu", "the-board-reads-only-when-something-it-s"),
+            ("app:frames", "the-window-draws-a-ready-snapshot-and-re"),
+        ] {
+            if self
+                .tracked
+                .iter()
+                .any(|fix| fix.key == key && fix.item_id == item_id)
+            {
+                continue;
+            }
+            self.tracked.push(TrackedFix {
+                key: key.to_string(),
+                item_id: item_id.to_string(),
+                queued_day: "2026-12-17".to_string(),
+                baseline: 0,
+                allowed: self.budgets.limit_for(key).unwrap_or(0),
+                shipped_day: None,
+                after: None,
+                reopened: false,
+            });
+        }
+    }
+
+    pub fn fill_seed_baselines(&mut self, app_observed: &BTreeMap<String, u64>) {
+        for fix in &mut self.tracked {
+            if fix.key.starts_with("app:") && fix.baseline == 0 && fix.after.is_none() {
+                if let Some(&val) = app_observed.get(&fix.key) {
+                    fix.baseline = val;
+                }
+            }
+        }
     }
 
     pub fn write(&self, path: &Path) {
@@ -236,12 +325,47 @@ impl Scorecard {
         self.budgets.apply_day(day, observed)
     }
 
-    pub fn record_day(&mut self, day: DayMetrics) {
+    pub fn record_day(&mut self, mut day: DayMetrics) {
         if let Some(pos) = self.days.iter().position(|d| d.day == day.day) {
+            if day.app.is_none() {
+                day.app.clone_from(&self.days[pos].app);
+            }
+            if day.app_spans_p95_ms.is_empty() {
+                day.app_spans_p95_ms
+                    .clone_from(&self.days[pos].app_spans_p95_ms);
+            }
             self.days[pos] = day;
         } else {
             self.days.push(day);
         }
+        self.prune_days();
+    }
+
+    pub fn record_app_day(
+        &mut self,
+        day: &str,
+        app: Option<AppDay>,
+        spans_p95: BTreeMap<String, u64>,
+    ) {
+        if let Some(pos) = self.days.iter().position(|d| d.day == day) {
+            if app.is_some() {
+                self.days[pos].app = app;
+            }
+            if !spans_p95.is_empty() {
+                self.days[pos].app_spans_p95_ms = spans_p95;
+            }
+        } else {
+            self.days.push(DayMetrics {
+                day: day.to_string(),
+                app_spans_p95_ms: spans_p95,
+                app,
+                ..DayMetrics::default()
+            });
+        }
+        self.prune_days();
+    }
+
+    fn prune_days(&mut self) {
         self.days.sort_by(|a, b| a.day.cmp(&b.day));
         if let Some(newest) = self.days.last().and_then(|d| d.day.parse::<Date>().ok()) {
             let window = i64::try_from(WINDOW_DAYS).unwrap_or(30);
@@ -267,6 +391,19 @@ impl Scorecard {
         });
     }
 
+    fn finish_fix(budgets: &Budgets, fix: &mut TrackedFix, after: u64) -> VerifiedFix {
+        let limit = budgets.limit_for(&fix.key).unwrap_or(fix.allowed);
+        fix.after = Some(after);
+        fix.reopened = after > limit;
+        VerifiedFix {
+            key: fix.key.clone(),
+            item_id: fix.item_id.clone(),
+            baseline: fix.baseline,
+            after,
+            still_over: fix.reopened,
+        }
+    }
+
     pub fn verify_shipped(
         &mut self,
         today: &str,
@@ -277,31 +414,55 @@ impl Scorecard {
         let day = metrics.day.as_str();
         let mut verified = Vec::new();
         for fix in &mut self.tracked {
-            if fix.after.is_some() {
+            if fix.after.is_some() || fix.key.starts_with("app:") {
                 continue;
             }
             if fix.shipped_day.is_none() {
-                if let Some(done_day) = shipped_ids.get(&fix.item_id) {
-                    fix.shipped_day = Some(done_day.clone());
-                }
+                fix.shipped_day = shipped_ids.get(&fix.item_id).cloned();
             }
-            let after_the_fix = fix.shipped_day.as_deref().is_some_and(|s| day > s);
-            if !after_the_fix || day >= today {
+            let ready = day < today && fix.shipped_day.as_deref().is_some_and(|s| day > s);
+            if !ready {
                 continue;
             }
-            let Some(after) = measured(&fix.key, observed, metrics.active) else {
+            if let Some(after) = measured(&fix.key, observed, metrics.active) {
+                verified.push(Self::finish_fix(&self.budgets, fix, after));
+            }
+        }
+        verified
+    }
+
+    pub fn verify_app_shipped<F>(
+        &mut self,
+        today: &str,
+        spans_day: &str,
+        version: Option<&str>,
+        app_observed: &BTreeMap<String, u64>,
+        shipped_ids: &BTreeMap<String, String>,
+        mut version_holds: F,
+    ) -> Vec<VerifiedFix>
+    where
+        F: FnMut(&str, &str) -> Option<bool>,
+    {
+        let mut verified = Vec::new();
+        for fix in &mut self.tracked {
+            if fix.after.is_some() || !fix.key.starts_with("app:") {
+                continue;
+            }
+            if fix.shipped_day.is_none() {
+                fix.shipped_day = shipped_ids.get(&fix.item_id).cloned();
+            }
+            let Some(shipped_day) = fix.shipped_day.as_deref() else {
                 continue;
             };
-            let limit = self.budgets.limit_for(&fix.key).unwrap_or(fix.allowed);
-            fix.after = Some(after);
-            fix.reopened = after > limit;
-            verified.push(VerifiedFix {
-                key: fix.key.clone(),
-                item_id: fix.item_id.clone(),
-                baseline: fix.baseline,
-                after,
-                still_over: fix.reopened,
-            });
+            let counts = match version.and_then(|v| version_holds(&fix.item_id, v)) {
+                Some(holds) => holds,
+                None => spans_day > shipped_day && spans_day < today,
+            };
+            if counts {
+                if let Some(&after) = app_observed.get(&fix.key) {
+                    verified.push(Self::finish_fix(&self.budgets, fix, after));
+                }
+            }
         }
         verified
     }

@@ -28,6 +28,7 @@ struct FakeWorld {
     saved: Option<Scorecard>,
     existing: Vec<String>,
     shipped: BTreeMap<String, String>,
+    version_holds: BTreeMap<(String, String), Option<bool>>,
     open_keys: Vec<String>,
     decisions: String,
     dig_reply: Option<String>,
@@ -67,6 +68,12 @@ impl OptimizerWorld for FakeWorld {
     }
     fn shipped_ids(&mut self) -> BTreeMap<String, String> {
         self.shipped.clone()
+    }
+    fn version_holds_fix(&mut self, item_id: &str, version: &str) -> Option<bool> {
+        self.version_holds
+            .get(&(item_id.to_string(), version.to_string()))
+            .copied()
+            .flatten()
     }
     fn open_trace_keys(&mut self) -> Vec<String> {
         self.open_keys.clone()
@@ -303,7 +310,11 @@ fn overhead_and_retry_rate_and_app_spans_and_slow_tests_analyzed() {
     assert!(analysis
         .findings
         .iter()
-        .any(|f| f.kind == FindingKind::AppSpan && f.what == "check.round" && f.number == 180000));
+        .any(|f| f.kind == FindingKind::AppHunt && f.key == "app:round" && f.number == 180000));
+    assert!(!analysis
+        .findings
+        .iter()
+        .any(|f| f.key == "span:check.round"));
     assert!(analysis
         .findings
         .iter()
@@ -869,4 +880,413 @@ fn pass_cap_counts_run_day_not_trace_day() {
     );
     assert_eq!(w.prompts.len(), 1, "new run day 2026-12-16 has room");
     assert_eq!(w.topics.len(), 1, "needs-maintainer opens topic");
+}
+
+fn app_spans_day(
+    day: &str,
+    v: Option<&str>,
+    round_p95: f64,
+    frames_over: Option<u64>,
+    rest_cpu: f64,
+    round_cpu: f64,
+    mem_mb: f64,
+) -> serde_json::Value {
+    let mut spans = vec![json!({
+        "span": "check.round",
+        "p50_ms": round_p95 / 2.0,
+        "p95_ms": round_p95,
+        "budget_ms": 120000.0
+    })];
+    if let Some(over) = frames_over {
+        spans.push(json!({
+            "span": "window.frame",
+            "p95_ms": 150.0,
+            "over": over,
+            "budget_ms": 100.0
+        }));
+    }
+    let weight = json!({
+        "rest_cpu_pct": rest_cpu,
+        "round_cpu_p95_ms": round_cpu,
+        "mem_p95_mb": mem_mb,
+        "round_within_20s_pct": 85.5
+    });
+    match v {
+        Some(ver) => json!({
+            "day": day,
+            "spans": spans,
+            "weight": weight,
+            "versions": [{"v": ver, "spans": spans, "weight": weight}]
+        }),
+        None => json!({
+            "day": day,
+            "spans": spans,
+            "weight": weight
+        }),
+    }
+}
+
+#[test]
+fn app_hunt_under_limit_ratchets_after_3_spans_days_to_floor_and_frames_stays_0() {
+    let mut w = FakeWorld::base();
+    w.today = "2026-12-25".into();
+    for day in ["2026-12-18", "2026-12-19", "2026-12-20"] {
+        let spans = app_spans_day(day, Some("v1.1.0"), 15_000.0, None, 1.5, 3_000.0, 200.0);
+        OptimizerEngine::pass(&mut w, "", day, Some(&spans), "");
+    }
+    assert_eq!(w.topics, []);
+    assert_eq!(w.card.budgets.limit_for("app:round"), Some(16_000));
+    assert_eq!(w.card.budgets.limit_for("app:rest-cpu"), Some(16));
+    assert_eq!(w.card.budgets.limit_for("app:round-cpu"), Some(3_200));
+    assert_eq!(w.card.budgets.limit_for("app:memory"), Some(240));
+    assert_eq!(w.card.budgets.limit_for("app:frames"), Some(0));
+
+    for i in 1..=25u32 {
+        let day = format!("2027-01-{i:02}");
+        let spans = app_spans_day(&day, Some("v1.1.0"), 1_000.0, Some(0), 0.1, 100.0, 50.0);
+        OptimizerEngine::pass(&mut w, "", &day, Some(&spans), "");
+    }
+    assert_eq!(w.card.budgets.limit_for("app:round"), Some(8_000));
+    assert_eq!(w.card.budgets.limit_for("app:rest-cpu"), Some(5));
+    assert_eq!(w.card.budgets.limit_for("app:round-cpu"), Some(1_000));
+    assert_eq!(w.card.budgets.limit_for("app:memory"), Some(150));
+    assert_eq!(w.card.budgets.limit_for("app:frames"), Some(0));
+}
+
+#[test]
+fn app_hunt_over_with_tracked_open_is_quiet_until_last_fix_ships_and_day_passes() {
+    let mut w = FakeWorld::base();
+    w.today = "2026-12-22".into();
+    w.dig_reply = Some("SCOPE: needs-maintainer\n".into());
+    w.existing = vec!["fix-a".into(), "fix-b".into()];
+    w.card.tracked = vec![
+        TrackedFix {
+            key: "app:round".into(),
+            item_id: "fix-a".into(),
+            queued_day: "2026-12-17".into(),
+            baseline: 50_000,
+            allowed: 20_000,
+            shipped_day: None,
+            after: None,
+            reopened: false,
+        },
+        TrackedFix {
+            key: "app:round".into(),
+            item_id: "fix-b".into(),
+            queued_day: "2026-12-17".into(),
+            baseline: 50_000,
+            allowed: 20_000,
+            shipped_day: None,
+            after: None,
+            reopened: false,
+        },
+    ];
+
+    let spans18 = app_spans_day("2026-12-18", None, 45_000.0, None, 1.0, 2_000.0, 200.0);
+    OptimizerEngine::pass(&mut w, "", "2026-12-19", Some(&spans18), "");
+    assert_eq!(w.topics, []);
+
+    w.existing = vec!["fix-b".into()];
+    w.shipped.insert("fix-a".into(), "2026-12-18".into());
+    let spans19 = app_spans_day("2026-12-19", None, 40_000.0, None, 1.0, 2_000.0, 200.0);
+    OptimizerEngine::pass(&mut w, "", "2026-12-20", Some(&spans19), "");
+    assert_eq!(w.topics, []);
+    assert_eq!(w.card.tracked[0].after, Some(40_000));
+    assert_eq!(w.card.tracked[1].after, None);
+
+    w.existing.clear();
+    w.shipped.insert("fix-b".into(), "2026-12-20".into());
+    let spans20 = app_spans_day("2026-12-20", None, 38_000.0, None, 1.0, 2_000.0, 200.0);
+    OptimizerEngine::pass(&mut w, "", "2026-12-21", Some(&spans20), "");
+    assert_eq!(w.topics, []);
+    assert_eq!(w.card.tracked[1].after, None);
+
+    let spans21 = app_spans_day("2026-12-21", None, 35_000.0, None, 1.0, 2_000.0, 200.0);
+    OptimizerEngine::pass(&mut w, "", "2026-12-21", Some(&spans21), "");
+    assert_eq!(w.card.tracked[1].after, Some(35_000));
+    assert!(w.card.tracked[1].reopened);
+    assert_eq!(w.topics.len(), 1);
+}
+
+#[test]
+fn app_hunt_version_holds_fix_gates_verification_and_unknown_tag_uses_day_rule() {
+    let mut w = FakeWorld::base();
+    w.today = "2026-12-25".into();
+    w.dig_reply = Some("SCOPE: needs-maintainer\n".into());
+    w.shipped.insert("fix-v".into(), "2026-12-18".into());
+    w.card.tracked = vec![TrackedFix {
+        key: "app:round".into(),
+        item_id: "fix-v".into(),
+        queued_day: "2026-12-17".into(),
+        baseline: 50_000,
+        allowed: 20_000,
+        shipped_day: None,
+        after: None,
+        reopened: false,
+    }];
+
+    w.version_holds
+        .insert(("fix-v".into(), "v1.0.0".into()), Some(false));
+    let spans19 = app_spans_day(
+        "2026-12-19",
+        Some("v1.0.0"),
+        40_000.0,
+        None,
+        1.0,
+        2_000.0,
+        200.0,
+    );
+    OptimizerEngine::pass(&mut w, "", "2026-12-20", Some(&spans19), "");
+    assert_eq!(w.card.tracked[0].after, None);
+    assert_eq!(w.topics, []);
+
+    w.version_holds
+        .insert(("fix-v".into(), "v1.1.0".into()), Some(true));
+    let spans20 = app_spans_day(
+        "2026-12-20",
+        Some("v1.1.0"),
+        35_000.0,
+        None,
+        1.0,
+        2_000.0,
+        200.0,
+    );
+    OptimizerEngine::pass(&mut w, "", "2026-12-21", Some(&spans20), "");
+    assert_eq!(w.card.tracked[0].after, Some(35_000));
+    assert_eq!(w.topics.len(), 1);
+
+    let mut w2 = FakeWorld::base();
+    w2.today = "2026-12-25".into();
+    w2.shipped.insert("fix-u".into(), "2026-12-18".into());
+    w2.card.tracked = vec![TrackedFix {
+        key: "app:round".into(),
+        item_id: "fix-u".into(),
+        queued_day: "2026-12-17".into(),
+        baseline: 50_000,
+        allowed: 20_000,
+        shipped_day: None,
+        after: None,
+        reopened: false,
+    }];
+    let spans_unknown = app_spans_day(
+        "2026-12-19",
+        Some("v9.9.9"),
+        15_000.0,
+        None,
+        1.0,
+        2_000.0,
+        200.0,
+    );
+    OptimizerEngine::pass(&mut w2, "", "2026-12-20", Some(&spans_unknown), "");
+    assert_eq!(w2.card.tracked[0].after, Some(15_000));
+    assert!(!w2.card.tracked[0].reopened);
+}
+
+#[test]
+fn app_hunt_versions_picks_newest_with_round_and_falls_back_to_day_totals() {
+    let budgets = Budgets::default();
+    let two_versions = json!({
+        "day": "2026-12-18",
+        "spans": [{"span": "check.round", "p50_ms": 40000.0, "p95_ms": 60000.0}],
+        "versions": [
+            {
+                "v": "v1.0.0",
+                "spans": [
+                    {"span": "check.round", "p50_ms": 50000.0, "p95_ms": 80000.0},
+                    {"span": "window.frame", "p95_ms": 200.0, "over": 5}
+                ],
+                "weight": {"rest_cpu_pct": 10.0, "round_cpu_p95_ms": 9000.0, "mem_p95_mb": 400.0}
+            },
+            {
+                "v": "v1.1.0",
+                "spans": [{"span": "check.round", "p50_ms": 8000.0, "p95_ms": 15000.0}],
+                "weight": {"rest_cpu_pct": 1.0, "round_cpu_p95_ms": 2000.0, "mem_p95_mb": 200.0}
+            },
+            {
+                "v": "v1.2.0",
+                "spans": [{"span": "window.frame", "p95_ms": 50.0, "over": 2}]
+            }
+        ]
+    });
+    let res = Analyzer::spans_of(&two_versions, "", &budgets);
+    let app = res.app.expect("v1.1.0 chosen");
+    assert_eq!(app.version.as_deref(), Some("v1.1.0"));
+    assert_eq!(app.round_p95_ms, Some(15_000));
+    assert_eq!(app.frames_over, Some(0));
+    assert_eq!(res.findings, []);
+
+    let no_versions = app_spans_day("2026-12-18", None, 25_000.0, Some(1), 1.0, 2_000.0, 200.0);
+    let res2 = Analyzer::spans_of(&no_versions, "", &budgets);
+    assert_eq!(res2.app.as_ref().and_then(|a| a.version.as_deref()), None);
+    assert_eq!(res2.app_observed.get("app:round"), Some(&25_000));
+    assert_eq!(res2.app_observed.get("app:frames"), Some(&1));
+    assert!(res2.findings.iter().any(|f| f.key == "app:round"));
+    assert!(res2.findings.iter().any(|f| f.key == "app:frames"));
+}
+
+#[test]
+fn app_hunt_no_app_numbers_moves_nothing_and_dev_idle_day_counts_once_without_wiping_row() {
+    let mut w = FakeWorld::base();
+    w.today = "2026-12-25".into();
+    let no_round = json!({
+        "day": "2026-12-18",
+        "spans": [{"span": "github.call", "p95_ms": 500.0, "budget_ms": 10000.0}]
+    });
+    OptimizerEngine::pass(&mut w, "", "2026-12-18", Some(&no_round), "");
+    assert_eq!(w.card.budgets.rules["app:round"].streak, 0);
+    assert!(w.card.days.iter().all(|d| d.app.is_none()));
+
+    let good = app_spans_day(
+        "2026-12-19",
+        Some("v1.1.0"),
+        12_000.0,
+        None,
+        1.0,
+        2_000.0,
+        200.0,
+    );
+    OptimizerEngine::pass(&mut w, "", "2026-12-20", Some(&good), "");
+    assert_eq!(w.card.budgets.rules["app:round"].streak, 1);
+    let row19 = w.card.days.iter().find(|d| d.day == "2026-12-19").unwrap();
+    assert_eq!(
+        row19.app.as_ref().and_then(|a| a.round_p95_ms),
+        Some(12_000)
+    );
+
+    OptimizerEngine::pass(&mut w, "", "2026-12-19", Some(&good), "");
+    assert_eq!(w.card.budgets.rules["app:round"].streak, 1);
+    let row19_again = w.card.days.iter().find(|d| d.day == "2026-12-19").unwrap();
+    assert_eq!(
+        row19_again.app.as_ref().and_then(|a| a.round_p95_ms),
+        Some(12_000)
+    );
+}
+
+#[test]
+fn app_hunt_round_130s_produces_single_app_round_finding() {
+    let spans = json!({
+        "day": "2026-12-18",
+        "spans": [{"span": "check.round", "p50_ms": 60000.0, "p95_ms": 130000.0, "budget_ms": 120000.0}]
+    });
+    let res = Analyzer::spans_of(&spans, "", &Budgets::default());
+    assert_eq!(res.findings.len(), 1);
+    assert_eq!(res.findings[0].key, "app:round");
+    assert_eq!(res.findings[0].kind, FindingKind::AppHunt);
+    assert_eq!(res.p95_map.get("check.round"), Some(&130_000));
+}
+
+#[test]
+fn old_scorecard_loads_keeps_history_and_seeds_once() {
+    let base = std::env::temp_dir().join("prw-opt-old-scorecard");
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+    let path = base.join("perf-scorecard.json");
+    let old_json = json!({
+        "days": [{
+            "day": "2026-12-16",
+            "pushes": 4,
+            "ship_min": {"p50": 5, "p95": 10},
+            "cargo_min": {"p50": 3, "p95": 6},
+            "wait_train_min": {"p50": 2, "p95": 4},
+            "session_build_min": {"p50": 8, "p95": 15},
+            "session_build_k": {"p50": 500, "p95": 1000},
+            "locks": {"cargo_lock_min": 1, "ship_lock_min": 2, "tools_land_lock_min": 0, "legacy_lock_min": 0},
+            "tokens_per_shipped_k": 900,
+            "retry_park_pct": 5,
+            "overhead_pct": 10,
+            "app_spans_p95_ms": {"check.round": 69066},
+            "slow_tests_s": {},
+            "active": true
+        }],
+        "budgets": {"rules": {"step:cargo": {"limit": 12, "floor": 3, "streak": 1}}},
+        "tracked": [{
+            "key": "step:cargo",
+            "item_id": "old-fix",
+            "queued_day": "2026-12-10",
+            "baseline": 18,
+            "allowed": 15,
+            "shipped_day": null,
+            "after": null,
+            "reopened": false
+        }],
+        "last_spans_day": "2026-12-15",
+        "judged_day": "2026-12-16"
+    });
+    fs::write(&path, serde_json::to_string_pretty(&old_json).unwrap()).unwrap();
+
+    let mut card = Scorecard::read(&path);
+    assert_eq!(card.days.len(), 1);
+    assert_eq!(card.days[0].day, "2026-12-16");
+    assert_eq!(card.budgets.limit_for("step:cargo"), Some(12));
+    assert_eq!(card.budgets.limit_for("app:round"), Some(20_000));
+    assert!(card.tracked.iter().any(|t| t.item_id == "old-fix"));
+    assert!(card
+        .tracked
+        .iter()
+        .any(|t| t.key == "app:frames" && t.item_id == "the-window-draws-a-ready-snapshot-and-re"));
+
+    card.tracked.retain(|t| t.key != "app:frames");
+    card.write(&path);
+    let reloaded = Scorecard::read(&path);
+    assert!(!reloaded.tracked.iter().any(|t| t.key == "app:frames"));
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn tracked_seed_in_app_and_refactor_survives_drop_closed_and_reads_done() {
+    let w = queueworld::ready("optimizer-multi-lane");
+    let app_text = "**App round fix** *(S · behaviour)* Faster.\nFiles: crates/core/src/lib.rs\n";
+    let ref_text =
+        "**Window frame fix** *(S · behaviour)* Faster.\nFiles: crates/window/src/lib.rs\n";
+    let mut app_item = sample_item("app-round-fix");
+    app_item.lane = "app".into();
+    let mut ref_item = sample_item("window-frame-fix");
+    ref_item.lane = "refactor".into();
+    w.q.pairs.write_pair("queued", &app_item, app_text).unwrap();
+    w.q.pairs.write_pair("queued", &ref_item, ref_text).unwrap();
+    w.q.branch.save("queued app and refactor");
+
+    let mut existing = existing_ids_in(&w.q.pairs, "app");
+    existing.extend(existing_ids_in(&w.q.pairs, "refactor"));
+    existing.extend(existing_ids_in(&w.q.pairs, "tools"));
+
+    let mut card = Scorecard {
+        tracked: vec![
+            TrackedFix {
+                key: "app:round".into(),
+                item_id: "app-round-fix".into(),
+                queued_day: "2026-12-17".into(),
+                baseline: 50_000,
+                allowed: 20_000,
+                shipped_day: None,
+                after: None,
+                reopened: false,
+            },
+            TrackedFix {
+                key: "app:frames".into(),
+                item_id: "window-frame-fix".into(),
+                queued_day: "2026-12-17".into(),
+                baseline: 10,
+                allowed: 0,
+                shipped_day: None,
+                after: None,
+                reopened: false,
+            },
+        ],
+        ..Scorecard::default()
+    };
+    card.drop_closed(&existing, &BTreeMap::new());
+    assert_eq!(card.tracked.len(), 2);
+
+    w.q.done("refactor", "window-frame-fix", "deadbeef")
+        .unwrap();
+    w.q.branch.save("done: Window frame fix (deadbeef)");
+    let shipped = shipped_ids_in(&w.q, "refactor");
+    assert!(shipped.contains_key("window-frame-fix"));
+    let sha = prw_dev::cmds::optimizer::shipped_sha_in(
+        &w.q,
+        &["app", "refactor", "tools"],
+        "window-frame-fix",
+    );
+    assert_eq!(sha.as_deref(), Some("deadbeef"));
 }

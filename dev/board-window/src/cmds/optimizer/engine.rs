@@ -69,6 +69,9 @@ pub trait OptimizerWorld {
     fn save_scorecard(&mut self, card: &Scorecard);
     fn existing_ids(&mut self) -> Vec<String>;
     fn shipped_ids(&mut self) -> BTreeMap<String, String>;
+    fn version_holds_fix(&mut self, _item_id: &str, _version: &str) -> Option<bool> {
+        None
+    }
     fn open_trace_keys(&mut self) -> Vec<String>;
     fn decisions(&mut self) -> String;
     fn places(&mut self) -> Places;
@@ -208,6 +211,71 @@ impl OptimizerEngine {
         )
     }
 
+    fn record_and_verify(
+        w: &mut dyn OptimizerWorld,
+        card: &mut Scorecard,
+        analysis: &super::analyze::Analysis,
+        day: &str,
+        today: &str,
+        existing: &[String],
+        shipped: &BTreeMap<String, String>,
+    ) -> (Vec<String>, Vec<super::scorecard::VerifiedFix>) {
+        let mut trace_metrics = analysis.metrics.clone();
+        if analysis.spans_day.as_deref() != Some(day) {
+            trace_metrics.app = None;
+            trace_metrics.app_spans_p95_ms.clear();
+        }
+        card.record_day(trace_metrics);
+        let mut tightened = if day < today {
+            card.judge_day(&analysis.metrics, &analysis.observed)
+        } else {
+            Vec::new()
+        };
+        if let Some(spans_day) = &analysis.spans_day {
+            card.last_spans_day.clone_from(spans_day);
+            card.record_app_day(
+                spans_day,
+                analysis.app.clone(),
+                analysis.metrics.app_spans_p95_ms.clone(),
+            );
+            if analysis.app.is_some() {
+                card.fill_seed_baselines(&analysis.app_observed);
+                tightened.extend(card.budgets.apply_app_day(&analysis.app_observed));
+            }
+        }
+        for change in &tightened {
+            w.say(&format!("optimizer: budget tightened {change}"));
+        }
+        card.drop_closed(existing, shipped);
+        let mut verified =
+            card.verify_shipped(today, &analysis.metrics, &analysis.observed, shipped);
+        if let Some(spans_day) = analysis.spans_day.as_deref() {
+            if analysis.app.is_some() {
+                let version = analysis.app.as_ref().and_then(|a| a.version.as_deref());
+                verified.extend(card.verify_app_shipped(
+                    today,
+                    spans_day,
+                    version,
+                    &analysis.app_observed,
+                    shipped,
+                    |id, v| w.version_holds_fix(id, v),
+                ));
+            }
+        }
+        for v in &verified {
+            let status = if v.still_over {
+                "still over budget, reopening"
+            } else {
+                "verified"
+            };
+            w.say(&format!(
+                "optimizer: {} ({}) {} -> {} ({status})",
+                v.key, v.item_id, v.baseline, v.after
+            ));
+        }
+        (tightened, verified)
+    }
+
     pub fn pass(
         w: &mut dyn OptimizerWorld,
         trace_text: &str,
@@ -225,34 +293,11 @@ impl OptimizerEngine {
             &card.last_spans_day,
             cargo_log,
         );
-        if let Some(spans_day) = &analysis.spans_day {
-            card.last_spans_day.clone_from(spans_day);
-        }
-        card.record_day(analysis.metrics.clone());
         let today = w.today();
-        let tightened = if day < today.as_str() {
-            card.judge_day(&analysis.metrics, &analysis.observed)
-        } else {
-            Vec::new()
-        };
-        for change in &tightened {
-            w.say(&format!("optimizer: budget tightened {change}"));
-        }
         let mut existing = w.existing_ids();
         let shipped = w.shipped_ids();
-        card.drop_closed(&existing, &shipped);
-        let verified = card.verify_shipped(&today, &analysis.metrics, &analysis.observed, &shipped);
-        for v in &verified {
-            let status = if v.still_over {
-                "still over budget, reopening"
-            } else {
-                "verified"
-            };
-            w.say(&format!(
-                "optimizer: {} ({}) {} -> {} ({status})",
-                v.key, v.item_id, v.baseline, v.after
-            ));
-        }
+        let (tightened, verified) =
+            Self::record_and_verify(w, &mut card, &analysis, day, &today, &existing, &shipped);
 
         if w.paused() {
             w.save_scorecard(&card);

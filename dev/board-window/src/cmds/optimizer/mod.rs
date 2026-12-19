@@ -37,6 +37,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const LANE: &str = "tools";
+const TRACKED_LANES: [&str; 3] = ["app", "refactor", "tools"];
 const PRW_LIMIT: Duration = Duration::from_secs(60);
 
 pub fn existing_ids_in(pairs: &Pairs, lane: &str) -> Vec<String> {
@@ -85,6 +86,55 @@ pub fn shipped_ids_in(q: &Queue, lane: &str) -> BTreeMap<String, String> {
         }
     }
     out
+}
+
+pub fn shipped_sha_in(q: &Queue, lanes: &[&str], item_id: &str) -> Option<String> {
+    for lane in lanes {
+        let rel = format!("done/{lane}/{item_id}.json");
+        let on_disk = q.pairs.root.join(&rel);
+        let text = if let Ok(s) = fs::read_to_string(&on_disk) {
+            Some(s)
+        } else {
+            let rev = q
+                .branch
+                .git(&["log", "-1", "--format=%H", "--diff-filter=A", "--", &rel])
+                .stdout;
+            let commit = rev.trim();
+            if commit.is_empty() {
+                None
+            } else {
+                let show = q.branch.git(&["show", &format!("{commit}:{rel}")]);
+                show.ok().then_some(show.stdout)
+            }
+        };
+        if let Some(sha) = text
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+            .and_then(|v| v["done"]["sha"].as_str().map(String::from))
+            .filter(|s| !s.is_empty())
+        {
+            return Some(sha);
+        }
+    }
+    None
+}
+
+pub fn version_holds_sha(repo: &Path, sha: &str, version: &str) -> Option<bool> {
+    let tag = if version.starts_with('v') {
+        version.to_string()
+    } else {
+        format!("v{version}")
+    };
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["merge-base", "--is-ancestor", sha, &tag])
+        .status()
+        .ok()?;
+    match status.code() {
+        Some(0) => Some(true),
+        Some(1) => Some(false),
+        _ => None,
+    }
 }
 
 pub fn open_trace_keys_in(tools: &Path) -> Vec<String> {
@@ -180,11 +230,25 @@ impl OptimizerWorld for Real {
     }
 
     fn existing_ids(&mut self) -> Vec<String> {
-        existing_ids_in(&self.0.q.pairs, LANE)
+        TRACKED_LANES
+            .iter()
+            .flat_map(|lane| existing_ids_in(&self.0.q.pairs, lane))
+            .collect()
     }
 
     fn shipped_ids(&mut self) -> BTreeMap<String, String> {
-        shipped_ids_in(&self.0.q, LANE)
+        let mut all = BTreeMap::new();
+        for lane in TRACKED_LANES {
+            for (id, day) in shipped_ids_in(&self.0.q, lane) {
+                all.entry(id).or_insert(day);
+            }
+        }
+        all
+    }
+
+    fn version_holds_fix(&mut self, item_id: &str, version: &str) -> Option<bool> {
+        let sha = shipped_sha_in(&self.0.q, &TRACKED_LANES, item_id)?;
+        version_holds_sha(&self.0.q.branch.repo, &sha, version)
     }
 
     fn open_trace_keys(&mut self) -> Vec<String> {

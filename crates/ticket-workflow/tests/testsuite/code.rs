@@ -3018,25 +3018,32 @@ mod layers {
 
     #[test]
     fn a_ticket_rule_names_no_mock_and_no_port() {
-        let rules: Vec<(String, String)> = super::code_shape::sources()
-            .into_iter()
-            .filter(|(_, path, _)| path.starts_with("crates/features/tickets/src/rules/"))
-            .map(|(_, path, text)| (path, text))
-            .collect();
-        assert!(!rules.is_empty(), "the ticket rules live in rules/");
-        let ported: Vec<&str> = rules
-            .iter()
-            .filter(|(_, text)| {
-                ["Mock", "Db", "StateDir", "dyn "]
-                    .iter()
-                    .any(|word| text.contains(word))
-            })
-            .map(|(path, _)| path.as_str())
-            .collect();
-        assert!(
-            ported.is_empty(),
-            "{ported:?} reach a port: a rule takes plain values"
-        );
+        let prefixes = [
+            "crates/features/tickets/src/rules/",
+            "crates/features/pr/src/rules/",
+        ];
+        let sources = super::code_shape::sources();
+        for prefix in prefixes {
+            let rules: Vec<(String, String)> = sources
+                .iter()
+                .filter(|(_, path, _)| path.starts_with(prefix))
+                .map(|(_, path, text)| (path.clone(), text.clone()))
+                .collect();
+            assert!(!rules.is_empty(), "rules live in {prefix}");
+            let ported: Vec<&str> = rules
+                .iter()
+                .filter(|(_, text)| {
+                    ["Mock", "Db", "StateDir", "dyn "]
+                        .iter()
+                        .any(|word| text.contains(word))
+                })
+                .map(|(path, _)| path.as_str())
+                .collect();
+            assert!(
+                ported.is_empty(),
+                "{ported:?} reach a port: a rule takes plain values"
+            );
+        }
     }
 
     fn count_mocks(path: &str, text: &str) -> Vec<String> {

@@ -322,3 +322,39 @@ fn a_change_whose_session_is_gone_is_your_call_at_the_limit() {
     let found = read_again("lost-change", Pr::Reworking, |_| {}, &gone);
     assert_eq!(found.to, Some(Pr::YourCall));
 }
+
+#[test]
+fn without_a_head_reread_and_before_your_call_still_move() {
+    let before = before_again(
+        "no-head-before",
+        Pr::Fixing,
+        |p| {
+            p.head = None;
+            findings(p);
+        },
+        &died(),
+    );
+    assert_eq!(before.to, Some(Pr::YourCall));
+
+    let never = read_again(
+        "no-head-never",
+        Pr::Fixing,
+        |p| {
+            p.head = None;
+            findings(p);
+        },
+        &World::default(),
+    );
+    assert_eq!(never.to, Some(Pr::YourCall));
+
+    let picked = read_again(
+        "no-head-pick",
+        Pr::Fixing,
+        |p| {
+            p.head = None;
+            p.main_diff.behind_main = true;
+        },
+        &died(),
+    );
+    assert_eq!(picked.to, Some(Pr::BehindMain));
+}

@@ -1,23 +1,25 @@
 use prw_core::log;
 use prw_core::state::State;
 use prw_core::table::{Owner, Who};
-use prw_store::checkouts;
 use prw_store::door::{self, Kept, Machine, Moved};
-use prw_store::keep::{self, Done};
+use prw_store::keep;
 use prw_store::prjob::{Enqueued, PrWork};
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, stale, usage, Failure};
 use prw_types::loads::{Load, Loads};
 
 use crate::engine::{
-    Answer, Ctx, PushNote, StagedMessage, Start, HELD_ASKED, PR, PUSH_NOTE, STAGED_MESSAGE,
-    STOPPED_FROM,
+    Answer, Ctx, PushNote, StagedMessage, Start, PR, PUSH_NOTE, STAGED_MESSAGE, STOPPED_FROM,
 };
 use crate::event::PrEvent;
-use crate::fact::Fact;
 use crate::items::ItemRow;
 use crate::jobs::Job;
 use crate::picture::Picture;
-use crate::pr::{def, Pr, STOPPABLE};
+use crate::pr::Pr;
+use crate::rules::request::{
+    AskChangeSnap, DoneSnap, DoneVerdict, EnterSnap, MarkReadySnap, PushNowSnap, QuietSnap,
+    ReleaseHeldSnap, RequestAction, RequestRule, ResumeSnap, SettledCallSnap, StopSnap,
+};
 
 pub struct PullRequest {
     machine: Machine<Pr>,
@@ -157,36 +159,33 @@ impl PullRequest {
     }
 
     pub fn stop(&self, ctx: &mut Ctx) -> Result<Pr, Failure> {
-        if !STOPPABLE.contains(&self.state) {
-            return Err(refused(format!(
-                "only Fixing, Conflicts with main, Check failing and Reworking stop; it is {}",
-                def(self.state).word
-            )));
-        }
-        keep::Keep::on(ctx.conn).note_put(STOPPED_FROM, self.key(), self.state.id())?;
-        self.enter(ctx, Pr::Stopped, Who::You, "stopped by you")?;
+        let decision = RequestRule::stop(&StopSnap {
+            key: self.key(),
+            state: self.state,
+            version: self.version(),
+            table: ctx.table()?,
+        })?;
+        self.apply_decision(ctx, &decision)?;
         Ok(Pr::Stopped)
     }
 
     pub fn resume(&self, ctx: &mut Ctx) -> Result<Pr, Failure> {
-        if !self.is_stopped() {
-            return Err(refused(format!(
-                "{} is {}: not stopped",
-                self.key(),
-                def(self.state).word
-            )));
-        }
-        let left = self
-            .left(ctx)?
-            .ok_or_else(|| refused(format!("{} has no state to resume to", self.key())))?;
-        self.enter(ctx, left, Who::You, "resumed by you")?;
-        Ok(left)
+        let left = self.left(ctx)?;
+        let (target, decision) = RequestRule::resume(&ResumeSnap {
+            key: self.key(),
+            state: self.state,
+            left,
+            version: self.version(),
+            table: ctx.table()?,
+        })?;
+        self.apply_decision(ctx, &decision)?;
+        Ok(target)
     }
 
     pub fn owner_gone(&self, ctx: &Ctx, ticket: &str) -> Result<bool, Failure> {
         let keep = keep::Keep::on(ctx.conn);
         let key = self.key();
-        match def(self.state).owner {
+        match self.state.def().owner {
             Owner::Session(kind) => Ok(!keep.session_lives(kind.word(), ticket, key)?
                 && keep.session_began(kind.word(), ticket, key, self.kept().since)?),
             Owner::App
@@ -203,30 +202,21 @@ impl PullRequest {
     }
 
     pub fn leave_a_settled_call(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        let why = &self.kept().why;
-        if !self.is_your_call() || Job::of_call(why).is_some() || why.contains(checkouts::UNSAVED) {
+        if !self.is_your_call() {
             return Ok(());
         }
         let mut picture = self.picture(ctx)?;
         picture.findings =
             u32::try_from(ItemRow::open_findings(ctx, self.key())?.len()).unwrap_or(u32::MAX);
-        let fact = Fact::first(&picture);
-        let nothing_open = matches!(
-            fact,
-            Fact::Unreviewed
-                | Fact::ChecksRunning
-                | Fact::ReadyToMerge
-                | Fact::ReadyToMergeHeld
-                | Fact::WaitsForApproval
-        );
-        if nothing_open && picture.called_for.is_none() {
-            self.enter(
-                ctx,
-                fact.state(),
-                Who::App,
-                "the handed change was marked done",
-            )?;
-        }
+        let decision = RequestRule::leave_a_settled_call(&SettledCallSnap {
+            key: self.key(),
+            state: self.state,
+            why: &self.kept().why,
+            version: self.version(),
+            picture: &picture,
+            table: ctx.table()?,
+        });
+        let _ = self.apply_decision(ctx, &decision)?;
         Ok(())
     }
 
@@ -235,15 +225,34 @@ impl PullRequest {
     }
 
     pub fn enter(&self, ctx: &mut Ctx, to: Pr, who: Who, why: &str) -> Result<Answer, Failure> {
-        let event = PrEvent::between(ctx.table()?, self.state.id(), to.id(), who)
-            .unwrap_or_else(|| PrEvent::entering(to));
-        let moved = self
-            .machine
-            .advance(event, who)
-            .pinned(Some(self.machine.version()))
-            .why(why)
-            .job(Job::kind_in(to))
-            .send(ctx.conn, ctx.reg, ctx.now)?;
+        let static_who = match who {
+            Who::You => Some(Who::You),
+            Who::App => Some(Who::App),
+            Who::Check => Some(Who::Check),
+            Who::Session("") => Some(Who::ANY_SESSION),
+            Who::Session(_) => None,
+        };
+        let moved = if let Some(by) = static_who {
+            let decision = RequestRule::enter(&EnterSnap {
+                key: self.key(),
+                from: self.state,
+                to,
+                who: by,
+                why,
+                version: self.version(),
+                table: ctx.table()?,
+            });
+            self.commit_changes(ctx, &decision.changes)?
+        } else {
+            let event = PrEvent::between(ctx.table()?, self.state.id(), to.id(), who)
+                .unwrap_or_else(|| PrEvent::entering(to));
+            self.machine
+                .advance(event, who)
+                .pinned(Some(self.machine.version()))
+                .why(why)
+                .job(Job::kind_in(to))
+                .send(ctx.conn, ctx.reg, ctx.now)?
+        };
         let answer = answer_of(self.key(), to, moved);
         if answer.moved {
             self.entered(ctx, to)?;
@@ -262,29 +271,47 @@ impl PullRequest {
     }
 
     pub fn move_to_quiet(&self, ctx: &mut Ctx) -> Result<Answer, Failure> {
-        self.refuse_own(ctx)?;
-        if self.is_held() {
-            return Ok(Answer::new(self.key(), "held"));
-        }
         let pic = self.picture(ctx)?;
-        let asked = pic.flags.review_requested || pic.team_ask.team_requested;
-        keep::Keep::on(ctx.conn).note_put(HELD_ASKED, self.key(), if asked { "1" } else { "0" })?;
-        self.enter(ctx, Pr::Held, Who::You, "moved to Not reviewed by hand")
+        let (to, decision) = RequestRule::move_to_quiet(&QuietSnap {
+            key: self.key(),
+            state: self.state,
+            version: self.version(),
+            picture: &pic,
+            table: ctx.table()?,
+        })?;
+        let Some(to) = to else {
+            return Ok(Answer::new(self.key(), "held"));
+        };
+        self.apply_for_answer(ctx, to, &decision)
     }
 
     pub fn release_held(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
         if !self.is_held() {
             return Ok(Answer::new(self.key(), self.state.id()));
         }
-        keep::Keep::on(ctx.conn).note_del(HELD_ASKED, self.key())?;
-        self.enter(ctx, Pr::InReview, who, why)
-    }
-
-    fn refuse_own(&self, ctx: &Ctx) -> Result<(), Failure> {
-        if self.picture(ctx)?.mine {
-            return Err(refused("your own PR does not move to Not reviewed by hand"));
+        let static_who = match who {
+            Who::You => Some(Who::You),
+            Who::App => Some(Who::App),
+            Who::Check => Some(Who::Check),
+            Who::Session("") => Some(Who::ANY_SESSION),
+            Who::Session(_) => None,
+        };
+        if let Some(by) = static_who {
+            let decision = RequestRule::release_held(&ReleaseHeldSnap {
+                key: self.key(),
+                state: self.state,
+                version: self.version(),
+                who: by,
+                why,
+                table: ctx.table()?,
+            });
+            if let Some(decision) = decision {
+                return self.apply_for_answer(ctx, Pr::InReview, &decision);
+            }
+            return Ok(Answer::new(self.key(), self.state.id()));
         }
-        Ok(())
+        keep::Keep::on(ctx.conn).note_del(crate::engine::HELD_ASKED, self.key())?;
+        self.enter(ctx, Pr::InReview, who, why)
     }
 
     pub fn start_review(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
@@ -308,26 +335,40 @@ impl PullRequest {
     }
 
     pub fn push_now(&self, ctx: &mut Ctx, why: &str) -> Result<Answer, Failure> {
-        if self.is_pushing() {
-            let mut answer = Answer::new(self.key(), self.id());
-            answer.start = Job::kind_in(Pr::Pushing).map(|kind| Start {
-                kind,
-                job: self.kept().job.clone(),
-            });
-            return Ok(answer);
+        let (to, decision) = RequestRule::push_now(&PushNowSnap {
+            key: self.key(),
+            state: self.state,
+            job: &self.kept().job,
+            version: self.version(),
+            why,
+            table: ctx.table()?,
+        });
+        if let Some(to) = to {
+            return self.apply_for_answer(ctx, to, &decision);
         }
-        self.enter(ctx, Pr::Pushing, Who::You, why)
+        let mut answer = Answer::new(self.key(), self.id());
+        if let Some(RequestAction::StartJob(start)) = decision.actions.first().cloned() {
+            answer.start = Some(start);
+        }
+        Ok(answer)
     }
 
     pub fn mark_ready(&self, ctx: &mut Ctx, why: &str) -> Result<Answer, Failure> {
-        if self.state != Pr::Draft {
+        let pic = self.picture(ctx)?;
+        let Some((to, decision)) = RequestRule::mark_ready(&MarkReadySnap {
+            key: self.key(),
+            state: self.state,
+            version: self.version(),
+            picture: &pic,
+            why,
+            table: ctx.table()?,
+        }) else {
             return Ok(Answer::new(self.key(), self.id()));
-        }
-        let to = crate::pictures::left_draft(&self.picture(ctx)?);
-        self.enter(ctx, to, Who::You, why)
+        };
+        self.apply_for_answer(ctx, to, &decision)
     }
 
-    fn entered(&self, ctx: &mut Ctx, to: Pr) -> Result<(), Failure> {
+    pub(crate) fn entered(&self, ctx: &mut Ctx, to: Pr) -> Result<(), Failure> {
         match to {
             Pr::Reworking => keep::Keep::on(ctx.conn).clear_change(self.key()),
             Pr::Merged | Pr::Closed => {
@@ -356,22 +397,36 @@ impl PullRequest {
 
     pub fn ask_change(ctx: &mut Ctx, key: &str, why: &str) -> Result<Answer, Failure> {
         let pr = PullRequest::load(ctx, key)?;
-        if !pr.is_open() {
-            return Err(refused(format!(
-                "{key} is {}: nothing to change",
-                ctx.word(&pr.kept().state)
-            )));
-        }
-        keep::Keep::on(ctx.conn).put_change(key, why, ctx.now)?;
+        let state_word = ctx.word(&pr.kept().state);
         let picture = pr.picture(ctx)?;
-        let mut answer = Answer::new(key, pr.id());
-        match pr.moved_by(&picture) {
-            Some(to) => answer = pr.enter(ctx, to, Who::App, "a change was asked")?,
-            None if Job::of(pr.state()).is_some() => {
-                answer.why = "waits for the owner's done".into();
+        let (to, decision) = RequestRule::ask_change(&AskChangeSnap {
+            key,
+            state: pr.state(),
+            state_word: &state_word,
+            version: pr.version(),
+            picture: &picture,
+            why,
+            now: ctx.now,
+            table: ctx.table()?,
+        })?;
+        let answer = if let Some(to) = to {
+            pr.apply_for_answer(ctx, to, &decision)?
+        } else {
+            let mut answer = Answer::new(key, pr.id());
+            for action in &decision.actions {
+                match action {
+                    RequestAction::PutChange { key, why, now } => {
+                        keep::Keep::on(ctx.conn).put_change(key, why, *now)?;
+                    }
+                    RequestAction::SayWhy(text) => answer.why.clone_from(text),
+                    RequestAction::Entered(_)
+                    | RequestAction::TakeWaiting
+                    | RequestAction::PutDone { .. }
+                    | RequestAction::StartJob(_) => {}
+                }
             }
-            None => {}
-        }
+            answer
+        };
         Ok(answer)
     }
 
@@ -388,50 +443,99 @@ impl PullRequest {
     ) -> Result<Answer, Failure> {
         let pr = PullRequest::load(ctx, key)?;
         let (kept, state) = (pr.kept(), pr.state());
-        let outcome = Job::of_id(job)
-            .and_then(|kind| kind.outcome(word))
-            .ok_or_else(|| {
-                let kind = job.split('-').next().unwrap_or(job);
-                usage(format!("{job} is a {kind} job and has no outcome {word}"))
-            })?;
-        let mut answer = Answer::new(key, pr.id());
-        match keep::Keep::on(ctx.conn).done_state(key, job)? {
-            Done::Taken => {
-                answer.why = format!("{job} was done already");
-                return Ok(answer);
+        let state_word = ctx.word(&kept.state);
+        let done_state = keep::Keep::on(ctx.conn).done_state(key, job)?;
+        let picture = ctx.picture(key)?;
+        match RequestRule::done_because(&DoneSnap {
+            key,
+            state,
+            state_word: &state_word,
+            kept_job: &kept.job,
+            version: pr.version(),
+            word,
+            job,
+            because,
+            done_state,
+            picture: &picture,
+            now: ctx.now,
+            table: ctx.table()?,
+        })? {
+            DoneVerdict::AlreadyDone(answer) => Ok(answer),
+            DoneVerdict::KeptWaiting(answer) => {
+                keep::Keep::on(ctx.conn).put_done(key, job, word, false, ctx.now)?;
+                Ok(answer)
             }
-            Done::New | Done::Waiting => {}
+            DoneVerdict::Move { to, decision } => pr.apply_for_answer(ctx, to, &decision),
         }
-        if kept.job != job {
-            keep::Keep::on(ctx.conn).put_done(key, job, word, false, ctx.now)?;
-            answer.kept = true;
-            answer.why = format!(
-                "{word} of {job} waits for its turn: {key} is {}{}",
-                ctx.word(&kept.state),
-                if kept.job.is_empty() {
-                    String::new()
-                } else {
-                    format!(" (job {})", kept.job)
+    }
+
+    fn commit_changes(
+        &self,
+        ctx: &mut Ctx,
+        changes: &[prw_store::decision::Change],
+    ) -> Result<Moved, Failure> {
+        let moved = Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, changes)
+        .map_err(ShellError::into_failure)?;
+        Ok(moved.into_iter().next().unwrap_or(Moved::Same {
+            state: self.id().into(),
+            version: self.version(),
+        }))
+    }
+
+    fn apply_decision(
+        &self,
+        ctx: &mut Ctx,
+        decision: &prw_store::decision::Decision<RequestAction>,
+    ) -> Result<Moved, Failure> {
+        let moved = self.commit_changes(ctx, &decision.changes)?;
+        if matches!(moved, Moved::Moved { .. }) {
+            for action in &decision.actions {
+                if let RequestAction::Entered(to) = action {
+                    self.entered(ctx, *to)?;
                 }
-            );
+            }
+        }
+        Ok(moved)
+    }
+
+    fn apply_for_answer(
+        &self,
+        ctx: &mut Ctx,
+        to: Pr,
+        decision: &prw_store::decision::Decision<RequestAction>,
+    ) -> Result<Answer, Failure> {
+        let moved = self.commit_changes(ctx, &decision.changes)?;
+        let mut answer = answer_of(self.key(), to, moved);
+        if !answer.moved {
             return Ok(answer);
         }
-        let picture = ctx.picture(key)?;
-        let to = state.next(outcome, &picture).ok_or_else(|| {
-            refused(format!(
-                "{word} does not end what {} runs",
-                ctx.word(&kept.state)
-            ))
-        })?;
-        let who = if matches!(to, Pr::Merged | Pr::Closed) && !matches!(state, Pr::Merging) {
-            Who::Check
-        } else {
-            Who::App
-        };
-        let why = because.map_or_else(|| format!("{job} done: {word}"), str::to_string);
-        answer = pr.enter(ctx, to, who, &why)?;
-        keep::Keep::on(ctx.conn).put_done(key, job, word, true, ctx.now)?;
-        PullRequest::take_waiting(ctx, key, &mut answer)?;
+        for action in &decision.actions {
+            match action {
+                RequestAction::Entered(dest) => self.entered(ctx, *dest)?,
+                RequestAction::PutChange { key, why, now } => {
+                    if to != Pr::Reworking {
+                        keep::Keep::on(ctx.conn).put_change(key, why, *now)?;
+                    }
+                }
+                RequestAction::PutDone {
+                    key,
+                    job,
+                    word,
+                    taken,
+                    now,
+                } => {
+                    keep::Keep::on(ctx.conn).put_done(key, job, word, *taken, *now)?;
+                }
+                RequestAction::TakeWaiting => {
+                    PullRequest::take_waiting(ctx, self.key(), &mut answer)?;
+                }
+                RequestAction::StartJob(_) | RequestAction::SayWhy(_) => {}
+            }
+        }
         Ok(answer)
     }
 

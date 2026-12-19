@@ -1,47 +1,6 @@
-use prw_core::table::Who;
 use prw_errors::Report;
-use prw_store::door::Call;
+pub use prw_store::decision::{Change, Move};
 use prw_types::statedir::StateDir;
-use serde_json::Value;
-
-#[derive(Debug, PartialEq)]
-pub struct Move {
-    pub tbl: &'static str,
-    pub key: String,
-    pub event: &'static str,
-    pub by: Who<'static>,
-    pub why: String,
-    pub job_kind: Option<&'static str>,
-    pub read: i64,
-}
-
-impl Move {
-    pub fn call<'a>(&'a self, by: &'a str) -> Call<'a> {
-        Call {
-            tbl: self.tbl,
-            key: &self.key,
-            event: self.event,
-            by,
-            version: None,
-            why: Some(&self.why),
-            job_kind: self.job_kind,
-        }
-    }
-}
-
-#[derive(Debug, PartialEq)]
-pub enum Change {
-    Move(Move),
-    Note {
-        kind: &'static str,
-        key: String,
-        value: Value,
-    },
-    Clear {
-        kind: &'static str,
-        key: String,
-    },
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Start {
@@ -71,11 +30,7 @@ pub enum Action {
     },
 }
 
-#[derive(Debug, Default, PartialEq)]
-pub struct Decision {
-    pub changes: Vec<Change>,
-    pub actions: Vec<Action>,
-}
+pub type Decision = prw_store::decision::Decision<Action>;
 
 impl Action {
     pub fn report(&self, state_dir: &StateDir) {

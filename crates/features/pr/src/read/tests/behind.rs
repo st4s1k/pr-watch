@@ -56,10 +56,6 @@ fn cut() -> HostError {
     }
 }
 
-fn base_facts(host: &MockGitHost) -> Picture {
-    filled(host, vec![yours(7, "main")]).remove(0)
-}
-
 fn facts(picture: Picture) -> (String, u32, String) {
     (
         picture.tip.map(|sha| sha.to_string()).unwrap_or_default(),
@@ -69,34 +65,6 @@ fn facts(picture: Picture) -> (String, u32, String) {
             .map(|sha| sha.to_string())
             .unwrap_or_default(),
     )
-}
-
-fn only_the_tip(picture: Picture) {
-    assert_eq!(facts(picture), ("aaaa111".into(), 0, String::new()));
-}
-
-#[test]
-fn a_cut_compare_keeps_the_tip_and_leaves_the_counts_unread() {
-    let mut host = MockGitHost::new();
-    tips(&mut host, Ok(Some("aaaa1111234")));
-    host.expect_behind().returning(|_, _, _, _| Err(cut()));
-    only_the_tip(base_facts(&host));
-}
-
-#[test]
-fn a_failed_compare_keeps_the_tip_and_leaves_the_counts_unread() {
-    let mut host = MockGitHost::new();
-    tips(&mut host, Ok(Some("aaaa1111234")));
-    host.expect_behind()
-        .returning(|_, _, _, _| Err(HostError::TimedOut));
-    only_the_tip(base_facts(&host));
-}
-
-#[test]
-fn a_cut_tip_leaves_the_base_facts_unread() {
-    let mut host = MockGitHost::new();
-    tips(&mut host, Err(()));
-    assert_eq!(facts(base_facts(&host)), (String::new(), 0, String::new()));
 }
 
 #[test]

@@ -12,7 +12,7 @@ use crate::look::Reads;
 pub const ROUNDS: u32 = 3;
 const ROUNDS_KEPT: &str = "rounds";
 
-const UNREAD: &str = "answer-unread";
+pub const UNREAD: &str = "answer-unread";
 
 pub struct Debate<'a> {
     pr: &'a str,

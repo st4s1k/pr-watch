@@ -11,6 +11,7 @@ use crate::event::PrEvent;
 use crate::late::Late;
 use crate::pr::Pr;
 use crate::request::PullRequest;
+use crate::rules::reread::{AppRoutes, OwnerRead, RereadRule, RereadSnap};
 
 pub const REREAD: &str = "reread";
 
@@ -106,90 +107,45 @@ impl Reread {
     }
 }
 
-fn short(head: &str) -> &str {
-    head.get(..7).unwrap_or(head)
-}
-
 impl World {
-    pub fn reread(&self, pr: &PullRequest, ctx: &Ctx) -> Result<Found<Pr>, Failure> {
+    fn snap(&self, pr: &PullRequest, ctx: &Ctx) -> Result<RereadSnap, Failure> {
         let table = ctx.table()?;
         let picture = ctx.picture(pr.key())?;
         let def = table.state(pr.id()).copied();
-        let kind = def.and_then(|def| def.owner.session());
+        let owner_kind = def.and_then(|def| def.owner.session());
         let pick = picture.pick();
-        let mut facts = Vec::new();
-        if let Some(kind) = kind.filter(|_| !self.owner_alive) {
-            let began = if self.owner_began {
-                ""
-            } else {
-                " (none started)"
-            };
-            facts.push(format!("no {} session lives{began}", kind.word()));
-        }
-        if let Some(who) = &self.in_folder {
-            facts.push(format!("{who} is in its folder"));
-        }
-        let head = short(picture.head_str());
-        if let Some(from) = &self.stopped_from {
-            facts.push(if from == picture.head_str() {
-                format!("a rebase is stopped there at GitHub's head {head}")
-            } else {
-                format!(
-                    "a rebase is stopped there from {}, GitHub's head is {head}",
-                    short(from)
-                )
-            });
-        }
-        if self.unsaved > 0 {
-            let s = if self.unsaved == 1 { "" } else { "s" };
-            facts.push(format!("{} unsaved file{s}", self.unsaved));
-        }
-        if let Some(at) = self
-            .folder_head
-            .as_ref()
-            .filter(|at| at.as_str() != picture.head_str())
-        {
-            facts.push(format!(
-                "its folder is at {}, GitHub's head is {head}",
-                short(at),
-            ));
-        }
-        let word = |state: Pr| table.state(state.id()).map_or(state.id(), |def| def.word);
-        if !picture.sure() {
-            facts.push("GitHub has not answered on conflicts yet".into());
-        } else if pick != pr.state() {
-            facts.push(format!("GitHub says {}", word(pick)));
-        } else if kind.is_some() && !self.owner_alive {
-            facts.push(format!("GitHub still says {}", word(pick)));
-        }
-        let words = if facts.is_empty() {
-            "the world agrees".to_string()
-        } else {
-            facts.join(", ")
-        };
         let app_may = |to: Pr| PrEvent::between(table, pr.id(), to.id(), Who::App).is_some();
-        let to = if self.owner_alive {
-            None
-        } else if pr.state().lost_its_change(&picture) {
-            Some(Pr::YourCall)
-        } else if picture.sure() && pick != pr.state() && app_may(pick) {
-            Some(pick)
-        } else if kind.is_some() && !self.owner_began && app_may(Pr::YourCall) {
-            Some(Pr::YourCall)
-        } else {
-            None
-        };
-        Ok(Found { words, to })
+        let app_may_pick = app_may(pick);
+        let app_may_your_call = app_may(Pr::YourCall);
+        Ok(RereadSnap {
+            pr_state: pr.state(),
+            owner: OwnerRead {
+                kind: owner_kind,
+                alive: self.owner_alive,
+                began: self.owner_began,
+            },
+            in_folder: self.in_folder.clone(),
+            stopped_from: self.stopped_from.clone(),
+            folder_head: self.folder_head.clone(),
+            unsaved: self.unsaved,
+            picture,
+            routes: AppRoutes {
+                pick: app_may_pick,
+                your_call: app_may_your_call,
+            },
+        })
+    }
+
+    pub fn reread(&self, pr: &PullRequest, ctx: &Ctx) -> Result<Found<Pr>, Failure> {
+        let table = ctx.table()?;
+        let snap = self.snap(pr, ctx)?;
+        Ok(RereadRule::reread(&snap, table))
     }
 
     pub fn before_your_call(&self, pr: &PullRequest, ctx: &Ctx) -> Result<Found<Pr>, Failure> {
-        let found = self.reread(pr, ctx)?;
-        let to = match found.to {
-            None if self.owner_alive => None,
-            None => Some(Pr::YourCall),
-            other => other,
-        };
-        Ok(Found { to, ..found })
+        let table = ctx.table()?;
+        let snap = self.snap(pr, ctx)?;
+        Ok(RereadRule::before_your_call(&snap, table))
     }
 }
 

@@ -1,15 +1,19 @@
+use std::collections::HashSet;
+
 use prw_core::state::State;
 use prw_core::table::Who;
 use prw_store::door::{self, Call, Machine, Moved};
 use prw_store::keep;
+use prw_store::shell::{Shell, ShellError};
 use prw_store::store::Db;
 use prw_types::failure::{refused, usage, Failure};
 use serde::Serialize;
 
-use crate::engine::{Ctx, PR};
+use crate::engine::Ctx;
 use crate::item::{Item, ItemEvent};
 use crate::look::Reads;
 use crate::request::PullRequest;
+use crate::rules::items::{CloseItemSnap, ItemsRule, OwnerSnap};
 
 pub const ITEM: &str = <Item as State>::TABLE;
 pub const FIXED_AT: &str = "fixat";
@@ -86,39 +90,40 @@ impl<'a> PrItem<'a> {
     }
 
     fn refuse_another_owner(&self, ctx: &Ctx, yours: bool, job: &str) -> Result<(), Failure> {
-        let (pr, item) = (self.pr, self.item);
-        let kept = PullRequest::load(ctx, pr)?.into_kept();
-        if !yours && (job.is_empty() || kept.job != job) {
-            return Err(refused(format!(
-                "{} does not own {pr}: {} is run by {}",
-                if job.is_empty() { "no job" } else { job },
-                ctx.word(&kept.state),
-                if kept.job.is_empty() {
-                    "nobody"
-                } else {
-                    &kept.job
-                }
-            )));
-        }
-        let owners = keep::Keep::on(ctx.conn).item_owners(item)?;
-        let named_here = owners.iter().any(|owner| owner == pr);
-        if let Some(other) = owners.first().filter(|_| !named_here) {
-            return Err(refused(format!("{item} belongs to {other}, not {pr}")));
-        }
-        Ok(())
+        let kept = PullRequest::load(ctx, self.pr)?.into_kept();
+        let owners = keep::Keep::on(ctx.conn).item_owners(self.item)?;
+        let state_word = ctx.word(&kept.state);
+        ItemsRule::refuse_another_owner(&OwnerSnap {
+            pr: self.pr,
+            item: self.item,
+            state_word: &state_word,
+            kept_job: &kept.job,
+            yours,
+            job,
+            item_owners: &owners,
+        })
     }
 
     pub fn close_all(ctx: &mut Ctx, pr: &str) -> Result<(), Failure> {
         ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
+        let mut items = Vec::new();
         for (item, _) in keep::Keep::on(ctx.conn).items_of(pr)? {
             let machine = PrItem::of(pr, &item).machine(ctx.conn)?;
-            if machine.state().is_some_and(|state| !state.has_ended()) {
-                machine
-                    .advance(ItemEvent::PrEnded, Who::App)
-                    .why(&format!("{PR} {pr} ended"))
-                    .send(ctx.conn, ctx.reg, ctx.now)?;
+            if let Some(state) = machine.state() {
+                items.push(CloseItemSnap {
+                    key: key_of(pr, &item),
+                    state,
+                    version: machine.version(),
+                });
             }
         }
+        let decision = ItemsRule::decide_close_all(&items, pr);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .commit(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         Ok(())
     }
 
@@ -214,15 +219,22 @@ impl ItemRow {
     }
 
     pub fn open_findings(at: &impl Reads, pr: &str) -> Result<Vec<ItemRow>, Failure> {
-        let mut rows = ItemRow::found(at, pr)?;
-        rows.retain(|row| !at.existing(pr, &row.item));
-        Ok(rows)
+        let rows = ItemRow::found(at, pr)?;
+        let existing = Self::existing_set(at, pr, &rows);
+        Ok(ItemsRule::filter_rows(rows, &existing, false))
     }
 
     pub fn already_there(at: &impl Reads, pr: &str) -> Result<Vec<ItemRow>, Failure> {
-        let mut rows = ItemRow::found(at, pr)?;
-        rows.retain(|row| at.existing(pr, &row.item));
-        Ok(rows)
+        let rows = ItemRow::found(at, pr)?;
+        let existing = Self::existing_set(at, pr, &rows);
+        Ok(ItemsRule::filter_rows(rows, &existing, true))
+    }
+
+    fn existing_set(at: &impl Reads, pr: &str, rows: &[ItemRow]) -> HashSet<String> {
+        rows.iter()
+            .filter(|row| at.existing(pr, &row.item))
+            .map(|row| row.item.clone())
+            .collect()
     }
 
     fn found(at: &impl Reads, pr: &str) -> Result<Vec<ItemRow>, Failure> {

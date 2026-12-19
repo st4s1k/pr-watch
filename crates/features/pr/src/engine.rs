@@ -17,8 +17,9 @@ use serde_json::{json, Value};
 
 use crate::autofix::{FixOwner, TAKEN};
 use crate::look::{Look, Reads};
-use crate::picture::{Picture, Thread};
+use crate::picture::Picture;
 use crate::pr::Pr;
+use crate::rules::engine::{EngineRule, MergedCandidate};
 
 pub const PR: &str = "pr";
 const PRIVATE: &str = "privreviewed";
@@ -214,7 +215,7 @@ pub enum Waits {
     SecondCheck,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Answer {
     pub key: String,
     pub state: String,
@@ -371,18 +372,23 @@ impl Ctx<'_> {
     pub fn merged_to_read_again(&self, keep: i64) -> Result<Vec<String>, Failure> {
         let mut keys = Vec::new();
         for kept in door::KeyState::list(self.conn, self.reg, Some(PR))? {
-            let on_the_list = Pr::parse(&kept.state) == Some(Pr::Merged)
-                && self.now - clock::parse(&kept.since).unwrap_or(0) <= keep
-                && keep::Keep::on(self.conn)
-                    .note_get(MERGED_GONE, &kept.key)?
-                    .is_none()
-                && keep::Keep::on(self.conn)
-                    .note_get(BRANCH_DELETED, &kept.key)?
-                    .is_none();
-            if on_the_list {
-                let picture = self.picture(&kept.key)?;
-                if picture.branch_state.branch_there && !picture.branch_state.fork {
-                    keys.push(kept.key);
+            let has_merged_gone = keep::Keep::on(self.conn)
+                .note_get(MERGED_GONE, &kept.key)?
+                .is_some();
+            let has_branch_deleted = keep::Keep::on(self.conn)
+                .note_get(BRANCH_DELETED, &kept.key)?
+                .is_some();
+            let candidate = MergedCandidate {
+                key: kept.key,
+                state: Pr::parse(&kept.state),
+                since: clock::parse(&kept.since),
+                has_merged_gone,
+                has_branch_deleted,
+            };
+            if EngineRule::on_merged_list(&candidate, self.now, keep) {
+                let picture = self.picture(&candidate.key)?;
+                if EngineRule::needs_branch_read(&picture) {
+                    keys.push(candidate.key);
                 }
             }
         }
@@ -415,23 +421,12 @@ impl Ctx<'_> {
 
     pub fn mute_settled(&self, pictures: &mut [Picture]) {
         let conn = &*self.conn;
-        for picture in pictures {
-            let key = picture.key.clone();
-            let settled = |id: &str| {
-                keep::Keep::on(conn)
-                    .note_get("said", &format!("{key}/{id}"))
-                    .ok()
-                    .flatten()
-                    .is_some_and(|word| word.starts_with(Thread::UNCHANGED))
-            };
-            let (muted, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut picture.threads)
-                .into_iter()
-                .partition(|thread| thread.flags.approved && settled(&thread.id));
-            picture.threads = kept;
-            let counted =
-                u32::try_from(muted.iter().filter(|thread| !thread.answered).count()).unwrap_or(0);
-            picture.teammate_comments = picture.teammate_comments.saturating_sub(counted);
-        }
+        EngineRule::mute_settled(pictures, |key, id| {
+            keep::Keep::on(conn)
+                .note_get("said", &format!("{key}/{id}"))
+                .ok()
+                .flatten()
+        });
     }
 }
 

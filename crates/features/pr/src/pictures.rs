@@ -2,47 +2,19 @@ use std::any::Any;
 use std::collections::HashSet;
 
 use prw_core::table::Who;
-use prw_store::{door, keep};
+use prw_store::decision::{Change, Move};
+use prw_store::door::{self, Moved};
+use prw_store::keep;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::Failure;
 
-use crate::engine::{Answer, Ctx, Waits, HELD_ASKED, PR};
-use crate::event::PrEvent;
+use crate::engine::{Answer, Ctx, Start, HELD_ASKED, PR};
 use crate::fact::Fact;
+use crate::jobs::Job;
 use crate::picture::Picture;
 use crate::pr::{Pr, LEGACY_WAITS_FOR_GITHUB};
 use crate::request::PullRequest;
-
-enum CheckMove {
-    Merged,
-    Closed,
-    Drafted,
-}
-
-impl CheckMove {
-    fn of(picture: &Picture, state: Pr) -> Option<CheckMove> {
-        if picture.merged {
-            Some(CheckMove::Merged)
-        } else if picture.closed {
-            Some(CheckMove::Closed)
-        } else if picture.flags.draft
-            && !picture.mine
-            && !matches!(state, Pr::Draft | Pr::Held)
-            && !state.has_ended()
-        {
-            Some(CheckMove::Drafted)
-        } else {
-            None
-        }
-    }
-
-    fn to(&self) -> Pr {
-        match self {
-            CheckMove::Merged => Pr::Merged,
-            CheckMove::Closed => Pr::Closed,
-            CheckMove::Drafted => Pr::Draft,
-        }
-    }
-}
+use crate::rules::pictures::{PictureAction, PictureSnap, PicturesRule};
 
 pub const MERGED_NOTE: &str = "ticket-merged";
 
@@ -152,99 +124,64 @@ impl<'a> Pictures<'a> {
                     .as_ref()
                     .map_or("", prw_types::TicketKey::as_str),
             )?;
-        let step = match CheckMove::of(&derived, state) {
-            Some(end)
-                if !ctx
-                    .table()?
-                    .state(&pr.kept().state)
-                    .is_some_and(|def| def.end) =>
-            {
-                Some((end.to(), Who::Check))
-            }
-            Some(_) => None,
-            None if state == Pr::Draft => ready(&derived).map(|to| (to, Who::Check)),
-            None if state == Pr::Closed => Some((reopened(&derived), Who::Check)),
-            None if state == Pr::Held => Self::release_held(ctx, key, &derived)?,
-            None => pr.moved_by(&derived).map(|to| (to, Who::App)),
-        };
-        if step.is_none() && state.awaits_second_check(&derived) {
-            answer.waits = Waits::SecondCheck;
+        let held_asked = keep::Keep::on(ctx.conn).note_get(HELD_ASKED, key)?;
+        let state_ended = ctx
+            .table()?
+            .state(&pr.kept().state)
+            .is_some_and(|def| def.end);
+        let verdict = PicturesRule::decide_settle(&PictureSnap {
+            key,
+            state,
+            state_ended,
+            version: pr.version(),
+            picture: &derived,
+            held_asked: held_asked.as_deref(),
+            table: ctx.table()?,
+        });
+        answer.waits = verdict.waits;
+        let moved = Shell {
+            reg: ctx.reg,
+            now: ctx.now,
         }
-        if let Some((to, who)) = step {
-            if state == Pr::Held && to == Pr::InReview {
-                keep::Keep::on(ctx.conn).note_del(HELD_ASKED, key)?;
+        .apply_changes(ctx.conn, &verdict.decision.changes)
+        .map_err(ShellError::into_failure)?;
+        if let Some(Moved::Moved { job, .. }) = moved.into_iter().next() {
+            if let Some(PictureAction::Entered(to)) = verdict.decision.actions.first().copied() {
+                answer.state = to.id().into();
+                answer.moved = true;
+                answer.start = Job::kind_in(to).map(|kind| Start { kind, job });
+                pr.entered(ctx, to)?;
+                PullRequest::take_waiting(ctx, key, &mut answer)?;
             }
-            let why = if to == Pr::YourCall {
-                "its session ended and the change you asked for is not staged".to_string()
-            } else {
-                format!("{} read in the picture", PrEvent::entering(to).as_str())
-            };
-            let moved = pr.enter(ctx, to, who, &why)?;
-            answer.state = moved.state;
-            answer.moved = answer.moved || moved.moved;
-            answer.start = moved.start;
-            PullRequest::take_waiting(ctx, key, &mut answer)?;
         }
         Ok(answer)
     }
 
-    fn release_held(
-        ctx: &mut Ctx,
-        key: &str,
-        picture: &Picture,
-    ) -> Result<Option<(Pr, Who<'static>)>, Failure> {
-        let requested = picture.flags.review_requested || picture.team_ask.team_requested;
-        let kept = keep::Keep::on(ctx.conn).note_get(HELD_ASKED, key)?;
-        if requested && kept.as_deref() == Some("0") {
-            return Ok(Some((Pr::InReview, Who::Check)));
-        }
-        let asked = if requested { "1" } else { "0" };
-        if kept.as_deref() != Some(asked) {
-            keep::Keep::on(ctx.conn).note_put(HELD_ASKED, key, asked)?;
-        }
-        Ok(None)
-    }
-
     fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failure> {
-        if picture.merged || picture.closed {
+        let Some(first) = PicturesRule::first_sight(picture) else {
             return Ok(None);
-        }
-        let (first, to) = if picture.your_draft() {
-            (PrEvent::SeenDraft, Pr::Draft)
-        } else if picture.checks_pending() {
-            (PrEvent::ChecksRunning, Pr::ChecksRunning)
-        } else if picture.mine && picture.ready_to_merge() {
-            (PrEvent::ReadyToMerge, Pr::ReadyToMerge)
-        } else if picture.reviewed() || picture.mine {
-            (PrEvent::SeenReviewed, Pr::WaitsForApproval)
-        } else {
-            (PrEvent::SeenOpen, Pr::WaitsForApproval)
         };
-        PullRequest::first_seen(ctx, &picture.key, first, to).map(Some)
-    }
-}
-
-fn reopened(picture: &Picture) -> Pr {
-    if picture.your_draft() {
-        Pr::Draft
-    } else {
-        Pr::InReview
-    }
-}
-
-fn ready(picture: &Picture) -> Option<Pr> {
-    (!picture.flags.draft).then(|| left_draft(picture))
-}
-
-pub(crate) fn left_draft(picture: &Picture) -> Pr {
-    if picture.mine && !picture.reviewed() {
-        Pr::InReview
-    } else if picture.checks_pending() {
-        Pr::ChecksRunning
-    } else if picture.mine && picture.ready_to_merge() && picture.merge_flags.hold {
-        Pr::ReadyToMerge
-    } else {
-        Pr::WaitsForApproval
+        let change = Change::Move(Move {
+            tbl: PR,
+            key: picture.key.clone(),
+            event: first.event.as_str(),
+            by: Who::Check,
+            why: first.event.as_str().into(),
+            job_kind: Job::kind_in(first.to),
+            read: 0,
+        });
+        let moved = Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &[change])
+        .map_err(ShellError::into_failure)?;
+        let mut answer = Answer::new(&picture.key, first.to.id());
+        if let Some(Moved::Moved { job, .. }) = moved.into_iter().next() {
+            answer.moved = true;
+            answer.start = Job::kind_in(first.to).map(|kind| Start { kind, job });
+        }
+        Ok(Some(answer))
     }
 }
 

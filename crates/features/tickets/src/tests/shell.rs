@@ -6,7 +6,7 @@ use prw_store::door::Call;
 use serde_json::json;
 
 use super::*;
-use crate::decision::Move;
+use crate::decision::{Change, Move};
 use crate::newcomment::NewComment;
 
 const KEY: &str = "PRJ-2";

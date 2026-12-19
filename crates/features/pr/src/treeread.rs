@@ -12,7 +12,7 @@ use crate::item::ItemEvent;
 use crate::items::{ItemRow, PrItem};
 use crate::lane::{CtxLane, DirectCtx};
 
-const READ_TREE: &str = "read-tree";
+pub const READ_TREE: &str = "read-tree";
 
 pub struct TreeRead;
 

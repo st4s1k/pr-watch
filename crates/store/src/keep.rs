@@ -14,6 +14,7 @@ pub enum Done {
     Taken,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Staged {
     pub folder: String,
     pub head: Option<CommitSha>,
@@ -46,6 +47,28 @@ fn put_serve(tx: &Tx<'_>, name: &str, value: &str) -> Result<(), Failure> {
         "INSERT INTO serve (name, value) VALUES (?1, ?2)
          ON CONFLICT (name) DO UPDATE SET value = excluded.value",
         params![name, value],
+    )
+    .map(|_| ())
+    .map_err(broken)
+}
+
+pub fn put_item(tx: &Tx<'_>, pr: &str, item: &str, kind: &str) -> Result<(), Failure> {
+    tx.exec(
+        "INSERT INTO items (pr, item, kind) VALUES (?1, ?2, ?3) ON CONFLICT (pr, item) DO NOTHING",
+        params![pr, item, kind],
+    )
+    .map(|_| ())
+    .map_err(broken)
+}
+
+pub fn put_staged(tx: &Tx<'_>, key: &str, staged: &Staged, now: i64) -> Result<(), Failure> {
+    let head = staged.head.as_ref().map_or("", CommitSha::as_str);
+    let read = staged.read.as_ref().map_or("", CommitSha::as_str);
+    tx.exec(
+        "INSERT INTO staged (key, folder, head, read, at) VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT (key) DO UPDATE SET folder = excluded.folder, head = excluded.head, read = excluded.read,
+         at = excluded.at",
+        params![key, &staged.folder, head, read, now],
     )
     .map(|_| ())
     .map_err(broken)
@@ -454,14 +477,7 @@ impl Keep<'_, Db> {
     }
 
     pub fn put_item(&self, pr: &str, item: &str, kind: &str) -> Result<(), Failure> {
-        self.write(|tx| {
-            tx.exec(
-                "INSERT INTO items (pr, item, kind) VALUES (?1, ?2, ?3) ON CONFLICT (pr, item) DO NOTHING",
-                params![pr, item, kind],
-            )
-            .map(|_| ())
-            .map_err(broken)
-        })
+        self.write(|tx| put_item(tx, pr, item, kind))
     }
 
     pub fn put_names(
@@ -501,18 +517,7 @@ impl Keep<'_, Db> {
     }
 
     pub fn put_staged(&self, key: &str, staged: &Staged, now: i64) -> Result<(), Failure> {
-        let head = staged.head.as_ref().map_or("", CommitSha::as_str);
-        let read = staged.read.as_ref().map_or("", CommitSha::as_str);
-        self.write(|tx| {
-            tx.exec(
-                "INSERT INTO staged (key, folder, head, read, at) VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT (key) DO UPDATE SET folder = excluded.folder, head = excluded.head, read = excluded.read,
-                 at = excluded.at",
-                params![key, &staged.folder, head, read, now],
-            )
-            .map_err(broken)?;
-            Ok(())
-        })
+        self.write(|tx| put_staged(tx, key, staged, now))
     }
 
     pub fn clear_staged(&self, key: &str) -> Result<(), Failure> {

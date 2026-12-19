@@ -387,6 +387,8 @@ fn new_rule(target: Option<&Path>) {
     let mut harness = opened(Pane::Settings, WINDOW, plain(), |app| {
         app.state.settings.section = Section::ReposRules;
     });
+    common::scrolled_click(&mut harness, "Rules");
+    harness.run_steps(3);
     common::scrolled_click(&mut harness, "+ Add rule");
     keep(&mut harness, target);
 }

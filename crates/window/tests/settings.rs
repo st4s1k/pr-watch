@@ -426,6 +426,9 @@ fn the_gear_opens_settings_and_reads_once() {
         1,
         "opening Settings reads accounts once"
     );
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(3);
     h.get_by_label("Signed in as me on github.com");
 }
 
@@ -434,7 +437,9 @@ fn ask_reviewers_under_your_prs() {
     let mut h = harness("ask-reviewers.json", Fake::new(world()));
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    h.get_by_role_and_label(egui::Role::Button, "Automation")
+    h.get_all_by_role_and_label(egui::Role::Button, "My PRs")
+        .last()
+        .expect("My PRs in Settings")
         .click();
     h.run_steps(3);
     h.get_all_by_label("Advanced")
@@ -466,7 +471,8 @@ fn enter_in_field_asks_prw_to_set_it_once() {
     let mut h = harness("set-site.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(3);
     assert_eq!(reads.load(Ordering::SeqCst), 1);
 
@@ -505,7 +511,8 @@ fn a_refused_value_keeps_the_typing_and_shows_the_rule() {
     let mut h = harness("refused-site.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(3);
 
     let site = h.get_by_label("Site");
@@ -538,6 +545,9 @@ fn check_github_access_asks_once() {
     let checks = Arc::clone(&prw.access_checks);
     let mut h = harness("access.json", prw);
     h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(4);
     assert_eq!(checks.load(Ordering::SeqCst), 0);
 
@@ -585,7 +595,7 @@ fn the_sections_have_no_credentials_and_ai_provider_shows_sign_in_rows() {
     h.get_by_label("Settings").click();
     h.run_steps(4);
 
-    h.get_by_role_and_label(egui::Role::Button, "GitHub");
+    h.get_by_role_and_label(egui::Role::Button, "Accounts");
     assert!(
         h.query_by_role_and_label(egui::Role::Button, "Credentials")
             .is_none(),
@@ -598,9 +608,10 @@ fn the_sections_have_no_credentials_and_ai_provider_shows_sign_in_rows() {
         "Keys tab is renamed to Shortcuts"
     );
 
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(3);
-    h.get_by_label("Your Jira site, API token, and team for My tickets.");
+    h.get_by_label(Section::Accounts.about());
 
     h.get_by_role_and_label(egui::Role::Button, "AI provider")
         .click();
@@ -640,7 +651,8 @@ fn leaving_a_field_by_clicking_a_button_or_another_section_saves_it() {
     let mut h = harness("leave-field.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(3);
 
     let site = h.get_by_label("Site");
@@ -677,7 +689,8 @@ fn a_saved_field_keeps_its_new_value_while_the_follow_up_read_is_in_flight() {
     h.run_steps(4);
     assert_eq!(reads.load(Ordering::SeqCst), 1);
 
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(3);
 
     let site = h.get_by_label("Site");
@@ -716,13 +729,14 @@ fn check_access_waits_for_an_in_flight_save() {
     h.get_by_label("Settings").click();
     h.run_steps(4);
 
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(3);
     let site = h.get_by_label("Site");
     site.focus();
     site.type_text("https://jira.acme.test");
     h.run_steps(2);
-    h.get_by_role_and_label(egui::Role::Button, "GitHub")
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
         .click();
     h.run_steps(3);
     h.get_by_label("Check GitHub access").click();
@@ -767,6 +781,9 @@ fn github_tab_shows_two_hosts_without_host_or_login_fields() {
     let mut h = harness("two-hosts.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(4);
 
     h.get_by_label("Signed in as octo on github.com");
     h.get_by_label("ghe.acme.test: Not signed in");
@@ -784,12 +801,20 @@ fn github_token_row_shows_scope_hint_only_with_a_token_page() {
     let mut with_page = harness("token-hint-shown.json", Fake::new(signed_out()));
     with_page.get_by_label("Settings").click();
     with_page.run_steps(4);
+    with_page
+        .get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    with_page.run_steps(4);
     with_page.get_by_label(hint);
 
     let mut acc = signed_out();
     acc.github.hosts[0].token_page.clear();
     let mut without_page = harness("token-hint-hidden.json", Fake::new(acc));
     without_page.get_by_label("Settings").click();
+    without_page.run_steps(4);
+    without_page
+        .get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     without_page.run_steps(4);
     assert!(without_page.query_by_label(hint).is_none());
 }
@@ -801,12 +826,15 @@ fn saving_a_github_token_sends_the_host_and_the_token_and_clears_the_field() {
     let mut h = harness("github-token.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(4);
 
     let token = h.get_by_label("Token");
     token.focus();
     token.type_text("ghp_secret");
     h.run_steps(2);
-    h.get_by_label("Save").click();
+    h.get_all_by_label("Save").next().unwrap().click();
     h.run_steps(4);
 
     assert_eq!(
@@ -829,12 +857,15 @@ fn a_refused_github_token_shows_one_red_line_and_keeps_the_field() {
     let mut h = harness("github-token-refused.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(4);
 
     let token = h.get_by_label("Token");
     token.focus();
     token.type_text("ghp_bad");
     h.run_steps(2);
-    h.get_by_label("Save").click();
+    h.get_all_by_label("Save").next().unwrap().click();
     h.run_steps(4);
 
     h.get_by_label("GitHub refused this token.");
@@ -847,8 +878,11 @@ fn the_github_row_links_to_the_new_token_page() {
     let mut h = harness("github-token-link.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(4);
 
-    h.get_by_label("Create a token ↗");
+    assert!(h.query_all_by_label("Create a token ↗").next().is_some());
 }
 
 #[cfg(feature = "plus")]
@@ -883,7 +917,8 @@ fn settings_jira_signed_out_explains_how_to_turn_tickets_on() {
     let mut h = harness("jira-signed-out.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(3);
 
     h.get_by_label("Not signed in");
@@ -894,8 +929,8 @@ fn settings_jira_signed_out_explains_how_to_turn_tickets_on() {
     h.get_by_label("Work email");
     h.get_by_label("API token");
     h.get_by_label("Test");
-    h.get_by_label("Save");
-    h.get_by_label("Create a token ↗");
+    assert!(h.query_all_by_label("Save").next().is_some());
+    assert!(h.query_all_by_label("Create a token ↗").next().is_some());
     h.get_by_label("Jira team");
 }
 
@@ -907,7 +942,8 @@ fn settings_jira_site_and_team_save_on_enter_and_refuse_bad_site() {
     let mut h = harness("jira-site-team.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(3);
 
     let site = h.get_by_label("Site");
@@ -940,7 +976,8 @@ fn settings_jira_site_and_team_save_on_enter_and_refuse_bad_site() {
     let mut h = harness("jira-bad-site.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(3);
 
     let site = h.get_by_label("Site");
@@ -973,7 +1010,8 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
     let mut h = harness("jira-test-save.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(3);
 
     let site = h.get_by_label("Site");
@@ -1018,7 +1056,7 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
     h.get_by_label("HTTP 401: Jira refused this email and token. Use your work email.");
 
     *jira_test_reply.lock().unwrap() = Ok("Connected as Octo Reviewer".into());
-    h.get_by_label("Save").click();
+    h.get_all_by_label("Save").last().unwrap().click();
     h.run_steps(4);
 
     assert_eq!(
@@ -1032,7 +1070,7 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
         "signing in to Jira refreshes My PRs"
     );
 
-    h.get_by_label("Save").click();
+    h.get_all_by_label("Save").last().unwrap().click();
     h.run_steps(4);
     assert_eq!(
         *jira_saves.lock().unwrap(),
@@ -1083,9 +1121,10 @@ fn the_sidebar_switches_sections_inside_the_modal() {
         [egui::ViewportId::ROOT]
     );
 
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
     h.run_steps(3);
-    h.get_by_label("Your Jira site, API token, and team for My tickets.");
+    h.get_by_label(Section::Accounts.about());
     assert!(h.state().on_screen(Pane::Settings));
 }
 

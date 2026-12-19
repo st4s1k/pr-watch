@@ -750,7 +750,7 @@ fn a_click_elsewhere_stops_recording() {
     world.harness.run_steps(2);
     world
         .harness
-        .get_by_role_and_label(egui::Role::Button, "GitHub")
+        .get_by_role_and_label(egui::Role::Button, "Accounts")
         .click();
     world.harness.run_steps(3);
     world

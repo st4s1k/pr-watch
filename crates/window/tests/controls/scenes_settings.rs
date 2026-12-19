@@ -16,64 +16,64 @@ impl SettingsScenes {
         vec![
             Self::switch(
                 "Settings › Plan by itself",
-                "Automation",
+                "Tickets",
                 "POST /api/settings/set tickets.auto_plan",
             ),
             Self::switch(
                 "Settings › Build by itself",
-                "Automation",
+                "Tickets",
                 "POST /api/settings/set tickets.auto_build",
             ),
             Self::switch(
                 "Settings › Fully automatic",
-                "Automation",
+                "Tickets",
                 "POST /api/settings/set tickets.auto_full",
             ),
             Self::switch(
                 "Settings › Private review",
-                "Automation",
+                "My PRs",
                 "POST /api/settings/set auto_review.mine.on",
             ),
             Self::switch(
                 "Settings › Auto-fix",
-                "Automation",
+                "My PRs",
                 "POST /api/settings/set auto_fix.on",
             ),
             Self::switch(
                 "Settings › Auto-push",
-                "Automation",
+                "My PRs",
                 "POST /api/settings/set auto_push.on",
             ),
             Self::switch(
                 "Settings › Auto-rebase",
-                "Automation",
+                "My PRs",
                 "POST /api/settings/set auto_rebase.on",
             ),
             Self::switch(
                 "Settings › Auto-merge",
-                "Automation",
+                "My PRs",
                 "POST /api/settings/set auto_merge.on",
             ),
             Self::switch(
                 "Settings › Notifications",
-                "Checking",
+                "General",
                 "POST /api/settings/set notifications.on",
             )
             .pressing(Target::last("Notifications")),
             Self::switch(
                 "Settings › Working hours",
-                "Checking",
+                "General",
                 "POST /api/settings/set working_hours.on",
             ),
             Self::switch(
                 "Settings › Show What's new",
-                "Updates",
+                "General",
                 "POST /api/settings/set update_show_whats_new",
             )
-            .after(&[Target::label("Updates"), Target::last("Advanced")]),
+            .after(&[Target::label("General"), Target::last("Advanced")]),
             Self::switch(
                 "Settings › Automatic review",
-                "Automation",
+                "Reviews",
                 "POST /api/settings/set auto_review.on",
             ),
             Scene::of(
@@ -144,6 +144,7 @@ impl SettingsScenes {
             .after(&[Target::label("AI provider")])
             .sends("POST /api/settings/sign-in/cancel"),
             Scene::of("Settings › Save, GitHub token", Pane::Settings, Worlds::prs)
+                .after(&[Target::label("Accounts")])
                 .typing("Token", "ghp_test")
                 .pressing(Target::label("Save"))
                 .sends("POST /api/settings/github/token"),
@@ -152,11 +153,13 @@ impl SettingsScenes {
                 Pane::Settings,
                 Worlds::prs,
             )
+            .after(&[Target::label("Accounts")])
             .pressing(Target::label("Create a token ↗"))
             .opens("https://github.com/settings/tokens/new?scopes=repo,read:org,workflow&description=Ann%27s%20Mac"),
-            Scene::of("Settings › Checking", Pane::Settings, Worlds::prs).shows("Check PRs every"),
+            Scene::of("Settings › Reviews", Pane::Settings, Worlds::prs)
+                .shows("What a review may do"),
             Scene::of("Settings › Groups ›", Pane::Settings, Worlds::prs)
-                .after(&[Target::label("Automation"), Target::last("Advanced")])
+                .after(&[Target::label("My PRs"), Target::last("Advanced")])
                 .shows("+ Add group"),
             Scene::of(
                 "Settings › Add a repo to this group",
@@ -165,7 +168,8 @@ impl SettingsScenes {
             )
             .after(&[
                 Target::label("Repos & rules"),
-                Target::at("Edit", 1),
+                Target::label("Groups & presets"),
+                Target::label("Edit"),
                 Target::role(Role::ComboBox, "Add a repo to this group"),
             ])
             .pressing(Target::role(Role::Button, "acme/web"))
@@ -179,21 +183,23 @@ impl SettingsScenes {
                 Pane::Settings,
                 Worlds::prs,
             )
+            .after(&[Target::label("Accounts")])
             .sends("POST /api/settings/github/access"),
             Scene::of("Settings › Test", Pane::Settings, Worlds::prs)
-                .after(&[Target::label("Jira")])
+                .after(&[Target::label("Accounts")])
                 .typing("Site", "https://acme.atlassian.net")
                 .typing("Work email", "octo@work.test")
                 .typing("API token", "token")
                 .sends("POST /api/settings/jira/test"),
             Scene::of("Settings › Save", Pane::Settings, Worlds::prs)
-                .after(&[Target::label("Jira")])
+                .after(&[Target::label("Accounts")])
                 .typing("Work email", "octo@work.test")
                 .typing("API token", "token")
+                .pressing(Target::last("Save"))
                 .sends("POST /api/settings/jira/login"),
-            Scene::of("Settings › Appearance", Pane::Settings, Worlds::appearance)
+            Scene::of("Settings › Dark theme", Pane::Settings, Worlds::appearance)
                 .after(&[
-                    Target::label("Appearance"),
+                    Target::label("General"),
                     Target::role(Role::ComboBox, "Dark theme"),
                 ])
                 .pressing(Target::label("Darcula"))
@@ -221,7 +227,7 @@ impl SettingsScenes {
                 Pane::Welcome,
                 Worlds::welcome_no_provider,
             )
-            .shows("Review skills"),
+            .shows("Your instructions"),
             Scene::of(
                 "Welcome › Save, GitHub token",
                 Pane::Welcome,

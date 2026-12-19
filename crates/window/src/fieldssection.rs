@@ -6,7 +6,7 @@ use crate::presetsection::PresetsSection;
 use crate::providerrules::ProviderRulesSection;
 use crate::reposection::ReposSection;
 use crate::rulesection::RulesSection;
-use crate::settings::{Section, SettingsAsk, SettingsState};
+use crate::settings::{ReposTab, Section, SettingsAsk, SettingsState};
 use crate::signinbox::SignInBox;
 use crate::statusessection::StatusesSection;
 use crate::tools::ToolKey;
@@ -44,59 +44,30 @@ impl FieldsSection<'_> {
             ui.label(RichText::new(format!("No setting here matches “{find}”.")).color(t.muted));
             return;
         }
-        let (plain_and_folded, advanced): (Vec<_>, Vec<_>) = all.iter().partition(|s| !s.advanced);
+        let visible: Vec<&FieldSetting> = if self.key == "repos" && !finding {
+            self.repos_tab_strip(ui);
+            let active = self.settings.repos_tab;
+            all.iter().filter(|s| active.includes(&s.name)).collect()
+        } else {
+            all.iter().collect()
+        };
+        let (plain_and_folded, advanced): (Vec<_>, Vec<_>) =
+            visible.into_iter().partition(|s| !s.advanced);
         let (plain, folded): (Vec<_>, Vec<_>) = plain_and_folded
             .into_iter()
             .partition(|s| s.fold.is_empty());
 
-        let accounts = self.settings.accounts.as_ref().map(|acc| {
-            (
-                acc.provider.claude.signed_in,
-                acc.provider.agy.as_ref().is_some_and(|a| a.signed_in),
-            )
-        });
-        let single_provider = accounts.is_some_and(|(c, a)| !(c && a));
-        let has_rules = self.key == "claude" && ProviderRulesSection::has_rules(self.settings);
-        let plain: Vec<_> = if self.key == "claude" {
-            plain
-                .into_iter()
-                .filter(|s| {
-                    !s.parts.iter().any(|p| {
-                        p.key == "sessions.provider_rules"
-                            || (single_provider
-                                && (p.key == "sessions.cli" || p.key == "sessions.usage_fallback"))
-                    })
-                })
-                .collect()
-        } else {
-            plain
-        };
-
         if self.key == "claude" {
-            self.provider_status(ui, !has_rules, asks);
-            let (provider_fields, other_fields): (Vec<_>, Vec<_>) =
-                plain.into_iter().partition(|s| {
-                    s.parts
-                        .iter()
-                        .any(|p| p.key == "sessions.cli" || p.key == "sessions.usage_fallback")
-                });
-            self.list(ui, &provider_fields, asks);
-            let (claude_in, agy_in) = accounts.unwrap_or((true, true));
-            ProviderRulesSection {
-                settings: self.settings,
-                claude_signed_in: claude_in,
-                agy_signed_in: agy_in,
-            }
-            .ui(ui, asks);
-            self.list(ui, &other_fields, asks);
+            self.claude_plain(ui, plain, asks);
         } else {
             self.list(ui, &plain, asks);
         }
 
         let mut fold_names: Vec<&str> = Vec::new();
         for setting in &folded {
-            if !fold_names.contains(&setting.fold.as_str()) {
-                fold_names.push(setting.fold.as_str());
+            let name = setting.fold.as_str();
+            if !fold_names.contains(&name) {
+                fold_names.push(name);
             }
         }
         for fold_name in fold_names {
@@ -122,6 +93,59 @@ impl FieldsSection<'_> {
         if open {
             self.list(ui, &advanced, asks);
         }
+    }
+
+    fn repos_tab_strip(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            for (tab, label) in ReposTab::ALL {
+                let active = self.settings.repos_tab == tab;
+                if ui.selectable_label(active, label).clicked() {
+                    self.settings.repos_tab = tab;
+                }
+            }
+        });
+        ui.separator();
+    }
+
+    fn claude_plain(
+        &mut self,
+        ui: &mut Ui,
+        plain: Vec<&FieldSetting>,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
+        let accounts = self.settings.accounts.as_ref().map(|acc| {
+            (
+                acc.provider.claude.signed_in,
+                acc.provider.agy.as_ref().is_some_and(|a| a.signed_in),
+            )
+        });
+        let single_provider = accounts.is_some_and(|(c, a)| !(c && a));
+        let has_rules = ProviderRulesSection::has_rules(self.settings);
+        let plain: Vec<_> = plain
+            .into_iter()
+            .filter(|s| {
+                !s.parts.iter().any(|p| {
+                    p.key == "sessions.provider_rules"
+                        || (single_provider
+                            && (p.key == "sessions.cli" || p.key == "sessions.usage_fallback"))
+                })
+            })
+            .collect();
+        self.provider_status(ui, !has_rules, asks);
+        let (provider_fields, other_fields): (Vec<_>, Vec<_>) = plain.into_iter().partition(|s| {
+            s.parts
+                .iter()
+                .any(|p| p.key == "sessions.cli" || p.key == "sessions.usage_fallback")
+        });
+        self.list(ui, &provider_fields, asks);
+        let (claude_in, agy_in) = accounts.unwrap_or((true, true));
+        ProviderRulesSection {
+            settings: self.settings,
+            claude_signed_in: claude_in,
+            agy_signed_in: agy_in,
+        }
+        .ui(ui, asks);
+        self.list(ui, &other_fields, asks);
     }
 
     fn named_fold(
@@ -324,7 +348,7 @@ impl FieldsSection<'_> {
         let left_w = (total - right_reserve)
             .clamp(160.0, (total * 0.62).max(160.0))
             .min(total);
-        let mut label_id = ui.id();
+        let mut label_id = ui.scope_id();
         ui.horizontal(|ui| {
             ui.allocate_ui_with_layout(
                 egui::vec2(left_w, 0.0),
@@ -357,6 +381,9 @@ impl FieldsSection<'_> {
         for (_, words, section) in SECTION_LINKS.iter().filter(|(own, _, _)| *own == key) {
             if widgets::link(ui, words, false).clicked() {
                 self.settings.section = *section;
+                if *section == Section::ReposRules {
+                    self.settings.repos_tab = ReposTab::GroupsPresets;
+                }
             }
         }
     }
@@ -545,42 +572,7 @@ impl FieldsSection<'_> {
                     theme::KIT_FIELD_WIDTH / 3.0
                 };
                 if several && !part.label.is_empty() {
-                    let mut text = Cow::Borrowed(
-                        self.settings
-                            .drafts
-                            .get(&part.key)
-                            .map_or(part.value.as_str(), String::as_str),
-                    );
-                    let res = ui.add(
-                        egui::TextEdit::singleline(&mut text)
-                            .hint_text(&part.default)
-                            .desired_width(width),
-                    );
-                    res.widget_info(|| {
-                        let mut info = egui::WidgetInfo::labeled(
-                            egui::accesskit::Role::TextInput,
-                            true,
-                            &part.label,
-                        );
-                        info.current_text_value = Some(text.to_string());
-                        info
-                    });
-                    if res.changed() {
-                        self.settings
-                            .drafts
-                            .insert(part.key.clone(), text.into_owned());
-                    }
-                    if res.lost_focus() {
-                        if let Some(draft) = self.settings.drafts.get(&part.key) {
-                            let trimmed = draft.trim().to_string();
-                            if trimmed != part.value.trim() {
-                                asks.push(SettingsAsk::Set {
-                                    key: part.key.clone(),
-                                    value: trimmed,
-                                });
-                            }
-                        }
-                    }
+                    self.labeled_edit(ui, part, width, asks);
                 } else if let Some(ask) =
                     self.settings
                         .edit(ui, &part.key, &part.value, &part.default, label, width)
@@ -594,6 +586,48 @@ impl FieldsSection<'_> {
             | FieldKind::Groups
             | FieldKind::Tool => {}
         });
+    }
+
+    fn labeled_edit(
+        &mut self,
+        ui: &mut Ui,
+        part: &FieldPart,
+        width: f32,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
+        let mut text = Cow::Borrowed(
+            self.settings
+                .drafts
+                .get(&part.key)
+                .map_or(part.value.as_str(), String::as_str),
+        );
+        let res = ui.add(
+            egui::TextEdit::singleline(&mut text)
+                .hint_text(&part.default)
+                .desired_width(width),
+        );
+        res.widget_info(|| {
+            let mut info =
+                egui::WidgetInfo::labeled(egui::accesskit::Role::TextInput, true, &part.label);
+            info.current_text_value = Some(text.to_string());
+            info
+        });
+        if res.changed() {
+            self.settings
+                .drafts
+                .insert(part.key.clone(), text.into_owned());
+        }
+        if res.lost_focus() {
+            if let Some(draft) = self.settings.drafts.get(&part.key) {
+                let trimmed = draft.trim().to_string();
+                if trimmed != part.value.trim() {
+                    asks.push(SettingsAsk::Set {
+                        key: part.key.clone(),
+                        value: trimmed,
+                    });
+                }
+            }
+        }
     }
 }
 

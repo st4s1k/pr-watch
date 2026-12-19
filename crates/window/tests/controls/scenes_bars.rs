@@ -133,7 +133,7 @@ impl BarScenes {
             })
             .sends("POST /api/action migration-plus-dismiss"),
             Scene::of("Settings › Check for updates", Pane::Settings, Worlds::prs)
-                .after(&[Target::label("Updates")])
+                .after(&[Target::label("General")])
                 .sends("POST /api/update/check"),
         ]
     }

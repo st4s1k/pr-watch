@@ -33,36 +33,36 @@ impl ToolScenes {
             .pressing(Target::label("Hide details"))
             .sends("POST /api/settings/repos repo.set"),
             Scene::of("Settings › Use", Pane::Settings, Worlds::prs)
-                .after(&[REPOS])
+                .after(&[REPOS, Target::label("Groups & presets")])
                 .sends("POST /api/settings/repos preset.use"),
             Scene::of("Settings › New preset", Pane::Settings, Worlds::prs)
-                .after(&[REPOS])
+                .after(&[REPOS, Target::label("Groups & presets")])
                 .sends("POST /api/settings/repos preset.open"),
             Scene::of("Settings › Duplicate", Pane::Settings, Worlds::prs)
-                .after(&[REPOS])
+                .after(&[REPOS, Target::label("Groups & presets")])
                 .sends("POST /api/settings/repos preset.open"),
             Scene::of("Settings › Delete", Pane::Settings, Worlds::prs)
-                .after(&[REPOS])
+                .after(&[REPOS, Target::label("Groups & presets")])
                 .sends("POST /api/settings/repos preset.delete")
                 .asks(Target::last("Delete for good")),
             Scene::of("Settings › + Add rule", Pane::Settings, Worlds::prs)
-                .after(&[REPOS])
+                .after(&[REPOS, Target::label("Rules")])
                 .shows("Author of the new rule"),
             Scene::of("Settings › Fetch now", Pane::Settings, Worlds::prs)
-                .after(&[REPOS])
+                .after(&[REPOS, Target::label("Reference repos")])
                 .sends("POST /api/settings/repos refs.fetch"),
             Scene::of("Settings › Remove decisions", Pane::Settings, Worlds::prs)
-                .after(&[REPOS])
+                .after(&[REPOS, Target::label("Reference repos")])
                 .sends("POST /api/settings/repos refs.drop"),
             Scene::of("Settings › Add reference…", Pane::Settings, Worlds::prs)
-                .after(&[REPOS])
+                .after(&[REPOS, Target::label("Reference repos")])
                 .shows("Add reference"),
             Scene::of(
                 "Settings › Add a reference: folder or Confluence page",
                 Pane::Settings,
                 Worlds::prs,
             )
-            .after(&[REPOS])
+            .after(&[REPOS, Target::label("Reference repos")])
             .typing(
                 "Add a reference: folder or Confluence page",
                 "~/work/contracts",
@@ -70,19 +70,23 @@ impl ToolScenes {
             .pressing(Target::last("Add"))
             .sends("POST /api/settings/repos refs.add"),
             Scene::of("Settings › How it works", Pane::Settings, Worlds::prs)
-                .after(&[CLAUDE])
+                .after(&[CLAUDE, Target::label("Skills & hooks")])
                 .sends("GET /api/settings/ai-provider/how?name=prw-pr-review"),
             Scene::of("Settings › Open SKILL.md", Pane::Settings, Worlds::prs)
-                .after(&[CLAUDE, Target::label("How it works")])
+                .after(&[
+                    CLAUDE,
+                    Target::label("Skills & hooks"),
+                    Target::label("How it works"),
+                ])
                 .sends("POST /api/settings/ai-provider/reveal"),
             Scene::of("Settings › Add them for me", Pane::Settings, Worlds::prs)
-                .after(&[CLAUDE, ADVANCED])
+                .after(&[CLAUDE, Target::label("Skills & hooks")])
                 .sends("POST /api/settings/ai-provider/rules"),
             Scene::of("Settings › Add text", Pane::Settings, Worlds::prs)
-                .after(&[CLAUDE, ADVANCED])
+                .after(&[CLAUDE])
                 .shows("Save"),
             Scene::of("Settings › Remove", Pane::Settings, Worlds::prs)
-                .after(&[CLAUDE, ADVANCED])
+                .after(&[CLAUDE])
                 .sends("POST /api/tickets/instructions/remove")
                 .asks(Target::last("Remove for good")),
             Scene::of(
@@ -90,7 +94,7 @@ impl ToolScenes {
                 Pane::Settings,
                 Worlds::settings_learned,
             )
-            .after(&[CLAUDE, ADVANCED])
+            .after(&[CLAUDE])
             .pressing(Target::last("Edit"))
             .shows("Save"),
             Scene::of(
@@ -98,7 +102,7 @@ impl ToolScenes {
                 Pane::Settings,
                 Worlds::settings_learned,
             )
-            .after(&[CLAUDE, ADVANCED])
+            .after(&[CLAUDE])
             .pressing(Target::last("Remove"))
             .sends("POST /api/tickets/instructions/learned/remove")
             .asks(Target::last("Remove for good")),
@@ -115,7 +119,7 @@ impl ToolScenes {
             .pressing(Target::label("None"))
             .sends("POST /api/tickets/instructions/mine"),
             Scene::of("Settings › Read again", Pane::Settings, Worlds::prs)
-                .after(&[TICKETS, ADVANCED])
+                .after(&[TICKETS, Target::label("Jira moves · 5 steps")])
                 .sends("POST /api/tickets/jiramoves/read"),
             Scene::of("Settings › Undo last save", Pane::Settings, Worlds::prs)
                 .sends("POST /api/config/rollback")

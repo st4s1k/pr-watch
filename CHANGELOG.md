@@ -11,6 +11,20 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Grouped Settings into 8 clear sections and folded model pickers
+
+- **Changed** Settings now has 8 sections in PR Watch Plus and 6 in base PR Watch.
+  The sections are `General`, `Accounts`, `Repos & rules`, `Reviews`, `My PRs`, `Tickets`, `AI provider`, and `Shortcuts`.
+- **Changed** Each setting row now shows its name, one short line, and a `(i)` tip on the left.
+  Its switch or input lines up on the right.
+- **Changed** `Repos & rules` now splits into `Repos`, `Rules`, and `Groups & presets` tabs.
+  Repo rows no longer repeat `Auto review` on each line.
+- **Changed** `Tickets` now shows its main switches first and folds `Jira moves` below them.
+- **Changed** `AI provider` now shows `Your instructions` at the top.
+  It folds the 13 session pickers under `Model per kind` and hooks under `Skills & hooks`.
+- **Changed** Existing `config.json` files need no change, and search still finds folded settings.
+  `Model per review ›` now opens `AI provider` with `Model per kind` open.
+
 ### A typo in a review's findings no longer closes the open ones
 
 - **Fixed** A findings file the app refuses, a wrong severity for example, changes nothing. Fix the file and end again: the same kind of pass goes on and the open code findings stay open.

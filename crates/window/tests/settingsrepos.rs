@@ -11,20 +11,25 @@ use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
 use prw_window::prw::Told;
 use prw_window::repostool::ReposAnswer;
-use prw_window::settings::Section;
+use prw_window::settings::{ReposTab, Section};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
 const ADDRESS: &str = "/api/settings/repos";
 
-fn repos_window(name: &str, prw: Watching) -> Harness<'static, App> {
+fn repos_window_tab(name: &str, tab: ReposTab, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);
     harness.state_mut().state.settings.section = Section::ReposRules;
+    harness.state_mut().state.settings.repos_tab = tab;
     harness.state_mut().focus_pane(Pane::Settings);
     harness.run_steps(8);
     harness
+}
+
+fn repos_window(name: &str, prw: Watching) -> Harness<'static, App> {
+    repos_window_tab(name, ReposTab::Repos, prw)
 }
 
 fn posts(seen: &Arc<Mutex<Seen>>) -> Vec<Value> {
@@ -237,7 +242,7 @@ fn a_typed_repo_that_is_refused_says_why_under_the_box() {
 #[test]
 fn the_rules_stand_in_their_groups_each_as_a_sentence_with_what_the_check_found() {
     let (prw, _) = Watching::new();
-    let harness = repos_window("rules-list.json", prw);
+    let harness = repos_window_tab("rules-list.json", ReposTab::Rules, prw);
     for title in ["Repo + author", "Authors", "Each repo"] {
         assert!(has(&harness, title), "{title}");
     }
@@ -251,7 +256,7 @@ fn the_rules_stand_in_their_groups_each_as_a_sentence_with_what_the_check_found(
 #[test]
 fn a_rules_level_is_picked_and_pressed_with_its_whole_row() {
     let (prw, seen) = Watching::new();
-    let mut harness = repos_window("rules-level.json", prw);
+    let mut harness = repos_window_tab("rules-level.json", ReposTab::Rules, prw);
     let name = "How PRs of rule 0 are reviewed";
     harness
         .get_by_role_and_label(Role::ComboBox, name)
@@ -275,7 +280,7 @@ fn a_rules_level_is_picked_and_pressed_with_its_whole_row() {
 #[test]
 fn a_rule_moves_up_or_down_beside_its_own_kind_and_is_removed() {
     let (prw, seen) = Watching::new();
-    let mut harness = repos_window("rules-move.json", prw);
+    let mut harness = repos_window_tab("rules-move.json", ReposTab::Rules, prw);
     press(&mut harness, "Down");
     press(&mut harness, "Up");
     press(&mut harness, "Remove rule 2");
@@ -297,7 +302,7 @@ fn a_new_rule_is_kept_once_it_says_where_and_what_and_a_refusal_says_why_under_i
         ADDRESS,
         vec![refused("rule 1: set what it changes (review level, approval or conflicts)", &json!({"rules.0": "rule 1: set what it changes (review level, approval or conflicts)"})), kept(&json!({}))],
     );
-    let mut harness = repos_window("rules-new.json", prw);
+    let mut harness = repos_window_tab("rules-new.json", ReposTab::Rules, prw);
     press(&mut harness, "+ Add rule");
     type_in(
         &mut harness,
@@ -341,7 +346,8 @@ fn a_new_rule_is_kept_once_it_says_where_and_what_and_a_refusal_says_why_under_i
 #[test]
 fn the_effective_settings_show_each_repo_and_author_with_a_legend() {
     let (prw, _) = Watching::new();
-    let harness = repos_window("effective.json", prw);
+    let mut harness = repos_window_tab("effective.json", ReposTab::Rules, prw);
+    press(&mut harness, "Effective settings");
     assert!(has(&harness, "anyone else"));
     assert!(has(&harness, "Full review"));
     assert!(has(&harness, "Not reviewed"));
@@ -351,9 +357,9 @@ fn the_effective_settings_show_each_repo_and_author_with_a_legend() {
 #[test]
 fn groups_list_their_logins_and_an_edited_one_is_pressed_with_its_old_and_new_name() {
     let (prw, seen) = Watching::new();
-    let mut harness = repos_window("groups-edit.json", prw);
+    let mut harness = repos_window_tab("groups-edit.json", ReposTab::GroupsPresets, prw);
     assert!(has(&harness, "ann, bob"));
-    press_nth(&mut harness, "Edit", 1);
+    press(&mut harness, "Edit");
     type_in(
         &mut harness,
         Role::TextInput,
@@ -386,8 +392,8 @@ fn settings_groups_picture() {
         return;
     };
     let (prw, _) = Watching::new();
-    let mut harness = repos_window("groups-picture.json", prw);
-    press_nth(&mut harness, "Edit", 1);
+    let mut harness = repos_window_tab("groups-picture.json", ReposTab::GroupsPresets, prw);
+    press(&mut harness, "Edit");
     harness.get_by_label("Save group").scroll_to_me();
     harness.run_steps(8);
     std::fs::create_dir_all(&folder).unwrap();
@@ -408,7 +414,7 @@ fn a_group_is_removed_after_the_question_and_a_refusal_names_the_rule_that_holds
             &json!({"rules.2": "rule 2: no group named core"}),
         )],
     );
-    let mut harness = repos_window("groups-drop.json", prw);
+    let mut harness = repos_window_tab("groups-drop.json", ReposTab::GroupsPresets, prw);
     press(&mut harness, "Remove");
     press(&mut harness, "Cancel");
     assert_eq!(posts(&seen), Vec::<serde_json::Value>::new());
@@ -422,7 +428,7 @@ fn a_group_is_removed_after_the_question_and_a_refusal_names_the_rule_that_holds
 #[test]
 fn a_new_group_is_named_given_logins_and_saved() {
     let (prw, seen) = Watching::new();
-    let mut harness = repos_window("groups-new.json", prw);
+    let mut harness = repos_window_tab("groups-new.json", ReposTab::GroupsPresets, prw);
     press(&mut harness, "+ Add group");
     type_in(&mut harness, Role::TextInput, "Group name", "web");
     type_in(
@@ -446,11 +452,11 @@ fn a_new_group_is_named_given_logins_and_saved() {
 #[test]
 fn a_team_preset_is_used_edited_duplicated_and_deleted_with_a_question_first() {
     let (prw, seen) = Watching::new();
-    let mut harness = repos_window("presets.json", prw);
+    let mut harness = repos_window_tab("presets.json", ReposTab::GroupsPresets, prw);
     assert!(has(&harness, "Core"));
     assert!(has(&harness, "2 repos: api, web"));
     press(&mut harness, "Use");
-    press(&mut harness, "Edit");
+    press_nth(&mut harness, "Edit", 1);
     press(&mut harness, "Duplicate");
     press(&mut harness, "Delete");
     press(&mut harness, "Cancel");
@@ -480,7 +486,7 @@ fn a_preset_editor_opens_with_the_fields_prw_gave_and_save_sends_them_back_with_
             refused("a title", &json!({"title": "give it a title"})),
         ],
     );
-    let mut harness = repos_window("preset-editor.json", prw);
+    let mut harness = repos_window_tab("preset-editor.json", ReposTab::GroupsPresets, prw);
     press(&mut harness, "New preset");
     assert_eq!(
         harness.get_all_by_label("New preset").count(),
@@ -530,6 +536,7 @@ fn a_reference_rows_cross_sends_refs_drop_for_that_folder_only() {
     let (prw, seen) = Watching::new();
     let prw = prw.tool_read_answers(ADDRESS, vec![three_references()]);
     let mut harness = repos_window("refs-drop.json", prw);
+    press(&mut harness, "Reference repos");
     press(&mut harness, "Remove acme-platform");
     assert_eq!(
         posts(&seen),
@@ -541,6 +548,7 @@ fn a_reference_rows_cross_sends_refs_drop_for_that_folder_only() {
 fn a_typed_folder_and_add_sends_refs_add_and_fetch_now_fetches() {
     let (prw, seen) = Watching::new();
     let mut harness = repos_window("refs-typed.json", prw);
+    press(&mut harness, "Reference repos");
     assert!(has(&harness, "decisions"));
     assert!(has(&harness, "read at its latest main, fetched 14:02"));
     type_in(
@@ -565,6 +573,7 @@ fn a_confluence_page_row_shows_its_version_and_a_typed_address_sends_refs_add() 
     let (prw, seen) = Watching::new();
     let prw = prw.tool_read_answers(ADDRESS, vec![three_references()]);
     let mut harness = repos_window("refs-confluence.json", prw);
+    press(&mut harness, "Reference repos");
     assert!(has(&harness, "Architecture decisions"));
     assert!(has(
         &harness,
@@ -741,7 +750,7 @@ fn shown(harness: &Harness<'static, App>, name: &str) -> Option<String> {
 #[test]
 fn a_rules_set_level_reads_as_its_choice() {
     let (prw, _) = Watching::new();
-    let harness = repos_window("rules-list.json", prw);
+    let harness = repos_window_tab("rules-list.json", ReposTab::Rules, prw);
     assert_eq!(
         shown(&harness, "How PRs of rule 0 are reviewed").as_deref(),
         Some("Full review")
@@ -751,7 +760,7 @@ fn a_rules_set_level_reads_as_its_choice() {
 #[test]
 fn a_rules_unset_switch_reads_as_its_default() {
     let (prw, _) = Watching::new();
-    let harness = repos_window("rules-list.json", prw);
+    let harness = repos_window_tab("rules-list.json", ReposTab::Rules, prw);
     assert_eq!(
         shown(&harness, "approval of rule 0").as_deref(),
         Some("default (manual)")
@@ -766,7 +775,7 @@ fn a_rules_set_switch_reads_as_its_choice() {
     choices[1]["on"] = json!(true);
     let (prw, _) = Watching::new();
     let prw = prw.tool_read_answers(ADDRESS, vec![Told { ok: true, body }]);
-    let harness = repos_window("rules-auto.json", prw);
+    let harness = repos_window_tab("rules-auto.json", ReposTab::Rules, prw);
     assert_eq!(
         shown(&harness, "approval of rule 0").as_deref(),
         Some("auto")
@@ -785,4 +794,28 @@ fn repo_switch_is_disabled_when_auto_review_is_off() {
         switch.accesskit_node().is_disabled(),
         "repo switch must be disabled when automatic review is off for all repos"
     );
+}
+
+#[test]
+fn repos_sub_strip_splits_tabs_and_drops_repeated_auto_review_labels() {
+    let (prw, _) = Watching::new();
+    let mut harness = repos_window("repos-sub-strip.json", prw);
+    assert_eq!(
+        harness.query_all_by_label("Auto review").count(),
+        1,
+        "only the column header says Auto review, not every repo row"
+    );
+    assert!(has(&harness, "Reference repos"));
+    assert!(!has(&harness, "+ Add rule"));
+    assert!(!has(&harness, "+ Add group"));
+
+    press(&mut harness, "Rules");
+    assert!(has(&harness, "+ Add rule"));
+    assert!(has(&harness, "Effective settings"));
+    assert!(!has(&harness, "2 watched"));
+
+    press(&mut harness, "Groups & presets");
+    assert!(has(&harness, "+ Add group"));
+    assert!(has(&harness, "New preset"));
+    assert!(!has(&harness, "+ Add rule"));
 }

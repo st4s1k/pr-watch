@@ -9,28 +9,18 @@ is made up.
 
 ## The sections
 
-Each page shows its section and every field in the order it shows: what it gives and when you need it, then its
-key in `config.json`, its default and its rule.
+Settings has 8 sections in PR Watch Plus (6 in base PR Watch, where **My PRs** and **Tickets** are hidden).
 
-- [General](general/README.md): how long merged PRs and logs stay.
-- [GitHub](github/README.md): your GitHub host and login, and a check that each repo can be read.
-- [Checking](checking/README.md): how often it checks, the working hours, notifications.
-- [Automation](automation/README.md): every step PR Watch takes by itself, in the order it happens, each with its
-  switch.
-- [Reviews](reviews/README.md): what a review may do, its limits, the model and effort per kind of review.
-- [My PRs](my-prs/README.md): how Auto-merge merges your PRs.
-- [Tickets](tickets/README.md): Jira moves, testing statuses, sessions at once, your session's skill, and the tickets
-  folder (under Advanced).
-- [Repos & rules](repos-and-rules/README.md): the repos you watch, reference repos, rules per repo or author, groups,
-  team presets.
-- [Jira](jira/README.md): the Jira site, your login and your team.
-- [Updates](updates/README.md): automatic updates, What's new, how often it looks.
-- [AI provider](ai-provider/README.md): the provider, provider rules, usage fallback, the review skills, waiting PRs, the ticket-workflow
-  skill, your instructions, permission rules.
-- [Phone](phone/README.md): set aside for later.
-- [Advanced](advanced/README.md): the update branch.
-- **Shortcuts**: every action of the window and its key.
-- **Appearance**: **Mode**, **Dark theme** and **Light theme** ([Themes](../using/themes/README.md)).
+| Section | What it holds |
+| --- | --- |
+| [General](general/README.md) | Appearance (**Mode**, **Dark theme**, **Light theme**), [checking interval, working hours, notifications](checking/README.md), [updates](updates/README.md); logs, merged-PR retention and checkout-only `Update from branch` under **Advanced**. |
+| **Accounts** | [GitHub](github/README.md) sign-in and access check, plus [Jira](jira/README.md) sign-in (Plus only). |
+| [Repos & rules](repos-and-rules/README.md) | Sub-tabs **Repos** (with folded **Reference repos**), **Rules** (with folded **Effective settings**), and **Groups & presets**. |
+| [Reviews](reviews/README.md) | Teammates' PR switches (**Automatic review**, **Approve when clear**), review level and line/day caps; workers, timeouts, conflicts and checks under **Advanced**. |
+| [My PRs](my-prs/README.md) *(Plus)* | Switches for your PRs (**Private review**, **Auto-fix**, **Auto-push**, **Auto-rebase**, **Auto-merge**) and merge method; workers, replies and conflicts under **Advanced**. |
+| [Tickets](tickets/README.md) *(Plus)* | Everyday switches (**Plan by itself**, **Build by itself**, **Fully automatic**), folded **Jira moves**, **Open groups up to**; limits, skill and folder under **Advanced**. |
+| [AI provider](ai-provider/README.md) | Sign-ins, provider choice, usage fallback, provider rules and **Your instructions** on top; folded **Model per kind** (all 13 session kinds) and **Skills & hooks** underneath. |
+| **Shortcuts** | Every action of the window and its key. |
 
 Usage is not a section: it is a window of its own, **View › Show Usage** ([Usage](usage/README.md)).
 
@@ -40,25 +30,22 @@ Usage is not a section: it is a window of its own, **View › Show Usage** ([Usa
 
 **Everything is editable in the window: the gear in the top bar** (also **Settings…** in the menu-bar panel).
 
-- It is in sections, picked on the left. **Search settings** at the top finds a field by its name or help.
-- Each field has its help under it. A field under the **Advanced** fold is for rarer needs.
+- It is in sections, picked on the left. **Search settings** at the top finds a field by its name, subtitle or tooltip, including fields inside folded sections.
+- Each row puts its label, short subtitle and optional `(i)` info tooltip on the left, and its control on the right.
 
 **Saving:**
 
 - Each change saves at once. There is no Save button.
 - A field that is saving says "Saving…". A value PR Watch refuses turns red with its rule under it.
-- **Check GitHub access**, on the [GitHub](github/README.md) section, says what it read ("GitHub access is fine. 3 repos
-  read.") or each problem.
-- **An empty field means its default.** A key missing from `config.json` shows its default, and a field you empty
-  goes back to it. Only your login and the repos are required.
-- It keeps the previous version as `config.json.bak`: **Undo last save**, at the end of each section, lists only what it
-  would change back and which save it undoes. It changes nothing until you press **Undo these changes**.
+- **Check GitHub access**, in **Accounts**, says what it read ("GitHub access is fine. 3 repos read.") or each problem.
+- **An empty field means its default.** A key missing from `config.json` shows its default, and a field you empty goes back to it. Only your login and the repos are required.
+- **Undo last save**, at the end of each section, lists only what the last save changed and asks before putting `config.json.bak` back.
 - It reloads the watcher only when Manual is switched on or off.
 
 **A `config.json` that does not read** (a typo by hand) does not take the window down. Its red line says what is
 wrong ("config.json does not parse: line 12: …") and that the last good settings are used until it reads again, with **Open
-Settings** and **Undo last save**; Errors has one critical record until then. Settings shows only that problem, no
-form. A save over it keeps the broken file as `config.json.broken`; updates wait until it reads.
+Settings** and **Undo last save**; Errors has one critical record until then. A save over it keeps the broken file as
+`config.json.broken`; updates wait until it reads.
 
 The sidebar ends with **Uninstall PR Watch**, a red link. One press opens a dialog that says what it stops and
 removes, with **Keep my settings** in it.
@@ -69,19 +56,14 @@ A dot in a key is a key inside another: `auto_review.max_lines` is `"auto_review
 in seconds.
 
 | Key | In section |
-|---|---|
-| `merged_keep` | [General](general/README.md) |
-| `check_interval`, `working_hours`, `after_hours_interval`, `notifications`, `errors` | [Checking](checking/README.md) |
-| `auto_review` (limits and workers), `review_level` | [Reviews](reviews/README.md) |
-| `auto_approve`, `auto_rebase`, `auto_fix`, `auto_push`, `ask_again`, `post_every_reply`, `solve_conflicts`, `suggest_conflicts`, `investigate_checks`, and the switches inside `auto_review`, `auto_merge` and `tickets` | [Automation](automation/README.md) |
-| `auto_merge` (the method) | [My PRs](my-prs/README.md) |
-| `tickets`, `tickets_dir` | [Tickets](tickets/README.md) |
+| --- | --- |
+| `ui`, `check_interval`, `working_hours`, `after_hours_interval`, `notifications`, `errors`, `auto_update`, `update_beta`, `update_show_whats_new`, `update_check_interval`, `merged_keep`, `keep_logs_days`, `update_branch` | [General](general/README.md) |
+| `jira_site`, `jira_team` | **Accounts** ([Jira](jira/README.md)) |
 | `repos`, `reference_repos`, `rules`, `groups` | [Repos & rules](repos-and-rules/README.md) |
-| `jira_site`, `jira_team` | [Jira](jira/README.md) |
-| `auto_update`, `update_beta`, `update_show_whats_new`, `update_check_interval` | [Updates](updates/README.md) |
-| `sessions`, `session_list` | [AI provider](ai-provider/README.md) |
-| `phone_access` | [Phone](phone/README.md) |
-| `update_branch` | [Advanced](advanced/README.md) |
+| `auto_review` (teammates' switch, limits, workers), `auto_approve`, `review_level`, `suggest_conflicts`, `investigate_checks` | [Reviews](reviews/README.md) |
+| `auto_review.mine`, `auto_review.at_once.mine`, `auto_fix`, `auto_push`, `auto_rebase`, `auto_merge`, `post_every_reply`, `ask_again`, `solve_conflicts`, `tickets.ask_reviewers` | [My PRs](my-prs/README.md) |
+| `tickets`, `tickets_dir` | [Tickets](tickets/README.md) |
+| `sessions`, `session_list`, `auto_review.models` | [AI provider](ai-provider/README.md) |
 
 Only in `config.json`:
 

@@ -5,6 +5,7 @@ use crate::claimask::ClaimAskState;
 use crate::desk::{Desk, NoDesk};
 use crate::dialogs::Dialogs;
 use crate::did::DidView;
+use crate::folds::Folds;
 use crate::framelayout::FrameLayout;
 use crate::frames::Frames;
 use crate::heard::Heard;

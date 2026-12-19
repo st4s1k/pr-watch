@@ -991,7 +991,7 @@ fn the_settings_fields_answer_lists_the_plain_settings_and_a_switch_set_shows_in
     assert_eq!(reply.code, 200, "{}", reply.body);
     assert_eq!(saved(&s)["auto_rebase"]["on"], true);
     let answer = server.api("GET", "/api/settings/fields", &json!({})).json();
-    let rebase = answer["sections"]["automation"]
+    let rebase = answer["sections"]["mine"]
         .as_array()
         .unwrap()
         .iter()

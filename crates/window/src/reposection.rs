@@ -39,7 +39,14 @@ impl ReposSection<'_> {
             self.unread(ui);
             return;
         };
-        toolparts::muted(ui, format!("{} watched", view.repos.len()));
+        let t = theme::tokens(ui.ctx());
+        ui.horizontal(|ui| {
+            toolparts::muted(ui, format!("{} watched", view.repos.len()));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(theme::REPO_DETAILS_COL);
+                ui.label(RichText::new("Auto review").small().color(t.muted));
+            });
+        });
         LongList::new("repos", "Repos", "repo").show(
             ui,
             view.repos.len(),
@@ -65,35 +72,40 @@ impl ReposSection<'_> {
         let key = &repo.names.key;
         let fold = Folds::repo(&repo.repo);
         let open = self.folds.open(&fold, false);
-        ui.horizontal_wrapped(|ui| {
-            let mut on = repo.on;
-            let hover = if view.review_off {
-                "Automatic review is off for all repos: turn it on in Settings › Automation"
-            } else {
-                ""
-            };
-            ui.add_enabled_ui(!self.state.presses.is_flying(key) && !view.review_off, |ui| {
-                let switch = widgets::switch(ui, &mut on, &repo.names.switch);
-                let switch = if hover.is_empty() {
-                    switch
-                } else {
-                    switch.on_hover_text(hover).on_disabled_hover_text(hover)
-                };
-                if switch.changed() {
-                    asks.push(ToolAsk::Repos {
-                        key: key.clone(),
-                        body: json!({"do": "repo.set", "repo": repo.repo, "key": "auto_review", "value": on.to_string()}),
-                    });
-                }
-            });
-            let dim = if view.review_off { t.dim } else { t.text };
-            ui.label(RichText::new("Auto review").color(dim));
-            ui.label(RichText::new(&repo.name).font(theme::semibold(theme::BODY)).color(t.text));
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(&repo.name)
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+            );
             ui.label(RichText::new(&repo.repo).color(t.muted));
-            let words = if open { "Hide details" } else { "Details" };
-            if widgets::link(ui, words, false).clicked() {
-                self.folds.keep(&fold, !open);
-            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let words = if open { "Hide details" } else { "Details" };
+                if widgets::link(ui, words, false).clicked() {
+                    self.folds.keep(&fold, !open);
+                }
+                ui.add_space(theme::SECTION_GAP);
+                let mut on = repo.on;
+                let hover = if view.review_off {
+                    "Automatic review is off for all repos: turn it on in Settings › Reviews"
+                } else {
+                    ""
+                };
+                ui.add_enabled_ui(!self.state.presses.is_flying(key) && !view.review_off, |ui| {
+                    let switch = widgets::switch(ui, &mut on, &repo.names.switch);
+                    let switch = if hover.is_empty() {
+                        switch
+                    } else {
+                        switch.on_hover_text(hover).on_disabled_hover_text(hover)
+                    };
+                    if switch.changed() {
+                        asks.push(ToolAsk::Repos {
+                            key: key.clone(),
+                            body: json!({"do": "repo.set", "repo": repo.repo, "key": "auto_review", "value": on.to_string()}),
+                        });
+                    }
+                });
+            });
         });
         if open {
             self.details(ui, view, repo, asks);

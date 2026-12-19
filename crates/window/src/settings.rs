@@ -25,6 +25,30 @@ use std::sync::mpsc::Receiver;
 
 pub const SIGN_IN_EVERY: f64 = 1.0;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ReposTab {
+    #[default]
+    Repos,
+    Rules,
+    GroupsPresets,
+}
+
+impl ReposTab {
+    pub const ALL: [(ReposTab, &'static str); 3] = [
+        (ReposTab::Repos, "Repos"),
+        (ReposTab::Rules, "Rules"),
+        (ReposTab::GroupsPresets, "Groups & presets"),
+    ];
+
+    pub fn includes(self, name: &str) -> bool {
+        match self {
+            ReposTab::Repos => matches!(name, "Repos" | "Reference repos"),
+            ReposTab::Rules => matches!(name, "Rules" | "Effective settings"),
+            ReposTab::GroupsPresets => matches!(name, "Groups" | "Team presets"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SectionTarget {
     pub section: Section,
@@ -239,6 +263,7 @@ struct AfterSave {
 #[derive(Default)]
 pub struct SettingsState {
     pub section: Section,
+    pub repos_tab: ReposTab,
     pub repos_changed: bool,
     pub accounts: Option<Accounts>,
     pub read_failed: Option<String>,
@@ -853,7 +878,9 @@ impl Settings<'_> {
                 ui.add_space(theme::KIT_SECTION_GAP);
 
                 let needs_accounts = self.state.section.needs_accounts();
-                let (unread, failed) = if self.state.section.table_key().is_some() {
+                let (unread, failed) = if self.state.section == Section::General {
+                    (false, None)
+                } else if self.state.section.table_key().is_some() {
                     (
                         self.state.fields.answer.is_none(),
                         self.state.fields.failed.as_ref(),
@@ -865,22 +892,7 @@ impl Settings<'_> {
                     )
                 };
                 if unread {
-                    if let Some(why) = failed {
-                        ui.label(RichText::new(why.as_str()).color(t.red));
-                        ui.add_space(theme::ROW_GAP);
-                        if controls::plain_button(
-                            ui,
-                            Icon::Refresh.image(theme::ICON),
-                            "Retry",
-                            Kind::Plain,
-                        )
-                        .clicked()
-                        {
-                            asks.push(SettingsAsk::Read);
-                        }
-                    } else {
-                        Self::busy(ui, "Reading settings…");
-                    }
+                    Self::unread(ui, failed, asks);
                     return;
                 }
 
@@ -890,53 +902,14 @@ impl Settings<'_> {
                 }
 
                 match self.state.section {
-                    Section::Accounts => {
-                        self.github(ui, asks);
-                        if cfg!(feature = "plus") {
-                            ui.add_space(theme::KIT_SECTION_GAP);
-                            ui.separator();
-                            ui.add_space(theme::ROW_GAP);
-                            ui.label(
-                                RichText::new("Jira")
-                                    .font(theme::semibold(theme::BODY))
-                                    .color(t.text),
-                            );
-                            ui.add_space(theme::ROW_GAP);
-                            JiraSection {
-                                settings: self.state,
-                            }
-                            .ui(ui, asks);
-                        }
-                    }
+                    Section::Accounts => self.accounts_page(ui, asks),
                     Section::Shortcuts => KeysSection {
                         settings: self.state,
                     }
                     .ui(ui, asks),
                     Section::General => {
-                        let find = self.state.find.trim().to_lowercase();
-                        let show_look = find.is_empty()
-                            || find
-                                .split_whitespace()
-                                .all(|word| "appearance theme dark light mode look".contains(word));
-                        if show_look {
-                            AppearanceSection {
-                                settings: self.state,
-                            }
-                            .ui(ui, asks);
-                            ui.add_space(theme::KIT_SECTION_GAP);
-                            ui.separator();
-                        }
-                        FieldsSection {
-                            settings: self.state,
-                            folds: self.folds,
-                            key: "general",
-                        }
-                        .ui(ui, asks);
-                        if find.is_empty() {
-                            ui.add_space(theme::SECTION_GAP);
-                            if self.state.update_check.ui(ui) {
-                                asks.push(SettingsAsk::CheckUpdates);
-                            }
+                        if !self.general_page(ui, asks) {
+                            return;
                         }
                     }
                     table => {
@@ -958,6 +931,60 @@ impl Settings<'_> {
                     asks.push(SettingsAsk::Tool(ToolAsk::Undo));
                 }
             });
+    }
+
+    fn accounts_page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
+        let t = theme::tokens(ui.ctx());
+        self.github(ui, asks);
+        if cfg!(feature = "plus") {
+            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.separator();
+            ui.add_space(theme::ROW_GAP);
+            ui.label(
+                RichText::new("Jira")
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+            );
+            ui.add_space(theme::ROW_GAP);
+            JiraSection {
+                settings: self.state,
+            }
+            .ui(ui, asks);
+        }
+    }
+
+    fn general_page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) -> bool {
+        let find = self.state.find.trim().to_lowercase();
+        let show_look = find.is_empty()
+            || find
+                .split_whitespace()
+                .all(|word| "appearance theme dark light mode look".contains(word));
+        if show_look {
+            AppearanceSection {
+                settings: self.state,
+            }
+            .ui(ui, asks);
+            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.separator();
+        }
+        if self.state.fields.answer.is_none() {
+            ui.add_space(theme::ROW_GAP);
+            Self::unread(ui, self.state.fields.failed.as_ref(), asks);
+            return false;
+        }
+        FieldsSection {
+            settings: self.state,
+            folds: self.folds,
+            key: "general",
+        }
+        .ui(ui, asks);
+        if find.is_empty() {
+            ui.add_space(theme::SECTION_GAP);
+            if self.state.update_check.ui(ui) {
+                asks.push(SettingsAsk::CheckUpdates);
+            }
+        }
+        true
     }
 
     fn find_field(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
@@ -1052,6 +1079,44 @@ impl Settings<'_> {
         }
     }
 
+    pub(crate) fn field_row<R>(
+        ui: &mut Ui,
+        name: &str,
+        help: &str,
+        control: impl FnOnce(&mut Ui, egui::Id) -> R,
+    ) -> R {
+        let t = theme::tokens(ui.ctx());
+        let total = ui.available_width().max(theme::KIT_PREVIEW_MIN);
+        let left_w = (total * 0.48)
+            .max(theme::KEY_LABEL_WIDTH)
+            .min((total - theme::KIT_PREVIEW_MIN - theme::SECTION_GAP).max(120.0));
+        let mut label_id = ui.scope_id();
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(left_w, 0.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    ui.set_min_width(left_w);
+                    label_id = ui
+                        .label(
+                            RichText::new(name)
+                                .font(theme::semibold(theme::BODY))
+                                .color(t.text),
+                        )
+                        .id;
+                    if !help.is_empty() {
+                        ui.label(RichText::new(help).color(t.muted));
+                    }
+                },
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                control(ui, label_id)
+            })
+            .inner
+        })
+        .inner
+    }
+
     pub(crate) fn text_field(
         state: &mut SettingsState,
         ui: &mut Ui,
@@ -1061,39 +1126,26 @@ impl Settings<'_> {
         hint: &str,
         help: &str,
     ) -> Option<SettingsAsk> {
-        let t = theme::tokens(ui.ctx());
-        let total = ui.available_width().max(theme::KIT_PREVIEW_MIN);
-        let left_w = (total * 0.48)
-            .max(theme::KEY_LABEL_WIDTH)
-            .min((total - theme::KIT_PREVIEW_MIN - theme::SECTION_GAP).max(120.0));
-        let mut label_id = ui.id();
-        let ask = ui
-            .horizontal(|ui| {
-                ui.allocate_ui_with_layout(
-                    egui::vec2(left_w, 0.0),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        ui.set_min_width(left_w);
-                        label_id = ui
-                            .label(
-                                RichText::new(name)
-                                    .font(theme::semibold(theme::BODY))
-                                    .color(t.text),
-                            )
-                            .id;
-                        if !help.is_empty() {
-                            ui.label(RichText::new(help).color(t.muted));
-                        }
-                    },
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    state.edit(ui, key, saved, hint, label_id, theme::KIT_PREVIEW_MIN)
-                })
-                .inner
-            })
-            .inner;
+        let ask = Self::field_row(ui, name, help, |ui, label_id| {
+            state.edit(ui, key, saved, hint, label_id, theme::KIT_PREVIEW_MIN)
+        });
         state.status(ui, key);
         ask
+    }
+
+    fn unread(ui: &mut Ui, failed: Option<&String>, asks: &mut Vec<SettingsAsk>) {
+        let t = theme::tokens(ui.ctx());
+        let Some(why) = failed else {
+            Self::busy(ui, "Reading settings…");
+            return;
+        };
+        ui.label(RichText::new(why.as_str()).color(t.red));
+        ui.add_space(theme::ROW_GAP);
+        if controls::plain_button(ui, Icon::Refresh.image(theme::ICON), "Retry", Kind::Plain)
+            .clicked()
+        {
+            asks.push(SettingsAsk::Read);
+        }
     }
 
     pub(crate) fn busy(ui: &mut Ui, words: &str) {

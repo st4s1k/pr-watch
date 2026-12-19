@@ -13,7 +13,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Power: Shut down and Power on (button) · `POST /api/action shutdown` `POST /api/action power-on` · rust-check-loop · test: check_loop · window: Menu-bar panel › Shut down · asks first · window: Menu-bar panel › Power on · window: Top bar › Shut down · asks first · window: Top bar › Power on
 - Notifications bell (switch) · `POST /api/action notify-on` `POST /api/action notify-off` · rust-settings · test: settings · window: Menu-bar panel › Notifications · window: Settings › Notifications · sends POST /api/settings/set notifications.on · window: Top bar › Notifications
 - Settings gear (button) · opens /settings · rust-install · test: settings_page · window: Top bar › Settings
-- Theme and motion menu (menu) · `POST /api/ui` · rust-serve · test: serve · window: Settings › Appearance · window: Top bar › Theme
+- Theme and motion menu (menu) · `POST /api/ui` · rust-serve · test: serve · window: Settings › Dark theme · window: Top bar › Theme
 - Version button, opens What's new (button) · `GET /api/whatsnew` · rust-install · test: updates · window: Status bar › What's new
 - A refused press's words in red at the left of the status bar, until its × or until the same press works (button) · no request · rust-switch · test: controls · window: Status bar › Close the failure
 - Update available, Install (button) · `POST /api/update` · rust-install · test: updates · window: Top bar › Update now
@@ -235,8 +235,8 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 ## Replaced
 ### The old Settings dialog (index.html), now /settings
 - Search settings (input), now Find on /settings · opens /settings · rust-install · test: settings_page · window: Settings › Search settings · sends GET /api/settings/fields?find
-- Section list (link), now the section links on /settings · opens /settings · rust-install · test: settings_page · window: Settings › Checking
-- Theme tiles (button), now General then Theme · `POST /api/ui` · rust-serve · test: serve · window: Settings › Appearance
+- Section list (link), now the section links on /settings · opens /settings · rust-install · test: settings_page · window: Settings › Reviews
+- Theme tiles (button), now General then Theme · `POST /api/ui` · rust-serve · test: serve · window: Settings › Dark theme
 - Every field and Save (button), now Save of each section · `GET /api/config` `POST /api/config` · rust-settings · test: settings · window: Settings › Auto-fix · sends POST /api/settings/set auto_fix.on
 - Check (button), now Check of each section · `POST /api/config` · rust-settings · test: settings · window: Settings › Check GitHub access · sends POST /api/settings/github/access
 - Discard (button), now a section shows what is saved until Save · no request · rust-install · test: settings_page · window: dropped · DECISIONS "Settings checks each field with the rules Save applies"

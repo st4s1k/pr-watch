@@ -246,6 +246,10 @@ fn a_text_saves_on_enter_with_what_was_typed_and_a_refusal_keeps_it_under_its_ru
     let prw = prw.setting_answers(vec![Err("a whole number of minutes, 0 or more".into())]);
     let mut harness = settings_window("fields-text.json", Section::General, prw);
     open_advanced(&mut harness);
+    harness
+        .get_by_role_and_label(Role::TextInput, "Keep logs for")
+        .scroll_to_me();
+    harness.run_steps(3);
     let days = harness.get_by_role_and_label(Role::TextInput, "Keep logs for");
     days.click();
     days.type_text("x");
@@ -381,6 +385,21 @@ fn a_failed_read_says_why_and_retry_reads_again() {
 }
 
 #[test]
+fn a_failed_read_in_general_says_why_and_retry_reads_again() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.field_answers(vec![
+        Err("prw serve is not running".into()),
+        Ok(fields_world()),
+    ]);
+    let mut harness = settings_window("fields-failed-general.json", Section::General, prw);
+    harness.get_by_label("prw serve is not running");
+    harness.get_by_label("Retry").click();
+    harness.run_steps(4);
+    assert_eq!(reads(&seen), 2);
+    assert!(has(&harness, "Check PRs every"));
+}
+
+#[test]
 fn usage_keeps_resume_in_its_pace_gate_grid() {
     let (prw, seen) = Watching::new();
     let mut harness = window("fields-usage-resume.json", prw);
@@ -425,7 +444,9 @@ fn model_per_review_opens_ai_provider_with_model_per_kind_fold_open() {
 fn two_column_rows_right_align_controls_without_overlap() {
     let (prw, _) = Watching::new();
     let harness = settings_window("fields-layout.json", Section::Reviews, prw);
-    let label_rect = harness.get_by_label("Automatic review").rect();
+    let label_rect = harness
+        .get_by_role_and_label(Role::Label, "Automatic review")
+        .rect();
     let switch_rect = harness
         .get_by_role_and_label(Role::CheckBox, "Automatic review")
         .rect();
@@ -471,4 +492,40 @@ fn legacy_section_redirects_open_the_right_section_and_fold() {
         .state
         .folds
         .open(&Folds::named("claude", "Model per kind"), false));
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn tickets_shows_everyday_switches_above_folded_jira_moves() {
+    let (prw, _) = Watching::new();
+    let mut harness = settings_window("fields-tickets.json", Section::Tickets, prw);
+    let plan = harness.get_by_label("Plan by itself").rect();
+    let build = harness.get_by_label("Build by itself").rect();
+    let full = harness.get_by_label("Fully automatic").rect();
+    let moves_fold = harness.get_by_label("Jira moves · 5 steps").rect();
+    assert!(plan.bottom() < build.top());
+    assert!(build.bottom() < full.top());
+    assert!(full.bottom() < moves_fold.top());
+    assert!(harness.query_by_label("Read again").is_none());
+    harness.get_by_label("Jira moves · 5 steps").click();
+    harness.run_steps(4);
+    assert!(has(&harness, "Read again"));
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn ai_provider_shows_your_instructions_top_level_and_folds_models_and_skills_hooks() {
+    let (prw, _) = Watching::new();
+    let mut harness = settings_window("fields-claude.json", Section::Claude, prw);
+    assert!(has(&harness, "Your instructions"));
+    assert!(has(&harness, "Model per kind"));
+    assert!(has(&harness, "Skills & hooks"));
+    assert!(harness
+        .query_by_label("Full review of others' PRs")
+        .is_none());
+    assert!(harness.query_by_label("Review skills").is_none());
+    harness.get_by_label("Skills & hooks").click();
+    harness.run_steps(4);
+    assert!(has(&harness, "Review skills"));
+    assert!(has(&harness, "Permission rules"));
 }

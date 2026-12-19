@@ -1,6 +1,14 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+use prw_core::process::Failed;
+use prw_core::tokens::TokenPlace;
 use serde_json::json;
 
-use super::Keychain;
+use super::store::SecretStore;
+use super::{Keychain, TokenStore};
 
 #[test]
 fn a_saved_token_never_shows_in_argv() {
@@ -65,12 +73,14 @@ fn a_get_after_a_put_gives_the_new_token_without_a_read() {
     assert_eq!(Keychain::get("github.com").as_deref(), Some(testkit::TOKEN));
 
     Keychain::put("github.com", "made-up-new-token").expect("saved");
+    let after_put = reads(&s);
+    assert_eq!(after_put, 2);
 
     assert_eq!(
         Keychain::get("github.com").as_deref(),
         Some("made-up-new-token")
     );
-    assert_eq!(reads(&s), 1);
+    assert_eq!(reads(&s), after_put);
 }
 
 #[test]
@@ -172,4 +182,397 @@ fn forget_reports_a_keychain_error() {
 
     let err = result.expect_err("error must not be hidden");
     assert!(err.to_string().contains("keychain locked"), "{err}");
+}
+
+enum StoreRule {
+    Working,
+    FailAll(&'static str),
+    DropOnPut,
+    WrongReadBack(&'static str),
+}
+
+struct FakeSecretStore {
+    rule: Mutex<StoreRule>,
+    items: Mutex<HashMap<(String, String), String>>,
+    reads: AtomicUsize,
+}
+
+impl FakeSecretStore {
+    fn new(rule: StoreRule) -> Self {
+        Self {
+            rule: Mutex::new(rule),
+            items: Mutex::new(HashMap::new()),
+            reads: AtomicUsize::new(0),
+        }
+    }
+
+    fn seed(&self, service: &str, account: &str, value: &str) {
+        self.items
+            .lock()
+            .unwrap()
+            .insert((service.into(), account.into()), value.into());
+    }
+
+    fn set_rule(&self, rule: StoreRule) {
+        *self.rule.lock().unwrap() = rule;
+    }
+
+    fn read_count(&self) -> usize {
+        self.reads.load(Ordering::SeqCst)
+    }
+
+    fn stored(&self, service: &str, account: &str) -> Option<String> {
+        self.items
+            .lock()
+            .unwrap()
+            .get(&(service.into(), account.into()))
+            .cloned()
+    }
+}
+
+impl SecretStore for FakeSecretStore {
+    fn get(&self, service: &str, account: &str) -> Result<Option<String>, Failed> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        match *self.rule.lock().unwrap() {
+            StoreRule::Working => Ok(self
+                .items
+                .lock()
+                .unwrap()
+                .get(&(service.into(), account.into()))
+                .cloned()),
+            StoreRule::FailAll(why) => Err(Failed::Said(why.into())),
+            StoreRule::DropOnPut => Ok(None),
+            StoreRule::WrongReadBack(wrong) => Ok(Some(wrong.into())),
+        }
+    }
+
+    fn put(&self, service: &str, account: &str, value: &str) -> Result<(), Failed> {
+        match *self.rule.lock().unwrap() {
+            StoreRule::Working => {
+                self.items
+                    .lock()
+                    .unwrap()
+                    .insert((service.into(), account.into()), value.into());
+                Ok(())
+            }
+            StoreRule::FailAll(why) => Err(Failed::Said(why.into())),
+            StoreRule::DropOnPut | StoreRule::WrongReadBack(_) => Ok(()),
+        }
+    }
+
+    fn delete(&self, service: &str, account: &str) -> Result<(), Failed> {
+        match *self.rule.lock().unwrap() {
+            StoreRule::Working | StoreRule::DropOnPut | StoreRule::WrongReadBack(_) => {
+                self.items
+                    .lock()
+                    .unwrap()
+                    .remove(&(service.into(), account.into()));
+                Ok(())
+            }
+            StoreRule::FailAll(why) => Err(Failed::Said(why.into())),
+        }
+    }
+}
+
+fn temp_tokens_dir(name: &str) -> PathBuf {
+    static SEQ: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "prw-keychain-{name}-{}-{}",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir.join("tokens")
+}
+
+#[test]
+fn missing_or_locked_store_falls_back_to_private_file_and_reads_back() {
+    for why in [
+        "No default store has been set",
+        "keychain locked",
+        "secret service failed",
+    ] {
+        let dir = temp_tokens_dir("fallback");
+        let store = TokenStore::with_local_cache(
+            FakeSecretStore::new(StoreRule::FailAll(why)),
+            Some(dir.clone()),
+        );
+
+        let place = store
+            .put_item(
+                "pr-watch-github",
+                "github.com",
+                "github.com",
+                "tok-fallback",
+            )
+            .expect("private file succeeds");
+
+        assert_eq!(place, TokenPlace::File, "{why}");
+        let kept = store
+            .get_item("pr-watch-github", "github.com", "github.com")
+            .expect("token readable from file");
+        assert_eq!(kept.value, "tok-fallback");
+        assert_eq!(kept.place, TokenPlace::File);
+        assert_eq!(
+            store.place_of("pr-watch-github", "github.com", "github.com"),
+            TokenPlace::File
+        );
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    }
+}
+
+#[test]
+fn store_that_drops_or_changes_on_read_back_falls_back_to_private_file() {
+    for rule in [
+        StoreRule::DropOnPut,
+        StoreRule::WrongReadBack("wrong-value"),
+    ] {
+        let dir = temp_tokens_dir("readback");
+        let store = TokenStore::with_local_cache(FakeSecretStore::new(rule), Some(dir.clone()));
+
+        let place = store
+            .put_item(
+                "pr-watch-github",
+                "ghe.example.com",
+                "ghe.example.com",
+                "tok-expected",
+            )
+            .expect("private file succeeds");
+
+        assert_eq!(place, TokenPlace::File);
+        assert!(dir.join("ghe.example.com").is_file());
+        let kept = store
+            .get_item("pr-watch-github", "ghe.example.com", "ghe.example.com")
+            .expect("token readable from file");
+        assert_eq!(kept.value, "tok-expected");
+        assert_eq!(kept.place, TokenPlace::File);
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    }
+}
+
+#[test]
+fn working_store_keeps_no_private_file_and_drops_an_existing_one() {
+    let dir = temp_tokens_dir("working-store");
+    let store = TokenStore::with_local_cache(
+        FakeSecretStore::new(StoreRule::FailAll("locked")),
+        Some(dir.clone()),
+    );
+    assert_eq!(
+        store
+            .put_item(
+                "pr-watch-github",
+                "github.com",
+                "github.com",
+                "tok-old-file"
+            )
+            .unwrap(),
+        TokenPlace::File
+    );
+    assert!(dir.join("github.com").is_file());
+
+    store.store.set_rule(StoreRule::Working);
+    let place = store
+        .put_item("pr-watch-github", "github.com", "github.com", "tok-store")
+        .unwrap();
+
+    assert_eq!(place, TokenPlace::Store);
+    assert!(!dir.join("github.com").exists());
+    let kept = store
+        .get_item("pr-watch-github", "github.com", "github.com")
+        .unwrap();
+    assert_eq!(kept.value, "tok-store");
+    assert_eq!(kept.place, TokenPlace::Store);
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}
+
+#[test]
+fn private_file_beats_stale_store_and_promotes_when_store_works() {
+    let dir = temp_tokens_dir("promote");
+    let mock = FakeSecretStore::new(StoreRule::Working);
+    mock.seed("pr-watch-github", "github.com", "tok-stale");
+    let store = TokenStore::with_local_cache(mock, Some(dir.clone()));
+    super::file::PrivateFiles::in_dir(&dir)
+        .write("github.com", "tok-newer")
+        .unwrap();
+
+    let kept = store
+        .get_item("pr-watch-github", "github.com", "github.com")
+        .unwrap();
+    assert_eq!(kept.value, "tok-newer");
+    assert_eq!(kept.place, TokenPlace::File);
+    assert_eq!(store.store.read_count(), 0);
+
+    store.promote_private_files();
+
+    assert!(!dir.join("github.com").exists());
+    assert_eq!(
+        store
+            .store
+            .stored("pr-watch-github", "github.com")
+            .as_deref(),
+        Some("tok-newer")
+    );
+    let promoted = store
+        .get_item("pr-watch-github", "github.com", "github.com")
+        .unwrap();
+    assert_eq!(promoted.value, "tok-newer");
+    assert_eq!(promoted.place, TokenPlace::Store);
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}
+
+#[cfg(unix)]
+#[test]
+fn private_file_and_folder_keep_strict_permissions_even_over_wider_file() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = temp_tokens_dir("perms");
+    std::fs::create_dir_all(&dir).unwrap();
+    let target = dir.join("github.com");
+    std::fs::write(&target, "old").unwrap();
+    std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    let store = TokenStore::with_local_cache(
+        FakeSecretStore::new(StoreRule::FailAll("no store")),
+        Some(dir.clone()),
+    );
+    let place = store
+        .put_item("pr-watch-github", "github.com", "github.com", "tok-secret")
+        .unwrap();
+
+    assert_eq!(place, TokenPlace::File);
+    assert_eq!(
+        std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::metadata(&target).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}
+
+#[test]
+fn twenty_reads_in_a_minute_ask_the_store_once_and_reset_on_put_forget_or_expiry() {
+    let dir = temp_tokens_dir("cache-ttl");
+    let mock = FakeSecretStore::new(StoreRule::Working);
+    mock.seed("pr-watch-github", "github.com", "tok-1");
+    let store = TokenStore::with_local_cache(mock, Some(dir.clone()));
+    std::env::set_var("PRW_NOW", "2026-12-19T10:00:00Z");
+
+    for _ in 0..20 {
+        let got = store
+            .get_item("pr-watch-github", "github.com", "github.com")
+            .unwrap();
+        assert_eq!(got.value, "tok-1");
+    }
+    assert_eq!(store.store.read_count(), 1);
+
+    store
+        .put_item("pr-watch-github", "github.com", "github.com", "tok-2")
+        .unwrap();
+    let reads_after_put = store.store.read_count();
+    assert_eq!(
+        store
+            .get_item("pr-watch-github", "github.com", "github.com")
+            .unwrap()
+            .value,
+        "tok-2"
+    );
+    assert_eq!(store.store.read_count(), reads_after_put);
+
+    store
+        .forget_item("pr-watch-github", "github.com", "github.com")
+        .unwrap();
+    store.store.seed("pr-watch-github", "github.com", "tok-3");
+    assert_eq!(
+        store
+            .get_item("pr-watch-github", "github.com", "github.com")
+            .unwrap()
+            .value,
+        "tok-3"
+    );
+    assert_eq!(store.store.read_count(), reads_after_put + 1);
+
+    std::env::set_var("PRW_NOW", "2026-12-19T10:01:00Z");
+    assert_eq!(
+        store
+            .get_item("pr-watch-github", "github.com", "github.com")
+            .unwrap()
+            .value,
+        "tok-3"
+    );
+    assert_eq!(store.store.read_count(), reads_after_put + 2);
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}
+
+#[cfg(windows)]
+#[test]
+fn real_windows_credential_manager_round_trips_and_forgets() {
+    use super::store::SystemStore;
+    let service = format!("pr-watch-test-{}", std::process::id());
+    let account = "test-host";
+    let store = SystemStore;
+    let _ = store.delete(&service, account);
+
+    store.put(&service, account, "tok-win-1").expect("put 1");
+    assert_eq!(
+        store.get(&service, account).expect("get 1").as_deref(),
+        Some("tok-win-1")
+    );
+
+    store.put(&service, account, "tok-win-2").expect("put 2");
+    assert_eq!(
+        store.get(&service, account).expect("get 2").as_deref(),
+        Some("tok-win-2")
+    );
+
+    store.delete(&service, account).expect("delete");
+    assert_eq!(store.get(&service, account).expect("get 3"), None);
+}
+
+#[test]
+fn promote_preserves_unsanitized_host_account_with_port() {
+    let dir = temp_tokens_dir("port-host");
+    let store = TokenStore::with_local_cache(
+        FakeSecretStore::new(StoreRule::FailAll("no store")),
+        Some(dir.clone()),
+    );
+    let place = store
+        .put_item(
+            "pr-watch-github",
+            "ghe.example.com:8443",
+            "ghe.example.com:8443",
+            "tok-port",
+        )
+        .unwrap();
+    assert_eq!(place, TokenPlace::File);
+    assert!(dir.join("ghe.example.com_8443").is_file());
+
+    store.store.set_rule(StoreRule::Working);
+    store.promote_private_files();
+
+    assert!(!dir.join("ghe.example.com_8443").exists());
+    assert_eq!(
+        store
+            .store
+            .stored("pr-watch-github", "ghe.example.com:8443")
+            .as_deref(),
+        Some("tok-port")
+    );
+    assert_eq!(
+        store
+            .store
+            .stored("pr-watch-github", "ghe.example.com_8443"),
+        None
+    );
+    let kept = store
+        .get_item(
+            "pr-watch-github",
+            "ghe.example.com:8443",
+            "ghe.example.com:8443",
+        )
+        .unwrap();
+    assert_eq!(kept.value, "tok-port");
+    assert_eq!(kept.place, TokenPlace::Store);
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
 }

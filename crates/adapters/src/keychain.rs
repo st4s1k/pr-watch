@@ -1,28 +1,281 @@
 use std::collections::HashMap;
-use std::fmt::Write;
+use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
 
 use prw_core::process::Failed;
+use prw_core::tokens::TokenPlace;
 use prw_types::clock;
+use prw_types::statedir::StateDir;
 
-const SERVICE: &str = "pr-watch-github";
-const LIMIT: Duration = Duration::from_secs(15);
+mod file;
+mod store;
 
-struct Kept {
-    at: i64,
-    token: String,
+use file::PrivateFiles;
+use store::{SecretStore, SystemStore};
+
+const SERVICE_GITHUB: &str = "pr-watch-github";
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct CacheKey {
+    tokens_dir: Option<PathBuf>,
+    service: String,
+    account: String,
 }
 
-fn kept() -> &'static Mutex<HashMap<String, Kept>> {
-    static KEPT: OnceLock<Mutex<HashMap<String, Kept>>> = OnceLock::new();
+#[derive(Clone)]
+struct CachedToken {
+    at: i64,
+    value: String,
+    place: TokenPlace,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeptToken {
+    pub value: String,
+    pub place: TokenPlace,
+}
+
+fn global_cache() -> &'static Mutex<HashMap<CacheKey, CachedToken>> {
+    static KEPT: OnceLock<Mutex<HashMap<CacheKey, CachedToken>>> = OnceLock::new();
     KEPT.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub struct Keychain;
+enum CacheBacking {
+    Global,
+    #[cfg(test)]
+    Local(Mutex<HashMap<CacheKey, CachedToken>>),
+}
+
+impl CacheBacking {
+    fn with_map<R>(&self, f: impl FnOnce(&mut HashMap<CacheKey, CachedToken>) -> R) -> R {
+        let mutex = match self {
+            CacheBacking::Global => global_cache(),
+            #[cfg(test)]
+            CacheBacking::Local(local) => local,
+        };
+        let mut guard = mutex
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        f(&mut guard)
+    }
+}
+
+pub(crate) struct TokenStore<S: SecretStore> {
+    store: S,
+    tokens_dir: Option<PathBuf>,
+    cache: CacheBacking,
+}
+
+impl<S: SecretStore> TokenStore<S> {
+    pub(crate) fn global(store: S, tokens_dir: Option<PathBuf>) -> Self {
+        Self {
+            store,
+            tokens_dir,
+            cache: CacheBacking::Global,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_local_cache(store: S, tokens_dir: Option<PathBuf>) -> Self {
+        Self {
+            store,
+            tokens_dir,
+            cache: CacheBacking::Local(Mutex::new(HashMap::new())),
+        }
+    }
+
+    fn cache_key(&self, service: &str, account: &str) -> CacheKey {
+        CacheKey {
+            tokens_dir: self.tokens_dir.clone(),
+            service: service.to_string(),
+            account: account.to_string(),
+        }
+    }
+
+    fn keep(&self, service: &str, account: &str, value: &str, place: TokenPlace) {
+        let key = self.cache_key(service, account);
+        self.cache.with_map(|map| {
+            if value.is_empty() {
+                map.remove(&key);
+            } else {
+                map.insert(
+                    key,
+                    CachedToken {
+                        at: clock::now(),
+                        value: value.to_string(),
+                        place,
+                    },
+                );
+            }
+        });
+    }
+
+    fn drop_cached(&self, service: &str, account: &str) {
+        let key = self.cache_key(service, account);
+        self.cache.with_map(|map| {
+            map.remove(&key);
+        });
+    }
+
+    fn fresh(&self, service: &str, account: &str) -> Option<KeptToken> {
+        let key = self.cache_key(service, account);
+        self.cache.with_map(|map| {
+            map.get(&key)
+                .filter(|copy| clock::now() - copy.at < Keychain::TTL)
+                .map(|copy| KeptToken {
+                    value: copy.value.clone(),
+                    place: copy.place,
+                })
+        })
+    }
+
+    pub(crate) fn get_item(
+        &self,
+        service: &str,
+        account: &str,
+        file_key: &str,
+    ) -> Option<KeptToken> {
+        if let Some(kept) = self.fresh(service, account) {
+            return Some(kept);
+        }
+        if let Some(dir) = self.tokens_dir.as_deref() {
+            if let Some(value) = PrivateFiles::in_dir(dir).read(file_key) {
+                self.keep(service, account, &value, TokenPlace::File);
+                return Some(KeptToken {
+                    value,
+                    place: TokenPlace::File,
+                });
+            }
+        }
+        let value = self
+            .store
+            .get(service, account)
+            .ok()
+            .flatten()
+            .filter(|value| !value.is_empty())?;
+        self.keep(service, account, &value, TokenPlace::Store);
+        Some(KeptToken {
+            value,
+            place: TokenPlace::Store,
+        })
+    }
+
+    pub(crate) fn put_item(
+        &self,
+        service: &str,
+        account: &str,
+        file_key: &str,
+        value: &str,
+    ) -> Result<TokenPlace, Failed> {
+        self.drop_cached(service, account);
+        let store_err = match self.store.put(service, account, value) {
+            Ok(()) => match self.store.get(service, account) {
+                Ok(Some(read_back)) if read_back == value => {
+                    if let Some(dir) = self.tokens_dir.as_deref() {
+                        if let Err(why) = PrivateFiles::in_dir(dir).remove(file_key) {
+                            return Err(Failed::Said(format!(
+                                "cannot remove the private token file: {why}"
+                            )));
+                        }
+                    }
+                    self.keep(service, account, value, TokenPlace::Store);
+                    return Ok(TokenPlace::Store);
+                }
+                Ok(_) => Failed::Said("the password store did not keep the token".into()),
+                Err(why) => why,
+            },
+            Err(why) => why,
+        };
+        let Some(dir) = self.tokens_dir.as_deref() else {
+            return Err(store_err);
+        };
+        PrivateFiles::in_dir(dir)
+            .write(file_key, value)
+            .map_err(|file_err| {
+                Failed::Said(format!(
+                    "{store_err}; private token file also failed: {file_err}"
+                ))
+            })?;
+        self.keep(service, account, value, TokenPlace::File);
+        Ok(TokenPlace::File)
+    }
+
+    pub(crate) fn place_of(&self, service: &str, account: &str, file_key: &str) -> TokenPlace {
+        self.get_item(service, account, file_key)
+            .map_or(TokenPlace::None, |kept| kept.place)
+    }
+
+    pub(crate) fn forget_item(
+        &self,
+        service: &str,
+        account: &str,
+        file_key: &str,
+    ) -> Result<(), Failed> {
+        self.drop_cached(service, account);
+        let file_err = self
+            .tokens_dir
+            .as_deref()
+            .and_then(|dir| PrivateFiles::in_dir(dir).remove(file_key).err());
+        let store_err = self.store.delete(service, account).err();
+        match (store_err, file_err) {
+            (None, None) => Ok(()),
+            (Some(err), None) => Err(err),
+            (None, Some(err)) => Err(Failed::Said(format!(
+                "cannot remove the private token file: {err}"
+            ))),
+            (Some(store_err), Some(file_err)) => {
+                Err(Failed::Said(format!("{store_err}; {file_err}")))
+            }
+        }
+    }
+
+    pub(crate) fn promote_private_files(&self) {
+        let Some(dir) = self.tokens_dir.as_deref() else {
+            return;
+        };
+        let files = PrivateFiles::in_dir(dir);
+        for name in files.list() {
+            let Some(entry) = files.read_entry(&name) else {
+                continue;
+            };
+            if name == "jira" || entry.account == "jira" {
+                continue;
+            }
+            let _ = self.put_item(
+                SERVICE_GITHUB,
+                &entry.account,
+                &entry.account,
+                &entry.value,
+            );
+        }
+    }
+}
+
+pub struct Keychain {
+    state_dir: Option<StateDir>,
+}
 
 impl Keychain {
     pub const TTL: i64 = 60;
+
+    pub fn in_dir(state_dir: &StateDir) -> Keychain {
+        Keychain {
+            state_dir: Some(state_dir.clone()),
+        }
+    }
+
+    pub fn for_optional(state_dir: Option<&StateDir>) -> Keychain {
+        match state_dir {
+            Some(dir) => Self::in_dir(dir),
+            None => Self::default_location(),
+        }
+    }
+
+    fn default_location() -> Keychain {
+        Keychain {
+            state_dir: StateDir::find(None).ok(),
+        }
+    }
 
     fn account(host: &str) -> &str {
         if host.is_empty() {
@@ -32,150 +285,51 @@ impl Keychain {
         }
     }
 
-    fn keep(account: &str, token: &str) {
-        let mut guard = kept()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if token.is_empty() {
-            guard.remove(account);
-        } else {
-            guard.insert(
-                account.to_string(),
-                Kept {
-                    at: clock::now(),
-                    token: token.to_string(),
-                },
-            );
-        }
+    fn store(&self) -> TokenStore<SystemStore> {
+        TokenStore::global(SystemStore, self.state_dir.as_ref().map(StateDir::tokens))
     }
 
-    fn fresh(account: &str) -> Option<String> {
-        let guard = kept()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        guard
-            .get(account)
-            .filter(|copy| clock::now() - copy.at < Self::TTL)
-            .map(|copy| copy.token.clone())
+    pub fn get_github(&self, host: &str) -> Option<String> {
+        let account = Self::account(host);
+        self.store()
+            .get_item(SERVICE_GITHUB, account, account)
+            .map(|kept| kept.value)
+    }
+
+    pub fn put_github(&self, host: &str, token: &str) -> Result<TokenPlace, Failed> {
+        let account = Self::account(host);
+        self.store()
+            .put_item(SERVICE_GITHUB, account, account, token)
+    }
+
+    pub fn github_place(&self, host: &str) -> TokenPlace {
+        let account = Self::account(host);
+        self.store().place_of(SERVICE_GITHUB, account, account)
+    }
+
+    pub fn forget_github(&self, host: &str) -> Result<(), Failed> {
+        let account = Self::account(host);
+        self.store().forget_item(SERVICE_GITHUB, account, account)
+    }
+
+    pub fn promote_private_files(&self) {
+        self.store().promote_private_files();
     }
 
     pub fn get(host: &str) -> Option<String> {
-        let account = Self::account(host);
-        if let Some(token) = Self::fresh(account) {
-            return Some(token);
-        }
-        let token = item(account).filter(|token| !token.is_empty())?;
-        Self::keep(account, &token);
-        Some(token)
+        Self::default_location().get_github(host)
     }
 
-    pub fn put(host: &str, token: &str) -> Result<(), Failed> {
-        let account = Self::account(host);
-        store(account, token)?;
-        Self::keep(account, token);
-        Ok(())
+    pub fn put(host: &str, token: &str) -> Result<TokenPlace, Failed> {
+        Self::default_location().put_github(host, token)
+    }
+
+    pub fn place(host: &str) -> TokenPlace {
+        Self::default_location().github_place(host)
     }
 
     pub fn forget(host: &str) -> Result<(), Failed> {
-        let account = Self::account(host);
-        remove(account)?;
-        Self::keep(account, "");
-        Ok(())
-    }
-}
-
-fn security_override() -> Option<String> {
-    std::env::var("PRW_SECURITY_COMMAND")
-        .ok()
-        .filter(|program| !program.is_empty())
-}
-
-fn security_item(program: &str, account: &str) -> Option<String> {
-    let mut read = std::process::Command::new(program);
-    read.args(["find-generic-password", "-s", SERVICE, "-a", account, "-w"]);
-    prw_core::process::run(read, "the keychain", LIMIT)
-        .ok()
-        .map(|reply| reply.out.trim().to_string())
-}
-
-fn security_store(program: &str, account: &str, token: &str) -> Result<(), Failed> {
-    let hex = token.bytes().fold(String::new(), |mut hex, byte| {
-        let _ = write!(hex, "{byte:02x}");
-        hex
-    });
-    let line = format!("add-generic-password -U -s {SERVICE} -a {account} -X {hex}\n");
-    let mut write = std::process::Command::new(program);
-    write.arg("-i");
-    prw_core::process::run_with_input(write, "the keychain", LIMIT, &line).map(drop)
-}
-
-fn security_remove(program: &str, account: &str) -> Result<(), Failed> {
-    let mut delete = std::process::Command::new(program);
-    delete.args(["delete-generic-password", "-s", SERVICE, "-a", account]);
-    let raw = prw_core::process::run_raw(delete, "the keychain", LIMIT)?;
-    if raw.code == 0 || raw.code == 44 {
-        return Ok(());
-    }
-    let err = String::from_utf8_lossy(&raw.stderr);
-    if err.to_ascii_lowercase().contains("not found") {
-        return Ok(());
-    }
-    let line = err
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("the keychain failed");
-    Err(Failed::Said(line.to_string()))
-}
-
-#[cfg(target_os = "macos")]
-fn item(account: &str) -> Option<String> {
-    let program = security_override().unwrap_or_else(|| "/usr/bin/security".into());
-    security_item(&program, account)
-}
-
-#[cfg(target_os = "macos")]
-fn store(account: &str, token: &str) -> Result<(), Failed> {
-    let program = security_override().unwrap_or_else(|| "/usr/bin/security".into());
-    security_store(&program, account, token)
-}
-
-#[cfg(target_os = "macos")]
-fn remove(account: &str) -> Result<(), Failed> {
-    let program = security_override().unwrap_or_else(|| "/usr/bin/security".into());
-    security_remove(&program, account)
-}
-
-#[cfg(not(target_os = "macos"))]
-fn item(account: &str) -> Option<String> {
-    if let Some(program) = security_override() {
-        return security_item(&program, account);
-    }
-    keyring::Entry::new(SERVICE, account)
-        .and_then(|entry| entry.get_password())
-        .ok()
-}
-
-#[cfg(not(target_os = "macos"))]
-fn store(account: &str, token: &str) -> Result<(), Failed> {
-    if let Some(program) = security_override() {
-        return security_store(&program, account, token);
-    }
-    keyring::Entry::new(SERVICE, account)
-        .and_then(|entry| entry.set_password(token))
-        .map_err(|why| Failed::Said(format!("the keychain cannot save the token: {why}")))
-}
-
-#[cfg(not(target_os = "macos"))]
-fn remove(account: &str) -> Result<(), Failed> {
-    if let Some(program) = security_override() {
-        return security_remove(&program, account);
-    }
-    match keyring::Entry::new(SERVICE, account).and_then(|entry| entry.delete_credential()) {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(why) => Err(Failed::Said(format!(
-            "the keychain cannot remove the token: {why}"
-        ))),
+        Self::default_location().forget_github(host)
     }
 }
 

@@ -1,5 +1,6 @@
 use eframe::egui::{self, Key};
 use egui_kittest::{kittest::Queryable, Harness};
+use prw_core::tokens::TokenPlace;
 use prw_window::accounts::{
     Access, Accounts, GithubAccount, GithubHost, JiraAccount, Login, ProviderAccounts, SignIn,
 };
@@ -568,6 +569,7 @@ fn signed_out() -> Accounts {
                 signed_in: String::new(),
                 answered: true,
                 why: "Not signed in".into(),
+                token_place: TokenPlace::None,
                 token_page: "https://github.com/settings/tokens/new?scopes=repo,read:org,workflow&description=Ann%27s%20Mac".into(),
             }],
         },
@@ -769,6 +771,7 @@ fn github_tab_shows_two_hosts_without_host_or_login_fields() {
             signed_in: "octo".into(),
             answered: true,
             why: String::new(),
+            token_place: TokenPlace::Store,
             token_page: String::new(),
         },
         GithubHost {
@@ -776,6 +779,7 @@ fn github_tab_shows_two_hosts_without_host_or_login_fields() {
             signed_in: String::new(),
             answered: true,
             why: "Not signed in".into(),
+            token_place: TokenPlace::None,
             token_page: String::new(),
         },
     ];
@@ -885,6 +889,54 @@ fn the_github_row_links_to_the_new_token_page() {
     h.run_steps(4);
 
     assert!(h.query_all_by_label("Create a token ↗").next().is_some());
+}
+
+#[test]
+fn github_hosts_show_where_kept_tokens_live_and_hide_when_none() {
+    let mut acc = world();
+    acc.github.hosts = vec![
+        GithubHost {
+            host: "github.com".into(),
+            signed_in: "octo".into(),
+            answered: true,
+            why: String::new(),
+            token_place: TokenPlace::Store,
+            token_page: String::new(),
+        },
+        GithubHost {
+            host: "ghe.acme.test".into(),
+            signed_in: "work".into(),
+            answered: true,
+            why: String::new(),
+            token_place: TokenPlace::File,
+            token_page: String::new(),
+        },
+        GithubHost {
+            host: "none.acme.test".into(),
+            signed_in: String::new(),
+            answered: true,
+            why: "Not signed in".into(),
+            token_place: TokenPlace::None,
+            token_page: String::new(),
+        },
+    ];
+    let mut h = harness("github-token-places.json", Fake::new(acc));
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(4);
+
+    assert_eq!(
+        h.get_all_by_label(&TokenPlace::Store.note().unwrap())
+            .count(),
+        1
+    );
+    assert_eq!(
+        h.get_all_by_label(&TokenPlace::File.note().unwrap())
+            .count(),
+        1
+    );
 }
 
 #[cfg(feature = "plus")]

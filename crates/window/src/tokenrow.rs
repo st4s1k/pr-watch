@@ -2,6 +2,7 @@ use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settings::Settings;
 use eframe::egui::{RichText, TextEdit, Ui};
+use prw_core::tokens::TokenPlace;
 use prw_ui::controls;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -67,6 +68,7 @@ impl GithubTokens {
 pub struct TokenRow<'a> {
     pub host: &'a str,
     pub page: &'a str,
+    pub place: TokenPlace,
     pub tokens: &'a mut GithubTokens,
 }
 
@@ -91,6 +93,10 @@ impl TokenRow<'_> {
             .labelled_by(label.id);
         if field.changed() {
             self.tokens.results.remove(self.host);
+        }
+        if let Some(note) = self.place.note() {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(RichText::new(note).color(t.muted));
         }
         ui.add_space(theme::ROW_GAP);
         let mut pressed = None;

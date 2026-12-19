@@ -52,7 +52,7 @@ impl Adapters {
     fn with_finders(state_dir: &StateDir, find_git: GitFinder) -> Adapters {
         Adapters {
             state_dir: state_dir.clone(),
-            github: Arc::new(GithubApi::new()),
+            github: Arc::new(GithubApi::in_dir(state_dir)),
             git: OnceLock::new(),
             find_git,
             git_why: GitError::NoGit.to_string(),

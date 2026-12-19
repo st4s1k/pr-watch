@@ -9,6 +9,7 @@ use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::tokens::TokenPlace;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
 
@@ -57,11 +58,16 @@ impl<'a> Accounts<'a> {
                         (String::new(), answered, why)
                     }
                 };
+                let token_place = self
+                    .account
+                    .map(|account| account.token_place(&host))
+                    .unwrap_or(TokenPlace::None);
                 json!({
                     "host": host,
                     "signedIn": signed_in,
                     "answered": answered,
                     "why": why,
+                    "tokenPlace": token_place,
                     "tokenPage": self.account.map(|account| account.token_page(&host, &note)).unwrap_or_default(),
                 })
             })

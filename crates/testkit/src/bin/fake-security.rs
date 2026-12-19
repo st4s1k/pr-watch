@@ -17,6 +17,19 @@ fn main() -> ExitCode {
     if args.first().is_some_and(|word| word == "-i") {
         let mut input = String::new();
         let _ = std::io::stdin().read_to_string(&mut input);
+        if let Some(why) = std::env::var("FAKE_SECURITY_FAIL")
+            .ok()
+            .filter(|text| !text.is_empty())
+        {
+            eprintln!("{why}");
+            return ExitCode::from(1);
+        }
+        if std::env::var("FAKE_SECURITY_DROP")
+            .ok()
+            .is_some_and(|text| !text.is_empty())
+        {
+            return ExitCode::SUCCESS;
+        }
         for line in input.lines() {
             let words: Vec<&str> = line.split_whitespace().collect();
             if words.first() == Some(&"add-generic-password") {
@@ -32,6 +45,13 @@ fn main() -> ExitCode {
         .first()
         .is_some_and(|word| word == "find-generic-password")
     {
+        if let Some(why) = std::env::var("FAKE_SECURITY_FAIL")
+            .ok()
+            .filter(|text| !text.is_empty())
+        {
+            eprintln!("{why}");
+            return ExitCode::from(1);
+        }
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let found = key_of(&words).and_then(|key| items.get(&key)?.as_str().map(String::from));
         return match found {

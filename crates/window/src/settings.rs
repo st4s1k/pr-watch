@@ -1080,6 +1080,7 @@ impl Settings<'_> {
             if let Some((host, token)) = (TokenRow {
                 host,
                 page: &row.token_page,
+                place: row.token_place,
                 tokens: &mut self.state.github_tokens,
             })
             .ui(ui)

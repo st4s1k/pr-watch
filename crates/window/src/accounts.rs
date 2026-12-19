@@ -1,3 +1,4 @@
+use prw_core::tokens::TokenPlace;
 use serde::{Deserialize, Deserializer};
 use std::collections::BTreeMap;
 
@@ -46,6 +47,8 @@ pub struct GithubHost {
     pub answered: bool,
     #[serde(deserialize_with = "null_default")]
     pub why: String,
+    #[serde(deserialize_with = "null_default")]
+    pub token_place: TokenPlace,
     #[serde(deserialize_with = "null_default")]
     pub token_page: String,
 }

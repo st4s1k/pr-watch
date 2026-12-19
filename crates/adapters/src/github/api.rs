@@ -11,6 +11,7 @@ use crate::keychain::Keychain;
 use prw_core::process::{self, Failed};
 use prw_core::reach::Reach;
 use prw_core::HostError;
+use prw_types::statedir::StateDir;
 
 const REASON: usize = 300;
 const PAGES: usize = 100;
@@ -26,6 +27,7 @@ pub(super) struct Api {
     client: Client,
     sleep: Arc<dyn Fn(Duration) + Send + Sync>,
     away: Mutex<HashSet<String>>,
+    state_dir: Option<StateDir>,
 }
 
 struct SendErr {
@@ -111,6 +113,20 @@ impl Api {
         Self::with_connect_timeout(CONNECT_LIMIT)
     }
 
+    pub fn in_dir(state_dir: &StateDir) -> Result<Api, Failed> {
+        let mut api = Self::with_connect_timeout(CONNECT_LIMIT)?;
+        api.state_dir = Some(state_dir.clone());
+        Ok(api)
+    }
+
+    pub fn state_dir(&self) -> Option<&StateDir> {
+        self.state_dir.as_ref()
+    }
+
+    fn token(&self, host: &str) -> Option<String> {
+        Keychain::for_optional(self.state_dir.as_ref()).get_github(host)
+    }
+
     pub(super) fn with_connect_timeout(limit: Duration) -> Result<Api, Failed> {
         let client = Client::builder()
             .user_agent("prw")
@@ -121,6 +137,7 @@ impl Api {
             client,
             sleep: Arc::new(|wait| std::thread::sleep(prw_types::clock::real(wait.as_secs_f64()))),
             away: Mutex::default(),
+            state_dir: None,
         })
     }
 
@@ -174,11 +191,7 @@ impl Api {
     }
 
     pub fn get(&self, host: &str, path: &str, limit: Duration) -> Result<Answer, Failed> {
-        self.fetch(
-            host,
-            Keychain::get(host).as_deref(),
-            &Call::get(path, limit),
-        )
+        self.fetch(host, self.token(host).as_deref(), &Call::get(path, limit))
     }
 
     pub fn read(&self, host: &str, path: &str, limit: Duration) -> Result<String, Failed> {
@@ -197,8 +210,7 @@ impl Api {
             .fold(Call::get(path, limit), |call, (name, value)| {
                 call.header(name, *value)
             });
-        self.fetch(host, Keychain::get(host).as_deref(), &call)?
-            .ok()
+        self.fetch(host, self.token(host).as_deref(), &call)?.ok()
     }
 
     pub fn write(
@@ -212,7 +224,7 @@ impl Api {
         Ok(self
             .fetch(
                 host,
-                Keychain::get(host).as_deref(),
+                self.token(host).as_deref(),
                 &Call::write(method, path, json, limit),
             )?
             .ok()?
@@ -242,7 +254,7 @@ impl Api {
             why = tracing::field::Empty
         )
         .entered();
-        match self.send_bytes(host, Keychain::get(host).as_deref(), &call, limit) {
+        match self.send_bytes(host, self.token(host).as_deref(), &call, limit) {
             Ok((status, bytes)) => {
                 Self::record_span(&span, Some(status), true, None);
                 Ok(bytes)
@@ -261,11 +273,7 @@ impl Api {
         let mut url = Self::url(host, path);
         for _ in 0..PAGES {
             let answer = self
-                .fetch(
-                    host,
-                    Keychain::get(host).as_deref(),
-                    &Call::get(&url, limit),
-                )?
+                .fetch(host, self.token(host).as_deref(), &Call::get(&url, limit))?
                 .ok()?;
             let next = answer.next_link();
             let page: Vec<Value> = serde_json::from_str(&answer.body)
@@ -292,7 +300,7 @@ impl Api {
             json!({"query": query, "variables": variables}),
             limit,
         );
-        self.post_graphql(host, Keychain::get(host).as_deref(), &call)
+        self.post_graphql(host, self.token(host).as_deref(), &call)
     }
 
     pub fn mutate(
@@ -307,7 +315,7 @@ impl Api {
             json!({"query": query, "variables": variables}),
             limit,
         );
-        self.post_graphql(host, Keychain::get(host).as_deref(), &call)
+        self.post_graphql(host, self.token(host).as_deref(), &call)
     }
 
     fn post_graphql(&self, host: &str, token: Option<&str>, call: &Call) -> Result<String, Failed> {

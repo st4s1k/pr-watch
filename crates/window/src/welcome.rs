@@ -3,6 +3,7 @@ use crate::reading::Reading;
 use crate::settings::{Section, SettingsAsk};
 use crate::tokenrow::{GithubTokens, TokenRow};
 use eframe::egui::{Frame, OpenUrl, RichText, ScrollArea, Ui};
+use prw_core::tokens::TokenPlace;
 use prw_ui::{theme, widgets};
 use serde::Deserialize;
 
@@ -212,6 +213,7 @@ impl WelcomePane<'_> {
             return TokenRow {
                 host: &row.token,
                 page: &row.token_page,
+                place: TokenPlace::None,
                 tokens,
             }
             .ui(ui)

@@ -1,0 +1,142 @@
+use std::fmt::Write;
+use std::time::Duration;
+
+use prw_core::process::Failed;
+
+const LIMIT: Duration = Duration::from_secs(15);
+
+pub(crate) trait SecretStore: Send + Sync {
+    fn get(&self, service: &str, account: &str) -> Result<Option<String>, Failed>;
+    fn put(&self, service: &str, account: &str, value: &str) -> Result<(), Failed>;
+    fn delete(&self, service: &str, account: &str) -> Result<(), Failed>;
+}
+
+pub(crate) struct SystemStore;
+
+impl SecretStore for SystemStore {
+    fn get(&self, service: &str, account: &str) -> Result<Option<String>, Failed> {
+        item(service, account)
+    }
+
+    fn put(&self, service: &str, account: &str, value: &str) -> Result<(), Failed> {
+        store(service, account, value)
+    }
+
+    fn delete(&self, service: &str, account: &str) -> Result<(), Failed> {
+        remove(service, account)
+    }
+}
+
+fn security_override() -> Option<String> {
+    std::env::var("PRW_SECURITY_COMMAND")
+        .ok()
+        .filter(|program| !program.is_empty())
+}
+
+fn is_not_found(code: i32, stderr: &[u8]) -> bool {
+    code == 44
+        || String::from_utf8_lossy(stderr)
+            .to_ascii_lowercase()
+            .contains("not found")
+}
+
+fn first_error_line(stderr: &[u8]) -> String {
+    String::from_utf8_lossy(stderr)
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("the keychain failed")
+        .to_string()
+}
+
+fn security_item(program: &str, service: &str, account: &str) -> Result<Option<String>, Failed> {
+    let mut read = std::process::Command::new(program);
+    read.args(["find-generic-password", "-s", service, "-a", account, "-w"]);
+    let raw = prw_core::process::run_raw(read, "the keychain", LIMIT)?;
+    if raw.code == 0 {
+        let value = String::from_utf8_lossy(&raw.stdout).trim().to_string();
+        return Ok((!value.is_empty()).then_some(value));
+    }
+    if is_not_found(raw.code, &raw.stderr) {
+        return Ok(None);
+    }
+    Err(Failed::Said(first_error_line(&raw.stderr)))
+}
+
+fn security_store(program: &str, service: &str, account: &str, value: &str) -> Result<(), Failed> {
+    let hex = value.bytes().fold(String::new(), |mut hex, byte| {
+        let _ = write!(hex, "{byte:02x}");
+        hex
+    });
+    let line = format!("add-generic-password -U -s {service} -a {account} -X {hex}\n");
+    let mut write = std::process::Command::new(program);
+    write.arg("-i");
+    prw_core::process::run_with_input(write, "the keychain", LIMIT, &line).map(drop)
+}
+
+fn security_remove(program: &str, service: &str, account: &str) -> Result<(), Failed> {
+    let mut delete = std::process::Command::new(program);
+    delete.args(["delete-generic-password", "-s", service, "-a", account]);
+    let raw = prw_core::process::run_raw(delete, "the keychain", LIMIT)?;
+    if raw.code == 0 || is_not_found(raw.code, &raw.stderr) {
+        return Ok(());
+    }
+    Err(Failed::Said(first_error_line(&raw.stderr)))
+}
+
+#[cfg(target_os = "macos")]
+fn item(service: &str, account: &str) -> Result<Option<String>, Failed> {
+    let program = security_override().unwrap_or_else(|| "/usr/bin/security".into());
+    security_item(&program, service, account)
+}
+
+#[cfg(target_os = "macos")]
+fn store(service: &str, account: &str, value: &str) -> Result<(), Failed> {
+    let program = security_override().unwrap_or_else(|| "/usr/bin/security".into());
+    security_store(&program, service, account, value)
+}
+
+#[cfg(target_os = "macos")]
+fn remove(service: &str, account: &str) -> Result<(), Failed> {
+    let program = security_override().unwrap_or_else(|| "/usr/bin/security".into());
+    security_remove(&program, service, account)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn item(service: &str, account: &str) -> Result<Option<String>, Failed> {
+    if let Some(program) = security_override() {
+        return security_item(&program, service, account);
+    }
+    let entry = keyring::Entry::new(service, account)
+        .map_err(|why| Failed::Said(format!("the keychain cannot read the token: {why}")))?;
+    match entry.get_password() {
+        Ok(value) => Ok((!value.is_empty()).then_some(value)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(why) => Err(Failed::Said(format!(
+            "the keychain cannot read the token: {why}"
+        ))),
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn store(service: &str, account: &str, value: &str) -> Result<(), Failed> {
+    if let Some(program) = security_override() {
+        return security_store(&program, service, account, value);
+    }
+    keyring::Entry::new(service, account)
+        .and_then(|entry| entry.set_password(value))
+        .map_err(|why| Failed::Said(format!("the keychain cannot save the token: {why}")))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn remove(service: &str, account: &str) -> Result<(), Failed> {
+    if let Some(program) = security_override() {
+        return security_remove(&program, service, account);
+    }
+    match keyring::Entry::new(service, account).and_then(|entry| entry.delete_credential()) {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(why) => Err(Failed::Said(format!(
+            "the keychain cannot remove the token: {why}"
+        ))),
+    }
+}

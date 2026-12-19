@@ -1,7 +1,7 @@
 pub mod gitcli;
 pub mod github;
 pub mod jira;
-mod keychain;
+pub mod keychain;
 pub mod notify;
 pub mod programs;
 pub mod provider;

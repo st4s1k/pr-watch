@@ -14,12 +14,14 @@ use prw_core::githost::{
 use prw_core::process::Failed;
 use prw_core::reach::Reach;
 use prw_core::releasefeed::ReleaseFeed;
+use prw_core::tokens::TokenPlace;
 use prw_core::HostError as Error;
 use prw_types::commitsha::CommitSha;
 use prw_types::gitlogin::{BadGitLogin, GitLogin};
 use prw_types::prkey::PrNumber;
 use prw_types::reposlug::RepoSlug;
 use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
 
 mod account;
@@ -87,6 +89,12 @@ impl GithubApi {
     pub fn new() -> GithubApi {
         GithubApi {
             api: Api::new().unwrap_or_else(|why| panic!("GitHub client: {why:?}")),
+        }
+    }
+
+    pub fn in_dir(state_dir: &StateDir) -> GithubApi {
+        GithubApi {
+            api: Api::in_dir(state_dir).unwrap_or_else(|why| panic!("GitHub client: {why:?}")),
         }
     }
 
@@ -1165,14 +1173,20 @@ impl GitHost for GithubApi {
             .ok()
             .and_then(|body| body["login"].as_str()?.parse().ok())
             .ok_or_else(|| SignInRefused::Unsaved("GitHub did not say who the token is".into()))?;
-        Keychain::put(host, token).map_err(unsaved)?;
+        Keychain::for_optional(self.api.state_dir())
+            .put_github(host, token)
+            .map_err(unsaved)?;
         let cache_host = if host.is_empty() { "github.com" } else { host };
         prw_core::login::LoginCache::put(cache_host, login.clone(), prw_types::clock::now());
         Ok(login)
     }
 
     fn credential(&self, host: &str) -> Option<String> {
-        Keychain::get(host)
+        Keychain::for_optional(self.api.state_dir()).get_github(host)
+    }
+
+    fn token_place(&self, host: &str) -> TokenPlace {
+        Keychain::for_optional(self.api.state_dir()).github_place(host)
     }
 
     fn token_page(&self, host: &str, note: &str) -> String {

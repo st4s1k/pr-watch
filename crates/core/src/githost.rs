@@ -85,6 +85,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::process::Failed;
+use crate::tokens::TokenPlace;
 use crate::HostError;
 use prw_types::commitsha::CommitSha;
 use prw_types::gitlogin::GitLogin;
@@ -245,5 +246,6 @@ pub trait GitHost: Send + Sync {
     fn unreachable(&self, host: &str) -> bool;
     fn sign_in(&self, host: &str, token: &str) -> Result<GitLogin, SignInRefused>;
     fn credential(&self, host: &str) -> Option<String>;
+    fn token_place(&self, host: &str) -> TokenPlace;
     fn token_page(&self, host: &str, note: &str) -> String;
 }

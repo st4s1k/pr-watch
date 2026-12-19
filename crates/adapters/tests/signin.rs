@@ -1,5 +1,7 @@
 use prw_adapters::github::GithubApi;
 use prw_core::githost::{GitHost, SignInRefused};
+use prw_core::tokens::TokenPlace;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 fn user(status: u16, scopes: Option<&str>, body: &Value) -> String {
@@ -165,4 +167,30 @@ fn the_token_page_asks_three_scopes_and_the_macs_name() {
         "https://ghe.example.com/settings/tokens/new?scopes=repo,read:org,workflow&description=Ann%27s%20MacBook"
     );
     assert!(!page.to_lowercase().contains("pr watch"));
+}
+
+#[test]
+fn sign_in_saves_to_private_file_when_the_password_store_fails() {
+    let s = testkit::Sandbox::answering(&json!([]));
+    s.world(&user(
+        200,
+        Some("repo, read:org, workflow"),
+        &json!({"login": "ann"}),
+    ));
+    let state_dir = StateDir::new(s.state());
+    let api = GithubApi::in_dir(&state_dir);
+    std::env::set_var("FAKE_SECURITY_FAIL", "No default store has been set");
+    let login = api.sign_in("ghe.example.com", "token-fallback");
+    std::env::remove_var("FAKE_SECURITY_FAIL");
+
+    assert_eq!(login.expect("signed in").as_str(), "ann");
+    let raw = std::fs::read_to_string(state_dir.tokens().join("ghe.example.com")).unwrap();
+    let stored: Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(stored["account"], "ghe.example.com");
+    assert_eq!(stored["value"], "token-fallback");
+    assert_eq!(api.token_place("ghe.example.com"), TokenPlace::File);
+    assert_eq!(
+        api.credential("ghe.example.com").as_deref(),
+        Some("token-fallback")
+    );
 }

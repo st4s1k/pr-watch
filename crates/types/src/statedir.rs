@@ -104,6 +104,10 @@ impl StateDir {
         self.join("tickets")
     }
 
+    pub fn tokens(&self) -> PathBuf {
+        self.join("tokens")
+    }
+
     pub fn ticket_work(&self, key: &TicketKey) -> PathBuf {
         self.tickets().join(key.as_str())
     }

@@ -6,6 +6,7 @@ use prw_core::cli::providers::Providers;
 use prw_core::githost::MockGitHost;
 use prw_core::programs::MockPrograms;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_core::tokens::TokenPlace;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
@@ -44,6 +45,10 @@ fn github_lists_one_row_per_repo_host() {
         "ghe.acme.test" => Ok(Some("work-octo".parse().unwrap())),
         _ => Ok(None),
     });
+    account.expect_token_place().returning(|host| match host {
+        "ghe.acme.test" => TokenPlace::Store,
+        _ => TokenPlace::None,
+    });
     account
         .expect_token_page()
         .returning(|host, note| format!("https://{host}/tokens?note={note}"));
@@ -63,6 +68,7 @@ fn github_lists_one_row_per_repo_host() {
                 "signedIn": "work-octo",
                 "answered": true,
                 "why": "",
+                "tokenPlace": "store",
                 "tokenPage": "https://ghe.acme.test/tokens?note=Ann's Mac"
             },
             {
@@ -70,6 +76,7 @@ fn github_lists_one_row_per_repo_host() {
                 "signedIn": "",
                 "answered": true,
                 "why": "Not signed in",
+                "tokenPlace": "none",
                 "tokenPage": "https://github.com/tokens?note=Ann's Mac"
             }
         ])
@@ -109,6 +116,9 @@ fn accounts_caches_claude_account_label_across_polls() {
     account
         .expect_quick_login()
         .returning(|_| Ok(Some("octo".parse().unwrap())));
+    account
+        .expect_token_place()
+        .returning(|_| TokenPlace::Store);
     account.expect_token_page().returning(|_, _| String::new());
     let mut board = MockTicketBoard::new();
     board.expect_login_info().returning(Default::default);
@@ -167,6 +177,9 @@ fn accounts_with_programs(
     fs::write(state_dir.config(), "{}").unwrap();
     let mut account = MockGitHost::new();
     account.expect_quick_login().returning(|_| Ok(None));
+    account
+        .expect_token_place()
+        .returning(|_| TokenPlace::Store);
     account.expect_token_page().returning(|_, _| String::new());
     let mut board = MockTicketBoard::new();
     board.expect_login_info().returning(Default::default);
@@ -246,6 +259,7 @@ fn the_answer_carries_the_stamp_of_the_file_it_was_read_from() {
     .unwrap();
     let mut account = MockGitHost::new();
     account.expect_quick_login().returning(|_| Ok(None));
+    account.expect_token_place().returning(|_| TokenPlace::None);
     account
         .expect_token_page()
         .returning(|host, note| format!("https://{host}/tokens?note={note}"));

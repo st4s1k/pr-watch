@@ -2364,7 +2364,15 @@ impl FakeShipTrain {
 
 impl prw_dev::ship::train::TrainLog for FakeShipTrain {}
 
-impl prw_dev::ship::ownchecks::OwnChecks for FakeShipTrain {}
+impl prw_dev::ship::ownchecks::OwnChecks for FakeShipTrain {
+    fn proven_on(
+        &self,
+        _main: &str,
+        _stacked: &[prw_dev::ship::train::StackedCar],
+    ) -> Option<prw_dev::ship::train::StackedCar> {
+        None
+    }
+}
 
 impl prw_dev::ship::train::TrainWorld for FakeShipTrain {
     fn enqueue(&self, car: &prw_dev::ship::train::TrainCar) {
@@ -2467,7 +2475,15 @@ struct RecordingShipTrain<'a> {
 
 impl prw_dev::ship::train::TrainLog for RecordingShipTrain<'_> {}
 
-impl prw_dev::ship::ownchecks::OwnChecks for RecordingShipTrain<'_> {}
+impl prw_dev::ship::ownchecks::OwnChecks for RecordingShipTrain<'_> {
+    fn proven_on(
+        &self,
+        _main: &str,
+        _stacked: &[prw_dev::ship::train::StackedCar],
+    ) -> Option<prw_dev::ship::train::StackedCar> {
+        None
+    }
+}
 
 impl prw_dev::ship::train::TrainWorld for RecordingShipTrain<'_> {
     fn enqueue(&self, car: &prw_dev::ship::train::TrainCar) {

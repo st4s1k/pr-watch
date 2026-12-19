@@ -345,7 +345,7 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
   the line and goes back to its builder. The leader boards the green ones first. When the tip is red, the leader waits
   for the own checks of its batch that still run. Every car that is red alone then leaves at once, and the rest gets one
   new check. A check of two or more cars that is still running is cancelled the moment a car's own check is red: that car
-  leaves at once, without waiting for the others, and the rest is checked again (a cancel that fails changes nothing). It bisects only when none is red alone. The part before the failing commit, proven green by the bisect,
+  leaves at once, without waiting for the others, and the rest is checked again (a cancel that fails changes nothing). Before it bisects, the leader checks for a stacked or waiting car whose own check is green on `main`'s tip. If one exists, that car lands first, alone, and the leader restacks the rest on the new `main`. It bisects only when none is red alone and none is green on `main`'s tip. The part before the failing commit, proven green by the bisect,
   lands at once, before the rest is checked. A commit with nothing to check, such as
   a docs edit, pushes at once without the train. When the push of a one-commit train fails, the ship goes on from the
   checked commit, so it does not run all the tests again.

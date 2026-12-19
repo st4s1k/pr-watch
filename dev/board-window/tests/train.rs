@@ -66,7 +66,8 @@ struct FakeTrain {
     drop_results: bool,
     no_ci: bool,
     push_sha: String,
-    main_head: String,
+    main_head: RefCell<String>,
+    stacked_on: RefCell<Vec<(String, String)>>,
     own: RefCell<BTreeMap<String, Own>>,
     own_slots: Cell<usize>,
     own_started: RefCell<Vec<String>>,
@@ -145,7 +146,8 @@ impl FakeTrain {
             drop_results: false,
             no_ci: false,
             push_sha: "pushed999".to_string(),
-            main_head: "main000".to_string(),
+            main_head: RefCell::new("main000".to_string()),
+            stacked_on: RefCell::new(vec![]),
             own: RefCell::new(BTreeMap::new()),
             own_slots: Cell::new(0),
             own_started: RefCell::new(vec![]),
@@ -202,12 +204,15 @@ impl TrainWorld for FakeTrain {
         self.results.borrow().get(id).cloned()
     }
     fn fetch_main(&self) -> String {
-        self.main_head.clone()
+        self.main_head.borrow().clone()
     }
     fn stack_car(&self, base: &str, car: &TrainCar) -> Option<String> {
         if self.conflict_cars.contains(&car.id) {
             None
         } else {
+            self.stacked_on
+                .borrow_mut()
+                .push((car.id.clone(), base.to_string()));
             Some(format!("{base}+{}", car.sha))
         }
     }
@@ -232,11 +237,16 @@ impl TrainWorld for FakeTrain {
             .borrow_mut()
             .push(stacked.iter().map(|s| s.car.id.clone()).collect());
         if !self.landings.borrow().is_empty() {
-            return self.landings.borrow_mut().remove(0);
+            let landed = self.landings.borrow_mut().remove(0);
+            if let Landed::Pushed(ref sha) = landed {
+                self.main_head.borrow_mut().clone_from(sha);
+            }
+            return landed;
         }
         if self.push_sha.is_empty() {
             Landed::Refused
         } else {
+            self.main_head.borrow_mut().clone_from(&self.push_sha);
             Landed::Pushed(self.push_sha.clone())
         }
     }
@@ -292,6 +302,21 @@ impl OwnChecks for FakeTrain {
         let before = queue.len();
         queue.retain(|waiting| waiting.id != car.id);
         queue.len() < before
+    }
+    fn proven_on(&self, main: &str, stacked: &[StackedCar]) -> Option<StackedCar> {
+        let eligible = |car: &TrainCar| {
+            self.own.borrow().get(&car.id) == Some(&Own::Green)
+                && self.bases.get(&car.sha).is_some_and(|on| on == main)
+        };
+        stacked
+            .iter()
+            .map(|item| &item.car)
+            .chain(self.queue.borrow().iter())
+            .find(|car| eligible(car))
+            .map(|car| StackedCar {
+                car: car.clone(),
+                tip: car.sha.clone(),
+            })
     }
 }
 
@@ -1748,4 +1773,269 @@ fn real_train_push_tip_checks_the_restacked_tip_in_full_when_main_moved_by_code_
     assert!(ship.is_ancestor(&moved, &restacked[0].tip));
     assert_eq!(queueworld::git(&w.origin, &["rev-parse", "main"]), moved);
     assert!(!w.clone.join("dev/state/.landing.lock").exists());
+}
+
+#[test]
+fn proven_waiting_car_on_main_tip_lands_before_bisect() {
+    let mut w = FakeTrain::new(1_000);
+    w.failing_cars.insert("b".into());
+    w.bases.insert("sc12345".into(), "main000".into());
+    w.own.borrow_mut().insert("c".into(), Own::Green);
+    w.enqueue(&car("c", "bugs", "bugs", "sc12345", 1_002));
+    MergeTrain::process_batch(
+        &w,
+        vec![
+            car("a", "", "app", "sa", 1_000),
+            car("b", "refactor", "refactor", "sb", 1_001),
+        ],
+    );
+    assert_eq!(w.pushed.borrow().as_slice(), [vec!["c"], vec!["a"]]);
+    assert_eq!(
+        w.checked_tips.borrow().as_slice(),
+        [vec!["a", "b"], vec!["c"], vec!["a", "b"], vec!["a"],]
+    );
+    assert_eq!(
+        w.stacked_on.borrow().as_slice(),
+        [
+            ("a".into(), "main000".into()),
+            ("b".into(), "main000+sa".into()),
+            ("a".into(), "pushed999".into()),
+            ("b".into(), "pushed999+sa".into()),
+        ]
+    );
+    assert_eq!(
+        w.said.borrow().as_slice(),
+        ["  sc12345 is green on main's tip, lands before the bisect"]
+    );
+    assert_eq!(
+        w.read_result("c"),
+        Some(TrainResult::Shipped {
+            sha: "pushed999".into()
+        })
+    );
+    assert!(matches!(
+        w.read_result("b"),
+        Some(TrainResult::Failed { ref sha, .. }) if sha == "sb"
+    ));
+    assert_eq!(
+        w.read_result("a"),
+        Some(TrainResult::Shipped {
+            sha: "pushed999".into()
+        })
+    );
+}
+
+#[test]
+fn proven_stacked_car_on_main_tip_lands_before_bisect() {
+    let mut w = FakeTrain::new(1_000);
+    w.failing_cars.insert("b".into());
+    w.bases.insert("sc12345".into(), "main000".into());
+    w.own.borrow_mut().insert("c".into(), Own::Green);
+    MergeTrain::process_batch(
+        &w,
+        vec![
+            car("a", "", "app", "sa", 1_000),
+            car("b", "refactor", "refactor", "sb", 1_001),
+            car("c", "bugs", "bugs", "sc12345", 1_002),
+        ],
+    );
+    assert_eq!(w.pushed.borrow().as_slice(), [vec!["c"], vec!["a"]]);
+    assert_eq!(
+        w.checked_tips.borrow().as_slice(),
+        [vec!["a", "b", "c"], vec!["c"], vec!["a", "b"], vec!["a"],]
+    );
+    assert_eq!(
+        w.said.borrow().as_slice(),
+        ["  sc12345 is green on main's tip, lands before the bisect"]
+    );
+    assert_eq!(
+        w.read_result("c"),
+        Some(TrainResult::Shipped {
+            sha: "pushed999".into()
+        })
+    );
+    assert!(matches!(
+        w.read_result("b"),
+        Some(TrainResult::Failed { ref sha, .. }) if sha == "sb"
+    ));
+    assert_eq!(
+        w.read_result("a"),
+        Some(TrainResult::Shipped {
+            sha: "pushed999".into()
+        })
+    );
+}
+
+#[test]
+fn proven_waiting_car_on_older_main_is_not_taken_before_bisect() {
+    let mut w = FakeTrain::new(1_000);
+    w.failing_cars.insert("c2".into());
+    w.bases.insert("swait".into(), "older_main".into());
+    w.own.borrow_mut().insert("wait".into(), Own::Green);
+    w.enqueue(&car("wait", "bugs", "bugs", "swait", 1_004));
+    let cars = vec![
+        car("c0", "", "app", "s0", 1_000),
+        car("c1", "bugs", "bugs", "s1", 1_001),
+        car("c2", "refactor", "refactor", "s2", 1_002),
+        car("c3", "tools", "tools", "s3", 1_003),
+    ];
+    MergeTrain::process_batch(&w, cars);
+    assert_eq!(w.pushed.borrow().as_slice(), [vec!["c0", "c1"], vec!["c3"]]);
+    assert!(w.read_result("wait").is_none());
+    assert!(w.said.borrow().is_empty());
+    assert!(matches!(
+        w.read_result("c2"),
+        Some(TrainResult::Failed { ref sha, .. }) if sha == "s2"
+    ));
+    for id in ["c0", "c1", "c3"] {
+        assert_eq!(
+            w.read_result(id),
+            Some(TrainResult::Shipped {
+                sha: "pushed999".into()
+            })
+        );
+    }
+}
+
+#[test]
+fn waiting_car_with_running_or_no_own_check_is_not_taken_before_bisect() {
+    for own_state in [Some(Own::Running), None] {
+        let mut w = FakeTrain::new(1_000);
+        w.failing_cars.insert("b".into());
+        w.bases.insert("sc".into(), "main000".into());
+        if let Some(state) = own_state {
+            w.own.borrow_mut().insert("c".into(), state);
+        }
+        w.enqueue(&car("c", "bugs", "bugs", "sc", 1_002));
+        MergeTrain::process_batch(
+            &w,
+            vec![
+                car("a", "", "app", "sa", 1_000),
+                car("b", "refactor", "refactor", "sb", 1_001),
+            ],
+        );
+        assert_eq!(w.pushed.borrow().as_slice(), [vec!["a"]]);
+        assert_eq!(
+            w.checked_tips.borrow().as_slice(),
+            [vec!["a", "b"], vec!["a"]]
+        );
+        assert!(w.read_result("c").is_none());
+        assert!(w.said.borrow().is_empty());
+        assert!(matches!(
+            w.read_result("b"),
+            Some(TrainResult::Failed { ref sha, .. }) if sha == "sb"
+        ));
+    }
+}
+
+#[test]
+fn real_train_lands_proven_car_on_main_tip_before_bisect_and_skips_after_main_move() {
+    let w = queueworld::ready("train-proven-tip");
+    let live_bin = Program::of(&w.q.tools);
+    fs::create_dir_all(live_bin.parent().unwrap()).unwrap();
+    fs::write(&live_bin, "#!/bin/sh\necho \"tests failed\"\nexit 1\n").unwrap();
+    fs::set_permissions(&live_bin, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let m0 = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);
+    let wt_bad = w.tmp.join("wt-bad");
+    queueworld::git(
+        &w.clone,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "tools/bad-doc",
+            wt_bad.to_str().unwrap(),
+            &m0,
+        ],
+    );
+    let bad_sha = commit_file(&wt_bad, "dev/work.md", "# Bad\n", "Bad tools doc");
+
+    let wt_cure = w.tmp.join("wt-cure");
+    queueworld::git(
+        &w.clone,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            wt_cure.to_str().unwrap(),
+            &m0,
+        ],
+    );
+    let cure_sha = commit_file(
+        &wt_cure,
+        "crates/core/src/cure.rs",
+        "pub fn cure() {}\n",
+        "Cure on main tip",
+    );
+    ci_checked(&w.clone, &cure_sha);
+
+    let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.work = w.tmp.join("work");
+    ship.loud = false;
+    let train = TrainReal::of(&ship);
+
+    let cure_car = real_car("", "app", &cure_sha, "Cure on main tip", "", &m0);
+    train.own_start(&cure_car);
+    assert_eq!(train.own_of(&cure_car), Some(Own::Green));
+    train.enqueue(&cure_car);
+
+    let mut bad_car = real_car("tools", "tools", &bad_sha, "Bad tools doc", "tools", &m0);
+    bad_car.branch = "tools/bad-doc".to_string();
+
+    MergeTrain::process_batch(&train, vec![bad_car]);
+    assert_eq!(queueworld::git(&w.origin, &["rev-parse", "main"]), cure_sha);
+    assert_eq!(
+        train.read_result(&cure_car.id),
+        Some(TrainResult::Shipped {
+            sha: cure_sha.clone()
+        })
+    );
+
+    let wt_late = w.tmp.join("wt-late");
+    queueworld::git(
+        &w.clone,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            wt_late.to_str().unwrap(),
+            &cure_sha,
+        ],
+    );
+    let late_sha = commit_file(
+        &wt_late,
+        "crates/core/src/late.rs",
+        "pub fn late() {}\n",
+        "Checked before main moved",
+    );
+    ci_checked(&w.clone, &late_sha);
+    let late_car = real_car(
+        "",
+        "app",
+        &late_sha,
+        "Checked before main moved",
+        "",
+        &cure_sha,
+    );
+    let late_train = TrainReal::of(&ship);
+    late_train.own_start(&late_car);
+    assert_eq!(late_train.own_of(&late_car), Some(Own::Green));
+    train.enqueue(&late_car);
+
+    let other = queueworld::second(&w);
+    let moved = commit_file(
+        &other.branch.repo,
+        "crates/core/src/moved.rs",
+        "pub fn moved() {}\n",
+        "Main moved",
+    );
+    queueworld::git(&other.branch.repo, &["push", "-q", "origin", "HEAD:main"]);
+
+    let fresh_main = train.fetch_main();
+    assert_eq!(fresh_main, moved);
+    assert!(train.proven_on(&fresh_main, &[]).is_none());
 }

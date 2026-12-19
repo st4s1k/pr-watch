@@ -138,7 +138,11 @@ impl SpyTrain {
 
 impl TrainLog for SpyTrain {}
 
-impl OwnChecks for SpyTrain {}
+impl OwnChecks for SpyTrain {
+    fn proven_on(&self, _main: &str, _stacked: &[StackedCar]) -> Option<StackedCar> {
+        None
+    }
+}
 
 impl TrainWorld for SpyTrain {
     fn enqueue(&self, car: &TrainCar) {

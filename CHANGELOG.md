@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Saving a setting that did not change leaves the settings file alone
+
+- **Fixed** Saving a setting to the value it already had still wrote the settings file again. The open dev chat did this every 3 seconds, so a quiet app kept writing to disk. Now the file is written only when a setting changes.
+
 ### Base PR Watch app is now reviews-only
 
 - **Changed** `PR Watch.app` (`PR-Watch-vX.Y.Z.dmg`) now ships as the reviews-only edition. Use `PR Watch Plus.app` (`PR-Watch-Plus-vX.Y.Z.dmg`) for `My PRs`, `My tickets`, Jira, and ticket automation.

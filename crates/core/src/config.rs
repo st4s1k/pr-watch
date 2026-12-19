@@ -51,7 +51,8 @@ impl Settings {
             path: file.clone(),
             why,
         })?;
-        let mut config = Self::load(&file)?.unwrap_or_else(|| serde_json::json!({}));
+        let saved = Self::load(&file)?;
+        let mut config = saved.clone().unwrap_or_else(|| serde_json::json!({}));
         let mut at = &mut config;
         for name in parents {
             if !at[*name].is_object() {
@@ -60,6 +61,9 @@ impl Settings {
             at = &mut at[*name];
         }
         at[*last] = value;
+        if saved.as_ref() == Some(&config) {
+            return Ok(());
+        }
         let text = serde_json::to_string_pretty(&config).map_err(|why| ConfigError::Json {
             step: "config is not saved",
             why,

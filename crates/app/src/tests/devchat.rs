@@ -623,3 +623,28 @@ fn a_dev_chat_host_left_behind_by_a_closed_chat_is_ended_at_start() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_dev_chat_read_with_nothing_changed_leaves_its_settings_file_alone() {
+    use std::os::unix::fs::MetadataExt;
+    let (root, app_state, dev_home, checkout) = temp_world("quiet-read");
+    let api = DevChatApi::with_paths(app_state, dev_home, checkout);
+    let mut conn = store::open(&api.dev_state_dir().db()).unwrap();
+    let chat = Chat::open_record(&mut conn, &json!({"name": "pr-watch-dev"}), 10).unwrap();
+    drop(conn);
+    let read = format!("/api/chat?id={}&since=0", chat.id);
+    api.handle_read(&read).expect("the first read");
+    let file = api.dev_state_dir().config();
+    let before = fs::metadata(&file).expect("the dev settings").ino();
+
+    api.handle_read(&read).expect("the second read");
+
+    let after = fs::metadata(&file).expect("the dev settings").ino();
+    assert_eq!(
+        after,
+        before,
+        "a read 3 s later with the same pick wrote {} again",
+        file.display()
+    );
+    let _ = fs::remove_dir_all(&root);
+}

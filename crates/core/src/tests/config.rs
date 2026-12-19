@@ -160,6 +160,36 @@ fn a_press_that_saves_makes_the_config_when_there_is_none() {
     let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
 }
 
+#[cfg(unix)]
+#[test]
+fn a_press_that_saves_the_value_already_saved_leaves_the_file_alone() {
+    use std::os::unix::fs::MetadataExt;
+    let state = scratch_state("put-same");
+    std::fs::write(state.config(), r#"{"auto_review": {"on": false}}"#).unwrap();
+    let before = std::fs::metadata(state.config()).unwrap();
+
+    Settings::put(&state, &["auto_review", "on"], json!(false)).unwrap();
+
+    let after = std::fs::metadata(state.config()).unwrap();
+    assert_eq!(after.ino(), before.ino());
+    assert_eq!(after.modified().unwrap(), before.modified().unwrap());
+    let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
+}
+
+#[test]
+fn a_press_that_saves_a_new_value_or_under_a_missing_parent_writes_the_file() {
+    let state = scratch_state("put-changed");
+    std::fs::write(state.config(), r#"{"auto_review": {"on": false}}"#).unwrap();
+
+    Settings::put(&state, &["auto_review", "on"], json!(true)).unwrap();
+    assert!(Settings::of(&state).auto_review());
+
+    std::fs::write(state.config(), r#"{"auto_review": 5}"#).unwrap();
+    Settings::put(&state, &["auto_review", "on"], json!(false)).unwrap();
+    assert!(!Settings::of(&state).auto_review());
+    let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
+}
+
 #[test]
 fn a_config_that_does_not_parse_gives_its_backup_at_start() {
     let state = scratch_state("bak-good");

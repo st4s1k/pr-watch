@@ -21,9 +21,14 @@ fn card() -> Picture {
     }
 }
 
-fn clone_of_main() -> MockGit {
+fn fetching() -> MockGit {
     let mut git = MockGit::new();
     git.expect_fetch().returning(|_, _| Ok(()));
+    git
+}
+
+fn clone_of_main() -> MockGit {
+    let mut git = fetching();
     git.expect_default_branch().returning(|_| "main".into());
     git
 }
@@ -257,6 +262,7 @@ fn trial_skips_fetch_when_clone_has_base_and_head() {
     filled_all(&world, &present_git, &main_shas, vec![&mut seen]);
     assert!(!seen.main_diff.conflicts);
 
+    let world = self::world("skip-fetch-head");
     let mut missing_head_git = MockGit::new();
     missing_head_git
         .expect_fetch()
@@ -286,6 +292,7 @@ fn trial_skips_fetch_when_clone_has_base_and_head() {
         vec![&mut missing_head],
     );
 
+    let world = self::world("skip-fetch-base");
     let mut missing_base_git = MockGit::new();
     missing_base_git
         .expect_fetch()
@@ -553,6 +560,107 @@ fn two_clone_folders_with_the_same_shas_do_not_share_answers() {
         seen.push(asked(&calls));
     }
     assert_eq!(seen, [3, 3]);
+}
+
+#[derive(Default)]
+struct CloneAsks {
+    branches: AtomicUsize,
+    missing: std::sync::Mutex<Vec<Vec<String>>>,
+}
+
+impl CloneAsks {
+    fn round(&self) -> (usize, Vec<Vec<String>>) {
+        let missing = std::mem::take(&mut *self.missing.lock().unwrap());
+        (self.branches.swap(0, Ordering::SeqCst), missing)
+    }
+}
+
+fn telling(asks: &Arc<CloneAsks>, failing: usize) -> MockGit {
+    let mut git = fetching();
+    let seen = Arc::clone(asks);
+    git.expect_default_branch().returning(move |_| {
+        seen.branches.fetch_add(1, Ordering::SeqCst);
+        "main".into()
+    });
+    let seen = Arc::clone(asks);
+    let told = AtomicUsize::new(0);
+    git.expect_missing().returning(move |_, shas| {
+        let mut asked = seen.missing.lock().unwrap();
+        asked.push(shas.iter().map(ToString::to_string).collect());
+        if told.fetch_add(1, Ordering::SeqCst) < failing {
+            Err(Failed::Said("cat-file died".into()))
+        } else {
+            Ok(Vec::new())
+        }
+    });
+    git.expect_count().returning(|_, _, _| Ok(0));
+    git.expect_merges().returning(|_, _, _| Ok(true));
+    git.expect_rebasing_from().returning(|_| None);
+    git
+}
+
+fn shas(of: &[&str]) -> Vec<Vec<String>> {
+    vec![of.iter().map(ToString::to_string).collect()]
+}
+
+#[test]
+fn a_second_check_with_the_same_tips_asks_nothing_about_the_clone() {
+    let world = world("same-clone");
+    let asks = Arc::new(CloneAsks::default());
+    let git = telling(&asks, 0);
+    checked(&world, &git, Some(MAIN), "0000111");
+    let first = asks.round();
+    checked(&world, &git, Some(MAIN), "0000111");
+    assert_eq!(
+        (first, asks.round()),
+        ((1, shas(&[MAIN, "0000111"])), (0, Vec::new()))
+    );
+}
+
+#[test]
+fn a_new_head_is_the_only_sha_asked_about() {
+    let world = world("new-head-asked");
+    let asks = Arc::new(CloneAsks::default());
+    let git = telling(&asks, 0);
+    let mut seen = Vec::new();
+    for head in ["0000111", "0000222", "0000111"] {
+        checked(&world, &git, Some(MAIN), head);
+        seen.push(asks.round().1);
+    }
+    assert_eq!(
+        seen,
+        [
+            shas(&[MAIN, "0000111"]),
+            shas(&["0000222"]),
+            shas(&["0000111"])
+        ]
+    );
+}
+
+#[test]
+fn a_clone_made_again_is_asked_about_again() {
+    let world = world("clone-again");
+    let asks = Arc::new(CloneAsks::default());
+    let git = telling(&asks, 0);
+    checked(&world, &git, Some(MAIN), "0000111");
+    asks.round();
+    let made = world.state_dir.checkouts().join(".repos/orders/.git");
+    std::fs::remove_dir_all(&made).unwrap();
+    std::fs::create_dir_all(&made).unwrap();
+    checked(&world, &git, Some(MAIN), "0000111");
+    assert_eq!(asks.round(), (1, shas(&[MAIN, "0000111"])));
+}
+
+#[test]
+fn a_failed_ask_about_the_clone_keeps_nothing() {
+    let world = world("clone-ask-failed");
+    let asks = Arc::new(CloneAsks::default());
+    let git = telling(&asks, 2);
+    let failed = checked(&world, &git, Some(MAIN), "0000111");
+    asks.round();
+    checked(&world, &git, Some(MAIN), "0000111");
+    assert!(failed.merge_facts.not_compared);
+    assert_eq!(asks.round(), (1, shas(&[MAIN, "0000111"])));
 }
 
 #[test]

@@ -1,6 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::hash::Hash;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::SystemTime;
 
 use prw_core::config::Settings;
 use prw_core::git::Git;
@@ -77,39 +80,97 @@ struct Seen {
     head: CommitSha,
 }
 
-#[derive(Default)]
-struct Looks {
-    kept: HashMap<Seen, Looked>,
-    used: HashMap<Seen, Looked>,
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct Made {
+    clone: PathBuf,
+    born: SystemTime,
 }
 
-impl Looks {
-    fn shared() -> MutexGuard<'static, Looks> {
-        static LOOKS: OnceLock<Mutex<Looks>> = OnceLock::new();
-        LOOKS
+impl Made {
+    fn of(clone: &Path) -> Option<Made> {
+        let born = std::fs::metadata(clone.join(".git"))
+            .and_then(|meta| meta.created())
+            .ok()?;
+        Some(Made {
+            clone: clone.to_path_buf(),
+            born,
+        })
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Held {
+    default_branch: String,
+    shas: HashSet<CommitSha>,
+}
+
+struct Kept<K, V> {
+    kept: HashMap<K, V>,
+    used: HashMap<K, V>,
+}
+
+impl<K, V> Default for Kept<K, V> {
+    fn default() -> Self {
+        Kept {
+            kept: HashMap::new(),
+            used: HashMap::new(),
+        }
+    }
+}
+
+impl<K: Eq + Hash, V> Kept<K, V> {
+    fn known(&self, key: &K) -> Option<&V> {
+        self.used.get(key).or_else(|| self.kept.get(key))
+    }
+
+    fn round_ended(&mut self) {
+        self.kept = std::mem::take(&mut self.used);
+    }
+}
+
+#[derive(Default)]
+struct Answers {
+    looks: Kept<Seen, Looked>,
+    clones: Kept<Made, Held>,
+}
+
+impl Answers {
+    fn shared() -> MutexGuard<'static, Answers> {
+        static ANSWERS: OnceLock<Mutex<Answers>> = OnceLock::new();
+        ANSWERS
             .get_or_init(Mutex::default)
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn known(&mut self, seen: &Seen) -> Option<Looked> {
-        let looked = self
-            .used
-            .get(seen)
-            .or_else(|| self.kept.get(seen))
-            .cloned()?;
-        self.used.insert(seen.clone(), looked.clone());
+        let looked = self.looks.known(seen).cloned()?;
+        self.looks.used.insert(seen.clone(), looked.clone());
         Some(looked)
     }
 
     fn keep(&mut self, seen: Seen, looked: &Looked) {
         if looked.whole() {
-            self.used.insert(seen, looked.clone());
+            self.looks.used.insert(seen, looked.clone());
+        }
+    }
+
+    fn held(&self, made: &Made) -> Option<Held> {
+        self.clones.known(made).cloned()
+    }
+
+    fn hold(&mut self, made: Made, held: Held) {
+        match self.clones.used.entry(made) {
+            Entry::Occupied(mut one) => one.get_mut().shas.extend(held.shas),
+            Entry::Vacant(one) => {
+                one.insert(held);
+            }
         }
     }
 
     fn round_ended(&mut self) {
-        self.kept = std::mem::take(&mut self.used);
+        self.looks.round_ended();
+        self.clones.round_ended();
     }
 }
 
@@ -161,7 +222,12 @@ impl Trial<'_> {
     }
 
     fn facts(&self, clone: PathBuf, repo: &Repo, pictures: &[&Picture]) -> Fetched {
-        let default_branch = self.git.default_branch(&clone);
+        let made = Made::of(&clone);
+        let held = made.as_ref().and_then(|made| Answers::shared().held(made));
+        let default_branch = held.as_ref().map_or_else(
+            || self.git.default_branch(&clone),
+            |held| held.default_branch.clone(),
+        );
         let heads = pictures
             .iter()
             .filter(|picture| picture.base == default_branch)
@@ -173,7 +239,31 @@ impl Trial<'_> {
             .chain(heads)
             .cloned()
             .collect();
-        let missing = self.git.missing(&clone, &shas).unwrap_or(shas);
+        let asking: Vec<CommitSha> = shas
+            .iter()
+            .filter(|sha| !held.as_ref().is_some_and(|held| held.shas.contains(*sha)))
+            .cloned()
+            .collect();
+        let answer = if asking.is_empty() {
+            Ok(Vec::new())
+        } else {
+            self.git.missing(&clone, &asking)
+        };
+        let missing = match (answer, made) {
+            (Ok(missing), Some(made)) => {
+                let held = Held {
+                    default_branch: default_branch.clone(),
+                    shas: shas
+                        .into_iter()
+                        .filter(|sha| !missing.contains(sha))
+                        .collect(),
+                };
+                Answers::shared().hold(made, held);
+                missing
+            }
+            (Ok(missing), None) => missing,
+            (Err(_), _) => asking,
+        };
         Fetched {
             clone,
             default_branch,
@@ -279,7 +369,7 @@ impl Trial<'_> {
                 self.fill_from(picture, &pr, &repo, &clones);
             }
         }
-        Looks::shared().round_ended();
+        Answers::shared().round_ended();
     }
 
     fn fill_from(&self, picture: &mut Picture, pr: &PrKey, repo: &Repo, clones: &Clones) {
@@ -357,11 +447,11 @@ impl Trial<'_> {
             base: known.clone(),
             head: head.clone(),
         };
-        if let Some(looked) = Looks::shared().known(&seen) {
+        if let Some(looked) = Answers::shared().known(&seen) {
             return Ok(Some(looked));
         }
         let looked = self.compare(clone, base, Some(known), head)?;
-        Looks::shared().keep(seen, &looked);
+        Answers::shared().keep(seen, &looked);
         Ok(Some(looked))
     }
 

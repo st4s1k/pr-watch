@@ -260,7 +260,7 @@ async fn watcher_reads_account_fresh_on_each_check() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("config.json"),
-        r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
+        r#"{"github_host": "github.com", "auto_review": {"on": false}, "repos": [{"repo": "acme/orders"}]}"#,
     )
     .unwrap();
     let checker = Arc::new(OfflineCheck {
@@ -349,7 +349,11 @@ fn manual(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("prw-watcher-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("config.json"), r#"{"check_interval": 0}"#).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"check_interval": 0, "auto_review": {"on": false}}"#,
+    )
+    .unwrap();
     dir
 }
 
@@ -528,7 +532,11 @@ impl Check for Halting {
 
 fn every_minute(name: &str) -> PathBuf {
     let dir = manual(name);
-    std::fs::write(dir.join("config.json"), r#"{"check_interval": 60}"#).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"check_interval": 60, "auto_review": {"on": false}}"#,
+    )
+    .unwrap();
     dir
 }
 

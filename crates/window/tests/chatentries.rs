@@ -589,3 +589,36 @@ fn talked_or_closed_chips_surface_hides_session_chips_but_keeps_quick_chips() {
     }
     assert!(harness.query_by_label("Stand-up").is_some());
 }
+
+#[test]
+fn clicking_a_quick_prompt_chip_shows_the_message_before_the_server_replies() {
+    let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+    body["messages"] = json!([]);
+    let (prw, seen) = Watching::new();
+    let prw = prw
+        .tool_read_answers("/api/chat", vec![Told { ok: true, body }])
+        .holding_tool_posts("/api/chat/send");
+    let mut harness = window("chat-chips-optimistic.json", prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness
+        .state_mut()
+        .open_chat(ChatUse::pr("api#221", Some("API-12")));
+    harness.run_steps(10);
+
+    harness.get_by_label("What is next?").click();
+    harness.run_steps(3);
+
+    assert_eq!(seen.lock().unwrap().held_tools.len(), 1);
+    let sending = harness
+        .state()
+        .state
+        .chats
+        .current()
+        .unwrap()
+        .sending
+        .as_ref()
+        .expect("quick-prompt chip shows optimistic sending message");
+    assert_eq!(sending.message.text, "What is next?");
+    assert!(harness.query_by_label("Sending\u{2026}").is_some());
+}

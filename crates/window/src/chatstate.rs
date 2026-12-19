@@ -174,6 +174,22 @@ impl Sending {
             stored: None,
         }
     }
+
+    fn say(text: &str) -> Sending {
+        let text = text.trim().to_string();
+        Sending {
+            message: Message {
+                who: "you".into(),
+                kind: "say".into(),
+                blocks: ChatText::blocks(&text),
+                text,
+                time: SENDING.into(),
+                ..Message::default()
+            },
+            held: ChatInput::default(),
+            stored: None,
+        }
+    }
 }
 
 pub struct ChatState {
@@ -452,9 +468,15 @@ impl ChatState {
     }
 
     pub fn say(&mut self, prw: &dyn Prw, text: &str) {
-        if !self.is_sending() {
-            self.post(prw, "/api/chat/send", Doing::Say, &json!({"text": text}));
+        if self.id.is_none() || self.is_sending() {
+            return;
         }
+        self.post(prw, "/api/chat/send", Doing::Say, &json!({"text": text}));
+        self.sending = Some(Sending::say(text));
+        self.scroll = ChatScroll {
+            at_end: true,
+            down: true,
+        };
     }
 
     pub fn start_again(&mut self, prw: &dyn Prw) {
@@ -801,9 +823,7 @@ impl ChatState {
                 None
             }
             Doing::Send | Doing::Say => {
-                if matches!(doing, Doing::Send) {
-                    self.sent(told);
-                }
+                self.sent(told);
                 if told.ok {
                     self.scroll.at_end = true;
                     self.since = Some(-1);

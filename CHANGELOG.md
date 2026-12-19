@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Chat quick-prompt chips show your message right away
+
+- **Fixed** Clicking a quick-prompt chip in Chat now shows your message at once while the session restarts.
+
 ### The GitHub token is read from the keychain once a minute
 
 - **Fixed** PR Watch now reads your GitHub token from the keychain at most once a minute for each GitHub server, not for every GitHub call. A check with many PRs starts far fewer programs and uses less CPU.

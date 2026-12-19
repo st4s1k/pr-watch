@@ -1167,6 +1167,52 @@ fn rust_yml_runs_one_system_and_the_chosen_tests_on_a_dispatch_and_all_of_it_oth
 }
 
 #[test]
+fn rust_yml_dispatch_can_set_how_many_tests_run_at_once() {
+    let rust = workflow("rust.yml");
+    let header = rust.split("\nname: rust").next().unwrap();
+    assert!(
+        header.contains("threads"),
+        "header comment must name threads: {header}"
+    );
+
+    let dispatch = rust.split("workflow_dispatch:").nth(1).unwrap();
+    let inputs = dispatch.split("permissions:").next().unwrap();
+    assert!(
+        inputs.contains("\n      system:")
+            && inputs.contains("\n      tests:")
+            && inputs.contains("\n      threads:"),
+        "{inputs}"
+    );
+    let threads_input = inputs.split("\n      threads:").nth(1).unwrap();
+    assert!(
+        threads_input.contains("default: \"\""),
+        "threads input must default to empty string: {threads_input}"
+    );
+
+    for step_name in ["Test", "Dev window tests"] {
+        let s = step(&rust, step_name);
+        assert!(
+            s.contains("THREADS: ${{ inputs.threads }}"),
+            "{step_name} lacks THREADS env: {s}"
+        );
+        let mut nextest_lines = 0;
+        for line in s.lines() {
+            if line.contains("nextest run") {
+                assert!(
+                    line.contains("${THREADS:+--test-threads=$THREADS}"),
+                    "{step_name} nextest line lacks ${{THREADS:+--test-threads=$THREADS}}: {line}"
+                );
+                nextest_lines += 1;
+            }
+        }
+        assert!(
+            nextest_lines > 0,
+            "{step_name} has no nextest run lines: {s}"
+        );
+    }
+}
+
+#[test]
 fn the_mac_suite_runs_in_two_halves_that_cover_the_whole_suite_once() {
     let rust = workflow("rust.yml");
     let matrix = rust

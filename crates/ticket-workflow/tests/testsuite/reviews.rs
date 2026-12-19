@@ -462,6 +462,7 @@ mod news {
                 &world_for(&prs).to_string(),
             ),
             json!({"call": "GET repos/acme/orders/pulls/201/reviews/9001", "body": {"state": "CHANGES_REQUESTED"}}),
+            common::ghworld::no_reviews("acme/orders", 201),
             pr_facts("acme/orders", 201, "open", head, "ann", "main", "main"),
         ];
         answers.extend(pass_201());
@@ -1953,6 +1954,7 @@ mod reviews_lock_note {
         s.world(
         &json!({"answers": [
             common::ghworld::api(&format!("GET {REVIEWS}/9001"), &[], r#"{"state":"CHANGES_REQUESTED"}"#),
+            common::ghworld::no_reviews("acme/orders", 301),
             common::ghworld::pr_facts("acme/orders", 301, "open", HEAD, "ann", "main", "main"),
             json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
             json!({"call": format!("POST {REVIEWS}"), "has": ["event=COMMENT"], "body": {"id": 9002}}),
@@ -5905,6 +5907,7 @@ mod reviews_words {
     const CONFIG: &str = r#"{"me": "me", "review_level": "comments",
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
     const REVIEWS: &str = "repos/acme/orders/pulls/301/reviews";
+    const NOTE_POST: &str = "POST repos/acme/orders/issues/301/comments";
 
     fn world(s: &Sandbox, more: Vec<Value>) {
         let mut answers = more;
@@ -5912,6 +5915,8 @@ mod reviews_words {
         common::ghworld::user("me"),
         common::ghworld::api(&format!("GET {REVIEWS}/9001"), &[], r#"{"state":"CHANGES_REQUESTED"}"#),
         common::ghworld::api(&format!("GET {REVIEWS}/9002"), &[], r#"{"node_id":"NODE9002"}"#),
+        common::ghworld::no_reviews("acme/orders", 301),
+        common::ghworld::no_notes("acme/orders", 301),
         common::ghworld::pr_facts("acme/orders", 301, "open", "a000301", "ann", "main", "main"),
         json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
         json!({"call": format!("POST {REVIEWS}"), "has": ["event=COMMENT"], "body": {"id": 9002}}),
@@ -6313,7 +6318,7 @@ mod reviews_words {
             ],
         ));
         let calls1 = calls(&s);
-        assert_eq!(with(&calls1, "issues/301/comments").len(), 1, "{calls1:?}");
+        assert_eq!(with(&calls1, NOTE_POST).len(), 1, "{calls1:?}");
         assert!(
             with(&calls1, r#""event":"COMMENT""#).is_empty(),
             "{calls1:?}"
@@ -6329,11 +6334,7 @@ mod reviews_words {
         one_line(&end_comment(&s, "s2", &second));
         let all = calls(&s);
         assert_eq!(with(&all, r#""event":"COMMENT""#).len(), 1, "{all:?}");
-        assert_eq!(
-            with(&all, "issues/301/comments").len(),
-            1,
-            "no second note: {all:?}"
-        );
+        assert_eq!(with(&all, NOTE_POST).len(), 1, "no second note: {all:?}");
         assert_eq!(
             with(&all, "DELETE repos/acme/orders/issues/comments/7001").len(),
             1,
@@ -6350,6 +6351,8 @@ mod reviews_words {
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
         let mut refusing = vec![
             json!({"call": format!("PUT {REVIEWS}/9001"), "status": 422, "body": {"message": "Could not edit"}}),
+            common::ghworld::no_threads(),
+            common::ghworld::no_reviews("acme/orders", 301),
         ];
         refusing.push(common::ghworld::pr_facts(
             "acme/orders",
@@ -6521,7 +6524,7 @@ mod reviews_words {
         assert_eq!(again.code, 0, "{}", again.err);
         let all = calls(&s);
         assert_eq!(with(&all, "reviews/9001/dismissals").len(), 1, "{all:?}");
-        assert_eq!(with(&all, "issues/301/comments").len(), 2, "{all:?}");
+        assert_eq!(with(&all, NOTE_POST).len(), 2, "{all:?}");
         assert_eq!(with(&all, r#""event":"APPROVE""#).len(), 1, "{all:?}");
         assert!(prw(&s, "s3", &["review", "status", "orders", "301"])
             .out
@@ -6782,6 +6785,8 @@ mod reviews_workers {
                 &[],
                 r#"{"state":"CHANGES_REQUESTED"}"#,
             ),
+            common::ghworld::no_reviews("acme/orders", 201),
+            common::ghworld::no_notes("acme/orders", 201),
             common::ghworld::pr_facts("acme/orders", 201, "open", head, "ann", "main", "main"),
             json!({"call": "POST repos/acme/orders/pulls/201/reviews", "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
             json!({"call": "POST repos/acme/orders/pulls/201/reviews", "has": ["event=COMMENT"], "body": {"id": 9002}}),
@@ -8940,6 +8945,7 @@ mod act_review_post {
                 {"id": 9001, "user": {"login": "me"}, "state": "DISMISSED", "commit_id": "a000301",
                  "body": "**Reviewed** · a000301 · finished 10:00 UTC"},
             ]}),
+            common::ghworld::no_notes("acme/orders", 301),
             common::ghworld::pr_facts("acme/orders", 301, "open", "a000301", "ann", base, default_branch),
             json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
             json!({"call": format!("POST {REVIEWS}"), "has": ["event=COMMENT"], "body": {"id": 9002}}),

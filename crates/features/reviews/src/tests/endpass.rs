@@ -1,14 +1,16 @@
 use super::*;
 use crate::claim::Triage;
 use prw_core::githost::MockGitHost;
-use prw_core::githost::{Facts, HostReview, Why};
+use prw_core::githost::{Facts, HostComment, HostReview, Why, Wrote};
 use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
+use prw_core::HostError;
 use prw_store::door::Call;
 use prw_store::registry::Registry;
 use prw_store::store;
 use prw_store::store::Db;
+use prw_types::footer::Footer;
 use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -160,6 +162,8 @@ struct World {
     programs: MockPrograms,
     sessions: MockSessions,
     listed: Arc<Mutex<Vec<HostReview>>>,
+    notes: Arc<Mutex<Vec<HostComment>>>,
+    cut: Arc<AtomicU32>,
 }
 
 impl World {
@@ -189,6 +193,8 @@ impl World {
                 body: "**Reviewed** · a000301 · finished 10:00 UTC".into(),
                 ..HostReview::default()
             }])),
+            notes: Arc::new(Mutex::new(Vec::new())),
+            cut: Arc::new(AtomicU32::new(0)),
         };
         w.running();
         w
@@ -280,11 +286,31 @@ impl World {
         });
     }
 
-    fn lock_comes_off(&mut self) {
-        let listed = Arc::clone(&self.listed);
+    fn note(&self, note: HostComment) {
+        self.notes.lock().unwrap().push(note);
+    }
+
+    fn answered(cut: &AtomicU32) -> Result<(), HostError> {
+        if cut.load(Ordering::SeqCst) == 0 {
+            return Ok(());
+        }
+        cut.fetch_sub(1, Ordering::SeqCst);
+        Err(failed())
+    }
+
+    fn lists_answer(&mut self) {
+        let (listed, cut) = (Arc::clone(&self.listed), Arc::clone(&self.cut));
         self.host
             .expect_reviews()
-            .returning(move |_, _| Ok(listed.lock().unwrap().clone()));
+            .returning(move |_, _| Self::answered(&cut).map(|()| listed.lock().unwrap().clone()));
+        let (notes, cut) = (Arc::clone(&self.notes), Arc::clone(&self.cut));
+        self.host
+            .expect_conversation()
+            .returning(move |_, _| Self::answered(&cut).map(|()| notes.lock().unwrap().clone()));
+    }
+
+    fn lock_comes_off(&mut self) {
+        self.lists_answer();
         self.host.expect_review_off().returning(|_, _, _| false);
         self.host
             .expect_edit_review()
@@ -333,6 +359,10 @@ impl World {
     }
 
     fn end(&mut self, verdict: &str) -> Result<String, Failure> {
+        self.ask(verdict, None)
+    }
+
+    fn ask(&mut self, verdict: &str, note: Option<&str>) -> Result<String, Failure> {
         self.run(|end, ctx| {
             end.run(
                 ctx,
@@ -342,11 +372,42 @@ impl World {
                     session: "s1",
                     head: "a000301",
                     verdict,
-                    note: None,
+                    note: note.map(String::from),
                     no_mark: false,
                 },
             )
         })
+    }
+
+    fn asked_note(&mut self, verdict: &str, note: &str) {
+        self.programs
+            .expect_prw()
+            .returning(|_, _| Err(std::io::Error::other("not here")));
+        let _ = self.ask(verdict, Some(note));
+    }
+
+    fn ending(&mut self) -> Option<Ending> {
+        self.run(|_, ctx| ReviewPass::of(KEY).ending(ctx).unwrap())
+    }
+
+    fn failed(&mut self) -> Option<String> {
+        self.ending().and_then(|ending| ending.failed)
+    }
+
+    fn has(&mut self, event: PassEvent) -> bool {
+        self.ending().is_some_and(|ending| ending.has(event))
+    }
+
+    fn asked_end(&self) -> bool {
+        Claim::held(&self.conn, KEY, NOW)
+            .unwrap()
+            .unwrap()
+            .end
+            .is_some()
+    }
+
+    fn locked(&self) -> bool {
+        Lock::get(&self.conn, KEY).unwrap().is_some()
     }
 
     fn asked(&mut self) {
@@ -411,6 +472,39 @@ fn repo() -> Repo {
 
 fn pr() -> PrKey {
     KEY.parse().unwrap()
+}
+
+fn failed() -> HostError {
+    HostError::from_line("HTTP 502".into())
+}
+
+fn unsure() -> Wrote {
+    Wrote::Unsure(Why("timed out".into()))
+}
+
+fn mine(id: u64, state: &str, body: &str) -> HostReview {
+    HostReview {
+        id,
+        by: Some("me".into()),
+        state: state.into(),
+        commit: "a000301".into(),
+        body: body.into(),
+        ..HostReview::default()
+    }
+}
+
+fn my_note(id: u64, body: &str) -> HostComment {
+    HostComment {
+        id,
+        by: Some("me".into()),
+        body: body.into(),
+    }
+}
+
+const POINT: &str = "- a point";
+
+fn point_note() -> String {
+    Footer::Short.add(&EndPass::note_body("a000301", &[], "me", POINT))
 }
 
 const NOTHING_OUT: &str = "**Triage: head `a000301`.** Nothing outstanding.";
@@ -513,22 +607,21 @@ fn a_comment_review_that_timed_out_but_landed_is_found_and_not_posted_twice() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
+    let listed = Arc::clone(&w.listed);
     w.host
         .expect_review()
         .times(1)
-        .returning(|_, _, _, _, _, _| Wrote::Unsure(Why("timed out".into())));
-    w.list(HostReview {
-        id: 5503,
-        by: Some("me".into()),
-        state: "COMMENTED".into(),
-        commit: "a000301".into(),
-        body: NOTHING_OUT.into(),
-        ..HostReview::default()
-    });
+        .returning(move |_, _, _, _, _, _| {
+            listed
+                .lock()
+                .unwrap()
+                .push(mine(9503, "COMMENTED", &Footer::Short.add(NOTHING_OUT)));
+            unsure()
+        });
     w.finish();
     assert_eq!(
         Triage::get(&w.conn, KEY).unwrap().map(|triage| triage.id),
-        Some("5503".into())
+        Some("9503".into())
     );
     assert_eq!(w.reviewed(), Some("a000301".into()));
 }
@@ -920,4 +1013,277 @@ fn login_resolution_follows_account_presence() {
         };
         end.resume(&mut ctx);
     }
+}
+
+const RESOLVED_ASK: &str = "**Still open:**\n- [x](https://x/pull/1#discussion_r11) resolved";
+
+#[test]
+fn an_approval_whose_base_github_does_not_answer_is_refused_and_the_same_command_runs_again() {
+    let mut w = World::new();
+    w.full();
+    w.no_threads();
+    w.host
+        .expect_facts()
+        .times(1)
+        .returning(|_, _| Err(failed()));
+    w.programs.expect_prw().never();
+    let said = w.end("approve").unwrap_err().line;
+    assert!(said.contains("GitHub did not answer"), "{said}");
+    assert!(said.contains("run the same end-pass again"), "{said}");
+    assert!(!w.asked_end());
+    assert!(w.ending().is_none());
+    assert!(w.locked());
+    w.host.checkpoint();
+    w.programs.checkpoint();
+    w.no_threads();
+    w.facts("a000301", "main");
+    w.programs
+        .expect_prw()
+        .times(1)
+        .returning(|_, _| Err(std::io::Error::other("not here")));
+    assert_eq!(
+        w.end("approve").unwrap_err().line,
+        "the posting cannot start: not here"
+    );
+    assert!(w.asked_end());
+}
+
+#[test]
+fn an_approval_whose_base_left_the_default_branch_before_posting_is_not_posted() {
+    let mut w = World::new();
+    w.full();
+    w.facts("a000301", "main");
+    w.no_threads();
+    w.asked_as("approve", false);
+    w.host.checkpoint();
+    w.facts("a000301", "release");
+    w.no_threads();
+    w.lists_answer();
+    w.host.expect_review_off().returning(|_, _, _| false);
+    w.host.expect_edit_review().never();
+    w.host.expect_dismiss().never();
+    w.host.expect_approve().never();
+    w.finish();
+    let line = w.failed().unwrap_or_default();
+    assert!(line.contains("Base is not the default branch"), "{line}");
+    assert!(w.locked());
+}
+
+#[test]
+fn a_request_or_a_noted_approval_whose_threads_github_does_not_answer_is_refused() {
+    for (verdict, note) in [("request", None), ("approve", Some(RESOLVED_ASK))] {
+        let mut w = World::new();
+        w.full();
+        w.facts("a000301", "main");
+        w.host.expect_threads().returning(|_, _| Err(failed()));
+        w.programs.expect_prw().never();
+        let said = w.ask(verdict, note).unwrap_err().line;
+        assert!(said.contains("GitHub did not answer"), "{verdict}: {said}");
+        assert!(!w.asked_end(), "{verdict}");
+    }
+}
+
+#[test]
+fn a_comment_end_whose_reads_github_does_not_answer_writes_nothing_until_they_answer() {
+    for threads_fail in [true, false] {
+        let mut w = World::new();
+        w.asked();
+        w.facts("a000301", "main");
+        if threads_fail {
+            w.host.expect_threads().returning(|_, _| Err(failed()));
+        } else {
+            w.no_threads();
+            w.cut.store(1, Ordering::SeqCst);
+        }
+        w.lists_answer();
+        w.host.expect_review_off().returning(|_, _, _| false);
+        w.host.expect_edit_review().never();
+        w.host.expect_dismiss().never();
+        w.host.expect_review().never();
+        w.finish();
+        assert!(w.failed().is_some(), "threads fail {threads_fail}");
+        assert!(w.locked(), "threads fail {threads_fail}");
+        w.host.checkpoint();
+        w.facts("a000301", "main");
+        w.no_threads();
+        w.lock_comes_off();
+        w.host
+            .expect_review()
+            .times(1)
+            .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+        w.finish();
+        assert!(!w.locked());
+        assert_eq!(w.reviewed(), Some("a000301".into()));
+    }
+}
+
+#[test]
+fn a_lost_answer_on_a_later_pass_never_takes_an_earlier_triage_for_its_own() {
+    let same = Footer::Short.add(NOTHING_OUT);
+    let other = Footer::Short.add(&format!("{NOTHING_OUT}\n\nAn older word."));
+    let review = |id: &str| Triage {
+        id: id.into(),
+        review: true,
+    };
+    let note = Triage {
+        id: "7001".into(),
+        review: false,
+    };
+    for (old, earlier) in [
+        (review("4400"), mine(4400, "COMMENTED", &other)),
+        (review("4400"), mine(4400, "COMMENTED", &same)),
+        (note, mine(4300, "COMMENTED", &same)),
+    ] {
+        let mut w = World::new();
+        old.put(&mut w.conn, KEY).unwrap();
+        w.asked();
+        w.facts("a000301", "main");
+        w.no_threads();
+        w.lock_comes_off();
+        w.list(earlier);
+        w.host
+            .expect_review()
+            .times(1)
+            .returning(|_, _, _, _, _, _| unsure());
+        w.host.expect_hide_review().never();
+        w.host.expect_delete_comment().never();
+        w.finish();
+        assert!(w.failed().is_some(), "{old:?}");
+        assert_eq!(Triage::get(&w.conn, KEY).unwrap(), Some(old.clone()));
+        assert!(!w.has(PassEvent::Verdict), "{old:?}");
+    }
+}
+
+#[test]
+fn a_lost_answer_to_a_later_note_never_takes_an_earlier_note_for_its_own() {
+    let older = Footer::Short.add(&EndPass::note_body(
+        "a000301",
+        &[],
+        "me",
+        "- an older point",
+    ));
+    for earlier in [older, point_note()] {
+        let mut w = World::new();
+        w.full();
+        let old = Triage {
+            id: "7001".into(),
+            review: false,
+        };
+        old.put(&mut w.conn, KEY).unwrap();
+        w.no_threads();
+        w.asked_note("request", POINT);
+        w.facts("a000301", "main");
+        w.lock_comes_off();
+        w.note(my_note(7001, &earlier));
+        w.host.expect_note().times(1).returning(|_, _, _| unsure());
+        w.host.expect_delete_comment().never();
+        w.finish();
+        assert!(w.failed().is_some(), "{earlier}");
+        assert_eq!(Triage::get(&w.conn, KEY).unwrap(), Some(old));
+        assert!(!w.has(PassEvent::Note), "{earlier}");
+    }
+}
+
+#[test]
+fn an_approval_whose_answer_was_lost_counts_only_when_it_is_newer_than_the_end() {
+    for (id, landed) in [(9500, true), (1, false)] {
+        let mut w = World::new();
+        w.full();
+        w.facts("a000301", "main");
+        w.no_threads();
+        w.asked_as("approve", false);
+        w.lock_comes_off();
+        let listed = Arc::clone(&w.listed);
+        w.host.expect_approve().times(1).returning(move |_, _, _| {
+            listed.lock().unwrap().push(mine(id, "APPROVED", ""));
+            unsure()
+        });
+        w.finish();
+        assert_eq!(w.failed().is_none(), landed, "{id}");
+        assert_eq!(w.reviewed().is_some(), landed, "{id}");
+    }
+}
+
+#[test]
+fn a_review_whose_answer_and_list_were_lost_is_found_by_the_next_finish_and_not_posted_twice() {
+    let mut w = World::new();
+    w.asked();
+    w.facts("a000301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    let (listed, cut) = (Arc::clone(&w.listed), Arc::clone(&w.cut));
+    w.host
+        .expect_review()
+        .times(1)
+        .returning(move |_, _, _, _, _, _| {
+            listed
+                .lock()
+                .unwrap()
+                .push(mine(9600, "COMMENTED", &Footer::Short.add(NOTHING_OUT)));
+            cut.store(1, Ordering::SeqCst);
+            unsure()
+        });
+    w.finish();
+    assert!(w.failed().is_some());
+    w.finish();
+    assert_eq!(
+        Triage::get(&w.conn, KEY).unwrap().map(|triage| triage.id),
+        Some("9600".into())
+    );
+    assert_eq!(w.reviewed(), Some("a000301".into()));
+}
+
+#[test]
+fn a_note_whose_answer_and_list_were_lost_is_found_by_the_next_finish_and_not_posted_twice() {
+    let mut w = World::new();
+    w.full();
+    w.no_threads();
+    w.asked_note("request", POINT);
+    w.facts("a000301", "main");
+    w.lock_comes_off();
+    let (notes, cut) = (Arc::clone(&w.notes), Arc::clone(&w.cut));
+    w.host.expect_note().times(1).returning(move |_, _, _| {
+        notes.lock().unwrap().push(my_note(9700, &point_note()));
+        cut.store(1, Ordering::SeqCst);
+        unsure()
+    });
+    w.finish();
+    assert!(w.failed().is_some());
+    w.finish();
+    assert_eq!(
+        Triage::get(&w.conn, KEY).unwrap(),
+        Some(Triage {
+            id: "9700".into(),
+            review: false
+        })
+    );
+    assert_eq!(w.reviewed(), Some("a000301".into()));
+}
+
+#[test]
+fn a_comment_end_reads_the_threads_once_for_its_note_and_its_approval() {
+    let mut w = World::new();
+    full_without_approve_by_itself(&w);
+    Claim::drop_approval(&mut w.conn, KEY, Some("a000301")).unwrap();
+    w.asked_note("comment", RESOLVED_ASK);
+    w.facts("a000301", "main");
+    let read = AtomicU32::new(0);
+    w.host.expect_threads().returning(move |_, _| {
+        if read.fetch_add(1, Ordering::SeqCst) == 0 {
+            Ok(vec![thread("discussion_r11", true)])
+        } else {
+            Err(failed())
+        }
+    });
+    w.lock_comes_off();
+    w.host
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+    w.finish();
+    assert_eq!(Claim::dropped(&w.conn, KEY).unwrap(), None);
+    assert_eq!(
+        Claim::offered(&w.conn, KEY).unwrap(),
+        Some("a000301".into())
+    );
 }

@@ -196,7 +196,7 @@ fn ended(verdict: &str, note: Option<&str>) -> Off {
         ask: EndAsk {
             verdict: verdict.into(),
             note: note.map(String::from),
-            no_mark: false,
+            ..EndAsk::default()
         },
     }
 }

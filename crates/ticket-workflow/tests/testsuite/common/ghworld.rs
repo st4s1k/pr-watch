@@ -204,6 +204,14 @@ pub fn pr_facts(
     })
 }
 
+pub fn no_reviews(repo: &str, number: u32) -> Value {
+    json!({"call": format!("GET repos/{repo}/pulls/{number}/reviews?"), "body": []})
+}
+
+pub fn no_notes(repo: &str, number: u32) -> Value {
+    json!({"call": format!("GET repos/{repo}/issues/{number}/comments?"), "body": []})
+}
+
 pub fn again(node: &Value) -> Value {
     json!({"call": "POST graphql", "has": ["again: pullRequest"],
         "body": {"data": {"repository": {"again": node}}}})

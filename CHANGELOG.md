@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review's end posts nothing when GitHub does not answer a read
+
+- **Fixed** `end-pass --verdict approve` no longer approves a PR into a branch other than the default one when GitHub does not answer the read of its base. The end now stops with the reason, nothing is noted or posted, and the same command runs again.
+- **Fixed** A request, or an approval with a note, stops the same way when GitHub does not answer the read of its threads. Before, it went on, or it was refused with the wrong reason.
+- **Fixed** The posting reads everything it needs from GitHub first. When a read fails, nothing is posted, the lock stays on and the end says why. The next try goes on from there.
+- **Fixed** When GitHub's answer to a triage note or an approval is lost, the end finds only what this end posted. It never takes an earlier pass's note for its own, and the next try does not post a note or an approval twice.
+
 ### A PR that has not moved is not compared with main again
 
 - **Changed** A check asks GitHub how far a PR is behind its base once for each pair of base tip and PR head, and keeps the answer until either one moves.

@@ -6,6 +6,7 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use serde::{Deserialize, Serialize};
 
+use crate::floor::Floor;
 use crate::note::Note;
 
 const CLAIM: &str = "review-claim";
@@ -33,6 +34,7 @@ pub struct EndAsk {
     pub verdict: String,
     pub note: Option<String>,
     pub no_mark: bool,
+    pub floor: Floor,
 }
 
 impl Claim {

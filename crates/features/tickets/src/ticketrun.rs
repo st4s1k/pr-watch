@@ -26,6 +26,7 @@ use prw_store::{keep, registry::Registry, store::Db, story::Story};
 use prw_types::{prkey::PrKey, statedir::StateDir};
 use serde_json::Value;
 
+use crate::rules::flow::OWES_FINISH;
 use crate::rules::ticketrun::{
     BeginPlanGuard, BeginPlanOutcome, BuildPlan, FinishOutcome, FinishPlan, PickUp, PrFilter,
     ReworkPlan, ReworkResume, RowGate, RowOwner, StartPlan, StepGate,
@@ -48,8 +49,6 @@ use crate::{
     work::Work,
     Error, WorkError,
 };
-
-const OWES_FINISH: &str = "owes-finish";
 
 #[derive(Clone)]
 struct Fresh {
@@ -691,14 +690,10 @@ impl TicketRun<'_> {
         Ok(Heard::Typed(session.id.to_string()))
     }
 
-    fn keep_finish_note(conn: &Db, key: &str, owed: bool) {
-        let keep = keep::Keep::on(conn);
-        let done = if owed {
-            keep.note_put(OWES_FINISH, key, "1")
-        } else {
-            keep.note_del(OWES_FINISH, key)
-        };
-        done.or_log("owed finish note");
+    fn clear_finish_note(conn: &Db, key: &str) {
+        keep::Keep::on(conn)
+            .note_del(OWES_FINISH, key)
+            .or_log("owed finish note");
     }
 
     pub(crate) fn owed_finish(&self, conn: &mut Db) -> Vec<String> {
@@ -708,7 +703,7 @@ impl TicketRun<'_> {
             if FinishPlan::keep_owed(Ticket::of(conn, &key).step_word().as_deref()) {
                 lines.extend(self.tell_to_finish(conn, &key));
             } else {
-                Self::keep_finish_note(conn, &key, false);
+                Self::clear_finish_note(conn, &key);
             }
         }
         lines
@@ -728,13 +723,10 @@ impl TicketRun<'_> {
         Some(match self.tell_merged(conn, key, &word) {
             Ok(heard) => match FinishPlan::on_heard(key, &heard) {
                 FinishOutcome::Clear(line) => {
-                    Self::keep_finish_note(conn, key, false);
+                    Self::clear_finish_note(conn, key);
                     line
                 }
-                FinishOutcome::Keep(line) => {
-                    Self::keep_finish_note(conn, key, true);
-                    line
-                }
+                FinishOutcome::Keep(line) => line,
             },
             Err(why) => FinishPlan::on_err(key, &why.to_string()),
         })

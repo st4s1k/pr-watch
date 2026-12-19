@@ -3758,11 +3758,6 @@ mod table_senders {
         "changes",
         "Plan ready to Planning by a session: no code sends it; it only looked sent while door.rs, which quotes the word \"changes\" for its fold, counted as a sender file",
     ),
-    (
-        "step",
-        "finished_late",
-        "Over to Done by a session: nothing sends it",
-    ),
 ];
 
     fn root() -> PathBuf {

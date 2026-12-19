@@ -291,3 +291,36 @@ fn left_by_hand_and_ticks_update_card_through_completion() {
     crate::steps::Steps::press_done(&world.dir, &world.conn, KEY).unwrap();
     assert_eq!(card(&world).1, "Its steps are done");
 }
+
+#[test]
+fn late_done_at_over_moves_when_merged_and_refuses_without_parking_when_not() {
+    let merged_picture = serde_json::to_string(&prw_pr::picture::Picture {
+        mine: true,
+        ticket: KEY.parse().ok(),
+        merged: true,
+        closed: true,
+        ..prw_pr::picture::Picture::default()
+    })
+    .unwrap();
+
+    let mut merged = World::at("late-merged", None, &[("late", "check")]);
+    keep::Keep::on(&merged.conn)
+        .put_picture(prw_pr::engine::PR, "orders#9", 1, &merged_picture)
+        .unwrap();
+    merged.say("done").unwrap();
+    assert_eq!(merged.state(), "moving_jira");
+    assert!(!Ticket::of(&merged.conn, KEY).is_parked());
+
+    let mut unmerged = World::at("late-unmerged", None, &[("late", "check")]);
+    assert!(unmerged.say("done").is_err());
+    assert_eq!(unmerged.state(), "over");
+    assert!(!Ticket::of(&unmerged.conn, KEY).is_parked());
+
+    let mut hand = World::at("late-hand", Some("sign in"), &[("late", "check")]);
+    keep::Keep::on(&hand.conn)
+        .put_picture(prw_pr::engine::PR, "orders#9", 1, &merged_picture)
+        .unwrap();
+    hand.say("done").unwrap();
+    assert_eq!(hand.state(), "moving_jira");
+    assert!(!Ticket::of(&hand.conn, KEY).is_parked());
+}

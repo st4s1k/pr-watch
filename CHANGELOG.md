@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Kept owed ticket messages until delivered and accepted a late done
+
+- **Fixed** PR Watch now keeps a rebase note while a build session is at a prompt or working.
+  If sending fails, the next check tries again.
+- **Fixed** When a ticket's last PR merges, PR Watch now saves the finish reminder with the step change.
+  If sending fails or the app quits, the next check tells the session.
+- **Fixed** Running `ticket-workflow step <KEY> done` on a ticket in Over now moves it to Moving in Jira when a PR merged.
+  When no PR merged, the command refuses and does not park the ticket.
+
 ### A teammate's Jira comment is done only inside the ticket's scope
 
 - **Changed** A teammate's Jira comment asking for a change is now built only when it fits the ticket's scope.

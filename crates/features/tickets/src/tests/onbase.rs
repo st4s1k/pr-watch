@@ -287,14 +287,40 @@ fn put_reports_open_rebase_dirty_without_carry_missing_base_and_pop_clash() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+fn with_run<R>(
+    dir: &StateDir,
+    git: Option<&dyn prw_core::git::Git>,
+    setup_sessions: impl FnOnce(&mut prw_core::sessions::MockSessions),
+    run: impl FnOnce(&TicketRun<'_>) -> R,
+) -> R {
+    let mut sessions = prw_core::sessions::MockSessions::new();
+    setup_sessions(&mut sessions);
+    let programs = prw_core::programs::MockPrograms::new();
+    let claude = prw_core::cli::provider::MockProvider::new();
+    let notifier = prw_core::notifier::MockNotifier::new();
+    let ticket_run = TicketRun {
+        state_dir: dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git,
+        branches: None,
+        reads: None,
+    };
+    run(&ticket_run)
+}
+
+fn mock_git(setup: impl FnOnce(&mut prw_core::git::MockGit)) -> prw_core::git::MockGit {
+    let mut git = prw_core::git::MockGit::new();
+    setup(&mut git);
+    git
+}
+
 #[test]
 fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     use mockall::predicate::{eq, function};
-    use prw_core::cli::provider::MockProvider;
-    use prw_core::git::MockGit;
-    use prw_core::notifier::MockNotifier;
-    use prw_core::programs::MockPrograms;
-    use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
     use prw_store::door::Call;
     use prw_store::registry::Registry;
@@ -342,23 +368,14 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     };
     Record::claim(&mut conn, &record, false).unwrap();
 
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let untouched_sessions = MockSessions::new();
-    let untouched_git = MockGit::new();
-    let run_mid = TicketRun {
-        state_dir: &dir,
-        sessions: &untouched_sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: Some(&untouched_git),
-        branches: None,
-        reads: None,
-    };
-    assert_eq!(OnBase::follow(&mut conn, &run_mid), Vec::<String>::new());
+    let untouched_git = mock_git(|_| {});
+    let mid_lines = with_run(
+        &dir,
+        Some(&untouched_git),
+        |_| {},
+        |run| OnBase::follow(&mut conn, run),
+    );
+    assert_eq!(mid_lines, Vec::<String>::new());
 
     conn.write(|tx| {
         tx.exec(
@@ -367,43 +384,40 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
         )
     })
     .unwrap();
-    let mut git = MockGit::new();
-    git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
-    git.expect_fetch_prune().returning(|_| Ok(()));
-    git.expect_resolve()
-        .returning(|_, _| "1234567890".parse().ok());
-    git.expect_head()
-        .returning(|_| Ok("0000000000".parse().unwrap()));
-    git.expect_is_ancestor().returning(|_, _, _| false);
-    git.expect_rebasing().returning(|_| false);
-    git.expect_files().returning(|_, _| Ok(Vec::new()));
-    git.expect_cherry_ahead().returning(|_, _| Ok(false));
-    git.expect_detach().times(1).returning(|_, _| Ok(()));
-    git.expect_short_sha()
-        .returning(|_, _| Ok("1234567".parse().unwrap()));
-    git.expect_count().returning(|_, _, _| Ok(0));
-    let mut sessions = MockSessions::new();
+    let git = mock_git(|git| {
+        git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
+        git.expect_fetch_prune().returning(|_| Ok(()));
+        git.expect_resolve()
+            .returning(|_, _| "1234567890".parse().ok());
+        git.expect_head()
+            .returning(|_| Ok("0000000000".parse().unwrap()));
+        git.expect_is_ancestor().returning(|_, _, _| false);
+        git.expect_rebasing().returning(|_| false);
+        git.expect_files().returning(|_, _| Ok(Vec::new()));
+        git.expect_cherry_ahead().returning(|_, _| Ok(false));
+        git.expect_detach().times(1).returning(|_, _| Ok(()));
+        git.expect_short_sha()
+            .returning(|_, _| Ok("1234567".parse().unwrap()));
+        git.expect_count().returning(|_, _, _| Ok(0));
+    });
     let sid: prw_types::SessionId = "PRJ-9-orders-build".parse().unwrap();
-    sessions
-        .expect_send()
-        .times(1)
-        .with(
-            eq(sid),
-            function(|text: &str| text.contains("Your folder moved to origin/main at 1234567.")),
-        )
-        .returning(|_, _| Ok(()));
-    let run_stop = TicketRun {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: Some(&git),
-        branches: None,
-        reads: None,
-    };
-    let lines = OnBase::follow(&mut conn, &run_stop);
+    let lines = with_run(
+        &dir,
+        Some(&git),
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(1)
+                .with(
+                    eq(sid),
+                    function(|text: &str| {
+                        text.contains("Your folder moved to origin/main at 1234567.")
+                    }),
+                )
+                .returning(|_, _| Ok(()));
+        },
+        |run| OnBase::follow(&mut conn, run),
+    );
     assert_eq!(
         lines,
         vec!["PRJ-9: Your folder moved to origin/main at 1234567."]
@@ -416,10 +430,6 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
 #[test]
 fn a_kept_base_line_waits_at_a_prompt_and_is_told_once_after_it() {
     use mockall::predicate::{eq, function};
-    use prw_core::cli::provider::MockProvider;
-    use prw_core::notifier::MockNotifier;
-    use prw_core::programs::MockPrograms;
-    use prw_core::sessions::MockSessions;
     use prw_store::store;
 
     let root = std::env::temp_dir().join(format!("prw-onbase-held-{}", std::process::id()));
@@ -452,41 +462,34 @@ fn a_kept_base_line_waits_at_a_prompt_and_is_told_once_after_it() {
             "Your folder moved to origin/main at 1234567.",
         )
         .unwrap();
-    let mut sessions = MockSessions::new();
-    sessions
-        .expect_send()
-        .times(1)
-        .with(
-            eq("PRJ-9-orders-build"
-                .parse::<prw_types::SessionId>()
-                .unwrap()),
-            function(|text: &str| text.contains("Your folder moved to origin/main at 1234567.")),
-        )
-        .returning(|_, _| Ok(()));
-    let (programs, claude, notifier) = (
-        MockPrograms::new(),
-        MockProvider::new(),
-        MockNotifier::new(),
+    let held = with_run(
+        &dir,
+        None,
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(1)
+                .with(
+                    eq("PRJ-9-orders-build"
+                        .parse::<prw_types::SessionId>()
+                        .unwrap()),
+                    function(|text: &str| {
+                        text.contains("Your folder moved to origin/main at 1234567.")
+                    }),
+                )
+                .returning(|_, _| Ok(()));
+        },
+        |run| {
+            OnBase::follow(&mut conn, run);
+            let held = keep::Keep::on(&conn)
+                .note_get("ticket-base-held", "PRJ-9")
+                .unwrap();
+            state(&conn, "idle");
+            OnBase::follow(&mut conn, run);
+            OnBase::follow(&mut conn, run);
+            held
+        },
     );
-    let run = TicketRun {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
-
-    OnBase::follow(&mut conn, &run);
-    let held = keep::Keep::on(&conn)
-        .note_get("ticket-base-held", "PRJ-9")
-        .unwrap();
-    state(&conn, "idle");
-    OnBase::follow(&mut conn, &run);
-    OnBase::follow(&mut conn, &run);
 
     assert!(held.is_some());
     assert_eq!(
@@ -495,6 +498,344 @@ fn a_kept_base_line_waits_at_a_prompt_and_is_told_once_after_it() {
             .unwrap(),
         None
     );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_held_base_line_survives_approval_and_tool_events_until_idle() {
+    use mockall::predicate::{eq, function};
+    use prw_store::store;
+
+    let root = std::env::temp_dir().join(format!("prw-onbase-events-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = StateDir::new(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let record = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse("PRJ-9"),
+        host: Some("PRJ-9-orders-build".parse().unwrap()),
+        event: "approval".into(),
+        ..Record::new("PRJ-9-orders-build".parse().unwrap())
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    let set_session = |conn: &Db, state: &str, event: &str| {
+        conn.write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = ?1, event = ?2",
+                prw_store::store::params![state, event],
+            )
+        })
+        .unwrap();
+    };
+    keep::Keep::on(&conn)
+        .note_put(
+            "ticket-base-held",
+            "PRJ-9",
+            "Your folder moved to origin/main at 1234567.",
+        )
+        .unwrap();
+    with_run(
+        &dir,
+        None,
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(1)
+                .with(
+                    eq("PRJ-9-orders-build"
+                        .parse::<prw_types::SessionId>()
+                        .unwrap()),
+                    function(|text: &str| {
+                        text.contains("Your folder moved to origin/main at 1234567.")
+                    }),
+                )
+                .returning(|_, _| Ok(()));
+        },
+        |run| {
+            set_session(&conn, "waits_for_approval", "approval");
+            OnBase::follow(&mut conn, run);
+            assert!(keep::Keep::on(&conn)
+                .note_get("ticket-base-held", "PRJ-9")
+                .unwrap()
+                .is_some());
+
+            set_session(&conn, "working", "tool");
+            OnBase::follow(&mut conn, run);
+            assert!(keep::Keep::on(&conn)
+                .note_get("ticket-base-held", "PRJ-9")
+                .unwrap()
+                .is_some());
+
+            set_session(&conn, "idle", "idle");
+            OnBase::follow(&mut conn, run);
+            assert_eq!(
+                keep::Keep::on(&conn)
+                    .note_get("ticket-base-held", "PRJ-9")
+                    .unwrap(),
+                None
+            );
+        },
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_held_base_line_stays_while_working_with_no_live_session_and_clears_when_done() {
+    use mockall::predicate::{eq, function};
+    use prw_core::state::table_of;
+    use prw_store::door::Call;
+    use prw_store::registry::Registry;
+    use prw_store::store;
+
+    let root = std::env::temp_dir().join(format!("prw-onbase-step-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = StateDir::new(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<crate::step::Step>());
+    for (event, by) in [
+        ("plan", "session:b"),
+        ("written", "session:b"),
+        ("build_it", "you"),
+    ] {
+        Call {
+            tbl: crate::flow::TABLE,
+            key: "PRJ-9",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000_000)
+        .unwrap();
+    }
+    for (event, by) in [("plan", "session:b"), ("all_merged", "check")] {
+        Call {
+            tbl: crate::flow::TABLE,
+            key: "PRJ-10",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000_000)
+        .unwrap();
+    }
+    keep::Keep::on(&conn)
+        .note_put(
+            "ticket-base-held",
+            "PRJ-9@billing",
+            "Your folder moved to origin/main at 1234567.",
+        )
+        .unwrap();
+    keep::Keep::on(&conn)
+        .note_put(
+            "ticket-base-held",
+            "PRJ-10",
+            "Your folder moved to origin/main at 9999999.",
+        )
+        .unwrap();
+
+    with_run(
+        &dir,
+        None,
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(1)
+                .with(
+                    eq("PRJ-9-billing-build"
+                        .parse::<prw_types::SessionId>()
+                        .unwrap()),
+                    function(|text: &str| {
+                        text.contains("Your folder moved to origin/main at 1234567.")
+                    }),
+                )
+                .returning(|_, _| Ok(()));
+        },
+        |run| {
+            OnBase::follow(&mut conn, run);
+            assert!(keep::Keep::on(&conn)
+                .note_get("ticket-base-held", "PRJ-9@billing")
+                .unwrap()
+                .is_some());
+            assert_eq!(
+                keep::Keep::on(&conn)
+                    .note_get("ticket-base-held", "PRJ-10")
+                    .unwrap(),
+                None
+            );
+
+            let record = Record {
+                kind: Kind::Build,
+                key: prw_sessions::SessionKey::parse("PRJ-9@billing"),
+                host: Some("PRJ-9-billing-build".parse().unwrap()),
+                ..Record::new("PRJ-9-billing-build".parse().unwrap())
+            };
+            Record::claim(&mut conn, &record, false).unwrap();
+            conn.write(|tx| {
+                tx.exec(
+                    "UPDATE sessions SET state = 'idle', event = 'idle' WHERE id = ?1",
+                    ["PRJ-9-billing-build"],
+                )
+            })
+            .unwrap();
+            OnBase::follow(&mut conn, run);
+            assert_eq!(
+                keep::Keep::on(&conn)
+                    .note_get("ticket-base-held", "PRJ-9@billing")
+                    .unwrap(),
+                None
+            );
+        },
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_failed_base_line_send_is_held_and_sent_on_the_next_check() {
+    use mockall::predicate::{eq, function};
+    use prw_core::session::ClientError;
+    use prw_core::state::table_of;
+    use prw_store::door::Call;
+    use prw_store::registry::Registry;
+    use prw_store::store;
+
+    let root = std::env::temp_dir().join(format!("prw-onbase-err-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = StateDir::new(&root);
+    let work_dir = dir.ticket_work(&"PRJ-9".parse().unwrap());
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("plan.md"), "Base: main\n").unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<crate::step::Step>());
+    for (event, by) in [
+        ("plan", "session:b"),
+        ("written", "session:b"),
+        ("build_it", "you"),
+    ] {
+        Call {
+            tbl: crate::flow::TABLE,
+            key: "PRJ-9",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000_000)
+        .unwrap();
+    }
+    Work {
+        repo: "orders".into(),
+        folder: root.join("checkout").display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut conn, "PRJ-9")
+    .unwrap();
+    let record = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse("PRJ-9"),
+        host: Some("PRJ-9-orders-build".parse().unwrap()),
+        ..Record::new("PRJ-9-orders-build".parse().unwrap())
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'idle', event = 'stop' WHERE id = ?1",
+            ["PRJ-9-orders-build"],
+        )
+    })
+    .unwrap();
+
+    let git_move = mock_git(|git_move| {
+        git_move
+            .expect_intent_to_add()
+            .returning(|_| Ok(Vec::new()));
+        git_move.expect_fetch_prune().returning(|_| Ok(()));
+        git_move
+            .expect_resolve()
+            .returning(|_, _| "1234567890".parse().ok());
+        git_move
+            .expect_head()
+            .returning(|_| Ok("0000000000".parse().unwrap()));
+        git_move.expect_is_ancestor().returning(|_, _, _| false);
+        git_move.expect_rebasing().returning(|_| false);
+        git_move.expect_files().returning(|_, _| Ok(Vec::new()));
+        git_move.expect_cherry_ahead().returning(|_, _| Ok(false));
+        git_move.expect_detach().times(1).returning(|_, _| Ok(()));
+        git_move
+            .expect_short_sha()
+            .returning(|_, _| Ok("1234567".parse().unwrap()));
+        git_move.expect_count().returning(|_, _, _| Ok(0));
+    });
+
+    let sid: prw_types::SessionId = "PRJ-9-orders-build".parse().unwrap();
+    with_run(
+        &dir,
+        Some(&git_move),
+        |sessions_fail| {
+            sessions_fail
+                .expect_send()
+                .times(1)
+                .returning(|_, _| Err(ClientError::NotRunning("gone".into())));
+        },
+        |run| OnBase::follow(&mut conn, run),
+    );
+    assert_eq!(
+        keep::Keep::on(&conn)
+            .note_get("ticket-base-held", "PRJ-9")
+            .unwrap()
+            .as_deref(),
+        Some("Your folder moved to origin/main at 1234567.")
+    );
+
+    let git_stayed = mock_git(|git_stayed| {
+        git_stayed
+            .expect_intent_to_add()
+            .returning(|_| Ok(Vec::new()));
+        git_stayed.expect_fetch_prune().returning(|_| Ok(()));
+        git_stayed
+            .expect_resolve()
+            .returning(|_, _| "1234567890".parse().ok());
+        git_stayed
+            .expect_head()
+            .returning(|_| Ok("1234567890".parse().unwrap()));
+        git_stayed.expect_is_ancestor().returning(|_, _, _| true);
+    });
+    with_run(
+        &dir,
+        Some(&git_stayed),
+        |sessions_ok| {
+            sessions_ok
+                .expect_send()
+                .times(1)
+                .with(
+                    eq(sid),
+                    function(|text: &str| {
+                        text.contains("Your folder moved to origin/main at 1234567.")
+                    }),
+                )
+                .returning(|_, _| Ok(()));
+        },
+        |run| OnBase::follow(&mut conn, run),
+    );
+    assert_eq!(
+        keep::Keep::on(&conn)
+            .note_get("ticket-base-held", "PRJ-9")
+            .unwrap(),
+        None
+    );
+
     drop(conn);
     let _ = std::fs::remove_dir_all(root);
 }

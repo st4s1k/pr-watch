@@ -1,11 +1,14 @@
 use prw_core::state::State;
 use prw_core::table::{Owner, TableDef, Who};
+use serde_json::Value;
 
 use crate::decision::{Action, Change, Decision, Move};
 use crate::event::StepEvent;
 use crate::flow::TABLE;
 use crate::prs::{self, Pr};
 use crate::step::Step;
+
+pub const OWES_FINISH: &str = "owes-finish";
 
 pub struct At<'a> {
     pub key: &'a str,
@@ -133,29 +136,34 @@ impl Facts<'_> {
                 | Owner::Teammates
                 | Owner::Nobody => None,
             });
+        let mut changes = vec![Change::Move(Move {
+            tbl: TABLE,
+            key: at.key.to_string(),
+            event: event.as_str(),
+            by: Who::Check,
+            why: why.clone(),
+            job_kind,
+            read: at.version,
+        })];
         let mut actions = Vec::new();
         if let Some(row) = table.row(Some(from), event.as_str(), Who::Check) {
             let key = at.key;
             actions.push(Action::Log(format!("{key}: {from} → {}: {why}", row.to)));
             match row.to {
-                "finishing" => actions.push(Action::TellToFinish),
+                "finishing" => {
+                    changes.push(Change::Note {
+                        kind: OWES_FINISH,
+                        key: at.key.to_string(),
+                        value: Value::from(1),
+                    });
+                    actions.push(Action::TellToFinish);
+                }
                 "plan" if event == StepEvent::Reopened => actions.push(Action::RestartFix),
                 "plan" => actions.push(Action::BeginPlan),
                 _ => {}
             }
         }
-        Decision {
-            changes: vec![Change::Move(Move {
-                tbl: TABLE,
-                key: at.key.to_string(),
-                event: event.as_str(),
-                by: Who::Check,
-                why,
-                job_kind,
-                read: at.version,
-            })],
-            actions,
-        }
+        Decision { changes, actions }
     }
 }
 

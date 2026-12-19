@@ -222,6 +222,146 @@ fn finish_and_teammate_prompt_wire_session_send_and_owed_finish() {
 }
 
 #[test]
+fn a_failed_finish_send_keeps_the_note_and_tells_on_the_next_check() {
+    let (path, dir, mut conn, reg) = setup("finish-err", true);
+    let data = Read::kept(&conn);
+    let calls = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let calls_ref = std::sync::Arc::clone(&calls);
+
+    with_run(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(2)
+                .with(
+                    eq(SESSION.parse::<prw_types::SessionId>().unwrap()),
+                    function(|text: &str| text.contains("After the merge")),
+                )
+                .returning(move |_, _| {
+                    if calls_ref.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                        Err(ClientError::NotRunning("gone".into()))
+                    } else {
+                        Ok(())
+                    }
+                });
+        },
+        |run| {
+            let flow = Flow {
+                run,
+                reg: &reg,
+                now: T0 + 120,
+            };
+
+            flow.follow(&mut conn, &data);
+            assert_eq!(
+                keep::Keep::on(&conn)
+                    .note_get("owes-finish", KEY)
+                    .unwrap()
+                    .as_deref(),
+                Some("1")
+            );
+
+            let second = flow.follow(&mut conn, &data);
+            assert!(second
+                .iter()
+                .any(|line| line.contains("session PRJ-2-orders-build told")));
+            assert_eq!(
+                keep::Keep::on(&conn).note_get("owes-finish", KEY).unwrap(),
+                None
+            );
+
+            flow.follow(&mut conn, &data);
+        },
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_finishing_ticket_with_an_owed_note_is_told_even_without_a_prior_act() {
+    struct NoAct;
+    impl crate::shell::Act for NoAct {
+        fn act(&self, _conn: &mut Db, _action: &crate::decision::Action) -> Vec<String> {
+            Vec::new()
+        }
+    }
+
+    let (path, dir, mut conn, reg) = setup("finish-quit", true);
+    let data = Read::kept(&conn);
+    let prs = TicketPrs::read(&conn);
+    let facts = crate::rules::flow::Facts {
+        mine: true,
+        done: false,
+        prs: prs.of(KEY),
+        blocker: None,
+        claimed: false,
+        on_it: None,
+        reopened: None,
+        work: crate::rules::flow::WorkFlags {
+            fixing: false,
+            finishes: true,
+            hand: false,
+        },
+        flags: crate::rules::flow::TicketFlags {
+            strayed: false,
+            parts: false,
+        },
+    };
+    let version = Ticket::of(&conn, KEY).version();
+    let at = crate::rules::flow::At {
+        key: KEY,
+        step: Step::Pr,
+        version,
+    };
+    let decision = facts.decide(&at, reg.table(TABLE).unwrap(), false);
+    crate::shell::Shell {
+        reg: &reg,
+        now: T0 + 10,
+    }
+    .run(&mut conn, &decision, &NoAct)
+    .unwrap();
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Finishing));
+
+    with_run(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(1)
+                .with(
+                    eq(SESSION.parse::<prw_types::SessionId>().unwrap()),
+                    function(|text: &str| text.contains("After the merge")),
+                )
+                .returning(|_, _| Ok(()));
+        },
+        |run| {
+            let flow = Flow {
+                run,
+                reg: &reg,
+                now: T0 + 120,
+            };
+            let said = flow.follow(&mut conn, &data);
+            assert!(said
+                .iter()
+                .any(|line| line.contains("session PRJ-2-orders-build told")));
+            assert_eq!(
+                keep::Keep::on(&conn).note_get("owes-finish", KEY).unwrap(),
+                None
+            );
+        },
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
 fn resume_and_rework_wire_git_fetch_pr_stop_and_rollback() {
     let path =
         std::env::temp_dir().join(format!("prw-ticketrun-rework-wire-{}", std::process::id()));

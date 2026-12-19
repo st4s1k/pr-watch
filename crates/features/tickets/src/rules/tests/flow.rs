@@ -235,15 +235,22 @@ fn a_merged_pr_moves_to_finishing_from_its_read_and_tells_the_session_to_finish(
     let decision = facts(&merged, false).decide(&stood(Step::Pr), &crate::step::table(), false);
     assert_eq!(
         decision.changes,
-        vec![Change::Move(Move {
-            tbl: "step",
-            key: "PRJ-1".into(),
-            event: "merged",
-            by: Who::Check,
-            why: "its last PR merged".into(),
-            job_kind: Some(prw_core::session::Kind::Build.word()),
-            read: 7,
-        })]
+        vec![
+            Change::Move(Move {
+                tbl: "step",
+                key: "PRJ-1".into(),
+                event: "merged",
+                by: Who::Check,
+                why: "its last PR merged".into(),
+                job_kind: Some(prw_core::session::Kind::Build.word()),
+                read: 7,
+            }),
+            Change::Note {
+                kind: "owes-finish",
+                key: "PRJ-1".into(),
+                value: serde_json::Value::from(1),
+            },
+        ]
     );
     assert_eq!(
         decision.actions,
@@ -251,6 +258,20 @@ fn a_merged_pr_moves_to_finishing_from_its_read_and_tells_the_session_to_finish(
             Action::Log("PRJ-1: pr → finishing: its last PR merged".into()),
             Action::TellToFinish
         ]
+    );
+    let closed = [pr(false, true)];
+    let over = facts(&closed, false).decide(&stood(Step::Pr), &crate::step::table(), false);
+    assert_eq!(
+        over.changes,
+        vec![Change::Move(Move {
+            tbl: "step",
+            key: "PRJ-1".into(),
+            event: "pr_closed",
+            by: Who::Check,
+            why: "its last PR closed".into(),
+            job_kind: None,
+            read: 7,
+        })]
     );
 }
 

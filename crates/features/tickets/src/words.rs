@@ -13,7 +13,7 @@ use crate::event::StepEvent;
 use crate::firstpr::FirstPr;
 use crate::localwork::LocalWork;
 use crate::mirror::Mirror;
-use crate::prs::Pr;
+use crate::prs::{Pr, TicketPrs};
 use crate::question::{NewQuestion, Question, QuestionEvent};
 use crate::steps::Steps;
 use crate::ticket::Ticket;
@@ -134,9 +134,19 @@ impl Words<'_> {
         if at.as_deref() == Some(target) || (word == "done" && at.as_deref() == Some("done")) {
             return Ok(format!("{key}: step {word}"));
         }
+        let event = if word == "done" && at.as_deref() == Some("over") {
+            if !TicketPrs::read(conn).delivered(key) {
+                return Err(Error::Refused(format!(
+                    "{key} is in over: no PR of it merged, so done does not apply"
+                )));
+            }
+            StepEvent::FinishedLate
+        } else {
+            *event
+        };
         let why = format!("its session reports {word}");
         ticket
-            .advance(conn, reg, *event, &why, self.by(), now)
+            .advance(conn, reg, event, &why, self.by(), now)
             .map_err(|why| match at.as_deref() {
                 Some(from) if !why.to_string().contains("is in ") => Error::Refused(format!(
                     "{key} is in {from}: {word} is not a step from there ({why})"

@@ -51,6 +51,7 @@ impl FakeAgy {
         let prev_places = std::env::var_os("PRW_PLACES");
         std::env::set_var("PATH", &bin);
         std::env::set_var("PRW_PLACES", &bin);
+        prw_types::clock::fix(&prw_types::clock::stamp(NOW));
         prw_core::cli::providers::Providers::clear_cache();
         Self {
             _guard: guard,

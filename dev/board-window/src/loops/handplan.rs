@@ -174,9 +174,14 @@ impl HandItem<'_> {
         if !HandHolds::put(&state, &id, self.folder) {
             return (1, self.failed("its hold could not be written"));
         }
-        let building = q.is_building(&self.ship.lane.folder, &self.pick.title);
-        let (code, told) = if building {
+        let lane = &self.ship.lane.folder;
+        let (code, told) = if q.is_building(lane, &self.pick.title) {
             (1, self.failed("a runner is building it now"))
+        } else if q.is_held(lane, &self.pick.title) {
+            (
+                1,
+                self.failed(&format!("the {lane} lane is shipping it now")),
+            )
         } else {
             Joined::drop(&state, &self.pick.title);
             self.w.seed();

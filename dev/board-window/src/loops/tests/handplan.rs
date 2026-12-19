@@ -188,6 +188,43 @@ fn an_item_a_runner_is_building_is_refused() {
     assert_eq!(fake.seeded, 0);
 }
 
+#[test]
+fn an_item_the_lane_built_and_is_still_shipping_is_refused() {
+    let world = World::new("shipping");
+    let state = world.tools.join("state");
+    fs::create_dir_all(&state).unwrap();
+    fs::write(
+        state.join("queue.log"),
+        "2026-11-30 10:00 [tools] start: One thing\n\
+         2026-11-30 10:20 [tools]   build session: READY abc123 One thing · 1 k tokens\n",
+    )
+    .unwrap();
+    let (fake, code, told) = world.answer("M", "", "");
+    assert_eq!(fake.labels, Vec::<String>::new());
+    assert_eq!(
+        (code, told.as_str()),
+        (1, "FAILED One thing · the tools lane is shipping it now")
+    );
+    assert!(!held(&world));
+    assert_eq!(fake.seeded, 0);
+}
+
+#[test]
+fn an_item_the_lane_has_pushed_is_not_refused_as_shipping() {
+    let world = World::new("shipped");
+    let state = world.tools.join("state");
+    fs::create_dir_all(&state).unwrap();
+    fs::write(
+        state.join("queue.log"),
+        "2026-11-30 10:00 [tools] start: One thing\n\
+         2026-11-30 10:20 [tools]   build session: READY abc123 One thing · 1 k tokens\n\
+         2026-11-30 10:40 [tools]   pushed abc123 to main\n",
+    )
+    .unwrap();
+    let (_, code, told) = world.answer("S", "", "");
+    assert_eq!(code, 0, "{told}");
+}
+
 struct CopyWorld;
 
 impl crate::warmseed::SeedWorld for CopyWorld {

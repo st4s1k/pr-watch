@@ -21,6 +21,10 @@ no line, or a file whose first heading differs from its line.
   Its fix PR merges after the first repo's fix PR.
 - **Fixed** Closing a fix PR without merging now moves the ticket to Over instead of Finishing.
 
+### The Jira read stays quick with many tickets
+
+- **Fixed** The Jira read finds your tickets' sub-tasks by key, so it no longer slows down fast as your ticket count grows.
+
 ### The Jira login file keeps its private rights
 
 - **Fixed** Saving your Jira login again keeps the file readable by you only, and Test connection now asks for an https address, as Save does.

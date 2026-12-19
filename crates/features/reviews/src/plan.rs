@@ -84,7 +84,7 @@ impl PlanLimit {
     }
 
     pub fn in_log_for(cli: Cli, path: &Path) -> Option<(String, Option<i64>)> {
-        let entries = SessionLog::at(cli, path).tail_entries(TAIL);
+        let entries = SessionLog::at(cli, path).tail_entries(TAIL)?;
         cli.provider()
             .limit_hit(&LimitSource::Log(&entries))
             .map(|hit| (hit.text, hit.at))

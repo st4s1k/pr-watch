@@ -1104,3 +1104,53 @@ fn guard_reply_emits_allow_for_allowed_heavy_and_lent_and_silent_for_plain() {
         );
     }
 }
+
+fn user_line(text: &str) -> String {
+    json!({"type": "user", "message": {"content": text}, "timestamp": "2026-12-01T10:00:00Z"})
+        .to_string()
+}
+
+fn tail_texts(name: &str, lines: &[String], limit: u64) -> Option<Vec<String>> {
+    use super::log::SessionLog;
+
+    let dir = std::env::temp_dir().join(format!("prw-tail-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("log.jsonl");
+    std::fs::write(&path, lines.join("\n") + "\n").unwrap();
+    let tail = SessionLog::at(Cli::Claude, &path).tail_entries(limit);
+    std::fs::remove_dir_all(&dir).unwrap();
+    tail.map(|entries| entries.into_iter().map(|entry| entry.text).collect())
+}
+
+#[test]
+fn a_last_line_longer_than_the_tail_is_still_read_whole() {
+    let said = format!("you've hit your limit {}", "x".repeat(80 * 1024));
+    let lines = [user_line("first"), user_line(&said)];
+    let texts = tail_texts("long-last", &lines, 64 * 1024).expect("known");
+    assert_eq!(texts.last(), Some(&said));
+}
+
+#[test]
+fn a_last_line_longer_than_the_cap_is_not_known() {
+    let lines = [user_line("first"), user_line(&"x".repeat(5 * 1024 * 1024))];
+    assert_eq!(tail_texts("over-cap", &lines, 64 * 1024), None);
+}
+
+#[test]
+fn a_file_shorter_than_the_tail_keeps_every_line() {
+    let lines = [user_line("one"), user_line("two"), user_line("three")];
+    let texts = tail_texts("short", &lines, 64 * 1024).expect("known");
+    assert_eq!(texts, ["one", "two", "three"]);
+}
+
+#[test]
+fn a_tail_that_starts_inside_a_line_drops_that_line_and_keeps_the_rest() {
+    let lines = [
+        user_line(&"a".repeat(300)),
+        user_line("middle"),
+        user_line("last"),
+    ];
+    let limit = (user_line("middle").len() + user_line("last").len() + 10) as u64;
+    let texts = tail_texts("mid-line", &lines, limit).expect("known");
+    assert_eq!(texts, ["middle", "last"]);
+}

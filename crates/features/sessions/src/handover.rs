@@ -364,7 +364,7 @@ impl Handover {
     pub fn log_hit_limit(record: &Record) -> Option<String> {
         let conv = record.conversation.as_ref()?;
         let log = SessionLog::of(record.cli, Path::new(&record.folder), conv)?;
-        let entries = log.tail_entries(TAIL);
+        let entries = log.tail_entries(TAIL)?;
         record
             .cli
             .provider()

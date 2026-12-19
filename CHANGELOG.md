@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session log whose last line is long is read whole
+
+- **Fixed** A session whose last log line was longer than 64 KB looked like it had no plan-limit message, so a review that hit the limit was started again at once instead of waiting.
+- **Fixed** The log reader now reads back far enough to hold the whole last line, and says "not known" for a line over 4 MB instead of "nothing there".
+
 ### The card knows when your approval no longer counts on GitHub
 
 - **Fixed** When a finished or stopped review's lock is taken off, GitHub drops your earlier approval. The card now shows that: it offers Approve again and leaves the Approved section. Before, it still showed the approval as yours.

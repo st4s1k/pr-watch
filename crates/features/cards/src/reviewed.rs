@@ -1,6 +1,6 @@
 use prw_core::session::Kind;
 use prw_core::states;
-use prw_core::table::{build, First, Limit, Move, Owner, StateDef, TableDef, Who};
+use prw_core::table::{build, First, Limit, Move, Mover, Owner, StateDef, TableDef, Who};
 
 states!(Reviewed {
     Draft,
@@ -103,19 +103,44 @@ impl Reviewed {
     }
 
     fn def(self) -> StateDef {
-        let (owner, end) = match self {
-            Draft | AuthorsTurn | Approved | Quiet => (Owner::Github, false),
-            Queued => (Owner::App, false),
-            YourTurn | Ready | Skipped => (Owner::You, false),
-            ReviewingNow => (Owner::Session(Kind::Review), false),
-            Merged | Closed => (Owner::Nobody, true),
-        };
-        StateDef {
-            id: self.id(),
-            word: self.word(),
-            owner,
-            limit: (!end).then_some(Limit::Wait("its band is worked out at every read")),
-            end,
+        let wait = Limit::Wait("its band is worked out at every read");
+        match self {
+            Draft | AuthorsTurn | Approved | Quiet => StateDef::waits(
+                self.id(),
+                self.word(),
+                Mover::Check {
+                    owner: Owner::Github,
+                    fact: "band_read",
+                    limit: wait,
+                },
+            ),
+            Queued => StateDef::waits(
+                self.id(),
+                self.word(),
+                Mover::Check {
+                    owner: Owner::App,
+                    fact: "worker_free",
+                    limit: wait,
+                },
+            ),
+            YourTurn | Ready | Skipped => StateDef::waits(
+                self.id(),
+                self.word(),
+                Mover::You {
+                    press: "act on card",
+                    limit: wait,
+                },
+            ),
+            ReviewingNow => StateDef::waits(
+                self.id(),
+                self.word(),
+                Mover::Session {
+                    kind: Kind::Review,
+                    limit: wait,
+                    to: "queued",
+                },
+            ),
+            Merged | Closed => StateDef::over(self.id(), self.word()),
         }
     }
 

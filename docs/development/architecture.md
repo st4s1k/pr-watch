@@ -57,7 +57,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | the clock | `Clock` (`prw_types::clock`) | types | `Instant::now`, `SystemTime::now` calls, see clippy | app-root |
 | session kind | `Kind` (`core::session::Kind`; `frame` is in adapters) | core | text matches, see `owners.json` | kind-in-core |
 | PR key | `PrKey` (`prw_types::prkey`) | types | 6 functions that take `repo, number` as a pair and use only the number with a repo: `Checkouts::clone_fetch_pr`, `reread` (2), `oldguard::tidy`, `ask::request`, `changes::pr` | none queued |
-| PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
+| PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`); each state names its `Mover` in `crates/core/src/table.rs` (`Session`, `Timer`, `Check`, `You`, `Itself`, `End`) | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | action | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` | ticket-workflow | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
 | look | `Palette` (`theme.rs`) | ui | 0 raw colours, 90 raw sizes and 0 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |

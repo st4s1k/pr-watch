@@ -1,4 +1,4 @@
-use prw_core::table::{Limit, Owner};
+use prw_core::table::{Limit, Mover};
 use prw_store::door::Call;
 use prw_store::registry::Registry;
 use prw_store::store;
@@ -162,13 +162,15 @@ fn a_sleep_before_the_take_does_not_stretch_fixings_limit_twice() {
 fn a_step_is_late_by_its_tables_overdue() {
     let path = std::env::temp_dir().join(format!("prw-late-{}-step", std::process::id()));
     let conn = store::open(&path.join("pr-watch.db")).unwrap();
-    let building = StateDef {
-        id: "build",
-        word: "Building",
-        owner: Owner::Session(prw_core::session::Kind::Build),
-        limit: Some(Limit::reread(75, "again")),
-        end: false,
-    };
+    let building = StateDef::waits(
+        "build",
+        "Building",
+        Mover::Session {
+            kind: prw_core::session::Kind::Build,
+            limit: Limit::reread(75, "again"),
+            to: "stopped",
+        },
+    );
     let late = Late::of(&conn, false);
     let at = |minutes: i64| {
         late.state(

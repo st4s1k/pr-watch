@@ -5,7 +5,7 @@ use prw_core::events;
 use prw_core::log::OrLog;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Mover, StateDef, TableDef, Who};
 use prw_store::door::{self, Advance, Machine};
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -24,20 +24,15 @@ events!(
 
 fn def(state: NewComment) -> StateDef {
     match state {
-        NewComment::New => StateDef {
-            id: "new",
-            word: "New comment",
-            owner: Owner::You,
-            limit: Some(Limit::Remind),
-            end: false,
-        },
-        NewComment::Seen => StateDef {
-            id: "seen",
-            word: "Seen",
-            owner: Owner::Nobody,
-            limit: None,
-            end: true,
-        },
+        NewComment::New => StateDef::waits(
+            "new",
+            "New comment",
+            Mover::You {
+                press: "see or reply",
+                limit: Limit::Remind,
+            },
+        ),
+        NewComment::Seen => StateDef::over("seen", "Seen"),
     }
 }
 

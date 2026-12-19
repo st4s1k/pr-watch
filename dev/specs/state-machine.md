@@ -198,6 +198,31 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
 - Kept as they are: every time limit and its setting, the session words `step`, `ask`, `unask` (old words accepted
   for good: running sessions keep their skill text through an update).
 
+## Movers per state
+
+Every state table defines `Mover` on every state (`crates/core/src/table.rs`): `Session { kind, limit, to }`, `Timer { limit, to }`, `Check { owner, fact, limit }`, `You { press, limit }`, `Itself { limit }`, or `End`. For PR states (`crates/features/pr/src/pr.rs`):
+
+| State | Mover | Limit | Next at limit |
+|---|---|---|---|
+| Draft | You | Wait ("you mark it ready") | mark ready |
+| In review | Session (`review`) | 10 min reread | `your_call` |
+| Fixing | Session (`fix`) | 70 min reread | `your_call` |
+| Checks running | Check (`Github`, `checks_settled`) | Remind | - |
+| Waits for approval | Check (`Teammates`, `approved`) | Remind | - |
+| Ready to merge | You | Remind | merge or Auto-merge |
+| Pushing | Timer | 55 min reread (`push_refused`) | `your_call` |
+| Staged | You | Remind | push or Auto-push |
+| Your call | You | Remind | fix, rebase, review, check |
+| Not reviewed (`held`) | You | Wait ("you moved it here") | release or review now |
+| Behind main | Timer | 25 min reread | `your_call` |
+| Conflicts with main | Session (`conflict`) | 200 min reread | `your_call` |
+| Check failing | Session (`check`) | 60 min reread | `your_call` |
+| Reworking | Session (`build`) | 60 min reread | `your_call` |
+| Stopped | You | Remind | resume |
+| Merging | Timer | 10 min reread | `your_call` |
+| Merge refused | You | Remind | retry merge or rebase |
+| Merged, Closed | End | - | - |
+
 ## One source
 
 The diagram is drawn by a script from the tables, into `docs/how-it-works/ticket-states/` (README.md and the

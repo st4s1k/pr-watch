@@ -1,12 +1,14 @@
 use super::*;
 
-const STATE: StateDef = StateDef {
-    id: "fixing",
-    word: "Fixing",
-    owner: Owner::Session(Kind::Fix),
-    limit: Some(Limit::reread(70, "again")),
-    end: false,
-};
+const STATE: StateDef = StateDef::waits(
+    "fixing",
+    "Fixing",
+    Mover::Session {
+        kind: Kind::Fix,
+        limit: Limit::reread(70, "again"),
+        to: "fixing",
+    },
+);
 
 fn settings(minutes: i64) -> Settings {
     Settings::from(serde_json::json!({"auto_review": {"session_minutes": minutes}}))
@@ -242,4 +244,59 @@ fn only_a_reread_limit_rereads() {
     assert!(!Limit::send(5, "hung").rereads());
     assert!(!Limit::Remind.rereads());
     assert!(!Limit::Wait("x").rereads());
+}
+
+#[test]
+fn mover_checks_catch_missing_or_mismatched_movers() {
+    let no_mover = one_state_table(
+        StateDef {
+            mover: Mover::End,
+            ..STATE
+        },
+        vec![
+            row(None, "go", BY_APP),
+            row(Some("fixing"), "again", BY_APP),
+        ],
+    );
+    assert!(matches!(no_mover.check(), Err(TableError::NoMover { .. })));
+    let end_with_mover = one_state_table(
+        StateDef { end: true, ..STATE },
+        vec![row(None, "go", BY_APP)],
+    );
+    assert!(matches!(
+        end_with_mover.check(),
+        Err(TableError::EndHasMover { .. })
+    ));
+    let mismatch = one_state_table(
+        StateDef {
+            owner: Owner::App,
+            ..STATE
+        },
+        vec![
+            row(None, "go", BY_APP),
+            row(Some("fixing"), "again", BY_APP),
+        ],
+    );
+    assert!(matches!(
+        mismatch.check(),
+        Err(TableError::OwnerMismatch { .. })
+    ));
+    let bad_target = one_state_table(
+        StateDef {
+            mover: Mover::Session {
+                kind: Kind::Fix,
+                limit: Limit::reread(70, "again"),
+                to: "missing",
+            },
+            ..STATE
+        },
+        vec![
+            row(None, "go", BY_APP),
+            row(Some("fixing"), "again", BY_APP),
+        ],
+    );
+    assert!(matches!(
+        bad_target.check(),
+        Err(TableError::MoverNamesNoState { .. })
+    ));
 }

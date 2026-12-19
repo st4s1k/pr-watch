@@ -50,3 +50,7 @@ pub mod waits;
 
 pub use error::Error;
 pub use pr::register;
+
+#[cfg(test)]
+#[path = "tests/proof.rs"]
+mod proof;

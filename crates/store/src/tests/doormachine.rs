@@ -4,7 +4,7 @@ use crate::store::{self, Db};
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Owner, StateDef, Who};
+use prw_core::table::{Limit, Mover, StateDef, Who};
 use prw_types::failure::Failure;
 
 states!(Light { Off, On, Broken });
@@ -36,21 +36,26 @@ impl State for Light {
     const ALL: &'static [Light] = Light::ALL;
 
     fn def(self) -> StateDef {
-        let waits = |id, word, end| StateDef {
-            id,
-            word,
-            owner: if end {
-                Owner::Nobody
-            } else {
-                Owner::Session(Kind::Fix)
-            },
-            limit: (!end).then_some(Limit::Wait("it is a light")),
-            end,
-        };
         match self {
-            Light::Off => waits("off", "Off", false),
-            Light::On => waits("on", "On", false),
-            Light::Broken => waits("broken", "Broken", true),
+            Light::Off => StateDef::waits(
+                "off",
+                "Off",
+                Mover::Session {
+                    kind: Kind::Fix,
+                    limit: Limit::Wait("it is a light"),
+                    to: "broken",
+                },
+            ),
+            Light::On => StateDef::waits(
+                "on",
+                "On",
+                Mover::Session {
+                    kind: Kind::Fix,
+                    limit: Limit::Wait("it is a light"),
+                    to: "broken",
+                },
+            ),
+            Light::Broken => StateDef::over("broken", "Broken"),
         }
     }
 

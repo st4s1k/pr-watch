@@ -4,7 +4,7 @@ use crate::store::{AsRx, Db, Tx};
 use prw_core::events;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Mover, Owner, StateDef, TableDef, Who};
 use prw_types::failure::Failure;
 
 states!(Say {
@@ -83,26 +83,6 @@ impl Say {
     }
 }
 
-const fn waits(id: &'static str, word: &'static str, limit: Limit) -> StateDef {
-    StateDef {
-        id,
-        word,
-        owner: Owner::App,
-        limit: Some(limit),
-        end: false,
-    }
-}
-
-const fn over(id: &'static str, word: &'static str) -> StateDef {
-    StateDef {
-        id,
-        word,
-        owner: Owner::Nobody,
-        limit: None,
-        end: true,
-    }
-}
-
 impl State for Say {
     type Event = SayEvent;
     const TABLE: &'static str = "say";
@@ -110,20 +90,43 @@ impl State for Say {
 
     fn def(self) -> StateDef {
         match self {
-            Say::Written => waits(
+            Say::Written => StateDef::waits(
                 "written",
                 "Written",
-                Limit::Wait("the push or the check makes it due"),
+                Mover::Check {
+                    owner: Owner::App,
+                    fact: "push_or_check",
+                    limit: Limit::Wait("the push or the check makes it due"),
+                },
             ),
-            Say::Due => waits("due", "Due", Limit::Wait("the check posts it")),
-            Say::Sending => waits("sending", "Sending", Limit::send(SENDING_MINUTES, "stuck")),
-            Say::Unsure => waits(
+            Say::Due => StateDef::waits(
+                "due",
+                "Due",
+                Mover::Check {
+                    owner: Owner::App,
+                    fact: "check_posts",
+                    limit: Limit::Wait("the check posts it"),
+                },
+            ),
+            Say::Sending => StateDef::waits(
+                "sending",
+                "Sending",
+                Mover::Timer {
+                    limit: Limit::send(SENDING_MINUTES, "stuck"),
+                    to: "unsure",
+                },
+            ),
+            Say::Unsure => StateDef::waits(
                 "unsure",
                 "Unsure",
-                Limit::Wait("the check reads it, then posts"),
+                Mover::Check {
+                    owner: Owner::App,
+                    fact: "check_reads_github",
+                    limit: Limit::Wait("the check reads it, then posts"),
+                },
             ),
-            Say::Posted => over("posted", "Posted"),
-            Say::Dropped => over("dropped", "Dropped"),
+            Say::Posted => StateDef::over("posted", "Posted"),
+            Say::Dropped => StateDef::over("dropped", "Dropped"),
         }
     }
 

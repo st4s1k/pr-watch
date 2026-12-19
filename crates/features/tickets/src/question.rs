@@ -6,7 +6,7 @@ use crate::Error;
 use prw_core::events;
 use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Mover, StateDef, TableDef, Who};
 use prw_pr::engine::TicketQuestions;
 use prw_sessions::lane::Lane;
 use prw_store::chat::Chat;
@@ -29,20 +29,15 @@ events!(
 
 fn def(state: Question) -> StateDef {
     match state {
-        Question::Asked => StateDef {
-            id: "asked",
-            word: "Asked",
-            owner: Owner::You,
-            limit: Some(Limit::Remind),
-            end: false,
-        },
-        Question::Answered => StateDef {
-            id: "answered",
-            word: "Answered",
-            owner: Owner::Nobody,
-            limit: None,
-            end: true,
-        },
+        Question::Asked => StateDef::waits(
+            "asked",
+            "Asked",
+            Mover::You {
+                press: "answer",
+                limit: Limit::Remind,
+            },
+        ),
+        Question::Answered => StateDef::over("answered", "Answered"),
     }
 }
 

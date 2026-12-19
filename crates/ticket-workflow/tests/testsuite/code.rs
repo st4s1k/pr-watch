@@ -4051,7 +4051,8 @@ mod table_walk {
     use std::fs;
     use std::path::Path;
 
-    use prw_core::table::{Owner, Row, StateDef, TableDef, Who};
+    use prw_core::table::{Limit, Mover, Owner, Row, StateDef, TableDef, Who};
+    use prw_core::TableError;
 
     use prw_store::registry::Registry;
     use stateright::{Checker, Model, Property};
@@ -4207,12 +4208,28 @@ mod table_walk {
             .iter()
             .filter(|state| !state.end)
             .filter_map(|state| {
-                let (who, needed): (&[Who], &str) = match state.owner {
-                    Owner::You => (&[Who::You], "you"),
-                    Owner::Session(_) | Owner::Itself => (&[Who::ANY_SESSION], "a session"),
-                    Owner::App => (&[Who::App, Who::Check], "app or check"),
-                    Owner::Github | Owner::Teammates => (&[Who::Check], "check"),
-                    Owner::Nobody => return None,
+                let (who, needed): (&[Who], &str) = match state.mover {
+                    Mover::You { .. } => (&[Who::You], "you"),
+                    Mover::Session { .. } | Mover::Itself { .. } => {
+                        (&[Who::ANY_SESSION], "a session")
+                    }
+                    Mover::Timer { .. }
+                    | Mover::Check {
+                        owner:
+                            Owner::App
+                            | Owner::You
+                            | Owner::Session(_)
+                            | Owner::Itself
+                            | Owner::Nobody,
+                        ..
+                    } => (&[Who::App, Who::Check], "app or check"),
+                    Mover::Check {
+                        owner: Owner::Github | Owner::Teammates,
+                        ..
+                    } => (&[Who::Check], "check"),
+                    Mover::End => {
+                        return Some(format!("{}: {} has no mover", table.name, state.id));
+                    }
                 };
                 let moved = table
                     .next_from(state.id)
@@ -4248,12 +4265,18 @@ mod table_walk {
     }
 
     fn state(id: &'static str, end: bool) -> StateDef {
-        StateDef {
-            id,
-            word: id,
-            owner: Owner::App,
-            limit: None,
-            end,
+        if end {
+            StateDef::over(id, id)
+        } else {
+            StateDef::waits(
+                id,
+                id,
+                Mover::Check {
+                    owner: Owner::App,
+                    fact: "tick",
+                    limit: Limit::Remind,
+                },
+            )
         }
     }
 
@@ -4385,9 +4408,15 @@ mod table_walk {
 
     #[test]
     fn a_state_its_owner_cannot_move_is_named() {
-        let yours = || StateDef {
-            owner: Owner::You,
-            ..state("new", false)
+        let yours = || {
+            StateDef::waits(
+                "new",
+                "new",
+                Mover::You {
+                    press: "close",
+                    limit: Limit::Remind,
+                },
+            )
         };
         let made = |by: &'static [Who<'static>]| {
             table(
@@ -4401,6 +4430,33 @@ mod table_walk {
             ["t: new is owned by you but no row out of it is sent by you"]
         );
         assert_eq!(unmovable(&made(&[Who::You])), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_state_without_a_mover_is_named() {
+        let broken = table(
+            vec![
+                StateDef {
+                    mover: Mover::End,
+                    ..state("new", false)
+                },
+                state("done", true),
+            ],
+            vec![
+                row(None, "open", "new", &[Who::App]),
+                row(Some("new"), "close", "done", &[Who::App]),
+            ],
+        );
+        assert!(matches!(broken.check(), Err(TableError::NoMover { .. })));
+        assert_eq!(unmovable(&broken), ["t: new has no mover"]);
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../features");
+        for rel in ["pr/src/pr.rs", "tickets/src/step.rs"] {
+            let text = fs::read_to_string(root.join(rel)).unwrap();
+            assert!(
+                !text.contains("_ =>"),
+                "{rel} uses a wildcard arm in its state match"
+            );
+        }
     }
 
     #[test]

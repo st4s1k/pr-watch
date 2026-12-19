@@ -1,4 +1,4 @@
-use prw_core::table::{Owner, StateDef, TableDef};
+use prw_core::table::{Mover, Owner, StateDef, TableDef};
 use prw_store::door::MoveRow;
 use serde_json::{json, Value};
 
@@ -10,6 +10,7 @@ fn state(id: &'static str, word: &'static str) -> StateDef {
         word,
         owner: Owner::Nobody,
         limit: None,
+        mover: Mover::End,
         end: false,
     }
 }

@@ -6,7 +6,7 @@ use crate::question;
 use crate::ticket::Ticket;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
-use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Mover, Owner, StateDef, TableDef, Who};
 use prw_store::registry::{Registry, Rule};
 
 states!(Step {
@@ -27,79 +27,89 @@ states!(Step {
     Stopped,
 });
 
-const fn waits(id: &'static str, word: &'static str, owner: Owner, limit: Limit) -> StateDef {
-    StateDef {
-        id,
-        word,
-        owner,
-        limit: Some(limit),
-        end: false,
-    }
-}
-
-fn def(state: Step) -> StateDef {
+const fn def(state: Step) -> StateDef {
+    type M = Mover;
+    let waits = StateDef::waits;
     match state {
         Step::Read => waits(
             "read",
             "Reading",
-            Owner::Session(Kind::Plan),
-            Limit::reread(60, "stop"),
+            M::session(Kind::Plan, Limit::reread(60, "stop"), "stopped"),
         ),
         Step::Plan => waits(
             "plan",
             "Planning",
-            Owner::Session(Kind::Plan),
-            Limit::reread(60, "stop"),
+            M::session(Kind::Plan, Limit::reread(60, "stop"), "stopped"),
         ),
         Step::Waits => waits(
             "waits",
             "Waits for a subtask",
-            Owner::App,
-            Limit::Wait("its subtask ends first"),
+            M::check(
+                Owner::App,
+                "sibling_done",
+                Limit::Wait("its subtask ends first"),
+            ),
         ),
-        Step::PlanReady => waits("plan_ready", "Plan ready", Owner::You, Limit::Remind),
+        Step::PlanReady => waits(
+            "plan_ready",
+            "Plan ready",
+            M::you("build it", Limit::Remind),
+        ),
         Step::Build => waits(
             "build",
             "Building",
-            Owner::Session(Kind::Build),
-            Limit::reread(75, "stop"),
+            M::session(Kind::Build, Limit::reread(75, "stop"), "stopped"),
         ),
         Step::Test => waits(
             "test",
             "Testing",
-            Owner::Session(Kind::Build),
-            Limit::reread(60, "stop"),
+            M::session(Kind::Build, Limit::reread(60, "stop"), "stopped"),
         ),
-        Step::Pr => waits("pr", "PR open", Owner::App, Limit::Wait("its PRs decide")),
+        Step::Pr => waits(
+            "pr",
+            "PR open",
+            M::check(
+                Owner::App,
+                "pr_merged_or_closed",
+                Limit::Wait("its PRs decide"),
+            ),
+        ),
         Step::Finishing => waits(
             "finishing",
             "Finishing",
-            Owner::Session(Kind::Build),
-            Limit::send(120, "late"),
+            M::session(Kind::Build, Limit::send(120, "late"), "over"),
         ),
         Step::Local => waits(
             "local",
             "Local work",
-            Owner::Session(Kind::Local),
-            Limit::reread(60, "late"),
+            M::session(Kind::Local, Limit::reread(60, "late"), "over"),
         ),
         Step::MovingJira => waits(
             "moving_jira",
             "Moving in Jira",
-            Owner::App,
-            Limit::Wait("a sibling, main's run, your answer or a failed call"),
+            M::check(
+                Owner::App,
+                "jira_moved",
+                Limit::Wait("a sibling, main's run, your answer or a failed call"),
+            ),
         ),
-        Step::YourCall => waits("your_call", "Your call", Owner::You, Limit::Remind),
-        Step::Done => StateDef {
-            id: "done",
-            word: "Done",
-            owner: Owner::Nobody,
-            limit: None,
-            end: true,
-        },
-        Step::Over => waits("over", "Over", Owner::App, Limit::Remind),
-        Step::NotYours => waits("not_yours", "Not yours", Owner::You, Limit::Remind),
-        Step::Stopped => waits("stopped", "Stopped", Owner::You, Limit::Remind),
+        Step::YourCall => waits(
+            "your_call",
+            "Your call",
+            M::you("not now or move in Jira", Limit::Remind),
+        ),
+        Step::Done => StateDef::over("done", "Done"),
+        Step::Over => waits(
+            "over",
+            "Over",
+            M::check(Owner::App, "all_merged", Limit::Remind),
+        ),
+        Step::NotYours => waits(
+            "not_yours",
+            "Not yours",
+            M::you("back on it", Limit::Remind),
+        ),
+        Step::Stopped => waits("stopped", "Stopped", M::you("resume", Limit::Remind)),
     }
 }
 

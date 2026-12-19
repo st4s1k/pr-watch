@@ -186,15 +186,108 @@ impl Limit {
 }
 
 #[derive(Clone, Copy, Debug)]
+pub enum Mover {
+    Session {
+        kind: Kind,
+        limit: Limit,
+        to: &'static str,
+    },
+    Itself {
+        limit: Limit,
+    },
+    Check {
+        owner: Owner,
+        fact: &'static str,
+        limit: Limit,
+    },
+    Timer {
+        limit: Limit,
+        to: &'static str,
+    },
+    You {
+        press: &'static str,
+        limit: Limit,
+    },
+    End,
+}
+
+impl Mover {
+    pub const fn session(kind: Kind, limit: Limit, to: &'static str) -> Mover {
+        Mover::Session { kind, limit, to }
+    }
+
+    pub const fn itself(limit: Limit) -> Mover {
+        Mover::Itself { limit }
+    }
+
+    pub const fn check(owner: Owner, fact: &'static str, limit: Limit) -> Mover {
+        Mover::Check { owner, fact, limit }
+    }
+
+    pub const fn timer(limit: Limit, to: &'static str) -> Mover {
+        Mover::Timer { limit, to }
+    }
+
+    pub const fn you(press: &'static str, limit: Limit) -> Mover {
+        Mover::You { press, limit }
+    }
+
+    pub const fn owner(self) -> Owner {
+        match self {
+            Mover::Session { kind, .. } => Owner::Session(kind),
+            Mover::Itself { .. } => Owner::Itself,
+            Mover::Check { owner, .. } => owner,
+            Mover::Timer { .. } => Owner::App,
+            Mover::You { .. } => Owner::You,
+            Mover::End => Owner::Nobody,
+        }
+    }
+
+    pub const fn limit(self) -> Option<Limit> {
+        match self {
+            Mover::Session { limit, .. }
+            | Mover::Itself { limit }
+            | Mover::Check { limit, .. }
+            | Mover::Timer { limit, .. }
+            | Mover::You { limit, .. } => Some(limit),
+            Mover::End => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct StateDef {
     pub id: &'static str,
     pub word: &'static str,
     pub owner: Owner,
     pub limit: Option<Limit>,
+    pub mover: Mover,
     pub end: bool,
 }
 
 impl StateDef {
+    pub const fn waits(id: &'static str, word: &'static str, mover: Mover) -> StateDef {
+        StateDef {
+            id,
+            word,
+            owner: mover.owner(),
+            limit: mover.limit(),
+            mover,
+            end: false,
+        }
+    }
+
+    pub const fn over(id: &'static str, word: &'static str) -> StateDef {
+        StateDef {
+            id,
+            word,
+            owner: Owner::Nobody,
+            limit: None,
+            mover: Mover::End,
+            end: true,
+        }
+    }
+
     pub fn minutes(&self, settings: &Settings) -> Option<u32> {
         match self.limit? {
             Limit::After {
@@ -371,7 +464,14 @@ impl TableDef {
                     state: state.id.to_string(),
                 });
             }
-            if !state.end {
+            if state.end {
+                if !matches!(state.mover, Mover::End) {
+                    return Err(TableError::EndHasMover {
+                        table: name.to_string(),
+                        state: state.id.to_string(),
+                    });
+                }
+            } else {
                 self.check_time(state)?;
             }
         }
@@ -410,6 +510,73 @@ impl TableDef {
                     event: event.to_string(),
                 });
             }
+        }
+        self.check_mover(state, limit)?;
+        if state.owner != state.mover.owner() {
+            return Err(TableError::OwnerMismatch {
+                table,
+                state: state_id,
+            });
+        }
+        Ok(())
+    }
+
+    fn check_mover(&self, state: &StateDef, limit: Limit) -> Result<(), TableError> {
+        let table = self.name.to_string();
+        let state_id = state.id.to_string();
+        match state.mover {
+            Mover::End => {
+                return Err(TableError::NoMover {
+                    table,
+                    state: state_id,
+                })
+            }
+            Mover::Check { owner, fact, .. } => {
+                if fact.is_empty()
+                    || !matches!(owner, Owner::App | Owner::Github | Owner::Teammates)
+                {
+                    return Err(TableError::NoMover {
+                        table,
+                        state: state_id,
+                    });
+                }
+            }
+            Mover::You { press, .. } => {
+                if press.is_empty() {
+                    return Err(TableError::NoMover {
+                        table,
+                        state: state_id,
+                    });
+                }
+            }
+            Mover::Session { to, .. } | Mover::Timer { to, .. } => {
+                if self.state(to).is_none() {
+                    return Err(TableError::MoverNamesNoState {
+                        table,
+                        state: state_id,
+                        to: to.to_string(),
+                    });
+                }
+                if let Limit::After {
+                    then: Then::Send(event) | Then::Reread(event),
+                    ..
+                } = limit
+                {
+                    let reaches = self.next_from(state.id).any(|row| {
+                        row.event == event
+                            && row.to == to
+                            && (Who::App.is_among(row.by) || Who::Check.is_among(row.by))
+                    });
+                    if !reaches {
+                        return Err(TableError::LimitSendsNothing {
+                            table,
+                            state: state_id,
+                            event: event.to_string(),
+                        });
+                    }
+                }
+            }
+            Mover::Itself { .. } => {}
         }
         Ok(())
     }

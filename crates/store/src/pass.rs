@@ -4,7 +4,7 @@ use prw_core::events;
 use prw_core::session::Kind;
 use prw_core::state::{link, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Minutes, Owner, StateDef, Then, Who};
+use prw_core::table::{Limit, Minutes, Mover, Owner, StateDef, Then, Who};
 use prw_types::failure::Failure;
 
 states!(Pass {
@@ -61,43 +61,46 @@ impl Pass {
 }
 
 pub fn def(state: Pass) -> StateDef {
-    let waits = |id, word, owner, limit| StateDef {
-        id,
-        word,
-        owner,
-        limit: Some(limit),
-        end: false,
-    };
     match state {
-        Pass::Queued => waits(
+        Pass::Queued => StateDef::waits(
             "queued",
             "Queued",
-            Owner::App,
-            Limit::Wait("a worker is free"),
-        ),
-        Pass::Running => waits(
-            "running",
-            "Running",
-            Owner::Session(Kind::Review),
-            Limit::After {
-                minutes: Minutes::Setting(prw_core::config::Settings::session_minutes),
-                then: Then::Send("hung"),
+            Mover::Check {
+                owner: Owner::App,
+                fact: "worker_free",
+                limit: Limit::Wait("a worker is free"),
             },
         ),
-        Pass::Paused => waits("paused", "Paused", Owner::App, Limit::reread(15, "drop")),
-        Pass::Ending => waits(
+        Pass::Running => StateDef::waits(
+            "running",
+            "Running",
+            Mover::Session {
+                kind: Kind::Review,
+                limit: Limit::After {
+                    minutes: Minutes::Setting(prw_core::config::Settings::session_minutes),
+                    then: Then::Send("hung"),
+                },
+                to: "ended",
+            },
+        ),
+        Pass::Paused => StateDef::waits(
+            "paused",
+            "Paused",
+            Mover::Timer {
+                limit: Limit::reread(15, "drop"),
+                to: "ended",
+            },
+        ),
+        Pass::Ending => StateDef::waits(
             "ending",
             "Ending",
-            Owner::App,
-            Limit::Wait("its effects land"),
+            Mover::Check {
+                owner: Owner::App,
+                fact: "effects_landed",
+                limit: Limit::Wait("its effects land"),
+            },
         ),
-        Pass::Ended => StateDef {
-            id: "ended",
-            word: "Ended",
-            owner: Owner::Nobody,
-            limit: None,
-            end: true,
-        },
+        Pass::Ended => StateDef::over("ended", "Ended"),
     }
 }
 

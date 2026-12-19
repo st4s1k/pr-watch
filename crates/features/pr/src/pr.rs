@@ -7,7 +7,7 @@ use crate::picture::Picture;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Expect, Limit, Owner, StateDef, TableDef, Who};
+use prw_core::table::{Expect, Limit, Mover, Owner, StateDef, TableDef, Who};
 use prw_store::registry::Registry;
 
 pub const LEGACY_WAITS_FOR_GITHUB: &str = "waits_for_github";
@@ -34,112 +34,93 @@ states!(Pr {
     Closed,
 });
 
-const fn waits(id: &'static str, word: &'static str, owner: Owner, limit: Limit) -> StateDef {
-    StateDef {
-        id,
-        word,
-        owner,
-        limit: Some(limit),
-        end: false,
-    }
-}
-
-const fn over(id: &'static str, word: &'static str) -> StateDef {
-    StateDef {
-        id,
-        word,
-        owner: Owner::Nobody,
-        limit: None,
-        end: true,
-    }
-}
-
 pub const fn def(state: Pr) -> StateDef {
+    type M = Mover;
+    let waits = StateDef::waits;
     match state {
         Pr::Draft => waits(
             "draft",
             "Draft",
-            Owner::You,
-            Limit::Wait("you mark it ready"),
+            M::you("mark ready", Limit::Wait("you mark it ready")),
         ),
         Pr::InReview => waits(
             "in_review",
             "In review",
-            Owner::Session(Kind::Review),
-            Limit::reread(10, "your_call"),
+            M::session(Kind::Review, Limit::reread(10, "your_call"), "your_call"),
         ),
         Pr::Fixing => waits(
             "fixing",
             "Fixing",
-            Owner::Session(Kind::Fix),
-            Limit::reread(70, "your_call"),
+            M::session(Kind::Fix, Limit::reread(70, "your_call"), "your_call"),
         ),
         Pr::ChecksRunning => waits(
             "checks_running",
             "Checks running",
-            Owner::Github,
-            Limit::Remind,
+            M::check(Owner::Github, "checks_settled", Limit::Remind),
         ),
         Pr::WaitsForApproval => waits(
             "waits_for_approval",
             "Waits for approval",
-            Owner::Teammates,
-            Limit::Remind,
+            M::check(Owner::Teammates, "approved", Limit::Remind),
         ),
         Pr::ReadyToMerge => waits(
             "ready_to_merge",
             "Ready to merge",
-            Owner::You,
-            Limit::Remind,
+            M::you("merge or turn on Auto-merge", Limit::Remind),
         ),
         Pr::Pushing => waits(
             "pushing",
             "Pushing",
-            Owner::App,
-            Limit::reread(55, "push_refused"),
+            M::timer(Limit::reread(55, "push_refused"), "your_call"),
         ),
-        Pr::Staged => waits("staged", "Staged", Owner::You, Limit::Remind),
-        Pr::YourCall => waits("your_call", "Your call", Owner::You, Limit::Remind),
+        Pr::Staged => waits(
+            "staged",
+            "Staged",
+            M::you("push or turn on Auto-push", Limit::Remind),
+        ),
+        Pr::YourCall => waits(
+            "your_call",
+            "Your call",
+            M::you("fix, rebase, review or check again", Limit::Remind),
+        ),
         Pr::Held => waits(
             "held",
             "Not reviewed",
-            Owner::You,
-            Limit::Wait("you moved it here"),
+            M::you("release or review now", Limit::Wait("you moved it here")),
         ),
         Pr::BehindMain => waits(
             "behind_main",
             "Behind main",
-            Owner::App,
-            Limit::reread(25, "your_call"),
+            M::timer(Limit::reread(25, "your_call"), "your_call"),
         ),
         Pr::ConflictsWithMain => waits(
             "conflicts_with_main",
             "Conflicts with main",
-            Owner::Session(Kind::Conflict),
-            Limit::reread(200, "your_call"),
+            M::session(Kind::Conflict, Limit::reread(200, "your_call"), "your_call"),
         ),
         Pr::CheckFailing => waits(
             "check_failing",
             "Check failing",
-            Owner::Session(Kind::Check),
-            Limit::reread(60, "your_call"),
+            M::session(Kind::Check, Limit::reread(60, "your_call"), "your_call"),
         ),
         Pr::Reworking => waits(
             "reworking",
             "Reworking",
-            Owner::Session(Kind::Build),
-            Limit::reread(60, "your_call"),
+            M::session(Kind::Build, Limit::reread(60, "your_call"), "your_call"),
         ),
-        Pr::Stopped => waits("stopped", "Stopped", Owner::You, Limit::Remind),
+        Pr::Stopped => waits("stopped", "Stopped", M::you("resume", Limit::Remind)),
         Pr::Merging => waits(
             "merging",
             "Merging",
-            Owner::App,
-            Limit::reread(10, "your_call"),
+            M::timer(Limit::reread(10, "your_call"), "your_call"),
         ),
-        Pr::MergeRefused => waits("merge_refused", "Merge refused", Owner::You, Limit::Remind),
-        Pr::Merged => over("merged", "Merged"),
-        Pr::Closed => over("closed", "Closed"),
+        Pr::MergeRefused => waits(
+            "merge_refused",
+            "Merge refused",
+            M::you("retry merge or rebase", Limit::Remind),
+        ),
+        Pr::Merged => StateDef::over("merged", "Merged"),
+        Pr::Closed => StateDef::over("closed", "Closed"),
     }
 }
 

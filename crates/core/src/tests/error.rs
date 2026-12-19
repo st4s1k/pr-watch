@@ -234,6 +234,39 @@ fn the_other_errors_keep_their_words() {
             .into(),
             "t: e is no link's event".into(),
         ),
+        (
+            TableError::NoMover {
+                table: table("t"),
+                state: table("s"),
+            }
+            .into(),
+            "t: s is not an end and names no mover".into(),
+        ),
+        (
+            TableError::EndHasMover {
+                table: table("t"),
+                state: table("s"),
+            }
+            .into(),
+            "t: s is an end and names a mover".into(),
+        ),
+        (
+            TableError::OwnerMismatch {
+                table: table("t"),
+                state: table("s"),
+            }
+            .into(),
+            "t: s's owner disagrees with its mover".into(),
+        ),
+        (
+            TableError::MoverNamesNoState {
+                table: table("t"),
+                state: table("s"),
+                to: table("gone"),
+            }
+            .into(),
+            "t: s's mover names gone, no state".into(),
+        ),
         (PlanError::NoNetwork.into(), "no network".into()),
         (PlanError::Http(503).into(), "HTTP 503".into()),
         (PlanError::AnswerChanged.into(), "the answer changed".into()),

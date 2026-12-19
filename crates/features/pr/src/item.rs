@@ -2,7 +2,7 @@ use prw_core::events;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Mover, Owner, StateDef, TableDef, Who};
 
 states!(Item {
     Open,
@@ -44,74 +44,82 @@ events!(
     }
 );
 
-const fn waits(id: &'static str, word: &'static str, owner: Owner, limit: Limit) -> StateDef {
-    StateDef {
-        id,
-        word,
-        owner,
-        limit: Some(limit),
-        end: false,
-    }
-}
-
-const fn over(id: &'static str, word: &'static str) -> StateDef {
-    StateDef {
-        id,
-        word,
-        owner: Owner::Nobody,
-        limit: None,
-        end: true,
-    }
-}
-
 fn def(state: Item) -> StateDef {
     match state {
-        Item::Open => waits(
+        Item::Open => StateDef::waits(
             "open",
             "Open",
-            Owner::Session(Kind::Fix),
-            Limit::Wait("the fix session takes it"),
+            Mover::Session {
+                kind: Kind::Fix,
+                limit: Limit::Wait("the fix session takes it"),
+                to: "done",
+            },
         ),
-        Item::Asked => waits(
+        Item::Asked => StateDef::waits(
             "asked",
             "Asked",
-            Owner::Session(Kind::Review),
-            Limit::reread(10, "pr_ended"),
+            Mover::Session {
+                kind: Kind::Review,
+                limit: Limit::reread(10, "pr_ended"),
+                to: "done",
+            },
         ),
-        Item::Debating => waits(
+        Item::Debating => StateDef::waits(
             "debating",
             "Debating",
-            Owner::Session(Kind::Review),
-            Limit::reread(30, "pr_ended"),
+            Mover::Session {
+                kind: Kind::Review,
+                limit: Limit::reread(30, "pr_ended"),
+                to: "done",
+            },
         ),
-        Item::Agreed => waits(
+        Item::Agreed => StateDef::waits(
             "agreed",
             "Agreed",
-            Owner::Session(Kind::Fix),
-            Limit::Wait("the fix session fixes it"),
+            Mover::Session {
+                kind: Kind::Fix,
+                limit: Limit::Wait("the fix session fixes it"),
+                to: "done",
+            },
         ),
-        Item::FixedLocally => waits(
+        Item::FixedLocally => StateDef::waits(
             "fixed_locally",
             "Fixed locally",
-            Owner::Session(Kind::Fix),
-            Limit::Wait("the fix session stages it"),
+            Mover::Session {
+                kind: Kind::Fix,
+                limit: Limit::Wait("the fix session stages it"),
+                to: "done",
+            },
         ),
-        Item::Staged => waits(
+        Item::Staged => StateDef::waits(
             "staged",
             "Staged",
-            Owner::App,
-            Limit::Wait("the push takes it"),
+            Mover::Check {
+                owner: Owner::App,
+                fact: "pushed",
+                limit: Limit::Wait("the push takes it"),
+            },
         ),
-        Item::Pushed => waits(
+        Item::Pushed => StateDef::waits(
             "pushed",
             "Pushed",
-            Owner::App,
-            Limit::Wait("the review reads it"),
+            Mover::Check {
+                owner: Owner::App,
+                fact: "read_in_review",
+                limit: Limit::Wait("the review reads it"),
+            },
         ),
-        Item::Done => over("done", "Done"),
-        Item::NotRelevant => over("not_relevant", "Not relevant"),
-        Item::LeftAsIs => over("left_as_is", "Left as is"),
-        Item::YourCall => waits("your_call", "Your call", Owner::You, Limit::Remind),
+        Item::Done => StateDef::over("done", "Done"),
+        Item::NotRelevant => StateDef::over("not_relevant", "Not relevant"),
+        Item::LeftAsIs => StateDef::over("left_as_is", "Left as is"),
+        Item::YourCall => StateDef::waits(
+            "your_call",
+            "Your call",
+            Mover::You {
+                press: "pick",
+                limit: Limit::Remind,
+            },
+        ),
     }
 }
 

@@ -3,7 +3,7 @@ use prw_core::events;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Mover, StateDef, TableDef, Who};
 use prw_store::registry::Registry;
 use prw_types::uncounted;
 
@@ -39,35 +39,39 @@ impl State for Session {
     const ALL: &'static [Session] = Session::ALL;
 
     fn def(self) -> StateDef {
-        let waits = |id, word, owner, limit| StateDef {
-            id,
-            word,
-            owner,
-            limit: Some(limit),
-            end: false,
-        };
         match self {
-            Session::Starting => waits("starting", "Starting", Owner::App, Limit::send(10, "end")),
-            Session::Working => waits(
+            Session::Starting => StateDef::waits(
+                "starting",
+                "Starting",
+                Mover::Timer {
+                    limit: Limit::send(10, "end"),
+                    to: "ended",
+                },
+            ),
+            Session::Working => StateDef::waits(
                 "working",
                 "Working",
-                Owner::Itself,
-                Limit::Wait("it works as long as its task takes"),
+                Mover::Itself {
+                    limit: Limit::Wait("it works as long as its task takes"),
+                },
             ),
-            Session::WaitsForApproval => waits(
+            Session::WaitsForApproval => StateDef::waits(
                 "waits_for_approval",
                 "Waits for approval",
-                Owner::You,
-                Limit::Remind,
+                Mover::You {
+                    press: "approve",
+                    limit: Limit::Remind,
+                },
             ),
-            Session::Idle => waits("idle", "Idle", Owner::App, Limit::send(30, "end")),
-            Session::Ended => StateDef {
-                id: "ended",
-                word: "Ended",
-                owner: Owner::Nobody,
-                limit: None,
-                end: true,
-            },
+            Session::Idle => StateDef::waits(
+                "idle",
+                "Idle",
+                Mover::Timer {
+                    limit: Limit::send(30, "end"),
+                    to: "ended",
+                },
+            ),
+            Session::Ended => StateDef::over("ended", "Ended"),
         }
     }
 

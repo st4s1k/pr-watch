@@ -14,6 +14,18 @@ pub enum TableError {
     NoLimit { table: String, state: String },
     #[error("{table}: {state} is not an end and its owner is nobody")]
     NobodyActs { table: String, state: String },
+    #[error("{table}: {state} is not an end and names no mover")]
+    NoMover { table: String, state: String },
+    #[error("{table}: {state} is an end and names a mover")]
+    EndHasMover { table: String, state: String },
+    #[error("{table}: {state}'s owner disagrees with its mover")]
+    OwnerMismatch { table: String, state: String },
+    #[error("{table}: {state}'s mover names {to}, no state")]
+    MoverNamesNoState {
+        table: String,
+        state: String,
+        to: String,
+    },
     #[error("{table}: {state}'s limit sends {event}, which no row out of it lets the app send")]
     LimitSendsNothing {
         table: String,

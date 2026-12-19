@@ -114,6 +114,12 @@ login):
   35 minutes on 4 of GitHub's machines. Only tests that start many `prw` words were slow, 4 to 22 times, so the likely
   cause is a slow disk. On a normal machine memory takes 18 % off the time of those tests.
 
+  Every cloud `cargo nextest run` in `rust.yml` and `linux-check.yml` uses `--profile ci` with a 30-second grace period.
+  On Linux and macOS, `crates/testkit/src/bin/stack-on-term.rs` wraps each test process in its own process group. When
+  nextest sends `SIGTERM` at a test's time limit, the wrapper writes all thread stacks to stderr before ending the test
+  process. It uses `gdb` with an `eu-stack` fallback on Linux and `sample` on macOS. Local runs stay on the default
+  profile with no wrapper.
+
   `RealCi` waits until every job has ended. A red answer names the failed tests of all failed jobs, and their logs are
   joined in `sessions/ci-<sha7>.log`.
 

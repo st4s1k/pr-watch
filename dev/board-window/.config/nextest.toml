@@ -3,7 +3,7 @@
 # One setup script (`day`) builds the shared day fixture once per run and exports `PRW_DAY_FIXTURE`,
 # plus a fresh temp `HOME` and `PR_WATCH_DEV_HOME` (keeping real `CARGO_HOME` and `RUSTUP_HOME`).
 # Four test threads, as in the other file.
-experimental = ["setup-scripts"]
+experimental = ["setup-scripts", "wrapper-scripts"]
 
 [profile.default]
 retries = 0
@@ -17,3 +17,19 @@ command = { command-line = "debug/dev-day-fixture", relative-to = "target" }
 [[profile.default.scripts]]
 filter = "all()"
 setup = ["day"]
+
+# Cloud runs use --profile ci with the root workspace's Unix stack wrapper and a 30 s grace period (2026-12-19).
+[scripts.setup.stack-wrapper]
+command = "cargo build --quiet --manifest-path ../../Cargo.toml -p testkit --bin stack-on-term"
+
+[scripts.wrapper.stack-on-term]
+command = { command-line = "../../target/debug/stack-on-term", relative-to = "workspace-root" }
+
+[profile.ci]
+slow-timeout = { period = "60s", terminate-after = 3, grace-period = "30s" }
+
+[[profile.ci.scripts]]
+platform = 'cfg(unix)'
+filter = 'all()'
+setup = ['stack-wrapper']
+run-wrapper = 'stack-on-term'

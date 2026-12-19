@@ -634,8 +634,9 @@ fn the_jobs_of_the_check_run_every_cloud_step_and_every_part_of_the_tests() {
             assert!(steps.contains(&step), "{step} not in {steps:?}");
         }
     }
+    let linux_without_profile = linux.replace(" --profile ci", "");
     for step in steps {
-        assert!(linux.contains(&step), "no job runs {step}");
+        assert!(linux_without_profile.contains(&step), "no job runs {step}");
     }
     for (name, parts) in [("linux", "1, 2"), ("board", "1, 2")] {
         let held = job(&linux, name);
@@ -1058,6 +1059,47 @@ fn the_windows_tests_end_after_sixty_seconds_but_the_three_long_tests_keep_their
 }
 
 #[test]
+fn ci_nextest_runs_use_the_ci_profile_with_its_stack_wrapper_and_grace_period() {
+    for name in ["rust.yml", "linux-check.yml"] {
+        let yaml = workflow(name);
+        let mut checked = 0;
+        for block in run_blocks(&yaml) {
+            for line in block.lines() {
+                if line.contains("nextest run") && !line.contains("--no-run") {
+                    assert!(
+                        line.contains("--profile ci"),
+                        "{name} nextest run line lacks --profile ci: {line}"
+                    );
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 0, "{name} has no nextest run lines");
+    }
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let config = std::fs::read_to_string(root.join(".config/nextest.toml")).unwrap();
+    assert!(config.contains("\"wrapper-scripts\""), "{config}");
+    let ci_section = config
+        .split("[profile.ci]")
+        .nth(1)
+        .expect(".config/nextest.toml has [profile.ci]");
+    assert!(ci_section.contains("grace-period"), "{ci_section}");
+    assert!(ci_section.contains("run-wrapper"), "{ci_section}");
+    assert!(ci_section.contains("cfg(unix)"), "{ci_section}");
+
+    for rel in [
+        "dev/board-window/.config/nextest.toml",
+        "dev/cargo-slot/.config/nextest.toml",
+        "dev/ticketboard/crates/ticketboard/.config/nextest.toml",
+    ] {
+        let sub = std::fs::read_to_string(root.join(rel))
+            .unwrap_or_else(|why| panic!("read {rel}: {why}"));
+        assert!(sub.contains("[profile.ci]"), "{rel} lacks [profile.ci]");
+    }
+}
+
+#[test]
 fn rust_yml_runs_one_system_and_the_chosen_tests_on_a_dispatch_and_all_of_it_otherwise() {
     let rust = workflow("rust.yml");
     let dispatch = rust.split("workflow_dispatch:").nth(1).unwrap();
@@ -1180,7 +1222,7 @@ fn rust_yml_and_linux_check_run_only_the_dev_tests_the_test_step_does_not_run_by
     for (name, text) in [("rust.yml", &rust), ("linux-check.yml", &linux)] {
         assert!(
             text.contains(&format!(
-                "nextest run --no-fail-fast -p prw-app -p prw-window --features dev -E '{filter}'"
+                "nextest run --no-fail-fast --profile ci -p prw-app -p prw-window --features dev -E '{filter}'"
             )),
             "{name} does not name the filter word for word: {text}"
         );

@@ -87,3 +87,8 @@ test = false
 name = "suite-home"
 path = "src/bin/suite-home.rs"
 test = false
+
+[[bin]]
+name = "stack-on-term"
+path = "src/bin/stack-on-term.rs"
+test = false

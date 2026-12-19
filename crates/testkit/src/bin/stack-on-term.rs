@@ -1,0 +1,272 @@
+#[cfg(unix)]
+mod unix {
+    use std::env;
+    use std::io::{self, Read, Write};
+    use std::os::unix::process::CommandExt;
+    use std::process::{Child, Command, Stdio};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    const DUMP_TIMEOUT: Duration = Duration::from_secs(20);
+    const TERM_WAIT: Duration = Duration::from_secs(2);
+    const POLL_STEP: Duration = Duration::from_millis(25);
+
+    static TERM_SEEN: AtomicBool = AtomicBool::new(false);
+
+    extern "C" fn on_term(_sig: libc::c_int) {
+        TERM_SEEN.store(true, Ordering::SeqCst);
+    }
+
+    fn install_term_handler() -> io::Result<()> {
+        let mut action: libc::sigaction = unsafe { std::mem::zeroed() };
+        action.sa_sigaction = on_term as *const () as libc::sighandler_t;
+        action.sa_flags = 0;
+        unsafe {
+            libc::sigemptyset(&raw mut action.sa_mask);
+            if libc::sigaction(libc::SIGTERM, &raw const action, std::ptr::null_mut()) != 0 {
+                return Err(io::Error::last_os_error());
+            }
+        }
+        Ok(())
+    }
+
+    fn run_tool(program: &str, args: &[&str]) -> io::Result<Vec<u8>> {
+        let mut child = Command::new(program)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+
+        let out_handle = child.stdout.take().map(|mut reader| {
+            thread::spawn(move || {
+                let mut buf = Vec::new();
+                let _ = reader.read_to_end(&mut buf);
+                buf
+            })
+        });
+        let err_handle = child.stderr.take().map(|mut reader| {
+            thread::spawn(move || {
+                let mut buf = Vec::new();
+                let _ = reader.read_to_end(&mut buf);
+                buf
+            })
+        });
+
+        let deadline = Instant::now() + DUMP_TIMEOUT;
+        let mut timed_out = false;
+        loop {
+            match child.try_wait() {
+                Ok(Some(_)) | Err(_) => break,
+                Ok(None) => {
+                    if Instant::now() >= deadline {
+                        timed_out = true;
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        break;
+                    }
+                    thread::sleep(POLL_STEP);
+                }
+            }
+        }
+
+        let mut combined = Vec::new();
+        if let Some(handle) = out_handle {
+            if let Ok(bytes) = handle.join() {
+                combined.extend_from_slice(&bytes);
+            }
+        }
+        if let Some(handle) = err_handle {
+            if let Ok(bytes) = handle.join() {
+                if !bytes.is_empty() {
+                    if !combined.is_empty() && !combined.ends_with(b"\n") {
+                        combined.push(b'\n');
+                    }
+                    combined.extend_from_slice(&bytes);
+                }
+            }
+        }
+        if timed_out {
+            combined.extend_from_slice(b"\nstack-on-term: stack tool timed out\n");
+        }
+        Ok(combined)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn capture_stacks(pid: i32) -> Vec<u8> {
+        let pid_str = pid.to_string();
+        match run_tool(
+            "sample",
+            &[&pid_str, "1", "-mayDie", "-file", "/dev/stdout"],
+        ) {
+            Ok(bytes) => bytes,
+            Err(why) => format!("stack-on-term: sample failed: {why}\n").into_bytes(),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn capture_stacks(pid: i32) -> Vec<u8> {
+        let pid_str = pid.to_string();
+        match run_tool(
+            "gdb",
+            &["-batch", "-n", "-ex", "thread apply all bt", "-p", &pid_str],
+        ) {
+            Ok(bytes) => bytes,
+            Err(why) if why.kind() == io::ErrorKind::NotFound => {
+                match run_tool("eu-stack", &["-p", &pid_str]) {
+                    Ok(bytes) => bytes,
+                    Err(eu_why) => {
+                        format!("stack-on-term: gdb and eu-stack unavailable: {eu_why}\n")
+                            .into_bytes()
+                    }
+                }
+            }
+            Err(why) => format!("stack-on-term: gdb failed: {why}\n").into_bytes(),
+        }
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    fn capture_stacks(_pid: i32) -> Vec<u8> {
+        b"stack-on-term: no stack tool configured for this OS\n".to_vec()
+    }
+
+    fn dump_stacks(pid: i32) {
+        let output = capture_stacks(pid);
+        let mut stderr = io::stderr().lock();
+        let _ = writeln!(stderr, "\n=== stack-on-term: pid {pid} ===");
+        let _ = stderr.write_all(&output);
+        if !output.ends_with(b"\n") {
+            let _ = writeln!(stderr);
+        }
+        let _ = writeln!(stderr, "=== stack-on-term: end ===");
+        let _ = stderr.flush();
+    }
+
+    fn terminate_child(child_pid: i32) {
+        unsafe {
+            libc::kill(-child_pid, libc::SIGTERM);
+        }
+        let deadline = Instant::now() + TERM_WAIT;
+        let mut status: libc::c_int = 0;
+        loop {
+            let waited = unsafe { libc::waitpid(child_pid, &raw mut status, libc::WNOHANG) };
+            if waited == child_pid || waited < 0 {
+                return;
+            }
+            if Instant::now() >= deadline {
+                break;
+            }
+            thread::sleep(POLL_STEP);
+        }
+        unsafe {
+            libc::kill(-child_pid, libc::SIGKILL);
+            libc::waitpid(child_pid, &raw mut status, 0);
+        }
+    }
+
+    fn exit_code_from_status(status: libc::c_int) -> i32 {
+        if libc::WIFEXITED(status) {
+            libc::WEXITSTATUS(status)
+        } else if libc::WIFSIGNALED(status) {
+            128 + libc::WTERMSIG(status)
+        } else {
+            1
+        }
+    }
+
+    fn spawn_child(program: &std::ffi::OsStr, args: &[std::ffi::OsString]) -> io::Result<Child> {
+        let mut cmd = Command::new(program);
+        cmd.args(args)
+            .stdin(Stdio::inherit())
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit());
+        unsafe {
+            cmd.pre_exec(|| {
+                if libc::setpgid(0, 0) != 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                #[cfg(target_os = "linux")]
+                {
+                    let _ = libc::prctl(libc::PR_SET_PTRACER, libc::PR_SET_PTRACER_ANY, 0, 0, 0);
+                }
+                Ok(())
+            });
+        }
+        cmd.spawn()
+    }
+
+    pub fn run() -> i32 {
+        let mut args = env::args_os().skip(1);
+        let Some(program) = args.next() else {
+            eprintln!("stack-on-term: missing command");
+            return 2;
+        };
+        let rest: Vec<_> = args.collect();
+        if let Err(why) = install_term_handler() {
+            eprintln!("stack-on-term: sigaction failed: {why}");
+            return 1;
+        }
+        let child = match spawn_child(&program, &rest) {
+            Ok(child) => child,
+            Err(why) => {
+                eprintln!("stack-on-term: spawn {}: {why}", program.to_string_lossy());
+                return 127;
+            }
+        };
+        let Ok(child_pid) = i32::try_from(child.id()) else {
+            return 1;
+        };
+        let mut status: libc::c_int = 0;
+        loop {
+            if TERM_SEEN.load(Ordering::SeqCst) {
+                dump_stacks(child_pid);
+                terminate_child(child_pid);
+                return 128 + libc::SIGTERM;
+            }
+            let waited = unsafe { libc::waitpid(child_pid, &raw mut status, 0) };
+            if waited == child_pid {
+                return exit_code_from_status(status);
+            }
+            if waited < 0 && io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
+                continue;
+            }
+            return 1;
+        }
+    }
+}
+
+#[cfg(not(unix))]
+mod non_unix {
+    use std::env;
+    use std::process::{Command, Stdio};
+
+    pub fn run() -> i32 {
+        let mut args = env::args_os().skip(1);
+        let Some(program) = args.next() else {
+            eprintln!("stack-on-term: missing command");
+            return 2;
+        };
+        match Command::new(&program)
+            .args(args)
+            .stdin(Stdio::inherit())
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit())
+            .status()
+        {
+            Ok(status) => status.code().unwrap_or(1),
+            Err(why) => {
+                eprintln!("stack-on-term: spawn {}: {why}", program.to_string_lossy());
+                127
+            }
+        }
+    }
+}
+
+fn main() {
+    #[cfg(unix)]
+    let code = unix::run();
+    #[cfg(not(unix))]
+    let code = non_unix::run();
+    std::process::exit(code);
+}

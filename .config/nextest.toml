@@ -3,8 +3,9 @@
 # called slow, and is stopped and named (TIMEOUT) after 3 of those, 180 s: six times the slowest.
 # Four test threads for every check, so two checks at once do not each take all 10 cores (2026-12-03).
 # No retries: a flaky test fails as before. A test that leaves a process behind is named (LEAK) in the output.
-# Setup scripts are still marked experimental in nextest 0.9.150; the one used here builds the fakes.
-experimental = ["setup-scripts"]
+# Setup and wrapper scripts are still marked experimental in nextest 0.9.150; setup builds the fakes and sets a run
+# home, and the wrapper writes thread stacks when CI cuts a test at its time limit (2026-12-19).
+experimental = ["setup-scripts", "wrapper-scripts"]
 
 [profile.default]
 retries = 0
@@ -68,3 +69,34 @@ setup = ['sweep', 'home']
 [[profile.default.overrides]]
 platform = 'cfg(windows)'
 slow-timeout = { period = "30s", terminate-after = 2 }
+
+# Builds the Unix timeout wrapper once per CI run before any test starts, so the wrapper is always on disk even for
+# packages that do not run the fakes setup (2026-12-19).
+[scripts.setup.stack-wrapper]
+command = "cargo build --quiet -p testkit --bin stack-on-term"
+
+# Spawns each CI test binary in its own process group; on SIGTERM from nextest, dumps all thread stacks to stderr
+# before ending the child (2026-12-19).
+[scripts.wrapper.stack-on-term]
+command = { command-line = "debug/stack-on-term", relative-to = "target" }
+
+# Cloud runs use --profile ci: same timeouts and retries as default, plus a 30 s grace period and the Unix stack
+# wrapper so a hung test prints every thread's stack under its TIMEOUT output. Local runs stay on default (2026-12-19).
+[profile.ci]
+slow-timeout = { period = "60s", terminate-after = 3, grace-period = "30s" }
+
+[[profile.ci.scripts]]
+platform = 'cfg(unix)'
+filter = 'all()'
+setup = ['stack-wrapper']
+run-wrapper = 'stack-on-term'
+
+# Proof-only profile (2 s timeout) to verify stack-on-term with an ignored test; never used by default or CI (2026-12-19).
+[profile.stack-proof]
+slow-timeout = { period = "2s", terminate-after = 1, grace-period = "30s" }
+
+[[profile.stack-proof.scripts]]
+platform = 'cfg(unix)'
+filter = 'all()'
+setup = ['stack-wrapper']
+run-wrapper = 'stack-on-term'

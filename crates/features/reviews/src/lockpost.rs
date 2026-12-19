@@ -6,7 +6,9 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
+use crate::approvalback::{ApprovalBack, Tried};
 use crate::lock::{Lock, Off, OFF};
+use crate::runs::Runs;
 use crate::Error;
 
 pub(crate) struct LockPost<'a> {
@@ -116,8 +118,8 @@ impl<'a> LockPost<'a> {
         repo: &Repo,
         pr: &PrKey,
         now: i64,
-        off: Off,
-    ) -> Result<(), Error> {
+        off: &Off,
+    ) -> Result<Tried, Error> {
         let key = &pr.to_string();
         let mut found;
         let lock = if lock.id.is_empty() {
@@ -126,7 +128,8 @@ impl<'a> LockPost<'a> {
                 prw_core::log::action(&format!(
                     "{key}: no review of the lock was posted: record dropped"
                 ));
-                return Ok(Lock::del(conn, key)?);
+                Lock::del(conn, key)?;
+                return Ok(Tried::Nothing);
             }
             &found
         } else {
@@ -134,16 +137,23 @@ impl<'a> LockPost<'a> {
         };
         if self.host.review_off(repo, pr.number(), &lock.id) {
             prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
-            return Ok(Lock::del(conn, key)?);
+            Lock::del(conn, key)?;
+            return Ok(self.approval(conn, repo, pr));
         }
         let body = lock.finished(conn, key, now, self.state_dir, off)?;
         self.host
             .edit_review(repo, pr.number(), &lock.id, &body)
             .landed()?;
+        ApprovalBack::of(lock, off, Runs::posted(conn, key)?).keep(conn, key)?;
         self.host
             .dismiss(repo, pr.number(), &lock.id, OFF)
             .landed()?;
-        Ok(Lock::del(conn, key)?)
+        Lock::del(conn, key)?;
+        Ok(self.approval(conn, repo, pr))
+    }
+
+    fn approval(&self, conn: &mut Db, repo: &Repo, pr: &PrKey) -> Tried {
+        ApprovalBack::settle(conn, self.state_dir, self.host, repo, pr)
     }
 }
 

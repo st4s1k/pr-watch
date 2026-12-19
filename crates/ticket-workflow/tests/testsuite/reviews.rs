@@ -8929,6 +8929,10 @@ mod act_review_post {
         &json!({"answers": [
             common::ghworld::user("me"),
             common::ghworld::api(&format!("GET {REVIEWS}/9001"), &[], r#"{"state":"CHANGES_REQUESTED"}"#),
+            json!({"call": format!("GET {REVIEWS}?"), "body": [
+                {"id": 9001, "user": {"login": "me"}, "state": "DISMISSED", "commit_id": "a000301",
+                 "body": "**Reviewed** · a000301 · finished 10:00 UTC"},
+            ]}),
             common::ghworld::pr_facts("acme/orders", 301, "open", "a000301", "ann", base, default_branch),
             json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
             json!({"call": format!("POST {REVIEWS}"), "has": ["event=COMMENT"], "body": {"id": 9002}}),

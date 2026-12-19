@@ -267,7 +267,10 @@ impl<'a> Shown<'a> {
         let (pic, place) = (&card.pic, Place::new(card));
         let mut card_json = self.facts();
         let dropped = card.review.dropped.as_ref().filter(|head| {
-            head.as_str() == pic.head_str() && !pic.approved_by_me() && !pic.asks_changes_by_me()
+            head.as_str() == pic.head_str()
+                && !pic.approved_by_me()
+                && !pic.asks_changes_by_me()
+                && !matches!(card.level, "comments" | "none")
         });
         let extra = json!({
             "section": place.section().id(),

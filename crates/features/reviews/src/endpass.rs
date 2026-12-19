@@ -14,6 +14,7 @@ use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
 
+use crate::approvalback::Tried;
 use crate::claim::{Claim, EndAsk, Triage};
 use crate::closes::Close;
 use crate::level::Level;
@@ -287,28 +288,33 @@ impl<'a> EndPass<'a> {
         });
         if !ending.has(PassEvent::LockOff) {
             let held = Lock::get(ctx.conn, &key)?;
+            let mut tried = Tried::Nothing;
             if let Some(held) = held.filter(|held| held.session == claim.session) {
                 let off = if let Some(cause) = early {
                     Off::Early(cause)
                 } else {
                     let current = facts.open && facts.head.as_str() == claim.head;
-                    Off::Reviewed(
-                        current
+                    Off::Reviewed {
+                        no_approval: current
                             .then(|| Self::no_approval(&level, ask, facts.to_default()))
                             .flatten(),
-                    )
+                        ask: ask.clone(),
+                    }
                 };
-                LockPost::new(self.parts.state_dir, self.host)
-                    .take_off(&held, ctx.conn, repo, pr, ctx.now, off)?;
+                tried = LockPost::new(self.parts.state_dir, self.host)
+                    .take_off(&held, ctx.conn, repo, pr, ctx.now, &off)?;
             }
-            ending.receipt(ctx, &key, PassEvent::LockOff, "lock off")?;
+            ending.receipt(ctx, &key, PassEvent::LockOff, tried.word())?;
         }
+        let untouched = ending
+            .said(PassEvent::LockOff)
+            .is_none_or(|word| word == Tried::NOTHING);
         let mut carried = ending.carried();
         if !ending.has(PassEvent::Verdict) {
             let mut why = "none";
             if facts.open {
                 if facts.head.as_str() == claim.head {
-                    carried = self.verdict(ctx, repo, pr, &facts, claim, ask)?;
+                    carried = self.verdict(ctx, repo, pr, &facts, ask, untouched)?;
                     why = if carried { CARRIED } else { "posted" };
                 } else {
                     log::action(&format!(
@@ -353,7 +359,7 @@ impl<'a> EndPass<'a> {
         self.host.threads(repo, pr.number()).unwrap_or_default()
     }
 
-    fn holds_approval(note: Option<&str>, threads: &[Thread]) -> bool {
+    pub(crate) fn holds_approval(note: Option<&str>, threads: &[Thread]) -> bool {
         note.is_some_and(|text| Self::lists(&Self::without_resolved(text, threads), &Self::OURS))
     }
 
@@ -379,12 +385,12 @@ impl<'a> EndPass<'a> {
         repo: &Repo,
         pr: &PrKey,
         facts: &prw_core::githost::Facts,
-        claim: &Claim,
         ask: &EndAsk,
+        untouched: bool,
     ) -> Result<bool, Error> {
         let head = &facts.head;
         let key = &pr.to_string();
-        let level = Level::of_pr(ctx.conn, self.parts.state_dir, key, &claim.author);
+        let level = Level::of_pr(ctx.conn, self.parts.state_dir, key, facts.author.as_str());
         let (event, body) = match ask.verdict.as_str() {
             "comment" => (
                 ReviewEvent::Comment,
@@ -431,14 +437,11 @@ impl<'a> EndPass<'a> {
             triage.put(ctx.conn, key)?;
             triage.replace(old, repo, pr, self.host);
         }
-        let clean = carried
+        let clean = untouched
+            && carried
             && !level.comments_only()
             && !Self::holds_approval(ask.note.as_deref(), &self.threads_or_none(repo, pr));
-        let restored = clean && Claim::dropped(ctx.conn, key)?.as_deref() == Some(head.as_str());
-        if restored {
-            self.host.approve(repo, pr.number(), head).landed()?;
-        }
-        let offer = (clean && !restored).then_some(head.as_str());
+        let offer = clean.then_some(head.as_str());
         if clean || event == ReviewEvent::Approve {
             Claim::drop_approval(ctx.conn, key, None)?;
         }

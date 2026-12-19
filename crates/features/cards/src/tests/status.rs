@@ -312,6 +312,61 @@ fn teammate_line(findings: u32) -> serde_json::Value {
     line
 }
 
+fn dropped_on_card(level: &str) -> serde_json::Value {
+    let dir =
+        std::env::temp_dir().join(format!("prw-cards-dropped-{}-{level}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
+    std::fs::write(
+        state_dir.config(),
+        json!({"review_level": level, "repos": [{"repo": "acme/orders", "name": "orders"}]})
+            .to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let key = "orders#7";
+    let pic = Picture {
+        key: key.into(),
+        mine: false,
+        head: "abc1234".parse().ok(),
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
+        .unwrap();
+    keep::Keep::on(&conn)
+        .note_put("review-dropped", key, "abc1234")
+        .unwrap();
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now,
+        auto_work: prw_store::check::AutoWork::default(),
+        auto_branch: prw_store::check::AutoBranch::default(),
+    };
+    PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
+    let pr = PullRequest::load(&ctx, key).unwrap();
+    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+    let out = Status::of(&state_dir, &conn, &reg)
+        .json(now, None, &|_| Vec::new())
+        .unwrap();
+    let dropped = out["repos"][0]["prs"][0]["approvalDropped"].clone();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+    dropped
+}
+
+#[test]
+fn approve_again_is_offered_on_a_full_review_only() {
+    assert_eq!(dropped_on_card("full"), json!("abc1234"));
+    assert_eq!(dropped_on_card("comments"), serde_json::Value::Null);
+}
+
 #[test]
 fn a_teammates_pr_with_open_findings_shows_them_after_a_finished_pass() {
     for (findings, words, tone) in [

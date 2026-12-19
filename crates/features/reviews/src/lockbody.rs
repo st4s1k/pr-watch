@@ -202,6 +202,12 @@ pub struct Ended<'a> {
 pub struct LockBody;
 
 impl LockBody {
+    const STOPPED: &'static str = "**Stopped at step ";
+
+    pub(crate) fn ours(body: &str) -> bool {
+        prw_pr::lockline::of(body).is_some() || body.trim_start().starts_with(Self::STOPPED)
+    }
+
     pub fn utc_time(secs: i64) -> String {
         Self::zoned(secs, clock::local_offset(secs))
     }
@@ -294,7 +300,7 @@ impl LockBody {
         plan: &Plan,
         repos: &[Source],
     ) -> String {
-        let mut words = vec![format!("**Stopped at step {step}**")];
+        let mut words = vec![format!("{}{step}**", Self::STOPPED)];
         if !ended.head.is_empty() {
             words.push(ended.head[..ended.head.len().min(7)].to_string());
         }

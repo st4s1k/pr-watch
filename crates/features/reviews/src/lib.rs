@@ -1,5 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 mod act;
+mod approvalback;
 mod approve;
 mod checkspass;
 mod claim;

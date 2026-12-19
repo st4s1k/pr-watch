@@ -1,5 +1,5 @@
 use prw_core::githost::MockGitHost;
-use prw_core::githost::{ReviewEvent, Standing, Why, Wrote};
+use prw_core::githost::{HostReview, ReviewEvent, Standing, Why, Wrote};
 use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
@@ -86,6 +86,58 @@ impl World {
                 default_branch: "main".into(),
             })
         });
+    }
+
+    fn watched(&self) {
+        std::fs::write(
+            StateDir::new(&self.dir).config(),
+            r#"{"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}"#,
+        )
+        .unwrap();
+    }
+
+    fn read(&mut self, list: Vec<HostReview>) {
+        self.host
+            .expect_reviews()
+            .returning(move |_, _| Ok(list.clone()));
+    }
+
+    fn lock_lands_off(&mut self) {
+        self.host.expect_review_off().returning(|_, _, _| false);
+        self.host
+            .expect_edit_review()
+            .returning(|_, _, _, _| Wrote::Done("9001".into()));
+        self.host
+            .expect_dismiss()
+            .withf(|_, _, id, _| id == "9001")
+            .returning(|_, _, _, _| Wrote::Done(String::new()));
+    }
+
+    fn approves(&mut self, said: Vec<Wrote>) {
+        let next = AtomicU32::new(0);
+        self.host
+            .expect_approve()
+            .withf(|_, _, head| head.as_str() == "a000301")
+            .times(said.len())
+            .returning(move |_, _, _| said[next.fetch_add(1, Ordering::SeqCst) as usize].clone());
+    }
+
+    fn sweep(&mut self) {
+        self.run(|words, ctx| {
+            words.sweep(ctx);
+        });
+    }
+
+    fn due(&self) -> bool {
+        !ApprovalBack::keys(&self.conn).is_empty()
+    }
+
+    fn not_back(&self) -> usize {
+        prw_errors::Record::list(&self.conn, false)
+            .unwrap()
+            .iter()
+            .filter(|record| record.source == "end-pass:orders#301:approval")
+            .count()
     }
 
     fn sessions() -> MockSessions {
@@ -374,6 +426,8 @@ fn a_heartbeat_moves_the_lock_to_its_step_and_edits_it_once() {
 #[test]
 fn a_release_takes_the_lock_off_once_and_frees_the_claim() {
     let mut w = World::new().claimed().locked("9001");
+    w.facts("ann");
+    w.read(vec![lock_review()]);
     w.host.expect_review_off().returning(|_, _, _| false);
     w.host
         .expect_edit_review()
@@ -432,6 +486,8 @@ fn a_release_github_refuses_still_frees_the_claim_and_says_why() {
 #[test]
 fn a_sweep_takes_off_a_lock_whose_claim_is_gone_once() {
     let mut w = World::new().locked("9001");
+    w.facts("ann");
+    w.read(vec![lock_review()]);
     std::fs::write(
         StateDir::new(&w.dir).config(),
         r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
@@ -586,4 +642,242 @@ fn start_pass_claims_same_head_when_out_of_date() {
         .run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", false))
         .unwrap();
     assert!(said.contains("lock: 9001"), "{said}");
+}
+
+fn lock_review() -> HostReview {
+    HostReview {
+        id: 9001,
+        by: Some("me".into()),
+        state: "DISMISSED".into(),
+        commit: "a000301".into(),
+        body: "**Stopped at step 2** · a000301 · stopped 10:00 UTC".into(),
+        ..HostReview::default()
+    }
+}
+
+fn approval(id: u64) -> HostReview {
+    HostReview {
+        id,
+        by: Some("me".into()),
+        state: "APPROVED".into(),
+        commit: "a000301".into(),
+        ..HostReview::default()
+    }
+}
+
+fn dropped() -> Vec<HostReview> {
+    vec![approval(1), lock_review()]
+}
+
+fn done() -> Wrote {
+    Wrote::Done("7001".into())
+}
+
+#[test]
+fn a_release_gives_back_the_approval_its_lock_dropped() {
+    let mut w = World::new().claimed().locked("9001");
+    w.facts("ann");
+    w.read(dropped());
+    w.lock_lands_off();
+    w.approves(vec![done()]);
+    w.run(|words, ctx| words.release(ctx, &repo(), &pr(), "s1"))
+        .unwrap();
+    assert!(!w.due());
+}
+
+#[test]
+fn a_cancelled_start_gives_back_the_approval_its_lock_dropped() {
+    let mut w = World::new().claimed().locked("9001");
+    w.facts("ann");
+    w.read(dropped());
+    w.lock_lands_off();
+    w.approves(vec![done()]);
+    w.run(|words, ctx| words.cancel_start(ctx, &repo(), &pr(), "s1"));
+    assert!(!w.due());
+}
+
+#[test]
+fn a_stale_lock_at_start_gives_the_approval_back_before_the_new_lock_goes_up() {
+    let mut w = World::new().locked("9001");
+    w.facts("ann");
+    w.read(dropped());
+    w.lock_lands_off();
+    let mut order = mockall::Sequence::new();
+    w.host
+        .expect_approve()
+        .times(1)
+        .in_sequence(&mut order)
+        .returning(|_, _, _| done());
+    w.host
+        .expect_review()
+        .times(1)
+        .in_sequence(&mut order)
+        .returning(|_, _, _, _, _, _| Wrote::Done("9002".into()));
+    w.host.expect_fold_old_reviews().returning(|_, _, _| Ok(()));
+    let said = w
+        .run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", true))
+        .unwrap();
+    assert!(said.contains("lock: 9002"), "{said}");
+}
+
+#[test]
+fn a_sweep_after_a_stop_gives_the_approval_back() {
+    let mut w = World::new().locked("9001");
+    w.watched();
+    w.facts("ann");
+    w.read(dropped());
+    w.lock_lands_off();
+    w.approves(vec![done()]);
+    w.sweep();
+    assert!(!w.due());
+}
+
+#[test]
+fn an_approval_github_did_not_reach_is_posted_by_the_next_sweep_once() {
+    let mut w = World::new().claimed().locked("9001");
+    w.watched();
+    w.facts("ann");
+    w.read(dropped());
+    w.lock_lands_off();
+    w.approves(vec![Wrote::Unreached(Why("offline".into())), done()]);
+    w.run(|words, ctx| words.release(ctx, &repo(), &pr(), "s1"))
+        .unwrap();
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
+    assert!(w.due());
+    w.sweep();
+    assert!(!w.due());
+    w.sweep();
+    assert_eq!(w.not_back(), 0);
+}
+
+#[test]
+fn an_unsure_approval_that_landed_is_read_and_not_posted_again() {
+    let mut w = World::new().claimed().locked("9001");
+    w.watched();
+    w.facts("ann");
+    let reads = AtomicU32::new(0);
+    w.host.expect_reviews().returning(move |_, _| {
+        let mut list = dropped();
+        if reads.fetch_add(1, Ordering::SeqCst) > 0 {
+            list.push(approval(9100));
+        }
+        Ok(list)
+    });
+    w.lock_lands_off();
+    w.approves(vec![Wrote::Unsure(Why("timed out".into()))]);
+    w.run(|words, ctx| words.release(ctx, &repo(), &pr(), "s1"))
+        .unwrap();
+    assert!(w.due());
+    w.sweep();
+    assert!(!w.due());
+}
+
+#[test]
+fn a_refused_approval_in_a_sweep_is_an_error_until_a_try_lands() {
+    let mut w = World::new().claimed().locked("9001");
+    w.watched();
+    w.facts("ann");
+    w.read(dropped());
+    w.lock_lands_off();
+    w.approves(vec![
+        Wrote::Unreached(Why("offline".into())),
+        Wrote::Refused(Why("HTTP 502".into())),
+        done(),
+    ]);
+    w.run(|words, ctx| words.release(ctx, &repo(), &pr(), "s1"))
+        .unwrap();
+    assert_eq!(w.not_back(), 0);
+    w.sweep();
+    assert_eq!(w.not_back(), 1);
+    assert!(w.due());
+    w.sweep();
+    assert_eq!(w.not_back(), 0);
+    assert!(!w.due());
+}
+
+#[test]
+fn a_refused_approval_whose_head_moved_is_let_go_with_its_error() {
+    let mut w = World::new().claimed().locked("9001");
+    w.watched();
+    let reads = AtomicU32::new(0);
+    w.host.expect_facts().returning(move |_, _| {
+        let head = if reads.fetch_add(1, Ordering::SeqCst) < 2 {
+            "a000301"
+        } else {
+            "a000302"
+        };
+        Ok(Facts {
+            open: true,
+            head: head.parse().unwrap(),
+            author: "ann".parse().unwrap(),
+            base: "main".into(),
+            default_branch: "main".into(),
+        })
+    });
+    w.read(dropped());
+    w.lock_lands_off();
+    w.approves(vec![
+        Wrote::Unreached(Why("offline".into())),
+        Wrote::Refused(Why("HTTP 502".into())),
+    ]);
+    w.run(|words, ctx| words.release(ctx, &repo(), &pr(), "s1"))
+        .unwrap();
+    w.sweep();
+    assert_eq!(w.not_back(), 1);
+    w.sweep();
+    assert_eq!(w.not_back(), 0);
+    assert!(!w.due());
+}
+
+#[test]
+fn a_crash_after_the_dismiss_is_settled_by_the_sweep_by_what_the_end_asked() {
+    for (verdict, times) in [("comment", 1), ("request", 0)] {
+        let mut w = World::new().locked("9001");
+        w.watched();
+        ApprovalBack {
+            lock: "9001".into(),
+            head: "a000301".into(),
+            verdict: verdict.into(),
+            ..ApprovalBack::default()
+        }
+        .keep(&mut w.conn, KEY)
+        .unwrap();
+        w.facts("ann");
+        w.read(dropped());
+        w.host.expect_review_off().returning(|_, _, _| true);
+        w.approves(vec![done(); times]);
+        w.sweep();
+        assert!(!w.due(), "{verdict}");
+        assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
+    }
+}
+
+#[test]
+fn a_sweep_leaves_a_due_approval_alone_while_a_review_holds_the_pr() {
+    for locked in [false, true] {
+        let mut w = World::new().claimed();
+        w.watched();
+        if locked {
+            Lock {
+                id: "9002".into(),
+                session: "s1".into(),
+                head: "a000301".into(),
+                at: NOW,
+                ..Lock::default()
+            }
+            .put(&mut w.conn, KEY)
+            .unwrap();
+        }
+        ApprovalBack {
+            lock: "9001".into(),
+            head: "a000301".into(),
+            verdict: "comment".into(),
+            ..ApprovalBack::default()
+        }
+        .keep(&mut w.conn, KEY)
+        .unwrap();
+        w.approves(vec![]);
+        w.sweep();
+        assert!(w.due());
+    }
 }

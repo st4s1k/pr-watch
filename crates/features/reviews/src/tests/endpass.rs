@@ -12,6 +12,7 @@ use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 
 fn thread(link: &str, resolved: bool) -> Thread {
     Thread {
@@ -158,6 +159,7 @@ struct World {
     host: MockGitHost,
     programs: MockPrograms,
     sessions: MockSessions,
+    listed: Arc<Mutex<Vec<HostReview>>>,
 }
 
 impl World {
@@ -179,6 +181,14 @@ impl World {
             host: MockGitHost::new(),
             programs: MockPrograms::new(),
             sessions: Self::sessions(),
+            listed: Arc::new(Mutex::new(vec![HostReview {
+                id: 9001,
+                by: Some("me".into()),
+                state: "DISMISSED".into(),
+                commit: "a000301".into(),
+                body: "**Reviewed** · a000301 · finished 10:00 UTC".into(),
+                ..HostReview::default()
+            }])),
         };
         w.running();
         w
@@ -256,7 +266,25 @@ impl World {
         self.host.expect_threads().returning(|_, _| Ok(vec![]));
     }
 
+    fn list(&self, review: HostReview) {
+        self.listed.lock().unwrap().push(review);
+    }
+
+    fn approved_before(&self) {
+        self.list(HostReview {
+            id: 1,
+            by: Some("me".into()),
+            state: "APPROVED".into(),
+            commit: "a000301".into(),
+            ..HostReview::default()
+        });
+    }
+
     fn lock_comes_off(&mut self) {
+        let listed = Arc::clone(&self.listed);
+        self.host
+            .expect_reviews()
+            .returning(move |_, _| Ok(listed.lock().unwrap().clone()));
         self.host.expect_review_off().returning(|_, _, _| false);
         self.host
             .expect_edit_review()
@@ -322,10 +350,37 @@ impl World {
     }
 
     fn asked(&mut self) {
+        self.asked_as("comment", false);
+    }
+
+    fn asked_as(&mut self, verdict: &str, no_mark: bool) {
         self.programs
             .expect_prw()
             .returning(|_, _| Err(std::io::Error::other("not here")));
-        let _ = self.end("comment");
+        let _ = self.run(|end, ctx| {
+            end.run(
+                ctx,
+                &repo(),
+                &pr(),
+                &Ask {
+                    session: "s1",
+                    head: "a000301",
+                    verdict,
+                    note: None,
+                    no_mark,
+                },
+            )
+        });
+    }
+
+    fn approves(&mut self, times: usize) {
+        self.host
+            .expect_approve()
+            .withf(|_, number, head| {
+                *number == prw_types::PrNumber::new(301) && head.as_str() == "a000301"
+            })
+            .times(times)
+            .returning(|_, _, _| Wrote::Done("5503".into()));
     }
 
     fn finish(&mut self) {
@@ -462,15 +517,13 @@ fn a_comment_review_that_timed_out_but_landed_is_found_and_not_posted_twice() {
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Unsure(Why("timed out".into())));
-    w.host.expect_reviews().returning(|_, _| {
-        Ok(vec![HostReview {
-            id: 5503,
-            by: Some("me".into()),
-            state: "COMMENTED".into(),
-            commit: "a000301".into(),
-            body: NOTHING_OUT.into(),
-            ..HostReview::default()
-        }])
+    w.list(HostReview {
+        id: 5503,
+        by: Some("me".into()),
+        state: "COMMENTED".into(),
+        commit: "a000301".into(),
+        body: NOTHING_OUT.into(),
+        ..HostReview::default()
     });
     w.finish();
     assert_eq!(
@@ -647,17 +700,12 @@ fn a_clean_rereview_on_the_same_head_restores_the_dropped_approval() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
+    w.approved_before();
     w.host
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
-    w.host
-        .expect_approve()
-        .withf(|_, number, head| {
-            *number == prw_types::PrNumber::new(301) && head.as_str() == "a000301"
-        })
-        .times(1)
-        .returning(|_, _, _| Wrote::Done("5503".into()));
+    w.approves(1);
     w.finish();
     assert_eq!(Claim::dropped(&w.conn, KEY).unwrap(), None);
     assert_eq!(Claim::offered(&w.conn, KEY).unwrap(), None);
@@ -693,6 +741,8 @@ fn a_rereview_with_findings_holding_approval_keeps_the_dropped_approval() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
+    w.approved_before();
+    w.approves(0);
     w.host
         .expect_review()
         .times(1)
@@ -719,6 +769,14 @@ fn a_clean_rereview_on_a_moved_head_does_not_restore_the_dropped_approval() {
     w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
+    w.list(HostReview {
+        id: 1,
+        by: Some("me".into()),
+        state: "APPROVED".into(),
+        commit: "a000300".into(),
+        ..HostReview::default()
+    });
+    w.approves(0);
     w.host
         .expect_review()
         .times(1)
@@ -729,6 +787,83 @@ fn a_clean_rereview_on_a_moved_head_does_not_restore_the_dropped_approval() {
         Claim::offered(&w.conn, KEY).unwrap(),
         Some("a000301".into())
     );
+}
+
+fn full_without_approve_by_itself(w: &World) {
+    std::fs::write(
+        StateDir::new(&w.dir).config(),
+        r#"{"me": "me", "review_level": "full", "auto_approve": false,
+            "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_clean_comments_only_end_gives_back_the_approval_its_lock_dropped() {
+    let mut w = World::new();
+    w.asked();
+    w.facts("a000301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    w.approved_before();
+    w.host
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+    w.approves(1);
+    w.finish();
+    assert_eq!(w.reviewed(), Some("a000301".into()));
+}
+
+#[test]
+fn a_full_review_ended_with_no_verdict_or_no_mark_gives_the_approval_back() {
+    for no_mark in [false, true] {
+        let mut w = World::new();
+        full_without_approve_by_itself(&w);
+        w.asked_as("none", no_mark);
+        w.facts("a000301", "main");
+        w.lock_comes_off();
+        w.approved_before();
+        w.approves(1);
+        w.finish();
+    }
+}
+
+#[test]
+fn a_restore_github_refuses_does_not_post_the_triage_review_twice() {
+    let mut w = World::new();
+    full_without_approve_by_itself(&w);
+    w.asked();
+    w.facts("a000301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    w.approved_before();
+    w.host
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+    w.host
+        .expect_approve()
+        .times(1)
+        .returning(|_, _, _| Wrote::Refused(Why("HTTP 422".into())));
+    w.finish();
+    w.finish();
+    assert_eq!(w.reviewed(), Some("a000301".into()));
+    assert_eq!(Claim::offered(&w.conn, KEY).unwrap(), None);
+}
+
+#[test]
+fn an_approve_verdict_posts_one_approval_in_all() {
+    let mut w = World::new();
+    w.full();
+    w.facts("a000301", "main");
+    w.no_threads();
+    w.asked_as("approve", false);
+    w.lock_comes_off();
+    w.approved_before();
+    w.approves(1);
+    w.finish();
+    assert_eq!(w.reviewed(), Some("a000301".into()));
 }
 
 #[test]

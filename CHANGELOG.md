@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your approval comes back whenever a review's lock goes off
+
+- **Fixed** A review's lock no longer leaves your approval gone. When the lock goes off on Comments only, with no verdict, after Stop, a crash, a time or plan limit, or a cancelled start, your approval of that commit counts again.
+- **Fixed** Your approval stays gone only when the review's findings stand. If GitHub does not take it back at once, each check tries again, and Errors says so until it lands.
+
 ### My tickets reads your settings and sessions once per answer
 
 - **Fixed** The My tickets list now reads your settings and the running sessions once for the whole list, not once for each ticket. Nothing changes in the menus. The list answers faster the more tickets you have.

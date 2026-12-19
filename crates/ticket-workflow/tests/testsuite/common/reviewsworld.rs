@@ -82,6 +82,10 @@ pub fn pass_answers(repo: &str, number: u32, author: &str) -> Vec<serde_json::Va
             &[],
             r#"{"state":"CHANGES_REQUESTED"}"#,
         ),
+        json!({"call": format!("GET {reviews}?"), "body": [
+            {"id": 9001, "user": {"login": "me"}, "state": "DISMISSED", "commit_id": format!("a{number:06}"),
+             "body": "**Reviewed** · finished 10:00 UTC"},
+        ]}),
         pr_facts(
             &format!("acme/{repo}"),
             number,

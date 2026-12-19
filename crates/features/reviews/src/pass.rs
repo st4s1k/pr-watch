@@ -44,10 +44,15 @@ impl Ending {
         self.receipts.iter().any(|(word, _)| word == event.as_str())
     }
 
-    pub(crate) fn carried(&self) -> bool {
+    pub(crate) fn said(&self, event: PassEvent) -> Option<&str> {
         self.receipts
             .iter()
-            .any(|(word, why)| word == PassEvent::Verdict.as_str() && why == CARRIED)
+            .find(|(word, _)| word == event.as_str())
+            .map(|(_, why)| why.as_str())
+    }
+
+    pub(crate) fn carried(&self) -> bool {
+        self.said(PassEvent::Verdict) == Some(CARRIED)
     }
 
     pub(crate) fn receipt(
@@ -60,6 +65,7 @@ impl Ending {
         self.version = ReviewPass::of(key)
             .receipt(ctx, event, self.version, why)
             .map_err(|_| refused(format!("{key}: the end was taken over")))?;
+        self.receipts.push((event.as_str().into(), why.into()));
         Ok(())
     }
 }

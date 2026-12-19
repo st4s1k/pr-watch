@@ -1,3 +1,4 @@
+use prw_pr::lockline::Heading;
 use prw_settings::refs::Kind;
 use prw_types::clock;
 use serde::{Deserialize, Serialize};
@@ -134,7 +135,7 @@ pub struct Running<'a> {
 impl Running<'_> {
     fn headline(&self) -> String {
         let mut words = vec![
-            "**Reviewing**".to_string(),
+            Heading::running(),
             format!("step {} of {}", self.step, STEPS.len()),
         ];
         if !self.detail.is_empty() {
@@ -202,10 +203,8 @@ pub struct Ended<'a> {
 pub struct LockBody;
 
 impl LockBody {
-    const STOPPED: &'static str = "**Stopped at step ";
-
     pub(crate) fn ours(body: &str) -> bool {
-        prw_pr::lockline::of(body).is_some() || body.trim_start().starts_with(Self::STOPPED)
+        prw_pr::lockline::of(body).is_some()
     }
 
     pub fn utc_time(secs: i64) -> String {
@@ -266,11 +265,7 @@ impl LockBody {
     }
 
     pub fn finished(ended: &Ended, plan: &Plan, repos: &[Source]) -> String {
-        let mut words = vec![if ended.head.is_empty() {
-            "**Reviewed**".to_string()
-        } else {
-            format!("**Reviewed** {}", &ended.head[..ended.head.len().min(7)])
-        }];
+        let mut words = vec![Heading::finished(&ended.head[..ended.head.len().min(7)])];
         match ended.comments {
             Some(0) => words.push("nothing to fix".into()),
             Some(count) => words.push(Self::plural(count, "comment")),
@@ -300,7 +295,7 @@ impl LockBody {
         plan: &Plan,
         repos: &[Source],
     ) -> String {
-        let mut words = vec![format!("{}{step}**", Self::STOPPED)];
+        let mut words = vec![Heading::stopped(step)];
         if !ended.head.is_empty() {
             words.push(ended.head[..ended.head.len().min(7)].to_string());
         }

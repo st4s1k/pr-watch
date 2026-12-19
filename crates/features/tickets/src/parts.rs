@@ -156,11 +156,7 @@ impl Parts<'_> {
     ) -> Option<String> {
         let state_dir = self.run.state_dir;
         let unit = unit(key, repo);
-        let before = Self::kept(conn, &unit);
-        if before
-            .as_ref()
-            .is_some_and(|before| before.ended.is_empty())
-        {
+        if Self::kept(conn, &unit).is_some_and(|before| before.ended.is_empty()) {
             return None;
         }
         let folder = match Work::checkout(state_dir, self.run.git, self.run.branches, repo, key) {
@@ -204,7 +200,7 @@ impl Parts<'_> {
                     conn,
                     &unit,
                     &Kept {
-                        built: before.is_some_and(|before| before.built),
+                        built: false,
                         ended: String::new(),
                     },
                 );

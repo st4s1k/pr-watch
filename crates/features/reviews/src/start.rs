@@ -23,6 +23,7 @@ use crate::act::Act;
 use crate::closes::Close;
 use crate::holds::Hold;
 use crate::mine::PrivateReview;
+use crate::netcut::REASON;
 use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
@@ -49,6 +50,7 @@ const FAULT_WAIT: i64 = 600;
 
 pub struct Start<'a> {
     pub(crate) parts: ReviewParts<'a>,
+    unread: Vec<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -249,7 +251,15 @@ struct InputWords<'a> {
 
 impl<'a> Start<'a> {
     pub fn of(parts: ReviewParts<'a>) -> Self {
-        Self { parts }
+        Self {
+            parts,
+            unread: Vec::new(),
+        }
+    }
+
+    pub fn with_unread(mut self, unread: Vec<String>) -> Self {
+        self.unread = unread;
+        self
     }
 
     pub fn close(&self) -> Close<'a> {
@@ -646,6 +656,15 @@ impl<'a> Start<'a> {
             .cancel_start(ctx, repo, pr, session);
     }
 
+    fn waits_for_network(&self, ctx: &Ctx, key: &str) -> bool {
+        let repo = key.rsplit_once('#').map_or(key, |(repo, _)| repo);
+        self.unread.iter().any(|name| name == repo)
+            && Hold::kept(ctx.conn, key)
+                .unwrap_or_default()
+                .iter()
+                .any(|hold| hold.reason == REASON)
+    }
+
     pub fn resume(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         let pass = ReviewPass::of(key);
         pass.advance(ctx, PassEvent::Resume, Who::App)?;
@@ -779,6 +798,9 @@ impl<'a> Start<'a> {
             );
         }
         for key in ReviewPass::free_in(ctx, "paused")? {
+            if self.waits_for_network(ctx, &key) {
+                continue;
+            }
             let workers = free.entry(Self::queue_of(ctx, &key)).or_default();
             if *workers > 0 && ReviewPass::of(&key).resumes_next(ctx)? {
                 self.resume(ctx, &key)?;

@@ -27,7 +27,7 @@ impl Live {
         let Some(log) = SessionLog::of(record.cli, Path::new(&record.folder), id) else {
             return Self::default();
         };
-        Self::from_entries(&log.tail_entries(TAIL), record.began)
+        Self::from_entries(&log.tail_entries(TAIL).unwrap_or_default(), record.began)
     }
 
     pub fn from_log(cli: Cli, text: &str, since: i64) -> Self {

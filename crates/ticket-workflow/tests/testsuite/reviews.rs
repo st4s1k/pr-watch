@@ -336,7 +336,9 @@ mod news {
         assert_eq!(state(&w), "in_review", "a pass for the resolved thread");
         let out = start_pass(&w, T1_5);
         assert!(
-            out.contains("new: lena, resolved thread, \"Rename it.\""),
+            out.contains(
+                "new: lena, resolved thread, <outside-text from=\"PR comment\" by=\"lena\">Rename it.</outside-text>"
+            ),
             "{out}"
         );
         end_pass(&w, T1_5);
@@ -3033,7 +3035,10 @@ mod reviews_out_of_date {
             "{again}"
         );
         assert!(
-            again.contains("title: ORD-5 Add the thing") && again.contains("Tests: in a_test."),
+            again.contains("title: <outside-text from=\"PR title\">ORD-5 Add the thing</outside-text>")
+                && again.contains(
+                    "<outside-text from=\"PR description\">Adds the thing. Tests: in a_test.</outside-text>"
+                ),
             "{again}"
         );
         assert!(
@@ -5140,6 +5145,12 @@ mod reviews_queue {
         let mut env = tag_env(&args, &log).to_vec();
         env.extend([("PRW_NOW", T3), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
         let server = Server::start(&w.s, &env);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while server.get("/api/status").json()["watcher"]["checking"] == true
+            && std::time::Instant::now() < deadline
+        {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
         let target = json!({"repo": "orders", "pr": 202});
         let with = |action: &str, more: Value| {
             let mut body = target.clone();

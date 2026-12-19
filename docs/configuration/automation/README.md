@@ -1,8 +1,8 @@
 # Settings → Automation
 
 What PR Watch does by itself, in the order it happens. Turn off a step to do it by hand. Back to
-[Configuration](../README.md) or the [README](../../../README.md). The menu-bar panel has four switches:
-**Automatic review**, **Notifications**, **Auto-rebase** and **Private review of my PRs**. A ticket's card on
+[Configuration](../README.md) or the [README](../../../README.md). The menu-bar panel has three switches:
+**Automatic review**, **Notifications** and **Working hours**. A ticket's card on
 **My tickets** has its own **Fully automatic**. Their numbers and lists stay in [Reviews](../reviews/README.md),
 [My PRs](../my-prs/README.md) and [Tickets](../tickets/README.md).
 
@@ -69,7 +69,7 @@ Key `tickets.ask_reviewers`, default `true`.
 
 Your own PRs get their private review by themselves: a new PR, a push, an edit of the title or description. Off:
 none starts by itself and the ones in the queue leave it; **Review now** on a My PRs card still runs one. Automatic
-review off stops these too. The menu-bar panel has it as **Private review of my PRs**. More in [My PRs](../../using/my-prs/README.md#the-private-review).
+review off stops these too. More in [My PRs](../../using/my-prs/README.md#the-private-review).
 
 Key `auto_review.mine.on`, default `true`.
 
@@ -116,7 +116,7 @@ Key `ask_again.on`, default `true`.
 
 A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on
 today's main. The cost: every push reruns CI, and where the repo dismisses approvals on push, it drops them. Skips
-show in red on its My PRs card. It is one switch for every repo, also in the menu-bar panel. A flip saves at once, with
+show in red on its My PRs card. It is one switch for every repo. A flip saves at once, with
 no question.
 More in [My PRs](../../using/my-prs/README.md#auto-rebase).
 

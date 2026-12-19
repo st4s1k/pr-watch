@@ -97,10 +97,7 @@ fn an_agent_without_a_model_is_refused() {
     let agent = |i: Value| json!({"tool_name": "Agent", "tool_input": i});
     assert!(Guard::refusal(&agent(json!({"subagent_type": "general-purpose"}))).is_some());
     assert!(Guard::refusal(&agent(json!({"prompt": "x"}))).is_some());
-    assert!(Guard::refusal(&agent(
-        json!({"subagent_type": "general-purpose", "model": "sonnet"})
-    ))
-    .is_none());
+    assert!(Guard::refusal(&agent(json!({"subagent_type": "work", "model": "sonnet"}))).is_none());
     assert!(Guard::refusal(&agent(json!({"subagent_type": "fork"}))).is_none());
     assert!(
         Guard::refusal(&agent(
@@ -109,6 +106,48 @@ fn an_agent_without_a_model_is_refused() {
         .is_none(),
         "the item agent runs on the Settings' plan model"
     );
+}
+
+#[test]
+fn a_general_purpose_or_plan_agent_is_sent_to_the_work_agent_whose_file_caps_turns() {
+    let agent = |i: Value| json!({"tool_name": "Agent", "tool_input": i});
+    for kind in [None, Some("general-purpose"), Some("Plan")] {
+        for turns in [None, Some(20)] {
+            let mut input = json!({"model": "sonnet"});
+            if let Some(k) = kind {
+                input["subagent_type"] = json!(k);
+            }
+            if let Some(t) = turns {
+                input["max_turns"] = json!(t);
+            }
+            let said = Guard::refusal(&agent(input)).unwrap();
+            assert!(
+                said.starts_with("agent-turns:"),
+                "{kind:?} {turns:?}: {said}"
+            );
+            assert!(
+                said.contains("subagent_type work") && said.contains("60"),
+                "{kind:?} {turns:?}: {said}"
+            );
+        }
+    }
+    for kind in ["work", "build", "dig", "item", "mockup", "fork", "Explore"] {
+        assert!(
+            Guard::refusal(&agent(json!({
+                "subagent_type": kind,
+                "model": "sonnet"
+            })))
+            .is_none(),
+            "{kind}"
+        );
+    }
+    let denied = agent(json!({"subagent_type": "general-purpose", "model": "sonnet"}));
+    let ((), lines) = traced("agent-turns-verdict", || {
+        Guard::checked(&denied);
+    });
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].name, "hook");
+    assert_eq!(lines[0].fields.get("rule"), Some(&json!("agent-turns")));
 }
 
 #[test]
@@ -446,7 +485,7 @@ fn a_heredoc_body_does_not_trigger_wait_loop() {
     let md_heredoc = "cat > item.md <<'EOF'\nwhile the window is not seen, events do not wake it\nno sleep, done\nEOF";
     assert!(Guard::refusal(&bash(md_heredoc)).is_none());
 
-    let py_then_for = "cat > tot.py <<'E'\nwhile time.time() < 540:\n    time.sleep(0.4)\nE\nfor i in 1 2 3; do sleep 45; done";
+    let py_then_for = "cat > tot.py <<'E'\nwhile time.time() < 540:\n    time.sleep(0.4)\nE\nfor i in 1 2 3; do sleep 10; done";
     assert!(Guard::refusal(&bash(py_then_for)).is_none());
 
     let tabbed = "cat <<-EOF\n\twhile true; do sleep 1; done\n\tEOF";
@@ -457,4 +496,32 @@ fn a_heredoc_body_does_not_trigger_wait_loop() {
 
     let herestring = "grep -q x <<< \"foo\"\nuntil test -f ok; do sleep 5; done";
     assert!(Guard::refusal(&bash(herestring)).is_some_and(|why| why.starts_with("wait-loop:")));
+}
+
+#[test]
+fn a_long_sleep_poll_is_refused() {
+    for cmd in [
+        "sleep 30",
+        "sleep 60 && tail -20 /tmp/claude-1",
+        "sleep 30.5",
+        "sleep 1m",
+        "for i in 1 2 3; do sleep 45; done",
+        "FOO=1 sleep 30",
+    ] {
+        let said = Guard::refusal(&bash(cmd)).unwrap();
+        assert!(said.starts_with("sleep-poll:"), "{cmd}: {said}");
+    }
+    for cmd in [
+        "sleep 29",
+        "sleep 0.5",
+        "sleep 10",
+        "timeout 170 zsh -c 'until test -f ok; do sleep 30; done'",
+        "cat <<'EOF'\nsleep 60\nEOF",
+        "git commit -m 'no sleep 60'",
+        "grep 'sleep 60' a.sh",
+    ] {
+        assert!(Guard::refusal(&bash(cmd)).is_none(), "{cmd}");
+    }
+    assert!(Guard::refusal(&bash("until test -f ok; do sleep 60; done"))
+        .is_some_and(|why| why.starts_with("wait-loop:")));
 }

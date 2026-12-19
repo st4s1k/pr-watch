@@ -7,6 +7,67 @@ use serde_json::{json, Value};
 use crate::decision::{Action, Change, Decision, Move};
 use crate::newcomment::{CommentEvent, NewComment, KEPT, PRINT};
 
+#[derive(Debug, PartialEq)]
+pub enum DueAction {
+    InitPrint(Value),
+    Skip,
+    Fetch,
+}
+
+pub struct DueComment<'a> {
+    pub updated: &'a str,
+    pub print: Option<&'a Value>,
+    pub now: i64,
+}
+
+impl DueComment<'_> {
+    pub fn decide(&self) -> DueAction {
+        let Some(print) = self.print else {
+            return DueAction::InitPrint(json!({"updated": self.updated, "since": self.now}));
+        };
+        if print["updated"] == self.updated {
+            DueAction::Skip
+        } else {
+            DueAction::Fetch
+        }
+    }
+}
+
+pub struct LeftComments<'a> {
+    pub waiting_new: &'a [&'a str],
+    pub yours: &'a [&'a str],
+}
+
+impl LeftComments<'_> {
+    pub fn keys_to_clear(&self) -> Vec<String> {
+        self.waiting_new
+            .iter()
+            .filter(|key| !self.yours.iter().any(|mine| mine == *key))
+            .map(|key| (*key).to_string())
+            .collect()
+    }
+}
+
+pub struct CommentLine;
+
+impl CommentLine {
+    pub fn of(comment: &Value, reminded: &str) -> Value {
+        let who = comment["who"].as_str().unwrap_or("Someone");
+        let words = if comment["asks"] == true {
+            "asks you"
+        } else {
+            "commented"
+        };
+        json!({
+            "kind": "comment",
+            "tone": "you",
+            "text": format!("{who} {words}"),
+            "href": comment["url"],
+            "reminded": reminded,
+        })
+    }
+}
+
 pub struct Seen<'a> {
     pub key: &'a str,
     pub updated: &'a str,

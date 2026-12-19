@@ -285,6 +285,56 @@ fn no_lock_body_holds_a_macro_github_refuses() {
 }
 
 #[test]
+fn every_heading_a_lock_is_written_with_keeps_its_words_and_reads_back_as_a_lock() {
+    let running = |step, detail, minutes| Running {
+        step,
+        detail,
+        waiting: "",
+        skips: &[],
+        minutes,
+    };
+    let headless = Ended {
+        head: "",
+        ..ended_at(&[])
+    };
+    let at = LockBody::utc_time(MOMENT);
+    let plan = Plan::default();
+    let written = [
+        (
+            LockBody::running(&running(3, "reading", 2), &plan, &[], MOMENT),
+            "**Reviewing** · step 3 of 6 · reading · 2 min".to_string(),
+        ),
+        (
+            LockBody::running(&running(1, "", 0), &plan, &[], MOMENT),
+            "**Reviewing** · step 1 of 6 · under 1 min".to_string(),
+        ),
+        (
+            LockBody::finished(&ended_at(&[]), &plan, &[]),
+            format!("**Reviewed** 206fde1 · nothing to fix · finished {at}"),
+        ),
+        (
+            LockBody::finished(&headless, &plan, &[]),
+            format!("**Reviewed** · nothing to fix · finished {at}"),
+        ),
+        (
+            LockBody::stopped(3, StopCause::Unknown, &ended_at(&[]), &plan, &[]),
+            format!("**Stopped at step 3** · 206fde1 · stopped {at}  "),
+        ),
+        (
+            LockBody::stopped(3, StopCause::Unknown, &headless, &plan, &[]),
+            format!("**Stopped at step 3** · stopped {at}  "),
+        ),
+    ];
+    for (body, first) in written {
+        assert_eq!(body.lines().next(), Some(first.as_str()), "{body}");
+        assert!(
+            prw_pr::lockline::of(&body).is_some(),
+            "not read as a lock:\n{body}"
+        );
+    }
+}
+
+#[test]
 fn its_times_say_utc_first_and_the_zone_after() {
     assert_eq!(LockBody::zoned(MOMENT, 3 * 3600), "04:00 UTC (07:00 GMT+3)");
     assert_eq!(

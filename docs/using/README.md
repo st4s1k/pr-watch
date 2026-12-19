@@ -41,7 +41,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 <summary>Steps, comments, Questions, and Decisions</summary>
 
 - **Steps.** Plans list **Agent** and **You** steps. Click a step's owner label to hand it to **Agent** or **You**. When only **You** steps remain and all are ticked, **Done** moves the ticket in Jira.
-- **Comments.** **Comments** shows the full Jira thread with clickable timestamps. A new comment from a teammate turns the owner line amber (*"A teammate commented"* or *"A teammate asks you"*) until answered or opened in **Chat**.
+- **Comments.** **Comments** shows the full Jira thread with clickable timestamps. A new comment from a teammate turns the owner line amber (*"A teammate commented"* or *"A teammate asks you"*) until answered or opened in **Chat**. A teammate's ask for a change is done only inside the ticket's scope; asks outside it become a question on the card.
 - **Questions.** Blocking questions appear at the top of **My tickets** (**Blocks &lt;what&gt;** in amber) and pause only the named criterion. **Note** rows do not block work. Answer in **Chat**, or use **Accept** and **Accept all** on question rounds with a draft fold when present.
 - **Decisions.** Answers save under **Decisions** with date and link, and private reviews read them alongside the ticket. Your own session can record one with `ticket-workflow decision <KEY> "<decision>"`. Newer entries win when the ticket, architecture, and a decision disagree.
 
@@ -107,7 +107,7 @@ When a session finds work outside its ticket criteria or in an unwatched repo, i
 | Area | How it works |
 |---|---|
 | **Panels and layout** | Click panel buttons to toggle them, drag buttons between the four bar groups, drag edges to resize, or pick **View › Reset layout**. |
-| **Repos** | Press **+** in **Repos** to add repos. Dots show green when healthy, amber before the first read, or red on failure. |
+| **Repos** | Press **+** in **Repos** to add repos. Dots show `main` CI: green when passing, blue while running, red on failure, or a grey ring when unknown. |
 | **Settings and Shortcuts** | Settings saves each field on Enter or blur. **Settings › Shortcuts** records custom keys and resets defaults. |
 | **Welcome, Status, Load** | **Help › Welcome** checks setup prerequisites. **Status** opens errors and stuck sessions; **Load** shows Mac load and cores. |
 | **Checks and stale data** | **Cmd+R** (**Ctrl+R**) runs **Check now**. Click the checking status for per-repo bars. Red banners show network or state errors with **Retry**. |

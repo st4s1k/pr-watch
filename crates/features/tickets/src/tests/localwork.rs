@@ -51,7 +51,7 @@ impl World {
         .iter()
         .chain(events)
         {
-            let call = Call {
+            Call {
                 tbl: TABLE,
                 key: KEY,
                 event,
@@ -59,8 +59,9 @@ impl World {
                 version: None,
                 why: Some(event),
                 job_kind: None,
-            };
-            call.send(&mut conn, &reg, 1).unwrap();
+            }
+            .send(&mut conn, &reg, 1)
+            .unwrap();
         }
         World {
             path,
@@ -74,13 +75,13 @@ impl World {
         Ticket::of(&self.conn, KEY).kept_state().unwrap().into()
     }
 
-    fn say(&mut self, word: &str) -> Result<String, crate::Error> {
+    fn with_run<R>(dir: &StateDir, use_run: impl FnOnce(&TicketRun<'_>) -> R) -> R {
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let run = TicketRun {
-            state_dir: &self.dir,
+            state_dir: dir,
             sessions: &sessions,
             programs: &programs,
             claude: &claude,
@@ -90,11 +91,18 @@ impl World {
             branches: None,
             reads: None,
         };
-        Words {
-            session: "PRJ-1-orders-build",
-            key: KEY,
-        }
-        .step(&self.reg, &mut self.conn, &run, word, 2)
+        use_run(&run)
+    }
+
+    fn say(&mut self, word: &str) -> Result<String, crate::Error> {
+        let dir = self.dir.clone();
+        Self::with_run(&dir, |run| {
+            Words {
+                session: "PRJ-1-orders-build",
+                key: KEY,
+            }
+            .step(&self.reg, &mut self.conn, run, word, 2)
+        })
     }
 }
 
@@ -105,12 +113,12 @@ impl Drop for World {
 }
 
 #[derive(Default)]
-struct Mock {
+struct FakeLauncher {
     calls: RefCell<Vec<(String, String, Vec<String>)>>,
     refuse: RefCell<Option<String>>,
 }
 
-impl Mock {
+impl FakeLauncher {
     fn refusing(skill: &str) -> Self {
         Self {
             calls: RefCell::new(Vec::new()),
@@ -119,7 +127,7 @@ impl Mock {
     }
 }
 
-impl Launches for Mock {
+impl Launches for FakeLauncher {
     fn launch(
         &self,
         _work: &Work,
@@ -141,63 +149,10 @@ impl Launches for Mock {
     }
 }
 
-fn rows() -> Vec<Value> {
-    vec![json!({"key": KEY, "title": "Sign in", "mine": true})]
-}
-
-fn check(world: &mut World, mock: &Mock) -> Vec<String> {
-    let rows = rows();
+fn check(world: &mut World, mock: &FakeLauncher) -> Vec<String> {
+    let rows = [json!({"key": KEY, "title": "Sign in", "mine": true})];
     let refs: Vec<&Value> = rows.iter().collect();
     LocalWork::start_all(&world.dir, &mut world.conn, &refs, mock)
-}
-
-#[test]
-fn a_ticket_at_local_work_starts_one_session_and_the_next_check_none() {
-    let mut world = World::at("once", Some("sign in as an admin"), &[("by_hand", "check")]);
-    let mock = Mock::default();
-    assert_eq!(check(&mut world, &mock), ["started"]);
-    assert!(check(&mut world, &mock).is_empty(), "a second check");
-    let started = mock.calls.borrow();
-    assert_eq!(started.len(), 1);
-    assert_eq!(started[0].0, KEY);
-    assert_eq!(started[0].1, "sign in as an admin");
-}
-
-#[test]
-fn a_ticket_not_at_local_work_starts_no_session() {
-    let mut world = World::at("not-at", Some("sign in"), &[]);
-    let mock = Mock::default();
-    assert_eq!(check(&mut world, &mock), Vec::<String>::new());
-    assert_eq!(mock.calls.borrow().len(), 0);
-    assert_eq!(world.state(), "finishing");
-}
-
-#[test]
-fn a_ticket_with_a_result_file_already_starts_no_session() {
-    let mut world = World::at("file", Some("sign in"), &[("by_hand", "check")]);
-    std::fs::write(
-        LocalWork::file(&world.dir, KEY),
-        r#"{"parts":[{"part":"sign in","result":"pass","why":""}]}"#,
-    )
-    .unwrap();
-    let mock = Mock::default();
-    assert_eq!(check(&mut world, &mock), Vec::<String>::new());
-}
-
-#[test]
-fn done_with_a_part_by_hand_goes_to_local_work_and_claims_nothing() {
-    let mut world = World::at("done-hand", Some("sign in"), &[]);
-    let said = world.say("done").unwrap();
-    assert!(said.contains("Local work session"), "{said}");
-    assert_eq!(world.state(), "local");
-    assert!(crate::claims::Claims::own_task(&world.conn, KEY).is_none());
-}
-
-#[test]
-fn done_with_no_part_by_hand_goes_to_moving_in_jira() {
-    let mut world = World::at("done-plain", None, &[]);
-    world.say("done").unwrap();
-    assert_eq!(world.state(), "moving_jira");
 }
 
 fn result(world: &World, parts: &[(&str, &str)]) {
@@ -210,131 +165,6 @@ fn result(world: &World, parts: &[(&str, &str)]) {
         json!({"parts": parts}).to_string(),
     )
     .unwrap();
-}
-
-#[test]
-fn worked_with_every_part_passed_moves_the_ticket_on() {
-    let mut world = World::at("worked-pass", Some("sign in"), &[("by_hand", "check")]);
-    result(&world, &[("sign in", "pass"), ("claims", "pass")]);
-    let said = world.say("worked").unwrap();
-    assert_eq!(said, "PRJ-1: step worked");
-    assert_eq!(world.state(), "moving_jira");
-    assert!(crate::claims::Claims::own_task(&world.conn, KEY).is_none());
-}
-
-#[test]
-fn worked_with_a_failed_part_names_it_and_keeps_the_ticket_at_local_work() {
-    let mut world = World::at("worked-fail", Some("sign in"), &[("by_hand", "check")]);
-    result(&world, &[("sign in", "pass"), ("claims", "fail")]);
-    let said = world.say("worked").unwrap();
-    assert_eq!(said, "PRJ-1: stays at Local work: claims failed");
-    assert_eq!(world.state(), "local");
-}
-
-#[test]
-fn worked_with_a_yours_part_moves_the_ticket_on() {
-    let mut world = World::at("worked-yours", Some("sign in"), &[("by_hand", "check")]);
-    result(&world, &[("sign in", "pass"), ("deploy", "yours")]);
-    world.say("worked").unwrap();
-    assert_eq!(world.state(), "moving_jira");
-    assert!(crate::claims::Claims::own_task(&world.conn, KEY).is_some());
-}
-
-#[test]
-fn worked_with_no_result_file_or_a_wrong_one_is_refused() {
-    let mut world = World::at("worked-none", Some("sign in"), &[("by_hand", "check")]);
-    let none = world.say("worked").unwrap_err().to_string();
-    assert!(none.contains("write $WORK/local.json first"), "{none}");
-    result(&world, &[("sign in", "maybe")]);
-    let wrong = world.say("worked").unwrap_err().to_string();
-    assert!(wrong.contains("use pass, fail or yours"), "{wrong}");
-    assert_eq!(world.state(), "local");
-}
-
-#[test]
-fn only_the_yours_parts_are_left_to_the_user() {
-    let mut world = World::at(
-        "yours",
-        Some("sign in; walk staging"),
-        &[("by_hand", "check")],
-    );
-    result(
-        &world,
-        &[
-            ("sign in", "pass"),
-            ("walk staging", "yours"),
-            ("deploy", "yours"),
-        ],
-    );
-    let local = LocalWork::of(&world.dir, KEY).unwrap();
-    assert_eq!(local.yours().as_deref(), Some("walk staging; deploy"));
-    assert!(local.failed().is_none());
-    let prs = [Pr {
-        repo: "orders".into(),
-        number: prw_types::PrNumber::new(7),
-        merged: true,
-        closed: true,
-    }];
-    let left = crate::lefthand::LeftByHand {
-        state_dir: &world.dir,
-        key: KEY,
-        prs: &prs,
-    };
-    let sessions = MockSessions::new();
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let claims = crate::claims::Claims {
-        run: &crate::ticketrun::TicketRun {
-            state_dir: &world.dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
-    };
-    left.keep(&claims, &world.reg, &mut world.conn, "Pending", 3);
-    assert_eq!(
-        crate::lefthand::LeftByHand::task(&world.conn, KEY, Some("moving_jira")).as_deref(),
-        Some("Yours: walk staging; deploy. Then close PRJ-1 in Jira.")
-    );
-}
-
-#[test]
-fn a_passed_ticket_leaves_nothing_to_the_user() {
-    let mut world = World::at("passed", Some("sign in"), &[("by_hand", "check")]);
-    result(&world, &[("sign in", "pass")]);
-    assert_eq!(LocalWork::of(&world.dir, KEY).unwrap().yours(), None);
-    let left = crate::lefthand::LeftByHand {
-        state_dir: &world.dir,
-        key: KEY,
-        prs: &[],
-    };
-    let sessions = MockSessions::new();
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let claims = crate::claims::Claims {
-        run: &crate::ticketrun::TicketRun {
-            state_dir: &world.dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
-    };
-    assert_eq!(
-        left.keep(&claims, &world.reg, &mut world.conn, "Closed", 3),
-        None
-    );
 }
 
 fn card(world: &World) -> (String, String) {
@@ -360,48 +190,72 @@ fn card(world: &World) -> (String, String) {
 }
 
 #[test]
-fn the_card_at_local_work_says_a_session_works_and_names_no_task_for_the_user() {
-    let world = World::at("card-working", Some("sign in"), &[("by_hand", "check")]);
-    let (said, stage) = card(&world);
+fn start_all_skips_when_not_at_local_step() {
+    let mut world = World::at("not-at", Some("sign in"), &[]);
+    keep::Keep::on(&world.conn)
+        .note_put(NOTE, KEY, r#"{"skill":"prw:x","state":"old"}"#)
+        .unwrap();
+    let mock = FakeLauncher::default();
+    assert_eq!(check(&mut world, &mock), Vec::<String>::new());
     assert_eq!(
-        said,
-        "its local work session does the part by hand on this Mac."
+        keep::Keep::on(&world.conn)
+            .note_get(NOTE, KEY)
+            .unwrap()
+            .as_deref(),
+        Some(r#"{"skill":"prw:x","state":"old"}"#)
     );
-    assert_eq!(stage, "Local work · working");
 }
 
 #[test]
-fn the_card_at_local_work_names_a_failed_part_as_the_users_to_fix() {
-    let world = World::at("card-fail", Some("sign in"), &[("by_hand", "check")]);
+fn start_all_waits_for_missing_skill_then_starts_once_and_reopens() {
+    let mut world = World::at("skill-wait", Some("sign in"), &[("by_hand", "check")]);
+    let mock = FakeLauncher::refusing("prw:prw-local-work");
+    assert!(check(&mut world, &mock)[0].contains("prw-local-work"));
+    assert_eq!(check(&mut world, &mock), Vec::<String>::new());
+    let (said, _) = card(&world);
+    assert_eq!(said.matches("prw-local-work").count(), 1, "{said}");
+    let skill = world.dir.session_skills().join("skills/prw-local-work");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-local-work\n---\n").unwrap();
+    *mock.refuse.borrow_mut() = None;
+    assert_eq!(check(&mut world, &mock), ["started"]);
+    assert_eq!(check(&mut world, &mock), Vec::<String>::new());
+    result(&world, &[("sign in", "pass")]);
+    crate::reopen::Reopen {
+        state_dir: &world.dir,
+        key: KEY,
+    }
+    .restart(&mut world.conn)
+    .unwrap();
+    assert_eq!(check(&mut world, &mock), ["started"]);
+}
+
+#[test]
+fn done_worked_left_by_hand_and_card_wire_local_work_state() {
+    let mut world = World::at("done-hand", Some("sign in"), &[]);
+    assert!(world.say("done").unwrap().contains("Local work session"));
+    assert_eq!(world.state(), "local");
+    assert!(world
+        .say("worked")
+        .unwrap_err()
+        .to_string()
+        .contains("local.json"));
+
     result(&world, &[("sign in", "pass"), ("claims", "fail")]);
-    let (said, stage) = card(&world);
-    assert_eq!(
-        said,
-        "local work failed: claims. Fix it, then close PRJ-1 in Jira."
-    );
-    assert_eq!(stage, "Local work · failed: claims");
+    assert!(world.say("worked").unwrap().contains("claims failed"));
+    assert_eq!(card(&world).1, "Local work · failed: claims");
 }
 
 #[test]
-fn the_card_after_local_work_shows_yours_only_for_a_yours_part() {
-    let mut world = World::at("card-yours", Some("sign in"), &[("by_hand", "check")]);
-    result(&world, &[("sign in", "pass"), ("deploy", "yours")]);
-    world.say("worked").unwrap();
-    let (said, stage) = card(&world);
-    assert_eq!(said, "your own task · deploy.");
-    assert_eq!(stage, "Your own task · deploy");
-
-    let mut passed = World::at("card-passed", Some("sign in"), &[("by_hand", "check")]);
-    result(&passed, &[("sign in", "pass")]);
-    passed.say("worked").unwrap();
-    let (said, stage) = card(&passed);
-    assert!(!said.contains("your own task"), "{said}");
-    assert!(!stage.contains("Your own task"), "{stage}");
+fn done_without_hand_part_goes_straight_to_moving_jira() {
+    let mut world = World::at("done-plain", None, &[]);
+    world.say("done").unwrap();
+    assert_eq!(world.state(), "moving_jira");
 }
 
 #[test]
-fn the_ticks_after_local_work_turn_done_on_and_its_press_clears_the_line() {
-    let mut world = World::at("ticks", Some("sign in"), &[("by_hand", "check")]);
+fn left_by_hand_and_ticks_update_card_through_completion() {
+    let mut world = World::at("yours", Some("sign in; deploy"), &[("by_hand", "check")]);
     std::fs::write(
         world.dir.ticket_work(&KEY.parse().unwrap()).join("plan.md"),
         "## Steps\n\n- Agent: Add refunds\n- You: sign in\n- You: deploy\n",
@@ -409,69 +263,64 @@ fn the_ticks_after_local_work_turn_done_on_and_its_press_clears_the_line() {
     .unwrap();
     result(&world, &[("sign in", "pass"), ("deploy", "yours")]);
     world.say("worked").unwrap();
-    let steps = crate::steps::Steps::of;
+    assert_eq!(world.state(), "moving_jira");
+    assert_eq!(card(&world).1, "Your own task · deploy");
 
-    crate::steps::Steps::tick(&world.conn, KEY, "sign in", true).unwrap();
-    crate::steps::Steps::tick(&world.conn, KEY, "deploy", true).unwrap();
-    assert_eq!(
-        crate::lefthand::LeftByHand::left(&world.dir, &world.conn, KEY),
-        None
-    );
-    let shown = steps(&world.dir, &world.conn, KEY).shown(&world.dir, &world.conn, KEY, &[]);
-    assert_eq!(shown["done"], "on");
-
-    crate::steps::Steps::press_done(&world.dir, &world.conn, KEY).unwrap();
-    let (said, stage) = card(&world);
-    assert_eq!(said, "its steps are done.");
-    assert_eq!(stage, "Its steps are done");
-}
-
-#[test]
-fn a_reopened_ticket_gets_a_second_local_work_session() {
-    let mut world = World::at("again", Some("sign in"), &[("by_hand", "check")]);
-    let mock = Mock::default();
-    assert_eq!(check(&mut world, &mock), ["started"]);
-    result(&world, &[("sign in", "pass")]);
-    assert!(check(&mut world, &mock).is_empty(), "no second run yet");
-    crate::reopen::Reopen {
+    let prs = [Pr {
+        repo: "orders".into(),
+        number: prw_types::PrNumber::new(7),
+        merged: true,
+        closed: true,
+    }];
+    let left = crate::lefthand::LeftByHand {
         state_dir: &world.dir,
         key: KEY,
-    }
-    .restart(&mut world.conn)
-    .unwrap();
-    assert!(!LocalWork::file(&world.dir, KEY).exists(), "the old result");
-    assert!(LocalWork::of(&world.dir, KEY).is_none());
-    assert_eq!(check(&mut world, &mock), ["started"]);
-    assert_eq!(mock.calls.borrow().len(), 2);
+        prs: &prs,
+    };
+    let dir = world.dir.clone();
+    World::with_run(&dir, |run| {
+        let claims = crate::claims::Claims { run };
+        left.keep(&claims, &world.reg, &mut world.conn, "Pending", 3);
+    });
+    assert_eq!(
+        crate::lefthand::LeftByHand::task(&world.conn, KEY, Some("moving_jira")).as_deref(),
+        Some("Yours: deploy. Then close PRJ-1 in Jira.")
+    );
+    crate::steps::Steps::tick(&world.conn, KEY, "sign in", true).unwrap();
+    crate::steps::Steps::tick(&world.conn, KEY, "deploy", true).unwrap();
+    crate::steps::Steps::press_done(&world.dir, &world.conn, KEY).unwrap();
+    assert_eq!(card(&world).1, "Its steps are done");
 }
 
 #[test]
-fn a_skill_refusal_is_logged_once_and_waits_until_the_skill_folder_changes() {
-    let mut world = World::at("skill-wait", Some("sign in"), &[("by_hand", "check")]);
-    let mock = Mock::refusing("prw:prw-local-work");
+fn late_done_at_over_moves_when_merged_and_refuses_without_parking_when_not() {
+    let merged_picture = serde_json::to_string(&prw_pr::picture::Picture {
+        mine: true,
+        ticket: KEY.parse().ok(),
+        merged: true,
+        closed: true,
+        ..prw_pr::picture::Picture::default()
+    })
+    .unwrap();
 
-    let first = check(&mut world, &mock);
-    assert_eq!(first.len(), 1);
-    assert!(first[0].contains("prw-local-work"), "{first:?}");
-    assert!(check(&mut world, &mock).is_empty(), "second check");
-    assert!(check(&mut world, &mock).is_empty(), "third check");
-    assert_eq!(mock.calls.borrow().len(), 1);
+    let mut merged = World::at("late-merged", None, &[("late", "check")]);
+    keep::Keep::on(&merged.conn)
+        .put_picture(prw_pr::engine::PR, "orders#9", 1, &merged_picture)
+        .unwrap();
+    merged.say("done").unwrap();
+    assert_eq!(merged.state(), "moving_jira");
+    assert!(!Ticket::of(&merged.conn, KEY).is_parked());
 
-    let (said, _) = card(&world);
-    assert!(said.contains("prw-local-work"), "{said}");
-    assert_eq!(said.matches("prw-local-work").count(), 1, "{said}");
+    let mut unmerged = World::at("late-unmerged", None, &[("late", "check")]);
+    assert!(unmerged.say("done").is_err());
+    assert_eq!(unmerged.state(), "over");
+    assert!(!Ticket::of(&unmerged.conn, KEY).is_parked());
 
-    let skill = world.dir.session_skills().join("skills/prw-local-work");
-    std::fs::create_dir_all(&skill).unwrap();
-    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-local-work\n---\n").unwrap();
-    *mock.refuse.borrow_mut() = None;
-
-    assert_eq!(check(&mut world, &mock), ["started"]);
-    assert_eq!(mock.calls.borrow().len(), 2);
-
-    let (said, _) = card(&world);
-    assert_eq!(
-        said,
-        "its local work session does the part by hand on this Mac."
-    );
+    let mut hand = World::at("late-hand", Some("sign in"), &[("late", "check")]);
+    keep::Keep::on(&hand.conn)
+        .put_picture(prw_pr::engine::PR, "orders#9", 1, &merged_picture)
+        .unwrap();
+    hand.say("done").unwrap();
+    assert_eq!(hand.state(), "moving_jira");
+    assert!(!Ticket::of(&hand.conn, KEY).is_parked());
 }

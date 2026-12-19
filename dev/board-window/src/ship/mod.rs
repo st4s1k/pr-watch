@@ -41,6 +41,7 @@ pub mod suite;
 pub mod train;
 pub mod trainworld;
 pub mod trylock;
+pub mod undoes;
 pub mod warning;
 pub mod world;
 pub mod wrong;

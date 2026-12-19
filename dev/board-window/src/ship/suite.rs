@@ -131,7 +131,17 @@ impl Suite {
                     return Outcome::Go;
                 }
                 let before = queue.queued_now(LANE);
-                let mut frozen = queue.queue_failures(head, &log, &failed);
+                let result = queue.queue_failures(head, &log, &failed);
+                let skipped = result.skipped.len().min(failed.len());
+                if skipped == failed.len() {
+                    let fixes = Failed::unique_fixes(&result.skipped);
+                    queue.keep_freeze(LANE, &[]);
+                    return Outcome::Wait(format!(
+                        "  release waits: the suite on {sha} is red only on tests fixed after it ({}): the next suite runs on a main that has the fix",
+                        fixes.join(", ")
+                    ));
+                }
+                let mut frozen = result.ids;
                 let now = queue.queued_now(LANE).unwrap_or_default();
                 if let Some(before) = before {
                     let new: Vec<String> = now
@@ -148,7 +158,11 @@ impl Suite {
                 }
                 frozen.retain(|id| now.contains(id));
                 queue.keep_freeze(LANE, &frozen);
-                Outcome::Wait(format!("  release waits: the suite on {sha} is red: {} failure{}, queued in the tests lane", failed.len(), Self::plural(failed.len())))
+                let left = failed.len() - skipped;
+                Outcome::Wait(format!(
+                    "  release waits: the suite on {sha} is red: {left} failure{}, queued in the tests lane",
+                    Self::plural(left)
+                ))
             }
             Self::Yielded(why) => {
                 release.say(&format!(

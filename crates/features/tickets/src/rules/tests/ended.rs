@@ -117,3 +117,139 @@ fn a_failed_restart_waits_ten_minutes_before_trying_again() {
         }
     );
 }
+
+fn base_eligibility() -> EndedEligibility {
+    EndedEligibility {
+        step: Some(Step::Plan),
+        has_live_session: false,
+        question_open: false,
+        session: SessionState::Ended { done_since: false },
+        over: false,
+    }
+}
+
+#[test]
+fn over_ticket_in_testing_done_not_mine_or_delivered_stays_quiet() {
+    assert!(!OverCheck {
+        read: ReadPresence::Mine,
+        done_in_jira: false,
+        delivered_status: false,
+        pr_delivered: false
+    }
+    .over());
+    for over in [
+        OverCheck {
+            read: ReadPresence::Missing,
+            done_in_jira: false,
+            delivered_status: false,
+            pr_delivered: false,
+        },
+        OverCheck {
+            read: ReadPresence::NotMine,
+            done_in_jira: false,
+            delivered_status: false,
+            pr_delivered: false,
+        },
+        OverCheck {
+            read: ReadPresence::Mine,
+            done_in_jira: true,
+            delivered_status: false,
+            pr_delivered: false,
+        },
+        OverCheck {
+            read: ReadPresence::Mine,
+            done_in_jira: false,
+            delivered_status: true,
+            pr_delivered: false,
+        },
+        OverCheck {
+            read: ReadPresence::Mine,
+            done_in_jira: false,
+            delivered_status: false,
+            pr_delivered: true,
+        },
+    ] {
+        assert!(over.over());
+    }
+}
+
+#[test]
+fn open_question_or_open_for_others_blocks_ended_while_note_for_others_allows_it() {
+    assert!(base_eligibility().eligible());
+    let mut with_question = base_eligibility();
+    with_question.question_open = true;
+    assert!(!with_question.eligible());
+
+    let mut done_since = base_eligibility();
+    done_since.session = SessionState::Ended { done_since: true };
+    assert!(!done_since.eligible());
+
+    let mut over = base_eligibility();
+    over.over = true;
+    assert!(!over.eligible());
+
+    assert!(EndedEligibility::line(false).is_none());
+    let line = EndedEligibility::line(true).unwrap();
+    assert_eq!(line["text"], "Its session ended");
+    assert_eq!(line["tone"], "you");
+}
+
+#[test]
+fn resume_guard_refuses_missing_session_or_someone_on_it() {
+    assert_eq!(
+        ResumeGuard {
+            eligible: false,
+            on_it: None
+        }
+        .decide(),
+        ResumeOutcome::Missing
+    );
+    assert_eq!(
+        ResumeGuard {
+            eligible: true,
+            on_it: Some("PRJ-7: someone is on it")
+        }
+        .decide(),
+        ResumeOutcome::OnIt("PRJ-7: someone is on it".into())
+    );
+    assert_eq!(
+        ResumeGuard {
+            eligible: true,
+            on_it: None
+        }
+        .decide(),
+        ResumeOutcome::Ready
+    );
+}
+
+#[test]
+fn resume_guard_returns_ready_when_eligible_and_free() {
+    assert_eq!(
+        ResumeGuard {
+            eligible: true,
+            on_it: None
+        }
+        .decide(),
+        ResumeOutcome::Ready
+    );
+}
+
+#[test]
+fn resume_guard_returns_missing_when_not_eligible() {
+    assert_eq!(
+        ResumeGuard {
+            eligible: false,
+            on_it: Some("PRJ-7: busy")
+        }
+        .decide(),
+        ResumeOutcome::Missing
+    );
+}
+
+#[test]
+fn step_can_end_matches_session_steps_only() {
+    assert!(EndedEligibility::step_can_end(Some(Step::Plan)));
+    assert!(EndedEligibility::step_can_end(Some(Step::Build)));
+    assert!(!EndedEligibility::step_can_end(Some(Step::Done)));
+    assert!(!EndedEligibility::step_can_end(None));
+}

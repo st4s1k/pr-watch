@@ -331,7 +331,7 @@ impl TestsJob {
                 w.tests_job(Step::Failed, &tag, "");
             } else {
                 Self::record_failed_suite(w, &tag, &run.failed);
-                Failed::queue_bugs(w, &tag, &run.log, &run.failed);
+                Failed::queue_bugs(w, &tag, &run.sha, &run.log, &run.failed);
             }
         }
     }

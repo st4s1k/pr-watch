@@ -4,7 +4,7 @@ use super::cirun::CiRun;
 use super::ciworld::RealCi;
 use super::git::Git;
 use super::savedchecks::SavedChecks;
-use super::train::{RedFail, TrainCar};
+use super::train::{RedFail, StackedCar, TrainCar};
 use super::trainworld::TrainReal;
 use super::trylock::TryLock;
 use super::world::Real;
@@ -31,6 +31,7 @@ pub trait OwnChecks {
     fn take_out(&self, _car: &TrainCar) -> bool {
         false
     }
+    fn proven_on(&self, main: &str, stacked: &[StackedCar]) -> Option<StackedCar>;
 }
 
 #[derive(Serialize, Deserialize)]

@@ -774,7 +774,8 @@ fn pressed(text: &str, label: &str, home: &std::path::Path) -> (String, Vec<Stri
 #[test]
 fn a_press_on_a_path_opens_it_and_a_press_on_a_web_link_opens_the_browser() {
     let home = std::env::temp_dir().join(format!("prw-chatpress-{}", std::process::id()));
-    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(home.join("notes")).unwrap();
+    std::fs::write(home.join("notes/run.md"), "x").unwrap();
     let (opened, urls) = pressed("~/notes/run.md", "~/notes/run.md", &home);
     let line: serde_json::Value = serde_json::from_str(opened.trim()).expect("one open");
     assert_eq!(line["what"], "open");

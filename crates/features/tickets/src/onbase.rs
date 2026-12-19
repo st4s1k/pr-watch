@@ -7,6 +7,7 @@ use prw_core::session::Kind;
 use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::now::Transcript;
 use prw_sessions::record::Record;
+use prw_sessions::SessionKey;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -164,52 +165,76 @@ impl OnBase {
             .and_then(|answer| answer.line())
     }
 
+    fn is_ready(one: &Record) -> bool {
+        BETWEEN_TURNS.iter().any(|word| *word == one.event)
+            && !one
+                .conversation
+                .as_ref()
+                .and_then(|id| SessionLog::of(one.cli, Path::new(&one.folder), id))
+                .is_some_and(|log| {
+                    Transcript::for_cli(one.cli, &log.path().to_string_lossy())
+                        .runs_in_background(one.began)
+                })
+    }
+
+    fn is_working(conn: &Db, key: &SessionKey) -> bool {
+        let ticket_key = key
+            .ticket()
+            .map_or_else(|| key.to_string(), ToString::to_string);
+        Ticket::of(conn, &ticket_key)
+            .step_word()
+            .is_some_and(|step| WORKING.iter().any(|word| word == &step))
+    }
+
+    fn hold(conn: &Db, key: &str, line: &str) {
+        let keep = keep::Keep::on(conn);
+        let next = match keep.note_get(HELD, key).ok().flatten() {
+            Some(older) if !older.is_empty() => format!("{older}\n{line}"),
+            _ => line.to_string(),
+        };
+        keep.note_put(HELD, key, &next).or_log("held base note");
+    }
+
     pub fn follow(conn: &mut Db, run: &TicketRun<'_>) -> Vec<String> {
         let state_dir = run.state_dir;
         let mut lines = Vec::new();
-        let live: Vec<Record> = Record::live(conn)
-            .unwrap_or_default()
+        let all_live = match Record::live(conn) {
+            Ok(records) => records,
+            Err(why) => {
+                Err::<(), _>(why).or_log("on-base sessions");
+                return lines;
+            }
+        };
+        let builds: Vec<Record> = all_live
             .into_iter()
-            .filter(|one| {
-                one.kind == Kind::Build
-                    && BETWEEN_TURNS.iter().any(|word| *word == one.event)
-                    && !one
-                        .conversation
-                        .as_ref()
-                        .and_then(|id| SessionLog::of(one.cli, Path::new(&one.folder), id))
-                        .is_some_and(|log| {
-                            Transcript::for_cli(one.cli, &log.path().to_string_lossy())
-                                .runs_in_background(one.began)
-                        })
-            })
+            .filter(|one| one.kind == Kind::Build)
             .collect();
+        let ready: Vec<&Record> = builds.iter().filter(|one| Self::is_ready(one)).collect();
         for (key, line) in keep::Keep::on(conn).notes(HELD).unwrap_or_default() {
-            match live.iter().find(|one| one.key.to_string() == key) {
-                Some(session) => {
-                    if let Ok(Heard::Typed(_)) = run.tell_session(conn, session, &line) {
-                        keep::Keep::on(conn)
-                            .note_del(HELD, &key)
-                            .or_log("held base note");
-                    }
+            if let Some(session) = ready.iter().find(|one| one.key.to_string() == key) {
+                match run.tell_session(conn, session, &line) {
+                    Ok(Heard::Typed(_)) => keep::Keep::on(conn)
+                        .note_del(HELD, &key)
+                        .or_log("held base note"),
+                    Ok(Heard::Waits(..)) => {}
+                    Err(why) => Err::<(), _>(why).or_log("tell session"),
                 }
-                None => keep::Keep::on(conn)
-                    .note_del(HELD, &key)
-                    .or_log("held base note"),
+            } else {
+                let parsed = SessionKey::parse(&key);
+                let alive = builds.iter().any(|one| one.key.to_string() == key);
+                if !alive && !Self::is_working(conn, &parsed) {
+                    keep::Keep::on(conn)
+                        .note_del(HELD, &key)
+                        .or_log("held base note");
+                }
             }
         }
-        for session in live {
-            let ticket_key = session
-                .key
-                .ticket()
-                .map_or_else(|| session.key.to_string(), ToString::to_string);
-            let step = Ticket::of(conn, &ticket_key)
-                .step_word()
-                .unwrap_or_default();
+        for session in ready {
             let key_str = session.key.to_string();
             let (Some(base), Some(here)) = (
-                Some(&step)
-                    .filter(|step| WORKING.iter().any(|word| word == step))
-                    .and_then(|_| FirstPr::base_named(state_dir, &key_str)),
+                Self::is_working(conn, &session.key)
+                    .then(|| FirstPr::base_named(state_dir, &key_str))
+                    .flatten(),
                 Work::of(conn, &key_str),
             ) else {
                 continue;
@@ -217,11 +242,13 @@ impl OnBase {
             let Some(line) = OnBase::put(&here, conn, run.git, &key_str, &base, true).line() else {
                 continue;
             };
-            match run.tell_session(conn, &session, &line) {
-                Ok(Heard::Waits(..)) => keep::Keep::on(conn)
-                    .note_put(HELD, &key_str, &line)
-                    .or_log("held base note"),
-                told => told.or_log("tell session"),
+            match run.tell_session(conn, session, &line) {
+                Ok(Heard::Typed(_)) => {}
+                Ok(Heard::Waits(..)) => Self::hold(conn, &key_str, &line),
+                Err(why) => {
+                    Err::<(), _>(why).or_log("tell session");
+                    Self::hold(conn, &key_str, &line);
+                }
             }
             lines.push(format!("{key_str}: {line}"));
         }

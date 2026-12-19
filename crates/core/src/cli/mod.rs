@@ -187,6 +187,14 @@ impl Cli {
         self.provider().conversation_log(folder, id)
     }
 
+    pub fn folder_log(
+        self,
+        folder: &Path,
+        id: &prw_types::conversationid::ConversationId,
+    ) -> Option<PathBuf> {
+        self.provider().folder_log(folder, id)
+    }
+
     pub fn command(self, launch: &launch::Launch) -> Vec<String> {
         self.provider()
             .command(&runcommand::RunCommand::Launch(launch))

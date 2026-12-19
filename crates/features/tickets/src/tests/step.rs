@@ -177,3 +177,26 @@ fn not_built_moves_build_back_to_plan_ready_for_app_only() {
         .is_none());
     assert!(table.row(Some("test"), "not_built", Who::App).is_none());
 }
+
+#[test]
+fn a_stopped_ticket_goes_back_to_its_step_for_you_never_for_a_late_session_word() {
+    let mut registry = Registry::default();
+    register(&mut registry);
+    let table = registry.table(Step::TABLE).unwrap();
+    let to = |event: &str, who: Who| {
+        table
+            .row(Some("stopped"), event, who)
+            .map(|row| row.to.to_string())
+    };
+    for (event, back) in [
+        ("resume", "read"),
+        ("plan", "plan"),
+        ("change_asked", "build"),
+        ("test", "test"),
+    ] {
+        assert_eq!(to(event, Who::You).as_deref(), Some(back), "{event}");
+        assert_eq!(to(event, Who::App).as_deref(), Some(back), "{event}");
+        assert_eq!(to(event, Who::Session("b")), None, "{event}");
+    }
+    assert_eq!(to("build_it", Who::You), None);
+}

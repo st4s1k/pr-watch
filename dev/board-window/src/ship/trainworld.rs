@@ -369,6 +369,28 @@ impl<'a> TrainReal<'a> {
             && !TryLock::dead(&lock)
     }
 
+    fn fast_forward(&self, base: &str, car: &TrainCar, commits: &[String]) -> bool {
+        if commits.is_empty() || !self.real.is_ancestor(base, &car.sha) {
+            return false;
+        }
+        let between: Vec<String> = self
+            .real
+            .out(&["rev-list", "--reverse", &format!("{base}..{}", car.sha)])
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(String::from)
+            .collect();
+        let expected = self.real.out(&["config", "user.email"]);
+        let authors_ok = expected.is_empty()
+            || self
+                .real
+                .out(&["log", "--format=%ae", &format!("{base}..{}", car.sha)])
+                .lines()
+                .filter(|l| !l.is_empty())
+                .all(|e| e.trim() == expected.trim());
+        between == commits && authors_ok
+    }
+
     fn restack_all(&self, stacked: &[StackedCar]) -> Option<Vec<StackedCar>> {
         let mut base = self.real.main_head();
         let mut moved = Vec::with_capacity(stacked.len());
@@ -448,25 +470,8 @@ impl TrainWorld for TrainReal<'_> {
         if commits.is_empty() {
             return self.prepare_train_tree(base).then(|| base.to_string());
         }
-        if self.real.is_ancestor(base, &car.sha) {
-            let between: Vec<String> = self
-                .real
-                .out(&["rev-list", "--reverse", &format!("{base}..{}", car.sha)])
-                .lines()
-                .filter(|l| !l.is_empty())
-                .map(String::from)
-                .collect();
-            let expected = self.real.out(&["config", "user.email"]);
-            let authors_ok = expected.is_empty()
-                || self
-                    .real
-                    .out(&["log", "--format=%ae", &format!("{base}..{}", car.sha)])
-                    .lines()
-                    .filter(|l| !l.is_empty())
-                    .all(|e| e.trim() == expected.trim());
-            if between == commits && authors_ok {
-                return self.prepare_train_tree(&car.sha).then(|| car.sha.clone());
-            }
+        if self.fast_forward(base, car, &commits) {
+            return self.prepare_train_tree(&car.sha).then(|| car.sha.clone());
         }
         if !self.prepare_train_tree(base) {
             return None;
@@ -660,5 +665,27 @@ impl OwnChecks for TrainReal<'_> {
 
     fn take_out(&self, car: &TrainCar) -> bool {
         fs::remove_file(self.queue_dir().join(Self::car_file_name(car))).is_ok()
+    }
+
+    fn proven_on(&self, main: &str, stacked: &[StackedCar]) -> Option<StackedCar> {
+        let eligible = |car: &TrainCar| {
+            self.own.saved(car) == Some(Own::Green)
+                && self.fast_forward(main, car, &self.car_commits(car))
+        };
+        if let Some(item) = stacked.iter().find(|item| eligible(&item.car)) {
+            return Some(StackedCar {
+                car: item.car.clone(),
+                tip: item.car.sha.clone(),
+            });
+        }
+        let mut waiting = self.waiting_cars();
+        waiting.retain(|car| !self.stays_out(car));
+        waiting
+            .into_iter()
+            .find(|car| eligible(car))
+            .map(|car| StackedCar {
+                tip: car.sha.clone(),
+                car,
+            })
     }
 }

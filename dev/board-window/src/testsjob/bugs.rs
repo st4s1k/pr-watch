@@ -5,6 +5,7 @@ use crate::loops::batch::BatchItem;
 use crate::progress::jobwords::JobWords;
 use crate::ship::cargo::Cargo;
 use crate::ship::short;
+use prw_types::outside::{Outside, RULE};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -24,11 +25,18 @@ pub struct Failed {
     pub error: String,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct QueuedBugs {
+    pub fresh: usize,
+    pub skipped: Vec<String>,
+}
+
 pub trait BugWorld: JobWorld {
     fn queue(&mut self) -> String;
     fn tests_job(&mut self, step: Step, tag: &str, test: &str);
     fn flaky_log(&mut self) -> String;
     fn flaky(&mut self, line: &str);
+    fn fixed_after(&mut self, test: &str, run: &str) -> Option<String>;
 }
 
 impl Failed {
@@ -50,8 +58,8 @@ impl Failed {
         let text = format!(
             "**{title}** *(S · bug)* Found by the tests job on release {tag} ({at}), and it fails in the rerun too. First error: {}. \
              Alone: {}. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the \
-             code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.\n",
-            self.error,
+             code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. {RULE}\n",
+            Outside::wrap("test error", None, &self.error),
             Self::alone(&self.test)
         );
         Item {
@@ -65,13 +73,19 @@ impl Failed {
         let title = format!("{file} fails on {tag}: {} tests.", fs.len());
         let tests: Vec<String> = fs
             .iter()
-            .map(|f| format!("{} ({})", Self::alone(&f.test), f.error))
+            .map(|f| {
+                format!(
+                    "{} ({})",
+                    Self::alone(&f.test),
+                    Outside::wrap("test error", None, &f.error)
+                )
+            })
             .collect();
         let text = format!(
             "**{title}** *({} · bug)* Found by the tests job on release {tag} ({at}), and each fails in the rerun too. One build for \
              the file (the maintainer, 2026-10-13: \"yes I want fast development\"): run each test alone, find why (the item that \
              brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes \
-             for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {}.\n",
+             for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {}. {RULE}\n",
             if fs.len() > 3 { "M" } else { "S" },
             tests.join("; ")
         );
@@ -112,9 +126,9 @@ impl Failed {
         let text = format!(
             "**{title}** *(S · bug)* Flaky: it failed in the run of {} on {at} and passed in the rerun. First error: {}. DECISIONS \"A \
              flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test \
-             does not wait for) and fix the test or the code; its assertions stay. Alone: {}.{again}\n",
+             does not wait for) and fix the test or the code; its assertions stay. Alone: {}.{again} {RULE}\n",
             short(sha),
-            self.error,
+            Outside::wrap("test error", None, &self.error),
             Self::alone(&self.test)
         );
         Item {
@@ -137,7 +151,7 @@ impl Failed {
         kinds.sort_by_key(|kind| std::cmp::Reverse(kind.1));
         let kinds: Vec<String> = kinds
             .iter()
-            .map(|(kind, count)| format!("{count} × {kind}"))
+            .map(|(kind, count)| format!("{count} × {}", Outside::wrap("test error", None, kind)))
             .collect();
         let first: Vec<String> = all
             .iter()
@@ -147,7 +161,7 @@ impl Failed {
         let text = format!(
             "**{title}** *(M · bug)* Flaky: {n} tests failed in the run of {run} on {at} and passed in the rerun. Errors: {}. First \
              tests, alone: {}. DECISIONS \"A flaky test is a bug\": find the shared cause, fix it or delete the tests; assertions \
-             stay.\n",
+             stay. {RULE}\n",
             kinds.join(", "),
             first.join("; ")
         );
@@ -158,7 +172,13 @@ impl Failed {
         }
     }
 
-    pub fn queue_bugs(w: &mut dyn BugWorld, tag: &str, log: &str, failed_all: &[String]) -> usize {
+    pub fn queue_bugs(
+        w: &mut dyn BugWorld,
+        tag: &str,
+        run: &str,
+        log: &str,
+        failed_all: &[String],
+    ) -> QueuedBugs {
         let (pages, fs): (Vec<Failed>, Vec<Failed>) = failed_all
             .iter()
             .map(|line| Failed::of(line))
@@ -170,19 +190,30 @@ impl Failed {
                 names.join(", ")
             ));
         }
+        let mut fixed: Vec<Option<String>> = Vec::with_capacity(fs.len());
         let mut fresh: Vec<(&str, Vec<usize>)> = vec![];
         for (n, f) in fs.iter().enumerate() {
-            if !Self::queued(w, &f.test) {
+            let fix = w.fixed_after(&f.test, run);
+            if fix.is_none() && !Self::queued(w, &f.test) {
                 let file = BatchItem::file_of(&f.test);
                 match fresh.iter_mut().find(|group| group.0 == file) {
                     Some(group) => group.1.push(n),
                     None => fresh.push((file, vec![n])),
                 }
             }
+            fixed.push(fix);
         }
         let (mut added, mut refused) = (0, 0);
         let mut done: Vec<(&str, bool)> = vec![];
         for (n, f) in fs.iter().enumerate() {
+            if let Some(fix) = &fixed[n] {
+                w.tests_job(Step::Failed, tag, &f.test);
+                w.say(&format!(
+                    "  tests {tag}: {} fixed after this run by {fix}",
+                    f.test
+                ));
+                continue;
+            }
             let file = BatchItem::file_of(&f.test);
             let group = fresh
                 .iter()
@@ -235,7 +266,10 @@ impl Failed {
             added += 1;
             w.tests_job(Step::Queued, tag, &f.test);
         }
-        fresh.iter().map(|group| group.1.len()).sum()
+        QueuedBugs {
+            fresh: fresh.iter().map(|group| group.1.len()).sum(),
+            skipped: fixed.into_iter().flatten().collect(),
+        }
     }
 
     pub fn queue_flakes(w: &mut dyn BugWorld, sha: &str, failed: &[String]) {
@@ -245,11 +279,20 @@ impl Failed {
             .filter(|f| Self::names_a_test(&f.test))
             .collect();
         let family = flakes.len() > MOST_BUGS;
+        let mut family_fixed: Vec<Option<String>> = Vec::new();
         for f in &flakes {
             let at = Self::now(w);
             let before = Self::flaky_days(&w.flaky_log(), &f.test);
             w.flaky(&format!("{at} {} {}\n", short(sha), f.test));
-            if !family {
+            let fix = w.fixed_after(&f.test, sha);
+            if family {
+                family_fixed.push(fix);
+            } else if let Some(fix) = fix {
+                w.say(&format!(
+                    "  flaky {}: fixed after this run by {fix}",
+                    JobWords::short_test(&f.test)
+                ));
+            } else {
                 let item = f.flaky_item(sha, &at, &before);
                 let queue = w.queue();
                 let same_test =
@@ -259,11 +302,52 @@ impl Failed {
             }
         }
         if family {
+            if family_fixed.iter().all(Option::is_some) {
+                let all: Vec<String> = family_fixed.into_iter().flatten().collect();
+                w.say(&format!(
+                    "  flaky {}: fixed after this run by {}",
+                    short(sha),
+                    Self::unique_fixes(&all).join(", ")
+                ));
+                return;
+            }
             let at = Self::now(w);
             let item = Self::family_item(sha, &at, &flakes);
             let queued = Self::in_queue(&w.queue(), &format!("**{}**", item.title));
             Self::add_flake(w, &short(sha), &item, queued);
         }
+    }
+
+    pub fn done_fix_in(log: &str, test: &str) -> Option<String> {
+        let file = BatchItem::file_of(test);
+        let short_test = JobWords::short_test(test);
+        let bug_prefix = format!("{test} fails on ");
+        let file_prefix = format!("{file} fails on ");
+        let flaky_title = format!("{short_test} passes every time");
+        log.lines().find_map(|subject| {
+            let (named, sha) = subject
+                .strip_prefix("done: ")?
+                .strip_suffix(')')?
+                .rsplit_once(" (")?;
+            let hex = !sha.is_empty() && sha.chars().all(|c| c.is_ascii_hexdigit());
+            if !hex {
+                return None;
+            }
+            let matches = named.starts_with(&bug_prefix)
+                || (!file.is_empty() && named.starts_with(&file_prefix))
+                || named.trim_end_matches('.') == flaky_title;
+            matches.then(|| sha.to_string())
+        })
+    }
+
+    pub fn unique_fixes(fixes: &[String]) -> Vec<String> {
+        let mut out: Vec<String> = vec![];
+        for fix in fixes {
+            if !out.contains(fix) {
+                out.push(fix.clone());
+            }
+        }
+        out
     }
 
     fn add_flake(w: &mut dyn BugWorld, name: &str, item: &Item, queued: bool) {

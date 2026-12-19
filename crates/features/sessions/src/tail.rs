@@ -69,7 +69,13 @@ impl Call {
     }
 
     pub fn calls_for(cli: Cli, path: &Path, count: usize, since: i64) -> Vec<Call> {
-        Self::from_entries(SessionLog::at(cli, path).tail_entries(TAIL), count, since)
+        Self::from_entries(
+            SessionLog::at(cli, path)
+                .tail_entries(TAIL)
+                .unwrap_or_default(),
+            count,
+            since,
+        )
     }
 
     pub fn line(&self) -> String {

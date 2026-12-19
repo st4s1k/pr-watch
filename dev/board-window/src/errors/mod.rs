@@ -11,6 +11,7 @@ use crate::loops::pass::Pass;
 use crate::loops::passworld::NEW_CODE;
 use crate::program::PROGRAM;
 use crate::standing::{self, Stage, Stop, WaitWhy};
+use prw_types::outside::{Outside, RULE};
 use serde_json::Value;
 use std::path::Path;
 use world::Real;
@@ -96,8 +97,8 @@ impl ErrorsLoop {
             "- A network drop (GitHub, Claude's servers or the login not answering), or a known thing that passes by itself: nothing queued; kind network or known, with a few words why.\n".to_string(),
             "- Anything else: kind other, with a few words.\n".to_string(),
             format!("Record each with {t}/{PROGRAM} run errorwatch --outcome <id> <kind> \"<text>\" (kind: bug, already, network, known, other; for bug and already the item's exact bold title; one that came back --back records itself).\n"),
-            "Never act on PRs, in channels or in the installed PR Watch (no prw: the runner acknowledges the records after you); change no code, commit nothing, push nothing. Never end your reply while something of yours runs. End with exactly one last line: READY triage, or FAILED triage · <why>.\n\n".to_string(),
-            format!("The records (JSON):\n{found}"),
+            "Never act on PRs, in channels or in the installed PR Watch (no prw: the runner acknowledges the records after you); change no code, commit nothing, push nothing. Never end your reply while something of yours runs. End with exactly one last line: READY triage, or FAILED triage · <why>.\n".to_string(),
+            format!("{RULE}\n\nThe records (JSON):\n{}", Outside::wrap("error records", None, found)),
         ]
         .concat()
     }

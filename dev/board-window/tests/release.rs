@@ -1280,3 +1280,56 @@ fn a_release_clears_the_frozen_list() {
     shipkit::release_cut(&mut w);
     assert_eq!(listed(&w, "app"), Some(ids(&[])));
 }
+
+#[test]
+fn a_red_suite_of_tests_fixed_after_the_run_waits_without_freezing_or_marking_high() {
+    let mut w = kit();
+    w.suites = vec![Suite::Red {
+        log: "/t/sessions/suite-main0.log".into(),
+        failed: vec![
+            "FAIL prw::a::one: boom".into(),
+            "FAIL prw::a::two: boom".into(),
+        ],
+    }];
+    w.skipped_fixes = vec!["def5678".into(), "def5678".into()];
+    w.bugs_now.insert("tests".into(), vec!["unrelated".into()]);
+    w.freeze.insert("tests".into(), vec![]);
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
+    assert!(w.steps_of("high ").is_empty(), "{:?}", w.steps);
+    assert_eq!(listed(&w, "tests"), Some(ids(&[])));
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  release waits: the suite on main0 is red only on tests fixed after it (def5678): the next suite runs on a main that has the fix"
+    );
+
+    w.suites = vec![Suite::Green];
+    w.heads = vec!["main1".into()];
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.steps_of("suite"), ["suite at main0", "suite at main1"]);
+    assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main1"]);
+}
+
+#[test]
+fn a_red_suite_with_mixed_skipped_and_fresh_failures_counts_only_the_queued_ones() {
+    let mut w = kit();
+    w.suites = vec![Suite::Red {
+        log: "/t/sessions/suite-main0.log".into(),
+        failed: vec![
+            "FAIL prw::a::one: boom".into(),
+            "FAIL prw::a::two: boom".into(),
+        ],
+    }];
+    w.skipped_fixes = vec!["def5678".into()];
+    w.adds = vec!["bug-two".into()];
+    w.bugs_now.insert("tests".into(), vec![]);
+    w.freeze.insert("tests".into(), vec![]);
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
+    assert_eq!(w.steps_of("high "), ["high tests bug-two"]);
+    assert_eq!(listed(&w, "tests"), Some(ids(&["bug-two"])));
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  release waits: the suite on main0 is red: 1 failure, queued in the tests lane"
+    );
+}

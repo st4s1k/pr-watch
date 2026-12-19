@@ -29,6 +29,9 @@ mod netcut;
 mod newslines;
 mod note;
 mod oldguard;
+#[cfg(test)]
+#[path = "tests/outside.rs"]
+mod outside_tests;
 mod parts;
 mod pass;
 mod passsteps;

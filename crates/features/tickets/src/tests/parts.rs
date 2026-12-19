@@ -138,12 +138,25 @@ fn end_parts_closes_a_part_session_when_its_ticket_stopped() {
     let _ = std::fs::remove_dir_all(path);
 }
 
-#[test]
-fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
+fn session_ended(conn: &Db, id: &str) {
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+            store::params![id],
+        )
+    })
+    .unwrap();
+}
+
+fn second_repo(
+    name: &str,
+    events: &[&str],
+    stopped_before: bool,
+) -> (Vec<String>, Vec<String>, Vec<String>) {
     use prw_core::git::MockGit;
     use prw_core::githost::MockGitHost;
 
-    let (path, dir, mut conn, _reg) = setup("begin", &["plan", "written"]);
+    let (path, dir, mut conn, _reg) = setup(name, events);
     std::env::set_var("HOME", &path);
     let clone = dir.checkouts().join(".repos").join("payments");
     std::fs::create_dir_all(clone.join(".git")).unwrap();
@@ -180,6 +193,26 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
         ..Record::new(main_sid)
     };
     Record::claim(&mut conn, &main_session, false).unwrap();
+    if stopped_before {
+        session_ended(&conn, "PRJ-1-billing-build");
+        let sid: prw_types::SessionId = "PRJ-1-payments-build".parse().unwrap();
+        let ended = Record {
+            kind: Kind::Build,
+            key: prw_sessions::SessionKey::parse(&unit("PRJ-1", "payments")),
+            host: Some(sid.clone()),
+            ..Record::new(sid)
+        };
+        Record::claim(&mut conn, &ended, false).unwrap();
+        session_ended(&conn, "PRJ-1-payments-build");
+        Parts::keep_it(
+            &mut conn,
+            &unit("PRJ-1", "payments"),
+            &Kept {
+                built: true,
+                ended: "its ticket stopped".into(),
+            },
+        );
+    }
     for id in ["PRJ-1-billing-build", "PRJ-1-orders-plan"] {
         Record::set_restarted(&mut conn, &id.parse().unwrap(), true).unwrap();
     }
@@ -212,6 +245,7 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
                 && command.iter().any(|arg| arg.contains("update webhook"))
         })
         .returning(|_, _, _, _| Ok(()));
+    sessions.expect_send().returning(|_, _| Ok(()));
     let mut programs = MockPrograms::new();
     programs
         .expect_find()
@@ -223,7 +257,7 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let data = json!({"rows": [{"key": "PRJ-1"}]});
-    let lines = Parts {
+    let parts = Parts {
         run: &crate::ticketrun::TicketRun {
             state_dir: &dir,
             sessions: &sessions,
@@ -235,13 +269,28 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
             branches: Some(&branches),
             reads: None,
         },
-    }
-    .begin_parts(&mut conn, &data);
-
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert!(lines[0].contains("change in payments"), "{lines:?}");
+    };
+    let begun = parts.begin_parts(&mut conn, &data);
+    let told = parts.tell_parts(&mut conn);
+    let told_again = parts.tell_parts(&mut conn);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
+    (begun, told, told_again)
+}
+
+#[test]
+fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
+    let (begun, _, _) = second_repo("begin", &["plan", "written"], false);
+    assert_eq!(begun.len(), 1, "{begun:?}");
+    assert!(begun[0].contains("change in payments"), "{begun:?}");
+}
+
+#[test]
+fn a_part_started_again_after_a_stop_is_told_build_it_again_once() {
+    let (begun, told, told_again) = second_repo("again", &["plan", "written", "build_it"], true);
+    assert_eq!(begun.len(), 1, "{begun:?}");
+    assert_eq!(told, vec!["PRJ-1: Build it: its part in payments was told"]);
+    assert_eq!(told_again, [] as [String; 0]);
 }
 
 #[test]

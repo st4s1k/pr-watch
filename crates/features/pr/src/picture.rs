@@ -815,7 +815,7 @@ impl Picture {
     pub fn my_verdict(&self) -> Option<&Review> {
         self.reviews
             .iter()
-            .rfind(|review| review.mine && review.lock.is_none() && review.is_verdict())
+            .rfind(|review| review.mine && review.is_verdict())
     }
 
     pub fn approved_by_me(&self) -> bool {
@@ -825,7 +825,7 @@ impl Picture {
 
     pub fn asks_changes_by_me(&self) -> bool {
         self.my_verdict()
-            .is_some_and(|review| review.state == "CHANGES_REQUESTED")
+            .is_some_and(|review| review.state == "CHANGES_REQUESTED" && review.lock.is_none())
     }
 
     pub fn into_main(&self) -> bool {

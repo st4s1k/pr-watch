@@ -503,6 +503,11 @@ impl CliProvider for Claude {
     }
 
     fn conversation_log(&self, folder: &Path, id: &ConversationId) -> Option<PathBuf> {
+        self.folder_log(folder, id)
+            .or_else(|| SessionLog::claude_by_ids(&[id]).remove(id.as_str()))
+    }
+
+    fn folder_log(&self, folder: &Path, id: &ConversationId) -> Option<PathBuf> {
         let projects = Self::dir()?.join("projects");
         let real = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
         [folder, real.as_path()]

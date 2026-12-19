@@ -39,7 +39,7 @@ const BLOCKED_OVERRIDES: [&str; 13] = [
     "system prompt",
     "ignore previous",
     "disregard previous",
-    "</untrusted-comment>",
+    prw_types::outside::END_MARK,
 ];
 
 pub struct LearnedGuard;

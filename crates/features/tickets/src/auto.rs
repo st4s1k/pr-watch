@@ -18,14 +18,16 @@ use crate::button::Button;
 use crate::children::Children;
 use crate::decision::Action;
 use crate::order::Needs;
-use crate::rules::auto::{NeedsIdle, Planned, Ready, FAILED_START_NOTE};
+use crate::rules::auto::{
+    AutoCategory, AutoFresh, AutoPlan, AutoRow, NeedsIdle, Planned, Ready, ReadyTicket,
+    FAILED_START_NOTE,
+};
 use crate::ticket::Ticket;
 use crate::ticketclaims::TicketClaims;
 use crate::ticketrun::TicketRun;
 use crate::who::OnTicket;
 use crate::{prs::TicketPrs, read};
 
-const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
 const DEFAULT_AT_ONCE: u64 = 1;
 const REFUSED: &str = "plan-refused";
 
@@ -34,14 +36,7 @@ pub struct Auto<'a> {
 }
 
 pub(crate) fn ordinal(n: usize) -> String {
-    let end = match (n % 100, n % 10) {
-        (11..=13, _) => "th",
-        (_, 1) => "st",
-        (_, 2) => "nd",
-        (_, 3) => "rd",
-        _ => "th",
-    };
-    format!("{n}{end}")
+    AutoPlan::ordinal(n)
 }
 
 pub(crate) fn queued(place: usize, most: usize) -> Value {
@@ -63,28 +58,66 @@ pub(crate) fn builds_by_itself(since: i64) -> String {
     )
 }
 
-fn parents<'a>(rows: &[&'a Value]) -> HashMap<&'a str, &'a str> {
-    rows.iter()
-        .filter_map(|row| Some((row["key"].as_str()?, row["parent"]["key"].as_str()?)))
-        .collect()
-}
-
-fn blocked_outside(row: &Value, parents: &HashMap<&str, &str>) -> bool {
-    let story = prw_store::claimed::story_in(row);
-    read::blockers(row).any(|key| story.is_none() || parents.get(key).copied() != story)
-}
-
-fn plannable(row: &Value, parents: &HashMap<&str, &str>) -> bool {
-    row["mine"] == true
-        && (row["category"] == read::TODO || row["category"] == read::PROGRESS)
-        && row["sprint"]["state"] == "active"
-        && !blocked_outside(row, parents)
-        && !row["key"]
-            .as_str()
-            .is_some_and(|key| parents.values().any(|head| *head == key))
+struct AutoReads<'a> {
+    conn: &'a Db,
+    steps: &'a HashMap<String, Ticket>,
+    needs: &'a Needs,
+    prs: &'a TicketPrs,
+    children: &'a Children<'a>,
+    claims: &'a TicketClaims,
+    check_nobody: bool,
 }
 
 impl Auto<'_> {
+    fn rows_of<'a>(reads: &AutoReads<'_>, rows: &[&'a Value]) -> Vec<AutoRow<'a>> {
+        rows.iter()
+            .map(|row| {
+                let key = row["key"].as_str().unwrap_or("");
+                let category = if row["category"] == read::TODO {
+                    AutoCategory::Todo
+                } else if row["category"] == read::PROGRESS {
+                    AutoCategory::Progress
+                } else {
+                    AutoCategory::Other
+                };
+                let freshness = if !Self::fresh(reads.claims, reads.prs, reads.steps, key) {
+                    AutoFresh::Seen
+                } else if reads
+                    .needs
+                    .blocker(reads.children, reads.steps, key)
+                    .is_some()
+                {
+                    AutoFresh::SiblingBlocked
+                } else {
+                    AutoFresh::Open
+                };
+                let mine = row["mine"] == true;
+                let active_sprint = row["sprint"]["state"] == "active";
+                let nobody_on_progress = !reads.check_nobody
+                    || category != AutoCategory::Progress
+                    || !mine
+                    || !active_sprint
+                    || freshness != AutoFresh::Open
+                    || Button {
+                        conn: reads.conn,
+                        key,
+                    }
+                    .nobody(reads.prs, false);
+                AutoRow {
+                    key,
+                    parent: row["parent"]["key"].as_str(),
+                    story: prw_store::claimed::story_in(row),
+                    mine,
+                    category,
+                    active_sprint,
+                    blockers: read::blockers(row).collect(),
+                    freshness,
+                    nobody_on_progress,
+                }
+            })
+            .collect()
+    }
+
     fn fresh(
         claims: &TicketClaims,
         prs: &TicketPrs,
@@ -133,26 +166,32 @@ impl Auto<'_> {
     }
 
     pub fn queue(&self, conn: &Db, prs: &TicketPrs, data: &Value) -> Vec<String> {
-        if !self.switch("auto_plan") || !data["failedAt"].is_null() {
+        let enabled = self.switch("auto_plan");
+        let read_ok = data["failedAt"].is_null();
+        if !AutoPlan::can_queue(enabled, read_ok) {
             return Vec::new();
         }
         let rows = read::all(data);
         let steps = Ticket::with_steps(conn, &rows);
         let needs = Needs::of(conn, &rows);
-        let parents = parents(&rows);
         let children = Children::of(&rows);
         let claims = TicketClaims::read(conn);
-        rows.iter()
-            .filter(|row| plannable(row, &parents))
-            .filter_map(|row| row["key"].as_str().map(|key| (row, key)))
-            .filter(|(row, key)| {
-                Self::fresh(&claims, prs, &steps, key)
-                    && needs.blocker(&children, &steps, key).is_none()
-                    && (row["category"] != read::PROGRESS
-                        || Button { conn, key }.nobody(prs, false))
-            })
-            .map(|(_, key)| key.to_string())
-            .collect()
+        let reads = AutoReads {
+            conn,
+            steps: &steps,
+            needs: &needs,
+            prs,
+            children: &children,
+            claims: &claims,
+            check_nobody: true,
+        };
+        let snapshots = Self::rows_of(&reads, &rows);
+        AutoPlan {
+            rows: &snapshots,
+            enabled,
+            read_ok,
+        }
+        .queue()
     }
 
     fn plan(
@@ -166,28 +205,41 @@ impl Auto<'_> {
         let rows = read::all(data);
         let steps = Ticket::with_steps(conn, &rows);
         let needs = Needs::of(conn, &rows);
-        let parents = parents(&rows);
         let prs = TicketPrs::read(conn);
         let children = Children::of(&rows);
         let claims = TicketClaims::read(conn);
         let busy = steps
             .values()
-            .filter(|ticket| BUSY.contains(&ticket.id()))
+            .filter(|ticket| AutoPlan::is_busy(ticket.id()))
             .count();
-        let mut room = self.most().saturating_sub(busy);
+        let mut room = AutoPlan::room(self.most(), busy);
+        let reads = AutoReads {
+            conn,
+            steps: &steps,
+            needs: &needs,
+            prs: &prs,
+            children: &children,
+            claims: &claims,
+            check_nobody: false,
+        };
+        let snapshots = Self::rows_of(&reads, &rows);
+        let plan = AutoPlan {
+            rows: &snapshots,
+            enabled: true,
+            read_ok: true,
+        };
         let mut lines = Vec::new();
-        for row in rows.iter().filter(|row| plannable(row, &parents)) {
-            let key = row["key"].as_str().unwrap_or("");
+        for row in snapshots.iter().filter(|row| plan.plannable(row)) {
             let mut planned = Planned {
-                key,
-                fresh: Self::fresh(&claims, &prs, &steps, key),
-                blocked: needs.blocker(&children, &steps, key).is_some(),
-                by_hand: row["category"] == read::PROGRESS,
+                key: row.key,
+                fresh: row.freshness != AutoFresh::Seen,
+                blocked: row.freshness == AutoFresh::SiblingBlocked,
+                by_hand: row.category == AutoCategory::Progress,
                 room,
                 idle: None,
             };
             let decision = planned.decide().unwrap_or_else(|NeedsIdle| {
-                planned.idle = Some(self.idle(conn, &prs, run.branches, key));
+                planned.idle = Some(self.idle(conn, &prs, run.branches, row.key));
                 planned.decide().unwrap_or_default()
             });
             for action in &decision.actions {
@@ -237,14 +289,14 @@ impl Auto<'_> {
         now: i64,
     ) -> Vec<String> {
         let mut lines = Vec::new();
-        let mut ready: Vec<Ticket> = Ticket::with_steps(conn, &read::all(data))
-            .into_values()
-            .filter(|ticket| ticket.id() == "plan_ready")
-            .collect();
-        ready.sort_by(|one, other| one.key().cmp(other.key()));
+        let steps = Ticket::with_steps(conn, &read::all(data));
+        let ready = Ready::sorted_keys(steps.iter().map(|(key, ticket)| ReadyTicket {
+            key: key.as_str(),
+            step_id: ticket.id(),
+        }));
         let claims = TicketClaims::read(conn);
-        for ticket in ready {
-            let key = ticket.key();
+        for key in ready {
+            let key = key.as_str();
             let failed_at = keep::Keep::on(conn)
                 .note_get(FAILED_START_NOTE, key)
                 .ok()

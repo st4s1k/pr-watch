@@ -150,6 +150,9 @@ impl BugWorld for Made {
     fn flaky(&mut self, line: &str) {
         self.calls.push(format!("flaky {}", line.trim()));
     }
+    fn fixed_after(&mut self, _test: &str, _run: &str) -> Option<String> {
+        None
+    }
 }
 
 impl SonarWorld for Made {

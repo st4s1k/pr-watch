@@ -12,6 +12,8 @@ use super::logentry::LogEntry;
 use super::logwho::LogWho;
 use super::Cli;
 
+const TAIL_CAP: u64 = 4 * 1024 * 1024;
+
 #[cfg(any(test, feature = "mocks"))]
 static LISTED: AtomicUsize = AtomicUsize::new(0);
 #[cfg(any(test, feature = "mocks"))]
@@ -25,11 +27,7 @@ pub struct SessionLog {
 
 impl SessionLog {
     pub fn of(cli: Cli, folder: &Path, id: &ConversationId) -> Option<Self> {
-        let path = cli.conversation_log(folder, id).or_else(|| {
-            (cli == Cli::Claude)
-                .then(|| Self::claude_by_id(id))
-                .flatten()
-        })?;
+        let path = cli.conversation_log(folder, id)?;
         Some(Self { cli, path })
     }
 
@@ -54,11 +52,9 @@ impl SessionLog {
             .map_or_else(Vec::new, |text| Self::parse(self.cli, &text))
     }
 
-    pub fn tail_entries(&self, limit: u64) -> Vec<LogEntry> {
-        let Some(text) = Self::read_tail(&self.path, limit) else {
-            return Vec::new();
-        };
-        Self::parse(self.cli, &text)
+    pub fn tail_entries(&self, limit: u64) -> Option<Vec<LogEntry>> {
+        let text = Self::read_tail(&self.path, limit)?;
+        Some(Self::parse(self.cli, &text))
     }
 
     pub fn last_answer(&self) -> Option<String> {
@@ -95,10 +91,28 @@ impl SessionLog {
     fn read_tail(path: &Path, limit: u64) -> Option<String> {
         let mut file = fs::File::open(path).ok()?;
         let end = file.metadata().ok()?.len();
-        file.seek(SeekFrom::Start(end.saturating_sub(limit))).ok()?;
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes).ok()?;
-        Some(String::from_utf8_lossy(&bytes).into_owned())
+        let mut size = limit.max(1);
+        loop {
+            let start = end.saturating_sub(size);
+            file.seek(SeekFrom::Start(start)).ok()?;
+            let mut bytes = Vec::new();
+            file.read_to_end(&mut bytes).ok()?;
+            if start == 0 {
+                return Some(String::from_utf8_lossy(&bytes).into_owned());
+            }
+            let whole = bytes
+                .iter()
+                .position(|byte| *byte == b'\n')
+                .and_then(|cut| bytes.get(cut + 1..))
+                .filter(|rest| !rest.is_empty());
+            if let Some(rest) = whole {
+                return Some(String::from_utf8_lossy(rest).into_owned());
+            }
+            if size >= TAIL_CAP {
+                return None;
+            }
+            size = (size * 2).min(TAIL_CAP);
+        }
     }
 
     #[cfg(any(test, feature = "mocks"))]
@@ -127,10 +141,6 @@ impl SessionLog {
 
     pub fn may_be_elsewhere(cli: Cli) -> bool {
         cli == Cli::Claude
-    }
-
-    fn claude_by_id(id: &ConversationId) -> Option<PathBuf> {
-        Self::claude_by_ids(&[id]).remove(id.as_str())
     }
 
     pub fn claude_by_ids(ids: &[&ConversationId]) -> HashMap<String, PathBuf> {

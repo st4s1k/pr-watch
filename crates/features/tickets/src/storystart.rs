@@ -9,37 +9,16 @@ use prw_store::registry::Registry;
 use prw_store::store::Db;
 use serde_json::{json, Value};
 
-use crate::auto::ordinal;
 use crate::autofix::AutoFix;
 use crate::buildstart::BuildStart;
 use crate::button::Button;
 use crate::children::Children;
-use crate::order::{Needs, ENDED};
+use crate::order::Needs;
 use crate::prs::TicketPrs;
 use crate::read;
+use crate::rules::storystart::{StopSubtask, StoryChild, StoryPlan, StoryStartChoice};
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
-
-const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
-
-fn live<'a>(children: &Children<'a>, needs: &Needs, story: &str) -> Vec<&'a str> {
-    needs
-        .turns(children, story)
-        .into_iter()
-        .filter(|key| children.row(key).is_some_and(|row| !read::done(row)))
-        .collect()
-}
-
-fn open<'a>(steps: &HashMap<String, Ticket>, live: &[&'a str]) -> Vec<&'a str> {
-    live.iter()
-        .copied()
-        .filter(|key| !steps.get(*key).is_some_and(|one| ENDED.contains(&one.id())))
-        .collect()
-}
-
-fn step_of<'a>(steps: &'a HashMap<String, Ticket>, key: &str) -> Option<&'a str> {
-    steps.get(key).map(Ticket::id)
-}
 
 pub struct StoryStart<'a> {
     pub run: &'a TicketRun<'a>,
@@ -48,6 +27,26 @@ pub struct StoryStart<'a> {
 }
 
 impl StoryStart<'_> {
+    fn child_snapshots<'a>(
+        keys: &[&'a str],
+        children: &Children<'a>,
+        steps: &'a HashMap<String, Ticket>,
+        nobody: impl Fn(&str) -> bool,
+    ) -> Vec<StoryChild<'a>> {
+        keys.iter()
+            .copied()
+            .map(|key| StoryChild {
+                key,
+                done: children.row(key).is_some_and(read::done),
+                startable_category: children.row(key).is_some_and(|row| {
+                    row["category"] == read::TODO || row["category"] == read::PROGRESS
+                }),
+                step_id: steps.get(key).map(Ticket::id),
+                nobody: nobody(key),
+            })
+            .collect()
+    }
+
     pub fn start_in(
         &self,
         lane: &impl Lane,
@@ -56,36 +55,33 @@ impl StoryStart<'_> {
         full: Option<bool>,
     ) -> Result<String, Error> {
         let Self { run, reg, now } = *self;
-        let first = lane.read(|conn| {
+        let choice = lane.read(|conn| {
             let data = Read::kept(conn);
             let rows = read::all(&data);
             let children = Children::of(&rows);
-            if children.under(key).is_empty() {
-                return Ok::<_, Error>(None);
+            let under = children.under(key);
+            if under.is_empty() {
+                return Ok::<_, Error>(StoryStartChoice::LoneTicket);
             }
             let needs = Needs::of(conn, &rows);
             let steps = Ticket::with_steps(conn, &rows);
-            let open: Vec<String> = open(&steps, &live(&children, &needs, key))
-                .into_iter()
-                .map(String::from)
-                .collect();
-            let waiting: Vec<String> = open
-                .iter()
-                .skip(1)
-                .filter(|one| !steps.contains_key(one.as_str()))
-                .cloned()
-                .collect();
-            if open.is_empty() {
+            let turns = needs.turns(&children, key);
+            let snapshots = Self::child_snapshots(&turns, &children, &steps, |_| false);
+            let choice = StoryPlan::start_choice(true, &turns, &snapshots);
+            if choice == StoryStartChoice::NoOpenSubtask {
                 return Err(Error::Refused(format!(
                     "{key}: no subtask of yours is open"
                 )));
             }
-            Ok(Some((open[0].clone(), waiting)))
+            Ok(choice)
         })??;
-        let Some((first, waiting)) = first else {
-            let said = run.start_by_in(reg, lane, key, version, Who::You, now)?;
-            self.chosen(lane, key, full)?;
-            return Ok(said);
+        let (first, waiting) = match choice {
+            StoryStartChoice::LoneTicket | StoryStartChoice::NoOpenSubtask => {
+                let said = run.start_by_in(reg, lane, key, version, Who::You, now)?;
+                self.chosen(lane, key, full)?;
+                return Ok(said);
+            }
+            StoryStartChoice::FirstAndWaiting { first, waiting } => (first, waiting),
         };
         let said = run.start_by_in(reg, lane, &first, &Value::Null, Who::You, now)?;
         self.chosen(lane, &first, full)?;
@@ -127,19 +123,20 @@ impl StoryStart<'_> {
         let mut stopped = 0;
         for sub in turns {
             let ticket = lane.read(|conn| Ticket::of(conn, &sub))?;
-            if RUNNING.contains(&ticket.id()) {
-                run.stop_in(reg, lane, &sub, &Value::Null, now)?;
-            } else if ticket.id() == "waits" {
-                lane.write(move |conn| ticket.forget(conn))??;
-            } else {
-                continue;
+            match StoryPlan::stop_action(ticket.id()) {
+                StopSubtask::StopSession => {
+                    run.stop_in(reg, lane, &sub, &Value::Null, now)?;
+                    stopped += 1;
+                }
+                StopSubtask::ForgetWait => {
+                    lane.write(move |conn| ticket.forget(conn))??;
+                    stopped += 1;
+                }
+                StopSubtask::Skip => {}
             }
-            stopped += 1;
         }
-        if stopped == 0 {
-            return Err(Error::Refused(format!("{key}: nothing of it runs")));
-        }
-        Ok(format!("{key}: stopped, {stopped} subtask(s)"))
+        StoryPlan::stop_reply(key, stopped)
+            .ok_or_else(|| Error::Refused(format!("{key}: nothing of it runs")))
     }
 
     pub fn build_it_in(
@@ -169,50 +166,26 @@ impl StoryStart<'_> {
         story: &str,
         lines: &mut HashMap<String, Value>,
     ) {
-        let live = live(children, needs, story);
-        let open = open(steps, &live);
-        let first = open.first().copied();
-        let waiting_on_first = first.is_some_and(|first| step_of(steps, first).is_some());
-        for (at, key) in open.iter().enumerate() {
-            let next = waiting_on_first && at == 1;
-            let before = at.checked_sub(1).map(|before| open[before]);
-            if let Some(line) = lines.get_mut(*key) {
-                line["turn"] = turn(at + 1, step_of(steps, key), next, before);
+        let turns = needs.turns(children, story);
+        let snapshots = Self::child_snapshots(&turns, children, steps, |key| {
+            Button { conn, key }.nobody(prs, prs.has_any(key))
+        });
+        let story_done = children.row(story).is_none_or(read::done);
+        let shown = StoryPlan::shown(story_done, &turns, &snapshots);
+        for item in shown.turns {
+            if let Some(line) = lines.get_mut(&item.key) {
+                line["turn"] = item.turn;
             }
         }
         let Some(head) = lines.get_mut(story) else {
             return;
         };
-        if live
-            .iter()
-            .any(|key| step_of(steps, key).is_some_and(|step| RUNNING.contains(&step)))
-        {
+        if shown.stop {
             head["stop"] = json!(true);
         }
-        let startable = |key: &str| {
-            children.row(key).is_some_and(|row| {
-                row["category"] == read::TODO || row["category"] == read::PROGRESS
-            }) && step_of(steps, key).is_none()
-                && Button { conn, key }.nobody(prs, prs.has_any(key))
-        };
-        let story_open = children.row(story).is_some_and(|row| !read::done(row));
-        if story_open && first.is_some_and(startable) {
+        if shown.start_button {
             head["button"] = Button::labeled("Start");
         }
-    }
-}
-
-pub fn turn(place: usize, step: Option<&str>, next: bool, before: Option<&str>) -> Value {
-    let after = before.unwrap_or("");
-    match step {
-        None if place == 1 => json!({"place": "1st", "text": "Starts first, with the story"}),
-        Some("waits") if next => {
-            json!({"place": "next", "text": format!("Starts when {after}'s PR opens")})
-        }
-        None | Some("waits") => {
-            json!({"place": ordinal(place), "text": format!("Waits for {after}")})
-        }
-        Some(_) => json!({"place": ordinal(place), "text": ""}),
     }
 }
 

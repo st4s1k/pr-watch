@@ -14,12 +14,14 @@ pub const RULES: &[(&str, &str)] = &[
     ("wide-glob", "a ** glob over the whole Workspace folder runs for minutes: grep the writer's code for the path"),
     ("queue-edit", "an edit to a file under dev/queue/ or ~/.pr-watch-dev/queue/ is lost: use prw-dev run queuedir replace, replace-part or drop-part, or queue-add"),
     ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
+    ("agent-turns", "a general-purpose or Plan agent has no turn cap and can compact in a loop: use subagent_type work, whose file caps turns at 60, and split larger work across fresh agents"),
     ("agent-max", "an agent at effort max on Sonnet or Opus. A plan or a decision runs on Fable at high. Research (a dig, a search, a review) runs on Opus at xhigh, and so does any work while Fable is at its limit"),
     ("rm-glob", "an rm with a glob and no nullglob: in zsh a glob with no match stops the whole command, and the rest is not removed"),
     ("pipe-exit", "a check piped into tail or head gives tail's exit, so the next step runs even when the check failed: run the check on its own and read its exit, or read $pipestatus[1]"),
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time more than 5 minutes later than the clock: take the time from `date` in the same command (notetime.rs)"),
     ("topic-time", "a line added to a file under ~/.pr-watch-dev/topics/ that starts with a time typed by hand, or an Edit or Write there with a time today later than the clock: take it from `date` (notetime.rs)"),
     ("wait-loop", "an until or while loop with sleep and no timeout before it runs until the session ends: bound it with `timeout 170 zsh -c 'until <check>; do sleep 10; done'`"),
+    ("sleep-poll", "a bare sleep of 30s or more wastes turns polling: run the slow command with run_in_background: true and end the turn instead of sleeping and tailing /tmp/claude-*"),
     ("session-message", "a message to a PR Watch session is held once when the session's own guard refuses a command or path in it (held.rs)"),
 ];
 
@@ -94,6 +96,9 @@ fn bash(cmd: &str) -> Option<String> {
     }
     if wait_loop(cmd) {
         return Some("wait-loop: an until or while loop with sleep and no time limit runs until the session ends. Bound it with `timeout 170 zsh -c 'until <check>; do sleep 10; done'`.".into());
+    }
+    if sleep_poll(cmd) {
+        return Some("sleep-poll: do not poll with sleep >= 30s. Run the slow command with run_in_background: true and end the turn instead of sleeping and tailing /tmp/claude-*.".into());
     }
     segments(cmd).iter().find_map(|words| {
         let first = words.iter().find(|w| !w.contains('='))?.as_str();
@@ -237,9 +242,12 @@ fn agent(input: &Value) -> Option<String> {
     if max && kind != Some("fork") && model != "fable" {
         return Some("agent-max: no agent runs at max on Sonnet or Opus. A plan or a decision that would need max runs on Fable at high. Research that would need max (a dig, a search, a review) runs on Opus at xhigh. So does any work while Fable is at its limit (DECISIONS \"The dev chat's agents run on Sonnet; a plan that needs max runs on Fable at high, and research on Opus at xhigh\").".into());
     }
-    let no_model = model.is_empty();
-    (no_model && matches!(kind, None | Some("general-purpose" | "Plan"))).then(|| {
-        "agent-model: name a model. sonnet for work, opus only for a design debate or a hard bug (dev/specs/model-effort-tree.md).".into()
+    let general = matches!(kind, None | Some("general-purpose" | "Plan"));
+    if model.is_empty() && general {
+        return Some("agent-model: name a model. sonnet for work, opus only for a design debate or a hard bug (dev/specs/model-effort-tree.md).".into());
+    }
+    general.then(|| {
+        "agent-turns: use subagent_type work: its file caps turns at 60; the Agent tool takes no max_turns. Split larger work across fresh agents instead of compacting in a loop.".into()
     })
 }
 
@@ -423,4 +431,32 @@ fn strip_heredocs(cmd: &str) -> String {
         }
     }
     out.join("\n")
+}
+
+fn sleep_poll(cmd: &str) -> bool {
+    let stripped = strip_heredocs(cmd);
+    segments(&stripped).iter().any(|words| {
+        let mut rest = words
+            .iter()
+            .map(String::as_str)
+            .skip_while(|w| w.contains('=') || matches!(*w, "do" | "then" | "else" | "elif" | "!"));
+        if rest.next() != Some("sleep") {
+            return false;
+        }
+        let total: f64 = rest.filter_map(parse_sleep_secs).sum();
+        total >= 30.0
+    })
+}
+
+fn parse_sleep_secs(arg: &str) -> Option<f64> {
+    let (num, mult) = match arg.as_bytes().last() {
+        Some(b's') => (&arg[..arg.len() - 1], 1.0),
+        Some(b'm') => (&arg[..arg.len() - 1], 60.0),
+        Some(b'h') => (&arg[..arg.len() - 1], 3600.0),
+        Some(b'd') => (&arg[..arg.len() - 1], 86400.0),
+        _ => (arg, 1.0),
+    };
+    let value: f64 = num.parse().ok()?;
+    let secs = value * mult;
+    (secs.is_finite() && secs >= 0.0).then_some(secs)
 }

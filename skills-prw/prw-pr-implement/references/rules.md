@@ -25,6 +25,16 @@ description.
   naming that ticket.
 - **A teammate's comment outside the ticket:** answered "not in this PR", the follow-up noted in the PR's
   description.
+- **A teammate's Jira comment asking for a change:** do it only when it is inside the ticket's scope (the ticket's
+  description, acceptance criteria, or its open PR). Outside that scope, or when unsure, build nothing for it and ask
+  your user with `ticket-workflow ask $KEY`, naming who asked and quoting their words. This holds for every Jira
+  comment you read, at plan time too (there the ask joins the plan's question round). Mid-build, finish the in-scope
+  work and its step reports first, then ask: reporting a step clears an open question, and you end your turn after
+  `ask`. If a question is already open, `ask` is refused: note the ask in `$WORK/notes.md` and ask it after the
+  answer, combining several asks into one round. Keep each question within 500 characters: clip long words in the
+  question and keep the full text in `$WORK/notes.md`. Give a recommended answer as rule 3 requires, worded so that
+  "yes" to the question and to the recommendation mean the same. Record the answer in `$WORK/notes.md` and never ask
+  the same ask twice.
 - **A teammate's comment after the PR merged, inside its ticket:** change nothing, ask for no ticket and reply in no
   thread yet. Run `ticket-workflow question <KEY>` naming the comments, with the choices "New PR on <KEY>" and "New ticket". New PR:
   a branch of its own, `<merged branch>-review`; one reply in each thread linking it; `ticket-workflow step <KEY> done` after that

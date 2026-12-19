@@ -82,7 +82,7 @@ impl Dialog {
         claude: Option<&prw_types::ConversationId>,
     ) -> Option<Self> {
         let log = claude.and_then(|id| SessionLog::of(cli, folder, id))?;
-        Self::open_in_entries(log.tail_entries(TAIL))
+        Self::open_in_entries(log.tail_entries(TAIL)?)
     }
 
     fn from_note(conn: &Db, session_id: &str) -> Option<Self> {

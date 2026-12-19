@@ -378,6 +378,27 @@ fn the_commits_between_two_heads_are_counted() {
 }
 
 #[test]
+fn the_missing_commits_are_named_in_one_call_however_many_are_asked() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let held = git.head(&work).expect("the head");
+    let tree: CommitSha = repos
+        .run(&work, &["rev-parse", "HEAD^{tree}"])
+        .parse()
+        .expect("a tree sha");
+    let gone: Vec<CommitSha> = (0..3000)
+        .map(|n| format!("{n:040x}").parse().expect("a sha"))
+        .collect();
+    let mut asked = vec![held.clone(), tree.clone()];
+    asked.extend(gone.iter().cloned());
+    asked.push(held);
+    let mut expected = vec![tree];
+    expected.extend(gone);
+    assert_eq!(git.missing(&work, &asked).expect("an answer"), expected);
+    assert_eq!(git.missing(&work, &[]).expect("an answer"), []);
+}
+
+#[test]
 fn the_diff_between_two_heads_holds_only_the_new_commit() {
     let repos = Repos::new();
     let (git, work) = (&repos.git, repos.work());

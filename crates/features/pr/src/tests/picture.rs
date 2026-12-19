@@ -596,12 +596,59 @@ fn a_dismissed_lock_is_not_your_review() {
                 step: 3,
                 of: 6,
                 name: "Code".into(),
+                ..crate::lockline::Lock::default()
             }),
             ..Review::default()
         }],
         ..Picture::default()
     };
     assert!(!picture.reviewed());
-    assert_eq!(picture.my_verdict(), None);
+    assert!(!picture.approved_by_me() && !picture.asks_changes_by_me());
     assert_eq!(picture.my_last_review(), None);
+}
+
+const FINISHED_LOCK: &str = "**Reviewed** aaaa001 · 2 comments · finished 09:30 UTC";
+const STOPPED_LOCK: &str = "**Stopped at step 3** · aaaa001 · stopped 09:30 UTC  \nThe review stopped early. A new push starts another review.";
+
+fn on_aaaa001(reviews: &[(&str, &str)]) -> Picture {
+    let head: prw_types::CommitSha = "aaaa001".parse().unwrap();
+    Picture {
+        head: Some(head.clone()),
+        reviews: reviews
+            .iter()
+            .map(|(state, body)| Review {
+                mine: true,
+                state: (*state).into(),
+                head: Some(head.clone()),
+                lock: crate::lockline::of(body),
+                ..Review::default()
+            })
+            .collect(),
+        ..Picture::default()
+    }
+}
+
+#[test]
+fn an_approval_followed_by_a_dismissed_finished_lock_is_gone() {
+    let picture = on_aaaa001(&[("APPROVED", ""), ("DISMISSED", FINISHED_LOCK)]);
+    assert!(!picture.approved_by_me());
+}
+
+#[test]
+fn an_approval_followed_by_a_dismissed_stopped_lock_is_gone() {
+    let picture = on_aaaa001(&[("APPROVED", ""), ("DISMISSED", STOPPED_LOCK)]);
+    assert!(!picture.approved_by_me());
+}
+
+#[test]
+fn a_standing_stopped_lock_is_no_change_request_of_yours() {
+    let picture = on_aaaa001(&[("CHANGES_REQUESTED", STOPPED_LOCK)]);
+    assert!(!picture.asks_changes_by_me());
+    assert!(!picture.reviewed());
+}
+
+#[test]
+fn an_approval_or_a_change_request_alone_stands() {
+    assert!(on_aaaa001(&[("APPROVED", "")]).approved_by_me());
+    assert!(on_aaaa001(&[("CHANGES_REQUESTED", "Please rename it.")]).asks_changes_by_me());
 }

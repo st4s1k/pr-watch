@@ -88,6 +88,11 @@ impl HandPush {
             return 1;
         }
         let new = here.head();
+        let undoes = git.undoes_main(&new);
+        if !undoes.is_empty() {
+            release.say(&format!("  {}: nothing pushed", undoes.line()));
+            return 1;
+        }
         if Push::own_checked(clock, git, release, &old, &new).is_err() {
             release.say("  the full check did not pass: nothing pushed");
             return 1;

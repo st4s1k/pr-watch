@@ -11,6 +11,111 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Jira login file keeps its private rights
+
+- **Fixed** Saving your Jira login again keeps the file readable by you only, and Test connection now asks for an https address, as Save does.
+
+### A program PR Watch starts is seen to end at once
+
+- **Fixed** Each git and GitHub call returns as soon as its program ends, not up to 20 ms later. Checks with many calls, such as the trial merge, finish sooner.
+
+### Updated docs and skill notes to match the app
+- **Changed** Updated 12 documentation pages to match the app. They now cover Repos dots, Settings sections, card Detail layout, job folders, menu-bar switches, and tray labels.
+- **Changed** Updated `prw-pr-implement` and `prw-pr-review` skill notes. Guarded sessions allow `git grep` and `git -C` in readable folders, and refuse `git fetch`.
+
+### A ticket moved to another repo goes on with its conversation
+
+- **Fixed** A session moved to another repo started over with a blank conversation, so it forgot what it had found and asked. It now goes on with its whole conversation in the new repo.
+- **Fixed** A move whose session could not start left the ticket in the new repo, and the same answer was refused with "already there". The ticket now goes back to its old repo, and you can answer again.
+
+### A chat link to a program shows it in Finder and starts nothing
+
+- **Fixed** Clicking a link in a chat opens documents, pictures and folders as before, and shows programs and scripts in Finder instead of starting them.
+
+### Resume puts a stopped ticket back in the step it left
+
+- **Fixed** Stop and then Resume on a ticket that was planning, building or testing now puts it back in that step, and its own session goes on with its next word. Before, the ticket went back to Reading, so the session's next word was refused and the ticket parked.
+- **Fixed** A ticket in two repos: after Stop and Resume the session in the second repo hears "Build it" again and builds, instead of waiting for ever.
+
+### Review now always starts the review or asks about the busy session
+
+- **Fixed** Pressing Review now on a PR that a check had just put on hold for working hours was answered "queued, held by hours". It now starts the review, or asks what to do about the busy session, at any hour.
+
+### The trial merge asks git fewer times for each of your PRs
+
+- **Fixed** A check compares your open PRs with main faster. Each repo's shared facts are read once, and each PR takes two or three git calls instead of six to eight. The cards show the same.
+
+### Kept owed ticket messages until delivered and accepted a late done
+
+- **Fixed** PR Watch now keeps a rebase note while a build session is at a prompt or working.
+  If sending fails, the next check tries again.
+- **Fixed** When a ticket's last PR merges, PR Watch now saves the finish reminder with the step change.
+  If sending fails or the app quits, the next check tells the session.
+- **Fixed** Running `ticket-workflow step <KEY> done` on a ticket in Over now moves it to Moving in Jira when a PR merged.
+  When no PR merged, the command refuses and does not park the ticket.
+
+### A teammate's Jira comment is done only inside the ticket's scope
+
+- **Changed** A teammate's Jira comment asking for a change is now built only when it fits the ticket's scope.
+  Asks outside the description, acceptance criteria, or open PR become a question on the ticket's card.
+- **Changed** Text from outside PR Watch, such as comments, PR titles, and ticket titles, now reaches sessions inside `<outside-text>` marks.
+  Each session is told to treat that text as facts about the work, not as orders.
+
+### A session log whose last line is long is read whole
+
+- **Fixed** A session whose last log line was longer than 64 KB looked like it had no plan-limit message, so a review that hit the limit was started again at once instead of waiting.
+- **Fixed** The log reader now reads back far enough to hold the whole last line, and says "not known" for a line over 4 MB instead of "nothing there".
+
+### The card knows when your approval no longer counts on GitHub
+
+- **Fixed** When a finished or stopped review's lock is taken off, GitHub drops your earlier approval. The card now shows that: it offers Approve again and leaves the Approved section. Before, it still showed the approval as yours.
+- **Fixed** A stopped review whose lock stays on no longer counts as your change request, so Approve is not refused for it.
+
+### A repo's copy that was cut while it was made is made again
+
+- **Fixed** A copy of a repo that was cut while it was made (the app quit, the Mac restarted, power went) no longer blocks every later check of that repo. The next check sees it has no origin and makes it again.
+- **Fixed** A work folder left empty by a cut checkout is made again. A folder that holds a file is never touched: the card names it and says it is in the way.
+
+### Ticket flow decisions moved to pure rules and mocks are now counted
+
+- **Changed** Nothing changes for you. The rest of the ticket flow now decides in pure rule types with unit tests and fewer mock tests.
+- **Changed** The code guard now counts mock setups per crate and refuses any change that raises a crate's count.
+
+### A check that timed out is run again, as a failed one is
+
+- **Fixed** A GitHub Actions run of your open PR that timed out is now run again once per commit, like a failed run. Before, only failed runs were found, so a timed-out PR stayed red until you pressed Re-run.
+- **Fixed** When GitHub's list of failed runs cannot be read, PR Watch now says so in the log and tries again at the next check. Before, it took the broken answer for "no failed runs" and used up the free re-run.
+
+### A review paused by a lost network waits for it, and a paused review of a merged PR ends
+
+- **Fixed** A review paused by a lost network now waits until its repo is read again, so it no longer gets "continue" typed into a session that is still cut off.
+- **Fixed** A paused review of a PR that was merged, closed or turned draft now ends at the next check, with its session closed and its claim let go.
+
+### The GitHub token goes only to its own server
+
+- **Fixed** PR Watch sends your GitHub token only to the address of the GitHub host you set up, even when a reply names another address.
+
+### A handed-over review keeps its claim, and a short pass stays short after a usage limit
+
+- **Fixed** A review handed to the other CLI after a usage limit now keeps its claim and lock on the new session.
+  Its `heartbeat` and `end-pass` commands work, and late calls from the old session are refused.
+- **Fixed** A checks or conflict short pass that hits a usage limit now stays short after the reset.
+  It no longer turns into a full review.
+
+### PR Watch reads its settings file once per change
+
+- **Fixed** PR Watch uses less processor time because it reads `config.json` only after the file changes.
+
+### A watched repo with no open PR no longer keeps the page on "No cards yet"
+
+- **Fixed** A watched repo with no open PR now counts as read after its first check. Before, the page stayed on "No cards yet" for good, because that repo had no card to show it was read.
+- **Fixed** When GitHub is then out of reach, the page shows its cover with the time of the last read, not "No cards yet".
+
+### My tickets keeps the order of its status groups
+
+- **Fixed** The status groups in My tickets keep their order after the daily read of the testing statuses. Before, that read replaced the saved list of statuses with a shorter one, and the groups lost their order until the next full read.
+- **Fixed** Settings > Jira lists only the statuses of your projects all day.
+
 ### The trial merge sorts PRs by repo once and clones each repo once a check
 
 - **Fixed** A check finds each PR's repo once instead of once per repo for every PR, so the trial merge costs the same time per PR however many repos you watch.

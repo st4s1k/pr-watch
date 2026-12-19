@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use mockall::Sequence;
@@ -79,6 +79,10 @@ impl Drop for Home {
     }
 }
 
+fn no_host() -> MockGitHost {
+    MockGitHost::new()
+}
+
 fn fetched() -> MockGit {
     let mut git = MockGit::new();
     git.expect_fetch().returning(|_, _| Ok(()));
@@ -105,7 +109,7 @@ fn a_missing_worktree_is_added_detached_at_the_head() {
         .withf(move |dir, at, target| dir == clone && at == expected && target == "aaaa111")
         .times(1)
         .returning(|_, _, _| Ok(()));
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let head = "aaaa111".parse().unwrap();
     let found = home.checkouts(&git, &branches).ensure(
         &Home::repo(),
@@ -124,12 +128,24 @@ fn a_missing_clone_is_cloned_once() {
     let mut git = MockGit::new();
     git.expect_fetch().returning(|_, _| Ok(()));
     let mut branches = MockGitHost::new();
-    let target = clone.to_string_lossy().into_owned();
+    let beside = clone.parent().unwrap().to_path_buf();
     branches
         .expect_clone_repo()
-        .withf(move |repo, to| repo.name.as_str() == "orders" && to == target)
+        .withf(move |repo, to| {
+            let to = Path::new(to);
+            repo.name.as_str() == "orders"
+                && to.parent() == Some(beside.as_path())
+                && to
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("orders#new-")
+        })
         .times(1)
-        .returning(|_, _| Ok(()));
+        .returning(|_, to| {
+            fs::create_dir_all(to).unwrap();
+            Ok(())
+        });
     let found = home
         .checkouts(&git, &branches)
         .clone_fetch(&Home::repo(), &["main"]);
@@ -147,8 +163,9 @@ fn one_job_at_a_time_clones_and_fetches_a_repo() {
     branches
         .expect_clone_repo()
         .times(1)
-        .returning(move |_, _| {
+        .returning(move |_, to| {
             assert!(cloning(), "a second job can clone into the same folder");
+            fs::create_dir_all(to).unwrap();
             Ok(())
         });
     let mut git = MockGit::new();
@@ -170,7 +187,9 @@ fn a_failed_fetch_is_not_tried_again() {
     git.expect_fetch()
         .times(1)
         .returning(|_, _| Err(Failed::Said("authentication failed".into())));
-    let branches = MockGitHost::new();
+    git.expect_expanded_url()
+        .returning(|_| Some("https://github.com/acme/orders.git".into()));
+    let branches = no_host();
     let why = home
         .checkouts(&git, &branches)
         .clone_fetch(&Home::repo(), &["main"])
@@ -206,7 +225,7 @@ fn two_reads_of_one_branch_in_a_row_fetch_once() {
     let home = Home::new("read-twice");
     let clone = home.cloned();
     let git = reading(1);
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let checkouts = home.checkouts(&git, &branches);
     assert_eq!(
         checkouts.clone_read(&Home::repo(), &["main"]).unwrap(),
@@ -223,7 +242,7 @@ fn a_stamp_older_than_30_seconds_fetches_again() {
     let home = Home::new("read-old");
     home.cloned();
     let git = reading(2);
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let checkouts = home.checkouts(&git, &branches);
     checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
     older(&home, 31);
@@ -237,7 +256,7 @@ fn a_stamp_dated_in_the_future_is_not_fresh() {
     let home = Home::new("read-future");
     home.cloned();
     let git = reading(2);
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let checkouts = home.checkouts(&git, &branches);
     checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
     for stamp in fs::read_dir(home.clone_at().join(".git/prw-fetched")).unwrap() {
@@ -256,7 +275,7 @@ fn each_ref_has_its_own_stamp() {
     let home = Home::new("read-refs");
     home.cloned();
     let git = reading(2);
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let checkouts = home.checkouts(&git, &branches);
     let (repo, pr) = (Home::repo(), prw_types::PrNumber::new(7));
     checkouts.clone_read_pr(&repo, pr).unwrap();
@@ -275,7 +294,7 @@ fn eight_reads_at_once_fetch_once() {
     });
     git.expect_resolve()
         .returning(|_, _| Some("aaaa111".parse().unwrap()));
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let checkouts = home.checkouts(&git, &branches);
     std::thread::scope(|scope| {
         for _ in 0..8 {
@@ -289,7 +308,7 @@ fn a_fetch_that_must_be_exact_always_fetches_and_warms_the_reads() {
     let home = Home::new("read-exact");
     home.cloned();
     let git = reading(2);
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let checkouts = home.checkouts(&git, &branches);
     checkouts.clone_fetch(&Home::repo(), &["main"]).unwrap();
     checkouts.clone_fetch(&Home::repo(), &["main"]).unwrap();
@@ -301,7 +320,7 @@ fn a_read_right_after_a_push_fetches_and_so_does_the_next_one() {
     let home = Home::new("read-pushed");
     home.cloned();
     let git = reading(3);
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let checkouts = home.checkouts(&git, &branches);
     checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
     checkouts.pushed(&Home::repo());
@@ -314,7 +333,7 @@ fn a_push_marker_older_than_30_seconds_lets_the_stamps_count() {
     let home = Home::new("read-pushed-old");
     home.cloned();
     let git = reading(1);
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let checkouts = home.checkouts(&git, &branches);
     checkouts.pushed(&Home::repo());
     checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
@@ -338,13 +357,15 @@ fn a_failed_fetch_leaves_no_stamp_and_the_next_read_fetches() {
         .times(1)
         .in_sequence(&mut order)
         .returning(|_, _| Err(Failed::Said("authentication failed".into())));
+    git.expect_expanded_url()
+        .returning(|_| Some("https://github.com/acme/orders.git".into()));
     git.expect_fetch()
         .times(1)
         .in_sequence(&mut order)
         .returning(|_, _| Ok(()));
     git.expect_resolve()
         .returning(|_, _| Some("aaaa111".parse().unwrap()));
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let checkouts = home.checkouts(&git, &branches);
     let why = checkouts.clone_read(&Home::repo(), &["main"]).unwrap_err();
     assert_eq!(why.to_string(), "orders: authentication failed");
@@ -358,7 +379,7 @@ fn a_fresh_stamp_for_a_ref_that_is_gone_fetches() {
     let mut git = MockGit::new();
     git.expect_fetch().times(2).returning(|_, _| Ok(()));
     git.expect_resolve().returning(|_, _| None);
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let checkouts = home.checkouts(&git, &branches);
     checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
     checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
@@ -371,7 +392,10 @@ fn a_stamp_never_makes_a_git_folder() {
     let mut git = MockGit::new();
     git.expect_fetch().times(2).returning(|_, _| Ok(()));
     let mut branches = MockGitHost::new();
-    branches.expect_clone_repo().returning(|_, _| Ok(()));
+    branches.expect_clone_repo().returning(|_, to| {
+        fs::create_dir_all(to).unwrap();
+        Ok(())
+    });
     let checkouts = home.checkouts(&git, &branches);
     checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
     checkouts.clone_read(&Home::repo(), &["main"]).unwrap();
@@ -408,7 +432,7 @@ fn keep_moves_the_changes_onto_the_head_and_stages_them() {
         .withf(move |dir| dir == at)
         .times(1)
         .returning(|_| Ok(()));
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let head = "aaaa111".parse().unwrap();
     let found =
         home.checkouts(&git, &branches)
@@ -430,7 +454,7 @@ fn keep_with_nothing_to_stash_refuses_before_detaching() {
     git.expect_detach().never();
     git.expect_bring_back().never();
     git.expect_add_all().never();
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let head = "aaaa111".parse().unwrap();
     let found =
         home.checkouts(&git, &branches)
@@ -476,7 +500,7 @@ fn keep_that_clashes_puts_the_changes_back_on_the_old_head() {
         .withf(move |dir, back, with_index| dir == at && *back == aside && *with_index)
         .times(1)
         .returning(|_, _, _| Ok(()));
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let head = "aaaa111".parse().unwrap();
     let found =
         home.checkouts(&git, &branches)
@@ -506,7 +530,7 @@ fn throw_away_stashes_under_the_prs_mark_and_cleans_at_the_head() {
         .withf(move |dir| dir == at)
         .times(1)
         .returning(|_| Ok(()));
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let head = "aaaa111".parse().unwrap();
     let found = home.checkouts(&git, &branches).throw_away(
         &Home::repo(),
@@ -560,7 +584,7 @@ fn remove_drops_only_the_prs_stashes() {
         .withf(move |dir, at| dir == clone && at == place)
         .times(1)
         .returning(|_, _| Ok(()));
-    let branches = MockGitHost::new();
+    let branches = no_host();
     home.checkouts(&git, &branches)
         .remove(&Home::repo(), &Home::pr())
         .unwrap();
@@ -576,7 +600,7 @@ fn the_leftovers_are_the_changed_files_off_the_head() {
     git.expect_files()
         .withf(move |dir, which| dir == place && *which == Files::Changed)
         .returning(|_, _| Ok(vec!["b.txt".into(), "notes.txt".into()]));
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let checkouts = home.checkouts(&git, &branches);
     let head = "aaaa111".parse().unwrap();
     let old = "bbbb222".parse().unwrap();
@@ -607,7 +631,7 @@ fn ensure_at_the_own_head_keeps_staged_files() {
     git.expect_resolve()
         .returning(|_, _| "aaaa111".parse().ok());
     git.expect_files().never();
-    let branches = MockGitHost::new();
+    let branches = no_host();
     let head = "aaaa111".parse().unwrap();
     let found = home
         .checkouts(&git, &branches)
@@ -711,4 +735,182 @@ fn a_clone_that_fails_for_the_net_keeps_its_own_words() {
         .clone_read_default(&unwatched())
         .unwrap_err();
     assert_eq!(why.to_string(), "acme/money-lib: could not resolve host");
+}
+
+fn clone_with_a_file(branches: &mut MockGitHost) {
+    branches.expect_clone_repo().times(1).returning(|_, to| {
+        fs::create_dir_all(format!("{to}/.git")).unwrap();
+        fs::write(format!("{to}/whole"), "x").unwrap();
+        Ok(())
+    });
+}
+
+fn nothing_half_made_beside(home: &Home) -> bool {
+    fs::read_dir(home.clone_at().parent().unwrap())
+        .unwrap()
+        .all(|entry| {
+            !entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .contains("#new-")
+        })
+}
+
+#[test]
+fn a_clone_that_has_no_origin_is_cloned_again_after_a_failed_fetch() {
+    let home = Home::new("broken-clone");
+    let clone = home.cloned();
+    let mut git = MockGit::new();
+    let mut order = Sequence::new();
+    git.expect_fetch()
+        .times(1)
+        .in_sequence(&mut order)
+        .returning(|_, _| Err(Failed::Said("fatal: 'origin' does not appear".into())));
+    git.expect_expanded_url().times(1).returning(|_| None);
+    git.expect_fetch()
+        .times(1)
+        .in_sequence(&mut order)
+        .returning(|_, _| Ok(()));
+    let mut branches = MockGitHost::new();
+    clone_with_a_file(&mut branches);
+    let found = home
+        .checkouts(&git, &branches)
+        .clone_fetch(&Home::repo(), &["main"])
+        .unwrap();
+    assert_eq!(found, clone);
+    assert!(clone.join("whole").exists());
+    assert!(nothing_half_made_beside(&home));
+}
+
+#[test]
+fn a_clone_with_an_origin_is_not_cloned_again_when_the_fetch_fails() {
+    let home = Home::new("good-clone-net-down");
+    let clone = home.cloned();
+    fs::write(clone.join("kept"), "x").unwrap();
+    let mut git = MockGit::new();
+    git.expect_fetch()
+        .times(1)
+        .returning(|_, _| Err(Failed::Said("could not resolve host".into())));
+    git.expect_expanded_url()
+        .returning(|_| Some("https://github.com/acme/orders.git".into()));
+    let branches = no_host();
+    let why = home
+        .checkouts(&git, &branches)
+        .clone_fetch(&Home::repo(), &["main"])
+        .unwrap_err();
+    assert_eq!(why.to_string(), "orders: could not resolve host");
+    assert!(clone.join("kept").exists());
+}
+
+#[test]
+fn a_clone_that_fails_leaves_no_git_folder_and_no_half_made_folder() {
+    let home = Home::new("clone-fails");
+    let git = MockGit::new();
+    let mut branches = MockGitHost::new();
+    branches.expect_clone_repo().times(1).returning(|_, to| {
+        fs::create_dir_all(format!("{to}/.git")).unwrap();
+        Err(Failed::Said("early EOF".into()))
+    });
+    let why = home
+        .checkouts(&git, &branches)
+        .clone_fetch(&Home::repo(), &["main"])
+        .unwrap_err();
+    assert_eq!(why.to_string(), "orders: early EOF");
+    assert!(!home.clone_at().join(".git").exists());
+    assert!(nothing_half_made_beside(&home));
+}
+
+#[test]
+fn a_half_made_folder_from_an_earlier_run_is_removed_at_the_next_call() {
+    let home = Home::new("half-made");
+    home.cloned();
+    let cut = home.clone_at().with_file_name("orders#new-999");
+    fs::create_dir_all(cut.join(".git")).unwrap();
+    let other = home.clone_at().with_file_name("billing#new-999");
+    fs::create_dir_all(&other).unwrap();
+    let git = fetched();
+    let branches = no_host();
+    home.checkouts(&git, &branches)
+        .clone_fetch(&Home::repo(), &["main"])
+        .unwrap();
+    assert!(!cut.exists());
+    assert!(other.exists());
+}
+
+fn adding_where_nothing_is(git: &mut MockGit) {
+    git.expect_prune_worktrees().returning(|_| ());
+    git.expect_add_worktree().returning(|_, at, _| {
+        if at.exists() {
+            Err(Failed::Said(format!(
+                "fatal: '{}' already exists",
+                at.display()
+            )))
+        } else {
+            Ok(())
+        }
+    });
+}
+
+#[test]
+fn ensure_makes_the_worktree_again_where_an_empty_folder_without_git_stands() {
+    let home = Home::new("ensure-empty-place");
+    home.cloned();
+    let place = home.worktree_at();
+    fs::create_dir_all(place.join("src/deep")).unwrap();
+    let mut git = fetched();
+    adding_where_nothing_is(&mut git);
+    let branches = no_host();
+    let head = "aaaa111".parse().unwrap();
+    let found = home.checkouts(&git, &branches).ensure(
+        &Home::repo(),
+        &Home::pr(),
+        "topic",
+        Some(&head),
+        false,
+    );
+    assert_eq!(found.unwrap(), place);
+}
+
+#[test]
+fn ensure_names_a_folder_without_git_that_holds_a_file_and_keeps_the_file() {
+    let home = Home::new("ensure-file-in-place");
+    home.cloned();
+    let place = home.worktree_at();
+    fs::create_dir_all(place.join("src")).unwrap();
+    fs::write(place.join("src/notes.txt"), "mine").unwrap();
+    let mut git = fetched();
+    git.expect_prune_worktrees().returning(|_| ());
+    git.expect_add_worktree().never();
+    let branches = no_host();
+    let head = "aaaa111".parse().unwrap();
+    let why = home
+        .checkouts(&git, &branches)
+        .ensure(&Home::repo(), &Home::pr(), "topic", Some(&head), false)
+        .unwrap_err();
+    assert_eq!(
+        why.to_string(),
+        format!(
+            "{} is in the way: it holds files and no git folder",
+            place.display()
+        )
+    );
+    assert!(place.join("src/notes.txt").exists());
+}
+
+#[test]
+fn for_ticket_makes_the_worktree_again_where_an_empty_folder_without_git_stands() {
+    let home = Home::new("ticket-empty-place");
+    home.cloned();
+    let key: TicketKey = "ORD-12".parse().unwrap();
+    let place = home.state.ticket_worktree(&Home::repo().name, &key);
+    fs::create_dir_all(place.join("sub")).unwrap();
+    let mut git = fetched();
+    git.expect_default_branch().returning(|_| "main".into());
+    adding_where_nothing_is(&mut git);
+    let branches = no_host();
+    let found = home
+        .checkouts(&git, &branches)
+        .for_ticket(&Home::repo(), &key);
+    assert_eq!(found.unwrap(), place);
 }

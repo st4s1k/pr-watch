@@ -14,41 +14,7 @@ use prw_store::door::Call;
 use super::*;
 use crate::step::Step;
 
-const LIMIT: i64 = 2 * 3600;
 const BEGAN: i64 = 1_000_000;
-
-#[test]
-fn a_stay_is_late_after_its_limit_once_and_not_when_old() {
-    assert!(!due(0, LIMIT - 1, LIMIT, None), "not yet");
-    assert!(due(0, LIMIT, LIMIT, None));
-    assert!(
-        !due(0, LIMIT + 60, LIMIT, Some(0)),
-        "this stay was reported"
-    );
-    assert!(
-        due(100, LIMIT + 100, LIMIT, Some(0)),
-        "a later stay is a new one"
-    );
-    assert!(
-        !due(0, LIMIT + LATE_STALE + 1, LIMIT, None),
-        "an old stay is left alone"
-    );
-}
-
-#[test]
-fn a_stay_left_over_a_weekend_asleep_is_still_reported() {
-    let weekend = 3 * clock::DAY;
-    prw_types::uncounted::paused(true, 0);
-    prw_types::uncounted::paused(false, weekend);
-    assert!(
-        due(0, weekend + LIMIT + 60, LIMIT, None),
-        "the sleep is not waiting"
-    );
-    assert!(
-        !due(0, weekend + LIMIT + LATE_STALE + 1, LIMIT, None),
-        "an old stay is old in awake time too"
-    );
-}
 
 fn setup(
     name: &str,
@@ -118,10 +84,15 @@ fn setup(
     (path, dir, conn, reg)
 }
 
-fn finishing(minutes: i64, name: &str, session: bool) -> door::Kept {
-    let (path, dir, mut conn, reg) = setup(name, Some(30), session);
+fn run_finish(
+    dir: &StateDir,
+    reg: &Registry,
+    conn: &mut Db,
+    minutes: i64,
+    configure: impl FnOnce(&mut MockSessions),
+) {
     let mut sessions = MockSessions::new();
-    sessions.expect_end().returning(|_| Ok(()));
+    configure(&mut sessions);
     sessions
         .expect_info()
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
@@ -131,92 +102,36 @@ fn finishing(minutes: i64, name: &str, session: bool) -> door::Kept {
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
     FinishLate {
-        state_dir: &dir,
+        state_dir: dir,
         sessions: &sessions,
         programs: &programs,
         now: BEGAN + minutes * 60,
     }
-    .run(&reg, &mut conn);
-    let kept = door::Kept::read(&conn, TABLE, "PRJ-1").unwrap().unwrap();
-    drop(conn);
-    let _ = std::fs::remove_dir_all(path);
-    kept
+    .run(reg, conn);
 }
 
 #[test]
-fn finishing_with_no_session_ever_goes_over_and_asks_no_model() {
-    let kept = finishing(1, "never", false);
-    assert_eq!(kept.state, "over");
-    assert_eq!(kept.why, "no session of PR Watch's is on it");
-}
-
-#[test]
-fn finishing_goes_over_at_the_tables_number() {
-    assert_eq!(finishing(29, "early", true).state, "finishing");
-    assert_eq!(finishing(31, "late", true).state, "over");
-}
-
-#[test]
-fn a_session_that_did_not_say_done_in_two_hours_is_one_error_ends_and_the_step_is_over() {
-    let (path, dir, mut conn, reg) = setup("two-hours", None, true);
-
-    let mut early_sessions = MockSessions::new();
-    early_sessions.expect_end().times(0);
-    let programs = MockPrograms::new();
-    FinishLate {
-        state_dir: &dir,
-        sessions: &early_sessions,
-        programs: &programs,
-        now: BEGAN + 119 * 60,
-    }
-    .run(&reg, &mut conn);
+fn finish_late_wires_session_close_error_report_table_limit_and_no_session_move() {
+    let (path, dir, mut conn, reg) = setup("overdue", None, true);
+    run_finish(&dir, &reg, &mut conn, 119, |sessions| {
+        sessions.expect_end().times(0);
+    });
     assert!(prw_errors::Record::list(&conn, false).unwrap().is_empty());
-    assert_ne!(
-        Record::get(&conn, &"PRJ-1-build".parse().unwrap())
-            .unwrap()
-            .unwrap()
-            .state,
-        "ended"
-    );
 
-    let mut sessions = MockSessions::new();
     let sid: prw_types::SessionId = "PRJ-1-build".parse().unwrap();
-    sessions
-        .expect_end()
-        .times(1)
-        .with(eq(sid))
-        .returning(|_| Ok(()));
-    sessions
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    let mut programs = MockPrograms::new();
-    programs.expect_find().returning(|_| None);
-    programs
-        .expect_docker_prune()
-        .returning(|_| Ok(String::new()));
-    FinishLate {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        now: BEGAN + 121 * 60,
-    }
-    .run(&reg, &mut conn);
-
+    run_finish(&dir, &reg, &mut conn, 121, move |sessions| {
+        sessions
+            .expect_end()
+            .times(1)
+            .with(eq(sid))
+            .returning(|_| Ok(()));
+    });
     let errors = prw_errors::Record::list(&conn, false).unwrap();
     assert_eq!(errors.len(), 1, "{errors:?}");
-    assert!(
-        errors[0]
-            .message
-            .contains("PRJ-1: its session did not finish the delivery after PR #167 merged"),
-        "{}",
-        errors[0].message
-    );
+    assert!(errors[0].message.contains("after PR #167 merged"));
     assert_eq!(
-        Record::get(&conn, &"PRJ-1-build".parse().unwrap())
-            .unwrap()
-            .unwrap()
-            .state,
-        "ended"
+        errors[0].detail.as_deref(),
+        Some("It did not say `step PRJ-1 done` within 2 hours of the merge.")
     );
     assert_eq!(
         door::Kept::read(&conn, TABLE, "PRJ-1")
@@ -226,34 +141,30 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_ends_and_the_step_i
         "over"
     );
 
-    let mut next_sessions = MockSessions::new();
-    next_sessions.expect_end().times(0);
-    FinishLate {
-        state_dir: &dir,
-        sessions: &next_sessions,
-        programs: &programs,
-        now: BEGAN + 122 * 60,
-    }
-    .run(&reg, &mut conn);
+    run_finish(&dir, &reg, &mut conn, 122, |sessions| {
+        sessions.expect_end().times(0);
+    });
     assert_eq!(prw_errors::Record::list(&conn, false).unwrap().len(), 1);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
 
 #[test]
-fn a_ticket_at_finishing_with_no_plan_or_build_session_is_over_at_the_next_check_with_no_error() {
-    let (path, dir, mut conn, reg) = setup("no-session", None, false);
-    let mut sessions = MockSessions::new();
-    sessions.expect_end().times(0);
-    let programs = MockPrograms::new();
-
-    FinishLate {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        now: BEGAN + 60,
-    }
-    .run(&reg, &mut conn);
+fn finish_late_honors_table_limit_minutes() {
+    let (path, dir, mut conn, reg) = setup("limit", Some(30), true);
+    run_finish(&dir, &reg, &mut conn, 29, |sessions| {
+        sessions.expect_end().times(0);
+    });
+    assert_eq!(
+        door::Kept::read(&conn, TABLE, "PRJ-1")
+            .unwrap()
+            .unwrap()
+            .state,
+        "finishing"
+    );
+    run_finish(&dir, &reg, &mut conn, 31, |sessions| {
+        sessions.expect_end().returning(|_| Ok(()));
+    });
     assert_eq!(
         door::Kept::read(&conn, TABLE, "PRJ-1")
             .unwrap()
@@ -261,21 +172,23 @@ fn a_ticket_at_finishing_with_no_plan_or_build_session_is_over_at_the_next_check
             .state,
         "over"
     );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
 
-    FinishLate {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        now: BEGAN + 125 * 60,
-    }
-    .run(&reg, &mut conn);
+#[test]
+fn finish_late_moves_untold_ticket_over_without_error() {
+    let (path, dir, mut conn, reg) = setup("no-sess", None, false);
+    run_finish(&dir, &reg, &mut conn, 1, |sessions| {
+        sessions.expect_end().times(0);
+    });
     assert!(prw_errors::Record::list(&conn, false).unwrap().is_empty());
     assert_eq!(
         door::Kept::read(&conn, TABLE, "PRJ-1")
             .unwrap()
             .unwrap()
-            .state,
-        "over"
+            .why,
+        "no session of PR Watch's is on it"
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

@@ -278,7 +278,8 @@ impl Handover {
                     LogWho::Result | LogWho::Other => return None,
                 };
                 let text = entry.text.trim();
-                (!text.is_empty()).then(|| (who, text.chars().take(TURN_CHARS).collect()))
+                (!text.is_empty())
+                    .then(|| (who, prw_types::outside::Outside::cut(text, TURN_CHARS)))
             })
             .collect();
         let start = turns.len().saturating_sub(TURNS);
@@ -364,7 +365,7 @@ impl Handover {
     pub fn log_hit_limit(record: &Record) -> Option<String> {
         let conv = record.conversation.as_ref()?;
         let log = SessionLog::of(record.cli, Path::new(&record.folder), conv)?;
-        let entries = log.tail_entries(TAIL);
+        let entries = log.tail_entries(TAIL)?;
         record
             .cli
             .provider()

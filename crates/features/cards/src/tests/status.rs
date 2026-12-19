@@ -2,7 +2,7 @@ use prw_core::githost::MockGitHost;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
-use prw_pr::picture::Picture;
+use prw_pr::picture::{Picture, Review};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_store::keep;
@@ -313,8 +313,15 @@ fn teammate_line(findings: u32) -> serde_json::Value {
 }
 
 fn dropped_on_card(level: &str) -> serde_json::Value {
-    let dir =
-        std::env::temp_dir().join(format!("prw-cards-dropped-{}-{level}", std::process::id()));
+    dropped_after(level, Vec::new())
+}
+
+fn dropped_after(level: &str, reviews: Vec<Review>) -> serde_json::Value {
+    let dir = std::env::temp_dir().join(format!(
+        "prw-cards-dropped-{}-{level}-{}",
+        std::process::id(),
+        reviews.len()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let state_dir = prw_types::statedir::StateDir::new(&dir);
@@ -333,6 +340,7 @@ fn dropped_on_card(level: &str) -> serde_json::Value {
         key: key.into(),
         mine: false,
         head: "abc1234".parse().ok(),
+        reviews,
         ..Picture::default()
     };
     keep::Keep::on(&conn)
@@ -365,6 +373,27 @@ fn dropped_on_card(level: &str) -> serde_json::Value {
 fn approve_again_is_offered_on_a_full_review_only() {
     assert_eq!(dropped_on_card("full"), json!("abc1234"));
     assert_eq!(dropped_on_card("comments"), serde_json::Value::Null);
+}
+
+fn yours(state: &str, body: &str) -> Review {
+    Review {
+        mine: true,
+        state: state.into(),
+        head: "abc1234".parse().ok(),
+        lock: prw_pr::lockline::of(body),
+        ..Review::default()
+    }
+}
+
+#[test]
+fn approve_again_is_offered_once_a_dismissed_lock_took_your_approval_away() {
+    for lock in [
+        "**Reviewed** abc1234 · 2 comments · finished 11:00 UTC",
+        "**Stopped at step 3** · abc1234 · stopped 11:00 UTC  \nAI usage limit.",
+    ] {
+        let reviews = vec![yours("APPROVED", ""), yours("DISMISSED", lock)];
+        assert_eq!(dropped_after("full", reviews), json!("abc1234"), "{lock}");
+    }
 }
 
 #[test]
@@ -629,4 +658,156 @@ fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it
 
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+struct Quiet {
+    dir: std::path::PathBuf,
+    state_dir: prw_types::statedir::StateDir,
+    conn: store::Db,
+    reg: Registry,
+}
+
+impl Quiet {
+    fn with(name: &str, repos: &[&str]) -> Self {
+        let dir = std::env::temp_dir().join(format!("prw-cards-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let state_dir = prw_types::statedir::StateDir::new(&dir);
+        let listed: Vec<_> = repos
+            .iter()
+            .map(|one| json!({"repo": format!("acme/{one}"), "name": one}))
+            .collect();
+        std::fs::write(state_dir.config(), json!({"repos": listed}).to_string()).unwrap();
+        let conn = store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        prw_pr::register(&mut reg);
+        Self {
+            dir,
+            state_dir,
+            conn,
+            reg,
+        }
+    }
+
+    fn read_well(&self, repo: &str, at: i64) {
+        keep::Keep::on(&self.conn)
+            .note_put(keep::READ_WELL, repo, &at.to_string())
+            .unwrap();
+    }
+
+    fn json(&self, now: i64) -> serde_json::Value {
+        Status::of(&self.state_dir, &self.conn, &self.reg)
+            .json(now, None, &|_| Vec::new())
+            .unwrap()
+    }
+}
+
+impl Drop for Quiet {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn a_repo_without_open_prs_counts_as_read_by_its_note() {
+    let quiet = Quiet::with("quiet-read", &["orders"]);
+    let read = clock::parse("2026-12-06T11:56:00Z").unwrap();
+    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    quiet.read_well("orders", read);
+    let out = quiet.json(now);
+    assert_eq!(out["repos"][0]["waiting"], json!(false), "{out}");
+    assert_eq!(out["repos"][0]["asOf"], json!(clock::stamp(read)));
+    assert_eq!(out["loading"], json!(false));
+    let band = crate::reviewband::ReviewBand::window(&out, now);
+    assert!(band["loading"].is_null(), "{band}");
+    let asks = band["bands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["name"] == "review_requested")
+        .unwrap();
+    assert_eq!(asks["empty"], json!("Nothing needs you right now"));
+}
+
+#[test]
+fn a_repo_never_read_still_waits() {
+    let quiet = Quiet::with("quiet-never", &["orders"]);
+    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let out = quiet.json(now);
+    assert_eq!(out["repos"][0]["waiting"], json!(true));
+    assert_eq!(out["loading"], json!(true));
+}
+
+#[test]
+fn a_quiet_repo_read_once_and_now_failing_gets_the_cover() {
+    let quiet = Quiet::with("quiet-cover", &["orders"]);
+    let read = clock::parse("2026-12-06T11:56:00Z").unwrap();
+    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    quiet.read_well("orders", read);
+    keep::Keep::on(&quiet.conn)
+        .note_put(
+            keep::READ_FAILING,
+            "orders",
+            &format!("{now}|{now}|dial tcp: no such host"),
+        )
+        .unwrap();
+    let mut out = quiet.json(now);
+    assert_eq!(out["github"]["asOf"], json!(clock::stamp(read)), "{out}");
+    assert_eq!(out["loading"], json!(false));
+    out["watcher"] = json!({"checking": false, "interval": 60});
+    let cover = crate::cover::Cover::of(&out, now).expect("cover");
+    assert_eq!(cover["line"], "Can't reach github.com · VPN or network?");
+    assert!(
+        cover["sub"].as_str().unwrap().contains("last read"),
+        "{cover}"
+    );
+}
+
+#[test]
+fn one_read_quiet_repo_ends_the_page_wait_beside_a_never_read_one() {
+    let quiet = Quiet::with("quiet-two", &["orders", "web"]);
+    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    quiet.read_well("orders", now - 120);
+    let out = quiet.json(now);
+    assert_eq!(out["loading"], json!(false), "{out}");
+    let waiting = |name: &str| {
+        out["repos"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|repo| repo["name"] == name)
+            .unwrap()["waiting"]
+            .clone()
+    };
+    assert_eq!(waiting("orders"), json!(false));
+    assert_eq!(waiting("web"), json!(true));
+}
+
+#[test]
+fn a_repo_with_open_prs_and_no_note_reads_by_its_cards() {
+    let mut quiet = Quiet::with("quiet-cards", &["orders"]);
+    let read = clock::parse("2026-12-06T11:50:00Z").unwrap();
+    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let key = "orders#4";
+    let pic = Picture {
+        key: key.into(),
+        ..Picture::default()
+    };
+    keep::Keep::on(&quiet.conn)
+        .put_picture(PR, key, read, &serde_json::to_string(&pic).unwrap())
+        .unwrap();
+    let mut ctx = Ctx {
+        conn: &mut quiet.conn,
+        state_dir: &quiet.state_dir,
+        reg: &quiet.reg,
+        now: read,
+        auto_work: prw_store::check::AutoWork::default(),
+        auto_branch: prw_store::check::AutoBranch::default(),
+    };
+    PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
+    let pr = PullRequest::load(&ctx, key).unwrap();
+    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+    let out = quiet.json(now);
+    assert_eq!(out["repos"][0]["waiting"], json!(false), "{out}");
+    assert_eq!(out["repos"][0]["asOf"], json!(clock::stamp(read)));
 }

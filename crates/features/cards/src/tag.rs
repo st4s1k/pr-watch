@@ -1,4 +1,4 @@
-use prw_pr::lockline::Lock;
+use prw_pr::lockline::{Heading, Lock};
 use serde_json::{json, Value};
 
 use crate::card::Card;
@@ -84,6 +84,7 @@ impl Tag {
                 review.mine && review.state == "CHANGES_REQUESTED" && review.lock.is_some()
             })
             .and_then(|review| review.lock.as_ref())
+            .filter(|lock| lock.heading != Heading::Stopped)
     }
 
     pub fn of(card: &Card, section: Section) -> Option<Tag> {

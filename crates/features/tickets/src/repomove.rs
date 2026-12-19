@@ -1,20 +1,18 @@
 use crate::Error;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
+use prw_core::log::OrLog;
 use prw_core::programs::Programs;
 use prw_core::session::Tool;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::launch::Launcher;
-use prw_sessions::{
-    end::End,
-    options::{Job, Pass},
-    record::Record,
-};
+use prw_sessions::{end::End, record::Record};
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 
+use crate::beforemove::BeforeMove;
 use crate::ticket::Ticket;
 use crate::words::Words;
 use crate::work::Work;
@@ -85,61 +83,38 @@ impl RepoMove<'_> {
         how: &Restart,
     ) -> Result<String, Error> {
         let state_dir = self.state_dir;
-        let session = lane.read(|conn| {
-            Words { session: "", key }.move_check(state_dir, conn, name)?;
-            Ticket::of(conn, key)
+        let (session, work) = lane.read(|conn| {
+            let work = Words { session: "", key }.move_check(state_dir, conn, name)?;
+            let session = Ticket::of(conn, key)
                 .last_session(conn)
-                .ok_or_else(|| Error::NoSessionWorks(key.to_string()))
+                .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
+            Ok::<_, Error>((session, work))
         })??;
         let folder =
             Work::checkout(state_dir, self.git, self.branches, name, key)?.unwrap_or_default();
-        let (own, repo, kept) = (key.to_string(), name.to_string(), folder.clone());
-        let id = lane.write(move |conn| {
-            let id = Self::renamed(conn, &session, &repo)?;
-            Work {
-                repo,
-                folder: kept.clone(),
-                branch: Work::of(conn, &own)
-                    .map(|old| old.branch)
-                    .unwrap_or_default(),
-            }
-            .keep(conn, &own)?;
-            Record::retarget(conn, &id, session.kind, &kept)?;
-            Ok::<_, Error>(id)
-        })??;
+        let before = BeforeMove {
+            key: key.to_string(),
+            session,
+            work,
+        };
+        let (repo, kept, moving) = (name.to_string(), folder.clone(), before.clone());
+        let id = lane.write(move |conn| moving.move_to(conn, &repo, &kept))??;
         let line = Words::moved_line(name);
-        how.run(
+        let started = how.run(
             state_dir,
             self.sessions,
             self.programs,
             &id,
-            &format!("{line} Your folder is now {folder}: go on there."),
-        )?;
-        Ok(line)
-    }
-
-    fn renamed(conn: &mut Db, session: &Record, repo: &str) -> Result<prw_types::SessionId, Error> {
-        let pr = session
-            .pr
-            .parse::<prw_types::prkey::PrKey>()
-            .map_or(String::new(), |pr| pr.number().to_string());
-        let key = session.key.to_string();
-        let id: prw_types::SessionId = Job {
-            kind: session.kind,
-            repo,
-            pr: &pr,
-            ticket: &key,
-            folder: None,
-            input: "",
-            short: false,
-            pass: Pass::Full,
-            model: None,
+            &format!("{line} Your ticket is {key}. Your folder is now {folder}: go on there."),
+        );
+        if let Err(first) = started {
+            lane.write(move |conn| before.put_back(conn, &id))
+                .map_err(Error::from)
+                .and_then(|put| put)
+                .or_log("put a ticket back after a move that did not start");
+            return Err(first);
         }
-        .name()
-        .parse()
-        .map_err(|why| Error::Refused(format!("{why}")))?;
-        Record::rename(conn, &session.id, &id)?;
-        Ok(id)
+        Ok(line)
     }
 }
 

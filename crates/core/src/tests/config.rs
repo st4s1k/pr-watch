@@ -183,3 +183,54 @@ fn a_config_that_does_not_parse_and_has_no_backup_gives_the_defaults() {
     assert_eq!(std::fs::read(state.config()).unwrap(), b"{broken");
     let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
 }
+
+#[test]
+fn put_after_a_kept_value_is_seen_on_the_next_read_and_keeps_other_keys() {
+    let state = scratch_state("put-after-kept");
+    let mut file = std::fs::File::create(state.config()).unwrap();
+    std::io::Write::write_all(
+        &mut file,
+        br#"{"auto_review": {"on": true}, "auto_merge": {"method": "rebase"}}"#,
+    )
+    .unwrap();
+    file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60))
+        .unwrap();
+
+    assert!(Settings::of(&state).auto_review());
+    Settings::put(&state, &["auto_review", "on"], json!(false)).unwrap();
+
+    let next = Settings::of(&state);
+    assert!(!next.auto_review());
+    assert_eq!(next.merge_method(), MergeMethod::Rebase);
+    let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
+}
+
+#[test]
+fn a_kept_good_config_is_still_remembered_when_the_file_breaks() {
+    let state = scratch_state("kept-then-broken");
+    let mut file = std::fs::File::create(state.config()).unwrap();
+    std::io::Write::write_all(&mut file, br#"{"auto_review": {"on": false}}"#).unwrap();
+    file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60))
+        .unwrap();
+
+    let _ = crate::configkept::ConfigKept::read(&state).unwrap();
+    assert!(!Settings::of(&state).auto_review());
+
+    std::fs::write(state.config(), "{broken").unwrap();
+    assert!(!Settings::of(&state).auto_review());
+    let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
+}
+
+#[test]
+fn deleting_the_config_forgets_the_last_good_one_before_a_broken_file() {
+    let state = scratch_state("delete-forgets");
+    std::fs::write(state.config(), r#"{"auto_review": {"on": false}}"#).unwrap();
+    assert!(!Settings::of(&state).auto_review());
+
+    std::fs::remove_file(state.config()).unwrap();
+    assert!(Settings::of(&state).auto_review());
+
+    std::fs::write(state.config(), "{broken").unwrap();
+    assert!(Settings::of(&state).auto_review());
+    let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
+}

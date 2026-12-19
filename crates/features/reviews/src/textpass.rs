@@ -4,6 +4,7 @@ use prw_pr::picture::Picture;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
+use prw_types::outside::Outside;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -90,11 +91,18 @@ impl TextPass {
         let body = picture.description.replace("\r\n", "\n");
         let body = body.trim();
         let shown: String = body.chars().take(LONGEST).collect();
-        let mut said = format!("{LINE}\ntitle: {}\n", picture.title);
+        let mut said = format!(
+            "{LINE}\ntitle: {}\n",
+            Outside::wrap("PR title", None, &picture.title)
+        );
         if shown.is_empty() {
             said.push_str("description: (empty)\n");
         } else {
-            let _ = writeln!(said, "description:\n{shown}");
+            let _ = writeln!(
+                said,
+                "description:\n{}",
+                Outside::wrap("PR description", None, &shown)
+            );
         }
         if body.chars().count() > LONGEST {
             let _ = writeln!(

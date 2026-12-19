@@ -6,6 +6,7 @@ use prw_store::chat::Chat;
 use prw_store::claimed::Claims;
 use prw_store::keep::Keep;
 use prw_store::store::Db;
+use prw_types::outside::{Outside, RULE};
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;
@@ -41,6 +42,7 @@ Words of `ticket-workflow` that help, as advice:\n\
 - A finding's fix goes to the PR's fix session with `ticket-workflow change <repo> <n> \"<what>\" --finding <id>`, rather than staging it in the PR checkout yourself. PR Watch pushes only what a fix session settled (`ticket-workflow settled`, then `ticket-workflow fixes-staged`), so say \"pushed\" only after `--after-push` reports it.\n\
 - A work session's question is decided here, in words. Run what your user decides: `ticket-workflow press question <KEY> <id> \"<answer>\" [<link>]` answers a question for others and the asking session hears it, `ticket-workflow press question-dismiss <KEY> <id>` dismisses a note or question without waking a session, `ticket-workflow decision <KEY> \"<decision>\" [--link <url>]` keeps a decision on the story, `ticket-workflow question <KEY> --note ...` keeps a note that blocks nothing, `ticket-workflow ask <KEY> --again \"<reply>\"` asks the session to ask again and `ticket-workflow unask <KEY> \"<why>\"` takes a question back. A decision needs no link.\n\
 Write what your user reads to the prw-writing-std skill.\n\
+{outside_rule}\n\
 Jira site: {site}; team: {team}; repos: {repos}.\n{extra}";
 
 pub(crate) struct Context<'a> {
@@ -174,6 +176,7 @@ impl<'a> Context<'a> {
             .replace("{cli}", cli)
             .replace("{id}", &chat.id)
             .replace("{start}", &Self::start_of(chat))
+            .replace("{outside_rule}", RULE)
             .replace("{site}", &value("jira_site"))
             .replace("{team}", &value("jira_team"))
             .replace("{repos}", &repos)
@@ -181,7 +184,7 @@ impl<'a> Context<'a> {
         let card = if card.is_empty() {
             String::new()
         } else {
-            format!("\n{card}")
+            format!("\n{}", Outside::wrap("card", None, card))
         };
         format!("{first}{card}{}", Self::so_far(messages))
     }

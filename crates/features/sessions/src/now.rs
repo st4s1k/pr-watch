@@ -45,7 +45,7 @@ impl<'a> Transcript<'a> {
     }
 
     pub fn latest_thinking(&self) -> Option<String> {
-        let entries = SessionLog::at(self.cli, self.path).tail_entries(256 * 1024);
+        let entries = SessionLog::at(self.cli, self.path).tail_entries(256 * 1024)?;
         let start = entries
             .iter()
             .rposition(|entry| entry.who == LogWho::User)

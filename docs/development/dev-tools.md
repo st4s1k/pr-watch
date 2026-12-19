@@ -25,7 +25,7 @@ A build in progress lives in the worktree `../pr-watch-work/dev` on a branch nam
    session's hooks and memory notes (`dev/memory/`), then GitHub, Claude Code and Antigravity logins; setup passes when one installed CLI is logged in. It names the one
    command for each thing still missing. Run it again at any time: it changes only what is missing. If it says macOS
    checks each new program, add your terminal under System Settings › Privacy & Security › Developer Tools.
-   Setup also links each file of `dev/agents/` into `.claude/agents/` and writes `.agents/agents/` with agy frontmatter, so the dev chat has its build, dig, item and mockup agents on both CLIs. Both folders go into `.git/info/exclude`, as the skills' does, so they never show as untracked.
+   Setup also links each file of `dev/agents/` into `.claude/agents/` and writes `.agents/agents/` with agy frontmatter, so the dev chat has its build, dig, item, mockup and work agents on both CLIs. Both folders go into `.git/info/exclude`, as the skills' does, so they never show as untracked.
 4. Optional: type `/devboard`, or run `dev/board-window/target/release/prw-dev run dev-edition --open`. It downloads the newest release's dev DMG, checks its SHA-256, and installs `/Applications/PR Watch (Dev).app` with the dev panes and dev chat inside PR Watch. After that, the developer edition updates itself from each new release's dev zip.
    `prw-dev run setup` never does this. A new Mac's runner waits, stopped, until you press Start on the dev panes (`prw-dev run start`).
 
@@ -176,6 +176,7 @@ A job cut at the 45 minute limit is read like a failed one: when its log holds f
   A ship by hand works in its own folder, `hand-<commit>-<process>` in the work folder. It touches no runner's folder, shipping record or mark, and its log lines start with `[hand]`.
   The folder goes at the end with its build files. If the ship was killed, the build folder sweep removes it.
   By hand, a red check or a clash with main starts no session. The ship ends with exit 1 and names the failed tests and their log, or the clashing files. The answer file gets the same line. The builder fixes it in its worktree and ships again.
+  Before any cloud check, a ship, train car or `hand-push` refuses a change that puts files back to an older main (`ship/undoes.rs`). A `git revert` commit may still undo its target commit.
   A ship by hand does not wait for queued bugs, sets no release kind and leaves its item queued: `queuedir done` does that part.
 - `devboard/`: holds only the dev tools' version line (`.claude-plugin/plugin.json`); no hooks, no command, not in the marketplace.
   The one check is `prw-dev run check` (`board-window/src/cmds/check/`). The tools landing runs the check through cargo, with no script.
@@ -344,7 +345,7 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
   the line and goes back to its builder. The leader boards the green ones first. When the tip is red, the leader waits
   for the own checks of its batch that still run. Every car that is red alone then leaves at once, and the rest gets one
   new check. A check of two or more cars that is still running is cancelled the moment a car's own check is red: that car
-  leaves at once, without waiting for the others, and the rest is checked again (a cancel that fails changes nothing). It bisects only when none is red alone. The part before the failing commit, proven green by the bisect,
+  leaves at once, without waiting for the others, and the rest is checked again (a cancel that fails changes nothing). Before it bisects, the leader checks for a stacked or waiting car whose own check is green on `main`'s tip. If one exists, that car lands first, alone, and the leader restacks the rest on the new `main`. It bisects only when none is red alone and none is green on `main`'s tip. The part before the failing commit, proven green by the bisect,
   lands at once, before the rest is checked. A commit with nothing to check, such as
   a docs edit, pushes at once without the train. When the push of a one-commit train fails, the ship goes on from the
   checked commit, so it does not run all the tests again.

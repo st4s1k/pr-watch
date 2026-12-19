@@ -263,3 +263,79 @@ fn a_declined_move_is_kept_when_nothing_else_holds() {
         Some((StepEvent::InJira, "Jira is at its status".into()))
     );
 }
+
+#[test]
+fn a_ticket_already_at_its_target_returns_at_without_asking_jira_to_move() {
+    let (one, rows, at) = (
+        owed("start"),
+        vec![("start", (Some("In Progress".into()), "auto".into()))],
+        in_progress(),
+    );
+    let turned = owing(&one, &rows, None, &at)
+        .decide(&read_columns())
+        .unwrap();
+    assert_eq!(turned.turn, Turn::At("In Progress".into()));
+    assert_eq!(turned.line, None);
+}
+
+#[test]
+fn qa_cannot_closes_subtask_while_qa_note_keeps_merge_target() {
+    let rows = vec![("merge", (Some("Ready to Test".into()), "auto".into()))];
+    let (one, at) = (owed("merge"), in_progress());
+    let mut known = read_columns();
+    known.qa = Some(Ok(Qa::Cannot));
+    assert_eq!(
+        owing(&one, &rows, None, &at).decide(&known).err(),
+        Some(Need::Move("Closed".into()))
+    );
+    known.qa = Some(Ok(Qa::Can));
+    assert_eq!(
+        owing(&one, &rows, None, &at).decide(&known).err(),
+        Some(Need::Move("Ready to Test".into()))
+    );
+}
+
+#[test]
+fn fully_automatic_carries_or_closes_subtask_without_asking() {
+    let rows = vec![
+        ("merge", (Some("Closed".into()), "auto".into())),
+        ("hand", (Some("Pending".into()), "auto".into())),
+    ];
+    let (one, at) = (owed("hand"), in_progress());
+    let mut slot = owing(&one, &rows, None, &at);
+    slot.carries = true;
+    slot.full = true;
+    assert_eq!(
+        slot.decide(&read_columns()).err(),
+        Some(Need::Move("Closed".into()))
+    );
+    let merge = owed("merge");
+    let mut merge_slot = owing(&merge, &rows, None, &at);
+    merge_slot.full = true;
+    let mut known = read_columns();
+    known.qa = Some(Ok(Qa::Can));
+    assert_eq!(
+        merge_slot.decide(&known).err(),
+        Some(Need::Move("Closed".into()))
+    );
+}
+
+#[test]
+fn your_call_with_way_moves_back_to_moving_jira() {
+    let settled = settle(Step::YourCall, None, &[("hand", Turn::Way)]).decide();
+    assert_eq!(
+        settled.next,
+        Some((StepEvent::Way, "Jira offers a way again".into()))
+    );
+    assert_eq!(settled.flag, None);
+}
+
+#[test]
+fn declined_slot_is_passed_without_asking() {
+    let (one, rows, at) = (owed("pr"), wanted("ask"), in_progress());
+    let before = json!({"declined": ["PRJ-1:pr"]});
+    let turned = owing(&one, &rows, Some(&before), &at)
+        .decide(&Known::default())
+        .unwrap();
+    assert_eq!(turned.turn, Turn::Passed);
+}

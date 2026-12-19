@@ -321,6 +321,9 @@ impl MergeTrain {
                     if Self::take_out_red(w, &mut stacked) {
                         continue;
                     }
+                    if Self::land_proven(w, &mut stacked) {
+                        continue;
+                    }
                     let red = RedFail { bad, log, checks };
                     let hit = match Self::bisect(w, &stacked, red) {
                         Ok(hit) => hit,
@@ -347,6 +350,32 @@ impl MergeTrain {
                 }
             }
         }
+    }
+
+    fn land_proven(w: &dyn TrainWorld, stacked: &mut Vec<StackedCar>) -> bool {
+        let main = w.fetch_main();
+        let Some(proven) = w.proven_on(&main, stacked) else {
+            return false;
+        };
+        if w.check_tip(std::slice::from_ref(&proven)) != Ok(TrainCheck::Green) {
+            return false;
+        }
+        if let Some(pos) = stacked.iter().position(|item| item.car.id == proven.car.id) {
+            stacked.remove(pos);
+        } else if !w.take_out(&proven.car) {
+            return false;
+        }
+        w.say(&format!(
+            "  {} is green on main's tip, lands before the bisect",
+            short(&proven.car.sha)
+        ));
+        let mut lone = vec![proven];
+        if Self::land_green(w, &mut lone).is_some() {
+            lone.append(stacked);
+            *stacked = lone;
+        }
+        Self::restack(w, stacked, 0);
+        true
     }
 
     fn take_out_red(w: &dyn TrainWorld, stacked: &mut Vec<StackedCar>) -> bool {

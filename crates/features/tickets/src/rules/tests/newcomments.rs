@@ -116,3 +116,146 @@ fn a_comment_before_first_sight_never_counts() {
     assert_eq!(decision.changes, vec![print(T0)]);
     assert_eq!(decision.actions, Vec::new());
 }
+
+#[test]
+fn due_comment_initializes_print_skips_unchanged_and_fetches_changed() {
+    assert_eq!(
+        DueComment {
+            updated: "u1",
+            print: None,
+            now: T0
+        }
+        .decide(),
+        DueAction::InitPrint(json!({"updated": "u1", "since": T0}))
+    );
+    let same = json!({"updated": "u1", "since": T0});
+    assert_eq!(
+        DueComment {
+            updated: "u1",
+            print: Some(&same),
+            now: T0 + 10
+        }
+        .decide(),
+        DueAction::Skip
+    );
+    assert_eq!(
+        DueComment {
+            updated: "u2",
+            print: Some(&same),
+            now: T0 + 10
+        }
+        .decide(),
+        DueAction::Fetch
+    );
+}
+
+#[test]
+fn left_comments_clears_only_tickets_no_longer_yours() {
+    assert_eq!(
+        LeftComments {
+            waiting_new: &["PRJ-1", "PRJ-2"],
+            yours: &["PRJ-2", "PRJ-3"],
+        }
+        .keys_to_clear(),
+        vec!["PRJ-1"]
+    );
+}
+
+#[test]
+fn comment_line_formats_asks_you_or_commented_with_href_and_reminder() {
+    let asks = CommentLine::of(
+        &json!({"who": "Ana", "asks": true, "url": "https://j.test/1"}),
+        "2h",
+    );
+    assert_eq!(asks["text"], "Ana asks you");
+    assert_eq!(asks["href"], "https://j.test/1");
+    assert_eq!(asks["reminded"], "2h");
+
+    let plain = CommentLine::of(&json!({"asks": false, "url": "https://j.test/2"}), "");
+    assert_eq!(plain["text"], "Someone commented");
+}
+
+#[test]
+fn link_press_seen_ignores_older_comment_and_reopens_on_newer_comment() {
+    let seen = Seen {
+        key: KEY,
+        updated: "u3",
+        print: &json!({"updated": "u2", "since": T0}),
+        state: Some(NewComment::Seen),
+        version: 4,
+        comments: &[&ana(T0 + 300)],
+        me: None,
+        site: "https://j.test",
+        now: T0 + 600,
+    };
+    let decision = seen.decide();
+    assert!(matches!(
+        decision.changes.as_slice(),
+        [
+            Change::Note { kind: KEPT, .. },
+            Change::Move(Move {
+                event: "comment",
+                read: 4,
+                ..
+            }),
+            Change::Note { kind: PRINT, .. }
+        ]
+    ));
+    assert_eq!(
+        decision.actions,
+        vec![Action::Say("PRJ-2: a new comment of Ana Lopes".into())]
+    );
+    let cleared = Seen {
+        updated: "u3",
+        print: &json!({"updated": "u2", "since": T0 + 300}),
+        state: Some(NewComment::Seen),
+        version: 4,
+        comments: &[&ana(T0 + 300)],
+        me: None,
+        site: "https://j.test",
+        key: KEY,
+        now: T0 + 600,
+    };
+    assert_eq!(
+        cleared.decide().changes,
+        vec![Change::Note {
+            kind: PRINT,
+            key: KEY.into(),
+            value: json!({"updated": "u3", "since": T0 + 300}),
+        }]
+    );
+}
+
+#[test]
+fn comment_line_formats_author_ask_word() {
+    let line = CommentLine::of(
+        &json!({"who": "Ana", "asks": true, "url": "https://j/1"}),
+        "2h",
+    );
+    assert_eq!(line["text"], "Ana asks you");
+}
+
+#[test]
+fn seen_updates_print_only_when_no_newer_comment_arrived() {
+    let seen = Seen {
+        updated: "u1",
+        print: &json!({"updated": "u1", "since": T0}),
+        state: Some(NewComment::Seen),
+        version: 1,
+        comments: &[&ana(T0)],
+        me: None,
+        site: "https://j.test",
+        key: KEY,
+        now: T0 + 60,
+    };
+    let decision = seen.decide();
+    assert_eq!(decision.actions, Vec::new());
+    assert_eq!(
+        decision.changes,
+        vec![Change::Note {
+            kind: PRINT,
+            key: KEY.into(),
+            value: json!({"updated": "u1", "since": T0}),
+        }]
+    );
+}

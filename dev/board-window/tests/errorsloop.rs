@@ -142,9 +142,10 @@ fn a_batch_is_said_triaged_by_one_session_with_the_records_under_its_task_and_se
         w.sessions[0].0,
         ErrorsLoop::triage_prompt("/t", "/r", &two_json())
     );
-    assert!(w.sessions[0]
-        .0
-        .ends_with(&format!("\n\nThe records (JSON):\n{}", two_json())));
+    assert!(w.sessions[0].0.ends_with(&format!(
+        "\n\nThe records (JSON):\n{}",
+        prw_types::outside::Outside::wrap("error records", None, &two_json())
+    )));
 }
 
 #[test]

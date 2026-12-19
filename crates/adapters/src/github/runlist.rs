@@ -9,6 +9,11 @@ struct RawRuns {
     check_runs: Vec<Value>,
 }
 
+#[derive(Deserialize)]
+struct RawWorkflowRuns {
+    workflow_runs: Vec<Value>,
+}
+
 pub(super) struct RunList;
 
 impl RunList {
@@ -25,9 +30,23 @@ impl RunList {
         serde_json::from_str::<RawRuns>(text).map_or(0, |raw| {
             raw.check_runs
                 .iter()
-                .filter(|one| matches!(one["conclusion"].as_str(), Some("failure" | "timed_out")))
+                .filter(|one| Self::is_failed(one))
                 .count() as u64
         })
+    }
+
+    pub(super) fn failed_run_ids(text: &str) -> Result<Vec<String>, serde_json::Error> {
+        let raw: RawWorkflowRuns = serde_json::from_str(text)?;
+        Ok(raw
+            .workflow_runs
+            .iter()
+            .filter(|one| Self::is_failed(one))
+            .filter_map(|one| one["id"].as_u64().map(|id| id.to_string()))
+            .collect())
+    }
+
+    fn is_failed(one: &Value) -> bool {
+        matches!(one["conclusion"].as_str(), Some("failure" | "timed_out"))
     }
 
     fn run(one: &Fields<'_>) -> CheckRun {

@@ -14,6 +14,7 @@ pub mod inline;
 pub mod leave;
 pub mod loads;
 pub mod optid;
+pub mod outside;
 pub mod paths;
 pub mod prkey;
 pub mod reponame;

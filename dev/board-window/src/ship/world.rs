@@ -22,6 +22,7 @@ use super::release::{ReleaseCut, ScanStop, ShipRelease};
 use super::sessionend::SessionEnd;
 use super::suite::Suite;
 use super::trylock::TryLock;
+use super::undoes::UndoesMain;
 use super::{short, Commit, Replayed, ShipJoins, ShipWorld, MAIN};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
@@ -608,6 +609,10 @@ impl Git for Real {
         CiCheck::run_until(&RealCi::from(self, sha), sha, stop)
     }
 
+    fn undoes_main(&self, sha: &str) -> UndoesMain {
+        UndoesMain::check_repo(&|args| self.out(args), MAIN, sha)
+    }
+
     fn fetch(&self) {
         self.quiet(&["fetch", "-q", "origin"]);
     }
@@ -985,16 +990,23 @@ impl ShipQueue for Real {
         });
     }
 
-    fn queue_failures(&self, sha: &str, log: &str, failed: &[String]) -> Vec<String> {
+    fn queue_failures(
+        &self,
+        sha: &str,
+        log: &str,
+        failed: &[String],
+    ) -> super::queue::QueuedFailures {
         let tag = format!("main {}", short(sha));
-        Failed::queue_bugs(
+        let queued = Failed::queue_bugs(
             &mut testsjob::world::Real::at(&self.q.tools),
             &tag,
+            sha,
             log,
             failed,
         );
         let tests: Vec<String> = failed.iter().map(|line| Failed::of(line).test).collect();
-        self.q
+        let ids = self
+            .q
             .pairs
             .in_dir("tests")
             .into_iter()
@@ -1003,7 +1015,11 @@ impl ShipQueue for Real {
                 tests.iter().any(|test| Failed::matches_text(test, &text))
             })
             .map(|item| item.id)
-            .collect()
+            .collect();
+        super::queue::QueuedFailures {
+            ids,
+            skipped: queued.skipped,
+        }
     }
 
     fn parked_text(&self, folder: &str, id: &str) -> Option<(String, String)> {

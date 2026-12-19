@@ -17,6 +17,7 @@ pub trait Git: Send + Sync {
     fn resolve(&self, dir: &Path, name: &str) -> Option<CommitSha>;
     fn tree_of(&self, dir: &Path, commit: &str) -> Result<String, Failed>;
     fn has_commit(&self, dir: &Path, sha: &CommitSha) -> bool;
+    fn missing(&self, dir: &Path, shas: &[CommitSha]) -> Result<Vec<CommitSha>, Failed>;
     fn is_ancestor(&self, dir: &Path, old: &str, new: &str) -> bool;
     fn merge_base(&self, dir: &Path, one: &str, two: &str) -> Result<CommitSha, Failed>;
     fn staged(&self, dir: &Path) -> Result<bool, Failed>;

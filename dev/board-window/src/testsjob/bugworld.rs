@@ -1,4 +1,4 @@
-use super::bugs::BugWorld;
+use super::bugs::{BugWorld, Failed};
 use super::item::Item;
 use super::state::{JobFile, Step};
 use super::JobWorld;
@@ -6,6 +6,7 @@ use crate::cmds::queueadd;
 use crate::queue::text::text_of;
 use crate::reader::log::PastLog;
 use crate::reader::Kept;
+use crate::ship::short;
 use crate::ship::world::Real as Ship;
 use jiff::Zoned;
 use std::fs;
@@ -60,5 +61,24 @@ impl BugWorld for Bugs<'_> {
             .append(true)
             .open(self.0.state("flaky.log"));
         let _ = log.and_then(|mut log| log.write_all(line.as_bytes()));
+    }
+
+    fn fixed_after(&mut self, test: &str, run: &str) -> Option<String> {
+        if run.is_empty() {
+            return None;
+        }
+        let log = self
+            .0
+            .q
+            .branch
+            .git(&["log", "--format=%s", "--grep", "^done: "])
+            .stdout;
+        let fix = Failed::done_fix_in(&log, test)?;
+        let ran = self.0.q.branch.run(
+            &self.0.q.branch.repo,
+            &["merge-base", "--is-ancestor", &fix, run],
+            "",
+        );
+        (ran.status == 1).then(|| short(&fix))
     }
 }

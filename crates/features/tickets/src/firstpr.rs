@@ -10,12 +10,12 @@ use prw_core::{log, GitError, HostError};
 use prw_pr::picture::Picture;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use prw_types::{settings, RepoName, TicketKey};
+use prw_types::{settings, TicketKey};
 
 use crate::onbase::Try;
 use crate::prs::Pr;
+use crate::rules::firstpr::FirstPrPlan;
 use crate::ticket::Ticket;
 use crate::words::Words;
 use crate::work::Work;
@@ -52,32 +52,10 @@ impl FirstPr<'_> {
         let plan = std::fs::read_to_string(
             state_dir
                 .ticket_work(&ticket)
-                .join(Self::base_file(repo.as_ref())),
+                .join(FirstPrPlan::base_file(repo.as_ref())),
         )
         .ok()?;
-        let line = plan
-            .lines()
-            .find_map(|line| line.trim().strip_prefix("Base:"))?;
-        let word = line
-            .split(|c: char| c.is_whitespace() || c == ',')
-            .find(|word| !word.is_empty())?
-            .trim_matches(['`', '"', '\'', '.', ';', ':']);
-        Some(word.strip_prefix("origin/").unwrap_or(word).to_string())
-    }
-
-    fn base_file(repo: Option<&RepoName>) -> String {
-        match repo {
-            Some(repo) => format!("notes-{repo}.md"),
-            None => "plan.md".into(),
-        }
-    }
-
-    fn titled(key: &str, title: &str) -> String {
-        if title.to_lowercase().contains(&key.to_lowercase()) {
-            title.trim().to_string()
-        } else {
-            format!("[{key}] {}", title.trim())
-        }
+        FirstPrPlan::parse_base(&plan)
     }
 
     fn file(path: &str, what: &str) -> Result<PathBuf, FirstPrError> {
@@ -112,21 +90,23 @@ impl FirstPr<'_> {
         let git = self.git.ok_or(GitError::NoGit)?;
         git.fetch_prune(folder)?;
         let target = format!("origin/{base}");
-        if git.resolve(folder, &target).is_none() {
-            return Err(FirstPrError::Refused(format!(
-                "the base {base} is not on origin. Change {base_file}'s `Base:` line to main and say the word again."
-            )));
-        }
-        if base != git.default_branch(folder)
-            && self
-                .branches
+        let base_on_origin = git.resolve(folder, &target).is_some();
+        let base_is_default = base == git.default_branch(folder);
+        let base_merged = if base_on_origin && !base_is_default {
+            self.branches
                 .ok_or(HostError::NoProgram)?
                 .base_merged(watched, base)?
-        {
-            return Err(FirstPrError::Refused(format!(
-                "the base {base} has a merged PR. Change {base_file}'s `Base:` line to main and say the word again."
-            )));
-        }
+        } else {
+            false
+        };
+        FirstPrPlan::check_base(
+            base_on_origin,
+            base_is_default,
+            base_merged,
+            base,
+            base_file,
+        )
+        .map_err(|why| FirstPrError::Refused(why.message()))?;
         let staged = git.staged(folder)?;
         let current = git.current_branch(folder);
         let on_branch = current.as_deref() == Some(branch);
@@ -144,12 +124,13 @@ impl FirstPr<'_> {
             .run()
             .map_err(|moved| FirstPrError::Refused(moved.why))?;
         }
-        if !staged && git.count(folder, &target, "HEAD")? == 0 {
-            return Err(FirstPrError::Refused(format!(
-                "nothing is staged in {}: `git add` the change first",
-                folder.display()
-            )));
-        }
+        let count_ahead = if staged {
+            0
+        } else {
+            git.count(folder, &target, "HEAD")?
+        };
+        FirstPrPlan::check_changes(staged, count_ahead, &folder.display().to_string())
+            .map_err(|why| FirstPrError::Refused(why.message()))?;
         if !on_branch {
             git.checkout_branch(folder, branch, "HEAD")?;
         }
@@ -192,15 +173,6 @@ impl FirstPr<'_> {
             .open_pr_on(watched, branch)?)
     }
 
-    fn pr_key(repo: &str, address: &str) -> Option<String> {
-        let (_, number) = settings::Repo::pull_of(address)?;
-        Some(
-            repo.parse()
-                .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))
-                .to_string(),
-        )
-    }
-
     fn pushed(&self, landing: &Landing, named: Option<String>) -> Result<String, FirstPrError> {
         let git = self.git.ok_or(GitError::NoGit)?;
         let base = named.unwrap_or_else(|| git.default_branch(landing.folder));
@@ -222,17 +194,8 @@ impl FirstPr<'_> {
         part: bool,
         step: Option<&str>,
     ) -> Result<(PathBuf, PathBuf), Error> {
-        if !part && !matches!(step, Some("pr" | "test")) {
-            return Err(Error::Refused(format!(
-                "{key} is in {}: say `ticket-workflow step {key} test` first",
-                step.unwrap_or("no step")
-            )));
-        }
-        if self.title.trim().is_empty() {
-            return Err(Error::Refused(
-                "the PR needs a title: --title \"<summary>\"".into(),
-            ));
-        }
+        FirstPrPlan::validate_inputs(key, part, step, self.title)
+            .map_err(|why| Error::Refused(why.message()))?;
         Ok((
             Self::file(self.message_file, "the commit message")?,
             Self::file(self.body_file, "the description")?,
@@ -259,7 +222,7 @@ impl FirstPr<'_> {
                 shown: pr,
             }),
             None => self.listed(watched, branch)?.map(|url| Found {
-                pr: Self::pr_key(repo, &url),
+                pr: FirstPrPlan::pr_key(repo, &url),
                 shown: url,
             }),
         })
@@ -274,7 +237,7 @@ impl FirstPr<'_> {
         body: &Path,
     ) -> Result<String, Error> {
         Opening::on(conn).keep(unit.key, unit.repo, unit.branch)?;
-        let title = Self::titled(unit.ticket.as_str(), self.title);
+        let title = FirstPrPlan::titled(unit.ticket.as_str(), self.title);
         self.create(watched, unit.branch, base, &title, body)
             .inspect_err(|why| {
                 if matches!(why, FirstPrError::Github(_)) {
@@ -300,10 +263,13 @@ impl FirstPr<'_> {
         let part = repo_part.is_some();
         let ticket = ticket_key.as_str();
         let step = Ticket::of(conn, ticket).kept_state().map(String::from);
-        if !part && step.as_deref() == Some("pr") {
-            if let Some(pr) = Self::open_one(conn, ticket, "") {
-                return Ok(format!("{key}: {pr} is open, no second PR"));
-            }
+        if let Some(reply) = FirstPrPlan::early_open_at_pr(
+            key,
+            part,
+            step.as_deref(),
+            Self::open_one(conn, ticket, "").as_deref(),
+        ) {
+            return Ok(reply);
         }
         let Some(here) = Work::of(conn, key).filter(|here| !here.repo.is_empty()) else {
             return Err(Error::Refused(format!(
@@ -313,7 +279,7 @@ impl FirstPr<'_> {
         let branch = here.branch_or(ticket);
         let open = Self::open_one(conn, ticket, &here.repo);
         if let Some(pr) = &open {
-            if part || step.as_deref() == Some("pr") {
+            if FirstPrPlan::should_claim_open_pr(part, step.as_deref()) {
                 if Opening::on(conn).claim(&here.repo, branch)? {
                     Picture::opened(conn, pr, &ticket_key, now, true)?;
                 }
@@ -325,7 +291,7 @@ impl FirstPr<'_> {
         let found = self.found(&watched, &here.repo, branch, open)?;
         let folder = PathBuf::from(&here.folder);
         let has_folder = folder.join(".git").exists();
-        let base_file = Self::base_file(repo_part.as_ref());
+        let base_file = FirstPrPlan::base_file(repo_part.as_ref());
         let landing = Landing {
             watched: &watched,
             folder: &folder,
@@ -371,7 +337,7 @@ impl FirstPr<'_> {
             self.git,
             reg,
             conn,
-            Self::pr_key(&here.repo, &address).as_deref(),
+            FirstPrPlan::pr_key(&here.repo, &address).as_deref(),
             true,
         )?;
         log::action(&format!("tickets: {key}: PR opened {address}"));
@@ -412,7 +378,7 @@ impl Unit<'_> {
         if let Some(git) = git {
             git.detach(self.folder, "HEAD").or_log("detach head");
         }
-        if !self.part && self.step != Some("pr") {
+        if FirstPrPlan::should_advance_pr(self.part, self.step) {
             Words {
                 session: self.session,
                 key: self.key,

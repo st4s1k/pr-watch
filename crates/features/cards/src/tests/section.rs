@@ -92,10 +92,23 @@ fn a_dismissed_lock_alone_is_not_in_review() {
             step: 2,
             of: 6,
             name: "Code".into(),
+            ..Lock::default()
         }),
     ));
     assert_eq!(
         Section::of(&card(Pr::InReview, "", pic)),
         Section::NotReviewed
     );
+}
+
+#[test]
+fn an_approval_a_dismissed_lock_took_away_is_not_approved() {
+    let mut pic = Picture::default();
+    pic.reviews.push(review(true, "APPROVED", None));
+    pic.reviews.push(review(
+        true,
+        "DISMISSED",
+        prw_pr::lockline::of("**Reviewed** aaaaaaa · 2 comments · finished 11:00 UTC"),
+    ));
+    assert_eq!(Section::of(&card(Pr::InReview, "", pic)), Section::InReview);
 }

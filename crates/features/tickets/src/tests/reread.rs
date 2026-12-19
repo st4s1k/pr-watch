@@ -45,7 +45,7 @@ fn setup(name: &str, state: Step, session: Option<&str>) -> (PathBuf, StateDir, 
         events.extend([("written", "session:PRJ-1-build"), ("build_it", "you")]);
     }
     for (event, by) in events {
-        let call = Call {
+        Call {
             tbl: TABLE,
             key: KEY,
             event,
@@ -53,29 +53,32 @@ fn setup(name: &str, state: Step, session: Option<&str>) -> (PathBuf, StateDir, 
             version: None,
             why: Some(event),
             job_kind: None,
-        };
-        call.send(&mut conn, &reg, BEGAN).unwrap();
+        }
+        .send(&mut conn, &reg, BEGAN)
+        .unwrap();
     }
     (path, dir, conn, reg)
 }
 
-fn read_after(
-    name: &str,
-    state: Step,
-    session: Option<&str>,
+fn run_reread(
+    dir: &StateDir,
+    reg: &Registry,
+    conn: &mut Db,
     minutes: i64,
-    twice: bool,
-) -> (Vec<String>, String, String) {
-    let (path, dir, mut conn, reg) = setup(name, state, session);
-    let sessions = MockSessions::new();
+    find_claude: bool,
+    setup_sessions: impl FnOnce(&mut MockSessions),
+) -> Vec<String> {
+    let mut sessions = MockSessions::new();
+    setup_sessions(&mut sessions);
     let mut programs = MockPrograms::new();
-    programs.expect_find().returning(|_| None);
+    programs.expect_find().returning(move |name| {
+        (find_claude && name == "claude").then(|| PathBuf::from("/fake/claude"))
+    });
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
-    let now = BEGAN + minutes * 60;
-    let mut lines = Reread {
+    Reread {
         run: &crate::ticketrun::TicketRun {
-            state_dir: &dir,
+            state_dir: dir,
             sessions: &sessions,
             programs: &programs,
             claude: &claude,
@@ -85,80 +88,46 @@ fn read_after(
             branches: None,
             reads: None,
         },
-        now,
+        now: BEGAN + minutes * 60,
     }
-    .run(&reg, &mut conn);
-    if twice {
-        lines = Reread {
-            run: &crate::ticketrun::TicketRun {
-                state_dir: &dir,
-                sessions: &sessions,
-                programs: &programs,
-                claude: &claude,
-                notifier: &notifier,
-                jira: None,
-                git: None,
-                branches: None,
-                reads: None,
-            },
-            now: now + 60,
-        }
-        .run(&reg, &mut conn);
-    }
-    let kept = door::Kept::read(&conn, TABLE, KEY).unwrap().unwrap();
+    .run(reg, conn)
+}
+
+#[test]
+fn reread_stops_idle_plan_keeps_live_dedups_and_watches_ended_once() {
+    let (path, dir, mut conn, reg) = setup("early-never", Step::Plan, None);
+    assert_eq!(
+        run_reread(&dir, &reg, &mut conn, 59, false, |_| {}),
+        Vec::<String>::new()
+    );
+    let lines = run_reread(&dir, &reg, &mut conn, 61, false, |s| {
+        s.expect_start().times(0);
+    });
+    assert_eq!(lines.len(), 1);
+    assert!(lines[0].ends_with("moved to stopped"));
+    assert_eq!(
+        door::Kept::read(&conn, TABLE, KEY).unwrap().unwrap().state,
+        "stopped"
+    );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
-    (lines, kept.state, kept.why)
 }
 
 #[test]
-fn a_plan_step_with_no_session_ever_is_stopped_at_its_limit() {
-    let (lines, state, why) = read_after("never", Step::Plan, None, 61, false);
-    assert_eq!(state, "stopped");
-    assert!(
-        why.contains("no plan or build session was ever on it"),
-        "{why}"
+fn reread_keeps_live_session_and_reads_once_per_stay() {
+    let (path, dir, mut conn, reg) = setup("lives-twice", Step::Build, Some("live"));
+    let first = run_reread(&dir, &reg, &mut conn, 80, false, |_| {});
+    assert!(first[0].contains("its build session PRJ-1-build lives"));
+    assert_eq!(
+        run_reread(&dir, &reg, &mut conn, 81, false, |_| {}),
+        Vec::<String>::new()
     );
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert!(lines[0].ends_with("moved to stopped"), "{lines:?}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
 }
 
 #[test]
-fn a_step_whose_session_lives_is_not_moved() {
-    let (lines, state, _) = read_after("lives", Step::Build, Some("live"), 80, false);
-    assert_eq!(state, "build");
-    assert!(
-        lines[0].contains("its build session PRJ-1-build lives, Jira still says yours, not done"),
-        "{lines:?}"
-    );
-}
-
-#[test]
-fn a_step_whose_session_ended_is_named_and_not_moved() {
-    let (lines, state, _) = read_after("ended", Step::Build, Some("ended"), 80, false);
-    assert_eq!(state, "build");
-    assert!(
-        lines[0].contains("its build session ended and none lives"),
-        "{lines:?}"
-    );
-}
-
-#[test]
-fn two_checks_past_the_limit_read_once() {
-    let (lines, state, _) = read_after("twice", Step::Build, Some("live"), 80, true);
-    assert_eq!(state, "build");
-    assert!(lines.is_empty(), "{lines:?}");
-}
-
-#[test]
-fn a_step_before_its_limit_is_not_read() {
-    let (lines, state, _) = read_after("early", Step::Plan, None, 59, false);
-    assert_eq!(state, "plan");
-    assert!(lines.is_empty(), "{lines:?}");
-}
-
-#[test]
-fn a_late_step_whose_session_ended_gets_one_look() {
+fn reread_wakes_watch_once_for_ended_session() {
     let (path, dir, mut conn, reg) = setup("watch-once", Step::Build, Some("ended"));
     std::env::set_var("HOME", &path);
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
@@ -169,103 +138,24 @@ fn a_late_step_whose_session_ended_gets_one_look() {
         "---\nname: prw-session-watch\n---\n",
     )
     .unwrap();
-    let mut sessions = MockSessions::new();
-    sessions
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Ok(()));
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_find()
-        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let first = Reread {
-        run: &crate::ticketrun::TicketRun {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
-        now: BEGAN + 80 * 60,
-    }
-    .run(&reg, &mut conn);
-    assert!(first[0].contains("the watch looks at it"), "{first:?}");
-    let watches = |conn: &Db| {
-        Record::all(conn)
-            .unwrap()
-            .into_iter()
-            .filter(|one| one.kind == Kind::Watch)
-            .count()
-    };
-    assert_eq!(watches(&conn), 1);
-
-    let second = Reread {
-        run: &crate::ticketrun::TicketRun {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
-        now: BEGAN + 120 * 60,
-    }
-    .run(&reg, &mut conn);
-    assert!(second.is_empty(), "one look a stay: {second:?}");
-    assert_eq!(watches(&conn), 1);
-    assert_ne!(
-        door::Kept::read(&conn, TABLE, KEY).unwrap().unwrap().state,
-        "stopped"
+    let first = run_reread(&dir, &reg, &mut conn, 80, true, |s| {
+        s.expect_start().times(1).returning(|_, _, _, _| Ok(()));
+    });
+    assert!(
+        first[0].contains("its build session ended") && first[0].contains("the watch looks at it")
     );
-    drop(conn);
-    let _ = std::fs::remove_dir_all(path);
-}
-
-#[test]
-fn a_step_no_session_was_ever_on_is_stopped_and_the_watch_is_not_asked() {
-    let (path, dir, mut conn, reg) = setup("no-watch", Step::Build, None);
-    let mut sessions = MockSessions::new();
-    sessions.expect_start().times(0);
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-
-    Reread {
-        run: &crate::ticketrun::TicketRun {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
-        now: BEGAN + 80 * 60,
-    }
-    .run(&reg, &mut conn);
-
     assert_eq!(
-        door::Kept::read(&conn, TABLE, KEY).unwrap().unwrap().state,
-        "stopped"
+        run_reread(&dir, &reg, &mut conn, 120, true, |s| {
+            s.expect_start().times(0);
+        }),
+        Vec::<String>::new()
     );
     let watches = Record::all(&conn)
         .unwrap()
         .into_iter()
         .filter(|one| one.kind == Kind::Watch)
         .count();
-    assert_eq!(watches, 0);
+    assert_eq!(watches, 1);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

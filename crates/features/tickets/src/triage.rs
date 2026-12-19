@@ -1,7 +1,7 @@
 use crate::Error;
 use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use prw_core::cli::provider::Provider;
@@ -23,6 +23,7 @@ use crate::button::Button;
 use crate::children::Children;
 use crate::prs::TicketPrs;
 use crate::read;
+use crate::rules::triage::{TriagePlan, TriageStage, TriageStory, TriageSub, TriageWordRow};
 use crate::ticket::Ticket;
 use crate::ticketclaims::TicketClaims;
 use crate::Instructions;
@@ -31,115 +32,90 @@ const KEY: &str = "tickets-triage";
 const SOURCE: &str = "tickets:triage";
 const WHAT: &str = "My tickets' sorting of a story's subtasks failed";
 const LIMIT: Duration = Duration::from_secs(180);
-const SORTING: &str = "Sorting · yours or someone else's";
-const UNSURE: &str = "Unsure if yours: assign it in Jira if it is";
-const ASK: &str = "You sort the subtasks of {story}, a story of the person you work for that nobody has worked on.\n\n\
-Story: {title}\n{description}\n\nSubtasks to sort:\n{due}\n\nAll its subtasks, for \"after\":\n{siblings}\n\n\
-{folder}For each subtask to sort say whose work it is: \"you\" (the person you work for), \"other\" (someone else: name who \
-in \"who\", such as devops or another team) or \"unsure\". Also say in \"after\" which of its subtasks it needs done \
-first (a tests subtask after the code it tests); an empty list for none. Your team's rules for this come from the \
-person's instructions below, never your own guess.\n\n{rules}\n\n\
-Answer with JSON only: {\"KEY\": {\"for\": \"you|other|unsure\", \"who\": \"devops\", \"after\": [\"KEY\"]}}";
-
-const FOLDER: &str = "Its ticket folder, the one place to read its notes: {dir}\n\n";
-
-struct Story<'a> {
-    head: &'a Value,
-    subs: Vec<&'a Value>,
-}
 
 fn key(row: &Value) -> &str {
     row["key"].as_str().unwrap_or("")
 }
 
-fn due<'a>(story: &Story<'a>, answers: &Value) -> Vec<&'a Value> {
-    story
-        .subs
-        .iter()
-        .copied()
-        .filter(|one| {
-            !read::done(one)
-                && one["assignee"].as_str().is_none_or(str::is_empty)
-                && answers[key(one)].is_null()
-        })
-        .collect()
-}
-
-fn describe(row: &Value) -> String {
-    format!(
-        "- {}: {}\n  {}",
-        key(row),
-        row["title"].as_str().unwrap_or(""),
-        adf::plain(&row["descriptionDoc"])
-    )
-}
-
-fn prompt(story: &Story, due: &[&Value], rules: &str, folder: Option<&Path>) -> String {
-    let folder = folder.map_or(String::new(), |dir| {
-        FOLDER.replace("{dir}", &dir.display().to_string())
-    });
-    let siblings: Vec<String> = story
-        .subs
-        .iter()
-        .map(|one| format!("- {}: {}", key(one), one["title"].as_str().unwrap_or("")))
-        .collect();
-    let due: Vec<String> = due.iter().map(|one| describe(one)).collect();
-    ASK.replace("{story}", key(story.head))
-        .replace("{title}", story.head["title"].as_str().unwrap_or(""))
-        .replace("{description}", &adf::plain(&story.head["descriptionDoc"]))
-        .replace("{due}", &due.join("\n"))
-        .replace("{siblings}", &siblings.join("\n"))
-        .replace("{rules}", rules)
-        .replace("{folder}", &folder)
-}
-
-fn parsed(text: &str, keys: &[&str], siblings: &HashSet<&str>) -> Value {
-    let said: Value = text
-        .find('{')
-        .zip(text.rfind('}'))
-        .and_then(|(from, to)| serde_json::from_str(text.get(from..=to)?).ok())
-        .unwrap_or(Value::Null);
-    let mut found = serde_json::Map::new();
-    for one in keys {
-        let answer = &said[*one];
-        let who = answer["who"].as_str().unwrap_or("").trim();
-        let after: Vec<&str> = answer["after"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .filter(|other| other != one && siblings.contains(other))
-            .collect();
-        found.insert(
-            one.to_string(),
-            match answer["for"].as_str() {
-                Some(whose @ ("you" | "other" | "unsure")) => {
-                    json!({"for": whose, "who": who.chars().take(40).collect::<String>(), "after": after})
-                }
-                _ => json!({"for": "unsure", "who": "", "after": [], "why": "the answer did not say"}),
-            },
-        );
-    }
-    Value::Object(found)
-}
-
-fn said(key: &str, answer: &Value) -> String {
-    let whose = match answer["for"].as_str() {
-        Some("you") => "for you".to_string(),
-        Some("other") => format!(
-            "for {}",
-            Some(answer["who"].as_str().unwrap_or(""))
-                .filter(|who| !who.is_empty())
-                .unwrap_or("someone else")
-        ),
-        _ => "unsure".into(),
-    };
-    format!("{key} {whose}")
-}
-
 pub struct Triage;
 
 impl Triage {
+    fn stage_of(row: &Value) -> TriageStage {
+        if read::done(row) {
+            TriageStage::Done
+        } else if row["category"] == read::PROGRESS {
+            TriageStage::Progress
+        } else {
+            TriageStage::Open
+        }
+    }
+
+    fn sub_snapshot(row: &Value, stage: TriageStage, nobody: bool) -> TriageSub<'_> {
+        TriageSub {
+            key: key(row),
+            title: row["title"].as_str().unwrap_or(""),
+            description: String::new(),
+            stage,
+            unassigned: row["assignee"].as_str().is_none_or(str::is_empty),
+            nobody,
+        }
+    }
+
+    fn stories<'a>(conn: &Db, prs: &TicketPrs, rows: &[&'a Value]) -> Vec<TriageStory<'a>> {
+        let candidates: Vec<&Value> = rows
+            .iter()
+            .copied()
+            .filter(|head| {
+                TriagePlan::is_candidate_head(
+                    head["mine"] == true,
+                    head["subtask"] == true,
+                    Self::stage_of(head),
+                )
+            })
+            .collect();
+        if candidates.is_empty() {
+            return Vec::new();
+        }
+        let steps = Ticket::with_steps(conn, rows);
+        let claims = TicketClaims::read(conn);
+        let children = Children::of(rows);
+        let nobody = |row: &Value| {
+            let one = key(row);
+            !steps.contains_key(one)
+                && !claims.held(one)
+                && Button { conn, key: one }.nobody(prs, prs.has_any(one))
+        };
+        let mut all = Vec::new();
+        for head in candidates {
+            if !nobody(head) {
+                continue;
+            }
+            let mut subs = Vec::new();
+            let mut ok = true;
+            for one in children.under(key(head)) {
+                let stage = Self::stage_of(one);
+                if stage == TriageStage::Progress || !nobody(one) {
+                    ok = false;
+                    break;
+                }
+                subs.push(Self::sub_snapshot(one, stage, true));
+            }
+            if ok {
+                all.push(TriageStory {
+                    key: key(head),
+                    title: head["title"].as_str().unwrap_or(""),
+                    description: String::new(),
+                    stage: Self::stage_of(head),
+                    mine: true,
+                    subtask: false,
+                    nobody: true,
+                    subs,
+                });
+            }
+        }
+        TriagePlan::untouched(all)
+    }
+
     fn kept(conn: &Db) -> Value {
         keep::Keep::on(conn)
             .serve_get(KEY)
@@ -150,20 +126,7 @@ impl Triage {
     }
 
     pub fn after(conn: &Db) -> HashMap<String, Vec<String>> {
-        Self::kept(conn)
-            .as_object()
-            .into_iter()
-            .flatten()
-            .filter_map(|(key, one)| {
-                let list: Vec<String> = one["after"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|one| one.as_str().map(String::from))
-                    .collect();
-                (!list.is_empty()).then(|| (key.clone(), list))
-            })
-            .collect()
+        TriagePlan::after_map(&Self::kept(conn))
     }
 
     fn put(conn: &mut Db, answers: &Value) {
@@ -172,38 +135,12 @@ impl Triage {
             .or_log("triage answers");
     }
 
-    fn untouched<'a>(conn: &Db, prs: &TicketPrs, rows: &[&'a Value]) -> Vec<Story<'a>> {
-        let steps = Ticket::with_steps(conn, rows);
-        let claims = TicketClaims::read(conn);
-        let children = Children::of(rows);
-        let nobody = |row: &Value| {
-            let one = key(row);
-            !steps.contains_key(one)
-                && !claims.held(one)
-                && Button { conn, key: one }.nobody(prs, prs.has_any(one))
-        };
-        rows.iter()
-            .filter(|row| row["mine"] == true && row["subtask"] == false && !read::done(row))
-            .map(|head| Story {
-                head,
-                subs: children.under(key(head)).to_vec(),
-            })
-            .filter(|story| {
-                nobody(story.head)
-                    && story
-                        .subs
-                        .iter()
-                        .all(|one| nobody(one) && one["category"] != read::PROGRESS)
-            })
-            .collect()
-    }
-
     fn sort(
         state_dir: &StateDir,
         conn: &mut Db,
         claude: &dyn Provider,
-        story: &Story,
-        due: &[&Value],
+        story: &TriageStory<'_>,
+        due: &[&TriageSub<'_>],
         pick: &prw_core::cli::pick::Pick,
         now: i64,
     ) -> Result<String, Error> {
@@ -213,12 +150,13 @@ impl Triage {
         let filing = Filing::of(state_dir).ok();
         let folder = filing
             .as_ref()
-            .and_then(|tickets| tickets.existing(key(story.head)));
+            .and_then(|tickets| tickets.existing(story.key));
         let reads: Vec<PathBuf> = filing
             .iter()
             .map(|tickets| tickets.dir().to_path_buf())
             .collect();
-        let text = prompt(story, due, &rules, folder.as_deref());
+        let folder_text = folder.as_ref().map(|dir| dir.display().to_string());
+        let text = TriagePlan::prompt(story, due, &rules, folder_text.as_deref());
         let (mut raw_model, mut raw_effort) = settings.model_of(cli, "planning");
         if !pick.model.is_empty() {
             raw_model.clone_from(&pick.model);
@@ -241,12 +179,12 @@ impl Triage {
         if reply.trim().is_empty() {
             return Err(Error::Refused(format!(
                 "{}: the sorting turn gave no answer; it is asked again later",
-                key(story.head)
+                story.key
             )));
         }
-        let keys: Vec<&str> = due.iter().map(|one| key(one)).collect();
-        let siblings: HashSet<&str> = story.subs.iter().map(|one| key(one)).collect();
-        let answers = parsed(&reply, &keys, &siblings);
+        let keys: Vec<&str> = due.iter().map(|one| one.key).collect();
+        let siblings: HashSet<&str> = story.subs.iter().map(|one| one.key).collect();
+        let answers = TriagePlan::parsed(&reply, &keys, &siblings);
         let mut all = Self::kept(conn);
         for (one, answer) in answers.as_object().into_iter().flatten() {
             all[one] = answer.clone();
@@ -257,10 +195,10 @@ impl Triage {
             .as_object()
             .into_iter()
             .flatten()
-            .map(|(one, answer)| said(one, answer))
+            .map(|(one, answer)| TriagePlan::said(one, answer))
             .collect::<Vec<_>>()
             .join(", ");
-        Ok(format!("{}: sorted its subtasks: {line}", key(story.head)))
+        Ok(format!("{}: sorted its subtasks: {line}", story.key))
     }
 
     fn assign(
@@ -272,11 +210,9 @@ impl Triage {
     ) -> (Vec<String>, Option<String>) {
         let me: Option<prw_types::AccountId> = data["meId"].as_str().and_then(|id| id.parse().ok());
         let mut all = Self::kept(conn);
-        let todo: Vec<TicketKey> = Self::untouched(conn, prs, &read::all(data))
-            .iter()
-            .flat_map(|story| story.subs.iter())
-            .map(|one| key(one))
-            .filter(|one| all[*one]["for"] == "you" && all[*one]["assigned"].is_null())
+        let untouched = Self::stories(conn, prs, &read::all(data));
+        let todo: Vec<TicketKey> = TriagePlan::assign_todo(&untouched, &all)
+            .into_iter()
             .filter_map(|one| one.parse().ok())
             .collect();
         let (mut lines, mut failure) = (Vec::new(), None);
@@ -331,15 +267,25 @@ impl Triage {
         let answers = Self::kept(conn);
         let mut prs = TicketPrs::read(conn);
         let next = active.and_then(|active_pick| {
-            Self::untouched(conn, &prs, &rows)
+            Self::stories(conn, &prs, &rows)
                 .into_iter()
                 .find_map(|story| {
-                    let left = due(&story, &answers);
-                    (!left.is_empty()).then_some((story, left, active_pick.clone()))
+                    let count = TriagePlan::due_subs(&story.subs, &answers).len();
+                    (count > 0).then_some((story, active_pick.clone()))
                 })
         });
-        if let Some((story, left, active_pick)) = next {
-            match Self::sort(state_dir, conn, claude, &story, &left, &active_pick, now) {
+        if let Some((mut story, active_pick)) = next {
+            let desc = |k: &str| {
+                rows.iter()
+                    .find(|row| key(row) == k)
+                    .map_or_else(String::new, |row| adf::plain(&row["descriptionDoc"]))
+            };
+            story.description = desc(story.key);
+            for sub in &mut story.subs {
+                sub.description = desc(sub.key);
+            }
+            let due = TriagePlan::due_subs(&story.subs, &answers);
+            match Self::sort(state_dir, conn, claude, &story, &due, &active_pick, now) {
                 Ok(line) => lines.push(line),
                 Err(why) => failure = Some(why.to_string()),
             }
@@ -365,30 +311,15 @@ impl Triage {
     pub fn words(conn: &Db, prs: &TicketPrs, data: &Value) -> HashMap<String, String> {
         let answers = Self::kept(conn);
         let rows = read::all(data);
-        let mut shown = HashMap::new();
-        for row in rows
+        let word_rows: Vec<TriageWordRow<'_>> = rows
             .iter()
-            .filter(|row| row["assignee"].as_str().is_none_or(str::is_empty))
-        {
-            let text = match (
-                answers[key(row)]["for"].as_str(),
-                answers[key(row)]["who"].as_str(),
-            ) {
-                (Some("other"), who) => format!(
-                    "For {}",
-                    who.filter(|who| !who.is_empty()).unwrap_or("someone else")
-                ),
-                (Some("unsure"), _) => UNSURE.to_string(),
-                _ => continue,
-            };
-            shown.insert(key(row).to_string(), text);
-        }
-        for story in Self::untouched(conn, prs, &rows) {
-            for one in due(&story, &answers) {
-                shown.insert(key(one).to_string(), SORTING.to_string());
-            }
-        }
-        shown
+            .map(|row| TriageWordRow {
+                key: key(row),
+                unassigned: row["assignee"].as_str().is_none_or(str::is_empty),
+            })
+            .collect();
+        let untouched = Self::stories(conn, prs, &rows);
+        TriagePlan::words(&word_rows, &untouched, &answers)
     }
 }
 

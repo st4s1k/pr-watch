@@ -13,18 +13,17 @@ use prw_sessions::record::Record;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::claim::Holder;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::claims::Claims;
 use crate::menufacts::MenuFacts;
 use crate::read;
+use crate::rules::mysession::{MySessionPlan, RowVisibility};
 use crate::ticket::Ticket;
 use crate::work::Work;
 use crate::Instructions;
 
-pub(crate) const BY: &str = "Start in my session";
-const PRESS: &str = "mine";
-const TERM: &str = "term";
+pub(crate) const BY: &str = crate::rules::mysession::BY;
 
 pub struct MySession<'a> {
     pub run: &'a TicketRun<'a>,
@@ -37,29 +36,32 @@ impl MySession<'_> {
     }
 
     pub fn menu(facts: &MenuFacts, row: &Value, nested: bool) -> Value {
-        if !facts.claude {
-            return json!([]);
-        }
         let key = row["key"].as_str().unwrap_or("");
-        if nested || read::done(row) {
-            return json!([]);
-        }
-        if let Some(yours) = Self::yours(&facts.live, key) {
-            let session = json!({"id": yours.id, "name": format!("{key}: your session on it")});
-            return json!([{"label": "Open terminal", "act": TERM, "session": session}]);
-        }
+        let yours_id = Self::yours(&facts.live, key).map(|yours| yours.id.as_str());
         let story = row["parent"]["key"].as_str();
-        if facts.startable && Self::refusal(&facts.live, key, story).is_none() {
-            return json!([{"label": BY, "act": PRESS}]);
-        }
-        json!([])
+        let refusal = Self::refusal(&facts.live, key, story);
+        let vis = if nested || read::done(row) {
+            RowVisibility::Hidden
+        } else {
+            RowVisibility::Open
+        };
+        MySessionPlan::menu(
+            facts.claude,
+            facts.startable,
+            vis,
+            key,
+            yours_id,
+            refusal.as_deref(),
+        )
     }
 
     fn refusal(live: &[Record], key: &str, story: Option<&str>) -> Option<String> {
-        [Some(key), story].into_iter().flatten().find_map(|one| {
-            (!Ticket::sessions_in(live, one).is_empty())
-                .then(|| format!("PR Watch's session is on {one}: Stop it on its card first"))
-        })
+        MySessionPlan::refusal(
+            key,
+            story,
+            !Ticket::sessions_in(live, key).is_empty(),
+            story.is_some_and(|one| !Ticket::sessions_in(live, one).is_empty()),
+        )
     }
 
     fn named(&self, conn: &Db, key: &str) -> Result<(String, bool), Error> {
@@ -74,7 +76,7 @@ impl MySession<'_> {
         let live = Record::live(conn).unwrap_or_default();
         if Self::yours(&live, key).is_some() {
             return Err(Error::Refused(
-                "Your session on it runs already: Open terminal is in its row's menu".into(),
+                MySessionPlan::already_running_refusal().into(),
             ));
         }
         if let Some(why) = Self::refusal(&live, key, story) {
@@ -82,14 +84,14 @@ impl MySession<'_> {
         }
         let kept_repo = Work::of(conn, story.unwrap_or(key)).map(|one| one.repo);
         let settings = Settings::of(state_dir);
-        let named = kept_repo
-            .filter(|repo| {
-                repo.parse()
-                    .is_ok_and(|name| settings.repo(&name).is_some())
-            })
-            .unwrap_or_else(|| {
-                Work::pick_repo(state_dir, conn, self.run.branches, self.run.reads, row)
-            });
+        let is_known = kept_repo.as_deref().is_some_and(|repo| {
+            repo.parse()
+                .is_ok_and(|name| settings.repo(&name).is_some())
+        });
+        let named = MySessionPlan::keep_valid_repo(kept_repo.as_deref(), is_known).map_or_else(
+            || Work::pick_repo(state_dir, conn, self.run.branches, self.run.reads, row),
+            String::from,
+        );
         Ok((named, Claims::held(conn, key).is_none()))
     }
 
@@ -108,16 +110,12 @@ impl MySession<'_> {
             .parse()
             .ok()
             .and_then(|name| settings.repo(&name))
-            .ok_or_else(|| {
-            Error::Refused(format!(
-                "{key}: PR Watch cannot tell which repo it belongs to: Start asks, or name it in the ticket"
-            ))
-        })?;
+            .ok_or_else(|| Error::Refused(MySessionPlan::missing_repo_refusal(key)))?;
         let folder = repo.your_folder_or_why()?;
         let page = Compose::write_mine(state_dir, &named, key, &skill)?;
         let claims = self.run.claims();
         claims.claim_in(lane, reg, key, Holder::Session(BY.into()), now)?;
-        let prompt = format!("let's work on {key}");
+        let prompt = MySessionPlan::prompt(key);
         match Mine::of(
             state_dir,
             self.run.sessions,
@@ -136,7 +134,7 @@ impl MySession<'_> {
                 Ok(format!("{key}: your session {id} is open"))
             }
             Err(why) => {
-                if made {
+                if MySessionPlan::should_release_claim(made) {
                     claims
                         .release_in(lane, reg, key, now)
                         .or_log("release claim");

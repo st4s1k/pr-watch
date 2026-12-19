@@ -63,6 +63,8 @@ impl KindWords {
                 let _ = writeln!(text, "- `{command}`: {}", word.says_for(binary, form));
             }
         }
+        text.push_str(prw_types::outside::RULE);
+        text.push('\n');
         text.push_str(ENDING);
         text.push('\n');
         text

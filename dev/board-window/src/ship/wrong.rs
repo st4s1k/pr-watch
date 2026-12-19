@@ -1,5 +1,6 @@
 use super::cargo::Checks;
 use super::lints::Lints;
+use super::undoes::UndoesMain;
 
 const NAMED: usize = 3;
 
@@ -18,6 +19,17 @@ impl Wrong {
             said: format!("Scripts of commit {sha} do not parse (log: {log})."),
             todo: "fix the syntax there and amend the commit there; run no tests (the tests job tests each release)".to_string(),
             still: format!("it still does not parse after a fix session ({}; log {log})", Self::first(bad)),
+            log: log.to_string(),
+        }
+    }
+
+    pub fn undoes_main(sha: &str, undoes: &UndoesMain, log: &str) -> Wrong {
+        let line = undoes.line();
+        Wrong {
+            check: "undoes",
+            said: format!("{line} (commit {sha}; log: {log})."),
+            todo: "put your own edits on main with `git rebase origin/main` instead of resetting onto main; keep no reverted files from other commits".to_string(),
+            still: format!("it still puts main's files back after a fix session ({line}; log {log})"),
             log: log.to_string(),
         }
     }

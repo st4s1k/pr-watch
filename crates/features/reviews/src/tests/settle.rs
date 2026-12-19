@@ -420,3 +420,193 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     let lock = Lock::get(&w.conn, KEY).unwrap().unwrap();
     assert_eq!(lock.id, "new-lock");
 }
+
+mod paused {
+    use super::Act;
+    use crate::claim::Claim;
+    use crate::closes::Close;
+    use crate::holds::Hold;
+    use crate::parts::ReviewParts;
+    use crate::pass::ReviewPass;
+    use crate::queue::Entry;
+    use crate::sessionworld::{Mocks, World, KEY, NOW};
+    use prw_core::session::Kind;
+    use prw_core::table::Who;
+    use prw_pr::picture::Picture;
+    use prw_sessions::record::Record;
+    use prw_store::check::{AutoBranch, AutoWork, FailedRepo, Round};
+    use prw_store::door::Call;
+    use prw_store::pass::PassEvent;
+
+    const ID: &str = "orders-301-review";
+
+    fn paused(w: &mut World) {
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        w.picture(&Picture {
+            key: KEY.into(),
+            head: "abc1230".parse().ok(),
+            ..Picture::default()
+        });
+        Claim::take(&mut w.conn, KEY, &Claim::new(ID, "h301", "ann", NOW), false).unwrap();
+        w.ctx(|_, _, _, ctx| {
+            let pass = ReviewPass::of(KEY);
+            pass.advance(ctx, PassEvent::Pause, Who::App).unwrap();
+            pass.resume_next(ctx, Some("")).unwrap();
+            let hold = Hold {
+                reason: crate::netcut::REASON.into(),
+                since: NOW - 30,
+                until: None,
+                limit: None,
+            };
+            Hold::put(ctx.conn, KEY, vec![hold]).unwrap();
+            Entry::default().put(ctx.conn, KEY).unwrap();
+        });
+    }
+
+    fn discover(w: &mut World) {
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let close = Close::of(state_dir, sessions, programs);
+            let hung = crate::hung::Hung::of(state_dir, sessions, programs);
+            Act::discover(ctx, state_dir, &close, &hung, false).unwrap();
+        });
+    }
+
+    fn event(w: &mut World, event: &'static str) {
+        Call {
+            tbl: "pr",
+            key: KEY,
+            event,
+            by: "check",
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut w.conn, &w.reg, NOW)
+        .unwrap();
+    }
+
+    fn gone(w: &mut World) {
+        let state =
+            w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).state(ctx).unwrap().unwrap_or_default());
+        assert!(state != "paused" && state != "queued", "{state}");
+        assert_eq!(
+            Record::get(&w.conn, &ID.parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "ended"
+        );
+        assert_eq!(
+            Claim::of_session(&w.conn, ID).unwrap(),
+            Vec::<String>::new()
+        );
+        assert!(Entry::get(&w.conn, KEY).unwrap().is_none());
+        assert_eq!(Hold::kept(&w.conn, KEY).unwrap(), Vec::<Hold>::new());
+    }
+
+    #[test]
+    fn a_paused_pass_of_a_merged_or_closed_pr_ends_its_session_and_lets_go_of_its_claims() {
+        for (name, ended) in [("merged", "merged"), ("closed", "closed")] {
+            let mut w = World::new(&format!("paused-{name}"));
+            paused(&mut w);
+            event(&mut w, ended);
+            w.gone_on_end();
+            w.ends(ID, 1);
+            discover(&mut w);
+            gone(&mut w);
+        }
+    }
+
+    #[test]
+    fn a_paused_pass_of_a_pr_that_turned_draft_ends_its_session_and_lets_go_of_its_claims() {
+        let mut w = World::new("paused-draft");
+        paused(&mut w);
+        let mut picture = Picture {
+            key: KEY.into(),
+            head: "abc1230".parse().ok(),
+            ..Picture::default()
+        };
+        picture.flags.draft = true;
+        w.picture(&picture);
+        w.gone_on_end();
+        w.ends(ID, 1);
+        discover(&mut w);
+        gone(&mut w);
+    }
+
+    #[test]
+    fn a_paused_pass_of_an_open_pr_stays_paused() {
+        let mut w = World::new("paused-open");
+        paused(&mut w);
+        w.ends(ID, 0);
+        discover(&mut w);
+        w.ctx(|_, _, _, ctx| {
+            assert_eq!(
+                ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+                Some("paused")
+            );
+        });
+        assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_review_cut_off_by_the_network_stays_paused_through_checks_while_its_repo_is_unread() {
+        let mut w = World::new("paused-ping-pong");
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        w.picture(&Picture {
+            key: KEY.into(),
+            head: "abc1230".parse().ok(),
+            ..Picture::default()
+        });
+        w.sessions.expect_screen().returning(|_| {
+            Ok(serde_json::json!({"lines": ["API Error: Unable to connect to API (ECONNREFUSED)"]}))
+        });
+        w.sessions
+            .expect_info()
+            .returning(|_| Ok(serde_json::json!({"attached": true})));
+        w.sessions.expect_send().times(0);
+        let state_dir = w.state_dir();
+        let mocks = Mocks::default();
+        let failed = [FailedRepo {
+            repo: "orders".into(),
+            why: "connection refused".into(),
+            network: true,
+        }];
+        let mut found: () = ();
+        for round in 0..2 {
+            let mut at = Round {
+                state_dir: &state_dir,
+                conn: &mut w.conn,
+                registry: &w.reg,
+                now: NOW + 60 * round,
+                auto_work: AutoWork {
+                    fix: false,
+                    push: false,
+                },
+                auto_branch: AutoBranch {
+                    merge: false,
+                    rebase: false,
+                },
+                repos: &[],
+                failed: &failed,
+                main_shas: Round::no_shas(),
+                jira_me: None,
+                found: &mut found,
+            };
+            let parts = ReviewParts {
+                include_mine: true,
+                ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
+            };
+            Act::run(&mut at, &parts);
+            w.ctx(|_, _, _, ctx| {
+                assert_eq!(
+                    ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+                    Some("paused"),
+                    "round {round}"
+                );
+            });
+        }
+    }
+}

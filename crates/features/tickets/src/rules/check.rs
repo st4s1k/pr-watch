@@ -1,0 +1,106 @@
+use prw_core::jira::Fail;
+use prw_pr::check::JiraStep;
+use serde_json::Value;
+
+use crate::decision::Action;
+
+pub const SOURCE: &str = "tickets";
+
+pub struct FailedRead<'a> {
+    pub kept: &'a Value,
+    pub fail: &'a Fail,
+    pub stamp: &'a str,
+    pub seconds: f64,
+}
+
+impl FailedRead<'_> {
+    pub fn updated_kept(&self) -> Value {
+        let mut data = self.kept.clone();
+        data["failedAt"] = Value::String(self.stamp.to_string());
+        data["refused"] = Value::Bool(matches!(self.fail, Fail::Refused(_)));
+        data
+    }
+
+    pub fn report_action(&self) -> Option<Action> {
+        (!self.fail.is_network()).then(|| Action::Report {
+            source: SOURCE.into(),
+            what: "My tickets' read of Jira failed".into(),
+            detail: self.fail.to_string(),
+            hint: Some("It is tried again at the next check.".into()),
+        })
+    }
+
+    pub fn step(&self) -> JiraStep {
+        JiraStep {
+            state: "failed",
+            summary: "Jira did not answer".into(),
+            lines: vec![(self.fail.to_string(), true)],
+            seconds: self.seconds,
+        }
+    }
+}
+
+pub struct LoginCheck;
+
+impl LoginCheck {
+    pub fn skip_reason(fail: &Fail) -> Option<&'static str> {
+        match fail {
+            Fail::NoSite(_) => Some("not set up"),
+            Fail::NoLogin(_) => Some("no Jira login: paste a token in Settings › Jira"),
+            Fail::Network { .. }
+            | Fail::Refused(_)
+            | Fail::Failed { .. }
+            | Fail::Unsupported(_) => None,
+        }
+    }
+}
+
+pub struct TicketAge;
+
+impl TicketAge {
+    pub fn is_young(at: Option<i64>, failed_at_is_null: bool, now: i64) -> bool {
+        at.is_some_and(|at| now - at < 60) && failed_at_is_null
+    }
+}
+
+pub enum ApplyOutcome<'a> {
+    KeepAndClose(&'a Value),
+    Failed(&'a Fail),
+}
+
+pub struct FetchApply;
+
+impl FetchApply {
+    pub fn decide(result: &Result<Value, Fail>) -> ApplyOutcome<'_> {
+        match result {
+            Ok(data) => ApplyOutcome::KeepAndClose(data),
+            Err(fail) => ApplyOutcome::Failed(fail),
+        }
+    }
+}
+
+pub struct HandoverNotice<'a> {
+    pub key: &'a str,
+    pub cli_name: &'a str,
+    pub said: &'a str,
+    pub next_id: Option<&'a str>,
+    pub now: i64,
+}
+
+impl HandoverNotice<'_> {
+    pub fn decide(&self) -> Option<(i64, String)> {
+        self.next_id.map(|next_id| {
+            (
+                self.now + 3600,
+                format!(
+                    "{}: {} hit its limit ({}), continued as {next_id}",
+                    self.key, self.cli_name, self.said
+                ),
+            )
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/check.rs"]
+mod tests;

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A GitHub refusal is read by its status, not its words
+
+- **Fixed** A refused comment delete counted as done when GitHub's message held the digits 404, and a failed read could count as unchanged when it held 304. Only GitHub's real status now says gone or unchanged.
+- **Fixed** Your open review threads are found when your login's letter case in the settings differs from GitHub's.
+
 ### Rebase, push and review presses write through the database writer
 
 - **Changed** Nothing changes for you. Rebase, conflict, push, and review card presses now read and call out without holding

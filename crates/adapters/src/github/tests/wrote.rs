@@ -76,8 +76,15 @@ fn a_failed_write_is_sorted_as_a_failed_read_is() {
     let landed = |failed| WriteAnswer::classify(&failed).landed().unwrap_err();
     assert!(matches!(landed(Failed::TimedOut), Error::TimedOut));
     assert!(matches!(
-        landed(Failed::Said("HTTP 404: Not Found".into())),
+        landed(Failed::Said("Not Found (HTTP 404)".into())),
         Error::Gone(_)
+    ));
+    assert!(matches!(
+        landed(Failed::Reach {
+            reach: Reach::Turned,
+            why: "Server error at 3041a2b (HTTP 500)".into(),
+        }),
+        Error::Said(_)
     ));
     assert!(matches!(
         landed(Failed::Said("Could not resolve to a node".into())),

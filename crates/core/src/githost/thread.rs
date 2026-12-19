@@ -19,7 +19,7 @@ impl Thread {
             .iter()
             .filter(|thread| thread.resolved_by.is_none())
             .filter_map(|thread| thread.comments.first())
-            .filter(move |(author, _)| author == me)
+            .filter(move |(author, _)| author.eq_ignore_ascii_case(me))
             .map(|(_, body)| body.as_str())
     }
 
@@ -53,3 +53,7 @@ impl Thread {
             && Self::open_of(threads, me).all(|body| body.starts_with(Self::EXISTING))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/thread.rs"]
+mod tests;

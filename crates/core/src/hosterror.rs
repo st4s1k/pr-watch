@@ -75,21 +75,32 @@ impl HostError {
         }
     }
 
+    pub fn from_status(status: u16, text: String) -> HostError {
+        match status {
+            404 => HostError::Gone(text),
+            304 => HostError::NotModified(text),
+            _ => HostError::Said(text),
+        }
+    }
+
+    pub fn status_line(said: &str, status: u16) -> String {
+        format!("{said} (HTTP {status})")
+    }
+
+    fn status_of(line: &str) -> Option<u16> {
+        let (_, tail) = line.strip_suffix(')')?.rsplit_once(" (HTTP ")?;
+        tail.parse().ok()
+    }
+
     pub fn from_line(line: String) -> HostError {
         if line == HostError::TimedOut.to_string() {
             HostError::TimedOut
         } else if line.contains("Could not resolve to a node") {
             HostError::NoNode(line)
-        } else if says_gone(&line) {
-            HostError::Gone(line)
-        } else if line.contains("304") {
-            HostError::NotModified(line)
+        } else if let Some(status) = HostError::status_of(&line) {
+            HostError::from_status(status, line)
         } else {
             HostError::Said(line)
         }
     }
-}
-
-pub fn says_gone(line: &str) -> bool {
-    line.contains("404") || line.contains("Not Found")
 }

@@ -92,6 +92,30 @@ fn decode_utf8_chunk_keeps_split_letters_whole() {
 }
 
 #[cfg(unix)]
+#[allow(clippy::disallowed_methods)]
+fn claude_programs(script: &std::path::Path) -> MockPrograms {
+    let found = script.to_path_buf();
+    let spawned = script.to_path_buf();
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .with(eq("claude"))
+        .returning(move |_| Some(found.clone()));
+    programs
+        .expect_spawn_piped()
+        .withf(|program, args, _| program == "claude" && args == ["auth", "login"])
+        .times(1)
+        .returning(move |_, _, _| {
+            Command::new(&spawned)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+        });
+    programs
+}
+
+#[cfg(unix)]
 #[test]
 #[allow(clippy::disallowed_methods)]
 fn claude_recipe_reads_link_and_sends_pasted_code() {
@@ -113,24 +137,7 @@ fn claude_recipe_reads_link_and_sends_pasted_code() {
     .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
 
-    let script_path = script.clone();
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_find()
-        .with(eq("claude"))
-        .returning(move |_| Some(script_path.clone()));
-    let spawn_path = script.clone();
-    programs
-        .expect_spawn_piped()
-        .withf(|program, args, _| program == "claude" && args == ["auth", "login"])
-        .times(1)
-        .returning(move |_, _, _| {
-            Command::new(&spawn_path)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
-        });
+    let programs = claude_programs(&script);
 
     let login = CliLogin::start(&programs, Target::Claude).expect("claude login starts");
     wait_for(&login, "prompt", |state| {
@@ -187,6 +194,40 @@ fn agy_pty_recipe_reads_url_and_sends_code() {
     login.send_code("agy-code-456").expect("code sent");
     let state = wait_for(&login, "agy exit", |state| state["done"] == true);
     assert_eq!(state["ok"], true, "{state}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+#[allow(clippy::disallowed_methods)]
+fn a_claude_sign_in_is_done_when_claude_ends_even_if_a_helper_it_started_runs_on() {
+    let dir = temp_dir("claude-helper");
+    let script = dir.join("fake-claude");
+    std::fs::write(
+        &script,
+        "#!/bin/sh\n\
+         printf 'Login successful\\n'\n\
+         sleep 20 &\n\
+         exit 0\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let programs = claude_programs(&script);
+
+    let login = CliLogin::start(&programs, Target::Claude).expect("claude login starts");
+    let began = Instant::now();
+    let mut state = login.state();
+    while state["done"] != true && began.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(20));
+        state = login.state();
+    }
+
+    assert_eq!(
+        (state["done"].clone(), state["ok"].clone()),
+        (Value::Bool(true), Value::Bool(true)),
+        "claude ended {:?} ago: {state}",
+        began.elapsed()
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

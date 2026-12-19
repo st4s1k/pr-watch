@@ -14,6 +14,7 @@ use serde_json::{json, Value};
 
 const TIMEOUT: Duration = Duration::from_secs(300);
 const POLL: Duration = Duration::from_millis(50);
+const READER_GRACE: Duration = Duration::from_millis(500);
 const PTY_COLS: u16 = 120;
 const PTY_ROWS: u16 = 24;
 
@@ -358,13 +359,15 @@ fn finish_wait(
     ended: &Arc<Mutex<Inner>>,
     clear_killer: &SharedKiller,
     target: &Target,
-    readers: Vec<thread::JoinHandle<()>>,
+    readers: &[thread::JoinHandle<()>],
     ok: bool,
     timed_out: bool,
 ) {
     *held(clear_killer) = None;
-    for reader in readers {
-        let _ = reader.join();
+    let mut waited = Duration::ZERO;
+    while waited < READER_GRACE && !readers.iter().all(thread::JoinHandle::is_finished) {
+        thread::sleep(POLL);
+        waited += POLL;
     }
     let mut now = held(ended);
     if now.outcome == Outcome::Cancelled {
@@ -474,7 +477,7 @@ fn start_pty(
             &ended,
             &clear_killer,
             &done_target,
-            vec![reader_handle],
+            &[reader_handle],
             ok,
             timed_out,
         );
@@ -552,7 +555,7 @@ impl CliLogin {
                 &ended,
                 &clear_killer,
                 &done_target,
-                readers,
+                &readers,
                 status.is_ok_and(|s| s.success()),
                 timed_out,
             );

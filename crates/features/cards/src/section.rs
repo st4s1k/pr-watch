@@ -69,7 +69,7 @@ impl Section {
         }
         if card
             .pic
-            .my_last_review()
+            .my_verdict()
             .is_some_and(|review| review.state == "APPROVED")
         {
             return Section::Approved;

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The card knows when your approval no longer counts on GitHub
+
+- **Fixed** When a finished or stopped review's lock is taken off, GitHub drops your earlier approval. The card now shows that: it offers Approve again and leaves the Approved section. Before, it still showed the approval as yours.
+- **Fixed** A stopped review whose lock stays on no longer counts as your change request, so Approve is not refused for it.
+
 ### A repo's copy that was cut while it was made is made again
 
 - **Fixed** A copy of a repo that was cut while it was made (the app quit, the Mac restarted, power went) no longer blocks every later check of that repo. The next check sees it has no origin and makes it again.

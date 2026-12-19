@@ -2,7 +2,7 @@ use prw_core::githost::MockGitHost;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
-use prw_pr::picture::Picture;
+use prw_pr::picture::{Picture, Review};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_store::keep;
@@ -313,8 +313,15 @@ fn teammate_line(findings: u32) -> serde_json::Value {
 }
 
 fn dropped_on_card(level: &str) -> serde_json::Value {
-    let dir =
-        std::env::temp_dir().join(format!("prw-cards-dropped-{}-{level}", std::process::id()));
+    dropped_after(level, Vec::new())
+}
+
+fn dropped_after(level: &str, reviews: Vec<Review>) -> serde_json::Value {
+    let dir = std::env::temp_dir().join(format!(
+        "prw-cards-dropped-{}-{level}-{}",
+        std::process::id(),
+        reviews.len()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let state_dir = prw_types::statedir::StateDir::new(&dir);
@@ -333,6 +340,7 @@ fn dropped_on_card(level: &str) -> serde_json::Value {
         key: key.into(),
         mine: false,
         head: "abc1234".parse().ok(),
+        reviews,
         ..Picture::default()
     };
     keep::Keep::on(&conn)
@@ -365,6 +373,27 @@ fn dropped_on_card(level: &str) -> serde_json::Value {
 fn approve_again_is_offered_on_a_full_review_only() {
     assert_eq!(dropped_on_card("full"), json!("abc1234"));
     assert_eq!(dropped_on_card("comments"), serde_json::Value::Null);
+}
+
+fn yours(state: &str, body: &str) -> Review {
+    Review {
+        mine: true,
+        state: state.into(),
+        head: "abc1234".parse().ok(),
+        lock: prw_pr::lockline::of(body),
+        ..Review::default()
+    }
+}
+
+#[test]
+fn approve_again_is_offered_once_a_dismissed_lock_took_your_approval_away() {
+    for lock in [
+        "**Reviewed** abc1234 · 2 comments · finished 11:00 UTC",
+        "**Stopped at step 3** · abc1234 · stopped 11:00 UTC  \nAI usage limit.",
+    ] {
+        let reviews = vec![yours("APPROVED", ""), yours("DISMISSED", lock)];
+        assert_eq!(dropped_after("full", reviews), json!("abc1234"), "{lock}");
+    }
 }
 
 #[test]

@@ -125,6 +125,7 @@ fn in_review_tags_follow_priority_order() {
                 step: 2,
                 of: 6,
                 name: "Code".into(),
+                ..Lock::default()
             }),
         )],
         ..Picture::default()
@@ -193,4 +194,23 @@ fn two_stopped_runs_show_stopped_even_without_stopped_note() {
     let mut c = card(Pr::InReview, "", Picture::default());
     c.review.stops = vec!["timed out".into(), "usage limit".into()];
     assert_eq!(Tag::of(&c, Section::InReview), Some(Tag::Stopped));
+}
+
+#[test]
+fn a_standing_stopped_lock_is_neither_reviewing_nor_changes_asked() {
+    let lock = prw_pr::lockline::of(
+        "**Stopped at step 3** · aaaaaaa · stopped 11:00 UTC  \nAI usage limit.",
+    );
+    let pic = Picture {
+        head: Some(sha("a")),
+        reviews: vec![review(true, "CHANGES_REQUESTED", lock)],
+        ..Picture::default()
+    };
+    let c = card(Pr::InReview, "", pic);
+    assert_eq!(Tag::live_lock(&c), None);
+    let tag = Tag::of(&c, Section::InReview);
+    assert!(
+        !matches!(tag, Some(Tag::ChangesAsked | Tag::Reviewing)),
+        "{tag:?}"
+    );
 }

@@ -735,6 +735,7 @@ fn resume_after_stop_asks_only_for_active_teammate_github_lock() {
                     step: 2,
                     of: 6,
                     name: "Ticket".into(),
+                    ..prw_pr::lockline::Lock::default()
                 }),
                 ..prw_pr::picture::Review::default()
             },
@@ -746,6 +747,7 @@ fn resume_after_stop_asks_only_for_active_teammate_github_lock() {
                     step: 6,
                     of: 6,
                     name: "Verdict".into(),
+                    ..prw_pr::lockline::Lock::default()
                 }),
                 ..prw_pr::picture::Review::default()
             },
@@ -777,6 +779,7 @@ fn resume_after_stop_asks_only_for_active_teammate_github_lock() {
                 step: 2,
                 of: 6,
                 name: "Ticket".into(),
+                ..prw_pr::lockline::Lock::default()
             }),
             ..prw_pr::picture::Review::default()
         }],

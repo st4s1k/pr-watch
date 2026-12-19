@@ -296,6 +296,10 @@ impl Checker {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             *opens.entry(state_dir.db()).or_insert(0) += 1;
         }
+        Self::open_private(state_dir)
+    }
+
+    pub(crate) fn open_private(state_dir: &StateDir) -> Result<Db, Failure> {
         match Store::process_role() {
             Some(Role::App) => Store::open_app(state_dir),
             Some(role) => Store::open_cli(state_dir, role),

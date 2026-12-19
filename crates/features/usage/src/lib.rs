@@ -5,6 +5,7 @@ mod day;
 mod fivehour;
 pub mod held;
 pub mod hold;
+pub mod lane;
 pub mod limits;
 pub mod reading;
 pub mod series;

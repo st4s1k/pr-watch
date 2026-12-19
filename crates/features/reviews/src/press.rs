@@ -3,9 +3,10 @@ use prw_core::log::OrLog;
 use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
-use prw_sessions::{end::End, record::Record};
+use prw_sessions::{end::End, lane::OfCtx, record::Record};
 use prw_store::keep;
 use prw_store::pass::PassEvent;
 use prw_types::clock;
@@ -61,10 +62,18 @@ impl Said {
     }
 }
 
+#[derive(Clone)]
 struct Target {
     key: String,
     toast: String,
     picture: Picture,
+}
+
+struct StopInfo {
+    mine: bool,
+    head: Option<String>,
+    claude: String,
+    short: bool,
 }
 
 pub struct Press<'a> {
@@ -128,20 +137,29 @@ impl<'a> Press<'a> {
     }
 
     pub fn auto(&self, ctx: &mut Ctx, pr: &PrKey, on: bool) -> Said {
+        self.auto_in(&DirectCtx::on(ctx), pr, on)
+    }
+
+    pub fn auto_in(&self, lane: &impl CtxLane, pr: &PrKey, on: bool) -> Said {
         let state_dir = self.start.parts.state_dir;
-        let at = match Self::target(ctx, state_dir, pr) {
-            Ok(at) => at,
-            Err(said) => return said,
+        let (dir_c, pr_c) = (state_dir.clone(), pr.clone());
+        let saved = lane.write(move |ctx| -> Result<Target, Said> {
+            let at = Self::target(ctx, &dir_c, &pr_c)?;
+            let one = PrAutoSet {
+                key: &at.key,
+                author: &at.picture.author,
+                mine: at.picture.mine,
+            };
+            one.set(ctx, &dir_c, on)
+                .map_err(|why| Self::failed(&at.toast, why.line))?;
+            Ok(at)
+        });
+        let at = match saved {
+            Ok(Ok(at)) => at,
+            Ok(Err(said)) => return said,
+            Err(why) => return Said::no(why.line),
         };
-        let one = PrAutoSet {
-            key: &at.key,
-            author: &at.picture.author,
-            mine: at.picture.mine,
-        };
-        if let Err(why) = one
-            .set(ctx, state_dir, on)
-            .and_then(|()| View::write(ctx, state_dir, &self.start.close()))
-        {
+        if let Err(why) = View::write_in(lane, state_dir, &self.start.close()) {
             return Self::failed(&at.toast, why.line);
         }
         let words = if on {
@@ -153,48 +171,69 @@ impl<'a> Press<'a> {
     }
 
     pub fn now_with(&self, ctx: &mut Ctx, pr: &PrKey, auto: bool) -> Said {
+        self.now_with_in(&DirectCtx::on(ctx), pr, auto)
+    }
+
+    pub fn now_with_in(&self, lane: &impl CtxLane, pr: &PrKey, auto: bool) -> Said {
         if auto {
-            let said = self.auto(ctx, pr, true);
+            let said = self.auto_in(lane, pr, true);
             if !said.ok {
                 return said;
             }
         }
-        self.now(ctx, pr)
+        self.now_in(lane, pr)
     }
 
     pub fn now(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
-        let state_dir = self.start.parts.state_dir;
-        let on = match Self::target(ctx, state_dir, pr) {
-            Ok(on) => on,
-            Err(said) => return said,
+        self.now_in(&DirectCtx::on(ctx), pr)
+    }
+
+    pub fn now_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Said {
+        let (dir_c, pr_c) = (self.start.parts.state_dir.clone(), pr.clone());
+        let prepared = lane.write(move |ctx| Self::prepare_now(ctx, &dir_c, &pr_c));
+        let on = match prepared {
+            Ok(Ok(on)) => on,
+            Ok(Err(said)) => return said,
+            Err(why) => return Self::failed(&pr.shown(), why.line),
         };
+        match self.start.next_in(lane) {
+            Ok(()) => self.front_in(lane, &on.key, &on.toast),
+            Err(why) => Self::failed(&on.toast, why.line),
+        }
+    }
+
+    fn prepare_now(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<Target, Said> {
+        let on = Self::target(ctx, state_dir, pr)?;
         let (key, toast) = (&on.key, &on.toast);
         let rules = Rules::read(state_dir);
         match ReviewPass::of(key).state(ctx) {
             Ok(Some(state)) if state == "running" => {
-                return Self::failed(toast, "its review runs now")
+                return Err(Self::failed(toast, "its review runs now"))
             }
             Ok(Some(state)) if state == "ending" => {
-                return Self::failed(toast, "its review is posting its end: Stop ends it")
+                return Err(Self::failed(
+                    toast,
+                    "its review is posting its end: Stop ends it",
+                ))
             }
             Ok(Some(state)) if state == "paused" => {
-                return Self::failed(toast, "its review is paused: Resume it")
+                return Err(Self::failed(toast, "its review is paused: Resume it"))
             }
-            Err(why) => return Self::failed(toast, why.line),
+            Err(why) => return Err(Self::failed(toast, why.line)),
             _ => {}
         }
         if let Some(why) = rules.too_big(on.picture.size) {
-            return Self::failed(toast, why);
+            return Err(Self::failed(toast, why));
         }
         match (rules.max_per_day, Day::started(ctx.conn, ctx.now)) {
             (Some(max), Ok(today)) if today >= max => {
                 let until = clock::stamp(Day::midnight(ctx.now));
-                return Self::failed(
+                return Err(Self::failed(
                     toast,
                     format!("the limit of {max} a day is reached until {until}"),
-                );
+                ));
             }
-            (_, Err(why)) => return Self::failed(toast, why.line),
+            (_, Err(why)) => return Err(Self::failed(toast, why.line)),
             _ => {}
         }
         Stops::clear(ctx.conn, key).or_log("clear stops");
@@ -203,7 +242,7 @@ impl<'a> Press<'a> {
                 if let Err(why) =
                     pr.release_held(ctx, Who::You, "Review now on a PR in Not reviewed")
                 {
-                    return Self::failed(toast, why.line);
+                    return Err(Self::failed(toast, why.line));
                 }
             }
         }
@@ -212,11 +251,10 @@ impl<'a> Press<'a> {
         } else {
             Ok(())
         })
-        .and_then(|()| Self::ask_for(ctx, key, on.picture.size))
-        .and_then(|()| self.start.next(ctx));
+        .and_then(|()| Self::ask_for(ctx, key, on.picture.size));
         match asked {
-            Ok(()) => self.front(ctx, key, toast),
-            Err(why) => Self::failed(toast, why.line),
+            Ok(()) => Ok(on),
+            Err(why) => Err(Self::failed(toast, why.line)),
         }
     }
 
@@ -239,48 +277,50 @@ impl<'a> Press<'a> {
         entry.put(ctx.conn, key)
     }
 
-    fn front(&self, ctx: &mut Ctx, key: &str, toast: &str) -> Said {
+    fn front_in(&self, lane: &impl CtxLane, key: &str, toast: &str) -> Said {
         let state_dir = self.start.parts.state_dir;
         let close = self.start.close();
-        let at = |ctx: &Ctx| {
-            ReviewPass::of(key)
+        let done = || View::write_in(lane, state_dir, &close).or_log("review view");
+        let (state, held, queue) = match lane.read(|ctx| {
+            let state = ReviewPass::of(key)
                 .state(ctx)
                 .ok()
                 .flatten()
+                .unwrap_or_default();
+            let held: Vec<Hold> = Hold::kept(ctx.conn, key)
                 .unwrap_or_default()
+                .into_iter()
+                .filter(|hold| hold.reason != "hours")
+                .collect();
+            let queue = Start::queue_of(ctx, key);
+            (state, held, queue)
+        }) {
+            Ok(read) => read,
+            Err(why) => return Self::failed(toast, why.line),
         };
-        let done = |ctx: &mut Ctx| {
-            View::write(ctx, state_dir, &close).or_log("review view");
-        };
-        if at(ctx) == "running" {
-            done(ctx);
+        if state == "running" {
+            done();
             return Said::new(true, format!("{toast}: review started"));
         }
-        let held: Vec<Hold> = Hold::kept(ctx.conn, key)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|hold| hold.reason != "hours")
-            .collect();
         if let Some(hold) = Hold::latest(&held) {
-            done(ctx);
+            done();
             return Said::new(true, format!("{toast}: queued, held by {}", hold.reason));
         }
-        if let Ok(Some(session)) = close.holder(ctx, key) {
-            done(ctx);
+        if let Ok(Some(session)) = close.holder_in(lane, key) {
+            done();
             return Said::new(
                 true,
                 format!("{toast}: queued, waits for {} to close", session.id),
             );
         }
-        let queue = Start::queue_of(ctx, key);
-        if close.free(ctx, queue).unwrap_or(0) > 0 {
-            done(ctx);
+        if close.free_in(lane, queue).unwrap_or(0) > 0 {
+            done();
             return Said::new(true, format!("{toast}: waits at the front"));
         }
-        let asked = match self.question(ctx, key) {
-            Ok(asked) => asked,
-            Err(why) => {
-                done(ctx);
+        let asked = match lane.read(|ctx| self.question(ctx, key)) {
+            Ok(Ok(asked)) => asked,
+            Ok(Err(why)) | Err(why) => {
+                done();
                 return Self::failed(toast, why.line);
             }
         };
@@ -291,34 +331,35 @@ impl<'a> Press<'a> {
                 && !asked[&how].is_null()
                 && !(how == "add" && now >= rules::ALWAYS_PAST))
         {
-            self.busy_answer(ctx, key, &how)
+            self.busy_answer_in(lane, key, &how)
         } else {
             let mut busy = asked.clone();
             if how == "add" && !asked["add"].is_null() {
                 busy["kept"] = json!("add");
             }
-            done(ctx);
+            done();
             return Said {
                 ok: true,
                 message: format!("{toast}: waits at the front, its queue's workers are busy"),
                 extra: json!({"busy": busy}),
             };
         };
-        done(ctx);
+        done();
         match answer {
             Ok(line) => Said::new(true, format!("{toast}: {line}")),
             Err(why) => Self::failed(toast, why),
         }
     }
 
-    fn busy_answer(&self, ctx: &mut Ctx, key: &str, how: &str) -> Result<String, Error> {
+    fn busy_answer_in(&self, lane: &impl CtxLane, key: &str, how: &str) -> Result<String, Error> {
         let state_dir = self.start.parts.state_dir;
-        let queue = Start::queue_of(ctx, key);
+        let queue = lane.read(|ctx| Start::queue_of(ctx, key))?;
         match how {
             "pause" => {
-                let victim =
-                    Self::last_by_itself(ctx, queue).ok_or("no review runs that can be paused")?;
-                self.pause_it(ctx, &victim, Some(key))?;
+                let victim = lane
+                    .read(|ctx| Self::last_by_itself(ctx, queue))?
+                    .ok_or("no review runs that can be paused")?;
+                self.pause_it_in(lane, &victim, Some(key))?;
             }
             "add" => {
                 let now = Rules::at_once(state_dir, queue) as u64;
@@ -333,14 +374,15 @@ impl<'a> Press<'a> {
             "wait" => return Ok("waits at the front".into()),
             other => return Err(Error::Refused(format!("{other} is not a way"))),
         }
-        self.start.next(ctx)?;
-        Ok(
-            if ReviewPass::of(key).state(ctx).ok().flatten().as_deref() == Some("running") {
-                "review started".into()
-            } else {
-                "waits at the front".into()
-            },
-        )
+        self.start.next_in(lane)?;
+        let running = lane.read(|ctx| {
+            ReviewPass::of(key).state(ctx).ok().flatten().as_deref() == Some("running")
+        })?;
+        Ok(if running {
+            "review started".into()
+        } else {
+            "waits at the front".into()
+        })
     }
 
     pub(crate) fn last_by_itself(ctx: &Ctx, queue: &str) -> Option<String> {
@@ -366,47 +408,62 @@ impl<'a> Press<'a> {
             .map(|(_, _, key)| key.clone())
     }
 
-    fn pause_it(
+    fn pause_it_in(
         &self,
-        ctx: &mut Ctx,
+        lane: &impl CtxLane,
         key: &str,
         next: Option<&str>,
     ) -> Result<(), prw_types::failure::Failure> {
-        let pass = ReviewPass::of(key);
-        pass.advance(ctx, PassEvent::Pause, Who::You)?;
-        pass.resume_next(ctx, next)?;
-        Hold::put(
-            ctx.conn,
-            key,
-            vec![Hold {
-                reason: "pause".into(),
-                since: ctx.now,
-                until: None,
-                limit: None,
-            }],
-        )?;
-        self.start.escape(ctx, key);
+        let (key_s, next_s) = (key.to_string(), next.map(String::from));
+        lane.write(move |ctx| -> Result<(), Failure> {
+            let pass = ReviewPass::of(&key_s);
+            pass.advance(ctx, PassEvent::Pause, Who::You)?;
+            pass.resume_next(ctx, next_s.as_deref())?;
+            Hold::put(
+                ctx.conn,
+                &key_s,
+                vec![Hold {
+                    reason: "pause".into(),
+                    since: ctx.now,
+                    until: None,
+                    limit: None,
+                }],
+            )
+        })??;
+        self.start.escape_in(lane, key);
         Ok(())
     }
 
     pub fn pause(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
+        self.pause_in(&DirectCtx::on(ctx), pr)
+    }
+
+    pub fn pause_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Said {
         let state_dir = self.start.parts.state_dir;
-        let on = match Self::target(ctx, state_dir, pr) {
-            Ok(on) => on,
-            Err(said) => return said,
-        };
-        if ReviewPass::of(&on.key).state(ctx).ok().flatten().as_deref() != Some("running") {
-            return Self::failed(&on.toast, "no review runs to pause");
-        }
-        if let Some(id) = ReviewPass::of(&on.key).session(ctx).ok().flatten() {
-            if keep::Keep::on(ctx.conn).session_asks(&id).unwrap_or(false) {
-                return Self::failed(&on.toast, "it waits at a question: answer it first");
+        let read = lane.read(|ctx| -> Result<Target, Said> {
+            let on = Self::target(ctx, state_dir, pr)?;
+            if ReviewPass::of(&on.key).state(ctx).ok().flatten().as_deref() != Some("running") {
+                return Err(Self::failed(&on.toast, "no review runs to pause"));
             }
-        }
-        if let Err(why) = self.pause_it(ctx, &on.key, None) {
+            if let Some(id) = ReviewPass::of(&on.key).session(ctx).ok().flatten() {
+                if keep::Keep::on(ctx.conn).session_asks(&id).unwrap_or(false) {
+                    return Err(Self::failed(
+                        &on.toast,
+                        "it waits at a question: answer it first",
+                    ));
+                }
+            }
+            Ok(on)
+        });
+        let on = match read {
+            Ok(Ok(on)) => on,
+            Ok(Err(said)) => return said,
+            Err(why) => return Self::failed(&pr.shown(), why.line),
+        };
+        if let Err(why) = self.pause_it_in(lane, &on.key, None) {
             return Self::failed(&on.toast, why.line);
         }
-        self.next_and_write(ctx);
+        self.next_and_write_in(lane);
         Said::new(
             true,
             format!("{}: paused · goes on next, in its own session", on.toast),
@@ -414,71 +471,143 @@ impl<'a> Press<'a> {
     }
 
     pub fn resume(&self, ctx: &mut Ctx, pr: &PrKey, force: bool) -> Said {
+        self.resume_in(&DirectCtx::on(ctx), pr, force)
+    }
+
+    pub fn resume_in(&self, lane: &impl CtxLane, pr: &PrKey, force: bool) -> Said {
+        let state_dir = self.start.parts.state_dir;
+        let read = lane.read(|ctx| -> Result<_, Said> {
+            let on = Self::target(ctx, state_dir, pr)?;
+            let pass = ReviewPass::of(&on.key);
+            let version = pass.version(ctx).unwrap_or(0);
+            let queue = Start::queue_of(ctx, &on.key);
+            if pass.state(ctx).ok().flatten().as_deref() == Some("paused") {
+                return Ok((on, None, queue, version));
+            }
+            let Some(saved) = keep::Keep::on(ctx.conn)
+                .note_get(REVIEW_STOPPED, &on.key)
+                .ok()
+                .flatten()
+                .and_then(|raw| serde_json::from_str::<StoppedNote>(&raw).ok())
+            else {
+                return Err(Self::failed(&on.toast, "no review is paused"));
+            };
+            if !force {
+                if let Some(sub) = Self::claim_or_lock_warning(ctx, &on) {
+                    let title = format!("Resume {}?", on.toast);
+                    return Err(Said {
+                        ok: false,
+                        message: format!("{}: {sub}", on.toast),
+                        extra: json!({"ask": {"title": title, "sub": sub, "yes": "Resume anyway"}}),
+                    });
+                }
+            }
+            Ok((on, Some(saved), queue, version))
+        });
+        let (on, saved, queue, version) = match read {
+            Ok(Ok(found)) => found,
+            Ok(Err(said)) => return said,
+            Err(why) => return Self::failed(&pr.shown(), why.line),
+        };
+        match saved {
+            None => self.resume_paused_in(lane, &on, queue, version),
+            Some(saved) => self.resume_stopped_in(lane, &on, saved, queue, version),
+        }
+    }
+
+    fn resume_paused_in(
+        &self,
+        lane: &impl CtxLane,
+        on: &Target,
+        queue: &str,
+        version: i64,
+    ) -> Said {
         let state_dir = self.start.parts.state_dir;
         let close = self.start.close();
-        let on = match Self::target(ctx, state_dir, pr) {
-            Ok(on) => on,
-            Err(said) => return said,
+        let free = close.free_in(lane, queue).unwrap_or(0) > 0;
+        let done = if free {
+            self.start.resume_in(lane, &on.key, Some(version))
+        } else {
+            let key_s = on.key.clone();
+            lane.write(move |ctx| -> Result<(), Failure> {
+                let pass = ReviewPass::of(&key_s);
+                pass.assert_version(ctx, version)?;
+                pass.resume_next(ctx, Some(""))
+            })
+            .and_then(|res| res)
         };
-        if ReviewPass::of(&on.key).state(ctx).ok().flatten().as_deref() == Some("paused") {
-            return self.resume_paused(ctx, &on);
-        }
-        let Some(saved) = keep::Keep::on(ctx.conn)
-            .note_get(REVIEW_STOPPED, &on.key)
-            .ok()
-            .flatten()
-            .and_then(|raw| serde_json::from_str::<StoppedNote>(&raw).ok())
-        else {
-            return Self::failed(&on.toast, "no review is paused");
-        };
-        if !force {
-            if let Some(sub) = Self::claim_or_lock_warning(ctx, &on) {
-                let title = format!("Resume {}?", on.toast);
-                return Said {
-                    ok: false,
-                    message: format!("{}: {sub}", on.toast),
-                    extra: json!({"ask": {"title": title, "sub": sub, "yes": "Resume anyway"}}),
-                };
-            }
-        }
-        if let Err(why) = ReviewPass::of(&on.key).queue(ctx) {
+        if let Err(why) = done {
             return Self::failed(&on.toast, why.line);
         }
+        View::write_in(lane, state_dir, &close).or_log("review view");
+        if free {
+            Said::new(true, format!("{}: goes on", on.toast))
+        } else {
+            Said::new(
+                true,
+                format!("{}: goes on first at the next free worker", on.toast),
+            )
+        }
+    }
+
+    fn resume_stopped_in(
+        &self,
+        lane: &impl CtxLane,
+        on: &Target,
+        saved: StoppedNote,
+        queue: &str,
+        version: i64,
+    ) -> Said {
+        let state_dir = self.start.parts.state_dir;
+        let close = self.start.close();
         let same_head = on.picture.head_str() == saved.head && !saved.claude.is_empty();
-        let queue = Start::queue_of(ctx, &on.key);
-        let free = close.free(ctx, queue).unwrap_or(0) > 0;
-        let entry = Entry {
-            at: ctx.now,
-            lines: on.picture.size,
-            head: on.picture.head_str().to_string(),
-            resume_head: if same_head {
-                saved.head.clone()
-            } else {
-                String::new()
-            },
-            asked: Entry::next_ask(ctx.conn).ok(),
-            ..Entry::default()
-        };
-        if let Err(why) = entry.put(ctx.conn, &on.key) {
-            Self::rollback_resume(ctx, &on.key);
+        let free = close.free_in(lane, queue).unwrap_or(0) > 0;
+        let (key_s, head_s, size) = (
+            on.key.clone(),
+            on.picture.head_str().to_string(),
+            on.picture.size,
+        );
+        let resume_head = if same_head { saved.head } else { String::new() };
+        let queued = lane.write(move |ctx| -> Result<(), Failure> {
+            let pass = ReviewPass::of(&key_s);
+            pass.assert_version(ctx, version)?;
+            pass.queue(ctx)?;
+            let entry = Entry {
+                at: ctx.now,
+                lines: size,
+                head: head_s,
+                resume_head,
+                asked: Entry::next_ask(ctx.conn).ok(),
+                ..Entry::default()
+            };
+            if let Err(why) = entry.put(ctx.conn, &key_s) {
+                Self::rollback_resume(ctx, &key_s);
+                return Err(why);
+            }
+            Ok(())
+        });
+        if let Err(why) = queued.and_then(|res| res) {
             return Self::failed(&on.toast, why.line);
         }
+        let key_s = on.key.clone();
         if !free {
-            Self::lift_stop(ctx, &on.key);
-            View::write(ctx, state_dir, &close).or_log("review view");
+            lane.write(move |ctx| Self::lift_stop(ctx, &key_s))
+                .or_log("lift review stop");
+            View::write_in(lane, state_dir, &close).or_log("review view");
             return Said::new(
                 true,
                 format!("{}: queued to resume at the next free worker", on.toast),
             );
         }
         let started = if same_head {
-            self.start.begin_resuming(ctx, &on.key)
+            self.start.begin_resuming_in(lane, &on.key)
         } else {
-            self.start.begin(ctx, &on.key)
+            self.start.begin_in(lane, &on.key)
         };
         let said = match started {
             Ok(Some(_)) => {
-                Self::lift_stop(ctx, &on.key);
+                lane.write(move |ctx| Self::lift_stop(ctx, &key_s))
+                    .or_log("lift review stop");
                 if same_head {
                     Said::new(
                         true,
@@ -492,37 +621,18 @@ impl<'a> Press<'a> {
                 }
             }
             Ok(None) => {
-                Self::rollback_resume(ctx, &on.key);
+                lane.write(move |ctx| Self::rollback_resume(ctx, &key_s))
+                    .or_log("rollback review resume");
                 Self::failed(&on.toast, "not started")
             }
             Err(why) => {
-                Self::rollback_resume(ctx, &on.key);
+                lane.write(move |ctx| Self::rollback_resume(ctx, &key_s))
+                    .or_log("rollback review resume");
                 Self::failed(&on.toast, why.to_string())
             }
         };
-        View::write(ctx, state_dir, &close).or_log("review view");
+        View::write_in(lane, state_dir, &close).or_log("review view");
         said
-    }
-
-    fn resume_paused(&self, ctx: &mut Ctx, on: &Target) -> Said {
-        let state_dir = self.start.parts.state_dir;
-        let close = self.start.close();
-        let queue = Start::queue_of(ctx, &on.key);
-        let free = close.free(ctx, queue).unwrap_or(0) > 0;
-        let done = if free {
-            self.start.resume(ctx, &on.key)
-        } else {
-            ReviewPass::of(&on.key).resume_next(ctx, Some(""))
-        };
-        View::write(ctx, state_dir, &close).or_log("review view");
-        match done {
-            Ok(()) if free => Said::new(true, format!("{}: goes on", on.toast)),
-            Ok(()) => Said::new(
-                true,
-                format!("{}: goes on first at the next free worker", on.toast),
-            ),
-            Err(why) => Self::failed(&on.toast, why.line),
-        }
     }
 
     fn lift_stop(ctx: &Ctx, key: &str) {
@@ -556,84 +666,158 @@ impl<'a> Press<'a> {
     }
 
     pub fn stop(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
+        self.stop_in(&DirectCtx::on(ctx), pr)
+    }
+
+    pub fn stop_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Said {
         let state_dir = self.start.parts.state_dir;
         let (key, toast) = match Self::named(state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
         };
-        let picture = ctx.picture(&key).ok();
-        let mine = picture.as_ref().is_some_and(|one| one.mine);
-        let head = picture.map(|one| one.head_str().to_string());
-        let claude = ReviewPass::of(&key)
-            .session(ctx)
-            .ok()
-            .flatten()
-            .and_then(|id| id.parse().ok())
-            .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
-            .and_then(|session| session.conversation)
-            .map(|conv| conv.to_string())
-            .unwrap_or_default();
-        let state = ReviewPass::of(&key)
-            .state(ctx)
-            .ok()
-            .flatten()
-            .unwrap_or_default();
-        let short = crate::short::Kind::of(ctx.conn, &key).is_some();
-        let ended = match state.as_str() {
-            "queued" => ReviewPass::of(&key)
-                .advance(ctx, PassEvent::Drop, Who::App)
-                .and_then(|_| ReviewPass::of(&key).stopped_on(ctx)),
-            "running" | "paused" | "ending" => Hung::of(
-                state_dir,
-                self.start.parts.sessions,
-                self.start.parts.programs,
+        let read = lane.read(|ctx| {
+            let picture = ctx.picture(&key).ok();
+            let mine = picture.as_ref().is_some_and(|one| one.mine);
+            let head = picture.map(|one| one.head_str().to_string());
+            let claude = ReviewPass::of(&key)
+                .session(ctx)
+                .ok()
+                .flatten()
+                .and_then(|id| id.parse().ok())
+                .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
+                .and_then(|session| session.conversation)
+                .map(|conv| conv.to_string())
+                .unwrap_or_default();
+            let pass = ReviewPass::of(&key);
+            let state = pass.state(ctx).ok().flatten().unwrap_or_default();
+            let version = pass.version(ctx).unwrap_or(0);
+            let short = crate::short::Kind::of(ctx.conn, &key).is_some();
+            (
+                state,
+                version,
+                StopInfo {
+                    mine,
+                    head,
+                    claude,
+                    short,
+                },
             )
-            .end_running(ctx, &key, PassEvent::Stop, Who::You, StopCause::StopPressed)
-            .map(|_| ()),
+        });
+        let (state, version, info) = match read {
+            Ok(read) => read,
+            Err(why) => return Self::failed(&toast, why.line),
+        };
+        let ended = match state.as_str() {
+            "queued" => self.stop_queued_in(lane, &key, version, info),
+            "running" | "paused" | "ending" => {
+                let res = Hung::of(
+                    state_dir,
+                    self.start.parts.sessions,
+                    self.start.parts.programs,
+                )
+                .end_running_in(
+                    lane,
+                    &key,
+                    PassEvent::Stop,
+                    Who::You,
+                    StopCause::StopPressed,
+                    Some(version),
+                );
+                match res {
+                    Ok(_) => self.stop_finish_in(lane, &key, info),
+                    Err(why) => Err(why),
+                }
+            }
             _ => return Self::failed(&toast, "no review to stop"),
         };
-        let cleaned = ended
-            .and_then(|()| match head.as_deref().filter(|_| !short) {
-                Some(head) => Stops::hold(ctx.conn, &key, head),
-                None => Ok(()),
-            })
-            .and_then(|()| Entry::del(ctx.conn, &key))
-            .and_then(|()| Hold::clear(ctx.conn, &key));
-        if let Err(why) = cleaned {
+        if let Err(why) = ended {
             return Self::failed(&toast, why.line);
         }
-        if !mine {
-            if let Some(head) = head.filter(|head| !head.is_empty()) {
-                let note = StoppedNote { head, claude };
+        self.next_and_write_in(lane);
+        Said::new(true, format!("{toast}: stopped"))
+    }
+
+    fn stop_queued_in(
+        &self,
+        lane: &impl CtxLane,
+        key: &str,
+        version: i64,
+        info: StopInfo,
+    ) -> Result<(), Failure> {
+        let key_s = key.to_string();
+        lane.write(move |ctx| -> Result<(), Failure> {
+            let pass = ReviewPass::of(&key_s);
+            pass.assert_version(ctx, version)?;
+            pass.advance(ctx, PassEvent::Drop, Who::App)?;
+            pass.stopped_on(ctx)?;
+            Self::stop_write_cleanup(ctx, &key_s, info)
+        })?
+    }
+
+    fn stop_finish_in(
+        &self,
+        lane: &impl CtxLane,
+        key: &str,
+        info: StopInfo,
+    ) -> Result<(), Failure> {
+        let key_s = key.to_string();
+        lane.write(move |ctx| Self::stop_write_cleanup(ctx, &key_s, info))?
+    }
+
+    fn stop_write_cleanup(ctx: &mut Ctx, key: &str, info: StopInfo) -> Result<(), Failure> {
+        if let Some(head) = info.head.as_deref().filter(|_| !info.short) {
+            Stops::hold(ctx.conn, key, head)?;
+        }
+        Entry::del(ctx.conn, key)?;
+        Hold::clear(ctx.conn, key)?;
+        if !info.mine {
+            if let Some(head) = info.head.filter(|head| !head.is_empty()) {
+                let note = StoppedNote {
+                    head,
+                    claude: info.claude,
+                };
                 keep::Keep::on(ctx.conn)
                     .note_put(
                         REVIEW_STOPPED,
-                        &key,
+                        key,
                         &serde_json::to_string(&note).unwrap_or_default(),
                     )
                     .or_log("review stopped note");
             }
         }
-        self.next_and_write(ctx);
-        Said::new(true, format!("{toast}: stopped"))
+        Ok(())
     }
 
     pub fn close(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
+        self.close_in(&DirectCtx::on(ctx), pr)
+    }
+
+    pub fn close_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Said {
         let state_dir = self.start.parts.state_dir;
         let (key, toast) = match Self::named(state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
         };
-        if matches!(
-            ReviewPass::of(&key).state(ctx).ok().flatten().as_deref(),
-            Some("running" | "paused" | "ending")
-        ) {
-            return Self::failed(&toast, "its review has not ended: Stop ends it");
-        }
-        let session = Record::of_pr(ctx.conn, &key)
-            .ok()
-            .flatten()
-            .filter(|session| session.kind == Kind::Review);
+        let session = lane.read(|ctx| -> Result<Option<Record>, Said> {
+            if matches!(
+                ReviewPass::of(&key).state(ctx).ok().flatten().as_deref(),
+                Some("running" | "paused" | "ending")
+            ) {
+                return Err(Self::failed(
+                    &toast,
+                    "its review has not ended: Stop ends it",
+                ));
+            }
+            Ok(Record::of_pr(ctx.conn, &key)
+                .ok()
+                .flatten()
+                .filter(|session| session.kind == Kind::Review))
+        });
+        let session = match session {
+            Ok(Ok(session)) => session,
+            Ok(Err(said)) => return said,
+            Err(why) => return Self::failed(&toast, why.line),
+        };
         match session {
             Some(session) => {
                 match End::of(
@@ -641,9 +825,9 @@ impl<'a> Press<'a> {
                     self.start.parts.sessions,
                     self.start.parts.programs,
                 )
-                .close(ctx.conn, &session)
+                .close_in(&OfCtx(lane), &session)
                 {
-                    Ok(()) => Said::new(true, format!("{toast}: its session is closed")),
+                    Ok(_) => Said::new(true, format!("{toast}: its session is closed")),
                     Err(why) => Self::failed(&toast, why),
                 }
             }
@@ -652,10 +836,15 @@ impl<'a> Press<'a> {
     }
 
     pub fn busy(&self, ctx: &mut Ctx, pr: &PrKey, how: &str, always: bool) -> Said {
+        self.busy_in(&DirectCtx::on(ctx), pr, how, always)
+    }
+
+    pub fn busy_in(&self, lane: &impl CtxLane, pr: &PrKey, how: &str, always: bool) -> Said {
         let state_dir = self.start.parts.state_dir;
-        let on = match Self::target(ctx, state_dir, pr) {
-            Ok(on) => on,
-            Err(said) => return said,
+        let on = match lane.read(|ctx| Self::target(ctx, state_dir, pr)) {
+            Ok(Ok(on)) => on,
+            Ok(Err(said)) => return said,
+            Err(why) => return Self::failed(&pr.shown(), why.line),
         };
         if !Rules::is_way(how) {
             return Self::failed(&on.toast, format!("{how} is not a way"));
@@ -666,8 +855,8 @@ impl<'a> Press<'a> {
                 return Self::failed(&on.toast, why);
             }
         }
-        let line = self.busy_answer(ctx, &on.key, how);
-        View::write(ctx, state_dir, &self.start.close()).or_log("review view");
+        let line = self.busy_answer_in(lane, &on.key, how);
+        View::write_in(lane, state_dir, &self.start.close()).or_log("review view");
         match line {
             Ok(line) => Said::new(true, format!("{}: {line}", on.toast)),
             Err(why) => Self::failed(&on.toast, why),
@@ -675,27 +864,46 @@ impl<'a> Press<'a> {
     }
 
     pub fn order(&self, ctx: &mut Ctx, keys: &[&str], reset: bool, moved: Option<&str>) -> Said {
-        let queued = ReviewPass::keys_in(ctx, "queued").unwrap_or_default();
-        let wanted: Vec<&str> = keys
-            .iter()
-            .copied()
-            .filter(|key| queued.iter().any(|queued| queued == key))
-            .collect();
-        if !reset && wanted.is_empty() {
-            return Said::no(if keys.is_empty() {
-                "which order?"
-            } else {
-                "Nothing of that is queued now."
-            });
-        }
-        for key in &queued {
-            let rank = wanted.iter().position(|name| *name == key.as_str());
-            if let Ok(Some(mut entry)) = Entry::get(ctx.conn, key) {
-                entry.placed = rank.and_then(|rank| u32::try_from(rank).ok());
-                entry.put(ctx.conn, key).or_log("review queue order");
+        self.order_in(&DirectCtx::on(ctx), keys, reset, moved)
+    }
+
+    pub fn order_in(
+        &self,
+        lane: &impl CtxLane,
+        keys: &[&str],
+        reset: bool,
+        moved: Option<&str>,
+    ) -> Said {
+        let keys_owned: Vec<String> = keys.iter().map(|s| (*s).to_string()).collect();
+        let wanted = lane.write(move |ctx| -> Result<Vec<String>, Said> {
+            let queued = ReviewPass::keys_in(ctx, "queued").unwrap_or_default();
+            let wanted: Vec<String> = keys_owned
+                .iter()
+                .filter(|key| queued.iter().any(|queued| queued == *key))
+                .cloned()
+                .collect();
+            if !reset && wanted.is_empty() {
+                return Err(Said::no(if keys_owned.is_empty() {
+                    "which order?"
+                } else {
+                    "Nothing of that is queued now."
+                }));
             }
-        }
-        View::write(ctx, self.start.parts.state_dir, &self.start.close()).or_log("review view");
+            for key in &queued {
+                let rank = wanted.iter().position(|name| name == key);
+                if let Ok(Some(mut entry)) = Entry::get(ctx.conn, key) {
+                    entry.placed = rank.and_then(|rank| u32::try_from(rank).ok());
+                    entry.put(ctx.conn, key).or_log("review queue order");
+                }
+            }
+            Ok(wanted)
+        });
+        let wanted = match wanted {
+            Ok(Ok(wanted)) => wanted,
+            Ok(Err(said)) => return said,
+            Err(why) => return Said::no(why.line),
+        };
+        View::write_in(lane, self.start.parts.state_dir, &self.start.close()).or_log("review view");
         if reset {
             return Said::new(true, "Queue back to the automatic order");
         }
@@ -705,10 +913,10 @@ impl<'a> Press<'a> {
             format!("Queue reordered by you: {}", named.join(", ")),
         );
         let moved = moved
-            .filter(|moved| wanted.contains(moved))
+            .filter(|moved| wanted.iter().any(|key| key == moved))
             .and_then(|moved| moved.parse::<PrKey>().ok());
         if let Some(pr) = moved {
-            answer.extra = self.now(ctx, &pr).extra;
+            answer.extra = self.now_in(lane, &pr).extra;
         }
         answer
     }
@@ -736,6 +944,10 @@ impl<'a> Press<'a> {
     }
 
     pub fn at_once(&self, ctx: &mut Ctx, queue: &str, n: Option<u64>, ack: bool) -> Said {
+        self.at_once_in(&DirectCtx::on(ctx), queue, n, ack)
+    }
+
+    pub fn at_once_in(&self, lane: &impl CtxLane, queue: &str, n: Option<u64>, ack: bool) -> Said {
         let Some(worker) = Rules::worker(queue) else {
             return Said::no(format!(
                 "which queue? {}",
@@ -769,15 +981,15 @@ impl<'a> Press<'a> {
         if let Err(why) = Self::set_at_once(state_dir, queue, n) {
             return Said::no(why);
         }
-        self.next_and_write(ctx);
+        self.next_and_write_in(lane);
         Said::new(true, format!("{worker} workers: {n}"))
     }
 
-    fn next_and_write(&self, ctx: &mut Ctx) {
+    fn next_and_write_in(&self, lane: &impl CtxLane) {
         let close = self.start.close();
         self.start
-            .next(ctx)
-            .and_then(|()| View::write(ctx, self.start.parts.state_dir, &close))
+            .next_in(lane)
+            .and_then(|()| View::write_in(lane, self.start.parts.state_dir, &close))
             .or_log("next review pass");
     }
 

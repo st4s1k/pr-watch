@@ -355,11 +355,7 @@ impl CardButtons {
                 FixPress::tell_row_in(lane, state_dir, parts.fixes(state_dir, jira), &pr, how)
             }
             Call::Push(pr) => FixPress::push_in(lane, state_dir, parts.fixes(state_dir, jira), &pr),
-            Call::Review(button) => {
-                return lane
-                    .beside(|ctx| Self::review(ctx, state_dir, parts, button))
-                    .unwrap_or_else(|why| Self::refused(&why));
-            }
+            Call::Review(button) => return Self::review_in(lane, state_dir, parts, button),
         };
         (ok, json!({"ok": ok, "message": message}))
     }
@@ -475,36 +471,46 @@ impl CardButtons {
         ReviewQueue::moved(&state, ctx.now, cfg!(feature = "plus"), key, dir)
     }
 
-    fn review(
-        ctx: &mut Ctx,
+    fn review_in(
+        lane: &impl CtxLane,
         state_dir: &StateDir,
         parts: &dyn BackendParts,
         button: ReviewButton,
     ) -> (bool, Value) {
         let press = parts.reviews(state_dir).press();
         let said = match button {
-            ReviewButton::Now { pr, auto } => press.now_with(ctx, &pr, auto),
-            ReviewButton::AutoReview { pr, on } => press.auto(ctx, &pr, on),
-            ReviewButton::QuietMove(pr) => ReviewPress::quiet(ctx, state_dir, &pr),
+            ReviewButton::Now { pr, auto } => press.now_with_in(lane, &pr, auto),
+            ReviewButton::AutoReview { pr, on } => press.auto_in(lane, &pr, on),
+            ReviewButton::QuietMove(pr) => {
+                let dir = state_dir.clone();
+                match lane.write(move |ctx| ReviewPress::quiet(ctx, &dir, &pr)) {
+                    Ok(said) => said,
+                    Err(why) => return Self::refused(&why),
+                }
+            }
             ReviewButton::MarkFinding { pr, id, mark, why } => {
                 let close = Close::of(state_dir, parts.sessions(), parts.programs());
-                Found::mark(ctx, state_dir, &close, &pr, id, mark, why)
+                Found::mark_in(lane, state_dir, &close, &pr, &id, &mark, &why)
             }
-            ReviewButton::Stop(pr) => press.stop(ctx, &pr),
-            ReviewButton::Close(pr) => press.close(ctx, &pr),
-            ReviewButton::Pause(pr) => press.pause(ctx, &pr),
-            ReviewButton::Resume { pr, force } => press.resume(ctx, &pr, force),
-            ReviewButton::Busy { pr, how, always } => press.busy(ctx, &pr, how, always),
-            ReviewButton::Order { keys, reset, moved } => press.order(ctx, &keys, reset, moved),
+            ReviewButton::Stop(pr) => press.stop_in(lane, &pr),
+            ReviewButton::Close(pr) => press.close_in(lane, &pr),
+            ReviewButton::Pause(pr) => press.pause_in(lane, &pr),
+            ReviewButton::Resume { pr, force } => press.resume_in(lane, &pr, force),
+            ReviewButton::Busy { pr, how, always } => press.busy_in(lane, &pr, &how, always),
+            ReviewButton::Order { keys, reset, moved } => press.order_in(lane, &keys, reset, moved),
             ReviewButton::Move { key, dir } => {
-                let Some(moved) = Self::moved(ctx, state_dir, parts, key, dir) else {
-                    let message = "That card cannot move that way now.";
-                    return (false, json!({"ok": false, "message": message}));
+                let moved = match lane.read(|ctx| Self::moved(ctx, state_dir, parts, &key, &dir)) {
+                    Ok(Some(moved)) => moved,
+                    Ok(None) => {
+                        let message = "That card cannot move that way now.";
+                        return (false, json!({"ok": false, "message": message}));
+                    }
+                    Err(why) => return Self::refused(&why),
                 };
                 let keys: Vec<&str> = moved.order.iter().map(String::as_str).collect();
-                press.order(ctx, &keys, false, moved.first.as_deref())
+                press.order_in(lane, &keys, false, moved.first.as_deref())
             }
-            ReviewButton::AtOnce { queue, n, ack } => press.at_once(ctx, queue, n, ack),
+            ReviewButton::AtOnce { queue, n, ack } => press.at_once_in(lane, &queue, n, ack),
         };
         Self::review_body(&said)
     }

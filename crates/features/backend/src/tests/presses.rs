@@ -58,7 +58,7 @@ impl Clock for TestClock {
     }
 
     fn sleep(&self, _secs: f64) -> Sleeping {
-        Box::pin(std::future::ready(()))
+        Box::pin(std::future::pending())
     }
 }
 
@@ -237,6 +237,7 @@ impl Lean {
         )
         .unwrap();
         Logs::new(&state_dir).init();
+        prw_store::power::Power::of(&state_dir).set(false).unwrap();
         let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
         let runtime = AppRuntime::start(state_dir.clone(), Arc::new(parts), lock, None, None)
             .await

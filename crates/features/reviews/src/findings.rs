@@ -4,6 +4,7 @@ use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{mark_of, ItemRow, PrItem, DETAIL};
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::lastpass::LastPass;
 use prw_pr::request::PullRequest;
 use prw_store::keep;
@@ -259,15 +260,22 @@ impl Found {
         mark: &str,
         why: &str,
     ) -> Said {
+        Self::mark_in(&DirectCtx::on(ctx), state_dir, close, pr, id, mark, why)
+    }
+
+    pub fn mark_in(
+        lane: &impl CtxLane,
+        state_dir: &StateDir,
+        close: &Close,
+        pr: &PrKey,
+        id: &str,
+        mark: &str,
+        why: &str,
+    ) -> Said {
         let (key, toast) = match Press::named(state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
         };
-        let yours = PullRequest::is_open_at(ctx, &key)
-            && ctx.picture(&key).is_ok_and(|picture| picture.mine);
-        if !yours {
-            return Said::no(format!("{toast} is not one of your open PRs"));
-        }
         let Some((_, event)) = Self::MARKS.iter().find(|(known, _)| *known == mark) else {
             return Said::no(format!(
                 "{toast}: {mark:?} is not a mark, the marks are {}, or \"\" to open it again",
@@ -275,31 +283,55 @@ impl Found {
             ));
         };
         let event = *event;
-        if keep::Keep::on(ctx.conn)
-            .note_get(DETAIL, &format!("{key}/{id}"))
-            .is_ok_and(|found| found.is_none())
-        {
-            return Said::no(format!("{toast}: no finding {id}"));
-        }
-        if let Err(why) = PrItem::of(&key, id).advance(ctx, event, Who::You, "") {
-            return Said::no(format!("{toast}: {}", why.line));
-        }
-        let kept = match (mark.strip_prefix("pick:"), why) {
-            (Some(side), _) => {
-                keep::Keep::on(ctx.conn).note_put("picked", &format!("{key}/{id}"), side)
+        let (key_s, toast_s, id_s, mark_s, why_s) = (
+            key.clone(),
+            toast.clone(),
+            id.to_string(),
+            mark.to_string(),
+            why.to_string(),
+        );
+        let outcome = lane.write(move |ctx| {
+            let yours = PullRequest::is_open_at(ctx, &key_s)
+                && ctx.picture(&key_s).is_ok_and(|picture| picture.mine);
+            if !yours {
+                return Err(Said::no(format!("{toast_s} is not one of your open PRs")));
             }
-            (None, "") => Ok(()),
-            (None, why) => PrItem::of(&key, id).set_said(ctx.conn, why),
-        };
-        if let Err(why) = kept {
-            return Said::no(format!("{toast}: {}", why.line));
+            if keep::Keep::on(ctx.conn)
+                .note_get(DETAIL, &format!("{key_s}/{id_s}"))
+                .is_ok_and(|found| found.is_none())
+            {
+                return Err(Said::no(format!("{toast_s}: no finding {id_s}")));
+            }
+            if let Err(why) = PrItem::of(&key_s, &id_s).advance(ctx, event, Who::You, "") {
+                return Err(Said::no(format!("{toast_s}: {}", why.line)));
+            }
+            let kept = match (mark_s.strip_prefix("pick:"), why_s.as_str()) {
+                (Some(side), _) => {
+                    keep::Keep::on(ctx.conn).note_put("picked", &format!("{key_s}/{id_s}"), side)
+                }
+                (None, "") => Ok(()),
+                (None, why) => PrItem::of(&key_s, &id_s).set_said(ctx.conn, why),
+            };
+            if let Err(why) = kept {
+                return Err(Said::no(format!("{toast_s}: {}", why.line)));
+            }
+            crate::wrongs::Wrongs(ctx).ended(&key_s, &id_s, &mark_s);
+            if let Err(why) = Self::leave_after_change(ctx, &key_s, &id_s) {
+                return Err(Said::no(format!(
+                    "{toast_s}: {id_s} marked, but {}",
+                    why.line
+                )));
+            }
+            Ok(())
+        });
+        match outcome {
+            Ok(Ok(())) => {
+                close.check_in(lane, &key).or_log("close review check");
+                let word = if mark.is_empty() { "open again" } else { mark };
+                Said::new(true, format!("{toast}: {id} marked {word}"))
+            }
+            Ok(Err(said)) => said,
+            Err(why) => Said::no(format!("{toast}: {}", why.line)),
         }
-        crate::wrongs::Wrongs(ctx).ended(&key, id, mark);
-        if let Err(why) = Self::leave_after_change(ctx, &key, id) {
-            return Said::no(format!("{toast}: {id} marked, but {}", why.line));
-        }
-        close.check(ctx, &key).or_log("close review check");
-        let word = if mark.is_empty() { "open again" } else { mark };
-        Said::new(true, format!("{toast}: {id} marked {word}"))
     }
 }

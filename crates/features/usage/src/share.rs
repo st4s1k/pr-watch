@@ -77,7 +77,8 @@ impl Span {
         reading.reset(self).map(|reset| reset - self.length())
     }
 
-    pub fn learn(conn: &mut Db, reading: &Reading) -> Result<(), Failure> {
+    pub fn measure(reading: &Reading) -> Vec<(&'static str, f64)> {
+        let mut out = Vec::new();
         for span in Span::ALL {
             let (Some(start), Some(used)) = (
                 span.start_of(reading),
@@ -91,11 +92,21 @@ impl Span {
                 .collect();
             let here = units::since(&logs, start);
             if here > 0.0 {
-                let per_point = here / used;
-                keep::Keep::on(conn).note_put(KIND, span.name(), &per_point.to_string())?;
+                out.push((span.name(), here / used));
             }
         }
+        out
+    }
+
+    pub fn save_learned(conn: &mut Db, learned: &[(&'static str, f64)]) -> Result<(), Failure> {
+        for (name, per_point) in learned {
+            keep::Keep::on(conn).note_put(KIND, name, &per_point.to_string())?;
+        }
         Ok(())
+    }
+
+    pub fn learn(conn: &mut Db, reading: &Reading) -> Result<(), Failure> {
+        Self::save_learned(conn, &Self::measure(reading))
     }
 }
 

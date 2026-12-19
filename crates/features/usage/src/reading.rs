@@ -11,6 +11,7 @@ use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::lane::{DirectDb, UsageLane};
 use crate::share::{Passes, Span};
 use crate::store::Note;
 use crate::words::UsageWords;
@@ -172,15 +173,27 @@ impl Current {
         passes: &Passes,
         errors: &dyn ErrorReporter,
     ) -> Result<Current, Failure> {
+        Self::now_in(&DirectDb::on(conn), state_dir, link, now, passes, errors)
+    }
+
+    pub fn now_in(
+        lane: &impl UsageLane,
+        state_dir: &StateDir,
+        link: &dyn Provider,
+        now: i64,
+        passes: &Passes,
+        errors: &dyn ErrorReporter,
+    ) -> Result<Current, Failure> {
         if !Reading::on(state_dir) {
             return Ok(Current::Off);
         }
-        let (last, failure) = (Reading::kept(conn)?, FAILED.get(conn)?);
+        let (last, failure) =
+            lane.read(|conn| Ok::<_, Failure>((Reading::kept(conn)?, FAILED.get(conn)?)))??;
         if let Some(last) = last.as_ref().filter(|last| now - last.at < KEPT) {
             return Ok(Current::Read(last.clone()));
         }
         if Current::holds(&failure, now) {
-            return Current::unread(conn, now, last, &failure, passes);
+            return Current::unread_in(lane, now, last, &failure, passes);
         }
         let read = link
             .plan()
@@ -201,63 +214,73 @@ impl Current {
                 let since = failure["since"].as_i64().unwrap_or(now);
                 let failure =
                     json!({"since": since, "at": now, "why": why, "until": until, "asked": asked});
-                FAILED.put(conn, &failure)?;
-                let found = Current::unread(conn, now, last, &failure, passes)?;
+                let failure_w = failure.clone();
+                lane.write(move |conn| FAILED.put(conn, &failure_w))??;
+                let found = Current::unread_in(lane, now, last, &failure, passes)?;
                 if let Current::Failed { since, .. } = found {
-                    if until.is_none() {
-                        errors.report(
-                            state_dir,
-                            ErrorNote {
-                                source: "usage".into(),
-                                severity: ErrorSeverity::Warning,
-                                message: format!("{MESSAGE}: {why}"),
-                                detail: None,
-                                fix_hint: None,
-                                use_caller: false,
-                                quiet: false,
-                                key: None,
-                            },
-                        );
-                    } else if now - since >= WAITING_FOR {
-                        let told = format!(
-                            "{MESSAGE}: {why}, waiting since {}",
-                            UsageWords::at(since, now)
-                        );
-                        errors.report(
-                            state_dir,
-                            ErrorNote {
-                                source: "usage".into(),
-                                severity: ErrorSeverity::Warning,
-                                message: told,
-                                detail: None,
-                                fix_hint: None,
-                                use_caller: false,
-                                quiet: false,
-                                key: None,
-                            },
-                        );
-                    }
+                    Self::report_failed(state_dir, errors, until, &why, since, now);
                 }
                 Ok(found)
             }
             Ok(reading) => {
-                reading.keep(conn)?;
-                FAILED.del(conn)?;
-                Span::learn(conn, &reading)?;
+                let learned = Span::measure(&reading);
+                let reading_w = reading.clone();
+                lane.write(move |conn| {
+                    reading_w.keep(conn)?;
+                    FAILED.del(conn)?;
+                    Span::save_learned(conn, &learned)
+                })??;
                 errors.recovered(state_dir, "usage");
                 Ok(Current::Read(reading))
             }
         }
     }
 
-    fn holds(failure: &Value, now: i64) -> bool {
-        let at = failure["at"].as_i64();
-        let until = failure["until"].as_i64().or(at.map(|at| at + KEPT));
-        until.is_some_and(|until| now < until)
+    fn report_failed(
+        state_dir: &StateDir,
+        errors: &dyn ErrorReporter,
+        until: Option<i64>,
+        why: &str,
+        since: i64,
+        now: i64,
+    ) {
+        if until.is_none() {
+            errors.report(
+                state_dir,
+                ErrorNote {
+                    source: "usage".into(),
+                    severity: ErrorSeverity::Warning,
+                    message: format!("{MESSAGE}: {why}"),
+                    detail: None,
+                    fix_hint: None,
+                    use_caller: false,
+                    quiet: false,
+                    key: None,
+                },
+            );
+        } else if now - since >= WAITING_FOR {
+            let told = format!(
+                "{MESSAGE}: {why}, waiting since {}",
+                UsageWords::at(since, now)
+            );
+            errors.report(
+                state_dir,
+                ErrorNote {
+                    source: "usage".into(),
+                    severity: ErrorSeverity::Warning,
+                    message: told,
+                    detail: None,
+                    fix_hint: None,
+                    use_caller: false,
+                    quiet: false,
+                    key: None,
+                },
+            );
+        }
     }
 
-    fn unread(
-        conn: &Db,
+    fn unread_in(
+        lane: &impl UsageLane,
         now: i64,
         last: Option<Reading>,
         failure: &Value,
@@ -270,7 +293,9 @@ impl Current {
             ESTIMATED_FOR
         };
         if let Some(last) = last.as_ref().filter(|last| now - last.at < estimated_for) {
-            let per_point = [Span::Week.learned(conn)?, Span::Window.learned(conn)?];
+            let per_point = lane.read(|conn| {
+                Ok::<_, Failure>([Span::Week.learned(conn)?, Span::Window.learned(conn)?])
+            })??;
             let mut found = last.estimate(now, per_point, |since| passes.total(since));
             found.waiting = until.map(|until| Wait {
                 until,
@@ -285,6 +310,12 @@ impl Current {
                 .unwrap_or(now),
             why: failure["why"].as_str().unwrap_or("").into(),
         })
+    }
+
+    fn holds(failure: &Value, now: i64) -> bool {
+        let at = failure["at"].as_i64();
+        let until = failure["until"].as_i64().or(at.map(|at| at + KEPT));
+        until.is_some_and(|until| now < until)
     }
 }
 

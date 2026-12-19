@@ -8,6 +8,7 @@ use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
+use crate::lane::{DirectDb, UsageLane};
 use crate::store::Note;
 
 const SAVED: Note = Note {
@@ -52,6 +53,7 @@ impl AgyUsage for RealAgyUsage {
     }
 }
 
+#[derive(Clone)]
 pub struct AgyAnswer {
     pub groups: Vec<UsageGroup>,
     pub at: i64,
@@ -64,19 +66,29 @@ impl AgyAnswer {
         agy: &dyn AgyUsage,
         now: i64,
     ) -> Result<AgyAnswer, Failure> {
-        let Some(saved) = Self::saved(conn)? else {
+        Self::last_in(&DirectDb::on(conn), state_dir, agy, now)
+    }
+
+    pub fn last_in(
+        lane: &impl UsageLane,
+        state_dir: &StateDir,
+        agy: &dyn AgyUsage,
+        now: i64,
+    ) -> Result<AgyAnswer, Failure> {
+        let Some(saved) = lane.read(Self::saved)?? else {
             let first = AgyAnswer {
                 groups: agy.groups(state_dir),
                 at: now,
             };
-            first.save(conn)?;
+            let to_save = first.clone();
+            lane.write(move |conn| to_save.save(conn))??;
             return Ok(first);
         };
         if now - saved.at < KEPT {
             return Ok(saved);
         }
         agy.renew(state_dir, now);
-        Ok(Self::saved(conn)?.unwrap_or(saved))
+        Ok(lane.read(Self::saved)??.unwrap_or(saved))
     }
 
     fn ask<A: AgyUsage + ?Sized>(agy: &A, state_dir: &StateDir, now: i64) {

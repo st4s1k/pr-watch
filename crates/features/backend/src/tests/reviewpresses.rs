@@ -1,5 +1,3 @@
-use prw_core::git::MockGit;
-use prw_core::githost::MockGitHost;
 use prw_core::session::{ClientError, Kind, StartError};
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
@@ -18,7 +16,10 @@ use prw_store::pass::PassEvent;
 use prw_types::SessionId;
 use serde_json::{json, Value};
 
-use super::{card, gated, Gate, Parts, PressLane, Seed, KEY};
+use std::sync::Arc;
+
+use super::{card, gated_counted, Gate, Parts, PressLane, Seed, KEY};
+use crate::checker::Checker;
 use crate::runtime::AppRuntime;
 
 const SESSION: &str = "rev-1";
@@ -41,9 +42,9 @@ async fn held_review(
     name: &str,
     held: Held,
     press: fn(&AppRuntime) -> (u16, Value),
-) -> (bool, (u16, Value)) {
+) -> (bool, usize, (u16, Value)) {
     let (gate, inside) = Gate::pair();
-    let mut parts = Parts::of(MockGitHost::new(), MockGit::new(), false);
+    let mut parts = Parts::pair(false, |_, _| {});
     let mut first = true;
     let mut once = move || {
         if std::mem::take(&mut first) {
@@ -71,7 +72,14 @@ async fn held_review(
         }
     }
     quiet_hosts(&mut parts);
-    Box::pin(gated(name, Seed::of(Pr::InReview), &gate, parts, press)).await
+    Box::pin(gated_counted(
+        name,
+        Seed::of(Pr::InReview),
+        &gate,
+        parts,
+        press,
+    ))
+    .await
 }
 
 fn quiet_hosts(parts: &mut Parts) {
@@ -134,8 +142,12 @@ fn review(rt: &AppRuntime, action: &str) -> (u16, Value) {
 }
 
 async fn not_blocked(name: &str, held: Held, press: fn(&AppRuntime) -> (u16, Value)) {
-    let (free, answer) = held_review(name, held, press).await;
+    let (free, opens, answer) = held_review(name, held, press).await;
     assert!(free, "the writer waited on the session host: {answer:?}");
+    assert_eq!(
+        opens, 0,
+        "press {name} opened {opens} extra DB conn(s): {answer:?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -287,4 +299,64 @@ async fn review_presses_do_not_block_writer_mark_finding() {
         )
     })
     .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn review_resume_stale_writes_nothing() {
+    let (gate, inside) = Gate::pair();
+    let mut parts = Parts::pair(false, |_, _| {});
+    let mut first = true;
+    parts.sessions.expect_info().returning(move |id| {
+        if std::mem::take(&mut first) {
+            inside.hold();
+        }
+        Err(ClientError::NotRunning(id.to_string()))
+    });
+    quiet_hosts(&mut parts);
+    let lean = super::Lean::start("review-stale", parts).await;
+    lean.seed(Pr::InReview).await;
+    let rt = Arc::clone(&lean.runtime);
+    tokio::task::spawn_blocking(move || with_review(&rt, Pass::Paused))
+        .await
+        .unwrap();
+
+    let pressed = lean.press(|rt| {
+        card(
+            rt,
+            &json!({"action": "review-resume", "repo": "orders", "pr": 167}),
+        )
+    });
+    gate.wait_inside();
+    let rt = Arc::clone(&lean.runtime);
+    tokio::task::spawn_blocking(move || {
+        PressLane::on(&rt)
+            .write(|ctx| {
+                ReviewPass::of(KEY)
+                    .advance(ctx, PassEvent::Drop, Who::App)
+                    .unwrap();
+            })
+            .unwrap();
+    })
+    .await
+    .unwrap();
+    gate.let_go();
+    let answer = pressed.await.unwrap();
+    assert_eq!(answer.0, 0, "{answer:?}");
+    let message = answer.1["message"].as_str().unwrap_or_default();
+    assert!(message.contains("it changed"), "{answer:?}");
+    assert_eq!(Checker::opens_for(&lean.runtime.state_dir), 0);
+    let rt = Arc::clone(&lean.runtime);
+    let (state, goes_on_next) = tokio::task::spawn_blocking(move || {
+        PressLane::on(&rt)
+            .read(|ctx| {
+                let pass = ReviewPass::of(KEY);
+                (pass.state(ctx), pass.goes_on_next(ctx))
+            })
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert_eq!(state.unwrap().as_deref(), Some("ended"));
+    assert!(!goes_on_next.unwrap());
+    lean.end().await;
 }

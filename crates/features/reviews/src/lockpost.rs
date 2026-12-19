@@ -1,5 +1,6 @@
 use prw_core::githost::GitHost;
 use prw_core::githost::{ReviewEvent, Standing, Wrote};
+use prw_sessions::lane::{Direct, Lane};
 use prw_store::store::Db;
 use prw_types::commitsha::CommitSha;
 use prw_types::prkey::PrKey;
@@ -21,6 +22,7 @@ impl<'a> LockPost<'a> {
         Self { state_dir, host }
     }
 
+    #[cfg(test)]
     pub(crate) fn put_up(
         &self,
         conn: &mut Db,
@@ -30,7 +32,18 @@ impl<'a> LockPost<'a> {
         head: &CommitSha,
         now: i64,
     ) -> Result<Lock, Error> {
-        let key = &pr.to_string();
+        self.put_up_in(&Direct::on(conn), repo, pr, session, head, now)
+    }
+
+    pub(crate) fn put_up_in(
+        &self,
+        lane: &impl Lane,
+        repo: &Repo,
+        pr: &PrKey,
+        session: &str,
+        head: &CommitSha,
+        now: i64,
+    ) -> Result<Lock, Error> {
         let mut lock = Lock {
             session: session.into(),
             head: head.to_string(),
@@ -39,8 +52,12 @@ impl<'a> LockPost<'a> {
             at: now,
             ..Lock::default()
         };
-        let body = lock.running(conn, key, now, self.state_dir)?;
-        lock.put(conn, key)?;
+        let (key_s, lock_c, state_dir) = (pr.to_string(), lock.clone(), self.state_dir.clone());
+        let body = lane.write(move |conn| -> Result<String, Error> {
+            let body = lock_c.running(conn, &key_s, now, &state_dir)?;
+            lock_c.put(conn, &key_s)?;
+            Ok(body)
+        })??;
         let wrote = self.host.review(
             repo,
             pr.number(),
@@ -50,17 +67,19 @@ impl<'a> LockPost<'a> {
             &[],
         );
         if matches!(wrote, Wrote::Unreached(_) | Wrote::Refused(_)) {
-            Lock::del(conn, key)?;
+            let key_s = pr.to_string();
+            lane.write(move |conn| Lock::del(conn, &key_s))??;
         }
         lock.id = wrote.landed()?;
-        lock.put(conn, key)?;
+        let (key_s, lock_c) = (pr.to_string(), lock.clone());
+        lane.write(move |conn| lock_c.put(conn, &key_s))??;
         Ok(lock)
     }
 
-    fn adopt(
+    fn adopt_in(
         &self,
         lock: &mut Lock,
-        conn: &mut Db,
+        lane: &impl Lane,
         repo: &Repo,
         pr: &PrKey,
     ) -> Result<bool, Error> {
@@ -81,7 +100,8 @@ impl<'a> LockPost<'a> {
             return Ok(false);
         };
         lock.id = id.to_string();
-        lock.put(conn, &pr.to_string())?;
+        let (key_s, lock_c) = (pr.to_string(), lock.clone());
+        lane.write(move |conn| lock_c.put(conn, &key_s))??;
         Ok(true)
     }
 
@@ -120,15 +140,28 @@ impl<'a> LockPost<'a> {
         now: i64,
         off: &Off,
     ) -> Result<Tried, Error> {
-        let key = &pr.to_string();
+        self.take_off_in(lock, &Direct::on(conn), repo, pr, now, off)
+    }
+
+    pub(crate) fn take_off_in(
+        &self,
+        lock: &Lock,
+        lane: &impl Lane,
+        repo: &Repo,
+        pr: &PrKey,
+        now: i64,
+        off: &Off,
+    ) -> Result<Tried, Error> {
+        let key = pr.to_string();
         let mut found;
         let lock = if lock.id.is_empty() {
             found = lock.clone();
-            if !self.adopt(&mut found, conn, repo, pr)? {
+            if !self.adopt_in(&mut found, lane, repo, pr)? {
                 prw_core::log::action(&format!(
                     "{key}: no review of the lock was posted: record dropped"
                 ));
-                Lock::del(conn, key)?;
+                let key_s = key.clone();
+                lane.write(move |conn| Lock::del(conn, &key_s))??;
                 return Ok(Tried::Nothing);
             }
             &found
@@ -137,23 +170,44 @@ impl<'a> LockPost<'a> {
         };
         if self.host.review_off(repo, pr.number(), &lock.id) {
             prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
-            Lock::del(conn, key)?;
-            return Ok(self.approval(conn, repo, pr));
+            let key_s = key.clone();
+            lane.write(move |conn| Lock::del(conn, &key_s))??;
+            return Ok(ApprovalBack::settle_in(
+                lane,
+                self.state_dir,
+                self.host,
+                repo,
+                pr,
+            ));
         }
-        let body = lock.finished(conn, key, now, self.state_dir, off)?;
+        let (key_s, lock_c, state_dir, off_c) = (
+            key.clone(),
+            lock.clone(),
+            self.state_dir.clone(),
+            off.clone(),
+        );
+        let (body, posted) = lane.read(|conn| -> Result<(String, usize), Error> {
+            let body = lock_c.finished(conn, &key_s, now, &state_dir, &off_c)?;
+            let posted = Runs::posted(conn, &key_s)?;
+            Ok((body, posted))
+        })??;
         self.host
             .edit_review(repo, pr.number(), &lock.id, &body)
             .landed()?;
-        ApprovalBack::of(lock, off, Runs::posted(conn, key)?).keep(conn, key)?;
+        let (key_s, lock_c, off_c) = (key.clone(), lock.clone(), off.clone());
+        lane.write(move |conn| ApprovalBack::of(&lock_c, &off_c, posted).keep(conn, &key_s))??;
         self.host
             .dismiss(repo, pr.number(), &lock.id, OFF)
             .landed()?;
-        Lock::del(conn, key)?;
-        Ok(self.approval(conn, repo, pr))
-    }
-
-    fn approval(&self, conn: &mut Db, repo: &Repo, pr: &PrKey) -> Tried {
-        ApprovalBack::settle(conn, self.state_dir, self.host, repo, pr)
+        let key_s = key;
+        lane.write(move |conn| Lock::del(conn, &key_s))??;
+        Ok(ApprovalBack::settle_in(
+            lane,
+            self.state_dir,
+            self.host,
+            repo,
+            pr,
+        ))
     }
 }
 

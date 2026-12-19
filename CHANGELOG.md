@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review that died in the middle is tried again
+
+- **Fixed** A review that died in the middle is tried again instead of counting as done. If it dies a second time, the card shows Stopped and why.
+
 ### A session reads every comment and file of a PR, not only the first 30
 
 - **Fixed** PR Watch reads every comment and file of a pull request and never posts the same note twice.

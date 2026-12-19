@@ -22,7 +22,6 @@ use crate::closes::Close;
 use crate::firstlook::FirstLook;
 use crate::holds::Hold;
 use crate::hung::Hung;
-use crate::lock::Lock;
 use crate::lockbody::StopCause;
 use crate::netcut::NetCut;
 use crate::newslines::NewsLines;
@@ -188,31 +187,23 @@ impl Act {
                     let never_began = session
                         .as_ref()
                         .is_some_and(|session| session.event_at == 0);
-                    if state == "running" && !never_began {
-                        Lock::record_stop(ctx.conn, &key, StopCause::Interrupted)?;
-                    }
                     for held in Claim::of_session(ctx.conn, &id)? {
                         Claim::release(ctx.conn, &held, &id)?;
                     }
-                    if state == "running" && never_began {
-                        let retried = hung.end_running(
-                            ctx,
-                            &key,
-                            PassEvent::Hung,
-                            Who::App,
-                            StopCause::AppError,
-                        )?;
+                    if state == "running" {
+                        let cause = if never_began {
+                            StopCause::AppError
+                        } else {
+                            StopCause::Interrupted
+                        };
+                        let retried =
+                            hung.end_running(ctx, &key, PassEvent::Hung, Who::App, cause)?;
                         if !retried {
                             Entry::del(ctx.conn, &key)?;
                             Hold::clear(ctx.conn, &key)?;
                         }
                     } else {
-                        let (event, who) = if state == "running" {
-                            (PassEvent::Done, Who::Session(&id))
-                        } else {
-                            (PassEvent::Drop, Who::App)
-                        };
-                        pass.advance(ctx, event, who)?;
+                        pass.advance(ctx, PassEvent::Drop, Who::App)?;
                         Hold::clear(ctx.conn, &key)?;
                         let head = match pass.head_read(ctx)? {
                             Some(head) => head,

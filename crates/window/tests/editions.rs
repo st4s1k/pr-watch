@@ -49,7 +49,8 @@ fn mainview_reviews_only_without_plus() {
         assert_eq!(layout.view, MainView::MyPrs);
         assert!(Pane::List.in_view_menu(true));
         assert!(Pane::Tickets.in_view_menu(true));
-        assert!(Section::visible().contains(&Section::Jira));
+        assert_eq!(Section::visible().len(), 8);
+        assert!(Section::visible().contains(&Section::Accounts));
         assert!(Section::visible().contains(&Section::MyPrs));
         assert!(Section::visible().contains(&Section::Tickets));
     } else {
@@ -57,7 +58,8 @@ fn mainview_reviews_only_without_plus() {
         assert_eq!(layout.view, MainView::Reviews);
         assert!(!Pane::List.in_view_menu(true));
         assert!(!Pane::Tickets.in_view_menu(true));
-        assert!(!Section::visible().contains(&Section::Jira));
+        assert_eq!(Section::visible().len(), 6);
+        assert!(Section::visible().contains(&Section::Accounts));
         assert!(!Section::visible().contains(&Section::MyPrs));
         assert!(!Section::visible().contains(&Section::Tickets));
     }

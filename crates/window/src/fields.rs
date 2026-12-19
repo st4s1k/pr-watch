@@ -78,7 +78,11 @@ pub struct FieldSetting {
     #[serde(deserialize_with = "null_default")]
     pub help: String,
     #[serde(deserialize_with = "null_default")]
+    pub more: String,
+    #[serde(deserialize_with = "null_default")]
     pub advanced: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub fold: String,
     #[serde(deserialize_with = "null_default")]
     pub group: String,
     #[serde(deserialize_with = "null_default")]

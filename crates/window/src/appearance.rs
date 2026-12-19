@@ -174,14 +174,26 @@ impl AppearanceSection<'_> {
     ) -> Option<String> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
+        let total = ui.available_width().max(260.0);
+        let left_w = (total - 240.0)
+            .clamp(
+                theme::KEY_LABEL_WIDTH,
+                (total * 0.62).max(theme::KEY_LABEL_WIDTH),
+            )
+            .min(total);
         ui.horizontal(|ui| {
-            let width = vec2(theme::KEY_LABEL_WIDTH, theme::ROW);
+            let width = vec2(left_w, theme::ROW);
             let layout = egui::Layout::left_to_right(egui::Align::Center);
             ui.allocate_ui_with_layout(width, layout, |ui| {
                 ui.set_min_size(width);
-                ui.label(RichText::new(name).color(t.text));
+                ui.label(
+                    RichText::new(name)
+                        .font(theme::semibold(theme::BODY))
+                        .color(t.text),
+                );
             });
-            draw(ui)
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), draw)
+                .inner
         })
         .inner
     }

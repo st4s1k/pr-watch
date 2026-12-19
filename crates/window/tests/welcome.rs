@@ -453,7 +453,7 @@ fn the_sign_in_button_opens_settings_on_github() {
     h.run_steps(4);
 
     assert!(h.state().on_screen(Pane::Settings));
-    assert_eq!(h.state().state.settings.section, Section::Github);
+    assert_eq!(h.state().state.settings.section, Section::Accounts);
 }
 
 #[cfg(feature = "plus")]
@@ -481,7 +481,7 @@ fn the_jira_button_opens_settings_on_jira() {
     h.run_steps(4);
 
     assert!(h.state().on_screen(Pane::Settings));
-    assert_eq!(h.state().state.settings.section, Section::Jira);
+    assert_eq!(h.state().state.settings.section, Section::Accounts);
 }
 
 #[test]
@@ -539,8 +539,8 @@ fn row(key: &str) -> MissingRow {
 #[cfg(feature = "plus")]
 #[test]
 fn each_row_leads_to_its_place() {
-    assert_eq!(row("login").go(), Some(Go::Settings(Section::Github)));
-    assert_eq!(row("jira").go(), Some(Go::Settings(Section::Jira)));
+    assert_eq!(row("login").go(), Some(Go::Settings(Section::Accounts)));
+    assert_eq!(row("jira").go(), Some(Go::Settings(Section::Accounts)));
     assert_eq!(row("repo").go(), Some(Go::AddRepo));
     assert_eq!(row("git").go(), None, "a download page has no place here");
     assert_eq!(row("gh").go(), None);

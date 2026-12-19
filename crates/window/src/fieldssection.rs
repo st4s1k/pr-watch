@@ -10,7 +10,7 @@ use crate::settings::{Section, SettingsAsk, SettingsState};
 use crate::signinbox::SignInBox;
 use crate::statusessection::StatusesSection;
 use crate::tools::ToolKey;
-use eframe::egui::{Label, RichText, Sense, Ui};
+use eframe::egui::{self, Align, Label, Layout, RichText, Sense, Ui};
 use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
 use prw_ui::tables::TableParts;
@@ -44,7 +44,11 @@ impl FieldsSection<'_> {
             ui.label(RichText::new(format!("No setting here matches “{find}”.")).color(t.muted));
             return;
         }
-        let (plain, advanced): (Vec<_>, Vec<_>) = all.iter().partition(|s| !s.advanced);
+        let (plain_and_folded, advanced): (Vec<_>, Vec<_>) = all.iter().partition(|s| !s.advanced);
+        let (plain, folded): (Vec<_>, Vec<_>) = plain_and_folded
+            .into_iter()
+            .partition(|s| s.fold.is_empty());
+
         let accounts = self.settings.accounts.as_ref().map(|acc| {
             (
                 acc.provider.claude.signed_in,
@@ -67,6 +71,7 @@ impl FieldsSection<'_> {
         } else {
             plain
         };
+
         if self.key == "claude" {
             self.provider_status(ui, !has_rules, asks);
             let (provider_fields, other_fields): (Vec<_>, Vec<_>) =
@@ -87,6 +92,22 @@ impl FieldsSection<'_> {
         } else {
             self.list(ui, &plain, asks);
         }
+
+        let mut fold_names: Vec<&str> = Vec::new();
+        for setting in &folded {
+            if !fold_names.contains(&setting.fold.as_str()) {
+                fold_names.push(setting.fold.as_str());
+            }
+        }
+        for fold_name in fold_names {
+            let group_items: Vec<&FieldSetting> = folded
+                .iter()
+                .copied()
+                .filter(|s| s.fold == fold_name)
+                .collect();
+            self.named_fold(ui, fold_name, &group_items, finding, asks);
+        }
+
         if advanced.is_empty() {
             return;
         }
@@ -101,6 +122,46 @@ impl FieldsSection<'_> {
         if open {
             self.list(ui, &advanced, asks);
         }
+    }
+
+    fn named_fold(
+        &mut self,
+        ui: &mut Ui,
+        fold_name: &str,
+        items: &[&FieldSetting],
+        finding: bool,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
+        ui.add_space(theme::KIT_SECTION_GAP);
+        let fold = Folds::named(self.key, fold_name);
+        let was = self.folds.open(&fold, false) || finding;
+        let mut open = was;
+        let title = if fold_name == "Jira moves" {
+            let steps = items
+                .first()
+                .map_or(0, |setting| Self::jira_move_steps(setting));
+            format!("Jira moves · {steps} steps")
+        } else {
+            fold_name.to_string()
+        };
+        widgets::fold_header(ui, &title, "", FoldNote::default(), None, &mut open);
+        if open != was && !finding {
+            self.folds.keep(&fold, open);
+        }
+        if open {
+            self.list(ui, items, asks);
+        }
+    }
+
+    fn jira_move_steps(setting: &FieldSetting) -> usize {
+        let mut steps: Vec<&str> = Vec::new();
+        for part in setting.parts.iter().filter(|p| !p.kind.is_tool()) {
+            let (step, _) = part.label.split_once(" · ").unwrap_or(("", &part.label));
+            if !step.is_empty() && !steps.contains(&step) {
+                steps.push(step);
+            }
+        }
+        steps.len()
     }
 
     fn sign_in_provider_row(
@@ -191,13 +252,13 @@ impl FieldsSection<'_> {
             if !setting.group.is_empty() {
                 ui.add_space(theme::ROW_GAP);
                 let (line, _) = ui.allocate_exact_size(
-                    eframe::egui::vec2(ui.available_width(), theme::KIT_STROKE),
-                    eframe::egui::Sense::hover(),
+                    egui::vec2(ui.available_width(), theme::KIT_STROKE),
+                    Sense::hover(),
                 );
                 ui.painter().hline(
                     line.x_range(),
                     line.center().y,
-                    eframe::egui::Stroke::new(theme::KIT_STROKE, t.hair),
+                    egui::Stroke::new(theme::KIT_STROKE, t.hair),
                 );
                 ui.add_space(theme::ROW_GAP);
                 ui.label(
@@ -211,19 +272,29 @@ impl FieldsSection<'_> {
         }
     }
 
+    fn name_with_info(ui: &mut Ui, name: &str, more: &str) -> egui::Response {
+        let t = theme::tokens(ui.ctx());
+        let label = ui.label(
+            RichText::new(name)
+                .font(theme::semibold(theme::BODY))
+                .color(t.text),
+        );
+        if !more.is_empty() {
+            ui.add(Label::new(RichText::new("(i)").small().color(t.muted)).sense(Sense::hover()))
+                .on_hover_text(more);
+        }
+        label
+    }
+
     fn setting(&mut self, ui: &mut Ui, setting: &FieldSetting, asks: &mut Vec<SettingsAsk>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let name = |ui: &mut Ui| {
-            ui.label(
-                RichText::new(&setting.name)
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.text),
-            )
-        };
         let tools = setting.parts.iter().any(|part| part.kind.is_tool());
         if tools {
-            let label = name(ui);
+            let label = ui
+                .horizontal(|ui| Self::name_with_info(ui, &setting.name, &setting.more))
+                .inner;
+            Self::help(ui, &setting.help);
             ui.add_space(theme::ROW_GAP);
             if setting.parts.iter().any(|part| !part.kind.is_tool()) {
                 self.table(ui, setting, label.id, asks);
@@ -235,32 +306,51 @@ impl FieldsSection<'_> {
             for part in setting.parts.iter().filter(|part| part.kind.is_tool()) {
                 self.tool_part(ui, setting, part, asks);
             }
-            Self::help(ui, &setting.help);
             return;
         }
-        let lone_switch = matches!(
-            setting.parts.as_slice(),
-            [part] if part.kind == FieldKind::Switch
-        );
-        if lone_switch {
-            ui.horizontal(|ui| {
-                let label = name(ui);
-                self.part(ui, setting, &setting.parts[0], label.id, asks);
-                self.section_link(ui, &setting.parts[0].key);
-            });
+
+        let total = ui.available_width().max(260.0);
+        let right_reserve = if setting.parts.len() > 1 {
+            280.0
+        } else if setting
+            .parts
+            .first()
+            .is_some_and(|p| p.kind == FieldKind::Text)
+        {
+            theme::KIT_PREVIEW_MIN + theme::SECTION_GAP
         } else {
-            let label = name(ui);
-            ui.add_space(theme::ROW_GAP);
-            ui.horizontal_wrapped(|ui| {
-                for part in &setting.parts {
-                    self.part(ui, setting, part, label.id, asks);
+            210.0
+        };
+        let left_w = (total - right_reserve)
+            .clamp(160.0, (total * 0.62).max(160.0))
+            .min(total);
+        let mut label_id = ui.id();
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(left_w, 0.0),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    ui.set_min_width(left_w);
+                    ui.horizontal_wrapped(|ui| {
+                        label_id = Self::name_with_info(ui, &setting.name, &setting.more).id;
+                        if let [part] = setting.parts.as_slice() {
+                            self.section_link(ui, &part.key);
+                        }
+                    });
+                    if !setting.help.is_empty() {
+                        ui.label(RichText::new(&setting.help).color(t.muted));
+                    }
+                },
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                for part in setting.parts.iter().rev() {
+                    self.part_rtl(ui, setting, part, label_id, asks);
                 }
             });
-        }
+        });
         for part in &setting.parts {
             self.settings.status(ui, &part.key);
         }
-        Self::help(ui, &setting.help);
     }
 
     fn section_link(&mut self, ui: &mut Ui, key: &str) {
@@ -283,7 +373,7 @@ impl FieldsSection<'_> {
         &mut self,
         ui: &mut Ui,
         setting: &FieldSetting,
-        name: eframe::egui::Id,
+        name: egui::Id,
         asks: &mut Vec<SettingsAsk>,
     ) {
         let t = theme::tokens(ui.ctx());
@@ -348,20 +438,26 @@ impl FieldsSection<'_> {
         });
     }
 
-    fn part(
+    fn part_rtl(
         &mut self,
         ui: &mut Ui,
         setting: &FieldSetting,
         part: &FieldPart,
-        name: eframe::egui::Id,
+        name: egui::Id,
         asks: &mut Vec<SettingsAsk>,
     ) {
         let t = theme::tokens(ui.ctx());
+        if let Some(unit) = part.unit() {
+            ui.label(RichText::new(unit).color(t.muted));
+        }
         if setting.parts.len() > 1 && !part.label.is_empty() {
-            let label = ui.label(RichText::new(&part.label).color(t.muted));
-            self.control(ui, setting, part, label.id, asks);
+            let id = ui.make_persistent_id(("part_label", &setting.name, &part.key));
+            self.control_core(ui, setting, part, id, asks);
+            ui.push_id(id, |ui| {
+                ui.label(RichText::new(&part.label).color(t.muted));
+            });
         } else {
-            self.control(ui, setting, part, name, asks);
+            self.control_core(ui, setting, part, name, asks);
         }
     }
 
@@ -377,10 +473,24 @@ impl FieldsSection<'_> {
         ui: &mut Ui,
         setting: &FieldSetting,
         part: &FieldPart,
-        label: eframe::egui::Id,
+        label: egui::Id,
         asks: &mut Vec<SettingsAsk>,
     ) {
         let t = theme::tokens(ui.ctx());
+        self.control_core(ui, setting, part, label, asks);
+        if let Some(unit) = part.unit() {
+            ui.label(RichText::new(unit).color(t.muted));
+        }
+    }
+
+    fn control_core(
+        &mut self,
+        ui: &mut Ui,
+        setting: &FieldSetting,
+        part: &FieldPart,
+        label: egui::Id,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
         let several = setting.parts.len() > 1;
         let access = if several && !part.label.is_empty() {
             Cow::Owned(format!("{}, {}", setting.name, part.label))
@@ -434,7 +544,44 @@ impl FieldsSection<'_> {
                 } else {
                     theme::KIT_FIELD_WIDTH / 3.0
                 };
-                if let Some(ask) =
+                if several && !part.label.is_empty() {
+                    let mut text = Cow::Borrowed(
+                        self.settings
+                            .drafts
+                            .get(&part.key)
+                            .map_or(part.value.as_str(), String::as_str),
+                    );
+                    let res = ui.add(
+                        egui::TextEdit::singleline(&mut text)
+                            .hint_text(&part.default)
+                            .desired_width(width),
+                    );
+                    res.widget_info(|| {
+                        let mut info = egui::WidgetInfo::labeled(
+                            egui::accesskit::Role::TextInput,
+                            true,
+                            &part.label,
+                        );
+                        info.current_text_value = Some(text.to_string());
+                        info
+                    });
+                    if res.changed() {
+                        self.settings
+                            .drafts
+                            .insert(part.key.clone(), text.into_owned());
+                    }
+                    if res.lost_focus() {
+                        if let Some(draft) = self.settings.drafts.get(&part.key) {
+                            let trimmed = draft.trim().to_string();
+                            if trimmed != part.value.trim() {
+                                asks.push(SettingsAsk::Set {
+                                    key: part.key.clone(),
+                                    value: trimmed,
+                                });
+                            }
+                        }
+                    }
+                } else if let Some(ask) =
                     self.settings
                         .edit(ui, &part.key, &part.value, &part.default, label, width)
                 {
@@ -447,9 +594,6 @@ impl FieldsSection<'_> {
             | FieldKind::Groups
             | FieldKind::Tool => {}
         });
-        if let Some(unit) = part.unit() {
-            ui.label(RichText::new(unit).color(t.muted));
-        }
     }
 }
 

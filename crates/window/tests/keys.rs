@@ -769,7 +769,7 @@ fn a_recording_of_a_section_that_is_left_is_dropped() {
     let mut world = open("left.json", &[], Ok(kept_ok()));
     world.harness.get_by_label("Key of Check now").click();
     world.harness.run_steps(2);
-    world.harness.state_mut().state.settings.section = Section::Github;
+    world.harness.state_mut().state.settings.section = Section::Accounts;
     world.harness.run_steps(3);
     world
         .harness

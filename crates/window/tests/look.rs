@@ -163,7 +163,7 @@ fn settings_jira_signed_out_picture() {
                     Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
                 );
                 app.focus_pane(Pane::Settings);
-                app.state.settings.section = Section::Jira;
+                app.state.settings.section = Section::Accounts;
                 app
             });
     harness.run_steps(3);
@@ -1089,17 +1089,11 @@ fn settings_all_picture() {
     };
     let columns: [&[(Section, f32)]; 2] = [
         &[
-            (Section::Automation, 1000.0),
-            (Section::Checking, 800.0),
-            (Section::General, 560.0),
-            (Section::MyPrs, 480.0),
-            (Section::Advanced, 480.0),
+            (Section::General, 800.0),
+            (Section::Accounts, 800.0),
+            (Section::MyPrs, 600.0),
         ],
-        &[
-            (Section::Reviews, 2000.0),
-            (Section::Tickets, 600.0),
-            (Section::Updates, 560.0),
-        ],
+        &[(Section::Reviews, 1200.0), (Section::Tickets, 600.0)],
     ];
     let tall = columns
         .iter()
@@ -1282,7 +1276,7 @@ fn settings_tools_pictures() {
             false,
         ),
         ("settings-claude.png", Section::Claude, 1500.0, true, false),
-        ("settings-undo.png", Section::Checking, 700.0, false, true),
+        ("settings-undo.png", Section::General, 700.0, false, true),
     ] {
         settings_tools_shot(section, height, advanced, undo)
             .save(Path::new(&folder).join(name))

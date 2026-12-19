@@ -110,7 +110,7 @@ impl JiraSection<'_> {
             "Site",
             &jira.site,
             "https://acme.atlassian.net",
-            "Your Jira address, such as https://acme.atlassian.net. My tickets and ticket reviews need it.",
+            "Your Jira address, e.g. https://acme.atlassian.net.",
         ) {
             asks.push(set);
         }
@@ -163,64 +163,101 @@ impl JiraSection<'_> {
 
     fn email_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool, t: &Palette) {
         ui.add_space(theme::KIT_SECTION_GAP);
-        let email_label = ui.label(
-            RichText::new("Work email")
-                .font(theme::semibold(theme::BODY))
-                .color(t.text),
-        );
-        ui.add_space(theme::ROW_GAP);
-        let mut email = self
-            .settings
-            .jira
-            .email_draft
-            .clone()
-            .unwrap_or_else(|| jira.email.clone());
-        let email_res = ui
-            .add_enabled(
-                !busy,
-                TextEdit::singleline(&mut email)
-                    .hint_text("you@your-company.com")
-                    .desired_width(theme::KIT_PREVIEW_MIN),
-            )
-            .labelled_by(email_label.id);
-        if email_res.changed() {
-            self.settings.jira.email_draft = Some(email);
-            self.settings.jira.result = None;
-        }
-        ui.add_space(theme::ROW_GAP);
-        ui.label(
-            RichText::new(
-                "The address you sign in to Jira with. Kept with the token, never in config.json.",
-            )
-            .color(t.muted),
-        );
+        let total = ui.available_width().max(theme::KIT_PREVIEW_MIN);
+        let left_w = (total * 0.48)
+            .max(theme::KEY_LABEL_WIDTH)
+            .min((total - theme::KIT_PREVIEW_MIN - theme::SECTION_GAP).max(120.0));
+        let mut email_label_id = ui.id();
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                eframe::egui::vec2(left_w, 0.0),
+                eframe::egui::Layout::top_down(eframe::egui::Align::Min),
+                |ui| {
+                    ui.set_min_width(left_w);
+                    email_label_id = ui
+                        .label(
+                            RichText::new("Work email")
+                                .font(theme::semibold(theme::BODY))
+                                .color(t.text),
+                        )
+                        .id;
+                    ui.label(
+                        RichText::new("The email address you sign in to Jira with.").color(t.muted),
+                    );
+                },
+            );
+            ui.with_layout(
+                eframe::egui::Layout::right_to_left(eframe::egui::Align::Center),
+                |ui| {
+                    let mut email = self
+                        .settings
+                        .jira
+                        .email_draft
+                        .clone()
+                        .unwrap_or_else(|| jira.email.clone());
+                    let email_res = ui
+                        .add_enabled(
+                            !busy,
+                            TextEdit::singleline(&mut email)
+                                .hint_text("you@your-company.com")
+                                .desired_width(theme::KIT_PREVIEW_MIN),
+                        )
+                        .labelled_by(email_label_id);
+                    if email_res.changed() {
+                        self.settings.jira.email_draft = Some(email);
+                        self.settings.jira.result = None;
+                    }
+                },
+            );
+        });
     }
 
     fn token_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool, t: &Palette) {
         ui.add_space(theme::KIT_SECTION_GAP);
-        let token_label = ui.label(
-            RichText::new("API token")
-                .font(theme::semibold(theme::BODY))
-                .color(t.text),
-        );
-        ui.add_space(theme::ROW_GAP);
-        let token_hint = if jira.token_saved {
-            "saved (leave empty to keep)"
-        } else {
-            "API token"
-        };
-        let token_res = ui
-            .add_enabled(
-                !busy,
-                TextEdit::singleline(&mut self.settings.jira.token)
-                    .password(true)
-                    .hint_text(token_hint)
-                    .desired_width(theme::KIT_PREVIEW_MIN),
-            )
-            .labelled_by(token_label.id);
-        if token_res.changed() {
-            self.settings.jira.result = None;
-        }
+        let total = ui.available_width().max(theme::KIT_PREVIEW_MIN);
+        let left_w = (total * 0.48)
+            .max(theme::KEY_LABEL_WIDTH)
+            .min((total - theme::KIT_PREVIEW_MIN - theme::SECTION_GAP).max(120.0));
+        let mut token_label_id = ui.id();
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                eframe::egui::vec2(left_w, 0.0),
+                eframe::egui::Layout::top_down(eframe::egui::Align::Min),
+                |ui| {
+                    ui.set_min_width(left_w);
+                    token_label_id = ui
+                        .label(
+                            RichText::new("API token")
+                                .font(theme::semibold(theme::BODY))
+                                .color(t.text),
+                        )
+                        .id;
+                    ui.label(RichText::new("Atlassian API token for Jira access.").color(t.muted));
+                },
+            );
+            ui.with_layout(
+                eframe::egui::Layout::right_to_left(eframe::egui::Align::Center),
+                |ui| {
+                    let token_hint = if jira.token_saved {
+                        "saved (leave empty to keep)"
+                    } else {
+                        "API token"
+                    };
+                    let token_res = ui
+                        .add_enabled(
+                            !busy,
+                            TextEdit::singleline(&mut self.settings.jira.token)
+                                .password(true)
+                                .hint_text(token_hint)
+                                .desired_width(theme::KIT_PREVIEW_MIN),
+                        )
+                        .labelled_by(token_label_id);
+                    if token_res.changed() {
+                        self.settings.jira.result = None;
+                    }
+                },
+            );
+        });
     }
 
     fn token_actions(

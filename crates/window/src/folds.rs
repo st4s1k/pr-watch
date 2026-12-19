@@ -51,6 +51,10 @@ impl Folds {
         Fold::of(["settings ", section, " advanced", ""])
     }
 
+    pub fn named<'a>(section: &'a str, name: &'a str) -> Fold<'a> {
+        Fold::of(["settings ", section, " ", name])
+    }
+
     pub fn ticket(key: &str) -> Fold<'_> {
         Fold::of(["ticket ", key, "", ""])
     }

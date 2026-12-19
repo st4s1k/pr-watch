@@ -41,15 +41,15 @@ enum Source {
 const ROWS: [Row; 44] = [
     Row {
         path: "docs/configuration/advanced/settings-advanced.png",
-        source: Source::Scene(|t| settings_at(t, Section::Advanced)),
+        source: Source::Scene(|t| settings_at(t, Section::General)),
     },
     Row {
         path: "docs/configuration/automation/settings-automation.png",
-        source: Source::Scene(|t| settings_at(t, Section::Automation)),
+        source: Source::Scene(|t| settings_at(t, Section::Reviews)),
     },
     Row {
         path: "docs/configuration/checking/settings-checking.png",
-        source: Source::Scene(|t| settings_at(t, Section::Checking)),
+        source: Source::Scene(|t| settings_at(t, Section::General)),
     },
     Row {
         path: "docs/configuration/general/settings-general.png",
@@ -61,7 +61,7 @@ const ROWS: [Row; 44] = [
     },
     Row {
         path: "docs/configuration/jira/settings-jira.png",
-        source: Source::Scene(|t| settings_at(t, Section::Jira)),
+        source: Source::Scene(|t| settings_at(t, Section::Accounts)),
     },
     Row {
         path: "docs/configuration/my-prs/settings-my-prs.png",
@@ -85,7 +85,7 @@ const ROWS: [Row; 44] = [
     },
     Row {
         path: "docs/configuration/updates/settings-updates.png",
-        source: Source::Scene(|t| settings_at(t, Section::Updates)),
+        source: Source::Scene(|t| settings_at(t, Section::General)),
     },
     Row {
         path: "docs/configuration/usage/settings-usage.png",

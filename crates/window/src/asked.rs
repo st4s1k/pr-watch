@@ -97,8 +97,10 @@ impl Asked {
             .take()
             .is_some_and(|g| app.state.usage.go(g, &*app.prw))
         {
-            app.state.folds.keep(&Folds::advanced("reviews"), true);
-            app.state.settings.section = Section::Reviews;
+            app.state
+                .folds
+                .keep(&Folds::named("claude", "Model per kind"), true);
+            app.state.settings.section = Section::Claude;
             app.focus_pane(Pane::Settings);
         }
         if self

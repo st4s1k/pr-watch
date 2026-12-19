@@ -56,7 +56,7 @@ fn scopes_of(app: fn(&mut App), name: &str) -> Vec<String> {
 
 fn appearance(app: &mut App) {
     only(app, Pane::Settings);
-    app.state.settings.section = Section::Appearance;
+    app.state.settings.section = Section::General;
 }
 
 #[test]

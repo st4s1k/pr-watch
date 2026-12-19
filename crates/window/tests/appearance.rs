@@ -227,7 +227,7 @@ fn open(
                 let mut app = App::new(layout, Box::new(prw));
                 if settings {
                     app.focus_pane(Pane::Settings);
-                    app.state.settings.section = Section::Appearance;
+                    app.state.settings.section = Section::General;
                 }
                 app
             });

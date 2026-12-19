@@ -12,6 +12,7 @@ use prw_store::store::Db;
 use serde_json::Value;
 
 use crate::event::StepEvent;
+use crate::rules::storystart::StoryPlan;
 use crate::rules::ticketrun::{BuildChoice, BuildPlan};
 use crate::steps::Steps;
 use crate::ticket::Ticket;
@@ -37,11 +38,8 @@ impl BuildStart<'_> {
         let pinned = lane.read(|conn| {
             let ticket = Ticket::of(conn, self.key);
             if self.who == Who::You && !ticket.takes(self.reg, StepEvent::BuildIt, Who::You) {
-                let at = ticket.step().map_or("not started", |step| step.def().word);
-                return Err(Error::Refused(format!(
-                    "{} is {at}: Build it takes a plan that is ready",
-                    self.key
-                )));
+                let word = ticket.step().map(|step| step.def().word);
+                return Err(Error::Refused(StoryPlan::build_it_refusal(self.key, word)));
             }
             Steps::builds(self.run.state_dir, conn, self.key)?;
             ticket.pinned(self.version)

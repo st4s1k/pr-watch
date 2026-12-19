@@ -1,0 +1,105 @@
+use super::*;
+
+fn child(key: &'static str, step_id: Option<&'static str>) -> StoryChild<'static> {
+    StoryChild {
+        key,
+        done: false,
+        startable_category: true,
+        step_id,
+        nobody: true,
+    }
+}
+
+#[test]
+fn turn_formats_first_next_waiting_and_started_subtasks() {
+    assert_eq!(
+        StoryPlan::turn(1, None, false, None),
+        json!({"place": "1st", "text": "Starts first, with the story"})
+    );
+    assert_eq!(
+        StoryPlan::turn(2, None, false, Some("S-1")),
+        json!({"place": "2nd", "text": "Waits for S-1"})
+    );
+    assert_eq!(
+        StoryPlan::turn(2, Some("waits"), true, Some("S-1")),
+        json!({"place": "next", "text": "Starts when S-1's PR opens"})
+    );
+    assert_eq!(
+        StoryPlan::turn(3, Some("waits"), false, Some("S-2")),
+        json!({"place": "3rd", "text": "Waits for S-2"})
+    );
+    assert_eq!(StoryPlan::turn(1, Some("plan"), false, None)["text"], "");
+}
+
+#[test]
+fn start_choice_picks_lone_ticket_when_story_has_no_children() {
+    assert_eq!(
+        StoryPlan::start_choice(false, &[], &[]),
+        StoryStartChoice::LoneTicket
+    );
+}
+
+#[test]
+fn start_choice_starts_first_open_subtask_and_waits_unstarted_later_ones() {
+    let children = [
+        child("PRJ-1", Some("done")),
+        child("PRJ-2", None),
+        child("PRJ-3", None),
+    ];
+    assert_eq!(
+        StoryPlan::start_choice(true, &["PRJ-1", "PRJ-2", "PRJ-3"], &children),
+        StoryStartChoice::FirstAndWaiting {
+            first: "PRJ-2".into(),
+            waiting: vec!["PRJ-3".into()],
+        }
+    );
+}
+
+#[test]
+fn start_choice_refuses_when_all_subtasks_are_done_or_ended() {
+    let mut done = child("PRJ-2", None);
+    done.done = true;
+    assert_eq!(
+        StoryPlan::start_choice(true, &["PRJ-2"], &[done]),
+        StoryStartChoice::NoOpenSubtask
+    );
+}
+
+#[test]
+fn stop_action_stops_running_forgets_waits_and_skips_others() {
+    assert_eq!(StoryPlan::stop_action("read"), StopSubtask::StopSession);
+    assert_eq!(StoryPlan::stop_action("plan"), StopSubtask::StopSession);
+    assert_eq!(StoryPlan::stop_action("waits"), StopSubtask::ForgetWait);
+    assert_eq!(StoryPlan::stop_action("done"), StopSubtask::Skip);
+    assert_eq!(StoryPlan::stop_reply("PRJ-1", 0), None);
+    assert_eq!(
+        StoryPlan::stop_reply("PRJ-1", 2),
+        Some("PRJ-1: stopped, 2 subtask(s)".into())
+    );
+}
+
+#[test]
+fn build_it_refusal_names_current_step_or_not_started() {
+    assert_eq!(
+        StoryPlan::build_it_refusal("PRJ-1", Some("Building")),
+        "PRJ-1 is Building: Build it takes a plan that is ready"
+    );
+    assert_eq!(
+        StoryPlan::build_it_refusal("PRJ-2", None),
+        "PRJ-2 is not started: Build it takes a plan that is ready"
+    );
+}
+
+#[test]
+fn shown_enables_stop_when_running_and_start_button_when_first_is_idle() {
+    let running = [child("PRJ-2", Some("read")), child("PRJ-3", Some("waits"))];
+    let shown = StoryPlan::shown(false, &["PRJ-2", "PRJ-3"], &running);
+    assert!(shown.stop);
+    assert!(!shown.start_button);
+    assert_eq!(shown.turns[1].turn["place"], "next");
+
+    let idle = [child("PRJ-2", None)];
+    let shown = StoryPlan::shown(false, &["PRJ-2"], &idle);
+    assert!(!shown.stop);
+    assert!(shown.start_button);
+}

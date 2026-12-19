@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::points::Points;
 use crate::read;
+use crate::rules::storywait::{RunStatus, WaitCandidate, WaitCheck};
 use crate::step::Step;
 use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
@@ -29,10 +30,6 @@ pub(crate) enum Wait {
         sha: String,
     },
     Unread(String),
-}
-
-fn short(sha: &str) -> &str {
-    &sha[..sha.len().min(7)]
 }
 
 impl Wait {
@@ -78,17 +75,23 @@ impl Wait {
                         .is_some_and(|t| tickets.iter().any(|k| k == t.as_str()))
             })
             .collect();
-        if let Some(open) = tickets.iter().find(|ticket| {
-            merged.iter().any(|one| {
-                one.ticket
-                    .as_ref()
-                    .is_some_and(|t| t.as_str() == ticket.as_str())
-            }) && matches!(
-                Ticket::of(conn, ticket).step(),
-                Some(Step::Pr | Step::Finishing | Step::Local)
-            )
-        }) {
-            return Some(Wait::Finishing(open.clone()));
+        let candidates: Vec<WaitCandidate<'_>> = tickets
+            .iter()
+            .map(|ticket| WaitCandidate {
+                ticket,
+                has_merged: merged.iter().any(|one| {
+                    one.ticket
+                        .as_ref()
+                        .is_some_and(|t| t.as_str() == ticket.as_str())
+                }),
+                is_finishing_step: matches!(
+                    Ticket::of(conn, ticket).step(),
+                    Some(Step::Pr | Step::Finishing | Step::Local)
+                ),
+            })
+            .collect();
+        if let Some(open) = WaitCheck::finishing_ticket(&candidates) {
+            return Some(Wait::Finishing(open));
         }
         let last = merged.iter().max_by_key(|one| one.merged_at.as_str())?;
         let commit = last
@@ -105,35 +108,30 @@ impl Wait {
             return Some(Wait::Unread(HostError::NoProgram.to_string()));
         };
         let run = prw_pr::mainred::run_of(reads, &repo, commit, &clock::stamp(now));
-        let sha = short(commit).to_string();
-        let state = run["state"].as_str();
-        match state {
-            Some("green" | "none") => None,
-            Some("running") => {
-                let job = &run["going"][0];
-                Some(Wait::Running {
-                    sha,
-                    name: job["name"].as_str().unwrap_or("").into(),
-                    status: job["status"].as_str().unwrap_or("").into(),
-                    url: job["url"].as_str().unwrap_or("").into(),
-                    started: job["started"].as_str().unwrap_or("").into(),
-                })
-            }
-            Some("red") => Some(Wait::Red {
-                name: run["failing"][0]["name"].as_str().unwrap_or("").into(),
-                url: run["failing"][0]["url"].as_str().unwrap_or("").into(),
+        match WaitCheck::from_run(commit, &run) {
+            RunStatus::GreenOrNone => None,
+            RunStatus::Running {
                 sha,
+                name,
+                status,
+                url,
+                started,
+            } => Some(Wait::Running {
+                sha,
+                name,
+                status,
+                url,
+                started,
             }),
-            _ => Some(Wait::Unread(
-                run["error"].as_str().unwrap_or("unknown").to_string(),
-            )),
+            RunStatus::Red { name, url, sha } => Some(Wait::Red { name, url, sha }),
+            RunStatus::Unread(why) => Some(Wait::Unread(why)),
         }
     }
 
     pub(crate) fn said(&self, now: i64) -> (String, String) {
         match self {
             Wait::Teammate(wait) => (wait.text(), wait.url.clone()),
-            Wait::Finishing(key) => (format!("Waits for {key} to finish."), String::new()),
+            Wait::Finishing(key) => (WaitCheck::said_finishing(key), String::new()),
             Wait::Running {
                 sha,
                 name,
@@ -141,29 +139,14 @@ impl Wait {
                 url,
                 started,
             } => {
-                if name.is_empty() {
-                    return (format!("Waits for main's run of {sha}."), url.clone());
-                }
-                let doing = if status.eq_ignore_ascii_case("in_progress") {
-                    "running"
-                } else {
-                    "queued"
-                };
-                let since = clock::parse(started)
-                    .map(|at| format!(" since {}", clock::when(at, now)))
-                    .unwrap_or_default();
+                let when = clock::parse(started).map(|at| clock::when(at, now));
                 (
-                    format!("Waits for main's run of {sha} · its {name} job {doing}{since}"),
+                    WaitCheck::said_running(sha, name, status, when.as_deref()),
                     url.clone(),
                 )
             }
-            Wait::Red { name, url, sha } => {
-                (format!("Main's run {name} is red on {sha}."), url.clone())
-            }
-            Wait::Unread(why) => (
-                format!("Main's run was not read: {why}; tried again at the next check"),
-                String::new(),
-            ),
+            Wait::Red { name, url, sha } => (WaitCheck::said_red(name, sha), url.clone()),
+            Wait::Unread(why) => (WaitCheck::said_unread(why), String::new()),
         }
     }
 }

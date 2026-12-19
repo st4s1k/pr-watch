@@ -17,16 +17,27 @@ use prw_types::claim::{Claim, Holder};
 use prw_types::statedir::StateDir;
 use prw_types::{clock, TicketKey};
 use serde_json::Value;
-use std::fmt::Write as _;
 use std::sync::Arc;
 
 use crate::event::StepEvent;
 use crate::prs::{self, Pr, TicketPrs};
 use crate::read;
+use crate::rules::claims::{
+    ClaimList, ClaimMessage, ClaimRow, GiveBackPlan, HandStep, OwnErr, OwnGuard, ReachPlan,
+    ReachRow,
+};
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 
 const BY: Who = Who::You;
+
+struct ListedClaim<'a> {
+    key: String,
+    named: String,
+    since: String,
+    state: &'static str,
+    own: Option<&'a str>,
+}
 
 pub struct Claims<'a> {
     pub run: &'a TicketRun<'a>,
@@ -42,14 +53,18 @@ impl Claims<'_> {
 
     pub(crate) fn reach(conn: &Db, key: &str) -> Vec<String> {
         let data = Read::kept(conn);
-        let mut keys = vec![key.to_string()];
-        keys.extend(
-            read::all(&data)
-                .into_iter()
-                .filter(|row| row["parent"]["key"] == key && row["mine"] == true)
-                .filter_map(|row| row["key"].as_str().map(String::from)),
-        );
-        keys
+        let rows = read::all(&data);
+        let snapshots: Vec<ReachRow<'_>> = rows
+            .iter()
+            .filter_map(|row| {
+                Some(ReachRow {
+                    key: row["key"].as_str()?,
+                    parent: row["parent"]["key"].as_str(),
+                    mine: row["mine"] == true,
+                })
+            })
+            .collect();
+        ReachPlan::reach(&snapshots, key)
     }
 
     pub fn claim(
@@ -84,21 +99,32 @@ impl Claims<'_> {
         why: &str,
         now: i64,
     ) -> Result<String, Error> {
-        if key.parse::<TicketKey>().is_err() {
-            return Err(Error::NoJiraKey(key.to_string()));
-        }
-        if why.trim().is_empty() {
-            return Err(Error::Refused(
-                "yield needs the reason: ticket-workflow yield <KEY> \"<why>\"".into(),
-            ));
+        match OwnGuard::validate_input(key, why) {
+            Ok(()) => {}
+            Err(OwnErr::BadKey) => return Err(Error::NoJiraKey(key.to_string())),
+            Err(OwnErr::EmptyWhy) => {
+                return Err(Error::Refused(
+                    "yield needs the reason: ticket-workflow yield <KEY> \"<why>\"".into(),
+                ))
+            }
+            Err(OwnErr::IsStory) => {}
         }
         let story = lane.read(|conn| {
             let data = Read::kept(conn);
-            read::all(&data)
+            let rows = read::all(&data);
+            let snapshots: Vec<ReachRow<'_>> = rows
                 .iter()
-                .any(|row| row["parent"]["key"] == key)
+                .filter_map(|row| {
+                    Some(ReachRow {
+                        key: row["key"].as_str()?,
+                        parent: row["parent"]["key"].as_str(),
+                        mine: row["mine"] == true,
+                    })
+                })
+                .collect();
+            ReachPlan::has_children(&snapshots, key)
         })?;
-        if story {
+        if let Err(OwnErr::IsStory) = OwnGuard::validate_story(story) {
             return Err(Error::Refused(
                 "yield takes a subtask or a lone ticket".into(),
             ));
@@ -108,11 +134,7 @@ impl Claims<'_> {
             why: why.to_string(),
         };
         let said = self.claim_in(lane, reg, key, holder, now)?;
-        Ok(if said.contains("claimed already") {
-            said
-        } else {
-            format!("{key}: your own task. PR Watch starts nothing on it; this session ends now.")
-        })
+        Ok(OwnGuard::reply(key, &said))
     }
 
     pub fn own_task(conn: &Db, key: &str) -> Option<String> {
@@ -121,44 +143,46 @@ impl Claims<'_> {
     }
 
     pub fn list(claims: &[(TicketKey, Claim)], records: &[Record], running: &[String]) -> String {
-        if claims.is_empty() {
-            return "Nothing is claimed. PR Watch may work on every ticket of yours.\n".into();
-        }
-        claims
+        let rows: Vec<ListedClaim<'_>> = claims
             .iter()
-            .map(|(key, claim)| Self::line(key.as_str(), claim, records, running))
-            .collect()
-    }
-
-    fn line(key: &str, claim: &Claim, records: &[Record], running: &[String]) -> String {
-        let named = Claimer {
-            key,
-            claim,
-            records,
-            running: &[],
-        }
-        .name();
-        let at = claim.at.as_str();
-        let since = clock::parse(at).map_or_else(|| at.to_string(), clock::long);
-        let mut mine = records
+            .map(|(key, claim)| {
+                let key_str = key.as_str().to_string();
+                let named = Claimer {
+                    key: &key_str,
+                    claim,
+                    records,
+                    running: &[],
+                }
+                .name()
+                .to_string();
+                let at = claim.at.as_str();
+                let since = clock::parse(at).map_or_else(|| at.to_string(), clock::long);
+                let has_live = records
+                    .iter()
+                    .any(|one| one.id.as_str() == named.as_str() && one.state != "ended")
+                    || running.iter().any(|one| one == &named);
+                let has_any = records.iter().any(|one| one.id.as_str() == named.as_str());
+                let state = ClaimList::state_word(has_live, has_any);
+                ListedClaim {
+                    key: key_str,
+                    named,
+                    since,
+                    state,
+                    own: claim.own(),
+                }
+            })
+            .collect();
+        let view: Vec<ClaimRow<'_>> = rows
             .iter()
-            .filter(|one| one.id.as_str() == named)
-            .peekable();
-        let state = if mine.clone().any(|one| one.state != "ended")
-            || running.iter().any(|one| one == named)
-        {
-            "live"
-        } else if mine.peek().is_some() {
-            "ended"
-        } else {
-            "no session"
-        };
-        let mut line = format!("{key}  {named}  since {since}  {state}");
-        if let Some(why) = claim.own() {
-            let _ = write!(line, "  yielded: {why}");
-        }
-        line.push('\n');
-        line
+            .map(|row| ClaimRow {
+                key: &row.key,
+                named: &row.named,
+                since: &row.since,
+                state: row.state,
+                own: row.own,
+            })
+            .collect();
+        ClaimList::format_all(&view)
     }
 
     pub fn claim_in(
@@ -177,10 +201,10 @@ impl Claims<'_> {
         } = *self.run;
         let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
         if let Some(before) = lane.read(|conn| claimed::Claims(conn).kept(&ticket))? {
-            return Ok(format!(
-                "{key}: claimed already, by {} since {}.",
-                before.name(),
-                before.at
+            return Ok(ClaimMessage::already_claimed(
+                key,
+                &before.name(),
+                &before.at,
             ));
         }
         let claim = Claim {
@@ -194,9 +218,7 @@ impl Claims<'_> {
         for session in &closing {
             end.close_in(lane, session).or_log("close ticket session");
         }
-        Ok(format!(
-        "{key}: claimed. PR Watch starts nothing on it; its own session on it stops before its next step."
-    ))
+        Ok(ClaimMessage::claimed_ok(key))
     }
 
     fn keep_claim(
@@ -219,10 +241,7 @@ impl Claims<'_> {
         let rows = Read::kept(conn);
         let rows = read::all(&rows);
         let steps = Ticket::with_steps(conn, &rows);
-        let why = match claim.own() {
-            Some(why) => format!("{key} is your own task: {why}"),
-            None => claimed_why(key),
-        };
+        let why = ClaimMessage::claim_why(key, claim.own());
         let mut closing = Vec::new();
         let at_work = reached
             .iter()
@@ -253,7 +272,7 @@ impl Claims<'_> {
         for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
             if pr.open() {
                 autofix::FixOwner::clear_taken(ctx.conn, &pr.key())?;
-                closing.extend(pr.leave_fixing(&mut ctx, &claimed_why(key)));
+                closing.extend(pr.leave_fixing(&mut ctx, &ClaimMessage::claimed_why(key)));
             }
         }
         Ok(closing)
@@ -308,10 +327,6 @@ impl Claims<'_> {
     }
 }
 
-fn claimed_why(key: &str) -> String {
-    format!("you claimed {key}")
-}
-
 pub(crate) enum Yours<'a> {
     Open(&'a Pr),
     Ended,
@@ -364,20 +379,15 @@ impl GiveBack<'_> {
             self.run.begin_plan_in(lane, one, row).or_log("begin plan");
         }
         if let Some(session) = told {
-            let text = Handing::take_message(key, &open_prs);
+            let open_numbers: Vec<_> = open_prs.iter().map(|pr| pr.number).collect();
+            let text = ClaimMessage::take_message(key, &open_numbers);
             if let Err(why) =
                 Messenger::of(self.run.state_dir, self.run.claude).send(&session, &text)
             {
                 log::action(&format!("{key}: {} was not told: {why}", session.name));
             }
         }
-        if !kept_prs.is_empty() {
-            return Ok(format!(
-                "{key}: given back. PR Watch looks after {}.",
-                kept_prs.join(", ")
-            ));
-        }
-        Ok(format!("{key}: let go. PR Watch may start on it again."))
+        Ok(GiveBackPlan::reply(key, &kept_prs))
     }
 
     fn read(
@@ -399,10 +409,12 @@ impl GiveBack<'_> {
                 .is_some_and(|ticket| ticket.id() == "not_yours")
         };
         let prs = TicketPrs::read(conn);
-        if at_not_yours(key) && matches!(Yours::of(&prs, key), Yours::Ended) {
-            return Err(Error::Refused(format!(
-                "{key}: its PRs all merged or closed. It stays Not yours until Jira shows Done."
-            )));
+        if let Some(line) = GiveBackPlan::ended_refusal(
+            key,
+            at_not_yours(key),
+            matches!(Yours::of(&prs, key), Yours::Ended),
+        ) {
+            return Err(Error::Refused(line));
         }
         for one in Claims::reach(conn, key) {
             if at_not_yours(&one) {
@@ -506,7 +518,7 @@ impl Handing {
             },
         };
         for pr in &open_prs {
-            pr.back_to_fixing(&mut ctx, &claimed_why(key));
+            pr.back_to_fixing(&mut ctx, &ClaimMessage::claimed_why(key));
         }
         let (mut kept_prs, mut plans) = (Vec::new(), Vec::new());
         for one in Claims::reach(conn, key) {
@@ -520,28 +532,29 @@ impl Handing {
             ) else {
                 continue;
             };
-            match Yours::of(&prs, &one) {
-                Yours::Open(pr) => {
-                    let why = if by == Who::Check {
-                        format!("a PR of yours opened: #{}", pr.number)
-                    } else {
-                        format!("you gave {key} back")
-                    };
+            let yours = Yours::of(&prs, &one);
+            let open_num = match &yours {
+                Yours::Open(pr) => Some(pr.number),
+                Yours::Ended | Yours::Nothing => None,
+            };
+            match GiveBackPlan::hand_step(key, open_num, matches!(yours, Yours::Ended), by) {
+                HandStep::PrOpened(why) => {
                     if let Ok(Moved::Moved { .. }) =
                         ticket.advance(conn, reg, StepEvent::PrOpened, &why, by, now)
                     {
-                        kept_prs.push(format!("#{}", pr.number));
+                        if let Some(number) = open_num {
+                            kept_prs.push(format!("#{number}"));
+                        }
                     }
-                    continue;
                 }
-                Yours::Ended => continue,
-                Yours::Nothing => {}
-            }
-            let why = format!("you let {key} go");
-            if let Ok(Moved::Moved { .. }) =
-                ticket.advance(conn, reg, StepEvent::BackOnIt, &why, by, now)
-            {
-                plans.push((one.clone(), (*row).clone()));
+                HandStep::BackOnIt(why) => {
+                    if let Ok(Moved::Moved { .. }) =
+                        ticket.advance(conn, reg, StepEvent::BackOnIt, &why, by, now)
+                    {
+                        plans.push((one.clone(), (*row).clone()));
+                    }
+                }
+                HandStep::Skip => {}
             }
         }
         Ok(Handed {
@@ -549,25 +562,6 @@ impl Handing {
             kept_prs,
             plans,
         })
-    }
-
-    fn take_message(key: &str, open_prs: &[Pr]) -> String {
-        let prs: Vec<String> = open_prs
-            .iter()
-            .map(|pr| format!("#{}", pr.number))
-            .collect();
-        if prs.is_empty() {
-            format!(
-                "PR Watch claimed {key} back. PR Watch plans it again. \
-                 Run `ticket-workflow claim-ticket {key}` to take it back."
-            )
-        } else {
-            let list = prs.join(", ");
-            format!(
-                "PR Watch claimed {key} ({list}) back. PR Watch looks after \
-                 {list} again and refuses your PR commands. Run `ticket-workflow claim-ticket {key}` to take it back."
-            )
-        }
     }
 }
 

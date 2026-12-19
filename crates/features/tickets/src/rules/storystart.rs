@@ -1,0 +1,177 @@
+use serde_json::{json, Value};
+
+use crate::order::ENDED;
+use crate::rules::auto::AutoPlan;
+
+pub const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
+
+pub struct StoryChild<'a> {
+    pub key: &'a str,
+    pub done: bool,
+    pub startable_category: bool,
+    pub step_id: Option<&'a str>,
+    pub nobody: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum StoryStartChoice {
+    LoneTicket,
+    NoOpenSubtask,
+    FirstAndWaiting { first: String, waiting: Vec<String> },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopSubtask {
+    StopSession,
+    ForgetWait,
+    Skip,
+}
+
+pub struct ShownTurn {
+    pub key: String,
+    pub turn: Value,
+}
+
+pub struct StoryShown {
+    pub turns: Vec<ShownTurn>,
+    pub stop: bool,
+    pub start_button: bool,
+}
+
+pub struct StoryPlan;
+
+impl StoryPlan {
+    pub fn live<'a>(turns: &[&'a str], children: &[StoryChild<'a>]) -> Vec<&'a str> {
+        turns
+            .iter()
+            .copied()
+            .filter(|key| {
+                children
+                    .iter()
+                    .find(|child| child.key == *key)
+                    .is_some_and(|child| !child.done)
+            })
+            .collect()
+    }
+
+    pub fn open<'a>(live: &[&'a str], children: &[StoryChild<'a>]) -> Vec<&'a str> {
+        live.iter()
+            .copied()
+            .filter(|key| {
+                !children
+                    .iter()
+                    .find(|child| child.key == *key)
+                    .and_then(|child| child.step_id)
+                    .is_some_and(|id| ENDED.contains(&id))
+            })
+            .collect()
+    }
+
+    pub fn start_choice(
+        has_children: bool,
+        turns: &[&str],
+        children: &[StoryChild<'_>],
+    ) -> StoryStartChoice {
+        if !has_children {
+            return StoryStartChoice::LoneTicket;
+        }
+        let live = Self::live(turns, children);
+        let open = Self::open(&live, children);
+        if open.is_empty() {
+            return StoryStartChoice::NoOpenSubtask;
+        }
+        let waiting = open
+            .iter()
+            .skip(1)
+            .filter(|key| {
+                children
+                    .iter()
+                    .find(|child| child.key == **key)
+                    .is_none_or(|child| child.step_id.is_none())
+            })
+            .map(|key| (*key).to_string())
+            .collect();
+        StoryStartChoice::FirstAndWaiting {
+            first: open[0].to_string(),
+            waiting,
+        }
+    }
+
+    pub fn stop_action(step_id: &str) -> StopSubtask {
+        if RUNNING.contains(&step_id) {
+            StopSubtask::StopSession
+        } else if step_id == "waits" {
+            StopSubtask::ForgetWait
+        } else {
+            StopSubtask::Skip
+        }
+    }
+
+    pub fn stop_reply(key: &str, stopped: usize) -> Option<String> {
+        (stopped > 0).then(|| format!("{key}: stopped, {stopped} subtask(s)"))
+    }
+
+    pub fn build_it_refusal(key: &str, step_word: Option<&str>) -> String {
+        format!(
+            "{key} is {}: Build it takes a plan that is ready",
+            step_word.unwrap_or("not started")
+        )
+    }
+
+    pub fn shown(story_done: bool, turns: &[&str], children: &[StoryChild<'_>]) -> StoryShown {
+        let live = Self::live(turns, children);
+        let open = Self::open(&live, children);
+        let step_of = |key: &str| {
+            children
+                .iter()
+                .find(|child| child.key == key)
+                .and_then(|child| child.step_id)
+        };
+        let first = open.first().copied();
+        let waiting_on_first = first.is_some_and(|first| step_of(first).is_some());
+        let shown_turns = open
+            .iter()
+            .enumerate()
+            .map(|(at, key)| {
+                let next = waiting_on_first && at == 1;
+                let before = at.checked_sub(1).map(|before| open[before]);
+                ShownTurn {
+                    key: (*key).to_string(),
+                    turn: Self::turn(at + 1, step_of(key), next, before),
+                }
+            })
+            .collect();
+        let stop = live
+            .iter()
+            .any(|key| step_of(key).is_some_and(|step| RUNNING.contains(&step)));
+        let startable = first.is_some_and(|key| {
+            children
+                .iter()
+                .find(|child| child.key == key)
+                .is_some_and(|c| c.startable_category && c.step_id.is_none() && c.nobody)
+        });
+        StoryShown {
+            turns: shown_turns,
+            stop,
+            start_button: !story_done && startable,
+        }
+    }
+
+    pub fn turn(place: usize, step: Option<&str>, next: bool, before: Option<&str>) -> Value {
+        let after = before.unwrap_or("");
+        match step {
+            None if place == 1 => json!({"place": "1st", "text": "Starts first, with the story"}),
+            Some("waits") if next => {
+                json!({"place": "next", "text": format!("Starts when {after}'s PR opens")})
+            }
+            None | Some("waits") => {
+                json!({"place": AutoPlan::ordinal(place), "text": format!("Waits for {after}")})
+            }
+            Some(_) => json!({"place": AutoPlan::ordinal(place), "text": ""}),
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/storystart.rs"]
+mod tests;

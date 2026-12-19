@@ -1,8 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use prw_core::cli::provider::Provider;
-use prw_core::cli::Cli;
+use prw_core::cli::{provider::Provider, Cli};
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
@@ -23,34 +22,32 @@ use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
 use prw_store::check::{AutoBranch, AutoWork};
-use prw_store::keep;
-use prw_store::registry::Registry;
-use prw_store::store::Db;
-use prw_store::story::Story;
-use prw_types::prkey::PrKey;
-use prw_types::statedir::StateDir;
+use prw_store::{keep, registry::Registry, store::Db, story::Story};
+use prw_types::{prkey::PrKey, statedir::StateDir};
 use serde_json::Value;
 
-use crate::claims::Claims;
-use crate::ended::Ended;
-use crate::event::StepEvent;
-use crate::heard::Heard;
-use crate::left::Left;
-use crate::localwork::Launches;
-use crate::points::Story as StoryRows;
-use crate::prs::{Pr, TicketPrs};
-use crate::read::{self, Read};
-use crate::reopen::Reopen;
 use crate::rules::ticketrun::{
     BeginPlanGuard, BeginPlanOutcome, BuildPlan, FinishOutcome, FinishPlan, PickUp, PrFilter,
     ReworkPlan, ReworkResume, RowGate, StartPlan, StepGate,
 };
-use crate::step::Step;
-use crate::steps::Steps;
 use crate::ticket::{build_it_word, merged_word, Hearer, Ticket};
-use crate::who::OnTicket;
-use crate::work::Work;
-use crate::{Error, WorkError};
+use crate::{
+    claims::Claims,
+    ended::Ended,
+    event::StepEvent,
+    heard::Heard,
+    left::Left,
+    localwork::Launches,
+    points::Story as StoryRows,
+    prs::{Pr, TicketPrs},
+    read::{self, Read},
+    reopen::Reopen,
+    step::Step,
+    steps::Steps,
+    who::OnTicket,
+    work::Work,
+    Error, WorkError,
+};
 
 const OWES_FINISH: &str = "owes-finish";
 
@@ -120,13 +117,11 @@ impl TicketRun<'_> {
         let pinned = ticket.pinned(version)?;
         let word = ticket.step_word();
         let you = who == Who::You;
-        let reopen_waits = word.as_deref() == Some("plan")
-            && (Reopen { state_dir, key }).waits(conn, &TicketPrs::read(conn));
-        let has_ended = you
-            && word.is_some()
-            && (Ended { state_dir })
-                .of(conn, &TicketPrs::read(conn), key)
-                .is_some();
+        let prs = TicketPrs::read(conn);
+        let reopen_waits =
+            word.as_deref() == Some("plan") && (Reopen { state_dir, key }).waits(conn, &prs);
+        let has_ended =
+            you && word.is_some() && (Ended { state_dir }).of(conn, &prs, key).is_some();
         match StartPlan::step_gate(key, word.as_deref(), you, reopen_waits, has_ended) {
             StepGate::Continue => {}
             StepGate::Resume => return Ok(Begun::Resume),
@@ -136,7 +131,6 @@ impl TicketRun<'_> {
         }
         let claim_held = Claims::held(conn, key);
         let pr_hold = ticket.pr_hold(conn);
-        let prs = TicketPrs::read(conn);
         let teammate_pr = (OnTicket { prs: &prs, key }).teammate_pr();
         if let Some(line) = StartPlan::hold_gate(
             claim_held.as_deref(),
@@ -347,27 +341,27 @@ impl TicketRun<'_> {
     ) -> Result<(), Error> {
         let state_dir = self.state_dir;
         let git = self.git.ok_or(&GitError::NoGit);
-        if session.has_conversation(Path::new(&session.folder)) {
-            let working = session.kind == Kind::Build
-                && lane.read(|conn| Ticket::of(conn, key).is_working())?;
-            let said = if working {
-                let text = Ticket::with_base_line_in(
-                    state_dir,
-                    lane,
-                    self.git,
-                    &session.key.to_string(),
-                    text,
-                );
-                session.go_on(state_dir, self.sessions, self.programs, git, &text)
-            } else {
-                session.go_on(state_dir, self.sessions, self.programs, git, text)
-            };
-            match said {
-                Ok(()) | Err(prw_sessions::Error::RunsAlready(_)) => Ok(()),
-                Err(why) => Err(why.into()),
-            }
+        if !session.has_conversation(Path::new(&session.folder)) {
+            return self.fresh_plan_in(lane, key).map(drop);
+        }
+        let working =
+            session.kind == Kind::Build && lane.read(|conn| Ticket::of(conn, key).is_working())?;
+        let base_text;
+        let body = if working {
+            base_text = Ticket::with_base_line_in(
+                state_dir,
+                lane,
+                self.git,
+                &session.key.to_string(),
+                text,
+            );
+            &base_text
         } else {
-            self.fresh_plan_in(lane, key).map(drop)
+            text
+        };
+        match session.go_on(state_dir, self.sessions, self.programs, git, body) {
+            Ok(()) | Err(prw_sessions::Error::RunsAlready(_)) => Ok(()),
+            Err(why) => Err(why.into()),
         }
     }
 
@@ -391,17 +385,15 @@ impl TicketRun<'_> {
             .filter(|session| end.close_in(lane, session).is_ok())
             .count();
         let (own, shared, state_dir) = (key.to_string(), Arc::clone(reg), self.state_dir.clone());
-        lane.write(move |conn| Self::stop_prs(conn, &shared, &state_dir, &own, now))
-            .or_log("stop prs");
+        lane.write(move |conn| {
+            Self::each_open_pr(conn, &shared, &state_dir, &own, now, |ctx, card| {
+                if PrFilter::should_stop(&card.kept().state) {
+                    card.stop(ctx).or_log("stop pr");
+                }
+            });
+        })
+        .or_log("stop prs");
         Ok(format!("{key}: stopped, {ended} session(s) ended"))
-    }
-
-    fn stop_prs(conn: &mut Db, reg: &Registry, state_dir: &StateDir, key: &str, now: i64) {
-        Self::each_open_pr(conn, reg, state_dir, key, now, |ctx, card| {
-            if PrFilter::should_stop(&card.kept().state) {
-                card.stop(ctx).or_log("stop pr");
-            }
-        });
     }
 
     fn each_open_pr(
@@ -412,25 +404,7 @@ impl TicketRun<'_> {
         now: i64,
         mut each: impl FnMut(&mut Ctx, PullRequest),
     ) {
-        let mut ctx = Self::pr_ctx(state_dir, reg, conn, now);
-        let by_ticket = Pr::by_ticket(ctx.conn);
-        let Some(prs) = by_ticket.get(key) else {
-            return;
-        };
-        for pr in prs.iter().filter(|one| one.open()) {
-            if let Ok(Some(card)) = PullRequest::read(&ctx, &pr.key()) {
-                each(&mut ctx, card);
-            }
-        }
-    }
-
-    fn pr_ctx<'a>(
-        state_dir: &'a StateDir,
-        reg: &'a Registry,
-        conn: &'a mut Db,
-        now: i64,
-    ) -> Ctx<'a> {
-        Ctx {
+        let mut ctx = Ctx {
             conn,
             reg,
             state_dir,
@@ -443,6 +417,15 @@ impl TicketRun<'_> {
                 merge: false,
                 rebase: false,
             },
+        };
+        let by_ticket = Pr::by_ticket(ctx.conn);
+        let Some(prs) = by_ticket.get(key) else {
+            return;
+        };
+        for pr in prs.iter().filter(|one| one.open()) {
+            if let Ok(Some(card)) = PullRequest::read(&ctx, &pr.key()) {
+                each(&mut ctx, card);
+            }
         }
     }
 
@@ -481,28 +464,23 @@ impl TicketRun<'_> {
             .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
             .and_then(|picture| picture.ticket);
         let session = Self::rework_session(conn, key, ticket.as_ref())?;
-        let was_stopped = ticket
-            .as_ref()
-            .is_some_and(|t| Ticket::of(conn, t.as_str()).step() == Some(Step::Stopped));
-        let claim_held = if was_stopped {
-            ticket.as_ref().and_then(|t| Claims::held(conn, t.as_str()))
-        } else {
-            None
-        };
-        let found_hold = if was_stopped && claim_held.is_none() {
-            if let Some(t) = ticket.as_ref() {
-                Ticket::of(conn, t.as_str()).found(
-                    self.state_dir,
-                    conn,
-                    &TicketPrs::read(conn),
-                    self.branches,
-                    false,
-                )?
-            } else {
-                None
+        let (was_stopped, claim_held, found_hold) = match ticket.as_ref() {
+            Some(t) if Ticket::of(conn, t.as_str()).step() == Some(Step::Stopped) => {
+                let claim_held = Claims::held(conn, t.as_str());
+                let found_hold = if claim_held.is_none() {
+                    Ticket::of(conn, t.as_str()).found(
+                        self.state_dir,
+                        conn,
+                        &TicketPrs::read(conn),
+                        self.branches,
+                        false,
+                    )?
+                } else {
+                    None
+                };
+                (true, claim_held, found_hold)
             }
-        } else {
-            None
+            _ => (false, None, None),
         };
         if let Some(line) =
             ReworkPlan::guard(was_stopped, claim_held.as_deref(), found_hold.as_deref())
@@ -597,21 +575,17 @@ impl TicketRun<'_> {
                     .move_as(conn, &shared, StepEvent::Stop, Who::You, None, now)
                     .or_log("stop ticket");
             } else {
-                Self::resume_prs(conn, &shared, &state_dir, &own, now);
+                Self::each_open_pr(conn, &shared, &state_dir, &own, now, |ctx, card| {
+                    if PrFilter::should_resume(card.is_stopped(), card.left(ctx).ok().flatten()) {
+                        let pr_key = card.key().to_string();
+                        card.resume(ctx).or_log("resume pr");
+                        PullRequest::forget_stopped(ctx, &pr_key).or_log("forget stopped pr");
+                    }
+                });
             }
         })
         .or_log("close the resume");
         resumed
-    }
-
-    fn resume_prs(conn: &mut Db, reg: &Registry, state_dir: &StateDir, key: &str, now: i64) {
-        Self::each_open_pr(conn, reg, state_dir, key, now, |ctx, card| {
-            if PrFilter::should_resume(card.is_stopped(), card.left(ctx).ok().flatten()) {
-                let pr_key = card.key().to_string();
-                card.resume(ctx).or_log("resume pr");
-                PullRequest::forget_stopped(ctx, &pr_key).or_log("forget stopped pr");
-            }
-        });
     }
 
     pub(crate) fn build_input_in(
@@ -717,6 +691,16 @@ impl TicketRun<'_> {
         Ok(Heard::Typed(session.id.to_string()))
     }
 
+    fn keep_finish_note(conn: &Db, key: &str, owed: bool) {
+        let keep = keep::Keep::on(conn);
+        let done = if owed {
+            keep.note_put(OWES_FINISH, key, "1")
+        } else {
+            keep.note_del(OWES_FINISH, key)
+        };
+        done.or_log("owed finish note");
+    }
+
     pub(crate) fn owed_finish(&self, conn: &mut Db) -> Vec<String> {
         let owed = keep::Keep::on(conn).notes(OWES_FINISH).unwrap_or_default();
         let mut lines = Vec::new();
@@ -724,37 +708,31 @@ impl TicketRun<'_> {
             if FinishPlan::keep_owed(Ticket::of(conn, &key).step_word().as_deref()) {
                 lines.extend(self.tell_to_finish(conn, &key));
             } else {
-                keep::Keep::on(conn)
-                    .note_del(OWES_FINISH, &key)
-                    .or_log("owed finish note");
+                Self::keep_finish_note(conn, &key, false);
             }
         }
         lines
     }
 
     pub(crate) fn tell_to_finish(&self, conn: &mut Db, key: &str) -> Option<String> {
-        if !Ticket::of(conn, key).told(conn, self.state_dir) {
+        let ticket = Ticket::of(conn, key);
+        if !ticket.told(conn, self.state_dir) {
             return None;
         }
         let read = Read::kept(conn);
         let rows = read::all(&read);
         let prs = Pr::by_ticket(conn);
         let story = StoryRows::around(&rows, key, &prs);
-        let ticket = Ticket::of(conn, key);
         let cli = ticket.merged_hearer(conn).map_or(Cli::Claude, Hearer::cli);
         let word = merged_word(key, &Pr::merged_number(conn, key), &story, cli);
         Some(match self.tell_merged(conn, key, &word) {
             Ok(heard) => match FinishPlan::on_heard(key, &heard) {
                 FinishOutcome::Clear(line) => {
-                    keep::Keep::on(conn)
-                        .note_del(OWES_FINISH, key)
-                        .or_log("owed finish note");
+                    Self::keep_finish_note(conn, key, false);
                     line
                 }
                 FinishOutcome::Keep(line) => {
-                    keep::Keep::on(conn)
-                        .note_put(OWES_FINISH, key, "1")
-                        .or_log("owed finish note");
+                    Self::keep_finish_note(conn, key, true);
                     line
                 }
             },

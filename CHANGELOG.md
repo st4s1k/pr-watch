@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check reads each PR's facts with one database lock
+
+- **Fixed** A check read a PR's saved facts one row at a time, taking and dropping the database lock about 30 times for each PR, many times a check. Now it reads them all under one lock, so a check with many PRs uses less CPU.
+
 ### A review that found nothing no longer shows "Changes asked" in red after a new push
 
 - **Fixed** A teammate's PR reviewed clean no longer shows "Changes asked" in red on the stage bar after a new push.

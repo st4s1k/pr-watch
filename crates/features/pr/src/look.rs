@@ -83,6 +83,10 @@ impl<'a> Look<'a> {
     }
 
     pub fn picture(&self, key: &str) -> Result<Picture, Failure> {
+        self.conn.read(|_| self.build(key))
+    }
+
+    fn build(&self, key: &str) -> Result<Picture, Failure> {
         let mut picture = match keep::Keep::on(self.conn).picture(PR, key)? {
             Some(facts) => serde_json::from_str(&facts)
                 .map_err(|why| usage(format!("the picture of {key} is not readable: {why}")))?,
@@ -202,3 +206,7 @@ impl<'a> Look<'a> {
         Ok(has_checks.then_some(end))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/look.rs"]
+mod tests;

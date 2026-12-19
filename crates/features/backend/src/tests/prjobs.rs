@@ -45,6 +45,7 @@ const READ: &str = "aaaa111122223333444455556666777788889999";
 const MINE: &str = "bbbb111122223333444455556666777788889999";
 const LONG: Duration = Duration::from_secs(60);
 const JOBS: usize = 8;
+const STEADY_LOCKS: u64 = 700;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Fate {
@@ -178,6 +179,17 @@ impl Parts {
             .returning(|_, _| Err(Failed::Said("no clone here".into())));
         host.expect_state().return_const(PrState::Open);
         host.expect_login().returning(|_| Ok("me".parse().unwrap()));
+        let asked = Arc::clone(remote);
+        host.expect_prs().returning(move |_, wanted, _| {
+            Ok(PrBatch {
+                main: "main".into(),
+                main_sha: READ.parse().ok(),
+                prs: wanted
+                    .iter()
+                    .map(|number| Self::pr(&asked, number.get()))
+                    .collect(),
+            })
+        });
         let remote = Arc::clone(remote);
         host.expect_repo_document().returning(move |_, _, _, _| {
             let prs = numbers.iter().map(|number| Self::pr(&remote, *number));
@@ -381,6 +393,21 @@ impl App {
 
     fn title(&self, key: &str) -> String {
         self.with(|ctx| ctx.picture(key).unwrap().title)
+    }
+
+    fn act_locks(&self, registry: &Registry, keys: &[&str]) -> u64 {
+        let mut conn = self.conn();
+        let settings = prw_core::config::Settings::of(&self.state_dir);
+        let repos = settings.watched();
+        let mut found: Vec<Picture> = keys
+            .iter()
+            .filter_map(|key| Picture::kept(&conn, key))
+            .collect();
+        assert_eq!(found.len(), keys.len(), "a picture is missing");
+        let mut ctx = Ctx::new(&mut conn, registry, &self.state_dir, &settings);
+        let before = ctx.conn.read_locks();
+        Checker::acted(&mut ctx.round(&repos, &[], &mut found), &[]);
+        ctx.conn.read_locks() - before
     }
 
     fn moves(&self, key: &str) -> Vec<String> {
@@ -615,4 +642,19 @@ fn a_push_beside_the_round_leaves_the_same_card_as_one_inside_it() {
         (app.state(ONE), app.moves(ONE))
     };
     assert_eq!(pushed("beside", true), pushed("inside", false));
+}
+
+#[test]
+fn a_steady_round_of_four_prs_takes_no_more_read_locks_than_counted() {
+    let app = App::new("steady", &[]);
+    drop(app.conn());
+    let remote = Remote::new();
+    let parts = Parts::shared(&remote, &[7, 8, 9, 10], Fate::Lands);
+    let registry = Checker::full_registry(&parts);
+    app.check(&parts, Arc::clone(&registry));
+    let locks = app.act_locks(
+        &registry,
+        &["orders#7", "orders#8", "orders#9", "orders#10"],
+    );
+    assert!(locks <= STEADY_LOCKS, "{locks} read locks");
 }

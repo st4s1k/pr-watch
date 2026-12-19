@@ -369,7 +369,7 @@ impl Checker {
         Ok((names, answers))
     }
 
-    fn acted(round: &mut Round, answers: &[Answer]) -> Vec<Said> {
+    pub(crate) fn acted(round: &mut Round, answers: &[Answer]) -> Vec<Said> {
         round.run(Place::Cards);
         round.run(Place::Before);
         let push = Self::said(round, Place::Push);

@@ -54,5 +54,6 @@ doctest = false
 [dev-dependencies]
 regex.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }
+prw-store = { workspace = true, features = ["mocks"] }
 testkit = { path = "../../testkit" }
 tokio = { workspace = true, features = ["test-util"] }

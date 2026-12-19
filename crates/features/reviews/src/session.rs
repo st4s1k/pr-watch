@@ -260,6 +260,7 @@ impl<'a> SessionWords<'a> {
         let session = beat.session;
         let key = pr.to_string();
         Self::held(ctx, &key, session)?;
+        Claim::refresh(ctx.conn, &key, ctx.now)?;
         let mut lock = Lock::get(ctx.conn, &key)?
             .filter(|lock| lock.session == session)
             .ok_or_else(|| refused(format!("{key} has no lock of session {session}")))?;

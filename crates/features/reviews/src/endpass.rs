@@ -73,6 +73,7 @@ impl<'a> EndPass<'a> {
         let claim = Claim::held(ctx.conn, &key, ctx.now)?
             .filter(|claim| claim.session == ask.session)
             .ok_or_else(|| refused(format!("session {} holds no claim on {key}", ask.session)))?;
+        Claim::refresh(ctx.conn, &key, ctx.now)?;
         if ask.no_mark && (ask.verdict != "none" || ask.note.is_some()) {
             return Err(refused(
                 "--no-mark ends a pass early: it takes no verdict and no note",

@@ -164,6 +164,7 @@ struct World {
     listed: Arc<Mutex<Vec<HostReview>>>,
     notes: Arc<Mutex<Vec<HostComment>>>,
     cut: Arc<AtomicU32>,
+    now: i64,
 }
 
 impl World {
@@ -195,9 +196,14 @@ impl World {
             }])),
             notes: Arc::new(Mutex::new(Vec::new())),
             cut: Arc::new(AtomicU32::new(0)),
+            now: NOW,
         };
         w.running();
         w
+    }
+
+    fn at(&mut self, now: i64) {
+        self.now = now;
     }
 
     fn running(&mut self) {
@@ -345,7 +351,7 @@ impl World {
             conn: &mut self.conn,
             state_dir: &state_dir,
             reg: &self.reg,
-            now: NOW,
+            now: self.now,
             auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
@@ -1286,4 +1292,54 @@ fn a_comment_end_reads_the_threads_once_for_its_note_and_its_approval() {
         Claim::offered(&w.conn, KEY).unwrap(),
         Some("a000301".into())
     );
+}
+
+const HOURS: i64 = 3600;
+
+fn slept(from: i64, to: i64) {
+    prw_types::uncounted::paused(true, from);
+    prw_types::uncounted::paused(false, to);
+}
+
+fn posts_one_comment(w: &mut World) {
+    w.facts("a000301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    w.host
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+}
+
+#[test]
+fn an_end_asked_before_a_long_sleep_still_posts_its_verdict_and_note() {
+    let mut w = World::new();
+    w.asked();
+    slept(NOW + 60, NOW + 4 * HOURS - 60);
+    posts_one_comment(&mut w);
+    w.at(NOW + 4 * HOURS);
+    w.finish();
+    assert_eq!(w.reviewed(), Some("a000301".into()));
+    assert!(w.ending().is_none());
+}
+
+#[test]
+fn an_end_asked_four_hours_ago_with_no_sleep_has_no_claim_to_post_for() {
+    let mut w = World::new();
+    w.asked();
+    w.at(NOW + 4 * HOURS);
+    w.finish();
+    assert_eq!(w.reviewed(), None);
+    assert!(w.locked());
+}
+
+#[test]
+fn an_end_ask_starts_the_three_hours_of_its_claim_again() {
+    let mut w = World::new();
+    w.at(NOW + 5 * HOURS / 2);
+    w.asked();
+    posts_one_comment(&mut w);
+    w.at(NOW + 4 * HOURS);
+    w.finish();
+    assert_eq!(w.reviewed(), Some("a000301".into()));
 }

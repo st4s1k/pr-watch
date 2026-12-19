@@ -100,15 +100,23 @@ impl<'a> ReviewPass<'a> {
     }
 
     pub fn state(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {
-        Ok(door::Kept::read(ctx.conn, PASS, self.key)?.map(|kept| kept.state))
+        self.state_in(ctx.conn)
+    }
+
+    pub fn state_in(&self, conn: &Db) -> Result<Option<String>, Failure> {
+        Ok(door::Kept::read(conn, PASS, self.key)?.map(|kept| kept.state))
     }
 
     pub fn advance(&self, ctx: &mut Ctx, event: PassEvent, who: Who) -> Result<Moved, Failure> {
-        Machine::<Pass>::read(ctx.conn, self.key)?
+        let moved = Machine::<Pass>::read(ctx.conn, self.key)?
             .advance(event, who)
             .why(event.as_str())
             .job((event == PassEvent::Start).then_some(Job::Review.kind()))
-            .send(ctx.conn, ctx.reg, ctx.now)
+            .send(ctx.conn, ctx.reg, ctx.now)?;
+        if event == PassEvent::Resume {
+            Claim::refresh(ctx.conn, self.key, ctx.now)?;
+        }
+        Ok(moved)
     }
 
     pub fn queue(&self, ctx: &mut Ctx) -> Result<(), Failure> {

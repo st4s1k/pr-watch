@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review keeps its claim while the Mac sleeps or the review is paused
+
+- **Fixed** A Mac that sleeps for hours no longer makes a live review lose its claim. Before, the next tidy took its lock off GitHub as "stopped early", and ending the pass lost its verdict and note.
+- **Fixed** A paused review keeps its claim and its lock for as long as it is paused. Resuming it starts the three hours again.
+- **Fixed** Each heartbeat and each end ask starts the three hours of a claim again. A claim whose session is gone still runs out after three hours awake.
+
 ### Seven big files split by job, and big files are now counted
 
 - **Changed** Nothing changes for you. Seven large source files now live in smaller files, one type per job.

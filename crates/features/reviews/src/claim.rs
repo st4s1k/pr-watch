@@ -4,10 +4,12 @@ use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
+use prw_types::uncounted;
 use serde::{Deserialize, Serialize};
 
 use crate::floor::Floor;
 use crate::note::Note;
+use crate::pass::ReviewPass;
 
 const CLAIM: &str = "review-claim";
 const DONE: &str = "review-done";
@@ -49,7 +51,19 @@ impl Claim {
     }
 
     pub fn held(conn: &Db, key: &str, now: i64) -> Result<Option<Claim>, Failure> {
-        Ok(Note::read::<Claim>(conn, CLAIM, key)?.filter(|claim| claim.at + STALE > now))
+        let Some(claim) = Note::read::<Claim>(conn, CLAIM, key)? else {
+            return Ok(None);
+        };
+        let paused = ReviewPass::of(key).state_in(conn)?.as_deref() == Some("paused");
+        Ok((paused || uncounted::awake(claim.at, now) < STALE).then_some(claim))
+    }
+
+    pub fn refresh(conn: &mut Db, key: &str, now: i64) -> Result<(), Failure> {
+        if let Some(mut claim) = Note::read::<Claim>(conn, CLAIM, key)? {
+            claim.at = now;
+            Note::write(conn, CLAIM, key, &claim)?;
+        }
+        Ok(())
     }
 
     pub fn take(conn: &mut Db, key: &str, claim: &Claim, full: bool) -> Result<(), Failure> {

@@ -3,7 +3,10 @@ use prw_core::githost::{HostReview, ReviewEvent, Standing, Why, Wrote};
 use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
+use prw_core::table::Who;
+use prw_store::door::Call;
 use prw_store::keep;
+use prw_store::pass::PassEvent;
 use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::statedir::StateDir;
@@ -25,6 +28,7 @@ struct World {
     host: MockGitHost,
     programs: MockPrograms,
     sessions: MockSessions,
+    now: i64,
 }
 
 impl World {
@@ -46,7 +50,35 @@ impl World {
             host: MockGitHost::new(),
             programs: MockPrograms::new(),
             sessions: Self::sessions(),
+            now: NOW,
         }
+    }
+
+    fn at(&mut self, now: i64) {
+        self.now = now;
+    }
+
+    fn paused(&mut self) {
+        for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
+            Call {
+                tbl: "pr",
+                key: KEY,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut self.conn, &self.reg, NOW)
+            .unwrap();
+        }
+        self.run(|_, ctx| {
+            let pass = ReviewPass::of(KEY);
+            pass.queue(ctx).unwrap();
+            pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+            pass.started(ctx, "s1", false).unwrap();
+            pass.advance(ctx, PassEvent::Pause, Who::You).unwrap();
+        });
     }
 
     fn claimed(mut self) -> Self {
@@ -161,7 +193,7 @@ impl World {
             conn: &mut self.conn,
             state_dir: &state_dir,
             reg: &self.reg,
-            now: NOW,
+            now: self.now,
             auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
@@ -964,4 +996,106 @@ fn a_sweep_that_still_cannot_take_the_lock_off_reports_it_and_keeps_the_row() {
     assert!(w.run(|words, ctx| words.sweep(ctx) == 0));
     assert_eq!(w.lock_errors(), 1);
     assert!(Lock::get(&w.conn, KEY).unwrap().is_some());
+}
+
+const HOURS: i64 = 3600;
+
+fn slept(from: i64, to: i64) {
+    prw_types::uncounted::paused(true, from);
+    prw_types::uncounted::paused(false, to);
+}
+
+fn beat() -> Beat<'static> {
+    Beat {
+        session: "s1",
+        step: Some("3"),
+        detail: None,
+        waiting: None,
+        skips: vec![],
+    }
+}
+
+fn holds(w: &World, now: i64) -> bool {
+    Claim::held(&w.conn, KEY, now).unwrap().is_some()
+}
+
+#[test]
+fn a_claim_stays_held_through_a_sleep_longer_than_its_three_hours() {
+    let w = World::new().claimed();
+    slept(NOW + 60, NOW + 4 * HOURS - 60);
+    assert!(holds(&w, NOW + 4 * HOURS));
+}
+
+#[test]
+fn a_claim_whose_session_is_gone_runs_out_after_three_hours_awake() {
+    let w = World::new().claimed();
+    assert!(holds(&w, NOW + 3 * HOURS - 1));
+    assert!(!holds(&w, NOW + 3 * HOURS + 1));
+}
+
+#[test]
+fn a_sweep_leaves_the_live_review_of_a_mac_that_slept_alone() {
+    let mut w = World::new().claimed().locked("9001");
+    w.watched();
+    slept(NOW + 60, NOW + 4 * HOURS - 60);
+    w.at(NOW + 4 * HOURS);
+    w.host
+        .expect_standing()
+        .returning(|_, _, _| Ok(Standing::Active));
+    w.host.expect_dismiss().never();
+    w.host
+        .expect_edit_review()
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done("9001".into()));
+    assert!(w.run(|words, ctx| words.sweep(ctx) == 0));
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_some());
+    assert!(holds(&w, NOW + 4 * HOURS));
+}
+
+#[test]
+fn a_heartbeat_starts_the_three_hours_again() {
+    let mut w = World::new().claimed().locked("9001");
+    w.at(NOW + 2 * HOURS);
+    w.host
+        .expect_standing()
+        .returning(|_, _, _| Ok(Standing::Active));
+    w.host
+        .expect_edit_review()
+        .returning(|_, _, _, _| Wrote::Done("9001".into()));
+    w.run(|words, ctx| words.heartbeat(ctx, &repo(), &pr(), &beat()))
+        .unwrap();
+    assert!(holds(&w, NOW + 4 * HOURS));
+    assert!(!holds(&w, NOW + 5 * HOURS + 1));
+}
+
+#[test]
+fn a_paused_review_keeps_its_claim_and_its_lock_however_long_it_waits() {
+    let mut w = World::new().claimed().locked("9001");
+    w.paused();
+    w.watched();
+    w.at(NOW + 5 * HOURS);
+    w.host
+        .expect_standing()
+        .returning(|_, _, _| Ok(Standing::Active));
+    w.host.expect_dismiss().never();
+    w.host
+        .expect_edit_review()
+        .returning(|_, _, _, _| Wrote::Done("9001".into()));
+    assert!(holds(&w, NOW + 5 * HOURS));
+    assert!(w.run(|words, ctx| words.sweep(ctx) == 0));
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_some());
+}
+
+#[test]
+fn a_resume_starts_the_three_hours_of_the_claim_again() {
+    let mut w = World::new().claimed();
+    w.paused();
+    w.at(NOW + 5 * HOURS);
+    w.run(|_, ctx| {
+        ReviewPass::of(KEY)
+            .advance(ctx, PassEvent::Resume, Who::App)
+            .unwrap();
+    });
+    assert!(holds(&w, NOW + 7 * HOURS));
+    assert!(!holds(&w, NOW + 8 * HOURS + 1));
 }

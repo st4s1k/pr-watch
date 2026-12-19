@@ -177,7 +177,7 @@ fn every_start_of_claude_carries_the_guard_hook_or_the_read_block_or_is_a_chat()
             "crates/core/src/cli/launch.rs",
             "claude_command",
             Held::GuardOrChat {
-                holder: "crates/features/sessions/src/launch.rs",
+                holder: "crates/features/sessions/src/commandline.rs",
                 function: "settings_json",
             },
         ),

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Seven big files split by job, and big files are now counted
+
+- **Changed** Nothing changes for you. Seven large source files now live in smaller files, one type per job.
+- **Changed** The code guard now counts source files over 800 lines per crate and refuses any change that raises the count.
+
 ### A session that ends by itself starts again once, after its program is gone
 
 - **Fixed** A fix, conflict, check, plan or build session that crashes now starts again once on its own within about 30 seconds.

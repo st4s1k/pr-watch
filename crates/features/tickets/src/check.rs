@@ -4,7 +4,6 @@ use prw_core::jira::Fail;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_core::ticketboard::{RoundMe, TicketBoard};
-use prw_errors::Report;
 use prw_pr::check::JiraStep;
 use prw_sessions::handover::Handover;
 use prw_sessions::keys::Keys;
@@ -33,13 +32,14 @@ use crate::parts::Parts;
 use crate::read::Read;
 use crate::remind::Remind;
 use crate::reread::Reread;
+use crate::rules::check::{
+    ApplyOutcome, FailedRead, FetchApply, HandoverNotice, LoginCheck, TicketAge, SOURCE,
+};
 use crate::storylines::StoryLines;
 use crate::strays::Strays;
 use crate::testing::Testing;
 use crate::ticketrun::TicketRun;
 use crate::triage::Triage;
-
-const SOURCE: &str = "tickets";
 
 #[derive(Default)]
 pub struct Kept {
@@ -87,22 +87,19 @@ impl Check<'_> {
         fail: &Fail,
         seconds: f64,
     ) -> JiraStep {
-        let mut data = Read::kept(conn);
-        data["failedAt"] = Value::String(clock::stamp(now));
-        data["refused"] = Value::Bool(matches!(fail, Fail::Refused(_)));
-        Read::keep(conn, &data);
-        if !fail.is_network() {
-            let mut error = Report::new(SOURCE, "error", "My tickets' read of Jira failed");
-            error.detail = Some(fail.to_string());
-            error.fix_hint = Some("It is tried again at the next check.".into());
-            error.send(state_dir);
-        }
-        JiraStep {
-            state: "failed",
-            summary: "Jira did not answer".into(),
-            lines: vec![(fail.to_string(), true)],
+        let kept = Read::kept(conn);
+        let stamp = clock::stamp(now);
+        let failed = FailedRead {
+            kept: &kept,
+            fail,
+            stamp: &stamp,
             seconds,
+        };
+        Read::keep(conn, &failed.updated_kept());
+        if let Some(action) = failed.report_action() {
+            action.report(state_dir);
         }
+        failed.step()
     }
 
     pub fn fetch_for_round(
@@ -140,15 +137,11 @@ impl Check<'_> {
         me: Option<&RoundMe>,
     ) -> Result<(Value, f64), JiraStep> {
         let began = clock::begin();
-        match board.check_login() {
-            Ok(()) => {}
-            Err(Fail::NoSite(_)) => return Err(JiraStep::skipped("not set up")),
-            Err(Fail::NoLogin(_)) => {
-                return Err(JiraStep::skipped(
-                    "no Jira login: paste a token in Settings › Jira",
-                ))
-            }
-            Err(fail) => return Err(self.failed_read(conn, &fail, began)),
+        if let Err(fail) = board.check_login() {
+            return Err(match LoginCheck::skip_reason(&fail) {
+                Some(reason) => JiraStep::skipped(reason),
+                None => self.failed_read(conn, &fail, began),
+            });
         }
         let _part = tracing::info_span!(
             target: "spans",
@@ -296,15 +289,19 @@ impl Check<'_> {
             let Some(said) = Handover::log_hit_limit(&session) else {
                 continue;
             };
-            if let Ok(Some(next_id)) = Handover::continue_on_other(launcher, conn, &session, now) {
-                let reset = now + 3600;
+            let next_id = Handover::continue_on_other(launcher, conn, &session, now)
+                .ok()
+                .flatten();
+            let notice = HandoverNotice {
+                key: &session.key.to_string(),
+                cli_name: session.cli.name(),
+                said: &said,
+                next_id: next_id.as_ref().map(|id| id.as_str()),
+                now,
+            };
+            if let Some((reset, line)) = notice.decide() {
                 prw_sessions::planhold::PlanHold::set(conn, session.cli, reset)
                     .or_log("plan-until note");
-                let line = format!(
-                    "{}: {} hit its limit ({said}), continued as {next_id}",
-                    session.key,
-                    session.cli.name()
-                );
                 log::action(&line);
                 lines.push(line);
             }
@@ -320,11 +317,11 @@ impl Check<'_> {
     }
 
     pub fn is_young(kept: &Kept, now: i64) -> bool {
-        kept.tickets["at"]
-            .as_str()
-            .and_then(clock::parse)
-            .is_some_and(|at| now - at < 60)
-            && kept.tickets["failedAt"].is_null()
+        TicketAge::is_young(
+            kept.tickets["at"].as_str().and_then(clock::parse),
+            kept.tickets["failedAt"].is_null(),
+            now,
+        )
     }
 
     pub fn fetch_now(&self, kept: &Kept, board: &dyn TicketBoard) -> Option<Fetched> {
@@ -357,13 +354,13 @@ impl Check<'_> {
         if let Some(put) = fetched.statuses {
             Testing::keep(conn, &put);
         }
-        match fetched.result {
-            Ok(data) => {
-                Read::keep(conn, &data);
-                Others::close_done(state_dir, conn, &data);
+        match FetchApply::decide(&fetched.result) {
+            ApplyOutcome::KeepAndClose(data) => {
+                Read::keep(conn, data);
+                Others::close_done(state_dir, conn, data);
             }
-            Err(fail) => {
-                Self::failed_read_at(state_dir, now, conn, &fail, clock::elapsed(fetched.began));
+            ApplyOutcome::Failed(fail) => {
+                Self::failed_read_at(state_dir, now, conn, fail, clock::elapsed(fetched.began));
             }
         }
     }

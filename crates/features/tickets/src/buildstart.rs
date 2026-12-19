@@ -12,6 +12,7 @@ use prw_store::store::Db;
 use serde_json::Value;
 
 use crate::event::StepEvent;
+use crate::rules::ticketrun::{BuildChoice, BuildPlan};
 use crate::steps::Steps;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
@@ -111,10 +112,15 @@ impl BuildStart<'_> {
     fn session_in(&self, lane: &impl Lane) -> Result<String, Error> {
         let state_dir = self.run.state_dir;
         let key = self.key;
-        let Some(session) = lane.read(|conn| Ticket::of(conn, key).last_session(conn))? else {
-            return Ok(format!(
-                "{key}: building; no session of PR Watch's is on it to go on"
-            ));
+        let session = lane.read(|conn| Ticket::of(conn, key).last_session(conn))?;
+        let choice = BuildPlan::choice(
+            key,
+            session.as_ref().map(|one| one.id.as_str()),
+            session.as_ref().map(|one| one.kind),
+        );
+        let session = match choice {
+            BuildChoice::NoSession(line) => return Ok(line),
+            BuildChoice::ResumeBuild(_) | BuildChoice::FromPlan(_) => session.unwrap(),
         };
         let input = self.run.build_input_in(lane, key, &session)?;
         let input = input.as_str();
@@ -122,20 +128,24 @@ impl BuildStart<'_> {
         for live in lane.read(|conn| Ticket::of(conn, key).sessions(conn))? {
             end.close_in(lane, &live)?;
         }
-        if session.kind == Kind::Build {
-            Launcher::resume_only(
-                state_dir,
-                self.run.sessions,
-                self.run.programs,
-                &session.id,
-                input,
-            )?;
-            return Ok(format!("{key}: building, session {} goes on", session.id));
+        match choice {
+            BuildChoice::ResumeBuild(line) => {
+                Launcher::resume_only(
+                    state_dir,
+                    self.run.sessions,
+                    self.run.programs,
+                    &session.id,
+                    input,
+                )?;
+                Ok(line)
+            }
+            BuildChoice::FromPlan(from_id) => {
+                let id = self.run.build_from(&session, input)?;
+                Ok(format!(
+                    "{key}: building, session {id} goes on from {from_id}"
+                ))
+            }
+            BuildChoice::NoSession(line) => Ok(line),
         }
-        let id = self.run.build_from(&session, input)?;
-        Ok(format!(
-            "{key}: building, session {id} goes on from {}",
-            session.id
-        ))
     }
 }

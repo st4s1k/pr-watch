@@ -1,4 +1,5 @@
 pub mod auto;
+pub mod check;
 pub mod dev;
 pub mod drawing;
 pub mod ended;
@@ -21,5 +22,6 @@ pub mod standin;
 mod statecell;
 pub mod storyfacts;
 mod swap;
+pub mod ticketrun;
 mod wait;
 mod waits;

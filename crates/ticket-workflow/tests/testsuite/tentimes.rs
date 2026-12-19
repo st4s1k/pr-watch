@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use testkit::FakeJira;
 
 use crate::common::ghworld::{answer, node, open_list, user, world_for};
-use crate::common::jiraworld::{base, issue, page, start, SEARCH};
+use crate::common::jiraworld::{base, issue, SEARCH};
 use crate::common::ticketworld::{self, T0};
 use crate::common::World;
 
@@ -23,7 +23,8 @@ unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let p = unsafe { System.alloc(layout) };
         if !p.is_null() {
-            let now = LIVE.fetch_add(layout.size() as i64, Ordering::Relaxed) + layout.size() as i64;
+            let now =
+                LIVE.fetch_add(layout.size() as i64, Ordering::Relaxed) + layout.size() as i64;
             PEAK.fetch_max(now, Ordering::Relaxed);
         }
         p
@@ -35,7 +36,8 @@ unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         let p = unsafe { System.alloc_zeroed(layout) };
         if !p.is_null() {
-            let now = LIVE.fetch_add(layout.size() as i64, Ordering::Relaxed) + layout.size() as i64;
+            let now =
+                LIVE.fetch_add(layout.size() as i64, Ordering::Relaxed) + layout.size() as i64;
             PEAK.fetch_max(now, Ordering::Relaxed);
         }
         p
@@ -43,7 +45,8 @@ unsafe impl GlobalAlloc for Counting {
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new: usize) -> *mut u8 {
         let p = unsafe { System.realloc(ptr, layout, new) };
         if !p.is_null() {
-            let now = LIVE.fetch_add(new as i64 - layout.size() as i64, Ordering::Relaxed) + new as i64
+            let now = LIVE.fetch_add(new as i64 - layout.size() as i64, Ordering::Relaxed)
+                + new as i64
                 - layout.size() as i64;
             PEAK.fetch_max(now, Ordering::Relaxed);
         }
@@ -121,10 +124,15 @@ fn sample_round_child(n: usize, tag: &str) -> Option<std::thread::JoinHandle<()>
     let tag = tag.to_string();
     Some(std::thread::spawn(move || {
         for _ in 0..600 {
-            let found = std::process::Command::new("pgrep").args(["-f", "check --once --json"]).output();
-            let pid = found
-                .ok()
-                .and_then(|o| String::from_utf8_lossy(&o.stdout).lines().next().and_then(|l| l.trim().parse::<u32>().ok()));
+            let found = std::process::Command::new("pgrep")
+                .args(["-f", "check --once --json"])
+                .output();
+            let pid = found.ok().and_then(|o| {
+                String::from_utf8_lossy(&o.stdout)
+                    .lines()
+                    .next()
+                    .and_then(|l| l.trim().parse::<u32>().ok())
+            });
             if let Some(pid) = pid {
                 if let Some(mut child) = sample_pid(n, &tag, pid, 10) {
                     let _ = child.wait();
@@ -138,19 +146,28 @@ fn sample_round_child(n: usize, tag: &str) -> Option<std::thread::JoinHandle<()>
 
 fn jira_diag(n: usize, label: &str, b: &Built, from: usize, report: &Value) {
     let seen = b.jira.seen();
-    println!("TTX|{n}|{label}|jira_calls_this_round|{}", seen.len() - from);
+    println!(
+        "TTX|{n}|{label}|jira_calls_this_round|{}",
+        seen.len() - from
+    );
     for one in seen.iter().skip(from).take(30) {
         println!("TTX|{n}|{label}|jira|{} {}", one.method, one.path);
     }
     let text = report.to_string();
-    println!("TTX|{n}|{label}|report|{}", text.chars().take(1500).collect::<String>());
+    println!(
+        "TTX|{n}|{label}|report|{}",
+        text.chars().take(1500).collect::<String>()
+    );
 }
 
 // ---- the world ----
 struct Lcg(u64);
 impl Lcg {
     fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         self.0 >> 33
     }
     fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
@@ -166,8 +183,9 @@ const AUTHORS: [&str; 12] = [
 ];
 const PROJECTS: [&str; 6] = ["ALP", "BET", "GAM", "DEL", "EPS", "ZET"];
 const WORDS: [&str; 24] = [
-    "retry", "upload", "timeout", "header", "login", "cache", "queue", "limit", "batch", "token", "screen", "export",
-    "import", "filter", "sort", "label", "price", "stock", "basket", "refund", "audit", "notice", "locale", "region",
+    "retry", "upload", "timeout", "header", "login", "cache", "queue", "limit", "batch", "token",
+    "screen", "export", "import", "filter", "sort", "label", "price", "stock", "basket", "refund",
+    "audit", "notice", "locale", "region",
 ];
 const SENT: [&str; 6] = [
     "The service should keep the old value until the new one is confirmed by the other side.",
@@ -183,7 +201,12 @@ fn sentence(r: &mut Lcg, n: usize) -> String {
 }
 
 fn title(r: &mut Lcg) -> String {
-    format!("{} the {} {}", ["Fix", "Add", "Rework", "Retry"][r.below(4) as usize], r.pick(&WORDS), r.pick(&WORDS))
+    format!(
+        "{} the {} {}",
+        ["Fix", "Add", "Rework", "Retry"][r.below(4) as usize],
+        r.pick(&WORDS),
+        r.pick(&WORDS)
+    )
 }
 
 fn adf(r: &mut Lcg, blocks: usize) -> Value {
@@ -195,9 +218,11 @@ fn adf(r: &mut Lcg, blocks: usize) -> Value {
                 {"type": "text", "text": sentence(r, 2)},
                 {"type": "text", "text": " (see the spec)", "marks": [{"type": "strong"}]},
             ]})),
-            1 => content.push(json!({"type": "bulletList", "content": (0..3).map(|_| json!({
+            1 => content.push(
+                json!({"type": "bulletList", "content": (0..3).map(|_| json!({
                 "type": "listItem", "content": [{"type": "paragraph", "content": [
-                    {"type": "text", "text": sentence(r, 1)}]}]})).collect::<Vec<_>>()})),
+                    {"type": "text", "text": sentence(r, 1)}]}]})).collect::<Vec<_>>()}),
+            ),
             _ => content.push(json!({"type": "paragraph", "content": [
                 {"type": "text", "text": sentence(r, 3)}]})),
         }
@@ -225,7 +250,10 @@ fn status_of(i: usize) -> (&'static str, &'static str) {
 }
 
 pub fn build(prs: usize) -> Built {
-    let blocks: usize = std::env::var("TT_BLOCKS").ok().and_then(|v| v.parse().ok()).unwrap_or(9);
+    let blocks: usize = std::env::var("TT_BLOCKS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(9);
     let mut r = Lcg(7);
     let repos = (prs / 6).max(1);
     // tickets: N stories + 2N sub-tasks
@@ -246,21 +274,40 @@ pub fn build(prs: usize) -> Built {
     for i in 0..stories * 2 {
         let (parent, ptitle) = story_keys[i / 2].clone();
         let key = format!("{}-{}", PROJECTS[(i / 2) % 6], 5000 + i);
-        let mut one = issue(&key, &format!("Part {}", title(&mut r)), "Sub-task", status_of(i + 1), Some("active"));
+        let mut one = issue(
+            &key,
+            &format!("Part {}", title(&mut r)),
+            "Sub-task",
+            status_of(i + 1),
+            Some("active"),
+        );
         one["fields"]["parent"] = json!({"key": parent, "fields": {"summary": ptitle}});
         one["fields"]["description"] = adf(&mut r, blocks);
         one["fields"]["updated"] = json!("2026-11-01T09:00:00.000+0000");
         tickets.push(one);
         sub_keys.push(key);
     }
+    // run 4: the fake Jira answers each search by its query (mine, parent in, key in), 100 a page, like Jira
     let mut routes = base(&tickets);
-    for _ in 0..9 {
-        routes.extend([(SEARCH.into(), page(&tickets)), (SEARCH.into(), page(&[]))]);
-    }
-    let jira = start(&routes);
-    let repo_list: Vec<(String, String)> = (0..repos).map(|i| (format!("acme/r{:03}", i + 1), format!("r{:03}", i + 1))).collect();
-    let refs: Vec<(&str, &str)> = repo_list.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    routes.retain(|(route, _)| route != SEARCH);
+    let list: Vec<(&str, &str)> = routes
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    let jira = FakeJira::start_searching(
+        &list,
+        testkit::JiraSearch::of(SEARCH, tickets.clone(), "me-id", 100),
+    );
+    let repo_list: Vec<(String, String)> = (0..repos)
+        .map(|i| (format!("acme/r{:03}", i + 1), format!("r{:03}", i + 1)))
+        .collect();
+    let refs: Vec<(&str, &str)> = repo_list
+        .iter()
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
     let w = ticketworld::world_of(&jira, &refs);
+    let per = prs / repos;
+    let heads = remotes(&w, &repo_list, per);
     // github
     let mut answers = vec![user("me")];
     let mut first_mine = String::new();
@@ -268,9 +315,9 @@ pub fn build(prs: usize) -> Built {
     for (ri, (full, name)) in repo_list.iter().enumerate() {
         let mut nodes: Vec<(u32, Value)> = Vec::new();
         let mut numbers = Vec::new();
-        let per = prs / repos;
         for pi in 0..per {
             let number = 100 + pi as u32;
+            let head = heads[pi].clone();
             numbers.push(number);
             let mine = pi % 3 == 0;
             let author = if mine { "me" } else { *r.pick(&AUTHORS) };
@@ -310,7 +357,7 @@ pub fn build(prs: usize) -> Built {
                     json!({"id": format!("R{ri}{pi}{k}"), "url": format!("https://github.test/{full}/pull/{number}#pullrequestreview-{k}"),
                         "state": rstate,
                         "body": sentence(&mut r, 1), "submittedAt": "2026-10-31T09:00:00Z", "createdAt": "2026-10-31T09:00:00Z",
-                        "author": {"login": by, "name": format!("Name of {by}")}, "commit": {"oid": format!("a{number:06}")}})
+                        "author": {"login": by, "name": format!("Name of {by}")}, "commit": {"oid": head.clone()}})
                 })
                 .collect();
             let n_comments = r.below(3) as usize;
@@ -333,6 +380,7 @@ pub fn build(prs: usize) -> Built {
                 vec![json!({"requestedReviewer": {"login": "me", "name": "Name of me"}})]
             };
             let extra = json!({
+                "headRefOid": head.clone(),
                 "body": sentence(&mut r, 3), "createdAt": "2026-10-29T09:00:00Z", "updatedAt": "2026-11-01T09:00:00Z",
                 "additions": 10 + r.below(300), "deletions": r.below(80),
                 "reviewThreads": {"nodes": threads}, "reviews": {"nodes": reviews}, "comments": {"nodes": comments},
@@ -342,7 +390,11 @@ pub fn build(prs: usize) -> Built {
             nodes.push((number, node(number, author, &ttl, &extra)));
         }
         answers.push(open_list(full, &numbers));
-        answers.push(answer(&["api", "graphql"], &[&format!("name={name}")], &world_for(&nodes).to_string()));
+        answers.push(answer(
+            &["api", "graphql"],
+            &[&format!("name={name}")],
+            &world_for(&nodes).to_string(),
+        ));
     }
     answers.push(answer(
         &["api", "graphql"],
@@ -351,12 +403,111 @@ pub fn build(prs: usize) -> Built {
     ));
     answers.push(crate::common::ghworld::merged_by_me(&json!([])));
     w.s.world(&json!({ "answers": answers }).to_string());
-    Built { w, jira, repos, prs, tickets: tickets.len(), first_mine }
+    Built {
+        w,
+        jira,
+        repos,
+        prs,
+        tickets: tickets.len(),
+        first_mine,
+    }
+}
+
+// ---- run 4: one local bare remote per repo, so clones work and the trial merge runs for real ----
+fn git_in(dir: &std::path::Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git")
+        .args([
+            "-c",
+            "user.name=measure",
+            "-c",
+            "user.email=measure@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+        ])
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_AUTHOR_DATE", "2026-10-29T09:00:00Z")
+        .env("GIT_COMMITTER_DATE", "2026-10-29T09:00:00Z")
+        .output()
+        .unwrap_or_else(|why| panic!("git runs: {why}"));
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// One template remote: main, one branch feature/x-N per PR (its own file), then main one commit ahead.
+/// Copied once per repo; the sandbox's git reads https://github.com/<repo>.git from the copy. Returns the PR heads.
+fn remotes(w: &World, repos: &[(String, String)], per: usize) -> Vec<String> {
+    let t = Instant::now();
+    let root = w.s.root().join("remotes");
+    std::fs::create_dir_all(&root).unwrap();
+    let template = testkit::git_remote(&root);
+    let seed = root.join("seed");
+    std::fs::create_dir_all(&seed).unwrap();
+    git_in(&seed, &["init", "-q", "-b", "main"]);
+    git_in(
+        &seed,
+        &["remote", "add", "origin", template.to_str().unwrap()],
+    );
+    let body: String = (0..200)
+        .map(|i| format!("line {i} of the service code\n"))
+        .collect();
+    std::fs::write(seed.join("base.txt"), &body).unwrap();
+    git_in(&seed, &["add", "."]);
+    git_in(&seed, &["commit", "-q", "-m", "first"]);
+    let mut heads = Vec::new();
+    for pi in 0..per {
+        let branch = format!("feature/x-{}", 100 + pi);
+        git_in(&seed, &["checkout", "-q", "-b", &branch, "main"]);
+        std::fs::write(
+            seed.join(format!("part{pi}.txt")),
+            format!("the change of PR {pi}\n"),
+        )
+        .unwrap();
+        git_in(&seed, &["add", "."]);
+        git_in(&seed, &["commit", "-q", "-m", &format!("change {pi}")]);
+        heads.push(git_in(&seed, &["rev-parse", "HEAD"]));
+    }
+    git_in(&seed, &["checkout", "-q", "main"]);
+    std::fs::write(seed.join("main.txt"), "main moved on\n").unwrap();
+    git_in(&seed, &["add", "."]);
+    git_in(&seed, &["commit", "-q", "-m", "main moves"]);
+    git_in(&seed, &["push", "-q", "origin", "--all"]);
+    for (full, _) in repos {
+        let to = root.join(format!("{full}.git"));
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        let ok = std::process::Command::new("cp")
+            .arg("-R")
+            .arg(&template)
+            .arg(&to)
+            .status()
+            .unwrap();
+        assert!(ok.success(), "copy of the template remote");
+    }
+    let url = root.to_string_lossy().replace('\\', "/");
+    std::fs::write(
+        w.s.home().join(".gitconfig"),
+        format!(
+            "[user]\n\tname = Me\n\temail = me@example.test\n[init]\n\tdefaultBranch = main\n\
+             [url \"{url}/\"]\n\tinsteadOf = https://github.com/\n"
+        ),
+    )
+    .unwrap();
+    println!(
+        "TTX|remotes|{} repos, {per} branches each, {:.1} s",
+        repos.len(),
+        t.elapsed().as_secs_f64()
+    );
+    heads
 }
 
 // ---- spans ----
 pub fn spans(w: &World) -> Vec<serde_json::Map<String, Value>> {
-    let text = std::fs::read_to_string(w.s.state().join("logs").join("spans.log")).unwrap_or_default();
+    let text =
+        std::fs::read_to_string(w.s.state().join("logs").join("spans.log")).unwrap_or_default();
     prw_core::spans::Spans::parsed(&text)
 }
 
@@ -379,7 +530,8 @@ pub fn sums(lines: &[serde_json::Map<String, Value>]) -> BTreeMap<String, (usize
         e.0 += 1;
         e.1 += l.get("ms").and_then(Value::as_f64).unwrap_or(0.0);
         e.2 += l.get("cpu_ms").and_then(Value::as_f64).unwrap_or(0.0);
-        e.3 = e.3.max(l.get("mem_mb").and_then(Value::as_f64).unwrap_or(0.0));
+        e.3 =
+            e.3.max(l.get("mem_mb").and_then(Value::as_f64).unwrap_or(0.0));
     }
     m
 }
@@ -392,11 +544,17 @@ fn check_cli(w: &World, now: &str) -> (f64, f64, Value) {
 }
 
 fn knob(name: &str, default: usize) -> usize {
-    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
 }
 
 fn prs_n() -> usize {
-    std::env::var("TT_PRS").ok().and_then(|v| v.parse().ok()).unwrap_or(60)
+    std::env::var("TT_PRS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(60)
 }
 
 #[test]
@@ -409,7 +567,14 @@ fn tentimes_world_and_rounds() {
     out(n, "world", "build_wall_s", t0.elapsed().as_secs_f64());
     out(n, "world", "repos", b.repos as f64);
     out(n, "world", "tickets", b.tickets as f64);
-    out(n, "world", "gh_world_bytes", std::fs::metadata(b.w.s.root().join("gh-world.json")).map(|m| m.len()).unwrap_or(0) as f64);
+    out(
+        n,
+        "world",
+        "gh_world_bytes",
+        std::fs::metadata(b.w.s.root().join("gh-world.json"))
+            .map(|m| m.len())
+            .unwrap_or(0) as f64,
+    );
     // cold round
     let jira0 = b.jira.seen().len();
     let (cpu, wall, cold_report) = check_cli(&b.w, T0);
@@ -457,8 +622,17 @@ fn tentimes_world_and_rounds() {
         let _ = check_cli(&b.w, "2026-11-02T09:58:00Z");
         let _ = handle.join();
     }
-    for l in crate::common::loopworld::log(&b.w.s, "actions").iter().filter(|l| l.contains("tt-by-ticket")).take(1) {
-        out(n, "round1_cold", "by_ticket_scans_total_in_round", l.rsplit(' ').next().unwrap().parse::<f64>().unwrap_or(0.0));
+    for l in crate::common::loopworld::log(&b.w.s, "actions")
+        .iter()
+        .filter(|l| l.contains("tt-by-ticket"))
+        .take(1)
+    {
+        out(
+            n,
+            "round1_cold",
+            "by_ticket_scans_total_in_round",
+            l.rsplit(' ').next().unwrap().parse::<f64>().unwrap_or(0.0),
+        );
     }
     if knob("TT_NOTRIAGE", 1) == 1 {
         std::env::set_var("TT_NO_TRIAGE", "1");
@@ -474,17 +648,31 @@ fn tentimes_world_and_rounds() {
     let db = prw_store::store::open(&b.w.s.state().join("pr-watch.db")).unwrap();
     let rows: Vec<(String, i64)> = db
         .rx()
-        .query_map("SELECT name, length(value) FROM serve ORDER BY length(value) DESC LIMIT 8", [], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
-        })
+        .query_map(
+            "SELECT name, length(value) FROM serve ORDER BY length(value) DESC LIMIT 8",
+            [],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
+        )
         .unwrap();
     for (name, len) in rows {
         out(n, &format!("serve_row {name}"), "bytes", len as f64);
     }
-    out(n, "db", "file_bytes", std::fs::metadata(b.w.s.state().join("pr-watch.db")).map(|m| m.len()).unwrap_or(0) as f64);
+    out(
+        n,
+        "db",
+        "file_bytes",
+        std::fs::metadata(b.w.s.state().join("pr-watch.db"))
+            .map(|m| m.len())
+            .unwrap_or(0) as f64,
+    );
     let gh_calls = b.w.s.github_seen().len();
     out(n, "calls", "github_total_after_4_rounds", gh_calls as f64);
-    out(n, "calls", "jira_total_after_4_rounds", b.jira.seen().len() as f64);
+    out(
+        n,
+        "calls",
+        "jira_total_after_4_rounds",
+        b.jira.seen().len() as f64,
+    );
     if knob("TT_ONLYROUNDS", 0) == 0 {
         inprocess(n, &b);
     }
@@ -492,7 +680,10 @@ fn tentimes_world_and_rounds() {
 }
 
 fn checks_done(w: &World) -> usize {
-    crate::common::loopworld::log(&w.s, "actions").iter().filter(|l| l.contains(" check: ")).count()
+    crate::common::loopworld::log(&w.s, "actions")
+        .iter()
+        .filter(|l| l.contains(" check: "))
+        .count()
 }
 
 fn inprocess(n: usize, b: &Built) {
@@ -534,7 +725,12 @@ fn inprocess(n: usize, b: &Built) {
         while quiet < 4 {
             std::thread::sleep(Duration::from_secs(5));
             let now = TT_READS.load(Ordering::Relaxed);
-            if now == seen { quiet += 1 } else { quiet = 0; seen = now }
+            if now == seen {
+                quiet += 1
+            } else {
+                quiet = 0;
+                seen = now
+            }
         }
         std::thread::sleep(Duration::from_secs(knob("TT_SETTLE", 5) as u64));
     }
@@ -553,10 +749,20 @@ fn inprocess(n: usize, b: &Built) {
         out(n, "unit", "one_by_ticket_scan_cpu_s", median(costs));
         let c0 = prw_tickets::tt_by_ticket_calls();
         let _ = Sent::read(&rt);
-        out(n, "unit", "by_ticket_scans_in_one_read_all", (prw_tickets::tt_by_ticket_calls() - c0) as f64);
+        out(
+            n,
+            "unit",
+            "by_ticket_scans_in_one_read_all",
+            (prw_tickets::tt_by_ticket_calls() - c0) as f64,
+        );
         let c0 = prw_tickets::tt_by_ticket_calls();
         let _ = Backend::get(&rt, "/api/tickets");
-        out(n, "unit", "by_ticket_scans_in_one_tickets_route", (prw_tickets::tt_by_ticket_calls() - c0) as f64);
+        out(
+            n,
+            "unit",
+            "by_ticket_scans_in_one_tickets_route",
+            (prw_tickets::tt_by_ticket_calls() - c0) as f64,
+        );
     }
     // ---- (d) memory held by one reading, and the transient peak of a read ----
     {
@@ -564,8 +770,18 @@ fn inprocess(n: usize, b: &Built) {
         PEAK.store(base, Ordering::Relaxed);
         let held = Sent::read(&rt);
         let after = LIVE.load(Ordering::Relaxed);
-        out(n, "mem", "one_reading_held_mb", (after - base) as f64 / 1_048_576.0);
-        out(n, "mem", "one_read_transient_peak_mb", (PEAK.load(Ordering::Relaxed) - base) as f64 / 1_048_576.0);
+        out(
+            n,
+            "mem",
+            "one_reading_held_mb",
+            (after - base) as f64 / 1_048_576.0,
+        );
+        out(
+            n,
+            "mem",
+            "one_read_transient_peak_mb",
+            (PEAK.load(Ordering::Relaxed) - base) as f64 / 1_048_576.0,
+        );
         drop(held);
         let t = Instant::now();
         let (code, v) = Backend::get(&rt, "/api/tickets");
@@ -574,8 +790,18 @@ fn inprocess(n: usize, b: &Built) {
         PEAK.store(base, Ordering::Relaxed);
         let (_c, v2) = Backend::get(&rt, "/api/tickets");
         let after = LIVE.load(Ordering::Relaxed);
-        out(n, "mem", "tickets_answer_held_mb", (after - base) as f64 / 1_048_576.0);
-        out(n, "mem", "tickets_read_transient_peak_mb", (PEAK.load(Ordering::Relaxed) - base) as f64 / 1_048_576.0);
+        out(
+            n,
+            "mem",
+            "tickets_answer_held_mb",
+            (after - base) as f64 / 1_048_576.0,
+        );
+        out(
+            n,
+            "mem",
+            "tickets_read_transient_peak_mb",
+            (PEAK.load(Ordering::Relaxed) - base) as f64 / 1_048_576.0,
+        );
         drop((v, v2));
     }
     // ---- (a) page reads ----
@@ -594,16 +820,48 @@ fn inprocess(n: usize, b: &Built) {
         }
         runs.push((spent, pieces));
     }
-    let label = |i: usize| match i { 0 => "first", 1 => "second", _ => "later" };
+    let label = |i: usize| match i {
+        0 => "first",
+        1 => "second",
+        _ => "later",
+    };
     out(n, "read_all(8 slices)", "first_cpu_s", runs[0].0);
-    if runs.len() > 1 { out(n, "read_all(8 slices)", "second_cpu_s", runs[1].0); }
-    if runs.len() > 2 { out(n, "read_all(8 slices)", "later_median_cpu_s", median(runs[2..].iter().map(|r| r.0).collect())); }
+    if runs.len() > 1 {
+        out(n, "read_all(8 slices)", "second_cpu_s", runs[1].0);
+    }
+    if runs.len() > 2 {
+        out(
+            n,
+            "read_all(8 slices)",
+            "later_median_cpu_s",
+            median(runs[2..].iter().map(|r| r.0).collect()),
+        );
+    }
     let names: Vec<&'static str> = runs[0].1.iter().map(|p| p.0).collect();
     for (ix, name) in names.iter().enumerate() {
         let get = |r: &(f64, Vec<(&'static str, f64)>)| r.1.get(ix).map_or(0.0, |p| p.1) / 1000.0;
-        out(n, &format!("read_piece {name}"), "first_cpu_s", get(&runs[0]));
-        if runs.len() > 1 { out(n, &format!("read_piece {name}"), "second_cpu_s", get(&runs[1])); }
-        if runs.len() > 2 { out(n, &format!("read_piece {name}"), "later_median_cpu_s", median(runs[2..].iter().map(get).collect())); }
+        out(
+            n,
+            &format!("read_piece {name}"),
+            "first_cpu_s",
+            get(&runs[0]),
+        );
+        if runs.len() > 1 {
+            out(
+                n,
+                &format!("read_piece {name}"),
+                "second_cpu_s",
+                get(&runs[1]),
+            );
+        }
+        if runs.len() > 2 {
+            out(
+                n,
+                &format!("read_piece {name}"),
+                "later_median_cpu_s",
+                median(runs[2..].iter().map(get).collect()),
+            );
+        }
     }
     let _ = label;
     for (k, len) in &sizes {
@@ -622,13 +880,34 @@ fn inprocess(n: usize, b: &Built) {
         }
         out(n, &format!("window_parse {name}"), "cpu_s", median(costs));
     };
-    parse_cost("my_prs", &|t| prw_window::myprs::MyPrs::parse(t).is_ok(), &sl.my_prs);
-    parse_cost("reviews", &|t| prw_window::reviews::Reviews::parse(t).is_ok(), &sl.reviews);
-    parse_cost("queue", &|t| prw_window::queue::QueueAnswer::parse(t).is_ok(), &sl.queue);
-    parse_cost("panel", &|t| prw_window::panel::PanelAnswer::parse(t).is_ok(), &sl.panel);
+    parse_cost(
+        "my_prs",
+        &|t| prw_window::myprs::MyPrs::parse(t).is_ok(),
+        &sl.my_prs,
+    );
+    parse_cost(
+        "reviews",
+        &|t| prw_window::reviews::Reviews::parse(t).is_ok(),
+        &sl.reviews,
+    );
+    parse_cost(
+        "queue",
+        &|t| prw_window::queue::QueueAnswer::parse(t).is_ok(),
+        &sl.queue,
+    );
+    parse_cost(
+        "panel",
+        &|t| prw_window::panel::PanelAnswer::parse(t).is_ok(),
+        &sl.panel,
+    );
     drop(sl);
     // other page reads through the routes
-    for path in ["/api/tickets", "/api/sessions?page=0", "/api/errors", "/api/summary"] {
+    for path in [
+        "/api/tickets",
+        "/api/sessions?page=0",
+        "/api/errors",
+        "/api/summary",
+    ] {
         let mut costs = Vec::new();
         let mut len = 0;
         for _ in 0..knob("TT_ROUTEN", 4) {
@@ -639,8 +918,17 @@ fn inprocess(n: usize, b: &Built) {
             assert!(code == 200 || path.contains("sessions"), "{path} {code}");
         }
         out(n, &format!("route {path}"), "first_cpu_s", costs[0]);
-        if costs.len() > 1 { out(n, &format!("route {path}"), "second_cpu_s", costs[1]); }
-        if costs.len() > 2 { out(n, &format!("route {path}"), "later_median_cpu_s", median(costs[2..].to_vec())); }
+        if costs.len() > 1 {
+            out(n, &format!("route {path}"), "second_cpu_s", costs[1]);
+        }
+        if costs.len() > 2 {
+            out(
+                n,
+                &format!("route {path}"),
+                "later_median_cpu_s",
+                median(costs[2..].to_vec()),
+            );
+        }
         out(n, &format!("route {path}"), "json_bytes", len as f64);
     }
     if let Some(mut child) = sample_pid(n, "reads", std::process::id(), 10) {
@@ -652,35 +940,65 @@ fn inprocess(n: usize, b: &Built) {
             loops += 1.0;
         }
         let _ = child.wait();
-        out(n, "sample_reads", "loops_of_read_and_tickets_route_in_11s", loops);
+        out(
+            n,
+            "sample_reads",
+            "loops_of_read_and_tickets_route_in_11s",
+            loops,
+        );
     }
     // ---- (d) memory ----
     out(n, "mem", "live_mb_after_reads", live_mb());
-    out(n, "mem", "slices_held_mb_est", sizes.values().sum::<usize>() as f64 / 1_048_576.0);
-    out(n, "mem", "peak_live_mb", PEAK.load(Ordering::Relaxed) as f64 / 1_048_576.0);
+    out(
+        n,
+        "mem",
+        "slices_held_mb_est",
+        sizes.values().sum::<usize>() as f64 / 1_048_576.0,
+    );
+    out(
+        n,
+        "mem",
+        "peak_live_mb",
+        PEAK.load(Ordering::Relaxed) as f64 / 1_048_576.0,
+    );
     let _ = live_pre;
     // ---- (b') a round inside the app: reads during the round ----
     if !skip_round {
-    let reads0 = TT_READS.load(Ordering::Relaxed);
-    let cpu0 = TT_READ_CPU_US.load(Ordering::Relaxed);
-    let (p0, c0, t0) = (process_cpu(), children_cpu(), Instant::now());
-    let done0 = checks_done(&b.w);
-    let _ = server.api("POST", "/api/action", &json!({"action": "run"}));
-    let mut ok = false;
-    for _ in 0..600 {
-        if checks_done(&b.w) > done0 {
-            ok = true;
-            break;
+        let reads0 = TT_READS.load(Ordering::Relaxed);
+        let cpu0 = TT_READ_CPU_US.load(Ordering::Relaxed);
+        let (p0, c0, t0) = (process_cpu(), children_cpu(), Instant::now());
+        let done0 = checks_done(&b.w);
+        let _ = server.api("POST", "/api/action", &json!({"action": "run"}));
+        let mut ok = false;
+        for _ in 0..600 {
+            if checks_done(&b.w) > done0 {
+                ok = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(250));
         }
-        std::thread::sleep(Duration::from_millis(250));
-    }
-    std::thread::sleep(Duration::from_secs(3));
-    out(n, "app_round", "finished", if ok { 1.0 } else { 0.0 });
-    out(n, "app_round", "wall_s", t0.elapsed().as_secs_f64());
-    out(n, "app_round", "process_cpu_s_incl_fakes", process_cpu() - p0);
-    out(n, "app_round", "children_cpu_s", children_cpu() - c0);
-    out(n, "app_round", "reads", (TT_READS.load(Ordering::Relaxed) - reads0) as f64);
-    out(n, "app_round", "reads_cpu_s", (TT_READ_CPU_US.load(Ordering::Relaxed) - cpu0) as f64 / 1e6);
+        std::thread::sleep(Duration::from_secs(3));
+        out(n, "app_round", "finished", if ok { 1.0 } else { 0.0 });
+        out(n, "app_round", "wall_s", t0.elapsed().as_secs_f64());
+        out(
+            n,
+            "app_round",
+            "process_cpu_s_incl_fakes",
+            process_cpu() - p0,
+        );
+        out(n, "app_round", "children_cpu_s", children_cpu() - c0);
+        out(
+            n,
+            "app_round",
+            "reads",
+            (TT_READS.load(Ordering::Relaxed) - reads0) as f64,
+        );
+        out(
+            n,
+            "app_round",
+            "reads_cpu_s",
+            (TT_READ_CPU_US.load(Ordering::Relaxed) - cpu0) as f64 / 1e6,
+        );
     }
     // ---- (c) frames ----
     frames(n, &rt, &b.first_mine);
@@ -706,6 +1024,20 @@ fn frames(n: usize, rt: &std::sync::Arc<prw_backend::AppRuntime>, first_mine: &s
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join(format!("{}.json", name.replace(' ', "-")));
         let _ = std::fs::remove_file(&file);
+        // run 4: `sample` of this process over the first frames and the wait for rows (240 and up)
+        let mut sampler = if n >= 240 {
+            sample_pid(
+                n,
+                &format!("frames-{}", name.replace(' ', "-")),
+                std::process::id(),
+                12,
+            )
+        } else {
+            None
+        };
+        if sampler.is_some() {
+            std::thread::sleep(Duration::from_millis(1500));
+        }
         let prw = prw_app::backend::BackendPrw::new(rt.clone(), prw_window::wake::Wake::default());
         let first = first_mine.to_string();
         let mut harness: Harness<'static, App> = Harness::builder()
@@ -732,17 +1064,34 @@ fn frames(n: usize, rt: &std::sync::Arc<prw_backend::AppRuntime>, first_mine: &s
             first_frames.push(thread_cpu() - c);
             std::thread::sleep(Duration::from_millis(30));
         }
-        out(n, &format!("frame {name}"), "first_12_frames_max_cpu_s", first_frames.iter().cloned().fold(0.0, f64::max));
-        out(n, &format!("frame {name}"), "first_12_frames_sum_cpu_s", first_frames.iter().sum());
+        out(
+            n,
+            &format!("frame {name}"),
+            "first_12_frames_max_cpu_s",
+            first_frames.iter().cloned().fold(0.0, f64::max),
+        );
+        out(
+            n,
+            &format!("frame {name}"),
+            "first_12_frames_sum_cpu_s",
+            first_frames.iter().sum(),
+        );
         let began = Instant::now();
         loop {
             harness.run_steps(3);
-            if prw_window::longlist::LongList::tally(&harness.ctx).rows > 0 || began.elapsed() > Duration::from_secs(knob("TT_FRAMEWAIT", 90) as u64) {
+            if prw_window::longlist::LongList::tally(&harness.ctx).rows > 0
+                || began.elapsed() > Duration::from_secs(knob("TT_FRAMEWAIT", 90) as u64)
+            {
                 break;
             }
             std::thread::sleep(Duration::from_millis(100));
         }
-        out(n, &format!("frame {name}"), "wait_for_rows_s", began.elapsed().as_secs_f64());
+        out(
+            n,
+            &format!("frame {name}"),
+            "wait_for_rows_s",
+            began.elapsed().as_secs_f64(),
+        );
         harness.run_steps(10);
         let _ = t;
         let measure = |harness: &mut Harness<'static, App>| -> (f64, f64) {
@@ -757,7 +1106,12 @@ fn frames(n: usize, rt: &std::sync::Arc<prw_backend::AppRuntime>, first_mine: &s
         };
         let tally = prw_window::longlist::LongList::tally(&harness.ctx);
         out(n, &format!("frame {name}"), "list_rows", tally.rows as f64);
-        out(n, &format!("frame {name}"), "list_drawn", tally.drawn as f64);
+        out(
+            n,
+            &format!("frame {name}"),
+            "list_drawn",
+            tally.drawn as f64,
+        );
         let (top, topmax) = measure(&mut harness);
         out(n, &format!("frame {name} top"), "median_cpu_s", top);
         out(n, &format!("frame {name} top"), "max_cpu_s", topmax);
@@ -782,7 +1136,12 @@ fn frames(n: usize, rt: &std::sync::Arc<prw_backend::AppRuntime>, first_mine: &s
         harness.run_steps(3);
         let tally2 = prw_window::longlist::LongList::tally(&harness.ctx);
         out(n, &format!("frame {name}"), "scrolled_px", moved as f64);
-        out(n, &format!("frame {name}"), "list_drawn_scrolled", tally2.drawn as f64);
+        out(
+            n,
+            &format!("frame {name}"),
+            "list_drawn_scrolled",
+            tally2.drawn as f64,
+        );
         let (mid, midmax) = measure(&mut harness);
         out(n, &format!("frame {name} middle"), "median_cpu_s", mid);
         out(n, &format!("frame {name} middle"), "max_cpu_s", midmax);
@@ -790,12 +1149,22 @@ fn frames(n: usize, rt: &std::sync::Arc<prw_backend::AppRuntime>, first_mine: &s
         harness.key_press_modifiers(Modifiers::COMMAND, Key::F);
         harness.run_steps(3);
         let typed_at = thread_cpu();
-        harness.get_by_role(egui::accesskit::Role::TextInput).type_text("retry");
+        harness
+            .get_by_role(egui::accesskit::Role::TextInput)
+            .type_text("retry");
         let typed = thread_cpu() - typed_at;
-        out(n, &format!("frame {name} search"), "typing_5_letters_total_cpu_s", typed);
+        out(
+            n,
+            &format!("frame {name} search"),
+            "typing_5_letters_total_cpu_s",
+            typed,
+        );
         harness.run_steps(3);
         let (srch, srchmax) = measure(&mut harness);
         out(n, &format!("frame {name} search"), "median_cpu_s", srch);
         out(n, &format!("frame {name} search"), "max_cpu_s", srchmax);
+        if let Some(child) = sampler.as_mut() {
+            let _ = child.wait();
+        }
     }
 }

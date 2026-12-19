@@ -76,6 +76,8 @@ pub fn thread_cpu_ms() -> f64 {
 struct Open {
     began: Instant,
     cpu0: f64,
+    tcpu0: f64,
+    thread: std::thread::ThreadId,
     fields: Map<String, Value>,
 }
 
@@ -238,6 +240,8 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Spans {
             span.extensions_mut().insert(Open {
                 began: Instant::now(),
                 cpu0: process_cpu_ms(),
+                tcpu0: thread_cpu_ms(),
+                thread: std::thread::current().id(),
                 fields,
             });
         }
@@ -269,7 +273,15 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Spans {
         fields.insert("span".into(), name.into());
         let ms = (open.began.elapsed().as_secs_f64() * 10_000.0).round() / 10.0;
         fields.insert("ms".into(), ms.into());
-        let cpu = ((process_cpu_ms() - open.cpu0) * 10.0).round() / 10.0;
+        // A part counts its own thread's CPU; the round (and a span closed on another thread) counts the process.
+        let same = std::thread::current().id() == open.thread;
+        let spent = if name == "check.round" || !same {
+            fields.insert("cpu_clock".into(), "process".into());
+            process_cpu_ms() - open.cpu0
+        } else {
+            thread_cpu_ms() - open.tcpu0
+        };
+        let cpu = (spent * 10.0).round() / 10.0;
         fields.entry("cpu_ms").or_insert(cpu.into());
         if name.starts_with("check.") {
             if let Some(bytes) = prw_types::computer::Computer::own_footprint() {

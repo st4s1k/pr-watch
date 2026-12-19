@@ -1,5 +1,6 @@
 # One measurement of how the app's work grows with the data, run on GitHub's macOS machine (same chip family as a developer
 # Mac, quiet, has `sample`). Only on a push to measure/ten-times-3. Nothing here ships.
+# Run 4: results and `sample` files are kept as the run's artifact "tt-files".
 # This branch carries a scratch test (tentimes.rs) and counters in the code under test.
 name: ten-times-measure
 
@@ -110,3 +111,13 @@ jobs:
       - name: Show 960
         if: ${{ always() && steps.build.outcome == 'success' && contains(matrix.sizes, '960') }}
         run: bash tree/.github/ten-times/show.sh 960
+
+      - name: Keep the files
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tt-files
+          path: |
+            ${{ github.workspace }}/samples
+            /tmp/tt-results-*.txt
+          if-no-files-found: warn

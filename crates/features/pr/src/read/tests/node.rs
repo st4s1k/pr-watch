@@ -232,3 +232,69 @@ fn a_picture_stored_before_running_checks_loads_with_none() {
     assert_eq!(picture.checks.pending, 1);
     assert_eq!(picture.checks.running, Vec::<String>::new());
 }
+
+mod changes_requested {
+    use serde_json::{json, Value};
+
+    use super::{node, read};
+    use crate::lockline::Heading;
+
+    fn review(by: &str, body: &str, id: u32) -> Value {
+        json!({
+            "id": format!("X{id}"),
+            "url": format!("https://x/pull/301#pullrequestreview-{id}"),
+            "state": "CHANGES_REQUESTED",
+            "body": body,
+            "submittedAt": format!("2026-11-02T1{id}:00:00Z"),
+            "createdAt": format!("2026-11-02T1{id}:00:00Z"),
+            "author": {"login": by, "__typename": "User", "name": null},
+            "authorAssociation": "MEMBER",
+            "commit": {"oid": "h301"}
+        })
+    }
+
+    fn asked(reviews: Vec<Value>) -> (String, Vec<String>) {
+        let mut node = node();
+        node["reviews"]["totalCount"] = json!(reviews.len());
+        node["reviews"]["nodes"] = Value::Array(reviews);
+        let (picture, _) = read(&node.to_string()).expect("the picture");
+        (picture.changes_url, picture.waits)
+    }
+
+    #[test]
+    fn my_own_lock_is_not_a_change_request_in_any_heading() {
+        let bodies = [
+            Heading::stopped(3),
+            format!("{} · step 3 of 6", Heading::running()),
+            Heading::finished("h301"),
+        ];
+        for body in bodies {
+            let (url, waits) = asked(vec![review("me", &body, 1)]);
+            assert_eq!((url.as_str(), waits.len()), ("", 0), "{body}");
+        }
+    }
+
+    #[test]
+    fn my_own_change_request_without_a_lock_heading_still_counts() {
+        let (url, waits) = asked(vec![review("me", "Please rename it first.", 1)]);
+        assert_eq!(url, "https://x/pull/301#pullrequestreview-1");
+        assert_eq!(waits, ["changes requested"]);
+    }
+
+    #[test]
+    fn a_teammates_change_request_counts_beside_my_lock() {
+        let (url, waits) = asked(vec![
+            review("bo", "Please rename it first.", 1),
+            review("me", &Heading::stopped(3), 2),
+        ]);
+        assert_eq!(url, "https://x/pull/301#pullrequestreview-1");
+        assert_eq!(waits, ["changes requested"]);
+    }
+
+    #[test]
+    fn a_teammates_lock_counts_as_a_change_request_until_decided() {
+        let (url, waits) = asked(vec![review("bo", &Heading::stopped(3), 1)]);
+        assert_eq!(url, "https://x/pull/301#pullrequestreview-1");
+        assert_eq!(waits, ["changes requested"]);
+    }
+}

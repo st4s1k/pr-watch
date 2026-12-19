@@ -369,23 +369,20 @@ impl<'a> Node<'a> {
 }
 
 fn verdicts(reviews: &[Review]) -> (u32, Option<&str>) {
-    let mut last: Vec<(&str, &str, &str)> = Vec::new();
+    let mut last: Vec<&Review> = Vec::new();
     for review in reviews
         .iter()
         .filter(|r| ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].contains(&r.state.as_str()))
     {
-        last.retain(|(by, _, _)| *by != review.by);
-        last.push((&review.by, &review.state, &review.url));
+        last.retain(|kept| kept.by != review.by);
+        last.push(review);
     }
-    let approvals = last
-        .iter()
-        .filter(|(_, state, _)| *state == "APPROVED")
-        .count();
+    let approvals = last.iter().filter(|r| r.state == "APPROVED").count();
     (
         u32::try_from(approvals).unwrap_or(0),
         last.iter()
-            .rfind(|(_, state, _)| *state == "CHANGES_REQUESTED")
-            .map(|(_, _, url)| *url),
+            .rfind(|r| r.state == "CHANGES_REQUESTED" && !(r.mine && r.lock.is_some()))
+            .map(|r| r.url.as_str()),
     )
 }
 

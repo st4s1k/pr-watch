@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A stopped review is no longer shown as Changes requested
+
+- **Fixed** A PR where your own PR Watch review is stopped, running or finished no longer shows "Changes requested", a Changes asked tag or a "changes requested" notice from that review alone. A real change request still does.
+
 ### Chat quick-prompt chips show your message right away
 
 - **Fixed** Clicking a quick-prompt chip in Chat now shows your message at once while the session restarts.

@@ -94,20 +94,34 @@ impl<'a> Rebases<'a> {
         built_on: Option<&(String, Picture)>,
         by: By,
     ) -> Result<Option<String>, Failure> {
-        if matches!(by, By::Check | By::Job) && !Last::due(ctx, picture) {
-            return Ok(Some("not rebased, tried at this head and base".into()));
-        }
-        let Some((base, _)) = built_on else {
-            return Ok(None);
+        let by_check_or_job = matches!(by, By::Check | By::Job);
+        let last_due = if by_check_or_job {
+            Last::due(ctx, picture)
+        } else {
+            true
         };
-        let under = PullRequest::read(ctx, base)?.filter(|one| one.state().holds_the_branch());
-        Ok(under.map(|under| {
-            format!(
-                "{} is built on {base}, which is {} first",
-                picture.key,
-                ctx.word(&under.kept().state).to_lowercase()
-            )
-        }))
+        let under = match built_on {
+            Some((base, _)) => PullRequest::read(ctx, base)?,
+            None => None,
+        };
+        let (under_key, under_holds_branch, under_state_word) = match under {
+            Some(one) => (
+                Some(one.key().to_string()),
+                one.state().holds_the_branch(),
+                ctx.word(&one.kept().state),
+            ),
+            None => (None, false, String::new()),
+        };
+        Ok(crate::rules::rebase::RebaseRule::waits_reason(
+            &crate::rules::rebase::WaitsSnap {
+                key: picture.key.clone(),
+                by_check_or_job,
+                last_due,
+                under_key,
+                under_holds_branch,
+                under_state_word,
+            },
+        ))
     }
 
     pub fn run_under(

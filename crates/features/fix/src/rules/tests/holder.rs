@@ -1,0 +1,60 @@
+use std::collections::HashMap;
+
+use super::*;
+
+#[test]
+fn holder_hold_silent_remind_and_nudge_follow_timers_and_idempotency() {
+    let set = HolderRule::decide_hold("o#1", true, None, 100, 200);
+    assert_eq!(set.changes.len(), 1);
+    let kept = HolderRule::decide_hold("o#1", true, Some(150), 100, 300);
+    assert_eq!(kept.changes, Vec::new());
+    let cleared = HolderRule::decide_hold("o#1", false, Some(150), 100, 300);
+    assert!(matches!(cleared.changes.as_slice(), [Change::Clear { .. }]));
+
+    let items = vec![
+        TellItemSnap {
+            id: "f1".into(),
+            told_at: Some(100),
+            answered: false,
+            nudged: false,
+        },
+        TellItemSnap {
+            id: "f2".into(),
+            told_at: Some(100),
+            answered: true,
+            nudged: false,
+        },
+    ];
+    assert!(!HolderRule::decide_silent(true, &items, 699));
+    assert!(HolderRule::decide_silent(true, &items, 700));
+    assert!(!HolderRule::decide_silent(false, &items, 700));
+
+    let (remind, ids, text) =
+        HolderRule::decide_remind("o#1", false, false, &items, 700, " Act").unwrap();
+    assert_eq!(ids, vec!["f1"]);
+    assert_eq!(remind.changes.len(), 1);
+    assert!(text.contains("f1 waits for your answer"), "{text}");
+
+    let nudge = NudgeSnap {
+        key: "o#1".into(),
+        for_person: false,
+        stopped: false,
+        told_at: Some(0),
+        due_ids: vec!["c1".into()],
+        now: 3600,
+        after: 600,
+    };
+    let (nudged, ntext) = HolderRule::decide_nudge(&nudge, " Answer").unwrap();
+    assert_eq!(nudged.changes.len(), 1);
+    assert!(ntext.contains("card turns red"), "{ntext}");
+
+    let mut existing = HashMap::new();
+    existing.insert("o#1".into(), "old".into());
+    existing.insert("o#3".into(), "stale".into());
+    let diff = HolderRule::marked_changes(
+        &existing,
+        &["o#1".into(), "o#2".into()],
+        &[("o#1".into(), Some("new".into())), ("o#2".into(), None)],
+    );
+    assert_eq!(diff.changes.len(), 2);
+}

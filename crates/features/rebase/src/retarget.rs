@@ -1,5 +1,7 @@
 use prw_core::git::Git;
+use prw_store::decision::Change;
 use prw_store::keep;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::prkey::PrKey;
 use std::path::Path;
 
@@ -13,6 +15,7 @@ use crate::guards::Skip;
 use crate::rebase::Rebase;
 use crate::rebases::Rebases;
 use crate::result::Last;
+use crate::rules::retarget::RetargetRule;
 
 const NONE: &str = "squash-none";
 
@@ -42,7 +45,7 @@ impl Under {
         } = *rebase;
         let (state_dir, git) = (rebases.state_dir, rebases.git);
         let default = git.default_branch(folder);
-        if picture.base.is_empty() || picture.base == default {
+        if !RetargetRule::should_check_stranded(&picture.base, &default) {
             return Ok(None);
         }
         let remote = git.remote_head(folder, &picture.base).map_err(|why| {
@@ -70,12 +73,12 @@ impl Under {
         };
         let pr_key: PrKey = picture.key.parse()?;
         let own = pr_key.number();
-        if !rebases.login(repo).confirmed() {
-            return Err(refused(format!(
-                "{}: #{number} merged, but GitHub token does not post as you: its base stays {}",
-                picture.key, picture.base
-            )));
-        }
+        RetargetRule::decide_stranded_merged(
+            &picture.key,
+            &picture.base,
+            number,
+            rebases.login(repo).confirmed(),
+        )?;
         if let Some(expected) = version {
             lane.read(|ctx| PullRequest::assert_version(ctx, &picture.key, expected))??;
         }
@@ -121,20 +124,27 @@ impl Under {
             } = *rebase;
             let git = rebases.git;
             let main = format!("refs/remotes/origin/{}", git.default_branch(folder));
-            let seen = format!(
-                "{} {}",
-                picture.head_str(),
-                git.resolve(folder, &main)
-                    .map(|sha| sha.to_string())
-                    .unwrap_or_default()
-            );
+            let resolved_main = git.resolve(folder, &main);
+            let seen = RetargetRule::squash_seen_key(picture.head_str(), resolved_main.as_ref());
             let keep = keep::Keep::on(ctx.conn);
             if keep.note_get(NONE, key).ok().flatten().as_deref() == Some(seen.as_str()) {
                 return Ok(None);
             }
             let found = Self::squashed(rebase)?;
             if found.is_none() {
-                keep.note_put(NONE, key, &seen)?;
+                Shell {
+                    reg: ctx.reg,
+                    now: ctx.now,
+                }
+                .apply_changes(
+                    ctx.conn,
+                    &[Change::NoteText {
+                        kind: NONE,
+                        key: key.to_string(),
+                        value: seen,
+                    }],
+                )
+                .map_err(ShellError::into_failure)?;
             }
             Ok(found)
         })
@@ -222,19 +232,19 @@ impl Under {
             .map_err(|why| no_answer(why.to_string()))?;
         let main = format!("refs/remotes/origin/{default}");
         let own = picture.key.parse::<PrKey>()?.number();
-        Ok(merged
-            .into_iter()
-            .filter(|(number, _)| *number != own)
-            .find(|(_, head)| {
-                git.is_ancestor(folder, head.as_str(), picture.head_str())
-                    && !git.is_ancestor(folder, head.as_str(), &main)
-            })
-            .map(|(number, head)| Under {
-                number,
-                head,
-                default,
-                base_set: false,
-            }))
+        Ok(RetargetRule::squashed_pick(
+            &merged,
+            own,
+            &default,
+            |head| git.is_ancestor(folder, head.as_str(), picture.head_str()),
+            |head| git.is_ancestor(folder, head.as_str(), &main),
+        )
+        .map(|pick| Under {
+            number: pick.number,
+            head: pick.head,
+            default: pick.default,
+            base_set: false,
+        }))
     }
 
     pub fn shared(git: &dyn Git, folder: &Path, head: &str, merged: &str) -> Option<String> {

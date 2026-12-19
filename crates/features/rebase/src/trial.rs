@@ -19,6 +19,7 @@ use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use crate::approved::Approved;
+use crate::rules::trial::{CloneChecks, TrialLookVerdict, TrialRule};
 use crate::turn::Turn;
 use crate::unsaved::Worktree;
 use crate::Error;
@@ -278,7 +279,9 @@ impl Trial<'_> {
         pictures: &[&Picture],
     ) -> Option<Fetched> {
         let clone = checkouts.clone_dir(repo);
-        if !clone.join(".git").exists() || !self.main_shas.contains_key(repo.name.as_str()) {
+        let clone_exists = clone.join(".git").exists();
+        let has_main_sha = self.main_shas.contains_key(repo.name.as_str());
+        if !clone_exists || !has_main_sha {
             return None;
         }
         let facts = self.facts(clone, repo, pictures);
@@ -286,7 +289,15 @@ impl Trial<'_> {
             .iter()
             .filter(|picture| picture.base == facts.default_branch)
             .all(|picture| picture.head.is_some());
-        (heads_known && facts.missing.is_empty()).then_some(facts)
+        TrialRule::clone_has_all(
+            &CloneChecks {
+                clone_exists,
+                has_main_sha,
+                all_missing_empty: facts.missing.is_empty(),
+            },
+            heads_known,
+        )
+        .then_some(facts)
     }
 
     fn fill_all(&self, settings: &Settings, pictures: Vec<&mut Picture>) {
@@ -392,32 +403,36 @@ impl Trial<'_> {
                 .map_err(|why| why.to_string()),
             Err(why) => Err(why.clone()),
         };
-        let level = picture.forked.is_some() && picture.behind_by == 0;
-        picture.merge_facts.not_compared = looked.is_err() && !level;
-        match looked {
-            Ok(Some(looked)) => {
-                picture.main_diff.behind_main = looked.behind;
-                picture.main_diff.conflicts = looked.conflicts;
-                if let Some(facts) = looked.base_facts.filter(|_| picture.tip.is_none()) {
-                    picture.tip = Some(facts.tip);
-                    picture.behind_by = facts.behind_by;
-                    picture.forked = Some(facts.forked);
-                }
+        let verdict = match &looked {
+            Ok(Some(looked)) => Ok(Some(TrialLookVerdict {
+                behind: looked.behind,
+                conflicts: looked.conflicts,
+                tip: looked.base_facts.as_ref().map(|facts| facts.tip.clone()),
+                behind_by: looked
+                    .base_facts
+                    .as_ref()
+                    .map_or(0, |facts| facts.behind_by),
+                forked: looked
+                    .base_facts
+                    .as_ref()
+                    .map(|facts| facts.forked.clone()),
+            })),
+            Ok(None) => Ok(None),
+            Err(why) => {
+                log::action(&format!("{}: no trial merge: {why}", picture.key));
+                Err(why.clone())
             }
-            Ok(None) => {}
-            Err(why) => log::action(&format!("{}: no trial merge: {why}", picture.key)),
-        }
+        };
         let tree = Worktree {
             state_dir: self.state_dir,
             pr,
             git: self.git,
             branches: self.branches,
         };
-        if Turn::at_rest(self.state_dir, &picture.key, || {
+        let stopped_at_rest = Turn::at_rest(self.state_dir, &picture.key, || {
             tree.stopped_at(picture.head_str())
-        }) {
-            picture.main_diff.conflicts = true;
-        }
+        });
+        TrialRule::fill_picture(picture, &verdict, stopped_at_rest);
     }
 
     fn look(

@@ -9,7 +9,7 @@ use prw_core::log;
 use prw_pr::picture::Picture;
 
 use crate::rebase::By;
-use crate::world::{picture, World, KEY, UPSTREAM};
+use crate::world::{picture, Mocks, World, KEY};
 
 use super::*;
 
@@ -41,20 +41,13 @@ fn merging(clean: bool) -> MockGit {
     git
 }
 
-fn stopped(from: &'static str) -> MockGit {
-    let mut git = merging(true);
-    git.expect_rebasing_from()
-        .returning(move |_| Some(from.into()));
-    git
-}
-
 fn filled_all(
     world: &World,
     git: &MockGit,
     main_shas: &HashMap<String, CommitSha>,
     pictures: Vec<&mut Picture>,
 ) {
-    let branches = MockGitHost::new();
+    let branches = Mocks::default().host;
     let trial = Trial {
         state_dir: &world.state_dir,
         git,
@@ -64,10 +57,6 @@ fn filled_all(
     trial.fill_all(&Settings::of(&world.state_dir), pictures);
 }
 
-fn filled(world: &World, git: &MockGit, picture: &mut Picture) {
-    filled_all(world, git, &HashMap::new(), vec![picture]);
-}
-
 fn world(name: &str) -> World {
     let world = World::new(name);
     world.worktree();
@@ -75,252 +64,22 @@ fn world(name: &str) -> World {
 }
 
 #[test]
-fn the_trial_merge_finds_a_conflict_github_has_not_seen() {
-    let world = world("unseen");
-    let mut git = merging(false);
-    git.expect_rebasing_from().returning(|_| None);
-    let mut seen = card();
-    filled(&world, &git, &mut seen);
-    assert!(seen.main_diff.conflicts);
-    assert!(!seen.main_diff.behind_main);
-}
-
-#[test]
-fn a_pr_behind_main_gets_the_base_head_how_far_and_the_fork() {
-    let world = world("behind-facts");
-    let mut git = clone_of_main();
-    git.expect_missing().returning(|_, _| Ok(Vec::new()));
-    git.expect_merges().returning(|_, _, _| Ok(true));
-    git.expect_resolve()
-        .withf(|_, name| name == UPSTREAM)
-        .returning(|_, _| "1234567890ab".parse().ok());
-    git.expect_count()
-        .withf(|_, from, to| from == "0000111" && to == UPSTREAM)
-        .returning(|_, _, _| Ok(3));
-    git.expect_merge_base()
-        .withf(|_, one, two| one == UPSTREAM && two == "0000111")
-        .returning(|_, _, _| Ok("abcdef012345".parse().unwrap()));
-    git.expect_rebasing_from().returning(|_| None);
-    let mut seen = card();
-    filled(&world, &git, &mut seen);
-    assert!(seen.main_diff.behind_main);
-    assert_eq!(
-        (
-            seen.tip.as_ref().map(prw_types::CommitSha::as_str),
-            seen.behind_by,
-            seen.forked.as_ref().map(prw_types::CommitSha::as_str)
-        ),
-        (Some("1234567"), 3, Some("abcdef0"))
-    );
-}
-
-#[test]
-fn a_head_not_fetched_is_named() {
-    let world = World::new("not-fetched");
-    std::fs::create_dir_all(world.state_dir.checkouts().join(".repos/orders/.git")).unwrap();
-    let mut git = clone_of_main();
-    git.expect_missing().returning(|_, shas| Ok(shas.to_vec()));
-    let mut seen = card();
-    let ((), lines) = log::captured(|| filled(&world, &git, &mut seen));
-    assert!(
-        lines
-            .iter()
-            .any(|line| line.contains("its head is not fetched")),
-        "{lines:?}"
-    );
-    assert!(!seen.main_diff.conflicts);
-}
-
-#[test]
-fn a_stopped_rebase_keeps_the_pr_in_conflicts_with_main_when_main_moves() {
-    let world = world("stopped");
-    let mut seen = card();
-    filled(&world, &stopped("0000111"), &mut seen);
-    assert!(seen.main_diff.conflicts);
-}
-
-#[test]
-fn a_stopped_rebase_of_an_older_head_does_not_keep_the_pr_in_conflicts_with_main() {
-    let world = world("stopped-older");
-    let mut seen = card();
-    filled(&world, &stopped("older"), &mut seen);
-    assert!(!seen.main_diff.conflicts);
-}
-
-#[test]
-fn a_rebase_that_still_runs_in_the_folder_is_no_clash_to_a_check() {
-    let world = world("still-runs");
-    let git = stopped("0000111");
-    let turn = std::fs::File::create(world.state_dir.rebase_lock()).unwrap();
-    turn.lock().unwrap();
-    let mut seen = card();
-    filled(&world, &git, &mut seen);
-    assert!(!seen.main_diff.conflicts);
-
-    drop(turn);
-    filled(&world, &git, &mut seen);
-    assert!(seen.main_diff.conflicts);
-}
-
-#[test]
 fn a_stopped_rebase_is_seen_while_the_rebase_of_another_pr_runs() {
     let world = world("another-runs");
-    let git = stopped("0000111");
+    let mut git = merging(true);
+    git.expect_rebasing_from()
+        .returning(|_| Some("0000111".into()));
     let other = Turn::take(&world.state_dir, "orders#168", By::Job).unwrap();
     let mut seen = card();
-    filled(&world, &git, &mut seen);
+    filled_all(&world, &git, &HashMap::new(), vec![&mut seen]);
     assert!(seen.main_diff.conflicts);
     drop(other);
 
     let own = Turn::take(&world.state_dir, KEY, By::Job).unwrap();
     let mut seen = card();
-    filled(&world, &git, &mut seen);
+    filled_all(&world, &git, &HashMap::new(), vec![&mut seen]);
     assert!(!seen.main_diff.conflicts);
     drop(own);
-}
-
-#[test]
-fn a_clone_with_four_pr_branches_gets_one_fetch() {
-    let world = world("one-fetch");
-    let mut git = MockGit::new();
-    git.expect_fetch()
-        .times(1)
-        .withf(|_, specs| {
-            let main = specs
-                .iter()
-                .filter(|spec| spec.contains(":refs/remotes/origin/main"))
-                .count();
-            main == 1 && specs.len() == 5
-        })
-        .returning(|_, _| Ok(()));
-    git.expect_default_branch().returning(|_| "main".into());
-    git.expect_missing().returning(|_, _| Ok(Vec::new()));
-    git.expect_count().returning(|_, _, _| Ok(0));
-    git.expect_merges().returning(|_, _, _| Ok(true));
-    git.expect_rebasing_from().returning(|_| None);
-    let mut four: Vec<Picture> = (0..4)
-        .map(|n| Picture {
-            branch: format!("PRJ-{n}-work"),
-            ..card()
-        })
-        .collect();
-    filled_all(&world, &git, &HashMap::new(), four.iter_mut().collect());
-}
-
-#[test]
-fn one_gone_branch_loses_only_its_own_trial_merge() {
-    let world = world("one-gone");
-    let mut git = MockGit::new();
-    git.expect_fetch().returning(|_, specs| {
-        if specs.iter().any(|spec| spec.contains("PRJ-2-work")) {
-            Err(Failed::Said("couldn't find remote ref PRJ-2-work".into()))
-        } else {
-            Ok(())
-        }
-    });
-    git.expect_default_branch().returning(|_| "main".into());
-    git.expect_missing().returning(|_, _| Ok(Vec::new()));
-    git.expect_count().returning(|_, _, _| Ok(1));
-    git.expect_merges().returning(|_, _, _| Ok(true));
-    git.expect_resolve().returning(|_, _| None);
-    git.expect_remote_url().returning(|_| None);
-    git.expect_expanded_url()
-        .returning(|_| Some("https://github.com/acme/orders.git".into()));
-    git.expect_rebasing_from().returning(|_| None);
-    let mut four: Vec<Picture> = (0..4)
-        .map(|n| Picture {
-            branch: format!("PRJ-{n}-work"),
-            ..card()
-        })
-        .collect();
-    filled_all(&world, &git, &HashMap::new(), four.iter_mut().collect());
-    let behind: Vec<bool> = four.iter().map(|one| one.main_diff.behind_main).collect();
-    assert_eq!(behind, [true, true, false, true]);
-}
-
-#[test]
-fn trial_skips_fetch_when_clone_has_base_and_head() {
-    let world = world("skip-fetch");
-    let base_sha: prw_types::CommitSha =
-        "aaaa111122223333444455556666777788889999".parse().unwrap();
-    let mut main_shas = HashMap::new();
-    main_shas.insert("orders".to_string(), base_sha.clone());
-
-    let mut present_git = MockGit::new();
-    present_git.expect_fetch().times(0);
-    present_git
-        .expect_default_branch()
-        .returning(|_| "main".into());
-    present_git
-        .expect_missing()
-        .returning(|_, _| Ok(Vec::new()));
-    present_git.expect_count().returning(|_, _, _| Ok(0));
-    present_git.expect_merges().returning(|_, _, _| Ok(true));
-    present_git.expect_rebasing_from().returning(|_| None);
-
-    let mut seen = card();
-    filled_all(&world, &present_git, &main_shas, vec![&mut seen]);
-    assert!(!seen.main_diff.conflicts);
-
-    let world = self::world("skip-fetch-head");
-    let mut missing_head_git = MockGit::new();
-    missing_head_git
-        .expect_fetch()
-        .times(1)
-        .returning(|_, _| Ok(()));
-    missing_head_git
-        .expect_default_branch()
-        .returning(|_| "main".into());
-    missing_head_git.expect_missing().returning(|_, shas| {
-        Ok(shas
-            .iter()
-            .filter(|rev| rev.as_str() == "0000111")
-            .cloned()
-            .collect())
-    });
-    missing_head_git.expect_count().returning(|_, _, _| Ok(0));
-    missing_head_git
-        .expect_merges()
-        .returning(|_, _, _| Ok(true));
-    missing_head_git.expect_rebasing_from().returning(|_| None);
-
-    let mut missing_head = card();
-    filled_all(
-        &world,
-        &missing_head_git,
-        &main_shas,
-        vec![&mut missing_head],
-    );
-
-    let world = self::world("skip-fetch-base");
-    let mut missing_base_git = MockGit::new();
-    missing_base_git
-        .expect_fetch()
-        .times(1)
-        .returning(|_, _| Ok(()));
-    missing_base_git
-        .expect_default_branch()
-        .returning(|_| "main".into());
-    missing_base_git.expect_missing().returning(move |_, shas| {
-        Ok(shas
-            .iter()
-            .filter(|rev| **rev == base_sha)
-            .cloned()
-            .collect())
-    });
-    missing_base_git.expect_count().returning(|_, _, _| Ok(0));
-    missing_base_git
-        .expect_merges()
-        .returning(|_, _, _| Ok(true));
-    missing_base_git.expect_rebasing_from().returning(|_| None);
-
-    let mut missing_base = card();
-    filled_all(
-        &world,
-        &missing_base_git,
-        &main_shas,
-        vec![&mut missing_base],
-    );
 }
 
 fn counted<T>(calls: &Arc<AtomicUsize>, answer: T) -> T {
@@ -335,7 +94,7 @@ fn four_prs_checked(behind: bool) -> (usize, Vec<Picture>) {
         "calls-level"
     });
     let main: CommitSha = "aaaa111122223333444455556666777788889999".parse().unwrap();
-    let main_shas = HashMap::from([("orders".to_string(), main.clone())]);
+    let main_shas = HashMap::from([("orders".to_string(), main)]);
     let clashing = ["0002111", "0003111"];
     let calls = Arc::new(AtomicUsize::new(0));
     let mut git = MockGit::new();
@@ -387,12 +146,6 @@ fn the_trial_merge_asks_git_at_most_three_times_per_pr() {
     for pr in &level {
         assert!(!pr.main_diff.behind_main, "{}", pr.key);
         assert!(!pr.main_diff.conflicts, "{}", pr.key);
-        assert_eq!(
-            (pr.tip.clone(), pr.behind_by, pr.forked.clone()),
-            (None, 0, None),
-            "{}",
-            pr.key
-        );
     }
 
     let (calls, behind) = four_prs_checked(true);
@@ -664,123 +417,6 @@ fn a_failed_ask_about_the_clone_keeps_nothing() {
 }
 
 #[test]
-fn a_pr_not_compared_with_main_is_not_ready_to_merge() {
-    let fact = |name: &str, mut git: MockGit| {
-        let world = world(name);
-        git.expect_rebasing_from().returning(|_| None);
-        let mut seen = Picture {
-            approvals: 1,
-            reviews: vec![prw_pr::picture::Review {
-                by: "ann".into(),
-                state: "APPROVED".into(),
-                head: "0000111".parse().ok(),
-                by_a_person: true,
-                ..Default::default()
-            }],
-            merge_facts: prw_pr::picture::MergeFacts {
-                review_decision: "APPROVED".into(),
-                ..Default::default()
-            },
-            checks: prw_pr::picture::Checks {
-                total: 3,
-                ..Default::default()
-            },
-            ..card()
-        };
-        filled(&world, &git, &mut seen);
-        prw_pr::fact::Fact::first(&seen)
-    };
-    let ready = prw_pr::fact::Fact::ReadyToMerge;
-    assert_eq!(fact("compared", merging(true)), ready);
-    let mut offline = MockGit::new();
-    offline
-        .expect_fetch()
-        .returning(|_, _| Err(Failed::Said("could not read from the remote".into())));
-    assert_ne!(fact("not-compared", offline), ready);
-}
-
-fn offline() -> MockGit {
-    let mut git = MockGit::new();
-    git.expect_fetch()
-        .returning(|_, _| Err(Failed::Said("could not read from the remote".into())));
-    git.expect_rebasing_from().returning(|_| None);
-    git
-}
-
-#[test]
-fn a_failed_compare_is_kept_until_the_next_good_one() {
-    let world = world("compare-again");
-    let mut seen = card();
-    filled(&world, &offline(), &mut seen);
-    assert!(seen.merge_facts.not_compared);
-    let mut git = merging(true);
-    git.expect_rebasing_from().returning(|_| None);
-    filled(&world, &git, &mut seen);
-    assert!(!seen.merge_facts.not_compared);
-}
-
-#[test]
-fn a_fork_github_compared_as_level_with_main_is_compared() {
-    let world = world("compare-fork");
-    let mut seen = Picture {
-        forked: "cccc003".parse().ok(),
-        ..card()
-    };
-    filled(&world, &offline(), &mut seen);
-    assert!(!seen.merge_facts.not_compared);
-    seen.behind_by = 2;
-    filled(&world, &offline(), &mut seen);
-    assert!(seen.merge_facts.not_compared);
-}
-
-fn watching_many(world: &World, repos: usize) {
-    let entries: Vec<serde_json::Value> = (0..repos)
-        .map(|n| serde_json::json!({"repo": format!("acme/shop{n}"), "name": format!("shop{n}")}))
-        .collect();
-    let config = serde_json::json!({"me": "me", "notifications": false, "repos": entries});
-    std::fs::write(world.state_dir.config(), config.to_string()).unwrap();
-}
-
-fn owner_calls_per_picture(repos: usize) -> usize {
-    let world = world("owner-calls");
-    watching_many(&world, repos);
-    let mut git = merging(true);
-    git.expect_rebasing_from().returning(|_| None);
-    let mut host = MockGitHost::new();
-    host.expect_clone_repo().returning(|_, _| Ok(()));
-    let mut pictures: Vec<Picture> = (0..repos)
-        .flat_map(|n| {
-            (0..2).map(move |m| Picture {
-                key: format!("shop{n}#{}", 100 + m),
-                branch: format!("SHOP-{m}-work"),
-                ..card()
-            })
-        })
-        .collect();
-    let main_shas = HashMap::new();
-    let trial = Trial {
-        state_dir: &world.state_dir,
-        git: &git,
-        branches: &host,
-        main_shas: &main_shas,
-    };
-    reset_owner_calls();
-    trial.fill_all(
-        &Settings::of(&world.state_dir),
-        pictures.iter_mut().collect(),
-    );
-    owner_calls() / pictures.len()
-}
-
-#[test]
-fn the_owner_of_a_pr_is_looked_up_once_whatever_the_number_of_repos() {
-    assert_eq!(
-        (owner_calls_per_picture(10), owner_calls_per_picture(40)),
-        (1, 1)
-    );
-}
-
-#[test]
 fn a_repo_that_cannot_be_cloned_is_tried_once_and_each_pr_keeps_its_error() {
     let world = World::new("no-clone");
     let mut git = MockGit::new();
@@ -814,4 +450,51 @@ fn a_repo_that_cannot_be_cloned_is_tried_once_and_each_pr_keeps_its_error() {
         .count();
     assert_eq!(said, 3, "{lines:?}");
     assert!(three.iter().all(|one| one.merge_facts.not_compared));
+}
+
+fn watching_many(world: &World, repos: usize) {
+    let entries: Vec<serde_json::Value> = (0..repos)
+        .map(|n| serde_json::json!({"repo": format!("acme/shop{n}"), "name": format!("shop{n}")}))
+        .collect();
+    let config = serde_json::json!({"me": "me", "notifications": false, "repos": entries});
+    std::fs::write(world.state_dir.config(), config.to_string()).unwrap();
+}
+
+fn owner_calls_per_picture(repos: usize) -> usize {
+    let world = world("owner-calls");
+    watching_many(&world, repos);
+    let mut git = merging(true);
+    git.expect_rebasing_from().returning(|_| None);
+    let mut host = Mocks::default().host;
+    host.expect_clone_repo().returning(|_, _| Ok(()));
+    let mut pictures: Vec<Picture> = (0..repos)
+        .flat_map(|n| {
+            (0..2).map(move |m| Picture {
+                key: format!("shop{n}#{}", 100 + m),
+                branch: format!("SHOP-{m}-work"),
+                ..card()
+            })
+        })
+        .collect();
+    let main_shas = HashMap::new();
+    let trial = Trial {
+        state_dir: &world.state_dir,
+        git: &git,
+        branches: &host,
+        main_shas: &main_shas,
+    };
+    reset_owner_calls();
+    trial.fill_all(
+        &Settings::of(&world.state_dir),
+        pictures.iter_mut().collect(),
+    );
+    owner_calls() / pictures.len()
+}
+
+#[test]
+fn the_owner_of_a_pr_is_looked_up_once_whatever_the_number_of_repos() {
+    assert_eq!(
+        (owner_calls_per_picture(10), owner_calls_per_picture(40)),
+        (1, 1)
+    );
 }

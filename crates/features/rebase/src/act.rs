@@ -2,7 +2,6 @@ use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::{Looked, Owner};
@@ -10,6 +9,7 @@ use prw_store::check::Round;
 use prw_store::checkouts::Refused;
 use prw_store::keep;
 use prw_store::prjob::PrWork;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
@@ -18,6 +18,10 @@ use crate::rebase::{By, Ran, Rebase};
 use crate::rebases::Rebases;
 use crate::result::Last;
 use crate::retarget::Under;
+use crate::rules::act::{
+    ActRule, FreeFixingBlockers, FreeFixingSnap, MoveOffGate, MoveOffSnap, RebaseSwitches,
+    RebaseTurnSnap, TurnStep,
+};
 use crate::told::Told;
 use crate::Error;
 
@@ -45,26 +49,39 @@ impl Act {
     }
 
     fn on(ctx: &Ctx, global: bool, key: &str, name: &str) -> Result<bool, Failure> {
-        Ok(global && keep::Keep::on(ctx.conn).switch(key, name)?.unwrap_or(true))
+        Ok(ActRule::switch_on(
+            global,
+            keep::Keep::on(ctx.conn).switch(key, name)?,
+        ))
     }
 
     fn free_from_fixing(ctx: &mut Ctx, pr: &PullRequest) -> Result<Option<PullRequest>, Failure> {
         let key = pr.key();
-        if pr.kept().state != "fixing" {
-            return Ok(None);
-        }
         let picture = ctx.picture(key)?;
         let held = prw_sessions::record::Record::of_pr(ctx.conn, key)
             .map_err(prw_types::failure::usage)?;
-        if !picture.mine
-            || !picture.main_diff.behind_main
-            || picture.main_diff.conflicts
-            || picture.staged.fixes
-            || held.is_some()
-        {
+        let snap = FreeFixingSnap {
+            key: key.to_string(),
+            state: pr.state(),
+            version: pr.version(),
+            mine: picture.mine,
+            behind_main: picture.main_diff.behind_main,
+            blockers: FreeFixingBlockers {
+                conflicts: picture.main_diff.conflicts,
+                staged_fixes: picture.staged.fixes,
+                held: held.is_some(),
+            },
+        };
+        let decision = ActRule::decide_free_from_fixing(&snap, ctx.table()?);
+        if decision.changes.is_empty() {
             return Ok(None);
         }
-        pr.fall_behind(ctx, Who::App, "behind main, no fix session")?;
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         PullRequest::read(ctx, key)
     }
 
@@ -79,26 +96,40 @@ impl Act {
         let held = prw_sessions::record::Record::of_pr(ctx.conn, key)
             .map_err(prw_types::failure::usage)?;
         let (_, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.host))?;
-        if !picture.mine
-            || held.is_some()
-            || !Last::due(ctx, &picture)
-            || rebases
-                .git
-                .rebasing(&rebases.state_dir.pr_worktree(&pr_key))
-        {
+        let rebasing = rebases
+            .git
+            .rebasing(&rebases.state_dir.pr_worktree(&pr_key));
+        if !ActRule::can_move_off_merged(
+            &MoveOffGate {
+                mine: picture.mine,
+                held: held.is_some(),
+                last_due: Last::due(ctx, &picture),
+            },
+            rebasing,
+        ) {
             return Ok(None);
         }
         let Some(under) = Under::find(ctx, rebases, key)? else {
             return Ok(None);
         };
-        if PullRequest::handed_over(ctx, key, PrWork::Rebase).is_some() {
+        let snap = MoveOffSnap {
+            key: key.to_string(),
+            state: pr.state(),
+            version: pr.version(),
+            under_number: under.number.get(),
+            under_default: under.default.clone(),
+            handed_over: PullRequest::handed_over(ctx, key, PrWork::Rebase).is_some(),
+        };
+        let decision = ActRule::decide_move_off_merged(&snap, ctx.table()?);
+        if !decision.actions.first().copied().unwrap_or(false) {
             return Ok(Some(Ran::Waits("its job moves it".into())));
         }
-        let why = format!(
-            "#{} merged: its own commits move onto {}",
-            under.number, under.default
-        );
-        pr.fall_behind(ctx, Who::App, &why)?;
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         rebases.run_under(ctx, key, Some(under), by).map(Some)
     }
 
@@ -160,40 +191,60 @@ impl Act {
             pr = moved;
         }
         let (behind, conflict) = (pr.is_rebasing(), pr.is_solving_conflict());
-        if (behind || conflict) && Self::held_by_owner(ctx, rebases, &pr, looks)? {
-            return Ok(());
-        }
+        let held_by_owner = (behind || conflict) && Self::held_by_owner(ctx, rebases, &pr, looks)?;
         let Looks {
             settings, working, ..
         } = looks;
-        if conflict && *working && Self::on(ctx, settings.auto_rebase(), key, REBASE_SWITCH)? {
-            let ran = Self::move_off_merged(ctx, rebases, &pr, by).unwrap_or_else(|why| {
-                log::action(&why.line);
-                None
-            });
-            if let Some(ran) = ran {
-                if matches!(ran, Ran::Done(_, "conflict"))
-                    && Self::on(ctx, settings.solve_conflicts(), key, SOLVE_SWITCH)?
-                {
+        let auto_rebase = if behind || conflict {
+            Self::on(ctx, settings.auto_rebase(), key, REBASE_SWITCH)?
+        } else {
+            false
+        };
+        let solve_conflicts = if conflict || behind {
+            Self::on(ctx, settings.solve_conflicts(), key, SOLVE_SWITCH)?
+        } else {
+            false
+        };
+        let step = ActRule::decide_turn(&RebaseTurnSnap {
+            behind,
+            conflict,
+            held_by_owner,
+            switches: RebaseSwitches {
+                working: *working,
+                auto_rebase,
+                solve_conflicts,
+            },
+        });
+        match step {
+            TurnStep::Nothing | TurnStep::SkipHeld => {}
+            TurnStep::TryMoveOffThenRebaseOrConflict => {
+                let ran = Self::move_off_merged(ctx, rebases, &pr, by).unwrap_or_else(|why| {
+                    log::action(&why.line);
+                    None
+                });
+                if let Some(ran) = ran {
+                    if ActRule::should_start_conflict_after_run(
+                        matches!(ran, Ran::Done(_, "conflict")),
+                        solve_conflicts,
+                    ) {
+                        Self::start_conflict(ctx, rebases, key);
+                    }
+                } else if solve_conflicts {
                     Self::start_conflict(ctx, rebases, key);
                 }
-                return Ok(());
             }
-        }
-        if behind && *working && Self::on(ctx, settings.auto_rebase(), key, REBASE_SWITCH)? {
-            let Some(ran) = Self::rebased(ctx, rebases, key, by) else {
-                return Ok(());
-            };
-            let hit = matches!(ran, Ok(Ran::Done(_, "conflict")));
-            let line = ran.map(|_| None).map_err(Error::from);
-            (Did { key, line }).said(ctx);
-            if hit && Self::on(ctx, settings.solve_conflicts(), key, SOLVE_SWITCH)? {
-                Self::start_conflict(ctx, rebases, key);
+            TurnStep::RunRebase => {
+                if let Some(ran) = Self::rebased(ctx, rebases, key, by) {
+                    let hit = matches!(ran, Ok(Ran::Done(_, "conflict")));
+                    let line = ran.map(|_| None).map_err(Error::from);
+                    (Did { key, line }).said(ctx);
+                    if ActRule::should_start_conflict_after_run(hit, solve_conflicts) {
+                        Self::start_conflict(ctx, rebases, key);
+                    }
+                }
             }
-        } else if conflict && Self::on(ctx, settings.solve_conflicts(), key, SOLVE_SWITCH)? {
-            Self::start_conflict(ctx, rebases, key);
-        } else if !behind && !conflict {
-            Refused::clear(ctx.conn, key);
+            TurnStep::StartConflict => Self::start_conflict(ctx, rebases, key),
+            TurnStep::ClearRefused => Refused::clear(ctx.conn, key),
         }
         Ok(())
     }

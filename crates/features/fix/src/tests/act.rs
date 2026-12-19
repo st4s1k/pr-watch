@@ -192,3 +192,29 @@ fn auto_fix_starts_no_session_for_findings_already_there() {
     assert_eq!(world.sessions(), []);
     assert_ne!(world.state(), Pr::Fixing);
 }
+
+#[test]
+fn a_claimed_pr_never_hands_over_a_fix_job() {
+    struct NoHandOver;
+    impl prw_store::prjob::JobSpawning for NoHandOver {
+        fn running(&self) -> std::collections::HashSet<String> {
+            std::collections::HashSet::new()
+        }
+        fn is_running(&self, _: &str) -> bool {
+            false
+        }
+        fn spawn(&self, key: &str, _: PrWork) -> Option<prw_store::prjob::Enqueued> {
+            panic!("unexpected hand_over for {key}");
+        }
+    }
+
+    let mut world = World::holding("claimed-no-handover", Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    prw_store::keep::Keep::on(&world.conn)
+        .note_put(prw_pr::autofix::CLAIMED, KEY, "a terminal")
+        .unwrap();
+    world.reg.run_jobs_on(Arc::new(NoHandOver));
+
+    checked(&mut world, &Mocks::default());
+}

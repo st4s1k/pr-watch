@@ -445,3 +445,85 @@ fn a_change_handed_to_a_session_at_a_prompt_is_told_once_at_the_check_after_the_
         in_state(&world, "idle");
     }
 }
+
+#[test]
+fn handing_a_change_to_a_waiting_pr_moves_it_to_fixing() {
+    let mut reviewed = picture();
+    reviewed.reviews.push(prw_pr::picture::Review {
+        mine: true,
+        head: reviewed.head.clone(),
+        ..prw_pr::picture::Review::default()
+    });
+    let mut world = World::holding("hand-waits", Pr::WaitsForApproval, reviewed);
+    hand(&mut world, "fix the typo");
+    assert_eq!(world.state(), Pr::Fixing);
+}
+
+#[test]
+fn ack_matches_numeric_and_c_prefixed_comment_ids() {
+    let mut card = commented();
+    card.threads[0].comments.push(prw_pr::picture::Say {
+        id: 42,
+        ..prw_pr::picture::Say::default()
+    });
+    let mut world = World::holding("ack-comment-id", Pr::Fixing, card);
+    crate::items::Items::ack(&mut world.ctx(NOW), KEY, &["42"]).unwrap();
+    crate::items::Items::ack(&mut world.ctx(NOW), KEY, &["c42"]).unwrap();
+}
+
+#[test]
+fn no_change_on_a_change_does_not_skip_its_open_rider_in_all() {
+    let mut world = told("no-change-rider");
+    let state_dir = world.state_dir.clone();
+    let sessions = prw_core::sessions::MockSessions::new();
+    let pr: PrKey = KEY.parse().unwrap();
+    Hand {
+        state_dir: &state_dir,
+        sessions: &sessions,
+    }
+    .change(&mut world.ctx(NOW), &pr, "h1 work", None, Some("f1"), "dev")
+    .unwrap();
+    plainly(&mut world, "h1,f1", Outcome::NoChange, "still holds").unwrap();
+    assert_eq!(world.item_state("f1"), "debating");
+}
+
+#[test]
+fn no_change_on_a_check_item_works_with_empty_pr_owner_job() {
+    let mut world = World::holding("check-empty-job", Pr::Fixing, commented());
+    let job = world.job();
+    prw_pr::items::PrItem::of(KEY, "k1")
+        .of_kind(Some("check"))
+        .advance(
+            &mut world.ctx(NOW),
+            prw_pr::item::ItemEvent::Found,
+            prw_core::table::Who::App,
+            &job,
+        )
+        .unwrap();
+    world.enter(Pr::WaitsForApproval, "clear");
+    assert_eq!(world.job(), "");
+    plainly(&mut world, "k1", Outcome::NoChange, "flaky runner").unwrap();
+    assert_eq!(world.said("k1").as_deref(), Some("flaky runner"));
+}
+
+#[test]
+fn fixed_and_no_code_refuse_closed_items_without_a_door_move() {
+    let mut world = told("fixed-closed");
+    plainly(&mut world, "f1", Outcome::NotMine, "out of scope").unwrap();
+    let before = world.item_events("f1").len();
+    let diff = world.folder.join("f1.diff");
+    std::fs::write(&diff, "the fix\n").unwrap();
+    let diff = diff.to_str().unwrap();
+    let err = settled(
+        &mut world,
+        &Mocks::default(),
+        "f1",
+        Outcome::Fixed,
+        "late",
+        None,
+        Place::Diff(diff),
+    )
+    .unwrap_err();
+    assert!(err.line.contains("nothing to fix"), "{}", err.line);
+    assert_eq!(world.item_events("f1").len(), before);
+}

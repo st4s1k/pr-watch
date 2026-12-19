@@ -12,6 +12,7 @@ pub mod rebases;
 pub mod reread;
 pub mod result;
 mod retarget;
+mod rules;
 mod start;
 mod told;
 pub mod trial;

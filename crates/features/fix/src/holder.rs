@@ -14,6 +14,7 @@ use prw_sessions::owner::{Looked, Owner};
 use prw_store::check::Round;
 use prw_store::claimed;
 use prw_store::keep;
+use prw_store::shell::{Shell, ShellError};
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -21,8 +22,9 @@ use prw_types::statedir::StateDir;
 use crate::claim::Claim;
 use crate::message::Open;
 use crate::nudge::{Nudge, NUDGED};
+use crate::rules::holder::{HolderRule, TellItemSnap};
 
-const WAIT: i64 = 10 * 60;
+pub(crate) const WAIT: i64 = 10 * 60;
 pub const TOLD: &str = once::TOLD;
 pub const SINCE: &str = autofix::HELD_SINCE;
 const COMMANDS: &str = ", one command each: `ticket-workflow ack`, or `ticket-workflow settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine).";
@@ -35,11 +37,22 @@ pub struct Held<'a> {
 
 impl Held<'_> {
     fn answer(takes: bool) -> String {
-        if takes {
-            format!(" Answer within 10 minutes{COMMANDS} No answer, and PR Watch's own session takes the PR.")
-        } else {
-            format!(" Answer{COMMANDS}")
-        }
+        HolderRule::answer_words(takes, COMMANDS)
+    }
+
+    fn item_snaps(&self, ids: &[String]) -> Vec<TellItemSnap> {
+        ids.iter()
+            .map(|id| {
+                let told_at = Self::told(self.conn, self.key, id);
+                TellItemSnap {
+                    id: id.clone(),
+                    told_at,
+                    answered: Self::answered(self.conn, self.key, id),
+                    nudged: told_at
+                        .is_some_and(|at| Nudge::when(self.conn, self.key, id, at).is_some()),
+                }
+            })
+            .collect()
     }
 
     fn at(conn: &Db, kind: &str, key: &str) -> Option<i64> {
@@ -69,22 +82,19 @@ impl Held<'_> {
     }
 
     pub fn silent(&self, open: &[String], now: i64) -> bool {
-        let Self { conn, key, .. } = *self;
-        self.takes()
-            && open.iter().any(|id| {
-                Self::told(conn, key, id).is_some_and(|at| now - at >= WAIT)
-                    && !Self::answered(conn, key, id)
-            })
+        HolderRule::decide_silent(self.takes(), &self.item_snaps(open), now)
     }
 
     pub fn hold(ctx: &mut Ctx, key: &str, held: bool, stay: i64) -> Result<(), Failure> {
-        match (held, Self::since(ctx.conn, key)) {
-            (true, since) if since.is_none_or(|at| at < stay) => {
-                keep::Keep::on(ctx.conn).note_put(SINCE, key, &ctx.now.to_string())
-            }
-            (false, Some(_)) => keep::Keep::on(ctx.conn).note_del(SINCE, key),
-            _ => Ok(()),
+        let decision =
+            HolderRule::decide_hold(key, held, Self::since(ctx.conn, key), stay, ctx.now);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
         }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
+        Ok(())
     }
 
     pub fn mark(round: &mut Round, git: Option<&dyn Git>) {
@@ -103,25 +113,20 @@ impl Held<'_> {
             .into_iter()
             .collect();
         let looked = Looked::default();
+        let mut current = Vec::with_capacity(open.len());
         for key in &open {
             let picture = ctx.picture(key)?;
             let holder = Owner::of(key, picture.ticket.as_ref(), &picture.branch, git)
                 .by_in(&looked, ctx.conn, state_dir);
-            match holder {
-                Some(name) if existing.get(key) != Some(&name) => {
-                    FixOwner::set_held_by(ctx.conn, key, &name)?;
-                }
-                None if existing.contains_key(key) => {
-                    FixOwner::clear_held_by(ctx.conn, key)?;
-                }
-                _ => {}
-            }
+            current.push((key.clone(), holder));
         }
-        for key in existing.keys() {
-            if !open.contains(key) {
-                FixOwner::clear_held_by(ctx.conn, key)?;
-            }
+        let decision = HolderRule::marked_changes(&existing, &open, &current);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
         }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         Ok(())
     }
 
@@ -145,11 +150,14 @@ impl Held<'_> {
         if one.waiting {
             return;
         }
-        let new: Vec<String> = open
-            .marks()
-            .into_iter()
-            .filter(|id| Self::told(ctx.conn, key, id).is_none())
-            .collect();
+        let new = HolderRule::untolded(
+            &Held {
+                conn: ctx.conn,
+                key,
+                ticket: picture.ticket.as_ref(),
+            }
+            .item_snaps(&open.marks()),
+        );
         if new.is_empty() {
             return;
         }
@@ -189,34 +197,25 @@ impl Held<'_> {
             key,
             ticket,
         };
-        if one.waiting || held.takes() {
-            return;
-        }
-        let due: Vec<(&str, i64)> = open
-            .iter()
-            .filter_map(|id| Some((id.as_str(), Self::told(ctx.conn, key, id)?)))
-            .filter(|&(id, at)| {
-                ctx.now - at >= WAIT
-                    && !Self::answered(ctx.conn, key, id)
-                    && Nudge::when(ctx.conn, key, id, at).is_none()
-            })
-            .collect();
-        let Some(earliest) = due.iter().map(|&(_, at)| at).min() else {
+        let snaps = held.item_snaps(open);
+        let suffix =
+            ". Answer now, one command each: `ticket-workflow ack`, or `ticket-workflow settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine).";
+        let Some((decision, ids, text)) =
+            HolderRule::decide_remind(key, one.waiting, held.takes(), &snaps, ctx.now, suffix)
+        else {
             return;
         };
-        let ids: Vec<&str> = due.iter().map(|&(id, _)| id).collect();
-        for &(id, at) in &due {
-            let kept = format!("{at}:{}", ctx.now);
-            if let Err(why) =
-                keep::Keep::on(ctx.conn).note_put(NUDGED, &format!("{key}/{id}"), &kept)
-            {
-                log::action(&format!("{key}: {}", why.line));
-                return;
-            }
+        let shell = Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        };
+        if let Err(why) = shell.apply_changes(ctx.conn, &decision.changes) {
+            log::action(&format!("{key}: {}", ShellError::into_failure(why).line));
+            return;
         }
-        if let Err(why) = Messenger::of(state_dir, link).send(one, &Nudge::words(&ids, earliest)) {
+        if let Err(why) = Messenger::of(state_dir, link).send(one, &text) {
             log::action(&format!("{key}: {} was not reminded: {why}", one.name));
-            for (id, _) in due {
+            for id in ids {
                 keep::Keep::on(ctx.conn)
                     .note_del(NUDGED, &format!("{key}/{id}"))
                     .or_log("nudged note");

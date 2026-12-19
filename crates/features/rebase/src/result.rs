@@ -121,11 +121,13 @@ impl Last {
         let Some(last) = Self::read(ctx, &picture.key) else {
             return true;
         };
-        !(last.state == "skipped"
-            && picture
-                .tip
-                .as_ref()
-                .is_some_and(|tip| last.head == picture.head_str() && last.main == tip.as_str()))
+        crate::rules::rebase::RebaseRule::last_due(
+            &last.state,
+            &last.head,
+            &last.main,
+            picture.head_str(),
+            picture.tip.as_ref(),
+        )
     }
 
     pub fn resend(ctx: &Ctx, state_dir: &StateDir, sessions: &dyn Sessions) {

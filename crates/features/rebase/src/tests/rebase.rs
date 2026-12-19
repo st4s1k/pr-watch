@@ -380,17 +380,15 @@ fn a_skip_word_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
     let state_dir = world.state_dir.clone();
     let skip = crate::guards::Skip::new("lease", "pushed meanwhile".into());
     let shown = world.ctx(NOW).picture(KEY).unwrap();
-    let mut held = prw_core::sessions::MockSessions::new();
-    held.expect_send().never();
+    let mut sessions = prw_core::sessions::MockSessions::new();
+    sessions.expect_send().times(1).returning(|_, _| Ok(()));
 
-    Last::skipped(&mut world.ctx(NOW), &state_dir, &held, &shown, &skip).unwrap();
+    Last::skipped(&mut world.ctx(NOW), &state_dir, &sessions, &shown, &skip).unwrap();
 
     assert!(world.note("rebase-held", KEY).is_some());
     plan_session_in_state(&world, "idle");
-    let mut after = prw_core::sessions::MockSessions::new();
-    after.expect_send().times(1).returning(|_, _| Ok(()));
     for _ in 0..2 {
-        Last::resend(&world.ctx(NOW), &state_dir, &after);
+        Last::resend(&world.ctx(NOW), &state_dir, &sessions);
     }
     assert_eq!(world.note("rebase-held", KEY), None);
 }

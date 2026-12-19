@@ -23,6 +23,8 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
+use crate::rules::conflict::ConflictRule;
+use crate::rules::trial::TrialRule;
 use crate::Error;
 
 pub struct Worktree<'a> {
@@ -43,7 +45,11 @@ impl Worktree<'_> {
 
     pub fn stopped_at(&self, head: &str) -> bool {
         let folder = self.folder();
-        folder.exists() && self.git.rebasing_from(&folder).as_deref() == Some(head)
+        TrialRule::stopped_at(
+            folder.exists(),
+            self.git.rebasing_from(&folder).as_deref(),
+            head,
+        )
     }
 
     fn owner_kind(&self, ctx: &Ctx) -> Option<Kind> {
@@ -71,10 +77,7 @@ impl Worktree<'_> {
         let held = lane.read(|ctx| {
             let owner = self.owner_kind(ctx);
             Record::get(ctx.conn, holder).map(|found| {
-                found.filter(|one| {
-                    matches!(one.kind, Kind::Fix | Kind::Conflict | Kind::Check)
-                        && Some(one.kind) != owner
-                })
+                found.filter(|one| ConflictRule::can_make_way(Some(one.kind), owner, true))
             })
         })??;
         let Some(held) = held else {
@@ -166,9 +169,11 @@ impl Worktree<'_> {
     }
 
     pub fn blocks(&self, ctx: &Ctx, head: &str) -> bool {
-        !self.stopped()
-            && Checkout::session_in(ctx, &self.folder()).is_none()
-            && self.has_leftovers(head)
+        TrialRule::has_leftovers_block(
+            self.stopped(),
+            Checkout::session_in(ctx, &self.folder()).is_some(),
+            self.has_leftovers(head),
+        )
     }
 
     fn has_leftovers(&self, head: &str) -> bool {

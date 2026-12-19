@@ -3023,6 +3023,8 @@ mod layers {
             "crates/features/pr/src/rules/",
             "crates/features/push/src/rules/",
             "crates/features/merge/src/rules/",
+            "crates/features/fix/src/rules/",
+            "crates/features/rebase/src/rules/",
         ];
         let sources = super::code_shape::sources();
         for prefix in prefixes {

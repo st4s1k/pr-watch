@@ -6,6 +6,7 @@ use prw_core::programs::Programs;
 use prw_push::local::Local;
 
 use crate::rebase::Rebase;
+use crate::rules::rebase::RebaseRule;
 use crate::Error;
 
 const CHECK_LIMIT: Duration = Duration::from_mins(30);
@@ -40,7 +41,7 @@ impl Skip {
             return Ok(Some(Skip::new("local", text)));
         }
         let people = rebases.host.commits(repo, pr.number())?;
-        let others = foreign(&people, repo.me.as_ref());
+        let others = RebaseRule::foreign_authors(&people, repo.me.as_ref());
         Ok((!others.is_empty()).then(|| {
             let names: Vec<&str> = others.iter().take(3).map(String::as_str).collect();
             Skip::new(
@@ -67,45 +68,8 @@ impl Skip {
         if passed {
             return None;
         }
-        let lines: Vec<&str> = output.trim().lines().collect();
-        let tail = lines[lines.len().saturating_sub(TAIL)..].join("\n");
-        let mut skip = Skip::new("check", format!("the check failed ({command})"));
-        skip.detail = tail;
-        Some(skip)
+        Some(RebaseRule::check_tail(&output, command, TAIL))
     }
-}
-
-fn foreign(
-    people: &[prw_core::githost::CommitAuthor],
-    me: Option<&prw_types::GitLogin>,
-) -> Vec<String> {
-    let mine: Vec<&str> = people
-        .iter()
-        .filter(|one| {
-            one.login
-                .as_ref()
-                .is_some_and(|login| me.is_some_and(|me| login.eq_ignore_ascii_case(me)))
-                && !one.email.is_empty()
-        })
-        .map(|one| one.email.as_str())
-        .collect();
-    let mut others: Vec<String> = people
-        .iter()
-        .filter(|one| match &one.login {
-            None => {
-                !mine.is_empty() && !one.email.is_empty() && !mine.contains(&one.email.as_str())
-            }
-            Some(login) => me.is_none_or(|me| !login.eq_ignore_ascii_case(me)),
-        })
-        .map(|one| {
-            one.login
-                .as_ref()
-                .map_or_else(|| one.email.clone(), ToString::to_string)
-        })
-        .collect();
-    others.sort();
-    others.dedup();
-    others
 }
 
 #[cfg(test)]

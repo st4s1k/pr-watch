@@ -5,19 +5,19 @@ use prw_types::statedir::StateDir;
 
 use prw_core::lent::{self, Lent};
 use prw_core::log::OrLog;
-use prw_core::table::Who;
+use prw_core::state::State;
 use prw_pr::engine::Ctx;
-use prw_pr::item::ItemEvent;
-use prw_pr::items::{PrItem, OPEN_FINDING};
+use prw_pr::item::Item;
+use prw_pr::items::ItemRow;
 use prw_pr::moves::{Moves, WHAT};
 use prw_pr::request::PullRequest;
 use prw_store::keep;
-use prw_types::clock;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, Failure};
-use serde_json::json;
 
+use crate::rules::hand::{HandAction, HandChangeSnap, HandRule};
+use crate::rules::settled::SettledRule;
 use crate::tell::Tell;
-use prw_pr::items::ItemRow;
 
 pub(crate) const RIDES: &str = "rides";
 
@@ -39,69 +39,68 @@ impl Hand<'_> {
         let state_dir = self.state_dir;
         let key = pr_key.to_string();
         let pr = PullRequest::load(ctx, &key)?;
-        if !pr.is_open() {
-            return Err(refused(format!(
-                "{key} is {}: nothing to change",
-                ctx.word(&pr.kept().state)
-            )));
+        let pr_open = pr.is_open();
+        let pr_state = pr.state();
+        let pr_version = pr.version();
+        let pr_state_word = ctx.word(&pr.kept().state);
+        let mut next_picture = ctx.picture(&key)?;
+        next_picture.handed = next_picture.handed.max(1);
+        let moved_to = pr.moved_by(&next_picture);
+        let existing_changes = keep::Keep::on(ctx.conn)
+            .items_of(&key)?
+            .iter()
+            .filter(|(_, kind)| kind == "change")
+            .count();
+        let open_findings: Vec<String> = ItemRow::list(ctx, &key)?
+            .into_iter()
+            .filter(|row| {
+                row.kind == "finding" && SettledRule::is_open_finding(Item::parse(&row.state))
+            })
+            .map(|row| row.item)
+            .collect();
+        let (decision, out) = HandRule::decide_change(
+            &HandChangeSnap {
+                key: key.clone(),
+                shown: pr_key.shown(),
+                pr_open,
+                pr_state,
+                pr_version,
+                pr_state_word,
+                moved_to,
+                existing_changes,
+                open_findings,
+                what: what.to_string(),
+                why: why.map(str::to_string),
+                finding: finding.map(str::to_string),
+                by: by.to_string(),
+                now: ctx.now,
+            },
+            ctx.table()?,
+        )?;
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
         }
-        if let Some(finding) = finding {
-            let open: Vec<String> = ItemRow::list(ctx, &key)?
-                .into_iter()
-                .filter(|row| row.kind == "finding" && OPEN_FINDING.contains(&row.state.as_str()))
-                .map(|row| row.item)
-                .collect();
-            if !open.contains(&finding.to_string()) {
-                return Err(refused(format!(
-                    "{}: no open finding {finding}; its open findings: {}",
-                    pr_key.shown(),
-                    if open.is_empty() {
-                        "none".into()
-                    } else {
-                        open.join(", ")
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
+        for action in decision.actions {
+            match action {
+                HandAction::ReplaceOlder { id } => {
+                    Moves::of(&key).replace_older(ctx, &id)?;
+                }
+                HandAction::Lend => {
+                    Self::lend(ctx, state_dir, pr_key)?;
+                }
+                HandAction::NotifySession { text } => {
+                    if let Some(session) = Tell::holder(ctx.conn, &key) {
+                        Sender::new(state_dir, self.sessions)
+                            .send(&session, &text)
+                            .or_log("notify fix session");
                     }
-                )));
+                }
             }
         }
-        let id = format!(
-            "h{}",
-            keep::Keep::on(ctx.conn)
-                .items_of(&key)?
-                .iter()
-                .filter(|(_, kind)| kind == "change")
-                .count()
-                + 1
-        );
-        keep::Keep::on(ctx.conn).put_item(&key, &id, "change")?;
-        PrItem::of(&key, &id)
-            .machine(ctx.conn)?
-            .advance(ItemEvent::Found, Who::App)
-            .why(what)
-            .send(ctx.conn, ctx.reg, ctx.now)?;
-        keep::Keep::on(ctx.conn).note_put(WHAT, &format!("{key}/{id}"), what)?;
-        let why = why.map(|why| why.split_whitespace().collect::<Vec<_>>().join(" "));
-        let detail = json!({"what": what, "why": why, "by": by, "at": clock::stamp(ctx.now), "finding": finding});
-        PrItem::of(&key, &id).set_detail(ctx.conn, &detail.to_string())?;
-        if let Some(finding) = finding {
-            keep::Keep::on(ctx.conn).note_put(RIDES, &format!("{key}/{id}"), finding)?;
-        }
-        Moves::of(&key).replace_older(ctx, &id)?;
-        Self::lend(ctx, state_dir, pr_key)?;
-        let picture = ctx.picture(&key)?;
-        if let Some(to) = pr.moved_by(&picture) {
-            pr.enter(ctx, to, Who::App, "a change was handed")?;
-        }
-        if let Some(session) = Tell::holder(ctx.conn, &key) {
-            let with = finding.map_or(String::new(), |finding| format!(" with {finding}"));
-            let why = why.as_deref().filter(|why| !why.is_empty());
-            let why = why.map_or(String::new(), |why| format!(" ({why})"));
-            let text = format!("PR Watch: {key}: a change is handed to you, {id}{with}{why}: {what}. Make it, then run `ticket-workflow settled <repo> <pr> {id} fixed` (staged), or `no-code` when nothing is staged.");
-            Sender::new(state_dir, self.sessions)
-                .send(&session, &text)
-                .or_log("notify fix session");
-        }
-        let with = finding.map_or(String::new(), |finding| format!(" · with {finding}"));
-        Ok(format!("{key}: {id} handed to the fix session{with}\n"))
+        Ok(out)
     }
 
     pub(crate) fn lend(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(), Failure> {

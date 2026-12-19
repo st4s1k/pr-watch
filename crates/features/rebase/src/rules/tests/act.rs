@@ -1,0 +1,202 @@
+use prw_pr::pr::table as pr_table;
+use prw_pr::pr::Pr;
+use prw_store::decision::{Change, Move};
+
+use crate::rules::act::{
+    ActRule, FreeFixingBlockers, FreeFixingSnap, MoveOffGate, MoveOffSnap, RebaseSwitches,
+    RebaseTurnSnap, TurnStep,
+};
+
+#[test]
+fn switch_on_defaults_true_unless_per_pr_false() {
+    assert!(ActRule::switch_on(true, None));
+    assert!(ActRule::switch_on(true, Some(true)));
+    assert!(!ActRule::switch_on(true, Some(false)));
+    assert!(!ActRule::switch_on(false, Some(true)));
+}
+
+#[test]
+fn free_from_fixing_moves_only_when_behind_without_blockers() {
+    let table = pr_table();
+    let ready = FreeFixingSnap {
+        key: "orders#1".into(),
+        state: Pr::Fixing,
+        version: 4,
+        mine: true,
+        behind_main: true,
+        blockers: FreeFixingBlockers {
+            conflicts: false,
+            staged_fixes: false,
+            held: false,
+        },
+    };
+    let decision = ActRule::decide_free_from_fixing(&ready, &table);
+    assert_eq!(decision.changes.len(), 1);
+    let Change::Move(Move {
+        key, event, read, ..
+    }) = &decision.changes[0]
+    else {
+        panic!("expected move");
+    };
+    assert_eq!(key, "orders#1");
+    assert_eq!(*event, "main_moved");
+    assert_eq!(*read, 4);
+
+    let with_conflicts = FreeFixingSnap {
+        blockers: FreeFixingBlockers {
+            conflicts: true,
+            staged_fixes: false,
+            held: false,
+        },
+        ..ready
+    };
+    assert_eq!(
+        ActRule::decide_free_from_fixing(&with_conflicts, &table).changes,
+        Vec::new()
+    );
+}
+
+#[test]
+fn move_off_merged_respects_hand_over_and_preconditions() {
+    let table = pr_table();
+    assert!(ActRule::can_move_off_merged(
+        &MoveOffGate {
+            mine: true,
+            held: false,
+            last_due: true,
+        },
+        false
+    ));
+    assert!(!ActRule::can_move_off_merged(
+        &MoveOffGate {
+            mine: true,
+            held: false,
+            last_due: true,
+        },
+        true
+    ));
+    assert!(!ActRule::can_move_off_merged(
+        &MoveOffGate {
+            mine: false,
+            held: false,
+            last_due: true,
+        },
+        false
+    ));
+
+    let handed = MoveOffSnap {
+        key: "orders#2".into(),
+        state: Pr::YourCall,
+        version: 7,
+        under_number: 1,
+        under_default: "main".into(),
+        handed_over: true,
+    };
+    let skip = ActRule::decide_move_off_merged(&handed, &table);
+    assert_eq!(skip.changes, Vec::new());
+    assert_eq!(skip.actions, vec![false]);
+
+    let direct = MoveOffSnap {
+        handed_over: false,
+        ..handed
+    };
+    let move_it = ActRule::decide_move_off_merged(&direct, &table);
+    assert_eq!(move_it.changes.len(), 1);
+    assert_eq!(move_it.actions, vec![true]);
+}
+
+#[test]
+fn turn_prioritises_held_then_conflict_rebase_then_behind_then_conflict_then_clear() {
+    let base = RebaseTurnSnap {
+        behind: false,
+        conflict: false,
+        held_by_owner: false,
+        switches: RebaseSwitches {
+            working: true,
+            auto_rebase: true,
+            solve_conflicts: true,
+        },
+    };
+    assert_eq!(
+        ActRule::decide_turn(&RebaseTurnSnap {
+            behind: true,
+            held_by_owner: true,
+            switches: RebaseSwitches { ..base.switches },
+            ..base
+        }),
+        TurnStep::SkipHeld
+    );
+    assert_eq!(
+        ActRule::decide_turn(&RebaseTurnSnap {
+            conflict: true,
+            switches: RebaseSwitches { ..base.switches },
+            ..base
+        }),
+        TurnStep::TryMoveOffThenRebaseOrConflict
+    );
+    assert_eq!(
+        ActRule::decide_turn(&RebaseTurnSnap {
+            behind: true,
+            switches: RebaseSwitches { ..base.switches },
+            ..base
+        }),
+        TurnStep::RunRebase
+    );
+    assert_eq!(
+        ActRule::decide_turn(&RebaseTurnSnap {
+            conflict: true,
+            switches: RebaseSwitches {
+                auto_rebase: false,
+                ..base.switches
+            },
+            ..base
+        }),
+        TurnStep::StartConflict
+    );
+    assert_eq!(ActRule::decide_turn(&base), TurnStep::ClearRefused);
+    assert!(ActRule::should_start_conflict_after_run(true, true));
+    assert!(!ActRule::should_start_conflict_after_run(true, false));
+}
+
+#[test]
+fn blocked_or_disabled_behind_or_conflict_never_clears_refused() {
+    let base = RebaseTurnSnap {
+        behind: false,
+        conflict: false,
+        held_by_owner: false,
+        switches: RebaseSwitches {
+            working: true,
+            auto_rebase: true,
+            solve_conflicts: true,
+        },
+    };
+    for blocked in [
+        RebaseTurnSnap {
+            behind: true,
+            switches: RebaseSwitches {
+                auto_rebase: false,
+                ..base.switches
+            },
+            ..base
+        },
+        RebaseTurnSnap {
+            behind: true,
+            switches: RebaseSwitches {
+                working: false,
+                ..base.switches
+            },
+            ..base
+        },
+        RebaseTurnSnap {
+            conflict: true,
+            switches: RebaseSwitches {
+                auto_rebase: false,
+                solve_conflicts: false,
+                ..base.switches
+            },
+            ..base
+        },
+    ] {
+        assert_eq!(ActRule::decide_turn(&blocked), TurnStep::Nothing);
+    }
+}

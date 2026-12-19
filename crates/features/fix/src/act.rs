@@ -2,13 +2,11 @@ use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
-use prw_core::table::Who;
-use prw_pr::call::{ENDED_FIXES, WAITS_FOR_CALL};
+use prw_pr::call::ENDED_FIXES;
 use prw_pr::engine::{Ctx, PR};
-use prw_pr::item::ItemEvent;
 use prw_pr::items::{PrItem, SAID};
 use prw_pr::lane::{CtxLane, DirectCtx};
-use prw_pr::picture::{Picture, Thread};
+use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::fixsession::FixSession;
@@ -20,10 +18,11 @@ use prw_sessions::owner::{Looked, Owner};
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
 use prw_store::check::Round;
-use prw_store::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
+use prw_store::checkouts::FIX_STARTED as STARTED;
 use prw_store::door::{self, Kept};
 use prw_store::keep;
 use prw_store::prjob::PrWork;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -37,16 +36,27 @@ use crate::message::Open;
 use crate::messageasks::MessageAsks;
 use crate::nudge::Nudge;
 use crate::press::Press;
+use crate::rules::act::{
+    ActRule, FixTurnSnap, LocalWork, NothingToFixOutcome, NothingToFixSnap, StartOrAskDecision,
+    TurnAction, TurnLogs, TurnWorker, VoidGuards, VoidItemSnap, VoidReplySnap, VoidSnap,
+    BLOCKED_LOG, FAILED_LOG,
+};
 use crate::stalled::Stalled;
 use crate::tell::Tell;
 use crate::{unblocked, Error};
 
+const NET_FAILED: &str = "net";
 const SKIPPED: &str = "fixoff";
-const BLOCKED_LOG: &str = "fixblocked";
 
-const STARTS: u32 = 2;
-const FAILS: u32 = 3;
-const FAILED: &str = "fixfails";
+struct TurnInput<'a> {
+    state_dir: &'a StateDir,
+    key: &'a str,
+    kept: &'a Kept,
+    held_claim: Option<String>,
+    holder_waiting: Option<bool>,
+    silent: bool,
+    held_since: i64,
+}
 
 pub struct Act<'a> {
     pub parts: Option<Fixes<'a>>,
@@ -192,37 +202,92 @@ impl Act<'_> {
                 ticket: picture.ticket.as_ref(),
             }
             .silent(&open.marks(), ctx.now);
-        let beside = |session: &Record| held.is_some() && !silent && session.kind == Kind::Fix;
-        if let Some(session) = Tell::holder(ctx.conn, key).filter(|session| !beside(session)) {
+        if let Some(session) = Tell::holder(ctx.conn, key).filter(|session| {
+            ActRule::should_tell_holder(held.is_some(), silent, session.kind == Kind::Fix)
+        }) {
             Self::tell_session(ctx, fixes, key, &picture, &open, &session);
         }
-        match Record::worker_of_pr(ctx.conn, key).map_err(usage)? {
-            Some(worker) if worker.kind != Kind::Fix => {
-                let line = format!("{key}: {} holds it: no fix session started", worker.id);
-                Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line)
-            }
-            Some(_) => Ok(()),
-            None => {
-                if let Some(who) = Claim::held(ctx.conn, key)? {
-                    let line = format!("{key}: claimed by {who}: the open work waits for {who}");
-                    return Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line);
-                }
-                let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
-                if let Some(claim) = held.filter(|_| !takes) {
-                    log::action(&format!("{key}: left alone: {claim}"));
+        let turn_snap = Self::build_turn_snap(
+            ctx,
+            TurnInput {
+                state_dir,
+                key,
+                kept,
+                held_claim: held,
+                holder_waiting: yours.as_ref().map(|one| one.waiting),
+                silent,
+                held_since: stay,
+            },
+        )?;
+        let decision = ActRule::decide_turn(&turn_snap);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
+        for action in decision.actions {
+            match action {
+                TurnAction::Nothing => return Ok(()),
+                TurnAction::Log(line) => {
+                    log::action(&line);
                     return Ok(());
                 }
-                if Self::started(ctx, &kept.job)? < STARTS
-                    && PullRequest::handed_over(ctx, key, PrWork::Fix).is_some()
-                {
-                    return Ok(());
+                TurnAction::TryHandOver => {
+                    if PullRequest::handed_over(ctx, key, PrWork::Fix).is_some() {
+                        return Ok(());
+                    }
                 }
-                if takes {
-                    Held::take(ctx, key, stay)?;
+                TurnAction::TakeHeld => Held::take(ctx, key, stay)?,
+                TurnAction::StartOrAsk => {
+                    Self::start_or_ask(ctx, fixes, key, kept, &picture, &open)?;
                 }
-                Self::start_or_ask(ctx, fixes, key, kept, &picture, &open)
             }
         }
+        Ok(())
+    }
+
+    fn build_turn_snap(ctx: &Ctx, input: TurnInput<'_>) -> Result<FixTurnSnap, Failure> {
+        let TurnInput {
+            state_dir,
+            key,
+            kept,
+            held_claim,
+            holder_waiting,
+            silent,
+            held_since,
+        } = input;
+        let worker = Record::worker_of_pr(ctx.conn, key).map_err(usage)?;
+        let turn_worker = worker.as_ref().map(|w| {
+            if w.kind == Kind::Fix {
+                TurnWorker::Fix
+            } else {
+                TurnWorker::Other(w.id.to_string())
+            }
+        });
+        let started = Self::started(ctx, &kept.job)?;
+        Ok(FixTurnSnap {
+            key: key.to_string(),
+            job: kept.job.clone(),
+            auto_fix: Wait::on(ctx.conn, state_dir, key)?,
+            logs: TurnLogs {
+                off: keep::Keep::on(ctx.conn)
+                    .note_get(crate::rules::act::SKIPPED_LOG, &kept.job)?
+                    .is_some(),
+                blocked: keep::Keep::on(ctx.conn)
+                    .note_get(BLOCKED_LOG, &kept.job)?
+                    .is_some(),
+            },
+            worker: turn_worker,
+            claimed_by: Claim::held(ctx.conn, key)?,
+            held_claim,
+            holder_waiting,
+            silent,
+            started,
+            hands_over: ctx.reg.hands_over(),
+            taken_at: prw_pr::autofix::FixOwner::taken(ctx.conn, key)?,
+            held_since,
+        })
     }
 
     fn tell_session(
@@ -260,28 +325,32 @@ impl Act<'_> {
         }
     }
 
+    fn off_once(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
+        let line = format!("{key}: Auto-fix is off for this PR: the open work waits for you");
+        if keep::Keep::on(ctx.conn).note_get(SKIPPED, job)?.is_none() {
+            Shell {
+                reg: ctx.reg,
+                now: ctx.now,
+            }
+            .apply_changes(
+                ctx.conn,
+                &[prw_store::decision::Change::NoteText {
+                    kind: SKIPPED,
+                    key: job.to_string(),
+                    value: "1".into(),
+                }],
+            )
+            .map_err(ShellError::into_failure)?;
+            log::action(&line);
+        }
+        Ok(())
+    }
+
     fn started(ctx: &Ctx, job: &str) -> Result<u32, Failure> {
         Ok(keep::Keep::on(ctx.conn)
             .note_get(STARTED, job)?
             .and_then(|count| count.parse().ok())
             .unwrap_or(0))
-    }
-
-    fn log_once(ctx: &mut Ctx, kind: &str, job: &str, line: &str) -> Result<(), Failure> {
-        if keep::Keep::on(ctx.conn).note_get(kind, job)?.is_none() {
-            keep::Keep::on(ctx.conn).note_put(kind, job, "1")?;
-            log::action(line);
-        }
-        Ok(())
-    }
-
-    fn off_once(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
-        Self::log_once(
-            ctx,
-            SKIPPED,
-            job,
-            &format!("{key}: Auto-fix is off for this PR: the open work waits for you"),
-        )
     }
 
     fn start_or_ask(
@@ -296,28 +365,31 @@ impl Act<'_> {
             .ok()
             .flatten()
             .is_some_and(|session| session.state == "ended" && session.restarted);
-        let started = Self::started(ctx, &kept.job)? + u32::from(restarted);
-        if started >= STARTS {
-            let because = format!("{started} {ENDED_FIXES}");
-            log::action(&format!("{key}: {because}"));
-            YourCall {
-                key,
-                job: &kept.job,
-                word: Pr::YourCall.id(),
-                because: &because,
-                moves: true,
+        let started = Self::started(ctx, &kept.job)?;
+        let next_count = match ActRule::decide_start_or_ask(started, restarted, ENDED_FIXES) {
+            StartOrAskDecision::MoveYourCall(because) => {
+                log::action(&format!("{key}: {because}"));
+                YourCall {
+                    key,
+                    job: &kept.job,
+                    word: Pr::YourCall.id(),
+                    because: &because,
+                    moves: true,
+                }
+                .send(ctx, fixes.git, fixes.host)?;
+                return Ok(());
             }
-            .send(ctx, fixes.git, fixes.host)?;
-            return Ok(());
-        }
+            StartOrAskDecision::Start { next_count } => next_count,
+        };
         match Self::start(ctx, fixes, key, picture, open) {
             Ok(said) => {
-                keep::Keep::on(ctx.conn).note_put(
-                    STARTED,
-                    &kept.job,
-                    &(started + 1).to_string(),
-                )?;
-                keep::Keep::on(ctx.conn).note_del(FAILED, &kept.job)?;
+                let decision = ActRule::decide_started_ok(&kept.job, next_count);
+                Shell {
+                    reg: ctx.reg,
+                    now: ctx.now,
+                }
+                .apply_changes(ctx.conn, &decision.changes)
+                .map_err(ShellError::into_failure)?;
                 log::action(&format!("{key}: {said}"));
             }
             Err(why) => Self::failed_start(ctx, fixes, key, &kept.job, &why.to_string())?,
@@ -333,25 +405,28 @@ impl Act<'_> {
         why: &str,
     ) -> Result<(), Failure> {
         let failed: u32 = keep::Keep::on(ctx.conn)
-            .note_get(FAILED, job)?
+            .note_get(FAILED_LOG, job)?
             .and_then(|count| count.parse().ok())
-            .unwrap_or(0)
-            + 1;
+            .unwrap_or(0);
         log::action(&format!("{key}: the fix session did not start: {why}"));
-        if failed < FAILS {
-            return keep::Keep::on(ctx.conn).note_put(FAILED, job, &failed.to_string());
+        let decision = ActRule::decide_failed_start(job, failed, why);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
         }
-        keep::Keep::on(ctx.conn).note_del(FAILED, job)?;
-        let because = format!("{FIX_STOPPED} {FAILS} times: {why}");
-        log::action(&format!("{key}: {because}"));
-        YourCall {
-            key,
-            job,
-            word: Pr::YourCall.id(),
-            because: &because,
-            moves: true,
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
+        if let Some(because) = decision.actions.first() {
+            log::action(&format!("{key}: {because}"));
+            YourCall {
+                key,
+                job,
+                word: Pr::YourCall.id(),
+                because,
+                moves: true,
+            }
+            .send(ctx, fixes.git, fixes.host)?;
         }
-        .send(ctx, fixes.git, fixes.host)?;
         Ok(())
     }
 
@@ -363,27 +438,57 @@ impl Act<'_> {
         picture: &Picture,
         held: bool,
     ) -> Result<bool, Failure> {
+        let snap = Self::nothing_to_fix_snap(ctx, key, kept, picture, held)?;
+        let (decision, outcome) = ActRule::decide_nothing_to_fix(&snap);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
+        match outcome {
+            NothingToFixOutcome::Stay => Ok(false),
+            NothingToFixOutcome::ClaimBlocked(line) => {
+                if !snap.blocked_logged {
+                    log::action(&line);
+                }
+                Ok(false)
+            }
+            NothingToFixOutcome::DoneNothingToFix => {
+                PullRequest::done(ctx, key, "nothing_to_fix", &kept.job)?;
+                log::action(&format!("{key}: nothing to fix, {} ended", kept.job));
+                Ok(false)
+            }
+            NothingToFixOutcome::MoveYourCall(because) => {
+                log::action(&format!("{key}: {because}"));
+                YourCall {
+                    key,
+                    job: &kept.job,
+                    word: Pr::YourCall.id(),
+                    because,
+                    moves: true,
+                }
+                .send(ctx, fixes.git, fixes.host)?;
+                Ok(false)
+            }
+            NothingToFixOutcome::Voided(voided) => Ok(voided),
+        }
+    }
+
+    fn nothing_to_fix_snap(
+        ctx: &Ctx,
+        key: &str,
+        kept: &Kept,
+        picture: &Picture,
+        held: bool,
+    ) -> Result<NothingToFixSnap, Failure> {
         let working = prw_sessions::record::Record::of_pr(ctx.conn, key)
             .map_err(usage)?
             .is_some_and(|session| session.state != "idle");
-        let unstaged = FixSession(key).lives(ctx)?
-            && prw_pr::items::ItemRow::list(ctx, key)?
-                .iter()
-                .any(|row| row.state == "fixed_locally");
-        if working || unstaged || picture.staged.fixes {
-            return Ok(false);
-        }
-        if let Some(who) = Claim::held(ctx.conn, key)? {
-            let line = format!("{key}: claimed by {who}: the open work waits for {who}");
-            Self::log_once(ctx, BLOCKED_LOG, &kept.job, &line)?;
-            return Ok(false);
-        }
-        if !picture.needs_fix() {
-            PullRequest::done(ctx, key, "nothing_to_fix", &kept.job)?;
-            log::action(&format!("{key}: nothing to fix, {} ended", kept.job));
-            return Ok(false);
-        }
-        let has_call = prw_pr::items::ItemRow::list(ctx, key)?
+        let rows = prw_pr::items::ItemRow::list(ctx, key)?;
+        let lives = FixSession(key).lives(ctx)?;
+        let unstaged = lives && rows.iter().any(|row| row.state == "fixed_locally");
+        let has_call = rows
             .iter()
             .any(|row| row.kind == "finding" && row.state == "your_call")
             || picture.threads.iter().any(|thread| {
@@ -393,69 +498,70 @@ impl Act<'_> {
                     .flatten()
                     .is_some_and(|word| word.starts_with("your call"))
             });
-        if has_call {
-            let because = WAITS_FOR_CALL;
-            log::action(&format!("{key}: {because}"));
-            YourCall {
-                key,
-                job: &kept.job,
-                word: Pr::YourCall.id(),
-                because,
-                moves: true,
-            }
-            .send(ctx, fixes.git, fixes.host)?;
-            return Ok(false);
-        }
-        Self::void_unpushed(ctx, key, kept, picture, held)
-    }
-
-    fn void_unpushed(
-        ctx: &mut Ctx,
-        key: &str,
-        kept: &Kept,
-        picture: &Picture,
-        held: bool,
-    ) -> Result<bool, Failure> {
         let has_due_reply = keep::Replies::on(ctx.conn).of(key)?.iter().any(|one| {
             matches!(
                 one.state,
                 keep::Say::Due | keep::Say::Sending | keep::Say::Unsure
             )
         });
-        if held
-            || FixSession(key).lives(ctx)?
-            || keep::Keep::on(ctx.conn).staged(key)?.is_some()
-            || has_due_reply
-        {
-            return Ok(false);
-        }
-        let mut voided = false;
+        let mut unanswered_non_call_threads = Vec::new();
         for thread in Open::unanswered(&picture.threads) {
-            let item = PrItem::of(key, &thread.id);
-            let said = item.said(ctx.conn)?;
-            if said.is_some_and(|word| !word.starts_with("your call")) {
-                item.clear_said(ctx.conn)?;
-                Thread::clear_said_for(ctx.conn, key, &thread.id)?;
-                voided = true;
+            if PrItem::of(key, &thread.id)
+                .said(ctx.conn)?
+                .is_some_and(|word| !word.starts_with("your call"))
+            {
+                unanswered_non_call_threads.push(thread.id);
             }
         }
-        if !keep::Replies::on(ctx.conn).written(key)?.is_empty() {
-            let dropped = keep::SayMove {
-                event: keep::SayEvent::Drop,
-                who: Who::App,
-                why: "the fix never reached a push",
-            };
-            keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &dropped, ctx.now)?;
-            voided = true;
+        let mut written_replies = Vec::new();
+        for reply in keep::Replies::on(ctx.conn).written(key)? {
+            let version = door::Kept::read(
+                ctx.conn,
+                keep::Say::TABLE,
+                &keep::Say::reply_key(key, reply.id),
+            )?
+            .map_or(0, |kept_row| kept_row.version);
+            written_replies.push(VoidReplySnap {
+                id: reply.id,
+                version,
+            });
         }
-        for row in prw_pr::items::ItemRow::list(ctx, key)?
+        let fixed_locally_items = rows
             .into_iter()
             .filter(|row| row.state == "fixed_locally")
-        {
-            PrItem::of(key, &row.item).advance(ctx, ItemEvent::Unstage, Who::App, &kept.job)?;
-            voided = true;
-        }
-        Ok(voided)
+            .map(|row| VoidItemSnap {
+                id: row.item,
+                version: row.version,
+            })
+            .collect();
+        Ok(NothingToFixSnap {
+            key: key.to_string(),
+            job: kept.job.clone(),
+            local: LocalWork {
+                working,
+                unstaged,
+                staged_fixes: picture.staged.fixes,
+            },
+            claimed_by: Claim::held(ctx.conn, key)?,
+            blocked_logged: keep::Keep::on(ctx.conn)
+                .note_get(BLOCKED_LOG, &kept.job)?
+                .is_some(),
+            needs_fix: picture.needs_fix(),
+            has_call,
+            void_snap: VoidSnap {
+                key: key.to_string(),
+                job: kept.job.clone(),
+                guards: VoidGuards {
+                    held,
+                    fix_session_lives: lives,
+                },
+                has_staged: keep::Keep::on(ctx.conn).staged(key)?.is_some(),
+                has_due_reply,
+                unanswered_non_call_threads,
+                written_replies,
+                fixed_locally_items,
+            },
+        })
     }
 
     pub fn start(
@@ -560,10 +666,10 @@ impl Act<'_> {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
     ) -> Result<(), Failure> {
-        for (name, error) in keep::Keep::on(ctx.conn).notes("net")? {
+        for (name, error) in keep::Keep::on(ctx.conn).notes(NET_FAILED)? {
             let (key, step) = name.rsplit_once('/').unwrap_or((&name, ""));
             let seen = keep::Keep::on(ctx.conn).picture_at(PR, key)?;
-            if seen != Some(ctx.now) {
+            if !ActRule::network_note_due(seen, ctx.now) {
                 continue;
             }
             if let Some(session) = Tell::holder(ctx.conn, key) {
@@ -577,7 +683,7 @@ impl Act<'_> {
                     }
                 }
             }
-            keep::Keep::on(ctx.conn).note_del("net", &name)?;
+            keep::Keep::on(ctx.conn).note_del(NET_FAILED, &name)?;
         }
         Ok(())
     }

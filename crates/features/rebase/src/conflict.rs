@@ -3,25 +3,26 @@ use std::path::PathBuf;
 use prw_core::git::Git;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
-use prw_pr::engine::{Ctx, CONFLICT_UNMERGED};
+use prw_pr::engine::Ctx;
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_push::stopped::Stopped;
 use prw_sessions::launch::Started;
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::{owner::Owner, record::Record, SessionKey};
-use prw_store::keep;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
-use serde_json::json;
 
 use crate::attempt::Attempt;
 use crate::rebase::{By, Ran, Rebase};
 use crate::rebases::Rebases;
+use crate::rules::conflict::ConflictRule;
 use crate::start::Start;
 use crate::turn::Turn;
 use crate::Error;
@@ -43,14 +44,11 @@ impl<'a> ConflictJob<'a> {
 
     fn job_of(ctx: &Ctx, key: &str) -> Result<(String, i64), Failure> {
         let pr = PullRequest::load(ctx, key)?;
-        if pr.is_solving_conflict() {
-            Ok((pr.version(), pr.into_kept().job)).map(|(version, job)| (job, version))
-        } else {
-            Err(refused(format!(
-                "no conflict job runs on {key}: it is {}",
-                ctx.word(&pr.kept().state)
-            )))
-        }
+        let version = pr.version();
+        let word = ctx.word(&pr.kept().state);
+        let solving = pr.is_solving_conflict();
+        let job = ConflictRule::check_job(key, solving, pr.into_kept().job, &word)?;
+        Ok((job, version))
     }
 
     pub(crate) fn live(ctx: &Ctx, key: &str) -> Result<Option<Record>, Failure> {
@@ -67,13 +65,7 @@ impl<'a> ConflictJob<'a> {
     }
 
     fn brief(key: &PrKey, base: &str, files: &[String]) -> String {
-        let (repo, number) = (key.repo(), key.number());
-        format!(
-            "PR Watch rebased {key} on {base} and it stopped. These files conflict: {}. Solve each, keeping what both sides \
-             meant, run the tests, `git add` them, then run `ticket-workflow conflicts-solved {repo} {number}`. If the code does not \
-             say which side wins, run `ticket-workflow conflicts-call {repo} {number} \"<why>\"`.",
-            files.join(", ")
-        )
+        ConflictRule::brief(key, base, files)
     }
 
     pub fn start(&self, ctx: &mut Ctx, key: &str) -> Result<String, Error> {
@@ -169,14 +161,20 @@ impl<'a> ConflictJob<'a> {
             }
         };
         let files = Stopped::at(&folder, git).unmerged()?;
-        let (own, unmerged) = (
-            key.to_string(),
-            json!({"head": picture.head_str(), "files": files}).to_string(),
-        );
-        lane.write(move |ctx| {
-            PullRequest::assert_version(ctx, &own, version)?;
-            keep::Keep::on(ctx.conn).note_put(CONFLICT_UNMERGED, &own, &unmerged)
-        })??;
+        if let Some(read) = ReadAt::of(picture.head.clone(), version, files.as_slice()) {
+            let decision = ConflictRule::unmerged_decision(&read, key);
+            let own = key.to_string();
+            lane.write(move |ctx| {
+                PullRequest::assert_version(ctx, &own, version)?;
+                Shell {
+                    reg: ctx.reg,
+                    now: ctx.now,
+                }
+                .apply_changes(ctx.conn, &decision.changes)
+                .map(|_| ())
+                .map_err(ShellError::into_failure)
+            })??;
+        }
         let number_text = pr.number().to_string();
         let text = Self::brief(&pr, &base, &files);
         let job = Job {
@@ -282,21 +280,9 @@ impl<'a> ConflictJob<'a> {
         .ended(ctx, "conflict", &job, None)?;
         let head = git
             .head(&folder)
-            .map(|sha| Rebase::short(sha.as_str()).to_string())
+            .map(|sha| sha.to_string())
             .unwrap_or_default();
-        Ok(match ran {
-            Ran::Done(_, "solved") => format!("pushed {head}: your job is done\n"),
-            Ran::Done(_, "base moved") => {
-                "not pushed: the base moved while the conflict was solved; the next check rebases again\n".into()
-            }
-            Ran::Done(_, "no start head") => {
-                "not pushed: this rebase began before PR Watch kept its start head; the next check rebases again\n".into()
-            }
-            Ran::Waits(why) | Ran::Skipped(why) => format!("not pushed: {why}\n"),
-            Ran::Done(..) => {
-                "not pushed: someone pushed to the branch meanwhile, PR Watch asks your user\n".into()
-            }
-        })
+        Ok(ConflictRule::solved_message(&ran, &head))
     }
 
     pub fn call(
@@ -315,7 +301,13 @@ impl<'a> ConflictJob<'a> {
             git.rebase_abort(&folder).or_log("rebase abort");
         }
         prw_sessions::called::Called { pr: &key, why }.keep(ctx)?;
-        Start::clear(ctx, &key)?;
+        let decision = ConflictRule::decide_call(&key);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         log::action(&format!("{key}: conflict: your call: {why}"));
         PullRequest::done(ctx, &key, Pr::YourCall.id(), &job)?;
         Ok(format!("{key}: your call: {why}\n"))

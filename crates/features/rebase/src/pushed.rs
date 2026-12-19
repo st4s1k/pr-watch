@@ -3,8 +3,10 @@ use prw_core::log;
 use prw_pr::engine::{Ctx, REBASED_SAME};
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::rangediff::Span;
+use prw_pr::readat::ReadAt;
 use prw_push::carry::Carry;
 use prw_store::keep;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::Failure;
 use prw_types::footer::Footer;
 use prw_types::prkey::PrKey;
@@ -12,6 +14,7 @@ use prw_types::prkey::PrKey;
 use crate::note::Why;
 use crate::rebase::Rebase;
 use crate::result::Rebased;
+use crate::rules::pushed::{PushedRule, PushedSnap};
 
 pub struct Pushed<'a> {
     pub why: Why,
@@ -20,10 +23,43 @@ pub struct Pushed<'a> {
 }
 
 impl Pushed<'_> {
-    fn same_as_before(ctx: &mut Ctx, key: &str, old: &str, new: &str) -> Result<(), Failure> {
-        let before = keep::Keep::on(ctx.conn).note_get(REBASED_SAME, &format!("{key}/{old}"))?;
-        let heads = [before.as_deref().unwrap_or_default(), old].join(" ");
-        keep::Keep::on(ctx.conn).note_put(REBASED_SAME, &format!("{key}/{new}"), heads.trim())
+    fn same_as_before(
+        lane: &impl CtxLane,
+        key: &str,
+        head: Option<prw_types::CommitSha>,
+        new_head: &str,
+        same: Option<bool>,
+    ) -> Result<(), Failure> {
+        let key_s = key.to_string();
+        let old_s = head.as_ref().map(ToString::to_string).unwrap_or_default();
+        let before_same = lane.read(|ctx| {
+            keep::Keep::on(ctx.conn).note_get(REBASED_SAME, &format!("{key_s}/{old_s}"))
+        })??;
+        let Some(read) = ReadAt::of(
+            head,
+            0,
+            PushedSnap {
+                key: key_s,
+                before_same,
+                new_head: new_head.to_string(),
+                same,
+            },
+        ) else {
+            return Ok(());
+        };
+        let decision = PushedRule::same_as_before_decision(&read);
+        if decision.changes.is_empty() {
+            return Ok(());
+        }
+        lane.write(move |ctx| {
+            Shell {
+                reg: ctx.reg,
+                now: ctx.now,
+            }
+            .apply_changes(ctx.conn, &decision.changes)
+            .map(|_| ())
+            .map_err(ShellError::into_failure)
+        })?
     }
 
     pub fn after(&self, ctx: &mut Ctx, rebase: &Rebase) -> Result<(), Failure> {
@@ -70,9 +106,7 @@ impl Pushed<'_> {
         };
         let compared = carry.compared();
         if compared.same == Some(true) {
-            let (key_s, old_s, now_s) =
-                (key.to_string(), picture.head_str().to_string(), now.clone());
-            lane.write(move |ctx| Self::same_as_before(ctx, &key_s, &old_s, &now_s))??;
+            Self::same_as_before(lane, key, picture.head.clone(), &now, compared.same)?;
             carry.review_in(lane, &compared)?;
         }
         let words = self.why.words(self.base.0, &onto, picture.head_str(), &now);

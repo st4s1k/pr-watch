@@ -11,17 +11,14 @@ use prw_types::statedir::StateDir;
 
 use prw_core::githost::{Why, Wrote};
 use prw_core::log::OrLog;
-use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::checkout;
-use prw_push::push::Outcome as PushOutcome;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
-use prw_store::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
 use prw_store::keep;
 
 use crate::act::Act;
@@ -29,12 +26,17 @@ use crate::autofix::Wait;
 use crate::comments::{Comments, Posting};
 use crate::fixes::Fixes;
 use crate::message::Open;
+use crate::rules::press::{
+    CardSwitchSnap, PressRule, PushSwitchSnap, SendOpenSnap, SendPlanSnap, SentOnSnap, SwitchKind,
+    UnsavedPressAction,
+};
 use crate::{tell, Error};
 use prw_push::post::Delivery;
+use prw_store::shell::{Shell, ShellError};
 
 pub type Said = (bool, String);
 
-const PUSH_SWITCH: &str = "auto_push";
+pub(crate) const PUSH_SWITCH: &str = "auto_push";
 const HELD: &str = "send-held";
 
 pub struct Sending {
@@ -70,22 +72,15 @@ pub struct Press;
 
 impl Press {
     fn pr_of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Error> {
-        if pr
+        let has_repo = pr
             .repo_name()
             .and_then(|name| Settings::of(state_dir).repo(&name))
-            .is_none()
-            || pr.number().get() == 0
-        {
-            return Err(Error::NoPr);
-        }
+            .is_some();
         let (key, toast) = (pr.to_string(), pr.shown());
-        let open = PullRequest::is_open_at(ctx, &key)
-            && ctx.picture(&key).is_ok_and(|picture| picture.mine);
-        if open {
-            Ok((key, toast))
-        } else {
-            Err(Error::NotYours(toast))
-        }
+        let is_open = PullRequest::is_open_at(ctx, &key);
+        let mine = is_open && ctx.picture(&key).is_ok_and(|picture| picture.mine);
+        let checked = PressRule::check_pr(has_repo, pr.number().get(), key, toast, is_open, mine)?;
+        Ok((checked.key, checked.toast))
     }
 
     pub fn send(
@@ -111,36 +106,43 @@ impl Press {
     ) -> Result<Sending, Said> {
         let (key, toast) =
             Self::pr_of(ctx, state_dir, pr).map_err(|why| (false, why.to_string()))?;
-        let Ok(picture) = ctx.picture(&key) else {
-            return Err((false, format!("{toast}: its picture is not readable")));
+        let picture = ctx.picture(&key).ok();
+        let open = picture.as_ref().and_then(|pic| {
+            Open::read(ctx, &key, pic).ok().map(|open| {
+                if ids.is_empty() {
+                    open
+                } else {
+                    open.only(ids, pic)
+                }
+            })
+        });
+        let holder = tell::Tell::holder(ctx.conn, &key);
+        let waiting_on = picture
+            .as_ref()
+            .map(|p| {
+                p.ticket
+                    .as_ref()
+                    .map_or(p.branch.as_str(), prw_types::TicketKey::as_str)
+                    .to_string()
+            })
+            .unwrap_or_default();
+        let telling_stopped = holder
+            .as_ref()
+            .is_some_and(|session| tell::Tell::of(session.id.as_str(), &key).stopped(ctx.conn));
+        PressRule::decide_send_gate(&SendPlanSnap {
+            toast: toast.clone(),
+            open: SendOpenSnap {
+                picture_readable: picture.is_some(),
+                items_readable: open.is_some(),
+                empty: open.as_ref().is_none_or(Open::is_empty),
+            },
+            holder_id: holder.as_ref().map(|session| session.id.to_string()),
+            waiting_on,
+            telling_stopped,
+        })?;
+        let (Some(picture), Some(open), Some(session)) = (picture, open, holder) else {
+            return Err((false, format!("{toast}: cannot send right now")));
         };
-        let Ok(open) = Open::read(ctx, &key, &picture) else {
-            return Err((false, format!("{toast}: its items are not readable")));
-        };
-        let open = if ids.is_empty() {
-            open
-        } else {
-            open.only(ids, &picture)
-        };
-        if open.is_empty() {
-            return Err((false, format!("{toast}: no open findings to send")));
-        }
-        let Some(session) = tell::Tell::holder(ctx.conn, &key) else {
-            let on = picture
-                .ticket
-                .as_ref()
-                .map_or(picture.branch.as_str(), prw_types::TicketKey::as_str);
-            return Err((false, format!("{toast}: no session on {on} to tell")));
-        };
-        if tell::Tell::of(session.id.as_str(), &key).stopped(ctx.conn) {
-            return Err((
-                false,
-                format!(
-                    "{toast}: you stopped telling {}: Tell again first",
-                    session.id
-                ),
-            ));
-        }
         let folder = Some(&session.folder).filter(|f| !f.is_empty());
         let text = open.work(ctx, &key, &picture, folder.map(String::as_str));
         Ok(Sending {
@@ -230,13 +232,13 @@ impl Press {
         on: bool,
     ) -> Result<Option<FixButton<'static>>, prw_types::failure::Failure> {
         let key = pr.to_string();
-        let card = PullRequest::read(ctx, &key)?.is_some() && ctx.picture(&key)?.mine;
-        let pr = pr.clone();
-        Ok(match name {
-            prw_pr::autofix::SWITCH if card => Some(FixButton::AutoFix { pr, on }),
-            PUSH_SWITCH if card => Some(FixButton::AutoPush { pr, on }),
-            _ => None,
-        })
+        let exists_and_mine = PullRequest::read(ctx, &key)?.is_some() && ctx.picture(&key)?.mine;
+        Ok(PressRule::decide_card_switch(CardSwitchSnap {
+            exists_and_mine,
+            pr: pr.clone(),
+            switch: SwitchKind::parse(name),
+            on,
+        }))
     }
 
     pub fn flips(conn: &Db, button: &Button) -> bool {
@@ -255,28 +257,31 @@ impl Press {
         kept.ok().flatten().unwrap_or(false) != on
     }
 
+    fn keep_switch(
+        ctx: &mut Ctx,
+        key: &str,
+        name: &'static str,
+        on: bool,
+        toast: &str,
+        decided: Result<String, Said>,
+    ) -> Said {
+        let line = match decided {
+            Ok(line) => line,
+            Err(said) => return said,
+        };
+        if let Err(why) = keep::Keep::on(ctx.conn).put_switch(key, name, on) {
+            return (false, format!("{toast}: not kept: {}", why.line));
+        }
+        (true, line)
+    }
+
     pub fn switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) -> Said {
         let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,
             Err(why) => return (false, why.to_string()),
         };
-        if !Settings::of(state_dir).auto_fix() {
-            return (false, format!("{toast}: Auto-fix is off in Settings"));
-        }
-        if let Err(why) = keep::Keep::on(ctx.conn).put_switch(&key, prw_pr::autofix::SWITCH, on) {
-            return (false, format!("{toast}: not kept: {}", why.line));
-        }
-        if on {
-            (
-                true,
-                format!("{toast}: Auto-fix on: its open work goes to a session by itself"),
-            )
-        } else {
-            (
-                true,
-                format!("{toast}: Auto-fix off: nothing goes to a session by itself"),
-            )
-        }
+        let decided = PressRule::decide_switch(Settings::of(state_dir).auto_fix(), on, &toast);
+        Self::keep_switch(ctx, &key, prw_pr::autofix::SWITCH, on, &toast, decided)
     }
 
     pub fn push_switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) -> Said {
@@ -284,26 +289,14 @@ impl Press {
             Ok(found) => found,
             Err(why) => return (false, why.to_string()),
         };
-        if !Settings::of(state_dir).auto_push() {
-            return (false, format!("{toast}: Auto-push is off in Settings"));
-        }
-        if !Wait::on(ctx.conn, state_dir, &key).unwrap_or(false) {
-            return (
-                false,
-                format!("{toast}: its Auto-fix is off: nothing is pushed by itself"),
-            );
-        }
-        if let Err(why) = keep::Keep::on(ctx.conn).put_switch(&key, PUSH_SWITCH, on) {
-            return (false, format!("{toast}: not kept: {}", why.line));
-        }
-        if on {
-            (true, format!("{toast}: Auto-push on: PR Watch pushes at its next turn once every finding is settled and your session said its fixes are staged"))
-        } else {
-            (
-                true,
-                format!("{toast}: Auto-push off: the settled fixes stay staged for your push"),
-            )
-        }
+        let snap = PushSwitchSnap {
+            auto_push_enabled: Settings::of(state_dir).auto_push(),
+            auto_fix_on: Wait::on(ctx.conn, state_dir, &key).unwrap_or(false),
+            on,
+            toast: toast.clone(),
+        };
+        let decided = PressRule::decide_push_switch(&snap);
+        Self::keep_switch(ctx, &key, PUSH_SWITCH, on, &toast, decided)
     }
 
     fn unsaved_press_in(
@@ -334,17 +327,13 @@ impl Press {
             Ok(Ok(held)) => held,
             Ok(Err(why)) | Err(why) => return (false, format!("{toast}: {}", why.line)),
         };
-        let (checkout::Press::Keep, None) = (how, &held) else {
-            let done = match how {
-                checkout::Press::Keep => format!("{toast}: changes kept"),
-                checkout::Press::Throw => {
-                    format!(
-                        "{toast}: unsaved changes thrown away, the checkout is at the PR's head"
-                    )
-                }
-            };
-            return Self::moved_on_in(lane, fixes, key, picture, done, held.as_deref());
-        };
+        match PressRule::decide_unsaved_press(how, held.as_deref(), toast) {
+            UnsavedPressAction::FinishKeep { done, held }
+            | UnsavedPressAction::FinishThrow { done, held } => {
+                return Self::moved_on_in(lane, fixes, key, picture, done, held.as_deref());
+            }
+            UnsavedPressAction::StartSession => {}
+        }
         let Ok(Ok(open)) = lane.read(|ctx| Open::read(ctx, key, picture)) else {
             return (false, format!("{toast}: its items are not readable"));
         };
@@ -358,19 +347,24 @@ impl Press {
         let pr = PullRequest::load(ctx, key)
             .ok()
             .filter(PullRequest::is_your_call)?;
-        let rebase = match pr.kept().why.as_str() {
-            why if !why.contains(UNSAVED) => return None,
-            why if why.starts_with(FIX_STOPPED) => false,
-            why if why.starts_with(REBASE_STOPPED) => true,
-            _ => return None,
+        let snap = SentOnSnap {
+            key: key.to_string(),
+            pr_state: pr.state(),
+            pr_version: pr.version(),
+            pr_why: pr.into_kept().why,
         };
-        let why = "Unsaved changes thrown away";
-        let sent = if rebase {
-            pr.fall_behind(ctx, Who::You, why)
-        } else {
-            pr.fix_again(ctx, Who::You, why)
+        let table = match ctx.table() {
+            Ok(table) => table,
+            Err(why) => return Some(Err(why)),
         };
-        Some(sent.map(|_| rebase))
+        let (decision, rebase) = PressRule::decide_sent_on(&snap, table)?;
+        let res = Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure);
+        Some(res.map(|_| rebase))
     }
 
     fn moved_on_in(
@@ -629,15 +623,10 @@ impl Press {
         let Some(start) = answer.start else {
             return (false, format!("{toast}: no push job to run"));
         };
-        match push.run_in(lane, state_dir, &key, &start.job, Some(new_version)) {
-            Ok((PushOutcome::Pushed, _)) => (true, format!("{toast}: pushed")),
-            Ok((PushOutcome::LeaseLost, _)) => (
-                false,
-                format!("{toast}: not pushed, the branch moved meanwhile"),
-            ),
-            Ok((PushOutcome::Refused(why), _)) => (false, format!("{toast}: push refused: {why}")),
-            Err(why) => (false, format!("{toast}: {}", why.line)),
-        }
+        let result = push
+            .run_in(lane, state_dir, &key, &start.job, Some(new_version))
+            .map(|(outcome, _)| outcome);
+        PressRule::decide_push_button_outcome(result, &toast)
     }
 
     pub fn mark_ready(

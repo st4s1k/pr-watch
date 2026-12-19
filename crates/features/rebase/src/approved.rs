@@ -2,17 +2,16 @@ use std::path::Path;
 
 use prw_core::config::Settings;
 use prw_pr::engine::REBASED_SAME;
-use prw_pr::missing::Missing;
 use prw_pr::picture::Picture;
-use prw_pr::rangediff::{Compared, Span};
+use prw_pr::rangediff::Compared;
 use prw_store::checkouts::Checkouts;
+use prw_store::decision::Change;
 use prw_store::keep::Keep;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 
+use crate::rules::trial::{ApprovedCompareSnap, ApprovedRule, REBASED_CHANGED};
 use crate::trial::Trial;
-
-const REBASED_CHANGED: &str = "rebased-changed";
 
 pub(crate) struct Approved<'a> {
     pub trial: &'a Trial<'a>,
@@ -21,10 +20,7 @@ pub(crate) struct Approved<'a> {
 
 impl Approved<'_> {
     pub(crate) fn compare(&self, settings: &Settings, picture: &Picture) -> Result<(), Failure> {
-        let wanted = picture.mine
-            && !(picture.merged || picture.closed)
-            && picture.into_main()
-            && picture.merge_facts.review_decision == "APPROVED";
+        let wanted = ApprovedRule::should_compare(picture);
         let Some((_, repo)) = Trial::owner_of(settings, picture).filter(|_| wanted) else {
             return Ok(());
         };
@@ -35,42 +31,38 @@ impl Approved<'_> {
                 .unwrap_or_default())
         };
         let (same, changed) = (noted(REBASED_SAME)?, noted(REBASED_CHANGED)?);
-        let has = |heads: &str, head: &str| heads.split_whitespace().any(|one| one == head);
-        let approvals = Missing::approvals(picture);
-        let heads: Vec<&str> = approvals
-            .iter()
-            .filter_map(|review| review.head.as_ref())
-            .map(prw_types::CommitSha::as_str)
-            .collect();
-        if heads
-            .iter()
-            .any(|head| *head == picture.head_str() || has(&same, head))
-        {
+        let snap = ApprovedCompareSnap {
+            head_str: picture.head_str().into(),
+            same_heads: same.clone(),
+            changed_heads: changed.clone(),
+            candidate_heads: ApprovedRule::approval_heads(picture),
+        };
+        let unchecked = ApprovedRule::next_unchecked(&snap);
+        if unchecked.is_empty() {
             return Ok(());
         }
         let trial = self.trial;
         let clone = Checkouts::new(trial.state_dir, trial.git, trial.branches).clone_dir(&repo);
-        let mut kept = changed.clone();
-        for old in heads {
-            if has(&kept, old) {
-                continue;
-            }
-            match self.same(&clone, repo.name.as_str(), picture, old) {
-                Some(true) => {
-                    return Keep::on(self.conn).note_put(
-                        REBASED_SAME,
-                        &place,
-                        format!("{same} {old}").trim(),
-                    );
-                }
-                Some(false) => kept = format!("{kept} {old}").trim().to_string(),
-                None => {}
+        let results: Vec<(String, Option<bool>)> = unchecked
+            .into_iter()
+            .map(|old| {
+                let outcome = self.same(&clone, repo.name.as_str(), picture, old);
+                (old.to_string(), outcome)
+            })
+            .collect();
+        let decision = ApprovedRule::decide_approved_note(
+            &picture.key,
+            picture.head_str(),
+            &same,
+            &changed,
+            &results,
+        );
+        for change in decision.changes {
+            if let Change::NoteText { kind, key, value } = change {
+                Keep::on(self.conn).note_put(kind, &key, &value)?;
             }
         }
-        if kept == changed {
-            return Ok(());
-        }
-        Keep::on(self.conn).note_put(REBASED_CHANGED, &place, &kept)
+        Ok(())
     }
 
     fn same(&self, clone: &Path, repo: &str, picture: &Picture, old: &str) -> Option<bool> {
@@ -93,17 +85,13 @@ impl Approved<'_> {
         };
         let old_base = git.merge_base(clone, old.as_str(), &main).ok()?;
         let new_base = git.merge_base(clone, head.as_str(), &main).ok()?;
-        let (before, now) = (
-            Span {
-                base: old_base.as_str(),
-                head: old.as_str(),
-            },
-            Span {
-                base: new_base.as_str(),
-                head: head.as_str(),
-            },
+        let spans = ApprovedRule::span_pair(
+            old_base.as_str(),
+            old.as_str(),
+            new_base.as_str(),
+            head.as_str(),
         );
-        Compared::compare(git, clone, before, now).same
+        Compared::compare(git, clone, spans.before, spans.now).same
     }
 }
 

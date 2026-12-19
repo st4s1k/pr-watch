@@ -1,25 +1,23 @@
 use prw_types::prkey::PrKey;
 use std::fmt::Write as _;
 
-use prw_core::table::Who;
+use prw_core::state::State;
 use prw_pr::engine::Ctx;
-use prw_pr::item::ItemEvent;
+use prw_pr::item::Item;
 use prw_pr::items::{ItemRow, PrItem};
-use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_push::reply::LocalPath;
 use prw_push::reword::Reword;
 use prw_store::keep;
-use prw_types::failure::{refused, Failure};
+use prw_store::shell::{Shell, ShellError};
+use prw_types::failure::Failure;
 
 use crate::finding::Finding;
 use crate::message::Open;
-use crate::promise::Promise;
+use crate::rules::items::{AckCandidate, AckSnap, ItemsRule, ReplyCheckSnap};
+use crate::rules::settled::SettledRule;
 
-pub(crate) const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"];
 pub(crate) const SAID_AT: &str = "saidat";
-pub(crate) const CLOSABLE: [&str; 3] = ["open", "asked", "debating"];
-const DRAFT_SHOWN: usize = 300;
 pub const GONE: &str =
     "use ticket-workflow settled <id> <outcome>: fixed, no-code, no-change or not-mine";
 
@@ -27,7 +25,7 @@ pub struct Items;
 
 impl Items {
     pub(crate) fn closable(row: &ItemRow) -> bool {
-        CLOSABLE.contains(&row.state.as_str())
+        SettledRule::is_closable(Item::parse(&row.state))
     }
 
     pub(crate) fn item(ctx: &Ctx, key: &str, id: &str) -> Result<Option<ItemRow>, Failure> {
@@ -37,11 +35,7 @@ impl Items {
     }
 
     pub(crate) fn cut(text: &str) -> String {
-        let one = text.split_whitespace().collect::<Vec<_>>().join(" ");
-        match one.char_indices().nth(DRAFT_SHOWN) {
-            Some((end, _)) => format!("{}…", &one[..end]),
-            None => one,
-        }
+        ItemsRule::cut(text)
     }
 
     pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
@@ -49,7 +43,8 @@ impl Items {
         let picture = ctx.picture(key)?;
         let mut lines = String::new();
         for row in ItemRow::list(ctx, key)? {
-            if ANSWERABLE.contains(&row.state.as_str()) || row.state == "your_call" {
+            let state = Item::parse(&row.state);
+            if SettledRule::is_answerable(state) || state == Some(Item::YourCall) {
                 let _ = writeln!(lines, "{} {} {}", row.item, row.kind, row.word);
                 if let Some(text) =
                     Finding::text(ctx, key, &row.item).filter(|_| row.kind == "finding")
@@ -86,72 +81,51 @@ impl Items {
         PullRequest::load(ctx, key)?;
         let picture = ctx.picture(key)?;
         let rows = ItemRow::list(ctx, key)?;
-        let asked: Vec<String> = if ids.is_empty() {
-            rows.iter()
-                .filter(|row| ANSWERABLE.contains(&row.state.as_str()))
-                .map(|row| row.item.clone())
-                .chain(picture.threads.iter().map(|thread| thread.id.clone()))
-                .collect()
-        } else {
-            ids.iter().map(ToString::to_string).collect()
-        };
-        for id in &asked {
-            let known = rows.iter().any(|row| &row.item == id)
-                || picture.threads.iter().any(|thread| thread.named(id));
-            if !known {
-                return Err(refused(format!("{key} has no open {id}")));
-            }
+        let mut candidates: Vec<AckCandidate> = rows
+            .iter()
+            .map(|row| AckCandidate {
+                id: row.item.clone(),
+                mark: PrItem::of(key, &row.item).mark(ctx.conn),
+                comment_ids: Vec::new(),
+                is_answerable_item: SettledRule::is_answerable(Item::parse(&row.state)),
+            })
+            .collect();
+        for thread in &picture.threads {
+            candidates.push(AckCandidate {
+                id: thread.id.clone(),
+                mark: thread.mark(),
+                comment_ids: thread.comments.iter().map(|c| c.id).collect(),
+                is_answerable_item: true,
+            });
         }
-        for id in &asked {
-            let mark = picture
-                .threads
-                .iter()
-                .find(|thread| thread.named(id))
-                .map_or_else(|| PrItem::of(key, id).mark(ctx.conn), Thread::mark);
-            keep::Keep::on(ctx.conn).note_put(
-                Thread::READ,
-                &format!("{key}/{mark}"),
-                &ctx.now.to_string(),
-            )?;
+        let requested: Vec<String> = ids.iter().map(ToString::to_string).collect();
+        let (decision, out) = ItemsRule::decide_ack(&AckSnap {
+            key: key.to_string(),
+            requested,
+            candidates,
+            now: ctx.now,
+        })?;
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
         }
-        Ok(format!("{key}: read {}\n", asked.join(", ")))
-    }
-
-    pub(crate) fn fixed(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(), Failure> {
-        let row =
-            Self::item(ctx, key, id)?.ok_or_else(|| refused(format!("{key} has no item {id}")))?;
-        if !ANSWERABLE.contains(&row.state.as_str()) && row.state != "fixed_locally" {
-            return Err(refused(format!("{id} is {}: nothing to fix", row.word)));
-        }
-        if Self::closable(&row) {
-            PrItem::of(key, id).advance(ctx, ItemEvent::Agree, Who::Session(job), job)?;
-        }
-        if row.state != "fixed_locally" {
-            PrItem::of(key, id).advance(ctx, ItemEvent::Fixed, Who::Session(job), job)?;
-        }
-        Ok(())
-    }
-
-    pub(crate) fn edited(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(), Failure> {
-        let row =
-            Self::item(ctx, key, id)?.ok_or_else(|| refused(format!("{key} has no item {id}")))?;
-        if !ANSWERABLE.contains(&row.state.as_str()) {
-            return Err(refused(format!("{id} is {}: nothing to fix", row.word)));
-        }
-        if Self::closable(&row) {
-            PrItem::of(key, id).advance(ctx, ItemEvent::Agree, Who::Session(job), job)?;
-        }
-        PrItem::of(key, id).advance(ctx, ItemEvent::Edited, Who::Session(job), job)?;
-        Ok(())
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
+        Ok(out)
     }
 
     pub fn reply(ctx: &mut Ctx, pr: &PrKey, id: &str, text: &str) -> Result<String, Failure> {
-        if Self::item(ctx, &pr.to_string(), id)?.is_some() {
-            return Err(refused(GONE));
-        }
+        let is_item = Self::item(ctx, &pr.to_string(), id)?.is_some();
+        let local_path_error = LocalPath::refuse(Some(text)).err().map(|e| e.line);
         let reworded = Reword(&pr.to_string()).kept(ctx)?.is_some();
-        LocalPath::refuse(Some(text))?;
-        Promise::kept_to(Some(text), || Ok(reworded))?;
+        ItemsRule::validate_reply(
+            &ReplyCheckSnap {
+                is_item,
+                local_path_error,
+                reworded,
+            },
+            Some(text),
+        )?;
         prw_push::reply::ReplyDraft::write(ctx, pr, id, text)
     }
 }

@@ -346,11 +346,13 @@ fn a_send_at_a_prompt_is_kept_and_goes_once_at_the_check_after_the_prompt() {
     in_state(&world, "waits_for_approval");
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
-    let mut held = prw_core::sessions::MockSessions::new();
-    held.expect_info().returning(|_| Ok(serde_json::json!({})));
-    held.expect_send().never();
+    let mut held = Mocks::default();
+    held.sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    held.sessions.expect_send().never();
 
-    let (done, line) = Press::send(&mut world.ctx(NOW), &state_dir, &held, &pr, &[]);
+    let (done, line) = Press::send(&mut world.ctx(NOW), &state_dir, &held.sessions, &pr, &[]);
 
     assert!(!done && line.contains("waits for your approval"), "{line}");
     assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
@@ -382,9 +384,9 @@ fn a_held_send_stays_kept_while_a_job_of_its_pr_runs() {
     let jobs = prw_store::prjob::MockJobSpawning::runs(KEY);
     world.reg.run_jobs_on(std::sync::Arc::new(jobs));
     let state_dir = world.state_dir.clone();
-    let sessions = prw_core::sessions::MockSessions::new();
+    let sessions = Mocks::default();
 
-    Press::resend(&mut world.ctx(NOW), &state_dir, &sessions).unwrap();
+    Press::resend(&mut world.ctx(NOW), &state_dir, &sessions.sessions).unwrap();
 
     assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
 }

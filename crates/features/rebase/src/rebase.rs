@@ -8,18 +8,22 @@ use prw_core::log;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
+use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_push::lease::Leased;
 use prw_push::local::Local;
 use prw_store::keep;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
+use prw_types::CommitSha;
 
 use crate::guards::Skip;
 use crate::pushed::Pushed;
 use crate::rebases::Rebases;
 use crate::result::Last;
 use crate::retarget::Under;
+use crate::rules::rebase::{EndGateOutcome, RebaseEndSnap, RebaseRule};
 use crate::start::Start;
 
 const FROM: &str = prw_push::push::REBASED_FROM;
@@ -195,56 +199,93 @@ impl Rebase<'_> {
             let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
             return Self::parked_in(lane, key, job, "no start head", why, version);
         };
-        if kind == "rebase" {
-            if let Ok(head) = git.head(folder) {
-                if head.as_str() == from.head {
-                    log::action(&format!("{key}: already on its base"));
-                    let (key_s, job_s) = (key.to_string(), job.to_string());
-                    let answer = lane.write(move |ctx| {
-                        if let Some(expected) = version {
-                            PullRequest::assert_version(ctx, &key_s, expected)?;
-                        }
-                        Picture::moved(ctx, &key_s, &head, true)?;
-                        Start::clear(ctx, &key_s)?;
-                        PullRequest::done(ctx, &key_s, "rebased", &job_s)
-                    })??;
-                    return Ok(Ran::Done(answer, "already on its base"));
-                }
+        let from_head: CommitSha = from
+            .head
+            .parse()
+            .map_err(|why: prw_types::commitsha::BadCommitSha| usage(why.to_string()))?;
+        let snap = RebaseEndSnap {
+            kind: kind.to_string(),
+            git_head: (kind == "rebase").then(|| git.head(folder).ok()).flatten(),
+            resolved_upstream: git.resolve(folder, &from.upstream),
+            start_onto: from.onto.clone(),
+            login_confirmed: rebases.login(repo).confirmed(),
+            skip_reason: None,
+            target_ended_why: None,
+        };
+        let Some(read_at) = ReadAt::of(Some(from_head), version.unwrap_or(0), snap) else {
+            let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
+            return Self::parked_in(lane, key, job, "no start head", why, version);
+        };
+        let (gate_decision, outcome) = RebaseRule::decide_end_gate(&read_at, key);
+        match outcome {
+            EndGateOutcome::AlreadyOnBase { head } => {
+                log::action(&format!("{key}: already on its base"));
+                let (key_s, job_s) = (key.to_string(), job.to_string());
+                let answer = lane.write(move |ctx| {
+                    if let Some(expected) = version {
+                        PullRequest::assert_version(ctx, &key_s, expected)?;
+                    }
+                    Picture::moved(ctx, &key_s, &head, true)?;
+                    Shell {
+                        reg: ctx.reg,
+                        now: ctx.now,
+                    }
+                    .apply_changes(ctx.conn, &gate_decision.changes)
+                    .map_err(ShellError::into_failure)?;
+                    PullRequest::done(ctx, &key_s, "rebased", &job_s)
+                })??;
+                return Ok(Ran::Done(answer, "already on its base"));
             }
+            EndGateOutcome::BaseMoved => {
+                let why =
+                    "the base moved while the conflict was solved; the next check rebases again";
+                return Self::parked_in(lane, key, job, "base moved", why, version);
+            }
+            EndGateOutcome::NotSignedIn => {
+                return Ok(Ran::Waits(
+                    "GitHub token does not post as you: nothing is pushed".into(),
+                ));
+            }
+            EndGateOutcome::Skipped(_)
+            | EndGateOutcome::TargetEnded(_)
+            | EndGateOutcome::ReadyToPush => {}
         }
-        if from.base_moved(git, folder) {
-            let why = "the base moved while the conflict was solved; the next check rebases again";
-            return Self::parked_in(lane, key, job, "base moved", why, version);
-        }
-        if !rebases.login(repo).confirmed() {
-            return Ok(Ran::Waits(
-                "GitHub token does not post as you: nothing is pushed".into(),
-            ));
-        }
+        self.push_and_finish_in(lane, kind, job, &read_at, told, version)
+    }
+
+    fn push_and_finish_in(
+        &self,
+        lane: &impl CtxLane,
+        kind: &str,
+        job: &str,
+        read_at: &ReadAt<RebaseEndSnap>,
+        told: Option<&Pushed>,
+        version: Option<i64>,
+    ) -> Result<Ran, Failure> {
+        let Rebase {
+            rebases,
+            folder,
+            picture,
+            ..
+        } = *self;
+        let git = rebases.git;
+        let key = picture.key.as_str();
         if let Some(ran) = self.stays_here_in(lane, version)? {
             return Ok(ran);
         }
         if let Some(expected) = version {
             lane.read(|ctx| PullRequest::assert_version(ctx, key, expected))??;
         }
-        let read = from
-            .head
-            .parse()
-            .map_err(|why: prw_types::commitsha::BadCommitSha| usage(why.to_string()))?;
-        let pushed = Leased::push(git, folder, &picture.branch, &read).map_err(|why| {
+        let pushed = Leased::push(git, folder, &picture.branch, &read_at.head).map_err(|why| {
             log::action(&format!("{key}: push failed: {why}"));
             usage(format!(
                 "{key}: the push failed, the next check tries again: {why}"
             ))
         })?;
-        let (word, said) = match (pushed, kind) {
-            (Leased::Pushed, "rebase") => ("rebased", "rebased"),
-            (Leased::Pushed, _) => ("solved", "solved"),
-            (Leased::Lost, "rebase") => ("lease_lost", "rebase lease lost"),
-            (Leased::Lost, _) => ("lease_lost", "conflict lease lost"),
-        };
-        if pushed == Leased::Pushed {
-            self.finish_pushed_in(lane, &from.head, told, version)?;
+        let lease_outcome = RebaseRule::decide_lease_outcome(pushed, kind);
+        let (word, said) = (lease_outcome.word, lease_outcome.said);
+        if lease_outcome.pushed_ok {
+            self.finish_pushed_in(lane, read_at.head_str(), told, version)?;
         } else {
             let meanwhile = "pushed meanwhile: the branch moved on GitHub, nothing was overwritten";
             Last::skipped_in(

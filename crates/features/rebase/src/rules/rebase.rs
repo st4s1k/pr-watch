@@ -1,0 +1,200 @@
+use prw_pr::readat::ReadAt;
+use prw_push::lease::Leased;
+use prw_store::decision::{Change, Decision};
+use prw_types::CommitSha;
+
+#[cfg(test)]
+use crate::attempt::Attempt;
+use crate::guards::Skip;
+use crate::rules::start::StartRule;
+
+pub const START_KEPT: &str = "rebase-start";
+
+pub struct WaitsSnap {
+    pub key: String,
+    pub by_check_or_job: bool,
+    pub last_due: bool,
+    pub under_key: Option<String>,
+    pub under_holds_branch: bool,
+    pub under_state_word: String,
+}
+
+pub struct RebaseEndSnap {
+    pub kind: String,
+    pub git_head: Option<CommitSha>,
+    pub resolved_upstream: Option<CommitSha>,
+    pub start_onto: String,
+    pub login_confirmed: bool,
+    pub skip_reason: Option<Skip>,
+    pub target_ended_why: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EndGateOutcome {
+    AlreadyOnBase { head: CommitSha },
+    BaseMoved,
+    NotSignedIn,
+    Skipped(String),
+    TargetEnded(String),
+    ReadyToPush,
+}
+
+pub struct LeaseOutcome {
+    pub word: &'static str,
+    pub said: &'static str,
+    pub pushed_ok: bool,
+}
+
+pub struct RebaseRule;
+
+impl RebaseRule {
+    pub fn last_due(
+        last_state: &str,
+        last_head: &str,
+        last_main: &str,
+        pic_head: &str,
+        pic_tip: Option<&CommitSha>,
+    ) -> bool {
+        !(last_state == "skipped"
+            && pic_tip.is_some_and(|tip| last_head == pic_head && last_main == tip.as_str()))
+    }
+
+    pub fn waits_reason(snap: &WaitsSnap) -> Option<String> {
+        if snap.by_check_or_job && !snap.last_due {
+            return Some("not rebased, tried at this head and base".into());
+        }
+        let base = snap
+            .under_key
+            .as_ref()
+            .filter(|_| snap.under_holds_branch)?;
+        Some(format!(
+            "{} is built on {base}, which is {} first",
+            snap.key,
+            snap.under_state_word.to_lowercase()
+        ))
+    }
+
+    pub fn decide_end_gate(
+        read: &ReadAt<RebaseEndSnap>,
+        key: &str,
+    ) -> (Decision<()>, EndGateOutcome) {
+        let snap = &read.value;
+        if snap.kind == "rebase" {
+            if let Some(head) = &snap.git_head {
+                if head == &read.head {
+                    return (
+                        Self::clear_start(key),
+                        EndGateOutcome::AlreadyOnBase { head: head.clone() },
+                    );
+                }
+            }
+        }
+        if StartRule::base_moved(snap.resolved_upstream.as_ref(), &snap.start_onto) {
+            return (Self::clear_start(key), EndGateOutcome::BaseMoved);
+        }
+        if !snap.login_confirmed {
+            return (Decision::default(), EndGateOutcome::NotSignedIn);
+        }
+        if let Some(skip) = &snap.skip_reason {
+            return (
+                Decision::default(),
+                EndGateOutcome::Skipped(skip.text.clone()),
+            );
+        }
+        if let Some(why) = &snap.target_ended_why {
+            return (
+                Self::clear_start(key),
+                EndGateOutcome::TargetEnded(why.clone()),
+            );
+        }
+        (Decision::default(), EndGateOutcome::ReadyToPush)
+    }
+
+    pub fn clear_start(key: &str) -> Decision<()> {
+        Decision {
+            changes: vec![Change::Clear {
+                kind: START_KEPT,
+                key: key.into(),
+            }],
+            actions: Vec::new(),
+        }
+    }
+
+    pub fn decide_lease_outcome(pushed: Leased, kind: &str) -> LeaseOutcome {
+        match (pushed, kind) {
+            (Leased::Pushed, "rebase") => LeaseOutcome {
+                word: "rebased",
+                said: "rebased",
+                pushed_ok: true,
+            },
+            (Leased::Pushed, _) => LeaseOutcome {
+                word: "solved",
+                said: "solved",
+                pushed_ok: true,
+            },
+            (Leased::Lost, "rebase") => LeaseOutcome {
+                word: "lease_lost",
+                said: "rebase lease lost",
+                pushed_ok: false,
+            },
+            (Leased::Lost, _) => LeaseOutcome {
+                word: "lease_lost",
+                said: "conflict lease lost",
+                pushed_ok: false,
+            },
+        }
+    }
+
+    #[cfg(test)]
+    pub fn attempt_stopped_files(tried: &Attempt) -> Option<&[String]> {
+        match tried {
+            Attempt::Clean => None,
+            Attempt::Stopped(files) => Some(files),
+        }
+    }
+
+    pub fn check_tail(output: &str, command: &str, tail_lines: usize) -> Skip {
+        let lines: Vec<&str> = output.trim().lines().collect();
+        let tail = lines[lines.len().saturating_sub(tail_lines)..].join("\n");
+        let mut skip = Skip::new("check", format!("the check failed ({command})"));
+        skip.detail = tail;
+        skip
+    }
+
+    pub fn foreign_authors(
+        people: &[prw_core::githost::CommitAuthor],
+        me: Option<&prw_types::GitLogin>,
+    ) -> Vec<String> {
+        let mine: Vec<&str> = people
+            .iter()
+            .filter(|one| {
+                one.login
+                    .as_ref()
+                    .is_some_and(|login| me.is_some_and(|me| login.eq_ignore_ascii_case(me)))
+                    && !one.email.is_empty()
+            })
+            .map(|one| one.email.as_str())
+            .collect();
+        let mut others: Vec<String> = people
+            .iter()
+            .filter(|one| match &one.login {
+                None => {
+                    !mine.is_empty() && !one.email.is_empty() && !mine.contains(&one.email.as_str())
+                }
+                Some(login) => me.is_none_or(|me| !login.eq_ignore_ascii_case(me)),
+            })
+            .map(|one| {
+                one.login
+                    .as_ref()
+                    .map_or_else(|| one.email.clone(), ToString::to_string)
+            })
+            .collect();
+        others.sort();
+        others.dedup();
+        others
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/rebase.rs"]
+mod tests;

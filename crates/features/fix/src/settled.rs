@@ -1,13 +1,14 @@
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::table::Who;
+use prw_core::state::State;
 use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
-use prw_pr::item::ItemEvent;
-use prw_pr::items::{ItemRow, PrItem, FIXED_AT};
+use prw_pr::item::Item;
+use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_pr::rules::items::{ItemsRule as PrItemsRule, OwnerSnap};
 use prw_push::fixsession::FixSession;
 use prw_push::nopush::PushedHead;
 use prw_push::predit::Edited;
@@ -15,7 +16,7 @@ use prw_push::reply::LocalPath;
 use prw_push::reword::Reword;
 use prw_sessions::owner::Owner;
 use prw_store::keep;
-use prw_types::clock;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -24,12 +25,12 @@ use crate::ask::Ask;
 use crate::comments::Comments;
 use crate::finding::Finding;
 use crate::hand::{Hand, RIDES};
-use crate::items::{Items, ANSWERABLE, SAID_AT};
+use crate::items::Items;
 use crate::messageasks::ASK_SEEN;
 use crate::promise::Promise;
-
-const IN_HEAD: &str =
-    "its fix already in the pushed head: `ticket-workflow settled <id> fixed` with nothing staged";
+use crate::rules::settled::{
+    CommitMessageSnap, RiderSnap, SettleAction, SettleItemSnap, SettleThreadSnap, SettledRule,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -167,34 +168,14 @@ impl Close<'_> {
     ) -> Result<String, Failure> {
         let close = self;
         let key = pr.to_string();
-        if close.why.is_empty() && matches!(close.outcome, Outcome::NoChange | Outcome::NotMine) {
-            return Err(usage(
-                "say why: ticket-workflow settled <repo> <pr> <id> <outcome> \"<why>\"",
-            ));
-        }
-        let asked: Vec<String> = if ids == "all" {
-            ItemRow::list(ctx, &key)?
-                .into_iter()
-                .filter(Items::closable)
-                .map(|row| row.item)
-                .collect()
-        } else {
-            let mut named: Vec<String> = Vec::new();
-            for id in ids.split(',') {
-                let known = Comments::named_thread(ctx, &key, id)?.is_some()
-                    || Items::item(ctx, &key, id)?.is_some();
-                if !known {
-                    return Err(refused(format!("{key} has no open {id}")));
-                }
-                if !named.iter().any(|seen| seen == id) {
-                    named.push(id.to_string());
-                }
-            }
-            named
-        };
-        if asked.is_empty() {
-            return Err(refused(format!("{key} has no open item to close")));
-        }
+        let asked = Self::asked_ids(ctx, &key, ids)?;
+        SettledRule::validate_request(
+            close.outcome,
+            close.why,
+            asked.is_empty(),
+            close.message.is_some(),
+            &key,
+        )?;
         let of = Of {
             key: &key,
             job: &PullRequest::load(ctx, &key)?.into_kept().job,
@@ -203,9 +184,6 @@ impl Close<'_> {
             close,
         };
         if let Some(text) = close.message {
-            if close.outcome != Outcome::Fixed {
-                return Err(usage("--message-file goes with fixed"));
-            }
             of.fix_job(ctx)?;
             Reword(&key).keep(ctx, text)?;
         }
@@ -225,6 +203,28 @@ impl Close<'_> {
             Edited(&key).used(ctx.conn);
         }
         Ok(lines)
+    }
+
+    fn asked_ids(ctx: &Ctx, key: &str, ids: &str) -> Result<Vec<String>, Failure> {
+        if ids == "all" {
+            return Ok(ItemRow::list(ctx, key)?
+                .into_iter()
+                .filter(Items::closable)
+                .map(|row| row.item)
+                .collect());
+        }
+        let mut named: Vec<String> = Vec::new();
+        for id in ids.split(',') {
+            let known = Comments::named_thread(ctx, key, id)?.is_some()
+                || Items::item(ctx, key, id)?.is_some();
+            if !known {
+                return Err(refused(format!("{key} has no open {id}")));
+            }
+            if !named.iter().any(|seen| seen == id) {
+                named.push(id.to_string());
+            }
+        }
+        Ok(named)
     }
 }
 
@@ -256,15 +256,6 @@ impl Of<'_, '_> {
         })))
     }
 
-    fn said(&self, ctx: &mut Ctx, id: &str) -> Result<(), Failure> {
-        let text = if self.close.why.is_empty() {
-            self.close.outcome.word()
-        } else {
-            self.close.why
-        };
-        PrItem::of(self.key, id).set_said(ctx.conn, text)
-    }
-
     fn message_moved(&self, ctx: &Ctx, thread: &prw_pr::picture::Thread) -> Result<bool, Failure> {
         let Close { place, git, .. } = *self.close;
         let seen =
@@ -292,28 +283,25 @@ impl Of<'_, '_> {
             ..
         } = *self.close;
         let reworded = Reword(self.key).kept(ctx)?.is_some();
-        let word = match outcome {
-            Outcome::Fixed => {
-                place.there()?;
-                if Ask::about_message(thread) && !reworded && !self.message_moved(ctx, thread)? {
-                    return Err(refused(format!(
-                        "{} asks for the commit message: stage the new one with `--message-file <file>`, or say no-change with the why",
-                        thread.id
-                    )));
-                }
-                "fixed"
-            }
-            Outcome::NotMine if reply.is_some() => {
-                return Err(usage("not-mine drafts nothing: leave out --reply"))
-            }
-            Outcome::NoChange | Outcome::NotMine => "not changed",
-            Outcome::NoCode => {
-                return Err(refused(format!(
-                    "{} is a comment: say fixed, no-change or not-mine",
-                    thread.id
-                )))
-            }
+        let about_message = Ask::about_message(thread);
+        let message_moved = if outcome == Outcome::Fixed && about_message && !reworded {
+            self.message_moved(ctx, thread)?
+        } else {
+            false
         };
+        let word = SettledRule::thread_word(&SettleThreadSnap {
+            thread_id: thread.id.clone(),
+            outcome,
+            has_reply: reply.is_some(),
+            commit_message: CommitMessageSnap {
+                about: about_message,
+                reworded,
+                moved: message_moved,
+            },
+        })?;
+        if outcome == Outcome::Fixed {
+            place.there()?;
+        }
         LocalPath::refuse(reply)?;
         Promise::kept_to(reply, || Ok(reworded || place.holds_work(self.close.git)?))?;
         let posted = Comments::say(ctx, self.state_dir, self.key, thread, word, why, reply)?;
@@ -340,37 +328,148 @@ impl Of<'_, '_> {
         let key = self.key;
         let row =
             Items::item(ctx, key, id)?.ok_or_else(|| refused(format!("{key} has no open {id}")))?;
-        let line = match self.close.outcome {
-            Outcome::Fixed => self.fixed(ctx, &row, riders)?,
-            Outcome::NoCode => self.no_code(ctx, &row, (edit_used, riders))?,
-            Outcome::NoChange => self.no_change(ctx, &row)?,
-            Outcome::NotMine => self.not_mine(ctx, &row)?,
+        let job = if self.close.outcome == Outcome::NoChange && row.kind == "check" {
+            self.job.to_string()
+        } else {
+            self.fix_job(ctx)?
         };
+        let (snap, at) = self.item_snap(ctx, &row, &job)?;
+        let (decision, line) = SettledRule::decide_item(
+            &snap,
+            self.close.outcome,
+            &self.item_why(ctx, &row)?,
+            &job,
+            at.as_deref(),
+            ctx.now,
+        )?;
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
+        for action in decision.actions {
+            match action {
+                SettleAction::EditUsed => *edit_used = true,
+                SettleAction::ClosedRider(rid) => riders.push(rid),
+            }
+        }
+        let skip_lend = self.close.outcome == Outcome::NoChange
+            && (row.kind == "check" || (row.kind != "change" && snap.debate_to_you.is_some()));
+        if !skip_lend {
+            self.lend_if_change(ctx, &row)?;
+        }
         Ok(format!("{key}: {line}\n"))
     }
 
-    fn with_rider(
+    fn item_why(&self, ctx: &Ctx, row: &ItemRow) -> Result<String, Failure> {
+        if row.state == "your_call" {
+            Ok(PrItem::of(self.key, &row.item)
+                .said(ctx.conn)?
+                .unwrap_or_default())
+        } else {
+            Ok(self.close.why.to_string())
+        }
+    }
+
+    fn refuse_owner(&self, ctx: &Ctx, item: &str, job: &str) -> Result<(), Failure> {
+        let kept_pr = PullRequest::load(ctx, self.key)?.into_kept();
+        let owners = keep::Keep::on(ctx.conn).item_owners(item)?;
+        PrItemsRule::refuse_another_owner(&OwnerSnap {
+            pr: self.key,
+            item,
+            state_word: &ctx.word(&kept_pr.state),
+            kept_job: &kept_pr.job,
+            yours: false,
+            job,
+            item_owners: &owners,
+        })
+    }
+
+    fn item_snap(
         &self,
         ctx: &mut Ctx,
         row: &ItemRow,
-        close: impl Fn(&mut Ctx, &str) -> Result<(), Failure>,
-        riders: &mut Vec<String>,
-    ) -> Result<(), Failure> {
-        close(ctx, &row.item)?;
-        if row.kind == "change" {
-            if let Some(finding) =
-                keep::Keep::on(ctx.conn).note_get(RIDES, &format!("{}/{}", self.key, row.item))?
+        job: &str,
+    ) -> Result<(SettleItemSnap, Option<String>), Failure> {
+        let key = self.key;
+        let id = row.item.as_str();
+        let at = if self.close.outcome == Outcome::Fixed {
+            let Close {
+                place,
+                git,
+                message,
+                ..
+            } = *self.close;
+            Some(
+                if message.is_some() || (row.state == "agreed" && place.in_head(ctx, key, git)?) {
+                    place.there()?
+                } else {
+                    place.at(git)?
+                },
+            )
+        } else {
+            None
+        };
+        if self.close.outcome != Outcome::NoChange || row.kind != "check" {
+            self.refuse_owner(ctx, id, job)?;
+        }
+        let state = Item::parse(&row.state);
+        let rider = if row.kind == "change" {
+            keep::Keep::on(ctx.conn)
+                .note_get(RIDES, &format!("{key}/{id}"))?
+                .and_then(|rid| {
+                    ItemRow::list(ctx, key)
+                        .ok()?
+                        .into_iter()
+                        .find(|r| r.item == rid)
+                        .map(|r| RiderSnap {
+                            id: r.item,
+                            state: Item::parse(&r.state),
+                            version: r.version,
+                        })
+                })
+        } else {
+            None
+        };
+        if matches!(self.close.outcome, Outcome::Fixed | Outcome::NoCode) {
+            if let Some(r) = rider
+                .as_ref()
+                .filter(|r| SettledRule::is_answerable(r.state))
             {
-                let waits = ItemRow::list(ctx, self.key)?
-                    .iter()
-                    .any(|row| row.item == finding && ANSWERABLE.contains(&row.state.as_str()));
-                if waits {
-                    close(ctx, &finding)?;
-                    riders.push(finding);
-                }
+                self.refuse_owner(ctx, &r.id, job)?;
             }
         }
-        Ok(())
+        let debate_to_you = if self.close.outcome == Outcome::NoChange
+            && row.kind != "check"
+            && row.kind != "change"
+            && SettledRule::is_closable(state)
+        {
+            Debate::of(key).answered(
+                ctx,
+                id,
+                &row.state,
+                prw_core::table::Who::Session(job),
+                job,
+            )?
+        } else {
+            None
+        };
+        Ok((
+            SettleItemSnap {
+                key: key.to_string(),
+                id: row.item.clone(),
+                kind: row.kind.clone(),
+                state,
+                word: row.word.clone(),
+                version: row.version,
+                about_description: row.kind != "change" && Finding::about_description(ctx, key, id),
+                edited_kept: Edited(key).is_kept(ctx.conn),
+                debate_to_you,
+                rider,
+            },
+            at,
+        ))
     }
 
     fn lend_if_change(&self, ctx: &Ctx, row: &ItemRow) -> Result<(), Failure> {
@@ -378,138 +477,6 @@ impl Of<'_, '_> {
             Hand::lend(ctx, self.state_dir, self.pr)?;
         }
         Ok(())
-    }
-
-    fn fixed(
-        &self,
-        ctx: &mut Ctx,
-        row: &ItemRow,
-        riders: &mut Vec<String>,
-    ) -> Result<String, Failure> {
-        let job = self.fix_job(ctx)?;
-        let Close {
-            place,
-            git,
-            message,
-            ..
-        } = *self.close;
-        let at =
-            if message.is_some() || (row.state == "agreed" && place.in_head(ctx, self.key, git)?) {
-                place.there()?
-            } else {
-                place.at(git)?
-            };
-        self.with_rider(
-            ctx,
-            row,
-            |ctx, id| {
-                Items::fixed(ctx, self.key, id, &job)?;
-                keep::Keep::on(ctx.conn).note_put(FIXED_AT, &format!("{}/{id}", self.key), &at)
-            },
-            riders,
-        )?;
-        self.said(ctx, &row.item)?;
-        self.lend_if_change(ctx, row)?;
-        Ok(format!("{} fixed locally", row.item))
-    }
-
-    fn no_code(
-        &self,
-        ctx: &mut Ctx,
-        row: &ItemRow,
-        (edit_used, riders): Done,
-    ) -> Result<String, Failure> {
-        let job = self.fix_job(ctx)?;
-        if row.kind != "change" {
-            if !Finding::about_description(ctx, self.key, &row.item) {
-                return Err(refused(format!(
-                    "{} is about the code: stage the fix and say fixed, or say no-change with the why ({IN_HEAD})",
-                    row.item
-                )));
-            }
-            if !Edited(self.key).is_kept(ctx.conn) {
-                return Err(refused(
-                    "the description is not edited yet: run `ticket-workflow pr-edit <repo#number> --body-file <file>` (or `--title`), then ticket-workflow settled <id> no-code",
-                ));
-            }
-            *edit_used = true;
-        }
-        self.with_rider(
-            ctx,
-            row,
-            |ctx, id| Items::edited(ctx, self.key, id, &job),
-            riders,
-        )?;
-        self.said(ctx, &row.item)?;
-        self.lend_if_change(ctx, row)?;
-        Ok(format!("{} done", row.item))
-    }
-
-    fn no_change(&self, ctx: &mut Ctx, row: &ItemRow) -> Result<String, Failure> {
-        let (key, id) = (self.key, row.item.as_str());
-        if row.kind == "check" {
-            PrItem::of(key, id).set_said(ctx.conn, self.close.why)?;
-            keep::Keep::on(ctx.conn).note_put(
-                SAID_AT,
-                &format!("{key}/{id}"),
-                &clock::stamp(ctx.now),
-            )?;
-            return Ok(format!("{id} word kept on the card"));
-        }
-        let job = self.fix_job(ctx)?;
-        if row.kind == "change" {
-            if !Items::closable(row) {
-                return Err(refused(format!(
-                    "{id} is {}: it cannot be left as is",
-                    row.word
-                )));
-            }
-            PrItem::of(key, id).advance(ctx, ItemEvent::Leave, Who::Session(&job), &job)?;
-            self.said(ctx, id)?;
-            self.lend_if_change(ctx, row)?;
-            return Ok(format!("{id} left as is"));
-        }
-        match row.state.as_str() {
-            "open" | "asked" | "debating" => {}
-            "your_call" => {
-                let why = PrItem::of(key, id).said(ctx.conn)?.unwrap_or_default();
-                return Err(refused(format!(
-                    "{id} went to you ({why}): answer it no more, you pick on the card"
-                )));
-            }
-            "agreed" => {
-                return Err(refused(format!(
-                    "{id} is Agreed: nothing to dispute ({IN_HEAD})"
-                )))
-            }
-            _ => return Err(refused(format!("{id} is {}: nothing to dispute", row.word))),
-        }
-        if let Some(why) =
-            Debate::of(key).answered(ctx, id, &row.state, Who::Session(&job), &job)?
-        {
-            return Ok(format!("{id} goes to you ({why})"));
-        }
-        self.said(ctx, id)?;
-        Ok(format!("{id} answered, the review reads it"))
-    }
-
-    fn not_mine(&self, ctx: &mut Ctx, row: &ItemRow) -> Result<String, Failure> {
-        let job = self.fix_job(ctx)?;
-        if !Items::closable(row) {
-            return Err(refused(format!(
-                "{} is {}: it cannot be not mine",
-                row.item, row.word
-            )));
-        }
-        PrItem::of(self.key, &row.item).advance(
-            ctx,
-            ItemEvent::NotRelevant,
-            Who::Session(&job),
-            &job,
-        )?;
-        self.said(ctx, &row.item)?;
-        self.lend_if_change(ctx, row)?;
-        Ok(format!("{} not mine", row.item))
     }
 }
 

@@ -1,8 +1,7 @@
 use prw_core::git::{Files, MockGit};
-use prw_core::githost::MockGitHost;
 use prw_types::prkey::PrKey;
 
-use crate::world::{World, KEY, NOW};
+use crate::world::{Mocks, World, KEY, NOW};
 
 use super::*;
 
@@ -17,7 +16,7 @@ fn leftovers_off_the_head_block_a_rebase_with_no_session_there() {
     git.expect_files()
         .withf(|_, which| *which == Files::Changed)
         .returning(|_, _| Ok(vec!["b.txt".into()]));
-    let branches = MockGitHost::new();
+    let branches = Mocks::default().host;
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
     let tree = Worktree {

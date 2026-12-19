@@ -68,6 +68,8 @@ Rule: say only what I read or started this turn. Each line = a past miss.
 - Examples use placeholder keys unless live state is read: gave real ticket keys w/ made-up details (live-state Stop hook enforces).
 - Naming another tool as design example: check how it really works (2026-12-01 split-three-clis: said Docker Desktop = 1 process, no server; it has a daemon, window + CLI are clients; corrected only when asked). Offering a product/command name: web search tools already using it, fetch <name>.com too (my search is US-only, weak). 2026-12-01 offered 5 names w/o a search, 2 near copies of PR Watch already existed under such names; 2026-12-02 called a name free whose .com belongs to an AI product.
 
+- What a tool does, in a topic note (e.g. why a file must stay): read the tool's code first (2026-12-17 systems-windows.md said the systems check opens a new topic + dig at each release when the file is missing; systemsday.rs opens one only when > 10 new tests fail beyond its kept list; the file stayed open 2 days for nothing). Same day the updater fault was written as "no git checkout" before here.rs:29 was read.
+
 ## Never assume a balance
 
 A credit total/balance not read from its source this turn = unknown. Point to the page (Console Billing, claude.ai settings). Never write an assumed figure into items, rows, charts. Spend since a purchase ≠ balance. Spend numbers only from this Mac's count (`total_cost_usd`) or a page/screenshot the maintainer gives, w/ its time. Why: a balance I stated was far too high (2026-10-25), another said used up w/ half left (2026-11-08), and builds I said ran on the credit hadn't touched it.

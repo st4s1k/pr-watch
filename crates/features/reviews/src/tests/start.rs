@@ -213,6 +213,87 @@ mod parts {
         assert_eq!(Hold::kept(&w.conn, KEY).unwrap(), Vec::<Hold>::new());
     }
 
+    fn paused_for(w: &mut World, net_held: bool) {
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        w.ctx(|_, _, _, ctx| {
+            let pass = ReviewPass::of(KEY);
+            pass.advance(ctx, PassEvent::Pause, Who::App).unwrap();
+            pass.resume_next(ctx, Some("")).unwrap();
+            if net_held {
+                let hold = Hold {
+                    reason: crate::netcut::REASON.into(),
+                    since: NOW - 30,
+                    until: None,
+                    limit: None,
+                };
+                Hold::put(ctx.conn, KEY, vec![hold]).unwrap();
+            }
+        });
+    }
+
+    fn goes_on_times(w: &mut World, times: usize) {
+        let sid: prw_types::SessionId = ID.parse().unwrap();
+        w.sessions
+            .expect_send()
+            .with(eq(sid), eq("continue"))
+            .times(times)
+            .returning(|_, _| Ok(()));
+    }
+
+    fn next_with(w: &mut World, unread: &[&str]) -> Option<String> {
+        let mocks = Mocks::default();
+        let unread: Vec<String> = unread.iter().map(ToString::to_string).collect();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            mocks
+                .reviews(state_dir, sessions, programs)
+                .start()
+                .with_unread(unread)
+                .next(ctx)
+                .unwrap();
+            ReviewPass::of(KEY).state(ctx).unwrap()
+        })
+    }
+
+    #[test]
+    fn a_pass_paused_by_a_lost_network_waits_while_its_repo_is_unread() {
+        let mut w = World::new("net-waits");
+        paused_for(&mut w, true);
+        goes_on_times(&mut w, 0);
+        for _ in 0..2 {
+            assert_eq!(next_with(&mut w, &["orders"]).as_deref(), Some("paused"));
+        }
+        assert_eq!(Hold::kept(&w.conn, KEY).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_pass_paused_by_a_lost_network_goes_on_when_another_repo_is_the_unread_one() {
+        let mut w = World::new("net-other-repo");
+        paused_for(&mut w, true);
+        goes_on_times(&mut w, 1);
+        assert_eq!(next_with(&mut w, &["billing"]).as_deref(), Some("running"));
+        assert_eq!(Hold::kept(&w.conn, KEY).unwrap(), Vec::<Hold>::new());
+    }
+
+    #[test]
+    fn a_pass_paused_for_another_reason_goes_on_while_its_repo_is_unread() {
+        let mut w = World::new("net-plain-pause");
+        paused_for(&mut w, false);
+        goes_on_times(&mut w, 1);
+        assert_eq!(next_with(&mut w, &["orders"]).as_deref(), Some("running"));
+    }
+
+    #[test]
+    fn a_pass_paused_by_a_lost_network_goes_on_once_when_its_repo_is_read_again() {
+        let mut w = World::new("net-back");
+        paused_for(&mut w, true);
+        goes_on_times(&mut w, 1);
+        assert_eq!(next_with(&mut w, &["orders"]).as_deref(), Some("paused"));
+        assert_eq!(next_with(&mut w, &[]).as_deref(), Some("running"));
+        assert_eq!(next_with(&mut w, &[]).as_deref(), Some("running"));
+        assert_eq!(Hold::kept(&w.conn, KEY).unwrap(), Vec::<Hold>::new());
+    }
+
     #[test]
     fn a_pass_tells_its_live_session_once_and_a_pass_with_no_session_tells_nothing() {
         let mut w = World::new("tell");

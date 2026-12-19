@@ -21,6 +21,11 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** A GitHub Actions run of your open PR that timed out is now run again once per commit, like a failed run. Before, only failed runs were found, so a timed-out PR stayed red until you pressed Re-run.
 - **Fixed** When GitHub's list of failed runs cannot be read, PR Watch now says so in the log and tries again at the next check. Before, it took the broken answer for "no failed runs" and used up the free re-run.
 
+### A review paused by a lost network waits for it, and a paused review of a merged PR ends
+
+- **Fixed** A review paused by a lost network now waits until its repo is read again, so it no longer gets "continue" typed into a session that is still cut off.
+- **Fixed** A paused review of a PR that was merged, closed or turned draft now ends at the next check, with its session closed and its claim let go.
+
 ### The GitHub token goes only to its own server
 
 - **Fixed** PR Watch sends your GitHub token only to the address of the GitHub host you set up, even when a reply names another address.

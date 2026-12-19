@@ -65,8 +65,9 @@ impl Act {
                 ))
             })
             .collect();
+        let start = parts.start().with_unread(round.unread());
         let ctx = &mut Ctx::of(round);
-        let start = parts.start();
+        let hung = Hung::of(state_dir, parts.sessions, parts.programs);
         let close = parts.close();
         Self::lacking(state_dir);
         Reported::of(state_dir, parts.sessions).sweep(ctx.conn);
@@ -99,7 +100,7 @@ impl Act {
             .and_then(|()| TextPass::watch(ctx))
             .and_then(|()| Clear::of(parts.host).run(ctx, state_dir))
             .and_then(|()| Kind::look(ctx, state_dir))
-            .and_then(|()| Self::discover(ctx, state_dir, &close, parts.include_mine))
+            .and_then(|()| Self::discover(ctx, state_dir, &close, &hung, parts.include_mine))
             .and_then(|()| start.next(ctx))
             .and_then(|()| {
                 if offline {
@@ -254,10 +255,17 @@ impl Act {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         close: &Close,
+        hung: &Hung,
         include_mine: bool,
     ) -> Result<(), Failure> {
         let rules = Rules::read(state_dir);
         let open = PullRequest::free_keys(ctx)?;
+        for key in ReviewPass::free_in(ctx, "paused")? {
+            if !Self::reviewable_for(ctx, &key, include_mine) {
+                hung.end_session(ctx, &key)?;
+                Self::drop_queued(ctx, &key)?;
+            }
+        }
         for key in ReviewPass::free_in(ctx, "queued")? {
             let asked = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
             let retry = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.retry);

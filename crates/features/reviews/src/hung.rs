@@ -92,7 +92,7 @@ impl<'a> Hung<'a> {
         Stops::record(ctx, key, cause)
     }
 
-    fn end_session(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+    pub(crate) fn end_session(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         let session = ReviewPass::of(key)
             .session(ctx)?
             .and_then(|id| id.parse().ok())

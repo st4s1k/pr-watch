@@ -268,6 +268,43 @@ fn a_caller_during_a_running_look_gets_the_last_state_at_once() {
 }
 
 #[test]
+fn gone_waits_for_a_running_look_instead_of_saying_reachable() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let fakes = Fakes::new("gone-waits");
+    let release = fakes.dir.join("release");
+    fakes.claude(&format!(
+        "while [ ! -e '{}' ]; do sleep 0.05; done; {CLAUDE_OUT}",
+        release.display()
+    ));
+    fakes.agy("echo 'unauthenticated' >&2; exit 1");
+    std::env::set_var("PRW_CLAUDE_URL", "http://127.0.0.1:1/");
+
+    let state = fakes.state.clone();
+    let holder = std::thread::spawn(move || Providers::new(&state).standing_for(Cli::Claude));
+    while fakes.runs("claude") == 0 {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+
+    let state_gone = fakes.state.clone();
+    let done = Arc::new(AtomicBool::new(false));
+    let done_mark = Arc::clone(&done);
+    let prober = std::thread::spawn(move || {
+        let away = Providers::new(&state_gone).gone();
+        done_mark.store(true, Ordering::SeqCst);
+        away
+    });
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    assert!(!done.load(Ordering::SeqCst));
+
+    std::fs::write(&release, "").unwrap();
+    assert_eq!(holder.join().unwrap(), Standing::Out);
+    assert!(prober.join().unwrap());
+    assert_eq!(fakes.runs("claude"), 1);
+}
+
+#[test]
 fn a_clear_during_a_look_drops_the_old_answer() {
     let fakes = Fakes::new("cleared");
     let release = fakes.dir.join("release");

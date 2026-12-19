@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use crate::cli::login::Login;
@@ -14,6 +14,7 @@ use prw_types::statedir::StateDir;
 const PROBE: Duration = Duration::from_secs(10);
 
 static BOOK: Mutex<Vec<LoginEntry>> = Mutex::new(Vec::new());
+static DONE: Condvar = Condvar::new();
 static LOOKS: AtomicU64 = AtomicU64::new(1);
 static WAITING: AtomicBool = AtomicBool::new(false);
 
@@ -24,11 +25,20 @@ struct Look {
 
 impl Drop for Look {
     fn drop(&mut self) {
-        if let Some(entry) = Providers::book()
-            .iter_mut()
-            .find(|entry| entry.cli == self.cli && entry.running == Some(self.id))
-        {
-            entry.running = None;
+        let cleared = {
+            let mut book = Providers::book();
+            if let Some(entry) = book
+                .iter_mut()
+                .find(|entry| entry.cli == self.cli && entry.running == Some(self.id))
+            {
+                entry.running = None;
+                true
+            } else {
+                false
+            }
+        };
+        if cleared {
+            DONE.notify_all();
         }
     }
 }
@@ -53,12 +63,22 @@ impl<'a> Providers<'a> {
     }
 
     pub fn active_cli(&self) -> Cli {
-        Cli::default_for(&Settings::of(self.state), &|cli| self.standing_for(cli))
+        self.active_cli_with(false)
+    }
+
+    fn active_cli_with(&self, wait: bool) -> Cli {
+        Cli::default_for(&Settings::of(self.state), &|cli| {
+            self.read_login(cli, wait).standing()
+        })
     }
 
     pub fn used_clis(&self) -> Vec<Cli> {
+        self.used_clis_for(self.active_cli())
+    }
+
+    fn used_clis_for(&self, active: Cli) -> Vec<Cli> {
         let settings = Settings::of(self.state);
-        let mut used = vec![self.active_cli()];
+        let mut used = vec![active];
         for rule in ProviderRule::list(&settings) {
             if rule.kind().is_none() {
                 continue;
@@ -81,6 +101,7 @@ impl<'a> Providers<'a> {
     pub fn clear_cache() {
         WAITING.store(false, Ordering::SeqCst);
         Self::book().clear();
+        DONE.notify_all();
     }
 
     pub fn look_again() {
@@ -98,23 +119,35 @@ impl<'a> Providers<'a> {
     }
 
     pub fn login_for(&self, cli: Cli) -> Login {
-        let now = clock::now();
-        let id = {
+        self.read_login(cli, false)
+    }
+
+    fn read_login(&self, cli: Cli, wait: bool) -> Login {
+        let (id, now) = {
             let mut book = Self::book();
-            let index = book
-                .iter()
-                .position(|entry| entry.cli == cli)
-                .unwrap_or_else(|| {
-                    book.push(LoginEntry::new(cli));
-                    book.len() - 1
-                });
-            let entry = &mut book[index];
-            if entry.running.is_some() || !entry.due(now) {
-                return entry.login.clone();
+            loop {
+                let now = clock::now();
+                let index = book
+                    .iter()
+                    .position(|entry| entry.cli == cli)
+                    .unwrap_or_else(|| {
+                        book.push(LoginEntry::new(cli));
+                        book.len() - 1
+                    });
+                if book[index].running.is_some() {
+                    if wait {
+                        book = DONE.wait(book).unwrap_or_else(PoisonError::into_inner);
+                        continue;
+                    }
+                    return book[index].login.clone();
+                }
+                if !book[index].due(now) {
+                    return book[index].login.clone();
+                }
+                let id = LOOKS.fetch_add(1, Ordering::SeqCst);
+                book[index].running = Some(id);
+                break (id, now);
             }
-            let id = LOOKS.fetch_add(1, Ordering::SeqCst);
-            entry.running = Some(id);
-            id
         };
         let look = Look { cli, id };
         let status = cli.provider().login_status(self.state);
@@ -135,6 +168,7 @@ impl<'a> Providers<'a> {
                     .unwrap_or_default(),
             }
         };
+        DONE.notify_all();
         drop(look);
         login
     }
@@ -200,8 +234,9 @@ impl<'a> Providers<'a> {
     }
 
     pub fn gone(&self) -> bool {
+        let active = self.active_cli_with(true);
         if !self
-            .used_clis()
+            .used_clis_for(active)
             .into_iter()
             .any(|cli| cli.provider().info().needs_network_probe())
         {
@@ -215,7 +250,7 @@ impl<'a> Providers<'a> {
             Self::look_again();
             return false;
         }
-        let failing = self.wanted() && self.login_for(self.active_cli()).failing();
+        let failing = self.wanted() && self.read_login(active, true).failing();
         let away = failing && !Self::servers_answer();
         WAITING.store(away, Ordering::SeqCst);
         away

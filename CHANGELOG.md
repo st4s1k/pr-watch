@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A handed-over review keeps its claim, and a short pass stays short after a usage limit
+
+- **Fixed** A review handed to the other CLI after a usage limit now keeps its claim and lock on the new session.
+  Its `heartbeat` and `end-pass` commands work, and late calls from the old session are refused.
+- **Fixed** A checks or conflict short pass that hits a usage limit now stays short after the reset.
+  It no longer turns into a full review.
+
 ### PR Watch reads its settings file once per change
 
 - **Fixed** PR Watch uses less processor time because it reads `config.json` only after the file changes.

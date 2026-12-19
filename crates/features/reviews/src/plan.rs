@@ -26,6 +26,8 @@ use crate::pass;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
 use crate::screen::Screen;
+use crate::session::SessionWords;
+use crate::short;
 
 const STOPPED: &str = "plan-stopped";
 const SOURCE: &str = "plan-limit";
@@ -214,6 +216,7 @@ impl PlanLimit {
                 Handover::continue_on_other(launcher, ctx.conn, &session, ctx.now)
             {
                 ReviewPass::of(&key).set_session(ctx, next_id.as_str())?;
+                SessionWords::rebind_start(ctx.conn, &key, session.id.as_str(), next_id.as_str())?;
                 log::action(&format!(
                     "{key}: {} hit its limit, continued as {next_id}",
                     session.cli.name()
@@ -256,9 +259,14 @@ impl PlanLimit {
         let review = ReviewPass::of(key);
         let by_hand = review.by_hand(ctx)?;
         let news = review.news(ctx)?;
+        let short_pass = short::Kind::of(ctx.conn, key);
         hung.end_running(ctx, key, PassEvent::Hung, Who::App, StopCause::UsageLimit)?;
         keep::Keep::on(ctx.conn).note_put(STOPPED, key, &reset.to_string())?;
-        review.queue(ctx)?;
+        if let Some((kind, due)) = &short_pass {
+            review.queue_short(ctx, &kind.note(due))?;
+        } else {
+            review.queue(ctx)?;
+        }
         if let Some(since) = &news {
             review.news_put(ctx, since)?;
         }
@@ -270,6 +278,7 @@ impl PlanLimit {
             } else {
                 None
             },
+            short: short_pass.is_some(),
             ..Entry::default()
         };
         entry.put(ctx.conn, key)?;

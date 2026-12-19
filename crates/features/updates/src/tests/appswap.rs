@@ -222,3 +222,96 @@ fn install_beside_verifies_and_installs_without_replacing_current_app() {
         .with_file_name(".PR Watch Plus.old.app")
         .exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn swap_never_leaves_the_app_missing_while_running() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::thread;
+
+    let root = std::env::temp_dir().join(format!("prw-swap-poll-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let app = root.join("PR Watch.app");
+    let old = root.join(".PR Watch.old.app");
+    fs::create_dir_all(&app).unwrap();
+    fs::write(app.join("v"), "0").unwrap();
+
+    let done = Arc::new(AtomicBool::new(false));
+    let missed = Arc::new(AtomicBool::new(false));
+    let app_poll = app.clone();
+    let done_poll = Arc::clone(&done);
+    let missed_poll = Arc::clone(&missed);
+    let poller = thread::spawn(move || {
+        while !done_poll.load(Ordering::Acquire) {
+            if !app_poll.exists() {
+                missed_poll.store(true, Ordering::Release);
+            }
+        }
+    });
+
+    for round in 1..=20 {
+        let fresh = root.join(format!("fresh-{round}.app"));
+        fs::create_dir_all(&fresh).unwrap();
+        fs::write(fresh.join("v"), round.to_string()).unwrap();
+        AppSwap::swap_in(&app, &fresh, &old).unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+        assert_eq!(
+            fs::read_to_string(app.join("v")).unwrap(),
+            round.to_string()
+        );
+    }
+    done.store(true, Ordering::Release);
+    poller.join().unwrap();
+    assert!(
+        !missed.load(Ordering::Acquire),
+        "app.exists() was false during swap"
+    );
+    assert_eq!(fs::read_to_string(old.join("v")).unwrap(), "19");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn fallback_swap_replaces_app_and_restores_old_if_second_step_fails() {
+    use super::Exchange;
+
+    let root = std::env::temp_dir().join(format!("prw-swap-fallback-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let app = root.join("PR Watch.app");
+    let fresh = root.join("fresh.app");
+    let old = root.join(".PR Watch.old.app");
+    fs::create_dir_all(&app).unwrap();
+    fs::create_dir_all(&fresh).unwrap();
+    fs::write(app.join("v"), "old").unwrap();
+    fs::write(fresh.join("v"), "new").unwrap();
+
+    AppSwap::swap_in_with(&app, &fresh, &old, |_, _| Ok(Exchange::Unsupported))
+        .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    assert_eq!(fs::read_to_string(app.join("v")).unwrap(), "new");
+    assert_eq!(fs::read_to_string(old.join("v")).unwrap(), "old");
+
+    let missing_fresh = root.join("gone.app");
+    let err = AppSwap::swap_in_with(&app, &missing_fresh, &old, |_, _| Ok(Exchange::Unsupported))
+        .err()
+        .expect("missing fresh fails second step");
+    assert_eq!(err.step, "swap");
+    assert_eq!(fs::read_to_string(app.join("v")).unwrap(), "new");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn swap_into_missing_target_moves_fresh_without_exchange() {
+    let root = std::env::temp_dir().join(format!("prw-swap-missing-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let target = root.join("PR Watch Plus.app");
+    let fresh = root.join("fresh.app");
+    let old = root.join(".PR Watch Plus.old.app");
+    fs::create_dir_all(&fresh).unwrap();
+    fs::write(fresh.join("v"), "plus").unwrap();
+
+    AppSwap::swap_in_with(&target, &fresh, &old, |_, _| {
+        panic!("exchange must not be called when target is missing")
+    })
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    assert_eq!(fs::read_to_string(target.join("v")).unwrap(), "plus");
+    let _ = fs::remove_dir_all(&root);
+}

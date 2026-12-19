@@ -228,17 +228,7 @@ impl AppSwap<'_> {
             json!({"installing": {"version": release.version, "app": true, "at": clock::stamp(clock::now())}}),
         );
         let old = here::beside(app, "old.app");
-        let _ = fs::remove_dir_all(&old);
-        fs::rename(app, &old).map_err(|why| {
-            Refusal::new("swap", format!("{} is not changed: {why}", app.display()))
-        })?;
-        if let Err(why) = fs::rename(&fresh, app) {
-            let _ = fs::rename(&old, app);
-            return Err(Refusal::new(
-                "swap",
-                format!("{} is not changed: {why}", app.display()),
-            ));
-        }
+        Self::swap_in(app, &fresh, &old)?;
         Ok(old)
     }
 
@@ -259,27 +249,76 @@ impl AppSwap<'_> {
         let (fresh, _sweep) = self.prepare(app, release, inside)?;
         let target = app.with_file_name(target_name);
         let old = here::beside(&target, "old.app");
-        let _ = fs::remove_dir_all(&old);
-        if target.exists() {
-            fs::rename(&target, &old).map_err(|why| {
-                Refusal::new(
-                    "swap",
-                    format!("{} is not changed: {why}", target.display()),
-                )
-            })?;
-        }
-        if let Err(why) = fs::rename(&fresh, &target) {
-            if old.exists() {
-                let _ = fs::rename(&old, &target);
-            }
-            return Err(Refusal::new(
-                "swap",
-                format!("{} is not changed: {why}", target.display()),
-            ));
-        }
+        Self::swap_in(&target, &fresh, &old)?;
         let _ = fs::remove_dir_all(&old);
         Ok(target)
     }
+
+    fn swap_in(target: &Path, fresh: &Path, old: &Path) -> Result<(), Refusal> {
+        Self::swap_in_with(target, fresh, old, Self::exchange_dirs)
+    }
+
+    fn swap_in_with(
+        target: &Path,
+        fresh: &Path,
+        old: &Path,
+        exchange: impl FnOnce(&Path, &Path) -> Result<Exchange, std::io::Error>,
+    ) -> Result<(), Refusal> {
+        let not_changed = |why: std::io::Error| {
+            Refusal::new(
+                "swap",
+                format!("{} is not changed: {why}", target.display()),
+            )
+        };
+        let _ = fs::remove_dir_all(old);
+        if !target.exists() {
+            fs::rename(fresh, target).map_err(not_changed)?;
+            return Ok(());
+        }
+        match exchange(target, fresh).map_err(not_changed)? {
+            Exchange::Swapped => {
+                let _ = fs::rename(fresh, old);
+                Ok(())
+            }
+            Exchange::Unsupported => {
+                fs::rename(target, old).map_err(not_changed)?;
+                if let Err(why) = fs::rename(fresh, target) {
+                    let _ = fs::rename(old, target);
+                    return Err(not_changed(why));
+                }
+                Ok(())
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    fn exchange_dirs(target: &Path, fresh: &Path) -> Result<Exchange, std::io::Error> {
+        use rustix::fs::{renameat_with, RenameFlags, CWD};
+        use rustix::io::Errno;
+
+        match renameat_with(CWD, target, CWD, fresh, RenameFlags::EXCHANGE) {
+            Ok(()) => Ok(Exchange::Swapped),
+            Err(err)
+                if err == Errno::INVAL
+                    || err == Errno::OPNOTSUPP
+                    || err == Errno::NOTSUP
+                    || err == Errno::NOSYS =>
+            {
+                Ok(Exchange::Unsupported)
+            }
+            Err(err) => Err(std::io::Error::from(err)),
+        }
+    }
+
+    #[cfg(not(unix))]
+    fn exchange_dirs(_target: &Path, _fresh: &Path) -> Result<Exchange, std::io::Error> {
+        Ok(Exchange::Unsupported)
+    }
+}
+
+enum Exchange {
+    Swapped,
+    Unsupported,
 }
 
 #[cfg(test)]

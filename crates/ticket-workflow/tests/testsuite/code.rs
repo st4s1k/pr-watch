@@ -519,6 +519,62 @@ mod shape_base {
                 itself.note
             );
         }
+
+        fn n_lines(count: usize) -> String {
+            let mut out = String::from("pub struct A;\n");
+            for _ in 1..count {
+                out.push('\n');
+            }
+            out
+        }
+
+        #[test]
+        fn big_file_over_800_is_counted_800_is_not() {
+            let memo = Memo::default();
+            for (key, path) in [
+                ("x", "crates/x/src/a.rs"),
+                ("board-window", "dev/board-window/src/a.rs"),
+            ] {
+                let at_limit = vec![(key.to_string(), path.to_string(), n_lines(800))];
+                let t800 = table(&at_limit, &memo);
+                let count800 = t800
+                    .get(key)
+                    .and_then(|row| row.get("big_files"))
+                    .map_or(0, |cell| cell.count);
+                assert_eq!(count800, 0, "{key} at 800 lines");
+
+                let over_limit = vec![(key.to_string(), path.to_string(), n_lines(801))];
+                let t801 = table(&over_limit, &memo);
+                let cell = t801
+                    .get(key)
+                    .and_then(|row| row.get("big_files"))
+                    .unwrap_or_else(|| panic!("{key} missing big_files at 801 lines"));
+                assert_eq!(cell.count, 1, "{key} at 801 lines");
+                assert!(
+                    cell.places
+                        .iter()
+                        .any(|p| p.contains(path) && p.contains("801")),
+                    "{:?}",
+                    cell.places
+                );
+            }
+        }
+
+        #[test]
+        fn one_more_big_file_than_base_is_red() {
+            let (planted, _) = based(&n_lines(800));
+            planted.write("crates/x/src/a.rs", &n_lines(801));
+            planted.commit("over 800");
+            let found = judged(&planted, None);
+            assert!(
+                found
+                    .red
+                    .iter()
+                    .any(|line| line.contains("`x` has 1 `big_files`, base 0")),
+                "{:?}",
+                found.red
+            );
+        }
     }
 }
 
@@ -1075,6 +1131,8 @@ mod code_shape {
         }
     }
 
+    const BIG_FILE_LINES: usize = 800;
+
     #[derive(Default)]
     pub(crate) struct Counts {
         pub context_first: Vec<String>,
@@ -1086,6 +1144,7 @@ mod code_shape {
         pub fat_libs: Vec<String>,
         pub inline_tests: Vec<String>,
         pub allow_lines: Vec<String>,
+        pub big_files: Vec<String>,
         pub long_lines: usize,
         pub long_places: Vec<String>,
         pub near_same_lines: usize,
@@ -1103,6 +1162,7 @@ mod code_shape {
                 "inline_tests" => &self.inline_tests,
                 "string_errors" => &self.string_errors,
                 "allow_lines" => &self.allow_lines,
+                "big_files" => &self.big_files,
                 "long_lines" => &self.long_places,
                 "near_same_lines" => &self.near_same_places,
                 _ => &self.tuple_args,
@@ -1354,6 +1414,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
 
     struct Seen {
         allow: Vec<String>,
+        big_file: Option<String>,
         shape: Counts,
         declared: Option<Declared>,
         fns: Vec<Func>,
@@ -1364,11 +1425,16 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
             let blanked = code(text);
             let mut seen = Seen {
                 allow: Vec::new(),
+                big_file: None,
                 shape: Counts::default(),
                 declared: None,
                 fns: extract_fns(key, path, &blanked),
             };
             if key != "ticketboard" {
+                let lines = text.lines().count();
+                if lines > BIG_FILE_LINES {
+                    seen.big_file = Some(format!("{path} ({lines})"));
+                }
                 seen.allow = allow_lines(path, &blanked);
                 seen.declared = Some(declared_in(text, &blanked));
                 if key != "board-window" {
@@ -1461,6 +1527,9 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                     .push((path.clone(), parsed.clone()));
             }
             all.allow_lines.extend(seen.allow.iter().cloned());
+            if let Some(big) = &seen.big_file {
+                all.big_files.push(big.clone());
+            }
             all.context_first
                 .extend(seen.shape.context_first.iter().cloned());
             all.collection_aliases
@@ -1494,6 +1563,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                 } else if key == "board-window" {
                     BTreeMap::from([
                         ("allow_lines", c.allow_lines.len()),
+                        ("big_files", c.big_files.len()),
                         ("fat_libs", c.fat_libs.len()),
                         ("files_without_type", c.files_without_type.len()),
                         ("impls_outside_type_file", c.impls_outside_type_file.len()),
@@ -1512,6 +1582,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                         ("fat_libs", c.fat_libs.len()),
                         ("inline_tests", c.inline_tests.len()),
                         ("allow_lines", c.allow_lines.len()),
+                        ("big_files", c.big_files.len()),
                         ("long_lines", c.long_lines),
                         ("near_same_lines", c.near_same_lines),
                     ])

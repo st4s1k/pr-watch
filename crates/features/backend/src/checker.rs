@@ -9,6 +9,8 @@ use std::sync::Arc;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
+#[cfg(feature = "plus")]
+use prw_core::notifier::Notifier;
 #[cfg(not(feature = "plus"))]
 use prw_pr::check::JiraStep;
 use prw_pr::check::{Check, Progress, Report, Said};
@@ -198,15 +200,7 @@ impl Checker {
                     .name("prw-learned".into())
                     .spawn(move || {
                         let _guard = guard;
-                        if let Ok(conn) = Self::open_for(&dir) {
-                            Self::run_learned_batches_on(
-                                &dir,
-                                &conn,
-                                parts.claude(),
-                                &batches,
-                                now,
-                            );
-                        }
+                        Self::run_learned_batches(&dir, parts.as_ref(), &batches, now);
                     });
                 if spawned.is_err() {
                     for repo in &leased_repos {
@@ -263,16 +257,36 @@ impl Checker {
     }
 
     #[cfg(feature = "plus")]
+    fn run_learned_batches(
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        batches: &[LearnedBatch],
+        now: i64,
+    ) {
+        if let Ok(mut conn) = Self::open_for(state_dir) {
+            Self::run_learned_batches_on(
+                state_dir,
+                &mut conn,
+                parts.claude(),
+                parts.notifier(),
+                batches,
+                now,
+            );
+        }
+    }
+
+    #[cfg(feature = "plus")]
     pub(crate) fn run_learned_batches_on(
         state_dir: &StateDir,
-        conn: &Db,
+        conn: &mut Db,
         provider: &dyn Provider,
+        notifier: &dyn Notifier,
         batches: &[LearnedBatch],
         now: i64,
     ) {
         let repos: BTreeSet<&str> = batches.iter().map(|batch| batch.repo.as_str()).collect();
         for batch in batches {
-            if let Err(why) = LearnedPass::run(state_dir, conn, provider, batch, now) {
+            if let Err(why) = LearnedPass::run(state_dir, conn, provider, notifier, batch, now) {
                 log::action(&format!("learned-rules: {}: {}", batch.pr, why.line));
             }
         }

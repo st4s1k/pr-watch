@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The learned-rules pass asks the model once per batch and waits while the model is held
+
+- **Fixed** When the model's reply for your fixed review comments could not be read, or its turn failed, PR Watch asked again in every check round, up to about 120 paid turns an hour for the same comments. Now an unreadable reply is not asked again, a failed turn waits an hour, and no turn starts while the model is held for its usage limit.
+
 ### A chat opened during a usage hold gets its quick questions once the hold ends
 
 - **Fixed** A new chat opened while the chat model was on hold showed no quick questions, and still showed none when you opened it again after the hold ended. Now they come the next time you open it. A chat whose quick questions failed for another reason still asks only once.

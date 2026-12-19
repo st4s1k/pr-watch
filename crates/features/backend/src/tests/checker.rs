@@ -6,6 +6,10 @@ use std::sync::Mutex;
 
 use prw_core::cli::provider::MockProvider;
 #[cfg(feature = "plus")]
+use prw_core::notifier::SilentNotifier;
+#[cfg(feature = "plus")]
+use prw_core::TurnError;
+#[cfg(feature = "plus")]
 use prw_pr::picture::{Picture, Thread};
 #[cfg(feature = "plus")]
 use prw_sessions::learned::{LearnedRules, RUN_NOTE};
@@ -74,7 +78,7 @@ fn picture(key: &str, thread_id: &str, body: &str) -> Picture {
 #[cfg(feature = "plus")]
 #[test]
 fn leases_per_repo_and_runs_same_repo_prs_sequentially() {
-    let sb = CheckerSandbox::new("seq");
+    let mut sb = CheckerSandbox::new("seq");
     let pics = vec![
         picture("api#2", "t2", "Always close DB rows"),
         picture("api#1", "t1", "Always validate inputs"),
@@ -88,19 +92,22 @@ fn leases_per_repo_and_runs_same_repo_prs_sequentially() {
     let leased_prs: Vec<String> = leased.iter().map(|b| b.pr.to_string()).collect();
     assert_eq!(leased_prs, ["api#1", "api#2"]);
 
-    let prompts: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
-    let captured = Arc::clone(&prompts);
-    let mut provider = MockProvider::new();
-    provider.expect_turn().times(2).returning(move |turn| {
-        captured.lock().unwrap().push(turn.prompt.to_string());
-        if turn.prompt.contains("Always validate inputs") {
+    let (provider, prompts) = scripted_provider(|prompt| {
+        if prompt.contains("Always validate inputs") {
             Ok(r#"{"ops":[{"op":"add","text":"Validate inputs early"}]}"#.into())
         } else {
             Ok(r#"{"ops":[{"op":"add","text":"Close DB rows on exit"}]}"#.into())
         }
     });
 
-    Checker::run_learned_batches_on(&sb.state_dir, &sb.conn, &provider, &leased, 1_700_000_020);
+    Checker::run_learned_batches_on(
+        &sb.state_dir,
+        &mut sb.conn,
+        &provider,
+        &SilentNotifier,
+        &leased,
+        1_700_000_020,
+    );
 
     let seen = prompts.lock().unwrap();
     assert_eq!(seen.len(), 2);
@@ -968,5 +975,111 @@ fn slow_repo_is_excluded_from_first_look_mark() {
     assert!(
         looked.contains("web"),
         "fast repo not marked looked: {looked}"
+    );
+}
+
+#[cfg(feature = "plus")]
+fn scripted_provider(
+    answer: impl Fn(&str) -> Result<String, TurnError> + Send + Sync + 'static,
+) -> (MockProvider, Arc<Mutex<Vec<String>>>) {
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&asked);
+    let mut provider = MockProvider::new();
+    provider.expect_turn().returning(move |turn| {
+        recorded.lock().unwrap().push(turn.prompt.to_string());
+        answer(turn.prompt)
+    });
+    (provider, asked)
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_learned_pass_with_a_bad_reply_is_not_asked_again_every_round() {
+    let mut sb = CheckerSandbox::new("bad-reply");
+    let pics = vec![picture("made-up-repo#1", "t1", "Always validate inputs")];
+    let (provider, asked) = scripted_provider(|_| Ok("Sorry, I can not help with that.".into()));
+    let start = 1_700_000_000;
+
+    for round in 0..3 {
+        let now = start + round * 60;
+        let leased = Checker::lease_learned_batches(&sb.conn, &pics, now);
+        Checker::run_learned_batches_on(
+            &sb.state_dir,
+            &mut sb.conn,
+            &provider,
+            &SilentNotifier,
+            &leased,
+            now,
+        );
+    }
+
+    assert_eq!(
+        asked.lock().unwrap().len(),
+        1,
+        "the same fixed comments went to the model again in each of 3 check rounds, one minute apart"
+    );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_learned_pass_waits_while_the_model_is_held() {
+    let mut sb = CheckerSandbox::new("held");
+    std::fs::write(
+        sb.state_dir.config(),
+        r#"{"sessions":{"cli":"claude","usage_fallback":false}}"#,
+    )
+    .unwrap();
+    let now = 1_700_000_000;
+    Keep::on(&sb.conn)
+        .note_put("plan-until", "claude", &(now + 600).to_string())
+        .unwrap();
+    let pics = vec![picture("made-up-repo#1", "t1", "Always validate inputs")];
+    let (provider, asked) =
+        scripted_provider(
+            |_| Ok(r#"{"ops":[{"op":"add","text":"Validate inputs early"}]}"#.into()),
+        );
+
+    let leased = Checker::lease_learned_batches(&sb.conn, &pics, now);
+    Checker::run_learned_batches_on(
+        &sb.state_dir,
+        &mut sb.conn,
+        &provider,
+        &SilentNotifier,
+        &leased,
+        now,
+    );
+
+    assert_eq!(
+        asked.lock().unwrap().len(),
+        0,
+        "a learned-rules turn ran while Claude is held for its usage limit until {}",
+        now + 600
+    );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_learned_pass_whose_turn_failed_is_tried_again_after_the_back_off() {
+    let mut sb = CheckerSandbox::new("failed-turn");
+    let pics = vec![picture("made-up-repo#1", "t1", "Always validate inputs")];
+    let (provider, asked) = scripted_provider(|_| Err(TurnError::Said("the model is busy".into())));
+    let start = 1_700_000_000;
+
+    for now in [start, start + 60, start + 3_601] {
+        let leased = Checker::lease_learned_batches(&sb.conn, &pics, now);
+        Checker::run_learned_batches_on(
+            &sb.state_dir,
+            &mut sb.conn,
+            &provider,
+            &SilentNotifier,
+            &leased,
+            now,
+        );
+    }
+
+    assert_eq!(
+        asked.lock().unwrap().len(),
+        2,
+        "a failed turn is tried again one minute later, or not an hour later"
     );
 }

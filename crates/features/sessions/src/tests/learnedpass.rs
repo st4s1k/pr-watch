@@ -1,5 +1,6 @@
 use super::*;
 use prw_core::cli::provider::MockProvider;
+use prw_core::notifier::SilentNotifier;
 use prw_pr::picture::{Picture, Thread};
 use prw_store::keep::Keep;
 use prw_types::CommitSha;
@@ -179,7 +180,7 @@ fn rejects_urls_shell_paths_env_vars_and_guard_overrides() {
 
 #[test]
 fn applies_add_merge_refine_delete_staged_promote_repeat_and_dedupes() {
-    let sb = PassSandbox::new("run");
+    let mut sb = PassSandbox::new("run");
     LearnedRules::apply_ops(
         &sb.conn,
         &sb.state_dir,
@@ -240,9 +241,16 @@ fn applies_add_merge_refine_delete_staged_promote_repeat_and_dedupes() {
             .to_string())
     });
 
-    let rev = LearnedPass::run(&sb.state_dir, &sb.conn, &provider, &batch, 1_700_000_100)
-        .unwrap()
-        .unwrap();
+    let rev = LearnedPass::run(
+        &sb.state_dir,
+        &mut sb.conn,
+        &provider,
+        &SilentNotifier,
+        &batch,
+        1_700_000_100,
+    )
+    .unwrap()
+    .unwrap();
     let recorded = seen_prompts.lock().unwrap();
     assert_eq!(recorded.len(), 1);
     assert!(recorded[0].0, "classifier must run with no_tools");
@@ -264,16 +272,21 @@ fn applies_add_merge_refine_delete_staged_promote_repeat_and_dedupes() {
     assert!(!texts.iter().any(|t| t.contains("https://bad.example")));
 
     assert!(LearnedPass::collect(&sb.conn, &picture).is_none());
-    assert!(
-        LearnedPass::run(&sb.state_dir, &sb.conn, &provider, &batch, 1_700_000_200)
-            .unwrap()
-            .is_none()
-    );
+    assert!(LearnedPass::run(
+        &sb.state_dir,
+        &mut sb.conn,
+        &provider,
+        &SilentNotifier,
+        &batch,
+        1_700_000_200,
+    )
+    .unwrap()
+    .is_none());
 }
 
 #[test]
 fn multi_push_and_merge_do_not_reprocess_settled_threads() {
-    let sb = PassSandbox::new("multi-push");
+    let mut sb = PassSandbox::new("multi-push");
     let head1: CommitSha = "1111111111111111111111111111111111111111".parse().unwrap();
     let head2: CommitSha = "2222222222222222222222222222222222222222".parse().unwrap();
     let merge_sha: CommitSha = "3333333333333333333333333333333333333333".parse().unwrap();
@@ -310,9 +323,16 @@ fn multi_push_and_merge_do_not_reprocess_settled_threads() {
     });
 
     let batch1 = LearnedPass::collect(&sb.conn, &picture).unwrap();
-    LearnedPass::run(&sb.state_dir, &sb.conn, &provider, &batch1, 1_700_000_000)
-        .unwrap()
-        .unwrap();
+    LearnedPass::run(
+        &sb.state_dir,
+        &mut sb.conn,
+        &provider,
+        &SilentNotifier,
+        &batch1,
+        1_700_000_000,
+    )
+    .unwrap()
+    .unwrap();
 
     picture.head = Some(head2);
     assert!(LearnedPass::collect(&sb.conn, &picture).is_none());
@@ -333,9 +353,16 @@ fn multi_push_and_merge_do_not_reprocess_settled_threads() {
     let ids: Vec<&str> = batch2.comments.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(ids, ["t2"]);
 
-    LearnedPass::run(&sb.state_dir, &sb.conn, &provider, &batch2, 1_700_000_100)
-        .unwrap()
-        .unwrap();
+    LearnedPass::run(
+        &sb.state_dir,
+        &mut sb.conn,
+        &provider,
+        &SilentNotifier,
+        &batch2,
+        1_700_000_100,
+    )
+    .unwrap()
+    .unwrap();
 
     let rules = LearnedRules::read(&sb.conn, "api").unwrap();
     assert_eq!(rules.len(), 2);

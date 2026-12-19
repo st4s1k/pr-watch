@@ -4,3 +4,11 @@ use crate::notify::Notice;
 pub trait Notifier: Send + Sync {
     fn send(&self, title: &str, notice: &Notice);
 }
+
+#[cfg(any(test, feature = "mocks"))]
+pub struct SilentNotifier;
+
+#[cfg(any(test, feature = "mocks"))]
+impl Notifier for SilentNotifier {
+    fn send(&self, _title: &str, _notice: &Notice) {}
+}

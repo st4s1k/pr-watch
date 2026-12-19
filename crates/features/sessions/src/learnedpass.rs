@@ -3,9 +3,12 @@ use std::fmt::Write as _;
 use std::time::Duration;
 
 use prw_core::cli::modelflags::ModelFlags;
+use prw_core::cli::pick::Pick;
 use prw_core::cli::provider::Provider;
-use prw_core::cli::providers::Providers;
+use prw_core::config::Settings;
 use prw_core::log;
+use prw_core::notifier::Notifier;
+use prw_core::session::Kind;
 use prw_core::turn::Turn;
 use prw_pr::picture::{Picture, Thread};
 use prw_store::keep::{self, Keep};
@@ -18,12 +21,15 @@ use prw_types::statedir::StateDir;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+use crate::handover::Handover;
 use crate::learned::{
     LearnedOp, LearnedRevision, LearnedRule, LearnedRules, SEEN_NOTE, THREAD_SEEN_NOTE,
 };
 use crate::learnedguard::LearnedGuard;
 
 const PASS_TIMEOUT: Duration = Duration::from_secs(90);
+const RETRY_NOTE: &str = "learned-retry";
+const RETRY_AFTER_SECS: i64 = 3600;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LearnedComment {
@@ -237,10 +243,41 @@ impl LearnedPass {
         Ok(parsed.ops)
     }
 
+    fn retry_not_before(conn: &Db, batch: &LearnedBatch) -> Option<i64> {
+        Keep::on(conn)
+            .note_get(RETRY_NOTE, &batch.dedupe_key)
+            .ok()
+            .flatten()
+            .and_then(|at| at.parse::<i64>().ok())
+            .map(|at| at + RETRY_AFTER_SECS)
+    }
+
+    fn mark_seen(
+        conn: &Db,
+        batch: &LearnedBatch,
+        unseen: &[LearnedComment],
+        now: i64,
+    ) -> Result<(), Failure> {
+        let stamp = clock::stamp(now);
+        conn.write::<_, Failure>(|tx| {
+            keep::put_note(tx, SEEN_NOTE, &batch.dedupe_key, &stamp)?;
+            for comment in unseen {
+                keep::put_note(
+                    tx,
+                    THREAD_SEEN_NOTE,
+                    &Self::thread_key(&batch.pr, &comment.id),
+                    &stamp,
+                )?;
+            }
+            Ok(())
+        })
+    }
+
     pub fn run(
         state_dir: &StateDir,
-        conn: &Db,
+        conn: &mut Db,
         provider: &dyn Provider,
+        notifier: &dyn Notifier,
         batch: &LearnedBatch,
         now: i64,
     ) -> Result<Option<LearnedRevision>, Failure> {
@@ -259,40 +296,49 @@ impl LearnedPass {
         if unseen.is_empty() {
             return Ok(None);
         }
+        if Self::retry_not_before(conn, batch).is_some_and(|until| now < until) {
+            return Ok(None);
+        }
+        let pick = Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Review);
+        let Ok(pick) =
+            Handover::before_start(conn, state_dir, pick, Kind::Review, now, provider, notifier)
+        else {
+            return Ok(None);
+        };
         let repo_rules = LearnedRules::read(conn, &batch.repo)?;
         let all_rules = LearnedRules::read_all(conn)?;
         let prompt = Self::prompt(&batch.repo, &repo_rules, &all_rules, &unseen);
-        let cli = Providers::new(state_dir).active_cli();
-        let raw = provider
-            .turn(&Turn {
-                cli,
-                name: "learned-rules",
-                prompt: &prompt,
-                folder: state_dir,
-                reads: &[],
-                flags: &ModelFlags::default(),
-                limit: PASS_TIMEOUT,
-                no_tools: true,
-            })
-            .map_err(|why| refused(why.to_string()))?;
-        let ops: Vec<LearnedOp> = Self::parse_ops(&raw)?
+        let turned = provider.turn(&Turn {
+            cli: pick.cli,
+            name: "learned-rules",
+            prompt: &prompt,
+            folder: state_dir,
+            reads: &[],
+            flags: &ModelFlags::default(),
+            limit: PASS_TIMEOUT,
+            no_tools: true,
+        });
+        let raw = match turned {
+            Ok(raw) => raw,
+            Err(why) => {
+                Keep::on(conn).note_put(RETRY_NOTE, &batch.dedupe_key, &now.to_string())?;
+                return Err(refused(why.to_string()));
+            }
+        };
+        let Ok(parsed) = Self::parse_ops(&raw) else {
+            Self::mark_seen(conn, batch, &unseen, now)?;
+            log::action(&format!(
+                "learned-rules: {}: the reply was not usable, these comments are not asked again",
+                batch.pr
+            ));
+            return Ok(None);
+        };
+        let ops: Vec<LearnedOp> = parsed
             .into_iter()
             .filter(|op| LearnedGuard::check(op, &repo_rules, &all_rules))
             .collect();
         let applied = LearnedRules::apply_ops(conn, state_dir, &batch.pr, &ops, now)?;
-        let stamp = clock::stamp(now);
-        conn.write::<_, Failure>(|tx| {
-            keep::put_note(tx, SEEN_NOTE, &batch.dedupe_key, &stamp)?;
-            for comment in &unseen {
-                keep::put_note(
-                    tx,
-                    THREAD_SEEN_NOTE,
-                    &Self::thread_key(&batch.pr, &comment.id),
-                    &stamp,
-                )?;
-            }
-            Ok(())
-        })?;
+        Self::mark_seen(conn, batch, &unseen, now)?;
         if let Some(ref rev) = applied {
             log::action(&format!("learned-rules: {} {}", rev.repo, rev.summary));
         }

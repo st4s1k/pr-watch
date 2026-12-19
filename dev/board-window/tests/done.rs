@@ -143,7 +143,6 @@ fn tools_done_and_part_commits_both_show() {
     assert_eq!(rows[1].sha, a7);
     assert_eq!(rows[1].md, "Why: x.");
     assert_eq!(rows[0].md, "");
-    assert_eq!(rows[1].sonar, "2 fixed");
     assert_eq!(rows[0].day.len(), "10-24 15:30".len());
 }
 
@@ -160,7 +159,6 @@ fn an_app_lane_keeps_an_item_older_than_five_days() {
     r.done("app", "a", "Item A", &r.a, 10 * DAY);
     let rows = r.rows("queue");
     assert_eq!(titles(&rows), ["Item A"]);
-    assert_eq!(rows[0].sonar, "2 fixed");
 }
 
 #[test]
@@ -178,7 +176,6 @@ fn a_push_that_changed_the_sha_is_found_by_its_title() {
         r.a[..7],
         "main's commit is the one shown: {rows:?}"
     );
-    assert_eq!(rows[0].sonar, "2 fixed");
 }
 
 #[test]
@@ -229,7 +226,6 @@ fn one_push_is_one_row_though_the_queue_branch_names_it_three_times() {
         r.shown(&r.a),
         "the time the commit reached main, not of the done mark or the release"
     );
-    assert_eq!(rows[0].sonar, "2 fixed");
 }
 
 #[test]
@@ -441,8 +437,8 @@ fn a_read_with_unchanged_refs_spawns_no_git() {
     let n = prw_dev::reader::git_runs();
     assert_eq!(
         n - before,
-        5,
-        "one queue log for all five lanes, merged release tags, main's log, x's show and the Sonar log"
+        4,
+        "one queue log for all five lanes, merged release tags, main's log and x's show"
     );
     let again = read(&mut kept, &r.tools()).lanes;
     assert_eq!(
@@ -455,8 +451,8 @@ fn a_read_with_unchanged_refs_spawns_no_git() {
     let last = read(&mut kept, &r.tools()).lanes;
     assert_eq!(
         prw_dev::reader::git_runs() - n,
-        3,
-        "one queue log for all five lanes, z's show and the Sonar log"
+        2,
+        "one queue log for all five lanes and z's show"
     );
     let tools = last
         .into_iter()

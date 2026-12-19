@@ -1000,8 +1000,8 @@ fn a_column_is_as_wide_as_its_widest_cell() {
 fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
     let mut read = saved();
     read["done"]["queue"] = serde_json::json!({"Ok": [
-        {"day": "10-29 12:00", "title": "Bump the zip crate", "sonar": "clean", "sha": "abc1234", "md": "Why: the old zip is slow."},
-        {"day": "10-29 11:00", "title": "Gone item", "sonar": "clean", "sha": "def5678"},
+        {"day": "10-29 12:00", "title": "Bump the zip crate", "sha": "abc1234", "md": "Why: the old zip is slow."},
+        {"day": "10-29 11:00", "title": "Gone item", "sha": "def5678"},
     ]});
     let mut h = common::running(read, &prw_dev::Recorder::new(), WIDE);
     tall(&mut h);

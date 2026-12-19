@@ -38,7 +38,7 @@ fn the_later_table_has_no_kept_because_column_and_its_opened_row_still_shows_the
 fn an_opened_row_shows_its_whole_title_wrapped_in_a_drawer_below_the_row() {
     let mut read = saved();
     read["done"]["queue"] = json!({"Ok": [
-        {"day": "10-29 12:00", "title": LONG, "sonar": "clean", "sha": "abc1234", "md": "Why: the old zip is slow."},
+        {"day": "10-29 12:00", "title": LONG, "sha": "abc1234", "md": "Why: the old zip is slow."},
     ]});
     let mut h = running(read, &prw_dev::Recorder::new(), WIDE);
     tall(&mut h);

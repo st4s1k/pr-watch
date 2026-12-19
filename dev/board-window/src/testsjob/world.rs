@@ -13,7 +13,7 @@ use super::{JobWorld, TestsJob, TestsWorld};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::{pretty, put_beside};
 use crate::cmds::limited;
-use crate::cmds::sonarcheck::{all_issues, scan_error, Issue};
+use crate::cmds::sonarissues::{all_issues, scan_error, Issue};
 use crate::cmds::sonarscan::{sonar_api, sonar_cli, sonar_text};
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::testsweep::TestSweep;

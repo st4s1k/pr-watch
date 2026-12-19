@@ -72,10 +72,8 @@ Changes on purpose. Step 1 reads the plan's ranges first. Reasons on WAITING and
 | An item in parts keeps one "Built in N parts" line and its numbered list. Each part built adds "Part N built date". The commit subject is "title, part N: what". Write the file once, after the last part. | The devboard's Parts list reads these words. |
 | If you must stop early, the file holds the parts built so far. End READY with the last commit. | The next build resumes at the first unbuilt part. |
 | The runner counts builds by the item's text. Unchanged text stops as "no progress". | The runner needs a sign of progress. |
-| Docs, the CHANGELOG section and the Sonar check run once, in the last commit. | Fewer repeats. |
+| Docs and the CHANGELOG section run once, in the last commit. | Fewer repeats. |
 | Add a DECISIONS rule if one was settled. | One owner for settled choices. |
-| Run sonar-check with a 240000 ms timeout. Fix each issue the smallest way, two rounds at most. Name a false positive with one reason. The last message line is the Sonar line. | The maintainer wants releases without Sonar issues (2026-10-24). |
-| A skipped Sonar check never stops the build. | A tool gap is no build fault. |
 | One commit per part, plain message, no attribution, no push. An error record is named in the message. | The dev board's Errors card follows the fix under any title. |
 | Step 6. Keep usage low. Read only needed parts of big files. Leave dev/ and plugins/ alone. | The item changes PR Watch itself. |
 | To find a place beyond a named file, spawn a Haiku Explore agent and ask for file:line places. Open the places yourself. A plain name is a grep. Callers of a name are a grep or find-usages. Haiku never edits, judges, reviews or builds. | The maintainer: "Plan: Opus + Haiku (Search)" (2026-10-24). "Found nothing" proves nothing. |
@@ -103,7 +101,7 @@ Changes on purpose. Step 1 reads the plan's ranges first. Docs and specs stay pl
 | Work only in your worktree. Your dev/ folder is the working directory. Change only files under it. | The rest is pr-watch itself, built by other runners. |
 | Never touch the live tools folder, its state or its sessions, except the two files the runner note names. | The running runners and the dev board read them. |
 | Never start, stop, signal or restart a runner or tmux session. Never run a `prw-dev run` command of the live folder. | A build must not disturb the live runners. |
-| Of your own copy, run only `check`, `lints` and `sonar-check`. Other commands only as the prompt or item says. Progress only with `--peek`. | Same. |
+| Of your own copy, run only `check` and `lints`. Other commands only as the prompt or item says. Progress only with `--peek`. | Same. |
 | Never push, add a remote or merge into main. | The runner does it. |
 | Never use bare `git stash` or `git stash pop`. Set work aside with a WIP commit. | Every worktree shares the stash list. |
 | Step 1. Read dev-tools.md and the item's spec. Read the plan's `file:start-end` ranges first, in one batched turn, then only what they miss. | 70 to 79 % of a build's reads are files the plan read (2026-12-09). |
@@ -127,16 +125,13 @@ Changes on purpose. Step 1 reads the plan's ranges first. Docs and specs stay pl
 | Before READY with a Rust or Cargo change, run `cargo fmt --check` for the root and for board-window, and the `run lints` command. | The runner's check runs them. |
 | Run the fast guard tests alone by filter, only when you changed their files. These are partsheet, string_errors, world_roles, code_shape and code_comments. | Same. |
 | Step 4. No review here. The runner reviews M, L and XL items, and its finds come back to you. | The runner owns the review. |
-| Step 5. Run sonar-check from your dev/ with a 240000 ms timeout. Fix each issue the smallest way, two rounds at most. | The maintainer wants releases without Sonar issues (2026-10-24). |
-| Name a false positive in the commit message with one reason. Name what is left for the release's scan. | The release scan reads the message. |
-| A skipped check never stops the build. The message's last line is the Sonar line. | A tool gap is no build fault. |
-| Step 6. One commit per part, worktree clean. The subject is the item's title. One plain paragraph says what changed, what the maintainer sees and what waits. | The maintainer reads commit messages. |
+| Step 5. One commit per part, worktree clean. The subject is the item's title. One plain paragraph says what changed, what the maintainer sees and what waits. | The maintainer reads commit messages. |
 | Write no BUILDING.md line, no CHANGELOG line and no Unreleased section. | The runner moves the file. Tools work never cuts a release. |
 | An item in parts, or with a new title, writes its whole new text to the file the runner note names. It keeps one "Built in N parts" line and its numbered list. Each part adds "Part N built date". | The devboard's Parts list reads these words. |
 | Write the file once, after the last part you built. If a build before you built every part, commit nothing. | The runner puts the file in the queue after the merge. |
 | If you must stop early, the file holds the parts built so far. End READY with the last commit. | The next build resumes at the first unbuilt part. |
-| Step 7. A blocker only the maintainer can settle ends with PARKED and one shorthand line. Do not guess. | The runner parks the item with your words. |
-| Step 8. Keep usage low. To find a place beyond a named file, spawn a Haiku Explore agent. A plain name is a grep. Haiku never edits, judges, reviews or builds. | The maintainer: "Plan: Opus + Haiku (Search)" (2026-10-24). |
+| Step 6. A blocker only the maintainer can settle ends with PARKED and one shorthand line. Do not guess. | The runner parks the item with your words. |
+| Step 7. Keep usage low. To find a place beyond a named file, spawn a Haiku Explore agent. A plain name is a grep. Haiku never edits, judges, reviews or builds. | The maintainer: "Plan: Opus + Haiku (Search)" (2026-10-24). |
 | egui work reads the egui skill. | One owner for egui rules. |
 | End with one last line, READY with the sha and title, or PARKED with a shorthand reason. | The runner parses it. |
 
@@ -241,7 +236,6 @@ Changes on purpose. The receipt is shorthand. A DECISIONS or spec line the agent
 | `plan` holds the item for your worktree, so no runner builds it. The hold ends at `done` or `park`, at a failed plan, or when the worktree is removed. It also ends after 12 hours and refuses an item a runner is building. | Two builders must not take one item. |
 | If a plan step cannot work, run `plan` once more with `--wrong`. After a second wrong plan, stop and report FAILED. | A bad plan needs a new plan, not a guess. |
 | Write the test first and see it fail for the right reason. Then make the smallest change. | Proof the test checks the change. |
-| After the tests pass, run `sonar-check` with a 240000 ms timeout. Fix what it lists, two rounds at most. The commit message's last line is the Sonar line. | The release scan reads the message. |
 | After the push and before removing the worktree, run `queuedir done <lane> <id> <sha>` with the first lane word the plan printed. | It gives an app item the minor bump. |
 | Edit files with the Edit or Write tool, never a Python or shell script. | Scripts here are Rust. |
 | A visible change makes its picture and stops for the maintainer's yes, unless the brief says it is given. | The maintainer decides the look. |

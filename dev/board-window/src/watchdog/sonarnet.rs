@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 pub const IDLE: i64 = 3600;
-const SCANS: &str = r"prw-dev run sonar-(rescan|check)( |$)";
+const SCANS: &str = r"prw-dev run sonar-rescan( |$)";
 
 pub trait SonarIdle {
     fn now(&mut self) -> i64;

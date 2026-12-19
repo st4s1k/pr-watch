@@ -51,7 +51,7 @@ fn a_size_letter_and_its_priority_tag_stand_in_the_middle_as_one_group() {
     let mut read = saved();
     let row = |size: &str, priority: &str, title: &str| {
         serde_json::json!({
-            "day": "2026-11-30", "title": title, "sha": "abc1234", "sonar": "clean",
+            "day": "2026-11-30", "title": title, "sha": "abc1234",
             "md": "", "size": size, "priority": priority
         })
     };
@@ -152,7 +152,6 @@ fn queue_done_and_parked_follow_one_alignment_rule() {
         "day": "12-03 10:00",
         "title": "Done aligned item",
         "sha": "abc1234",
-        "sonar": "clean",
         "md": "",
         "size": "M",
         "priority": "medium",
@@ -215,18 +214,23 @@ fn queue_done_and_parked_follow_one_alignment_rule() {
     );
 
     let d_frame = card(&h, "FEATURES DONE").frame;
-    for (head, cell) in [
-        ("Size", "M"),
-        ("Model", "sonnet"),
-        ("Effort", "medium"),
-        ("Sonar", "clean"),
-    ] {
+    for (head, cell) in [("Size", "M"), ("Model", "sonnet"), ("Effort", "medium")] {
         let (hr, cr) = (find_head(d_frame, head), find_cell(d_frame, cell));
         assert!(
             (hr.center().x - cr.center().x).abs() <= 1.0,
             "DONE {head}/{cell} not centered: {hr:?} vs {cr:?}"
         );
     }
+    assert!(
+        h.query_all(By::new().label("Sonar").role(Role::Button))
+            .all(|n| !d_frame.contains(n.rect().center())),
+        "DONE card must not draw a Sonar header"
+    );
+    let (commit_h, commit_c) = (find_head(d_frame, "Commit"), find_cell(d_frame, "abc1234"));
+    assert!(
+        (commit_h.min.x - commit_c.min.x).abs() <= 1.5,
+        "DONE Commit/abc1234 not aligned: {commit_h:?} vs {commit_c:?}"
+    );
     let (used_h, used_c) = (find_head(d_frame, "Used"), find_cell(d_frame, "0.4 %"));
     assert!(
         (used_h.max.x - used_c.max.x).abs() <= 1.5,

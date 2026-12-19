@@ -33,14 +33,13 @@ const NO_TEXT: &str = "No text kept for this item.";
 
 const ITEM_TEXT: &str = "Its text is in the item's file in ~/.pr-watch-dev/queue.";
 
-const DONE: [Col; 8] = [
+const DONE: [Col; 7] = [
     col("When", Cell::Time),
     col("Title", Cell::Title),
     col("Size", Cell::Size),
     col("Model", Cell::Fixed),
     col("Effort", Cell::Fixed),
     col("Used", Cell::Cost),
-    col("Sonar", Cell::Pill),
     col("Commit", Cell::Hash),
 ];
 
@@ -169,7 +168,6 @@ impl Lanes {
                 model,
                 effort,
                 used,
-                x.sonar.clone(),
                 x.sha.clone(),
             ],
             cell_hovers: vec![
@@ -180,7 +178,6 @@ impl Lanes {
                 effort_hover,
                 used_hover,
                 None,
-                None,
             ],
             cell_quiet: vec![
                 false,
@@ -189,7 +186,6 @@ impl Lanes {
                 x.model.is_none(),
                 x.effort.is_none(),
                 used_quiet,
-                false,
                 false,
             ],
             title: x.title.clone(),

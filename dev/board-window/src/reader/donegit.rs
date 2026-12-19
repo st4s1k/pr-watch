@@ -178,54 +178,6 @@ pub fn live_on_main(
     Ok(live)
 }
 
-fn sonar_word(message: &str) -> Option<String> {
-    let whole = |c: char| c.is_alphanumeric() || c == '_';
-    message.lines().find_map(|line| {
-        let rest = line.strip_prefix("Sonar: ")?;
-        let first: String = rest.chars().take_while(|c| whole(*c)).collect();
-        let after = rest[first.len()..].strip_prefix(" fixed");
-        match first.as_str() {
-            "clean" | "skipped" => Some(first),
-            n if !n.is_empty()
-                && n.bytes().all(|b| b.is_ascii_digit())
-                && after.is_some_and(|a| !a.starts_with(whole)) =>
-            {
-                Some(format!("{n} fixed"))
-            }
-            _ => None,
-        }
-    })
-}
-
-pub fn sonar_words(
-    kept: &mut Kept,
-    repo: &Path,
-    shas: &[&str],
-) -> Result<Vec<(String, String)>, Error> {
-    let mut args = vec![
-        "log",
-        "--no-walk=unsorted",
-        "--ignore-missing",
-        "-s",
-        "--format=%x00%H%n%B",
-    ];
-    args.extend(shas);
-    let log = kept_git(kept, repo, MAIN, &args, "git log for the Sonar words")?;
-    let mut words = vec![];
-    for record in log.split('\0').skip(1) {
-        let (full, message) = record.split_once('\n').unwrap_or((record, ""));
-        let Some(word) = sonar_word(message) else {
-            continue;
-        };
-        words.extend(
-            shas.iter()
-                .filter(|s| full.starts_with(**s))
-                .map(|s| (s.to_string(), word.clone())),
-        );
-    }
-    Ok(words)
-}
-
 fn common_dir(repo: &Path) -> Option<PathBuf> {
     let dot = repo.join(".git");
     if dot.is_dir() {

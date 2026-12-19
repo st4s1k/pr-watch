@@ -209,7 +209,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   in every lane, Park on a queue row, Unpark, "N parked", and the Parked row gone from Waiting.
 - Done, in every lane (part 2): "▾ DONE  4 since you last
   marked   [ Mark all seen ]" (the words on the line under the title while open, as every list's); a row each,
-  "10-24 15:30  <title>  <size>  <model>  <effort>  <used>  <Sonar>  <commit>", newest first (the size is a pill, then a High or Urgent pill when the item was built first at that priority; read from the item's file, else from its done commit, since a shipped item's files leave the disk; `Used` shows the real cost in that build's source unit with no `~`, or the `~` estimate in quiet text when the log has no real cost), kept until Mark all seen is pressed, never by the day or the
+  "10-24 15:30  <title>  <size>  <model>  <effort>  <used>  <commit>", newest first (the size is a pill, then a High or Urgent pill when the item was built first at that priority; read from the item's file, else from its done commit, since a shipped item's files leave the disk; `Used` shows the real cost in that build's source unit with no `~`, or the `~` estimate in quiet text when the log has no real cost), kept until Mark all seen is pressed, never by the day or the
   size of a log; Queue's dropdown, 4 at first. Mark all seen shows folded too; pressed, the card goes at once and the
   time alone is kept in the lane's `state/lane-<lane>.json` (`doneSeen`); nothing else empties it
   (`board-window/src/lane.rs`). An empty Done is not drawn. One read for all five lanes, in

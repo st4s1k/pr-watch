@@ -45,9 +45,8 @@ login):
   origin/main (both are `board-window/src/cmds/sonar.rs` and `sonarscan.rs`) with the scanner on the Mac (`@sonar/scan` through npx): the Docker image is amd64 only and its emulated Node died in the
   JavaScript/TypeScript part. Exit 3 means Docker or the server is down.
 - The watchdog stops the container when prw-dev has not used it for 60 min, no scan runs, and every lane waits or has no work (`watchdog/sonarnet.rs`). `sonar-up` starts it again. The stamp is `state/sonar-used.at`.
-- The maintainer, 2026-10-24: "would be nice to ship releases without sonar issues", picked "Clean as you code": a
-  build runs `prw-dev run sonar-check` (`board-window/src/cmds/sonarcheck.rs`) before its commit; the tests job scans origin/main after each run
-  (`board-window/src/testsjob/sonarlook.rs`), and the maintainer, 2026-10-24: "run sonar before every release". The first scan sets the baseline (`state/sonar-seen.json`);
+- A build runs no Sonar check (the maintainer, 2026-12-17). The tests job scans origin/main after each release
+  (`board-window/src/testsjob/sonarlook.rs`, reading issues through `board-window/src/cmds/sonarissues.rs`). The first scan sets the baseline (`state/sonar-seen.json`);
   later, new reliability or security issues become one S · bug item per lane. Docker down is "skipped", never a failure.
 - The watchdog polls `st4s1k/pr-watch` once an hour for open code scanning, Dependabot, and secret scanning alerts (`board-window/src/watchdog/alerts.rs`). Code scanning alerts group by rule ID and top-level path into one `S · bug` item. Workflow and `dev/` alerts go to `tools`, while app and `Cargo.lock` alerts at moderate or higher severity go to `bugs`. State in `state/github-alerts.json` and open, parked, and done queue items stop duplicates. Secret scanning alerts never queue a fix; each records one devboard notification with its alert number and URL. On HTTP 403 or 404, the endpoint logs and notifies once and backs off for 24 hours.
 

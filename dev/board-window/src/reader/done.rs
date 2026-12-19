@@ -1,6 +1,6 @@
 use super::buildcosts::{self, Built, PriceOn};
 use super::cloudcompare::Compare;
-use super::donegit::{in_lane, live_on_main, queue_commits, shown_at, sonar_words, Commit, Live};
+use super::donegit::{in_lane, live_on_main, queue_commits, shown_at, Commit, Live};
 use super::estimate::{CostUnit, Estimate};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::itemcosts::ItemCost;
@@ -30,8 +30,6 @@ pub struct DoneRow {
     pub title: String,
     pub sha: String,
     #[serde(default)]
-    pub sonar: String,
-    #[serde(default)]
     pub md: String,
     #[serde(default)]
     pub size: String,
@@ -60,7 +58,6 @@ pub type LaneDone = Result<Vec<DoneRow>, String>;
 pub struct Read {
     pub lanes: Vec<(&'static str, LaneDone)>,
     pub marks: Vec<(&'static str, Option<String>)>,
-    pub sonar: Option<String>,
 }
 
 const TOOLS: &str = "tools";
@@ -79,16 +76,9 @@ pub(crate) fn name(key: &str) -> &'static str {
 }
 
 pub fn unread(read: &Read) -> Vec<String> {
-    let lanes = read
-        .lanes
+    read.lanes
         .iter()
-        .filter_map(|(key, d)| Some(format!("{}'s Done: {}", name(key), d.as_ref().err()?)));
-    lanes
-        .chain(
-            read.sonar
-                .iter()
-                .map(|why| format!("Done's Sonar words: {why}")),
-        )
+        .filter_map(|(key, d)| Some(format!("{}'s Done: {}", name(key), d.as_ref().err()?)))
         .collect()
 }
 
@@ -226,7 +216,6 @@ fn row(at: jiff::Timestamp, sha: String, c: &Commit) -> DoneRow {
         day,
         title: plain(&c.title),
         sha,
-        sonar: String::new(),
         md: String::new(),
         size: String::new(),
         priority: Priority::default(),
@@ -308,49 +297,7 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
         });
         out.push((*key, done.map_err(|why| why.to_string())));
     }
-    let sonar = with_sonar(kept, &repo, &mut out);
-    Read {
-        lanes: out,
-        marks,
-        sonar,
-    }
-}
-
-fn with_sonar(
-    kept: &mut Kept,
-    repo: &Path,
-    lanes: &mut [(&'static str, LaneDone)],
-) -> Option<String> {
-    let mut shas: Vec<String> = lanes
-        .iter()
-        .filter_map(|(_, d)| d.as_ref().ok())
-        .flatten()
-        .map(|r| r.sha.clone())
-        .collect();
-    shas.retain(|s| !s.is_empty());
-    shas.sort_unstable();
-    shas.dedup();
-    if shas.is_empty() {
-        return None;
-    }
-    let words = match sonar_words(
-        kept,
-        repo,
-        &shas.iter().map(String::as_str).collect::<Vec<_>>(),
-    ) {
-        Ok(w) => w,
-        Err(why) => return Some(why.to_string()),
-    };
-    for row in lanes
-        .iter_mut()
-        .filter_map(|(_, d)| d.as_mut().ok())
-        .flatten()
-    {
-        if let Some((_, word)) = words.iter().find(|(sha, _)| *sha == row.sha) {
-            row.sonar = word.clone();
-        }
-    }
-    None
+    Read { lanes: out, marks }
 }
 
 struct RealCost {

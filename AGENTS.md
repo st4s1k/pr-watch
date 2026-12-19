@@ -53,9 +53,6 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
     ends the hold. It also ends by itself after 12 hours; running the plan again starts the 12 hours again.
   - The plan prints `lane <first> <second>`. `say`, `pause` and `resume` take the second word (queue, testfix ...).
     `queuedir done` and `park` take the first (app, tests ...). Never name the lane you happen to work by hand.
-  - After the tests pass, the Sonar check as `dev/runner/prompt.md` says: `prw-dev run sonar-check <your folder>`,
-    with a timeout of 240000 ms, fix, two rounds at most. The commit message's last line is `Sonar: clean`,
-    `Sonar: N fixed` or `Sonar: skipped, <why>`.
   - Before a push: `prw-dev run check`, `cargo fmt --check`, `prw-dev run lints <changed workspace folder>` and
     `cargo nextest run -p prw code::` (the board check does not run the code-shape ratchets).
   - Done: `prw-dev run queuedir done <lane> <id> <pushed sha>`. Not done after two tries:

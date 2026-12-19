@@ -7,7 +7,7 @@ use prw_dev::{live, Board};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-const EXPECTED_LABELS: [&str; 558] = [
+const EXPECTED_LABELS: [&str; 548] = [
     "#",
     "#",
     "#",
@@ -272,11 +272,6 @@ const EXPECTED_LABELS: [&str; 558] = [
     "Resize Size",
     "Resize Size",
     "Resize Size",
-    "Resize Sonar",
-    "Resize Sonar",
-    "Resize Sonar",
-    "Resize Sonar",
-    "Resize Sonar",
     "Resize Title",
     "Resize Title",
     "Resize Title",
@@ -374,11 +369,6 @@ const EXPECTED_LABELS: [&str; 558] = [
     "Size",
     "Size",
     "Size",
-    "Sonar",
-    "Sonar",
-    "Sonar",
-    "Sonar",
-    "Sonar",
     "Sources use",
     "Spend now",
     "Spend now down",
@@ -593,7 +583,6 @@ fn sixty_frames_with_large_reading_stay_under_50ms() {
             serde_json::json!({
                 "day": "12-17 12:00",
                 "title": format!("Item {i}"),
-                "sonar": "clean",
                 "sha": "0123456",
                 "md": md,
             })

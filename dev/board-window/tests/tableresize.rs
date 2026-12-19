@@ -189,7 +189,7 @@ fn expanded_drawer_renders_below_row_with_zero_vertical_dividers_crossing_it() {
     let body = "Why: table dividers should never cross expanded row text or hijack hover cursors.";
     let mut read = saved();
     read["done"]["queue"] = json!({"Ok": [
-        {"day": "10-29 12:00", "title": long, "sonar": "clean", "sha": "abc1234", "md": body},
+        {"day": "10-29 12:00", "title": long, "sha": "abc1234", "md": body},
     ]});
     let mut h = running(read, &prw_dev::Recorder::new(), WIDE);
     tall(&mut h);

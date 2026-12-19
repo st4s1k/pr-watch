@@ -1,6 +1,6 @@
 use super::item::Item;
 use super::JobWorld;
-use crate::cmds::sonarcheck::Issue;
+use crate::cmds::sonarissues::Issue;
 use crate::Error;
 use regex::Regex;
 use std::sync::LazyLock;

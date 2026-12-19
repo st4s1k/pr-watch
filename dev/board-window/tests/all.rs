@@ -176,7 +176,6 @@ mod sizecenter;
 mod sizereminder;
 mod slow;
 mod snapshot;
-mod sonarcheck;
 mod sonarlook;
 mod sourcepick;
 mod sources;

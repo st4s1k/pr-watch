@@ -1,7 +1,7 @@
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
-use prw_dev::cmds::sonarcheck::Issue;
+use prw_dev::cmds::sonarissues::Issue;
 use prw_dev::testsjob::item::Item;
 use prw_dev::testsjob::sonarlook::{FalsePositive, Scan, Seen, SonarLook, SonarWorld};
 use prw_dev::testsjob::vendor::{Hole, Osv, VendorLook, VendorWorld, Vendored};

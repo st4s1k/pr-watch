@@ -2,7 +2,7 @@ use crate::queueworld;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
-use prw_dev::cmds::sonarcheck::Issue;
+use prw_dev::cmds::sonarissues::Issue;
 use prw_dev::cmds::systemsrun::{Step as ActionsStep, COPY};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{Hold, MacWait};

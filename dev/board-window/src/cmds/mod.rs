@@ -46,7 +46,7 @@ pub mod shipdocs;
 pub mod sidebyside;
 pub mod sizereminder;
 pub mod sonar;
-pub mod sonarcheck;
+pub mod sonarissues;
 pub mod sonarscan;
 pub mod splitchangelog;
 pub mod splitdecisions;
@@ -108,7 +108,6 @@ const HELP: &[(&str, &str, &str)] = &[
     ("groom-check", "[tick | tend | add <title>... | sweep [--now] | start]", "the queue groom's code checks over every lane, parked and later, no model: its flags the model sweep's short list (nothing dropped, nothing asked). tick: the watchdog's call, at most hourly and on a queue change; tend: later or parked items whose needs are done go back, a down runner whose lane holds an item starts; add: whether just-added items need the model; sweep: the model sweep's task when one is due (--now: the weekly one even when none is); start: the devboard's Run, the model sweep now in its own pr-watch-session, none while it runs."),
     ("sonar-up", "", "makes sure the local SonarQube (localhost:9000) is up before a scan, starting its stopped Docker container: exit 0 up, 3 it cannot be (one line says why)."),
     ("sonar-rescan", "[--quiet] [--project <key>] [--dir <path>] [--only <a,b>]", "scans origin/main (or a folder) into the local SonarQube and prints the open Reliability, Security and Maintainability counts and the gate; --quiet: the scan only; exit 3: Docker or the server is down, 1: the scan failed."),
-    ("sonar-check", "<worktree>", "the SonarQube look of a build, on its worktree: one line per new issue, then a last line that starts with Sonar:.\nAlways exit 0."),
     ("linux-test", "<worktree>", "cargo test of the folder's Rust workspace on Linux in one named Docker container (prw-linux-test-<lane>-<folder>-<hash>), always removed: at the end, on a failure, past its limit, or when the run is stopped.\nThe run goes in the pr-watch-session prw-linux-test-<lane>-<folder>-<hash>. A call waits up to 8 minutes.\nLast line: Linux: green, fails, timed out, skipped or still running. Exit 0 green, 1 not, 3 still running: run the same line again.\nThe whole output of the last run is in state/prw-linux-test-<lane>-<folder>-<hash>.out. <folder> is cut to its first 20 letters: the session name is part of a socket path of at most 103 bytes. A worktree's own prw-dev keeps its sessions inside its target, so the path is too long whatever the folder name: run it with the prw-dev on PATH."),
     ("windows-test", "<worktree> '<nextest filter>'", "the chosen tests of the folder's HEAD on GitHub's Windows, the twin of linux-test: HEAD goes to a branch windows-test/<lane>-<folder>-<hash> (through the pre-push strings check), rust.yml is dispatched with system windows and the filter, and the branch is always removed. Prints the failed and hung tests with their messages. A call waits up to 8 minutes; the run goes in the pr-watch-session prw-windows-test-<lane>-<folder>-<hash>. Uncommitted changes are not tested.\nLast line: Windows: green, fails, timed out, stopped or skipped, or still running. Exit 0 green, 1 not, 3 still running: run the same line again. GitHub refuses the dispatch (422) while the folder's rust.yml has no inputs: rebase onto main first. The whole log of the last run is in state/prw-windows-test-<lane>-<folder>-<hash>.out. <folder> is cut to its first 20 letters: the session name is part of a socket path of at most 103 bytes. A worktree's own prw-dev keeps its sessions inside its target, so the path is too long whatever the folder name: run it with the prw-dev on PATH."),
     ("systems-day", "", "the three systems' run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a devboard notification (and a fix item in the App bugs lane when QUEUE_FIX_ITEMS in cmds/systemsday.rs is on),\none that is silent a line in the log. The watchdog starts it after each release (a new tag), in session pr-watch-systems."),
@@ -334,7 +333,6 @@ pub fn main(args: &[String]) -> i32 {
             return control::World::main(&tools, args, files::Who::of(board)).print()
         }
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args),
-        "sonar-check" => return sonarcheck::main(&tools, &args[1..]),
         "dev-edition" => return devedition::DevEdition::main(&tools, &args[1..]),
         "linux-test" => return linuxtest::main(&tools, &args[1..]),
         "windows-test" => return windowstest::main(&tools, &args[1..]),

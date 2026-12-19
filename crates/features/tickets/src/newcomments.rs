@@ -1,6 +1,6 @@
 use crate::decision::Action;
 use crate::newcomment::{CommentEvent, NewComment, PRINT};
-use crate::rules::newcomments::Seen;
+use crate::rules::newcomments::{DueAction, DueComment, LeftComments, Seen};
 use crate::shell::{Act, Shell};
 use prw_core::jira::ticket::Comment;
 use prw_core::state::State;
@@ -11,7 +11,7 @@ use prw_store::door::KeyState;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::TicketKey;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 struct Read<'a> {
     key: &'a str,
@@ -28,19 +28,21 @@ pub struct NewComments<'a> {
 
 impl NewComments<'_> {
     fn due(&self, conn: &mut Db, key: &str, updated: &str) -> Option<TicketKey> {
-        let Some(print) = NewComment::note(conn, PRINT, key) else {
-            NewComment::put(
-                conn,
-                PRINT,
-                key,
-                &json!({"updated": updated, "since": self.now}),
-            );
-            return None;
-        };
-        if print["updated"] == updated {
-            return None;
+        let print = NewComment::note(conn, PRINT, key);
+        match (DueComment {
+            updated,
+            print: print.as_ref(),
+            now: self.now,
         }
-        key.parse().ok()
+        .decide())
+        {
+            DueAction::InitPrint(value) => {
+                NewComment::put(conn, PRINT, key, &value);
+                None
+            }
+            DueAction::Skip => None,
+            DueAction::Fetch => key.parse().ok(),
+        }
     }
 
     fn one(&self, reg: &Registry, conn: &mut Db, read: &Read) -> Vec<String> {
@@ -105,17 +107,23 @@ impl NewComments<'_> {
 
     fn left(&self, reg: &Registry, conn: &mut Db, yours: &[&str]) -> Vec<String> {
         let waiting = KeyState::list(conn, reg, Some(NewComment::TABLE)).unwrap_or_default();
-        let mut lines = Vec::new();
-        for one in waiting
+        let waiting_new: Vec<&str> = waiting
             .iter()
-            .filter(|one| one.state == "new" && !yours.iter().any(|key| *key == one.key))
+            .filter(|one| one.state == "new")
+            .map(|one| one.key.as_str())
+            .collect();
+        let mut lines = Vec::new();
+        for key in (LeftComments {
+            waiting_new: &waiting_new,
+            yours,
+        }
+        .keys_to_clear())
         {
-            let machine = NewComment::of(conn, &one.key);
+            let machine = NewComment::of(conn, &key);
             let sent = machine.advance(CommentEvent::Answer, Who::Check);
             if NewComment::send(sent, reg, conn, self.now).is_ok() {
                 lines.push(format!(
-                    "{}: no longer yours, its new comment is cleared",
-                    one.key
+                    "{key}: no longer yours, its new comment is cleared"
                 ));
             }
         }

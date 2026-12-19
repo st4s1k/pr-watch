@@ -1,4 +1,5 @@
 use crate::remind::Remind;
+use crate::rules::newcomments::CommentLine;
 use crate::Error;
 use prw_core::events;
 use prw_core::log::OrLog;
@@ -9,7 +10,7 @@ use prw_store::door::{self, Advance, Machine};
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 states!(NewComment { New, Seen });
 
@@ -113,16 +114,10 @@ impl NewComment {
             .row()
             .filter(|_| machine.state() == Some(NewComment::New))?;
         let comment = Self::note(conn, KEPT, key)?;
-        let who = comment["who"].as_str().unwrap_or("Someone");
-        let words = if comment["asks"] == true {
-            "asks you"
-        } else {
-            "commented"
-        };
-        Some(
-            json!({"kind": "comment", "tone": "you", "text": format!("{who} {words}"),
-            "href": comment["url"], "reminded": Remind::said(conn, Self::TABLE, key, kept.since)}),
-        )
+        Some(CommentLine::of(
+            &comment,
+            &Remind::said(conn, Self::TABLE, key, kept.since),
+        ))
     }
 }
 

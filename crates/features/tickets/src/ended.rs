@@ -6,23 +6,23 @@ use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::auto::Auto;
 use crate::endedact::EndedAct;
 use crate::question::Question;
 use crate::read::Read;
 use crate::rules::auto::FAILED_START_NOTE;
-use crate::rules::ended::{Ending, NOTE};
+use crate::rules::ended::{
+    EndedEligibility, Ending, OverCheck, ReadPresence, ResumeGuard, ResumeOutcome, SessionState,
+    NOTE,
+};
 use crate::shell::Shell;
-use crate::step::Step;
 use crate::testing::Testing;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::Error;
 use crate::{prs::TicketPrs, read};
-
-const SESSION_STEPS: [Step; 4] = [Step::Read, Step::Plan, Step::Build, Step::Test];
 
 pub struct Ended<'a> {
     pub state_dir: &'a StateDir,
@@ -31,35 +31,58 @@ pub struct Ended<'a> {
 impl Ended<'_> {
     fn over(&self, conn: &Db, prs: &TicketPrs, key: &str) -> bool {
         let data = Read::kept(conn);
-        let Some(row) = read::all(&data).into_iter().find(|row| row["key"] == key) else {
-            return true;
+        let row = read::all(&data).into_iter().find(|row| row["key"] == key);
+        let read = match row.as_ref() {
+            None => ReadPresence::Missing,
+            Some(row) if row["mine"] == true => ReadPresence::Mine,
+            Some(_) => ReadPresence::NotMine,
         };
-        row["mine"] != true
-            || read::done(row)
-            || Testing::given(self.state_dir).delivered(row["status"].as_str().unwrap_or(""))
-            || prs.delivered(key)
+        OverCheck {
+            read,
+            done_in_jira: row.is_some_and(read::done),
+            delivered_status: row.is_some_and(|row| {
+                Testing::given(self.state_dir).delivered(row["status"].as_str().unwrap_or(""))
+            }),
+            pr_delivered: prs.delivered(key),
+        }
+        .over()
     }
 
     pub fn of(&self, conn: &Db, prs: &TicketPrs, key: &str) -> Option<Record> {
         let ticket = Ticket::of(conn, key);
-        ticket.step().filter(|step| SESSION_STEPS.contains(step))?;
+        let step = ticket.step();
+        if !EndedEligibility::step_can_end(step) {
+            return None;
+        }
         if !ticket.sessions(conn).is_empty()
             || Question::asked(conn, key).is_some()
             || Question::open_for_others(conn, key)
         {
             return None;
         }
-        ticket
-            .last_session(conn)
-            .filter(|one| one.state == "ended" && !one.done_since(conn).unwrap_or(true))
-            .filter(|_| !self.over(conn, prs, key))
+        let last = ticket.last_session(conn);
+        let session = match last.as_ref().filter(|one| one.state == "ended") {
+            Some(one) => SessionState::Ended {
+                done_since: one.done_since(conn).unwrap_or(true),
+            },
+            None => SessionState::AbsentOrLive,
+        };
+        let mut eligibility = EndedEligibility {
+            step,
+            has_live_session: false,
+            question_open: false,
+            session,
+            over: false,
+        };
+        if !eligibility.can_check_over() {
+            return None;
+        }
+        eligibility.over = self.over(conn, prs, key);
+        eligibility.eligible().then_some(last).flatten()
     }
 
     pub fn line(&self, conn: &Db, prs: &TicketPrs, key: &str) -> Option<Value> {
-        self.of(conn, prs, key).map(|_| {
-            json!({"kind": "ended", "tone": "you", "text": "Its session ended",
-            "title": "Its session ended with no Stop of yours. Resume goes on from its plan"})
-        })
+        EndedEligibility::line(self.of(conn, prs, key).is_some())
     }
 
     pub fn resume_in(
@@ -69,13 +92,24 @@ impl Ended<'_> {
         key: &str,
     ) -> Result<String, Error> {
         let session = lane.read(|conn| {
-            let session = self
-                .of(conn, &TicketPrs::read(conn), key)
-                .ok_or_else(|| Error::Refused(format!("{key} has no ended session to resume")))?;
-            if let Some(line) = Ticket::of(conn, key).on_it(self.state_dir, conn, run.branches)? {
-                return Err(Error::Refused(line));
+            let found = self.of(conn, &TicketPrs::read(conn), key);
+            let on_it = if found.is_some() {
+                Ticket::of(conn, key).on_it(self.state_dir, conn, run.branches)?
+            } else {
+                None
+            };
+            let outcome = ResumeGuard {
+                eligible: found.is_some(),
+                on_it: on_it.as_deref(),
             }
-            Ok::<_, Error>(session)
+            .decide();
+            match (outcome, found) {
+                (ResumeOutcome::Ready, Some(session)) => Ok::<_, Error>(session),
+                (ResumeOutcome::OnIt(line), _) => Err(Error::Refused(line)),
+                _ => Err(Error::Refused(format!(
+                    "{key} has no ended session to resume"
+                ))),
+            }
         })??;
         let id = session.id.clone();
         lane.write(move |conn| Record::set_restarted(conn, &id, false))?

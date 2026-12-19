@@ -1,12 +1,103 @@
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::decision::{Action, Change, Decision, Start};
 use crate::rules::auto::retry_waits;
+use crate::step::Step;
 
 pub const NOTE: &str = "session-ended";
+pub const SESSION_STEPS: [Step; 4] = [Step::Read, Step::Plan, Step::Build, Step::Test];
 
 pub fn source(key: &str) -> String {
     format!("session-ended:{key}")
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadPresence {
+    Missing,
+    NotMine,
+    Mine,
+}
+
+pub struct OverCheck {
+    pub read: ReadPresence,
+    pub done_in_jira: bool,
+    pub delivered_status: bool,
+    pub pr_delivered: bool,
+}
+
+impl OverCheck {
+    pub fn over(&self) -> bool {
+        self.read != ReadPresence::Mine
+            || self.done_in_jira
+            || self.delivered_status
+            || self.pr_delivered
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionState {
+    AbsentOrLive,
+    Ended { done_since: bool },
+}
+
+pub struct EndedEligibility {
+    pub step: Option<Step>,
+    pub has_live_session: bool,
+    pub question_open: bool,
+    pub session: SessionState,
+    pub over: bool,
+}
+
+impl EndedEligibility {
+    pub fn step_can_end(step: Option<Step>) -> bool {
+        step.is_some_and(|step| SESSION_STEPS.contains(&step))
+    }
+
+    pub fn can_check_over(&self) -> bool {
+        Self::step_can_end(self.step)
+            && !self.has_live_session
+            && !self.question_open
+            && matches!(self.session, SessionState::Ended { done_since: false })
+    }
+
+    pub fn eligible(&self) -> bool {
+        self.can_check_over() && !self.over
+    }
+
+    pub fn line(eligible: bool) -> Option<Value> {
+        eligible.then(|| {
+            json!({
+                "kind": "ended",
+                "tone": "you",
+                "text": "Its session ended",
+                "title": "Its session ended with no Stop of yours. Resume goes on from its plan"
+            })
+        })
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ResumeOutcome {
+    Ready,
+    Missing,
+    OnIt(String),
+}
+
+pub struct ResumeGuard<'a> {
+    pub eligible: bool,
+    pub on_it: Option<&'a str>,
+}
+
+impl ResumeGuard<'_> {
+    pub fn decide(&self) -> ResumeOutcome {
+        if !self.eligible {
+            ResumeOutcome::Missing
+        } else if let Some(line) = self.on_it {
+            ResumeOutcome::OnIt(line.to_string())
+        } else {
+            ResumeOutcome::Ready
+        }
+    }
 }
 
 pub struct Ending<'a> {

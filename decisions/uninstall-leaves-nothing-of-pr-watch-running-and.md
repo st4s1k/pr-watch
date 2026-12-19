@@ -13,3 +13,6 @@ the app to the Trash. An uninstall run elsewhere tells a running app (SIGUSR1/SI
 quit.
 Why: the maintainer: "all I care is that those agents and other apps and processes are stopped"; uninstall.sh may run
 from inside the app, so the app must not leave while it runs.
+
+Then (2026-12-17, topic security-tokens-updates-network): with Keep my settings off, the saved GitHub tokens and the Jira login file go too.
+Why: "everything PR Watch wrote goes" was not true for them.

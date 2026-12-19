@@ -67,7 +67,7 @@ impl UninstallDialog {
         }
         ui.add_space(theme::ROW_GAP);
         controls::checkbox(ui, keep, "Keep my settings").on_hover_text(
-            "Your settings, your own team presets, review marks and logs stay in the state folder, so a reinstall picks up where it left off. Unticked: those go too.",
+            "Your settings, your own team presets, review marks, logs and saved tokens stay, so a reinstall picks up where it left off. Unticked: those go too.",
         );
         ui.add_space(theme::SECTION_GAP);
         let foot = Foot {

@@ -122,3 +122,54 @@ fn a_missing_token_is_asked_again_next_time() {
     );
     assert_eq!(reads(&s), 2);
 }
+
+#[test]
+fn forget_deletes_the_item_and_clears_its_cached_copy() {
+    let s = testkit::Sandbox::answering(&json!([]));
+    std::env::set_var("PRW_NOW", "2026-12-19T10:00:00Z");
+    Keychain::put("ghe.example.com", "s3cret-token").expect("saved");
+    assert_eq!(
+        Keychain::get("ghe.example.com").as_deref(),
+        Some("s3cret-token")
+    );
+
+    Keychain::forget("ghe.example.com").expect("forgot");
+
+    let deletes: Vec<Vec<String>> = s
+        .security_calls()
+        .into_iter()
+        .filter(|call| call.first().is_some_and(|w| w == "delete-generic-password"))
+        .collect();
+    assert_eq!(
+        deletes,
+        vec![vec![
+            "delete-generic-password".to_string(),
+            "-s".into(),
+            "pr-watch-github".into(),
+            "-a".into(),
+            "ghe.example.com".into(),
+        ]]
+    );
+    assert!(!s
+        .github_tokens()
+        .contains_key("pr-watch-github/ghe.example.com"));
+    assert_eq!(Keychain::get("ghe.example.com"), None);
+}
+
+#[test]
+fn forget_of_a_missing_item_succeeds() {
+    let _s = testkit::Sandbox::answering(&json!([]));
+
+    Keychain::forget("absent.example.com").expect("missing item is done");
+}
+
+#[test]
+fn forget_reports_a_keychain_error() {
+    let _s = testkit::Sandbox::answering(&json!([]));
+    std::env::set_var("FAKE_SECURITY_FAIL", "keychain locked");
+    let result = Keychain::forget("github.com");
+    std::env::remove_var("FAKE_SECURITY_FAIL");
+
+    let err = result.expect_err("error must not be hidden");
+    assert!(err.to_string().contains("keychain locked"), "{err}");
+}

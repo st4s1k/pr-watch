@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Uninstall with Keep my settings off removes the saved tokens
+
+- **Fixed** Uninstalling with "Keep my settings" off now also removes the GitHub tokens PR Watch saved in your keychain
+  and your Jira login file. A token stays valid at GitHub or Jira until you revoke it there.
+
 ### Chat quick-prompt chips show your message right away
 
 - **Fixed** Clicking a quick-prompt chip in Chat now shows your message at once while the session restarts.

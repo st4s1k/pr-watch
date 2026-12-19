@@ -6,6 +6,7 @@ pub mod notify;
 pub mod programs;
 pub mod provider;
 pub mod session;
+pub mod tokens;
 
 #[cfg(test)]
 #[path = "tests/error.rs"]

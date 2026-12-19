@@ -12,6 +12,7 @@ use prw_core::programs::{MockPrograms, Programs};
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::{MockSessions, Sessions};
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+use prw_core::tokens::Tokens;
 use prw_store::applock::AppLock;
 use prw_store::keep::Keep;
 use prw_store::store;
@@ -230,6 +231,10 @@ impl BackendParts for FakeParts {
         &self.board
     }
 
+    fn tokens(&self) -> &dyn Tokens {
+        &crate::parts::NoTokens
+    }
+
     fn watcher_clock(&self) -> Arc<dyn Clock> {
         Arc::new(FakeClock)
     }
@@ -346,6 +351,10 @@ impl BackendParts for HostParts {
 
     fn board(&self) -> &dyn TicketBoard {
         self.base.board()
+    }
+
+    fn tokens(&self) -> &dyn Tokens {
+        self.base.tokens()
     }
 
     fn watcher_clock(&self) -> Arc<dyn Clock> {

@@ -1,6 +1,9 @@
+use prw_core::config::Settings;
 use prw_core::sessions::Sessions;
+use prw_core::tokens::Tokens;
 use prw_types::statedir::StateDir;
 use prw_types::SessionId;
+use std::collections::BTreeSet;
 use std::fs;
 
 use crate::hook::Hook;
@@ -22,14 +25,21 @@ pub struct Outcome {
 pub struct Uninstall<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
+    pub tokens: &'a dyn Tokens,
     pub ask: &'a Ask,
 }
 
 impl<'a> Uninstall<'a> {
-    pub fn new(state_dir: &'a StateDir, sessions: &'a dyn Sessions, ask: &'a Ask) -> Uninstall<'a> {
+    pub fn new(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        tokens: &'a dyn Tokens,
+        ask: &'a Ask,
+    ) -> Uninstall<'a> {
         Uninstall {
             state_dir,
             sessions,
+            tokens,
             ask,
         }
     }
@@ -93,13 +103,20 @@ impl<'a> Uninstall<'a> {
             }
         }
         if !ask.keep {
-            lines.push(self.purge()?);
+            lines.extend(self.purge()?);
         }
         lines.push(self.closing());
         Ok(Outcome { lines, left })
     }
 
-    fn purge(&self) -> Result<String, Error> {
+    fn hosts(&self) -> Vec<String> {
+        let mut hosts: BTreeSet<String> =
+            Settings::of(self.state_dir).hosts().into_iter().collect();
+        hosts.insert("github.com".into());
+        hosts.into_iter().collect()
+    }
+
+    fn purge(&self) -> Result<Vec<String>, Error> {
         let state_dir = self.state_dir;
         let home = prw_types::computer::Computer::user_dir();
         if state_dir.as_os_str().is_empty()
@@ -108,11 +125,28 @@ impl<'a> Uninstall<'a> {
         {
             return Err(Error::NotPurging(state_dir.to_path_buf()));
         }
+        let hosts = self.hosts();
+        let mut lines = Vec::new();
         if self.ask.dry {
-            return Ok(format!(
+            for host in hosts {
+                lines.push(format!("would remove GitHub token for {host}"));
+            }
+            lines.push("would remove Jira login file".into());
+            lines.push(format!(
                 "would remove {} and everything in it",
                 state_dir.display()
             ));
+            return Ok(lines);
+        }
+        for host in hosts {
+            match self.tokens.forget_github(&host) {
+                Ok(()) => lines.push(format!("GitHub token for {host}: removed")),
+                Err(why) => lines.push(format!("GitHub token for {host}: not removed: {why}")),
+            }
+        }
+        match self.tokens.forget_jira() {
+            Ok(()) => lines.push("Jira login file: removed".into()),
+            Err(why) => lines.push(format!("Jira login file: not removed: {why}")),
         }
         for file in [
             state_dir.config(),
@@ -120,7 +154,7 @@ impl<'a> Uninstall<'a> {
         ] {
             let _ = fs::remove_file(file);
         }
-        fs::remove_dir_all(state_dir)
+        let removed = fs::remove_dir_all(state_dir)
             .map(|()| {
                 format!(
                     "removed {}: your settings, the state and the logs",
@@ -130,7 +164,9 @@ impl<'a> Uninstall<'a> {
             .map_err(|why| Error::NotRemoved {
                 path: state_dir.to_path_buf(),
                 why,
-            })
+            })?;
+        lines.push(removed);
+        Ok(lines)
     }
 
     fn closing(&self) -> String {
@@ -148,7 +184,12 @@ impl<'a> Uninstall<'a> {
         } else {
             " To remove the app itself, drag it from Applications to the Trash."
         };
-        format!("Removed {what}.{app}")
+        let revoke = if ask.keep {
+            ""
+        } else {
+            " Tokens stay valid until you revoke them at GitHub and Jira."
+        };
+        format!("Removed {what}.{app}{revoke}")
     }
 }
 

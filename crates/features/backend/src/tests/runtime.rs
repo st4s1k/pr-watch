@@ -15,6 +15,7 @@ use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::{MockSessions, Sessions};
 use prw_core::spans::Spans;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+use prw_core::tokens::Tokens;
 use prw_sessions::record::Record;
 use prw_sessions::Session;
 use prw_store::applock::AppLock;
@@ -171,6 +172,10 @@ impl BackendParts for TestParts {
 
     fn board(&self) -> &dyn TicketBoard {
         &self.board
+    }
+
+    fn tokens(&self) -> &dyn Tokens {
+        &crate::parts::NoTokens
     }
 
     fn watcher_clock(&self) -> Arc<dyn Clock> {

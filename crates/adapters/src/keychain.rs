@@ -75,6 +75,13 @@ impl Keychain {
         Self::keep(account, token);
         Ok(())
     }
+
+    pub fn forget(host: &str) -> Result<(), Failed> {
+        let account = Self::account(host);
+        remove(account)?;
+        Self::keep(account, "");
+        Ok(())
+    }
 }
 
 fn security_override() -> Option<String> {
@@ -102,6 +109,25 @@ fn security_store(program: &str, account: &str, token: &str) -> Result<(), Faile
     prw_core::process::run_with_input(write, "the keychain", LIMIT, &line).map(drop)
 }
 
+fn security_remove(program: &str, account: &str) -> Result<(), Failed> {
+    let mut delete = std::process::Command::new(program);
+    delete.args(["delete-generic-password", "-s", SERVICE, "-a", account]);
+    let raw = prw_core::process::run_raw(delete, "the keychain", LIMIT)?;
+    if raw.code == 0 || raw.code == 44 {
+        return Ok(());
+    }
+    let err = String::from_utf8_lossy(&raw.stderr);
+    if err.to_ascii_lowercase().contains("not found") {
+        return Ok(());
+    }
+    let line = err
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("the keychain failed");
+    Err(Failed::Said(line.to_string()))
+}
+
 #[cfg(target_os = "macos")]
 fn item(account: &str) -> Option<String> {
     let program = security_override().unwrap_or_else(|| "/usr/bin/security".into());
@@ -112,6 +138,12 @@ fn item(account: &str) -> Option<String> {
 fn store(account: &str, token: &str) -> Result<(), Failed> {
     let program = security_override().unwrap_or_else(|| "/usr/bin/security".into());
     security_store(&program, account, token)
+}
+
+#[cfg(target_os = "macos")]
+fn remove(account: &str) -> Result<(), Failed> {
+    let program = security_override().unwrap_or_else(|| "/usr/bin/security".into());
+    security_remove(&program, account)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -132,6 +164,19 @@ fn store(account: &str, token: &str) -> Result<(), Failed> {
     keyring::Entry::new(SERVICE, account)
         .and_then(|entry| entry.set_password(token))
         .map_err(|why| Failed::Said(format!("the keychain cannot save the token: {why}")))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn remove(account: &str) -> Result<(), Failed> {
+    if let Some(program) = security_override() {
+        return security_remove(&program, account);
+    }
+    match keyring::Entry::new(SERVICE, account).and_then(|entry| entry.delete_credential()) {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(why) => Err(Failed::Said(format!(
+            "the keychain cannot remove the token: {why}"
+        ))),
+    }
 }
 
 #[cfg(test)]

@@ -128,6 +128,7 @@ fn base_skips_plus_loops() {
     use prw_core::releasefeed::ReleaseFeed;
     use prw_core::sessions::{MockSessions, Sessions};
     use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+    use prw_core::tokens::Tokens;
     use prw_store::check::Place;
     use prw_types::clocks::{Clock, Sleeping};
 
@@ -189,6 +190,9 @@ fn base_skips_plus_loops() {
         fn board(&self) -> &dyn TicketBoard {
             &self.board
         }
+        fn tokens(&self) -> &dyn Tokens {
+            &crate::parts::NoTokens
+        }
         fn watcher_clock(&self) -> Arc<dyn Clock> {
             Arc::new(DummyClock)
         }
@@ -246,6 +250,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
     use prw_core::releasefeed::ReleaseFeed;
     use prw_core::sessions::{MockSessions, Sessions};
     use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+    use prw_core::tokens::Tokens;
     use prw_core::HostError;
     use prw_pr::check::{Check, Progress};
     use prw_types::clocks::{Clock, Sleeping};
@@ -309,6 +314,9 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         }
         fn board(&self) -> &dyn TicketBoard {
             &self.board
+        }
+        fn tokens(&self) -> &dyn Tokens {
+            &crate::parts::NoTokens
         }
         fn watcher_clock(&self) -> Arc<dyn Clock> {
             Arc::new(DummyClock)
@@ -637,6 +645,7 @@ fn slow_jira_does_not_block_read_cards_or_act() {
     use prw_core::releasefeed::ReleaseFeed;
     use prw_core::sessions::{MockSessions, Sessions};
     use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+    use prw_core::tokens::Tokens;
     use prw_pr::check::{Check, Progress};
     use prw_types::clocks::{Clock, Sleeping};
     use prw_types::PrNumber;
@@ -699,6 +708,9 @@ fn slow_jira_does_not_block_read_cards_or_act() {
         }
         fn board(&self) -> &dyn TicketBoard {
             &self.board
+        }
+        fn tokens(&self) -> &dyn Tokens {
+            &crate::parts::NoTokens
         }
         fn watcher_clock(&self) -> Arc<dyn Clock> {
             Arc::new(DummyClock)
@@ -826,6 +838,7 @@ fn slow_repo_is_excluded_from_first_look_mark() {
     use prw_core::releasefeed::ReleaseFeed;
     use prw_core::sessions::{MockSessions, Sessions};
     use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+    use prw_core::tokens::Tokens;
     use prw_pr::read::Repos;
     use prw_types::clocks::{Clock, Sleeping};
     use prw_types::settings;
@@ -886,6 +899,9 @@ fn slow_repo_is_excluded_from_first_look_mark() {
         }
         fn board(&self) -> &dyn TicketBoard {
             &self.board
+        }
+        fn tokens(&self) -> &dyn Tokens {
+            &crate::parts::NoTokens
         }
         fn watcher_clock(&self) -> Arc<dyn Clock> {
             Arc::new(DummyClock)

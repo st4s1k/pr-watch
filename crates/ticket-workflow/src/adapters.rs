@@ -11,6 +11,7 @@ use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::tokens::Tokens;
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
 
@@ -80,6 +81,10 @@ impl BackendParts for AppAdapters {
 
     fn board(&self) -> &dyn TicketBoard {
         Adapters::board(self)
+    }
+
+    fn tokens(&self) -> &dyn Tokens {
+        Adapters::tokens(self)
     }
 
     fn watcher_clock(&self) -> Arc<dyn Clock> {

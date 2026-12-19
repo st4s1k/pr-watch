@@ -190,7 +190,10 @@ impl<'a> SessionWords<'a> {
                     self.locks()
                         .take_off(&stale, ctx.conn, repo, pr, ctx.now, &Off::Early(cause))
                 {
-                    log::action(&format!("{key}: could not take off older lock: {why}"));
+                    Claim::release(ctx.conn, &key, session)?;
+                    return Err(refused(format!(
+                        "{key}: the older lock is still on: {why}; the next check tries again"
+                    )));
                 }
             }
             Plan::clear(ctx.conn, &key)?;

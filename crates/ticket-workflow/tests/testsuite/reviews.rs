@@ -5473,6 +5473,13 @@ mod reviews_second_pass_words {
                 "call": format!("POST repos/acme/orders/issues/{number}/comments"),
                 "body": {"id": 7001},
             }));
+            let lock = format!("repos/acme/orders/pulls/{number}/reviews/9001");
+            answers.push(json!({
+                "call": format!("GET {lock}"),
+                "body": {"state": "CHANGES_REQUESTED"},
+            }));
+            answers.push(json!({"call": format!("PUT {lock}"), "body": {}}));
+            answers.push(json!({"call": format!("PUT {lock}/dismissals"), "body": {}}));
         }
         w.s.world(&json!({ "answers": answers }).to_string());
     }

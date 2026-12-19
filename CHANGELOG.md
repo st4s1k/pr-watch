@@ -31,6 +31,11 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** A review that dies, runs out of time or meets the usage limit is tried again as the same kind of pass: it shows the same "what changed" lines, a short pass stays short and a decision recheck stays a recheck.
 - **Fixed** The card keeps "Changed since its private review" until a pass ends, also while the pass runs, for a ticket or a text edit as well.
 
+### A review that cannot take its old lock off does not start
+
+- **Fixed** When the old "Reviewing" lock on a PR cannot be taken off at the start of a pass (GitHub fails or times out), the start is now refused with a line on the card. Before, a second lock went up and the first stayed on the PR, blocking the merge with no alert.
+- **Fixed** The next check tries the old lock again and puts it in Errors with a link if it still fails. Then the start goes through.
+
 ### Your approval comes back whenever a review's lock goes off
 
 - **Fixed** A review's lock no longer leaves your approval gone. When the lock goes off on Comments only, with no verdict, after Stop, a crash, a time or plan limit, or a cancelled start, your approval of that commit counts again.

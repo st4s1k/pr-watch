@@ -881,3 +881,87 @@ fn a_sweep_leaves_a_due_approval_alone_while_a_review_holds_the_pr() {
         assert!(w.due());
     }
 }
+
+impl World {
+    fn lock_cannot_come_off(&mut self) {
+        self.host.expect_review_off().returning(|_, _, _| false);
+        self.host
+            .expect_edit_review()
+            .times(1)
+            .returning(|_, _, _, _| Wrote::Unreached(Why("HTTP 502".into())));
+    }
+
+    fn lock_errors(&self) -> usize {
+        prw_errors::Record::list(&self.conn, false)
+            .unwrap()
+            .iter()
+            .filter(|record| record.source == "end-pass:orders#301:lock")
+            .count()
+    }
+}
+
+#[test]
+fn a_start_refuses_while_the_older_lock_cannot_come_off_and_keeps_its_row() {
+    let mut w = World::new().locked("100");
+    w.facts("ann");
+    w.lock_cannot_come_off();
+    w.host.expect_review().times(0);
+    let said = w.run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", true));
+    assert!(said.unwrap_err().line.contains("older lock is still on"));
+    assert_eq!(
+        Lock::get(&w.conn, KEY).unwrap().map(|lock| lock.id),
+        Some("100".to_string())
+    );
+    assert!(Claim::held(&w.conn, KEY, NOW).unwrap().is_none());
+}
+
+#[test]
+fn a_sweep_takes_off_the_lock_a_refused_start_kept_and_the_next_start_goes_through() {
+    let mut w = World::new().locked("100");
+    w.facts("ann");
+    w.watched();
+    w.read(vec![lock_review()]);
+    w.lock_cannot_come_off();
+    w.host
+        .expect_edit_review()
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done("100".into()));
+    w.host
+        .expect_dismiss()
+        .withf(|_, _, id, _| id == "100")
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    w.host
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("101".into()));
+    w.host.expect_fold_old_reviews().returning(|_, _, _| Ok(()));
+    w.run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", true))
+        .unwrap_err();
+    assert!(w.run(|words, ctx| words.sweep(ctx) == 1));
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
+    let said = w
+        .run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", true))
+        .unwrap();
+    assert!(said.contains("lock: 101"), "{said}");
+}
+
+#[test]
+fn a_sweep_that_still_cannot_take_the_lock_off_reports_it_and_keeps_the_row() {
+    let mut w = World::new().locked("100");
+    w.facts("ann");
+    w.watched();
+    w.read(vec![lock_review()]);
+    w.host.expect_review_off().returning(|_, _, _| false);
+    w.host
+        .expect_edit_review()
+        .times(2)
+        .returning(|_, _, _, _| Wrote::Unreached(Why("HTTP 502".into())));
+    w.host.expect_review().times(0);
+    w.run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", true))
+        .unwrap_err();
+    assert_eq!(w.lock_errors(), 0);
+    assert!(w.run(|words, ctx| words.sweep(ctx) == 0));
+    assert_eq!(w.lock_errors(), 1);
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_some());
+}

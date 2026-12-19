@@ -104,6 +104,18 @@ impl FakeProvider {
             calls,
         )
     }
+
+    fn asked_for(&self, w: &mut World, chat: &Chat, card: &str, now: i64) -> bool {
+        Chips::ask(
+            &w.state_dir,
+            &mut w.conn,
+            chat,
+            card,
+            now,
+            self,
+            &MockNotifier::new(),
+        )
+    }
 }
 
 impl Provider for FakeProvider {
@@ -238,38 +250,14 @@ fn prompt_carries_place_and_card() {
     let (provider, calls) = FakeProvider::returning(&reply);
 
     let ticket = Chat::open_record(&mut w.conn, &json!({"key": "PRJ-7"}), NOW).unwrap();
-    assert!(Chips::ask(
-        &w.state_dir,
-        &mut w.conn,
-        &ticket,
-        "Ticket PRJ-7 card text",
-        NOW,
-        &provider,
-        &MockNotifier::new(),
-    ));
+    assert!(provider.asked_for(&mut w, &ticket, "Ticket PRJ-7 card text", NOW));
 
     let pr =
         Chat::open_record(&mut w.conn, &json!({"pr": "api#221", "key": "PRJ-7"}), NOW).unwrap();
-    assert!(Chips::ask(
-        &w.state_dir,
-        &mut w.conn,
-        &pr,
-        "PR api#221 card text",
-        NOW,
-        &provider,
-        &MockNotifier::new(),
-    ));
+    assert!(provider.asked_for(&mut w, &pr, "PR api#221 card text", NOW));
 
     let app = Chat::open_record(&mut w.conn, &json!({}), NOW).unwrap();
-    assert!(Chips::ask(
-        &w.state_dir,
-        &mut w.conn,
-        &app,
-        "App summary card",
-        NOW,
-        &provider,
-        &MockNotifier::new(),
-    ));
+    assert!(provider.asked_for(&mut w, &app, "App summary card", NOW));
 
     let recorded = calls.lock().unwrap();
     assert_eq!(recorded.len(), 3);
@@ -522,36 +510,13 @@ fn a_chat_opened_during_a_hold_gets_its_chips_once_the_hold_ends() {
         .note_put("plan-until", "claude", &(NOW + 600).to_string())
         .unwrap();
     let (provider, calls) = FakeProvider::returning(&reply);
-    assert!(!Chips::ask(
-        &w.state_dir,
-        &mut w.conn,
-        &w.chat,
-        "",
-        NOW,
-        &provider,
-        &MockNotifier::new(),
-    ));
+    let chat = w.chat.clone();
+    assert!(!provider.asked_for(&mut w, &chat, "", NOW));
 
-    let kept = Chips::ask(
-        &w.state_dir,
-        &mut w.conn,
-        &w.chat,
-        "",
-        NOW + 700,
-        &provider,
-        &MockNotifier::new(),
-    );
+    let kept = provider.asked_for(&mut w, &chat, "", NOW + 700);
     let other = Chat::open_record(&mut w.conn, &json!({"pr": "made-up/repo#7"}), NOW).unwrap();
     assert!(
-        Chips::ask(
-            &w.state_dir,
-            &mut w.conn,
-            &other,
-            "",
-            NOW + 700,
-            &provider,
-            &MockNotifier::new(),
-        ),
+        provider.asked_for(&mut w, &other, "", NOW + 700),
         "the hold has not ended at NOW + 700"
     );
 

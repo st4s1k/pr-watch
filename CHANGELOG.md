@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updates work on Linux and Windows
+
+- **Fixed** Linux and Windows copies now find their own release archives, check SHA-256, swap files in place, and restart into the new version.
+- **Changed** Copies installed before this release must be downloaded by hand once more, because their older updater only knows the macOS archive.
+- **Changed** If the app cannot write to its folder or finds your own files there, it changes nothing and links the release page.
+
 ### Your GitHub and Jira tokens live in the system's password store
 
 - **Changed** PR Watch now keeps both your GitHub and Jira tokens in your system's password store.

@@ -74,6 +74,10 @@ pub struct AppRuntime {
 }
 
 impl AppRuntime {
+    pub fn sweep_old_update(app: &std::path::Path) {
+        prw_updates::Updates::sweep_old(app);
+    }
+
     pub fn settle() {
         if std::env::current_dir().is_ok() {
             return;

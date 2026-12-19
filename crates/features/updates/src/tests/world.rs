@@ -63,6 +63,32 @@ impl World {
         }
     }
 
+    pub fn linux_app(&self, upstream: &str) -> Here {
+        let app = self.folder.join("Apps/PR-Watch-v1.0.0-linux-x86_64");
+        fs::create_dir_all(app.join("bin")).expect("a linux app");
+        fs::write(app.join("pr-watch-app"), b"old-app").expect("app bin");
+        fs::write(app.join("bin/pr-watch"), b"old-prw").expect("prw bin");
+        fs::write(app.join("VERSION"), "v1.0.0").expect("a version");
+        fs::write(app.join("UPSTREAM"), upstream).expect("an upstream");
+        Here {
+            dir: app.clone(),
+            app: Some(app),
+        }
+    }
+
+    pub fn windows_app(&self, upstream: &str) -> Here {
+        let app = self.folder.join("Apps/PR-Watch-v1.0.0-windows-x86_64");
+        fs::create_dir_all(app.join("bin")).expect("a windows app");
+        fs::write(app.join("pr-watch-app.exe"), b"old-app").expect("app exe");
+        fs::write(app.join("bin/pr-watch.exe"), b"old-prw").expect("prw exe");
+        fs::write(app.join("VERSION"), "v1.0.0").expect("a version");
+        fs::write(app.join("UPSTREAM"), upstream).expect("an upstream");
+        Here {
+            dir: app.clone(),
+            app: Some(app),
+        }
+    }
+
     pub fn tracks_main(&mut self) {
         self.git
             .expect_expanded_url()
@@ -142,6 +168,62 @@ pub(crate) fn zipped(version: &str) -> Vec<u8> {
     .expect("an entry");
     zip.write_all(version.as_bytes()).expect("written");
     zip.finish().expect("an archive").into_inner()
+}
+
+pub(crate) fn tarred_linux(version: &str) -> Vec<u8> {
+    let root = format!("PR-Watch-{version}-linux-x86_64");
+    let gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    let mut builder = tar::Builder::new(gz);
+    for (rel, body, mode) in [
+        ("pr-watch-app", b"new-linux-app".as_slice(), 0o755u32),
+        ("bin/pr-watch", b"new-linux-prw".as_slice(), 0o755u32),
+        ("VERSION", version.as_bytes(), 0o644u32),
+        ("UPSTREAM", b"github.com/acme/pr-watch".as_slice(), 0o644u32),
+    ] {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(body.len() as u64);
+        header.set_mode(mode);
+        header.set_cksum();
+        builder
+            .append_data(&mut header, format!("{root}/{rel}"), body)
+            .expect("tar entry");
+    }
+    let gz = builder.into_inner().expect("tar finish");
+    gz.finish().expect("gz finish")
+}
+
+pub(crate) fn zipped_windows(version: &str) -> Vec<u8> {
+    let root = format!("PR-Watch-{version}-windows-x86_64");
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (rel, body) in [
+        ("pr-watch-app.exe", b"new-win-app".as_slice()),
+        ("bin/pr-watch.exe", b"new-win-prw".as_slice()),
+        ("VERSION", version.as_bytes()),
+        ("UPSTREAM", b"github.com/acme/pr-watch".as_slice()),
+    ] {
+        zip.start_file(
+            format!("{root}/{rel}"),
+            zip::write::SimpleFileOptions::default(),
+        )
+        .expect("win entry");
+        zip.write_all(body).expect("win written");
+    }
+    zip.finish().expect("win archive").into_inner()
+}
+
+pub(crate) fn tarred_without_app() -> Vec<u8> {
+    let gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    let mut builder = tar::Builder::new(gz);
+    let body = b"nothing here";
+    let mut header = tar::Header::new_gnu();
+    header.set_size(body.len() as u64);
+    header.set_mode(0o644);
+    header.set_cksum();
+    builder
+        .append_data(&mut header, "README.txt", &body[..])
+        .expect("tar entry");
+    let gz = builder.into_inner().expect("tar finish");
+    gz.finish().expect("gz finish")
 }
 
 impl Drop for World {

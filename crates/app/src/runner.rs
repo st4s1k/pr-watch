@@ -235,8 +235,12 @@ impl Runner {
 
         let old_dir = state_dir.clone();
         let old_parts = Arc::clone(&parts);
+        let old_app = here.app.clone();
         tokio.spawn(async move {
             let _ = tokio::task::spawn_blocking(move || {
+                if let Some(app) = old_app.as_deref() {
+                    AppRuntime::sweep_old_update(app);
+                }
                 OldFiles::new(&old_dir, old_parts.programs(), old_parts.git()).on_listen();
             })
             .await;

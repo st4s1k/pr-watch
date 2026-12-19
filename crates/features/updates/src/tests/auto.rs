@@ -1,6 +1,7 @@
 use prw_core::log;
 
 use super::Auto;
+use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
 use crate::system::System;
 use crate::world::World;
 use crate::{apply::Apply, How};
@@ -32,6 +33,7 @@ fn an_installed_update_is_told_once_and_not_tried_again() {
             programs: &world.programs,
             notifier: &world.notifier,
             system: System::Mac,
+            ops: &REAL_OPS,
         },
     };
 
@@ -80,6 +82,7 @@ fn the_automatic_update_installs_while_a_session_works_and_says_so() {
             programs: &world.programs,
             notifier: &world.notifier,
             system: System::Mac,
+            ops: &REAL_OPS,
         },
     };
     let (installed, lines) = log::captured(|| auto.run());
@@ -132,6 +135,7 @@ fn bridge_auto_update_defers_to_update_dialog_instead_of_silent_install() {
             programs: &world.programs,
             notifier: &world.notifier,
             system: System::Mac,
+            ops: &REAL_OPS,
         },
     };
     let result = auto.run();
@@ -142,4 +146,87 @@ fn bridge_auto_update_defers_to_update_dialog_instead_of_silent_install() {
     let line = crate::line::Line(&look.status()).answer();
     assert_eq!(line["show"], "button", "{line}");
     assert_eq!(line["migrateToPlus"], true, "{line}");
+}
+
+struct ReadOnlyAutoOps;
+
+impl SwapOps for ReadOnlyAutoOps {
+    fn exchange(
+        &self,
+        target: &std::path::Path,
+        fresh: &std::path::Path,
+    ) -> Result<Exchange, std::io::Error> {
+        RealSwapOps.exchange(target, fresh)
+    }
+
+    fn rename(&self, from: &std::path::Path, to: &std::path::Path) -> Result<(), std::io::Error> {
+        RealSwapOps.rename(from, to)
+    }
+
+    fn remove_entry(&self, path: &std::path::Path) -> Result<(), std::io::Error> {
+        RealSwapOps.remove_entry(path)
+    }
+
+    fn check_writable(&self, _: &std::path::Path) -> Result<(), std::io::Error> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "permission denied",
+        ))
+    }
+}
+
+#[test]
+fn unwritable_folder_is_tried_once_per_release_by_auto_update() {
+    let mut world = World::new("auto-unwritable-once");
+    world.config(r#"{"auto_update": true}"#);
+    let here = world.linux_app("github.com/acme/pr-watch");
+    let entry = serde_json::json!([{
+        "tag_name": "v1.1.0",
+        "draft": false,
+        "prerelease": false,
+        "published_at": "2026-12-17T00:00:00Z",
+        "body": "Notes",
+        "html_url": "https://github.com/acme/pr-watch/releases/tag/v1.1.0",
+        "assets": [
+            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz"},
+            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz.sha256"}
+        ]
+    }])
+    .to_string();
+    world
+        .feed
+        .expect_list()
+        .returning(move |_, _| Ok(entry.clone()));
+    world.feed.expect_download().times(0);
+    world.notifier.expect_send().times(1).return_const(());
+
+    let mut look = crate::look::Look::of(&world.state_dir, &here, None, Some(&world.feed));
+    look.system = System::Linux;
+    look.check(false);
+
+    let auto = Auto {
+        apply: Apply {
+            state_dir: &world.state_dir,
+            how: How::Auto,
+            here: &here,
+            git: None,
+            feed: Some(&world.feed),
+            programs: &world.programs,
+            notifier: &world.notifier,
+            system: System::Linux,
+            ops: &ReadOnlyAutoOps,
+        },
+    };
+    let first = auto.run();
+    let second = auto.run();
+
+    assert_eq!(first["action"], "refused", "{first}");
+    assert_eq!(second["action"], "none", "{second}");
+    assert!(
+        second["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("already tried v1.1.0"),
+        "{second}"
+    );
 }

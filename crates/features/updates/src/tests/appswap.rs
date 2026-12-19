@@ -1,12 +1,15 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use prw_core::here::Here;
 use prw_core::programs::SignatureFault;
 
 use super::AppSwap;
 use crate::releases::Release;
-use crate::world::{write_asset, zipped, World};
+use crate::swapops::{Exchange, RealSwapOps, SwapOps, WinSwap, OLD_PREFIX, REAL_OPS};
+use crate::system::System;
+use crate::world::{tarred_linux, tarred_without_app, write_asset, zipped, zipped_windows, World};
 
 fn release() -> Release {
     Release {
@@ -20,12 +23,14 @@ fn release() -> Release {
     }
 }
 
-fn install(world: &World, here: &Here) -> Result<PathBuf, &'static str> {
+fn install(world: &World, here: &Here) -> Result<Option<PathBuf>, &'static str> {
     AppSwap {
         state_dir: &world.state_dir,
         here,
         feed: &world.feed,
         programs: &world.programs,
+        system: System::Mac,
+        ops: &REAL_OPS,
     }
     .install(&release())
     .map_err(|refusal| refusal.step)
@@ -37,6 +42,8 @@ fn refusal(world: &World, here: &Here) -> String {
         here,
         feed: &world.feed,
         programs: &world.programs,
+        system: System::Mac,
+        ops: &REAL_OPS,
     };
     swap.install(&release())
         .err()
@@ -167,6 +174,8 @@ fn install_beside_verifies_and_installs_without_replacing_current_app() {
         here: &here,
         feed: &world.feed,
         programs: &world.programs,
+        system: System::Mac,
+        ops: &REAL_OPS,
     }
     .install_beside(&release(), "PR Watch Plus.app")
     .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
@@ -211,6 +220,8 @@ fn install_beside_verifies_and_installs_without_replacing_current_app() {
         here: &here2,
         feed: &world2.feed,
         programs: &world2.programs,
+        system: System::Mac,
+        ops: &REAL_OPS,
     }
     .install_beside(&rel_v2, "PR Watch Plus.app")
     .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
@@ -254,7 +265,8 @@ fn swap_never_leaves_the_app_missing_while_running() {
         let fresh = root.join(format!("fresh-{round}.app"));
         fs::create_dir_all(&fresh).unwrap();
         fs::write(fresh.join("v"), round.to_string()).unwrap();
-        AppSwap::swap_in(&app, &fresh, &old).unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+        AppSwap::swap_in(&app, &fresh, &old, &REAL_OPS)
+            .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
         assert_eq!(
             fs::read_to_string(app.join("v")).unwrap(),
             round.to_string()
@@ -270,10 +282,101 @@ fn swap_never_leaves_the_app_missing_while_running() {
     let _ = fs::remove_dir_all(&root);
 }
 
+struct UnsupportedExchange;
+
+impl SwapOps for UnsupportedExchange {
+    fn exchange(&self, _: &Path, _: &Path) -> Result<Exchange, std::io::Error> {
+        Ok(Exchange::Unsupported)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), std::io::Error> {
+        RealSwapOps.rename(from, to)
+    }
+
+    fn remove_entry(&self, path: &Path) -> Result<(), std::io::Error> {
+        RealSwapOps.remove_entry(path)
+    }
+
+    fn check_writable(&self, dir: &Path) -> Result<(), std::io::Error> {
+        RealSwapOps.check_writable(dir)
+    }
+}
+
+struct ReadOnlyOps;
+
+impl SwapOps for ReadOnlyOps {
+    fn exchange(&self, target: &Path, fresh: &Path) -> Result<Exchange, std::io::Error> {
+        RealSwapOps.exchange(target, fresh)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), std::io::Error> {
+        RealSwapOps.rename(from, to)
+    }
+
+    fn remove_entry(&self, path: &Path) -> Result<(), std::io::Error> {
+        RealSwapOps.remove_entry(path)
+    }
+
+    fn check_writable(&self, _: &Path) -> Result<(), std::io::Error> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "read-only folder",
+        ))
+    }
+}
+
+struct FailOnRename {
+    fail_at: usize,
+    seen: AtomicUsize,
+}
+
+impl SwapOps for FailOnRename {
+    fn exchange(&self, target: &Path, fresh: &Path) -> Result<Exchange, std::io::Error> {
+        RealSwapOps.exchange(target, fresh)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), std::io::Error> {
+        let count = self.seen.fetch_add(1, Ordering::SeqCst) + 1;
+        if count == self.fail_at {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "injected move failure",
+            ));
+        }
+        RealSwapOps.rename(from, to)
+    }
+
+    fn remove_entry(&self, path: &Path) -> Result<(), std::io::Error> {
+        RealSwapOps.remove_entry(path)
+    }
+
+    fn check_writable(&self, dir: &Path) -> Result<(), std::io::Error> {
+        RealSwapOps.check_writable(dir)
+    }
+}
+
+struct NoExchangeExpected;
+
+impl SwapOps for NoExchangeExpected {
+    fn exchange(&self, _: &Path, _: &Path) -> Result<Exchange, std::io::Error> {
+        panic!("exchange must not be called when target is missing")
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), std::io::Error> {
+        RealSwapOps.rename(from, to)
+    }
+
+    fn remove_entry(&self, path: &Path) -> Result<(), std::io::Error> {
+        RealSwapOps.remove_entry(path)
+    }
+
+    fn check_writable(&self, dir: &Path) -> Result<(), std::io::Error> {
+        RealSwapOps.check_writable(dir)
+    }
+}
+
 #[test]
 fn fallback_swap_replaces_app_and_restores_old_if_second_step_fails() {
-    use super::Exchange;
-
     let root = std::env::temp_dir().join(format!("prw-swap-fallback-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let app = root.join("PR Watch.app");
@@ -284,14 +387,13 @@ fn fallback_swap_replaces_app_and_restores_old_if_second_step_fails() {
     fs::write(app.join("v"), "old").unwrap();
     fs::write(fresh.join("v"), "new").unwrap();
 
-    AppSwap::swap_in_with(&app, &fresh, &old, |_, _| Ok(Exchange::Unsupported))
+    AppSwap::swap_in(&app, &fresh, &old, &UnsupportedExchange)
         .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
     assert_eq!(fs::read_to_string(app.join("v")).unwrap(), "new");
     assert_eq!(fs::read_to_string(old.join("v")).unwrap(), "old");
 
     let missing_fresh = root.join("gone.app");
-    let err = AppSwap::swap_in_with(&app, &missing_fresh, &old, |_, _| Ok(Exchange::Unsupported))
-        .unwrap_err();
+    let err = AppSwap::swap_in(&app, &missing_fresh, &old, &UnsupportedExchange).unwrap_err();
     assert_eq!(err.step, "swap");
     assert_eq!(fs::read_to_string(app.join("v")).unwrap(), "new");
     let _ = fs::remove_dir_all(&root);
@@ -307,10 +409,387 @@ fn swap_into_missing_target_moves_fresh_without_exchange() {
     fs::create_dir_all(&fresh).unwrap();
     fs::write(fresh.join("v"), "plus").unwrap();
 
-    AppSwap::swap_in_with(&target, &fresh, &old, |_, _| {
-        panic!("exchange must not be called when target is missing")
-    })
-    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    AppSwap::swap_in(&target, &fresh, &old, &NoExchangeExpected)
+        .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
     assert_eq!(fs::read_to_string(target.join("v")).unwrap(), "plus");
     let _ = fs::remove_dir_all(&root);
+}
+
+fn linux_release(version: &str) -> Release {
+    Release {
+        version: version.into(),
+        date: String::new(),
+        notes: String::new(),
+        url: format!("https://github.com/acme/pr-watch/releases/tag/{version}"),
+        archive: format!("PR-Watch-{version}-linux-x86_64.tar.gz"),
+        sha: format!("PR-Watch-{version}-linux-x86_64.tar.gz.sha256"),
+        beta: false,
+    }
+}
+
+fn windows_release(version: &str) -> Release {
+    Release {
+        version: version.into(),
+        date: String::new(),
+        notes: String::new(),
+        url: format!("https://github.com/acme/pr-watch/releases/tag/{version}"),
+        archive: format!("PR-Watch-{version}-windows-x86_64.zip"),
+        sha: format!("PR-Watch-{version}-windows-x86_64.zip.sha256"),
+        beta: false,
+    }
+}
+
+#[test]
+fn linux_archive_installs_new_version_and_keeps_exec_bits() {
+    let mut world = World::new("linux-install");
+    let here = world.linux_app("github.com/acme/pr-watch");
+    let archive = tarred_linux("v1.1.0");
+    let digest = AppSwap::sha256_hex(&archive);
+    world
+        .feed
+        .expect_download()
+        .returning(move |_, _, _, name, folder| {
+            write_asset(folder, name, &archive, &digest);
+            Ok(())
+        });
+
+    let old = AppSwap {
+        state_dir: &world.state_dir,
+        here: &here,
+        feed: &world.feed,
+        programs: &world.programs,
+        system: System::Linux,
+        ops: &REAL_OPS,
+    }
+    .install(&linux_release("v1.1.0"))
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+
+    assert!(old.is_some());
+    assert_eq!(version(&here), "v1.1.0");
+    assert_eq!(
+        fs::read(here.dir.join("pr-watch-app")).unwrap(),
+        b"new-linux-app"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(here.dir.join("pr-watch-app"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_ne!(mode & 0o111, 0, "pr-watch-app must stay executable");
+        let bin_mode = fs::metadata(here.dir.join("bin/pr-watch"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_ne!(bin_mode & 0o111, 0, "bin/pr-watch must stay executable");
+    }
+}
+
+#[test]
+fn windows_archive_installs_new_version_in_same_folder() {
+    let mut world = World::new("win-install");
+    let here = world.windows_app("github.com/acme/pr-watch");
+    let archive = zipped_windows("v1.1.0");
+    let digest = AppSwap::sha256_hex(&archive);
+    world
+        .feed
+        .expect_download()
+        .returning(move |_, _, _, name, folder| {
+            write_asset(folder, name, &archive, &digest);
+            Ok(())
+        });
+
+    let old = AppSwap {
+        state_dir: &world.state_dir,
+        here: &here,
+        feed: &world.feed,
+        programs: &world.programs,
+        system: System::Windows,
+        ops: &REAL_OPS,
+    }
+    .install(&windows_release("v1.1.0"))
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+
+    assert!(old.is_none());
+    assert_eq!(version(&here), "v1.1.0");
+    assert_eq!(
+        fs::read(here.dir.join("pr-watch-app.exe")).unwrap(),
+        b"new-win-app"
+    );
+    assert_eq!(
+        fs::read(here.dir.join("bin/pr-watch.exe")).unwrap(),
+        b"new-win-prw"
+    );
+}
+
+#[test]
+fn wrong_version_inside_or_missing_folder_refuses_and_keeps_files() {
+    for (name, archive) in [
+        ("wrong-version", tarred_linux("v9.9.9")),
+        ("missing-folder", tarred_without_app()),
+    ] {
+        let mut world = World::new(name);
+        let here = world.linux_app("github.com/acme/pr-watch");
+        let digest = AppSwap::sha256_hex(&archive);
+        world
+            .feed
+            .expect_download()
+            .returning(move |_, _, _, asset, folder| {
+                write_asset(folder, asset, &archive, &digest);
+                Ok(())
+            });
+
+        let err = AppSwap {
+            state_dir: &world.state_dir,
+            here: &here,
+            feed: &world.feed,
+            programs: &world.programs,
+            system: System::Linux,
+            ops: &REAL_OPS,
+        }
+        .install(&linux_release("v1.1.0"))
+        .unwrap_err();
+
+        assert_eq!(err.step, "check", "{name}: {}", err.why);
+        assert_eq!(version(&here), "v1.0.0", "{name}");
+        assert_eq!(fs::read(here.dir.join("pr-watch-app")).unwrap(), b"old-app");
+    }
+}
+
+#[test]
+fn unwritable_folder_refuses_before_download_without_retry() {
+    let mut world = World::new("unwritable");
+    let here = world.linux_app("github.com/acme/pr-watch");
+    world.feed.expect_download().times(0);
+
+    let err = AppSwap {
+        state_dir: &world.state_dir,
+        here: &here,
+        feed: &world.feed,
+        programs: &world.programs,
+        system: System::Linux,
+        ops: &ReadOnlyOps,
+    }
+    .install(&linux_release("v1.1.0"))
+    .unwrap_err();
+
+    assert_eq!(err.step, "writable");
+    assert!(!err.retry);
+    assert_eq!(version(&here), "v1.0.0");
+}
+
+#[test]
+fn foreign_top_entry_refuses_before_download_and_keeps_file() {
+    let mut world = World::new("foreign");
+    let here = world.windows_app("github.com/acme/pr-watch");
+    let foreign = here.dir.join("my-notes.txt");
+    fs::write(&foreign, "keep me").unwrap();
+    world.feed.expect_download().times(0);
+
+    let err = AppSwap {
+        state_dir: &world.state_dir,
+        here: &here,
+        feed: &world.feed,
+        programs: &world.programs,
+        system: System::Windows,
+        ops: &REAL_OPS,
+    }
+    .install(&windows_release("v1.1.0"))
+    .unwrap_err();
+
+    assert_eq!(err.step, "foreign");
+    assert!(!err.retry);
+    assert!(err.why.contains("my-notes.txt"), "{}", err.why);
+    assert_eq!(fs::read_to_string(&foreign).unwrap(), "keep me");
+    assert_eq!(version(&here), "v1.0.0");
+}
+
+#[test]
+fn windows_entry_swap_rolls_back_all_moves_when_third_move_fails() {
+    let root = std::env::temp_dir().join(format!("prw-winswap-rollback-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let target = root.join("app");
+    let fresh = root.join("fresh");
+    fs::create_dir_all(target.join("bin")).unwrap();
+    fs::create_dir_all(fresh.join("bin")).unwrap();
+    fs::write(target.join("CHANGELOG.md"), "old-log").unwrap();
+    fs::write(target.join("UPSTREAM"), "old-up").unwrap();
+    fs::write(target.join("bin/pr-watch.exe"), "old-bin").unwrap();
+    fs::write(target.join("pr-watch-app.exe"), "old-exe").unwrap();
+    fs::write(target.join("VERSION"), "v1.0.0").unwrap();
+    fs::write(fresh.join("CHANGELOG.md"), "new-log").unwrap();
+    fs::write(fresh.join("UPSTREAM"), "new-up").unwrap();
+    fs::write(fresh.join("bin/pr-watch.exe"), "new-bin").unwrap();
+    fs::write(fresh.join("pr-watch-app.exe"), "new-exe").unwrap();
+    fs::write(fresh.join("VERSION"), "v1.1.0").unwrap();
+
+    let ops = FailOnRename {
+        fail_at: 3,
+        seen: AtomicUsize::new(0),
+    };
+    let err = WinSwap {
+        ops: &ops,
+        stamp: 100,
+    }
+    .swap(&target, &fresh)
+    .unwrap_err();
+
+    assert_eq!(err.step, "swap");
+    assert_eq!(
+        fs::read_to_string(target.join("CHANGELOG.md")).unwrap(),
+        "old-log"
+    );
+    assert_eq!(
+        fs::read_to_string(target.join("UPSTREAM")).unwrap(),
+        "old-up"
+    );
+    assert_eq!(
+        fs::read_to_string(target.join("bin/pr-watch.exe")).unwrap(),
+        "old-bin"
+    );
+    assert_eq!(
+        fs::read_to_string(target.join("pr-watch-app.exe")).unwrap(),
+        "old-exe"
+    );
+    assert_eq!(
+        fs::read_to_string(target.join("VERSION")).unwrap(),
+        "v1.0.0"
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn windows_cut_swap_before_version_keeps_old_version_and_next_update_repairs_it() {
+    let mut world = World::new("win-cut-repair");
+    let here = world.windows_app("github.com/acme/pr-watch");
+    fs::write(here.dir.join("pr-watch-app.exe"), b"new-win-app").unwrap();
+    fs::write(
+        here.dir.join(format!("{OLD_PREFIX}100-pr-watch-app.exe")),
+        b"old-app",
+    )
+    .unwrap();
+    assert_eq!(version(&here), "v1.0.0");
+
+    let archive = zipped_windows("v1.1.0");
+    let digest = AppSwap::sha256_hex(&archive);
+    world
+        .feed
+        .expect_download()
+        .returning(move |_, _, _, name, folder| {
+            write_asset(folder, name, &archive, &digest);
+            Ok(())
+        });
+
+    AppSwap {
+        state_dir: &world.state_dir,
+        here: &here,
+        feed: &world.feed,
+        programs: &world.programs,
+        system: System::Windows,
+        ops: &REAL_OPS,
+    }
+    .install(&windows_release("v1.1.0"))
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+
+    assert_eq!(version(&here), "v1.1.0");
+    assert!(!here
+        .dir
+        .join(format!("{OLD_PREFIX}100-pr-watch-app.exe"))
+        .exists());
+}
+
+#[test]
+fn sweep_old_removes_leftover_files_at_next_start() {
+    let root = std::env::temp_dir().join(format!("prw-sweep-old-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("bin")).unwrap();
+    let old_exe = root.join(format!("{OLD_PREFIX}1-pr-watch-app.exe"));
+    let old_bin = root
+        .join("bin")
+        .join(format!("{OLD_PREFIX}1-pr-watch-session.exe"));
+    let live_exe = root.join("pr-watch-app.exe");
+    fs::write(&old_exe, b"old").unwrap();
+    fs::write(&old_bin, b"old-session").unwrap();
+    fs::write(&live_exe, b"live").unwrap();
+
+    AppSwap::sweep_old(&root);
+
+    assert!(!old_exe.exists());
+    assert!(!old_bin.exists());
+    assert!(live_exe.exists());
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[cfg(windows)]
+#[allow(clippy::disallowed_methods)]
+#[test]
+fn windows_swaps_while_a_program_runs_from_the_folder_and_cleans_up_after() {
+    use std::process::{Command, Stdio};
+
+    let mut world = World::new("win-live-swap");
+    let here = world.windows_app("github.com/acme/pr-watch");
+    let comspec =
+        std::env::var("COMSPEC").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".into());
+    let live_exe = here.dir.join("pr-watch-app.exe");
+    fs::copy(&comspec, &live_exe).expect("copy cmd.exe");
+
+    let mut child = Command::new(&live_exe)
+        .args(["/C", "set /p _="])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn running exe");
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert!(
+        child.try_wait().expect("try_wait").is_none(),
+        "child must stay running before swap"
+    );
+
+    let probe_old = here.dir.with_file_name("PR-Watch-probe-rename");
+    if fs::rename(&here.dir, &probe_old).is_ok() {
+        fs::rename(&probe_old, &here.dir).expect("restore folder");
+    }
+
+    let archive = zipped_windows("v1.1.0");
+    let digest = AppSwap::sha256_hex(&archive);
+    world
+        .feed
+        .expect_download()
+        .returning(move |_, _, _, name, folder| {
+            write_asset(folder, name, &archive, &digest);
+            Ok(())
+        });
+
+    AppSwap {
+        state_dir: &world.state_dir,
+        here: &here,
+        feed: &world.feed,
+        programs: &world.programs,
+        system: System::Windows,
+        ops: &REAL_OPS,
+    }
+    .install(&windows_release("v1.1.0"))
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+
+    assert!(
+        child.try_wait().expect("try_wait").is_none(),
+        "child must still be running after swap"
+    );
+    assert_eq!(version(&here), "v1.1.0");
+    assert_eq!(fs::read(&live_exe).unwrap(), b"new-win-app");
+    let leftover = || {
+        fs::read_dir(&here.dir)
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().starts_with(OLD_PREFIX))
+    };
+    assert!(leftover(), "running old exe stays aside while alive");
+
+    drop(child.stdin.take());
+    let _ = child.kill();
+    let _ = child.wait();
+    AppSwap::sweep_old(&here.dir);
+    assert!(!leftover(), "old exe deleted at next start");
 }

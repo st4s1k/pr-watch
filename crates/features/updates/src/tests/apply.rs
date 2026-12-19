@@ -10,8 +10,9 @@ use super::Apply;
 use crate::appswap::AppSwap;
 use crate::migration::Migration;
 use crate::releases::Edition;
+use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
 use crate::system::System;
-use crate::world::{write_asset, zipped, World, INSIDE, NEWEST};
+use crate::world::{tarred_linux, write_asset, zipped, World, INSIDE, NEWEST};
 use crate::How;
 
 fn apply<'a>(world: &'a World, here: &'a Here) -> Apply<'a> {
@@ -24,6 +25,7 @@ fn apply<'a>(world: &'a World, here: &'a Here) -> Apply<'a> {
         programs: &world.programs,
         notifier: &world.notifier,
         system: System::Mac,
+        ops: &REAL_OPS,
     }
 }
 
@@ -248,4 +250,109 @@ fn run_for_app_swaps_in_place_and_dismisses_plus_migration() {
         "v1.1.0"
     );
     assert!(Migration::is_dismissed(&db));
+}
+
+struct ReadOnlySwapOps;
+
+impl SwapOps for ReadOnlySwapOps {
+    fn exchange(
+        &self,
+        target: &std::path::Path,
+        fresh: &std::path::Path,
+    ) -> Result<Exchange, std::io::Error> {
+        RealSwapOps.exchange(target, fresh)
+    }
+
+    fn rename(&self, from: &std::path::Path, to: &std::path::Path) -> Result<(), std::io::Error> {
+        RealSwapOps.rename(from, to)
+    }
+
+    fn remove_entry(&self, path: &std::path::Path) -> Result<(), std::io::Error> {
+        RealSwapOps.remove_entry(path)
+    }
+
+    fn check_writable(&self, _: &std::path::Path) -> Result<(), std::io::Error> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "permission denied",
+        ))
+    }
+}
+
+#[test]
+fn linux_install_reports_sha256_checked_without_signature() {
+    let mut world = World::new("apply-linux-step");
+    let here = world.linux_app("github.com/acme/pr-watch");
+    let entry = json!([{
+        "tag_name": "v1.1.0",
+        "draft": false,
+        "prerelease": false,
+        "published_at": "2026-12-17T00:00:00Z",
+        "body": "Notes",
+        "html_url": "https://github.com/acme/pr-watch/releases/tag/v1.1.0",
+        "assets": [
+            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz"},
+            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz.sha256"}
+        ]
+    }])
+    .to_string();
+    world
+        .feed
+        .expect_list()
+        .returning(move |_, _| Ok(entry.clone()));
+    let archive = tarred_linux("v1.1.0");
+    let digest = AppSwap::sha256_hex(&archive);
+    world
+        .feed
+        .expect_download()
+        .returning(move |_, _, _, name, folder| {
+            write_asset(folder, name, &archive, &digest);
+            Ok(())
+        });
+    world.programs.expect_prw().returning(|_, _| ran("true"));
+
+    let mut runner = apply(&world, &here);
+    runner.system = System::Linux;
+    let said = runner.run();
+
+    assert_eq!(said["ok"], true, "{said}");
+    assert_eq!(said["steps"][0], "downloaded, SHA-256 checked");
+}
+
+#[test]
+fn unwritable_folder_returns_link_and_no_retry_without_downloading() {
+    let mut world = World::new("apply-unwritable");
+    let here = world.linux_app("github.com/acme/pr-watch");
+    let url = "https://github.com/acme/pr-watch/releases/tag/v1.1.0";
+    let entry = json!([{
+        "tag_name": "v1.1.0",
+        "draft": false,
+        "prerelease": false,
+        "published_at": "2026-12-17T00:00:00Z",
+        "body": "Notes",
+        "html_url": url,
+        "assets": [
+            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz"},
+            {"name": "PR-Watch-v1.1.0-linux-x86_64.tar.gz.sha256"}
+        ]
+    }])
+    .to_string();
+    world
+        .feed
+        .expect_list()
+        .returning(move |_, _| Ok(entry.clone()));
+    world.feed.expect_download().times(0);
+
+    let mut runner = apply(&world, &here);
+    runner.system = System::Linux;
+    runner.ops = &ReadOnlySwapOps;
+    let said = runner.run();
+
+    assert_eq!(said["ok"], false, "{said}");
+    assert_eq!(said["retry"], false, "{said}");
+    assert_eq!(said["link"], url, "{said}");
+    assert!(
+        said["message"].as_str().unwrap_or_default().contains(url),
+        "{said}"
+    );
 }

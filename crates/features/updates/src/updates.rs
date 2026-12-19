@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::Path;
 
 use prw_core::git::Git;
 use prw_core::here::Here;
@@ -9,10 +10,12 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::apply::Apply;
+use crate::appswap::AppSwap;
 use crate::auto::Auto;
 use crate::look::{self, Cfg, Look};
 use crate::rebuild::Rebuild;
 use crate::releases::Edition;
+use crate::swapops::REAL_OPS;
 use crate::system::System;
 use crate::whatsnew::WhatsNew;
 use crate::How;
@@ -55,7 +58,8 @@ impl<'a> Updates<'a> {
             feed: self.feed,
             programs: self.programs,
             notifier: self.notifier,
-            system: System::current(),
+            system: System::for_app(here.app.as_deref()),
+            ops: &REAL_OPS,
         }
     }
 
@@ -141,6 +145,10 @@ impl<'a> Updates<'a> {
 
     pub fn swapped_app() -> bool {
         Here::find().is_ok_and(|here| here.app.is_some())
+    }
+
+    pub fn sweep_old(app: &Path) {
+        AppSwap::sweep_old(app);
     }
 
     pub fn releases(&self) -> Value {

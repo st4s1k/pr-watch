@@ -99,7 +99,7 @@ impl<'a> Look<'a> {
             git,
             feed,
             edition,
-            system: System::current(),
+            system: System::for_app(here.app.as_deref()),
             migrate_to_plus,
         }
     }

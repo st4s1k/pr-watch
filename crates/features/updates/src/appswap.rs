@@ -14,6 +14,8 @@ use sha2::{Digest, Sha256};
 use crate::between::Between;
 use crate::releases::Release;
 use crate::saved::Saved;
+use crate::swapops::{Exchange, SwapOps, WinSwap, OLD_PREFIX};
+use crate::system::System;
 
 pub struct Refusal {
     pub step: &'static str,
@@ -43,6 +45,8 @@ impl Refusal {
             "download" => "Nothing was changed. Check the network and your GitHub token, then press Update again; an automatic update tries again in 30 min.",
             "check" => "Nothing was changed. The release's build may still be replacing its files: press Update again later; an automatic update tries again in 30 min. If it stays, say so on the release page.",
             "copy" => "Nothing was changed. Check the free disk space and that you can change the folder of the app, then press Update again.",
+            "writable" => "Nothing was changed. Move the app to a folder you can write in, or download the new release from the release page.",
+            "foreign" => "Nothing was changed. Move your own files out of the app's folder, or download the new release from the release page.",
             _ => "Nothing was changed: this app is as it was. Check that you can change the app's folder, then press Update again.",
         }
     }
@@ -102,6 +106,8 @@ pub struct AppSwap<'a> {
     pub here: &'a Here,
     pub feed: &'a dyn ReleaseFeed,
     pub programs: &'a dyn Programs,
+    pub system: System,
+    pub ops: &'a dyn SwapOps,
 }
 
 impl AppSwap<'_> {
@@ -111,6 +117,10 @@ impl AppSwap<'_> {
                 let _ = fs::remove_dir_all(left.path());
             }
         }
+    }
+
+    pub fn sweep_old(app: &Path) {
+        WinSwap::sweep_old(app);
     }
 
     fn digest(file: &Path) -> Result<String, Refusal> {
@@ -128,19 +138,59 @@ impl AppSwap<'_> {
             })
     }
 
-    fn problem(&self, app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<String> {
-        if let Err(fault) = self.programs.verify_signature(fresh) {
-            return Some(match fault {
-                SignatureFault::Unverified(said) => format!(
-                    "its signature does not verify ({})",
-                    said.as_deref().unwrap_or("no reason")
-                ),
-                SignatureFault::NotRun(why) => format!("codesign cannot run: {why}"),
-            });
+    fn check_ready(&self, app: &Path, check_app_dir: bool) -> Result<(), Refusal> {
+        if check_app_dir {
+            self.ops.check_writable(app).map_err(|why| {
+                Refusal::permanent(
+                    "writable",
+                    format!("{} cannot be changed: {why}", app.display()),
+                )
+            })?;
         }
-        if let Some(mine) = self.programs.team_of(app) {
-            if self.programs.team_of(fresh).as_deref() != Some(mine.as_str()) {
-                return Some(format!("it is not signed by this app's team ({mine})"));
+        if let Some(parent) = app.parent() {
+            self.ops.check_writable(parent).map_err(|why| {
+                Refusal::permanent(
+                    "writable",
+                    format!("{} cannot be changed: {why}", parent.display()),
+                )
+            })?;
+        }
+        if check_app_dir && self.system != System::Mac {
+            for entry in fs::read_dir(app).into_iter().flatten().flatten() {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if name.starts_with(OLD_PREFIX) {
+                    continue;
+                }
+                if !self.system.knows_top_entry(&name) {
+                    return Err(Refusal::permanent(
+                        "foreign",
+                        format!(
+                            "{} holds a file PR Watch does not ship ({name}); nothing was changed",
+                            app.display()
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn problem(&self, app: &Path, fresh: &Path, release: &str, inside: &Path) -> Option<String> {
+        if self.system == System::Mac {
+            if let Err(fault) = self.programs.verify_signature(fresh) {
+                return Some(match fault {
+                    SignatureFault::Unverified(said) => format!(
+                        "its signature does not verify ({})",
+                        said.as_deref().unwrap_or("no reason")
+                    ),
+                    SignatureFault::NotRun(why) => format!("codesign cannot run: {why}"),
+                });
+            }
+            if let Some(mine) = self.programs.team_of(app) {
+                if self.programs.team_of(fresh).as_deref() != Some(mine.as_str()) {
+                    return Some(format!("it is not signed by this app's team ({mine})"));
+                }
             }
         }
         let inner = fs::read_to_string(fresh.join(inside).join("VERSION")).unwrap_or_default();
@@ -156,12 +206,48 @@ impl AppSwap<'_> {
         })
     }
 
+    fn unpack(archive: &Path, unpack: &Path, version: &str) -> Result<(), Refusal> {
+        let unpacked = |why: &dyn std::fmt::Display| {
+            Refusal::new(
+                "copy",
+                format!("the archive of {version} will not unpack ({why}); nothing was changed"),
+            )
+        };
+        let file = fs::File::open(archive).map_err(|why| unpacked(&why))?;
+        if archive.to_string_lossy().ends_with(".tar.gz") {
+            let gz = flate2::read::GzDecoder::new(file);
+            tar::Archive::new(gz)
+                .unpack(unpack)
+                .map_err(|why| unpacked(&why))?;
+        } else {
+            zip::ZipArchive::new(file)
+                .and_then(|mut zip| zip.extract(unpack))
+                .map_err(|why| unpacked(&why))?;
+        }
+        Ok(())
+    }
+
+    fn find_fresh(system: System, unpack: &Path, version: &str) -> Result<PathBuf, Refusal> {
+        fs::read_dir(unpack)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|path| match system {
+                System::Mac => path.extension().is_some_and(|ext| ext == "app"),
+                System::Linux | System::Windows => path.is_dir() && path.join("VERSION").is_file(),
+            })
+            .ok_or_else(|| Refusal::new("check", format!("the archive of {version} holds no app")))
+    }
+
     fn prepare(
         &self,
         app: &Path,
         release: &Release,
         inside: &Path,
+        check_app_dir: bool,
     ) -> Result<(PathBuf, Sweep), Refusal> {
+        self.check_ready(app, check_app_dir)?;
         let state_dir = self.state_dir;
         let work = state_dir.join(format!("{WORK}{}", clock::now()));
         let unpack = here::beside(app, "unpack");
@@ -180,31 +266,8 @@ impl AppSwap<'_> {
             &work,
         )?;
         let _ = fs::remove_dir_all(&unpack);
-        let unpacked = |why: &dyn std::fmt::Display| {
-            Refusal::new(
-                "copy",
-                format!(
-                    "the archive of {} will not unpack ({why}); nothing was changed",
-                    release.version
-                ),
-            )
-        };
-        let file = fs::File::open(&archive).map_err(|why| unpacked(&why))?;
-        zip::ZipArchive::new(file)
-            .and_then(|mut zip| zip.extract(&unpack))
-            .map_err(|why| unpacked(&why))?;
-        let fresh = fs::read_dir(&unpack)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|entry| entry.path())
-            .find(|path| path.extension().is_some_and(|ext| ext == "app"))
-            .ok_or_else(|| {
-                Refusal::new(
-                    "check",
-                    format!("the archive of {} holds no app", release.version),
-                )
-            })?;
+        Self::unpack(&archive, &unpack, &release.version)?;
+        let fresh = Self::find_fresh(self.system, &unpack, &release.version)?;
         if let Some(why) = self.problem(app, &fresh, &release.version, inside) {
             return Err(Refusal::new(
                 "check",
@@ -217,7 +280,7 @@ impl AppSwap<'_> {
         Ok((fresh, sweep))
     }
 
-    pub(crate) fn install(&self, release: &Release) -> Result<PathBuf, Refusal> {
+    pub(crate) fn install(&self, release: &Release) -> Result<Option<PathBuf>, Refusal> {
         let (state_dir, here) = (self.state_dir, self.here);
         let app = here
             .app
@@ -227,7 +290,7 @@ impl AppSwap<'_> {
             .dir
             .strip_prefix(app)
             .map_err(|_| Refusal::new("swap", "this copy is not inside its app"))?;
-        let (fresh, _sweep) = self.prepare(app, release, inside)?;
+        let (fresh, _sweep) = self.prepare(app, release, inside, true)?;
         if !(Between { state_dir }).wait() {
             return Err(Refusal::new(
                 "swap",
@@ -237,9 +300,21 @@ impl AppSwap<'_> {
         Saved(state_dir).remember(
             json!({"installing": {"version": release.version, "app": true, "at": clock::stamp(clock::now())}}),
         );
-        let old = here::beside(app, "old.app");
-        Self::swap_in(app, &fresh, &old)?;
-        Ok(old)
+        match self.system {
+            System::Mac | System::Linux => {
+                let old = self.system.old_dir(app);
+                Self::swap_in(app, &fresh, &old, self.ops)?;
+                Ok(Some(old))
+            }
+            System::Windows => {
+                WinSwap {
+                    ops: self.ops,
+                    stamp: clock::now(),
+                }
+                .swap(app, &fresh)?;
+                Ok(None)
+            }
+        }
     }
 
     pub(crate) fn install_beside(
@@ -256,83 +331,42 @@ impl AppSwap<'_> {
             .dir
             .strip_prefix(app)
             .map_err(|_| Refusal::new("swap", "this copy is not inside its app"))?;
-        let (fresh, _sweep) = self.prepare(app, release, inside)?;
+        let (fresh, _sweep) = self.prepare(app, release, inside, false)?;
         let target = app.with_file_name(target_name);
-        let old = here::beside(&target, "old.app");
-        Self::swap_in(&target, &fresh, &old)?;
+        let old = self.system.old_dir(&target);
+        Self::swap_in(&target, &fresh, &old, self.ops)?;
         let _ = fs::remove_dir_all(&old);
         Ok(target)
     }
 
-    fn swap_in(target: &Path, fresh: &Path, old: &Path) -> Result<(), Refusal> {
-        #[cfg(unix)]
-        {
-            Self::swap_in_with(target, fresh, old, Self::exchange_dirs)
-        }
-        #[cfg(not(unix))]
-        {
-            Self::swap_in_with(target, fresh, old, |_, _| Ok(Exchange::Unsupported))
-        }
-    }
-
-    fn swap_in_with(
-        target: &Path,
-        fresh: &Path,
-        old: &Path,
-        exchange: impl FnOnce(&Path, &Path) -> Result<Exchange, std::io::Error>,
-    ) -> Result<(), Refusal> {
+    fn swap_in(target: &Path, fresh: &Path, old: &Path, ops: &dyn SwapOps) -> Result<(), Refusal> {
         let not_changed = |why: std::io::Error| {
             Refusal::new(
                 "swap",
                 format!("{} is not changed: {why}", target.display()),
             )
         };
-        let _ = fs::remove_dir_all(old);
+        let _ = ops.remove_entry(old);
         if !target.exists() {
-            fs::rename(fresh, target).map_err(not_changed)?;
+            ops.rename(fresh, target).map_err(not_changed)?;
             return Ok(());
         }
-        match exchange(target, fresh).map_err(not_changed)? {
+        match ops.exchange(target, fresh).map_err(not_changed)? {
             #[cfg(unix)]
             Exchange::Swapped => {
-                let _ = fs::rename(fresh, old);
+                let _ = ops.rename(fresh, old);
                 Ok(())
             }
             Exchange::Unsupported => {
-                fs::rename(target, old).map_err(not_changed)?;
-                if let Err(why) = fs::rename(fresh, target) {
-                    let _ = fs::rename(old, target);
+                ops.rename(target, old).map_err(not_changed)?;
+                if let Err(why) = ops.rename(fresh, target) {
+                    let _ = ops.rename(old, target);
                     return Err(not_changed(why));
                 }
                 Ok(())
             }
         }
     }
-
-    #[cfg(unix)]
-    fn exchange_dirs(target: &Path, fresh: &Path) -> Result<Exchange, std::io::Error> {
-        use rustix::fs::{renameat_with, RenameFlags, CWD};
-        use rustix::io::Errno;
-
-        match renameat_with(CWD, target, CWD, fresh, RenameFlags::EXCHANGE) {
-            Ok(()) => Ok(Exchange::Swapped),
-            Err(err)
-                if err == Errno::INVAL
-                    || err == Errno::OPNOTSUPP
-                    || err == Errno::NOTSUP
-                    || err == Errno::NOSYS =>
-            {
-                Ok(Exchange::Unsupported)
-            }
-            Err(err) => Err(std::io::Error::from(err)),
-        }
-    }
-}
-
-enum Exchange {
-    #[cfg(unix)]
-    Swapped,
-    Unsupported,
 }
 
 #[cfg(test)]

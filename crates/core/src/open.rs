@@ -42,6 +42,22 @@ impl Target<'_> {
             .args(["--args", "--relaunched", window.word()]);
         command
     }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn app_command(&self, window: Window) -> Command {
+        self.folder_app_command(window, std::env::consts::EXE_SUFFIX)
+    }
+
+    pub fn folder_app_command(&self, window: Window, exe_suffix: &str) -> Command {
+        let program = if self.0.is_dir() {
+            self.0.join(format!("pr-watch-app{exe_suffix}"))
+        } else {
+            self.0.to_path_buf()
+        };
+        let mut command = Command::new(program);
+        command.args(["--relaunched", window.word()]);
+        command
+    }
 }
 
 fn logged(line: &Value) -> Option<Result<(), OpenError>> {
@@ -81,15 +97,8 @@ fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
 
 #[cfg(not(target_os = "macos"))]
 fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
-    let mut command = if cfg!(windows) {
-        let mut command = Command::new("cmd");
-        command.args(["/C", "start", ""]).arg(bundle);
-        command
-    } else {
-        Command::new(bundle)
-    };
+    let mut command = Target(bundle).app_command(window);
     command
-        .args(["--relaunched", window.word()])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());

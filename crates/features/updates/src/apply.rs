@@ -26,6 +26,7 @@ use crate::look::Look;
 use crate::releases::{Edition, Release};
 use crate::saved::Saved;
 use crate::skilledits::SkillEdits;
+use crate::swapops::SwapOps;
 use crate::system::System;
 
 const SKILLS_LIMIT: Duration = Duration::from_secs(60);
@@ -39,6 +40,7 @@ pub struct Apply<'a> {
     pub programs: &'a dyn Programs,
     pub notifier: &'a dyn Notifier,
     pub system: System,
+    pub ops: &'a dyn SwapOps,
 }
 
 impl Apply<'_> {
@@ -48,6 +50,12 @@ impl Apply<'_> {
 
     pub fn run(&self) -> Value {
         self.run_for(None)
+    }
+
+    fn look(&self) -> Look<'_> {
+        let mut look = Look::of(self.state_dir, self.here, self.git, self.feed);
+        look.system = self.system;
+        look
     }
 
     pub fn run_for(&self, requested: Option<Edition>) -> Value {
@@ -60,8 +68,7 @@ impl Apply<'_> {
             Saved(state_dir).forget("installing");
             AppSwap::sweep(state_dir);
         }
-        let mut look = Look::of(state_dir, self.here, self.git, self.feed);
-        look.system = self.system;
+        let mut look = self.look();
         if let Some(edition) = requested {
             look.edition = edition;
             look.migrate_to_plus =
@@ -170,8 +177,7 @@ impl Apply<'_> {
         };
         Saved(state_dir).forget("installing");
         AppSwap::sweep(state_dir);
-        let mut look = Look::of(state_dir, self.here, self.git, self.feed);
-        look.system = self.system;
+        let mut look = self.look();
         look.edition = Edition::Plus;
         look.migrate_to_plus = false;
         let found = match look.fetch() {
@@ -222,6 +228,8 @@ impl Apply<'_> {
                     here,
                     feed,
                     programs: self.programs,
+                    system: self.system,
+                    ops: self.ops,
                 }
                 .install_beside(entry, "PR Watch Plus.app")
             }) {
@@ -294,16 +302,6 @@ impl Apply<'_> {
                 "not updated: {release} is no longer listed with its archive"
             ));
         };
-        if self.system != System::Mac {
-            return self.refused_report(
-                &entry,
-                release,
-                &Refusal::permanent(
-                    "manual",
-                    "automatic updates on this system are not ready yet; download the new release from the release page",
-                ),
-            );
-        }
         let swapped = self
             .feed
             .ok_or_else(|| Refusal::new("download", HostError::NoProgram.to_string()))
@@ -313,6 +311,8 @@ impl Apply<'_> {
                     here,
                     feed,
                     programs: self.programs,
+                    system: self.system,
+                    ops: self.ops,
                 }
                 .install(&entry)
             });
@@ -321,7 +321,7 @@ impl Apply<'_> {
             Err(refusal) => return self.refused_report(&entry, release, &refusal),
         };
         let mut steps = vec![
-            "downloaded, SHA-256 and signature checked".to_string(),
+            self.system.checked_step().to_string(),
             format!(
                 "{} swapped",
                 here.app
@@ -332,7 +332,16 @@ impl Apply<'_> {
             ),
         ];
         steps.push(self.skills_by_new_app(release));
-        let _ = std::fs::remove_dir_all(old);
+        match old {
+            Some(old) => {
+                let _ = std::fs::remove_dir_all(old);
+            }
+            None => {
+                if let Some(app) = here.app.as_deref() {
+                    AppSwap::sweep_old(app);
+                }
+            }
+        }
         self.finished("app", from, release, &steps)
     }
 

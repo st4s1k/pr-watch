@@ -15,6 +15,7 @@ mod rebuild;
 mod releases;
 mod saved;
 mod skilledits;
+mod swapops;
 mod system;
 mod time;
 mod updates;

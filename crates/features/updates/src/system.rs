@@ -46,6 +46,17 @@ impl System {
         }
     }
 
+    pub fn for_app(app: Option<&Path>) -> Self {
+        if app
+            .and_then(Path::extension)
+            .is_some_and(|ext| ext == "app")
+        {
+            Self::Mac
+        } else {
+            Self::current()
+        }
+    }
+
     pub fn archive_name(self, edition: Edition, tag: &str) -> String {
         match self {
             Self::Mac => edition.zip_name(tag),
@@ -68,11 +79,12 @@ impl System {
         }
     }
 
-    pub fn known_top_entries(self) -> &'static [&'static str] {
-        match self {
-            Self::Mac => &[],
+    pub fn knows_top_entry(self, name: &str) -> bool {
+        let entries = match self {
+            Self::Mac => &[][..],
             Self::Linux => LINUX_ENTRIES,
             Self::Windows => WINDOWS_ENTRIES,
-        }
+        };
+        entries.contains(&name)
     }
 }

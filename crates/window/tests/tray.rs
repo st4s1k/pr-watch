@@ -157,9 +157,33 @@ mod status_item {
         assert_eq!(calls.borrow().len(), before, "the same look sets nothing");
         tray.show(&ctx, shown(IconLook::default(), 4, "tip"));
         assert_eq!(
-            calls.borrow().len(),
-            before + 3,
-            "a new count sets the icon, the title and the tip again"
+            &calls.borrow()[before..],
+            ["title \" 4\""],
+            "a new count sets only the title"
+        );
+        let after_count = calls.borrow().len();
+        tray.show(&ctx, shown(IconLook::default(), 4, "new tip"));
+        assert_eq!(
+            &calls.borrow()[after_count..],
+            ["tooltip \"new tip\""],
+            "a new tip sets only the tooltip"
+        );
+        let after_tip = calls.borrow().len();
+        tray.show(
+            &ctx,
+            shown(
+                IconLook {
+                    dot: true,
+                    ..IconLook::default()
+                },
+                4,
+                "new tip",
+            ),
+        );
+        assert_eq!(
+            &calls.borrow()[after_tip..],
+            ["icon template=false"],
+            "a new look sets only the icon"
         );
         assert_eq!(
             calls

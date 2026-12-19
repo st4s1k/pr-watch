@@ -112,16 +112,23 @@ impl Tray {
         if self.shown.as_ref() == Some(&shown) {
             return;
         }
-        if let Ok(rgba) = MenuIcon::rgba(&shown.look, shown.ink, MenuIcon::SIDE) {
-            item.set_icon(rgba, MenuIcon::SIDE, MenuIcon::template(&shown.look));
+        let prev = self.shown.as_ref();
+        if prev.is_none_or(|p| p.look != shown.look || p.ink != shown.ink) {
+            if let Ok(rgba) = MenuIcon::rgba(&shown.look, shown.ink, MenuIcon::SIDE) {
+                item.set_icon(rgba, MenuIcon::SIDE, MenuIcon::template(&shown.look));
+            }
         }
-        let title = if shown.count > 0 {
-            format!(" {}", shown.count)
-        } else {
-            String::new()
-        };
-        item.set_title(&title);
-        item.set_tooltip(&shown.tip);
+        if prev.is_none_or(|p| p.count != shown.count) {
+            let title = if shown.count > 0 {
+                format!(" {}", shown.count)
+            } else {
+                String::new()
+            };
+            item.set_title(&title);
+        }
+        if prev.is_none_or(|p| p.tip != shown.tip) {
+            item.set_tooltip(&shown.tip);
+        }
         self.shown = Some(shown);
     }
 

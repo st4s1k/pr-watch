@@ -19,6 +19,10 @@ Plans, credits, limits + resets w/ their dates: `~/.pr-watch-dev/private/plans.m
 - Cloud session (Claude Code on the web, lane w/ runs_on cloud) draws the same weekly limit; week % shows it, only the per-lane split misses it (no session log comes back). Cloud saves Mac CPU/RAM, not usage, and that alone is worth it (2026-12-03): same model + effort = same cost as a Mac item.
 Why: 2026-09-28 the maintainer asked to spend fewer tokens: 50 % of a week from workflow subagents, 83 % from sessions open 8+ h.
 
+## The dev chat's room is a guide, not a gate (2026-12-19)
+
+At 02:3x I told the maintainer "when the room runs out, no new agent starts"; they corrected me: no gate holds the dev chat, its pace is my call. How: the hook's room line + the even week line = my own pacing guide; pick the pace myself (more when the work is worth it), say it in 1 line w/ why; never say a gate stops me. Mac load rules (<= 3 hand builds compiling) are separate and stay.
+
 ## Job sessions count too (2026-11-18)
 
 A job session used 4.4 % of the week in 34 min w/ an agent fan-out, nothing paced it; on maintainer's word I asked it to run ≤ 2 agents at a time, Sonnet; it agreed. Why: job sessions w/ many agents are to be watched + helped to stay small. How: week jumps ≥ 2 % in 30 min → find the session (ListAgents), ask it to cap agents; job comes first, never stop its work.
@@ -36,7 +40,7 @@ How: balance = Console billing page only. This Mac's `~/.pr-watch-dev/state/api-
 ## Fable
 
 - Fable has its own cap inside the week, w/ its own bar on the claude.ai usage page. Count on no reset. One is there again → suggest pressing it only in a week near 100 % where Fable used a big share, never at 100 % spent on other models. Once pressed, offer the switch back in 1 line.
-- Not everything on Fable (2026-11-12): it only plans/orchestrates/decides (2026-11-16, [[fable-role]]); delegation by Agent tool ([[machine-and-tools]], [[dev-chat-role]]).
+- Not everything on Fable (2026-11-12): it plans/orchestrates/decides + researches for its own plan, never builds (2026-11-16, 12-19, [[fable-role]]); delegation by Agent tool ([[machine-and-tools]], [[dev-chat-role]]).
 - Devboard Settings table = maintainer's. Read it before saying what runners cost; `~/.pr-watch-dev/state/sessions.json` may name a source that isn't the live one (2026-11-11 I said runners use little Fable from sessions.json + this note, while the table had every runner + job on Fable).
 - Non-Fable use w/ Fable everywhere (2026-11-12): each M/L/XL build spawned 1 review subagent on Opus high (rule 2026-10-15), then in no table; sessions.json has a review row per size now. `queue-add`'s overlap session runs Sonnet low.
 - Backing off Fable (done so 2026-11-12): sessions.json goes back to the earlier models, read from queue.log (then every lane plans Opus, builds Sonnet; groom, docs sweep, errors triage Opus); efforts + sources unchanged; a build in flight keeps its model.

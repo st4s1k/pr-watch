@@ -4,8 +4,8 @@
 - [Queuing](queuing.md) — thin items, lane plans; 1-fix bugs queue at once w/o asking; yes only for UI/trade-offs/outward; overlap + fold; DECISIONS same day; queue-add forms; small jobs now
 - [Machine and tools](machine-and-tools.md) — Agent-tool delegation (model my pick, Fable too); gvmux; Mac awake on charger; load limits; edits go live; size reminder; zsh traps; unpark/land by hand
 - [Git and GitHub](git-and-github.md) — origin = github.com/st4s1k/pr-watch, PUBLIC since 2026-12-11 (Claude may push; no company text anywhere); delete only on the word; GH_HOST for job repos; job repos' settings out of reach; hand push rules
-- [Usage](usage.md) — week only, in %; gate read live; short sessions; count on no Fable reset, not everything on Fable; maintainer's asks start at once; plans + credits private
-- [Fable role](fable-role.md) — Fable plans/orchestrates/decides; never implements/researches
+- [Usage](usage.md) — week only, in %; gate read live; dev chat room = my guide, not a gate (12-19); short sessions; count on no Fable reset, not everything on Fable; maintainer's asks start at once; plans + credits private
+- [Fable role](fable-role.md) — Fable plans/orchestrates/decides + researches for its own plan (12-19); never implements
 - [Auto mode refusals](auto-mode-refusals.md) — a refusal ends the whole Bash call; before a push, delete, kill, release, settings change, Jira/GitHub write read the private list (below)
 - [Session names](session-names.md) — this chat = pr-watch-dev always; ticket board names <title number>-<repo>; live-session rule
 - [Reuse tested designs](reuse-tested-designs.md) — name the time-tested tool/crate/own tool before designing; own only when none fits

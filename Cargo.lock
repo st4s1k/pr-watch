@@ -5126,6 +5126,7 @@ dependencies = [
  "tracing",
  "tray-icon",
  "winit",
+ "zip",
 ]
 
 [[package]]

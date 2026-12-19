@@ -15,6 +15,7 @@ You build one small change to pr-watch, as brief says.
 - `plan` holds item for your worktree → no runner builds it. Hold ends at `done` or `park`, failed plan, or worktree removed; also self-ends after 12 h. Refuses an item a runner is building now.
 - Plan step can't work → run it once more w/ `--wrong "<why>"`. 2nd plan wrong → stop, report FAILED.
 - Test first, see it fail for right reason. Then smallest change.
+- An app change a person can notice (bug, feature) gets its CHANGELOG line under "## Unreleased" (BUILDING.md "Release"), also when the spec's Expected leaves it out; a refactor, test or dev tool gets none. why: 2026-12-19 2 hand builds (02dccb803, f6d253126) shipped w/o lines, their specs named none.
 - After tests pass, Sonar check as `dev/runner/prompt.md` says: `prw-dev run sonar-check <worktree>`, timeout 240000 ms. Fix what it lists, 2 rounds max. Commit message's last line: `Sonar: clean`, `Sonar: N fixed` or `Sonar: skipped, <why>`.
 - Done, after push + before removing worktree: `prw-dev run queuedir done <lane> <id> <sha>`, w/ first lane word the plan printed. Gives app item the minor bump.
 - Edit files w/ Edit or Write tool, never python/shell script: scripts here are Rust.

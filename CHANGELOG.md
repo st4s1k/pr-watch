@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A watched repo with no open PR no longer keeps the page on "No cards yet"
+
+- **Fixed** A watched repo with no open PR now counts as read after its first check. Before, the page stayed on "No cards yet" for good, because that repo had no card to show it was read.
+- **Fixed** When GitHub is then out of reach, the page shows its cover with the time of the last read, not "No cards yet".
+
+### My tickets keeps the order of its status groups
+
+- **Fixed** The status groups in My tickets keep their order after the daily read of the testing statuses. Before, that read replaced the saved list of statuses with a shorter one, and the groups lost their order until the next full read.
+- **Fixed** Settings > Jira lists only the statuses of your projects all day.
+
 ### The trial merge sorts PRs by repo once and clones each repo once a check
 
 - **Fixed** A check finds each PR's repo once instead of once per repo for every PR, so the trial merge costs the same time per PR however many repos you watch.

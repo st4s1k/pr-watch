@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat session working on a long reply is no longer ended as idle
+
+- **Fixed** A chat session still working on a long reply was ended after 30 minutes without a chat message, and its work was cut off. Now it stays while it gives signs of life. A working session with none for 2 hours still ends.
+
 ### A check with no new commits does not compare your PRs with main again
 
 - **Fixed** When neither your PR nor its base branch got a new commit, a check now reuses the last comparison with the base branch instead of running git again for each of your PRs. A check with many PRs uses less CPU.

@@ -144,6 +144,13 @@ impl Record {
         !matches!(self.kind, Kind::Conflict | Kind::Check)
     }
 
+    pub fn beat(&self) -> i64 {
+        [self.event_at, self.tool_at, self.line.at, self.began]
+            .into_iter()
+            .max()
+            .unwrap_or_default()
+    }
+
     pub(crate) fn lasted(
         &self,
         conn: &impl AsRx,

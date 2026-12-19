@@ -17,6 +17,7 @@ mod chats {
 
     const LATER: &str = "2026-11-02T09:31:00Z";
     const SOON: &str = "2026-11-02T09:29:00Z";
+    const HUNG: &str = "2026-11-02T11:01:00Z";
 
     fn log_lines(w: &World, tag: &str, needle: &str) -> usize {
         std::fs::read_to_string(w.log(tag))
@@ -74,6 +75,7 @@ mod chats {
         assert_eq!(other.code, 2, "{}", other.out);
         assert_eq!(of_kind(&server, &id, "say").len(), 1);
 
+        assert_eq!(w.event("chat", session, "stop", "{}").code, 0);
         check(&w, SOON);
         assert_eq!(chat(&server, &id)["chat"]["state"], "started");
         check(&w, LATER);
@@ -86,7 +88,7 @@ mod chats {
         assert!(kept.iter().any(|one| one["text"] == words[0]["text"]));
         assert!(kept
             .iter()
-            .any(|one| one["who"] == "app" && one["text"].as_str().unwrap().contains("30 idle")));
+            .any(|one| one["who"] == "app" && one["text"].as_str().unwrap().contains("idle")));
         server.stop();
     }
 
@@ -109,7 +111,7 @@ mod chats {
         assert_eq!(send("and the parent")["ok"], true);
         assert!(wait(|| log_lines(&w, "tm", "and the parent") == 1));
 
-        check(&w, LATER);
+        check(&w, HUNG);
         assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
         assert_eq!(send("third")["ok"], true);
         let again = common::ticketworld::prompt(&w, "tm", 1);
@@ -251,7 +253,7 @@ mod chats {
         let first = common::ticketworld::prompt(&w, "tm", 0);
         assert!(first.contains("started on the ticket PRJ-2121"), "{first}");
 
-        check(&w, LATER);
+        check(&w, HUNG);
         assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
         assert!(thread(&server, &id).iter().any(|one| one["text"]
             .as_str()
@@ -303,7 +305,7 @@ mod chats {
         assert!(w.session("PRJ-2121-ticket-chat-2").is_some());
         common::reviewsworld::prompted(&w, "PRJ-2121-ticket-chat-2");
 
-        check(&w, LATER);
+        check(&w, HUNG);
         assert_eq!(chat(&server, &second)["chat"]["state"], "stopped");
         send(&second, "gamma words");
         let again = w.launches("own", 3);

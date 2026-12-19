@@ -571,16 +571,7 @@ impl<'a> Pulse<'a> {
     }
 
     fn beat(session: &Record, transcript: i64) -> i64 {
-        [
-            session.event_at,
-            session.tool_at,
-            session.line.at,
-            session.began,
-            transcript,
-        ]
-        .into_iter()
-        .max()
-        .unwrap_or_default()
+        session.beat().max(transcript)
     }
 
     fn waits_for_the_mac(marks: &[macwait::Mark], session: &Record) -> bool {

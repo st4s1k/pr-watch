@@ -37,6 +37,8 @@ use crate::origin::Origin;
 
 const IDLE: i64 = 30 * 60;
 pub const IDLE_WHY: &str = "idle for 30 minutes";
+const STUCK: i64 = 2 * 3600;
+const STUCK_WHY: &str = "no sign of life for 2 hours";
 const UNTOLD: &str = "untold";
 const HELD: &str = "held";
 const CUT: &str = "cut";
@@ -123,6 +125,13 @@ impl<'a> ChatSession<'a> {
 
     pub fn idle_over(last: i64, now: i64) -> bool {
         now - last >= IDLE
+    }
+
+    pub fn quiet_why(record: &Record, last: i64, now: i64) -> Option<&'static str> {
+        if record.state == "working" {
+            return (now - record.beat().max(last) >= STUCK).then_some(STUCK_WHY);
+        }
+        Self::idle_over(last, now).then_some(IDLE_WHY)
     }
 
     fn waits(wait: Wait) -> String {
@@ -885,13 +894,14 @@ impl<'a> ChatSession<'a> {
         Ok(true)
     }
 
-    pub(crate) fn idle_in(&self, lane: &impl Lane, now: i64) -> Result<(), Error> {
+    pub(crate) fn idle_in(&self, lane: &impl Lane, why: &str, now: i64) -> Result<(), Error> {
         let chat = self.chat.clone();
+        let why = why.to_string();
         let ended = lane.write(move |conn| {
             if !Self::pinned(conn, &chat) {
                 return Ok(false);
             }
-            Self::end(conn, &chat, IDLE_WHY, now).map(|()| true)
+            Self::end(conn, &chat, &why, now).map(|()| true)
         })??;
         if !ended {
             return Ok(());

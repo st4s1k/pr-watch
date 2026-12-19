@@ -507,7 +507,7 @@ fn chat_with_host(api: &DevChatApi, checkout: &std::path::Path) -> Chat {
     )
     .unwrap();
     conn.write(|tx| tx.exec(
-        "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from) VALUES ('sess-1', 'chat', '', '', '', 'sess-1', '', 10, 'working', '/tmp', 10, 'once', 'claude', '', '', '', '')",
+        "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from) VALUES ('sess-1', 'chat', '', '', '', 'sess-1', '', 10, 'idle', '/tmp', 10, 'once', 'claude', '', '', '', '')",
         [],
     ))
     .unwrap();

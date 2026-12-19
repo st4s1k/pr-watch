@@ -85,10 +85,11 @@ impl Sweep<'_> {
             }
         };
         let session = self.session(&chat);
-        if found.is_none() {
-            session.cut_in(lane, now)
-        } else if ChatSession::idle_over(chat.last, now) {
-            session.idle_in(lane, now)
+        let Some(record) = found else {
+            return session.cut_in(lane, now);
+        };
+        if let Some(why) = ChatSession::quiet_why(&record, chat.last, now) {
+            session.idle_in(lane, why, now)
         } else {
             let restarted = session.restart_if_due(lane, now);
             session.hear_again_in(lane);

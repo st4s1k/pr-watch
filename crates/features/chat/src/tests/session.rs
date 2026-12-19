@@ -667,15 +667,7 @@ fn a_pick_while_working_waits_for_the_reply_and_a_message_meanwhile_goes_once_af
         .unwrap();
     let started = Arc::new(Mutex::new(Vec::new()));
     let sessions = restarting(&w, &started);
-    ChatSession::sweep(
-        &w.state_dir,
-        &sessions,
-        &pruning(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &mut w.conn,
-        NOW + 60,
-    );
+    swept(&mut w, &sessions, NOW + 60);
 
     let command = started.lock().unwrap()[0].clone();
     assert_eq!(flag(&command, "--model"), Some("sonnet"), "{command:?}");
@@ -703,15 +695,7 @@ fn a_pick_while_working_restarts_after_the_reply_and_sends_no_turn() {
     let started = Arc::new(Mutex::new(Vec::new()));
     let sessions = restarting(&w, &started);
 
-    ChatSession::sweep(
-        &w.state_dir,
-        &sessions,
-        &pruning(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &mut w.conn,
-        NOW + 60,
-    );
+    swept(&mut w, &sessions, NOW + 60);
 
     let command = started.lock().unwrap()[0].clone();
     assert_eq!(command[command.len() - 2], "--settings", "{command:?}");
@@ -1318,4 +1302,65 @@ fn a_sweep_leaves_a_chat_alone_while_its_guard_is_held_elsewhere() {
 #[test]
 fn a_test_run_never_has_the_real_home_as_its_home() {
     testkit::RealHome::refuse_as_home();
+}
+
+#[test]
+fn a_session_working_on_a_long_reply_is_not_ended_as_idle() {
+    let mut w = World::new("idle-working");
+    w.live("chat", "working");
+
+    let at = w.chat.last + IDLE;
+    swept(&mut w, &ending(), at);
+
+    assert_eq!(
+        w.record(MINE).state,
+        "working",
+        "a session still on its turn was ended: {:?}",
+        w.said("status")
+    );
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "started");
+}
+
+fn ending() -> MockSessions {
+    let mut sessions = MockSessions::new();
+    sessions.expect_end().returning(|_| Ok(()));
+    sessions.expect_info().returning(|_| Ok(json!({})));
+    sessions
+}
+
+#[test]
+fn a_working_session_with_no_sign_of_life_for_two_hours_is_ended() {
+    let mut w = World::new("stuck-working");
+    w.live("chat", "working");
+    let at = w.chat.last + STUCK;
+
+    swept(&mut w, &ending(), at);
+
+    assert_eq!(w.record(MINE).state, "ended");
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "stopped");
+    assert_eq!(
+        w.said("status"),
+        ["Its session ended: no sign of life for 2 hours. Your next message starts it again."]
+    );
+}
+
+#[test]
+fn a_working_session_that_gave_a_sign_of_life_lately_is_kept() {
+    let mut w = World::new("alive-working");
+    w.live("chat", "working");
+    let beat = w.chat.last + STUCK - 60;
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET tool_at = ?2 WHERE id = ?1",
+                prw_store::store::params![MINE, beat],
+            )
+        })
+        .unwrap();
+    let at = w.chat.last + STUCK;
+
+    swept(&mut w, &ending(), at);
+
+    assert_eq!(w.record(MINE).state, "working");
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "started");
 }

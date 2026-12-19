@@ -646,8 +646,12 @@ mod github_owner_merge {
     #[test]
     fn a_failed_run_is_listed_by_its_head_and_run_again_by_its_id() {
         let s = testkit::Sandbox::answering(&json!([
-            {"call": "GET repos/acme/orders/actions/runs?head_sha=a000167&status=failure&per_page=100",
-             "body": {"workflow_runs": [{"id": 11}, {"id": 12}]}},
+            {"call": "GET repos/acme/orders/actions/runs?head_sha=a000167&status=completed&per_page=100",
+             "body": {"workflow_runs": [
+                 {"id": 11, "conclusion": "failure"},
+                 {"id": 12, "conclusion": "timed_out"},
+                 {"id": 13, "conclusion": "cancelled"}
+             ]}},
             {"call": "POST repos/acme/orders/actions/runs/11/rerun-failed-jobs", "body": ""}
         ]));
         let github = GithubApi::new();
@@ -664,7 +668,7 @@ mod github_owner_merge {
         assert_eq!(
             s.github_seen(),
             [
-                "GET repos/acme/orders/actions/runs?head_sha=a000167&status=failure&per_page=100",
+                "GET repos/acme/orders/actions/runs?head_sha=a000167&status=completed&per_page=100",
                 "POST repos/acme/orders/actions/runs/11/rerun-failed-jobs"
             ]
         );
@@ -752,6 +756,20 @@ mod github_owner_merge {
         ]));
         assert!(matches!(
             github.open_prs_on(&repo(), "feature/x"),
+            Err(prw_core::HostError::Garbled { .. })
+        ));
+    }
+
+    #[test]
+    fn failed_runs_refuses_an_answer_that_is_no_json() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "GET repos/acme/orders/actions/runs?head_sha=a000167&status=completed&per_page=100",
+             "body": "not json"}
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        assert!(matches!(
+            host.failed_runs(&repo(), &"a000167".parse().unwrap()),
             Err(prw_core::HostError::Garbled { .. })
         ));
     }

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check that timed out is run again, as a failed one is
+
+- **Fixed** A GitHub Actions run of your open PR that timed out is now run again once per commit, like a failed run. Before, only failed runs were found, so a timed-out PR stayed red until you pressed Re-run.
+- **Fixed** When GitHub's list of failed runs cannot be read, PR Watch now says so in the log and tries again at the next check. Before, it took the broken answer for "no failed runs" and used up the free re-run.
+
 ### The GitHub token goes only to its own server
 
 - **Fixed** PR Watch sends your GitHub token only to the address of the GitHub host you set up, even when a reply names another address.

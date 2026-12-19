@@ -64,7 +64,7 @@ pub(crate) mod pr_merge {
         node["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [context]}}}}]});
         node["reviews"] = json!({"nodes": [review("me", "COMMENTED", &remote.head)]});
         let mut answers = vec![
-            json!({"call": "GET repos/acme/orders/actions/runs", "body": {"workflow_runs": [{"id": 555}]}}),
+            json!({"call": "GET repos/acme/orders/actions/runs", "body": {"workflow_runs": [{"id": 555, "conclusion": "failure"}]}}),
             json!({"call": "POST repos/acme/orders/actions/runs/555/rerun-failed-jobs", "body": {}}),
         ];
         answers.extend(more);
@@ -280,7 +280,7 @@ pub(crate) mod pr_merge {
             &w.s,
             &[(number, node)],
             vec![
-                json!({"call": "GET repos/acme/orders/actions/runs", "body": {"workflow_runs": [{"id": 555}]}}),
+                json!({"call": "GET repos/acme/orders/actions/runs", "body": {"workflow_runs": [{"id": 555, "conclusion": "failure"}]}}),
                 rerun,
             ],
         );

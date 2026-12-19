@@ -49,3 +49,36 @@ fn failed_counts_failure_and_timed_out_runs() {
     assert_eq!(RunList::failed(&text), 2);
     assert_eq!(RunList::failed(""), 0);
 }
+
+#[test]
+fn failed_counts_leave_out_a_cancelled_run() {
+    let text = json!({"check_runs": [
+        {"conclusion": "failure"},
+        {"conclusion": "timed_out"},
+        {"conclusion": "cancelled"}
+    ]})
+    .to_string();
+    assert_eq!(RunList::failed(&text), 2);
+}
+
+#[test]
+fn failed_run_ids_keep_failure_and_timed_out_runs() {
+    let text = json!({"workflow_runs": [
+        {"id": 11, "conclusion": "failure"},
+        {"id": 12, "conclusion": "timed_out"},
+        {"id": 13, "conclusion": "cancelled"},
+        {"id": 14, "conclusion": "success"},
+        {"id": 15, "conclusion": null}
+    ]})
+    .to_string();
+    assert_eq!(
+        RunList::failed_run_ids(&text).expect("the ids"),
+        ["11".to_string(), "12".to_string()]
+    );
+}
+
+#[test]
+fn failed_run_ids_of_a_text_that_is_no_list_is_an_error() {
+    assert!(RunList::failed_run_ids("not json").is_err());
+    assert!(RunList::failed_run_ids("{}").is_err());
+}

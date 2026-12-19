@@ -385,17 +385,11 @@ impl GitHost for GithubApi {
 
     fn failed_runs(&self, repo: &Repo, head: &CommitSha) -> Result<Vec<String>, Error> {
         let path = format!(
-            "repos/{}/actions/runs?head_sha={head}&status=failure&per_page=100",
+            "repos/{}/actions/runs?head_sha={head}&status=completed&per_page=100",
             repo.repo
         );
         let out = self.read(repo, &path)?;
-        let data: Value = serde_json::from_str(&out).unwrap_or_default();
-        Ok(data["workflow_runs"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|one| one["id"].as_u64().map(|id| id.to_string()))
-            .collect())
+        RunList::failed_run_ids(&out).map_err(|why| Self::garbled(repo, why))
     }
 
     fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, Error> {

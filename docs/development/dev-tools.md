@@ -550,13 +550,16 @@ the usage gate paces each Antigravity subscription pool by its own week, and it 
   (`Print mode: conversation=<id>`) and says `authMethod=consumer`. A log that only mentions the id does not count.
   When it finds one, the switch goes off and the key does not rest. queue.log gets "<source> ran on the
   Google sign-in, so it is off now" with the log's name, and `state/antigravity-off.json` keeps the time. The Sources card shows the reason on the Antigravity Gemini API row until its switch goes on. The session goes on as after any stop partway.
-- A refusal is an `AGY_ERROR:` line in stderr, or a sign-in line. It rests its own source for every runner until the time it
+- A refusal is an `AGY_ERROR:` line in stderr with code 401, 402, 403 or 429, or `RESOURCE_EXHAUSTED`, `prepay` or
+  `FAILED_PRECONDITION`, or a sign-in line. It rests its own source for every runner until the time it
   names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else an hour. queue.log says "Antigravity
   refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day). The same task goes on at once on the next step of its chain that can run
   ("A first session stopped partway: look at the folder's state, then go on."): no cut counted. The subscription runs only
-  while the Claude week has room. With no room and no other step, the session waits and looks again each minute. A session that
+  while the Claude week has room. With no room and no other step, the session waits and looks again each minute. Any
+  other `AGY_ERROR:` line (404, 500, 503 or no code) counts as one failed session, not a refusal: it tries the same
+  step again once at once in a new conversation, and logs `<label> session ended with an error of the server (<code>): it is tried again`. A session that
   ends with no result and no refusal, or that the watchdog finds stuck (it ends the `agy -p` process first), goes on the
-  same way; two such ends in a row count as a refusal. Pause and a dropped network go on in the same conversation
+  same way; two such ends in a row on a source rest it as a refusal. Pause and a dropped network go on in the same conversation
   (`--conversation`).
 - A refusal gives one of two reasons. "billing" is an `error_code` of 402, `prepay` or `FAILED_PRECONDITION`. "rate
   limit" is an `error_code` of 429 or `RESOURCE_EXHAUSTED`. Billing is asked first, since the billing refusal says

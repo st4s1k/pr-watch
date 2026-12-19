@@ -7,6 +7,7 @@ use super::toolsworld::Real;
 use crate::cmds::devhome::DevHome;
 use crate::ship::release::ShipRelease as _;
 use crate::ship::world::Real as Ship;
+use crate::standing::{self, Stop};
 use std::any::Any;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
@@ -85,6 +86,7 @@ impl LoopCmd {
             Ok(LoopEnd::Stopped) => 0,
             Err(panic) => {
                 after();
+                standing::update_current(|s, now| s.set_stop(Stop::Error, now));
                 Ship::at(tools, "").say(&format!(
                     "stopping: the loop failed in prw-dev ({})",
                     Self::panic_line(panic.as_ref())

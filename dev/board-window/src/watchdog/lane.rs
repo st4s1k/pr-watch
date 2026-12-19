@@ -94,6 +94,18 @@ impl Lane {
         state.set_lane_mark(self.key, "seen", last);
     }
 
+    pub(crate) fn stop_seen(&self, state: &dyn WatchState) -> Option<i64> {
+        state.lane_mark(self.key, "stop-seen").trim().parse().ok()
+    }
+
+    pub(crate) fn mark_stop(&self, state: &dyn WatchState, at: Option<i64>) {
+        state.set_lane_mark(
+            self.key,
+            "stop-seen",
+            &at.map_or_else(String::new, |t| t.to_string()),
+        );
+    }
+
     pub(crate) fn paused_by_you(&self, state: &dyn WatchState) -> bool {
         let paused = state.holds().paused;
         self.left_to_you(

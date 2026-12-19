@@ -502,44 +502,38 @@ fn the_tools_runner_builds_by_its_record_and_waits_idle() {
     let t = Tools::new("tools");
     let case = Case::new("  400     1    10:00 /x/board-window/target/release/prw-dev run loop\n");
     let log = ["2026-10-30 09:00 [tools] started: the tools runner"];
-    let state = |record: serde_json::Value| {
-        t.file("state/tools-flight.json", &record.to_string());
+    let state = |stage: &str, by: Option<&str>| {
+        let mut s = json!({"version": 1, "lane": "tools", "worker": "tools", "item": "X", "stage": stage, "since": 1, "pid": 0, "at": 1});
+        if let Some(by) = by {
+            s["tools"] = json!({"by": by});
+        }
+        t.file("state/standing-tools.json", &s.to_string());
         of(&case.read(&t, &log), "tools").state
     };
     assert_eq!(
-        state(json!({"item": "X", "stage": "build"})),
+        state("build", None),
         State::Building,
         "by the runner (the default)"
     );
+    assert_eq!(state("check", Some("runner")), State::Building);
+    assert_eq!(state("merge", None), State::Building);
     assert_eq!(
-        state(json!({"item": "X", "stage": "check", "by": "runner"})),
-        State::Building
-    );
-    assert_eq!(
-        state(json!({"item": "X", "stage": "merge"})),
-        State::Building
-    );
-    assert_eq!(
-        state(json!({"item": "X", "stage": "live"})),
+        state("live", None),
         State::Running,
         "live: the runner has nothing of its own to build"
     );
     assert_eq!(
-        state(json!({"item": "X", "stage": "build", "by": "hand"})),
+        state("build", Some("hand")),
         State::Running,
         "built by hand"
     );
     t.file("state/.tools-idle", "");
     assert_eq!(
-        state(json!({"item": "X", "stage": "build", "by": "hand"})),
+        state("build", Some("hand")),
         State::Waiting,
         "idle: waiting"
     );
-    assert_eq!(
-        state(json!({"item": "X", "stage": "build"})),
-        State::Building,
-        "a build beats idle"
-    );
+    assert_eq!(state("build", None), State::Building, "a build beats idle");
     let gone = Case::new("");
     let all = gone.read(
         &t,

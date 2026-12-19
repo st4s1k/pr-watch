@@ -1,9 +1,11 @@
 use super::checks::Flag;
 use super::world::{Entry, Place, World};
+use crate::cmds::files;
 use crate::control::worker::LaneWorker;
-use crate::reader::hang::{self, hours_minutes};
+use crate::reader::hang::hours_minutes;
 use crate::reader::items::{self, dots_off};
 use crate::reader::{lanes, parts};
+use crate::standing::WaitWhy;
 use num_traits::ToPrimitive;
 use regex::Regex;
 use std::collections::HashSet;
@@ -31,12 +33,31 @@ fn lane_lines(log: &[String], state: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn waits_for_room(log: &[String], state: &str) -> bool {
-    lane_lines(log, state)
-        .iter()
-        .filter_map(|lines| lines.last())
-        .max_by_key(|l| lanes::stamp_at(l))
-        .is_some_and(|l| hang::room_wait(l))
+fn waits_for_room(w: &World, state: &str) -> bool {
+    w.standings.iter().any(|(file, s)| {
+        let worker = file
+            .strip_prefix("standing-")
+            .and_then(|r| r.strip_suffix(".json"))
+            .unwrap_or(&s.worker);
+        let for_lane =
+            worker == state || LaneWorker::of_key(worker).is_some_and(|b| b.row.1 == state);
+        for_lane
+            && s.stop.is_none()
+            && (s.pid <= 0 || files::alive(s.pid))
+            && s.waits.is_some_and(|wait| {
+                matches!(
+                    wait.why,
+                    WaitWhy::Off
+                        | WaitWhy::RestingKey
+                        | WaitWhy::PoolEmpty
+                        | WaitWhy::CreditUsedUp
+                        | WaitWhy::WeekFull
+                        | WaitWhy::Gate
+                        | WaitWhy::PinnedOff
+                        | WaitWhy::Room
+                )
+            })
+    })
 }
 
 pub fn started(log: &[String], state: &str) -> Option<(String, i64)> {
@@ -82,7 +103,7 @@ fn hold(w: &World, folder: &str, state: &str) -> Option<String> {
         Some("stops after its item".into())
     } else if h.off.iter().any(|o| o == folder) {
         Some("switched off".into())
-    } else if waits_for_room(&w.log, state) {
+    } else if waits_for_room(w, state) {
         Some("waits for quota room".into())
     } else {
         w.waits.get(folder).cloned()

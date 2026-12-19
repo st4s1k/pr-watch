@@ -586,7 +586,10 @@ fn a_low_main_disk_takes_volume_targets_and_active_state_protects_worktrees() {
     let ship_wt = folder(&work.join("ship"));
     let train_wt = folder(&work.join("train"));
     put(&state.join("shipping-bugs.json"), "{}");
-    put(&state.join("tools-flight.json"), r#"{"stage":"build"}"#);
+    put(
+        &state.join("standing-tools.json"),
+        r#"{"version":1,"lane":"tools","worker":"tools","item":"Tools one.","stage":"build","since":1,"pid":0,"at":1}"#,
+    );
     put(&state.join(".ship.lock"), "");
     put(&state.join(".train.lock"), "");
     TargetSweep::net_at(
@@ -649,8 +652,14 @@ fn done_tools_flight_does_not_protect_tools_worktrees() {
     let state = tools.join("state");
     let tools_wt = folder(&work.join("tools"));
     let tools2_wt = folder(&work.join("tools-2"));
-    put(&state.join("tools-flight.json"), r#"{"stage":"done"}"#);
-    put(&state.join("tools-flight-2.json"), r#"{"stage":"done"}"#);
+    put(
+        &state.join("standing-tools.json"),
+        r#"{"version":1,"lane":"tools","worker":"tools","item":"","stage":"idle","since":1,"pid":0,"at":1}"#,
+    );
+    put(
+        &state.join("standing-tools2.json"),
+        r#"{"version":1,"lane":"tools","worker":"tools2","item":"","stage":"idle","since":1,"pid":0,"at":1}"#,
+    );
     TargetSweep::net_at(
         &Fake {
             free: 20.0,

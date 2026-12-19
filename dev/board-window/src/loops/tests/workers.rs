@@ -48,8 +48,8 @@ fn shrinking_workers_keeps_claims_of_draining_workers_with_active_flight() {
     let claims = dir.join("workers-tools.json");
     std::fs::write(&claims, r#"{"1":[],"2":[],"3":["Draining item."]}"#).unwrap();
     std::fs::write(
-        dir.join("tools-flight-3.json"),
-        r#"{"item":"Draining item.","stage":"build"}"#,
+        dir.join("standing-tools3.json"),
+        r#"{"version":1,"lane":"tools","worker":"tools3","item":"Draining item.","stage":"build","since":1,"pid":0,"at":1}"#,
     )
     .unwrap();
 

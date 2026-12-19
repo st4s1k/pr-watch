@@ -110,9 +110,13 @@ impl Trouble {
         was_up: bool,
     ) -> bool {
         let from = l.seen(state, k.lines);
-        if let Some((n, line)) = k.stop_for(from).filter(|_| l.runner) {
-            l.mark(state, k.lines, n + 1);
-            let word = Look::said(&line).trim();
+        let prev_stop = l.stop_seen(state);
+        if let Some(hit) = k.stop_for(from, prev_stop).filter(|_| l.runner) {
+            l.mark_stop(state, Some(hit.at));
+            if let Some(n) = hit.line_idx {
+                l.mark(state, k.lines, n + 1);
+            }
+            let word = Look::said(&hit.line).trim();
             let what = format!("stopped ({word})");
             if !state.read(LOGIN_FAILED).is_empty() {
                 l.start(sessions, "");
@@ -128,7 +132,10 @@ impl Trouble {
                 &format!("{} stopped; its last word: \"{word}\"", l.name),
             );
             if matches!(cure, Cure::Again | Cure::Held) {
-                l.mark(state, k.lines, n);
+                l.mark_stop(state, prev_stop);
+                if let Some(n) = hit.line_idx {
+                    l.mark(state, k.lines, n);
+                }
             }
             if cure == Cure::Held {
                 return false;

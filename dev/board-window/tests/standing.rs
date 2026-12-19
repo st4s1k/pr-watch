@@ -15,7 +15,7 @@ use prw_dev::standing::{
     self, CheckKind, Stage, Standing, Stop, ToolsMeta, Verdict, WaitWhy, SCHEMA_VERSION,
 };
 use prw_dev::watchdog::lane::Lane;
-use prw_dev::watchdog::look::{Look, TheirLocks};
+use prw_dev::watchdog::look::{Look, StopHit};
 use prw_dev::watchdog::stuck::Stuck;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -162,17 +162,6 @@ fn tools_flight_folds_into_standing_tools_with_dead_pid_and_legacy_fallback() {
         .expect("live stays visible even if runner exited");
     assert_eq!(live_rec.stage, StageName::Live);
     assert_eq!(live_rec.by, By::Runner);
-
-    fs::remove_file(state.join("standing-tools.json")).unwrap();
-    t.file(
-        "state/tools-flight.json",
-        r#"{"item": "Legacy.", "stage": "check"}"#,
-    );
-    let legacy = tools::record_for(&mut Kept::default(), &state, 1)
-        .unwrap()
-        .expect("falls back to legacy tools-flight.json");
-    assert_eq!(legacy.item, "Legacy");
-    assert_eq!(legacy.stage, StageName::Check);
 
     let mut stopped = Standing::new("tools", "tools", Stage::Build, now);
     stopped.item = "Stopped.".to_string();
@@ -584,8 +573,6 @@ fn board_watchdog_and_health_agree_for_one_standing() {
         now: w.now,
         table: &w.table,
         tree: ["200", "210"].into_iter().map(String::from).collect(),
-        held: false,
-        locks: TheirLocks::default(),
         lock: "",
         steps: HashMap::new(),
         report: None,
@@ -625,7 +612,7 @@ fn board_watchdog_and_health_agree_for_one_standing() {
         ..look
     };
     assert!(look_stop.ended_for());
-    assert!(look_stop.stop_for(0).is_none());
+    assert!(look_stop.stop_for(0, None).is_none());
 
     let mut standings = BTreeMap::new();
     standings.insert("standing-queue.json".to_string(), done_stop);
@@ -675,72 +662,12 @@ fn board_watchdog_and_health_agree_for_one_standing() {
 }
 
 #[test]
-fn replay_recorded_day_compares_old_and_new_verdicts() {
+fn standing_judge_matches_expected_verdicts() {
     let now = at("2026-10-30 12:00");
-    let table = ps_lines(
-        "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n  210   200     30:00 /x/board-window/target/release/prw-dev run ship abc1234\n",
-    );
-    let lane = Lane::of("runner").unwrap();
     let usual = Usual {
         check: 10.0,
         push: 5.0,
         ..Usual::default()
-    };
-
-    let judge_old = |lines: &[String], pid_present: bool, start_at: &str| -> &'static str {
-        if !pid_present {
-            return if Look::ended(lines) {
-                "Stopped"
-            } else {
-                "Stuck"
-            };
-        }
-        let own = Lane::lines_by_key(lines);
-        let look = Look {
-            lines: Lane::lines_of(&own, lane.key),
-            log: lines,
-            now,
-            table: if pid_present { &table } else { &[] },
-            tree: ["200", "210"].into_iter().map(String::from).collect(),
-            held: false,
-            locks: TheirLocks::default(),
-            lock: "",
-            steps: HashMap::new(),
-            report: None,
-            asleep: &[],
-            yields: false,
-            held_at: None,
-            born: None,
-            waited_at: None,
-            net_down: false,
-            net_at: None,
-            standing: None,
-            ship_standing: None,
-        };
-        let ship_since = at(start_at);
-        let stage = hang::ship_stage(lines, ship_since, &usual);
-        match stage {
-            Some(r) if hang::waits(&r, false, false, false) => "Waits",
-            Some(r)
-                if hang::stuck(
-                    now,
-                    r.since,
-                    look.life_of(&prw_dev::watchdog::stuck::Stuck {
-                        stage: "Push",
-                        since: r.since,
-                        usual: r.usual,
-                        sha: String::new(),
-                        id: String::new(),
-                        step: None,
-                    }),
-                    r.usual,
-                    &[],
-                ) =>
-            {
-                "Stuck"
-            }
-            _ => "Runs",
-        }
     };
 
     let judge_new = |s: &Standing, pid_alive: bool| -> &'static str {
@@ -778,78 +705,15 @@ fn replay_recorded_day_compares_old_and_new_verdicts() {
     let mut killed = Standing::new("queue", "queue", Stage::Push, t_start);
     killed.pid = 999_999;
 
-    let rows = [
-        (
-            "normal_check",
-            judge_old(
-                &["2026-10-30 11:55   abc1234 runs cargo".to_string()],
-                true,
-                "2026-10-30 11:55",
-            ),
-            judge_new(&normal, true),
-        ),
-        (
-            "reworded_wait",
-            judge_old(
-                &[
-                    "2026-10-30 11:25   abc1234 parses".to_string(),
-                    "2026-10-30 11:26   waits for usage room".to_string(),
-                ],
-                true,
-                "2026-10-30 11:25",
-            ),
-            judge_new(&reworded_wait, true),
-        ),
-        (
-            "linux_ci",
-            judge_old(
-                &["2026-10-30 11:25   abc1234 ci check started".to_string()],
-                true,
-                "2026-10-30 11:25",
-            ),
-            judge_new(&linux_ci, true),
-        ),
-        (
-            "lock_reset",
-            judge_old(
-                &[
-                    "2026-10-30 11:25   abc1234 passes its changed files' tests".to_string(),
-                    "2026-10-30 11:26   holds lock then waits".to_string(),
-                ],
-                true,
-                "2026-10-30 11:25",
-            ),
-            judge_new(&lock_reset, true),
-        ),
-        (
-            "silent_kill",
-            judge_old(
-                &["2026-10-30 11:25   abc1234 passes its changed files' tests".to_string()],
-                false,
-                "2026-10-30 11:25",
-            ),
-            judge_new(&killed, false),
-        ),
-    ];
-
-    let diffs: Vec<(&str, &str, &str)> = rows
-        .iter()
-        .copied()
-        .filter(|(_, old, new)| old != new)
-        .collect();
-    assert_eq!(
-        diffs,
-        vec![
-            ("reworded_wait", "Stuck", "Waits"),
-            ("linux_ci", "Stuck", "Runs"),
-            ("lock_reset", "Stuck", "Runs"),
-            ("silent_kill", "Stuck", "Stopped"),
-        ]
-    );
+    assert_eq!(judge_new(&normal, true), "Runs");
+    assert_eq!(judge_new(&reworded_wait, true), "Waits");
+    assert_eq!(judge_new(&linux_ci, true), "Runs");
+    assert_eq!(judge_new(&lock_reset, true), "Runs");
+    assert_eq!(judge_new(&killed, false), "Stopped");
 }
 
 #[test]
-fn stop_for_does_not_repeat_after_seen_advances_past_stop() {
+fn stop_for_handles_real_and_synthesized_stop_lines() {
     let now = at("2026-10-30 10:10");
     let lines = vec![
         "2026-10-30 10:00 started: runner".to_string(),
@@ -862,40 +726,88 @@ fn stop_for_does_not_repeat_after_seen_advances_past_stop() {
         at("2026-10-30 10:00").as_second(),
     );
     s.set_stop(Stop::Error, at("2026-10-30 10:05").as_second());
-    let look = Look {
-        lines: &lines,
-        log: &lines,
-        now,
-        table: &[],
-        tree: HashSet::new(),
-        held: false,
-        locks: TheirLocks::default(),
-        lock: "",
-        steps: HashMap::new(),
-        report: None,
-        asleep: &[],
-        yields: false,
-        held_at: None,
-        born: None,
-        waited_at: None,
-        net_down: false,
-        net_at: None,
-        standing: Some(&s),
-        ship_standing: None,
+    let stop_for = |lines: &[String], standing: &Standing, from: usize, seen_stop: Option<i64>| {
+        Look {
+            lines,
+            log: lines,
+            now,
+            table: &[],
+            tree: HashSet::new(),
+            lock: "",
+            steps: HashMap::new(),
+            report: None,
+            asleep: &[],
+            yields: false,
+            held_at: None,
+            born: None,
+            waited_at: None,
+            net_down: false,
+            net_at: None,
+            standing: Some(standing),
+            ship_standing: None,
+        }
+        .stop_for(from, seen_stop)
     };
-    assert!(look.stop_for(0).is_some());
-    assert_eq!(look.stop_for(lines.len()), None);
+    let s_at = at("2026-10-30 10:05").as_second();
+    let hit = |line_idx: Option<usize>, line: &str| StopHit {
+        at: s_at,
+        line_idx,
+        line: line.to_string(),
+    };
+    assert_eq!(stop_for(&lines, &s, 0, None), Some(hit(Some(1), &lines[1])));
+    assert_eq!(stop_for(&lines, &s, 0, Some(s_at)), None);
+    assert_eq!(
+        stop_for(&lines, &s, lines.len(), None),
+        Some(hit(None, "0000-00-00 00:00 stopping: error"))
+    );
+
+    let same_minute_before = vec![
+        "2026-10-30 10:05 release check ok".to_string(),
+        "2026-10-30 10:05 stopping on error".to_string(),
+    ];
+    assert_eq!(
+        stop_for(&same_minute_before, &s, 1, None),
+        Some(hit(Some(1), &same_minute_before[1]))
+    );
+
     let with_tail = vec![
         "2026-10-30 10:00 started: runner".to_string(),
         "2026-10-30 10:05 stopping on error".to_string(),
         "2026-10-30 10:05 cleaned up".to_string(),
     ];
-    let look_tail = Look {
-        lines: &with_tail,
-        log: &with_tail,
-        ..look
-    };
-    assert_eq!(look_tail.stop_for(2), None);
+    assert_eq!(stop_for(&with_tail, &s, 2, Some(s_at)), None);
+
+    let indented_only = vec![
+        "2026-10-30 10:00 started: runner".to_string(),
+        "2026-10-30 10:05   indented detail".to_string(),
+    ];
+    assert_eq!(
+        stop_for(&indented_only, &s, 0, None),
+        Some(hit(None, "0000-00-00 00:00 stopping: error"))
+    );
+
+    assert_eq!(
+        stop_for(&[], &s, 0, None),
+        Some(hit(None, "0000-00-00 00:00 stopping: error"))
+    );
+    assert_eq!(stop_for(&[], &s, 0, Some(s_at)), None);
+
+    let mut no_prog = s.clone();
+    no_prog.set_stop(Stop::NoProgress, s_at);
+    assert_eq!(
+        stop_for(&[], &no_prog, 0, None),
+        Some(hit(None, "0000-00-00 00:00 no progress twice: stopping"))
+    );
+
+    for maintainer_stop in [Stop::ByYou, Stop::EmptyQueue, Stop::Done, Stop::Restart] {
+        let mut ignored = s.clone();
+        ignored.set_stop(maintainer_stop, s_at);
+        assert_eq!(
+            stop_for(&lines, &ignored, 0, None),
+            None,
+            "{maintainer_stop:?}"
+        );
+    }
 }
 
 #[test]
@@ -925,8 +837,6 @@ fn worker_standing_stuck_id_includes_since_for_same_loop_pid() {
             now,
             table: &table,
             tree: ["200"].into_iter().map(String::from).collect(),
-            held: false,
-            locks: TheirLocks::default(),
             lock: "",
             steps: HashMap::new(),
             report: None,
@@ -969,8 +879,6 @@ fn tools_check_log_counts_as_life_for_check_stage() {
         now: at("2026-10-30 12:00"),
         table: &table,
         tree,
-        held: false,
-        locks: TheirLocks::default(),
         lock: "",
         steps: HashMap::new(),
         report: Some(report),
@@ -1018,8 +926,6 @@ fn restart_stop_is_not_maintainers_and_does_not_hide_dead_runner() {
         now: at("2026-10-30 10:15"),
         table: &[],
         tree: HashSet::new(),
-        held: false,
-        locks: TheirLocks::default(),
         lock: "",
         steps: HashMap::new(),
         report: None,
@@ -1034,7 +940,7 @@ fn restart_stop_is_not_maintainers_and_does_not_hide_dead_runner() {
         ship_standing: None,
     };
     assert!(!look.ended_for());
-    assert_eq!(look.stop_for(0), None);
+    assert_eq!(look.stop_for(0, None), None);
 
     let mut standings = BTreeMap::new();
     standings.insert("standing-queue.json".to_string(), s);

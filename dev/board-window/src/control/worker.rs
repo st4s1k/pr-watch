@@ -15,14 +15,6 @@ pub(crate) type LaneRow = (
     &'static str,
 );
 
-pub(crate) fn tools_flight(n: u32) -> String {
-    if n < 2 {
-        "tools-flight.json".to_string()
-    } else {
-        format!("tools-flight-{n}.json")
-    }
-}
-
 pub(crate) fn standing_tools(n: u32) -> String {
     if n < 2 {
         "standing-tools.json".to_string()

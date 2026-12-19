@@ -2,7 +2,7 @@ use super::buildcosts::{self, Built};
 use super::building::{self, Building, Session};
 use super::estimate::{CostUnit, Estimate};
 use super::fold::Fold;
-use super::hang::{self, Note, Step};
+use super::hang::{self, Note};
 use super::holds::Holds;
 use super::itemcosts::{self, Costs};
 use super::items::{self, dots_off, Kind, Priority, Size};
@@ -12,8 +12,8 @@ use super::parts;
 use super::partsrow::{self, PartsItem, PartsRow, Where};
 use super::planstep::{self, Plan};
 use super::priorityneeds;
-use super::procs::{self, Proc};
-use super::runner::{self, Runner};
+use super::procs::Proc;
+use super::runner::Runner;
 use super::sessions::{Cost, Sessions};
 use super::ship::ShipTimes;
 use super::shipped::{own_suites, shipped};
@@ -24,14 +24,13 @@ use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
 use crate::control::worker::LaneWorker;
-use crate::ship::cargo::Cargo;
 use crate::standing::{self, Standing, Verdict};
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use num_traits::ToPrimitive;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::Path;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -191,9 +190,6 @@ pub(super) struct Ctx<'a> {
     pub(super) runner: &'a Runner,
     pub(super) lines: &'a [String],
     pub(super) now: Timestamp,
-    pub(super) held: bool,
-    pub(super) theirs: bool,
-    pub(super) cargo: bool,
     pub(super) waited: Option<Timestamp>,
     pub(super) asleep: Vec<Note>,
     pub(super) lifted: &'a [(String, Priority)],
@@ -260,27 +256,8 @@ impl Ctx<'_> {
 
     pub(super) fn stuck_ship(&self, u: &hang::Usual, ship: &Ship) -> Option<(StageName, f64, f64)> {
         let ship_start = ship.secs.map(|s| hang::since(self.now, s));
-        if let Some(s) = Standing::usable(self.ship_standing.as_ref(), ship_start) {
-            return self.judge_standing(s, u, self.waited, StageName::Check);
-        }
-        let r = hang::ship_stage(self.lines, hang::since(self.now, ship.secs?), u)?;
-        let life = hang::newest(
-            hang::last_at(self.lines),
-            r.session
-                .and_then(|s| self.steps().get(s).copied().flatten()),
-        );
-        let life = hang::newest(life, self.waited);
-        if hang::waits(&r, self.held, self.theirs, self.cargo)
-            || !hang::stuck(self.now, r.since, life, r.usual, &self.asleep)
-        {
-            return None;
-        }
-        let name = match r.step {
-            Step::Check | Step::Tests => StageName::Check,
-            Step::Push => StageName::Push,
-            Step::Release => StageName::Release,
-        };
-        Some((name, hang::awake(r.since, self.now, &self.asleep), r.usual))
+        let s = Standing::usable(self.ship_standing.as_ref(), ship_start)?;
+        self.judge_standing(s, u, self.waited, StageName::Check)
     }
 
     pub(super) fn stuck_build(
@@ -288,27 +265,14 @@ impl Ctx<'_> {
         name: StageName,
         expected: f64,
     ) -> Option<(StageName, f64, f64)> {
-        if let Some(s) =
-            Standing::usable(self.standing.as_ref(), standing::runner_start(self.lines))
-        {
-            let usuals = hang::Usual {
-                plan: expected,
-                build: expected,
-                review: expected,
-                ..hang::Usual::default()
-            };
-            return self.judge_standing(s, &usuals, None, name);
-        }
-        let since = stamp_at(self.lines.iter().rfind(|l| is_start(l))?).filter(|_| !self.held)?;
-        let life = hang::newest(
-            hang::last_at(self.lines),
-            self.steps()
-                .get(&name.word().to_lowercase())
-                .copied()
-                .flatten(),
-        );
-        hang::stuck(self.now, since, life, expected, &self.asleep)
-            .then(|| (name, hang::awake(since, self.now, &self.asleep), expected))
+        let s = Standing::usable(self.standing.as_ref(), standing::runner_start(self.lines))?;
+        let usuals = hang::Usual {
+            plan: expected,
+            build: expected,
+            review: expected,
+            ..hang::Usual::default()
+        };
+        self.judge_standing(s, &usuals, None, name)
     }
 
     pub(super) fn mark(&self, stages: &mut [Stage], stuck: Option<(StageName, f64, f64)>) {
@@ -345,29 +309,13 @@ pub fn read(
     with: &Inputs,
     now: Timestamp,
 ) -> Vec<(&'static str, Result<InFlight, Error>)> {
-    let keys: Vec<&str> = with.runners.iter().map(|(k, _)| *k).collect();
-    let trees = runner::trees(with.table, with.panes, &keys);
-    let lock = kept
-        .read(&DevHome::of(with.tools).join("state/.ship.lock/pid"))
-        .unwrap_or_default()
-        .trim()
-        .to_string();
-    let train_lock = kept
-        .read(&DevHome::of(with.tools).join("state/.train.lock/pid"))
-        .unwrap_or_default()
-        .trim()
-        .to_string();
-    let home = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cargo"));
-    let cargo_lock = home
-        .map(|home| Cargo::holders(&home, &mut |path| kept.read(path)))
-        .unwrap_or_default();
     let lifted = priorityneeds::lifted(kept, with.tools);
     let asleep = hang::notes(
         &kept
             .read(&DevHome::of(with.tools).join("state/.mac-sleep"))
             .unwrap_or_default(),
     );
-    let none = HashSet::new();
+    let state = DevHome::of(with.tools).join("state");
     let mut out = vec![];
     for row in &rows(with.runners) {
         let Some(runner) = with
@@ -383,21 +331,6 @@ pub fn read(
             .iter()
             .find(|(k, _)| *k == row.key)
             .map_or(&[][..], |(_, l)| l.as_slice());
-        let held = with.held.pause.is_some()
-            || with
-                .held
-                .lanes
-                .contains_key(LaneWorker::of_key(row.key).map_or(row.key, |b| b.row.1));
-        let own = keys
-            .iter()
-            .position(|k| *k == row.key)
-            .map_or(&none, |i| &trees[i]);
-        let theirs = procs::holds_elsewhere(with.table, own, &lock)
-            || procs::holds_elsewhere(with.table, own, &train_lock);
-        let cargo = cargo_lock
-            .iter()
-            .any(|pid| procs::holds_elsewhere(with.table, own, pid));
-        let state = DevHome::of(with.tools).join("state");
         let waited = kept
             .json(&state.join(LaneMark::file_name(&state, row.key)))
             .and_then(|marks| hang::waited_at(marks.get("waited")?.as_str()?));
@@ -409,9 +342,6 @@ pub fn read(
             runner,
             lines,
             now,
-            held,
-            theirs,
-            cargo,
             waited,
             asleep: asleep.clone(),
             lifted: &lifted,

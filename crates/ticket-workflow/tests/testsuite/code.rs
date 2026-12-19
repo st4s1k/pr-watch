@@ -6964,29 +6964,19 @@ mod standing_owner {
         text.split("#[cfg(test)]").next().unwrap_or(text)
     }
 
-    fn allowed_is_stop(path: &str) -> bool {
-        matches!(
-            path,
-            "dev/board-window/src/watchdog/look.rs" | "dev/board-window/src/control/health.rs"
-        )
-    }
-
     fn allowed_pattern(path: &str, pat: &str) -> bool {
         if path == "dev/board-window/src/standing.rs" {
             return true;
         }
-        let fallbacks = [
-            "dev/board-window/src/reader/hang.rs",
+        let readers = [
             "dev/board-window/src/reader/lanes.rs",
             "dev/board-window/src/reader/errors.rs",
             "dev/board-window/src/reader/shipping.rs",
             "dev/board-window/src/reader/stagelog.rs",
             "dev/board-window/src/reader/stages.rs",
             "dev/board-window/src/errors/runner.rs",
-            "dev/board-window/src/watchdog/look.rs",
-            "dev/board-window/src/control/health.rs",
         ];
-        if fallbacks.contains(&path) {
+        if readers.contains(&path) {
             return true;
         }
         let writers = [
@@ -7027,16 +7017,14 @@ mod standing_owner {
                 continue;
             }
             let blanked = code(text);
-            if has_token(&blanked, "is_stop") && !allowed_is_stop(path) {
-                out.push(format!(
-                    "{path} defines or calls `is_stop` outside fallback"
-                ));
+            if has_token(&blanked, "is_stop") {
+                out.push(format!("{path} defines or calls `is_stop`"));
             }
             let shipped = without_cfg_test(text);
             for pat in patterns {
                 if shipped.contains(pat) && !allowed_pattern(path, pat) {
                     out.push(format!(
-                        "{path} matches `{pat}` outside Standing/writers/fallback"
+                        "{path} matches `{pat}` outside Standing/writers/readers"
                     ));
                 }
             }
@@ -7048,6 +7036,21 @@ mod standing_owner {
     fn only_standing_and_fallback_read_queue_log_standing() {
         let found = violations(&board_sources());
         assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn hang_rs_has_at_most_two_regexes() {
+        let files = board_sources();
+        let (_, _, text) = files
+            .iter()
+            .find(|(_, path, _)| path == "dev/board-window/src/reader/hang.rs")
+            .expect("hang.rs present");
+        let shipped = without_cfg_test(text);
+        let count = shipped.matches("Regex::new").count() + shipped.matches("regex!").count();
+        assert!(
+            count <= 2,
+            "hang.rs has {count} regexes, expected at most 2"
+        );
     }
 
     #[test]

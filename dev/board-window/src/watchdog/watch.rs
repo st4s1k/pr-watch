@@ -16,6 +16,7 @@ use super::state::WatchState;
 use super::trouble::Trouble;
 use super::world::Real;
 use crate::loops::cmd::{LoopCmd, UntilStop};
+use crate::standing::Standing;
 use std::cell::Cell;
 use std::fmt::Write as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -264,6 +265,13 @@ impl<'a> Watch<'a> {
                     l.seen(self.state, mine)
                 };
                 l.mark(self.state, mine, upto);
+            }
+            if saved.is_empty() && l.stop_seen(self.state).is_none() {
+                if let Some(s) = Standing::parse(&self.state.read(&Standing::worker_file(l.key)))
+                    .filter(|s| s.stop.is_some())
+                {
+                    l.mark_stop(self.state, Some(s.at));
+                }
             }
         }
     }

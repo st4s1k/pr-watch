@@ -152,18 +152,9 @@ impl Busy {
     }
 
     fn flight_is_done(path: &Path) -> bool {
-        if let Some(s) = crate::standing::Standing::read(path) {
-            return s.item.is_empty()
-                || s.stage == crate::standing::Stage::Idle
-                || s.stop.is_some();
-        }
-        let Ok(text) = fs::read_to_string(path) else {
-            return false;
-        };
-        let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
-            return false;
-        };
-        value.get("stage").and_then(serde_json::Value::as_str) == Some("done")
+        crate::standing::Standing::read(path).is_some_and(|s| {
+            s.item.is_empty() || s.stage == crate::standing::Stage::Idle || s.stop.is_some()
+        })
     }
 
     fn has_tools_flight(state: &Path) -> bool {
@@ -173,7 +164,7 @@ impl Busy {
             .flatten()
             .any(|entry| {
                 entry.file_name().to_str().is_some_and(|name| {
-                    (name.starts_with("standing-tools") || name.starts_with("tools-flight"))
+                    name.starts_with("standing-tools")
                         && Path::new(name)
                             .extension()
                             .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))

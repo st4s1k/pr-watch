@@ -140,6 +140,16 @@ fn quiet_build(w: &Lanes, live: Option<&str>) -> (prw_dev::reader::sessions::Ses
 fn a_steps_time_in_the_session_file_keeps_a_quiet_build_from_looking_stuck() {
     let mut w = Lanes::new("livesteps", LOOPS);
     the_item(&w, CHANGELOG);
+    let mut s = prw_dev::standing::Standing::new(
+        "queue",
+        "queue",
+        prw_dev::standing::Stage::Build,
+        at("2026-10-30 05:00").as_second(),
+    );
+    s.item = "The item.".into();
+    s.pid = 200;
+    s.write(&w.t.path().join("state/standing-queue.json"))
+        .unwrap();
     let log = ["05:00 start: The item."];
     let build = |w: &mut Lanes, live: Option<&str>| {
         (w.sessions, w.table) = quiet_build(w, live);

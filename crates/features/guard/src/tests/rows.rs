@@ -448,7 +448,12 @@ fn w3_read_rows_pass_across_review_plan_and_build_and_dangerous_options_stay_ref
             );
             assert_eq!(out.code, 0, "{kind}: {cmd}: {}", out.err);
         }
-        for bad in ["git grep -O vim text", "sort -o /tmp/zz", "tree -o /tmp/zz"] {
+        let outside = crate::world::outside_dir();
+        for bad in [
+            "git grep -O vim text".to_string(),
+            format!("sort -o {outside}/zz"),
+            format!("tree -o {outside}/zz"),
+        ] {
             let out = check_for(
                 Cli::Claude,
                 &s,

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed three guard tests that failed on Linux
+
+- **Fixed** Nothing changes for you, only three tests. `a_refused_cp_in_part_4_is_info`,
+  `a_refused_git_option_that_writes_a_file_is_info`, and
+  `w3_read_rows_pass_across_review_plan_and_build_and_dangerous_options_stay_refused` wrote to
+  `/tmp`, which is the temp folder on Linux. They now use `outside_dir()`.
+
 ### A GitHub refusal is read by its status, not its words
 
 - **Fixed** A refused comment delete counted as done when GitHub's message held the digits 404, and a failed read could count as unchanged when it held 304. Only GitHub's real status now says gone or unchanged.

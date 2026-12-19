@@ -27,6 +27,7 @@ use crate::{prs::TicketPrs, read};
 
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
 const DEFAULT_AT_ONCE: u64 = 1;
+const REFUSED: &str = "plan-refused";
 
 pub struct Auto<'a> {
     pub state_dir: &'a StateDir,
@@ -46,6 +47,11 @@ pub(crate) fn ordinal(n: usize) -> String {
 pub(crate) fn queued(place: usize, most: usize) -> Value {
     json!({"kind": "queued", "tone": "", "text": format!("Queued · {}", ordinal(place)),
         "title": format!("PR Watch plans it when a session is free (Sessions at once: {most})")})
+}
+
+pub(crate) fn refused(why: &str) -> Value {
+    json!({"kind": "waits", "tone": "", "text": format!("Plan by itself could not start it: {why}"),
+        "title": "PR Watch tries again at the next check"})
 }
 
 pub(crate) fn builds_by_itself(since: i64) -> String {
@@ -115,6 +121,17 @@ impl Auto<'_> {
             .is_ok_and(|found| found.is_empty())
     }
 
+    pub(crate) fn refusals(&self, conn: &Db) -> HashMap<String, String> {
+        if !self.switch("auto_plan") {
+            return HashMap::new();
+        }
+        keep::Keep::on(conn)
+            .notes(REFUSED)
+            .unwrap_or_default()
+            .into_iter()
+            .collect()
+    }
+
     pub fn queue(&self, conn: &Db, prs: &TicketPrs, data: &Value) -> Vec<String> {
         if !self.switch("auto_plan") || !data["failedAt"].is_null() {
             return Vec::new();
@@ -181,13 +198,21 @@ impl Auto<'_> {
                     Action::StartSession { key, .. } => {
                         match run.start_by(reg, conn, key, &Value::Null, Who::App, now) {
                             Ok(said) => {
+                                keep::Keep::on(conn)
+                                    .note_del(REFUSED, key)
+                                    .or_log("plan refused note");
                                 room -= 1;
                                 lines.push(format!("{key}: Plan by itself: {said}"));
                             }
                             Err(why) => {
                                 lines
                                     .push(format!("{key}: Plan by itself did not start it: {why}"));
-                                return lines;
+                                if why.whole_mac() {
+                                    return lines;
+                                }
+                                keep::Keep::on(conn)
+                                    .note_put(REFUSED, key, &why.to_string())
+                                    .or_log("plan refused note");
                             }
                         }
                     }

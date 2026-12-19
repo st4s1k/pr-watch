@@ -864,3 +864,90 @@ fn each_row_menu_follows_its_own_session_and_its_storys() {
     assert_eq!(shown["PRJ-2"][0]["label"], "Start in my session");
     assert_eq!(shown["PRJ-3"], json!([]));
 }
+
+fn refused_row(name: &str, with_step: bool) -> Value {
+    let (path, dir, mut conn) = menu_world(name, &[open_row("PRJ-40", None)]);
+    std::fs::write(
+        dir.config(),
+        json!({"repos": [], "tickets": {"auto_plan": true}}).to_string(),
+    )
+    .unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .note_put("plan-refused", "PRJ-40", "no repo of PRJ-40 is cloned")
+        .unwrap();
+    if with_step {
+        let mut reg = prw_store::registry::Registry::default();
+        crate::register(&mut reg);
+        prw_store::door::Call {
+            tbl: crate::flow::TABLE,
+            key: "PRJ-40",
+            event: "read",
+            by: "you",
+            version: None,
+            why: Some("read"),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000)
+        .unwrap();
+    }
+    let answer = Tab::answer(&dir, &conn, &signed_in());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    lines_of(&answer)["PRJ-40"]["now"].clone()
+}
+
+fn lines_of(answer: &Value) -> HashMap<String, Value> {
+    fn walk(at: &Value, found: &mut HashMap<String, Value>) {
+        match at {
+            Value::Object(map) => {
+                if let (Some(key), true) = (
+                    map.get("key").and_then(Value::as_str),
+                    map.contains_key("now"),
+                ) {
+                    found.insert(key.to_string(), at.clone());
+                }
+                map.values().for_each(|one| walk(one, found));
+            }
+            Value::Array(list) => list.iter().for_each(|one| walk(one, found)),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+        }
+    }
+    let mut found = HashMap::new();
+    walk(answer, &mut found);
+    found
+}
+
+#[test]
+fn a_ticket_plan_by_itself_could_not_start_says_why_instead_of_queued() {
+    let now = refused_row("refused-shown", false);
+    assert_eq!(now["kind"], "waits");
+    assert_eq!(
+        now["text"],
+        "Plan by itself could not start it: no repo of PRJ-40 is cloned"
+    );
+    assert_eq!(now["title"], "PR Watch tries again at the next check");
+}
+
+#[test]
+fn a_ticket_with_a_step_shows_no_refused_line() {
+    let now = refused_row("refused-step", true);
+    assert!(
+        now["text"]
+            .as_str()
+            .is_none_or(|text| !text.starts_with("Plan by itself could not start it")),
+        "{now}"
+    );
+}
+
+#[test]
+fn a_refused_note_shows_nothing_while_plan_by_itself_is_off() {
+    let (path, dir, conn) = menu_world("refused-off", &[open_row("PRJ-40", None)]);
+    prw_store::keep::Keep::on(&conn)
+        .note_put("plan-refused", "PRJ-40", "no repo of PRJ-40 is cloned")
+        .unwrap();
+    let answer = Tab::answer(&dir, &conn, &signed_in());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    let now = &lines_of(&answer)["PRJ-40"]["now"];
+    assert!(now.is_null(), "{now}");
+}

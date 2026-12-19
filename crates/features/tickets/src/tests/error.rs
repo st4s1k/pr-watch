@@ -109,3 +109,33 @@ fn the_tickets_errors_keep_their_words() {
     assert_eq!(said(Error::Refused("a sentence".into())), "a sentence");
     assert_eq!(String::from(Error::Stale), STALE);
 }
+
+#[test]
+fn only_an_error_of_the_whole_mac_stops_a_pass_over_the_tickets() {
+    use prw_core::session::EnvError;
+    use prw_sessions::Error as Sessions;
+
+    let whole = [
+        Error::Db(prw_store::store::SqlError::InvalidQuery),
+        Error::Sessions(Sessions::Db(prw_store::store::SqlError::InvalidQuery)),
+        Error::Sessions(Sessions::Env(EnvError::NoClaude)),
+        Error::Sessions(Sessions::Env(EnvError::NoAgy)),
+        Error::Work(WorkError::Sessions(Sessions::Env(EnvError::NoClaude))),
+        Error::Work(WorkError::Sessions(Sessions::Db(
+            prw_store::store::SqlError::InvalidQuery,
+        ))),
+    ];
+    for error in whole {
+        assert!(error.whole_mac(), "{error}");
+    }
+    let one_ticket = [
+        Error::Refused("someone is on it".into()),
+        Error::NotAmongYours("PRJ-1".into()),
+        Error::Sessions(Sessions::Env(EnvError::NoUserHome)),
+        Error::Work(WorkError::Git("no clone".into())),
+        Error::Work(WorkError::Sessions(Sessions::SayFirst)),
+    ];
+    for error in one_ticket {
+        assert!(!error.whole_mac(), "{error}");
+    }
+}

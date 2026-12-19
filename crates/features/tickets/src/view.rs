@@ -74,6 +74,7 @@ impl Page<'_> {
         let auto = Auto { state_dir };
         let menu = MenuFacts::read(state_dir, conn);
         let (queue, most) = (auto.queue(conn, &prs, self.data), auto.most());
+        let refusals = auto.refusals(conn);
         let sorted = Triage::words(conn, &prs, self.data);
         let families = family::all(rows);
         let teammates = TeammateWait::by_story(rows);
@@ -99,6 +100,7 @@ impl Page<'_> {
                         .iter()
                         .position(|one| *one == key)
                         .map(|at| (at + 1, most)),
+                    refused: refusals.get(&key).map(String::as_str),
                     sorted: sorted.get(&key).map(String::as_str),
                     family,
                     stand: family.pr_line(conn, prs.own()),

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One ticket that cannot start no longer stops Plan by itself for the others
+
+- **Fixed** When Plan by itself cannot start one ticket, it now goes on with the next tickets of the sprint at the same check. Before, the first ticket that failed to start stopped the check, and every ticket behind it waited for ever.
+- **Fixed** The row of a ticket that could not start now says "Plan by itself could not start it" with the reason, instead of "Queued". PR Watch tries it again at the next check, and the line goes when it starts. A problem that hits the whole Mac, such as a missing Claude, still stops the check, and the rows keep "Queued".
+
 ### Resume works after a new push, and a Resume that fails changes nothing
 
 - **Fixed** Resume on a stopped review after a push now starts a full pass, with Auto review off or on. Before, with Auto review off it said "not started", and with it on it started only a recheck.

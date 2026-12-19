@@ -3,7 +3,7 @@ use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use crate::auto::queued;
+use crate::auto::{queued, refused};
 use crate::button::{Button, ButtonFlags};
 use crate::card::Card;
 use crate::ended::Ended;
@@ -43,11 +43,20 @@ pub(crate) struct Kept<'a> {
     pub blocker: Option<&'a str>,
     pub by_itself: bool,
     pub queued: Option<(usize, usize)>,
+    pub refused: Option<&'a str>,
     pub sorted: Option<&'a str>,
     pub family: Family<'a>,
     pub stand: Option<String>,
     pub teammate: Option<&'a TeammateWait>,
     pub menu: &'a MenuFacts,
+}
+
+impl Kept<'_> {
+    fn plan_line(&self) -> Option<Value> {
+        self.refused
+            .map(refused)
+            .or_else(|| self.queued.map(|(place, most)| queued(place, most)))
+    }
 }
 
 pub(crate) struct PrRows<'a> {
@@ -213,7 +222,7 @@ impl Row {
                 key,
             }
             .line(kept.conn)
-            .or_else(|| kept.queued.map(|(place, most)| queued(place, most)))
+            .or_else(|| kept.plan_line())
             .unwrap_or(Value::Null)
         } else {
             Value::Null

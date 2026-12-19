@@ -659,6 +659,174 @@ mod plan_by_itself {
         }
     }
 
+    fn two_free_tickets() -> Value {
+        json!({
+            "rows": [
+                {"key": "PRJ-40", "title": "First one in orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []},
+                {"key": "PRJ-41", "title": "Second one in orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []}
+            ]
+        })
+    }
+
+    fn claude_found() -> MockPrograms {
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_find()
+            .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        programs
+    }
+
+    #[test]
+    fn a_first_ticket_that_cannot_start_does_not_stop_plan_by_itself_for_the_next() {
+        let data = two_free_tickets();
+        let (path, dir, mut conn, reg) = setup("first-fails", 2, false, &data);
+        let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
+        let git = git_for_worktrees();
+        let branches = MockGitHost::new();
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_start()
+            .times(1)
+            .withf(|id, _, _, _| id.as_str() == "PRJ-40-orders-plan")
+            .returning(|_, _, _, _| {
+                Err(prw_core::session::StartError::HostSilent(
+                    std::time::Duration::from_secs(5),
+                ))
+            });
+        sessions
+            .expect_start()
+            .times(1)
+            .withf(|id, _, _, _| id.as_str() == "PRJ-41-orders-plan")
+            .returning(|_, _, _, _| Ok(()));
+        let programs = claude_found();
+        let claude = MockProvider::new();
+        let notifier = MockNotifier::new();
+        let run = TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: Some(&git),
+            branches: Some(&branches),
+            reads: None,
+        };
+
+        let lines = Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now);
+
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(
+            lines[0].starts_with("PRJ-40: Plan by itself did not start it: "),
+            "{lines:?}"
+        );
+        assert!(
+            lines[1].starts_with("PRJ-41: Plan by itself: "),
+            "{lines:?}"
+        );
+        assert_eq!(Ticket::of(&conn, "PRJ-40").kept_state(), None);
+        assert_eq!(Ticket::of(&conn, "PRJ-41").kept_state(), Some("read"));
+        let keep = keep::Keep::on(&conn);
+        assert!(keep.note_get("plan-refused", "PRJ-40").unwrap().is_some());
+        assert_eq!(keep.note_get("plan-refused", "PRJ-41").unwrap(), None);
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn a_ticket_that_starts_at_a_later_check_loses_its_refused_note() {
+        let data = two_free_tickets();
+        let (path, dir, mut conn, reg) = setup("later-starts", 2, false, &data);
+        let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
+        keep::Keep::on(&conn)
+            .note_put("plan-refused", "PRJ-40", "it did not start")
+            .unwrap();
+        let git = git_for_worktrees();
+        let branches = MockGitHost::new();
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_info()
+            .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+        sessions
+            .expect_start()
+            .times(2)
+            .returning(|_, _, _, _| Ok(()));
+        let programs = claude_found();
+        let claude = MockProvider::new();
+        let notifier = MockNotifier::new();
+        let run = TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: Some(&git),
+            branches: Some(&branches),
+            reads: None,
+        };
+
+        Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now);
+
+        assert_eq!(
+            keep::Keep::on(&conn)
+                .note_get("plan-refused", "PRJ-40")
+                .unwrap(),
+            None
+        );
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn a_start_error_of_the_whole_mac_stops_plan_by_itself() {
+        let data = two_free_tickets();
+        let (path, dir, mut conn, reg) = setup("whole-mac", 2, false, &data);
+        let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
+        let nowhere = path.join("nowhere");
+        std::fs::create_dir_all(&nowhere).unwrap();
+        std::env::set_var("PATH", &nowhere);
+        std::env::set_var("PRW_PLACES", &nowhere);
+        let git = git_for_worktrees();
+        let branches = MockGitHost::new();
+        let sessions = MockSessions::new();
+        let programs = claude_found();
+        let claude = MockProvider::new();
+        let notifier = MockNotifier::new();
+        let run = TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: Some(&git),
+            branches: Some(&branches),
+            reads: None,
+        };
+
+        let lines = Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now);
+
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].contains("claude is not installed"), "{lines:?}");
+        for key in ["PRJ-40", "PRJ-41"] {
+            assert_eq!(Ticket::of(&conn, key).kept_state(), None, "{key}");
+            assert_eq!(
+                keep::Keep::on(&conn).note_get("plan-refused", key).unwrap(),
+                None,
+                "{key}"
+            );
+        }
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
     #[test]
     fn a_ticket_with_a_pr_in_any_state_is_skipped_by_plan_by_itself_and_refused_by_start() {
         let data = json!({

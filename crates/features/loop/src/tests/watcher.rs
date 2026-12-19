@@ -180,6 +180,19 @@ fn manual_by_day_is_manual_in_the_hours() {
 }
 
 #[test]
+fn an_hourly_night_after_a_manual_day_says_after_hours() {
+    let dir = manual_at_night("manual-day-hourly-night", 0, 3600);
+
+    let night = status_at(&dir, OUTSIDE);
+    assert_eq!(night["manual"], false, "{night}");
+    assert_eq!(night["afterHours"]["every"], 3600, "{night}");
+    assert!(night["afterHours"]["next"].is_string(), "{night}");
+    assert_eq!(night["afterHours"]["from"], "08:00");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn an_hourly_night_is_not_manual() {
     let dir = hourly_after_hours("not-manual");
 

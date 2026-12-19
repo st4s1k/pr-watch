@@ -21,6 +21,10 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** Resume on a stopped review after a push now starts a full pass, with Auto review off or on. Before, with Auto review off it said "not started", and with it on it started only a recheck.
 - **Fixed** A Resume that fails now leaves the Stop as it was. Before, the review you had stopped could start again by itself at the next check.
 
+### At night the panel says the after-hours checks when the day is Manual
+
+- **Fixed** With checks set to Manual by day and to every hour after hours, the panel and the cards now say the hourly after-hours checks at night. Before, they said "Manual: only Check now checks" while the checks ran every hour. By day nothing changes.
+
 ### A build that cannot start leaves the ticket ready to build, and a failed restart keeps its retry
 
 - **Fixed** When Build it cannot start a build session, the ticket returns to Plan ready and keeps Build it. You can press Build it again to build from the same plan and conversation.

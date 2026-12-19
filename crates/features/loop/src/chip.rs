@@ -31,7 +31,7 @@ impl Facts {
             .as_deref()
             .and_then(clock::parse)
             .map(|at| (now - at).max(0));
-        let night = timing.interval() != 0 && !timing.working(minutes);
+        let night = !timing.working(minutes);
         let next = (timing.after_hours() != 0).then(|| {
             ended.and_then(clock::parse).map_or(now, |end| {
                 end + i64::try_from(timing.after_hours()).unwrap_or(0)

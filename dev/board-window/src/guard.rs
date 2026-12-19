@@ -14,7 +14,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("wide-glob", "a ** glob over the whole Workspace folder runs for minutes: grep the writer's code for the path"),
     ("queue-edit", "an edit to a file under dev/queue/ or ~/.pr-watch-dev/queue/ is lost: use prw-dev run queuedir replace, replace-part or drop-part, or queue-add"),
     ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
-    ("agent-turns", "a general-purpose or Plan agent without max_turns in 1..=60 can compact in a loop: set max_turns (1..=60) and split larger work across fresh agents"),
+    ("agent-turns", "a general-purpose or Plan agent has no turn cap and can compact in a loop: use subagent_type work, whose file caps turns at 60, and split larger work across fresh agents"),
     ("agent-max", "an agent at effort max on Sonnet or Opus. A plan or a decision runs on Fable at high. Research (a dig, a search, a review) runs on Opus at xhigh, and so does any work while Fable is at its limit"),
     ("rm-glob", "an rm with a glob and no nullglob: in zsh a glob with no match stops the whole command, and the rest is not removed"),
     ("pipe-exit", "a check piped into tail or head gives tail's exit, so the next step runs even when the check failed: run the check on its own and read its exit, or read $pipestatus[1]"),
@@ -246,9 +246,8 @@ fn agent(input: &Value) -> Option<String> {
     if model.is_empty() && general {
         return Some("agent-model: name a model. sonnet for work, opus only for a design debate or a hard bug (dev/specs/model-effort-tree.md).".into());
     }
-    let turns = input.get("max_turns").and_then(Value::as_u64);
-    (general && !matches!(turns, Some(1..=60))).then(|| {
-        "agent-turns: set max_turns (1..=60) on general-purpose and Plan agents. Bound turns and split larger work across fresh agents instead of compacting in a loop.".into()
+    general.then(|| {
+        "agent-turns: use subagent_type work: its file caps turns at 60; the Agent tool takes no max_turns. Split larger work across fresh agents instead of compacting in a loop.".into()
     })
 }
 

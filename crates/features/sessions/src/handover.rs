@@ -13,7 +13,6 @@ use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_store::store::{self, Db};
-use prw_types::clock;
 use prw_types::statedir::StateDir;
 use prw_types::SessionId;
 use prw_usage::agy::{AgyAnswer, RealAgyUsage};
@@ -74,12 +73,12 @@ impl Handover {
 
     pub fn agy_out_until(state_dir: &StateDir, model: &str, now: i64) -> Option<i64> {
         let mut conn = store::open(&state_dir.db()).ok()?;
-        let answer = AgyAnswer::last(&mut conn, state_dir, &RealAgyUsage, now).ok()?;
-        Self::agy_groups_reset(&answer.groups, model, now)
+        Self::agy_out_on(&mut conn, state_dir, model, now)
     }
 
-    pub fn agy_out(state_dir: &StateDir, model: &str) -> bool {
-        Self::agy_out_until(state_dir, model, clock::now()).is_some()
+    fn agy_out_on(conn: &mut Db, state_dir: &StateDir, model: &str, now: i64) -> Option<i64> {
+        let answer = AgyAnswer::last(conn, state_dir, &RealAgyUsage, now).ok()?;
+        Self::agy_groups_reset(&answer.groups, model, now)
     }
 
     fn exhausted(
@@ -110,7 +109,7 @@ impl Handover {
             return Ok(Some(held));
         }
         if !cli.provider().info().has_local_usage_hold()
-            && Self::agy_out_until(state_dir, &chosen, now).is_some()
+            && Self::agy_out_on(conn, state_dir, &chosen, now).is_some()
         {
             return Ok(Some(format!("{} reached its usage limit", cli.name())));
         }

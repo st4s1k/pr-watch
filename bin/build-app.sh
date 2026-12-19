@@ -1,7 +1,8 @@
 #!/bin/bash
 # Builds the desktop app (the egui window of pr-watch-app, crates/app + crates/window; no Xcode project, no Swift) and, for a release, its DMG.
 #   bin/build-app.sh [--plus | --reviews-only | --dev] [--version vX.Y.Z] [--out DIR] [--arch "arm64 x86_64"] [--no-dmg]
-#       the app of a release: <out>/PR Watch.app (out: dist/ by default). Its program, Contents/MacOS/PR Watch, is
+#       the app of a release: <out>/PR Watch.app (out: dist/ by default), built reviews-only (--no-default-features);
+#       --plus builds PR Watch Plus.app (full workflow), --dev builds PR Watch (Dev).app. Its program, Contents/MacOS/PR Watch, is
 #       pr-watch-app: started with no word it runs the single-process app. The app also carries
 #       pr-watch, ticket-workflow and the session host (bin/pr-watch, bin/ticket-workflow and bin/pr-watch-session) and the
 #       files they read (dashboard, skills-prw, ...; no Python and no shell script) in Contents/Resources/pr-watch, its
@@ -96,7 +97,7 @@ build_prw() {
     local feature_flags=()
     if [ $DEV = 1 ]; then
       feature_flags=(--features dev)
-    elif [ $REVIEWS_ONLY = 1 ]; then
+    elif [ $PLUS = 0 ] && [ -z "$LINK" ]; then
       feature_flags=(--no-default-features)
     fi
     env "${flags[@]}" PRW_BUILT_FOR="$BUILT_FOR" CARGO_TARGET_DIR="$TARGET_DIR" "$cargo" build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host ${feature_flags[@]+"${feature_flags[@]}"} --target "$triple" \
@@ -109,7 +110,7 @@ build_prw() {
       case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
       built+=("$TARGET_DIR/$triple/release/$name")
       # the dSYM's Relocations folder is dsymutil's note of the build output's own path: the copy drops it, the DWARF alone resolves symbols
-      if [ $DEV = 0 ] && [ $REVIEWS_ONLY = 0 ] && { [ "$name" = pr-watch ] || [ "$name" = ticket-workflow ]; } && [ -d "$TARGET_DIR/$triple/release/$name.dSYM" ]; then
+      if [ $DEV = 0 ] && { [ "$name" = pr-watch ] || [ "$name" = ticket-workflow ]; } && [ -d "$TARGET_DIR/$triple/release/$name.dSYM" ]; then
         mkdir -p "$into/dSYM-$name/$arch" && ditto "$TARGET_DIR/$triple/release/$name.dSYM" "$into/dSYM-$name/$arch/$name.dSYM" &&
           rm -rf "$into/dSYM-$name/$arch/$name.dSYM/Contents/Resources/Relocations"
       fi
@@ -229,7 +230,7 @@ mkdir -p "$OUT"
 rm -rf "${OUT:?}/$NAME.app"
 ditto "$APP" "$OUT/$NAME.app"
 say "app: $OUT/$NAME.app ($VERSION, $ARCHS)"
-if [ $DEV = 0 ] && [ $REVIEWS_ONLY = 0 ] && { [ $PLUS = 0 ] || [ ! -s "$OUT/pr-watch-$VERSION" ]; }; then
+if [ $DEV = 0 ]; then
   for tool in pr-watch ticket-workflow; do
     rm -f "$OUT/$tool-$VERSION" "$OUT/$tool-$VERSION.sha256" "$OUT/$tool-$VERSION.dSYM.zip"
     install -m 755 "$OUT/$NAME.app/Contents/Resources/pr-watch/bin/$tool" "$OUT/$tool-$VERSION"

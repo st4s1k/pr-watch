@@ -487,6 +487,7 @@ mod switch_app {
         s: testkit::Sandbox,
         out: PathBuf,
         flags: PathBuf,
+        args: PathBuf,
     }
 
     #[cfg(target_os = "macos")]
@@ -511,6 +512,7 @@ mod switch_app {
                 &stand_in,
                 r#"#!/bin/bash
 printf '%s\n%s' "$RUSTFLAGS" "$CFLAGS" > "$FLAGS_FILE"
+printf '%s' "$*" > "$ARGS_FILE"
 while [ $# -gt 0 ]; do [ "$1" = --target ] && triple=$2; shift; done
 release="$CARGO_TARGET_DIR/$triple/release"
 mkdir -p "$release"
@@ -536,6 +538,7 @@ esac
             Build {
                 out: s.root().join("dist"),
                 flags: s.root().join("flags"),
+                args: s.root().join("args"),
                 s,
             }
         }
@@ -557,6 +560,7 @@ esac
                 .env("CARGO", self.s.root().join("cargo"))
                 .env("CARGO_TARGET_DIR", self.s.root().join("target"))
                 .env("FLAGS_FILE", &self.flags)
+                .env("ARGS_FILE", &self.args)
                 .env_remove("CARGO_HOME")
                 .env_remove("RUSTUP_HOME")
                 .env("PROGRAM", self.s.root().join("program"))
@@ -604,6 +608,40 @@ esac
                 assert!(flags.contains(&remap), "{edition:?}: {flags} lacks {remap}");
             }
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn default_build_is_reviews_only_and_plus_builds_pr_watch_plus() {
+        let base = Build::new();
+        let run = base.run(&[], "", "");
+        assert!(run.status.success(), "{}", said(&run));
+        let args = fs::read_to_string(&base.args).unwrap();
+        assert!(
+            args.contains("--no-default-features"),
+            "default build should pass --no-default-features: {args}"
+        );
+        assert!(base.out.join("PR Watch.app").exists());
+
+        let plus = Build::new();
+        let run = plus.run(&["--plus"], "", "");
+        assert!(run.status.success(), "{}", said(&run));
+        let args = fs::read_to_string(&plus.args).unwrap();
+        assert!(
+            !args.contains("--no-default-features") && !args.contains("--features dev"),
+            "--plus build should use default plus features: {args}"
+        );
+        assert!(plus.out.join("PR Watch Plus.app").exists());
+
+        let dev = Build::new();
+        let run = dev.run(&["--dev"], "", "");
+        assert!(run.status.success(), "{}", said(&run));
+        let args = fs::read_to_string(&dev.args).unwrap();
+        assert!(
+            args.contains("--features dev"),
+            "--dev build should pass --features dev: {args}"
+        );
+        assert!(dev.out.join("PR Watch (Dev).app").exists());
     }
 
     #[cfg(target_os = "macos")]

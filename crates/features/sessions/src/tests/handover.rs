@@ -377,3 +377,29 @@ fn a_limit_hit_with_the_other_program_signed_in_hands_over_as_today() {
     prw_core::cli::providers::Providers::clear_cache();
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[cfg(unix)]
+#[test]
+fn agy_out_until_uses_the_given_time_for_the_cached_answer() {
+    let body = "if [ \"$1\" = \"models\" ]; then\n  echo 'Gemini 4 Neon'\nelif [ \"$1\" = \"usage\" ]; then\n  printf '{\"command\":{\"data\":{\"groups\":[{\"name\":\"Gemini\",\"buckets\":[{\"remaining_fraction\":0.0,\"reset_time\":\"2099-01-01T00:00:00Z\"}]}]}}}\\n'\nfi";
+    let (dir, state, conn) = limit_hit_world("agy-out-time", body);
+
+    assert!(Handover::agy_out_until(&state, "gemini-4-neon", 1_000_000).is_some());
+    let raw = prw_store::keep::Keep::on(&conn)
+        .note_get("usage-agy", "answer")
+        .unwrap()
+        .unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(saved["at"], 1_000_000);
+
+    assert!(Handover::agy_out_until(&state, "gemini-4-neon", 1_000_060).is_some());
+    let raw_after = prw_store::keep::Keep::on(&conn)
+        .note_get("usage-agy", "answer")
+        .unwrap()
+        .unwrap();
+    let saved_after: serde_json::Value = serde_json::from_str(&raw_after).unwrap();
+    assert_eq!(saved_after["at"], 1_000_000);
+
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(dir);
+}

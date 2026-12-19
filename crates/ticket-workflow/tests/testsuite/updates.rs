@@ -1334,7 +1334,7 @@ mod release_cut {
         let logged = fs::read_to_string(&cargo_log).unwrap_or_default();
         assert!(
             logged.contains(
-                "build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host --target aarch64-apple-darwin"
+                "build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host --no-default-features --target aarch64-apple-darwin"
             ),
             "plain build did not invoke cargo cleanly:\n{logged}\nstderr:\n{plain_err}"
         );

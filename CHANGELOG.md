@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Base PR Watch app is now reviews-only
+
+- **Changed** `PR Watch.app` (`PR-Watch-vX.Y.Z.dmg`) now ships as the reviews-only edition. Use `PR Watch Plus.app` (`PR-Watch-Plus-vX.Y.Z.dmg`) for `My PRs`, `My tickets`, Jira, and ticket automation.
+- **Changed** `bin/build-app.sh` builds reviews-only (`--no-default-features`) by default, while `--plus` builds `PR Watch Plus.app` and `--link` keeps `plus`.
+
 ### Updates work on Linux and Windows
 
 - **Fixed** Linux and Windows copies now find their own release archives, check SHA-256, swap files in place, and restart into the new version.

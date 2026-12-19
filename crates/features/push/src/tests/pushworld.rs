@@ -256,11 +256,6 @@ impl World {
         let pr = PullRequest::load(&self.ctx(NOW), key).unwrap();
         pr.kept().job.clone()
     }
-
-    pub fn why(&mut self, key: &str) -> String {
-        let pr = PullRequest::load(&self.ctx(NOW), key).unwrap();
-        pr.kept().why.clone()
-    }
 }
 
 impl Drop for World {

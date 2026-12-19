@@ -22,7 +22,7 @@ use crate::pr::Pr;
 use crate::rules::engine::{EngineRule, MergedCandidate};
 
 pub const PR: &str = "pr";
-const PRIVATE: &str = "privreviewed";
+pub const PRIVATE: &str = "privreviewed";
 
 pub struct PrivateHead;
 

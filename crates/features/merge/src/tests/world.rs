@@ -1,4 +1,3 @@
-use std::any::Any;
 use std::path::PathBuf;
 
 use prw_core::cli::provider::MockProvider;
@@ -15,7 +14,6 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
-use prw_store::check::Round;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::{self, Db};
@@ -129,28 +127,6 @@ impl World {
                 rebase: false,
                 merge: true,
             },
-        }
-    }
-
-    pub fn round<'a>(&'a mut self, found: &'a mut dyn Any) -> Round<'a> {
-        Round {
-            state_dir: &self.state_dir,
-            conn: &mut self.conn,
-            registry: &self.reg,
-            now: SEEN,
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                rebase: false,
-                merge: true,
-            },
-            repos: &[],
-            failed: &[],
-            main_shas: Round::no_shas(),
-            jira_me: None,
-            found,
         }
     }
 

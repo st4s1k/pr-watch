@@ -1,13 +1,11 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
-use prw_types::binary::Binary;
 use std::path::Path;
 
 use prw_action::wire::Args;
 use prw_core::git::Git;
 use prw_core::githost::Edit;
 use prw_core::log::{self, OrLog};
-use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 use prw_pr::prchange::{PrChange, Reviewers};
 use prw_sessions::{owner::Owner, record::Record};
@@ -19,6 +17,8 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, TicketKey};
+
+use crate::rules::predit::{AskerKind, PrEditRule};
 
 const EDITED: &str = "description_edited";
 
@@ -90,46 +90,13 @@ impl Asker {
         }
     }
 
-    fn no_base(&self) -> Option<&'static str> {
+    fn kind(&self) -> AskerKind {
         match self {
-            Self::Ours(session) if session.kind == Kind::Fix => {
-                Some("a fix session never sets the base")
-            }
-            Self::Ours(_) | Self::Chat(_) => None,
-            Self::Yours(_) => Some("only PR Watch's build session sets the base"),
+            Self::Ours(session) => AskerKind::Ours(session.kind),
+            Self::Yours(_) => AskerKind::Yours,
+            Self::Chat(_) => AskerKind::Chat,
         }
     }
-
-    fn closes_findings(&self) -> bool {
-        !matches!(self, Self::Ours(session) if session.kind != Kind::Fix)
-    }
-}
-
-fn first_difference(file: &str, shown: &str) -> Option<usize> {
-    let lines = |text: &str| -> Vec<String> {
-        text.trim_end()
-            .lines()
-            .map(|line| line.trim_end_matches('\r').to_string())
-            .collect()
-    };
-    let (want, got) = (lines(file), lines(shown));
-    (0..want.len().max(got.len()))
-        .find(|at| want.get(*at) != got.get(*at))
-        .map(|at| at + 1)
-}
-
-fn named(edit: &Edit, reviewers: &Reviewers) -> String {
-    [
-        ("title", edit.title.is_some()),
-        ("description", edit.body_file.is_some()),
-        ("base", edit.base.is_some()),
-        ("reviewers", !reviewers.is_empty()),
-    ]
-    .iter()
-    .filter(|(_, asked)| *asked)
-    .map(|(what, _)| *what)
-    .collect::<Vec<_>>()
-    .join(", ")
 }
 
 pub struct SessionPr<'a, 'c> {
@@ -217,65 +184,54 @@ impl Ask<'_, '_> {
         self.resolve_login.then_some(self.host)
     }
 
-    fn refuse_merged_under(&self, repo: &Repo, base: &str) -> Result<(), Failure> {
-        let key = self.pr.to_string();
-        let picture = self.ctx.picture(&key)?;
-        let found = self
-            .host
-            .merged_under(repo, &picture.base, &picture.main)
-            .map_err(|why| refused(format!("no answer about {}: {why}", picture.base)))?;
-        match found {
-            Some((number, _)) => Err(refused(format!(
-                "#{number} merged: Auto-rebase sets the base of {key}, you do not ({base} was asked)"
-            ))),
-            None => Ok(()),
-        }
-    }
-
     pub fn run(mut self, edit: &Edit, reviewers: &Reviewers) -> Result<Done, Failure> {
-        let nothing = edit.title.is_none() && edit.body_file.is_none() && edit.base.is_none();
-        if nothing && reviewers.is_empty() {
-            return Err(usage(Binary::said(
-                "usage: {bin} pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>] \
-                 [--add-reviewer <login>] [--remove-reviewer <login>]",
-            )));
-        }
+        PrEditRule::validate_request(edit, reviewers)?;
         let key = self.pr.to_string();
         let asker = self.asker(&key)?;
-        if matches!(asker, Asker::Ours(_)) && !reviewers.is_empty() {
-            return Err(refused("a work session never changes reviewers"));
-        }
         let repo = self
             .pr
             .repo_name()
             .and_then(|name| Settings::of(self.state_dir).repo_with_login(&name, self.account()))
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
-        if let Some(base) = edit.base.as_deref() {
-            if let Some(why) = asker.no_base() {
-                return Err(refused(why));
-            }
-            if matches!(asker, Asker::Ours(_)) {
-                self.refuse_merged_under(&repo, base)?;
-            }
-        }
-        if edit
+        let body_exists = edit
             .body_file
             .as_deref()
-            .is_some_and(|file| !Path::new(file).is_file())
-        {
-            return Err(refused("--body-file is no file"));
-        }
-        let chat = matches!(asker, Asker::Chat(_));
-        let words = Edit {
-            base: edit.base.clone().filter(|_| !chat),
-            ..edit.clone()
+            .is_some_and(|file| Path::new(file).is_file());
+        PrEditRule::validate_local(asker.kind(), edit, reviewers, body_exists)?;
+        let merged_under = if matches!(asker, Asker::Ours(_)) && edit.base.is_some() {
+            let picture = self.ctx.picture(&key)?;
+            self.host
+                .merged_under(&repo, &picture.base, &picture.main)
+                .map_err(|why| refused(format!("no answer about {}: {why}", picture.base)))?
+                .map(|(number, _)| number.get())
+        } else {
+            None
         };
+        let plan = PrEditRule::plan(
+            &key,
+            asker.kind(),
+            edit,
+            reviewers,
+            body_exists,
+            merged_under,
+        )?;
         let mut changes = Vec::new();
         let said = self
-            .write(&repo, &asker, &words, &mut changes)
+            .write(
+                &repo,
+                &asker,
+                &plan.host_edit,
+                plan.closes_findings,
+                &mut changes,
+            )
             .and_then(|written| {
-                let base = edit.base.as_deref().filter(|_| chat);
-                self.change(&repo, &asker, base, reviewers, &mut changes)?;
+                self.change(
+                    &repo,
+                    &asker,
+                    plan.chat_base.as_deref(),
+                    reviewers,
+                    &mut changes,
+                )?;
                 Ok(match written {
                     Some(said) => said,
                     None if changes.is_empty() => format!("{key}: nothing to change\n"),
@@ -290,7 +246,7 @@ impl Ask<'_, '_> {
             log::action(&format!(
                 "{}: {} edited, asked by {}",
                 self.pr,
-                named(edit, reviewers),
+                PrEditRule::named(edit, reviewers),
                 asker.name()
             ));
         }
@@ -301,6 +257,7 @@ impl Ask<'_, '_> {
         repo: &Repo,
         asker: &Asker,
         edit: &Edit,
+        closes_findings: bool,
         changes: &mut Vec<Changed>,
     ) -> Result<Option<String>, Failure> {
         if edit.title.is_none() && edit.body_file.is_none() && edit.base.is_none() {
@@ -322,22 +279,23 @@ impl Ask<'_, '_> {
                 });
             }
         }
-        if asker.closes_findings() && (edit.title.is_some() || edit.body_file.is_some()) {
+        if closes_findings && (edit.title.is_some() || edit.body_file.is_some()) {
             keep::Keep::on(self.ctx.conn).note_put(EDITED, &key, &clock::stamp(self.ctx.now))?;
         }
         self.logged(asker, edit, &Reviewers::default());
-        let differs = edit
+        let file_body = edit
             .body_file
             .as_deref()
-            .and_then(|file| std::fs::read_to_string(file).ok())
-            .zip(self.host.summary(repo, self.pr.number()).ok())
-            .and_then(|(file, shown)| first_difference(&file, &shown.body));
-        Ok(Some(match differs {
-            Some(line) => format!(
-                "{key} edited, the description on GitHub differs from your file at line {line}\n"
-            ),
-            None => format!("{key} edited\n"),
-        }))
+            .and_then(|file| std::fs::read_to_string(file).ok());
+        let shown_body = file_body
+            .as_ref()
+            .and_then(|_| self.host.summary(repo, self.pr.number()).ok())
+            .map(|shown| shown.body);
+        Ok(Some(PrEditRule::written_line(
+            &key,
+            file_body.as_deref(),
+            shown_body.as_deref(),
+        )))
     }
 
     fn change(

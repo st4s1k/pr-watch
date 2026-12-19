@@ -7,52 +7,27 @@ use prw_core::githost::Wrote;
 use prw_core::log;
 use prw_errors::Report;
 use prw_pr::engine::{Asked, Ctx, REBASED_SAME};
-use prw_pr::picture::{Picture, Review};
+use prw_pr::picture::Picture;
+use prw_pr::readat::ReadAt;
 use prw_store::keep;
-use prw_types::clock;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::Failure;
 use prw_types::settings::Repo;
 
+use crate::rules::ask::{AskFirstSnap, AskRule, ExistingReview, FirstOutcome, PendingAsk};
 use crate::Error;
 use prw_pr::request::PullRequest;
 
-const AGAIN: &str = "asked-again";
-const GROUP_ASKED: &str = "asked-group";
+pub(crate) const AGAIN: &str = "asked-again";
+pub(crate) const GROUP_ASKED: &str = "asked-group";
 const TURN: &str = "review-turn";
-const DAYS: i64 = 30;
-const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"];
+pub(crate) const DAYS: i64 = 30;
+pub(crate) const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"];
 
 pub(crate) struct Ask<'a> {
     repo: &'a Repo,
-    picture: &'a Picture,
+    read: ReadAt<&'a Picture>,
     host: &'a dyn GitHost,
-}
-
-fn person(login: &str, me: Option<&prw_types::GitLogin>) -> bool {
-    !login.is_empty()
-        && !login.ends_with("[bot]")
-        && me.is_none_or(|me| !login.eq_ignore_ascii_case(me.as_str()))
-}
-
-fn in_turn(logins: Vec<String>, last: &str) -> Vec<String> {
-    let at = logins
-        .iter()
-        .position(|login| login.to_lowercase() > last.to_lowercase())
-        .unwrap_or(0);
-    let mut order = logins;
-    order.rotate_left(at);
-    order
-}
-
-fn last_reviews<'a>(reviews: &'a [Review], me: Option<&prw_types::GitLogin>) -> Vec<&'a Review> {
-    let mut last: Vec<&Review> = Vec::new();
-    for review in reviews.iter().filter(|review| {
-        GIVEN.contains(&review.state.as_str()) && person(&review.by, me) && !review.mine
-    }) {
-        last.retain(|one| one.by != review.by);
-        last.push(review);
-    }
-    last
 }
 
 impl Ask<'_> {
@@ -75,12 +50,15 @@ impl Ask<'_> {
             else {
                 continue;
             };
-            if !picture.mine || picture.flags.draft || picture.head.is_none() {
+            if !picture.mine || picture.flags.draft {
                 continue;
             }
+            let Some(read) = ReadAt::of(picture.head.clone(), 0, &picture) else {
+                continue;
+            };
             let ask = Ask {
                 repo: &repo,
-                picture: &picture,
+                read,
                 host,
             };
             if first_on {
@@ -94,18 +72,19 @@ impl Ask<'_> {
     }
 
     fn source(&self) -> String {
-        format!("reviewers:{}", self.picture.key)
+        format!("reviewers:{}", self.read.value.key)
     }
 
     fn number(&self) -> prw_types::PrNumber {
-        self.picture
+        self.read
+            .value
             .key
             .parse::<PrKey>()
             .map_or(prw_types::PrNumber::default(), |pr| pr.number())
     }
 
     fn not_asked(&self, state_dir: &StateDir, why: &str) {
-        let message = format!("{}: no reviewer asked: {why}", self.picture.key);
+        let message = format!("{}: no reviewer asked: {why}", self.read.value.key);
         log::action(&message);
         let mut error = Report::new(&self.source(), "warning", &message);
         error.fix_hint = Some("The next check tries again.".into());
@@ -129,57 +108,55 @@ impl Ask<'_> {
     }
 
     fn reviewers(&self, since: &str) -> Result<Vec<String>, Error> {
-        let repo = self.repo;
-        let mut logins: Vec<String> = self
-            .host
-            .merged_reviews(repo, since)?
-            .into_iter()
-            .flat_map(|pr| {
-                let author = pr.author;
-                pr.reviewers
-                    .into_iter()
-                    .filter(move |login| {
-                        person(login.as_str(), repo.me.as_ref())
-                            && person(login.as_str(), author.as_ref())
-                    })
-                    .map(|login| login.to_string())
-            })
-            .collect();
-        logins.sort_by_key(|login| login.to_lowercase());
-        logins.dedup();
-        Ok(logins)
+        let merged = self.host.merged_reviews(self.repo, since)?;
+        Ok(AskRule::reviewers_from(&merged, self.repo.me.as_ref()))
     }
 
     fn first(&self, ctx: &mut Ctx, settings: &Settings) -> Result<(), Failure> {
-        let (repo, picture) = (self.repo, self.picture);
+        let (repo, picture) = (self.repo, self.read.value);
         let key = picture.key.as_str();
-        if Asked::get(ctx.conn, key)?.is_some() {
-            return Ok(());
-        }
-        let Some(ref ticket) = picture.ticket else {
+        let has_session = match &picture.ticket {
+            Some(ticket) => prw_sessions::record::Record::of_ticket(ctx.conn, ticket)
+                .map_err(prw_types::failure::usage)?
+                .is_some(),
+            None => false,
+        };
+        let snap = ReadAt::of(
+            Some(self.read.head.clone()),
+            0,
+            AskFirstSnap {
+                key: key.to_string(),
+                already_asked: Asked::get(ctx.conn, key)?.is_some(),
+                has_session,
+                group_started: keep::Keep::on(ctx.conn)
+                    .note_get(GROUP_ASKED, key)?
+                    .is_some(),
+                existing: ExistingReview {
+                    requested: !picture.requested.is_empty(),
+                    by_person: AskRule::has_person_review(picture, repo.me.as_ref()),
+                },
+                group: settings.reviewer_group(&repo.name),
+                now: ctx.now,
+            },
+        );
+        let Some(snap) = snap else {
             return Ok(());
         };
-        if prw_sessions::record::Record::of_ticket(ctx.conn, ticket)
-            .map_err(prw_types::failure::usage)?
-            .is_none()
-        {
-            return Ok(());
-        }
-        let started = keep::Keep::on(ctx.conn)
-            .note_get(GROUP_ASKED, key)?
-            .is_some();
-        let reviewed = picture
-            .reviews
-            .iter()
-            .any(|review| person(&review.by, repo.me.as_ref()) && !review.mine);
-        if !started && (!picture.requested.is_empty() || reviewed) {
-            return Asked::set(ctx.conn, key, "seen");
-        }
-        if let Some((group, logins)) = settings.reviewer_group(&repo.name) {
-            return self.group(ctx, &group, logins);
-        }
-        let since = clock::stamp(ctx.now - DAYS * clock::DAY);
-        let names = match self.reviewers(&since[..10]) {
+        let since = match AskRule::decide_first(&snap) {
+            FirstOutcome::Nothing => return Ok(()),
+            FirstOutcome::MarkSeen(decision) => {
+                Shell {
+                    reg: ctx.reg,
+                    now: ctx.now,
+                }
+                .apply_changes(ctx.conn, &decision.changes)
+                .map_err(ShellError::into_failure)?;
+                return Ok(());
+            }
+            FirstOutcome::Group { group, logins } => return self.group(ctx, &group, logins),
+            FirstOutcome::Rotate { since } => since,
+        };
+        let names = match self.reviewers(&since) {
             Ok(names) => names,
             Err(why) => {
                 self.not_asked(ctx.state_dir, &why.to_string());
@@ -189,7 +166,7 @@ impl Ask<'_> {
         let last = keep::Keep::on(ctx.conn)
             .note_get(TURN, repo.name.as_str())?
             .unwrap_or_default();
-        for login in in_turn(names, &last) {
+        for login in AskRule::in_turn(names, &last) {
             let asked = match self.request(&login) {
                 Ok(asked) => asked,
                 Err(why) => {
@@ -209,20 +186,10 @@ impl Ask<'_> {
     }
 
     fn group(&self, ctx: &mut Ctx, group: &str, logins: Vec<String>) -> Result<(), Failure> {
-        let key = self.picture.key.as_str();
-        let kept = keep::Keep::on(ctx.conn)
-            .note_get(GROUP_ASKED, key)?
-            .unwrap_or_default();
-        let mut asked: Vec<String> = kept
-            .split(',')
-            .filter(|login| !login.is_empty())
-            .map(String::from)
-            .collect();
-        let due: Vec<String> = logins
-            .into_iter()
-            .filter(|login| person(login, self.repo.me.as_ref()))
-            .filter(|login| !asked.iter().any(|done| done.eq_ignore_ascii_case(login)))
-            .collect();
+        let key = self.read.value.key.as_str();
+        let kept = keep::Keep::on(ctx.conn).note_get(GROUP_ASKED, key)?;
+        let PendingAsk { mut asked, due } =
+            AskRule::group_pending(kept.as_deref(), logins, self.repo.me.as_ref());
         for login in due {
             match self.request(&login) {
                 Ok(true) => {
@@ -237,8 +204,13 @@ impl Ask<'_> {
             }
         }
         prw_errors::Record::recovered(ctx.state_dir, &self.source());
-        Asked::set(ctx.conn, key, group)?;
-        keep::Keep::on(ctx.conn).note_del(GROUP_ASKED, key)?;
+        let decision = AskRule::decide_group_finish(key, group);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         let people = asked.len();
         log::action(&format!(
             "{key}: asked the group {group}, {people} {}",
@@ -247,52 +219,16 @@ impl Ask<'_> {
         Ok(())
     }
 
-    fn lost(&self, same: &str) -> Vec<String> {
-        let picture = self.picture;
-        let waiting: Vec<String> = picture
-            .threads
-            .iter()
-            .filter(|thread| same.is_empty() && !thread.answered)
-            .map(|thread| thread.by.to_lowercase())
-            .collect();
-        last_reviews(&picture.reviews, self.repo.me.as_ref())
-            .into_iter()
-            .filter(|review| review.head.is_some() && review.head != picture.head)
-            .filter(|review| {
-                review.state == "DISMISSED"
-                    || !same.split(' ').any(|head| {
-                        review.head.as_ref().map(prw_types::CommitSha::as_str) == Some(head)
-                    })
-            })
-            .filter(|review| !waiting.contains(&review.by.to_lowercase()))
-            .map(|review| review.by.clone())
-            .collect()
-    }
-
     fn again(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        let picture = self.picture;
+        let picture = self.read.value;
         let key = picture.key.as_str();
-        let pic_head = picture.head_str();
-        let kept = keep::Keep::on(ctx.conn)
-            .note_get(AGAIN, key)?
-            .unwrap_or_default();
-        let (head, done) = kept.split_once('|').unwrap_or(("", ""));
-        let mut asked: Vec<String> = if head == pic_head {
-            done.split(',')
-                .filter(|login| !login.is_empty())
-                .map(String::from)
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let pic_head = self.read.head_str();
+        let kept = keep::Keep::on(ctx.conn).note_get(AGAIN, key)?;
         let same = keep::Keep::on(ctx.conn)
             .note_get(REBASED_SAME, &format!("{key}/{pic_head}"))?
             .unwrap_or_default();
-        let due: Vec<String> = self
-            .lost(&same)
-            .into_iter()
-            .filter(|login| !asked.contains(login))
-            .collect();
+        let PendingAsk { mut asked, due } =
+            AskRule::decide_again(&self.read, self.repo.me.as_ref(), kept.as_deref(), &same);
         for login in due {
             match self.request(&login) {
                 Ok(true) => log::action(&format!(
@@ -305,11 +241,13 @@ impl Ask<'_> {
                 }
             }
             asked.push(login);
-            keep::Keep::on(ctx.conn).note_put(
-                AGAIN,
-                key,
-                &format!("{pic_head}|{}", asked.join(",")),
-            )?;
+            let change = AskRule::again_note(key, pic_head, &asked);
+            Shell {
+                reg: ctx.reg,
+                now: ctx.now,
+            }
+            .apply_changes(ctx.conn, &[change])
+            .map_err(ShellError::into_failure)?;
         }
         Ok(())
     }

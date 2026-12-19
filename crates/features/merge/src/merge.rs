@@ -1,15 +1,19 @@
 use prw_core::config::Settings;
-use prw_core::githost::GitHost;
+use prw_core::githost::{GitHost, Wrote};
 use std::collections::HashSet;
 
-use prw_core::githost::Wrote;
 use prw_core::log;
-use prw_core::table::Who;
 use prw_pr::engine::Ctx;
+use prw_pr::readat::ReadAt;
 use prw_pr::refusal::Refusal;
 use prw_pr::request::PullRequest;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
+
+use crate::rules::merge::{
+    MergeAction, MergeOutcomeAction, MergeOutcomeSnap, MergeReadiness, MergeRule, MergeSnap,
+};
 
 enum Turn {
     Merged,
@@ -32,21 +36,23 @@ impl<'a> Merge<'a> {
         }
         let mut over: HashSet<String> = unread.iter().cloned().collect();
         for key in PullRequest::free_keys(ctx)? {
-            let Some(kept) = PullRequest::read(ctx, &key)?
-                .filter(PullRequest::is_merging)
-                .map(PullRequest::into_kept)
-            else {
+            let Some(pr) = PullRequest::read(ctx, &key)?.filter(PullRequest::is_merging) else {
                 continue;
             };
+            let version = pr.version();
+            let job = pr.into_kept().job;
             let pr_key: PrKey = key.parse()?;
             let name = pr_key.repo();
             if over.contains(name) {
                 continue;
             }
-            let turn = self.one(ctx, &key, &kept.job).unwrap_or_else(|why| {
-                log::action(&format!("{key}: {}", why.line));
-                Turn::Waits
-            });
+            let over_list: Vec<String> = over.iter().cloned().collect();
+            let turn = self
+                .one(ctx, &key, &job, version, &over_list)
+                .unwrap_or_else(|why| {
+                    log::action(&format!("{key}: {}", why.line));
+                    Turn::Waits
+                });
             if !matches!(turn, Turn::Refused) {
                 over.insert(name.to_string());
             }
@@ -59,12 +65,16 @@ impl<'a> Merge<'a> {
             .parse::<PrKey>()
             .map_or(key.to_string(), |pr| pr.shown());
         let moved = PullRequest::load(ctx, key).and_then(|pr| {
-            if pr.is_merge_refused() {
-                pr.merge_again(ctx, Who::You, "Try the merge again")
-                    .map(|_| true)
-            } else {
-                Ok(false)
+            let decision = MergeRule::decide_again(key, pr.state(), pr.version(), ctx.table()?);
+            if decision.changes.is_empty() {
+                return Ok(false);
             }
+            Shell {
+                reg: ctx.reg,
+                now: ctx.now,
+            }
+            .commit(ctx.conn, &decision.changes)
+            .map_err(ShellError::into_failure)
         });
         match moved {
             Ok(true) => (true, format!("{toast}: tried again at the next check")),
@@ -73,7 +83,14 @@ impl<'a> Merge<'a> {
         }
     }
 
-    fn one(&self, ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
+    fn one(
+        &self,
+        ctx: &mut Ctx,
+        key: &str,
+        job: &str,
+        version: i64,
+        over_repos: &[String],
+    ) -> Result<Turn, Failure> {
         let pr_key: PrKey = key.parse()?;
         let (name, number) = (pr_key.repo(), pr_key.number());
         let settings = Settings::of(ctx.state_dir);
@@ -81,43 +98,76 @@ impl<'a> Merge<'a> {
             .repo_name()
             .and_then(|repo| settings.repo_with_login(&repo, Some(self.host)))
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
-        let login = prw_errors::Login {
+        let login_confirmed = prw_errors::Login {
             state_dir: ctx.state_dir,
             repo: &repo,
             account: self.host,
-        };
-        if !login.confirmed() {
-            return Ok(Turn::Waits);
         }
+        .confirmed();
         let method = settings.merge_method();
         let picture = ctx.picture(key)?;
-        if picture.merge_flags.hold || !picture.ready_to_merge() {
-            log::action(&format!("{key}: no longer ready, its merge waits"));
-            return Ok(Turn::Waits);
-        }
-        let Some(ref head) = picture.head else {
+        let ready = if picture.merge_flags.hold || !picture.ready_to_merge() {
+            MergeReadiness::Hold
+        } else {
+            MergeReadiness::Ready
+        };
+        let Some(read) = ReadAt::of(
+            picture.head.clone(),
+            version,
+            MergeSnap {
+                key: key.to_string(),
+                repo_name: name.to_string(),
+                is_merging: true,
+                ready,
+                login_confirmed,
+            },
+        ) else {
             log::action(&format!("{key}: not merged: empty head SHA"));
             return Ok(Turn::Refused);
         };
-        match self.host.merge(&repo, number, method, head) {
-            Wrote::Done(_) | Wrote::Already => {
-                Refusal::forget(ctx.conn, key)?;
+        let decision = MergeRule::decide(&read, true, over_repos);
+        let Some(MergeAction::MergeOnHost { head }) = decision.actions.first() else {
+            if let Some(MergeAction::LogHold(line)) = decision.actions.first() {
+                log::action(line);
+            }
+            return Ok(Turn::Waits);
+        };
+        let wrote = self.host.merge(&repo, number, method, head);
+        let prior = Refusal::of(ctx.conn, key)?;
+        let outcome_read = ReadAt::of(
+            Some(head.clone()),
+            version,
+            MergeOutcomeSnap {
+                key: key.to_string(),
+                job: job.to_string(),
+                is_merging: true,
+            },
+        )
+        .ok_or_else(|| refused(format!("{key}: empty head SHA")))?;
+        let outcome = MergeRule::decide_outcome(&outcome_read, &wrote, prior.as_ref())?;
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &outcome.changes)
+        .map_err(ShellError::into_failure)?;
+        match outcome.actions.into_iter().next() {
+            Some(MergeOutcomeAction::FoldNotesAndDone { job }) => {
                 log::action(&format!("{key}: merged #{number} · {}", method.word()));
                 if let Err(why) = self.host.fold_notes_after_merge(&repo, number) {
                     log::action(&format!("{key}: old notes not hidden: {why}"));
                 }
-                PullRequest::done(ctx, key, "merged", job)?;
+                PullRequest::done(ctx, key, "merged", &job)?;
                 Ok(Turn::Merged)
             }
-            Wrote::Unsure(why) | Wrote::Unreached(why) => {
-                Err(refused(format!("not merged, GitHub did not answer: {why}")))
-            }
-            Wrote::Refused(why) => {
-                Refusal::count(ctx.conn, key, head.as_str(), &why.to_string())?;
-                log::action(&format!("{key}: not merged: {why}"));
-                PullRequest::done(ctx, key, "refused", job)?;
+            Some(MergeOutcomeAction::DoneRefused { job }) => {
+                if let Wrote::Refused(why) = &wrote {
+                    log::action(&format!("{key}: not merged: {why}"));
+                }
+                PullRequest::done(ctx, key, "refused", &job)?;
                 Ok(Turn::Refused)
             }
+            None => Ok(Turn::Waits),
         }
     }
 }

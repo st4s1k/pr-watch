@@ -4,32 +4,28 @@ use prw_types::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
-use prw_core::table::Who;
-use prw_pr::engine::{Answer, Ctx, StagedUnread};
-use prw_pr::item::ItemEvent;
-use prw_pr::items::PrItem;
+use prw_core::state::State;
+use prw_pr::engine::{Answer, Ctx};
+use prw_pr::items::ItemRow;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::rangediff::{Compared, Span};
+use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
-use prw_pr::treeread::TreeRead;
 use prw_sessions::owner::Owner;
-use prw_store::keep;
+use prw_store::door;
+use prw_store::keep::{self, Say};
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, usage, Failure};
 
 use crate::fixsession::FixSession;
 use crate::nopush::NoPush;
-use crate::note::PushNote;
 use crate::parts::PushParts;
 use crate::push::{Push, REBASED_FROM};
 use crate::reword::Reword;
-use prw_pr::items::ItemRow;
-
-const STAGERS: [(&str, &str); 3] = [
-    ("fix", "fixes_staged"),
-    ("build", "fixes_staged"),
-    ("check", "fix_staged"),
-];
+use crate::rules::fixes::{
+    FixesRule, LocalItemSnap, OriginRelation, StageAction, StageSnap, WorkFlags,
+};
 
 struct Ends<'a> {
     state_dir: &'a StateDir,
@@ -46,18 +42,17 @@ impl Ends<'_> {
             job,
             git,
         } = self;
-        if let Some((_, word)) = STAGERS
-            .iter()
-            .find(|(kind, _)| job.starts_with(&format!("{kind}-")))
-        {
+        let held = || {
+            ctx.picture(key).is_ok_and(|picture| {
+                Owner::of(key, picture.ticket.as_ref(), &picture.branch, Some(*git))
+                    .held(ctx.conn, state_dir)
+                    .is_some()
+            })
+        };
+        if let Some(word) = FixesRule::ends_word(job, false) {
             return Some(word);
         }
-        let picture = ctx.picture(key).ok()?;
-        (job.starts_with("conflict-")
-            && Owner::of(key, picture.ticket.as_ref(), &picture.branch, Some(*git))
-                .held(ctx.conn, state_dir)
-                .is_some())
-        .then_some("solved")
+        FixesRule::ends_word(job, held())
     }
 }
 
@@ -131,90 +126,128 @@ impl<'a> Stage<'a> {
                 Owner::of(&key, picture.ticket.as_ref(), &picture.branch, Some(git))
                     .nothing_to(ctx.conn, state_dir, "stage")
             });
-            return Err(refused(held.unwrap_or_else(|| {
-                format!("no fix job runs on {key}: it is {}", ctx.word(&kept.state))
-            })));
+            return Err(FixesRule::no_job_error(held, &key, &ctx.word(&kept.state)));
         };
         let folder: PathBuf = folder.map_or_else(|| state_dir.pr_worktree(pr), PathBuf::from);
         Self::in_worktree(&folder)?;
-        let local = git.head(&folder).map_err(|why| usage(said(why)))?;
-        let staged = git.staged(&folder).map_err(|why| refused(said(why)))?
-            || Reword(&key).kept(ctx)?.is_some();
-        let origin = ctx.picture(&key)?;
-        let moved = origin.head.as_ref().is_some_and(|head| *head != local);
-        let rebased = moved
-            && Branch {
-                git,
-                folder: &folder,
-                picture: &origin,
-                local: local.as_str(),
-            }
-            .rebased(ctx);
-        if !staged && !rebased {
+        let snap = self.stage_snap(ctx, &key, &job, &folder, review, note)?;
+        let decision = FixesRule::decide_stage(&snap, word)?;
+        if decision.actions.contains(&StageAction::RunNoPush) {
             let no_push = NoPush {
                 git,
                 post: self.parts.post(),
             };
             return no_push.run(ctx, state_dir, &key, &job, &folder);
         }
-        if moved && !rebased {
-            return Err(refused(format!(
-                "your branch and origin have diverged: rebase onto origin/{} and stage again",
-                origin.branch
-            )));
-        }
-        let read = if moved {
+        self.apply_stage(ctx, state_dir, &key, &job, word, &decision)
+    }
+
+    fn stage_snap(
+        &self,
+        ctx: &Ctx,
+        key: &str,
+        job: &str,
+        folder: &Path,
+        review_requested: bool,
+        note: Option<&str>,
+    ) -> Result<ReadAt<StageSnap>, Failure> {
+        let git = self.parts.git;
+        let local = git.head(folder).map_err(|why| usage(said(why)))?;
+        let flags = WorkFlags {
+            git_staged: git.staged(folder).map_err(|why| refused(said(why)))?,
+            reword_kept: Reword(key).kept(ctx)?.is_some(),
+        };
+        let origin = ctx.picture(key)?;
+        let moved = origin.head.as_ref().is_some_and(|head| *head != local);
+        let relation = if !moved {
+            OriginRelation::SameHead
+        } else if (Branch {
+            git,
+            folder,
+            picture: &origin,
+            local: local.as_str(),
+        })
+        .rebased(ctx)
+        {
+            OriginRelation::Rebased
+        } else {
+            OriginRelation::Diverged
+        };
+        let rows = ItemRow::list(ctx, key)?;
+        let has_staged_finding = rows
+            .iter()
+            .any(|row| row.kind == "finding" && row.state == "staged");
+        let local_items = rows
+            .iter()
+            .filter(|row| row.state == "fixed_locally")
+            .map(|row| LocalItemSnap {
+                id: row.item.clone(),
+                version: row.version,
+                is_finding: row.kind == "finding",
+            })
+            .collect();
+        let kept_say = door::Kept::read(ctx.conn, Say::TABLE, &Say::note_key(key))?;
+        let note_say_version = kept_say.as_ref().map_or(0, |k| k.version);
+        let note_say_needs_write = kept_say
+            .as_ref()
+            .is_none_or(|k| matches!(Say::parse(&k.state), Some(Say::Posted | Say::Dropped)));
+        let version = PullRequest::load(ctx, key)?.version();
+        let read_head = if moved {
             origin.head.clone()
         } else {
             Some(local.clone())
         };
-        let staged = keep::Staged {
-            folder: folder.to_string_lossy().into_owned(),
-            head: Some(local.clone()),
-            read,
-        };
-        keep::Keep::on(ctx.conn).put_staged(&key, &staged, ctx.now)?;
-        TreeRead::forget(ctx, &key)?;
-        if let Some(text) = note {
-            PushNote::keep_for(ctx, &key, text)?;
+        ReadAt::of(
+            read_head,
+            version,
+            StageSnap {
+                key: key.to_string(),
+                job: job.to_string(),
+                folder: folder.to_string_lossy().into_owned(),
+                note: note.map(String::from),
+                note_say_version,
+                note_say_needs_write,
+                local_head: local,
+                origin_branch: origin.branch.clone(),
+                relation,
+                flags,
+                review_requested,
+                has_staged_finding,
+                local_items,
+            },
+        )
+        .ok_or_else(|| refused(format!("{key} has no head commit")))
+    }
+
+    fn apply_stage(
+        &self,
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        key: &str,
+        job: &str,
+        word: &str,
+        decision: &prw_store::decision::Decision<StageAction>,
+    ) -> Result<Staged, Failure> {
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
         }
-        Self::stage_items(ctx, &key, &job)?;
-        Self::wait_for_review(ctx, &key, review)?;
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         let _turn = FileLock::wait(&state_dir.push_lock()).map_err(|why| usage(why.to_string()))?;
-        let answer = PullRequest::done(ctx, &key, word, &job)?;
+        let answer = PullRequest::done(ctx, key, word, job)?;
         let Some(start) = answer.start.clone().filter(|start| start.kind == "push") else {
             return Ok(Staged::new(answer, "staged"));
         };
         let push = self.parts.push();
-        if let Some(why) = push.held(ctx, state_dir, &key)? {
+        if let Some(why) = push.held(ctx, state_dir, key)? {
             return Ok(Staged {
                 held: Some(why),
                 ..Staged::new(answer, "held")
             });
         }
-        let (outcome, answer) = push.run(ctx, state_dir, &key, &start.job)?;
+        let (outcome, answer) = push.run(ctx, state_dir, key, &start.job)?;
         Ok(Staged::new(answer, outcome.word()))
-    }
-
-    fn wait_for_review(ctx: &mut Ctx, key: &str, review: bool) -> Result<(), Failure> {
-        let finding_staged = ItemRow::list(ctx, key)?
-            .iter()
-            .any(|row| row.kind == "finding" && row.state == "staged");
-        if review && finding_staged {
-            StagedUnread::set(ctx.conn, key, "1")
-        } else {
-            StagedUnread::clear(ctx.conn, key)
-        }
-    }
-
-    fn stage_items(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
-        for row in ItemRow::list(ctx, key)?
-            .iter()
-            .filter(|row| row.state == "fixed_locally")
-        {
-            PrItem::of(key, &row.item).advance(ctx, ItemEvent::Stage, Who::Session(job), job)?;
-        }
-        Ok(())
     }
 
     fn in_worktree(folder: &Path) -> Result<(), Failure> {

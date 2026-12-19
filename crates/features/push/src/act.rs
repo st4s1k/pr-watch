@@ -19,6 +19,7 @@ use crate::parts::PushParts;
 use crate::post::Post;
 use crate::push::Push;
 use crate::reply::ReplyDraft;
+use crate::rules::act::{ActRule, WorktreeSnap};
 use crate::settleword::SettleWord;
 
 pub struct Act<'a> {
@@ -192,17 +193,21 @@ impl Act<'_> {
         for (name, number, folder) in checkouts.all() {
             let pr_key = PrKey::new(name.clone(), number);
             let key = pr_key.to_string();
-            let ended = PullRequest::read(ctx, &key)
+            let pr_open = PullRequest::read(ctx, &key)
                 .ok()
                 .flatten()
-                .is_some_and(|pr| !pr.is_open());
-            let used = busy
+                .map(|pr| pr.is_open());
+            let in_use = busy
                 .iter()
                 .any(|at| !at.is_empty() && Path::new(at).starts_with(&folder));
             let Some(repo) = settings.repo(&name) else {
                 continue;
             };
-            if ended && !used && !ctx.reg.is_running(&key) {
+            if ActRule::removable_worktree(&WorktreeSnap {
+                pr_open,
+                in_use,
+                running: ctx.reg.is_running(&key),
+            }) {
                 match checkouts.remove(&repo, &pr_key) {
                     Ok(()) => log::action(&format!("{key}: its worktree is removed")),
                     Err(why) => log::action(&format!("{key}: {why}")),

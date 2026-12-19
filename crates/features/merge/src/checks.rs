@@ -1,15 +1,14 @@
 use prw_core::config::Settings;
-use prw_core::githost::{GitHost, Wrote};
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::session::Kind;
-use prw_core::table::Who;
 use prw_core::HostError;
-use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
+use prw_pr::engine::{main_key, Ctx};
 use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
+use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
-use prw_pr::rerun::Rerun;
 use prw_push::checkout::Checkout;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
@@ -17,24 +16,21 @@ use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 use prw_sessions::SessionKey;
 use prw_store::check::Round;
-use prw_store::keep;
-use prw_store::prjob::PrWork;
-use prw_types::clock;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use crate::parts::MergeParts;
+use crate::rules::checks::{
+    CheckSessionAction, ChecksRule, RerunOutcome, RerunPlanSnap, RerunSnap, SessionStartSnap,
+};
 use crate::Error;
 
 pub struct Rerunning {
-    key: String,
-    toast: String,
-    check: String,
-    run: String,
+    plan: RerunPlanSnap,
     repo: Repo,
-    head: String,
 }
 
 pub struct Checks<'a> {
@@ -53,20 +49,13 @@ impl<'a> Checks<'a> {
             .and_then(|name| Settings::of(state_dir).repo(&name))
     }
 
-    fn red(picture: &Picture) -> bool {
-        picture.mine
-            && !picture.flags.draft
-            && !picture.merged
-            && !picture.closed
-            && picture.checks.failing > 0
-    }
-
     pub(crate) fn main(&self, round: &mut Round) {
-        let (state_dir, conn) = (round.state_dir, &mut *round.conn);
+        let (state_dir, conn, reg, now) =
+            (round.state_dir, &mut *round.conn, round.registry, round.now);
         let mut seen: Vec<String> = Vec::new();
         for picture in Pictures::found(round.found)
             .iter()
-            .filter(|picture| Self::red(picture))
+            .filter(|picture| ChecksRule::red(picture))
         {
             let name = main_key(&picture.key, &picture.base);
             let Some(repo) = Self::repo_of(state_dir, &picture.key) else {
@@ -81,13 +70,15 @@ impl<'a> Checks<'a> {
             } else {
                 self.base_red(&repo, &picture.base, &name)
             };
-            let kept = match blocked {
-                None => continue,
-                Some(true) => keep::Keep::on(conn).note_put(MAIN_RED, &name, "1"),
-                Some(false) => keep::Keep::on(conn).note_del(MAIN_RED, &name),
-            };
-            if let Err(why) = kept {
-                log::action(&why.line);
+            let decision = ChecksRule::decide_main(&name, blocked);
+            if !decision.changes.is_empty() {
+                let shell = Shell { reg, now };
+                if let Err(why) = shell
+                    .apply_changes(conn, &decision.changes)
+                    .map_err(ShellError::into_failure)
+                {
+                    log::action(&why.line);
+                }
             }
         }
     }
@@ -106,64 +97,53 @@ impl<'a> Checks<'a> {
         for key in PullRequest::free_keys(ctx)? {
             let picture = ctx.picture(&key)?;
             let Some(repo) = Self::repo_of(ctx.state_dir, &key).filter(|_| {
-                Self::red(&picture)
+                ChecksRule::red(&picture)
                     && picture.check_flags.rerun_due
                     && !picture.check_flags.main_red
             }) else {
                 continue;
             };
-            let Some(head) = &picture.head else {
+            let Some(head) = picture.head.clone() else {
                 continue;
             };
-            let runs = match self.host.failed_runs(&repo, head) {
+            let runs = match self.host.failed_runs(&repo, &head) {
                 Ok(runs) => runs,
                 Err(why) => {
                     log::action(&format!("{key}: its failed runs were not listed: {why}"));
                     continue;
                 }
             };
-            let mut refused: Vec<(String, String)> = Vec::new();
-            let mut missed: Vec<String> = Vec::new();
+            let mut outcomes: Vec<RerunOutcome> = Vec::new();
             for id in &runs {
-                match self.host.rerun_failed(&repo, id) {
-                    Wrote::Done(_) | Wrote::Already => {
-                        log::action(&format!("{key}: run {id} runs again"));
-                    }
-                    Wrote::Refused(why) => {
-                        log::action(&format!("{key}: run {id} was not run again: {why}"));
-                        refused.push((id.clone(), why.to_string()));
-                    }
-                    Wrote::Unsure(why) | Wrote::Unreached(why) => {
-                        log::action(&format!("{key}: run {id} was not run again: {why}"));
-                        missed.push(id.clone());
-                    }
+                let wrote = self.host.rerun_failed(&repo, id);
+                let outcome = ChecksRule::classify_rerun(id, &wrote);
+                if outcome.ok {
+                    log::action(&format!("{key}: run {id} runs again"));
+                } else {
+                    log::action(&format!(
+                        "{key}: run {id} was not run again: {}",
+                        outcome.why
+                    ));
                 }
+                outcomes.push(outcome);
             }
-            for row in &picture.checks.rows {
-                let Some(run) = row
-                    .run()
-                    .filter(|run| runs.iter().any(|id| id == run))
-                    .filter(|run| !missed.iter().any(|id| id == run))
-                else {
-                    continue;
-                };
-                let why = refused
-                    .iter()
-                    .find(|(id, _)| id == run)
-                    .map(|(_, why)| why.clone())
-                    .unwrap_or_default();
-                let tried = Rerun {
-                    at: clock::stamp(ctx.now),
-                    by: "app".into(),
-                    head: picture.head_str().to_string(),
-                    ok: why.is_empty(),
-                    why,
-                };
-                tried.put(ctx.conn, &key, &row.name)?;
+            let Some(read) = ReadAt::of(
+                Some(head),
+                0,
+                RerunSnap {
+                    key: key.clone(),
+                    picture,
+                },
+            ) else {
+                continue;
+            };
+            let decision = ChecksRule::decide_rerun(&read, &runs, &outcomes, ctx.now);
+            Shell {
+                reg: ctx.reg,
+                now: ctx.now,
             }
-            if missed.is_empty() {
-                keep::Keep::on(ctx.conn).note_put(RERUN, &key, picture.head_str())?;
-            }
+            .apply_changes(ctx.conn, &decision.changes)
+            .map_err(ShellError::into_failure)?;
         }
         Ok(())
     }
@@ -202,82 +182,48 @@ impl<'a> Checks<'a> {
 
     pub fn rerun_plan(ctx: &Ctx, pr: &PrKey, check: &str) -> Result<Rerunning, (bool, String)> {
         let (key, toast) = (pr.to_string(), pr.shown());
-        let picture = match ctx.picture(&key) {
-            Ok(picture) if picture.mine && Self::red(&picture) => picture,
-            _ => {
-                return Err((
-                    false,
-                    format!("{toast} is not one of your PRs with a red check"),
-                ))
-            }
-        };
-        let Some(row) = picture.checks.rows.iter().find(|row| row.name == check) else {
-            return Err((
-                false,
-                format!(
-                    "{toast}: {} does not fail now",
-                    if check.is_empty() {
-                        "which check?"
-                    } else {
-                        check
-                    }
-                ),
-            ));
-        };
-        let Some(run) = row.run() else {
-            return Err((
-                false,
-                format!("{toast}: {check} is not a GitHub Actions run: re-run it where it runs"),
-            ));
-        };
-        let Some(repo) = Self::repo_of(ctx.state_dir, &key) else {
-            return Err((false, format!("{toast}: which repo?")));
-        };
+        let picture = ctx.picture(&key).ok();
+        let repo = Self::repo_of(ctx.state_dir, &key);
+        let plan = ChecksRule::rerun_plan(picture.as_ref(), &key, &toast, check, repo.is_some())?;
         Ok(Rerunning {
-            key,
-            toast,
-            check: check.to_string(),
-            run: run.to_string(),
-            repo,
-            head: picture.head_str().to_string(),
+            plan,
+            repo: repo.ok_or_else(|| (false, format!("{toast}: which repo?")))?,
         })
     }
 
-    pub fn rerun_call(&self, plan: &Rerunning) -> Result<(), HostError> {
-        let landed = self.host.rerun_failed(&plan.repo, &plan.run).landed();
+    pub fn rerun_call(&self, running: &Rerunning) -> Result<(), HostError> {
+        let landed = self
+            .host
+            .rerun_failed(&running.repo, &running.plan.run)
+            .landed();
         landed.map(|_| ())
     }
 
     pub fn rerun_keep(
         ctx: &mut Ctx,
-        plan: &Rerunning,
+        running: &Rerunning,
         outcome: Result<(), HostError>,
     ) -> (bool, String) {
-        let Rerunning {
-            key,
-            toast,
-            check,
-            run,
-            head,
-            ..
-        } = plan;
-        match outcome {
-            Ok(()) => {
-                log::action(&format!("{key}: run {run} of {check} runs again, by you"));
-                let tried = Rerun {
-                    at: clock::stamp(ctx.now),
-                    by: "you".into(),
-                    head: head.clone(),
-                    ok: true,
-                    why: String::new(),
-                };
-                if let Err(why) = tried.put(ctx.conn, key, check) {
-                    log::action(&why.line);
-                }
-                (true, format!("{toast}: {check}'s failed jobs run again"))
-            }
-            Err(why) => (false, format!("{toast}: {check} not re-run: {why}")),
+        if outcome.is_ok() {
+            log::action(&format!(
+                "{}: run {} of {} runs again, by you",
+                running.plan.key, running.plan.run, running.plan.check
+            ));
         }
+        let (decision, result) = ChecksRule::decide_rerun_keep(&running.plan, outcome, ctx.now);
+        if !decision.changes.is_empty() {
+            let shell = Shell {
+                reg: ctx.reg,
+                now: ctx.now,
+            };
+            if let Err(why) = shell
+                .apply_changes(ctx.conn, &decision.changes)
+                .map_err(ShellError::into_failure)
+            {
+                log::action(&why.line);
+            }
+        }
+        result
     }
 
     fn brief(key: &PrKey) -> String {
@@ -361,24 +307,43 @@ pub struct CheckSession<'a> {
 impl CheckSession<'_> {
     fn start(&self, ctx: &mut Ctx, parts: Option<&MergeParts>) -> Result<(), Failure> {
         let key = self.key;
-        if !ctx.reg.hands_over() {
-            return self.one(ctx, parts);
-        }
-        if !PullRequest::read(ctx, key)?.is_some_and(|pr| pr.is_checking()) {
+        let Some(pr) = PullRequest::read(ctx, key)? else {
             return Ok(());
-        }
-        if let Some(claim) = self.claim(ctx, parts)? {
-            log::action(&format!("{key}: {claim}"));
-            return Ok(());
-        }
-        let held =
-            Record::holding(ctx.conn, key, &SessionKey::Empty, Kind::Check).map_err(usage)?;
-        if let Some(session) = held.first() {
-            log::action(&format!("{key}: {} holds it already", session.id));
+        };
+        let pr_state = pr.state();
+        let hands_over = ctx.reg.hands_over();
+        let claim = if hands_over && pr.is_checking() {
+            self.claim(ctx, parts)?
         } else {
-            PullRequest::handed_over(ctx, key, PrWork::Check);
+            None
+        };
+        let held_by = if hands_over && pr.is_checking() && claim.is_none() {
+            Record::holding(ctx.conn, key, &SessionKey::Empty, Kind::Check)
+                .map_err(usage)?
+                .first()
+                .map(|s| s.id.to_string())
+        } else {
+            None
+        };
+        let decision = ChecksRule::decide_session_start(&SessionStartSnap {
+            key: key.to_string(),
+            pr_state,
+            hands_over,
+            claim,
+            held_by,
+        });
+        match decision.actions.into_iter().next() {
+            Some(CheckSessionAction::StartLocal) => self.one(ctx, parts),
+            Some(CheckSessionAction::Log(line)) => {
+                log::action(&line);
+                Ok(())
+            }
+            Some(CheckSessionAction::HandOver(work)) => {
+                PullRequest::handed_over(ctx, key, work);
+                Ok(())
+            }
+            None => Ok(()),
         }
-        Ok(())
     }
 
     pub fn one(&self, ctx: &mut Ctx, parts: Option<&MergeParts>) -> Result<(), Failure> {
@@ -432,15 +397,21 @@ impl CheckSession<'_> {
     }
 
     fn tried_again(ctx: &mut Ctx, key: &str) -> Result<bool, Failure> {
-        if !ctx
+        let called = ctx
             .picture(key)
-            .is_ok_and(|picture| picture.check_flags.called)
-        {
+            .is_ok_and(|picture| picture.check_flags.called);
+        let pr = PullRequest::load(ctx, key)?;
+        let decision =
+            ChecksRule::decide_try_again(key, pr.state(), pr.version(), called, ctx.table()?);
+        if decision.changes.is_empty() {
             return Ok(false);
         }
-        let pr = PullRequest::load(ctx, key)?;
-        pr.check_again(ctx, Who::You, "Try the fix again")?;
-        Ok(true)
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .commit(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)
     }
 
     pub fn again_in(&self, lane: &impl CtxLane, parts: Option<&MergeParts>) -> (bool, String) {

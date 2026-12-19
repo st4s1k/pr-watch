@@ -1,7 +1,7 @@
 use prw_core::log::OrLog;
 use prw_types::failure::{stale, Failure};
 
-use crate::decision::{Change, Decision};
+use crate::decision::{Change, Decision, Move};
 use crate::door::{Moved, Sent};
 use crate::keep;
 use crate::registry::Registry;
@@ -43,6 +43,11 @@ impl From<SqlError> for Undo {
     fn from(why: SqlError) -> Self {
         Undo::Broken(Failure::from(why))
     }
+}
+
+enum MoveStep {
+    Next(Sent),
+    Stop(Sent),
 }
 
 pub trait Act<A> {
@@ -111,21 +116,36 @@ impl Shell<'_> {
                 Change::PutStaged { key, staged } => keep::put_staged(tx, key, staged, self.now)?,
                 Change::Move(one) => {
                     let by = one.by.to_string();
-                    let done = one
-                        .call(&by)
-                        .apply(tx, self.reg, self.now, Some(one.read))?;
-                    match done.answer() {
-                        Err(why) if why.is_stale() => return Err(Undo::Stale(done)),
-                        Err(_) => {
+                    match self.apply_move(tx, one, &by)? {
+                        MoveStep::Next(done) => sent.push(done),
+                        MoveStep::Stop(done) => {
                             sent.push(done);
                             break;
                         }
-                        Ok(_) => sent.push(done),
+                    }
+                }
+                Change::MoveSession(one, session) => {
+                    let by = format!("session:{session}");
+                    match self.apply_move(tx, one, &by)? {
+                        MoveStep::Next(done) => sent.push(done),
+                        MoveStep::Stop(done) => {
+                            sent.push(done);
+                            break;
+                        }
                     }
                 }
             }
         }
         Ok(sent)
+    }
+
+    fn apply_move(&self, tx: &Tx<'_>, one: &Move, by: &str) -> Result<MoveStep, Undo> {
+        let done = one.call(by).apply(tx, self.reg, self.now, Some(one.read))?;
+        match done.answer() {
+            Err(why) if why.is_stale() => Err(Undo::Stale(done)),
+            Err(_) => Ok(MoveStep::Stop(done)),
+            Ok(_) => Ok(MoveStep::Next(done)),
+        }
     }
 }
 

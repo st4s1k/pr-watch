@@ -9,22 +9,27 @@ use crate::local::Local;
 use crate::note::PushNote;
 use crate::parts::PushParts;
 use crate::reword::Reword;
+use crate::rules::push::{PushAction, PushReplySnap, PushRule, PushSnap, StagedItemSnap};
 use crate::settleword::SettleWord;
 use crate::target::Target;
 use crate::yourcall::YourCall;
 use crate::Error;
 use prw_core::git::said;
 use prw_core::log;
-use prw_core::table::Who;
+use prw_core::state::State;
 use prw_pr::engine::{Answer, Ctx};
-use prw_pr::item::ItemEvent;
-use prw_pr::items::{ItemRow, PrItem};
+use prw_pr::items::ItemRow;
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::{Picture, Thread};
+use prw_pr::pr::Pr;
+use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_pr::treeread::TreeRead;
-use prw_store::keep::{self, SayEvent, SayMove};
+use prw_store::decision::Decision;
+use prw_store::door;
+use prw_store::keep::{self, Say};
 use prw_store::pushoutcome::PushOutcome;
+use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
 
@@ -37,7 +42,6 @@ struct OutcomeWrite<'a> {
     job: &'a str,
     outcome: &'a Outcome,
     staged: &'a keep::Staged,
-    ids: &'a [String],
     pushed: Option<&'a prw_types::CommitSha>,
     version: Option<i64>,
 }
@@ -136,9 +140,14 @@ impl<'a> Push<'a> {
             [staged_head, staged_read],
         );
         let (key_s, why_s) = (key.to_string(), why.clone());
-        lane.write(move |ctx| match &why_s {
-            Some(text) => keep::Keep::on(ctx.conn).note_put(HOLD, &key_s, text),
-            None => keep::Keep::on(ctx.conn).note_del(HOLD, &key_s),
+        lane.write(move |ctx| {
+            let decision = PushRule::held_decision(&key_s, why_s.as_deref());
+            Shell {
+                reg: ctx.reg,
+                now: ctx.now,
+            }
+            .apply_changes(ctx.conn, &decision.changes)
+            .map_err(ShellError::into_failure)
         })??;
         Ok(why)
     }
@@ -171,22 +180,15 @@ impl<'a> Push<'a> {
             let Some(staged) = keep::Keep::on(ctx.conn).staged(key)? else {
                 return Ok::<_, Failure>(None);
             };
+            let pr_state = PullRequest::read(ctx, key)?.map(|pr| pr.state());
             let picture = ctx.picture(key)?;
             let ids = Self::staged_ids(ctx, key)?;
             let message = Reword(key).kept(ctx)?;
-            Ok(Some((staged, picture, ids, message)))
+            Ok(Some((staged, picture, ids, message, pr_state)))
         })??;
         let outcome = match read {
-            Some((staged, picture, ids, message)) => {
-                if picture.branch.is_empty() {
-                    return Err(refused(format!(
-                        "{key} has no branch kept: nothing to push to"
-                    )));
-                }
-                Target::still_open(self.parts.host, &repo, &pr_key)?;
-                if let Some(expected) = version {
-                    lane.read(|ctx| PullRequest::assert_version(ctx, key, expected))??;
-                }
+            Some((staged, picture, ids, message, pr_state)) => {
+                self.check_ready_to_push(lane, &repo, &pr_key, &picture.branch, pr_state, version)?;
                 let outcome = self
                     .fold_and_push(&staged, &picture.branch, message)
                     .map_err(|why| {
@@ -205,7 +207,6 @@ impl<'a> Push<'a> {
                         job,
                         outcome: &outcome,
                         staged: &staged,
-                        ids: &ids,
                         pushed: pushed.as_ref(),
                         version,
                     },
@@ -259,57 +260,152 @@ impl<'a> Push<'a> {
         Ok((outcome, answer))
     }
 
+    fn check_ready_to_push(
+        &self,
+        lane: &impl CtxLane,
+        repo: &Repo,
+        pr: &PrKey,
+        branch: &str,
+        pr_state: Option<Pr>,
+        version: Option<i64>,
+    ) -> Result<(), Failure> {
+        let key = pr.to_string();
+        PushRule::check_pushing(&key, pr_state)?;
+        PushRule::check_branch(&key, branch)?;
+        Target::still_open(self.parts.host, repo, pr)?;
+        lane.read(|ctx| {
+            if let Some(expected) = version {
+                PullRequest::assert_version(ctx, &key, expected)?;
+            }
+            let current = PullRequest::read(ctx, &key)?.map(|pr| pr.state());
+            PushRule::check_pushing(&key, current)
+        })??;
+        Ok(())
+    }
+
     fn write_push_outcome_in(lane: &impl CtxLane, info: &OutcomeWrite<'_>) -> Result<(), Failure> {
         let OutcomeWrite {
             key,
             job,
             outcome,
             staged,
-            ids,
             pushed,
             version,
         } = *info;
-        let why = match outcome {
-            Outcome::LeaseLost => "someone pushed to the branch meanwhile; the fixes are unstaged",
-            Outcome::Pushed | Outcome::Refused(_) => outcome.reason().unwrap_or_default(),
+        let outcome_c = match outcome {
+            Outcome::Pushed => Outcome::Pushed,
+            Outcome::LeaseLost => Outcome::LeaseLost,
+            Outcome::Refused(words) => Outcome::Refused(words.clone()),
         };
-        let head_s = pushed.map_or_else(String::new, ToString::to_string);
-        let staged_read = staged
-            .read
-            .as_ref()
-            .map_or("", prw_types::CommitSha::as_str)
-            .to_string();
-        let (key_s, job_s, word_s, why_s, ids_c, pushed_c) = (
+        let (key_s, job_s, staged_head, staged_read, pushed_c) = (
             key.to_string(),
             job.to_string(),
-            outcome.word().to_string(),
-            why.to_string(),
-            ids.to_vec(),
+            staged.head.clone(),
+            staged.read.clone(),
             pushed.cloned(),
         );
-        let level = staged.read != staged.head;
-        let lease_lost = *outcome == Outcome::LeaseLost;
-        let refused = matches!(outcome, Outcome::Refused(_));
-        let pushed_ok = *outcome == Outcome::Pushed;
         lane.write(move |ctx| {
             if let Some(expected) = version {
                 PullRequest::assert_version(ctx, &key_s, expected)?;
             }
-            Self::keep_outcome(ctx, &key_s, &word_s, &why_s, head_s);
-            if let Some(head) = &pushed_c {
-                Picture::moved(ctx, &key_s, head, level)?;
-                Self::record(ctx, &key_s, head.as_str(), &ids_c)?;
-                keep::Keep::on(ctx.conn).note_put(REBASED_FROM, &key_s, &staged_read)?;
-            }
-            if !refused {
-                Self::end_db(ctx, &key_s, &job_s, pushed_ok)?;
-            }
-            if lease_lost {
-                keep::Keep::on(ctx.conn).note_put(LOST, &key_s, &staged_read)?;
-                TreeRead::forget(ctx, &key_s)?;
-            }
-            Ok::<_, Failure>(())
+            let snap = Self::outcome_snap(ctx, &key_s, &job_s, staged_head, pushed_c)?;
+            let read = ReadAt::of(staged_read, version.unwrap_or(0), snap)
+                .ok_or_else(|| refused(format!("{key_s}: staged read head is missing")))?;
+            let decision = PushRule::decide_outcome(&read, &outcome_c, &key_s, ctx.now);
+            Self::apply_outcome_decision(ctx, &key_s, decision)
         })?
+    }
+
+    pub(crate) fn apply_outcome_decision(
+        ctx: &mut Ctx,
+        key: &str,
+        decision: Decision<PushAction>,
+    ) -> Result<(), Failure> {
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
+        let (reg, now) = (ctx.reg, ctx.now);
+        let move_one = |conn: &mut prw_store::store::Db, what: &str, who: &str, change| {
+            let moved = Shell { reg, now }.apply_changes(conn, &[change]);
+            if let Err(why) = moved {
+                log::action(&format!(
+                    "{key}: {what} {who} stays: {}",
+                    ShellError::into_failure(why).line
+                ));
+            }
+        };
+        for action in decision.actions {
+            match action {
+                PushAction::MoveItem { id, change } => move_one(ctx.conn, "item", &id, change),
+                PushAction::MoveReply { id, change } => {
+                    move_one(ctx.conn, "reply", &id.to_string(), change);
+                }
+                PushAction::MovePicture { head, level } => {
+                    Picture::moved(ctx, key, &head, level)?;
+                }
+                PushAction::RecordPushed { head, ids } => {
+                    Self::record(ctx, key, head.as_str(), &ids)?;
+                }
+                PushAction::ClearStaged => {
+                    keep::Keep::on(ctx.conn).clear_staged(key)?;
+                }
+                PushAction::ForgetReadTree => TreeRead::forget(ctx, key)?,
+                PushAction::ForgetTold { session_id } => {
+                    prw_sessions::tell::Tell::of(&session_id, key).forget_told(ctx.conn)?;
+                }
+                PushAction::MovePrYourCall { .. } | PushAction::DonePr { .. } => {}
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn outcome_snap(
+        ctx: &Ctx,
+        key: &str,
+        job: &str,
+        staged_head: Option<prw_types::CommitSha>,
+        pushed_head: Option<prw_types::CommitSha>,
+    ) -> Result<PushSnap, Failure> {
+        let staged_items = ItemRow::list(ctx, key)?
+            .into_iter()
+            .filter(|row| row.state == "staged")
+            .map(|row| StagedItemSnap {
+                id: row.item,
+                version: row.version,
+            })
+            .collect();
+        let mut written_replies = Vec::new();
+        for reply in keep::Replies::on(ctx.conn).written(key)? {
+            let note = format!("{key}/{}", reply.thread);
+            let mark = keep::Keep::on(ctx.conn)
+                .note_get(Thread::SAID_FOR, &note)?
+                .unwrap_or_else(|| reply.thread.clone());
+            let version = door::Kept::read(ctx.conn, Say::TABLE, &Say::reply_key(key, reply.id))?
+                .map_or(0, |kept| kept.version);
+            written_replies.push(PushReplySnap {
+                id: reply.id,
+                thread: reply.thread,
+                version,
+                mark,
+            });
+        }
+        let holder_id =
+            prw_sessions::tell::Tell::holder(ctx.conn, key).map(|one| one.id.to_string());
+        let has_read_tree = keep::Keep::on(ctx.conn)
+            .note_get("read-tree", key)?
+            .is_some();
+        Ok(PushSnap {
+            job: job.to_string(),
+            staged_head,
+            pushed_head,
+            holder_id,
+            staged_items,
+            written_replies,
+            has_read_tree,
+        })
     }
 
     fn after_pushed_in(&self, lane: &impl CtxLane, info: &PushedFollowUp<'_>) {
@@ -414,11 +510,15 @@ impl<'a> Push<'a> {
         let folder = Path::new(&staged.folder);
         let git = self.parts.git;
         let broken = |why| Error::Git(said(why));
-        let reworded = match &message {
-            Some(text) => git.message(folder, "HEAD").map_err(broken)? != *text,
-            None => false,
+        let head_msg = match &message {
+            Some(_) => Some(git.message(folder, "HEAD").map_err(broken)?),
+            None => None,
         };
-        if git.staged(folder).map_err(broken)? || reworded {
+        if PushRule::should_amend(
+            git.staged(folder).map_err(broken)?,
+            message.as_deref(),
+            head_msg.as_deref(),
+        ) {
             git.amend(folder, message).map_err(broken)?;
         }
         let Some(read) = &staged.read else {
@@ -429,68 +529,6 @@ impl<'a> Push<'a> {
             Sent::Lost => Outcome::LeaseLost,
             Sent::Refused(words) => Outcome::Refused(words),
         })
-    }
-
-    fn end_db(ctx: &mut Ctx, key: &str, job: &str, pushed_ok: bool) -> Result<(), Failure> {
-        let event = if pushed_ok {
-            ItemEvent::Push
-        } else {
-            ItemEvent::Unstage
-        };
-        for row in ItemRow::list(ctx, key)?
-            .iter()
-            .filter(|row| row.state == "staged")
-        {
-            let moved = PrItem::of(key, &row.item).advance(ctx, event, Who::App, job);
-            if let Err(why) = moved {
-                log::action(&format!("{key}: item {} stays: {}", row.item, why.line));
-            }
-        }
-        if pushed_ok {
-            let carried = SayMove {
-                event: SayEvent::Due,
-                who: Who::App,
-                why: "the push carried it",
-            };
-            keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &carried, ctx.now)?;
-        } else {
-            let written = keep::Replies::on(ctx.conn).written(key)?;
-            let lost = SayMove {
-                event: SayEvent::Drop,
-                who: Who::App,
-                why: "the push lost its lease",
-            };
-            keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &lost, ctx.now)?;
-            Self::reopen_dropped_comments(ctx, key, &written)?;
-        }
-        keep::Keep::on(ctx.conn).clear_staged(key)?;
-        keep::Keep::on(ctx.conn).note_del(HOLD, key)?;
-        if pushed_ok {
-            Reword(key).forget(ctx)?;
-        }
-        Ok(())
-    }
-
-    fn reopen_dropped_comments(
-        ctx: &mut Ctx,
-        key: &str,
-        written: &[keep::Reply],
-    ) -> Result<(), Failure> {
-        for reply in written {
-            let note = format!("{key}/{}", reply.thread);
-            let mark = keep::Keep::on(ctx.conn)
-                .note_get(Thread::SAID_FOR, &note)?
-                .unwrap_or_else(|| reply.thread.clone());
-            PrItem::of(key, &reply.thread).clear_said(ctx.conn)?;
-            Thread::clear_said_for(ctx.conn, key, &reply.thread)?;
-            keep::Keep::on(ctx.conn).note_del(Thread::READ, &format!("{key}/{mark}"))?;
-        }
-        if !written.is_empty() {
-            if let Some(session) = prw_sessions::tell::Tell::holder(ctx.conn, key) {
-                prw_sessions::tell::Tell::of(session.id.as_str(), key).forget_told(ctx.conn)?;
-            }
-        }
-        Ok(())
     }
 }
 

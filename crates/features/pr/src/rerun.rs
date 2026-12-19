@@ -3,7 +3,7 @@ use prw_store::store::Db;
 use prw_types::failure::Failure;
 use serde::{Deserialize, Serialize};
 
-const RERUNS: &str = "rerun-of";
+pub const RERUNS: &str = "rerun-of";
 
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
 #[serde(default)]

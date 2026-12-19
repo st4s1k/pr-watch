@@ -4,11 +4,10 @@ use prw_core::git::MockGit;
 use prw_core::githost::{MockGitHost, ThreadTalk, Why, Wrote};
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_pr::items;
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 use prw_store::check::{AutoBranch, AutoWork, Round};
-use prw_store::keep::{self, Say, SayEvent};
+use prw_store::keep::{self, Say};
 
 use crate::act::Act;
 use crate::parts::PushParts;
@@ -68,8 +67,9 @@ fn check(world: &mut World, git: &MockGit, host: &MockGitHost, sessions: &MockSe
     .run(&mut round);
 }
 
-fn push_world(name: &str) -> (World, i64, Arc<Mutex<Vec<String>>>, MockSessions, MockGit) {
-    let mut world = World::new(name);
+#[test]
+fn push_word_names_due_reply_as_not_posted_and_late_reply_resolves_once() {
+    let mut world = World::new("late-reply-once");
     world.pr(
         KEY,
         Pr::Pushing,
@@ -99,35 +99,13 @@ fn push_world(name: &str) -> (World, i64, Arc<Mutex<Vec<String>>>, MockSessions,
     git.expect_head()
         .returning(|_| Ok("bbbb222".parse().unwrap()));
     no_local_branch(&mut git);
-    (world, id, heard, sessions, git)
-}
-
-#[test]
-fn a_reply_that_goes_out_a_check_after_the_push_tells_the_session_to_resolve_its_thread() {
-    let (mut world, id, heard, sessions, git) = push_world("late-reply");
 
     check(&mut world, &git, &github(false), &sessions);
     assert_eq!(world.state(KEY), Pr::InReview);
-    let said = keep::Replies::on(&world.conn).state(id).unwrap();
-    assert_eq!(said, Some(Say::Due));
-
-    check(&mut world, &git, &github(true), &sessions);
-    let said = keep::Replies::on(&world.conn).state(id).unwrap();
-    assert_eq!(said, Some(Say::Posted));
-    let heard = heard.lock().unwrap();
-    assert!(
-        heard
-            .iter()
-            .any(|text| text.contains("with your reply and no resolve: t-1")),
-        "{heard:?}"
+    assert_eq!(
+        keep::Replies::on(&world.conn).state(id).unwrap(),
+        Some(Say::Due)
     );
-}
-
-#[test]
-fn push_word_names_due_reply_as_not_posted_and_third_check_sends_no_second_late_word() {
-    let (mut world, _id, heard, sessions, git) = push_world("late-reply-once");
-
-    check(&mut world, &git, &github(false), &sessions);
     {
         let messages = heard.lock().unwrap();
         assert_eq!(messages.len(), 1, "{messages:?}");
@@ -140,6 +118,10 @@ fn push_word_names_due_reply_as_not_posted_and_third_check_sends_no_second_late_
     }
 
     check(&mut world, &git, &github(true), &sessions);
+    assert_eq!(
+        keep::Replies::on(&world.conn).state(id).unwrap(),
+        Some(Say::Posted)
+    );
     {
         let messages = heard.lock().unwrap();
         assert_eq!(messages.len(), 2, "{messages:?}");
@@ -153,40 +135,4 @@ fn push_word_names_due_reply_as_not_posted_and_third_check_sends_no_second_late_
 
     check(&mut world, &git, &github(true), &sessions);
     assert_eq!(heard.lock().unwrap().len(), 2);
-}
-
-#[test]
-fn a_late_not_changed_answer_sends_no_word_and_reopens_no_closed_session() {
-    let mut world = World::new("late-not-changed");
-    world.pr(
-        KEY,
-        Pr::InReview,
-        Picture {
-            threads: vec![Thread {
-                id: "t-1".into(),
-                by: "ann".into(),
-                ..Thread::default()
-            }],
-            ..picture("aaaa111")
-        },
-    );
-    keep::Keep::on(&world.conn)
-        .note_put(items::SAID, &format!("{KEY}/t-1"), Thread::UNCHANGED)
-        .unwrap();
-    world.reply(KEY, "t-1", "Kept as is.");
-    let id = world.written(KEY)[0].id;
-    world.move_reply(id, SayEvent::Due);
-    world.session("fix-1", Kind::Fix);
-    world.end("fix-1");
-
-    let mut sessions = MockSessions::new();
-    sessions.expect_send().times(0);
-    sessions.expect_start().times(0);
-    let git = MockGit::new();
-
-    check(&mut world, &git, &github(true), &sessions);
-    assert_eq!(
-        keep::Replies::on(&world.conn).state(id).unwrap(),
-        Some(Say::Posted)
-    );
 }

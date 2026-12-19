@@ -3,6 +3,7 @@ use std::path::Path;
 use prw_core::git::{said, Git};
 use prw_types::CommitSha;
 
+use crate::rules::lease::{LeaseFailure, LeaseRule};
 use crate::Error;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,27 +27,21 @@ impl Sent {
         read: &CommitSha,
     ) -> Result<Sent, Error> {
         match git.push_leased(folder, branch, read) {
-            Ok(()) => Ok(Sent::Pushed),
+            Ok(()) => LeaseRule::classify_push(None, None, None, read),
             Err(why) => {
-                let now = git
+                let remote = git
                     .remote_head(folder, branch)
                     .map_err(|why| Error::Git(said(why)))?;
-                if now.as_ref() != Some(read) {
-                    if let Some(remote) = now.as_ref() {
-                        let local = git.head(folder).map_err(|why| Error::Git(said(why)))?;
-                        if remote == &local {
-                            return Ok(Sent::Pushed);
-                        }
-                    }
-                    return Ok(Sent::Lost);
-                }
-                let unanswered = why.reach().unanswered();
-                let words = said(why);
-                if unanswered {
-                    Err(Error::Git(words))
+                let local = if remote.as_ref().is_some_and(|now| now != read) {
+                    Some(git.head(folder).map_err(|why| Error::Git(said(why)))?)
                 } else {
-                    Ok(Sent::Refused(words))
-                }
+                    None
+                };
+                let failure = LeaseFailure {
+                    unanswered: why.reach().unanswered(),
+                    words: said(why),
+                };
+                LeaseRule::classify_push(Some(&failure), remote.as_ref(), local.as_ref(), read)
             }
         }
     }
@@ -59,11 +54,7 @@ impl Leased {
         branch: &str,
         read: &CommitSha,
     ) -> Result<Leased, Error> {
-        match Sent::send(git, folder, branch, read)? {
-            Sent::Pushed => Ok(Leased::Pushed),
-            Sent::Lost => Ok(Leased::Lost),
-            Sent::Refused(words) => Err(Error::Refused(words)),
-        }
+        LeaseRule::to_leased(Sent::send(git, folder, branch, read)?)
     }
 }
 

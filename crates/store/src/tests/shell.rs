@@ -211,3 +211,94 @@ fn put_item_and_put_staged_roll_back_on_stale_and_commit_atomically() {
     );
     assert_eq!(Keep::on(&conn).staged("o#1").unwrap(), Some(staged));
 }
+
+#[test]
+fn move_session_records_dynamic_session_sender() {
+    let (mut conn, reg) = db();
+    let decision: Decision<TestAction> = Decision {
+        changes: vec![Change::MoveSession(
+            Move {
+                tbl: Say::TABLE,
+                key: KEY.into(),
+                event: "write",
+                by: Who::ANY_SESSION,
+                why: "session wrote".into(),
+                job_kind: None,
+                read: 0,
+            },
+            "fix-orders-1".into(),
+        )],
+        actions: Vec::new(),
+    };
+    let seeing = Seeing {
+        saw: RefCell::new(Vec::new()),
+    };
+    Shell { reg: &reg, now: 10 }
+        .run(&mut conn, &decision, &seeing)
+        .unwrap();
+    let by: String = conn
+        .rx()
+        .query_row("SELECT \"by\" FROM moves WHERE key = ?1", [KEY], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(by, "session:fix-orders-1");
+}
+
+#[test]
+fn multiple_moves_in_one_decision_all_commit_before_actions() {
+    let (mut conn, reg) = db();
+    let other_key = "o#1/t2";
+    let decision: Decision<TestAction> = Decision {
+        changes: vec![
+            Change::Move(Move {
+                tbl: Say::TABLE,
+                key: KEY.into(),
+                event: "write",
+                by: Who::App,
+                why: "first move".into(),
+                job_kind: None,
+                read: 0,
+            }),
+            Change::Move(Move {
+                tbl: Say::TABLE,
+                key: KEY.into(),
+                event: "due",
+                by: Who::App,
+                why: "second move same key".into(),
+                job_kind: None,
+                read: 1,
+            }),
+            Change::Move(Move {
+                tbl: Say::TABLE,
+                key: other_key.into(),
+                event: "write",
+                by: Who::App,
+                why: "third move distinct key".into(),
+                job_kind: None,
+                read: 0,
+            }),
+        ],
+        actions: vec![TestAction::Run("multi".into())],
+    };
+    let seeing = Seeing {
+        saw: RefCell::new(Vec::new()),
+    };
+    let lines = Shell { reg: &reg, now: 10 }
+        .run(&mut conn, &decision, &seeing)
+        .unwrap();
+    assert_eq!(lines, vec!["multi".to_string()]);
+    assert_eq!(
+        seeing.saw.into_inner(),
+        vec![Saw {
+            state: Some(Say::Due),
+            json_note: None,
+            text_note: None,
+            tag: "multi".into(),
+        }]
+    );
+    let other_state = crate::door::Kept::read(&conn, Say::TABLE, other_key)
+        .unwrap()
+        .and_then(|kept| Say::parse(&kept.state));
+    assert_eq!(other_state, Some(Say::Written));
+}

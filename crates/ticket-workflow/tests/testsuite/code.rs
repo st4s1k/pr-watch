@@ -3021,6 +3021,8 @@ mod layers {
         let prefixes = [
             "crates/features/tickets/src/rules/",
             "crates/features/pr/src/rules/",
+            "crates/features/push/src/rules/",
+            "crates/features/merge/src/rules/",
         ];
         let sources = super::code_shape::sources();
         for prefix in prefixes {
@@ -3846,6 +3848,7 @@ mod table_senders {
                         "move_as(",
                         ".advance(",
                         "Change::Move(",
+                        "Change::MoveSession(",
                         "Option<(StepEvent, String)>",
                     ]
                     .iter()

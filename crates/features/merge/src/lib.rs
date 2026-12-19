@@ -6,6 +6,7 @@ mod error;
 pub mod hand;
 pub mod merge;
 pub mod parts;
+mod rules;
 pub mod waits;
 
 pub use act::Act;

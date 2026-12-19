@@ -19,6 +19,7 @@ mod pushworld;
 pub mod reply;
 mod reread;
 pub mod reword;
+mod rules;
 mod settleword;
 pub mod stopped;
 pub mod target;

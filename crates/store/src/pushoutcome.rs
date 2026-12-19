@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::keep::Keep;
 use crate::store::Db;
 
-const KIND: &str = "push-outcome";
+pub const KIND: &str = "push-outcome";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PushOutcome {

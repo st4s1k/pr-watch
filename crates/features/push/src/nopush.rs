@@ -1,23 +1,23 @@
 use prw_core::config::Settings;
+use prw_core::state::State;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::table::Who;
-use prw_pr::engine::{Ctx, PassEnded, PrivateHead};
-use prw_pr::item::ItemEvent;
-use prw_pr::items::{self, PrItem, FIXED_AT};
-use prw_pr::picture::Thread;
-use prw_store::keep::{self, SayEvent, SayMove};
+use prw_pr::engine::Ctx;
+use prw_pr::items::{self, ItemRow, FIXED_AT};
+use prw_pr::request::PullRequest;
+use prw_store::door;
+use prw_store::keep::{self, Say};
+use prw_store::shell::{Shell, ShellError};
 use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
 
 use crate::fixes::Staged;
 use crate::post::Post;
 use crate::predit::Edited;
-use prw_pr::items::ItemRow;
-use prw_pr::request::PullRequest;
+use crate::rules::nopush::{FixedItemSnap, NoPushAction, NoPushRule, NoPushSnap, ReplyChangeSnap};
 
 pub const NO_PUSH: &str = "no_push";
 
@@ -54,93 +54,83 @@ impl NoPush<'_> {
         job: &str,
         folder: &Path,
     ) -> Result<Staged, Failure> {
-        let nothing = || {
-            refused(format!(
-                "nothing is staged in {}: `git add` the fixes first ({NO_STAGE})",
-                folder.display()
-            ))
-        };
-        if !job.starts_with("fix-") {
-            return Err(nothing());
-        }
-        let fixed: Vec<String> = ItemRow::list(ctx, key)?
+        let mut fixed = Vec::new();
+        for row in ItemRow::list(ctx, key)?
             .into_iter()
             .filter(|row| row.state == "fixed_locally")
-            .map(|row| row.item)
-            .collect();
-        let mut pushed: Vec<&String> = Vec::new();
-        for id in &fixed {
+        {
             let place = keep::Keep::on(ctx.conn)
-                .note_get(FIXED_AT, &format!("{key}/{id}"))?
+                .note_get(FIXED_AT, &format!("{key}/{}", row.item))?
                 .unwrap_or_default();
             let head = PushedHead { key, git: self.git };
-            if head.holds(ctx, Path::new(&place))? {
-                pushed.push(id);
-            } else if !Self::outside_repo(&place) {
-                return Err(nothing());
-            }
+            let in_pushed_head = head.holds(ctx, Path::new(&place))?;
+            let outside_repo = !in_pushed_head && Self::outside_repo(&place);
+            fixed.push(FixedItemSnap {
+                id: row.item,
+                version: row.version,
+                in_pushed_head,
+                outside_repo,
+            });
         }
-        let written = keep::Replies::on(ctx.conn).written(key)?;
-        if fixed.is_empty() && written.is_empty() {
-            return Err(nothing());
+        let mut written = Vec::new();
+        for reply in keep::Replies::on(ctx.conn).written(key)? {
+            let speaks_of_change = Self::speaks_of_change(ctx.conn, key, &reply.thread)?;
+            let version = door::Kept::read(ctx.conn, Say::TABLE, &Say::reply_key(key, reply.id))?
+                .map_or(0, |kept| kept.version);
+            written.push(ReplyChangeSnap {
+                id: reply.id,
+                thread: reply.thread,
+                version,
+                speaks_of_change,
+            });
         }
         let pr_key: PrKey = key.parse()?;
-        if fixed.is_empty() && !Edited(key).is_kept(ctx.conn) {
-            for reply in &written {
-                if Self::speaks_of_change(ctx.conn, key, &reply.thread)? {
-                    return Err(refused(format!(
-                        "nothing is staged in {}, and your reply to {} speaks of a change: `git add` it there (or pass --folder), then run this again",
-                        folder.display(),
-                        reply.thread
-                    )));
+        let repo = pr_key
+            .repo_name()
+            .and_then(|name| Settings::of(state_dir).repo_with_login(&name, self.post.account()));
+        let decision = NoPushRule::decide(&NoPushSnap {
+            key: key.to_string(),
+            job: job.to_string(),
+            folder_display: folder.display().to_string(),
+            edited: Edited(key).is_kept(ctx.conn),
+            has_repo: repo.is_some(),
+            fixed,
+            written,
+        })?;
+        let repo = repo.ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
+        let mut answer = None;
+        for action in decision.actions {
+            match action {
+                NoPushAction::PostDue => {
+                    self.post.due(ctx, &repo, key);
+                }
+                NoPushAction::DonePr { job } => {
+                    answer = Some(PullRequest::done(ctx, key, "nothing_to_fix", &job)?);
                 }
             }
         }
-        for id in &fixed {
-            let item = PrItem::of(key, id);
-            if pushed.contains(&id) {
-                item.advance(ctx, ItemEvent::Stage, Who::Session(job), job)?;
-                item.advance(ctx, ItemEvent::Push, Who::App, job)?;
-            } else {
-                item.advance(ctx, ItemEvent::Applied, Who::Session(job), job)?;
-            }
-        }
-        if !pushed.is_empty() {
-            PrivateHead::clear(ctx.conn, key)?;
-            PassEnded::clear(ctx.conn, key)?;
-        }
-        let unchanged = SayMove {
-            event: SayEvent::Due,
-            who: Who::App,
-            why: "no push is due",
-        };
-        keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &unchanged, ctx.now)?;
-        let repo = pr_key
-            .repo_name()
-            .and_then(|name| Settings::of(state_dir).repo_with_login(&name, self.post.account()))
-            .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
-        self.post.due(ctx, &repo, key);
-        let answer = PullRequest::done(ctx, key, "nothing_to_fix", job)?;
-        Ok(Staged::new(answer, NO_PUSH))
+        Ok(Staged::new(
+            answer.ok_or_else(|| refused(format!("{key}: nothing moved")))?,
+            NO_PUSH,
+        ))
     }
 
     pub(crate) fn speaks_of_change(conn: &Db, key: &str, thread: &str) -> Result<bool, Failure> {
-        let word = keep::Keep::on(conn)
-            .note_get(items::SAID, &format!("{key}/{thread}"))?
-            .unwrap_or_default();
-        Ok(!(word.starts_with(Thread::UNCHANGED) || word.starts_with("your call")))
+        let word = keep::Keep::on(conn).note_get(items::SAID, &format!("{key}/{thread}"))?;
+        Ok(NoPushRule::speaks_of_change(word.as_deref()))
     }
 
     fn outside_repo(place: &str) -> bool {
         let Ok(text) = std::fs::read_to_string(place) else {
             return false;
         };
-        let paths: Vec<&str> = text
-            .lines()
-            .filter_map(|line| line.strip_prefix("+++ "))
-            .map(|path| path.split('\t').next().unwrap_or(path))
-            .filter(|path| *path != "/dev/null")
-            .collect();
+        let paths = NoPushRule::outside_paths(&text);
         !paths.is_empty() && paths.iter().all(|path| Self::on_this_mac(path))
     }
 

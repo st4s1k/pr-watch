@@ -33,6 +33,7 @@ impl Move {
 #[derive(Debug, PartialEq)]
 pub enum Change {
     Move(Move),
+    MoveSession(Move, String),
     Note {
         kind: &'static str,
         key: String,

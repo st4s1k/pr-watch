@@ -22,6 +22,7 @@ use super::release::{ReleaseCut, ScanStop, ShipRelease};
 use super::sessionend::SessionEnd;
 use super::suite::Suite;
 use super::trylock::TryLock;
+use super::undoes::UndoesMain;
 use super::{short, Commit, Replayed, ShipJoins, ShipWorld, MAIN};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
@@ -606,6 +607,10 @@ impl Git for Real {
             return Ok(CiOutcome::Unavailable("no github origin".to_string()));
         }
         CiCheck::run_until(&RealCi::from(self, sha), sha, stop)
+    }
+
+    fn undoes_main(&self, sha: &str) -> UndoesMain {
+        UndoesMain::check_repo(&|args| self.out(args), MAIN, sha)
     }
 
     fn fetch(&self) {

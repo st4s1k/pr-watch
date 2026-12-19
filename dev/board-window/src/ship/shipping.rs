@@ -191,32 +191,12 @@ impl<'a> Shipping<'a> {
             return self.finish_ship_checked(lane, sha, &title, seen.as_deref(), skip, None);
         }
         MacWait::hold_while(self.clock, self.release, &mut Hold::default());
-        let check = Checked::of(self.w, self.release, sha);
-        if !check.timed_out.is_empty() {
-            self.release.say(&format!(
-                "  the parse check timed out on {}: stopping",
-                check.timed_out
-            ));
-            return Shipped::Stopping;
-        }
-        if !check.bad.is_empty() {
-            let wrong = Wrong::not_parsing(sha, &check.bad, &check.log);
-            return self.finish_ship_checked(
-                lane,
-                sha,
-                &title,
-                seen.as_deref(),
-                false,
-                Some(wrong),
-            );
-        }
-        let missing = Covered::check(self.w, self.release, &lane.env, sha);
-        if !missing.is_empty() {
-            let wrong = if lane.env.is_empty() {
-                Wrong::uncovered(sha, &missing)
-            } else {
-                Wrong::page_tested(sha, &missing)
-            };
+        let pre = match self.parse_and_undoes(sha) {
+            Ok(Some(wrong)) => Some(wrong),
+            Ok(None) => self.covered_wrong(lane, sha),
+            Err(stopped) => return stopped,
+        };
+        if let Some(wrong) = pre {
             return self.finish_ship_checked(
                 lane,
                 sha,
@@ -387,16 +367,8 @@ impl<'a> Shipping<'a> {
         crate::standing::update_current(|s, now| {
             s.set_check(crate::standing::CheckKind::Parse, now);
         });
-        let check = Checked::of(self.w, self.release, sha);
-        if !check.timed_out.is_empty() {
-            self.release.say(&format!(
-                "  the parse check timed out on {}: stopping",
-                check.timed_out
-            ));
-            return Err(Shipped::Stopping);
-        }
-        if !check.bad.is_empty() {
-            return Ok(Some(Wrong::not_parsing(sha, &check.bad, &check.log)));
+        if let Some(wrong) = self.parse_and_undoes(sha)? {
+            return Ok(Some(wrong));
         }
         if cloud {
             self.release.say(&format!(
@@ -434,12 +406,42 @@ impl<'a> Shipping<'a> {
                 }
             }
         }
+        Ok(self.covered_wrong(lane, sha))
+    }
+
+    fn parse_and_undoes(&self, sha: &str) -> Result<Option<Wrong>, Shipped> {
+        let check = Checked::of(self.w, self.release, sha);
+        if !check.timed_out.is_empty() {
+            self.release.say(&format!(
+                "  the parse check timed out on {}: stopping",
+                check.timed_out
+            ));
+            return Err(Shipped::Stopping);
+        }
+        if !check.bad.is_empty() {
+            return Ok(Some(Wrong::not_parsing(sha, &check.bad, &check.log)));
+        }
+        Ok(self.check_undoes(sha))
+    }
+
+    fn covered_wrong(&self, lane: &Lane, sha: &str) -> Option<Wrong> {
         let missing = Covered::check(self.w, self.release, &lane.env, sha);
-        Ok(match missing.is_empty() {
+        match missing.is_empty() {
             true => None,
             false if lane.env.is_empty() => Some(Wrong::uncovered(sha, &missing)),
             false => Some(Wrong::page_tested(sha, &missing)),
-        })
+        }
+    }
+
+    fn check_undoes(&self, sha: &str) -> Option<Wrong> {
+        let hit = self.git.undoes_main(sha);
+        if hit.is_empty() {
+            return None;
+        }
+        let log = self.w.log_of("undoes", sha);
+        self.w.write(&log, &hit.report());
+        self.release.say(&format!("  {}", hit.line()));
+        Some(Wrong::undoes_main(sha, &hit, &log))
     }
 
     fn onto_main(&self, sha: &str) -> Result<Option<String>, Shipped> {

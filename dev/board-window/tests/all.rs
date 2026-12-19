@@ -213,6 +213,7 @@ mod topicscard;
 mod trace;
 mod train;
 mod tray;
+mod undoes;
 mod usage;
 mod usagecalendar;
 mod usagechatroom;

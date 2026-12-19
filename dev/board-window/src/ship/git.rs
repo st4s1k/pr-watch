@@ -1,4 +1,5 @@
 use super::cicheck::{CiOutcome, RunCancelled};
+use super::undoes::UndoesMain;
 use super::Replayed;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,5 +25,8 @@ pub trait Git {
     fn cloud_checked(&self, sha: &str) -> bool;
     fn ci_check(&self, _sha: &str, _stop: &dyn Fn() -> bool) -> Result<CiOutcome, RunCancelled> {
         Ok(CiOutcome::Unavailable(String::new()))
+    }
+    fn undoes_main(&self, _sha: &str) -> UndoesMain {
+        UndoesMain::empty()
     }
 }

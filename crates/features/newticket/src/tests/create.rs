@@ -473,3 +473,71 @@ fn update_resolves_active_sprint_and_rejects_unknown_sprint_before_editing() {
     assert_eq!(good["ok"], true, "{good}");
     assert!(w.draft().is_none());
 }
+
+const OWN_EDIT_AT: &str = "2026-11-02T09:00:00.000+0000";
+const OTHER_EDIT_AT: &str = "2026-11-02T10:30:00.000+0000";
+
+fn update_again_after_a_failed_sprint(name: &str, jira_changed_to: Option<&str>) -> Value {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    let mut w = World::new(name);
+    let updated = Arc::new(Mutex::new(None::<String>));
+    let sprints = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&updated);
+    let mut board = crate::world::screen_board_reading(move |key| {
+        let mut ticket = crate::world::screen_ticket(key)?;
+        if let Some(at) = seen.lock().unwrap().as_ref() {
+            ticket.updated = at.clone();
+        }
+        Ok(ticket)
+    });
+    let marks = Arc::clone(&updated);
+    board.expect_edit_ticket().returning(move |_, _| {
+        *marks.lock().unwrap() = Some(OWN_EDIT_AT.to_string());
+        Ok(())
+    });
+    let tries = Arc::clone(&sprints);
+    board.expect_set_sprint().returning(move |_, _| {
+        if tries.fetch_add(1, Ordering::SeqCst) == 0 {
+            Err(Fail::Failed {
+                status: Some(503),
+                line: "Service Unavailable".into(),
+            })
+        } else {
+            Ok(())
+        }
+    });
+    w.say(
+        &board,
+        DraftWord::Edit {
+            key: "PRJ-2121",
+            shape: Ok(()),
+        },
+    )
+    .unwrap();
+    w.set(&board, &["sprint=42 (Sprint 42)"]).unwrap();
+    let request = json!({"chat": w.chat.id});
+    let first = w.api().change(&request, &board).1;
+    assert_eq!(first["ok"], false, "{first}");
+    if let Some(at) = jira_changed_to {
+        *updated.lock().unwrap() = Some(at.to_string());
+    }
+
+    w.api().change(&request, &board).1
+}
+
+#[test]
+fn an_update_pressed_again_after_its_sprint_failed_is_not_taken_for_a_change_in_jira() {
+    let again = update_again_after_a_failed_sprint("update-again", None);
+
+    assert_eq!(again["ok"], true, "{again}");
+    assert_eq!(again["message"], "PRJ-2121 updated.");
+}
+
+#[test]
+fn an_update_pressed_again_after_someone_else_changed_the_ticket_says_changed_in_jira() {
+    let again = update_again_after_a_failed_sprint("update-again-other", Some(OTHER_EDIT_AT));
+
+    assert_eq!(again["ok"], false, "{again}");
+    assert_eq!(again["changedInJira"], true, "{again}");
+}

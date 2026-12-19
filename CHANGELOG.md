@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Update pressed again after a half-done update no longer says "Changed in Jira"
+
+- **Fixed** When Jira took the text of a ticket edit but the sprint move failed, pressing Update again said "Changed in Jira" because of PR Watch's own edit. Now the second press moves the sprint, and a real change by someone else still says "Changed in Jira".
+
 ### Uninstall with Keep my settings off removes the saved tokens
 
 - **Fixed** Uninstalling with "Keep my settings" off now also removes the GitHub tokens PR Watch saved in your keychain

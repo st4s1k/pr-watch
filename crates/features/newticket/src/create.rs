@@ -215,6 +215,15 @@ impl<L: Lane> Press<'_, L> {
             .or_log(what);
     }
 
+    fn take_own_edit(&self, key: &TicketKey) {
+        if let Ok(now_in_jira) = self.board.read_ticket(key, TicketScope::Full) {
+            let updated = json!(now_in_jira.updated);
+            self.keep("draft before snapshot", move |one| {
+                one["before"]["updated"] = updated;
+            });
+        }
+    }
+
     fn release(&self) {
         self.keep("release draft press", |one| one["pressing"] = Value::Null);
     }
@@ -526,7 +535,10 @@ impl<L: Lane> Press<'_, L> {
             self.board
                 .edit_ticket(&ticket_key, &TicketFields::from(fields))?;
             if let Some(id) = sprint_id {
-                self.board.set_sprint(&ticket_key, id)?;
+                if let Err(fail) = self.board.set_sprint(&ticket_key, id) {
+                    self.take_own_edit(&ticket_key);
+                    return Err(fail);
+                }
             }
             Ok::<_, Fail>(None)
         })();

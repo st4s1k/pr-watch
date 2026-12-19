@@ -249,6 +249,12 @@ pub(crate) fn screen_fields(project: &str, type_id: &str) -> Result<Vec<FieldSpe
 }
 
 pub(crate) fn screen_board() -> MockTicketBoard {
+    screen_board_reading(screen_ticket)
+}
+
+pub(crate) fn screen_board_reading(
+    read: impl Fn(&prw_types::TicketKey) -> Result<Ticket, Fail> + Send + 'static,
+) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board.expect_site().returning(|| SITE.to_string());
     board.expect_check_login().returning(|| Ok(()));
@@ -264,7 +270,7 @@ pub(crate) fn screen_board() -> MockTicketBoard {
         .returning(|query| Ok(found_people(query)));
     board
         .expect_read_ticket()
-        .returning(|key, _| screen_ticket(key));
+        .returning(move |key, _| read(key));
     board.expect_issue_types().returning(screen_types);
     board.expect_create_fields().returning(screen_fields);
     board.expect_link_types().returning(|| {

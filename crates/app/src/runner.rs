@@ -28,8 +28,12 @@ use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
 use prw_types::window;
 use prw_window::appstart::AppStart;
+#[cfg(target_os = "macos")]
+use prw_window::awake::Awake;
 use prw_window::banner::Banner;
 use prw_window::icon::AppIcon;
+#[cfg(target_os = "macos")]
+use prw_window::processactivity::ProcessActivity;
 use prw_window::refusal::Refusal;
 use prw_window::window::Window;
 use serde_json::json;
@@ -96,6 +100,8 @@ impl Runner {
             Some(Action::WindowIcon { path, size }) => Self::icon(path, size),
             Some(Action::Window { relaunched, .. }) => {
                 let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
+                #[cfg(target_os = "macos")]
+                let _awake = Awake::hold(&ProcessActivity);
                 Self::open(&state_dir, relaunched)
             }
             Some(Action::GitCredential(verb)) => {

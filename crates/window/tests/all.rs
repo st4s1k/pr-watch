@@ -17,6 +17,7 @@ mod screen;
 mod activity;
 mod addrepo;
 mod appearance;
+mod awake;
 #[cfg(feature = "plus")]
 mod blockedline;
 mod budget;

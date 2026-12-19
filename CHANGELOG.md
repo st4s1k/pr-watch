@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch keeps its speed while its window is hidden
+
+- **Fixed** On a Mac, PR Watch no longer slows down when its window is hidden: macOS App Nap no longer slows its checks.
+
 ### Choice boxes with the same name let the window rest
 
 - **Fixed** A pull request card with two findings or comments marked differently no longer repaints the window every frame.

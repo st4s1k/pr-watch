@@ -13,6 +13,7 @@ pub mod around;
 pub mod ask;
 pub mod asked;
 pub mod autoreview;
+pub mod awake;
 pub mod banner;
 pub mod bars;
 pub mod blockedline;
@@ -134,6 +135,8 @@ pub mod pending;
 pub mod picturedialog;
 pub mod presence;
 pub mod presetsection;
+#[cfg(target_os = "macos")]
+pub mod processactivity;
 pub mod profile;
 #[cfg(feature = "dev")]
 pub mod profilecost;

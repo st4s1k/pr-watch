@@ -333,3 +333,93 @@ fn a_ticket_moved_by_another_writer_is_not_moved_from_an_old_read() {
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+fn reopen_at(conn: &mut Db, reg: &Registry, key: &str, at: i64) {
+    for (event, by, t) in [
+        ("plan", "session:p", at - 800),
+        ("written", "session:p", at - 790),
+        ("build_it", "you", at - 780),
+        ("test", "session:b", at - 770),
+        ("pr_opened", "session:b", at - 760),
+        ("merged", "check", at - 750),
+        ("delivered", "session:b", at - 745),
+        ("in_jira", "check", at - 740),
+        ("reopened", "check", at),
+    ] {
+        door::Call {
+            tbl: TABLE,
+            key,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(conn, reg, t)
+        .unwrap();
+    }
+}
+
+fn put_session(conn: &mut Db, key: &str, id: &str, kind: Kind, began: i64) {
+    let sid: prw_types::SessionId = id.parse().unwrap();
+    let record = Record {
+        kind,
+        key: prw_sessions::SessionKey::parse(key),
+        host: Some(sid.clone()),
+        began,
+        since: began,
+        ..Record::new(sid.clone())
+    };
+    Record::claim(conn, &record, false).unwrap();
+    Record::set_state(conn, &sid, prw_sessions::Session::Ended).unwrap();
+}
+
+#[test]
+fn last_session_picks_the_reopened_round_and_keeps_build_over_local_in_first_round() {
+    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+
+    put_session(&mut conn, "PRJ-4", "PRJ-4-orders-build", Kind::Build, 200);
+    reopen_at(&mut conn, &reg, "PRJ-4", 900);
+    put_session(&mut conn, "PRJ-4", "PRJ-4-orders-plan", Kind::Plan, 1000);
+
+    let chosen = Ticket::of(&conn, "PRJ-4").last_session(&conn).unwrap();
+    assert_eq!(chosen.id.as_str(), "PRJ-4-orders-plan");
+
+    put_session(
+        &mut conn,
+        "PRJ-4",
+        "PRJ-4-orders-build-2",
+        Kind::Build,
+        1100,
+    );
+    let chosen = Ticket::of(&conn, "PRJ-4").last_session(&conn).unwrap();
+    assert_eq!(chosen.id.as_str(), "PRJ-4-orders-build-2");
+
+    put_session(&mut conn, "PRJ-5", "PRJ-5-orders-build", Kind::Build, 200);
+    put_session(&mut conn, "PRJ-5", "PRJ-5-orders-local", Kind::Local, 300);
+    let guard = Ticket::of(&conn, "PRJ-5").last_session(&conn).unwrap();
+    assert_eq!(guard.id.as_str(), "PRJ-5-orders-build");
+}
+
+#[test]
+fn merged_hearer_picks_this_rounds_plan_and_falls_back_to_old_build_without_one() {
+    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+
+    put_session(&mut conn, "PRJ-4", "PRJ-4-orders-build", Kind::Build, 200);
+    reopen_at(&mut conn, &reg, "PRJ-4", 900);
+
+    match Ticket::of(&conn, "PRJ-4").merged_hearer(&conn) {
+        Some(Hearer::Build(build)) => assert_eq!(build.id.as_str(), "PRJ-4-orders-build"),
+        _ => panic!("reopened with no new session falls back to old build"),
+    }
+
+    put_session(&mut conn, "PRJ-4", "PRJ-4-orders-plan", Kind::Plan, 1000);
+    match Ticket::of(&conn, "PRJ-4").merged_hearer(&conn) {
+        Some(Hearer::Plan(plan)) => assert_eq!(plan.id.as_str(), "PRJ-4-orders-plan"),
+        _ => panic!("reopened with a new plan hears the merge on the new plan"),
+    }
+}

@@ -43,7 +43,7 @@ impl Ended<'_> {
             delivered_status: row.is_some_and(|row| {
                 Testing::given(self.state_dir).delivered(row["status"].as_str().unwrap_or(""))
             }),
-            pr_delivered: prs.delivered(key),
+            pr_delivered: prs.delivered_in_round(conn, key),
         }
         .over()
     }

@@ -73,10 +73,11 @@ impl Flow<'_> {
             let blocker = needs
                 .blocker(&children, &steps, key)
                 .or_else(|| teammate.map(|wait| wait.key.as_str()));
+            let round_prs = prs.of_round(conn, key);
             let mut facts = Facts {
                 mine: row["mine"] == true,
                 done: read::done(row),
-                prs: prs.of(key),
+                prs: &round_prs,
                 blocker,
                 claimed: claims.held(key),
                 on_it: None,

@@ -1,12 +1,15 @@
 use prw_core::table::Who;
 use prw_sessions::lane::{Direct, Lane};
+use prw_store::door;
 use prw_store::registry::Registry;
 use prw_store::store::{AsRx, Db};
 use prw_types::statedir::StateDir;
 
 use crate::claims::Claims;
 use crate::event::StepEvent;
+use crate::flow::TABLE;
 use crate::localwork::LocalWork;
+use crate::parts::Parts;
 use crate::prs::{self, Pr, TicketPrs};
 use crate::read::{self, Read};
 use crate::step::Step;
@@ -50,9 +53,17 @@ impl Reopen<'_> {
         Work::of(conn, key).is_some_and(|work| !work.branch.is_empty())
     }
 
+    pub fn since(conn: &impl AsRx, key: &str) -> Option<i64> {
+        let row = door::MoveRow::newest(conn, TABLE, key, StepEvent::Reopened.as_str())
+            .ok()
+            .flatten()?;
+        prw_types::clock::parse(&row.at)
+    }
+
     pub fn restart(&self, conn: &mut Db) -> Result<(), Error> {
         let key = self.key;
         LocalWork::clear(self.state_dir, conn, key);
+        Parts::clear(conn, key);
         Steps::undone(conn, key)?;
         let mut work = Work::of(conn, key).unwrap_or(Work {
             repo: String::new(),
@@ -117,10 +128,7 @@ impl Reopen<'_> {
             if work.branch.is_empty() {
                 work.branch = Self::next_fix(key);
             }
-            if work.folder.is_empty() {
-                work.folder = Work::checkout(state_dir, run.git, run.branches, &work.repo, key)?
-                    .unwrap_or_default();
-            }
+            work.ensure_folder(state_dir, run.git, run.branches, key)?;
             Ok(Ok((work, row.clone())))
         })??;
         let (work, row) = match planned {

@@ -316,6 +316,10 @@ impl TicketPrs {
         self.own.get(key).map_or(&[], Vec::as_slice)
     }
 
+    pub fn of_round(&self, conn: &impl AsRx, key: &str) -> Vec<Pr> {
+        of_round(conn, key, self.of(key))
+    }
+
     pub fn teammate(&self, key: &str) -> Option<&(Pr, String)> {
         self.teammates.get(key)
     }
@@ -324,9 +328,33 @@ impl TicketPrs {
         self.of(key).iter().any(|pr| pr.merged) || self.merged.contains(key)
     }
 
+    pub fn delivered_in_round(&self, conn: &impl AsRx, key: &str) -> bool {
+        if crate::reopen::Reopen::since(conn, key).is_some() {
+            self.of_round(conn, key).iter().any(|pr| pr.merged)
+        } else {
+            self.delivered(key)
+        }
+    }
+
     pub fn has_any(&self, key: &str) -> bool {
         !self.of(key).is_empty() || self.delivered(key)
     }
+}
+
+pub fn of_round(conn: &impl AsRx, key: &str, prs: &[Pr]) -> Vec<Pr> {
+    let Some(since) = crate::reopen::Reopen::since(conn, key) else {
+        return prs.to_vec();
+    };
+    prs.iter()
+        .filter(|pr| {
+            pr.open()
+                || door::Kept::read(conn, PR, &pr.key())
+                    .ok()
+                    .flatten()
+                    .is_some_and(|kept| kept.since >= since)
+        })
+        .cloned()
+        .collect()
 }
 
 pub fn open(prs: &[Pr]) -> Option<&Pr> {

@@ -16,7 +16,7 @@ use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::plan::Plan;
-use crate::prs::Pr;
+use crate::prs::{self, Pr};
 use crate::read;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
@@ -110,7 +110,8 @@ impl Parts<'_> {
         if Work::of(conn, ticket).is_some_and(|work| work.repo == repo) {
             return format!("the ticket's session works in {repo} now");
         }
-        match newest(found, repo) {
+        let round = prs::of_round(conn, ticket, found);
+        match newest(&round, repo) {
             Some(pr) if pr.merged => format!("its PR #{} merged", pr.number),
             Some(pr) if pr.open() => format!("its PR #{} is open", pr.number),
             _ => String::new(),
@@ -167,7 +168,7 @@ impl Parts<'_> {
         if (Work {
             repo: repo.into(),
             folder: folder.clone(),
-            branch: String::new(),
+            branch: first.branch.clone(),
         })
         .keep(conn, &unit)
         .is_err()
@@ -227,7 +228,7 @@ impl Parts<'_> {
             if !START.contains(&step.as_str()) || Ticket::of(conn, key).sessions(conn).is_empty() {
                 continue;
             }
-            let found = all.get(key).map_or(&[][..], Vec::as_slice);
+            let found = prs::of_round(conn, key, all.get(key).map_or(&[][..], Vec::as_slice));
             for (repo, change) in Plan::of(state_dir, key).also {
                 if repo == first.repo
                     || repo
@@ -235,7 +236,7 @@ impl Parts<'_> {
                         .ok()
                         .and_then(|name| settings.repo(&name))
                         .is_none()
-                    || newest(found, &repo).is_some()
+                    || newest(&found, &repo).is_some()
                     || Self::live_parts(conn)
                         .iter()
                         .any(|(ticket, one, _)| ticket == key && *one == repo)
@@ -290,13 +291,14 @@ impl Parts<'_> {
         let Some(first) = Plan::of(self.run.state_dir, ticket).first else {
             return Vec::new();
         };
-        let head = newest(found, &first);
+        let round = prs::of_round(conn, ticket, found);
+        let head = newest(&round, &first);
         if head.is_some_and(|head| !head.open()) {
             return Vec::new();
         }
         let after = head.map_or_else(|| first.clone(), Pr::key);
         let mut lines = Vec::new();
-        for pr in found.iter().filter(|pr| pr.repo != first && pr.open()) {
+        for pr in round.iter().filter(|pr| pr.repo != first && pr.open()) {
             let key = pr.key();
             if keep::Keep::on(conn)
                 .note_get("after", &key)
@@ -314,6 +316,24 @@ impl Parts<'_> {
             }
         }
         lines
+    }
+
+    pub(crate) fn clear(conn: &mut Db, ticket: &str) {
+        let units: Vec<String> = keep::Keep::on(conn)
+            .notes(NOTE)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(unit, _)| unit)
+            .filter(|unit| {
+                unit != ticket
+                    && TicketKey::parse_unit(unit).is_ok_and(|(one, _)| one.as_str() == ticket)
+            })
+            .collect();
+        for unit in units {
+            keep::Keep::on(conn)
+                .note_del(NOTE, &unit)
+                .or_log("clear parts note");
+        }
     }
 
     pub(crate) fn has(conn: &Db, ticket: &str) -> bool {

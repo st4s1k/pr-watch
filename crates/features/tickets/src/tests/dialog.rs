@@ -100,3 +100,75 @@ fn a_click_on_a_choice_of_the_dialog_presses_its_keys_in_the_window() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn dialog_shows_for_a_live_reopened_plan_when_an_old_build_ended() {
+    let path = std::env::temp_dir().join(format!("prw-dialog-reopen-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let projects = path.join("claude/projects/acme");
+    std::fs::create_dir_all(&projects).unwrap();
+    std::env::set_var("HOME", &path);
+    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = prw_store::registry::Registry::default();
+    crate::register(&mut reg);
+
+    let old_sid: prw_types::SessionId = "PRJ-2121-orders-build".parse().unwrap();
+    let old_build = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse(KEY),
+        host: Some(old_sid.clone()),
+        began: 200,
+        since: 200,
+        ..Record::new(old_sid.clone())
+    };
+    Record::claim(&mut conn, &old_build, false).unwrap();
+    Record::set_state(&mut conn, &old_sid, prw_sessions::Session::Ended).unwrap();
+
+    for (event, by, t) in [
+        ("plan", "session:p", 100),
+        ("written", "session:p", 110),
+        ("build_it", "you", 120),
+        ("test", "session:b", 130),
+        ("pr_opened", "session:b", 140),
+        ("merged", "check", 150),
+        ("delivered", "session:b", 155),
+        ("in_jira", "check", 160),
+        ("reopened", "check", 900),
+    ] {
+        prw_store::door::Call {
+            tbl: crate::flow::TABLE,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, t)
+        .unwrap();
+    }
+
+    let new_sid: prw_types::SessionId = SESSION.parse().unwrap();
+    let new_plan = Record {
+        kind: Kind::Plan,
+        key: prw_sessions::SessionKey::parse(KEY),
+        host: Some(new_sid.clone()),
+        conversation: CLAUDE.parse().ok(),
+        began: 1000,
+        since: 1000,
+        ..Record::new(new_sid)
+    };
+    Record::claim(&mut conn, &new_plan, false).unwrap();
+    std::fs::write(
+        projects.join(format!("{CLAUDE}.jsonl")),
+        asking("toolu_reopen", false) + "\n",
+    )
+    .unwrap();
+
+    let dialog = Dialog::of(&conn, KEY).expect("dialog for live new plan");
+    assert_eq!(dialog["id"], "toolu_reopen");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

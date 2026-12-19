@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A reopened ticket uses its new session and PR
+
+- **Fixed** A ticket reopened from testing now builds, answers, and resumes on its new session.
+  PR Watch no longer wakes the old build session from before the reopen.
+- **Fixed** When a reopened ticket's session ends early, PR Watch shows "Its session ended" and
+  restarts it once. You can also press Resume without the old merged PR blocking it.
+- **Fixed** A reopened ticket in two repos now starts its second repo session on the fix branch.
+  Its fix PR merges after the first repo's fix PR.
+- **Fixed** Closing a fix PR without merging now moves the ticket to Over instead of Finishing.
+
 ### The Jira login file keeps its private rights
 
 - **Fixed** Saving your Jira login again keeps the file readable by you only, and Test connection now asks for an https address, as Save does.

@@ -88,6 +88,21 @@ impl Work {
         Ok(Some(folder.display().to_string()))
     }
 
+    pub(crate) fn ensure_folder(
+        &mut self,
+        state_dir: &StateDir,
+        git: Option<&dyn Git>,
+        branches: Option<&dyn GitHost>,
+        key: &str,
+    ) -> Result<bool, WorkError> {
+        if !self.folder.is_empty() || self.repo.is_empty() {
+            return Ok(false);
+        }
+        self.folder =
+            Self::checkout(state_dir, git, branches, &self.repo, key)?.unwrap_or_default();
+        Ok(!self.folder.is_empty())
+    }
+
     fn parent_repos(
         state_dir: &StateDir,
         conn: &Db,

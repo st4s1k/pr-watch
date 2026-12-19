@@ -748,3 +748,188 @@ fn a_stop_by_the_check_keeps_the_step_it_left() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn build_start_on_reopened_ticket_builds_from_new_plan_never_old_build() {
+    let (path, dir, mut conn, reg) = setup("reopen-build", true);
+    let folder = path.join("checkout");
+    std::fs::create_dir_all(&folder).unwrap();
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    std::env::set_var("HOME", &path);
+
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'ended', began = ?1, since = ?1 WHERE id = ?2",
+            prw_store::store::params![T0 + 200, SESSION],
+        )
+    })
+    .unwrap();
+    for (event, by, t) in [
+        ("merged", "check", T0 + 250),
+        ("delivered", "session:b", T0 + 255),
+        ("in_jira", "check", T0 + 260),
+        ("reopened", "check", T0 + 900),
+        ("written", "session:p2", T0 + 1000),
+    ] {
+        Call {
+            tbl: TABLE,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, t)
+        .unwrap();
+    }
+    let work_dir = dir.ticket_work(&KEY.parse().unwrap());
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("plan.md"), "Repo: orders\n").unwrap();
+    Work {
+        repo: "orders".into(),
+        folder: folder.display().to_string(),
+        branch: format!("{KEY}-fix"),
+    }
+    .keep(&mut conn, KEY)
+    .unwrap();
+    let plan_sid: prw_types::SessionId = format!("{KEY}-orders-plan").parse().unwrap();
+    let plan_rec = Record {
+        kind: Kind::Plan,
+        key: prw_sessions::SessionKey::parse(KEY),
+        host: Some(plan_sid.clone()),
+        folder: folder.display().to_string(),
+        conversation: "conv-new-plan".parse().ok(),
+        began: T0 + 950,
+        since: T0 + 950,
+        ..Record::new(plan_sid.clone())
+    };
+    Record::claim(&mut conn, &plan_rec, false).unwrap();
+
+    let reg = Arc::new(reg);
+    with_run(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_info()
+                .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+            sessions.expect_end().times(1).returning(|_| Ok(()));
+            sessions
+                .expect_start()
+                .times(1)
+                .withf(|id, _job, _setup, command| {
+                    id.as_str() != SESSION
+                        && command.iter().any(|arg| arg.contains("conv-new-plan"))
+                })
+                .returning(|_, _, _, _| Ok(()));
+        },
+        |run| {
+            let said = crate::buildstart::BuildStart {
+                run,
+                reg: &reg,
+                key: KEY,
+                who: Who::You,
+                version: &Value::Null,
+                why: "Build it",
+                now: T0 + 1010,
+            }
+            .start(&mut conn)
+            .unwrap();
+            assert!(said.contains("goes on from"), "{said}");
+        },
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn resume_on_stopped_reopened_ticket_ignores_old_merged_pr_and_checks_out_empty_folder() {
+    let (path, dir, mut conn, reg) = setup("reopen-resume", true);
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    std::env::set_var("HOME", &path);
+    let clone = dir.checkouts().join(".repos").join("orders");
+    std::fs::create_dir_all(clone.join(".git")).unwrap();
+
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'ended', began = ?1, since = ?1 WHERE id = ?2",
+            prw_store::store::params![T0 + 200, SESSION],
+        )
+    })
+    .unwrap();
+    for (event, by, t) in [
+        ("merged", "check", T0 + 250),
+        ("delivered", "session:b", T0 + 255),
+        ("in_jira", "check", T0 + 260),
+        ("reopened", "check", T0 + 900),
+        ("stop", "you", T0 + 910),
+    ] {
+        Call {
+            tbl: TABLE,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, t)
+        .unwrap();
+    }
+    Work {
+        repo: "orders".into(),
+        folder: String::new(),
+        branch: format!("{KEY}-fix"),
+    }
+    .keep(&mut conn, KEY)
+    .unwrap();
+
+    let target = dir.ticket_worktree(&"orders".parse().unwrap(), &KEY.parse().unwrap());
+    let expected = target.display().to_string();
+    let mut git = MockGit::new();
+    git.expect_fetch()
+        .times(1)
+        .with(eq(clone.clone()), eq(Vec::<String>::new()))
+        .returning(|_, _| Ok(()));
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_prune_worktrees().return_const(());
+    git.expect_add_worktree()
+        .times(1)
+        .with(eq(clone), eq(target.clone()), eq("origin/main"))
+        .returning(|_, _, _| Ok(()));
+    let branches = MockGitHost::new();
+    let reg = Arc::new(reg);
+
+    with_run(
+        &dir,
+        Some(&git),
+        Some(&branches),
+        |sessions| {
+            sessions
+                .expect_info()
+                .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+            sessions
+                .expect_start()
+                .times(1)
+                .withf(move |_id, _job, setup, _cmd| setup.dir.as_deref() == Some(target.as_path()))
+                .returning(|_, _, _, _| Ok(()));
+        },
+        |run| {
+            let said = run
+                .resume_in(&reg, &Direct::on(&mut conn), KEY, &Value::Null, T0 + 920)
+                .unwrap();
+            assert!(said.contains("started"), "{said}");
+        },
+    );
+
+    assert_eq!(Work::of(&conn, KEY).unwrap().folder, expected);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

@@ -542,27 +542,43 @@ impl Record {
     }
 
     pub fn last_on_ticket(conn: &impl AsRx, key: &str) -> Result<Option<Record>, Error> {
+        Self::last_on_ticket_since(conn, key, None)
+    }
+
+    pub fn last_on_ticket_since(
+        conn: &impl AsRx,
+        key: &str,
+        since: Option<i64>,
+    ) -> Result<Option<Record>, Error> {
         let [first, second, third] = Kind::ON_TICKET;
         conn.as_rx()
             .query_opt(
                 &format!(
-                    "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN (?2, ?3, ?4)
-                     ORDER BY kind = ?5 DESC, began DESC, id DESC LIMIT 1"
+                    "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN (?2, ?3, ?4) AND began >= ?5
+                     ORDER BY kind = ?6 DESC, began DESC, id DESC LIMIT 1"
                 ),
-                params![key, first, second, third, Kind::Build],
+                params![key, first, second, third, since.unwrap_or(i64::MIN), Kind::Build],
                 Self::read,
             )
             .map_err(Error::Db)
     }
 
     pub fn last_build_on_ticket(conn: &impl AsRx, key: &str) -> Result<Option<Record>, Error> {
+        Self::last_build_on_ticket_since(conn, key, None)
+    }
+
+    pub fn last_build_on_ticket_since(
+        conn: &impl AsRx,
+        key: &str,
+        since: Option<i64>,
+    ) -> Result<Option<Record>, Error> {
         conn.as_rx()
             .query_opt(
                 &format!(
-                    "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind = ?2
+                    "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind = ?2 AND began >= ?3
                      ORDER BY began DESC, id DESC LIMIT 1"
                 ),
-                params![key, Kind::Build],
+                params![key, Kind::Build, since.unwrap_or(i64::MIN)],
                 Self::read,
             )
             .map_err(Error::Db)

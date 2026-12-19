@@ -23,6 +23,10 @@ fn start_step_gate_handles_reopen_ended_and_active_steps() {
         StepGate::Ended
     );
     assert_eq!(
+        StartPlan::step_gate("PRJ-1", Some("plan"), true, true, true),
+        StepGate::Ended
+    );
+    assert_eq!(
         StartPlan::step_gate("PRJ-1", Some("plan_ready"), true, false, false),
         StepGate::Refused("PRJ-1 is already plan ready".into())
     );

@@ -410,7 +410,13 @@ async fn history_network_fetch_does_not_hold_db_writer_lock() {
     let handle = std::thread::spawn(move || {
         let mut ask = std::collections::HashMap::new();
         ask.insert("open".into(), "true".into());
-        CardRoutes::history(&sd_bg, &rt_bg.registry, &*parts_bg, Some(&rt_bg), &ask)
+        crate::historyroutes::HistoryRoutes::history(
+            &sd_bg,
+            &rt_bg.registry,
+            &*parts_bg,
+            Some(&rt_bg),
+            &ask,
+        )
     });
 
     tokio::task::spawn_blocking(move || {

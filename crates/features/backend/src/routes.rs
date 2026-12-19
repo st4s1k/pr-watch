@@ -14,10 +14,12 @@ use crate::cards::CardRoutes;
 use crate::chatroutes::ChatRoutes;
 use crate::exportpress::ExportPress;
 use crate::fixpress::FixPress;
+use crate::historyroutes::HistoryRoutes;
 use crate::installpress::InstallPress;
 use crate::instructroutes::InstructRoutes;
 use crate::keepwrites::ServePut;
 use crate::keyspress::KeyRoutes;
+use crate::maproutes::MapRoutes;
 use crate::mergepress::MergePress;
 use crate::parts::BackendParts;
 use crate::reports::Reports;
@@ -177,11 +179,11 @@ impl Backend {
             "/api/queue" => CardRoutes::queue(state_dir, registry, parts, runtime),
             "/api/panel" => CardRoutes::panel(state_dir, registry, parts, runtime),
             "/api/merged" => CardRoutes::merged(state_dir, registry, parts, runtime, ask),
-            "/api/history" => CardRoutes::history(state_dir, registry, parts, runtime, ask),
+            "/api/history" => HistoryRoutes::history(state_dir, registry, parts, runtime, ask),
             "/api/recent" => CardRoutes::recent(state_dir, registry, parts, runtime, ask),
-            "/api/map" => CardRoutes::map(state_dir, registry, ask, Which::Pr),
-            "/api/stages" => CardRoutes::stages(state_dir, registry, ask),
-            "/api/map/review" => CardRoutes::reviewed(state_dir, registry, ask),
+            "/api/map" => MapRoutes::map(state_dir, registry, ask, Which::Pr),
+            "/api/stages" => MapRoutes::stages(state_dir, registry, ask),
+            "/api/map/review" => MapRoutes::reviewed(state_dir, registry, ask),
             "/api/check-steps" => Buttons::steps(state_dir),
             "/api/settings" => {
                 AccountRoutes::settings(state_dir, parts, runtime.map(|r| &r.sign_in))

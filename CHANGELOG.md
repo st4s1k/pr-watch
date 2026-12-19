@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The trial merge sorts PRs by repo once and clones each repo once a check
+
+- **Fixed** A check finds each PR's repo once instead of once per repo for every PR, so the trial merge costs the same time per PR however many repos you watch.
+- **Fixed** A repo that cannot be cloned (no access, server down) is tried once per check, not once for the repo and again for each of your PRs in it. Each PR still shows the clone error.
+
 ### One ticket that cannot start no longer stops Plan by itself for the others
 
 - **Fixed** When Plan by itself cannot start one ticket, it now goes on with the next tickets of the sprint at the same check. Before, the first ticket that failed to start stopped the check, and every ticket behind it waited for ever.

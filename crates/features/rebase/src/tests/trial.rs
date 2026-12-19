@@ -392,3 +392,86 @@ fn a_fork_github_compared_as_level_with_main_is_compared() {
     filled(&world, &offline(), &mut seen);
     assert!(seen.merge_facts.not_compared);
 }
+
+fn watching_many(world: &World, repos: usize) {
+    let entries: Vec<serde_json::Value> = (0..repos)
+        .map(|n| serde_json::json!({"repo": format!("acme/shop{n}"), "name": format!("shop{n}")}))
+        .collect();
+    let config = serde_json::json!({"me": "me", "notifications": false, "repos": entries});
+    std::fs::write(world.state_dir.config(), config.to_string()).unwrap();
+}
+
+fn owner_calls_per_picture(repos: usize) -> usize {
+    let world = world("owner-calls");
+    watching_many(&world, repos);
+    let mut git = merging(true);
+    git.expect_rebasing_from().returning(|_| None);
+    let mut host = MockGitHost::new();
+    host.expect_clone_repo().returning(|_, _| Ok(()));
+    let mut pictures: Vec<Picture> = (0..repos)
+        .flat_map(|n| {
+            (0..2).map(move |m| Picture {
+                key: format!("shop{n}#{}", 100 + m),
+                branch: format!("SHOP-{m}-work"),
+                ..card()
+            })
+        })
+        .collect();
+    let main_shas = HashMap::new();
+    let trial = Trial {
+        state_dir: &world.state_dir,
+        git: &git,
+        branches: &host,
+        main_shas: &main_shas,
+    };
+    reset_owner_calls();
+    trial.fill_all(
+        &Settings::of(&world.state_dir),
+        pictures.iter_mut().collect(),
+    );
+    owner_calls() / pictures.len()
+}
+
+#[test]
+fn the_owner_of_a_pr_is_looked_up_once_whatever_the_number_of_repos() {
+    assert_eq!(
+        (owner_calls_per_picture(10), owner_calls_per_picture(40)),
+        (1, 1)
+    );
+}
+
+#[test]
+fn a_repo_that_cannot_be_cloned_is_tried_once_and_each_pr_keeps_its_error() {
+    let world = World::new("no-clone");
+    let mut git = MockGit::new();
+    git.expect_fetch().never();
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_rebasing_from().returning(|_| None);
+    let mut host = MockGitHost::new();
+    host.expect_clone_repo()
+        .times(1)
+        .returning(|_, _| Err(Failed::Said("no access to acme/orders".into())));
+    let mut three: Vec<Picture> = (0..3)
+        .map(|n| Picture {
+            branch: format!("PRJ-{n}-work"),
+            ..card()
+        })
+        .collect();
+    let main_shas = HashMap::new();
+    let trial = Trial {
+        state_dir: &world.state_dir,
+        git: &git,
+        branches: &host,
+        main_shas: &main_shas,
+    };
+    let ((), lines) = log::captured(|| {
+        trial.fill_all(&Settings::of(&world.state_dir), three.iter_mut().collect());
+    });
+    let said = lines
+        .iter()
+        .filter(|line| line.contains("no trial merge") && line.contains("no access to acme/orders"))
+        .count();
+    assert_eq!(said, 3, "{lines:?}");
+    assert!(three.iter().all(|one| one.merge_facts.not_compared));
+}

@@ -21,6 +21,22 @@ use crate::Error;
 
 struct Clones(HashMap<String, Result<PathBuf, String>>);
 
+struct Group {
+    repo: Repo,
+    refs: BTreeSet<String>,
+    members: Vec<usize>,
+}
+
+impl Group {
+    fn of(repo: &Repo) -> Group {
+        Group {
+            repo: repo.clone(),
+            refs: BTreeSet::new(),
+            members: Vec::new(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct BaseFacts {
     tip: prw_types::CommitSha,
@@ -68,6 +84,8 @@ impl Trial<'_> {
     }
 
     pub(crate) fn owner_of(settings: &Settings, picture: &Picture) -> Option<(PrKey, Repo)> {
+        #[cfg(test)]
+        OWNER_CALLS.set(OWNER_CALLS.get() + 1);
         let pr = picture.key.parse::<PrKey>().ok()?;
         let repo = pr.repo_name().and_then(|name| settings.repo(&name))?;
         Some((pr, repo))
@@ -108,15 +126,19 @@ impl Trial<'_> {
             part = "trial_merge"
         )
         .entered();
-        let mut wanted: BTreeMap<String, (Repo, BTreeSet<String>)> = BTreeMap::new();
-        for picture in &pictures {
-            if let Some((_, repo)) = Self::owner_of(settings, picture) {
-                let refs = &mut wanted
+        let owners: Vec<Option<(PrKey, Repo)>> = pictures
+            .iter()
+            .map(|picture| Self::owner_of(settings, picture))
+            .collect();
+        let mut wanted: BTreeMap<String, Group> = BTreeMap::new();
+        for (at, (picture, owner)) in pictures.iter().zip(&owners).enumerate() {
+            if let Some((_, repo)) = owner {
+                let group = wanted
                     .entry(repo.name.as_str().to_string())
-                    .or_insert_with(|| (repo, BTreeSet::new()))
-                    .1;
-                refs.insert(picture.base.clone());
-                refs.insert(picture.branch.clone());
+                    .or_insert_with(|| Group::of(repo));
+                group.refs.insert(picture.base.clone());
+                group.refs.insert(picture.branch.clone());
+                group.members.push(at);
             }
         }
         let checkouts = Checkouts::new(self.state_dir, self.git, self.branches);
@@ -124,20 +146,16 @@ impl Trial<'_> {
         let clones = std::thread::scope(|scope| {
             let jobs: Vec<_> = wanted
                 .iter()
-                .map(|(name, (repo, refs))| {
+                .map(|(name, group)| {
                     let checkouts = &checkouts;
                     let dispatch = dispatch.clone();
-                    let repo_pics: Vec<&Picture> = pictures
-                        .iter()
-                        .filter(|pic| {
-                            Self::owner_of(settings, pic)
-                                .is_some_and(|(_, owner)| owner.name == repo.name)
-                        })
-                        .map(|pic| &**pic)
-                        .collect();
+                    let repo_pics: Vec<&Picture> =
+                        group.members.iter().map(|at| &*pictures[*at]).collect();
                     scope.spawn(move || {
                         tracing::dispatcher::with_default(&dispatch, || {
-                            if let Some(clone) = self.clone_has_all(checkouts, repo, &repo_pics) {
+                            if let Some(clone) =
+                                self.clone_has_all(checkouts, &group.repo, &repo_pics)
+                            {
                                 return (name.clone(), Ok(clone));
                             }
                             let _part = tracing::info_span!(
@@ -148,9 +166,9 @@ impl Trial<'_> {
                                 repo = name.as_str()
                             )
                             .entered();
-                            let refs: Vec<&str> = refs.iter().map(String::as_str).collect();
+                            let refs: Vec<&str> = group.refs.iter().map(String::as_str).collect();
                             let fetched = checkouts
-                                .clone_fetch(repo, &refs)
+                                .clone_fetch(&group.repo, &refs)
                                 .map_err(|why| why.to_string());
                             (name.clone(), fetched)
                         })
@@ -159,44 +177,41 @@ impl Trial<'_> {
                 .collect();
             Clones(jobs.into_iter().filter_map(|job| job.join().ok()).collect())
         });
-        let shared: HashMap<String, usize> = pictures
-            .iter()
-            .filter_map(|one| Self::owner_of(settings, one))
-            .fold(HashMap::new(), |mut sums, (_, repo)| {
-                *sums.entry(repo.name.as_str().to_string()).or_default() += 1;
-                sums
-            });
-        for picture in pictures {
-            let alone = Self::owner_of(settings, picture)
-                .filter(|(_, repo)| shared.get(repo.name.as_str()).is_some_and(|n| *n > 1))
-                .filter(|(_, repo)| matches!(clones.0.get(repo.name.as_str()), Some(Err(_))))
-                .map(|(_, repo)| {
-                    let refs = [picture.base.as_str(), picture.branch.as_str()];
-                    checkouts
-                        .clone_fetch(&repo, &refs)
-                        .map_err(|why| why.to_string())
-                });
-            match alone {
-                Some(fetched) => self.fill(settings, picture, &fetched),
-                None => self.fill_from(settings, picture, &clones),
+        for (picture, owner) in pictures.into_iter().zip(owners) {
+            let Some((pr, repo)) = owner else {
+                continue;
+            };
+            let name = repo.name.as_str();
+            let shared = wanted
+                .get(name)
+                .is_some_and(|group| group.members.len() > 1);
+            let failed = matches!(clones.0.get(name), Some(Err(_)));
+            if shared && failed && checkouts.clone_dir(&repo).join(".git").exists() {
+                let refs = [picture.base.as_str(), picture.branch.as_str()];
+                let fetched = checkouts
+                    .clone_fetch(&repo, &refs)
+                    .map_err(|why| why.to_string());
+                self.fill(picture, &pr, &repo, &fetched);
+            } else {
+                self.fill_from(picture, &pr, &repo, &clones);
             }
         }
     }
 
-    fn fill_from(&self, settings: &Settings, picture: &mut Picture, clones: &Clones) {
-        let Some((_, repo)) = Self::owner_of(settings, picture) else {
-            return;
-        };
+    fn fill_from(&self, picture: &mut Picture, pr: &PrKey, repo: &Repo, clones: &Clones) {
         match clones.0.get(repo.name.as_str()) {
-            Some(fetched) => self.fill(settings, picture, fetched),
-            None => self.fill(settings, picture, &Err(Error::NotFetched.to_string())),
+            Some(fetched) => self.fill(picture, pr, repo, fetched),
+            None => self.fill(picture, pr, repo, &Err(Error::NotFetched.to_string())),
         }
     }
 
-    fn fill(&self, settings: &Settings, picture: &mut Picture, fetched: &Result<PathBuf, String>) {
-        let Some((pr, repo)) = Self::owner_of(settings, picture) else {
-            return;
-        };
+    fn fill(
+        &self,
+        picture: &mut Picture,
+        pr: &PrKey,
+        repo: &Repo,
+        fetched: &Result<PathBuf, String>,
+    ) {
         let looked = match fetched {
             Ok(clone) => self
                 .look(clone, repo.name.as_str(), picture)
@@ -220,7 +235,7 @@ impl Trial<'_> {
         }
         let tree = Worktree {
             state_dir: self.state_dir,
-            pr: &pr,
+            pr,
             git: self.git,
             branches: self.branches,
         };
@@ -278,6 +293,21 @@ impl Trial<'_> {
             forked: forked.short(),
         })
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    static OWNER_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn reset_owner_calls() {
+    OWNER_CALLS.set(0);
+}
+
+#[cfg(test)]
+fn owner_calls() -> usize {
+    OWNER_CALLS.get()
 }
 
 #[cfg(test)]

@@ -591,6 +591,8 @@ impl App {
         if std::mem::take(&mut self.state.settings.github_tokens.saved) {
             self.state.welcome.read(&*self.prw);
         }
+        let shown = self.on_screen(Pane::Settings);
+        self.state.settings.opened(&*self.prw, shown);
         let mut refresh = false;
         if self.state.settings.poll(&*self.prw, now) {
             if let Some(accounts) = &self.state.settings.accounts {

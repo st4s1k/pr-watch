@@ -299,6 +299,8 @@ pub struct Refs {
 #[serde(default)]
 pub struct ReposAnswer {
     #[serde(deserialize_with = "null_default")]
+    pub stamp: String,
+    #[serde(deserialize_with = "null_default")]
     pub host: String,
     #[serde(deserialize_with = "null_default")]
     pub review_off: bool,
@@ -428,7 +430,15 @@ impl ReposState {
         }
     }
 
-    pub fn send(&mut self, key: &str, body: Value, prw: &dyn Prw) {
+    pub fn send(&mut self, key: &str, mut body: Value, prw: &dyn Prw) {
+        if let Some(shown) = self
+            .feed
+            .answer
+            .as_ref()
+            .filter(|shown| !shown.stamp.is_empty())
+        {
+            body["stamp"] = json!(shown.stamp);
+        }
         self.presses
             .send(key, || prw.tool_post(ADDRESS.into(), body));
     }

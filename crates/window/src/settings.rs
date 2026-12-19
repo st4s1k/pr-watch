@@ -282,6 +282,7 @@ pub struct SettingsState {
     editing: BTreeSet<String>,
     focused: BTreeSet<String>,
     started: bool,
+    pub(crate) shown: crate::shown::Shown,
     read_at: Option<f64>,
     reread: bool,
     reading: Option<Receiver<Result<Accounts, String>>>,
@@ -401,6 +402,48 @@ impl SettingsState {
         }
         self.reread = false;
         self.reading = Some(prw.accounts());
+    }
+
+    pub fn opened(&mut self, prw: &dyn Prw, shown: bool) {
+        if self.shown.just_opened(shown) {
+            if self.accounts.is_some() {
+                self.read_fresh(prw);
+            }
+            if self.fields.answer.is_some() {
+                self.fields.read(prw);
+            }
+            self.tools.repos.refresh(prw);
+        }
+    }
+
+    pub fn file_changed(&mut self, stamp: &str, prw: &dyn Prw) {
+        if stamp.is_empty() {
+            return;
+        }
+        if self
+            .accounts
+            .as_ref()
+            .is_some_and(|shown| shown.stamp != stamp)
+        {
+            self.read_fresh(prw);
+        }
+        if self
+            .fields
+            .answer
+            .as_ref()
+            .is_some_and(|shown| shown.stamp != stamp)
+        {
+            self.fields.read(prw);
+        }
+        let repos = &mut self.tools.repos;
+        if repos
+            .feed
+            .answer
+            .as_ref()
+            .is_some_and(|shown| shown.stamp != stamp)
+        {
+            repos.reread(prw);
+        }
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> bool {

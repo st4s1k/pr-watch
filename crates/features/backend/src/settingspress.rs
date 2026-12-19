@@ -4,6 +4,7 @@ use prw_settings::apply::Apply;
 use prw_settings::file::ConfigFile;
 use prw_settings::presets::Presets;
 use prw_settings::refs::RefRepos;
+use prw_settings::repostool::CHANGED_OUTSIDE;
 use prw_settings::undo::Undo;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -31,6 +32,13 @@ impl SettingsPress {
     }
 
     pub fn save(state_dir: &StateDir, parts: &dyn BackendParts, request: &Value) -> (u16, Value) {
+        let now = ConfigFile::of(state_dir).stamp();
+        if request["stamp"].as_str().is_some_and(|seen| seen != now) {
+            return (
+                409,
+                json!({"ok": false, "message": CHANGED_OUTSIDE, "errors": {}, "stamp": now}),
+            );
+        }
         let form = if request["config"].is_object() {
             request["config"].clone()
         } else {

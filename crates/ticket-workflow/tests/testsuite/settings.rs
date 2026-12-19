@@ -1180,3 +1180,119 @@ fn signed_git_gets_the_token_from_prw() {
     assert!(out.contains("username=x-access-token\n"), "{out}");
     assert!(out.contains("password=test-token\n"), "{out}");
 }
+
+mod config_stamp {
+    use super::*;
+
+    const CHANGED: &str =
+        "Settings changed outside this window. Showing the new values; try again.";
+
+    fn two_rules() -> Value {
+        json!({
+            "me": "me",
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "rules": [
+                {"author": "carl", "review_level": "none"},
+                {"author": "dora", "review_level": "full"},
+            ],
+        })
+    }
+
+    fn started() -> (Sandbox, Server) {
+        let s = Sandbox::new(PRW);
+        s.config(&two_rules().to_string());
+        world(&s);
+        let server = Server::start(&s, &[]);
+        (s, server)
+    }
+
+    fn outside(s: &Sandbox) {
+        let mut now = saved(s);
+        now["rules"] = json!([
+            {"author": "ivy", "review_level": "full"},
+            {"author": "carl", "review_level": "none"},
+            {"author": "dora", "review_level": "full"},
+        ]);
+        fs::write(s.state().join("config.json"), now.to_string()).unwrap();
+    }
+
+    fn stamp_now(server: &Server) -> Value {
+        server.api("GET", "/api/config", &json!({})).json()["stamp"].clone()
+    }
+
+    #[test]
+    fn a_press_made_on_an_old_page_is_refused_and_the_file_stays_as_it_was_changed() {
+        let (s, server) = started();
+        let old = server.api("GET", "/api/settings/repos", &json!({})).json()["stamp"].clone();
+        assert!(old.as_str().is_some_and(|stamp| !stamp.is_empty()), "{old}");
+        outside(&s);
+        let before = config_file(&s);
+        let refused = server.api(
+            "POST",
+            "/api/settings/repos",
+            &json!({"do": "rule.drop", "n": 1, "stamp": old}),
+        );
+        assert_eq!(refused.code, 409, "{}", refused.body);
+        assert_eq!(refused.json()["message"], CHANGED);
+        assert_eq!(refused.json()["view"]["stamp"], stamp_now(&server));
+        assert_eq!(config_file(&s), before);
+        let taken = server.api(
+            "POST",
+            "/api/settings/repos",
+            &json!({"do": "rule.drop", "n": 1, "stamp": stamp_now(&server)}),
+        );
+        assert_eq!(taken.code, 200, "{}", taken.body);
+        server.stop();
+    }
+
+    #[test]
+    fn a_save_with_an_old_stamp_is_refused_and_one_without_is_taken() {
+        let (s, server) = started();
+        let old = stamp_now(&server);
+        outside(&s);
+        let before = config_file(&s);
+        let refused = server.api(
+            "POST",
+            "/api/config",
+            &json!({"config": orders(&json!({})), "stamp": old}),
+        );
+        assert_eq!(refused.code, 409, "{}", refused.body);
+        assert_eq!(config_file(&s), before);
+        let plain = server.api(
+            "POST",
+            "/api/config",
+            &json!({"config": orders(&json!({"check_interval": 120}))}),
+        );
+        assert_eq!(plain.code, 200, "{}", plain.body);
+        server.stop();
+    }
+
+    #[test]
+    fn a_set_is_taken_after_an_outside_change_and_answers_the_stamp_of_what_it_saved() {
+        let (s, server) = started();
+        outside(&s);
+        let reply = server.api(
+            "POST",
+            "/api/settings/set",
+            &json!({"key": "jira_team", "value": "PLATFORM"}),
+        );
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        assert_eq!(reply.json()["stamp"], stamp_now(&server));
+        let now = saved(&s);
+        assert_eq!(now["jira_team"], "PLATFORM");
+        assert_eq!(now["rules"].as_array().map(Vec::len), Some(3));
+        server.stop();
+    }
+
+    #[test]
+    fn the_my_prs_answer_carries_the_stamp_of_the_file_and_follows_an_outside_change() {
+        let (s, server) = started();
+        let first = server.api("GET", "/api/my-prs", &Value::Null).json();
+        assert_eq!(first["configStamp"], stamp_now(&server));
+        outside(&s);
+        let second = server.api("GET", "/api/my-prs", &Value::Null).json();
+        assert_ne!(first["configStamp"], second["configStamp"]);
+        assert_eq!(second["configStamp"], stamp_now(&server));
+        server.stop();
+    }
+}

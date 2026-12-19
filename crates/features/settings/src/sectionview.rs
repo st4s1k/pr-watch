@@ -52,7 +52,7 @@ impl<'a> SectionView<'a> {
     }
 
     pub fn answer_found(&self, jira: bool, statuses: &[String], find: &str) -> Value {
-        let raw = ConfigFile::of(self.state_dir).read_or_empty();
+        let (stamp, raw) = ConfigFile::of(self.state_dir).read_or_empty_stamped();
         let defaults = Defaults::page();
         let settings = Settings::from(raw.clone());
         let used = Providers::new(self.state_dir).used_clis();
@@ -66,6 +66,7 @@ impl<'a> SectionView<'a> {
             sections.entry(setting.section).or_default().push(one);
         }
         json!({
+            "stamp": stamp,
             "sections": sections,
             "models": {
                 "claude": Models::claude(),

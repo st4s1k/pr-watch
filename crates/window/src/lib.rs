@@ -183,6 +183,7 @@ pub mod sessions;
 pub mod sessionspane;
 pub mod settings;
 pub mod shell;
+mod shown;
 pub mod shutdownask;
 pub mod sidebar;
 pub mod signinbox;

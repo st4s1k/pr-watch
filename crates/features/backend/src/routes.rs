@@ -28,6 +28,7 @@ use crate::runs::RunPicker;
 use crate::runtime::AppRuntime;
 use crate::sessions::SessionRoutes;
 use crate::settingspress::SettingsPress;
+use crate::slices::Slices;
 use crate::tickets::TicketRoutes;
 use crate::toolspress::ToolRoutes;
 use crate::updatepress::UpdatePress;
@@ -174,7 +175,10 @@ impl Backend {
                 ),
             },
             "/api/summary" => CardRoutes::summary(state_dir, registry, parts),
-            "/api/my-prs" => CardRoutes::my_prs(state_dir, registry, parts, runtime),
+            "/api/my-prs" => {
+                let (code, body) = CardRoutes::my_prs(state_dir, registry, parts, runtime);
+                (code, Slices::config_stamped(state_dir, body))
+            }
             "/api/reviews" => CardRoutes::reviews(state_dir, registry, parts, runtime),
             "/api/queue" => CardRoutes::queue(state_dir, registry, parts, runtime),
             "/api/panel" => CardRoutes::panel(state_dir, registry, parts, runtime),

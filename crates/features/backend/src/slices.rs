@@ -6,8 +6,10 @@ use prw_cards::cover::Cover;
 use prw_cards::panel::Panel;
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
+use prw_settings::file::ConfigFile;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
 
 use crate::cards::CardRoutes;
@@ -30,6 +32,16 @@ pub struct Slices {
 impl Slices {
     pub fn new_store() -> Arc<ArcSwap<Slices>> {
         Arc::new(ArcSwap::from_pointee(Slices::default()))
+    }
+
+    pub fn config_stamped(state_dir: &StateDir, mut found: Value) -> Value {
+        if let Some(map) = found.as_object_mut() {
+            map.insert(
+                "configStamp".into(),
+                json!(ConfigFile::of(state_dir).stamp()),
+            );
+        }
+        found
     }
 
     #[must_use]

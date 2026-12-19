@@ -34,7 +34,7 @@ impl<'a> Undo<'a> {
 
     fn mark(now: Option<&[u8]>, back: Option<&[u8]>) -> String {
         let mut hasher = DefaultHasher::new();
-        (now, back).hash(&mut hasher);
+        (ConfigFile::stamp_of(now), back).hash(&mut hasher);
         format!("{:016x}", hasher.finish())
     }
 

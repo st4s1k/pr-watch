@@ -561,6 +561,7 @@ fn check_github_access_asks_once() {
 
 fn signed_out() -> Accounts {
     Accounts {
+        stamp: String::new(),
         github: GithubAccount {
             hosts: vec![GithubHost {
                 host: "github.com".into(),

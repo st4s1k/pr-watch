@@ -686,3 +686,15 @@ fn claude_promotes_your_instructions_and_folds_models_and_skills_hooks() {
         );
     }
 }
+
+#[test]
+fn the_answer_carries_the_stamp_of_the_file_it_was_read_from() {
+    let config = json!({"me": "me"});
+    let all = answer("stamp", &config);
+    let folder = std::env::temp_dir().join(format!("prw-sectionview-stamp-{}", std::process::id()));
+    let state_dir = StateDir::new(folder);
+    assert_eq!(
+        all["stamp"],
+        json!(crate::file::ConfigFile::of(&state_dir).stamp())
+    );
+}

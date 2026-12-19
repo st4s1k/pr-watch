@@ -109,6 +109,8 @@ impl Default for FieldModels {
 #[serde(default)]
 pub struct Fields {
     #[serde(deserialize_with = "null_default")]
+    pub stamp: String,
+    #[serde(deserialize_with = "null_default")]
     pub sections: BTreeMap<String, Vec<FieldSetting>>,
     pub models: FieldModels,
 }

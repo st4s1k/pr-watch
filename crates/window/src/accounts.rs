@@ -13,6 +13,8 @@ where
 #[serde(default, rename_all = "camelCase")]
 pub struct Accounts {
     #[serde(deserialize_with = "null_default")]
+    pub stamp: String,
+    #[serde(deserialize_with = "null_default")]
     pub github: GithubAccount,
     #[serde(deserialize_with = "null_default")]
     pub jira: JiraAccount,

@@ -42,7 +42,7 @@ impl<'a> Accounts<'a> {
     }
 
     pub fn answer(&self, sign_ins: &BTreeMap<String, Value>) -> Value {
-        let raw = ConfigFile::of(self.state_dir).read_or_empty();
+        let (stamp, raw) = ConfigFile::of(self.state_dir).read_or_empty_stamped();
         let note = self.programs.mac_name();
         let hosts: Vec<Value> = Settings::from(raw.clone())
             .hosts()
@@ -83,6 +83,7 @@ impl<'a> Accounts<'a> {
         let token_saved = login.has_token;
         let jira_signed_in = self.board.signed_in();
         json!({
+            "stamp": stamp,
             "github": {
                 "hosts": hosts,
             },

@@ -232,3 +232,30 @@ fn a_program_that_says_signed_out_keeps_its_sign_in_button() {
     assert_eq!(row["signIn"], json!({"running": false}));
     assert_eq!(row["noAnswer"], json!(null));
 }
+
+#[test]
+fn the_answer_carries_the_stamp_of_the_file_it_was_read_from() {
+    let dir = std::env::temp_dir().join(format!("prw-accounts-stamp-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders"}]}).to_string(),
+    )
+    .unwrap();
+    let mut account = MockGitHost::new();
+    account.expect_quick_login().returning(|_| Ok(None));
+    account
+        .expect_token_page()
+        .returning(|host, note| format!("https://{host}/tokens?note={note}"));
+    let mut board = MockTicketBoard::new();
+    board.expect_login_info().returning(Default::default);
+    board.expect_signed_in().returning(|| false);
+    let answered =
+        Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&BTreeMap::new());
+    assert_eq!(
+        answered["stamp"],
+        json!(crate::file::ConfigFile::of(&state_dir).stamp())
+    );
+}

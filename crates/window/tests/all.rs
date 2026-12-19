@@ -110,6 +110,7 @@ mod search;
 mod sessions;
 mod settings;
 mod settingsrepos;
+mod settingsstale;
 mod settingstools;
 mod settingsuninstall;
 mod sheets;

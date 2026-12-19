@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings shows a change made outside the window
+
+- **Fixed** Settings now shows the file as it is every time you open it. Before, a repo added or removed outside the window, by the command line or an editor, showed only after a restart. A change made while Settings is open shows within about ten seconds, and a half-typed entry stays as typed.
+- **Fixed** A press on an older screen is no longer applied. Before, "Remove rule 2" on a list that had changed outside removed whichever rule stood at place 2 of the new file. Now nothing is saved, the line "Settings changed outside this window. Showing the new values; try again." shows under the rules, and the screen shows the new values.
+
 ### A card that says "Your go" counts as waiting for you
 
 - **Fixed** A card that says "Your go" now counts under "need you", in the menu-bar icon and in the panel. A card that says "Waits for" a teammate never does, also when its PR is red.

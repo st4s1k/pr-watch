@@ -3318,3 +3318,50 @@ fn finish_and_plan_build_reset_worker_standing_to_idle() {
     });
     assert_eq!(run(&mut w), LoopEnd::Stopped);
 }
+
+#[test]
+fn a_failed_build_while_shipping_retries_on_main() {
+    let mut w = kit(
+        "",
+        &["First.", "Second.", "Second.", ""],
+        vec![
+            ready("sha1", "First."),
+            ended("FAILED base sha1 does not compile", "opus"),
+            ready("sha2", "Second."),
+        ],
+    );
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(
+        !w.stops.contains(&prw_dev::standing::Stop::Error),
+        "{:?}",
+        w.stops
+    );
+    assert!(!w.says("stopping: the build session did not finish"));
+    assert!(
+        w.tasks[1].contains("build on commit sha1"),
+        "{}",
+        w.tasks[1]
+    );
+    assert!(
+        w.tasks[2].contains("build on commit main0"),
+        "{}",
+        w.tasks[2]
+    );
+    assert!(w.has("ship sha2"), "{:?}", w.steps);
+}
+
+#[test]
+fn a_failed_build_on_main_after_shipping_retry_still_stops() {
+    let mut w = kit(
+        "",
+        &["First.", "Second.", "Second.", ""],
+        vec![
+            ready("sha1", "First."),
+            ended("FAILED base sha1 does not compile", "opus"),
+            ended("FAILED on main", "opus"),
+        ],
+    );
+    assert_eq!(run(&mut w), LoopEnd::Stopping);
+    assert!(w.says("stopping: the build session did not finish"));
+    assert_eq!(w.tasks.len(), 3);
+}

@@ -767,7 +767,15 @@ impl<'a> Run<'a> {
             if !self.finish(false) || !self.park_built(&end.result, item, &could_not) {
                 return STOPPING;
             }
-        } else if lane == "refactor"
+        } else {
+            return self.end_failed(end, item, batch, &could_not);
+        }
+        Next::Nap
+    }
+
+    fn end_failed(&mut self, end: &End, item: &str, batch: &[BatchItem], could_not: &str) -> Next {
+        let lane = self.queue.lane();
+        if lane == "refactor"
             || (lane == "testfix"
                 && batch
                     .first()
@@ -789,18 +797,28 @@ impl<'a> Run<'a> {
             if lane == "testfix" && !end.answer.is_empty() {
                 why = format!("{why}; log {}", end.answer);
             }
-            if !self.finish(false) || !self.park_it("-", &why, item, &could_not) {
+            if !self.finish(false) || !self.park_it("-", &why, item, could_not) {
                 return STOPPING;
             }
-        } else {
-            if self.finish(false) {
-                self.pass.standing_stop(Stop::Error);
-                self.pass.say("stopping: the build session did not finish");
-            }
-            self.keep_item.clear();
-            return STOPPING;
+            return Next::Nap;
         }
-        Next::Nap
+        if self.shipping {
+            if !self.finish(false) {
+                self.keep_item.clear();
+                return STOPPING;
+            }
+            self.built.again();
+            self.pass.say(&format!(
+                "  \"{item}\" did not finish on the untested base: trying again on main"
+            ));
+            return Next::Again;
+        }
+        if self.finish(false) {
+            self.pass.standing_stop(Stop::Error);
+            self.pass.say("stopping: the build session did not finish");
+        }
+        self.keep_item.clear();
+        STOPPING
     }
 
     fn park_built(&mut self, why: &str, item: &str, cannot: &str) -> bool {

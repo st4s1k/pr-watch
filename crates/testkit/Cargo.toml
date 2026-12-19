@@ -87,3 +87,8 @@ test = false
 name = "suite-home"
 path = "src/bin/suite-home.rs"
 test = false
+
+[[bin]]
+name = "split-git"
+path = "src/bin/split-git.rs"
+test = false

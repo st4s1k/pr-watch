@@ -543,6 +543,102 @@ fn check_cli(w: &World, now: &str) -> (f64, f64, Value) {
     (children_cpu() - c0, t0.elapsed().as_secs_f64(), v)
 }
 
+// ---- the split of the children's CPU: a `git` that is split-git first on the PATH (run 6) ----
+static SPLIT_LOG: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+static SPLIT_SECURITY: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+/// From here on every `git` the test process and its children start is split-git (the real git is found first).
+fn split_setup(n: usize, w: &World) {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let Some(real) = std::env::split_paths(&path)
+        .map(|d| d.join("git"))
+        .find(|p| p.is_file())
+    else {
+        return;
+    };
+    let folder = w.s.root().join("split-bin");
+    let _ = std::fs::create_dir_all(&folder);
+    let _ = std::os::unix::fs::symlink(w.s.fake("split-git"), folder.join("git"));
+    let log = std::path::PathBuf::from(format!("/tmp/tt-split-{n}.log"));
+    let _ = std::fs::remove_file(&log);
+    std::env::set_var("TT_SPLIT_REAL_GIT", &real);
+    std::env::set_var("TT_SPLIT_LOG", &log);
+    let mut dirs = vec![folder];
+    dirs.extend(std::env::split_paths(&path));
+    std::env::set_var("PATH", std::env::join_paths(dirs).unwrap());
+    let _ = SPLIT_LOG.set(log);
+    let _ = SPLIT_SECURITY.set(w.s.root().join("security-calls.log"));
+    println!("TTX|split|real git {}", real.display());
+}
+
+fn file_len(p: &std::path::Path) -> u64 {
+    std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)
+}
+
+/// (split log bytes, security log bytes) now
+fn split_mark() -> (u64, u64) {
+    (
+        SPLIT_LOG.get().map(|p| file_len(p)).unwrap_or(0),
+        SPLIT_SECURITY.get().map(|p| file_len(p)).unwrap_or(0),
+    )
+}
+
+/// Prints the split of the work since `mark`: per git subcommand calls, git CPU, wall, wrapper CPU; the sum; the other
+/// children's CPU = `children` - git - wrapper; the fake keychain program's calls.
+fn split_report(n: usize, phase: &str, mark: (u64, u64), end: (u64, u64), children: f64) {
+    let Some(log) = SPLIT_LOG.get() else { return };
+    let text = std::fs::read(log).unwrap_or_default();
+    let text = String::from_utf8_lossy(
+        &text[(mark.0 as usize).min(text.len())..(end.0 as usize).min(text.len())],
+    )
+    .into_owned();
+    // (calls, git cpu, wall, wrapper cpu)
+    let mut by: BTreeMap<String, (f64, f64, f64, f64)> = BTreeMap::new();
+    for line in text.lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        if f.len() != 6 {
+            continue;
+        }
+        let v: Vec<f64> = f[1..].iter().map(|x| x.parse().unwrap_or(0.0)).collect();
+        let e = by.entry(f[0].to_string()).or_default();
+        e.0 += 1.0;
+        e.1 += v[0] + v[1];
+        e.2 += v[2];
+        e.3 += v[3] + v[4];
+    }
+    let (mut calls, mut cpu, mut wall, mut wrap) = (0.0, 0.0, 0.0, 0.0);
+    for (sub, (c, g, wl, wr)) in &by {
+        let part = format!("split {phase} git {sub}");
+        out(n, &part, "calls", *c);
+        out(n, &part, "git_cpu_s", *g);
+        out(n, &part, "wall_s", *wl);
+        out(n, &part, "wrapper_cpu_s", *wr);
+        calls += c;
+        cpu += g;
+        wall += wl;
+        wrap += wr;
+    }
+    let part = format!("split {phase} git_total");
+    out(n, &part, "calls", calls);
+    out(n, &part, "git_cpu_s", cpu);
+    out(n, &part, "wall_s", wall);
+    out(n, &part, "wrapper_cpu_s", wrap);
+    let part = format!("split {phase} children");
+    out(n, &part, "children_cpu_s", children);
+    out(n, &part, "other_cpu_s", children - cpu - wrap);
+    let security = SPLIT_SECURITY
+        .get()
+        .and_then(|p| std::fs::read(p).ok())
+        .map(|t| {
+            t[(mark.1 as usize).min(t.len())..(end.1 as usize).min(t.len())]
+                .iter()
+                .filter(|b| **b == b'\n')
+                .count()
+        })
+        .unwrap_or(0);
+    out(n, &part, "keychain_program_calls", security as f64);
+}
+
 fn knob(name: &str, default: usize) -> usize {
     std::env::var(name)
         .ok()
@@ -575,9 +671,12 @@ fn tentimes_world_and_rounds() {
             .map(|m| m.len())
             .unwrap_or(0) as f64,
     );
+    split_setup(n, &b.w);
     // cold round
     let jira0 = b.jira.seen().len();
+    let mark0 = split_mark();
     let (cpu, wall, cold_report) = check_cli(&b.w, T0);
+    split_report(n, "round1_cold", mark0, split_mark(), cpu);
     jira_diag(n, "round1_cold", &b, jira0, &cold_report);
     out(n, "round1_cold", "cpu_s", cpu);
     out(n, "round1_cold", "wall_s", wall);
@@ -595,10 +694,13 @@ fn tentimes_world_and_rounds() {
     let mut walls = Vec::new();
     let mut per_round: Vec<BTreeMap<String, (usize, f64, f64, f64)>> = Vec::new();
     let steady = knob("TT_STEADY", 3);
+    let mut marks = Vec::new();
     for i in 0..steady {
         let before = spans(&b.w).len();
         let jira_before = b.jira.seen().len();
+        let m0 = split_mark();
         let (cpu, wall, report) = check_cli(&b.w, &format!("2026-11-02T09:{:02}:00Z", 5 + i * 5));
+        marks.push((m0, split_mark()));
         jira_diag(n, &format!("round_steady_{i}"), &b, jira_before, &report);
         cpus.push(cpu);
         walls.push(wall);
@@ -609,6 +711,7 @@ fn tentimes_world_and_rounds() {
         ix.sort_by(|a, b| cpus[*a].partial_cmp(&cpus[*b]).unwrap());
         ix[steady / 2]
     };
+    split_report(n, "round_steady", marks[mid].0, marks[mid].1, cpus[mid]);
     out(n, "round_steady", "cpu_s", cpus[mid]);
     out(n, "round_steady", "wall_s", walls[mid]);
     for (k, (c, ms, cpu, mem)) in &per_round[mid] {
@@ -968,6 +1071,7 @@ fn inprocess(n: usize, b: &Built) {
         let cpu0 = TT_READ_CPU_US.load(Ordering::Relaxed);
         let (p0, c0, t0) = (process_cpu(), children_cpu(), Instant::now());
         let done0 = checks_done(&b.w);
+        let split0 = split_mark();
         let _ = server.api("POST", "/api/action", &json!({"action": "run"}));
         let mut ok = false;
         for _ in 0..600 {
@@ -987,6 +1091,7 @@ fn inprocess(n: usize, b: &Built) {
             process_cpu() - p0,
         );
         out(n, "app_round", "children_cpu_s", children_cpu() - c0);
+        split_report(n, "app_round", split0, split_mark(), children_cpu() - c0);
         out(
             n,
             "app_round",

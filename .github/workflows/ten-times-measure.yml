@@ -48,6 +48,8 @@ jobs:
           df -h . | tail -1
           command -v sample pgrep python3
           git -C tree log --oneline -1
+          git --version
+          command -v git
 
       - name: Stubs and git
         run: |
@@ -120,4 +122,5 @@ jobs:
           path: |
             ${{ github.workspace }}/samples
             /tmp/tt-results-*.txt
+            /tmp/tt-split-*.log
           if-no-files-found: warn

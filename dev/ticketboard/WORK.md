@@ -59,8 +59,8 @@ Thirteen parts, one item each. Part 8 was too big for one build, so it is cut in
    `{"key":"","seen":{..},"fresh":false}`. `ticketboard jira-probe <folder> <ask>` asks Jira the `updated` of the
    card's keys and the story's subtasks. Its ask is `{"card":..,"stamps":..,"kept":..,"tried":..}`. When a save is due
    it saves the story's exports itself, in the same process (`export.rs`). It says `{ok, seen, own, sync, changed}`.
-   The timer, the backoff and the 4-minute read stay in the hooks (part 8). What differs: the login is the plain
-   `~/.config/jira/credentials` (`JIRA_SITE`, `JIRA_EMAIL`, `JIRA_TOKEN`). The site is `JIRA_SITE`, else the
+   The timer, the backoff and the 4-minute read stay in the hooks (part 8). What differs: the login comes from
+   `ticket-workflow jira credential` (`JIRA_SITE`, `JIRA_EMAIL`, `JIRA_TOKEN`). The site is `JIRA_SITE`, else the
    `jira_site` of `~/.config/ticketboard/config.json`. `JIRA_CREDENTIALS` is no longer read. The search is a POST.
    A linked ticket's PRs are asked on the host of the session repo's origin.
 4. Sessions, stories, Slack and the whole board: `reader/sessions.ts` and the rest of `build.ts`. That is the clock, the

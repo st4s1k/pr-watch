@@ -28,10 +28,6 @@ struct Login {
     token: String,
 }
 
-fn saved(state_dir: &StateDir) -> Option<KeptJira> {
-    Keychain::in_dir(state_dir).get_jira()
-}
-
 const LOGIN_HINT: &str = "paste a token in Settings › Jira";
 
 struct Jira {
@@ -52,6 +48,10 @@ struct JiraErr {
 }
 
 impl Jira {
+    fn saved(state_dir: &StateDir) -> Option<KeptJira> {
+        Keychain::in_dir(state_dir).get_jira()
+    }
+
     fn site_of(state_dir: &StateDir) -> String {
         Settings::of(state_dir)
             .setting("jira_site")
@@ -63,11 +63,11 @@ impl Jira {
     }
 
     fn signed_in(state_dir: &StateDir) -> bool {
-        !Self::site_of(state_dir).is_empty() && saved(state_dir).is_some()
+        !Self::site_of(state_dir).is_empty() && Self::saved(state_dir).is_some()
     }
 
     fn wants_login(state_dir: &StateDir) -> bool {
-        !Self::site_of(state_dir).is_empty() && saved(state_dir).is_none()
+        !Self::site_of(state_dir).is_empty() && Self::saved(state_dir).is_none()
     }
 
     fn credentials(state_dir: &StateDir) -> Result<(String, Login), Fail> {
@@ -77,7 +77,7 @@ impl Jira {
                 "no Jira site: write it in Settings › Jira, then {LOGIN_HINT}"
             )));
         }
-        let kept = saved(state_dir)
+        let kept = Self::saved(state_dir)
             .ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {LOGIN_HINT}")))?;
         Ok((
             site,

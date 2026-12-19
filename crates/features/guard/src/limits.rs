@@ -237,19 +237,22 @@ impl Limits {
         }
     }
 
-    pub fn is_tokens_path(&self, path: &str, cwd: &Path) -> bool {
+    pub fn is_tokens_path(path: &str, cwd: &Path, state_dir: Option<&StateDir>) -> bool {
         let resolved = resolve(&expand(path), cwd);
         let default_tokens = resolve(&expand("~/.pr-watch/tokens"), Path::new("/"));
         if inside(&resolved, &[default_tokens]) {
             return true;
         }
+        if state_dir.is_some_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), Path::new("/"))]))
+        {
+            return true;
+        }
         StateDir::find(None)
-            .ok()
-            .is_some_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), Path::new("/"))]))
+            .is_ok_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), Path::new("/"))]))
     }
 
     pub fn may_read(&self, path: &str, cwd: &Path) -> bool {
-        if self.is_tokens_path(path, cwd) {
+        if Self::is_tokens_path(path, cwd, None) {
             return false;
         }
         let path = resolve(&expand(path), cwd);

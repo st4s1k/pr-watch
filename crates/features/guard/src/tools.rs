@@ -131,7 +131,7 @@ impl<'a> ToolCall<'a> {
 
     pub(crate) fn read(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
-        if limits.is_tokens_path(path, cwd) {
+        if Limits::is_tokens_path(path, cwd, self.state_dir) {
             return Err(limits.outside_read(path, cwd));
         }
         if limits.may_read(path, cwd)

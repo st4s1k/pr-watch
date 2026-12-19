@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your GitHub and Jira tokens live in the system's password store
+
+- **Changed** PR Watch now keeps both your GitHub and Jira tokens in your system's password store.
+- **Changed** When a system has no password store, PR Watch keeps tokens in private files under `~/.pr-watch/tokens/`.
+- **Changed** Settings now shows where each GitHub and Jira token lives, and PR Watch moves `~/.config/jira/credentials` once at start.
+- **Added** `ticket-workflow jira credential` prints your saved Jira login for external tools.
+- **Changed** Uninstall now removes both GitHub and Jira logins and reminds you to revoke tokens at GitHub and Atlassian.
+
 ### PR flow pure rules and state movers
 
 - **Changed** Nothing changes for you.

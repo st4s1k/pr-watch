@@ -50,11 +50,11 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 - `jobs/<session>/`: the working folders of sessions that have no repo folder given.
 - `session-agents/`: the per-session folders of Antigravity sessions (`.agents/skills/`, `.agents/hooks.json`, `.agents/AGENTS.md`).
 - `backups/`: copies of the files pr-watch edits outside it, such as `~/.claude/settings.json`.
+- `tokens/`: private mode-600 token files, used only when the system has no password store.
 
 **Elsewhere:**
 
 - `~/.claude/skills/<name>`: links to your copy of each skill.
-- `~/.config/jira/credentials`: your Jira email and token (mode 600).
 - `tickets_dir` (`~/tickets`): ticket folders and the review records.
 
 ## Why PR Watch is light

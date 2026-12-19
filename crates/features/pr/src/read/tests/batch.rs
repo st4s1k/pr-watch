@@ -873,6 +873,9 @@ mod big {
         fn credential(&self, _: &str) -> Option<String> {
             unreachable!()
         }
+        fn token_place(&self, _: &str) -> prw_core::tokens::TokenPlace {
+            unreachable!()
+        }
         fn token_page(&self, _: &str, _: &str) -> String {
             unreachable!()
         }

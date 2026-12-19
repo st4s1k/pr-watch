@@ -36,7 +36,6 @@ Was: Jira goes through Atlassian's acli, as GitHub goes through gh (2026-11-24).
 
 Then (2026-12-17, topic app-security): the Jira token leaves `~/.config/jira/credentials` and goes into the system's
 password store, where the GitHub token already is. On a system with no store, or with a locked one, both tokens go into a
-file that only the user can read. Settings says where each one is. Why: the Jira token lies in a plain file, although
-SECURITY.md says that tokens are in the store. The maintainer agreed on 2026-12-17 ([sec-updates-2]). The downside: any
-program of the same user can still ask the store. Until the item "Your GitHub and Jira tokens live in the system's password
-store" is on main, the file stays.
+file that only the user can read. Settings says where each one is, and an existing file moves once at app start. Why: the
+Jira token lies in a plain file, although SECURITY.md says that tokens are in the store. The maintainer agreed on
+2026-12-17 ([sec-updates-2]). The downside: any program of the same user can still ask the store.

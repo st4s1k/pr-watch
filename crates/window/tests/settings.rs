@@ -957,18 +957,15 @@ fn settings_jira_shows_token_place_note_and_drops_old_file_sentence() {
             .is_none()
         );
         h.get_by_label("Made on Atlassian's token page. Test asks Jira and saves nothing.");
-        match place.note() {
-            Some(note) => {
-                h.get_by_label(&note);
-            }
-            None => {
-                assert!(h
-                    .query_by_label(&TokenPlace::Store.note().unwrap())
-                    .is_none());
-                assert!(h
-                    .query_by_label(&TokenPlace::File.note().unwrap())
-                    .is_none());
-            }
+        if let Some(note) = place.note() {
+            h.get_by_label(&note);
+        } else {
+            assert!(h
+                .query_by_label(&TokenPlace::Store.note().unwrap())
+                .is_none());
+            assert!(h
+                .query_by_label(&TokenPlace::File.note().unwrap())
+                .is_none());
         }
     }
 }

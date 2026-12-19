@@ -18,8 +18,7 @@ One row appears per host found in your watched repos (`github.com` when no repo 
   with all required scopes (`repo`, `read:org` and `workflow`) pre-ticked and your Mac's name as the note, so you only
   pick an expiration and generate the token. Paste the token and press **Save**:
   PR Watch asks GitHub who the token is at once. A good token shows your login. A refused token shows one red line
-  and saves nothing. A token that lacks a scope names it. The token sits in one Keychain item per host, never in a
-  file.
+  and saves nothing. A token that lacks a scope names it. The token sits in the system's password store per host, or in a private file under `~/.pr-watch/tokens/` if the system has no store. Settings shows where each token lives.
 - Network offline: muted dot with **Unknown: \<host\> does not answer**.
 
 ### Check GitHub access

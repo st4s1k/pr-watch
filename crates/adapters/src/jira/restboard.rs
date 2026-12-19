@@ -5,7 +5,7 @@ use std::sync::{Mutex, OnceLock};
 use reqwest::blocking::Client;
 use serde_json::{json, Value};
 
-use super::{saved, Jira, Login, LOGIN_HINT};
+use super::{Jira, Login, LOGIN_HINT};
 use crate::keychain::Keychain;
 use prw_core::jira::confluence::{parse_page_json, ConfluencePage};
 use prw_core::jira::metadata::{
@@ -91,7 +91,7 @@ impl RestBoard {
 
     fn saved_login(&self) -> Option<Login> {
         match &self.mode {
-            Mode::State(state_dir) => saved(state_dir).map(|kept| Login {
+            Mode::State(state_dir) => Jira::saved(state_dir).map(|kept| Login {
                 email: kept.login.email,
                 token: kept.login.token,
             }),
@@ -342,7 +342,7 @@ impl TicketBoard for RestBoard {
         let site = self.site();
         match &self.mode {
             Mode::State(state_dir) => {
-                let kept = saved(state_dir);
+                let kept = Jira::saved(state_dir);
                 BoardLogin {
                     site,
                     email: kept

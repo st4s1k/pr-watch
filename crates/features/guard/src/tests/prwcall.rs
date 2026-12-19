@@ -672,13 +672,29 @@ fn every_guarded_kind_refuses_jira_credential_and_reading_tokens_folder() {
             kind.word()
         );
         assert!(
-            own.may_read(jira_token.to_str().unwrap(), &folder) == false,
-            "{}: may_read on tokens/jira must be false",
+            refused(&hook(
+                &s,
+                &own,
+                &json!({
+                    "tool_name": "Read",
+                    "tool_input": {"file_path": jira_token.to_str().unwrap()},
+                    "cwd": folder
+                })
+            )),
+            "{}: Read on tokens/jira must be refused",
             kind.word()
         );
         assert!(
-            own.may_read("~/.pr-watch/tokens/jira", &folder) == false,
-            "{}: may_read on ~/.pr-watch/tokens/jira must be false",
+            refused(&hook(
+                &s,
+                &own,
+                &json!({
+                    "tool_name": "Read",
+                    "tool_input": {"file_path": "~/.pr-watch/tokens/jira"},
+                    "cwd": folder
+                })
+            )),
+            "{}: Read on ~/.pr-watch/tokens/jira must be refused",
             kind.word()
         );
     }

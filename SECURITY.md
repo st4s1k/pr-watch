@@ -26,4 +26,6 @@ The maintainer will review your report and reply with next steps.
 
 PR Watch runs locally on your machine and talks directly to GitHub and Jira APIs.
 It has no remote backend server and sends no telemetry.
-Tokens are stored in your operating system Keychain rather than in plain text files.
+Both GitHub and Jira tokens live in your operating system's password store (`the Keychain` on macOS, `Credential Manager` on Windows, `Secret Service` on Linux).
+When a system has no password store or a locked one, PR Watch writes each token to a private mode-600 file under `~/.pr-watch/tokens/`.
+Accepted trade-off: any program running as your user can ask the operating system's password store for saved items.

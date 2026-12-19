@@ -147,11 +147,10 @@ runs at a time, with no local server or port.
 ### Jira credentials
 
 My tickets, Jira moves and worklogs use it too, besides the `jira-ticket` skill. ⚙ Settings → Jira has **Work email** and
-**API token**; the site is `jira_site` in the config. The credentials file keeps only your email and token.
+**API token**; the site is `jira_site` in the config. PR Watch keeps your email and token in the system's password store, or in a private file under `~/.pr-watch/tokens/` when there is no store.
 
 1. Create a token: <https://id.atlassian.com/manage-profile/security/api-tokens>
-2. `ticket-workflow jira login` asks for your email and the token, and saves them to `~/.config/jira/credentials`
-   (mode 600). Settings → Jira does the same.
+2. `ticket-workflow jira login` asks for your email and the token, and saves them to the store. Settings → Jira does the same.
 3. Use your **work** email. A personal address gives HTTP 401 even with a valid token.
 
 ## Updating
@@ -221,7 +220,7 @@ sessions stop too, and a running pass gives up its lock. The skill links, the se
 removed. One dialog says so first.
 
 - **Keep my settings** (ticked): your settings, your own team presets, review marks and saved tokens stay, so a reinstall picks up
-  where it left off. Unticked, everything PR Watch wrote goes: its settings, the state folder, the app's logs, the GitHub tokens saved in your keychain (`pr-watch-github`) and the Jira login file (`~/.config/jira/credentials`). A token stays valid at GitHub or Jira until you revoke it there.
+  where it left off. Unticked, everything PR Watch wrote goes: its settings, the state folder, the app's logs, and the GitHub (`pr-watch-github`) and Jira (`pr-watch-jira`) logins in your password store and private token files. Tokens stay valid until you revoke them at GitHub and Atlassian.
 
 It ends with "Nothing of PR Watch is left running.", or with what still runs and why. The app then moves itself to
 the Trash and quits (a checkout's Desktop app is removed instead). Your own files stay: ticket notes, review records.
@@ -231,7 +230,7 @@ Or in a terminal:
 ```bash
 ticket-workflow uninstall --keep            # stops and removes all of the above, keeps config.json, the state folder, the logs and saved tokens
 ticket-workflow uninstall --dry-run         # says what it would remove
-ticket-workflow uninstall                   # also deletes config.json, the state folder, the app's logs, saved GitHub tokens and the Jira login file
+ticket-workflow uninstall                   # also deletes config.json, the state folder, the app's logs, and saved GitHub and Jira logins
 ```
 
 - The app dragged to the Trash without Uninstall: only its login item stays; there is no launchd job.

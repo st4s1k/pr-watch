@@ -13,7 +13,7 @@ Open Settings with the gear in the top bar and pick **Jira**.
 ### Site
 
 Lets a review read the ticket a PR names, to check the PR does what the ticket asks. Your email and API token live
-in `~/.config/jira/credentials`, never in `config.json`. A last `/` is dropped.
+in the system's password store (or a private file if your system has none), never in `config.json`. A last `/` is dropped.
 
 Key `jira_site`, default `""`, e.g. `https://acme.atlassian.net`. Rule: starts with https://.
 
@@ -21,8 +21,7 @@ Key `jira_site`, default `""`, e.g. `https://acme.atlassian.net`. Rule: starts w
 
 Jira takes a token only with the address of the account that made it.
 
-PR Watch keeps it with the token in `~/.config/jira/credentials`, never in `config.json`. `ticket-workflow jira login` writes the
-same file. Press **Save** beside the token to keep it.
+PR Watch keeps it with the token in the system's password store, never in `config.json`. `ticket-workflow jira login` writes to the same store, and Settings shows where the login lives. An older Jira login file moves there once at app start. Press **Save** beside the token to keep it.
 
 ### API token
 
@@ -30,7 +29,7 @@ Make one on Atlassian's token page, which "Create a token ↗" opens. The page n
 
 - Test asks Jira who the email and token belong to, and answers "Connected as" with your name. A refused login
   gives `HTTP 401`. Then check the email and the token. `HTTP 404` means no Jira answers at the Site.
-- Save beside the token keeps the email and token in `~/.config/jira/credentials`, readable only by you. It asks Jira
+- Save beside the token keeps the email and token in the system's password store (or a private file under `~/.pr-watch/tokens/` when no store answers). It asks Jira
   nothing. An empty box keeps the saved token.
 
 ### Jira team

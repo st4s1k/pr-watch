@@ -60,8 +60,7 @@ impl<'a> Accounts<'a> {
                 };
                 let token_place = self
                     .account
-                    .map(|account| account.token_place(&host))
-                    .unwrap_or(TokenPlace::None);
+                    .map_or(TokenPlace::None, |account| account.token_place(&host));
                 json!({
                     "host": host,
                     "signedIn": signed_in,

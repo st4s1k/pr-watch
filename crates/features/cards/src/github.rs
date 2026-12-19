@@ -58,12 +58,15 @@ impl Failing {
         if !Self::is_slow(conn, repo) && !failing {
             return None;
         }
-        notes
+        Self::read_well(conn, repo).or(fallback)
+    }
+
+    pub fn read_well(conn: &Db, repo: &str) -> Option<i64> {
+        keep::Keep::on(conn)
             .note_get(keep::READ_WELL, repo)
             .ok()
             .flatten()
             .and_then(|text| text.parse().ok())
-            .or(fallback)
     }
 
     fn kind_of(why: &str, network: bool) -> &'static str {

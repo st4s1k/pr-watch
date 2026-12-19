@@ -363,7 +363,8 @@ impl<'a> Status<'a> {
                 .filter(|card| card.repo == repo.name.as_str() && card.open())
                 .collect();
             let host = host_of(&repo.host);
-            let read_at = own.iter().map(|card| card.read_at).max();
+            let read_at = Failing::read_well(self.conn, repo.name.as_str())
+                .or_else(|| own.iter().map(|card| card.read_at).max());
             let failing = Failing::of(self.conn, repo.name.as_str());
             let last_read = Failing::last_good_read(self.conn, repo.name.as_str(), read_at);
             for card in own.iter().filter(|card| card.pic.mine) {

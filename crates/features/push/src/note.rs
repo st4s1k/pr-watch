@@ -1,6 +1,7 @@
 use prw_core::log;
 use prw_core::table::Who;
 use prw_pr::engine::{self, Ctx};
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_store::keep::{Say, SayEvent, SayMove};
 use prw_types::failure::{usage, Failure};
 use prw_types::footer::Footer;
@@ -40,7 +41,11 @@ impl PushNote<'_> {
     }
 
     pub fn post_kept(&self, ctx: &mut Ctx, repo: &Repo, key: &str) {
-        if let Err(why) = self.send_kept(ctx, repo, key) {
+        self.post_kept_in(&DirectCtx::on(ctx), repo, key);
+    }
+
+    pub fn post_kept_in(&self, lane: &impl CtxLane, repo: &Repo, key: &str) {
+        if let Err(why) = self.send_kept_in(lane, repo, key) {
             log::action(&format!(
                 "{key}: pushed, but the note was not posted: {}",
                 why.line
@@ -48,31 +53,47 @@ impl PushNote<'_> {
         }
     }
 
-    fn send_kept(&self, ctx: &mut Ctx, repo: &Repo, key: &str) -> Result<(), Failure> {
-        let Some(text) = engine::PushNote::get(ctx.conn, key)? else {
+    fn send_kept_in(&self, lane: &impl CtxLane, repo: &Repo, key: &str) -> Result<(), Failure> {
+        let resolved = self.post.resolved(repo);
+        let key_s = key.to_string();
+        let claimed = lane.write(move |ctx| {
+            let Some(text) = engine::PushNote::get(ctx.conn, &key_s)? else {
+                return Ok::<_, Failure>(None);
+            };
+            Self::moved(ctx, &key_s, SayEvent::Due, "its push landed")?;
+            if !Self::moved(ctx, &key_s, SayEvent::Claim, "one run posts it")? {
+                return Ok(None);
+            }
+            let repo = Post::noted(ctx, resolved);
+            Ok(Some((text, repo)))
+        })??;
+        let Some((text, repo)) = claimed else {
             return Ok(());
         };
         let number = key.parse::<PrKey>()?.number();
-        Self::moved(ctx, key, SayEvent::Due, "its push landed")?;
-        if !Self::moved(ctx, key, SayEvent::Claim, "one run posts it")? {
-            return Ok(());
-        }
         let body = Footer::Short.add(&format!("{MARKER}\n{text}"));
-        let repo = self.post.signed(ctx, repo);
         let (event, why, sent) = Post::heard(self.post.host.comment_once(&repo, number, &body));
-        Self::moved(ctx, key, event, &why)?;
-        if !matches!(sent, Sent::Posted) {
+        let posted = matches!(sent, Sent::Posted);
+        let (key_s, why_s, text_s) = (key.to_string(), why.clone(), text);
+        lane.write(move |ctx| {
+            Self::moved(ctx, &key_s, event, &why_s)?;
+            if posted {
+                if engine::PushNote::get(ctx.conn, &key_s)? == Some(text_s) {
+                    engine::PushNote::clear(ctx.conn, &key_s)?;
+                } else {
+                    Self::written(ctx, &key_s)?;
+                }
+            }
+            Ok::<_, Failure>(())
+        })??;
+        if posted {
+            log::action(&format!("{key}: the push note is posted"));
+        } else {
             log::action(&format!(
                 "{key}: pushed, but the note was not posted: {why}"
             ));
-            return Ok(());
         }
-        log::action(&format!("{key}: the push note is posted"));
-        if engine::PushNote::get(ctx.conn, key)? == Some(text) {
-            engine::PushNote::clear(ctx.conn, key)
-        } else {
-            Self::written(ctx, key)
-        }
+        Ok(())
     }
 
     fn moved(ctx: &Ctx, key: &str, event: SayEvent, why: &str) -> Result<bool, Failure> {

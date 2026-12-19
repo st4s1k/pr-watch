@@ -10,6 +10,7 @@ use prw_core::state::State;
 use prw_core::table::Who;
 use prw_types::failure::Failure;
 
+#[derive(Clone)]
 pub struct Reply {
     pub id: i64,
     pub thread: String,

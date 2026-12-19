@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use prw_core::cli::provider::{MockProvider, Provider};
 use prw_core::git::{Failed, Git, MockGit};
-use prw_core::githost::{GitHost, HostComment, MockGitHost, Wrote};
+use prw_core::githost::{GitHost, HostComment, MockGitHost, PrState, Wrote};
 use prw_core::log::Logs;
 use prw_core::notifier::{MockNotifier, Notifier};
 use prw_core::programs::{MockPrograms, Programs};
@@ -859,6 +859,181 @@ async fn card_calls_do_not_block_writer_undo_comment() {
     .await;
     assert!(free, "the writer waited on GitHub: {answer:?}");
     assert_eq!(answer.0, 1, "{answer:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn card_calls_do_not_block_writer_push_run() {
+    let (gate, inside) = Gate::pair();
+    let parts = Parts::pair(true, |github, git| {
+        github
+            .expect_login()
+            .returning(|_| Ok("me".parse().unwrap()));
+        github.expect_state().returning(move |_, _| {
+            inside.hold();
+            PrState::Open
+        });
+        github.expect_thread_talk().returning(|_, _| Ok(None));
+        github
+            .expect_reply()
+            .returning(|_, _, _, _| Wrote::Done(String::new()));
+        git.expect_staged().returning(|_| Ok(false));
+        git.expect_push_leased().returning(|_, _, _| Ok(()));
+        git.expect_head()
+            .returning(|_| Ok("b000167".parse().unwrap()));
+    });
+    let lean = Lean::start("push-run", parts).await;
+    let folder = lean.dir.join("worktree");
+    let seed = shaped(
+        Pr::Staged,
+        |picture| {
+            picture.head = "a000167".parse().ok();
+            picture.base = "main".into();
+        },
+        false,
+    );
+    lean.seed_as(seed).await;
+    let rt = Arc::clone(&lean.runtime);
+    let folder_s = folder.display().to_string();
+    tokio::task::spawn_blocking(move || {
+        PressLane::on(&rt)
+            .write(move |ctx| {
+                keep::Keep::on(ctx.conn)
+                    .put_staged(
+                        KEY,
+                        &keep::Staged {
+                            folder: folder_s,
+                            head: "a000167".parse().ok(),
+                            read: "a000167".parse().ok(),
+                        },
+                        ctx.now,
+                    )
+                    .unwrap();
+            })
+            .unwrap();
+    })
+    .await
+    .unwrap();
+
+    let pressed = lean.press(push);
+    gate.wait_inside();
+    let free = a_second_write_comes_back_at_once(&lean.runtime).await;
+    gate.let_go();
+    let answer = pressed.await.unwrap();
+    assert!(free, "the writer waited on the push call: {answer:?}");
+    assert_eq!(answer.0, 1, "{answer:?}");
+    assert_eq!(Checker::opens_for(&lean.runtime.state_dir), 0);
+    let rt = Arc::clone(&lean.runtime);
+    let (state, staged, pushed_note) = tokio::task::spawn_blocking(move || {
+        PressLane::on(&rt)
+            .read(|ctx| {
+                (
+                    PullRequest::load(ctx, KEY).map(|pr| pr.state()),
+                    keep::Keep::on(ctx.conn).staged(KEY),
+                    keep::Keep::on(ctx.conn).note_get("pushed", KEY),
+                )
+            })
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert_eq!(state.unwrap(), Pr::InReview);
+    assert!(staged.unwrap().is_none());
+    assert!(pushed_note.unwrap().is_some());
+    lean.end().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn push_stale_writes_nothing() {
+    let (gate, inside) = Gate::pair();
+    let parts = Parts::pair(true, |github, git| {
+        github
+            .expect_login()
+            .returning(|_| Ok("me".parse().unwrap()));
+        github.expect_state().returning(move |_, _| {
+            inside.hold();
+            PrState::Open
+        });
+        github.expect_thread_talk().returning(|_, _| Ok(None));
+        github
+            .expect_reply()
+            .returning(|_, _, _, _| Wrote::Done(String::new()));
+        git.expect_staged().returning(|_| Ok(false));
+        git.expect_push_leased().returning(|_, _, _| Ok(()));
+        git.expect_head()
+            .returning(|_| Ok("b000167".parse().unwrap()));
+    });
+    let lean = Lean::start("push-stale", parts).await;
+    let folder = lean.dir.join("worktree");
+    let seed = shaped(
+        Pr::Staged,
+        |picture| {
+            picture.head = "a000167".parse().ok();
+            picture.base = "main".into();
+        },
+        false,
+    );
+    lean.seed_as(seed).await;
+    let rt = Arc::clone(&lean.runtime);
+    let folder_s = folder.display().to_string();
+    tokio::task::spawn_blocking(move || {
+        PressLane::on(&rt)
+            .write(move |ctx| {
+                keep::Keep::on(ctx.conn)
+                    .put_staged(
+                        KEY,
+                        &keep::Staged {
+                            folder: folder_s,
+                            head: "a000167".parse().ok(),
+                            read: "a000167".parse().ok(),
+                        },
+                        ctx.now,
+                    )
+                    .unwrap();
+            })
+            .unwrap();
+    })
+    .await
+    .unwrap();
+
+    let pressed = lean.press(push);
+    gate.wait_inside();
+    let rt = Arc::clone(&lean.runtime);
+    tokio::task::spawn_blocking(move || {
+        PressLane::on(&rt)
+            .write(|ctx| {
+                PullRequest::load(ctx, KEY)
+                    .unwrap()
+                    .enter(ctx, Pr::YourCall, Who::App, "moved")
+                    .unwrap();
+            })
+            .unwrap();
+    })
+    .await
+    .unwrap();
+    gate.let_go();
+    let answer = pressed.await.unwrap();
+    assert_eq!(answer.0, 0, "{answer:?}");
+    let message = answer.1["message"].as_str().unwrap_or_default();
+    assert!(message.contains("it changed"), "{answer:?}");
+    assert_eq!(Checker::opens_for(&lean.runtime.state_dir), 0);
+    let rt = Arc::clone(&lean.runtime);
+    let (state, staged, pushed_note) = tokio::task::spawn_blocking(move || {
+        PressLane::on(&rt)
+            .read(|ctx| {
+                (
+                    PullRequest::load(ctx, KEY).map(|pr| pr.state()),
+                    keep::Keep::on(ctx.conn).staged(KEY),
+                    keep::Keep::on(ctx.conn).note_get("pushed", KEY),
+                )
+            })
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert_eq!(state.unwrap(), Pr::YourCall);
+    assert!(staged.unwrap().is_some());
+    assert!(pushed_note.unwrap().is_none());
+    lean.end().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

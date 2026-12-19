@@ -170,8 +170,8 @@ impl Carry<'_> {
         }
     }
 
-    pub(crate) fn after_push(
-        ctx: &mut Ctx,
+    pub(crate) fn after_push_in(
+        lane: &impl CtxLane,
         git: &dyn Git,
         folder: &Path,
         key: &str,
@@ -181,10 +181,10 @@ impl Carry<'_> {
         if base.is_empty() || new.is_empty() {
             return;
         }
-        let old = match Self::due(ctx, key, new) {
-            Ok(Some(old)) => old,
-            Ok(None) => return,
-            Err(why) => {
+        let old = match lane.read(|ctx| Self::due(ctx, key, new)) {
+            Ok(Ok(Some(old))) => old,
+            Ok(Ok(None)) => return,
+            Ok(Err(why)) | Err(why) => {
                 log::action(&why.line);
                 return;
             }
@@ -195,7 +195,7 @@ impl Carry<'_> {
             old: &old,
             new,
         };
-        if let Err(why) = Self::check_in(ctx, git, folder, &heads) {
+        if let Err(why) = Self::check_on(lane, git, folder, &heads) {
             log::action(&format!("{key}: no carry of its private review: {why}"));
         }
     }
@@ -224,23 +224,23 @@ impl Carry<'_> {
         let clone = checkouts
             .clone_fetch(repo, &[heads.base])
             .and_then(|_| checkouts.clone_fetch_pr(repo, number))?;
-        Self::check_in(ctx, git, &clone, heads)
+        Self::check_on(&DirectCtx::on(ctx), git, &clone, heads)
     }
 
-    fn check_in(
-        ctx: &mut Ctx,
+    fn check_on(
+        lane: &impl CtxLane,
         git: &dyn Git,
         folder: &Path,
         heads: &Heads<'_>,
     ) -> Result<(), Error> {
-        let (key, new) = (heads.key, heads.new);
-        let carried = Self::compare_in(ctx, git, folder, heads);
-        keep::Keep::on(ctx.conn).note_put(CARRY_TRIED, key, new)?;
+        let (key_s, new_s) = (heads.key.to_string(), heads.new.to_string());
+        let carried = Self::compare_on(lane, git, folder, heads);
+        lane.write(move |ctx| keep::Keep::on(ctx.conn).note_put(CARRY_TRIED, &key_s, &new_s))??;
         carried
     }
 
-    fn compare_in(
-        ctx: &mut Ctx,
+    fn compare_on(
+        lane: &impl CtxLane,
         git: &dyn Git,
         folder: &Path,
         heads: &Heads<'_>,
@@ -283,7 +283,7 @@ impl Carry<'_> {
             },
         };
         let compared = carry.compared();
-        carry.review(ctx, &compared)?;
+        carry.review_in(lane, &compared)?;
         Ok(())
     }
 }

@@ -1,8 +1,11 @@
 use prw_core::session::Kind;
+use prw_pr::picture::{Picture, Thread};
+use prw_pr::pr::Pr;
 use prw_sessions::options::{Job, Pass};
 
 use crate::minefold::MineFold;
 use crate::mineopens::opened;
+use crate::team::Team;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -646,7 +649,7 @@ const SOLVE: &str = "Rebase on main and solve the conflicts. It conflicts in src
 
 #[test]
 fn a_handed_change_opens_to_its_words_files_and_command() {
-    let change = json!({"id": "h1", "what": SOLVE, "by": "API-10-orders", "at": "2026-11-02T09:20:00Z", "why": "https://chat.example/p1"});
+    let change = json!({"id": "h1", "open": true, "what": SOLVE, "by": "API-10-orders", "at": "2026-11-02T09:20:00Z", "why": "https://chat.example/p1"});
     let fold = open_fold(&handed_card(change));
     let opens = &row(&fold, "h1")["opens"];
     assert_eq!(opens["kind"], "change");
@@ -675,7 +678,7 @@ fn a_handed_change_opens_to_its_words_files_and_command() {
 
 #[test]
 fn any_other_change_is_said_as_it_is() {
-    let change = json!({"id": "h2", "what": "Name the key after the order", "by": "API-10-orders",
+    let change = json!({"id": "h2", "open": true, "what": "Name the key after the order", "by": "API-10-orders",
         "at": "2026-11-02T09:20:00Z", "why": "the lock waits"});
     let fold = open_fold(&handed_card(change));
     let opens = &row(&fold, "h2")["opens"];
@@ -687,8 +690,7 @@ fn any_other_change_is_said_as_it_is() {
         json!({"text": "the lock waits", "link": false})
     );
     assert!(opens.get("open").is_none());
-    let bare =
-        json!({"id": "h3", "what": "Drop it", "by": "API-10-orders", "at": "2026-11-02T09:20:00Z"});
+    let bare = json!({"id": "h3", "open": true, "what": "Drop it", "by": "API-10-orders", "at": "2026-11-02T09:20:00Z"});
     let fold = open_fold(&handed_card(bare));
     assert!(row(&fold, "h3")["opens"]["why"].is_null());
 }
@@ -947,4 +949,49 @@ fn a_merge_row_opens_to_merges_line() {
     );
     let opens = &opens_of(&quiet, "merge-Merge · GitHub");
     assert_eq!(opens["line"], Value::Null, "no words, no line");
+}
+
+fn produced_fold(kind: &str) -> Value {
+    let pic = Picture {
+        threads: vec![Thread {
+            id: "PRRT_1".into(),
+            by: "Lena".into(),
+            path: "src/a.rs".into(),
+            line: 8,
+            url: "https://github.example/c1".into(),
+            kind: kind.into(),
+            body: "Why not reuse it?".into(),
+            ..Thread::default()
+        }],
+        teammate_comments: 1,
+        ..Picture::default()
+    };
+    let mut made = crate::onecard::card(Pr::InReview, "", pic);
+    made.said = json!({"PRRT_1": {"state": "fixed", "why": "it reuses it now", "reply": "Reused it.", "pushed": "4a1b2c3d4e"}});
+    let items = json!([point(2, "comments", "1 comment · you", "you")]);
+    let more = json!({"fromReviewers": Team::new(&made).json()});
+    open_fold(&card(json!([]), items, more))
+}
+
+#[test]
+fn a_reply_to_a_comment_on_a_line_of_code_says_it_goes_to_the_comments_thread() {
+    let opens = row(&produced_fold(""), "c1")["opens"].clone();
+    assert_eq!(
+        opens["draft"]["post"]["title"],
+        "Posts this reply on GitHub in your name, in this comment's thread"
+    );
+    assert_eq!(opens["place"]["title"], "This thread on GitHub");
+}
+
+#[test]
+fn a_reply_to_a_comment_in_the_conversation_or_a_review_says_it_goes_to_the_conversation() {
+    for kind in ["conversation", "review"] {
+        let opens = row(&produced_fold(kind), "c1")["opens"].clone();
+        assert_eq!(
+            opens["draft"]["post"]["title"],
+            "Posts this reply on GitHub in your name, in the PR's conversation",
+            "{kind}"
+        );
+        assert_eq!(opens["place"]["title"], "This comment on GitHub", "{kind}");
+    }
 }

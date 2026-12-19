@@ -169,10 +169,11 @@ impl<'a> MineItems<'a> {
         self.pr.open_comments().into_iter().map(comment).collect()
     }
 
-    fn changes(&self) -> Vec<Item> {
-        let open = |change: &&Value| !truthy(&change["done"]) && !truthy(&change["closed"]);
+    pub(crate) fn changes(&self) -> Vec<Item> {
         let rides = |change: &Value| self.rides(change);
-        let handed = list(&self.pr["handed"]).iter().filter(open);
+        let handed = list(&self.pr["handed"])
+            .iter()
+            .filter(|change| open_change(change));
         let handed = handed.filter(|change| !rides(change));
         handed.map(change).collect()
     }
@@ -184,11 +185,10 @@ impl<'a> MineItems<'a> {
     }
 
     pub(crate) fn riders(&self, id: &str) -> Vec<&'a Value> {
-        let open = |change: &&Value| !truthy(&change["done"]) && !truthy(&change["closed"]);
         let named = |change: &&Value| js_string(&change["finding"]) == id && self.rides(change);
         list(&self.pr.0["handed"])
             .iter()
-            .filter(open)
+            .filter(|change| open_change(change))
             .filter(named)
             .collect()
     }
@@ -223,6 +223,10 @@ impl<'a> MineItems<'a> {
     pub(crate) fn conflict_files(&self) -> &'a [Value] {
         list(&self.pr.0["conflict"]["files"])
     }
+}
+
+fn open_change(change: &Value) -> bool {
+    truthy(&change["open"])
 }
 
 fn has_word(item: &Item) -> bool {

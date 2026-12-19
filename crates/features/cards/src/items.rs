@@ -152,12 +152,9 @@ impl Items {
             .map(|item| {
                 let pushed = ["pushed", "done"].contains(&item.state.as_str()) && !item.said.is_empty();
                 let over = matches!(item.state.as_str(), "left_as_is" | "not_relevant");
-                let did = match item.said.as_str() {
-                    "" if item.state == "done" => "no note",
-                    said => said,
-                };
-                let done = (item.state != "open" && !over && !did.is_empty())
-                    .then(|| json!({"did": did, "pushed": pushed}));
+                let open = open_change(item);
+                let did = if item.said.is_empty() { "no note" } else { item.said.as_str() };
+                let done = (!open && !over).then(|| json!({"did": did, "pushed": pushed}));
                 let closed = match (item.closed.is_empty(), over) {
                     (false, _) => Some(item.closed.clone()),
                     (true, true) => Some(mark_of(&item.state).to_string()),
@@ -166,7 +163,7 @@ impl Items {
                 let said = |name: &str| item.detail[name].as_str().unwrap_or_default().to_string();
                 json!({
                     "id": item.id, "closed": closed, "what": item.what, "why": said("why"), "by": said("by"),
-                    "finding": said("finding"), "at": item.found, "done": done,
+                    "finding": said("finding"), "at": item.found, "open": open, "done": done,
                 })
             })
             .collect()
@@ -226,3 +223,7 @@ impl Items {
         self.iter().filter(|item| item.kind == "comment").count()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/items.rs"]
+mod tests;

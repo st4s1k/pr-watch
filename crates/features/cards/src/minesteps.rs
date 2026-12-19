@@ -2,6 +2,7 @@ use serde_json::{json, Value};
 use std::fmt::Write as _;
 
 use crate::mineentry::{already_there, list, said, short, span, text, truthy, Entry};
+use crate::mineitems::MineItems;
 use crate::tag::Tag;
 
 const STUCK: [&str; 2] = ["stuck", "review stuck"];
@@ -247,8 +248,9 @@ impl<'a> MineSteps<'a> {
         let left = pr.open_findings().len();
         let comments = list(&pr["fromReviewers"]["threads"]).len();
         let team = pr.open_comments().len();
+        let changes = MineItems::of(pr.0).changes().len();
         let settled = (all - left) + (comments - team);
-        if left == 0 && team == 0 {
+        if left == 0 && team == 0 && changes == 0 {
             let fact = if all == 0 && comments == 0 {
                 "nothing to fix".to_string()
             } else {
@@ -260,7 +262,7 @@ impl<'a> MineSteps<'a> {
         let step = self.holder(&owners);
         let on_it = kind(&owners, "idle").or_else(|| kind(&owners, "on it"));
         Step {
-            fact: format!("{settled} of {} · {}", all + comments, step.fact),
+            fact: format!("{settled} of {} · {}", all + comments + changes, step.fact),
             since: on_it.map_or("", |owner| text(&owner["since"])).to_string(),
             ..step
         }

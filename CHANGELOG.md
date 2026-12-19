@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A card of your PRs keeps a refused merge, an open change and a line comment right
+
+- **Fixed** A merge GitHub refused stays on the card when Auto-merge is off: the Merge step says "refused" and the opened card says why, not "yours to merge".
+- **Fixed** A change you handed over that is still open keeps the Fix step from saying "nothing to fix". A change in any other state, staged or pushed with no note too, shows in the settled list.
+- **Fixed** A reply to a comment on a line of code says it goes to that comment's thread, and its link says "This thread on GitHub".
+
 ### Grouped Settings into 8 clear sections and folded model pickers
 
 - **Changed** Settings now has 8 sections in PR Watch Plus and 6 in base PR Watch.

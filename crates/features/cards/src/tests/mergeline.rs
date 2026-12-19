@@ -1,33 +1,8 @@
-use prw_pr::picture::{Picture, Review};
+use prw_pr::picture::Picture;
 
 use super::*;
 use crate::onecard::card;
-
-fn ready() -> Picture {
-    let review = |by: &str, state: &str, mine: bool| Review {
-        by: by.into(),
-        state: state.into(),
-        head: "a000167".parse().ok(),
-        mine,
-        by_a_person: !mine,
-        url: String::new(),
-        at: String::new(),
-        lock: None,
-    };
-    let mut pic = Picture {
-        mine: true,
-        head: "a000167".parse().ok(),
-        base: "main".into(),
-        main: "main".into(),
-        reviews: vec![
-            review("me", "COMMENTED", true),
-            review("ann", "APPROVED", false),
-        ],
-        ..Picture::default()
-    };
-    pic.merge_facts.review_decision = "APPROVED".into();
-    pic
-}
+use crate::stored::ready;
 
 fn shown(pic: &Picture) -> Value {
     let mut card = card(Pr::WaitsForApproval, "", pic.clone());
@@ -116,4 +91,54 @@ fn a_pr_that_misses_a_row_does_not_merge_and_its_card_says_the_words_of_the_row(
         assert!(!pic.ready_to_merge(), "merges, but the card says {words}");
         assert_eq!(shown(&pic)["text"], words);
     }
+}
+
+fn refused_card() -> Card {
+    let mut card = card(Pr::MergeRefused, "", ready());
+    card.merge.refused = "branch rule".into();
+    card.merge.refused_yours = true;
+    card
+}
+
+#[test]
+fn a_refused_merge_is_shown_with_auto_merge_on_and_off() {
+    let mut card = refused_card();
+    for (auto, setting) in [(false, false), (true, true), (true, false)] {
+        card.merge.auto = setting;
+        let line = MergeLine::new(&card).json(auto, "");
+        assert_eq!(line["kind"], "refused", "auto {auto}, setting {setting}");
+        assert_eq!(line["text"], "not merged: branch rule");
+        assert_eq!(line["yours"], true);
+    }
+}
+
+#[test]
+fn with_auto_merge_off_only_a_merge_you_press_or_a_refusal_is_shown() {
+    let url = "https://github.com/acme/orders/pull/167";
+    let off = |pic: Picture| MergeLine::new(&card(Pr::WaitsForApproval, "", pic)).json(false, url);
+    let line = off(ready());
+    assert_eq!(line["kind"], "merge-you");
+    assert_eq!(line["url"], url);
+    let mut waits = ready();
+    waits.checks.pending = 1;
+    assert_eq!(off(waits), Value::Null);
+}
+
+#[test]
+fn a_refused_pr_the_status_reads_shows_its_refusal_with_auto_merge_off() {
+    let mut stored = crate::stored::Stored::new();
+    stored
+        .own_pr(&[Pr::InReview, Pr::Merging, Pr::MergeRefused], ready())
+        .refused("branch rule", "a000167");
+    let mine = stored.shown();
+    assert_eq!(mine["merge"]["kind"], "refused", "{}", mine["merge"]);
+    assert_eq!(mine["merge"]["text"], "not merged: branch rule");
+    let steps = crate::minesteps::MineSteps::json(&mine, 0);
+    let merge = steps
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["name"] == "Merge")
+        .unwrap();
+    assert_eq!(merge["fact"], "refused", "{steps:#}");
 }

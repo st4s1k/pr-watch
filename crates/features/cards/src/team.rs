@@ -34,7 +34,7 @@ fn comment(t: &Thread, resolved: bool) -> Value {
     };
     json!({
         "id": t.id, "path": t.path, "line": t.line, "by": t.by, "name": t.name,
-        "url": t.url, "kind": if t.kind.is_empty() { "thread" } else { &t.kind }, "resolved": resolved,
+        "url": t.url, "kind": t.kind, "resolved": resolved,
         "outdated": t.flags.outdated, "answered": t.answered, "open": !resolved && t.open(), "mark": t.marked, "heard": t.mark(),
         "noted": t.closed && t.marked.is_empty(),
         "unread": (!t.unread.is_empty()).then_some(&t.unread),
@@ -131,3 +131,7 @@ impl<'a> Team<'a> {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/team.rs"]
+mod tests;

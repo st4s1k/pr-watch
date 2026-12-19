@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check with sessions uses less CPU to ask them
+
+- **Fixed** Each question PR Watch asked a running session started a new thread and set up its connection machinery from scratch, about a fifth of a check's CPU with many PRs. Now one shared helper asks every session, with the same 10-second limit and the same errors.
+
 ### The old-folder warning clears when its program quits and never calls a folder unused when its users could not be read
 
 - **Fixed** The Errors warning that an old PR Watch folder is still used by a program (for example Docker Desktop) stayed open after that program quit. Now the next look replaces it with the note that nothing uses the folder.

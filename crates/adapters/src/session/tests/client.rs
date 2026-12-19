@@ -158,3 +158,116 @@ fn refusal_reply_errors_and_old_host_reply_succeeds() {
     assert!(send_old.is_ok(), "{send_old:?}");
     assert!(press_old.is_ok(), "{press_old:?}");
 }
+
+fn fresh(tag: &str) -> StateDir {
+    let dir =
+        StateDir::new(std::env::temp_dir().join(format!("prw-c{tag}-{}", std::process::id())));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+fn answers(count: usize) -> Vec<String> {
+    (0..count).map(|n| format!(r#"{{"n":{n}}}"#)).collect()
+}
+
+#[test]
+fn fifty_asks_build_the_ask_runtime_once() {
+    let dir = fresh("once");
+    let server = reply_host(&dir, "busy", answers(50));
+    let id: prw_types::SessionId = "busy".parse().unwrap();
+    let client = Client::new(&dir);
+    let before = Client::runtimes_built();
+    let answered = (0..50).filter(|_| client.info(&id).is_ok()).count();
+    let built = Client::runtimes_built() - before;
+    let _ = server.join();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(answered, 50);
+    assert!(built <= 1, "50 asks built {built} runtimes");
+}
+
+#[test]
+fn an_ask_from_inside_a_tokio_runtime_answers() {
+    let dir = fresh("inside");
+    let server = reply_host(&dir, "nested", answers(2));
+    let id: prw_types::SessionId = "nested".parse().unwrap();
+    let threaded = tokio::runtime::Runtime::new()
+        .unwrap()
+        .block_on(async { Client::new(&dir).info(&id) });
+    let single = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async { Client::new(&dir).info(&id) });
+    let _ = server.join();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(threaded.ok(), Some(serde_json::json!({"n": 0})));
+    assert_eq!(single.ok(), Some(serde_json::json!({"n": 1})));
+}
+
+#[test]
+fn asks_from_several_threads_at_once_all_answer() {
+    let dir = fresh("many");
+    let server = reply_host(&dir, "shared", answers(40));
+    let answered: usize = std::thread::scope(|scope| {
+        let askers: Vec<_> = (0..8)
+            .map(|_| {
+                scope.spawn(|| {
+                    let id: prw_types::SessionId = "shared".parse().unwrap();
+                    let client = Client::new(&dir);
+                    (0..5).filter(|_| client.info(&id).is_ok()).count()
+                })
+            })
+            .collect();
+        askers.into_iter().map(|asker| asker.join().unwrap()).sum()
+    });
+    let _ = server.join();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(answered, 40);
+}
+
+#[test]
+fn a_gone_host_is_not_running() {
+    let dir = fresh("gone");
+    std::fs::create_dir_all(dir.join("sessions")).unwrap();
+    drop(UnixListener::bind(dir.join("sessions").join("gone.sock")).unwrap());
+    let id: prw_types::SessionId = "gone".parse().unwrap();
+    let answer = Client::new(&dir).info(&id);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(
+        matches!(answer, Err(ClientError::NotRunning(ref s)) if s == "gone"),
+        "{answer:?}"
+    );
+}
+
+#[test]
+fn an_ask_past_its_limit_hangs_up_on_the_host() {
+    let dir = fresh("hang");
+    std::fs::create_dir_all(dir.join("sessions")).unwrap();
+    let socket = UnixListener::bind(dir.join("sessions").join("slow.sock")).unwrap();
+    let (heard, closed) = mpsc::channel();
+    std::thread::spawn(move || {
+        let Ok((mut conn, _)) = socket.accept() else {
+            return;
+        };
+        let _ = Frame::read(&mut conn);
+        let ended = matches!(Frame::read(&mut conn), Ok(None) | Err(_));
+        let _ = heard.send(ended);
+    });
+    let id: prw_types::SessionId = "slow".parse().unwrap();
+    let answer = Client::within(&dir, Duration::from_millis(200))
+        .info(&id)
+        .map_err(|why| why.to_string());
+    let hung_up = closed.recv_timeout(Duration::from_secs(5));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(answer, Err("session slow: no answer in 200ms".to_string()));
+    assert_eq!(
+        hung_up,
+        Ok(true),
+        "the ask must close its connection at the limit"
+    );
+}

@@ -25,7 +25,7 @@ fn history(steps: &[(&str, &str, i64)]) -> (Db, Kept) {
         parked_at: 0,
         why: String::new(),
     };
-    (Db(conn), kept)
+    (Db::from(conn), kept)
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn step_row(moves: &[(&str, &str, &str, &str, bool)], parked: bool, why: &str) -
         params![why, parked, if parked { 500 } else { 0 }],
     )
     .expect("state");
-    Db(conn)
+    Db::from(conn)
 }
 
 fn park_and_why(conn: &Db) -> (bool, String) {

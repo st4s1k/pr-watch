@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
 use super::{open, read, Db, SqlError, Store, SCHEMA};
+use crate::keep::Keep;
 use crate::{Role, StoreError};
+use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
 struct Folder(PathBuf);
@@ -397,4 +399,68 @@ fn the_app_s_open_clears_none_sprints_in_pr_links_and_keeps_others() {
             ),
         ]
     );
+}
+
+#[test]
+fn twenty_reads_in_one_read_scope_take_the_read_lock_once() {
+    let folder = Folder::new("one-lock");
+    let db = open(&folder.db()).unwrap();
+    let before = db.read_locks();
+
+    db.read(|rx| {
+        let keep = Keep::on(rx);
+        (0..20).try_for_each(|n| keep.serve_get(&format!("name-{n}")).map(drop))
+    })
+    .unwrap();
+
+    assert_eq!(db.read_locks() - before, 1);
+}
+
+#[test]
+fn a_read_scope_sees_one_snapshot_while_another_connection_writes() {
+    let folder = Folder::new("snapshot");
+    let reader = open(&folder.db()).unwrap();
+    let writer = open(&folder.db()).unwrap();
+    Keep::on(&writer).serve_put("colour", "red").unwrap();
+
+    let seen = reader
+        .read(|rx| -> Result<_, Failure> {
+            let keep = Keep::on(rx);
+            let first = keep.serve_get("colour")?;
+            Keep::on(&writer).serve_put("colour", "blue")?;
+            Ok((first, keep.serve_get("colour")?))
+        })
+        .unwrap();
+    let next = reader.read(|rx| Keep::on(rx).serve_get("colour")).unwrap();
+
+    assert_eq!(seen, (Some("red".into()), Some("red".into())));
+    assert_eq!(next, Some("blue".into()));
+}
+
+#[test]
+fn a_read_inside_a_read_runs_plain_under_the_one_lock() {
+    let folder = Folder::new("nested");
+    let db = open(&folder.db()).unwrap();
+    let before = db.read_locks();
+
+    let inner = db.read(|outer| {
+        Keep::on(outer).serve_get("outer")?;
+        db.read(|rx| Keep::on(rx).serve_get("inner"))
+    });
+
+    assert!(inner.is_ok(), "{inner:?}");
+    assert_eq!(db.read_locks() - before, 1);
+}
+
+#[test]
+fn a_failed_read_scope_leaves_no_transaction_open() {
+    let folder = Folder::new("failed-scope");
+    let db = open(&folder.db()).unwrap();
+
+    let failed: Result<(), SqlError> =
+        db.read(|rx| rx.query_row("SELECT colour FROM nowhere", [], |_| Ok(())));
+    let wrote = Keep::on(&db).serve_put("colour", "green");
+
+    assert!(failed.is_err());
+    assert!(wrote.is_ok(), "{wrote:?}");
 }

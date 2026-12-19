@@ -2,6 +2,7 @@ use crate::authorizer::{Authorizer, Role};
 use crate::StoreError;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
+use std::cell::Cell;
 use std::fs;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
@@ -18,11 +19,20 @@ use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
 
 static PROCESS_ROLE: OnceLock<Role> = OnceLock::new();
 
-pub struct Db(pub(crate) Connection);
+pub struct Db {
+    conn: Connection,
+    locks: Cell<u64>,
+}
 
-pub struct Rx<'a>(&'a Connection);
+pub struct Rx<'a> {
+    conn: &'a Connection,
+    locks: &'a Cell<u64>,
+}
 
-pub struct Tx<'a>(Transaction<'a>);
+pub struct Tx<'a> {
+    tx: Transaction<'a>,
+    locks: &'a Cell<u64>,
+}
 
 pub trait AsRx {
     fn as_rx(&self) -> Rx<'_>;
@@ -36,7 +46,10 @@ impl AsRx for Db {
 
 impl AsRx for Rx<'_> {
     fn as_rx(&self) -> Rx<'_> {
-        Rx(self.0)
+        Rx {
+            conn: self.conn,
+            locks: self.locks,
+        }
     }
 }
 
@@ -47,13 +60,20 @@ impl AsRx for Tx<'_> {
 }
 
 impl Rx<'_> {
+    fn locked(&self) -> &Connection {
+        if self.conn.is_autocommit() {
+            self.locks.set(self.locks.get() + 1);
+        }
+        self.conn
+    }
+
     pub fn query_row<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
         &self,
         sql: &str,
         params: P,
         f: F,
     ) -> SqlResult<T> {
-        self.0.query_row(sql, params, f)
+        self.locked().query_row(sql, params, f)
     }
 
     pub fn query_opt<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
@@ -62,7 +82,7 @@ impl Rx<'_> {
         params: P,
         f: F,
     ) -> SqlResult<Option<T>> {
-        self.0.query_row(sql, params, f).optional()
+        self.locked().query_row(sql, params, f).optional()
     }
 
     pub fn query_map<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
@@ -71,7 +91,7 @@ impl Rx<'_> {
         params: P,
         f: F,
     ) -> SqlResult<Vec<T>> {
-        let mut statement = self.0.prepare(sql)?;
+        let mut statement = self.locked().prepare(sql)?;
         let rows = statement.query_map(params, f)?;
         rows.collect()
     }
@@ -82,28 +102,31 @@ impl Rx<'_> {
         params: P,
         f: F,
     ) -> SqlResult<Vec<T>> {
-        let mut statement = self.0.prepare_cached(sql)?;
+        let mut statement = self.locked().prepare_cached(sql)?;
         let rows = statement.query_map(params, f)?;
         rows.collect()
     }
 
     pub fn data_version(&self) -> SqlResult<i64> {
-        self.0
+        self.locked()
             .query_row("PRAGMA data_version", [], |row| row.get(0))
     }
 }
 
 impl Tx<'_> {
     pub fn exec<P: Params>(&self, sql: &str, params: P) -> SqlResult<usize> {
-        self.0.execute(sql, params)
+        self.tx.execute(sql, params)
     }
 
     pub fn last_insert_rowid(&self) -> i64 {
-        self.0.last_insert_rowid()
+        self.tx.last_insert_rowid()
     }
 
     pub fn rx(&self) -> Rx<'_> {
-        Rx(&self.0)
+        Rx {
+            conn: &self.tx,
+            locks: self.locks,
+        }
     }
 
     pub fn query_row<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
@@ -112,7 +135,7 @@ impl Tx<'_> {
         params: P,
         f: F,
     ) -> SqlResult<T> {
-        self.0.query_row(sql, params, f)
+        self.tx.query_row(sql, params, f)
     }
 
     pub fn query_opt<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
@@ -121,7 +144,7 @@ impl Tx<'_> {
         params: P,
         f: F,
     ) -> SqlResult<Option<T>> {
-        self.0.query_row(sql, params, f).optional()
+        self.tx.query_row(sql, params, f).optional()
     }
 
     pub fn query_map<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
@@ -139,40 +162,72 @@ impl Db {
         &self,
         work: impl FnOnce(&Tx<'_>) -> Result<T, E>,
     ) -> Result<T, E> {
-        let tx = Tx(Transaction::new_unchecked(
-            &self.0,
-            TransactionBehavior::Immediate,
-        )?);
+        let tx = Tx {
+            tx: Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?,
+            locks: &self.locks,
+        };
+        self.took_lock();
         let done = work(&tx)?;
-        tx.0.commit()?;
+        tx.tx.commit()?;
         Ok(done)
     }
 
-    pub fn read<T, E>(&self, work: impl FnOnce(&Rx<'_>) -> Result<T, E>) -> Result<T, E> {
-        work(&Rx(&self.0))
+    pub fn read<T, E: From<SqlError>>(
+        &self,
+        work: impl FnOnce(&Rx<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        if !self.conn.is_autocommit() {
+            return work(&self.rx());
+        }
+        let scope = Transaction::new_unchecked(&self.conn, TransactionBehavior::Deferred)?;
+        self.took_lock();
+        let done = work(&self.rx())?;
+        scope.commit()?;
+        Ok(done)
     }
 
     pub fn rx(&self) -> Rx<'_> {
-        Rx(&self.0)
+        Rx {
+            conn: &self.conn,
+            locks: &self.locks,
+        }
     }
 
     pub fn path(&self) -> Option<&str> {
-        self.0.path()
+        self.conn.path()
+    }
+
+    fn took_lock(&self) {
+        self.locks.set(self.locks.get() + 1);
+    }
+
+    #[cfg(any(test, feature = "mocks"))]
+    pub fn read_locks(&self) -> u64 {
+        self.locks.get()
     }
 
     #[cfg(test)]
     pub(crate) fn raw(&self) -> &Connection {
-        &self.0
+        &self.conn
     }
 
     #[cfg(test)]
     pub(crate) fn raw_mut(&mut self) -> &mut Connection {
-        &mut self.0
+        &mut self.conn
     }
 
     #[cfg(test)]
     pub(crate) fn empty_in_memory() -> Db {
-        Db(Connection::open_in_memory().expect("an in-memory db"))
+        Db::from(Connection::open_in_memory().expect("an in-memory db"))
+    }
+}
+
+impl From<Connection> for Db {
+    fn from(conn: Connection) -> Db {
+        Db {
+            conn,
+            locks: Cell::new(0),
+        }
     }
 }
 
@@ -408,7 +463,7 @@ fn open_unset_at(path: &Path) -> Result<Db, StoreError> {
         }
     }
     Authorizer::install(&mut conn, Role::App);
-    Ok(Db(conn))
+    Ok(Db::from(conn))
 }
 
 pub fn read(path: &Path) -> Result<Db, StoreError> {
@@ -420,7 +475,7 @@ pub fn read(path: &Path) -> Result<Db, StoreError> {
     conn.execute_batch("PRAGMA query_only = ON;")
         .map_err(broken)?;
     Authorizer::install(&mut conn, Role::App);
-    Ok(Db(conn))
+    Ok(Db::from(conn))
 }
 
 fn open_app_at(path: &Path) -> Result<Db, StoreError> {
@@ -439,7 +494,7 @@ fn open_app_at(path: &Path) -> Result<Db, StoreError> {
     }
     Store::migrate(&mut conn).map_err(broken)?;
     Authorizer::install(&mut conn, Role::App);
-    Ok(Db(conn))
+    Ok(Db::from(conn))
 }
 
 fn open_cli_at(path: &Path, role: Role) -> Result<Db, StoreError> {
@@ -466,7 +521,7 @@ fn open_cli_at(path: &Path, role: Role) -> Result<Db, StoreError> {
         });
     }
     Authorizer::install(&mut conn, role);
-    Ok(Db(conn))
+    Ok(Db::from(conn))
 }
 
 fn open_raw(path: &Path, create: bool) -> Result<Connection, StoreError> {

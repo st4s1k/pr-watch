@@ -719,3 +719,132 @@ fn reopened_ticket_with_old_merged_pr_or_merged_note_still_restarts_and_resumes_
     let prs_after = TicketPrs::read(&env.conn);
     assert!(ended.of(&env.conn, &prs_after, KEY).is_none());
 }
+
+#[test]
+fn parked_planning_ticket_with_ended_session_and_answered_question_is_not_ended() {
+    use std::sync::Arc;
+
+    use prw_store::chat::Chat;
+    use prw_store::door::ParkedLine;
+
+    use crate::button::{Button, ButtonFlags};
+    use crate::stage::Stage;
+    use crate::words::Words;
+
+    let data = default_rows();
+    let mut env = Env::new("parked-answered", true, &data);
+    env.plan_step(KEY, SESSION, CLAUDE);
+    env.plant_conversation(CLAUDE);
+    Words {
+        session: SESSION,
+        key: KEY,
+    }
+    .ask(&env.reg, &mut env.conn, "No code needed?", &[], T0 + 10)
+    .unwrap();
+    ParkedLine {
+        tbl: TABLE,
+        key: KEY,
+        line: "the watch looked at it 3 times",
+    }
+    .park(&mut env.conn)
+    .unwrap();
+
+    let chat = Chat::find_open(&env.conn, &json!({"key": KEY})).unwrap();
+    let reg = Arc::new(env.reg.clone());
+    let (dir, conn) = (&env.dir, &mut env.conn);
+    with_run(dir, 0, |run, ended| {
+        Question::replied_in(&reg, &Direct::on(conn), run, &chat.id, T0 + 20).unwrap();
+        assert_eq!(Question::asked(conn, KEY), None);
+        let prs = TicketPrs::read(conn);
+        assert!(ended.of(conn, &prs, KEY).is_none());
+        assert!(ended.line(conn, &prs, KEY).is_none());
+        let row = &data["rows"][0];
+        let button =
+            Button { conn, key: KEY }.of(dir, row, Some("plan"), &prs, ButtonFlags::default());
+        assert_eq!(button, Value::Null);
+        let stage = Stage {
+            conn,
+            key: KEY,
+            prs: &prs,
+        }
+        .of(dir, None, false, None)
+        .unwrap();
+        assert_eq!(stage["text"], "Planning · parked");
+        assert_eq!(stage["parked"], true);
+    });
+}
+
+#[test]
+fn answering_question_in_chat_resumes_unparked_ended_plan_session() {
+    use std::sync::Arc;
+
+    use prw_store::chat::Chat;
+
+    use crate::words::Words;
+
+    let data = default_rows();
+    let mut env = Env::new("unparked-answered", false, &data);
+    env.plan_step(KEY, SESSION, CLAUDE);
+    env.plant_conversation(CLAUDE);
+    Words {
+        session: SESSION,
+        key: KEY,
+    }
+    .ask(&env.reg, &mut env.conn, "Which repo?", &[], T0 + 10)
+    .unwrap();
+
+    let chat = Chat::find_open(&env.conn, &json!({"key": KEY})).unwrap();
+    let reg = Arc::new(env.reg.clone());
+    let (dir, conn) = (&env.dir, &mut env.conn);
+    with_run(dir, 1, |run, ended| {
+        Question::replied_in(&reg, &Direct::on(conn), run, &chat.id, T0 + 20).unwrap();
+        assert_eq!(Question::asked(conn, KEY), None);
+        let prs = TicketPrs::read(conn);
+        assert!(ended.of(conn, &prs, KEY).is_none());
+    });
+}
+
+#[test]
+fn stopping_ended_or_parked_ticket_moves_to_stopped_unparks_and_clears_ended() {
+    use std::sync::Arc;
+
+    use prw_store::door::ParkedLine;
+
+    let data = default_rows();
+    let mut env = Env::new("stop-ended", false, &data);
+    env.plan_step(KEY, SESSION, CLAUDE);
+    let reg = Arc::new(env.reg.clone());
+    let (dir, conn) = (&env.dir, &mut env.conn);
+    with_run(dir, 0, |run, ended| {
+        let prs = TicketPrs::read(conn);
+        assert!(ended.of(conn, &prs, KEY).is_some());
+        run.stop_in(&reg, &Direct::on(conn), KEY, &Value::Null, T0 + 30)
+            .unwrap();
+        let ticket = Ticket::of(conn, KEY);
+        assert_eq!(ticket.step(), Some(Step::Stopped));
+        assert!(!ticket.is_parked());
+        assert!(ended.of(conn, &prs, KEY).is_none());
+        assert!(ended.line(conn, &prs, KEY).is_none());
+    });
+
+    let mut env_parked = Env::new("stop-parked", false, &data);
+    env_parked.plan_step(KEY, SESSION, CLAUDE);
+    ParkedLine {
+        tbl: TABLE,
+        key: KEY,
+        line: "the watch looked at it 3 times",
+    }
+    .park(&mut env_parked.conn)
+    .unwrap();
+    let reg_parked = Arc::new(env_parked.reg.clone());
+    let (dir_p, conn_p) = (&env_parked.dir, &mut env_parked.conn);
+    with_run(dir_p, 0, |run, ended| {
+        run.stop_in(&reg_parked, &Direct::on(conn_p), KEY, &Value::Null, T0 + 30)
+            .unwrap();
+        let ticket = Ticket::of(conn_p, KEY);
+        assert_eq!(ticket.step(), Some(Step::Stopped));
+        assert!(!ticket.is_parked());
+        let prs = TicketPrs::read(conn_p);
+        assert!(ended.of(conn_p, &prs, KEY).is_none());
+    });
+}

@@ -1953,3 +1953,65 @@ fn started_story_shows_one_line_folded_plan_above_subtasks_and_expands_on_click(
         harness.get_by_label("Fully automatic");
     }
 }
+
+#[test]
+fn ended_and_parked_rows_show_stop_on_the_row_and_confirm_before_sending() {
+    let mut tickets = started_world();
+    let row = &mut tickets.groups[0].rows[0];
+    row.now = Some(prw_window::tickets::OwnerLine {
+        kind: "ended".into(),
+        tone: "you".into(),
+        label: String::new(),
+        text: "Its session ended".into(),
+        href: String::new(),
+    });
+    let (mut harness, _, actions) = window_with("ended-row-stop.json", vec![Ok(tickets.clone())]);
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("Stop the session on API-191?");
+    assert!(actions.lock().unwrap().is_empty());
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Stop")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        *actions.lock().unwrap(),
+        [CardAction::Ticket {
+            key: "API-191".into(),
+            version: "1.4".into(),
+            press: TicketPress::Stop,
+        }]
+    );
+
+    let parked_row = &mut tickets.groups[0].rows[0];
+    parked_row.now = None;
+    parked_row.stage = Some(prw_window::tickets::Note {
+        text: "Planning · parked".into(),
+        reminded: String::new(),
+        yours: false,
+        parked: true,
+        href: String::new(),
+    });
+    let (mut harness_parked, _, actions_parked) =
+        window_with("parked-row-stop.json", vec![Ok(tickets)]);
+    harness_parked.run_steps(3);
+    harness_parked
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness_parked.run_steps(3);
+    harness_parked
+        .get_by_role_and_label(egui::Role::Button, "Stop")
+        .click();
+    harness_parked.run_steps(4);
+    assert_eq!(
+        *actions_parked.lock().unwrap(),
+        [CardAction::Ticket {
+            key: "API-191".into(),
+            version: "1.4".into(),
+            press: TicketPress::Stop,
+        }]
+    );
+}

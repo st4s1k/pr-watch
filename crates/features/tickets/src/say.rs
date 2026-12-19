@@ -104,8 +104,8 @@ impl OwnerLine<'_> {
         let Self {
             state_dir,
             key,
-            plan,
             prs,
+            ..
         } = *self;
         let step = Ticket::of(conn, key).step_word();
         let step = step.as_deref();
@@ -158,6 +158,8 @@ impl OwnerLine<'_> {
             Self::moving(conn, key, Step::YourCall)
         } else if step == Some("moving_jira") {
             Self::moving(conn, key, Step::MovingJira)
+        } else if Ticket::of(conn, key).is_parked() {
+            ("parked. Stop clears it.".to_string(), true)
         } else if ended.of(conn, prs, key).is_some() {
             (
                 "its session ended. Resume goes on from its plan.".to_string(),
@@ -181,31 +183,36 @@ impl OwnerLine<'_> {
         } else if let Some(session) = Ticket::of(conn, key).starting(conn) {
             (format!("its {} session is starting.", session.kind), false)
         } else {
-            match step {
-                None | Some("read") => (
-                    "it reads the ticket and writes the plan.".to_string(),
-                    false,
-                ),
-                Some("plan") => ("it writes the plan.".to_string(), false),
-                Some("waits") => ("it waits for a subtask to finish.".to_string(), false),
-                Some("plan_ready") => (
-                    format!(
-                        "its plan is ready, {}. Build it starts the build.",
-                        Self::criteria(plan.criteria.len())
-                    ),
-                    true,
-                ),
-                Some("build") => (Self::building(plan), false),
-                Some("test") => ("it runs the repo's tests.".to_string(), false),
-                Some("pr") => (Self::opened(prs.of(key)), false),
-                Some("finishing") => (Self::finishing(conn, key, prs.of(key)), false),
-                Some("local") => (
-                    "its local work session does the part by hand on this Mac.".to_string(),
-                    false,
-                ),
-                Some(_) => ("the delivery is over.".to_string(), false),
-            }
+            self.step_line(conn, step)
         };
         json!({"say": say, "owner": if yours { YOU } else { NOT_YOU }, "tone": if yours { "you" } else { "run" }})
+    }
+
+    fn step_line(&self, conn: &Db, step: Option<&str>) -> (String, bool) {
+        let Self { key, plan, prs, .. } = *self;
+        match step {
+            None | Some("read") => (
+                "it reads the ticket and writes the plan.".to_string(),
+                false,
+            ),
+            Some("plan") => ("it writes the plan.".to_string(), false),
+            Some("waits") => ("it waits for a subtask to finish.".to_string(), false),
+            Some("plan_ready") => (
+                format!(
+                    "its plan is ready, {}. Build it starts the build.",
+                    Self::criteria(plan.criteria.len())
+                ),
+                true,
+            ),
+            Some("build") => (Self::building(plan), false),
+            Some("test") => ("it runs the repo's tests.".to_string(), false),
+            Some("pr") => (Self::opened(prs.of(key)), false),
+            Some("finishing") => (Self::finishing(conn, key, prs.of(key)), false),
+            Some("local") => (
+                "its local work session does the part by hand on this Mac.".to_string(),
+                false,
+            ),
+            Some(_) => ("the delivery is over.".to_string(), false),
+        }
     }
 }

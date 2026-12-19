@@ -40,10 +40,17 @@ pub enum SessionState {
     Ended { done_since: bool },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EndedBlock {
+    None,
+    LiveSession,
+    QuestionOpen,
+    Parked,
+}
+
 pub struct EndedEligibility {
     pub step: Option<Step>,
-    pub has_live_session: bool,
-    pub question_open: bool,
+    pub block: EndedBlock,
     pub session: SessionState,
     pub over: bool,
 }
@@ -55,8 +62,7 @@ impl EndedEligibility {
 
     pub fn can_check_over(&self) -> bool {
         Self::step_can_end(self.step)
-            && !self.has_live_session
-            && !self.question_open
+            && self.block == EndedBlock::None
             && matches!(self.session, SessionState::Ended { done_since: false })
     }
 

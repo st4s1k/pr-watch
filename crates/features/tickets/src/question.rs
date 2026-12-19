@@ -1,3 +1,5 @@
+use crate::ended::Ended;
+use crate::prs::TicketPrs;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::Error;
@@ -191,8 +193,20 @@ impl Question {
         if !crate::round::Round::send_marked(lane, run, &key)? {
             return Ok(());
         }
+        let own = key.clone();
         let reg = Arc::clone(reg);
-        lane.write(move |conn| Self::answered(&reg, conn, &key, now))?
+        lane.write(move |conn| Self::answered(&reg, conn, &own, now))??;
+        let ended = Ended {
+            state_dir: run.state_dir,
+        };
+        let should_resume =
+            lane.read(|conn| ended.of(conn, &TicketPrs::read(conn), &key).is_some())?;
+        if should_resume {
+            if let Err(why) = ended.resume_in(lane, run, &key) {
+                prw_core::log::action(&format!("tickets: {key}: resume after reply failed: {why}"));
+            }
+        }
+        Ok(())
     }
 
     pub fn advance(

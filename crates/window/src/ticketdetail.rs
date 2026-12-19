@@ -174,7 +174,7 @@ impl TicketDetail<'_> {
             {
                 *outs.show = Some(Show::Stages(row.key.clone()));
             }
-            if row.stop {
+            if row.stop && !actions.iter().any(RowAction::is_stop) {
                 if let Some(ask) = &row.stop_ask {
                     let action = CardAction::Ticket {
                         key: row.key.clone(),
@@ -214,6 +214,11 @@ impl TicketDetail<'_> {
                     key: row.key.clone(),
                     version: version.to_string(),
                 });
+            }
+            Does::AskStop => {
+                if let Some(ask) = crate::rowactions::stop_confirm(row, version) {
+                    *outs.asking = Some(ask);
+                }
             }
             Does::Open(url) => ui.ctx().open_url(eframe::egui::OpenUrl::new_tab(url)),
             Does::Watch(session) => *outs.watch = Some(session),

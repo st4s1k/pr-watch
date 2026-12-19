@@ -14,8 +14,8 @@ use crate::question::Question;
 use crate::read::Read;
 use crate::rules::auto::FAILED_START_NOTE;
 use crate::rules::ended::{
-    EndedEligibility, Ending, OverCheck, ReadPresence, ResumeGuard, ResumeOutcome, SessionState,
-    NOTE,
+    EndedBlock, EndedEligibility, Ending, OverCheck, ReadPresence, ResumeGuard, ResumeOutcome,
+    SessionState, NOTE,
 };
 use crate::shell::Shell;
 use crate::testing::Testing;
@@ -54,10 +54,16 @@ impl Ended<'_> {
         if !EndedEligibility::step_can_end(step) {
             return None;
         }
-        if !ticket.sessions(conn).is_empty()
-            || Question::asked(conn, key).is_some()
-            || Question::open_for_others(conn, key)
-        {
+        let block = if ticket.is_parked() {
+            EndedBlock::Parked
+        } else if !ticket.sessions(conn).is_empty() {
+            EndedBlock::LiveSession
+        } else if Question::asked(conn, key).is_some() || Question::open_for_others(conn, key) {
+            EndedBlock::QuestionOpen
+        } else {
+            EndedBlock::None
+        };
+        if block != EndedBlock::None {
             return None;
         }
         let last = ticket.last_session(conn);
@@ -69,8 +75,7 @@ impl Ended<'_> {
         };
         let mut eligibility = EndedEligibility {
             step,
-            has_live_session: false,
-            question_open: false,
+            block,
             session,
             over: false,
         };

@@ -1,4 +1,5 @@
 use crate::app::App;
+use crate::ask::Ask;
 use crate::chatstate::ChatUse;
 use crate::expand::ExpandView;
 use crate::inplace::InPlace;
@@ -13,6 +14,16 @@ use prw_ui::chatbutton::ChatButton;
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
+
+pub fn stop_confirm(row: &TicketRow, version: &str) -> Option<Ask> {
+    let ask = row.stop_ask.as_ref()?;
+    let action = CardAction::Ticket {
+        key: row.key.clone(),
+        version: version.to_string(),
+        press: TicketPress::Stop,
+    };
+    Some(Ask::new(&ask.title, &ask.sub, "Stop", action))
+}
 
 pub fn detail_button(ui: &mut Ui, key: &str) -> Response {
     let t = theme::tokens(ui.ctx());
@@ -52,6 +63,7 @@ pub enum Does {
     Send(CardAction),
     AskStart,
     AskClaim,
+    AskStop,
     Open(String),
     Watch(Watch),
 }
@@ -62,6 +74,7 @@ enum Act<'a> {
     Send(TicketPress),
     AskStart,
     AskClaim,
+    AskStop,
     Open(&'a str),
     Watch(&'a Watch),
 }
@@ -109,9 +122,14 @@ impl RowAction<'_> {
             Act::Send(press) => press.clone(),
             Act::AskStart => TicketPress::Start { full: None },
             Act::AskClaim => TicketPress::Unclaim,
+            Act::AskStop => TicketPress::Stop,
             Act::Chat | Act::Open(_) | Act::Watch(_) => return None,
         };
         Some(InPlace::at(pending, press.control(), self.key.to_string()))
+    }
+
+    pub fn is_stop(&self) -> bool {
+        matches!(self.act, Act::AskStop)
     }
 
     pub fn does(&self) -> Does {
@@ -120,6 +138,7 @@ impl RowAction<'_> {
             Act::Send(press) => self.sent(press.clone()),
             Act::AskStart => Does::AskStart,
             Act::AskClaim => Does::AskClaim,
+            Act::AskStop => Does::AskStop,
             Act::Open(url) => Does::Open(url.to_string()),
             Act::Watch(session) => Does::Watch((*session).clone()),
         }
@@ -275,6 +294,13 @@ impl RowActions {
             }
         }
         actions.extend(row.button.iter().chain(&row.menu).filter_map(|b| of.act(b)));
+        let show_stop = row.stop
+            && row.stop_ask.is_some()
+            && (row.now.as_ref().is_some_and(|now| now.kind == "ended")
+                || row.stage.as_ref().is_some_and(|stage| stage.parked));
+        if show_stop {
+            actions.push(of.action("Stop", Weight::Danger, Act::AskStop));
+        }
         actions.push(of.chat());
         let mut boxed = false;
         for action in &mut actions {

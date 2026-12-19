@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ended ticket session after park or answered question
+
+- **Fixed** A parked ticket in `Planning` whose session ended and question you answered no longer shows `Its session ended` or `Resume`. It now shows `Planning · parked` and offers `Stop` directly on the row.
+- **Fixed** Answering a question in a ticket chat now resumes an unparked ended session automatically. Rows whose session ended also show `Stop` so you can clear them cleanly.
+
 ### Light themes and Spring
 
 - **Changed** All six light themes now use light hover, head, and well shades, and their status dots and badges stand out better.

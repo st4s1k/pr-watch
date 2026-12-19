@@ -398,6 +398,8 @@ pub struct Note {
     #[serde(deserialize_with = "null_default")]
     pub yours: bool,
     #[serde(deserialize_with = "null_default")]
+    pub parked: bool,
+    #[serde(deserialize_with = "null_default")]
     pub href: String,
 }
 

@@ -58,6 +58,7 @@ impl WorkBar<'_> {
 
     fn yours(&self, key: &str, step: Step) -> bool {
         step == Step::PlanReady
+            || Ticket::of(self.conn, key).is_parked()
             || Question::asked(self.conn, key).is_some()
             || Ended {
                 state_dir: self.state_dir,

@@ -52,7 +52,10 @@ impl Stage<'_> {
         let claimed = (state == "not_yours")
             .then(|| Claimer::row_of(conn, key))
             .flatten();
-        let whose = if (Ended { state_dir }).of(conn, prs, key).is_some() {
+        let parked = ticket.is_parked();
+        let whose = if parked {
+            "parked"
+        } else if (Ended { state_dir }).of(conn, prs, key).is_some() {
             "yours"
         } else if ticket.starting(conn).is_some() {
             "session Starting"
@@ -96,6 +99,9 @@ impl Stage<'_> {
         "needed": Asks::needed(conn, key), "repo": Work::of(conn, key).map(|work| work.repo)});
         if yours {
             line["yours"] = json!(true);
+        }
+        if parked {
+            line["parked"] = json!(true);
         }
         if let Some(wait) = teammate.filter(|wait| !owned && !wait.url.is_empty()) {
             line["href"] = json!(wait.url);

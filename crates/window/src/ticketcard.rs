@@ -353,7 +353,9 @@ impl TicketCardView<'_> {
     }
 
     fn foot(&self, ui: &mut Ui, asking: &mut Option<Ask>) -> Option<Pressed> {
-        let stop = self.row.stop && self.row.stop_ask.is_some();
+        let stop = self.row.stop
+            && self.row.stop_ask.is_some()
+            && !self.actions.iter().any(RowAction::is_stop);
         let session = self.session();
         let providers: Vec<_> = self
             .row

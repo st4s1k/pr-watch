@@ -121,8 +121,7 @@ fn a_failed_restart_waits_ten_minutes_before_trying_again() {
 fn base_eligibility() -> EndedEligibility {
     EndedEligibility {
         step: Some(Step::Plan),
-        has_live_session: false,
-        question_open: false,
+        block: EndedBlock::None,
         session: SessionState::Ended { done_since: false },
         over: false,
     }
@@ -177,8 +176,12 @@ fn over_ticket_in_testing_done_not_mine_or_delivered_stays_quiet() {
 fn open_question_or_open_for_others_blocks_ended_while_note_for_others_allows_it() {
     assert!(base_eligibility().eligible());
     let mut with_question = base_eligibility();
-    with_question.question_open = true;
+    with_question.block = EndedBlock::QuestionOpen;
     assert!(!with_question.eligible());
+
+    let mut parked = base_eligibility();
+    parked.block = EndedBlock::Parked;
+    assert!(!parked.eligible());
 
     let mut done_since = base_eligibility();
     done_since.session = SessionState::Ended { done_since: true };

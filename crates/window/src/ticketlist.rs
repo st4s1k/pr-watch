@@ -10,7 +10,7 @@ use crate::pending::Pending;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::questionsband::{QuestionAction, QuestionsBand};
 use crate::reading::Reading as PollReading;
-use crate::rowactions::{Does, RowAction, RowActions, Show};
+use crate::rowactions::{stop_confirm, Does, RowAction, RowActions, Show};
 use crate::sessions::Watch;
 use crate::startask::StartAsk;
 use crate::ticketasks::{NeededAsk, TicketAsks};
@@ -537,6 +537,11 @@ impl Opening<'_> {
                     key: row.key.clone(),
                     version: version.to_string(),
                 });
+            }
+            Does::AskStop => {
+                if let Some(ask) = stop_confirm(row, version) {
+                    *self.asking = Some(ask);
+                }
             }
             Does::Open(url) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
             Does::Watch(session) => *self.watch = Some(session),

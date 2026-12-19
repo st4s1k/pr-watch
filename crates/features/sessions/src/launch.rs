@@ -1,5 +1,5 @@
 use crate::Error;
-use prw_core::cli::hooks::Hooks;
+#[cfg(test)]
 use prw_core::cli::launch::Launch;
 use prw_core::cli::models::Models;
 use prw_core::cli::pick::Pick;
@@ -13,36 +13,42 @@ use prw_core::git::Git;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::session::env::DockerEnv;
 use prw_core::session::{env, start, Life};
 use prw_core::sessions::Sessions;
 use prw_store::fable::Fable;
 use prw_store::store;
+#[cfg(test)]
+use prw_types::paths;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
+#[cfg(test)]
 use prw_types::ticketkey::TicketKey;
-use prw_types::{clock, paths, ConversationId, SessionId};
+use prw_types::{clock, ConversationId, SessionId};
+#[cfg(test)]
 use serde_json::{json, Value};
 
 use prw_core::session::Kind;
 
+use crate::allowed::Allowed;
+use crate::commandline::CommandLine;
 use crate::end::End;
 use crate::handover::Handover;
 use crate::keys::Keys;
 use crate::modelnote::ModelNote;
 use crate::options::{Job, Options};
 use crate::record::{Claim, Record, Restarted};
+use crate::sessionenv::SessionEnv;
 use crate::sessionfolder::SessionFolder;
 use crate::skillcheck;
 use crate::watchlog::WatchLog;
 use crate::Session;
 
-struct RunArgs<'a> {
-    job: &'a Job<'a>,
-    session: &'a Record,
-    program: &'a Path,
-    resume: bool,
-    pick: &'a Pick,
+pub(crate) struct RunArgs<'a> {
+    pub(crate) job: &'a Job<'a>,
+    pub(crate) session: &'a Record,
+    pub(crate) program: &'a Path,
+    pub(crate) resume: bool,
+    pub(crate) pick: &'a Pick,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -490,7 +496,7 @@ impl<'a> Launcher<'a> {
             }
         }
         let resume = args.resume && session.has_conversation(&options.folder);
-        let first = Self::first_words(resume, job, &options);
+        let first = CommandLine::first_words(resume, job, &options);
         Record::set_first(conn, &session.id, first)?;
         Keys { state_dir, conn }.at_launch(session);
         let next = RunArgs { resume, ..*args };
@@ -521,11 +527,13 @@ impl<'a> Launcher<'a> {
         })?;
         session.cli.trusts(&options.folder)?;
         let mut added: Vec<PathBuf> = Vec::new();
+        let env = SessionEnv::of(state_dir);
         let tickets = Settings::of(state_dir).setting("tickets_dir");
-        if let Some(dir) = Self::tickets_folder(tickets.as_str().unwrap_or(""), options.words) {
+        if let Some(dir) = SessionEnv::tickets_folder(tickets.as_str().unwrap_or(""), options.words)
+        {
             added.push(dir);
         }
-        if let Some(work) = self.ticket_work(options.words, job.ticket) {
+        if let Some(work) = env.ticket_work(options.words, job.ticket) {
             std::fs::create_dir_all(&work).map_err(|why| Error::NotMade {
                 folder: work.clone(),
                 why,
@@ -538,7 +546,7 @@ impl<'a> Launcher<'a> {
         if session.cli.provider().info().needs_session_folder() {
             self.prepare_agy(&prw, job, session, options)?;
         }
-        let command = self.build_command(args, options, &prw);
+        let command = CommandLine::of(state_dir).build(args, options, &prw);
         let unset = env::MARKS
             .into_iter()
             .chain(session.cli.provider().info().unset_env.iter().copied())
@@ -546,7 +554,7 @@ impl<'a> Launcher<'a> {
             .collect();
         let setup = start::Setup {
             dir: Some(options.folder.clone()),
-            env: self.environment(&prw, job, options.words, id),
+            env: env.vars(&prw, job, options.words, id),
             unset,
         };
         let label = start::Job {
@@ -565,8 +573,15 @@ impl<'a> Launcher<'a> {
         session: &Record,
         options: &Options,
     ) -> Result<SessionFolder, Error> {
-        let guard = (options.words != Kind::Chat)
-            .then(|| self.guard_command(prw, options, job, &session.id, session.cli));
+        let guard = (options.words != Kind::Chat).then(|| {
+            CommandLine::of(self.state_dir).guard_command(
+                prw,
+                options,
+                job,
+                &session.id,
+                session.cli,
+            )
+        });
         let folder = SessionFolder::build(self.state_dir, session, options, prw, guard.as_deref())?;
         if let Some(skill) = skillcheck::first_of(job.kind) {
             if !folder.has(skill) {
@@ -580,106 +595,6 @@ impl<'a> Launcher<'a> {
             }
         }
         Ok(folder)
-    }
-
-    fn build_command(&self, args: &RunArgs, options: &Options, prw: &Path) -> Vec<String> {
-        let state_dir = self.state_dir;
-        let (job, session, resume) = (args.job, args.session, args.resume);
-        let id = &session.id;
-        let prompt = Self::first_words(resume, job, options);
-        let tickets_setting = Settings::of(state_dir).setting("tickets_dir");
-        let tickets = Self::tickets_folder(tickets_setting.as_str().unwrap_or(""), options.words);
-        let work = self.ticket_work(options.words, job.ticket);
-        let mut added: Vec<PathBuf> = tickets.iter().chain(work.iter()).cloned().collect();
-        let launch = if session.cli.provider().info().needs_session_folder() {
-            let flags = session
-                .cli
-                .provider()
-                .models(state_dir)
-                .flags(&options.model.name, &options.model.effort);
-            let session_dir = state_dir.session_agents(id);
-            added.push(session_dir.clone());
-            let mut settings = serde_json::Map::new();
-            let trusted = Self::trusted_workspaces(&options.folder, &added);
-            if !trusted.is_empty() {
-                settings.insert("trustedWorkspaces".into(), json!(trusted));
-            }
-            if let Some(orchestrator) = flags.orchestrator {
-                settings.insert("orchestrator".into(), orchestrator);
-            }
-            if options.words != Kind::Chat {
-                let deny = prw_guard::KindWords(options.words).denies(session.cli);
-                if !deny.is_empty() {
-                    settings.insert("permissions".into(), json!({"deny": deny}));
-                }
-            }
-            if !job.ticket.is_empty() {
-                settings.insert(
-                    "statusLine".into(),
-                    json!({
-                        "type": "command",
-                        "command": format!("\"{}\" event {id} status", prw.display()),
-                    }),
-                );
-            }
-            Launch {
-                program: args.program.to_path_buf(),
-                resume,
-                conversation: session.conversation.clone(),
-                name: id.to_string(),
-                free: job.kind == Kind::Chat,
-                model: flags.model,
-                effort: flags.effort,
-                system: None,
-                tickets,
-                skills: Some(session_dir),
-                work,
-                settings: Value::Object(settings),
-                prompt: prompt.to_string(),
-            }
-        } else {
-            Launch {
-                program: args.program.to_path_buf(),
-                resume,
-                conversation: session.conversation.clone(),
-                name: id.to_string(),
-                free: job.kind == Kind::Chat,
-                model: options.model.name.clone(),
-                effort: options.model.effort.clone(),
-                system: options.system.clone(),
-                tickets,
-                skills: self.session_skills(options.words),
-                work,
-                settings: self.settings_json(prw, options, job, id, session.cli),
-                prompt: prompt.to_string(),
-            }
-        };
-        session.cli.command(&launch)
-    }
-
-    fn trusted_workspaces(folder: &Path, added: &[PathBuf]) -> Vec<String> {
-        let mut out = Vec::new();
-        for dir in std::iter::once(folder).chain(added.iter().map(PathBuf::as_path)) {
-            let text = dir.display().to_string();
-            if !out.contains(&text) {
-                out.push(text);
-            }
-            if let Ok(real) = std::fs::canonicalize(dir) {
-                let real_text = real.display().to_string();
-                if !out.contains(&real_text) {
-                    out.push(real_text);
-                }
-            }
-        }
-        out
-    }
-
-    fn first_words<'b>(resume: bool, job: &'b Job, options: &'b Options) -> &'b str {
-        if resume {
-            job.input
-        } else {
-            &options.prompt
-        }
     }
 
     fn first_skill_loads(&self, kind: Kind, session: &Record) -> Result<(), Error> {
@@ -706,36 +621,31 @@ impl<'a> Launcher<'a> {
         Err(Error::SkillMissing(name))
     }
 
-    fn session_skills(&self, kind: Kind) -> Option<PathBuf> {
-        let folder = self.state_dir.session_skills();
-        let wanted = prw_guard::spec(kind)
-            .skills
-            .iter()
-            .any(|skill| paths::SESSION_ONLY.contains(skill));
-        (wanted && folder.is_dir()).then_some(folder)
+    pub fn read_folders(&self, kind: Kind, on_ticket: bool) -> Vec<String> {
+        Allowed::of(self.state_dir).read_folders(kind, on_ticket)
     }
 
+    #[cfg(test)]
+    pub(crate) fn allowed(kind: Kind) -> Vec<String> {
+        Allowed::permissions(kind)
+    }
+
+    #[cfg(test)]
     fn tickets_folder(setting: &str, kind: Kind) -> Option<PathBuf> {
-        if setting.is_empty() || !matches!(kind, Kind::Review) {
-            return None;
-        }
-        let home = std::env::var_os("HOME").map(PathBuf::from);
-        let dir = match (setting.strip_prefix("~/"), home) {
-            (Some(rest), Some(home)) => home.join(rest),
-            _ => PathBuf::from(setting),
-        };
-        dir.is_dir().then_some(dir)
+        SessionEnv::tickets_folder(setting, kind)
     }
 
-    fn ticket_work(&self, kind: Kind, ticket: &str) -> Option<PathBuf> {
-        if !kind.on_ticket() && kind != Kind::Fix {
-            return None;
-        }
-        TicketKey::parse_unit(ticket)
-            .ok()
-            .map(|(key, _)| self.state_dir.ticket_work(&key))
+    #[cfg(test)]
+    fn session_skills(&self, kind: Kind) -> Option<PathBuf> {
+        SessionEnv::of(self.state_dir).session_skills(kind)
     }
 
+    #[cfg(test)]
+    fn first_words<'b>(resume: bool, job: &'b Job, options: &'b Options) -> &'b str {
+        CommandLine::first_words(resume, job, options)
+    }
+
+    #[cfg(test)]
     fn environment(
         &self,
         prw: &Path,
@@ -743,101 +653,10 @@ impl<'a> Launcher<'a> {
         kind: Kind,
         id: &SessionId,
     ) -> Vec<(String, String)> {
-        let state_dir = self.state_dir;
-        let mut path: Vec<PathBuf> = Vec::new();
-        if let Ok(bin) = prw_core::session::start::bin_dir() {
-            path.push(bin);
-        }
-        if let Some(dir) = prw.parent().map(Path::to_path_buf) {
-            if !path.contains(&dir) {
-                path.push(dir);
-            }
-        }
-        path.extend(std::env::split_paths(
-            &std::env::var_os("PATH").unwrap_or_default(),
-        ));
-        let helper = format!(
-            "!'{}' git-credential",
-            prw.to_string_lossy().replace('\'', "'\\''")
-        );
-        let mut env = vec![
-            ("PR_WATCH_BACKGROUND".to_string(), id.to_string()),
-            ("PRW_STATE_DIR".into(), state_dir.display().to_string()),
-            ("PRW_SESSION_KIND".into(), kind.word().to_string()),
-            ("GH_BROWSER".into(), "true".into()),
-            ("GIT_CONFIG_COUNT".into(), "2".into()),
-            ("GIT_CONFIG_KEY_0".into(), "credential.helper".into()),
-            ("GIT_CONFIG_VALUE_0".into(), String::new()),
-            ("GIT_CONFIG_KEY_1".into(), "credential.helper".into()),
-            ("GIT_CONFIG_VALUE_1".into(), helper),
-            (
-                "PATH".into(),
-                std::env::join_paths(path)
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned(),
-            ),
-        ];
-        let host = Settings::of(state_dir)
-            .watched()
-            .into_iter()
-            .find(|repo| repo.name.as_str() == job.repo)
-            .map(|repo| repo.host)
-            .filter(|host| !host.is_empty() && host != "github.com");
-        env.extend(host.map(|host| ("GH_HOST".to_string(), host)));
-        env.extend(DockerEnv::new(state_dir).vars());
-        env
+        SessionEnv::of(self.state_dir).vars(prw, job, kind, id)
     }
 
-    pub fn read_folders(&self, kind: Kind, on_ticket: bool) -> Vec<String> {
-        let copies = self.state_dir.join("skills");
-        let plugin = self.state_dir.session_skills();
-        if on_ticket {
-            return vec![
-                "~/.claude/skills".into(),
-                copies.display().to_string(),
-                plugin.display().to_string(),
-            ];
-        }
-        let mut folders: Vec<String> = prw_guard::spec(kind)
-            .skills
-            .iter()
-            .flat_map(|skill| {
-                let mut own = vec![
-                    format!("~/.claude/skills/{skill}"),
-                    copies.join(skill).display().to_string(),
-                ];
-                if paths::SESSION_ONLY.contains(skill) {
-                    own.push(plugin.join("skills").join(skill).display().to_string());
-                }
-                own
-            })
-            .collect();
-        if matches!(kind, Kind::Fix) {
-            folders.push(
-                copies
-                    .join("prw-pr-implement/references")
-                    .display()
-                    .to_string(),
-            );
-            folders.push(
-                plugin
-                    .join("skills/prw-pr-implement/references")
-                    .display()
-                    .to_string(),
-            );
-            folders.push("~/.claude/skills/verify-changes".into());
-            folders.extend(
-                Settings::of(self.state_dir)
-                    .watched()
-                    .iter()
-                    .filter_map(prw_types::settings::Repo::your_folder)
-                    .map(|clone| clone.display().to_string()),
-            );
-        }
-        folders
-    }
-
+    #[cfg(test)]
     fn settings_json(
         &self,
         prw: &Path,
@@ -846,30 +665,15 @@ impl<'a> Launcher<'a> {
         id: &SessionId,
         cli: Cli,
     ) -> Value {
-        let story = |word: &str| format!("\"{}\" event {id} {word}", prw.display());
-        let guard =
-            (options.words != Kind::Chat).then(|| self.guard_command(prw, options, job, id, cli));
-        let hooks = Hooks::claude_events(prw, id.as_str(), guard.as_deref());
-        let mut settings = if options.words == Kind::Chat {
-            json!({
-                "hooks": hooks,
-                "permissions": {"allow": ["Bash(pr-watch:*)", "Bash(ticket-workflow:*)"]},
-                "skipDangerousModePermissionPrompt": true,
-            })
-        } else {
-            json!({
-                "hooks": hooks,
-                "permissions": {"allow": Self::allowed(options.words)},
-                "attribution": {"commit": "", "pr": "", "sessionUrl": false},
-                "promptSuggestionEnabled": false,
-            })
-        };
-        if !job.ticket.is_empty() {
-            settings["statusLine"] = json!({"type": "command", "command": story("status")});
-        }
-        settings
+        CommandLine::of(self.state_dir).settings_json(prw, options, job, id, cli)
     }
 
+    #[cfg(test)]
+    fn build_command(&self, args: &RunArgs, options: &Options, prw: &Path) -> Vec<String> {
+        CommandLine::of(self.state_dir).build(args, options, prw)
+    }
+
+    #[cfg(test)]
     fn guard_command(
         &self,
         prw: &Path,
@@ -878,47 +682,7 @@ impl<'a> Launcher<'a> {
         id: &SessionId,
         cli: Cli,
     ) -> String {
-        let state_dir = self.state_dir;
-        let on_ticket = options.words.on_ticket() && !job.ticket.is_empty();
-        let mut folders = vec![options.folder.clone()];
-        let mut read = self.read_folders(options.words, on_ticket);
-        if let Some(work) = self.ticket_work(options.words, job.ticket) {
-            if options.words.on_ticket() {
-                folders.push(work);
-            } else {
-                read.push(work.display().to_string());
-            }
-        }
-        if cli.provider().info().guard_reads_session_agents() {
-            read.push(state_dir.session_agents(id).display().to_string());
-        }
-        let handed = matches!(options.words, Kind::Review);
-        let limits = json!({
-            "kind": options.words.word(),
-            "folders": folders,
-            "read": read,
-            "jira_keys": [job.ticket],
-            "keys_file": if on_ticket {
-                state_dir.session_keys(id)
-            } else {
-                PathBuf::new()
-            },
-            "reads_file": if handed {
-                state_dir.session_reads(id)
-            } else {
-                PathBuf::new()
-            },
-            "tickets_dir": Settings::of(state_dir).setting("tickets_dir").as_str().unwrap_or(""),
-            "prw": prw,
-            "orchestrator": Models::is_orchestrator(&options.model.name),
-        });
-        cli.provider().guard_command(prw, &limits)
-    }
-
-    fn allowed(kind: Kind) -> Vec<String> {
-        let mut allow = prw_guard::KindWords(kind).permissions();
-        allow.extend(["Read", "Write", "Edit", "Glob", "Grep"].map(String::from));
-        allow
+        CommandLine::of(self.state_dir).guard_command(prw, options, job, id, cli)
     }
 }
 

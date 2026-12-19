@@ -1,7 +1,9 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 pub mod afterword;
+mod allowed;
 pub mod atomicfile;
 pub mod called;
+mod commandline;
 pub mod compose;
 pub mod debt;
 pub mod did;
@@ -44,6 +46,7 @@ pub mod record;
 pub mod rogue;
 pub mod seen;
 pub mod sender;
+mod sessionenv;
 pub mod sessionfolder;
 pub mod sessionkey;
 pub mod signs;

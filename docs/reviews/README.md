@@ -13,6 +13,7 @@ Bundled `prw-*` skills read your `config.json`, so nothing personal lives in the
 | `prw-pr-review` | Reviews one PR, reads the ticket and code, comments problems, and posts a verdict. |
 | `prw-jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps `WORK.md` current. |
 | `prw-tests` | Holds the test rules, such as red first, small edits, and mocked parts. |
+| `prw-verify-changes` | Runs the smallest build and test check once and reads the log instead of the exit code. |
 | `prw-diagnose` | Guides root-cause checks with failing commands, ranked hypotheses, and regression tests. |
 | `prw-writing-std` | Holds the plain-English rules and `ticket-workflow writing check` for messages and docs. |
 | `prw-write-ticket` | Drafts a Jira ticket in a standard layout and creates or updates it on your word. |

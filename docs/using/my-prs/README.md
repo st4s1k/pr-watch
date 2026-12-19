@@ -102,7 +102,7 @@ It checks every ticket acceptance criterion first and marks each met, partly met
 
 ## Your teammates' comments
 
-Reviewer threads and substantive PR comments appear under **From reviewers**, ignoring bots and plain approvals. When the PR's **Auto-fix** switch is on, PR Watch sends each new comment once to your session.
+Reviewer threads and substantive PR comments appear in the **Not ready** fold, ignoring bots and plain approvals. When the PR's **Auto-fix** switch is on, PR Watch sends each new comment once to your session.
 
 If your session fixes a comment locally, the review checks the local diff and **Auto-push** commits and pushes the fix. Drafted replies show under the comment with **Post** so you control GitHub posts. They post after the push when **Post every reply** is on.
 

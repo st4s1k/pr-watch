@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated docs and skill notes to match the app
+- **Changed** Updated 12 documentation pages to match the app. They now cover Repos dots, Settings sections, card Detail layout, job folders, menu-bar switches, and tray labels.
+- **Changed** Updated `prw-pr-implement` and `prw-pr-review` skill notes. Guarded sessions allow `git grep` and `git -C` in readable folders, and refuse `git fetch`.
+
 ### A ticket moved to another repo goes on with its conversation
 
 - **Fixed** A session moved to another repo started over with a blank conversation, so it forgot what it had found and asked. It now goes on with its whole conversation in the new repo.

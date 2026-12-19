@@ -26,7 +26,7 @@ One row appears per host found in your watched repos (`github.com` when no repo 
 
 A button with its answer beside it. It checks whether your GitHub token signs in on each host and reads every repo.
 
-- While GitHub answers the button is locked and says "Checking…".
+- While GitHub answers, the **Check GitHub access** button stays disabled and "Checking GitHub access…" shows below it.
 - All well: "GitHub access is fine. 2 repos read."
 - Else it lists each problem by host or as `owner/name: …`.
 - When GitHub does not answer, it says "GitHub does not answer" for that host, never a login problem.

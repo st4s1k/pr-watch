@@ -49,7 +49,7 @@ everything, and opening the app starts it again.
 
 A left click on the menu-bar icon opens the panel. A right click opens a menu with **Open PR Watch**, **Check Now**,
 **Power On** while PR Watch is shut down, **Settings…**, **Update to …** when a release waits, **Open at Login** (on once by
-default; when you log in, only the icon shows), **Uninstall PR Watch…** and **Quit**.
+default; when you log in, only the icon shows), **Uninstall PR Watch…** and **Quit PR Watch (stops watching)**.
 
 The menu bar, the panel and the app's notifications:
 [Using → The menu-bar panel](../using/menu-bar-panel/README.md).

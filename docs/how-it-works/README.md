@@ -46,7 +46,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
   `zless`), kept 7 days (`crates/core/src/log.rs`).
 - `presets.json`: your own team presets.
 - `skills/` and `skills-base/`: your copy of the skills, and the release's copy they merge against.
-- `checkouts/`: the clones background reviews run in, for repos without a `folder`.
+- `checkouts/`: fix clones, worktrees, and on-demand unwatched repos (`<owner>__<repo>`). Background reviews run in `jobs/<session>/`.
 - `jobs/<session>/`: the working folders of sessions that have no repo folder given.
 - `session-agents/`: the per-session folders of Antigravity sessions (`.agents/skills/`, `.agents/hooks.json`, `.agents/AGENTS.md`).
 - `backups/`: copies of the files pr-watch edits outside it, such as `~/.claude/settings.json`.

@@ -63,9 +63,7 @@ at the next start: a review that runs is never stopped. Also with − and + on t
 raise asks first ("Add another PR-review worker?") and says how many reviews would run at the same time. A pick in
 Settings raises without asking.
 
-Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`), removed
-when its window closes. A repo with its own local folder takes one pass at a time there: pr-watch adds nothing to
-your repos.
+Each pass works in its own job folder (`<state_dir>/jobs/<session>/`) and reads code with `pr-watch read code`. Passes do not touch your local repo folder and do not wait one at a time.
 
 Key `auto_review.at_once.prs`, default `1` (empty: 1). Rule: a whole number from 1 to 8.
 
@@ -84,8 +82,7 @@ Key `auto_review.when_busy`, default `ask`. Rule: Ask each time, Pause, Add anot
 
 ### Review in the background
 
-PR Watch starts the Claude Code or Antigravity session itself, one per worker, in the repo's local folder (set it behind
-the repo's **Details** link in Repos & rules) or in a copy it keeps. Sessions run in PR Watch's own host (`pr-watch-session`), no tmux. The window
+PR Watch starts each Claude Code or Antigravity review pass in `<state_dir>/jobs/<session>/`, one per worker, and reads code with `pr-watch read code`. Sessions run in PR Watch's own host (`pr-watch-session`), no tmux. The window
 has a terminal for it. Needs Claude Code or Antigravity and the review skills. Off: no review starts by itself. Review now still starts one.
 
 Key `auto_review.background`, default `true`.

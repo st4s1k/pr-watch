@@ -7,9 +7,9 @@ Read before a review of your own PR (SKILL.md, "Private mode").
 My PRs starts this mode for your own PRs so findings stay private and never post to GitHub.
 
 - **Nothing on GitHub:** no claim, lock, comment, review, approval, status or triage note. Allowed commands only:
-  `pr-watch read` (`pr`, `prs`, `checks`, `runs`, `run-log`, `comments`, `refs`), read-only git in your folder (no `-C`,
-  plain `git fetch`, no `git grep`), `pr-watch libfile`, `pr-watch config`, `grep`/`rg`/`find`, and Read/Grep/Glob; it
-  writes only its findings file; anything else is refused.
+  `pr-watch read` (`pr`, `prs`, `checks`, `runs`, `run-log`, `comments`, `refs`), read-only git in your folder or
+  readable folders (`git -C` and `git grep` are allowed; `git fetch` is refused), `pr-watch libfile`, `pr-watch config`,
+  `grep`/`rg`/`find`, and Read/Grep/Glob; it writes only its findings file; anything else is refused.
 - **Reading the PR without git:** use `pr-watch read pr <repo> <pr> file <path>` (head, not main) and
   `pr-watch read pr <repo> <pr> grep <pattern>`. `pr-watch read pr <repo> <pr>` pages diffs 400 lines at a time; run
   `pr-watch read pr <repo> <pr> diff <line>` until "end of the diff". Never review on the first page alone.

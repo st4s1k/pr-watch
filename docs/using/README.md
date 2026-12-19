@@ -107,7 +107,7 @@ When a session finds work outside its ticket criteria or in an unwatched repo, i
 | Area | How it works |
 |---|---|
 | **Panels and layout** | Click panel buttons to toggle them, drag buttons between the four bar groups, drag edges to resize, or pick **View › Reset layout**. |
-| **Repos** | Press **+** in **Repos** to add repos. Dots show green when healthy, amber before the first read, or red on failure. |
+| **Repos** | Press **+** in **Repos** to add repos. Dots show `main` CI: green when passing, blue while running, red on failure, or a grey ring when unknown. |
 | **Settings and Shortcuts** | Settings saves each field on Enter or blur. **Settings › Shortcuts** records custom keys and resets defaults. |
 | **Welcome, Status, Load** | **Help › Welcome** checks setup prerequisites. **Status** opens errors and stuck sessions; **Load** shows Mac load and cores. |
 | **Checks and stale data** | **Cmd+R** (**Ctrl+R**) runs **Check now**. Click the checking status for per-repo bars. Red banners show network or state errors with **Retry**. |

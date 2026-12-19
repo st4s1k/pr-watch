@@ -225,15 +225,7 @@ pub(crate) mod pr_merge {
         let remote = remote(&w.s);
         called(&w, &remote);
         let id = session_id(Kind::Check, "ORD-5", "orders", "167");
-        for round in 0..2 {
-            w.s.prw(&["send", id, "quit"]);
-            assert!(
-                common::wait(|| w.sessions().iter().all(|one| one["id"] != id)),
-                "{round}"
-            );
-            assert_eq!(w.event("end", id, "end", "").code, 0);
-        }
-        assert_eq!(w.state_of(id), "ended");
+        w.crash_end("end", id);
         let server = Server::start(&w.s, &[("PRW_NOW", "2026-11-13T12:55:00Z")]);
         let press = |server: &Server| {
             server.api(

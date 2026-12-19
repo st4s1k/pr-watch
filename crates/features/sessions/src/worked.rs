@@ -15,7 +15,7 @@ use prw_store::keep;
 use prw_store::store::{AsRx, Db, Tx};
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
-use prw_types::SessionId;
+use prw_types::{ConversationId, SessionId};
 
 use crate::debt::{Debt, Owing};
 use crate::record::Record;
@@ -32,6 +32,14 @@ const LOGS: [Kind; 6] = [
     Kind::Conflict,
 ];
 
+struct LogWork<'a> {
+    session: &'a Record,
+    conversation: Option<&'a ConversationId>,
+    keys: &'a [String],
+    from: Option<i64>,
+    only: Option<&'a str>,
+}
+
 pub struct Worked<'a> {
     state_dir: &'a StateDir,
 }
@@ -41,8 +49,8 @@ impl<'a> Worked<'a> {
         Self { state_dir }
     }
 
-    fn times_of(session: &Record) -> Vec<i64> {
-        let Some(conv) = session.conversation.as_ref() else {
+    fn times_of(session: &Record, conversation: Option<&ConversationId>) -> Vec<i64> {
+        let Some(conv) = conversation.or(session.conversation.as_ref()) else {
             return Vec::new();
         };
         let Some(log) = SessionLog::of(session.cli, Path::new(&session.folder), conv) else {
@@ -80,27 +88,45 @@ impl<'a> Worked<'a> {
         keys
     }
 
-    fn note_key(session: &Record, key: &str) -> String {
-        format!("{}:{key}", session.id)
+    fn mark_prefix(session: &Record, conversation: Option<&ConversationId>) -> String {
+        match conversation.filter(|conv| session.conversation.as_ref() != Some(*conv)) {
+            Some(conv) => format!("{}:{conv}:", session.id),
+            None => format!("{}:", session.id),
+        }
     }
 
-    fn marks(conn: &impl AsRx, session: &Record) -> Vec<(String, i64)> {
-        let under = format!("{}:", session.id);
+    fn note_key(session: &Record, conversation: Option<&ConversationId>, key: &str) -> String {
+        format!("{}{key}", Self::mark_prefix(session, conversation))
+    }
+
+    fn marks(
+        conn: &impl AsRx,
+        session: &Record,
+        conversation: Option<&ConversationId>,
+    ) -> Vec<(String, i64)> {
+        let under = Self::mark_prefix(session, conversation);
         keep::Keep::on(conn)
             .notes_under(NOTE, &under)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|(name, note)| {
+                let tail = &name[under.len()..];
+                if tail.contains(':') {
+                    return None;
+                }
                 let upto = serde_json::from_str::<Value>(&note).ok()?["upto"].as_i64()?;
-                Some((name[under.len()..].to_string(), upto))
+                Some((tail.to_string(), upto))
             })
             .collect()
     }
 
     pub(crate) fn fallback(conn: &impl AsRx, session: &Record) -> i64 {
-        Self::marks(conn, session)
-            .iter()
-            .map(|(_, upto)| *upto)
+        let under = format!("{}:", session.id);
+        keep::Keep::on(conn)
+            .notes_under(NOTE, &under)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(_, note)| serde_json::from_str::<Value>(&note).ok()?["upto"].as_i64())
             .max()
             .unwrap_or(session.since)
     }
@@ -157,12 +183,14 @@ impl<'a> Worked<'a> {
     fn keep_mark(
         conn: &mut Db,
         session: &Record,
+        conversation: Option<&ConversationId>,
         key: &str,
         share: i64,
         last: i64,
     ) -> Result<(), Error> {
+        let name = Self::note_key(session, conversation, key);
         let before = keep::Keep::on(conn)
-            .note_get(NOTE, &Self::note_key(session, key))
+            .note_get(NOTE, &name)
             .ok()
             .flatten()
             .and_then(|note| serde_json::from_str::<Value>(&note).ok())
@@ -170,19 +198,28 @@ impl<'a> Worked<'a> {
             .unwrap_or(0);
         let note = json!({"seconds": before + share, "upto": last}).to_string();
         keep::Keep::on(conn)
-            .note_put(NOTE, &Self::note_key(session, key), &note)
+            .note_put(NOTE, &name, &note)
             .map_err(Error::from)
     }
 
     pub(crate) fn carry_marks(tx: &Tx<'_>, id: &SessionId, new: &SessionId) -> Result<(), Error> {
+        Self::carry_under(tx, NOTE, id, new)
+    }
+
+    pub(crate) fn carry_under(
+        tx: &Tx<'_>,
+        kind: &str,
+        id: &SessionId,
+        new: &SessionId,
+    ) -> Result<(), Error> {
         if id == new {
             return Ok(());
         }
         let under = format!("{id}:");
-        for (name, note) in keep::Keep::on(tx).notes_under(NOTE, &under)? {
+        for (name, note) in keep::Keep::on(tx).notes_under(kind, &under)? {
             let renamed = format!("{new}:{}", &name[under.len()..]);
-            keep::put_note(tx, NOTE, &renamed, &note)?;
-            keep::clear_note(tx, NOTE, &name)?;
+            keep::put_note(tx, kind, &renamed, &note)?;
+            keep::clear_note(tx, kind, &name)?;
         }
         Ok(())
     }
@@ -198,19 +235,17 @@ impl<'a> Worked<'a> {
         &self,
         conn: &mut Db,
         board: &dyn TicketBoard,
-        session: &Record,
-        keys: &[String],
-        from: Option<i64>,
-        only: Option<&str>,
+        work: &LogWork<'_>,
     ) -> Result<(), Fail> {
-        let times = Self::times_of(session);
-        let kept = Self::marks(conn, session);
-        let from = from.unwrap_or_else(|| Self::fallback(conn, session));
+        let (session, keys) = (work.session, work.keys);
+        let times = Self::times_of(session, work.conversation);
+        let kept = Self::marks(conn, session, work.conversation);
+        let from = work.from.unwrap_or_else(|| Self::fallback(conn, session));
         let count = i64::try_from(keys.len()).unwrap_or(1);
         let mut left = Ok(());
         for key in keys
             .iter()
-            .filter(|key| only.is_none_or(|one| one == key.as_str()))
+            .filter(|key| work.only.is_none_or(|one| one == key.as_str()))
         {
             let Some(stretch) = Stretch::of(&times, Self::begins(&kept, key, from)) else {
                 continue;
@@ -227,7 +262,14 @@ impl<'a> Worked<'a> {
                 Ok(logged) => {
                     if logged {
                         log::action(&format!("{}: {share}s logged on {key}", session.id));
-                        if let Err(why) = Self::keep_mark(conn, session, key, share, stretch.last) {
+                        if let Err(why) = Self::keep_mark(
+                            conn,
+                            session,
+                            work.conversation,
+                            key,
+                            share,
+                            stretch.last,
+                        ) {
                             log::action(&format!(
                                 "{}: the mark of {key} was not kept ({why}); the next try reads Jira first",
                                 session.id
@@ -253,22 +295,29 @@ impl<'a> Worked<'a> {
     }
 
     pub fn log_live(&self, conn: &mut Db, board: &dyn TicketBoard, key: &str) {
+        for owing in Debt::of_key(conn, key) {
+            if let Some(session) = Record::get(conn, &owing.id).ok().flatten() {
+                let work = LogWork {
+                    session: &session,
+                    conversation: owing.debt.conversation.as_ref(),
+                    keys: &owing.debt.keys,
+                    from: Some(owing.debt.from),
+                    only: Some(key),
+                };
+                let _ = self.log_with(conn, board, &work);
+            }
+        }
         for session in Record::live(conn).unwrap_or_default() {
             let keys = Self::tickets_of(conn, &session);
             if keys.iter().any(|one| one == key) {
-                let _ = self.log_with(conn, board, &session, &keys, None, Some(key));
-            }
-        }
-        for owing in Debt::of_key(conn, key) {
-            if let Some(session) = Record::get(conn, &owing.id).ok().flatten() {
-                let _ = self.log_with(
-                    conn,
-                    board,
-                    &session,
-                    &owing.debt.keys,
-                    Some(owing.debt.from),
-                    Some(key),
-                );
+                let work = LogWork {
+                    session: &session,
+                    conversation: None,
+                    keys: &keys,
+                    from: None,
+                    only: Some(key),
+                };
+                let _ = self.log_with(conn, board, &work);
             }
         }
     }
@@ -279,19 +328,19 @@ impl<'a> Worked<'a> {
                 Debt::settle(conn, &owing);
                 continue;
             };
-            if Self::times_of(&session).is_empty() {
+            if Self::times_of(&session, owing.debt.conversation.as_ref()).is_empty() {
                 self.give_up(conn, &owing, "no conversation is left to count");
                 Debt::settle(conn, &owing);
                 continue;
             }
-            match self.log_with(
-                conn,
-                board,
-                &session,
-                &owing.debt.keys,
-                Some(owing.debt.from),
-                None,
-            ) {
+            let work = LogWork {
+                session: &session,
+                conversation: owing.debt.conversation.as_ref(),
+                keys: &owing.debt.keys,
+                from: Some(owing.debt.from),
+                only: None,
+            };
+            match self.log_with(conn, board, &work) {
                 Ok(()) => Debt::settle(conn, &owing),
                 Err(fail) if Self::stops(&fail) => return,
                 Err(_) => {}

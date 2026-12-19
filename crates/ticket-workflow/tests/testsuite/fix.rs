@@ -308,8 +308,8 @@ pub(crate) mod pr_fix {
         })
         .unwrap();
         db.write(|tx| tx.exec(
-            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
-             VALUES ('stale-fix', 'fix', 'ORD-5', 'orders#167', '', 'dead-host', '', 1, 'working', 1)",
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began, restarted)
+             VALUES ('stale-fix', 'fix', 'ORD-5', 'orders#167', '', 'dead-host', '', 1, 'working', 1, 1)",
             [],
         ))
         .unwrap();
@@ -1115,9 +1115,7 @@ pub(crate) mod pr_fix {
         assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
         assert_eq!(remote.branch_head(&w.s), remote.head);
 
-        let quit = w.s.prw(&["send", session["id"].as_str().unwrap(), "quit"]);
-        assert_eq!(quit.code, 0, "{}", quit.err);
-        assert!(wait(|| w.session(fix_id()).is_none()), "the session ended");
+        w.crash_end("fix", session["id"].as_str().unwrap());
         check(T20);
         assert_ne!(remote.branch_head(&w.s), remote.head);
         assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
@@ -1145,14 +1143,11 @@ pub(crate) mod pr_fix {
             check(T20);
             assert_eq!(kept(&w.s, "orders#167")["state"], "fixing", "{ends}");
 
-            let run = if ends == "idle" {
-                w.s.prw(&["event", id, "idle"])
+            if ends == "idle" {
+                let run = w.s.prw(&["event", id, "idle"]);
+                assert_eq!(run.code, 0, "{}", run.err);
             } else {
-                w.s.prw(&["send", id, "quit"])
-            };
-            assert_eq!(run.code, 0, "{}", run.err);
-            if ends == "quit" {
-                assert!(wait(|| w.session(fix_id()).is_none()), "the session ended");
+                w.crash_end("fix", id);
             }
             check(T20);
             assert_ne!(kept(&w.s, "orders#167")["state"], "fixing", "{ends}");
@@ -1945,9 +1940,7 @@ mod fix_beside_ticket {
             let said = prw(&w, T10, &["your-call", "orders", "167", id, why]);
             assert_eq!(said.code, 0, "{}", said.err);
         }
-        let quit = w.s.prw(&["send", session["id"].as_str().unwrap(), "quit"]);
-        assert_eq!(quit.code, 0, "{}", quit.err);
-        assert!(wait(|| w.session(fix_id()).is_none()), "the session ended");
+        w.crash_end("fix", session["id"].as_str().unwrap());
         then_check(&w, T20);
         assert!(
             w.session(fix_id()).is_none(),

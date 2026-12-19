@@ -1036,7 +1036,7 @@ mod pushes {
                 "no fix session beside the conflict session"
             );
 
-            end_of(&w, conflict_id());
+            w.crash_end("conflict", conflict_id());
             at(&w, T10, &["check", "--once"]);
             assert!(
                 wait(|| w.session(fix_id()).is_some()),

@@ -360,12 +360,13 @@ impl CliProvider for Claude {
                 || payload.get("session_id").is_some()
                 || payload.get("transcript_path").is_some()
                 || payload.get("hook_event_name").is_some());
+        let session_id = payload["session_id"]
+            .as_str()
+            .and_then(|id| id.parse().ok());
         HookPayload {
             detected,
-            session_id: payload["session_id"]
-                .as_str()
-                .and_then(|id| id.parse().ok()),
-            conversation_id: None,
+            conversation_id: session_id.clone(),
+            session_id,
             transcript_path: payload["transcript_path"].as_str().map(String::from),
             tool_name: payload
                 .get("tool_name")

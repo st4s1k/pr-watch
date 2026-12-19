@@ -619,6 +619,11 @@ async fn a_tick_ends_a_session_whose_host_is_gone_once() {
     let (parts, gate) = asking_host(true);
     let lean = Lean::start("tick-gone", parts).await;
     lean.keep("working").await;
+    lean.runtime
+        .job(|db| Record::set_restarted(db, &SESSION.parse().unwrap(), true))
+        .await
+        .unwrap()
+        .unwrap();
 
     let rt = Arc::clone(&lean.runtime);
     let tick = tokio::task::spawn_blocking(move || {

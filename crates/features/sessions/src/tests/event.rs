@@ -1117,31 +1117,12 @@ fn a_second_opening_line_after_the_task_changes_nothing() {
 }
 
 #[test]
-fn end_event_without_done_restarts_session_once_and_marks_restarted() {
-    let dir = Dir::new("end-restarts");
+fn end_event_only_records_end_clears_asking_and_keeps_first_prompt() {
+    let dir = Dir::new("end-only-records");
     let state_dir = StateDir::new(&dir.0);
-    let home = dir.0.join("home");
-    let bin = home.join(".local/bin");
-    std::fs::create_dir_all(&bin).unwrap();
-    std::fs::write(bin.join("claude"), "#!/bin/sh\n").unwrap();
-    let work = dir.0.join("work");
-    std::fs::create_dir_all(&work).unwrap();
-    let release = dir.0.join("release");
-    let skill = release.join("skills/prw-pr-review");
-    std::fs::create_dir_all(&skill).unwrap();
-    std::fs::write(
-        skill.join("SKILL.md"),
-        "---\nname: prw-pr-review\n---\nbody\n",
-    )
-    .unwrap();
-    std::env::set_var("HOME", &home);
-    std::env::set_var("CLAUDE_CONFIG_DIR", dir.0.join("claude"));
-    std::env::set_var("PRW_RELEASE_DIR", &release);
-    std::env::set_var("PRW_PLACES", &bin);
-
+    let sid: prw_types::SessionId = "orders-11-review".parse().unwrap();
     {
         let mut conn = store::open(&state_dir.db()).unwrap();
-        let sid: prw_types::SessionId = "orders-11-review".parse().unwrap();
         let rec = Record {
             kind: Kind::Review,
             pr: "orders#11".into(),
@@ -1150,32 +1131,82 @@ fn end_event_without_done_restarts_session_once_and_marks_restarted() {
             conversation: "conv-end-11".parse().ok(),
             since: 1_000_000,
             began: 1_000_000,
-            state: "working".into(),
-            folder: work.display().to_string(),
+            state: "starting".into(),
+            folder: dir.0.display().to_string(),
             cli: Cli::Claude,
-            ..Record::new(sid)
+            ..Record::new(sid.clone())
         };
         Record::claim(&mut conn, &rec, false).unwrap();
+        Record::set_first(&mut conn, &sid, "review orders#11").unwrap();
+        keep::Keep::on(&conn)
+            .note_put(ASKING, sid.as_str(), r#"{"id":"q-1"}"#)
+            .unwrap();
     }
 
-    let mut sessions = MockSessions::new();
-    sessions
-        .expect_info()
-        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
-    sessions
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Ok(()));
+    let sessions = MockSessions::new();
     let programs = MockPrograms::new();
 
-    Event::of(&state_dir, &sessions, &programs, "orders-11-review")
-        .apply("end", "{}")
+    Event::of(&state_dir, &sessions, &programs, sid.as_str())
+        .apply("end", &json!({"session_id": "conv-end-11"}).to_string())
         .unwrap();
 
     let conn = store::open(&state_dir.db()).unwrap();
-    let rec = Record::get(&conn, &"orders-11-review".parse().unwrap())
-        .unwrap()
-        .unwrap();
+    let rec = Record::get(&conn, &sid).unwrap().unwrap();
+    assert_eq!(rec.event, "end");
     assert_eq!(rec.state, "starting");
-    assert!(rec.restarted);
+    assert!(!rec.restarted);
+    assert_eq!(rec.first, "review orders#11");
+    assert!(keep::Keep::on(&conn)
+        .note_get(ASKING, sid.as_str())
+        .unwrap()
+        .is_none());
+}
+
+#[test]
+fn claude_clear_keeps_session_live_and_tracks_new_conversation_id() {
+    let dir = Dir::new("claude-clear");
+    let state_dir = StateDir::new(&dir.0);
+    let sid: prw_types::SessionId = "orders-12-fix".parse().unwrap();
+    {
+        let mut conn = store::open(&state_dir.db()).unwrap();
+        let rec = Record {
+            kind: Kind::Fix,
+            pr: "orders#12".into(),
+            job: "fix".into(),
+            host: Some(sid.clone()),
+            conversation: "conv-1".parse().ok(),
+            since: 1_000_000,
+            began: 1_000_000,
+            state: "working".into(),
+            folder: dir.0.display().to_string(),
+            cli: Cli::Claude,
+            ..Record::new(sid.clone())
+        };
+        Record::claim(&mut conn, &rec, false).unwrap();
+        Record::set_first(&mut conn, &sid, "fix orders#12").unwrap();
+    }
+
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let event = Event::of(&state_dir, &sessions, &programs, sid.as_str());
+
+    for (old, new) in [("conv-1", "conv-2"), ("conv-2", "conv-3")] {
+        event
+            .apply(
+                "end",
+                &json!({"session_id": old, "reason": "clear"}).to_string(),
+            )
+            .unwrap();
+        event
+            .apply(
+                "start",
+                &json!({"session_id": new, "source": "clear"}).to_string(),
+            )
+            .unwrap();
+        let conn = store::open(&state_dir.db()).unwrap();
+        let rec = Record::get(&conn, &sid).unwrap().unwrap();
+        assert_eq!(rec.state, "working");
+        assert!(!rec.restarted);
+        assert_eq!(rec.conversation, new.parse().ok());
+    }
 }

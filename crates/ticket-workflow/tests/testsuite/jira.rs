@@ -6,7 +6,7 @@ mod jira_time {
     use common::ghworld::{answer, node, open_prs_with};
     use common::jiraworld::{issue, page, SEARCH};
     use common::ticketworld::{check, jira_with, sub, T0};
-    use common::{wait, World};
+    use common::World;
     use serde_json::{json, Value};
     use testkit::FakeJira;
 
@@ -29,12 +29,7 @@ mod jira_time {
     }
 
     fn ends(w: &World, id: &str) {
-        assert_eq!(w.s.prw(&["send", id, "quit"]).code, 0);
-        let reaped = || {
-            w.s.prw(&["sessions", "tell", "orders#0", "x"]);
-            w.state_of(id) == "ended"
-        };
-        assert!(wait(reaped), "{id} ended");
+        w.crash_end("jira", id);
     }
 
     fn logged(jira: &FakeJira) -> Vec<(String, i64, String)> {

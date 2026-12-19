@@ -394,13 +394,7 @@ fn a_new_key_reaches_the_storys_running_session_once_when_the_asker_ended() {
     assert_eq!(started["ok"], true, "{started}");
     let plan = session_id(Kind::Plan, "PRJ-2121", "orders", "");
     let ask = asked(&w, plan, "Add the audit line");
-    w.s.prw(&["send", plan, "quit"]);
-    assert!(common::wait(|| w
-        .sessions()
-        .iter()
-        .all(|one| one["id"] != plan)));
-    let ended = w.event("nt", plan, "end", "");
-    assert_eq!(ended.code, 0, "{}", ended.err);
+    w.crash_once("nt", plan, 120);
 
     let opened = post(
         &server,

@@ -6,9 +6,10 @@ use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_core::session::start::READY;
-use prw_core::session::{env, ClientError, Life};
+use prw_core::session::{env, ClientError, Kind, Life};
 use prw_core::sessions::Sessions;
 use prw_store::keep;
+use prw_store::pass::Pass;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, SessionId};
@@ -24,6 +25,7 @@ use crate::trust::Trust;
 use crate::Session;
 
 const START_GRACE_MARGIN: i64 = 30;
+const RESTART_GAP: i64 = 30;
 const UNHEARD: i64 = 60;
 const CLOSING: Duration = Duration::from_secs(3);
 
@@ -41,7 +43,7 @@ pub(crate) trait Host {
     fn wait_gone(&self, host: &SessionId, limit: Duration) -> Life;
     fn trust(&self, folder: &Path);
     fn open(&self, session: &Record) -> Result<(), ClientError>;
-    fn restart(&self, id: &SessionId) -> Result<(), Error>;
+    fn restart(&self, id: &SessionId, input: &str) -> Result<(), Error>;
 }
 
 fn log_end_error(result: Result<(), ClientError>) {
@@ -85,8 +87,14 @@ impl Host for RealHost<'_> {
         Sender::new(self.0.state_dir, self.0.sessions).open(session)
     }
 
-    fn restart(&self, id: &SessionId) -> Result<(), Error> {
-        Launcher::resume_only(self.0.state_dir, self.0.sessions, self.0.programs, id, "")
+    fn restart(&self, id: &SessionId, input: &str) -> Result<(), Error> {
+        Launcher::resume_only(
+            self.0.state_dir,
+            self.0.sessions,
+            self.0.programs,
+            id,
+            input,
+        )
     }
 }
 
@@ -233,7 +241,7 @@ impl<'a> End<'a> {
                 log::action(&format!("{}: trust restart failed: {why}", session.id));
                 return true;
             }
-            match host.restart(&session.id) {
+            match host.restart(&session.id, "") {
                 Ok(()) => {
                     log::action(&format!(
                         "{}: restarted after the trust question stayed",
@@ -316,7 +324,11 @@ impl<'a> End<'a> {
     fn reap_through(&self, lane: &impl Lane, host: &dyn Host) -> Result<(), Error> {
         let now = clock::now();
         let settings = Settings::of(self.state_dir);
-        for session in lane.read(Record::live)?? {
+        let live = lane.read(Record::live)??;
+        let mut slot_taken = live
+            .iter()
+            .any(|one| one.restarted && one.began + RESTART_GAP > now);
+        for session in live {
             let starting = session.state == "starting" && session.began + start_grace() > now;
             let info = match session.host {
                 Some(ref sid) => host.info(sid),
@@ -324,14 +336,7 @@ impl<'a> End<'a> {
             };
             let life = Life::of(&info);
             if !starting && life == Life::Gone {
-                if !session.pr.is_empty() {
-                    log::action(&format!(
-                        "{}: cleared stale session record {}",
-                        session.pr, session.id
-                    ));
-                }
-                Images::of(self.state_dir, self.programs).prune();
-                Self::end_if_same(lane, &session, "its window closed")?;
+                self.reap_gone(lane, host, &session, &mut slot_taken)?;
                 continue;
             }
             if session.cli == prw_core::cli::Cli::Claude
@@ -369,6 +374,65 @@ impl<'a> End<'a> {
             }
         }
         Ok(())
+    }
+
+    fn reap_gone(
+        &self,
+        lane: &impl Lane,
+        host: &dyn Host,
+        session: &Record,
+        slot_taken: &mut bool,
+    ) -> Result<(), Error> {
+        let (done, pass_closed) = lane.read(|db| {
+            let done = session.done_since(db)?;
+            let closed = session.kind == Kind::Review
+                && !session.pr.is_empty()
+                && Pass::kept(db, &session.pr)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|pass| pass != Pass::Running);
+            Ok::<_, Error>((done, closed))
+        })??;
+        if done || pass_closed || session.restarted || session.kind == Kind::Mine {
+            if !session.pr.is_empty() {
+                log::action(&format!(
+                    "{}: cleared stale session record {}",
+                    session.pr, session.id
+                ));
+            }
+            Images::of(self.state_dir, self.programs).prune();
+            Self::end_if_same(lane, session, "its window closed")?;
+            return Ok(());
+        }
+        if *slot_taken {
+            return Ok(());
+        }
+        *slot_taken = true;
+        if !Self::mark_for_restart(lane, session)? {
+            return Ok(());
+        }
+        let words = if session.kind == Kind::Chat {
+            ""
+        } else {
+            session.go_on_words()
+        };
+        if let Err(why) = host.restart(&session.id, words) {
+            log::action(&format!("{}: starting it again failed: {why}", session.id));
+        }
+        Ok(())
+    }
+
+    fn mark_for_restart(lane: &impl Lane, session: &Record) -> Result<bool, Error> {
+        let seen = session.clone();
+        lane.write(move |db| {
+            if !seen.is_still(db) {
+                return Ok(false);
+            }
+            crate::event::Event::clear_asking(db, &seen.id);
+            Record::set_restarted(db, &seen.id, true)?;
+            Record::end_as(db, &seen.id, "its window closed")?;
+            Ok(true)
+        })?
     }
 
     fn end_if_same(lane: &impl Lane, session: &Record, why: &str) -> Result<bool, Error> {

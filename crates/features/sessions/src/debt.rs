@@ -1,7 +1,7 @@
 use prw_core::log;
 use prw_store::keep::{self, Keep};
 use prw_store::store::{AsRx, Db, Tx};
-use prw_types::{clock, SessionId};
+use prw_types::{clock, ConversationId, SessionId};
 use serde::{Deserialize, Serialize};
 
 use crate::record::Record;
@@ -16,12 +16,15 @@ pub struct Debt {
     pub at: i64,
     pub keys: Vec<String>,
     pub from: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversation: Option<ConversationId>,
 }
 
 #[derive(Debug, Clone)]
 pub struct Owing {
     pub id: SessionId,
     pub debt: Debt,
+    note_name: String,
     raw: String,
 }
 
@@ -33,17 +36,38 @@ impl Debt {
         if session.state == "ended" {
             return Ok(());
         }
-        let keys = Worked::tickets_of(tx, &session);
+        Self::put(tx, &session, id.as_str(), session.conversation.clone(), at)
+    }
+
+    pub(crate) fn for_conversation(
+        tx: &Tx<'_>,
+        session: &Record,
+        conversation: &ConversationId,
+        at: i64,
+    ) -> Result<(), Error> {
+        let name = format!("{}:{conversation}", session.id);
+        Self::put(tx, session, &name, Some(conversation.clone()), at)
+    }
+
+    fn put(
+        tx: &Tx<'_>,
+        session: &Record,
+        name: &str,
+        conversation: Option<ConversationId>,
+        at: i64,
+    ) -> Result<(), Error> {
+        let keys = Worked::tickets_of(tx, session);
         if keys.is_empty() {
             return Ok(());
         }
         let note = serde_json::to_string(&Debt {
             at,
             keys,
-            from: Worked::fallback(tx, &session),
+            from: Worked::fallback(tx, session),
+            conversation,
         })
         .unwrap_or_default();
-        keep::put_note(tx, NOTE, id.as_str(), &note).map_err(Error::from)
+        keep::put_note(tx, NOTE, name, &note).map_err(Error::from)
     }
 
     pub(crate) fn carry(tx: &Tx<'_>, id: &SessionId, new: &SessionId) -> Result<(), Error> {
@@ -54,22 +78,31 @@ impl Debt {
             keep::put_note(tx, NOTE, new.as_str(), &note)?;
             keep::clear_note(tx, NOTE, id.as_str())?;
         }
-        Ok(())
+        Worked::carry_under(tx, NOTE, id, new)
     }
 
     pub fn all(conn: &impl AsRx) -> Vec<Owing> {
-        Keep::on(conn)
+        let mut out: Vec<Owing> = Keep::on(conn)
             .notes(NOTE)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|(name, raw)| {
+                let id = name.split_once(':').map_or(name.as_str(), |(id, _)| id);
                 Some(Owing {
-                    id: name.parse().ok()?,
+                    id: id.parse().ok()?,
                     debt: serde_json::from_str(&raw).ok()?,
+                    note_name: name,
                     raw,
                 })
             })
-            .collect()
+            .collect();
+        out.sort_by(|a, b| {
+            a.debt
+                .at
+                .cmp(&b.debt.at)
+                .then_with(|| a.note_name.cmp(&b.note_name))
+        });
+        out
     }
 
     pub fn of_key(conn: &impl AsRx, key: &str) -> Vec<Owing> {
@@ -80,15 +113,15 @@ impl Debt {
     }
 
     pub fn settle(conn: &mut Db, owing: &Owing) {
-        let id = owing.id.as_str();
+        let name = owing.note_name.as_str();
         let cleared = conn.write(|tx| -> Result<(), Error> {
-            if Keep::on(tx).note_get(NOTE, id)?.as_deref() == Some(owing.raw.as_str()) {
-                keep::clear_note(tx, NOTE, id)?;
+            if Keep::on(tx).note_get(NOTE, name)?.as_deref() == Some(owing.raw.as_str()) {
+                keep::clear_note(tx, NOTE, name)?;
             }
             Ok(())
         });
         if let Err(why) = cleared {
-            log::action(&format!("{id}: its debt was not cleared: {why}"));
+            log::action(&format!("{}: its debt was not cleared: {why}", owing.id));
         }
     }
 }

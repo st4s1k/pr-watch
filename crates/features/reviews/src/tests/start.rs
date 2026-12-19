@@ -892,6 +892,7 @@ mod parts {
         let mut w = World::new("pre-lock-reap-dead");
         setup_launch(&mut w, false);
         w.live(ID, Kind::Review, "working", NOW - 60);
+        Record::set_restarted(&mut w.conn, &ID.parse().unwrap(), true).unwrap();
         w.gone_on_end();
 
         let mut mocks = Mocks::default();

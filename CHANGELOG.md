@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session that ends by itself starts again once, after its program is gone
+
+- **Fixed** A fix, conflict, check, plan or build session that crashes now starts again once on its own within about 30 seconds.
+  It goes on from where it stopped, on both Claude and Antigravity. A second crash stays ended.
+- **Fixed** After a Mac restart, live sessions come back one per 30-second look instead of all at once.
+- **Fixed** Typing `/clear` in a session window keeps the session open, avoids a rogue session, and follows the new conversation.
+
 ### A sign-in check that gets no answer no longer counts as signed out
 
 - **Fixed** A sign-in check of Claude Code or Antigravity that gets no answer, for example on a bad network, no longer counts as signed out. PR Watch keeps what it knew: the program, the account and the settings page stay as they were. The Health row "Background reviews" turns amber with "no answer since" and the time, never red, and the next check looks again.

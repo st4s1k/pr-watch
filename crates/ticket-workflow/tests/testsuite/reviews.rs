@@ -3959,11 +3959,7 @@ mod reviews_private {
             .expect("the card");
         assert!(card["queued"].is_object(), "its pass is queued: {card}");
 
-        w.s.prw(&["send", &holder, "quit"]);
-        assert!(
-            wait(|| w.session(&holder).is_none()),
-            "the fix session ended"
-        );
+        w.crash_end("fix", &holder);
         check(&w, T3);
         assert!(w.session(review_id()).is_some(), "the review started");
         assert_eq!(state(&w), "in_review", "the start moved it");
@@ -6742,7 +6738,7 @@ mod reviews_workers {
     use common::ghworld::{answer, node, world_for};
     use common::reviewsworld::{check, prw, CONFIG, T1, T1_10, T1_5};
     use common::server::Server;
-    use common::{tag_env, wait, World};
+    use common::{tag_env, World};
     use serde_json::{json, Value};
 
     fn config(workers: u32) -> String {
@@ -6891,8 +6887,7 @@ mod reviews_workers {
         assert_eq!(reason(&state, 202), "2nd in the queue");
         assert!(!ids(&w).contains(&session_id(Kind::Review, "", "orders", "201").to_string()));
 
-        w.s.prw(&["send", &fix, "quit"]);
-        assert!(wait(|| w.session(&fix).is_none()));
+        w.crash_end("fix", &fix);
         check(&w, T1_5);
         assert!(ids(&w).contains(&session_id(Kind::Review, "", "orders", "201").to_string()));
         server.stop();

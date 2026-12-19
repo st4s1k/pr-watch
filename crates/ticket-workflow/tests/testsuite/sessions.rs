@@ -399,15 +399,17 @@ mod sessions_end_and_flow {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_old_state_folder_is_named_in_errors_until_it_is_gone() {
+        use std::os::unix::fs::PermissionsExt;
         let s = Sandbox::new(PRW);
         let old = s.home().join("Library/Application Support/PR Watch/state");
         std::fs::create_dir_all(&old).unwrap();
         s.config(r#"{"me": "me", "repos": []}"#);
         let ps = s.bin().join("ps");
         std::fs::write(&ps, "#!/bin/sh\n").unwrap();
-        std::fs::set_permissions(&ps, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(&ps, std::fs::Permissions::from_mode(0o755)).unwrap();
         let errors = |now: &str| {
             s.prw_with(&[("PRW_NOW", now)], "", &["check", "--once"]);
             s.prw(&["errors", "--json"]).json()

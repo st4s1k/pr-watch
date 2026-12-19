@@ -79,12 +79,17 @@ impl Github {
     }
 
     fn request(&self, host: &str, method: Method, path: &str, timeout: Duration) -> RequestBuilder {
+        let url = Self::url(host, path);
         let mut req = self
             .client
-            .request(method, Self::url(host, path))
+            .request(method, &url)
             .timeout(timeout)
             .header("X-GitHub-Api-Version", "2022-11-28");
-        if let Some(token) = self.api.credential(host) {
+        if let Some(token) = self
+            .api
+            .credential(host)
+            .filter(|_| GithubApi::token_goes_to(host, &url))
+        {
             req = req.header("Authorization", format!("Bearer {token}"));
         }
         req

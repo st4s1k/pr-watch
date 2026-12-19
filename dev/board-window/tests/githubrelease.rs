@@ -584,3 +584,54 @@ fn find_release_exhausts_backoff_when_draft_never_appears() {
     server.join().unwrap();
     assert_eq!(seen.lock().unwrap().len(), 6);
 }
+
+#[test]
+fn the_token_goes_only_to_the_base_address() {
+    let dir = temp_dir("token-own");
+    let security = fake_security(&dir, Some("tok-own"));
+    let (own, own_seen, own_server) = spawn_mock(vec![
+        MockReply::json(200, &json!({})),
+        MockReply::json(200, &json!({})),
+    ]);
+    let (other, other_seen, other_server) = spawn_mock(vec![MockReply::json(200, &json!({}))]);
+    std::env::set_var("PRW_GITHUB_API", &own);
+    std::env::set_var("PRW_SECURITY_COMMAND", &security);
+    let gh = Github::new();
+    let wait = Duration::from_secs(5);
+
+    gh.get("github.com", &format!("{other}/x"), wait).unwrap();
+    gh.get("github.com", &format!("{own}/y"), wait).unwrap();
+    gh.get("github.com", "repos/o/r", wait).unwrap();
+
+    other_server.join().unwrap();
+    own_server.join().unwrap();
+    assert_eq!(other_seen.lock().unwrap()[0].auth, "");
+    for seen in own_seen.lock().unwrap().iter() {
+        assert_eq!(seen.auth, "Bearer tok-own");
+    }
+}
+
+#[test]
+fn a_next_page_on_another_address_is_asked_without_the_token() {
+    let dir = temp_dir("token-next");
+    let security = fake_security(&dir, Some("tok-next"));
+    let (other, other_seen, other_server) =
+        spawn_mock(vec![MockReply::json(200, &json!([{"n": 2}]))]);
+    let (own, own_seen, own_server) = spawn_mock(vec![MockReply::json_with_link(
+        200,
+        &json!([{"n": 1}]),
+        &format!("<{other}/p2>; rel=\"next\""),
+    )]);
+    std::env::set_var("PRW_GITHUB_API", &own);
+    std::env::set_var("PRW_SECURITY_COMMAND", &security);
+
+    let pages = Github::new()
+        .get_pages("github.com", "things", Duration::from_secs(5))
+        .unwrap();
+
+    other_server.join().unwrap();
+    own_server.join().unwrap();
+    assert_eq!(pages.len(), 2);
+    assert_eq!(own_seen.lock().unwrap()[0].auth, "Bearer tok-next");
+    assert_eq!(other_seen.lock().unwrap()[0].auth, "");
+}

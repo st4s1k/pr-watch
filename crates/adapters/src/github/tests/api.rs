@@ -727,3 +727,115 @@ mod random_texts {
         }
     }
 }
+
+fn listening(answers: Vec<(String, String)>) -> (u16, std::thread::JoinHandle<Vec<String>>) {
+    use std::io::{Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("port");
+    let port = listener.local_addr().expect("addr").port();
+    let handle = std::thread::spawn(move || {
+        let mut heads = Vec::new();
+        for (extra, body) in answers {
+            let Ok((mut stream, _)) = listener.accept() else {
+                break;
+            };
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            heads.push(String::from_utf8_lossy(&buf[..n]).to_lowercase());
+            let _ = stream.write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .as_bytes(),
+            );
+        }
+        heads
+    });
+    (port, handle)
+}
+
+#[test]
+fn the_token_goes_only_to_the_base_address() {
+    let _s = testkit::Sandbox::answering(&json!([]));
+    let (own, own_seen) = listening(vec![
+        (String::new(), "{}".into()),
+        (String::new(), "{}".into()),
+    ]);
+    let (other, other_seen) = listening(vec![(String::new(), "{}".into())]);
+    std::env::set_var("PRW_GITHUB_API", format!("http://127.0.0.1:{own}"));
+    let api = Api::new().expect("the client");
+
+    api.read("github.com", &format!("http://localhost:{other}/x"), LIMIT)
+        .expect("other");
+    api.read("github.com", &format!("http://127.0.0.1:{own}/y"), LIMIT)
+        .expect("own");
+    api.read("github.com", "repos/o/r", LIMIT)
+        .expect("relative");
+
+    let other_heads = other_seen.join().unwrap();
+    assert!(!other_heads[0].contains("authorization"), "{other_heads:?}");
+    for head in own_seen.join().unwrap() {
+        assert!(head.contains("authorization: bearer test-token"), "{head}");
+    }
+}
+
+#[test]
+fn another_port_or_host_name_on_the_same_machine_gets_no_token() {
+    let _s = testkit::Sandbox::answering(&json!([]));
+    let (own, own_seen) = listening(vec![(String::new(), "{}".into())]);
+    let (other, other_seen) = listening(vec![(String::new(), "{}".into())]);
+    std::env::set_var("PRW_GITHUB_API", format!("http://127.0.0.1:{own}"));
+    let api = Api::new().expect("the client");
+
+    api.read("github.com", &format!("http://127.0.0.1:{other}/x"), LIMIT)
+        .expect("other port");
+    api.read("github.com", &format!("http://localhost:{own}/x"), LIMIT)
+        .expect("other name");
+
+    assert!(!other_seen.join().unwrap()[0].contains("authorization"));
+    assert!(!own_seen.join().unwrap()[0].contains("authorization"));
+}
+
+#[test]
+fn a_next_page_on_another_address_is_asked_without_the_token() {
+    let _s = testkit::Sandbox::answering(&json!([]));
+    let (other, other_seen) = listening(vec![(String::new(), "[{\"n\":2}]".into())]);
+    let link = format!("Link: <http://localhost:{other}/p2>; rel=\"next\"\r\n");
+    let (own, own_seen) = listening(vec![(link, "[{\"n\":1}]".into())]);
+    std::env::set_var("PRW_GITHUB_API", format!("http://127.0.0.1:{own}"));
+
+    let pages = Api::new()
+        .expect("the client")
+        .pages("github.com", "things", LIMIT)
+        .expect("pages");
+
+    assert_eq!(pages.len(), 2);
+    assert!(own_seen.join().unwrap()[0].contains("authorization: bearer test-token"));
+    assert!(!other_seen.join().unwrap()[0].contains("authorization"));
+}
+
+#[test]
+fn the_token_goes_to_the_own_origin_only() {
+    std::env::remove_var("PRW_GITHUB_API");
+    let goes = |host: &str, url: &str| Api::token_goes_to(host, url);
+
+    assert!(goes("github.com", "https://api.github.com/repos/o/r"));
+    assert!(goes("", "https://api.github.com:443/repos/o/r"));
+    assert!(!goes("github.com", "http://api.github.com/repos/o/r"));
+    assert!(!goes("github.com", "https://api.github.com:8443/x"));
+    assert!(!goes("github.com", "https://api.github.com.example.com/x"));
+    assert!(!goes("github.com", "https://user@example.com/x"));
+    assert!(!goes("github.com", "not an address"));
+    assert!(goes("ghe.example.com", "https://ghe.example.com/api/v3/x"));
+    assert!(goes(
+        "ghe.example.com",
+        "https://ghe.example.com/api/uploads/x"
+    ));
+    assert!(!goes("ghe.example.com", "https://github.com/x"));
+    assert!(goes(
+        "github.com",
+        "https://uploads.github.com/repos/o/r/releases/1/assets"
+    ));
+    assert!(!goes("ghe.example.com", "https://uploads.github.com/x"));
+}

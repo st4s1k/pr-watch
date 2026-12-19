@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The GitHub token goes only to its own server
+
+- **Fixed** PR Watch sends your GitHub token only to the address of the GitHub host you set up, even when a reply names another address.
+
 ### A handed-over review keeps its claim, and a short pass stays short after a usage limit
 
 - **Fixed** A review handed to the other CLI after a usage limit now keeps its claim and lock on the new session.

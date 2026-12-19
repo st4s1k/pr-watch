@@ -13,6 +13,7 @@ use prw_core::reach::Reach;
 
 const REASON: usize = 300;
 const PAGES: usize = 100;
+const UPLOADS: &str = "https://uploads.github.com";
 pub const CONNECT_LIMIT: Duration = Duration::from_secs(4);
 const RETRY_WAITS: [Duration; 3] = [
     Duration::from_secs(2),
@@ -150,8 +151,21 @@ impl Api {
         }
     }
 
+    pub fn token_goes_to(host: &str, url: &str) -> bool {
+        let Ok(target) = reqwest::Url::parse(url) else {
+            return false;
+        };
+        let is_target = |address: &str| {
+            reqwest::Url::parse(address).is_ok_and(|own| own.origin() == target.origin())
+        };
+        is_target(&Self::base(host))
+            || (std::env::var_os("PRW_GITHUB_API").is_none()
+                && (host.is_empty() || host == "github.com")
+                && is_target(UPLOADS))
+    }
+
     pub fn url(host: &str, path: &str) -> String {
-        if path.starts_with("http") {
+        if path.starts_with("http://") || path.starts_with("https://") {
             path.into()
         } else {
             format!("{}/{}", Self::base(host), path.trim_start_matches('/'))
@@ -477,7 +491,7 @@ impl Api {
             })?;
         let mut request = self
             .client
-            .request(method, url)
+            .request(method, &url)
             .timeout(limit)
             .header("X-GitHub-Api-Version", "2022-11-28");
         if !call
@@ -493,7 +507,7 @@ impl Api {
         if let Some(json) = &call.json {
             request = request.json(json);
         }
-        if let Some(token) = token {
+        if let Some(token) = token.filter(|_| Self::token_goes_to(host, &url)) {
             request = request.header("Authorization", format!("Bearer {token}"));
         }
         Ok(request)

@@ -91,6 +91,10 @@ impl GithubApi {
         }
     }
 
+    pub fn token_goes_to(host: &str, url: &str) -> bool {
+        Api::token_goes_to(host, url)
+    }
+
     fn pr<'a>(&'a self, repo: &'a Repo, number: PrNumber) -> GithubPr<'a> {
         GithubPr {
             github: self,

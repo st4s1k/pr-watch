@@ -261,7 +261,12 @@ impl GitCli {
     }
 
     fn tracked_files(&self, dir: &Path) -> Result<Vec<String>, Failed> {
-        let args = ["status", "--porcelain", "--untracked-files=no"];
+        let args = [
+            "--no-optional-locks",
+            "status",
+            "--porcelain",
+            "--untracked-files=no",
+        ];
         Ok(self
             .status_paths(dir, &args)?
             .iter()
@@ -343,8 +348,16 @@ impl Git for GitCli {
     }
 
     fn clean(&self, dir: &Path) -> bool {
-        self.ask(dir, &["status", "--porcelain", "--untracked-files=no"])
-            .is_some_and(|changes| changes.is_empty())
+        self.ask(
+            dir,
+            &[
+                "--no-optional-locks",
+                "status",
+                "--porcelain",
+                "--untracked-files=no",
+            ],
+        )
+        .is_some_and(|changes| changes.is_empty())
     }
 
     fn tracks(&self, dir: &Path, name: &str) -> bool {

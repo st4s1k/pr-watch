@@ -78,8 +78,11 @@ impl PrText<'_> {
             .map_err(|e| usage(e.to_string()))
     }
 
-    fn line_comments(&self, n: prw_types::PrNumber) -> Vec<LineComment> {
-        self.reads.line_comments(self.repo, n).unwrap_or_default()
+    fn line_comments(
+        &self,
+        n: prw_types::PrNumber,
+    ) -> Result<Vec<LineComment>, prw_core::HostError> {
+        self.reads.line_comments(self.repo, n)
     }
 
     pub(crate) fn pr(&self, n: &str) -> Result<(String, Vec<u64>), Failure> {
@@ -120,23 +123,30 @@ impl PrText<'_> {
             );
         }
         out.push_str("\nthreads:\n");
-        for line in &lines {
-            let _ = writeln!(
-                out,
-                "  {}{}:{} {}: {}",
-                Self::id_prefix(line.id),
-                line.path,
-                line.line,
-                line.by,
-                line.body.trim()
-            );
+        match &lines {
+            Ok(lines) => {
+                for line in lines {
+                    let _ = writeln!(
+                        out,
+                        "  {}{}:{} {}: {}",
+                        Self::id_prefix(line.id),
+                        line.path,
+                        line.line,
+                        line.by,
+                        line.body.trim()
+                    );
+                }
+            }
+            Err(why) => {
+                let _ = writeln!(out, "  the line comments were not read: {why}");
+            }
         }
         let words = pr
             .comments
             .iter()
             .map(|one| one.id)
             .chain(reviews.iter().map(|one| one.id))
-            .chain(lines.iter().map(|line| line.id))
+            .chain(lines.iter().flatten().map(|line| line.id))
             .collect();
         Ok((out, words))
     }
@@ -152,8 +162,15 @@ impl PrText<'_> {
             let _ = writeln!(out, "  {} ({})", review.by, review.state);
         }
         out.push_str("\nthreads:\n");
-        for line in self.line_comments(n) {
-            let _ = writeln!(out, "  {}:{} {}", line.path, line.line, line.by);
+        match self.line_comments(n) {
+            Ok(lines) => {
+                for line in lines {
+                    let _ = writeln!(out, "  {}:{} {}", line.path, line.line, line.by);
+                }
+            }
+            Err(why) => {
+                let _ = writeln!(out, "  the line comments were not read: {why}");
+            }
         }
         Ok(out)
     }
@@ -328,7 +345,7 @@ impl PrText<'_> {
         let lines = self
             .reads
             .line_comments(self.repo, n)
-            .map_err(|e| usage(e.to_string()))?;
+            .map_err(|e| usage(format!("the line comments were not read: {e}")))?;
         Ok(Self::format_comments(&lines))
     }
 

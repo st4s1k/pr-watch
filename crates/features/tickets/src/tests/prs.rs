@@ -41,13 +41,18 @@ fn an_open_pr_counts_and_a_merged_one_only_when_it_changed_code() {
         pr("shut", false, true),
     ];
     assert_eq!(
-        Pr::repos_of(prs.iter(), |pr| pr.repo == "code"),
-        ["open", "code"]
+        Pr::repos_of(prs.iter(), |pr| if pr.repo == "code" {
+            CodeChange::Code
+        } else {
+            CodeChange::NoCode
+        }),
+        Some(vec!["open".into(), "code".into()])
     );
+    assert_eq!(Pr::repos_of(prs.iter(), |_| CodeChange::NotRead), None);
 }
 
 #[test]
-fn changes_code_ignores_docs_and_text_files_and_returns_false_without_reads() {
+fn changes_code_ignores_docs_and_text_files_and_reports_not_read_on_error_or_without_reads() {
     use prw_core::githost::MockGitHost;
     use serde_json::json;
 
@@ -70,15 +75,22 @@ fn changes_code_ignores_docs_and_text_files_and_returns_false_without_reads() {
             "notes.txt".into(),
         ])
     });
-    assert!(!one.changes_code(&dir, Some(&docs_only)));
+    assert_eq!(one.changes_code(&dir, Some(&docs_only)), CodeChange::NoCode);
 
     let mut with_code = MockGitHost::new();
     with_code
         .expect_files()
         .times(1)
         .returning(|_, _| Ok(vec!["README.md".into(), "src/main.rs".into()]));
-    assert!(one.changes_code(&dir, Some(&with_code)));
-    assert!(!one.changes_code(&dir, None));
+    assert_eq!(one.changes_code(&dir, Some(&with_code)), CodeChange::Code);
+
+    let mut failed = MockGitHost::new();
+    failed
+        .expect_files()
+        .times(1)
+        .returning(|_, _| Err(prw_core::HostError::Said("502 Bad Gateway".into())));
+    assert_eq!(one.changes_code(&dir, Some(&failed)), CodeChange::NotRead);
+    assert_eq!(one.changes_code(&dir, None), CodeChange::NotRead);
 
     let _ = std::fs::remove_dir_all(root);
 }

@@ -93,7 +93,7 @@ impl Work {
         reads: Option<&dyn GitHost>,
         parent: &str,
         siblings: &[&str],
-    ) -> Vec<String> {
+    ) -> Option<Vec<String>> {
         let by_ticket = Pr::by_ticket(conn);
         let prs = std::iter::once(parent)
             .chain(siblings.iter().copied())
@@ -124,7 +124,10 @@ impl Work {
         }
         let parent = parent_key(row);
         let siblings = sibling_keys(&rows, row);
-        let from_parent = Work::parent_repos(state_dir, conn, reads, parent, &siblings);
+        let Some(from_parent) = Work::parent_repos(state_dir, conn, reads, parent, &siblings)
+        else {
+            return String::new();
+        };
         let from_parent: Vec<&str> = from_parent.iter().map(String::as_str).collect();
         let by_code = || RepoPick::by_code(branches, &watched, &format!("{title} {text}"));
         pick.repo(&own, &story, &from_parent)

@@ -145,3 +145,33 @@ fn the_answer_carries_the_stamp_of_the_bytes_it_was_read_from() {
         json!("acme/orders")
     );
 }
+
+#[test]
+fn kept_config_handles_broken_deleted_and_saved_transitions() {
+    let state_dir = world("kept-transitions", &json!({"auto_review": {"on": false}}));
+    let file = fs::File::options()
+        .write(true)
+        .open(state_dir.config())
+        .unwrap();
+    file.set_modified(
+        std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000),
+    )
+    .unwrap();
+
+    let cfg = ConfigFile::of(&state_dir);
+    assert_eq!(cfg.read_or_empty()["auto_review"]["on"], false);
+    assert_eq!(cfg.read_or_empty()["auto_review"]["on"], false);
+
+    fs::write(state_dir.config(), "{\n  \"repos\": [\n}").unwrap();
+    assert_eq!(cfg.read_or_empty(), serde_json::Value::Null);
+    let why = cfg.broken().unwrap();
+    assert!(why.contains("line 3"), "{why}");
+
+    fs::remove_file(state_dir.config()).unwrap();
+    assert!(cfg.read_raw().unwrap().is_none());
+
+    cfg.save(&json!({"auto_review": {"on": true}}), false, "test")
+        .unwrap();
+    assert_eq!(cfg.read_raw().unwrap().unwrap()["auto_review"]["on"], true);
+    let _ = fs::remove_dir_all(&state_dir);
+}

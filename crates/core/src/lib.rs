@@ -6,6 +6,7 @@ mod claudeerror;
 pub mod cli;
 pub mod config;
 mod configerror;
+pub mod configkept;
 pub mod environment;
 mod environmenterror;
 pub mod errorreport;

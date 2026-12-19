@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
+use prw_core::configkept::{ConfigKept, ConfigReadError};
 use prw_core::githost::GitHost;
 use prw_core::log::{self, Logs};
 use prw_types::computer::Computer;
@@ -69,11 +70,17 @@ impl<'a> ConfigFile<'a> {
     }
 
     pub fn read_raw(&self) -> Result<Option<Value>, Error> {
-        self.read_stamped().1
+        match ConfigKept::read(self.state_dir) {
+            Ok(raw) if raw.is_object() => Ok(Some((*raw).clone())),
+            Ok(_) => Err(Error::NotObject),
+            Err(ConfigReadError::Io(why)) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(ConfigReadError::Io(why)) => Err(Error::Unreadable(why)),
+            Err(ConfigReadError::Parse(why)) => Err(Error::NoParse(why)),
+        }
     }
 
     pub fn read_or_empty(&self) -> Value {
-        self.read_or_empty_stamped().1
+        self.read_raw().ok().flatten().unwrap_or_default()
     }
 
     pub fn read_or_empty_stamped(&self) -> (String, Value) {

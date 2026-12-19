@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch reads its settings file once per change
+
+- **Fixed** PR Watch uses less processor time because it reads `config.json` only after the file changes.
+
 ### A watched repo with no open PR no longer keeps the page on "No cards yet"
 
 - **Fixed** A watched repo with no open PR now counts as read after its first check. Before, the page stayed on "No cards yet" for good, because that repo had no card to show it was read.

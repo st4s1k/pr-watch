@@ -1,5 +1,7 @@
 use std::fs;
+use std::io::Write as _;
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use prw_core::session::Kind;
 use prw_core::table::Who;
@@ -62,11 +64,17 @@ impl World {
         fs::create_dir_all(dir.join(".git")).unwrap();
         fs::create_dir_all(dir.join("changelog")).unwrap();
         let state_dir = StateDir::new(&dir);
-        fs::write(
-            state_dir.config(),
-            json!({"repos": [{"repo": "acme/harbor", "name": "harbor"}]}).to_string(),
-        )
-        .unwrap();
+        let mut config = fs::File::create(state_dir.config()).unwrap();
+        config
+            .write_all(
+                json!({"repos": [{"repo": "acme/harbor", "name": "harbor"}]})
+                    .to_string()
+                    .as_bytes(),
+            )
+            .unwrap();
+        config
+            .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000))
+            .unwrap();
         let world = World { dir, state_dir };
         world.write_changelog();
         world.seed(size);
@@ -281,4 +289,24 @@ async fn a_page_read_lists_the_open_keys_as_often_at_four_times_the_size() {
 async fn a_second_page_read_opens_no_changelog_file() {
     let counts = counts_of_reads("again", Size::SMALL, 2).await;
     assert_eq!(counts[1][Load::Changelog as usize], 0, "{counts:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_read_reads_the_config_at_most_twice_and_not_again() {
+    for (name, size) in [
+        ("config-small", Size::SMALL),
+        ("config-large", Size::SMALL.times(4)),
+    ] {
+        let counts = counts_of_reads(name, size, 2).await;
+        let first = counts[0][Load::Config as usize];
+        let second = counts[1][Load::Config as usize];
+        assert!(
+            first <= 2,
+            "{name}: first={first} second={second} {counts:?}"
+        );
+        assert_eq!(
+            second, 0,
+            "{name}: first={first} second={second} {counts:?}"
+        );
+    }
 }

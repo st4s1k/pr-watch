@@ -1,14 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
 
+use crate::configkept::{ConfigKept, ConfigReadError};
 use crate::githost::GitHost;
 use crate::login::LoginCache;
 use prw_types::clock;
-use prw_types::loads::{Load, Loads};
 
 use crate::cli::Cli;
 use crate::environment::Environment;
@@ -24,11 +24,11 @@ const MERGED_KEEP: i64 = 86_400;
 const STAY_OPEN: i64 = 30;
 const SESSION_LIMIT: i64 = 30;
 
-pub struct Settings(serde_json::Value);
+pub struct Settings(Arc<serde_json::Value>);
 
 impl From<serde_json::Value> for Settings {
     fn from(config: serde_json::Value) -> Settings {
-        Settings(config)
+        Settings(Arc::new(config))
     }
 }
 
@@ -81,44 +81,43 @@ impl Settings {
         }
     }
 
-    fn read(state: &StateDir) -> serde_json::Value {
-        Loads::note(Load::Config);
-        match Self::load(&state.config()) {
-            Ok(Some(good)) => {
+    fn read(state: &StateDir) -> Arc<serde_json::Value> {
+        match ConfigKept::read(state) {
+            Ok(good) if good.is_object() => {
                 Self::remember(state, Some(&good));
                 good
             }
-            Ok(None) => {
+            Err(ConfigReadError::Io(why)) if why.kind() == std::io::ErrorKind::NotFound => {
                 Self::remember(state, None);
-                serde_json::Value::default()
+                Arc::default()
             }
-            Err(_) => Self::last_good(state)
+            Ok(_) | Err(_) => Self::last_good(state)
                 .or_else(|| Self::from_backup(state))
                 .unwrap_or_default(),
         }
     }
 
-    fn last_good(state: &StateDir) -> Option<serde_json::Value> {
+    fn last_good(state: &StateDir) -> Option<Arc<serde_json::Value>> {
         let known = LAST_GOOD.lock().ok()?;
         known
             .iter()
             .find(|(folder, _)| folder == state)
-            .map(|(_, good)| good.clone())
+            .map(|(_, good)| Arc::clone(good))
     }
 
-    fn from_backup(state: &StateDir) -> Option<serde_json::Value> {
-        let good = Self::load(&state.config().with_extension("json.bak")).ok()??;
+    fn from_backup(state: &StateDir) -> Option<Arc<serde_json::Value>> {
+        let good = Arc::new(Self::load(&state.config().with_extension("json.bak")).ok()??);
         Self::remember(state, Some(&good));
         Some(good)
     }
 
-    fn remember(state: &StateDir, good: Option<&serde_json::Value>) {
+    fn remember(state: &StateDir, good: Option<&Arc<serde_json::Value>>) {
         let Ok(mut known) = LAST_GOOD.lock() else {
             return;
         };
         known.retain(|(folder, _)| folder != state);
         if let Some(good) = good {
-            known.push((state.clone(), good.clone()));
+            known.push((state.clone(), Arc::clone(good)));
         }
     }
 
@@ -479,7 +478,7 @@ impl Settings {
     }
 }
 
-static LAST_GOOD: Mutex<Vec<(StateDir, serde_json::Value)>> = Mutex::new(Vec::new());
+static LAST_GOOD: Mutex<Vec<(StateDir, Arc<serde_json::Value>)>> = Mutex::new(Vec::new());
 
 #[cfg(test)]
 #[path = "tests/config.rs"]

@@ -59,9 +59,9 @@ impl FirstLook {
             }
         }
         if done.len() != before {
-            std::fs::write(
-                Self::file(state_dir),
-                serde_json::to_string(&done).unwrap_or_default(),
+            prw_core::safefile::SafeFile::write(
+                &Self::file(state_dir),
+                serde_json::to_string(&done).unwrap_or_default().as_bytes(),
             )
             .or_log("first look");
         }

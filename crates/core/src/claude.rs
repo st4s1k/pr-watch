@@ -73,17 +73,10 @@ impl<'a> ClaudeSettings<'a> {
             step: "settings are not written",
             why,
         })?;
-        let temp = real.with_extension("json.tmp");
-        let written = real
-            .parent()
-            .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| fs::write(&temp, format!("{text}\n")))
-            .and_then(|()| {
-                if let Ok(meta) = fs::metadata(&real) {
-                    fs::set_permissions(&temp, meta.permissions())?;
-                }
-                fs::rename(&temp, &real)
-            });
+        let written = crate::safefile::SafeFile::write_keeping_permissions(
+            &real,
+            format!("{text}\n").as_bytes(),
+        );
         written.map_err(|why| ClaudeError::NotWritten {
             path: path.to_path_buf(),
             why,

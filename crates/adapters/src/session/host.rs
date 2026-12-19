@@ -285,10 +285,8 @@ impl<'a> Host<'a> {
         let host_pid = std::process::id();
         let pid = child_pid.unwrap_or(host_pid);
         let body = json!({"name": id, "pid": pid, "host_pid": host_pid}).to_string();
-        let tmp = path.with_extension(format!("meta.json.tmp.{host_pid}"));
-        if std::fs::write(&tmp, body).is_ok() {
-            let _ = std::fs::rename(&tmp, &path);
-        }
+        use prw_core::log::OrLog;
+        prw_core::safefile::SafeFile::write(&path, body.as_bytes()).or_log("session meta");
     }
 
     fn remove_meta(&self, id: &str) {

@@ -72,8 +72,10 @@ impl<'a> Macwait<'a> {
             key: key_of(work),
         };
         let file = self.folder().join(format!("{}.json", mark.pid));
-        let kept = fs::create_dir_all(self.folder())
-            .and_then(|()| fs::write(&file, serde_json::to_string(&mark).unwrap_or_default()));
+        let kept = crate::safefile::SafeFile::write(
+            &file,
+            serde_json::to_string(&mark).unwrap_or_default().as_bytes(),
+        );
         let (poll, limit) = (
             Duration::from_millis(setting("PRW_MACWAIT_POLL_MS", POLL_MS)),
             Duration::from_secs(setting("PRW_MACWAIT_LIMIT_S", LIMIT_S)),

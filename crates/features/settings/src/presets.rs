@@ -162,10 +162,7 @@ impl<'a> Presets<'a> {
         let body =
             serde_json::to_string_pretty(&json!({"_help": LOCAL_HELP, "presets": mine["presets"]}))
                 .unwrap_or_default();
-        let temp = state_dir.join(format!("{LOCAL}.tmp"));
-        if let Err(why) = fs::create_dir_all(state_dir)
-            .and_then(|()| fs::write(&temp, format!("{body}\n")))
-            .and_then(|()| fs::rename(&temp, &file))
+        if let Err(why) = prw_core::safefile::SafeFile::write(&file, format!("{body}\n").as_bytes())
         {
             return json!({"ok": false, "message": format!("{LOCAL} is not saved: {why}")});
         }

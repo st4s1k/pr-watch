@@ -20,10 +20,8 @@ impl<'a> LastScreens<'a> {
         last["ended"] = clock::stamp(ended).into();
         last["how"] = how.into();
         let file = self.state.session_screen(id);
-        let side = file.with_extension("screen.part");
-        if std::fs::write(&side, last.to_string()).is_ok() {
-            let _ = std::fs::rename(&side, &file);
-        }
+        use crate::log::OrLog;
+        crate::safefile::SafeFile::write(&file, last.to_string().as_bytes()).or_log("last screen");
     }
 
     pub fn of(&self, id: &SessionId) -> Option<Value> {

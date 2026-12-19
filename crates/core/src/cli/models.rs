@@ -272,12 +272,8 @@ impl Models {
             return Ok(Self::of(Cli::Agy, state_dir));
         }
         let path = state_dir.join(Self::CACHE_FILE);
-        let temp = state_dir.join(format!("{}.tmp", Self::CACHE_FILE));
         if let Ok(text) = serde_json::to_string(&models) {
-            fs::create_dir_all(state_dir)
-                .and_then(|()| fs::write(&temp, text))
-                .and_then(|()| fs::rename(&temp, &path))
-                .or_log("models cache");
+            crate::safefile::SafeFile::write(&path, text.as_bytes()).or_log("models cache");
         }
         Ok(Models { models })
     }

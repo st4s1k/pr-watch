@@ -63,15 +63,5 @@ impl Drop for FileLayoutStore {
 }
 
 fn write_atomic(file: &PathBuf, json: &str) -> std::io::Result<()> {
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let mut own = file.clone().into_os_string();
-    own.push(format!(".{}.tmp", std::process::id()));
-    let own = PathBuf::from(own);
-    let moved = std::fs::write(&own, json).and_then(|()| std::fs::rename(&own, file));
-    if moved.is_err() {
-        let _ = std::fs::remove_file(&own);
-    }
-    moved
+    prw_core::safefile::SafeFile::write(file, json.as_bytes())
 }

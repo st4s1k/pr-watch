@@ -2,7 +2,6 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 const DOCKER_LIMIT: Duration = Duration::from_secs(5);
@@ -14,6 +13,7 @@ use serde_json::{json, Map, Value};
 use super::EnvError;
 use crate::cli::Cli;
 use crate::filelock::FileLock;
+use crate::safefile::SafeFile;
 use prw_types::computer::Computer;
 use prw_types::conversationid::ConversationId;
 use prw_types::statedir::StateDir;
@@ -117,12 +117,10 @@ impl<'a> DockerEnv<'a> {
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
         let own = self.state.join("docker");
-        let made = fs::create_dir_all(&own).and_then(|()| {
-            fs::write(
-                own.join("config.json"),
-                config_for(&yours, &source).to_string(),
-            )
-        });
+        let made = SafeFile::write(
+            &own.join("config.json"),
+            config_for(&yours, &source).to_string().as_bytes(),
+        );
         if made.is_err() {
             return Vec::new();
         }
@@ -192,7 +190,6 @@ fn endpoint(yours: &Value) -> Option<String> {
 }
 
 pub fn trust(folder: &Path) -> Result<(), EnvError> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
     let home = Computer::user_dir().ok_or(EnvError::NoUserHome)?;
     let file = home.join(".claude.json");
     let lock_path = home.join(".claude.json.prw.lock");
@@ -212,18 +209,8 @@ pub fn trust(folder: &Path) -> Result<(), EnvError> {
         project["hasTrustDialogAccepted"] = json!(true);
         project["hasCompletedProjectOnboarding"] = json!(true);
     }
-    let temp = file.with_extension(format!(
-        "json.prw.{}.{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    fs::write(&temp, kept.to_string())
-        .and_then(|()| keep_permissions(&file, &temp))
-        .and_then(|()| fs::rename(&temp, &file))
-        .map_err(|why| {
-            let _ = fs::remove_file(&temp);
-            EnvError::CannotWrite { path: file, why }
-        })
+    SafeFile::write_private(&file, kept.to_string().as_bytes())
+        .map_err(|why| EnvError::CannotWrite { path: file, why })
 }
 
 fn read_claude_json(file: &Path) -> Result<Value, EnvError> {
@@ -247,18 +234,6 @@ fn read_claude_json(file: &Path) -> Result<Value, EnvError> {
         tries += 1;
         std::thread::sleep(READ_WAIT);
     }
-}
-
-fn keep_permissions(existing: &Path, temp: &Path) -> std::io::Result<()> {
-    if let Ok(meta) = fs::metadata(existing) {
-        return fs::set_permissions(temp, meta.permissions());
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(temp, fs::Permissions::from_mode(0o600))?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

@@ -1,14 +1,13 @@
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::Path;
 use std::sync::Mutex;
 
 use prw_core::filelock::FileLock;
+use prw_core::safefile::SafeFile;
 use prw_types::statedir::StateDir;
 
 static LIST_LOCK: Mutex<()> = Mutex::new(());
 static SEEN_LOCK: Mutex<()> = Mutex::new(());
 static LEARNED_LOCK: Mutex<()> = Mutex::new(());
-static SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy)]
 pub enum LockScope {
@@ -59,26 +58,8 @@ impl AtomicFile {
         work()
     }
 
-    fn temp_path(path: &Path) -> PathBuf {
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
-        let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-        let temp_name = format!(".{name}.tmp.{}.{seq}", std::process::id());
-        match path.parent() {
-            Some(parent) => parent.join(temp_name),
-            None => PathBuf::from(temp_name),
-        }
-    }
-
     pub fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let temp = Self::temp_path(path);
-        if let Err(why) = std::fs::write(&temp, bytes).and_then(|()| std::fs::rename(&temp, path)) {
-            let _ = std::fs::remove_file(&temp);
-            return Err(why);
-        }
-        Ok(())
+        SafeFile::write(path, bytes)
     }
 
     pub fn remove_if_exists(path: &Path) -> std::io::Result<()> {
@@ -89,3 +70,7 @@ impl AtomicFile {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/atomicfile.rs"]
+mod tests;

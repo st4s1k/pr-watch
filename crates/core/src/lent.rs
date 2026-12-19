@@ -86,10 +86,10 @@ impl<'a> Lent<'a> {
         } else {
             lent.insert(key.into(), json!({"folder": folder, "commands": commands}));
         }
-        std::fs::create_dir_all(self.state)?;
-        let part = self.state.join(format!("{FILE}.part"));
-        std::fs::write(&part, Value::Object(lent).to_string())?;
-        std::fs::rename(part, self.state.join(FILE))
+        crate::safefile::SafeFile::write(
+            &self.state.join(FILE),
+            Value::Object(lent).to_string().as_bytes(),
+        )
     }
 
     pub fn allows(&self, folder: &Path, words: &[String]) -> bool {

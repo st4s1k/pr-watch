@@ -232,10 +232,9 @@ impl Changes<'_> {
         }
         if self.mark {
             let text = serde_json::to_string_pretty(&seen).unwrap_or_default();
-            fs::create_dir_all(tickets)
-                .map_err(|why| usage(format!("{}: {why}", tickets.display())))?;
-            fs::write(Self::seen_file(tickets), text)
-                .map_err(|why| usage(format!("{}: {why}", Self::seen_file(tickets).display())))?;
+            let path = Self::seen_file(tickets);
+            prw_core::safefile::SafeFile::write(&path, text.as_bytes())
+                .map_err(|why| usage(format!("{}: {why}", path.display())))?;
         }
         Ok(out)
     }

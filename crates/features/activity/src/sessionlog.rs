@@ -57,14 +57,10 @@ impl SessionLog<'_> {
         let text = self.markdown(&String::from_utf8_lossy(&text), now);
         let folder = state_dir.join("exports");
         let file = folder.join(format!("{name}-{}.md", Self::file_stamp(now)));
-        let part = file.with_extension("md.tmp");
-        std::fs::create_dir_all(&folder)
-            .and_then(|()| std::fs::write(&part, text))
-            .and_then(|()| std::fs::rename(&part, &file))
-            .map_err(|why| Error::File {
-                path: file.clone(),
-                why,
-            })?;
+        prw_core::safefile::SafeFile::write(&file, text.as_bytes()).map_err(|why| Error::File {
+            path: file.clone(),
+            why,
+        })?;
         Ok(file)
     }
 }

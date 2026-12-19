@@ -251,7 +251,7 @@ impl<'a> Launchd<'a> {
 
     #[cfg(not(unix))]
     fn private(path: &Path, body: &str) -> std::io::Result<()> {
-        std::fs::write(path, body)
+        prw_core::safefile::SafeFile::write(path, body.as_bytes())
     }
 
     pub fn plist(spec: &Spec<'_>, handoff: &Path) -> String {

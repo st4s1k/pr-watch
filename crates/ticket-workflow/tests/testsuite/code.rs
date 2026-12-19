@@ -7850,3 +7850,175 @@ mod writer_jobs {
         );
     }
 }
+
+mod safe_file_writes {
+    use std::collections::BTreeMap;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::process::Stdio;
+    use std::time::{Duration, Instant};
+
+    use serde_json::Value;
+    use testkit::Sandbox;
+
+    use super::code_shape::{code, root};
+    use crate::common::PRW;
+
+    fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                collect(&path, out);
+            } else {
+                out.push(path);
+            }
+        }
+    }
+
+    const ALLOWED: &[(&str, usize)] = &[
+        ("crates/adapters/src/gitcli.rs", 1),
+        ("crates/adapters/src/github.rs", 1),
+        ("crates/adapters/src/jira.rs", 1),
+        ("crates/adapters/src/session/endpoint/windows.rs", 1),
+        ("crates/app/src/appshell.rs", 1),
+        ("crates/app/src/runner.rs", 1),
+        ("crates/core/src/sessionskills.rs", 1),
+        ("crates/features/chat/src/attach.rs", 1),
+        ("crates/features/install/src/merge.rs", 2),
+        ("crates/features/jira/src/attachments.rs", 1),
+        ("crates/features/jira/src/description.rs", 1),
+        ("crates/features/jira/src/export.rs", 1),
+        ("crates/features/reads/src/prtext.rs", 2),
+        ("crates/features/sessions/src/compose.rs", 1),
+    ];
+
+    fn count_plain_writes(source: &str) -> usize {
+        code(source).matches("fs::write(").count()
+    }
+
+    fn scan(root: &Path) -> BTreeMap<String, usize> {
+        let mut files = Vec::new();
+        collect(&root.join("crates"), &mut files);
+        let mut counts = BTreeMap::new();
+        for path in files {
+            let rel = path
+                .strip_prefix(root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if path.extension().is_none_or(|ext| ext != "rs")
+                || !rel.contains("/src/")
+                || rel.contains("/tests/")
+                || rel.ends_with("/tests.rs")
+                || rel.starts_with("crates/testkit/")
+                || rel == "crates/core/src/safefile.rs"
+            {
+                continue;
+            }
+            let Ok(text) = fs::read_to_string(&path) else {
+                continue;
+            };
+            let n = count_plain_writes(&text);
+            if n > 0 {
+                counts.insert(rel, n);
+            }
+        }
+        counts
+    }
+
+    fn violations(found: &BTreeMap<String, usize>, allowed: &[(&str, usize)]) -> Vec<String> {
+        let cap: BTreeMap<&str, usize> = allowed.iter().copied().collect();
+        let mut problems = Vec::new();
+        for (path, &n) in found {
+            let max = cap.get(path.as_str()).copied().unwrap_or(0);
+            if n > max {
+                problems.push(format!(
+                    "{path}: {n} plain fs::write( calls, allowed {max} (use SafeFile::write)"
+                ));
+            }
+        }
+        for &(path, max) in allowed {
+            let actual = found.get(path).copied().unwrap_or(0);
+            if actual < max {
+                problems.push(format!(
+                    "{path}: ALLOWED has {max} but found {actual}, lower the ratchet"
+                ));
+            }
+        }
+        problems
+    }
+
+    #[test]
+    fn a_planted_plain_write_is_found() {
+        let planted = "fn save(p: &Path) { let _ = std::fs::write(p, b\"x\"); }";
+        assert_eq!(count_plain_writes(planted), 1);
+        let mut found = BTreeMap::new();
+        found.insert("crates/core/src/planted.rs".to_string(), 1);
+        let problems = violations(&found, &[]);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("planted.rs"), "{problems:?}");
+    }
+
+    #[test]
+    fn shipped_code_uses_safe_file_for_state_writes() {
+        let found = scan(&root());
+        let problems = violations(&found, ALLOWED);
+        assert!(problems.is_empty(), "\n{}", problems.join("\n"));
+    }
+
+    #[test]
+    fn killed_pr_watch_twenty_times_leaves_whole_config_healthy_db_and_no_temp() {
+        let s = Sandbox::new(PRW);
+        let lock_file = s.state().join("config.json.lock");
+        for round in 0..20 {
+            let word = if round % 2 == 0 {
+                "auto-review-off"
+            } else {
+                "auto-review-on"
+            };
+            let _ = fs::remove_file(&lock_file);
+            let mut child = s
+                .command(Path::new(PRW))
+                .args([word])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap();
+            let deadline = Instant::now() + Duration::from_secs(30);
+            while !lock_file.exists()
+                && child.try_wait().unwrap().is_none()
+                && Instant::now() < deadline
+            {
+                std::thread::yield_now();
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+
+            let restart = s.prw(&["auto-review-on"]);
+            assert_eq!(restart.code, 0, "round {round}: {}", restart.err);
+
+            let raw = fs::read_to_string(s.state().join("config.json")).unwrap();
+            let parsed: Value = serde_json::from_str(&raw)
+                .unwrap_or_else(|why| panic!("round {round} config.json broken ({why}): {raw}"));
+            assert!(parsed.is_object(), "round {round}: {parsed}");
+
+            let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+            let check: String = db
+                .rx()
+                .query_row("PRAGMA quick_check", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(check, "ok", "round {round} db quick_check: {check}");
+
+            let temps: Vec<String> = fs::read_dir(s.state())
+                .unwrap()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|name| name.contains(".tmp."))
+                .collect();
+            assert!(temps.is_empty(), "round {round} temps left: {temps:?}");
+        }
+    }
+}

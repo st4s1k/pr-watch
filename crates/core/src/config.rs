@@ -6,8 +6,10 @@ use std::sync::{Arc, Mutex};
 use serde::Deserialize;
 
 use crate::configkept::{ConfigKept, ConfigReadError};
+use crate::configlock::ConfigLock;
 use crate::githost::GitHost;
 use crate::login::LoginCache;
+use crate::safefile::SafeFile;
 use prw_types::clock;
 
 use crate::cli::Cli;
@@ -45,6 +47,10 @@ impl Settings {
         let (file, Some((last, parents))) = (state.config(), path.split_last()) else {
             return Err(ConfigError::NoSetting);
         };
+        let _lock = ConfigLock::acquire(state).map_err(|why| ConfigError::NotSaved {
+            path: file.clone(),
+            why,
+        })?;
         let mut config = Self::load(&file)?.unwrap_or_else(|| serde_json::json!({}));
         let mut at = &mut config;
         for name in parents {
@@ -58,9 +64,7 @@ impl Settings {
             step: "config is not saved",
             why,
         })?;
-        let temp = file.with_extension("json.tmp");
-        fs::write(&temp, format!("{text}\n"))
-            .and_then(|()| fs::rename(&temp, &file))
+        SafeFile::write(&file, format!("{text}\n").as_bytes())
             .map_err(|why| ConfigError::NotSaved { path: file, why })
     }
 

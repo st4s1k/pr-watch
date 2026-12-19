@@ -51,13 +51,8 @@ impl<'a> RefConfluence<'a> {
     }
 
     pub fn save_text(&self, page_id: &str, text: &str) -> Result<(), Error> {
-        let dir = self.page_dir(page_id);
-        fs::create_dir_all(&dir)
-            .map_err(|why| Error::Refused(format!("cannot save page: {why}")))?;
-        let temp = dir.join(format!("{PAGE_FILE}.tmp"));
-        let target = dir.join(PAGE_FILE);
-        fs::write(&temp, text)
-            .and_then(|()| fs::rename(&temp, &target))
+        let target = self.page_dir(page_id).join(PAGE_FILE);
+        prw_core::safefile::SafeFile::write(&target, text.as_bytes())
             .map_err(|why| Error::Refused(format!("cannot save page: {why}")))
     }
 

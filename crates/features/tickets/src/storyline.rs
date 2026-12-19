@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use prw_core::log::OrLog;
 use prw_pr::engine::Ctx;
@@ -119,8 +119,7 @@ impl StoryLine {
             );
             if !lines.is_empty() {
                 let path = &story.path;
-                std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))
-                    .and_then(|()| std::fs::write(path, lines.join("\n") + "\n"))
+                prw_core::safefile::SafeFile::write(path, (lines.join("\n") + "\n").as_bytes())
                     .or_log("storyline");
             }
         }

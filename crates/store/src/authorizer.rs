@@ -55,6 +55,7 @@ const ALLOWED_READ_PRAGMAS: &[&str] = &[
     "table_info",
     "table_list",
     "index_list",
+    "quick_check",
 ];
 
 pub struct Authorizer;

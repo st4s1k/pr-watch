@@ -175,3 +175,43 @@ fn kept_config_handles_broken_deleted_and_saved_transitions() {
     assert_eq!(cfg.read_raw().unwrap().unwrap()["auto_review"]["on"], true);
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+#[test]
+fn two_threads_changing_different_keys_at_once_keep_both() {
+    use std::sync::{Arc, Barrier};
+    use std::thread;
+
+    let state_dir = world("concurrent-keys", &json!({}));
+    for round in 0..100 {
+        let barrier = Arc::new(Barrier::new(2));
+        let dir_a = state_dir.clone();
+        let dir_b = state_dir.clone();
+        let b_a = Arc::clone(&barrier);
+        let b_b = Arc::clone(&barrier);
+        let t1 = thread::spawn(move || {
+            b_a.wait();
+            ConfigFile::of(&dir_a)
+                .key(&["first_key"], json!(round), "t1")
+                .unwrap();
+        });
+        let t2 = thread::spawn(move || {
+            b_b.wait();
+            prw_core::config::Settings::put(&dir_b, &["second_key"], json!(round)).unwrap();
+        });
+        t1.join().unwrap();
+        t2.join().unwrap();
+        let saved: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(state_dir.config()).unwrap()).unwrap();
+        assert_eq!(
+            saved["first_key"],
+            json!(round),
+            "round {round} lost first_key: {saved}"
+        );
+        assert_eq!(
+            saved["second_key"],
+            json!(round),
+            "round {round} lost second_key: {saved}"
+        );
+    }
+    let _ = fs::remove_dir_all(&state_dir);
+}

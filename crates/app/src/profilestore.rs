@@ -9,10 +9,7 @@ impl prw_window::profile::ProfileStore for FileProfileStore {
     }
 
     fn save(&self, bytes: &[u8]) -> Result<(), prw_window::profile::SaveError> {
-        if let Some(dir) = self.0.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        std::fs::write(&self.0, bytes)?;
+        prw_core::safefile::SafeFile::write(&self.0, bytes)?;
         Ok(())
     }
 

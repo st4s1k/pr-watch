@@ -7,8 +7,10 @@ use std::path::PathBuf;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::configkept::{ConfigKept, ConfigReadError};
+use prw_core::configlock::ConfigLock;
 use prw_core::githost::GitHost;
 use prw_core::log::{self, Logs};
+use prw_core::safefile::SafeFile;
 use prw_types::computer::Computer;
 use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
@@ -190,20 +192,45 @@ impl<'a> ConfigFile<'a> {
         *at = value;
     }
 
+    fn read_direct(&self) -> Result<Option<Value>, Error> {
+        match self.bytes() {
+            Ok(Some(bytes)) => Self::parsed(bytes).map(Some),
+            Ok(None) => Ok(None),
+            Err(why) => Err(Error::Unreadable(why)),
+        }
+    }
+
     pub fn key(&self, path: &[&str], value: Value, who: &str) -> Result<(), Error> {
-        let mut raw = self.open()?;
+        let lock = ConfigLock::acquire(self.state_dir).map_err(|why| Error::NotSaved {
+            path: self.state_dir.config(),
+            why,
+        })?;
+        let mut raw = self.read_direct()?.unwrap_or_else(|| json!({}));
         Self::put(&mut raw, path, value);
-        self.save(&raw, false, who)
+        self.save_locked(&raw, false, who, &lock)
     }
 
     pub fn save(&self, clean: &Value, backup: bool, by: &str) -> Result<(), Error> {
+        let lock = ConfigLock::acquire(self.state_dir).map_err(|why| Error::NotSaved {
+            path: self.state_dir.config(),
+            why,
+        })?;
+        self.save_locked(clean, backup, by, &lock)
+    }
+
+    fn save_locked(
+        &self,
+        clean: &Value,
+        backup: bool,
+        by: &str,
+        _lock: &ConfigLock,
+    ) -> Result<(), Error> {
         let file = self.state_dir.config();
-        let old = self.read_raw();
+        let old = self.read_direct();
         if backup && file.exists() {
             let target = if old.is_ok() { "bak" } else { "broken" };
-            let temp = file.with_extension("json.bak.tmp");
-            fs::copy(&file, &temp)
-                .and_then(|_| fs::rename(&temp, file.with_extension(format!("json.{target}"))))
+            let bytes = fs::read(&file).map_err(Error::NoBackup)?;
+            SafeFile::write(&file.with_extension(format!("json.{target}")), &bytes)
                 .map_err(Error::NoBackup)?;
         }
         let mut written = clean.clone();
@@ -214,14 +241,10 @@ impl<'a> ConfigFile<'a> {
             step: "settings are not saved",
             why,
         })?;
-        let temp = file.with_extension("json.tmp");
-        fs::create_dir_all(self.state_dir)
-            .and_then(|()| fs::write(&temp, format!("{text}\n")))
-            .and_then(|()| fs::rename(&temp, &file))
-            .map_err(|why| Error::NotSaved {
-                path: file.clone(),
-                why,
-            })?;
+        SafeFile::write(&file, format!("{text}\n").as_bytes()).map_err(|why| Error::NotSaved {
+            path: file.clone(),
+            why,
+        })?;
         if let Ok(Some(old)) = old {
             let said = Changes::between(&old, clean).said();
             if !said.is_empty() {

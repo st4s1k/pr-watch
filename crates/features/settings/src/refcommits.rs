@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 
 use prw_core::config::Settings;
@@ -105,12 +104,12 @@ impl<'a> RefCommits<'a> {
                 record.clone(),
             );
         }
-        let temp = self.state_dir.join(format!("{STATE}.tmp"));
-        fs::write(
-            &temp,
-            serde_json::to_string_pretty(&Value::Object(known)).unwrap_or_default(),
+        prw_core::safefile::SafeFile::write(
+            &self.state_dir.join(STATE),
+            serde_json::to_string_pretty(&Value::Object(known))
+                .unwrap_or_default()
+                .as_bytes(),
         )
-        .and_then(|()| fs::rename(&temp, self.state_dir.join(STATE)))
         .or_log("reference commits");
         records
     }

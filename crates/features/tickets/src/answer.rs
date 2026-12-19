@@ -146,12 +146,12 @@ impl Answer<'_> {
             TicketKey::parse_unit(key).map_err(|_| Error::NoJiraKey(key.to_string()))?;
         let folder = state_dir.ticket_work(&ticket);
         let path = folder.join(file);
-        std::fs::create_dir_all(&folder)
-            .and_then(|()| std::fs::write(&path, text))
-            .map_err(|why| InstructionsError::NotWritten {
+        prw_core::safefile::SafeFile::write(&path, text.as_bytes()).map_err(|why| {
+            InstructionsError::NotWritten {
                 path: path.clone(),
                 why,
-            })?;
+            }
+        })?;
         Ok(format!(
             "their answer is long, so it is in {}: read all of it.",
             path.display()

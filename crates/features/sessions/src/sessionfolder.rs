@@ -134,17 +134,21 @@ impl SessionFolder {
         rules.push('\n');
         rules.push_str(Cli::word_table());
         let rules_path = agents.join("AGENTS.md");
-        fs::write(&rules_path, rules).map_err(|why| Error::NotMade {
-            folder: rules_path,
-            why,
+        prw_core::safefile::SafeFile::write(&rules_path, rules.as_bytes()).map_err(|why| {
+            Error::NotMade {
+                folder: rules_path,
+                why,
+            }
         })?;
 
         let hooks = Hooks::agy_file(prw, session.id.as_str(), guard);
         let hooks_path = agents.join("hooks.json");
-        fs::write(&hooks_path, hooks.to_string()).map_err(|why| Error::NotMade {
-            folder: hooks_path,
-            why,
-        })?;
+        prw_core::safefile::SafeFile::write(&hooks_path, hooks.to_string().as_bytes()).map_err(
+            |why| Error::NotMade {
+                folder: hooks_path,
+                why,
+            },
+        )?;
         Ok(folder)
     }
 

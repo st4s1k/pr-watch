@@ -188,24 +188,41 @@ fn piped_child_forking_stdio_helper_times_out_and_kills_group() {
 }
 
 #[cfg(unix)]
-const AT_ONCE: Duration = Duration::from_millis(15);
+const OVER_STD: Duration = Duration::from_millis(3);
 
 #[cfg(unix)]
-fn median(mut took: impl FnMut() -> Duration) -> (Duration, Vec<Duration>) {
-    let mut all: Vec<Duration> = (0..20).map(|_| took()).collect();
+fn median(mut all: Vec<Duration>) -> Duration {
     all.sort();
-    (all[all.len() / 2], all)
+    all[all.len() / 2]
+}
+
+#[cfg(unix)]
+#[allow(clippy::disallowed_methods)]
+fn assert_ends_as_fast_as_std(mut ours: impl FnMut() -> Duration) {
+    use std::time::Instant;
+
+    let (mut ours_all, mut std_all) = (Vec::new(), Vec::new());
+    for _ in 0..20 {
+        let began = Instant::now();
+        Command::new("true").status().unwrap();
+        std_all.push(began.elapsed());
+        ours_all.push(ours());
+    }
+    let (ours_median, std_median) = (median(ours_all.clone()), median(std_all.clone()));
+    assert!(
+        ours_median <= std_median + OVER_STD,
+        "ours {ours_median:?} of {ours_all:?}, std {std_median:?} of {std_all:?}"
+    );
 }
 
 #[cfg(unix)]
 #[test]
 fn a_program_that_ends_at_once_is_seen_ended_at_once() {
-    let (median, all) = median(|| {
+    assert_ends_as_fast_as_std(|| {
         super::run_raw(Command::new("true"), "true", Duration::from_secs(5))
             .unwrap()
             .took
     });
-    assert!(median < AT_ONCE, "{median:?} of {all:?}");
 }
 
 #[cfg(unix)]
@@ -213,12 +230,11 @@ fn a_program_that_ends_at_once_is_seen_ended_at_once() {
 fn a_quiet_program_that_ends_at_once_is_seen_ended_at_once() {
     use std::time::Instant;
 
-    let (median, all) = median(|| {
+    assert_ends_as_fast_as_std(|| {
         let began = Instant::now();
         super::run_quiet(Command::new("true"), "true", Duration::from_secs(5)).unwrap();
         began.elapsed()
     });
-    assert!(median < AT_ONCE, "{median:?} of {all:?}");
 }
 
 #[cfg(unix)]

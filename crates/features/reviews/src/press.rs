@@ -256,7 +256,11 @@ impl<'a> Press<'a> {
             done(ctx);
             return Said::new(true, format!("{toast}: review started"));
         }
-        let held = Hold::kept(ctx.conn, key).unwrap_or_default();
+        let held: Vec<Hold> = Hold::kept(ctx.conn, key)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|hold| hold.reason != "hours")
+            .collect();
         if let Some(hold) = Hold::latest(&held) {
             done(ctx);
             return Said::new(true, format!("{toast}: queued, held by {}", hold.reason));

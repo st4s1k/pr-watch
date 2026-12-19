@@ -874,3 +874,124 @@ fn pause_is_refused_while_the_review_asks_a_question_and_presses_no_key() {
     refused(&said, "it waits at a question: answer it first");
     assert_eq!(state(&mut w).as_deref(), Some("running"));
 }
+
+#[test]
+fn front_ignores_hours_hold_and_asks_when_worker_is_busy() {
+    let mut w = World::new("front-ignores-hours");
+    w.watched();
+    w.queued();
+    let other_key = "orders#302";
+    let other_id = "orders-302-review";
+    w.picture(&Picture {
+        key: other_key.into(),
+        head: "def4560".parse().ok(),
+        ..Picture::default()
+    });
+    w.ctx(|_, _, _, ctx| {
+        prw_pr::request::PullRequest::first_seen(
+            ctx,
+            other_key,
+            prw_pr::event::PrEvent::SeenOpen,
+            prw_pr::pr::Pr::WaitsForApproval,
+        )
+        .unwrap();
+        let pass = ReviewPass::of(other_key);
+        pass.queue(ctx).unwrap();
+        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+        pass.started(ctx, other_id, false).unwrap();
+    });
+    w.live(other_id, Kind::Review, "working", NOW - 60);
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET pr = ?1 WHERE id = ?2",
+                [other_key, other_id],
+            )
+        })
+        .unwrap();
+    Hold::put(
+        &mut w.conn,
+        KEY,
+        vec![Hold {
+            reason: "hours".into(),
+            since: NOW - 60,
+            until: Some(NOW + 7200),
+            limit: None,
+        }],
+    )
+    .unwrap();
+    let said = w.ctx(|state_dir, sessions, programs, ctx| {
+        let mocks = Mocks::default();
+        let press = mocks.reviews(state_dir, sessions, programs).press();
+        press.front(ctx, KEY, "orders #301")
+    });
+    assert!(said.ok, "{}", said.message);
+    assert_eq!(
+        said.extra["busy"]["title"], "The PR-review worker is busy",
+        "{} / {}",
+        said.message, said.extra
+    );
+}
+
+#[test]
+fn front_still_answers_limit_hold_when_hours_hold_is_also_present() {
+    let mut w = World::new("front-keeps-limit");
+    w.watched();
+    w.queued();
+    let other_key = "orders#302";
+    let other_id = "orders-302-review";
+    w.picture(&Picture {
+        key: other_key.into(),
+        head: "def4560".parse().ok(),
+        ..Picture::default()
+    });
+    w.ctx(|_, _, _, ctx| {
+        prw_pr::request::PullRequest::first_seen(
+            ctx,
+            other_key,
+            prw_pr::event::PrEvent::SeenOpen,
+            prw_pr::pr::Pr::WaitsForApproval,
+        )
+        .unwrap();
+        let pass = ReviewPass::of(other_key);
+        pass.queue(ctx).unwrap();
+        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+        pass.started(ctx, other_id, false).unwrap();
+    });
+    w.live(other_id, Kind::Review, "working", NOW - 60);
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET pr = ?1 WHERE id = ?2",
+                [other_key, other_id],
+            )
+        })
+        .unwrap();
+    Hold::put(
+        &mut w.conn,
+        KEY,
+        vec![
+            Hold {
+                reason: "hours".into(),
+                since: NOW - 60,
+                until: Some(NOW + 7200),
+                limit: None,
+            },
+            Hold {
+                reason: "limit".into(),
+                since: NOW - 60,
+                until: Some(NOW + 3600),
+                limit: None,
+            },
+        ],
+    )
+    .unwrap();
+    let said = w.ctx(|state_dir, sessions, programs, ctx| {
+        let mocks = Mocks::default();
+        let press = mocks.reviews(state_dir, sessions, programs).press();
+        press.front(ctx, KEY, "orders #301")
+    });
+    assert!(said.ok, "{}", said.message);
+    assert_eq!(said.message, "orders #301: queued, held by limit");
+    assert!(said.extra["busy"].is_null(), "{}", said.extra);
+}

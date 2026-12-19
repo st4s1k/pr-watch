@@ -5145,6 +5145,12 @@ mod reviews_queue {
         let mut env = tag_env(&args, &log).to_vec();
         env.extend([("PRW_NOW", T3), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
         let server = Server::start(&w.s, &env);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while server.get("/api/status").json()["watcher"]["checking"] == true
+            && std::time::Instant::now() < deadline
+        {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
         let target = json!({"repo": "orders", "pr": 202});
         let with = |action: &str, more: Value| {
             let mut body = target.clone();

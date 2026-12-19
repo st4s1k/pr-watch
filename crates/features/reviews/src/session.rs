@@ -41,6 +41,7 @@ use crate::wordsread::WordsRead;
 
 type Said = Result<String, Failure>;
 
+#[derive(Clone, Copy)]
 struct LockSpec<'a> {
     facts: &'a Facts,
     take_anyway: bool,
@@ -215,7 +216,7 @@ impl<'a> SessionWords<'a> {
                 repo,
                 pr,
                 session,
-                LockSpec {
+                &LockSpec {
                     facts: &facts,
                     take_anyway: full || news || retry || out_of_date,
                     now,
@@ -264,9 +265,9 @@ impl<'a> SessionWords<'a> {
         repo: &Repo,
         pr: &PrKey,
         session: &str,
-        spec: LockSpec<'_>,
+        spec: &LockSpec<'_>,
     ) -> Result<Lock, Failure> {
-        let LockSpec {
+        let &LockSpec {
             facts,
             take_anyway,
             now,

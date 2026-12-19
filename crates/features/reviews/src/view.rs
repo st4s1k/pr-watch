@@ -47,6 +47,11 @@ struct QueuedDraft {
     needs_blocker: bool,
 }
 
+struct Drafts {
+    queued: Vec<QueuedDraft>,
+    cards: Vec<(String, Value)>,
+}
+
 pub struct View;
 
 impl View {
@@ -157,11 +162,7 @@ impl View {
         }
     }
 
-    fn read_drafts(
-        ctx: &Ctx,
-        state_dir: &StateDir,
-        working: &[String],
-    ) -> Result<(Vec<QueuedDraft>, Vec<(String, Value)>), Failure> {
+    fn read_drafts(ctx: &Ctx, state_dir: &StateDir, working: &[String]) -> Result<Drafts, Failure> {
         let waiting = ReviewPass::keys_in(ctx, "queued")?;
         let entries: Vec<_> = Entry::all(ctx.conn)?
             .into_iter()
@@ -214,7 +215,10 @@ impl View {
             });
         }
         let cards = Self::read_active(ctx, state_dir, working)?;
-        Ok((drafts, cards))
+        Ok(Drafts {
+            queued: drafts,
+            cards,
+        })
     }
 
     fn read_active(
@@ -289,8 +293,11 @@ impl View {
         close: &Close,
     ) -> Result<(), Failure> {
         let working = close.workers_in_lane(lane)?;
-        let (drafts, mut rest) = lane.read(|ctx| Self::read_drafts(ctx, state_dir, &working))??;
-        let running_val = rest.pop().map(|(_, v)| v).unwrap_or_else(|| json!({}));
+        let Drafts {
+            queued: drafts,
+            cards: mut rest,
+        } = lane.read(|ctx| Self::read_drafts(ctx, state_dir, &working))??;
+        let running_val = rest.pop().map_or_else(|| json!({}), |(_, v)| v);
         let mut cards = Vec::new();
         for mut draft in drafts {
             if draft.needs_blocker {

@@ -78,7 +78,8 @@ impl Parts {
         Self::of(host, MockGit::new(), false)
     }
 
-    fn of(host: MockGitHost, git: MockGit, live: bool) -> Self {
+    fn of(host: MockGitHost, mut git: MockGit, live: bool) -> Self {
+        git.expect_newest_tag().returning(|_| None);
         let mut sessions = MockSessions::new();
         sessions.expect_list().returning(Vec::new);
         let mut board = MockTicketBoard::new();
@@ -368,7 +369,14 @@ async fn held_press(
     let (gate, inside) = Gate::pair();
     let mut github = MockGitHost::new();
     host(&mut github, inside);
-    gated(name, Seed::of(state), &gate, Parts::with(github), press).await
+    Box::pin(gated(
+        name,
+        Seed::of(state),
+        &gate,
+        Parts::with(github),
+        press,
+    ))
+    .await
 }
 
 async fn held_live_counted(
@@ -429,7 +437,7 @@ async fn gated(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pr_presses_do_not_block_writer_mergepress() {
-    let (free, answer) = held_press(
+    let (free, answer) = Box::pin(held_press(
         "mergepress",
         Pr::InReview,
         |github, inside| {
@@ -439,7 +447,7 @@ async fn pr_presses_do_not_block_writer_mergepress() {
             });
         },
         approve,
-    )
+    ))
     .await;
     assert!(free, "the writer waited on the approval call");
     assert_eq!(answer.0, 200, "{answer:?}");
@@ -447,7 +455,7 @@ async fn pr_presses_do_not_block_writer_mergepress() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pr_presses_do_not_block_writer_fixpress() {
-    let (free, answer) = held_press(
+    let (free, answer) = Box::pin(held_press(
         "fixpress",
         Pr::InReview,
         |github, inside| {
@@ -457,7 +465,7 @@ async fn pr_presses_do_not_block_writer_fixpress() {
             });
         },
         post,
-    )
+    ))
     .await;
     assert!(free, "the writer waited on GitHub");
     assert_eq!(answer.0, 409, "{answer:?}");
@@ -472,7 +480,7 @@ async fn pr_presses_do_not_block_writer_fixpress() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pr_presses_do_not_block_writer_cardbuttons() {
-    let (free, answer) = held_press(
+    let (free, answer) = Box::pin(held_press(
         "cardbuttons",
         Pr::InReview,
         |github, inside| {
@@ -482,7 +490,7 @@ async fn pr_presses_do_not_block_writer_cardbuttons() {
             });
         },
         mark_ready,
-    )
+    ))
     .await;
     assert!(free, "the writer waited on GitHub");
     assert_eq!(answer.0, 1, "{answer:?}");
@@ -490,7 +498,7 @@ async fn pr_presses_do_not_block_writer_cardbuttons() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pr_presses_do_not_block_writer_merged_branch() {
-    let (free, answer) = held_press(
+    let (free, answer) = Box::pin(held_press(
         "branch",
         Pr::Merged,
         |github, inside| {
@@ -503,7 +511,7 @@ async fn pr_presses_do_not_block_writer_merged_branch() {
                 .returning(|_, _| Wrote::Done(String::new()));
         },
         delete_branch,
-    )
+    ))
     .await;
     assert!(free, "the writer waited on GitHub");
     assert_eq!(answer.0, 200, "{answer:?}");
@@ -690,7 +698,10 @@ async fn rebase_now_stale_writes_nothing() {
         github
             .expect_login()
             .returning(|_| Ok("me".parse().unwrap()));
-        github.expect_clone_repo().returning(|_, _| Ok(()));
+        github.expect_clone_repo().returning(|_, to| {
+            fs::create_dir_all(to).unwrap();
+            Ok(())
+        });
         github.expect_commits().returning(move |_, _| {
             inside.hold();
             Ok(Vec::new())

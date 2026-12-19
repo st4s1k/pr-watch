@@ -194,7 +194,7 @@ impl Last {
         enum TellCheck {
             Clear,
             Off,
-            Send(Record),
+            Send(Box<Record>),
         }
         let key = picture.key.as_str();
         let Some(ref ticket) = picture.ticket else {
@@ -220,7 +220,7 @@ impl Last {
             {
                 return TellCheck::Off;
             }
-            TellCheck::Send(session)
+            TellCheck::Send(Box::new(session))
         }) else {
             return;
         };

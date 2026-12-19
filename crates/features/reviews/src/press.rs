@@ -708,7 +708,7 @@ impl<'a> Press<'a> {
             Err(why) => return Self::failed(&toast, why.line),
         };
         let ended = match state.as_str() {
-            "queued" => self.stop_queued_in(lane, &key, version, info),
+            "queued" => Self::stop_queued_in(lane, &key, version, info),
             "running" | "paused" | "ending" => {
                 let res = Hung::of(
                     state_dir,
@@ -724,7 +724,7 @@ impl<'a> Press<'a> {
                     Some(version),
                 );
                 match res {
-                    Ok(_) => self.stop_finish_in(lane, &key, info),
+                    Ok(_) => Self::stop_finish_in(lane, &key, info),
                     Err(why) => Err(why),
                 }
             }
@@ -738,7 +738,6 @@ impl<'a> Press<'a> {
     }
 
     fn stop_queued_in(
-        &self,
         lane: &impl CtxLane,
         key: &str,
         version: i64,
@@ -754,12 +753,7 @@ impl<'a> Press<'a> {
         })?
     }
 
-    fn stop_finish_in(
-        &self,
-        lane: &impl CtxLane,
-        key: &str,
-        info: StopInfo,
-    ) -> Result<(), Failure> {
+    fn stop_finish_in(lane: &impl CtxLane, key: &str, info: StopInfo) -> Result<(), Failure> {
         let key_s = key.to_string();
         lane.write(move |ctx| Self::stop_write_cleanup(ctx, &key_s, info))?
     }

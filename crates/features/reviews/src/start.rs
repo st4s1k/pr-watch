@@ -106,6 +106,7 @@ struct RoundHolds {
 
 struct UsageOfCtx<'l, L: CtxLane>(&'l L);
 
+#[derive(Clone, Copy)]
 struct OtherCheck<'a> {
     settings: &'a Settings,
     cli: prw_core::cli::Cli,
@@ -113,6 +114,7 @@ struct OtherCheck<'a> {
     passes: &'a [prw_usage::Pass],
 }
 
+#[derive(Clone, Copy)]
 struct StartTarget<'a> {
     pr_key: &'a PrKey,
     picture: &'a Picture,
@@ -175,7 +177,7 @@ impl RoundHolds {
             Self::other_ready_in(
                 start,
                 lane,
-                OtherCheck {
+                &OtherCheck {
                     settings: &settings,
                     cli,
                     now,
@@ -212,7 +214,7 @@ impl RoundHolds {
         Self::other_ready_in(
             start,
             &DirectCtx::on(ctx),
-            OtherCheck {
+            &OtherCheck {
                 settings,
                 cli,
                 now,
@@ -224,9 +226,9 @@ impl RoundHolds {
     fn other_ready_in(
         start: &Start<'_>,
         lane: &impl CtxLane,
-        check: OtherCheck<'_>,
+        check: &OtherCheck<'_>,
     ) -> Result<bool, Failure> {
-        let OtherCheck {
+        let &OtherCheck {
             settings,
             cli,
             now,
@@ -531,7 +533,7 @@ impl<'a> Start<'a> {
         })??;
         self.finish_start_in(
             lane,
-            StartTarget {
+            &StartTarget {
                 pr_key: &pr_key,
                 picture: &picture,
                 words: &words,
@@ -547,10 +549,10 @@ impl<'a> Start<'a> {
     fn finish_start_in(
         &self,
         lane: &impl CtxLane,
-        target: StartTarget<'_>,
+        target: &StartTarget<'_>,
         pre_locked: Option<(Repo, String)>,
     ) -> Result<Option<String>, Error> {
-        let StartTarget {
+        let &StartTarget {
             pr_key,
             picture,
             words,
@@ -869,7 +871,7 @@ impl<'a> Start<'a> {
 
     pub fn escape(&self, ctx: &Ctx, key: &str) {
         let host = {
-            let _ = keep::Keep::on(ctx.conn)
+            keep::Keep::on(ctx.conn)
                 .note_del(CONTINUE_HELD, key)
                 .or_log("held continue note");
             Self::host_of(ctx, key)

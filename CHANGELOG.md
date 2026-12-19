@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Rebase, push and review presses write through the database writer
+
+- **Changed** Nothing changes for you. Rebase, conflict, push, and review card presses now read and call out without holding
+  the database writer. Each press then saves short updates through the one writer. This removes `CtxLane::beside` from all
+  five press paths and expands the `writer_jobs` guard to all feature crates.
+
 ### A reopened ticket uses its new session and PR
 
 - **Fixed** A ticket reopened from testing now builds, answers, and resumes on its new session.

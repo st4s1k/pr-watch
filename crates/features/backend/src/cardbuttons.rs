@@ -490,16 +490,16 @@ impl CardButtons {
             }
             ReviewButton::MarkFinding { pr, id, mark, why } => {
                 let close = Close::of(state_dir, parts.sessions(), parts.programs());
-                Found::mark_in(lane, state_dir, &close, &pr, &id, &mark, &why)
+                Found::mark_in(lane, state_dir, &close, &pr, id, mark, why)
             }
             ReviewButton::Stop(pr) => press.stop_in(lane, &pr),
             ReviewButton::Close(pr) => press.close_in(lane, &pr),
             ReviewButton::Pause(pr) => press.pause_in(lane, &pr),
             ReviewButton::Resume { pr, force } => press.resume_in(lane, &pr, force),
-            ReviewButton::Busy { pr, how, always } => press.busy_in(lane, &pr, &how, always),
+            ReviewButton::Busy { pr, how, always } => press.busy_in(lane, &pr, how, always),
             ReviewButton::Order { keys, reset, moved } => press.order_in(lane, &keys, reset, moved),
             ReviewButton::Move { key, dir } => {
-                let moved = match lane.read(|ctx| Self::moved(ctx, state_dir, parts, &key, &dir)) {
+                let moved = match lane.read(|ctx| Self::moved(ctx, state_dir, parts, key, dir)) {
                     Ok(Some(moved)) => moved,
                     Ok(None) => {
                         let message = "That card cannot move that way now.";
@@ -510,7 +510,7 @@ impl CardButtons {
                 let keys: Vec<&str> = moved.order.iter().map(String::as_str).collect();
                 press.order_in(lane, &keys, false, moved.first.as_deref())
             }
-            ReviewButton::AtOnce { queue, n, ack } => press.at_once_in(lane, &queue, n, ack),
+            ReviewButton::AtOnce { queue, n, ack } => press.at_once_in(lane, queue, n, ack),
         };
         Self::review_body(&said)
     }

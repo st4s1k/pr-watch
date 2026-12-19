@@ -12,8 +12,6 @@ pub trait CtxLane {
         &self,
         job: impl FnOnce(&mut Ctx) -> T + Send + 'static,
     ) -> Result<T, Failure>;
-
-    fn beside<T>(&self, job: impl FnOnce(&mut Ctx) -> T) -> Result<T, Failure>;
 }
 
 impl<L: CtxLane> CtxLane for &L {
@@ -27,10 +25,6 @@ impl<L: CtxLane> CtxLane for &L {
         job: impl FnOnce(&mut Ctx) -> T + Send + 'static,
     ) -> Result<T, Failure> {
         (**self).write(job)
-    }
-
-    fn beside<T>(&self, job: impl FnOnce(&mut Ctx) -> T) -> Result<T, Failure> {
-        (**self).beside(job)
     }
 }
 
@@ -51,10 +45,6 @@ impl CtxLane for DirectCtx<'_, '_> {
         &self,
         job: impl FnOnce(&mut Ctx) -> T + Send + 'static,
     ) -> Result<T, Failure> {
-        self.read(job)
-    }
-
-    fn beside<T>(&self, job: impl FnOnce(&mut Ctx) -> T) -> Result<T, Failure> {
         self.read(job)
     }
 }

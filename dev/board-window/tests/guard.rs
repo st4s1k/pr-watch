@@ -98,7 +98,7 @@ fn an_agent_without_a_model_is_refused() {
     assert!(Guard::refusal(&agent(json!({"subagent_type": "general-purpose"}))).is_some());
     assert!(Guard::refusal(&agent(json!({"prompt": "x"}))).is_some());
     assert!(Guard::refusal(&agent(
-        json!({"subagent_type": "general-purpose", "model": "sonnet"})
+        json!({"subagent_type": "general-purpose", "model": "sonnet", "max_turns": 20})
     ))
     .is_none());
     assert!(Guard::refusal(&agent(json!({"subagent_type": "fork"}))).is_none());
@@ -109,6 +109,58 @@ fn an_agent_without_a_model_is_refused() {
         .is_none(),
         "the item agent runs on the Settings' plan model"
     );
+}
+
+#[test]
+fn a_general_purpose_or_plan_agent_requires_bounded_max_turns() {
+    let agent = |i: Value| json!({"tool_name": "Agent", "tool_input": i});
+    let general_kinds = [None, Some("general-purpose"), Some("Plan")];
+    for kind in general_kinds {
+        let mut missing = json!({"model": "sonnet"});
+        if let Some(k) = kind {
+            missing["subagent_type"] = json!(k);
+        }
+        let said = Guard::refusal(&agent(missing)).unwrap();
+        assert!(said.starts_with("agent-turns:"), "{kind:?}: {said}");
+        for bad in [json!(0), json!(61), json!(-5), json!("20")] {
+            let mut input = json!({"model": "sonnet", "max_turns": bad});
+            if let Some(k) = kind {
+                input["subagent_type"] = json!(k);
+            }
+            let said = Guard::refusal(&agent(input)).unwrap();
+            assert!(said.starts_with("agent-turns:"), "{kind:?} {bad}: {said}");
+        }
+    }
+    for kind in ["general-purpose", "Plan"] {
+        for ok in [1, 20, 60] {
+            assert!(
+                Guard::refusal(&agent(json!({
+                    "subagent_type": kind,
+                    "model": "sonnet",
+                    "max_turns": ok
+                })))
+                .is_none(),
+                "{kind} {ok}"
+            );
+        }
+    }
+    for kind in ["fork", "dig", "item", "Explore"] {
+        assert!(
+            Guard::refusal(&agent(json!({
+                "subagent_type": kind,
+                "model": "sonnet"
+            })))
+            .is_none(),
+            "{kind}"
+        );
+    }
+    let denied = agent(json!({"subagent_type": "general-purpose", "model": "sonnet"}));
+    let ((), lines) = traced("agent-turns-verdict", || {
+        Guard::checked(&denied);
+    });
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].name, "hook");
+    assert_eq!(lines[0].fields.get("rule"), Some(&json!("agent-turns")));
 }
 
 #[test]

@@ -53,7 +53,7 @@ With automatic review on, PR Watch starts one background session per PR in its o
 | **Two queues** | **PR reviews** and **My PRs** run separate workers (`auto_review.at_once.prs` and `.mine`, 1 to 8, smallest PR first). |
 | **Starvation limit** | A queued PR waiting 15 minutes (`max_wait`) moves to the front. **Review now** and **Go first** still go ahead. |
 | **Author wait** | Passes wait `quiet_minutes` (5 by default, max 3x) while your comments are open and unanswered. Set `0` to skip waiting. |
-| **Models** | Settings › Reviews › **Model per kind of session** sets model and effort per pass. Activity › **Models this week** tracks usage. |
+| **Models** | Settings › AI provider › **Model per kind** sets model and effort per pass. Activity › **Models this week** tracks usage. |
 | **Time limits** | Passes stop after 30 awake minutes (`session_minutes`) and stay open 30 minutes (`stay_open_minutes`) for questions. Private reviews close automatically once clear. |
 | **Review now** | Runs a full review anytime on any PR, even at an already reviewed head, while keeping resolved threads settled. |
 | **Stop vs End session** | **Stop** ends a running pass, drops its lock, and restores prior approval. **End session** in [Sessions](../using/activity/README.md#sessions) closes a finished idle session. |
@@ -87,7 +87,7 @@ With automatic review on, PR Watch starts one background session per PR in its o
 
 When `main` moves, PR Watch tests each open PR with a trial merge in its own clone without touching your folders or spending tokens.
 
-If **Suggest conflict fixes** is on in Settings › Automation, PR Watch runs a short conflict pass after full reviews. It posts one PR comment per conflicting head and file set with each side's changes and a suggested fix, then deletes it once resolved. Your own PRs get a local conflict session instead of a GitHub comment.
+If **Suggest conflict fixes** is on in Settings › Reviews, PR Watch runs a short conflict pass after full reviews. It posts one PR comment per conflicting head and file set with each side's changes and a suggested fix, then deletes it once resolved. Your own PRs get a local conflict session instead of a GitHub comment.
 
 ### Failing-check passes: what failed, why, a suggested fix
 
@@ -103,7 +103,7 @@ Control how much PR Watch reviews automatically from Settings and the Repos head
 |---|---|
 | **Auto review** on Repos heading | Off disables all automatic reviews and notifies you only, with zero token cost. |
 | **Auto review** per repo | Off disables automatic reviews for that single repo. |
-| Working hours (Settings › Checking) | Outside these hours, new passes wait until the window opens. |
+| Working hours (Settings › General) | Outside these hours, new passes wait until the window opens. |
 | Auto review up to *N* lines (`auto_review.max_lines`) | Larger PRs skip automatic review and reject **Review now**. |
 | Auto reviews per day (`auto_review.max_per_day`) | Extra passes wait until midnight and reject **Review now**. |
 

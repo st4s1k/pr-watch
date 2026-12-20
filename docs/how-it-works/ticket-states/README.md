@@ -2,7 +2,7 @@
 
 Every state a ticket can be in, who owns it, and what PR Watch does with it. Back to [How it works](../README.md) and the [README](../../../README.md).
 
-The picture and this page are kept by hand since the old app's drawing script went. The states for chat and rework are drawn from a list for now: they are not kept yet. The **Stages** button (in **Detail** for PR reviews and tickets, and in the opened card's buttons on My PRs) lights one PR's way through this picture.
+The picture and this page are kept by hand since the old app's drawing script went. Reworking is kept in the `pr` table, and only Chat is not kept yet. The **Stages** button (in **Detail** for PR reviews and tickets, and in the opened card's buttons on My PRs) lights one PR's way through this picture.
 
 ## The picture
 

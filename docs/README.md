@@ -13,14 +13,11 @@ One folder per doc: its text and its pictures. Back to the [README](../README.md
     [The menu-bar panel](using/menu-bar-panel/README.md) · [On your phone](using/phone/README.md) ·
     [Themes](using/themes/README.md) · [Updates](using/updates/README.md) ·
     [The ticket-workflow skill](using/ticket-workflow/README.md)
-- [Configuration](configuration/README.md): ⚙ Settings and how it saves; one page per section, with its picture:
-  - [General](configuration/general/README.md) (including Appearance) · [GitHub](configuration/github/README.md) · [Checking](configuration/checking/README.md) ·
-    [Automation](configuration/automation/README.md) · [Reviews](configuration/reviews/README.md) · [My PRs](configuration/my-prs/README.md) ·
-    [Tickets](configuration/tickets/README.md) ·
-    [Repos & rules](configuration/repos-and-rules/README.md) ·
-    [Jira](configuration/jira/README.md) · [Updates](configuration/updates/README.md) ·
-    [AI provider](configuration/ai-provider/README.md) · **Shortcuts** ·
-    [Advanced](configuration/advanced/README.md)
+- [Configuration](configuration/README.md): Settings and how it saves, with one page per section:
+  - [General](configuration/general/README.md) · **Accounts** ([GitHub](configuration/github/README.md), [Jira](configuration/jira/README.md)) ·
+    [Repos & rules](configuration/repos-and-rules/README.md) · [Reviews](configuration/reviews/README.md) ·
+    [My PRs](configuration/my-prs/README.md) · [Tickets](configuration/tickets/README.md) ·
+    [AI provider](configuration/ai-provider/README.md) · [Shortcuts](configuration/shortcuts/README.md)
 - [Usage](configuration/usage/README.md): its own window, **View › Show Usage**.
 - [Reviews with Claude Code or Antigravity](reviews/README.md): automatic reviews, background sessions, limits, permissions.
 - [How it works](how-it-works/README.md): the watcher, the PR Watch window, where each file lives, and why it is light.

@@ -130,14 +130,14 @@ runs at a time, with no local server or port.
 | Dependency | Needed for | How to set it up |
 |---|---|---|
 | **macOS, Linux, or Windows** | the app | — |
-| **A GitHub token** for every host you watch | reading PRs, posting reviews, clones, pushes | Settings › GitHub: **Create a token ↗**, paste it, **Save** |
+| **A GitHub token** for every host you watch | reading PRs, posting reviews, clones, pushes | Settings › Accounts: **Create a token ↗**, paste it, **Save** |
 | **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |
 | Jira API token *(optional)* | My tickets, Jira moves and worklogs, and the `jira-ticket` skill | `ticket-workflow jira login` |
 | Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
 | Claude Code *(optional)* | automatic reviews and sessions | `brew install --cask claude-code` |
 | Antigravity (`agy`) *(optional)* | automatic reviews and sessions | install `agy` and sign in |
 
-- The token needs the `repo`, `read:org` and `workflow` scopes. Settings › GitHub names a missing one when you save.
+- The token needs the `repo`, `read:org` and `workflow` scopes. Settings › Accounts names a missing one when you save.
 - For its own clones, fetches and pushes, git signs in through PR Watch (`ticket-workflow git-credential`) with that token. Your `~/.gitconfig` stays unchanged.
 - `ticket-workflow install --check` tests all of this in one go: it lists git, sign-in, config, Claude Code, Docker and
   skills as `OK`, `MISSING` or optional.
@@ -146,11 +146,11 @@ runs at a time, with no local server or port.
 
 ### Jira credentials
 
-My tickets, Jira moves and worklogs use it too, besides the `jira-ticket` skill. ⚙ Settings → Jira has **Work email** and
+My tickets, Jira moves and worklogs use it too, besides the `jira-ticket` skill. Settings › Accounts has **Work email** and
 **API token**; the site is `jira_site` in the config. PR Watch keeps your email and token in the system's password store, or in a private file under `~/.pr-watch/tokens/` when there is no store.
 
 1. Create a token: <https://id.atlassian.com/manage-profile/security/api-tokens>
-2. `ticket-workflow jira login` asks for your email and the token, and saves them to the store. Settings → Jira does the same.
+2. `ticket-workflow jira login` asks for your email and the token, and saves them to the store. Settings › Accounts does the same.
 3. Use your **work** email. A personal address gives HTTP 401 even with a valid token.
 
 ## Updating
@@ -179,7 +179,7 @@ release yet is never installed.
 4. The app instead takes the release's `.zip` and `.zip.sha256`, checks the SHA-256, swaps itself in Applications and
    restarts by itself within seconds, in the background (its window comes back only if it was open). While it installs, the dialog says
    "Installing the new version…". The watcher's next check runs the new version.
-5. **What's new** opens only when you click the version in the status bar.
+5. **What's new** opens after each update by default (**Show What's new** in Settings › General), and when you click the version in the status bar.
 
 ![The update dialog: what changed, then Update now](dashboard-update.png)
 
@@ -197,7 +197,7 @@ release yet is never installed.
 
 **The version you run** is in the status bar at the bottom of the window: `v1.2.0` on a release, `v1.2.0+3` three commits past it (a checkout of
 `main`), the short commit before the first release. Click it to see **What's new** in it. **Check for updates**, in
-Settings › **Updates**, looks right away.
+Settings › **General**, looks right away.
 
 **For the app:** a release is offered only once its `.zip` and `.zip.sha256` are attached. On an Enterprise host the release is read and downloaded with the host's token.
 

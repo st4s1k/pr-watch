@@ -53,7 +53,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 - **Start modes.** **Start** asks whether to stop after opening the PR (**Build it, then I decide**) or turn on **Auto-fix** and **Auto-push** (**Fully automatic**). Each ticket also has its own **Fully automatic** switch in **Detail**.
 - **Repo choice and multi-repo.** PR Watch picks the repo from existing PRs, `[Tag]`, component, or matching symbols, and asks if unsure. Plans spanning a second watched repo start a second session there automatically.
 - **Subtasks and sorting.** Unassigned story subtasks sort into yours or teammates' automatically. Your subtasks run one at a time in dependency order and open draft PRs on `main` or a needed PR's branch. Work stops if Jira reassigns or closes the ticket.
-- **Automation switches.** Settings › Automation offers **Plan by itself**, **Build by itself**, and **Fully automatic** inside working hours. Settings › Tickets sets worker count (1 to 4), and **Your instructions** adds repo rules.
+- **Automation switches.** Settings › Tickets offers **Plan by itself**, **Build by itself**, and **Fully automatic** inside working hours. Settings › Tickets sets worker count (1 to 4), and **Your instructions** adds repo rules.
 - **Claims.** Use `ticket-workflow claims`, `claim-ticket <KEY>`, and `unclaim-ticket <KEY>` to coordinate tools and sessions. Claimed tickets pause PR Watch's automation until unclaimed or taken back with **Claim**.
 
 </details>
@@ -96,7 +96,7 @@ When a session finds work outside its ticket criteria or in an unwatched repo, i
 | [On your phone](phone/README.md) | Notes on phone access (set aside for later). |
 | [Themes](themes/README.md) | Light and dark themes, including GitHub colors. |
 | [Updates](updates/README.md) | **Update**, **Check for updates**, auto-update, and **What's new**. |
-| [Configuration](../configuration/README.md) | Every setting across all 14 Settings sections. |
+| [Configuration](../configuration/README.md) | Every setting across all 8 Settings sections (6 in base PR Watch, 8 in PR Watch Plus). |
 
 ![The Repos list with one repo picked](dashboard-tab.png)
 

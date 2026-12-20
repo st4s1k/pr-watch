@@ -12,7 +12,7 @@ Review your own open PRs before your team sees them. Nothing here posts to GitHu
 | **Refresh My PRs** | Reloads your open PRs from GitHub. |
 | **Rebase all behind** | Appears when two or more PRs are behind main. Rebases them one by one after you confirm. |
 | Click, double-click, **Detail** | Fresh installs start with **Detail** closed and an icon-only right bar; saved layouts stay as left. Double-click or press **Detail** to open the **Detail** pane. |
-| Settings › **Automation** | Holds the global **Private review**, **Auto-fix**, **Auto-push**, **Auto-rebase**, and **Auto-merge** switches. |
+| Settings › **My PRs** | Holds the global **Private review**, **Auto-fix**, **Auto-push**, **Auto-rebase**, and **Auto-merge** switches. |
 
 ## Grouped by ticket
 
@@ -158,7 +158,7 @@ When your session fixes items in your local worktree, the review inspects that l
 
 ## Auto-rebase
 
-**Auto-rebase** in Settings › **Automation** starts off by default because every rebase push reruns CI and may dismiss approvals.
+**Auto-rebase** in Settings › **My PRs** starts off by default because every rebase push reruns CI and may dismiss approvals.
 
 | Situation | What happens |
 |---|---|
@@ -185,7 +185,7 @@ Sessions can also tag a PR with **Merge after** a Jira ticket to show a deploy d
 
 ## Merge
 
-**Auto-merge** in Settings › **Automation** starts off by default. When enabled, PR Watch merges one ready PR per repo per check during working hours. It uses the merge method set in Settings › **My PRs** without admin bypass.
+**Auto-merge** in Settings › **My PRs** starts off by default. When enabled, PR Watch merges one ready PR per repo per check during working hours, using your chosen merge method without admin bypass.
 
 <details>
 <summary>Merge waits, GitHub blocks, and retries</summary>

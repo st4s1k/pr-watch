@@ -16,7 +16,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   [Reviews → On, off, or limited](../../reviews/README.md#automatic-review-on-off-or-limited).
 - **Auto review** on a repo's line: automatic review for this repo alone. Off, its PRs leave the review queue at once
   (a running pass goes on); **Review now** on a card still works.
-- **Auto-rebase** has no switch here: the one in Settings › **Automation** is for every repo, as it rebases only
+- **Auto-rebase** has no switch here: the one in Settings › **My PRs** is for every repo, as it rebases only
   your own PRs. [More](../my-prs/README.md#auto-rebase).
 
 Add, remove or rename repos, and add a whole team's repos at once with a team preset: ⚙ Settings →

@@ -17,8 +17,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Learned rules**: rules PR Watch saved or updated from teammate PR comments. A row offers **Undo**, and **Move to Every repo** or **Dismiss** when a move is suggested; a reviewer comment on a saved rule shows as an amber **Repeat**.
 - **Old Stale-main guard**: what the guard did before it left pr-watch, and the release of its holds.
 
-**Models this week**, on top: a line per kind of session and the model it ran with (⚙ Settings → Reviews → Model per
-kind of session), from the sessions of the last 7 days: its passes, new findings a pass (your private reviews only: a review of
+**Models this week**, on top: a line per kind of session and the model it ran with (Settings › AI provider › Model per
+kind), from the sessions of the last 7 days: its passes, new findings a pass (your private reviews only: a review of
 someone else's PR posts its findings on GitHub), how many findings later passes raised on code it had read (missed:
 a new finding on a file the PR did not change since), and its use in units, a pass and its share of these sessions'
 use. It is how a cheaper model on a kind is judged against another. Units weigh tokens as the plan does,

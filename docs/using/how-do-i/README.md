@@ -9,7 +9,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   [More](../header/README.md#check-now-and-power)
 - **Check more or less often**: open **Every** in the top bar. Pick **Manual** or 1 min to 1 hour.
   [More](../header/README.md#how-often-it-checks-the-picker)
-- **Check slower at night**: open Settings › **Checking**, turn on **Working hours**, set their times, and pick how
+- **Check slower at night**: open Settings › **General**, turn on **Working hours**, set their times, and pick how
   often inside and outside them. [More](../../configuration/checking/README.md)
 - **Stop the PR checks for a while**: pick **Manual** in the same menu, so only **Check now** checks. Updates still
   run. [More](../header/README.md#how-often-it-checks-the-picker)
@@ -41,11 +41,11 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   criterion of the ticket. [More](../my-prs/README.md#the-private-review)
 - **Have PR Watch build a ticket of yours**: press **Start** on a ticket in **My tickets**, then **Build it** once
   its plan is ready, on its card there. [More](../README.md#what-you-see-first)
-- **Get the findings into your session**: turn on **Auto-fix** in Settings › **Automation**, then the card's **Auto-fix**.
+- **Get the findings into your session**: turn on **Auto-fix** in Settings › **My PRs**, then the card's **Auto-fix**.
   [More](../my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)
 - **Ask the review about its findings**: your session runs `ticket-workflow reply <repo> <pr> <id> "<text>"`, and
   the answer comes back to it. [More](../my-prs/README.md#your-session-and-the-review-a-thread-under-each-finding)
-- **Hold the reviews of your own PRs**: turn off **Private review** in Settings › **Automation**. **Review now** still runs one.
+- **Hold the reviews of your own PRs**: turn off **Private review** in Settings › **My PRs**. **Review now** still runs one.
   [More](../my-prs/README.md#the-private-review)
 - **See when your PR's checks fail or still run**: open its card on **My PRs** and look at **Checks**.
   [More](../my-prs/README.md#a-card)
@@ -53,17 +53,17 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   [More](../my-prs/README.md#your-teammates-comments)
 - **See what merged today**: look at **Merged today**, in **PR reviews**. Yours are at the end of **My PRs**.
   [More](../cards/README.md#a-merged-pr)
-- **Merge your PRs by themselves**: turn on **Auto-merge** in Settings › **Automation**. A PR into main merges at a check
+- **Merge your PRs by themselves**: turn on **Auto-merge** in Settings › **My PRs**. A PR into main merges at a check
   once it is approved, current with main, green and with nothing open. [More](../my-prs/README.md#merge)
-- **Keep your PRs on main**: turn on **Auto-rebase** in Settings › **Automation**, or press **Rebase now** on
+- **Keep your PRs on main**: turn on **Auto-rebase** in Settings › **My PRs**, or press **Rebase now** on
   a card. [More](../my-prs/README.md#auto-rebase)
 
 ## Settings
 
 - **Set how PRs are reviewed per repo or author**: open ⚙ Settings → Repos & rules → **Rules**. The most specific
   rule wins. [More](../../configuration/repos-and-rules/README.md#rules)
-- **Pick the model per kind of session**, chats and fixes too: open ⚙ Settings → Reviews → **Model per kind of session**.
-  [More](../../configuration/reviews/README.md#model-per-kind-of-session)
+- **Pick the model per kind of session**, chats and fixes too: open Settings › AI provider › **Model per kind**.
+  [More](../../configuration/ai-provider/README.md#model-per-kind)
 - **Change a setting**: open ⚙ **Settings**. It checks each field as you type. [More](../../configuration/README.md)
 - **Use the keyboard**: **Cmd+R** checks now, **Cmd+Shift+P** searches everything, and **Cmd+Shift+F** searches PRs and
   tickets. **Cmd+F** finds in the current pane, **Ctrl+Tab** moves to the next tab, and **Cmd+1** to **Cmd+9** pick

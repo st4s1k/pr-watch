@@ -56,7 +56,7 @@ ask.
   once, with a button back to its interval.
 - The other choices run up to **1 h**. The popover also has **Working hours**, **From** and **To**, and presets for
   **Inside hours** and **After hours** (the same settings as
-  [Settings › Checking](../../configuration/checking/README.md)). Outside working hours, the picker shows a moon icon.
+  [Settings › General](../../configuration/checking/README.md)). Outside working hours, the picker shows a moon icon.
 - The next check counts from the end of the last one. It saves `check_interval`, like Settings.
 
 ## Check now and Power

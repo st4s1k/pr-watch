@@ -42,7 +42,7 @@ email and token in the system's password store (or a private file if there is no
 ticket-workflow jira login
 ```
 
-PR Watch's Settings › Jira does the same and tests the token. Tools outside the app read the saved login with
+PR Watch's Settings › Accounts does the same and tests the token. Tools outside the app read the saved login with
 `ticket-workflow jira credential`. The site comes only from `jira_site` in the config.
 
 If no login is saved, **stop and ask for it** — do not guess, do not fall back to scraping, and

@@ -3,10 +3,10 @@
 The usual problems and their fix. Back to the [README](../../README.md).
 
 **Welcome or Health says you are not signed in.**
-Open Settings → GitHub (or press the row's button), paste a token in the **Token** field and press **Save**. For Jira, open Settings → Jira or run `ticket-workflow jira login`.
+Open Settings › Accounts (or press the row's button), paste a token in the **Token** field and press **Save**. For Jira, open Settings › Accounts or run `ticket-workflow jira login`.
 
 **"GitHub is signed in as X, not Y".**
-A repo in `config.json` sets `me` to another login. Update that repo's `me` or save a token for that account in Settings → GitHub.
+A repo in `config.json` sets `me` to another login. Update that repo's `me` or save a token for that account in Settings › Accounts.
 
 **The chip says "Shut down".**
 It says so after **Shut down**. Press **Power on**: it restarts. There is no launchd job.
@@ -21,7 +21,7 @@ button.
 
 **The banner says "Can't reach <host> from this Mac" or "GitHub error in <repo>", or a repo shows a red dot in the sidebar.**
 A red dot in the sidebar means checks on `main` failed or GitHub cannot read that repo. If GitHub cannot read it, check
-the name, your access, and your token in ⚙ Settings → GitHub. The cards are not greyed; a line over the list says why
+the name, your access, and your token in Settings › Accounts. The cards are not greyed; a line over the list says why
 and when they were last read.
 
 **No notifications appear.**
@@ -31,7 +31,7 @@ Check the bell in the header (a slash: notifications are off), and allow notific
 
 - It shows only for a release newer than yours: new commits on `main` without a release tag are no update.
 - `ticket-workflow update check` runs the same fetch and prints the error, and `newVersion`, the newest release it found.
-- The app reads releases over GitHub's API: on an Enterprise host it must be signed in there (save a token in ⚙ Settings → GitHub).
+- The app reads releases over GitHub's API: on an Enterprise host it must be signed in there (save a token in Settings › Accounts).
 - The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt
   (`ssh -o BatchMode=yes -T git@<host>`). An https remote uses PR Watch (`ticket-workflow git-credential`) as its credential helper.
 

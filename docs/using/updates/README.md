@@ -16,15 +16,15 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
   It sits beside Check now: with auto-update on, a green download icon,
   "v1.261.17 available" and the reason in grey ("· Uncommitted changes: commit or stash them first."), and nothing when the release installs by
   itself; with auto-update off, the Update button. A click opens "Update available" with the notes, formatted (bullets, bold and code), and **Update now**.
-- **Check for updates**, in Settings › **Updates**: looks now. With auto-update on it installs what it finds at
+- **Check for updates**, in Settings › **General**: looks now. With auto-update on it installs what it finds at
   once, when that is safe; when not, it says why and the Update button stays: "v1.57.0 found · not installed now:
   Uncommitted changes: commit or stash them first.".
 - **The version** in the status bar, bottom right (`v1.50.0`): a click shows **What's new** in it. Its tooltip says
   *"What's new in version 1.50.0"*.
-- **Auto-update**: ⚙ Settings → [Updates](../../configuration/updates/README.md) → **Install updates
+- **Auto-update**: Settings › **General** ([Updates](../../configuration/updates/README.md)) › **Install updates
   automatically**. Off by default. On, a new release installs by itself, also in Manual, also while sessions work
   (below).
-- **Beta updates**: ⚙ Settings → [Updates](../../configuration/updates/README.md#beta-updates) → **Beta updates**.
+- **Beta updates**: Settings › **General** ([Updates](../../configuration/updates/README.md#beta-updates)) › **Beta updates**.
   Off by default: only versions whose full tests passed. On, each new version comes as soon as it is built, and
   **Update**, its dialog and **What's new** say "beta" next to it ("v1.79.0 beta").
 

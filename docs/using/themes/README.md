@@ -5,7 +5,7 @@ The dashboard's colours. Pick one that is easy on your eyes. Back to [Using the 
 
 ![The window in each of its themes, dark and light](themes.png)
 
-The window has 8 dark and 6 light themes, picked in Settings › **Appearance**. **Mode** is **Dark**, **Light** or
+The window has 8 dark and 6 light themes, picked at the top of Settings › **General**. **Mode** is **Dark**, **Light** or
 **System** (follows your system look). **Dark theme** and **Light theme** each pick a palette for their side, and the
 window recolours at once.
 
@@ -17,7 +17,7 @@ panel show the same theme after a restart. The menu-bar icon follows the menu ba
 
 ## In the new window
 
-The new window has its own list, in ⚙ Settings → **Appearance**. **Mode** is Dark, Light or System, and System follows the
+The new window has its own list at the top of Settings › **General**. **Mode** is Dark, Light or System, and System follows the
 look of your system. **Dark theme** and **Light theme** each pick a palette for their side, and the window recolours at
 once.
 

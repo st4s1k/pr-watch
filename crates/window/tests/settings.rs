@@ -376,10 +376,14 @@ impl Prw for Fake {
 }
 
 fn harness(name: &str, prw: Fake) -> Harness<'static, App> {
+    harness_wide(name, prw, 1400.0)
+}
+
+fn harness_wide(name: &str, prw: Fake, width: f32) -> Harness<'static, App> {
     let layout = fresh(name);
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-            .with_size(egui::vec2(1400.0, 900.0))
+            .with_size(egui::vec2(width, 900.0))
             .with_accessibility_check(true)
             .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
@@ -1641,4 +1645,189 @@ fn reviews_empty_limit_fields_show_no_limit_hint() {
             ("auto_review.max_lines".to_string(), String::new()),
         ]
     );
+}
+
+#[test]
+fn narrow_gear_opens_section_list_not_page() {
+    let just_under_700_window =
+        prw_ui::theme::SETTINGS_NARROW - 1.0 + prw_ui::theme::MODAL_EDGE * 2.0;
+    for width in [520.0_f32, 680.0, just_under_700_window] {
+        let mut h = harness_wide(
+            &format!("narrow-list-{width}.json"),
+            Fake::new(world()),
+            width,
+        );
+        h.get_by_label("Settings").click();
+        h.run_steps(4);
+
+        for &section in Section::visible() {
+            assert!(
+                h.get_all_by_role_and_label(egui::Role::Button, section.label())
+                    .next()
+                    .is_some(),
+                "width {width}: narrow list must show button for {}",
+                section.label()
+            );
+            h.get_by_label(section.about());
+        }
+        assert!(
+            h.query_by_label("Undo last save").is_none(),
+            "width {width}: narrow list must not render section page"
+        );
+        assert!(
+            h.query_by_label("Appearance").is_none(),
+            "width {width}: narrow list must not render General fields"
+        );
+        h.get_by_label("Uninstall PR Watch");
+    }
+}
+
+#[test]
+fn narrow_clicking_section_opens_it_and_back_returns_to_list() {
+    for width in [520.0_f32, 680.0] {
+        let mut h = harness_wide(
+            &format!("narrow-roundtrip-{width}.json"),
+            Fake::new(world()),
+            width,
+        );
+        h.get_by_label("Settings").click();
+        h.run_steps(4);
+
+        h.get_all_by_role_and_label(egui::Role::Button, "Reviews")
+            .last()
+            .expect("Reviews row in Settings")
+            .click();
+        h.run_steps(4);
+
+        h.get_by_label(Section::Reviews.about());
+        h.get_by_label("Undo last save");
+        assert!(
+            h.query_by_label(Section::General.about()).is_none(),
+            "width {width}: section view must hide list rows"
+        );
+        assert!(
+            h.query_by_role_and_label(egui::Role::Button, "Accounts")
+                .is_none(),
+            "width {width}: section view must not show sidebar"
+        );
+        h.get_by_role_and_label(egui::Role::Link, "\u{2039} Settings")
+            .click();
+        h.run_steps(4);
+
+        for &section in Section::visible() {
+            assert!(
+                h.get_all_by_role_and_label(egui::Role::Button, section.label())
+                    .next()
+                    .is_some(),
+                "width {width}: back link must restore {}",
+                section.label()
+            );
+            h.get_by_label(section.about());
+        }
+        assert!(
+            h.query_by_label("Undo last save").is_none(),
+            "width {width}: back link must return to section list"
+        );
+    }
+}
+
+#[test]
+fn narrow_deep_link_opens_section_directly_with_fold_and_back() {
+    let mut h = harness_wide("narrow-deep-link.json", Fake::new(world()), 520.0);
+    h.state_mut().open_setting_key("advanced");
+    h.run_steps(4);
+
+    assert!(h.state().on_screen(Pane::Settings));
+    assert_eq!(h.state().state.settings.section, Section::General);
+    assert!(
+        h.state()
+            .state
+            .folds
+            .open(&prw_window::folds::Folds::advanced("general"), false),
+        "deep link advanced must open the Advanced fold"
+    );
+    h.get_by_label("Undo last save");
+    assert!(
+        h.query_by_label(Section::Reviews.about()).is_none(),
+        "deep link must open the section directly, not the list"
+    );
+    h.get_by_role_and_label(egui::Role::Link, "\u{2039} Settings")
+        .click();
+    h.run_steps(4);
+
+    for &section in Section::visible() {
+        assert!(
+            h.get_all_by_role_and_label(egui::Role::Button, section.label())
+                .next()
+                .is_some(),
+            "back link must restore {}",
+            section.label()
+        );
+        h.get_by_label(section.about());
+    }
+    assert!(h.query_by_label("Undo last save").is_none());
+}
+
+#[test]
+fn wide_and_700_exact_keep_sidebar_and_page() {
+    let exact_700_window = prw_ui::theme::SETTINGS_NARROW + prw_ui::theme::MODAL_EDGE * 2.0;
+    for width in [exact_700_window, 1200.0] {
+        let mut h = harness_wide(&format!("wide-{width}.json"), Fake::new(world()), width);
+        h.get_by_label("Settings").click();
+        h.run_steps(4);
+
+        h.get_by_role_and_label(egui::Role::Button, "Accounts");
+        h.get_by_label("Uninstall PR Watch");
+        h.get_by_label("Undo last save");
+        h.get_by_label(Section::General.about());
+        assert!(
+            h.query_by_label(Section::Accounts.about()).is_none(),
+            "width {width}: >= 700 modal must show sidebar, not narrow list with every about"
+        );
+        assert!(
+            h.query_by_role_and_label(egui::Role::Link, "\u{2039} Settings")
+                .is_none(),
+            "width {width}: >= 700 modal must not show narrow back link"
+        );
+        h.get_by_role_and_label(egui::Role::Button, "Accounts")
+            .click();
+        h.run_steps(4);
+        h.get_by_label(Section::Accounts.about());
+    }
+}
+
+#[test]
+fn narrow_list_and_section_header_have_no_collisions() {
+    let mut h = harness_wide("narrow-collisions.json", Fake::new(world()), 520.0);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+
+    let frame = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(520.0, 900.0));
+    prw_ui::collision::assert_no_collisions(&h.ctx, &h.output().shapes, frame);
+
+    h.get_all_by_role_and_label(egui::Role::Button, "Reviews")
+        .last()
+        .expect("Reviews row in Settings")
+        .click();
+    h.run_steps(4);
+
+    let back = h
+        .get_by_role_and_label(egui::Role::Link, "\u{2039} Settings")
+        .rect();
+    let title = h.get_by_role_and_label(egui::Role::Label, "Reviews").rect();
+    let about = h.get_by_label(Section::Reviews.about()).rect();
+    assert!(
+        !back.intersects(title),
+        "back {back:?} overlaps title {title:?}"
+    );
+    assert!(
+        !back.intersects(about),
+        "back {back:?} overlaps about {about:?}"
+    );
+    assert!(
+        !title.intersects(about),
+        "title {title:?} overlaps about {about:?}"
+    );
+    assert!(frame.contains_rect(back));
+    assert!(frame.contains_rect(title));
 }

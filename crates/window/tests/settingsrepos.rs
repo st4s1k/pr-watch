@@ -1015,9 +1015,9 @@ fn repos_tab_auto_review_head_centres_over_switches_at_1280_and_520() {
         h.run_steps(3);
         h.state_mut().close_pane(Pane::List);
         h.state_mut().close_pane(Pane::Detail);
-        h.state_mut().state.settings.section = Section::ReposRules;
         h.state_mut().state.settings.repos_tab = ReposTab::Repos;
         h.state_mut().focus_pane(Pane::Settings);
+        h.state_mut().state.open_setting(Section::ReposRules);
         h.run_steps(8);
 
         let head = h.get_by_label("Auto review").rect();

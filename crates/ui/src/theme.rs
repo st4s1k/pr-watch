@@ -984,6 +984,7 @@ pub const USAGE_MODAL: egui::Vec2 = egui::vec2(860.0, 740.0);
 pub const UI_KIT_WINDOW: egui::Vec2 = egui::vec2(1040.0, 760.0);
 pub const STANDALONE_MIN: egui::Vec2 = egui::vec2(480.0, 360.0);
 
+pub const SETTINGS_NARROW: f32 = 700.0;
 pub const INDEX_WIDTH: f32 = 180.0;
 pub const INDEX_MIN: f32 = 140.0;
 pub const INDEX_MAX: f32 = 280.0;

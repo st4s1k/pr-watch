@@ -168,6 +168,7 @@ impl State {
 
     pub fn open_setting(&mut self, section: Section) {
         self.settings.section = section;
+        self.settings.narrow = crate::settings::NarrowView::Section;
     }
 
     pub fn show_mine(&mut self, key: String) {

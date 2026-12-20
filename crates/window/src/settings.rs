@@ -261,9 +261,17 @@ struct AfterSave {
     check: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NarrowView {
+    #[default]
+    List,
+    Section,
+}
+
 #[derive(Default)]
 pub struct SettingsState {
     pub section: Section,
+    pub narrow: NarrowView,
     pub repos_tab: ReposTab,
     pub repos_changed: bool,
     pub accounts: Option<Accounts>,
@@ -886,15 +894,26 @@ impl Settings<'_> {
         }
         let t = theme::tokens(ui.ctx());
         let avail = ui.available_width().max(0.0);
-        let index_max = theme::INDEX_MAX.min(avail * theme::INDEX_MAX_SHARE);
-        let index_min = theme::INDEX_MIN.min(index_max);
-        let index_default = theme::INDEX_WIDTH.clamp(index_min, index_max);
         if let Some(mark) = UndoDialog::show(ui.ctx(), &mut self.state.tools.undo) {
             asks.push(SettingsAsk::Tool(Box::new(ToolAsk::UndoNow(mark))));
         }
         if let Some(keep) = UninstallDialog::show(ui.ctx(), &mut self.state.tools.uninstall) {
             asks.push(SettingsAsk::Tool(Box::new(ToolAsk::Uninstall { keep })));
         }
+        let page_frame = Frame::new().fill(t.bg).inner_margin(theme::KIT_MARGIN);
+        if avail < theme::SETTINGS_NARROW {
+            CentralPanel::default().frame(page_frame).show(ui, |ui| {
+                if self.state.narrow == NarrowView::Section {
+                    self.page(ui, &mut asks, true);
+                } else {
+                    self.narrow_index(ui, &mut asks);
+                }
+            });
+            return asks;
+        }
+        let index_max = theme::INDEX_MAX.min(avail * theme::INDEX_MAX_SHARE);
+        let index_min = theme::INDEX_MIN.min(index_max);
+        let index_default = theme::INDEX_WIDTH.clamp(index_min, index_max);
         let index_frame = Frame::new().fill(t.side).inner_margin(theme::KIT_MARGIN);
         Panel::left("settings_index")
             .resizable(true)
@@ -903,11 +922,25 @@ impl Settings<'_> {
             .frame(index_frame)
             .show(ui, |ui| asks.extend(self.index(ui)));
 
-        let page_frame = Frame::new().fill(t.bg).inner_margin(theme::KIT_MARGIN);
         CentralPanel::default()
             .frame(page_frame)
-            .show(ui, |ui| self.page(ui, &mut asks));
+            .show(ui, |ui| self.page(ui, &mut asks, false));
         asks
+    }
+
+    fn surrender_focus(ui: &Ui) {
+        if let Some(id) = ui.ctx().memory(eframe::egui::Memory::focused) {
+            ui.ctx().memory_mut(|m| m.surrender_focus(id));
+        }
+    }
+
+    fn section_name(&self, section: Section) -> (String, Option<usize>) {
+        let hits = self.hits(section);
+        let name = match hits {
+            Some(hits) => format!("{} · {hits}", section.label()),
+            None => section.label().to_string(),
+        };
+        (name, hits)
     }
 
     fn hits(&self, section: Section) -> Option<usize> {
@@ -928,11 +961,7 @@ impl Settings<'_> {
             .show(ui, |ui| {
                 for &section in Section::visible() {
                     let active = self.state.section == section;
-                    let hits = self.hits(section);
-                    let name = match hits {
-                        Some(hits) => format!("{} · {hits}", section.label()),
-                        None => section.label().to_string(),
-                    };
+                    let (name, hits) = self.section_name(section);
                     let name = if hits == Some(0) {
                         RichText::new(name).color(theme::tokens(ui.ctx()).dim)
                     } else {
@@ -942,10 +971,9 @@ impl Settings<'_> {
                     if widgets::picked_line(ui, active, name).clicked()
                         && self.state.section != section
                     {
-                        if let Some(id) = ui.ctx().memory(eframe::egui::Memory::focused) {
-                            ui.ctx().memory_mut(|m| m.surrender_focus(id));
-                        }
+                        Self::surrender_focus(ui);
                         self.state.section = section;
+                        self.state.narrow = NarrowView::Section;
                     }
                     ui.add_space(theme::KIT_ROW_GAP);
                 }
@@ -957,8 +985,74 @@ impl Settings<'_> {
         ask
     }
 
-    fn page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
+    fn narrow_index(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
+        self.find_field(ui, asks);
+        let foot = theme::ROW + theme::KIT_SECTION_GAP;
+        ScrollArea::vertical()
+            .id_salt("settings_narrow_index_scroll")
+            .auto_shrink([false, false])
+            .max_height((ui.available_height() - foot).max(theme::ROW))
+            .show(ui, |ui| {
+                for &section in Section::visible() {
+                    if self.narrow_row(ui, section) {
+                        Self::surrender_focus(ui);
+                        self.state.section = section;
+                        self.state.narrow = NarrowView::Section;
+                    }
+                    ui.add_space(theme::KIT_ROW_GAP);
+                }
+            });
+        ui.separator();
+        if widgets::stop_link(ui, "Uninstall PR Watch").clicked() {
+            asks.push(SettingsAsk::Tool(Box::new(ToolAsk::UninstallAsk)));
+        }
+    }
+
+    fn narrow_row(&self, ui: &mut Ui, section: Section) -> bool {
         let t = theme::tokens(ui.ctx());
+        let (name, hits) = self.section_name(section);
+        let title_colour = if hits == Some(0) { t.dim } else { t.text };
+        let id = ui.make_persistent_id(("settings_narrow_row", section as usize));
+        let slot = ui.painter().add(egui::Shape::Noop);
+        let inner = Frame::new()
+            .inner_margin(egui::Margin::symmetric(
+                theme::PAD_MARGIN,
+                theme::ROW_MARGIN,
+            ))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width().max(0.0));
+                ui.label(
+                    RichText::new(name.as_str())
+                        .text_style(eframe::egui::TextStyle::Body)
+                        .color(title_colour),
+                );
+                ui.label(RichText::new(section.about()).color(t.muted));
+            });
+        let rect = inner.response.rect;
+        let hit = ui
+            .interact(rect, id, egui::Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        hit.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, name.as_str())
+        });
+        if hit.hovered() {
+            ui.painter().set(
+                slot,
+                egui::Shape::rect_filled(rect, theme::corner(), t.hover),
+            );
+        }
+        hit.clicked()
+    }
+
+    fn page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>, narrow: bool) {
+        let t = theme::tokens(ui.ctx());
+        if narrow {
+            if widgets::back_link(ui, "Settings").clicked() {
+                Self::surrender_focus(ui);
+                self.state.narrow = NarrowView::List;
+            }
+            ui.add_space(theme::ROW_GAP);
+        }
         LongList::area()
             .id_salt("settings_page_scroll")
             .auto_shrink([false, false])

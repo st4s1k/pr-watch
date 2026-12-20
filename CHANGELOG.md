@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings under 700 px shows the section list first
+
+- **Fixed** When Settings is under 700 px wide, it now shows the list of sections instead of squeezing the sidebar beside the page.
+  Each row shows the section name and its summary, and picking one opens that section at full width.
+  Use `‹ Settings` to return to the list, while links to a specific section still open that section directly.
+
 ### Faster Jira ticket follow with many tickets
 
 - **Changed** Following Jira tickets takes less work with many tickets.

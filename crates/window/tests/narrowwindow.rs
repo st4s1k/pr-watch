@@ -85,13 +85,17 @@ fn settings_general_and_reviews_have_no_overlap_at_480_and_520_window() {
                 vec2(width, HEIGHT),
             );
             harness.state_mut().close_pane(Pane::Detail);
-            harness.state_mut().state.settings.section = section;
             harness.state_mut().focus_pane(Pane::Settings);
+            harness.state_mut().state.open_setting(section);
             harness.run_steps(6);
 
             assert_clean(&harness, width);
 
             if (width - 520.0).abs() < 0.5 && section == Section::General {
+                let pane = harness
+                    .state()
+                    .pane_rect(Pane::Settings)
+                    .expect("Settings pane rect");
                 let label = harness
                     .get_by_role_and_label(Role::Label, "Dark theme")
                     .rect();
@@ -99,8 +103,12 @@ fn settings_general_and_reviews_have_no_overlap_at_480_and_520_window() {
                     .get_by_role_and_label(Role::ComboBox, "Dark theme")
                     .rect();
                 assert!(
-                    control.top() >= label.bottom() - 0.5,
-                    "Dark theme control {control:?} did not stack under label {label:?}"
+                    !control.intersects(label),
+                    "Dark theme control {control:?} overlaps label {label:?}"
+                );
+                assert!(
+                    control.right() <= pane.right() + 0.5,
+                    "Dark theme control {control:?} overflows Settings pane {pane:?}"
                 );
             }
         }
@@ -121,8 +129,8 @@ fn settings_shortcuts_have_no_overlap_and_reset_fits_at_480_and_520_window() {
             vec2(width, HEIGHT),
         );
         harness.state_mut().close_pane(Pane::Detail);
-        harness.state_mut().state.settings.section = Section::Shortcuts;
         harness.state_mut().focus_pane(Pane::Settings);
+        harness.state_mut().state.open_setting(Section::Shortcuts);
         harness.run_steps(6);
 
         assert_clean(&harness, width);

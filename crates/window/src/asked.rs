@@ -59,8 +59,7 @@ impl Asked {
             .take()
             .and_then(|a| app.state.errors.go(a, &*app.prw))
         {
-            app.state.settings.section = Section::Claude;
-            app.focus_pane(Pane::Settings);
+            app.open_setting(Section::Claude);
             app.state
                 .settings
                 .send(SettingsAsk::SignIn(target), &*app.prw);
@@ -104,8 +103,7 @@ impl Asked {
             app.state
                 .folds
                 .keep(&Folds::named("claude", "Model per kind"), true);
-            app.state.settings.section = Section::Claude;
-            app.focus_pane(Pane::Settings);
+            app.open_setting(Section::Claude);
         }
         if self
             .recent_go
@@ -137,10 +135,7 @@ impl Asked {
 
     fn welcome(go: Go, app: &mut App) {
         match app.state.welcome.go(go) {
-            WelcomeOut::Settings(section) => {
-                app.state.settings.section = section;
-                app.focus_pane(Pane::Settings);
-            }
+            WelcomeOut::Settings(section) => app.open_setting(section),
             WelcomeOut::AddRepo => {
                 app.state.add_repo.get_or_insert_with(AddRepo::new);
             }

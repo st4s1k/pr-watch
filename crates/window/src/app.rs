@@ -475,9 +475,9 @@ impl App {
         self.focus_pane(Pane::Detail);
     }
 
-    fn open_setting(&mut self, section: Section) {
-        self.state.open_setting(section);
+    pub(crate) fn open_setting(&mut self, section: Section) {
         self.focus_pane(Pane::Settings);
+        self.state.open_setting(section);
     }
 
     pub fn open_setting_key(&mut self, key: &str) {
@@ -790,6 +790,9 @@ impl App {
     }
 
     pub fn focus_pane(&mut self, pane: Pane) {
+        if pane == Pane::Settings && !self.on_screen(Pane::Settings) {
+            self.state.settings.narrow = crate::settings::NarrowView::List;
+        }
         self.frame.focus_pane_focused(&mut self.focused, pane);
     }
 

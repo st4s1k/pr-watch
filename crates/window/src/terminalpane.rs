@@ -15,6 +15,8 @@ use prw_ui::tabs::{TabGo, TabLabels, TabStrip};
 use prw_ui::theme;
 use prw_ui::widgets;
 
+const FOLDER_LABEL: &str = "New in folder";
+
 const ALL_KEYS: EventFilter = EventFilter {
     tab: true,
     horizontal_arrows: true,
@@ -111,7 +113,7 @@ impl TerminalPane<'_> {
         let font = TextStyle::Button.resolve(ui.style());
         let text_w = ui
             .painter()
-            .layout_no_wrap("Folder".to_string(), font, t.muted)
+            .layout_no_wrap(FOLDER_LABEL.to_string(), font, t.muted)
             .size()
             .x;
         text_w + theme::ICON + theme::TIGHT_GAP + 14.0
@@ -119,11 +121,13 @@ impl TerminalPane<'_> {
 
     fn folder_picker(&self, ui: &mut Ui) -> Option<TerminalGo> {
         let t = theme::tokens(ui.ctx());
-        let button = ui.add(
-            controls::flat_chevron_face("Folder", t)
-                .frame_when_inactive(theme::forced_hover(ui.ctx())),
-        );
-        button.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Folder"));
+        let button = ui
+            .add(
+                controls::flat_chevron_face(FOLDER_LABEL, t)
+                    .frame_when_inactive(theme::forced_hover(ui.ctx())),
+            )
+            .on_hover_text(FOLDER_LABEL);
+        button.widget_info(|| WidgetInfo::labeled(Role::Button, true, FOLDER_LABEL));
         let mut picked = button.clicked().then_some(TerminalGo::RefreshFolders);
         Popup::from_toggle_button_response(&button)
             .align(RectAlign::BOTTOM_START)

@@ -1293,10 +1293,13 @@ fn session_row_keeps_both_lines_inside_its_rect_in_every_theme() {
                 .with_size(eframe::egui::vec2(wide, 120.0))
                 .build_ui(move |ui| {
                     let pending = prw_window::pending::Pending::default();
+                    let slots =
+                        prw_window::sessionrow::Slots::of(ui, std::slice::from_ref(&row_copy), now);
                     let _ = prw_window::sessionrow::SessionRowView {
                         row: &row_copy,
                         now,
                         pending: &pending,
+                        slots: &slots,
                     }
                     .show(ui);
                 });
@@ -1388,10 +1391,12 @@ fn a_cut_name_or_state_shows_state_on_hover_and_uncut_shows_nothing() {
                 let row = row.clone();
                 move |ui| {
                     let pending = prw_window::pending::Pending::default();
+                    let slots = prw_window::sessionrow::Slots::default();
                     let _ = prw_window::sessionrow::SessionRowView {
                         row: &row,
                         now,
                         pending: &pending,
+                        slots: &slots,
                     }
                     .show(ui);
                 }
@@ -1416,10 +1421,12 @@ fn a_cut_name_or_state_shows_state_on_hover_and_uncut_shows_nothing() {
                 let state_row = state_row.clone();
                 move |ui| {
                     let pending = prw_window::pending::Pending::default();
+                    let slots = prw_window::sessionrow::Slots::default();
                     let _ = prw_window::sessionrow::SessionRowView {
                         row: &state_row,
                         now,
                         pending: &pending,
+                        slots: &slots,
                     }
                     .show(ui);
                 }
@@ -1441,10 +1448,12 @@ fn a_cut_name_or_state_shows_state_on_hover_and_uncut_shows_nothing() {
         .with_size(eframe::egui::vec2(600.0, 100.0))
         .build_ui(move |ui| {
             let pending = prw_window::pending::Pending::default();
+            let slots = prw_window::sessionrow::Slots::default();
             let _ = prw_window::sessionrow::SessionRowView {
                 row: &wide_row,
                 now,
                 pending: &pending,
+                slots: &slots,
             }
             .show(ui);
         });
@@ -1482,6 +1491,165 @@ fn empty_sessions_pane_centres_text_on_bg_ground_with_session_wording() {
         _ => false,
     });
     assert!(has_bg, "Sessions pane ground must use t.bg");
+}
+
+#[test]
+fn one_line_and_two_line_rows_fit_their_height_with_equal_gaps() {
+    let mut answer = sessions_world();
+    answer.rows.truncate(2);
+    answer.rows[0].detail.clear();
+    answer.rows[0].watchlog.clear();
+    answer.rows[0].facts = "running · started 14:41".into();
+    answer.rows[1].detail = "Reading the diff".into();
+    answer.rows[1].watchlog.clear();
+    answer.rows[1].facts = "running · started 14:40".into();
+    answer.rows.push(SessionRow {
+        id: "review-web-99".into(),
+        name: "web #99 · review".into(),
+        facts: "ended · started 14:10".into(),
+        tone: "grey".into(),
+        state: "ended".into(),
+        started_at: Some("2026-11-23T14:10:00Z".into()),
+        ended_at: Some("2026-11-23T14:20:00Z".into()),
+        ..SessionRow::default()
+    });
+    let (prw, _) = Watching::new();
+    let harness = sessions_window(
+        "sessions-row-heights.json",
+        prw.session_answers(vec![Ok(answer)]),
+    );
+    let line_h = harness
+        .ctx
+        .global_style()
+        .text_styles
+        .get(&eframe::egui::TextStyle::Body)
+        .map_or(prw_ui::theme::ROW, |f| f.size)
+        .max(prw_ui::theme::ROW);
+    let one_line = line_h + 2.0 * prw_ui::theme::ROW_PAD;
+    let two_line = 2.0 * line_h + 2.0 * prw_ui::theme::ROW_PAD;
+
+    let r0 = harness.get_by_label_contains("api #212 · review").rect();
+    let r1 = harness
+        .get_by_label_contains("web #77 · private review")
+        .rect();
+    let r2 = harness.get_by_label_contains("web #99 · review").rect();
+    assert!(
+        (r0.height() - one_line).abs() <= 0.5,
+        "1-line row height {} != {one_line}",
+        r0.height()
+    );
+    assert!(
+        (r1.height() - two_line).abs() <= 0.5,
+        "2-line row height {} != {two_line}",
+        r1.height()
+    );
+    let gap01 = r1.top() - r0.bottom();
+    let gap12 = r2.top() - r1.bottom();
+    assert!(
+        (gap01 - gap12).abs() <= 0.5,
+        "row gaps differ: {gap01} vs {gap12}"
+    );
+}
+
+#[test]
+fn press_slots_align_across_rows_and_hold_x_when_busy() {
+    let mut answer = sessions_world();
+    let end = answer.rows[1].presses[0].clone();
+    let export = answer.rows[0].presses[0].clone();
+    let stop = answer.rows[0].presses[1].clone();
+    let end_it = answer.rows[2].presses[0].clone();
+
+    answer.rows[0].presses = vec![end, export.clone(), stop.clone()];
+    answer.rows[1].presses = vec![export];
+    answer.rows[2].presses = vec![stop];
+    answer.rows[3].presses = vec![end_it];
+    answer.rows.truncate(4);
+
+    let (prw, _) = Watching::new();
+    let mut harness = sessions_window(
+        "sessions-press-slots.json",
+        prw.holding_presses().session_answers(vec![Ok(answer)]),
+    );
+    let end_r = harness.get_by_label("End session").rect();
+    let exports: Vec<_> = harness
+        .get_all_by_label("Export")
+        .map(|n| n.rect())
+        .collect();
+    let stops: Vec<_> = harness.get_all_by_label("Stop").map(|n| n.rect()).collect();
+    let end_it_r = harness.get_by_label("End it").rect();
+
+    assert_eq!(exports.len(), 2);
+    assert_eq!(stops.len(), 2);
+    assert!(
+        (exports[0].left() - exports[1].left()).abs() <= 0.5,
+        "Export x must match across rows: {exports:?}"
+    );
+    assert!(
+        (stops[0].left() - stops[1].left()).abs() <= 0.5,
+        "Stop x must match across rows: {stops:?}"
+    );
+    assert!(
+        end_r.right() < exports[0].left()
+            && exports[0].right() < stops[0].left()
+            && stops[0].right() < end_it_r.left(),
+        "slot order End session < Export < Stop < End it broken: {end_r:?} {exports:?} {stops:?} {end_it_r:?}"
+    );
+
+    let stop0_before = stops[0];
+    let stop1_before = stops[1];
+    harness.get_all_by_label("Export").next().unwrap().click();
+    harness.run_steps(3);
+    harness.get_by_label("Exporting\u{2026}");
+    let stops_after: Vec<_> = harness.get_all_by_label("Stop").map(|n| n.rect()).collect();
+    assert!(
+        (stops_after[0].left() - stop0_before.left()).abs() <= 0.5
+            && (stops_after[1].left() - stop1_before.left()).abs() <= 0.5,
+        "Exporting… must not move Stop: before {stop0_before:?} {stop1_before:?}, after {stops_after:?}"
+    );
+}
+
+#[test]
+fn narrow_session_row_never_paints_presses_over_status_dot() {
+    fix_clock();
+    let answer = sessions_world();
+    let mut row = answer.rows[0].clone();
+    let end = answer.rows[1].presses[0].clone();
+    let export = answer.rows[0].presses[0].clone();
+    let stop = answer.rows[0].presses[1].clone();
+    row.presses = vec![end, export, stop];
+    let now = prw_types::clock::now();
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(150.0, 80.0))
+            .build_ui(move |ui| {
+                let pending = prw_window::pending::Pending::default();
+                let slots = prw_window::sessionrow::Slots::of(ui, std::slice::from_ref(&row), now);
+                let _ = prw_window::sessionrow::SessionRowView {
+                    row: &row,
+                    now,
+                    pending: &pending,
+                    slots: &slots,
+                }
+                .show(ui);
+            });
+    harness.run_steps(2);
+    let row_rect = harness.get_by_label_contains("api #212").rect();
+    let min_left =
+        row_rect.left() + prw_ui::theme::PAD + prw_ui::theme::ICON_BOX + prw_ui::theme::SMALL_GAP;
+    for label in ["End session", "Export", "Stop"] {
+        if let Some(node) = harness.query_by_label(label) {
+            let r = node.rect();
+            assert!(
+                r.left() <= r.right(),
+                "{label} has inverted rect {r:?} at narrow width"
+            );
+            assert!(
+                r.left() >= min_left - 0.5,
+                "{label} painted left of dot/text margin ({} < {min_left}): {r:?}",
+                r.left()
+            );
+        }
+    }
 }
 
 #[test]

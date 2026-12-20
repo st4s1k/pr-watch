@@ -113,6 +113,7 @@ impl<'a> Group<'a> {
                     units,
                     share,
                     facts: UsageWords::week_facts(group.used.len(), units, share),
+                    cells: UsageWords::week_cells(group.used.len(), units, share),
                 }
             })
             .collect()

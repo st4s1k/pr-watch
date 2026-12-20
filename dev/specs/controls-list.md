@@ -185,7 +185,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Terminal button (button) · no request · rust-window · test: terminal · window: Icon bar › Terminal
 - Clear buffer (button) · no request · rust-window · test: terminal · window: Terminal › Clear the screen
 - New terminal tab (button) · no request · rust-window · test: terminal · window: Terminal › New terminal
-- Folder picker (button) · no request · rust-window · test: terminal · window: Terminal › Folder
+- Folder picker (button) · no request · rust-window · test: terminal · window: Terminal › New in folder
 
 ### Activity
 - Kind and Repo filters, the pager (menu) · `GET /api/activity` · rust-check-loop · test: errors_health · window: Activity › Kind · window: Activity › Older

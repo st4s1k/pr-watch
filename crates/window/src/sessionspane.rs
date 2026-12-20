@@ -4,7 +4,7 @@ use crate::pager::Pager;
 use crate::panehead::PaneHead;
 use crate::pending::Pending;
 use crate::prw::CardAction;
-use crate::sessionrow::SessionRowView;
+use crate::sessionrow::{SessionRowView, Slots};
 use crate::sessions::{SessionRow, SessionRowUi, SessionsAnswer, SessionsState};
 use eframe::egui::{Frame, IdSalt, Margin, RichText, Ui};
 use prw_types::clock;
@@ -99,12 +99,13 @@ impl SessionsPane<'_> {
             return;
         }
         let now = clock::now();
+        let slots = Slots::of(ui, &answer.rows, now);
         LongList::new("sessions", "Sessions", "session").show(
             ui,
             answer.rows.len(),
             |at| IdSalt::new(&answer.rows[at].id),
             |ui, at| {
-                if let Some(open) = Self::row(ui, &answer.rows[at], now, self.pending) {
+                if let Some(open) = Self::row(ui, &answer.rows[at], now, self.pending, &slots) {
                     *go = Some(open);
                 }
             },
@@ -114,9 +115,21 @@ impl SessionsPane<'_> {
         }
     }
 
-    fn row(ui: &mut Ui, row: &SessionRow, now: i64, pending: &Pending) -> Option<SessionsGo> {
+    fn row(
+        ui: &mut Ui,
+        row: &SessionRow,
+        now: i64,
+        pending: &Pending,
+        slots: &Slots,
+    ) -> Option<SessionsGo> {
         crate::profile_fn!();
-        let painted = SessionRowView { row, now, pending }.show(ui);
+        let painted = SessionRowView {
+            row,
+            now,
+            pending,
+            slots,
+        }
+        .show(ui);
         if let Some(press) = painted.pressed.and_then(|n| row.presses.get(n)) {
             let action = row.action(press);
             return Some(match &press.ask {

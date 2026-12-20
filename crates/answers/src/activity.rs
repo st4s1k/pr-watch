@@ -162,6 +162,7 @@ pub struct ModelLine {
     pub units: Option<i64>,
     pub share: Option<i64>,
     pub facts: String,
+    pub cells: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -323,7 +323,7 @@ fn folder_picker_spawns_tab_in_chosen_folder() {
     harness.state_mut().focus_pane(Pane::Terminal);
     harness.run_steps(4);
 
-    harness.get_by_label("Folder").click();
+    harness.get_by_label("New in folder").click();
     harness.run_steps(4);
     harness.get_by_label("orders").click();
     harness.run_steps(4);
@@ -611,7 +611,7 @@ fn folder_list_refreshes_on_reopen_and_folder_picker_open() {
         label: "added-repo".into(),
         path: added,
     });
-    harness.get_by_label("Folder").click();
+    harness.get_by_label("New in folder").click();
     harness.run_steps(4);
     harness.get_by_label("added-repo");
 }
@@ -698,7 +698,7 @@ fn folder_button_lines_up_with_tabs_and_is_flat_at_rest() {
     harness.state_mut().focus_pane(Pane::Terminal);
     harness.run_steps(4);
 
-    let folder_rect = harness.get_by_label("Folder").rect();
+    let folder_rect = harness.get_by_label("New in folder").rect();
     let add_rect = harness.get_by_label("New terminal").rect();
     let tab_rect = harness.get_by_label("Home").rect();
 
@@ -730,7 +730,7 @@ fn folder_button_lines_up_with_tabs_and_is_flat_at_rest() {
         "expected no fill or stroke at rest, got {rest_shapes:?}"
     );
 
-    harness.get_by_label("Folder").hover();
+    harness.get_by_label("New in folder").hover();
     harness.run_steps(2);
     let hover_shapes = collect_rect_shapes(&harness.output().shapes, folder_rect);
     assert!(
@@ -818,5 +818,29 @@ fn clear_button_uses_clear_the_screen_and_picked_tab_uses_picked_fill() {
         fills.contains(&t.picked),
         "picked terminal tab must fill with t.picked {:?}, got {fills:?}",
         t.picked
+    );
+}
+
+#[test]
+fn folder_button_reads_new_in_folder_with_matching_hover() {
+    let root = temp_dir("folder-label-hover");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, _) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-new-in-folder.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+
+    let button = harness.get_by_label("New in folder");
+    button.hover();
+    harness.run_steps(40);
+    assert_eq!(
+        harness.query_all_by_label("New in folder").count(),
+        2,
+        "button label and hover tooltip both read New in folder"
     );
 }

@@ -45,14 +45,22 @@ impl UsageWords {
         }
     }
 
+    pub fn week_cells(passes: usize, units: Option<i64>, share: Option<i64>) -> Vec<String> {
+        vec![
+            Self::passes(passes),
+            units.map_or_else(String::new, |units| {
+                format!("{} a pass", Self::units(units.to_f64().unwrap_or_default()))
+            }),
+            share.map_or_else(String::new, |share| format!("{share} % of the use")),
+        ]
+    }
+
     pub fn week_facts(passes: usize, units: Option<i64>, share: Option<i64>) -> String {
-        let facts = [
-            Some(Self::passes(passes)),
-            units
-                .map(|units| format!("{} a pass", Self::units(units.to_f64().unwrap_or_default()))),
-            share.map(|share| format!("{share} % of the use")),
-        ];
-        facts.into_iter().flatten().collect::<Vec<_>>().join(" · ")
+        Self::week_cells(passes, units, share)
+            .into_iter()
+            .filter(|cell| !cell.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ")
     }
 
     pub fn weekday(day: i64) -> &'static str {

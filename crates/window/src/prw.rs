@@ -307,7 +307,7 @@ impl CardAction {
         }
     }
 
-    fn pressing(word: &str) -> &'static str {
+    pub(crate) fn pressing(word: &str) -> &'static str {
         match word {
             "conflict-solve" => "Solving\u{2026}",
             "review-now" | "review-mine" => "Starting the review\u{2026}",

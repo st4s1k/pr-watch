@@ -82,3 +82,11 @@ fn group_lines_filters_to_allowed_clis() {
     assert_eq!(lines.len(), 1);
     assert_eq!(lines[0]["cli"], "agy");
 }
+
+#[test]
+fn week_lines_populate_aligned_cells_without_changing_facts() {
+    let now = 30 * 86_400;
+    let lines = Group::lines(&[pass("review", now - 60)], now, &[Cli::Claude]);
+    assert_eq!(lines[0]["facts"], "1 pass");
+    assert_eq!(lines[0]["cells"], serde_json::json!(["1 pass", "", ""]));
+}

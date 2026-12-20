@@ -5,7 +5,7 @@ use crate::logrow::LogRow;
 use crate::longlist::LongList;
 use crate::pager::Pager;
 use crate::panehead::PaneHead;
-use eframe::egui::{Frame, IdSalt, Margin, RichText, Ui};
+use eframe::egui::{self, Frame, IdSalt, Margin, RichText, Role, Sense, Ui, WidgetInfo};
 use prw_types::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
@@ -145,17 +145,87 @@ impl ActivityPane<'_> {
         if !*open {
             return;
         }
-        for line in &answer.models {
-            ui.horizontal_wrapped(|ui| {
-                ui.add_space(theme::PAD);
-                ui.label(
-                    RichText::new(format!("{} · {}", line.label, line.model))
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.text),
-                );
-                ui.label(RichText::new(&line.facts).color(t.muted));
-            });
+        let use_cells = answer.models.iter().any(|line| !line.cells.is_empty());
+        let mut col_w = [0.0_f32; 3];
+        if use_cells {
+            for line in &answer.models {
+                for (i, slot) in col_w.iter_mut().enumerate() {
+                    if let Some(cell) = line.cells.get(i).filter(|s| !s.is_empty()) {
+                        let w = ui
+                            .painter()
+                            .layout_no_wrap(cell.clone(), theme::regular(theme::BODY), t.muted)
+                            .size()
+                            .x;
+                        *slot = slot.max(w);
+                    }
+                }
+            }
         }
+        let avail = (ui.available_width() - theme::PAD).max(0.0);
+        let right_w: f32 = col_w.iter().copied().sum();
+        let gaps = theme::WIDE_GAP * 3.0;
+        let col1_w = (avail - right_w - gaps).max(40.0);
+        let row_h = ui.text_style_height(&egui::TextStyle::Body).max(theme::ROW);
+        ui.horizontal(|ui| {
+            ui.add_space(theme::PAD);
+            ui.vertical(|ui| {
+                egui::Grid::new("activity_models")
+                    .num_columns(if use_cells { 4 } else { 2 })
+                    .spacing(egui::vec2(theme::WIDE_GAP, theme::ROW_GAP))
+                    .show(ui, |ui| {
+                        for line in &answer.models {
+                            let full = format!("{} · {}", line.label, line.model);
+                            if use_cells {
+                                let galley = widgets::truncated(
+                                    ui,
+                                    &full,
+                                    theme::semibold(theme::BODY),
+                                    t.text,
+                                    col1_w,
+                                );
+                                let cut = galley.elided;
+                                let (rect, response) = ui.allocate_exact_size(
+                                    egui::vec2(col1_w, galley.size().y.max(row_h)),
+                                    Sense::hover(),
+                                );
+                                response
+                                    .widget_info(|| WidgetInfo::labeled(Role::Label, true, &full));
+                                ui.painter().galley(
+                                    egui::pos2(
+                                        rect.left(),
+                                        rect.center().y - galley.size().y / 2.0,
+                                    ),
+                                    galley,
+                                    t.text,
+                                );
+                                if cut {
+                                    response.on_hover_text(&full);
+                                }
+                                for (i, width) in col_w.iter().enumerate() {
+                                    let cell = line.cells.get(i).map(String::as_str).unwrap_or("");
+                                    ui.allocate_ui_with_layout(
+                                        egui::vec2(*width, row_h),
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if !cell.is_empty() {
+                                                ui.label(RichText::new(cell).color(t.muted));
+                                            }
+                                        },
+                                    );
+                                }
+                            } else {
+                                ui.label(
+                                    RichText::new(&full)
+                                        .font(theme::semibold(theme::BODY))
+                                        .color(t.text),
+                                );
+                                ui.label(RichText::new(&line.facts).color(t.muted));
+                            }
+                            ui.end_row();
+                        }
+                    });
+            });
+        });
         let note = if answer.has_claude {
             MODELS_NOTE_CLAUDE
         } else {

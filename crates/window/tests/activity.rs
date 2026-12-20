@@ -441,6 +441,71 @@ fn models_fold_starts_closed_with_short_note_and_rows_in_view_at_520x900() {
 }
 
 #[test]
+fn models_table_aligns_columns_right_and_truncates_name_at_520() {
+    let mut answer = activity_world();
+    answer.models[0].label = "Full review of others' pull requests with a very long label".into();
+    answer.models[0].cells = vec![
+        "9 passes".into(),
+        "2.1 M units a pass".into(),
+        "61 % of the use".into(),
+    ];
+    answer.models[1].cells = vec![
+        "3 passes".into(),
+        "1.5 M units a pass".into(),
+        "21 % of the use".into(),
+    ];
+    answer.models[2].cells = vec!["1 pass".into(), String::new(), String::new()];
+    let (prw, _) = Watching::new();
+    let mut harness = common::watching::window_sized(
+        "activity-models-grid.json",
+        prw.activity_answers(vec![Ok(answer)]),
+        eframe::egui::vec2(520.0, 900.0),
+    );
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().focus_pane(Pane::Activity);
+    harness.run_steps(6);
+
+    harness.get_by_label("Models this week").click();
+    harness.run_steps(3);
+
+    let p1 = harness.get_by_label("9 passes").rect();
+    let p2 = harness.get_by_label("3 passes").rect();
+    let p3 = harness.get_by_label("1 pass").rect();
+    assert!(
+        (p1.right() - p2.right()).abs() <= 1.0 && (p2.right() - p3.right()).abs() <= 1.0,
+        "passes column must right-align: {p1:?} {p2:?} {p3:?}"
+    );
+    let u1 = harness.get_by_label("2.1 M units a pass").rect();
+    let u2 = harness.get_by_label("1.5 M units a pass").rect();
+    assert!(
+        (u1.right() - u2.right()).abs() <= 1.0,
+        "units column must right-align: {u1:?} {u2:?}"
+    );
+    let s1 = harness.get_by_label("61 % of the use").rect();
+    let s2 = harness.get_by_label("21 % of the use").rect();
+    assert!(
+        (s1.right() - s2.right()).abs() <= 1.0,
+        "share column must right-align: {s1:?} {s2:?}"
+    );
+    assert!(s1.right() <= 520.0, "share column overflows 520 px: {s1:?}");
+
+    harness
+        .get_by_label_contains("Full review of others' pull requests")
+        .hover();
+    harness.run_steps(10);
+    assert_eq!(
+        harness
+            .query_all_by_label(
+                "Full review of others' pull requests with a very long label · Opus"
+            )
+            .count(),
+        2,
+        "truncated model name must show whole on hover"
+    );
+}
+
+#[test]
 fn activity_draws_fewer_rows_than_it_holds() {
     crate::screen::Screen::named("Activity").draws_fewer_rows_than_it_holds();
 }

@@ -1,5 +1,8 @@
 use eframe::egui::{self, Key};
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use prw_core::tokens::TokenPlace;
 use prw_window::accounts::{
     Access, Accounts, GithubAccount, GithubHost, JiraAccount, Login, ProviderAccounts, SignIn,
@@ -1835,7 +1838,7 @@ fn narrow_list_and_section_header_have_no_collisions() {
 #[test]
 fn clicking_a_checkbox_setting_label_flips_it_and_clicking_its_info_icon_does_not() {
     let prw = Fake::new(world());
-    let sets = prw.sets.clone();
+    let sets = Arc::clone(&prw.sets);
     let mut h = harness("checkbox-label-click.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -1894,4 +1897,98 @@ fn general_settings_uses_info_icons_not_typed_i_and_shows_hover_text() {
     h.get_by_label("More about Notifications").hover();
     h.run_steps(4);
     h.get_by_label("Off: only a critical error still notifies.");
+}
+
+#[test]
+fn every_settings_section_uses_checkboxes_with_no_switches_or_typed_info() {
+    let fields: Fields = serde_json::from_str(include_str!("worlds/settings-fields.json"))
+        .expect("valid settings fields world fixture");
+    let mut h = harness_wide("settings-all-checkboxes.json", Fake::new(world()), 1200.0);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+
+    let accounts = world();
+    let both_providers = !accounts.provider.claude.signed_out()
+        && accounts
+            .provider
+            .agy
+            .as_ref()
+            .is_some_and(|a| !a.signed_out());
+
+    for &section in Section::visible() {
+        h.state_mut().state.open_setting(section);
+        if let Some(key) = section.table_key() {
+            h.state_mut()
+                .state
+                .folds
+                .keep(&prw_window::folds::Folds::advanced(key), true);
+            for setting in fields.section(key) {
+                if !setting.fold.is_empty() {
+                    h.state_mut()
+                        .state
+                        .folds
+                        .keep(&prw_window::folds::Folds::named(key, &setting.fold), true);
+                }
+            }
+        }
+        h.run_steps(6);
+
+        assert_eq!(
+            h.query_all_by_role(egui::Role::Switch).count(),
+            0,
+            "{}: Settings must have no Role::Switch controls",
+            section.label()
+        );
+        assert_eq!(
+            h.query_all_by_label("(i)").count(),
+            0,
+            "{}: Settings must have no typed (i) labels",
+            section.label()
+        );
+        for node in h.query_all_by_role(egui::Role::CheckBox) {
+            let rect = node.rect();
+            assert!(
+                rect.width() < prw_ui::widgets::SWITCH_WIDTH,
+                "{}: CheckBox {:?} has switch width {} (expected < {})",
+                section.label(),
+                node.accesskit_node().label(),
+                rect.width(),
+                prw_ui::widgets::SWITCH_WIDTH
+            );
+        }
+
+        if let Some(key) = section.table_key() {
+            for setting in fields.section(key) {
+                let several = setting.parts.len() > 1;
+                for part in &setting.parts {
+                    if part.kind != prw_window::fields::FieldKind::Switch {
+                        continue;
+                    }
+                    if !both_providers && part.key == "sessions.usage_fallback" {
+                        continue;
+                    }
+                    let access = if several && !part.label.is_empty() {
+                        format!("{}, {}", setting.name, part.label)
+                    } else {
+                        setting.name.clone()
+                    };
+                    let node = h.get_by_role_and_label(egui::Role::CheckBox, &access);
+                    assert!(
+                        node.rect().width() < prw_ui::widgets::SWITCH_WIDTH,
+                        "{}: {access} must be a checkbox",
+                        section.label()
+                    );
+                }
+            }
+        }
+
+        if section == Section::ReposRules {
+            for (tab, _) in prw_window::settings::ReposTab::ALL {
+                h.state_mut().state.settings.repos_tab = tab;
+                h.run_steps(4);
+                assert_eq!(h.query_all_by_role(egui::Role::Switch).count(), 0);
+                assert_eq!(h.query_all_by_label("(i)").count(), 0);
+            }
+        }
+    }
 }

@@ -295,9 +295,6 @@ pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
     let enabled = ui.is_enabled();
     let res = solid_when_disabled(ui, |ui| {
         ui.scope(|ui| {
-            if words.is_empty() {
-                ui.spacing_mut().interact_size.x = ui.spacing().icon_width;
-            }
             let disabled = disabled_look(t);
             let fill = if !enabled {
                 disabled.fill
@@ -324,16 +321,64 @@ pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
                 state.bg_stroke = Stroke::new(1.0, edge);
                 state.fg_stroke = Stroke::new(1.5, tick);
             }
-            let label = if words.is_empty() {
-                RichText::new("")
+            if words.is_empty() {
+                ui.add(egui::Checkbox::without_text(on))
             } else {
                 let ink = if enabled { t.text } else { disabled.ink };
-                RichText::new(words).color(ink)
-            };
-            ui.checkbox(on, label)
+                ui.checkbox(on, RichText::new(words).color(ink))
+            }
         })
         .inner
     });
+    if enabled {
+        res.on_hover_cursor(CursorIcon::PointingHand)
+    } else {
+        res
+    }
+}
+
+pub fn info_icon(ui: &mut Ui, name: &str, more: &str) {
+    if more.is_empty() {
+        return;
+    }
+    let t = theme::tokens(ui.ctx());
+    let (rect, res) = ui.allocate_exact_size(egui::Vec2::splat(theme::ICON), Sense::hover());
+    let hovered = res.hovered() || theme::forced_hover(ui.ctx());
+    if hovered {
+        ui.painter().rect_filled(rect, theme::corner(), t.hover);
+    }
+    let ink = if hovered { t.text } else { t.muted };
+    Icon::Info.paint(ui, rect, ink);
+    res.widget_info(|| WidgetInfo::labeled(Role::Image, true, format!("More about {name}")));
+    res.on_hover_text(more);
+}
+
+pub fn checkbox_label(ui: &mut Ui, name: &str, enabled: bool) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let bg = ui.painter().add(egui::Shape::Noop);
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let res = ui.add(
+        egui::Label::new(
+            RichText::new(name)
+                .font(theme::semibold(theme::BODY))
+                .color(t.text),
+        )
+        .sense(sense),
+    );
+    if enabled && (res.hovered() || theme::forced_hover(ui.ctx())) {
+        ui.painter().set(
+            bg,
+            egui::Shape::rect_filled(
+                res.rect.expand2(theme::LABEL_HOVER_PAD),
+                theme::corner(),
+                t.hover,
+            ),
+        );
+    }
     if enabled {
         res.on_hover_cursor(CursorIcon::PointingHand)
     } else {

@@ -61,10 +61,8 @@ impl ReposSection<'_> {
             )
             .size()
             .x;
-        let head_pad = (details_w
-            + ui.spacing().item_spacing.x
-            + theme::SECTION_GAP
-            + ui.spacing().icon_width / 2.0
+        let box_w = ui.spacing().interact_size.y.max(ui.spacing().icon_width);
+        let head_pad = (details_w + ui.spacing().item_spacing.x + theme::SECTION_GAP + box_w / 2.0
             - head_w / 2.0)
             .max(0.0);
         ui.horizontal(|ui| {

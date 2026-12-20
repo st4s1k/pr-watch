@@ -13,7 +13,6 @@ use crate::tools::ToolKey;
 use eframe::egui::{self, Align, Label, Layout, RichText, Sense, Ui};
 use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
-use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
@@ -306,64 +305,9 @@ impl FieldsSection<'_> {
         }
     }
 
-    pub(crate) fn info_icon(ui: &mut Ui, name: &str, more: &str) {
-        if more.is_empty() {
-            return;
-        }
-        let t = theme::tokens(ui.ctx());
-        let (rect, res) = ui.allocate_exact_size(egui::Vec2::splat(theme::ICON), Sense::hover());
-        let hovered = res.hovered() || theme::forced_hover(ui.ctx());
-        if hovered {
-            ui.painter().rect_filled(rect, theme::corner(), t.hover);
-        }
-        let ink = if hovered { t.text } else { t.muted };
-        Icon::Info.paint(ui, rect, ink);
-        res.widget_info(|| {
-            egui::WidgetInfo::labeled(
-                egui::accesskit::Role::Image,
-                true,
-                format!("More about {name}"),
-            )
-        });
-        res.on_hover_text(more);
-    }
-
-    pub(crate) fn checkbox_label(ui: &mut Ui, name: &str, enabled: bool) -> egui::Response {
-        let t = theme::tokens(ui.ctx());
-        let bg = ui.painter().add(egui::Shape::Noop);
-        let sense = if enabled {
-            Sense::click()
-        } else {
-            Sense::hover()
-        };
-        let res = ui.add(
-            Label::new(
-                RichText::new(name)
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.text),
-            )
-            .sense(sense),
-        );
-        if enabled && (res.hovered() || theme::forced_hover(ui.ctx())) {
-            ui.painter().set(
-                bg,
-                egui::Shape::rect_filled(
-                    res.rect.expand2(egui::vec2(2.0, 1.0)),
-                    theme::corner(),
-                    t.hover,
-                ),
-            );
-        }
-        if enabled {
-            res.on_hover_cursor(egui::CursorIcon::PointingHand)
-        } else {
-            res
-        }
-    }
-
     fn name_with_info(ui: &mut Ui, name: &str, more: &str, clickable: bool) -> egui::Response {
         let label = if clickable {
-            Self::checkbox_label(ui, name, true)
+            controls::checkbox_label(ui, name, true)
         } else {
             let t = theme::tokens(ui.ctx());
             ui.label(
@@ -372,50 +316,53 @@ impl FieldsSection<'_> {
                     .color(t.text),
             )
         };
-        Self::info_icon(ui, name, more);
+        controls::info_icon(ui, name, more);
         label
     }
 
     fn help_with_info(ui: &mut Ui, name: &str, help: &str, more: &str) {
         ui.horizontal_wrapped(|ui| {
             Self::help(ui, help);
-            Self::info_icon(ui, name, more);
+            controls::info_icon(ui, name, more);
         });
+    }
+
+    fn tool_setting(&mut self, ui: &mut Ui, setting: &FieldSetting, asks: &mut Vec<SettingsAsk>) {
+        let hide_heading = self.key == "repos"
+            && self.settings.find.trim().is_empty()
+            && self.settings.repos_tab == ReposTab::Repos
+            && setting
+                .parts
+                .iter()
+                .any(|part| part.kind == FieldKind::Repos);
+        let label_id = if hide_heading {
+            Self::help_with_info(ui, &setting.name, &setting.help, &setting.more);
+            ui.scope_id()
+        } else {
+            let label = ui
+                .horizontal(|ui| Self::name_with_info(ui, &setting.name, &setting.more, false))
+                .inner;
+            Self::help(ui, &setting.help);
+            label.id
+        };
+        ui.add_space(theme::ROW_GAP);
+        if setting.parts.iter().any(|part| !part.kind.is_tool()) {
+            self.table(ui, setting, label_id, asks);
+            for part in setting.parts.iter().filter(|part| !part.kind.is_tool()) {
+                self.settings.status(ui, &part.key);
+            }
+            ui.add_space(theme::ROW_GAP);
+        }
+        for part in setting.parts.iter().filter(|part| part.kind.is_tool()) {
+            self.tool_part(ui, setting, part, asks);
+        }
     }
 
     fn setting(&mut self, ui: &mut Ui, setting: &FieldSetting, asks: &mut Vec<SettingsAsk>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let tools = setting.parts.iter().any(|part| part.kind.is_tool());
-        if tools {
-            let hide_heading = self.key == "repos"
-                && self.settings.find.trim().is_empty()
-                && self.settings.repos_tab == ReposTab::Repos
-                && setting
-                    .parts
-                    .iter()
-                    .any(|part| part.kind == FieldKind::Repos);
-            let label_id = if hide_heading {
-                Self::help_with_info(ui, &setting.name, &setting.help, &setting.more);
-                ui.scope_id()
-            } else {
-                let label = ui
-                    .horizontal(|ui| Self::name_with_info(ui, &setting.name, &setting.more, false))
-                    .inner;
-                Self::help(ui, &setting.help);
-                label.id
-            };
-            ui.add_space(theme::ROW_GAP);
-            if setting.parts.iter().any(|part| !part.kind.is_tool()) {
-                self.table(ui, setting, label_id, asks);
-                for part in setting.parts.iter().filter(|part| !part.kind.is_tool()) {
-                    self.settings.status(ui, &part.key);
-                }
-                ui.add_space(theme::ROW_GAP);
-            }
-            for part in setting.parts.iter().filter(|part| part.kind.is_tool()) {
-                self.tool_part(ui, setting, part, asks);
-            }
+        if setting.parts.iter().any(|part| part.kind.is_tool()) {
+            self.tool_setting(ui, setting, asks);
             return;
         }
 
@@ -438,7 +385,7 @@ impl FieldsSection<'_> {
             .first()
             .is_some_and(|p| p.kind == FieldKind::Switch)
         {
-            ui.spacing().icon_width + theme::SECTION_GAP
+            ui.spacing().interact_size.y.max(ui.spacing().icon_width) + theme::SECTION_GAP
         } else {
             210.0
         };

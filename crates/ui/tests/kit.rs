@@ -48,6 +48,8 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("dialogfoot.rs::show_holding_cancel", "dialog-foot"),
     ("controls.rs::switch", "board-switch"),
     ("controls.rs::checkbox", "checkbox"),
+    ("controls.rs::checkbox_label", "checkbox"),
+    ("controls.rs::info_icon", "icon"),
     ("controls.rs::dropdown_with", "dropdown"),
     ("controls.rs::dropdown_face", "dropdown"),
     ("controls.rs::pick_response", "dropdown"),

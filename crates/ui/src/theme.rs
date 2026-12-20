@@ -941,6 +941,7 @@ pub const INLINE_LINE_GAP: f32 = 3.0;
 pub const SECTION_GAP: f32 = 8.0;
 pub const ROW_GAP: f32 = 4.0;
 pub const BAR_GAP: f32 = 10.0;
+pub const LABEL_HOVER_PAD: egui::Vec2 = egui::vec2(2.0, 1.0);
 pub const KIT_INLINE_WIDTH: f32 = 240.0;
 pub const GAP: egui::Vec2 = egui::vec2(6.0, 3.0);
 pub const MARK_BOX: f32 = 16.0;

@@ -317,7 +317,8 @@ impl AppearanceSection<'_> {
     fn reduce_animations(ui: &mut Ui, shown: bool) -> Option<bool> {
         let t = theme::tokens(ui.ctx());
         let total = ui.available_width().max(260.0);
-        let right_reserve = ui.spacing().icon_width + theme::SECTION_GAP;
+        let right_reserve =
+            ui.spacing().interact_size.y.max(ui.spacing().icon_width) + theme::SECTION_GAP;
         let mut label_id = ui.scope_id();
         let mut label_clicked = false;
         let mut on = shown;
@@ -331,14 +332,10 @@ impl AppearanceSection<'_> {
                     |ui| {
                         ui.set_min_width(left_w);
                         ui.horizontal(|ui| {
-                            let label = crate::fieldssection::FieldsSection::checkbox_label(
-                                ui,
-                                "Reduce animations",
-                                true,
-                            );
+                            let label = controls::checkbox_label(ui, "Reduce animations", true);
                             label_id = label.id;
                             label_clicked = label.clicked();
-                            crate::fieldssection::FieldsSection::info_icon(
+                            controls::info_icon(
                                 ui,
                                 "Reduce animations",
                                 "Not set, it follows Reduce motion in macOS.",
@@ -364,14 +361,10 @@ impl AppearanceSection<'_> {
             .inner
         } else {
             ui.horizontal(|ui| {
-                let label = crate::fieldssection::FieldsSection::checkbox_label(
-                    ui,
-                    "Reduce animations",
-                    true,
-                );
+                let label = controls::checkbox_label(ui, "Reduce animations", true);
                 label_id = label.id;
                 label_clicked = label.clicked();
-                crate::fieldssection::FieldsSection::info_icon(
+                controls::info_icon(
                     ui,
                     "Reduce animations",
                     "Not set, it follows Reduce motion in macOS.",

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings uses checkboxes and info icons
+
+- **Fixed** Every on and off setting in Settings now uses a checkbox instead of a switch, and clicking its label flips it. Rows with extra help now show an info icon instead of typed `(i)` text.
+
 ### Settings says plainly when it cannot read your appearance, and Shortcuts names each view
 
 - **Fixed** Settings › General now says "Could not read your appearance settings" with a **Try again** link when reading your appearance fails.

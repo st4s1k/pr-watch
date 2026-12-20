@@ -1,7 +1,9 @@
 use prw_core::githost::GitHost;
 use prw_core::jira::adf;
+use prw_core::jira::ticket::Comment as Said;
 use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::TicketBoard;
+use prw_store::store::Db;
 use prw_store::{keep, store};
 use prw_types::failure::{usage, Failure, Reply};
 use prw_types::statedir::StateDir;
@@ -10,9 +12,11 @@ use serde_json::{json, Value};
 
 use crate::byhand::ByHand;
 use crate::mention::Mentions;
+use crate::merge::Merge;
+use crate::own::OwnComments;
 use crate::qa::Qa;
 use crate::states::StatusTable;
-use crate::status::Status;
+use crate::status::{Status, Writer};
 use crate::wiki::Wiki;
 use crate::{failure, Word};
 
@@ -68,21 +72,56 @@ impl Comment<'_> {
             .ok_or_else(|| usage(format!("Jira did not say which comment {id} is")))
     }
 
-    fn posted_already(&self, key: &TicketKey, body: &Value) -> Result<Option<String>, Failure> {
-        let me = self.board.me().map_err(failure)?;
+    fn link(&self, key: &TicketKey, id: &str) -> String {
+        format!(
+            "{id} {}/browse/{key}?focusedCommentId={id}",
+            self.board.site()
+        )
+    }
+
+    fn there_already(
+        &self,
+        conn: &Db,
+        key: &TicketKey,
+        body: &Value,
+    ) -> Result<Option<String>, Failure> {
+        let me = self.board.me().map_err(failure)?.account_id;
+        let there = self.board.comments(key).map_err(failure)?;
         let words = adf::plain(body);
-        Ok(self
-            .board
-            .comments(key)
-            .map_err(failure)?
-            .into_iter()
-            .find(|one| {
-                me.account_id
-                    .as_ref()
-                    .is_some_and(|me_id| one.author.account_id.as_ref() == Some(me_id))
-                    && one.text().trim() == words.trim()
-            })
-            .map(|one| one.id))
+        let same = there.iter().find(|one| {
+            me.is_some() && one.author.account_id == me && one.text().trim() == words.trim()
+        });
+        if let Some(one) = same {
+            return Ok(Some(format!("Already there {}\n", self.link(key, &one.id))));
+        }
+        if self.reply_to.is_some() || !OwnComments::is_status(body) {
+            return Ok(None);
+        }
+        let me = me.as_ref().map_or("", prw_types::AccountId::as_str);
+        let own = OwnComments::of(conn, me);
+        let Some(status) = own.status(&there) else {
+            return Ok(None);
+        };
+        self.into_status(conn, key, status, body).map(Some)
+    }
+
+    fn into_status(&self, conn: &Db, key: &TicketKey, status: &Said, body: &Value) -> Reply {
+        let nodes = |body: &Value| body["content"].as_array().cloned().unwrap_or_default();
+        let (old, new) = (nodes(&status.body), nodes(body));
+        let merged = Merge {
+            old: &old,
+            new: &new,
+        }
+        .nodes();
+        if merged != old {
+            let body = json!({"type": "doc", "version": 1, "content": merged});
+            Writer {
+                board: self.board,
+                conn,
+            }
+            .put(key, &status.id, &body)?;
+        }
+        Ok(format!("200 {}\n", self.link(key, &status.id)))
     }
 
     fn send(&self, mut body: Value) -> Reply {
@@ -100,12 +139,10 @@ impl Comment<'_> {
             ));
         }
         let _turn = Status::turn(self.state_dir)?;
+        let conn = store::open(&self.state_dir.db()).map_err(usage)?;
         if update.is_none() {
-            if let Some(id) = self.posted_already(&key, &body)? {
-                return Ok(format!(
-                    "Already there {id} {}/browse/{key}?focusedCommentId={id}\n",
-                    self.board.site()
-                ));
+            if let Some(said) = self.there_already(&conn, &key, &body)? {
+                return Ok(said);
             }
         }
         if let Some(id) = update {
@@ -123,16 +160,12 @@ impl Comment<'_> {
         } else {
             said.id
         };
-        let conn = store::open(&self.state_dir.db()).map_err(usage)?;
         keep::Keep::on(&conn).note_put(OWN, &format!("{key} {id}"), "1")?;
         let thread = said
             .parent_id
             .as_deref()
             .map_or(String::new(), |parent| format!(" in thread {parent}"));
-        Ok(format!(
-            "200 {id} {}/browse/{key}?focusedCommentId={id}{thread}\n",
-            self.board.site()
-        ))
+        Ok(format!("200 {}{thread}\n", self.link(&key, &id)))
     }
 }
 

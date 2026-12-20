@@ -115,19 +115,16 @@ fn a_refused_ready_keeps_the_mark_and_is_tried_again() {
 }
 
 #[test]
-fn a_ready_word_no_session_heard_is_one_error() {
+fn no_session_for_the_ready_word_is_no_error() {
     let mut world = world("no-session", Pr::WaitsForApproval, true, picture());
 
     run(&mut world, &mocks_with_ready(1));
 
-    let errors = Errors::list(&world.conn, true).unwrap();
-    assert!(errors
-        .iter()
-        .any(|error| error.source == format!("ready-word:{KEY}")));
+    assert!(!still_marked(&world) && !ready_word_error(&world));
 }
 
 #[test]
-fn a_mark_that_ended_by_hand_still_sends_the_ready_word() {
+fn a_mark_that_ended_by_hand_still_takes_the_ready_word_off() {
     let mut world = world("by-hand", Pr::WaitsForApproval, false, picture());
     let ready = Picture {
         key: KEY.into(),
@@ -148,14 +145,7 @@ fn a_mark_that_ended_by_hand_still_sends_the_ready_word() {
 
     run(&mut world, &mocks_with_ready(0));
 
-    let errors = Errors::list(&world.conn, true).unwrap();
-    assert!(errors
-        .iter()
-        .any(|error| error.source == format!("ready-word:{KEY}")));
-    assert!(Keep::on(&world.conn)
-        .note_get(prw_pr::engine::APP_READY, KEY)
-        .unwrap()
-        .is_none());
+    assert!(!still_marked(&world) && !ready_word_error(&world));
 }
 
 #[test]

@@ -278,3 +278,7 @@ impl Mover<'_> {
         Ok(format!("Moved to {at}"))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/mover.rs"]
+mod tests;

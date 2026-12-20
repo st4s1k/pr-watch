@@ -450,3 +450,195 @@ fn a_line_naming_a_subtask_of_someone_else_still_open_stays() {
         Vec::<String>::new()
     );
 }
+
+fn posts(times: usize) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board
+        .expect_add_comment()
+        .times(times)
+        .returning(|_, _, _| {
+            Ok(Comment {
+                id: "5".into(),
+                ..Comment::default()
+            })
+        });
+    board
+}
+
+fn ready_story(conn: &mut Db) -> Value {
+    pull(conn, 7, "ABC-12", false);
+    read(conn, &[lone("ABC-12", true, "indeterminate", "t1")])
+}
+
+#[test]
+fn a_ready_pull_with_no_comment_is_posted_once() {
+    let (state_dir, mut conn) = world(true);
+    let data = ready_story(&mut conn);
+    assert_eq!(
+        follow(&state_dir, &conn, &posts(1), &data),
+        ["ABC-12: its status comment was posted"]
+    );
+    assert_eq!(
+        follow(&state_dir, &conn, &MockTicketBoard::new(), &data),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_failed_post_is_one_error_then_one_post_and_recovers() {
+    let (state_dir, mut conn) = world(true);
+    let data = ready_story(&mut conn);
+    let mut down = MockTicketBoard::new();
+    down.expect_comments().returning(|_| Ok(Vec::new()));
+    down.expect_add_comment().times(1).returning(|_, _, _| {
+        Err(Fail::Failed {
+            status: Some(500),
+            line: "down".into(),
+        })
+    });
+    follow(&state_dir, &conn, &down, &data);
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+    follow(&state_dir, &conn, &posts(1), &data);
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+}
+
+#[test]
+fn a_post_whose_note_was_lost_is_found_and_not_posted_again() {
+    let (state_dir, mut conn) = world(true);
+    let data = ready_story(&mut conn);
+    let posted = std::sync::Arc::new(std::sync::Mutex::new(Value::Null));
+    let seen = std::sync::Arc::clone(&posted);
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board
+        .expect_add_comment()
+        .times(1)
+        .returning(move |_, body, _| {
+            *seen.lock().unwrap() = body["content"].clone();
+            Ok(Comment::default())
+        });
+    follow(&state_dir, &conn, &board, &data);
+    for kind in ["jira-own", "story-lines"] {
+        for (key, _) in keep::Keep::on(&conn).notes(kind).unwrap() {
+            keep::Keep::on(&conn).note_del(kind, &key).unwrap();
+        }
+    }
+    let there = Comment::from_rest(&json!({"id": "5", "author": {"accountId": "me-id"},
+        "body": {"type": "doc", "version": 1, "content": posted.lock().unwrap().clone()}}));
+    assert_eq!(
+        follow(&state_dir, &conn, &board_with(there, 0), &data),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn draft_only_switch_off_teammates_story_and_done_ticket_post_nothing() {
+    let draft = |conn: &Db| {
+        let picture = Picture {
+            key: "shop#7".into(),
+            mine: true,
+            ticket: "ABC-12".parse().ok(),
+            flags: prw_pr::picture::PrFlags {
+                draft: true,
+                ..prw_pr::picture::PrFlags::default()
+            },
+            ..Picture::default()
+        };
+        let text = serde_json::to_string(&picture).unwrap();
+        keep::Keep::on(conn)
+            .put_picture(PR, "shop#7", 1_000_000, &text)
+            .unwrap();
+    };
+    let (state_dir, mut conn) = world(true);
+    draft(&conn);
+    let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
+    assert!(follow(&state_dir, &conn, &posts(0), &data).is_empty());
+
+    let (state_dir, mut conn) = world(false);
+    let data = ready_story(&mut conn);
+    assert!(follow(&state_dir, &conn, &posts(0), &data).is_empty());
+
+    let (state_dir, mut conn) = world(true);
+    pull(&conn, 7, "ABC-31", false);
+    let data = read(&mut conn, &[subtask("ABC-31", true, "indeterminate", "t1")]);
+    assert!(follow(&state_dir, &conn, &posts(0), &data).is_empty());
+
+    let (state_dir, mut conn) = world(true);
+    pull(&conn, 7, "ABC-12", true);
+    let data = read(&mut conn, &[lone("ABC-12", true, "done", "t1")]);
+    assert!(follow(&state_dir, &conn, &posts(0), &data).is_empty());
+}
+
+#[test]
+fn two_repos_ready_in_one_check_are_one_comment_with_two_rows() {
+    let (state_dir, mut conn) = world(true);
+    fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/shop", "name": "shop"}, {"repo": "acme/till", "name": "till"}]})
+            .to_string(),
+    )
+    .unwrap();
+    for (key, ticket) in [("shop#7", "ABC-31"), ("till#9", "ABC-33")] {
+        let picture = Picture {
+            key: key.into(),
+            mine: true,
+            ticket: ticket.parse().ok(),
+            ..Picture::default()
+        };
+        let text = serde_json::to_string(&picture).unwrap();
+        keep::Keep::on(&conn)
+            .put_picture(PR, key, 1_000_000, &text)
+            .unwrap();
+    }
+    let data = read(
+        &mut conn,
+        &[
+            lone("ABC-30", true, "indeterminate", "t1"),
+            subtask("ABC-31", true, "indeterminate", "t1"),
+            subtask("ABC-33", true, "indeterminate", "t1"),
+        ],
+    );
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board
+        .expect_add_comment()
+        .times(1)
+        .withf(|key, body, _| {
+            let rows = body["content"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|node| node["type"] == "table")
+                .and_then(|table| table["content"].as_array())
+                .map_or(0, Vec::len);
+            key.as_str() == "ABC-30" && rows == 3
+        })
+        .returning(|_, _, _| Ok(Comment::default()));
+    let both = HashMap::from([
+        ("shop".to_string(), Vec::new()),
+        ("till".to_string(), Vec::new()),
+    ]);
+    let said = StoryFollow {
+        state_dir: &state_dir,
+    }
+    .follow(&conn, &board, &data, Some(&both));
+    assert_eq!(said, ["ABC-30: its status comment was posted"]);
+}
+
+#[test]
+fn an_own_subtask_over_with_no_code_posts_on_the_story() {
+    let (state_dir, mut conn) = world(true);
+    let data = read(
+        &mut conn,
+        &[
+            lone("ABC-30", true, "indeterminate", "t1"),
+            subtask("ABC-31", true, "done", "t1"),
+            subtask("ABC-32", false, "indeterminate", "t1"),
+        ],
+    );
+    assert_eq!(
+        follow(&state_dir, &conn, &posts(1), &data),
+        ["ABC-30: its status comment was posted"]
+    );
+}

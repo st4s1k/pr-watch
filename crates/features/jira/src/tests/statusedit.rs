@@ -61,10 +61,15 @@ fn the_own_status_comment_is_edited_quietly_and_a_teammates_newer_one_is_left() 
         conn: &conn,
         state_dir: &dir,
     }
-    .draw(&story(), "me-id", |nodes| {
-        seen.borrow_mut().extend(nodes.iter().cloned());
-        Some(vec![paragraph("new")])
-    });
+    .draw(
+        &story(),
+        "me-id",
+        |nodes| {
+            seen.borrow_mut().extend(nodes.iter().cloned());
+            Some(vec![paragraph("new")])
+        },
+        || None,
+    );
     assert_eq!(drawn.unwrap(), Drawn::Edited);
     assert_eq!(seen.borrow().len(), 2);
     assert_eq!(seen.borrow()[1], paragraph("mine"));
@@ -80,7 +85,10 @@ fn nothing_to_change_and_no_comment_of_yours_write_nothing() {
         conn: &conn,
         state_dir: &dir,
     };
-    assert_eq!(edit.draw(&story(), "me-id", |_| None).unwrap(), Drawn::Same);
+    assert_eq!(
+        edit.draw(&story(), "me-id", |_| None, || None).unwrap(),
+        Drawn::Same
+    );
     let hers = board_of(vec![status_by("ana-id", "92", "hers")]);
     let edit = StatusEdit {
         board: &hers,
@@ -88,8 +96,13 @@ fn nothing_to_change_and_no_comment_of_yours_write_nothing() {
         state_dir: &dir,
     };
     assert_eq!(
-        edit.draw(&story(), "me-id", |_| panic!("no comment to change"))
-            .unwrap(),
+        edit.draw(
+            &story(),
+            "me-id",
+            |_| panic!("no comment to change"),
+            || panic!("a teammate wrote the status comment")
+        )
+        .unwrap(),
         Drawn::NoComment
     );
     assert_eq!(kept(&conn), Vec::<String>::new());
@@ -105,7 +118,7 @@ fn a_held_lock_makes_it_busy_without_a_call_to_jira() {
         conn: &conn,
         state_dir: &dir,
     }
-    .draw(&story(), "me-id", change());
+    .draw(&story(), "me-id", change(), || None);
     assert_eq!(drawn.unwrap(), Drawn::Busy);
     drop(held);
 }
@@ -122,7 +135,44 @@ fn a_failed_write_comes_back_and_keeps_no_note() {
         conn: &conn,
         state_dir: &dir,
     }
-    .draw(&story(), "me-id", change());
+    .draw(&story(), "me-id", change(), || None);
     assert!(matches!(drawn, Err(Fail::Refused(_))));
     assert_eq!(kept(&conn), Vec::<String>::new());
+}
+
+#[test]
+fn a_missing_comment_is_posted_under_the_lock_and_kept_as_own() {
+    let mut board = board_of(vec![Comment {
+        id: "90".into(),
+        body: doc(&[paragraph("Status of this?")]),
+        ..Comment::default()
+    }]);
+    board
+        .expect_add_comment()
+        .with(
+            eq(story()),
+            eq(RichText::from(doc(&[heading("Status")]))),
+            eq(None),
+        )
+        .times(1)
+        .returning(|_, _, _| {
+            Ok(Comment {
+                id: "93".into(),
+                ..Comment::default()
+            })
+        });
+    let (conn, dir) = (memory(), state());
+    let drawn = StatusEdit {
+        board: &board,
+        conn: &conn,
+        state_dir: &dir,
+    }
+    .draw(
+        &story(),
+        "me-id",
+        |_| panic!("no comment to change"),
+        || Some(vec![heading("Status")]),
+    );
+    assert_eq!(drawn.unwrap(), Drawn::Posted);
+    assert_eq!(kept(&conn), ["PRJ-1 93"]);
 }

@@ -1,8 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::jira::adf;
-use prw_core::jira::ticket::Comment;
 use prw_core::ticketboard::TicketBoard;
-use prw_jira::{Issue, OwnComments};
+use prw_jira::OwnComments;
 use prw_store::claimed::story_in;
 use prw_store::store::Db;
 use prw_types::failure::Reply;
@@ -17,6 +16,7 @@ use crate::outline::Outline;
 use crate::points;
 use crate::read::{self, Read};
 use crate::rules::drawing::Drawing;
+use crate::rules::firstcomment::FirstComment;
 use crate::rules::storyfacts::StoryFacts;
 use crate::ticket::Ticket;
 
@@ -82,12 +82,6 @@ impl StoryDrawing<'_> {
         found
     }
 
-    fn own_status<'c>(own: &OwnComments, comments: &'c [Comment]) -> Option<&'c Comment> {
-        comments
-            .iter()
-            .find(|one| Issue::status_text_of(one).is_some() && own.is_own(one))
-    }
-
     pub(crate) fn skip(data: &Value, story: &str) -> Option<&'static str> {
         let rows = read::all(data);
         if points::foreign(data).contains(story) {
@@ -125,6 +119,7 @@ impl StoryDrawing<'_> {
             facts: &now,
             before,
             known: &known,
+            make: false,
         }
         .of(nodes);
         let whys = now
@@ -140,6 +135,43 @@ impl StoryDrawing<'_> {
         })
     }
 
+    pub(crate) fn first(&self, conn: &Db, data: &Value, facts: &StoryFacts) -> Option<Vec<Value>> {
+        let first = FirstComment { facts };
+        if !first.due() {
+            return None;
+        }
+        let known = FactsOf {
+            state_dir: self.state_dir,
+            conn,
+            data,
+            before: None,
+            named: &[],
+        }
+        .known();
+        Drawing {
+            facts,
+            before: None,
+            known: &known,
+            make: true,
+        }
+        .of(&first.nodes())
+    }
+
+    fn missing(&self, conn: &Db, data: &Value, story: &str) -> Seen {
+        let facts = FactsOf {
+            state_dir: self.state_dir,
+            conn,
+            data,
+            before: None,
+            named: &[],
+        }
+        .story(story);
+        match facts.and_then(|facts| self.first(conn, data, &facts)) {
+            Some(nodes) => Seen::Changed(Outline::of(&[]).changes(&Outline::of(&nodes))),
+            None => Seen::Skipped("no status comment of yours".into()),
+        }
+    }
+
     fn seen(&self, conn: &Db, board: &dyn TicketBoard, data: &Value, story: &str) -> Seen {
         if let Some(why) = Self::skip(data, story) {
             return Seen::Skipped(why.into());
@@ -153,8 +185,12 @@ impl StoryDrawing<'_> {
         };
         let me = data["meId"].as_str().unwrap_or_default();
         let owned = OwnComments::of(conn, me);
-        let Some(comment) = Self::own_status(&owned, &comments) else {
-            return Seen::Skipped("no status comment of yours".into());
+        let Some(comment) = owned.status(&comments) else {
+            return if OwnComments::nobodys(&comments) {
+                self.missing(conn, data, story)
+            } else {
+                Seen::Skipped("no status comment of yours".into())
+            };
         };
         let nodes = comment.body["content"]
             .as_array()

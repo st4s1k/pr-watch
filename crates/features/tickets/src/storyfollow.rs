@@ -21,7 +21,7 @@ use crate::rules::storyfacts::StoryFacts;
 use crate::storydue::Due;
 use crate::ticket::Ticket;
 
-const RULE: u32 = 1;
+const RULE: u32 = 2;
 const STORIES: usize = 10;
 const SOURCE: &str = "story-comment";
 
@@ -111,12 +111,17 @@ impl StoryFollow<'_> {
             conn,
             state_dir: self.state_dir,
         }
-        .draw(&due.key, me, |nodes| {
-            let plan = drawing.plan(conn, data, &due.story, nodes, before)?;
-            let drawn = plan.drawn.clone();
-            seen = Some(plan);
-            drawn
-        })?;
+        .draw(
+            &due.key,
+            me,
+            |nodes| {
+                let plan = drawing.plan(conn, data, &due.story, nodes, before)?;
+                let drawn = plan.drawn.clone();
+                seen = Some(plan);
+                drawn
+            },
+            || drawing.first(conn, data, &due.facts),
+        )?;
         Ok((drawn, seen))
     }
 
@@ -170,11 +175,13 @@ impl StoryFollow<'_> {
                     tried.push(source.clone());
                     Record::recovered(self.state_dir, &source);
                     Self::remember(conn, due, plan);
-                    if drawn == Drawn::Edited {
-                        lines.push(format!(
+                    lines.extend(match drawn {
+                        Drawn::Edited => Some(format!(
                             "{story}: its status comment was brought up to date"
-                        ));
-                    }
+                        )),
+                        Drawn::Posted => Some(format!("{story}: its status comment was posted")),
+                        Drawn::Busy | Drawn::NoComment | Drawn::Same => None,
+                    });
                 }
                 Err(fail) => {
                     tried.push(source.clone());

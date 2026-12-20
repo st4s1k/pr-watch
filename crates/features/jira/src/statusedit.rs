@@ -11,7 +11,6 @@ use serde_json::{json, Value};
 
 use crate::comment::OWN;
 use crate::drawn::Drawn;
-use crate::issue::Issue;
 use crate::own::OwnComments;
 
 pub struct StatusEdit<'a> {
@@ -26,6 +25,7 @@ impl StatusEdit<'_> {
         story: &TicketKey,
         me: &str,
         change: impl FnOnce(&[Value]) -> Option<Vec<Value>>,
+        first: impl FnOnce() -> Option<Vec<Value>>,
     ) -> Result<Drawn, Fail> {
         let turn =
             FileLock::try_take(&self.state_dir.comment_lock()).map_err(|why| Fail::Failed {
@@ -37,11 +37,14 @@ impl StatusEdit<'_> {
         };
         let own = OwnComments::of(self.conn, me);
         let comments = self.board.comments(story)?;
-        let found = comments
-            .iter()
-            .find(|one| Issue::status_text_of(one).is_some() && own.is_own(one));
-        let Some(comment) = found else {
-            return Ok(Drawn::NoComment);
+        let Some(comment) = own.status(&comments) else {
+            let missing = OwnComments::nobodys(&comments).then(first).flatten();
+            let Some(nodes) = missing else {
+                return Ok(Drawn::NoComment);
+            };
+            let posted = self.board.add_comment(story, &Self::body(&nodes), None)?;
+            self.keep(story, &posted.id);
+            return Ok(Drawn::Posted);
         };
         let nodes = comment.body["content"]
             .as_array()
@@ -50,13 +53,20 @@ impl StatusEdit<'_> {
         let Some(drawn) = change(&nodes) else {
             return Ok(Drawn::Same);
         };
-        let body = json!({"type": "doc", "version": 1, "content": drawn});
         self.board
-            .edit_comment_quietly(story, &comment.id, &RichText::from(body))?;
-        keep::Keep::on(self.conn)
-            .note_put(OWN, &format!("{story} {}", comment.id), "1")
-            .or_log("own comment note");
+            .edit_comment_quietly(story, &comment.id, &Self::body(&drawn))?;
+        self.keep(story, &comment.id);
         Ok(Drawn::Edited)
+    }
+
+    fn body(nodes: &[Value]) -> RichText {
+        RichText::from(json!({"type": "doc", "version": 1, "content": nodes}))
+    }
+
+    fn keep(&self, story: &TicketKey, id: &str) {
+        keep::Keep::on(self.conn)
+            .note_put(OWN, &format!("{story} {id}"), "1")
+            .or_log("own comment note");
     }
 }
 

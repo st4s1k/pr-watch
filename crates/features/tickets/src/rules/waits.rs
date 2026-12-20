@@ -1,5 +1,5 @@
 use prw_jira::{Place, Section};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use super::dev::Dev;
 use super::known::Known;
@@ -27,6 +27,7 @@ pub struct Waits<'a> {
     pub facts: &'a StoryFacts,
     pub before: Option<&'a StoryFacts>,
     pub known: &'a Known,
+    pub make: bool,
 }
 
 impl Waits<'_> {
@@ -176,12 +177,16 @@ impl Waits<'_> {
     }
 
     pub fn draw(&self, nodes: &mut Vec<Value>) {
-        let Some(mut bounds) = (Section { name: HEADING }).bounds(nodes) else {
-            return;
-        };
         if self.facts.lone() && self.facts.pulls.is_empty() {
             return;
         }
+        let section = Section { name: HEADING };
+        if self.make {
+            section.open(nodes);
+        }
+        let Some(mut bounds) = section.bounds(nodes) else {
+            return;
+        };
         let drawn = self.drawn();
         let places = Section::places(nodes, bounds.clone(), |_| true);
         let mut covered = vec![false; drawn.len()];
@@ -219,7 +224,7 @@ impl Waits<'_> {
             gone.extend(nothing);
             gone.sort_unstable();
             for wait in added {
-                Self::append(nodes, &mut bounds, &wait.text);
+                Section::append(nodes, &mut bounds, Markdown::paragraph(&wait.text));
             }
         } else if gone.is_empty() && bounds.is_empty() && drawn.is_empty() {
             *nodes = Section::without(std::mem::take(nodes), &[], bounds);
@@ -227,23 +232,6 @@ impl Waits<'_> {
         }
         if !gone.is_empty() {
             *nodes = Section::without(std::mem::take(nodes), &gone, bounds);
-        }
-    }
-
-    fn append(nodes: &mut Vec<Value>, bounds: &mut std::ops::Range<usize>, text: &str) {
-        let paragraph = Markdown::paragraph(text);
-        let list = nodes[bounds.clone()]
-            .iter()
-            .rposition(|node| node["type"] == "bulletList" || node["type"] == "orderedList")
-            .map(|at| bounds.start + at);
-        if let Some(at) = list {
-            let item = json!({"type": "listItem", "content": [paragraph]});
-            if let Some(items) = nodes[at]["content"].as_array_mut() {
-                items.push(item);
-            }
-        } else {
-            nodes.insert(bounds.end, paragraph);
-            bounds.end += 1;
         }
     }
 }

@@ -10,16 +10,22 @@ pub struct Drawing<'a> {
     pub facts: &'a StoryFacts,
     pub before: Option<&'a StoryFacts>,
     pub known: &'a Known,
+    pub make: bool,
 }
 
 impl Drawing<'_> {
     pub fn of(&self, nodes: &[Value]) -> Option<Vec<Value>> {
         let mut drawn = nodes.to_vec();
-        PullRows { facts: self.facts }.draw(&mut drawn);
+        PullRows {
+            facts: self.facts,
+            make: self.make,
+        }
+        .draw(&mut drawn);
         Waits {
             facts: self.facts,
             before: self.before,
             known: self.known,
+            make: self.make,
         }
         .draw(&mut drawn);
         NotChanged {

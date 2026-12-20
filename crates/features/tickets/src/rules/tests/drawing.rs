@@ -161,6 +161,7 @@ fn run(cases: Vec<Case>) {
             facts: &case.facts,
             before: case.before.as_ref(),
             known: &known,
+            make: false,
         };
         let input = nodes(&case.comment);
         let drawn = drawing.of(&input);
@@ -884,7 +885,7 @@ proptest! {
         let body = lines.join("\n\n");
         let comment = format!("## {heading}\n{body}");
         let input = nodes(&comment);
-        let drawing = Drawing { facts: &facts, before: Some(&before), known: &known };
+        let drawing = Drawing { facts: &facts, before: Some(&before), known: &known, make: false };
         let drawn = drawing.of(&input);
         prop_assert!(drawn.is_none());
     }

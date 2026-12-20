@@ -77,11 +77,8 @@ impl DraftReady {
                 }
                 Word::NoSession(why) => {
                     AppReady::clear(ctx.conn, &key)?;
+                    Errors::recovered(fixes.state_dir, &source);
                     log::action(&why);
-                    let mut error = Report::new(&source, "warning", &why);
-                    error.fix_hint =
-                        Some("Tell the ticket's session to post the status comment.".into());
-                    error.send(fixes.state_dir);
                 }
             }
         }
@@ -117,7 +114,7 @@ impl DraftReady {
 
     fn unsent(ctx: &Ctx, fixes: Fixes, key: &str, pic: &Picture) -> Word {
         let text = format!(
-            "PR Watch: {key} is ready for review on GitHub. Post the story's status comment now (\"The status comment\")."
+            "PR Watch: {key} is ready for review on GitHub. PR Watch keeps the story's status comment: give its Summary, Differs from the ticket and Not changed now (\"The status comment\")."
         );
         if let Some(session) = Open::answers_to(ctx, key, pic, Some(fixes.git)).and_then(|id| {
             let id = id.parse().ok()?;
@@ -142,7 +139,7 @@ impl DraftReady {
             };
         }
         Word::NoSession(format!(
-            "{key}: no session heard that the PR is ready, so no status comment is owed to the story"
+            "{key}: no session heard that the PR is ready; PR Watch posts the story's status comment itself"
         ))
     }
 

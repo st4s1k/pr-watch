@@ -1,17 +1,19 @@
 ## The status comment
 
 With Finish in Jira on, the story keeps one comment in Jira, the status of its work: a task with no story is its own
-story. You post it when PR Watch says your first PR is ready for review, not while it is a draft, and edit it in place at every change, never a second one. A story with
-subtasks in several repos has one session per repo: all edit this one comment. Write it to `$WORK/status-comment.md`
-and post it with `ticket-workflow jira comment <story> $WORK/status-comment.md`, which prints the comment's id. Keep the
+story. PR Watch posts it at your first ready PR, with the table, Waiting on and For QA. You add Summary, Differs from the
+ticket and Not changed when PR Watch says your PR is ready for review: write them to `$WORK/status-comment.md`, which starts
+with `#### Status`, and run `ticket-workflow jira comment <story> $WORK/status-comment.md`. PR Watch puts them into the one comment, never a
+second, and prints its id. A story with subtasks in several repos has one session per repo: all edit this one comment. A section
+you send replaces the one that is there, so read it first and keep the other session's lines. Keep the
 id in `$WORK/notes.md` ("Status comment: <id>"). Edit it with `--update <id>`. A Jira file is Markdown: `ticket-workflow jira` refuses Jira wiki markup (`# ` lists, `{{code}}`, `[text|url]`) and names the Markdown to write. Without an id in your notes, find it
 among the story's comments (`ticket-workflow jira text <story>` prints each comment's id): the one headed "Status" posted by
-your user. If it is there, edit it with its id; post only when there is none.
+your user.
 
 It starts with the heading `#### Status`, then its parts, each a `####` heading:
 
 - **Summary**: what the story delivers, in two or three lines.
-- **Pull requests**: a table, Subtask | What | Pull request | State ("Open", "Merged (<sha>)"). One row per PR. The
+- **Pull requests**, PR Watch's: a table, Subtask | What | Pull request | State ("Open", "Merged (<sha>)"). One row per PR. The
   Pull request cell holds the PR's `<repo>#<number>` as its text, linked to the PR:
   `[orders#207](https://github.com/acme/orders/pull/207)`.
 - **Differs from the ticket**: each acceptance criterion built otherwise: what the ticket says, what was built, who
@@ -20,7 +22,7 @@ It starts with the heading `#### Status`, then its parts, each a `####` heading:
 - **Not changed**: what the ticket names and you left alone, and why.
 - **Waiting on**: what must happen first that PR Watch cannot see: another team, an environment, a decision. PR Watch
   writes the rest by itself: the reviews, the open subtasks, main's run. "Nothing." when you have none.
-- **For QA**: always there. At the first PR it is exactly "No: not yet": PR Watch reads that line as "not written yet"
+- **For QA**, PR Watch's until the last merge: always there. At the first PR it is exactly "No: not yet": PR Watch reads that line as "not written yet"
   and asks your user, so the session of the story's last merge replaces it ("After the merge"); an earlier session leaves it as it is. Then the steps once something can be tested.
 
 Two rules: read it again just before each edit, as another session may have changed it; edit only your PR's row and

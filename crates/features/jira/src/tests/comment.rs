@@ -277,3 +277,38 @@ fn a_comment_waits_while_another_holds_the_comment_lock() {
     assert!(done.load(Ordering::SeqCst));
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_sessions_status_comment_goes_into_the_apps_one() {
+    let nodes = |summary: &[Value]| {
+        let mut all = vec![heading("Status")];
+        all.extend(summary.iter().cloned());
+        all.extend([heading("For QA"), paragraph("No: not yet")]);
+        doc(&all)
+    };
+    let mut board = board(vec![JiraComment::from_rest(&json!({
+        "id": "77",
+        "author": {"accountId": "me-id"},
+        "body": nodes(&[]),
+    }))]);
+    let summary = [heading("Summary"), paragraph("Adds the price.")];
+    board
+        .expect_edit_comment()
+        .with(
+            eq(tk("PRJ-1")),
+            eq("77"),
+            eq(RichText::from(nodes(&summary))),
+        )
+        .times(1)
+        .returning(|_, _, _| Ok(JiraComment::default()));
+    let (state_dir, dir) = state();
+    let mut sent = vec![heading("Status")];
+    sent.extend(summary.iter().cloned());
+    sent.extend([heading("For QA"), paragraph("Open the page.")]);
+    let said = comment(&board, &state_dir).send(doc(&sent)).unwrap();
+    assert_eq!(
+        said,
+        "200 77 https://jira.test/browse/PRJ-1?focusedCommentId=77\n"
+    );
+    let _ = fs::remove_dir_all(dir);
+}

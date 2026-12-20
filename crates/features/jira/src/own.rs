@@ -5,6 +5,7 @@ use prw_store::keep;
 use prw_store::store::Db;
 use serde_json::Value;
 
+use crate::issue::Issue;
 use crate::OWN;
 
 pub struct OwnComments {
@@ -26,7 +27,7 @@ impl OwnComments {
         }
     }
 
-    fn is_status(body: &Value) -> bool {
+    pub(crate) fn is_status(body: &Value) -> bool {
         if let Some(text) = body.as_str() {
             return text.trim().to_lowercase().starts_with("status");
         }
@@ -38,6 +39,16 @@ impl OwnComments {
             .filter_map(|one| one["text"].as_str())
             .collect();
         first["type"] == "heading" && words.trim().eq_ignore_ascii_case("status")
+    }
+
+    pub fn status<'c>(&self, comments: &'c [Comment]) -> Option<&'c Comment> {
+        comments
+            .iter()
+            .find(|one| Issue::status_text_of(one).is_some() && self.is_own(one))
+    }
+
+    pub fn nobodys(comments: &[Comment]) -> bool {
+        !comments.iter().any(|one| Self::is_status(&one.body))
     }
 
     pub fn is_own(&self, comment: &Comment) -> bool {

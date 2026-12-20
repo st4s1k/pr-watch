@@ -1,5 +1,5 @@
 use prw_core::jira::adf;
-use prw_jira::PullTable;
+use prw_jira::{PullTable, Section};
 use serde_json::{json, Value};
 
 use super::line::Line;
@@ -9,6 +9,9 @@ use super::pullref::PullRef;
 use super::pullstate::PullState;
 use super::statecell::StateCell;
 use super::storyfacts::StoryFacts;
+
+const HEADING: &str = "Pull requests";
+const HEADER: &str = "| Subtask | What | Pull request | State |\n|---|---|---|---|";
 
 struct Columns {
     subtask: Option<usize>,
@@ -38,10 +41,19 @@ impl Columns {
 
 pub struct PullRows<'a> {
     pub facts: &'a StoryFacts,
+    pub make: bool,
 }
 
 impl PullRows<'_> {
-    pub fn draw(&self, nodes: &mut [Value]) {
+    fn make(nodes: &mut Vec<Value>) {
+        let at = Section { name: HEADING }.open(nodes).end;
+        nodes.insert(at, adf::to_adf(HEADER)["content"][0].clone());
+    }
+
+    pub fn draw(&self, nodes: &mut Vec<Value>) {
+        if self.make && PullTable::find(nodes).is_none() {
+            Self::make(nodes);
+        }
         let Some(table) = PullTable::find(nodes) else {
             return;
         };

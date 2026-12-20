@@ -59,3 +59,6 @@ Summary, Differs from the ticket, Not changed and For QA. Each part of that item
 is on main. When all your subtasks of your story are finished while a teammate's subtask is open and For QA says something
 can be tested, your last finished subtask stands in at Ready to Test; see Then (2026-12-17) in
 "Jira moves map each point of a ticket's work to a status, by itself or asked first".
+
+Then (2026-12-20): part 2 of that item is on main. The first post is PR Watch's, at the first ready PR. The session gives
+Summary, Differs from the ticket and Not changed, and `ticket-workflow jira comment` puts them into that comment, never a second.

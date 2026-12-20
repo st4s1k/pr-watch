@@ -11,6 +11,7 @@ mod filing;
 mod issue;
 mod line;
 mod mention;
+mod merge;
 mod own;
 mod parent;
 mod people;

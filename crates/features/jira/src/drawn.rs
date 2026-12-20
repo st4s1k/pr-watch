@@ -4,4 +4,5 @@ pub enum Drawn {
     NoComment,
     Same,
     Edited,
+    Posted,
 }

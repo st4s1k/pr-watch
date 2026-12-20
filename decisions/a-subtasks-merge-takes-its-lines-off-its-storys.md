@@ -32,4 +32,7 @@ Jira true by itself" builds it in parts, and until a part is on main the text ab
 Then (2026-12-20): part 1 is on main. Each check looks at every open story of yours, and the code that only took a
 merged subtask's lines off is gone. With Finish in Jira off, those lines stay too.
 
+Then (2026-12-20): part 2 is on main. PR Watch posts a missing status comment at the story's first ready PR, or when a
+subtask with no code ends. It posts none when somebody else's status comment is on the story.
+
 Was: A subtask's merge takes its lines off its story's Waiting on and Not changed, by PR Watch's own code (2026-11-21).

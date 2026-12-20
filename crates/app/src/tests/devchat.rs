@@ -656,12 +656,15 @@ fn a_dev_chat_read_with_nothing_changed_leaves_its_settings_file_alone() {
     let mut conn = store::open(&api.dev_state_dir().db()).unwrap();
     let chat = Chat::open_record(&mut conn, &json!({"name": "pr-watch-dev"}), 10).unwrap();
     drop(conn);
-    let read = format!("/api/chat?id={}&since=0", chat.id);
-    api.handle_read(&read).expect("the first read");
+    api.read_chat(&chat.id, 0)
+        .expect("the first read")
+        .expect("the first read ok");
     let file = api.dev_state_dir().config();
     let before = fs::metadata(&file).expect("the dev settings").ino();
 
-    api.handle_read(&read).expect("the second read");
+    api.read_chat(&chat.id, 0)
+        .expect("the second read")
+        .expect("the second read ok");
 
     let after = fs::metadata(&file).expect("the dev settings").ino();
     assert_eq!(

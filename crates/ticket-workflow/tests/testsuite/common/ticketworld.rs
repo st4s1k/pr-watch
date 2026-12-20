@@ -188,10 +188,6 @@ pub fn serve(w: &World, tag: &str) -> Server {
     Server::start(&w.s, &tag_env(&args, &log))
 }
 
-pub fn post(server: &Server, path: &str, body: &Value) -> Value {
-    server.api("POST", path, body).json()
-}
-
 pub fn say(w: &World, (id, tag): (&str, &str), words: &[&str]) -> Run {
     let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
     let [a, b, c] = tag_env(&args, &log);

@@ -1,7 +1,11 @@
 use super::*;
+use crate::backendpress::BackendPress;
 use crate::parts::AppParts;
+use prw_action::action::{Button, FixButton, ReviewButton, SettingsButton, Tell, Told as FixTold};
+use prw_answers::actions::{SwitchKind, SwitchPress};
 use prw_store::applock::AppLock;
 use prw_store::store::Store;
+use prw_types::statedir::StateDir;
 use prw_window::minepress::MinePress;
 use testkit::Sandbox;
 
@@ -41,7 +45,7 @@ fn start_a_fix_session_maps_to_thread_tell_start() {
         number: prw_types::PrNumber::new(167),
     };
     assert_eq!(
-        BackendPrw::action_button(&action),
+        BackendPress::action_button(&action),
         Some(Button::Fix(FixButton::Tell {
             pr: pr("orders", 167),
             how: Tell::Session(Ok(FixTold::Start)),
@@ -53,14 +57,14 @@ fn start_a_fix_session_maps_to_thread_tell_start() {
 fn a_mine_review_press_sets_auto_only_when_it_is_set() {
     let pr_key = pr("orders", 12);
     assert_eq!(
-        BackendPrw::word_button(pr_key.clone(), "review-mine", false),
+        BackendPress::word_button(pr_key.clone(), "review-mine", false),
         Ok(Button::Review(ReviewButton::Now {
             pr: pr_key.clone(),
             auto: false,
         }))
     );
     assert_eq!(
-        BackendPrw::word_button(pr_key.clone(), "review-mine", true),
+        BackendPress::word_button(pr_key.clone(), "review-mine", true),
         Ok(Button::Review(ReviewButton::Now {
             pr: pr_key,
             auto: true,
@@ -90,7 +94,7 @@ fn review_now_carries_auto_only_when_it_is_set() {
 fn a_press_of_a_my_prs_card_maps_to_the_pages_own_button() {
     let pr_key = pr("orders", 167);
     assert_eq!(
-        BackendPrw::mine_button(
+        BackendPress::mine_button(
             pr_key.clone(),
             &MinePress::Send {
                 id: Some("f1".into()),
@@ -102,7 +106,7 @@ fn a_press_of_a_my_prs_card_maps_to_the_pages_own_button() {
         }))
     );
     assert_eq!(
-        BackendPrw::mine_button(
+        BackendPress::mine_button(
             pr_key,
             &MinePress::TeamPost {
                 id: "PRRT_1".into(),
@@ -116,7 +120,7 @@ fn a_press_of_a_my_prs_card_maps_to_the_pages_own_button() {
 fn a_repos_auto_review_switch_maps_to_the_repo_word_of_its_state() {
     for on in [true, false] {
         assert_eq!(
-            BackendPrw::switch_for(&CardAction::RepoAutoReview {
+            BackendPress::switch_for(&CardAction::RepoAutoReview {
                 repo: "acme/orders".into(),
                 on,
             }),
@@ -149,7 +153,7 @@ fn backend_prw_reads_arcswap_slices_without_http() {
 fn draw_lag_writes_the_actions_log_and_warns_errors_only_over_two_seconds() {
     let s = Sandbox::new("");
     let state_dir = StateDir::new(s.state());
-    BackendPrw::record_draw_lag(&state_dir, "auth#276", "reviewing", 2);
+    BackendPress::record_draw_lag(&state_dir, "auth#276", "reviewing", 2);
     let conn = Store::open_read(&state_dir.db()).unwrap();
     let count: i64 = conn
         .rx()
@@ -161,7 +165,7 @@ fn draw_lag_writes_the_actions_log_and_warns_errors_only_over_two_seconds() {
         .unwrap();
     assert_eq!(count, 0);
 
-    BackendPrw::record_draw_lag(&state_dir, "auth#276", "ended", 3);
+    BackendPress::record_draw_lag(&state_dir, "auth#276", "ended", 3);
     let logged = std::fs::read_to_string(state_dir.log(prw_core::log::ACTIONS)).unwrap();
     assert!(
         logged.contains("draw lag: auth#276 reviewing 2 s"),
@@ -187,7 +191,7 @@ fn draw_lag_writes_one_spans_line() {
     std::fs::create_dir_all(&folder).unwrap();
     let state_dir = StateDir::new(folder.clone());
     let ((), lines) = prw_core::spans::Spans::caught(&state_dir, || {
-        BackendPrw::record_draw_lag(&state_dir, "auth#276", "reviewing", 1);
+        BackendPress::record_draw_lag(&state_dir, "auth#276", "reviewing", 1);
     });
     assert_eq!(lines.len(), 1);
     assert_eq!(lines[0]["span"], "window.lag");
@@ -215,7 +219,7 @@ fn dismissing_a_question_note_posts_question_dismiss_with_key_and_id() {
 #[test]
 fn panel_interval_and_hours_presses_map_to_settings_buttons() {
     assert_eq!(
-        BackendPrw::panel_button(&PanelPress::Interval {
+        BackendPress::panel_button(&PanelPress::Interval {
             after: false,
             seconds: 300,
         }),
@@ -226,7 +230,7 @@ fn panel_interval_and_hours_presses_map_to_settings_buttons() {
     );
 
     assert_eq!(
-        BackendPrw::panel_button(&PanelPress::Interval {
+        BackendPress::panel_button(&PanelPress::Interval {
             after: true,
             seconds: 900,
         }),
@@ -237,7 +241,7 @@ fn panel_interval_and_hours_presses_map_to_settings_buttons() {
     );
 
     assert_eq!(
-        BackendPrw::panel_button(&PanelPress::Hours {
+        BackendPress::panel_button(&PanelPress::Hours {
             from: "09:00".into(),
             to: "18:00".into(),
             on: Some(true),

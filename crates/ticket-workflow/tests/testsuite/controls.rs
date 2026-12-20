@@ -141,11 +141,7 @@ fn prw_serve_answers_every_listed_control() {
         }
     }
     for address in &posts {
-        if TYPED_POSTS.contains(&address.as_str()) {
-            continue;
-        }
-        let reply = server.api("POST", address, &json!({}));
-        if not_built(&reply) {
+        if !TYPED_POSTS.contains(&address.as_str()) {
             lacking.push(address.clone());
         }
     }

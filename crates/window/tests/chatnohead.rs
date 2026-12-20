@@ -1,5 +1,6 @@
 use crate::common;
 
+use crate::common::Told;
 use common::plus::plus;
 use common::watching::{window, Watching, CHAT_WORLD};
 use egui_kittest::kittest::Queryable;
@@ -9,7 +10,6 @@ use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
 use prw_window::pane::Pane;
-use prw_window::prw::Told;
 #[cfg(feature = "plus")]
 use serde_json::json;
 use serde_json::Value;

@@ -37,7 +37,7 @@ use prw_backend::settingspress::SettingsPress;
 use prw_backend::tickets::TicketRoutes;
 use prw_backend::toolspress::ToolRoutes;
 use prw_backend::updatepress::UpdatePress;
-use prw_backend::{AppRuntime, Backend, BackendParts, Checker};
+use prw_backend::{AppRuntime, BackendParts, Checker};
 use prw_cli::adapters::Adapters;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
@@ -245,15 +245,12 @@ impl Server {
     }
 
     pub fn api(&self, method: &str, path: &str, body: &Value) -> Reply {
-        if method == "GET" {
-            return self.get(path);
-        }
-        let (code, value) = Backend::post(&self.runtime, path, body);
-        Reply {
-            code,
-            head: String::new(),
-            body: value.to_string(),
-        }
+        let _ = body;
+        assert_eq!(
+            method, "GET",
+            "string POST route {path} removed; use typed Server helper"
+        );
+        self.get(path)
     }
 
     pub fn pr(repo: &str, number: u64) -> PrKey {

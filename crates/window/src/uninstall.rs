@@ -1,5 +1,5 @@
 use crate::prw::Prw;
-use crate::toolfeed::TypedPresses;
+use crate::toolfeed::Presses;
 pub use prw_answers::uninstall::{Removed, UninstallAsk};
 
 const UNINSTALL: &str = "uninstall";
@@ -17,7 +17,7 @@ pub enum Question {
 
 #[derive(Default)]
 pub struct UninstallState {
-    presses: TypedPresses<Removed>,
+    presses: Presses<Removed>,
     pub question: Question,
     pub in_app: bool,
     ran: bool,

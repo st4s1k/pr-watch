@@ -1,5 +1,6 @@
 use crate::common;
 
+use crate::common::Told;
 use common::watching::{fix_clock, fresh, Seen, Watching, CHAT_WORLD};
 use eframe::egui;
 use egui_kittest::kittest::Queryable;
@@ -11,7 +12,6 @@ use prw_window::chatstate::{ChatState, ChatUse};
 use prw_window::chattabs::ChatTabs;
 use prw_window::desk::Desk;
 use prw_window::pane::Pane;
-use prw_window::prw::Told;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};

@@ -1,5 +1,6 @@
 use crate::common;
 
+use crate::common::Told;
 use common::watching::{window, Seen, Watching, CHAT_WORLD};
 use eframe::egui::{self, accesskit::Toggled};
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -9,7 +10,6 @@ use prw_ui::theme::{self, Palette, SPRING_NIGHT};
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
 use prw_window::pane::Pane;
-use prw_window::prw::Told;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 

@@ -15,13 +15,13 @@ fn the_standard_edition_has_no_dev_chat_button() {
 #[cfg(feature = "dev")]
 mod developer {
     use super::*;
+    use crate::common::Told;
     use eframe::egui::{accesskit::Toggled, epaint::Shape};
     use egui_kittest::kittest::NodeT;
     use prw_ui::theme;
     use prw_window::chatstate::ChatUse;
     use prw_window::menuaction::MenuAction;
     use prw_window::pane::Pane;
-    use prw_window::prw::Told;
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 

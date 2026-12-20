@@ -1,5 +1,6 @@
 use crate::common;
 
+use crate::common::Told;
 use common::*;
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -7,7 +8,7 @@ use egui_kittest::{
 };
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
-use prw_window::prw::{CardAction, TicketPress, Told};
+use prw_window::prw::{CardAction, TicketPress};
 use prw_window::tickets::{CardQuestion, RoundQuestion, TicketRow, Tickets};
 use serde_json::{json, Value};
 

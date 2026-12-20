@@ -17,13 +17,14 @@ crates/
                  host, the notices and the model provider (`GithubApi`, `GitCli`, `RestBoard`, `HostPrograms`,
                  `SessionHost`, `HostNotifier`, and `HostProvider`: one-shot turns, messages, the plan read); only `prw-cli`,
                  `prw-app`, `ticket-workflow` and `prw-host` name it
+  answers/       prw-answers: the shared typed answer, request, refusal and slice structs passed between `prw-backend`, `prw-app` and `prw-window`; it names only `prw-types`, keeping the crate graph depth at 7
   app/           prw-app (`pr-watch-app`): the one-process Mac app holding the window (`prw-window`), `AppLock`, tray menu and background runtime (`prw-backend`); its tests (tests/all.rs) check second-start focus, slice updates and 20-process SQLite concurrency
   cli/           prw-cli: shared CLI plumbing (`Adapters`, `Places`, `guard`, `event`, `libfile`, and shared read/config/writing/jira words)
   core/          prw-core: the ports and the crate that touches the rest of the outside world (files, Claude,
                  Antigravity, the state folder), each with a stand-in for tests; its three ports are `Provider` for
                  the model, `TicketBoard` for the tickets and `GitHost` for the git host, which names no host, with
                  `ReleaseFeed` for the app's releases; `CliProvider` holds each CLI's hooks, logs, commands and folders
-  features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; `tickets` and the six PR flow crates (`pr`, `push`, `merge`, `fix`, `rebase`, `reviews`) decide in pure `rules/` modules behind `Shell`, with head-dependent PR rules taking `ReadAt<T>`; (`prw-backend` holds the pure-Rust in-process `Backend`, `AppRuntime`, `DbWriter` and `DbWatch`); it uses only the
+  features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; `tickets` and the six PR flow crates (`pr`, `push`, `merge`, `fix`, `rebase`, `reviews`) decide in pure `rules/` modules behind `Shell`, with head-dependent PR rules taking `ReadAt<T>`; (`prw-backend` holds the typed in-process handlers, `ReadPath`'s 48-address `prw read` table, `AppRuntime`, `DbWriter` and `DbWatch`); it uses only the
                  crates its Cargo.toml names, so a circle does not build
                  `DbWatch` reads the pages after a commit at once; while no window was drawn in the last 2 s it reads once, 30 s after the first change at the latest (a press or a drawn frame reads at once)
   host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-adapters' session module; on macOS the app starts each host as a launchd job of its own (`session/launchd.rs`, the job leaves launchd when its host ends; only a host that launchd started, one that finds its handoff file, leaves a job, so a label inherited from a runner never ends that runner), so a host does not keep the old app's icon in the Dock after an update; Linux and Windows start it as a child; macOS then asks for Documents, Desktop and Downloads in the host's own name
@@ -38,7 +39,7 @@ crates/
                  the UI kit catalog in kit.rs and kitparts/, and the other parts every window draws); it knows
                  nothing of PR Watch's state and depends on egui, egui_extras and egui_plot only; its tests (tests/all.rs) are one program
   window/        prw-window: the egui window, on prw-ui; it reads state in-process through
-                 its `Prw` trait (`BackendPrw` in `prw-app` over `ArcSwap<Slices>` and `prw-backend`), keeps the layout of its panes and folds, and draws the app icon
+                 typed `Prw` methods (`BackendPrw` in `prw-app` over typed `ArcSwap<Slices>` and `prw-backend`), keeps the layout of its panes and folds, and draws the app icon
                  from assets/icon.svg and assets/icon-template.svg; its tests (tests/all.rs) are one program
 skills-prw/      the skills PR Watch ships, in `pr-watch` and `ticket-workflow` words
 plugins/         a local Claude Code plugin; never shipped

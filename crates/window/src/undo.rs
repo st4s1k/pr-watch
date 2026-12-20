@@ -1,12 +1,12 @@
 use crate::prw::Prw;
-use crate::toolfeed::{Said, TypedFeed, TypedPresses};
+use crate::toolfeed::{Feed, Presses, Said};
 pub use prw_answers::undo::{UndoList, UndoRow};
 
 #[derive(Default)]
 pub struct UndoState {
     pub open: bool,
-    pub feed: TypedFeed<UndoList>,
-    pub presses: TypedPresses<String>,
+    pub feed: Feed<UndoList>,
+    pub presses: Presses<String>,
     pub undone: bool,
 }
 
@@ -16,7 +16,7 @@ impl UndoState {
     pub fn open(&mut self, prw: &dyn Prw) {
         self.open = true;
         self.presses.forget(BACK);
-        self.feed = TypedFeed::default();
+        self.feed = Feed::default();
         self.feed.reread(|| prw.undo_list());
     }
 

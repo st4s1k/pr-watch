@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 use super::watching::{Watching, CHAT_DRAFT_WORLD, DID_RUNS_WORLD, DRAFT_WORLD, STATUSES_WORLD};
+use super::Told;
 use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
 use prw_answers::claudetool::{ClaudeAnswer, How, SwitchOutcome};
 use prw_answers::did::DidPanelWire;
@@ -29,7 +30,7 @@ use prw_window::merged::MergedPress;
 use prw_window::minepress::MinePress;
 use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
-use prw_window::prw::{CardAction, Prw, TicketPress, Told};
+use prw_window::prw::{CardAction, Prw, TicketPress};
 use prw_window::queue::QueueAnswer;
 use prw_window::queuepress::QueuePress;
 use prw_window::rebaseask::RebaseFacts;
@@ -293,9 +294,9 @@ impl Fixed {
         }
     }
 
-    fn answer_of(body: &serde_json::Value) -> Option<prw_window::prw::Told> {
+    fn answer_of(body: &serde_json::Value) -> Option<Told> {
         let raise = body["action"] == "at-once" && body["ack"] != true;
-        raise.then(|| prw_window::prw::Told {
+        raise.then(|| Told {
             ok: false,
             body: serde_json::json!({
                 "ok": false, "message": "Add another PR review worker?",
@@ -333,6 +334,41 @@ impl Fixed {
             PanelPress::DismissPlusMigration => "POST /api/action migration-plus-dismiss".into(),
             PanelPress::TakeWatcher => "POST /api/action take-watcher".into(),
         }
+    }
+
+    fn tool_read(&self, path: &str) -> Receiver<Told> {
+        self.log(format!("GET {path}"));
+        let (send, receive) = mpsc::channel();
+        let key = path.split('?').next().unwrap_or_default();
+        let one_run = path.contains("&at=");
+        let world = match (key, self.needed) {
+            ("/api/newticket/needed", Some(world)) => Some(world),
+            ("/api/did", _) if one_run => Some(DID_RUN_WORLD),
+            _ => self.reads.get(key).copied(),
+        };
+        let told = match world {
+            Some(world) => Told {
+                ok: true,
+                body: serde_json::from_str(world).expect("a valid tool world"),
+            },
+            None => Watching::tool_world(key),
+        };
+        let _ = send.send(told);
+        receive
+    }
+
+    fn tool_post(&self, path: &str, body: &serde_json::Value) -> Receiver<Told> {
+        match body["do"].as_str().or(body["action"].as_str()) {
+            Some(word) => self.log(format!("POST {path} {word}")),
+            None => self.log(format!("POST {path}")),
+        }
+        let (send, receive) = mpsc::channel();
+        if self.hold_presses.load(Ordering::SeqCst) {
+            self.park(send);
+        } else {
+            let _ = send.send(Self::answer_of(body).unwrap_or_else(|| Watching::tool_done(path)));
+        }
+        receive
     }
 }
 
@@ -571,7 +607,7 @@ impl Prw for Fixed {
         } else {
             format!("/api/chat?id={encoded}&since={since}")
         };
-        Watching::map_rx(self.tool_read(path), |told| {
+        Watching::map_rx(self.tool_read(&path), |told| {
             Watching::parse_thread_told(&told)
         })
     }
@@ -580,7 +616,7 @@ impl Prw for Fixed {
         let path = Watching::chat_press_path(&press).to_string();
         let body = press.to_api_body();
         Watching::map_rx(
-            self.tool_post(path, body),
+            self.tool_post(&path, &body),
             Watching::parse_chat_outcome_told,
         )
     }
@@ -591,42 +627,7 @@ impl Prw for Fixed {
             "/api/ticketchat?keys={}",
             prw_answers::wire::PercentEncode::encode(&joined)
         );
-        Watching::map_rx(self.tool_read(path), Watching::parse_ticket_chats_told)
-    }
-
-    fn tool_read(&self, path: String) -> Receiver<Told> {
-        self.log(format!("GET {path}"));
-        let (send, receive) = mpsc::channel();
-        let key = path.split('?').next().unwrap_or_default();
-        let one_run = path.contains("&at=");
-        let world = match (key, self.needed) {
-            ("/api/newticket/needed", Some(world)) => Some(world),
-            ("/api/did", _) if one_run => Some(DID_RUN_WORLD),
-            _ => self.reads.get(key).copied(),
-        };
-        let told = match world {
-            Some(world) => Told {
-                ok: true,
-                body: serde_json::from_str(world).expect("a valid tool world"),
-            },
-            None => Watching::tool_world(key),
-        };
-        let _ = send.send(told);
-        receive
-    }
-
-    fn tool_post(&self, path: String, body: serde_json::Value) -> Receiver<Told> {
-        match body["do"].as_str().or(body["action"].as_str()) {
-            Some(word) => self.log(format!("POST {path} {word}")),
-            None => self.log(format!("POST {path}")),
-        }
-        let (send, receive) = mpsc::channel();
-        if self.hold_presses.load(Ordering::SeqCst) {
-            self.park(send);
-        } else {
-            let _ = send.send(Self::answer_of(&body).unwrap_or_else(|| Watching::tool_done(&path)));
-        }
-        receive
+        Watching::map_rx(self.tool_read(&path), Watching::parse_ticket_chats_told)
     }
 
     fn fields_found(&self, _find: String) -> Receiver<Result<Fields, String>> {
@@ -635,33 +636,33 @@ impl Prw for Fixed {
     }
 
     fn repos_tool(&self) -> Receiver<Result<ReposAnswer, String>> {
-        Watching::map_rx(self.tool_read("/api/settings/repos".into()), |told| {
+        Watching::map_rx(self.tool_read("/api/settings/repos"), |told| {
             Watching::read_told(&told)
         })
     }
 
     fn repos_tool_press(&self, press: ReposPress) -> Receiver<Result<ReposPressOutcome, String>> {
         let body = serde_json::to_value(&press).unwrap_or_else(|_| serde_json::json!({}));
-        Watching::map_rx(self.tool_post("/api/settings/repos".into(), body), |told| {
+        Watching::map_rx(self.tool_post("/api/settings/repos", &body), |told| {
             Ok(Watching::parse_repos_press_told(&told))
         })
     }
 
     fn claude_tool(&self) -> Receiver<Result<ClaudeAnswer, String>> {
-        Watching::map_rx(self.tool_read("/api/settings/ai-provider".into()), |told| {
+        Watching::map_rx(self.tool_read("/api/settings/ai-provider"), |told| {
             Watching::read_told(&told)
         })
     }
 
     fn claude_how(&self, name: String) -> Receiver<Result<How, String>> {
         let path = format!("/api/settings/ai-provider/how?name={name}");
-        Watching::map_rx(self.tool_read(path), |told| Watching::read_told(&told))
+        Watching::map_rx(self.tool_read(&path), |told| Watching::read_told(&told))
     }
 
     fn claude_switch(&self, which: String, on: bool) -> Receiver<Result<SwitchOutcome, String>> {
         let body = serde_json::json!({"which": which, "on": on});
         Watching::map_rx(
-            self.tool_post("/api/settings/ai-provider/switch".into(), body),
+            self.tool_post("/api/settings/ai-provider/switch", &body),
             Watching::ok_read_told,
         )
     }
@@ -669,40 +670,34 @@ impl Prw for Fixed {
     fn claude_reveal(&self, name: String, file: String) -> Receiver<Result<String, String>> {
         let body = serde_json::json!({"name": name, "file": file});
         Watching::map_rx(
-            self.tool_post("/api/settings/ai-provider/reveal".into(), body),
+            self.tool_post("/api/settings/ai-provider/reveal", &body),
             |told| Watching::ok_msg_told(&told),
         )
     }
 
     fn claude_rules(&self) -> Receiver<Result<String, String>> {
         Watching::map_rx(
-            self.tool_post(
-                "/api/settings/ai-provider/rules".into(),
-                serde_json::json!({}),
-            ),
+            self.tool_post("/api/settings/ai-provider/rules", &serde_json::json!({})),
             |told| Watching::ok_msg_told(&told),
         )
     }
 
     fn undo_list(&self) -> Receiver<Result<UndoList, String>> {
-        Watching::map_rx(self.tool_read("/api/settings/undo".into()), |told| {
+        Watching::map_rx(self.tool_read("/api/settings/undo"), |told| {
             Watching::read_told(&told)
         })
     }
 
     fn undo_rollback(&self, mark: String) -> Receiver<Result<String, String>> {
         Watching::map_rx(
-            self.tool_post(
-                "/api/config/rollback".into(),
-                serde_json::json!({"mark": mark}),
-            ),
+            self.tool_post("/api/config/rollback", &serde_json::json!({"mark": mark})),
             |told| Watching::ok_msg_told(&told),
         )
     }
 
     fn uninstall(&self, ask: UninstallAsk) -> Receiver<Result<Removed, String>> {
         Watching::map_rx(
-            self.tool_post("/api/setup/uninstall".into(), Watching::uninstall_body(ask)),
+            self.tool_post("/api/setup/uninstall", &Watching::uninstall_body(ask)),
             |told| Watching::parse_uninstall_told(&told),
         )
     }

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use prw_app::backend::BackendPrw;
 use prw_app::parts::AppParts;
-use prw_backend::{AppRuntime, Backend};
+use prw_backend::{AppRuntime, ReadPath};
 use prw_store::applock::AppLock;
 use prw_store::asks::{Ask, Asks};
 use prw_store::keep::Keep;
@@ -389,7 +389,7 @@ fn the_usage_read_answers_while_the_writer_is_busy() {
     let reader = Arc::clone(&runtime);
     let (said_tx, said) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let _ = said_tx.send(Backend::get(&reader, "/api/usage"));
+        let _ = said_tx.send(ReadPath::get_live(&reader, "/api/usage"));
     });
     let answer = said.recv_timeout(Duration::from_secs(20));
 

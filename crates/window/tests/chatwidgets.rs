@@ -1,5 +1,6 @@
 use crate::common;
 
+use crate::common::Told;
 use common::watching::{window, Seen, Watching};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -11,7 +12,6 @@ use prw_window::chat::Fields;
 use prw_window::chatstate::ChatUse;
 use prw_window::chatsurface::ChatSurface;
 use prw_window::pane::Pane;
-use prw_window::prw::Told;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 

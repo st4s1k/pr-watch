@@ -1,5 +1,6 @@
 use crate::common;
 
+use crate::common::Told;
 use common::watching::{window, Seen, Watching, CHAT_WORLD};
 use eframe::egui::RawInput;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -7,7 +8,6 @@ use egui_kittest::Harness;
 use prw_window::app::App;
 use prw_window::menuaction::MenuAction;
 use prw_window::pane::Pane;
-use prw_window::prw::Told;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
@@ -521,7 +521,9 @@ fn dev_chat_keeps_persistent_quick_chips_across_active_turns_and_clear() {
         posted(&seen, "/api/chat/send"),
         vec![json!({
             "id": "dev123",
-            "text": "Stand-up: what has been done, what is in progress, what is blocked or parked and why, and what is next?"
+            "text": "Stand-up: what has been done, what is in progress, what is blocked or parked and why, and what is next?",
+            "texts": [],
+            "files": []
         })]
     );
     assert!(
@@ -539,7 +541,12 @@ fn dev_chat_keeps_persistent_quick_chips_across_active_turns_and_clear() {
     harness.run_steps(6);
     assert_eq!(
         posted(&seen, "/api/chat/send").last(),
-        Some(&json!({"id": "dev123", "text": "Which lanes are running or paused?"}))
+        Some(&json!({
+            "id": "dev123",
+            "text": "Which lanes are running or paused?",
+            "texts": [],
+            "files": []
+        }))
     );
 
     harness.get_by_label("Clear").click();

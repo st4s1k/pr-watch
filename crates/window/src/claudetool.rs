@@ -1,5 +1,5 @@
 use crate::prw::Prw;
-use crate::toolfeed::{Said, TypedFeed, TypedPresses};
+use crate::toolfeed::{Feed, Presses, Said};
 pub use prw_answers::claudetool::{ClaudeAnswer, How, HowPart, Switch, SwitchOutcome};
 pub use prw_answers::instructions::{
     Instruction, InstructionAdd, InstructionEdit, InstructionPlace as Place, InstructionReply,
@@ -25,13 +25,13 @@ pub const FIRST_HOW: &str = "prw-pr-review";
 
 #[derive(Default)]
 pub struct ClaudeState {
-    pub feed: TypedFeed<ClaudeAnswer>,
-    pub switches: TypedPresses<SwitchOutcome>,
-    pub action_presses: TypedPresses<String>,
-    pub instruction_presses: TypedPresses<InstructionReply>,
+    pub feed: Feed<ClaudeAnswer>,
+    pub switches: Presses<SwitchOutcome>,
+    pub action_presses: Presses<String>,
+    pub instruction_presses: Presses<InstructionReply>,
     pub editor: Option<Editor>,
     pub learned_editor: Option<LearnedEditor>,
-    pub how: Option<(String, TypedFeed<How>)>,
+    pub how: Option<(String, Feed<How>)>,
     pub done: Option<String>,
     pub removing: Option<i64>,
     pub removing_learned: Option<String>,
@@ -58,7 +58,7 @@ impl ClaudeState {
         if self.how.as_ref().is_some_and(|(kept, _)| kept == name) {
             return;
         }
-        let mut feed = TypedFeed::default();
+        let mut feed = Feed::default();
         let target = name.to_string();
         feed.reread(|| prw.claude_how(target));
         self.how = Some((name.to_string(), feed));

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window calls the app's own code directly
+
+- **Changed** Nothing changes for you. The window now calls `prw-backend` directly with typed Rust values instead of string routes and JSON.
+- **Changed** `prw read` keeps all 48 addresses in one typed table in `ReadPath`. Every other `/api/` route string in app code is gone.
+
 ### Reduce animations works in the window again
 - **Fixed** Settings › General has Reduce animations again, and the window obeys it. Nothing pulses or spins.
   When not set, it follows Reduce motion in macOS.

@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# The code keeps six rules: three layers, one owner per fact, state machines as tables, outside writes through an adapter, one way to the server, no shipped script (2026-11-17).
+# The code keeps six rules: three layers, one owner per fact, state machines as tables, outside writes through an adapter, one way to the app's own code through Prw, no shipped script (2026-11-17).
 
 The rules ARCHITECTURE.md listed under "Rules the code follows". They are choices, so they live here; the map and the
 owners table describe today's code and are in `docs/development/architecture.md`.
@@ -53,3 +53,9 @@ crate, `prw-adapters`, which only `prw` uses. A feature crate reaches the outsid
 `owners` block in `code.rs` takes the new crates. A flow's rule returns a `Decision` of table changes and outside
 actions. See "PR Watch moves to a pure core one flow at a time, the ticket flow first, behind three ports shaped by its
 needs".
+
+Then (2026-12-20), rule 5: the window calls the app's own code through typed methods on `Prw` and reads typed `Slices`
+over `prw-answers`, with no string routes or double JSON encoding. `prw read` keeps one 48-address GET table in
+`ReadPath`. Was: "The page's one way to the server is `dashboard/ui/api.js`; each component reads one slice of
+`store.js`." Why: the old web API file and local HTTP server are gone, and string routes hid version, model, and
+update-status mismatches that typed Rust calls catch at compile time.

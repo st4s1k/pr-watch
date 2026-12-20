@@ -347,7 +347,10 @@ impl Apply<'_> {
         };
         let extra = BTreeMap::from([
             ("retry".into(), json!(retry)),
-            ("link".into(), json!((!entry.url.is_empty()).then_some(&entry.url))),
+            (
+                "link".into(),
+                json!((!entry.url.is_empty()).then_some(&entry.url)),
+            ),
         ]);
         UpdateApplyAnswer {
             ok: false,

@@ -9,7 +9,7 @@ use prw_window::app::App;
 use prw_window::fields::Fields;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::prw::{CardAction, Prw, Told};
+use prw_window::prw::{CardAction, Prw};
 use prw_window::settings::Section;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -151,15 +151,6 @@ impl Prw for Fake {
     ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok(std::collections::BTreeMap::new()));
-        receive
-    }
-
-    fn tool_read(&self, path: String) -> Receiver<Told> {
-        let (send, receive) = mpsc::channel();
-        if path == "/api/settings/repos" {
-            let body = serde_json::from_str(include_str!("worlds/settings-repos.json")).unwrap();
-            let _ = send.send(Told { ok: true, body });
-        }
         receive
     }
 

@@ -1,5 +1,5 @@
 use crate::prw::Prw;
-use crate::toolfeed::{TypedFeed, TypedPresses};
+use crate::toolfeed::{Feed, Presses};
 use crate::toolparts::ToolEdits;
 pub use prw_answers::repostool::{
     Blank, Cell, Choice, Column, Fixed, FixedLine, FixedSwitch, Found, Grid, Group, LegendKey,
@@ -159,8 +159,8 @@ impl GroupEditor {
 
 #[derive(Default)]
 pub struct ReposState {
-    pub feed: TypedFeed<ReposAnswer>,
-    pub presses: TypedPresses<ReposPressOutcome>,
+    pub feed: Feed<ReposAnswer>,
+    pub presses: Presses<ReposPressOutcome>,
     pub drafts: BTreeMap<String, String>,
     pub edits: ToolEdits,
     pub new_rule: Option<RuleDraft>,

@@ -29,10 +29,11 @@ pub(crate) const CRATES: [&str; 3] = [
 ];
 const PACKAGES: [&str; 3] = ["prw-dev", "ticketboard", "prw-cargo-slot"];
 pub(super) const BOARD_CRATE: &str = "dev/board-window";
-pub const BOARD_CRATES: [&str; 10] = [
+pub const BOARD_CRATES: [&str; 11] = [
     "crates/ui",
     "crates/core",
     "crates/types",
+    "crates/answers",
     "crates/action",
     "crates/store",
     "crates/adapters",

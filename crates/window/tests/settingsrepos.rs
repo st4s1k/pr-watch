@@ -1,5 +1,6 @@
 use crate::common;
 
+use crate::common::Told;
 use common::watching::{window, Seen, Watching};
 use eframe::egui::{Key, Role};
 use egui_kittest::{
@@ -9,7 +10,6 @@ use egui_kittest::{
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
-use prw_window::prw::Told;
 use prw_window::repostool::ReposAnswer;
 use prw_window::settings::{ReposTab, Section};
 use serde_json::{json, Value};

@@ -1,6 +1,7 @@
 use crate::common;
 use crate::panelled;
 
+use crate::common::Told as Said;
 use common::watching::Watching;
 use eframe::egui::{self, Context, ViewportCommand, ViewportId};
 use egui_kittest::kittest::Queryable;
@@ -16,7 +17,6 @@ use prw_window::menuaction::MenuAction;
 use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
 use prw_window::presence::{Knock, Presence};
-use prw_window::prw::Told as Said;
 use prw_window::quit::Quit;
 use prw_window::refusal::Refusal;
 use prw_window::shell::{Shell, Told};

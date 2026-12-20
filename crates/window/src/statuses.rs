@@ -1,12 +1,12 @@
 use crate::prw::Prw;
-use crate::toolfeed::{TypedFeed, TypedPresses};
+use crate::toolfeed::{Feed, Presses};
 pub use prw_answers::tickets::StatusesAnswer;
 use std::sync::Arc;
 
 #[derive(Default)]
 pub struct StatusesState {
-    pub feed: TypedFeed<StatusesAnswer>,
-    presses: TypedPresses<StatusesAnswer>,
+    pub feed: Feed<StatusesAnswer>,
+    presses: Presses<StatusesAnswer>,
 }
 
 impl StatusesState {

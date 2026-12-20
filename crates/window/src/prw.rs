@@ -326,48 +326,6 @@ impl CardAction {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct Told {
-    pub ok: bool,
-    pub body: serde_json::Value,
-}
-
-impl Told {
-    pub fn failed(why: &str) -> Told {
-        Told {
-            ok: false,
-            body: serde_json::json!({"message": why}),
-        }
-    }
-
-    pub fn message(&self) -> String {
-        self.body["message"]
-            .as_str()
-            .unwrap_or_default()
-            .to_string()
-    }
-
-    pub fn read<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<T, ToldError> {
-        let part = if key.is_empty() {
-            &self.body
-        } else {
-            &self.body[key]
-        };
-        serde_json::from_value(part.clone()).map_err(|why| ToldError::Unread {
-            what: if key.is_empty() { "tool" } else { key }.to_string(),
-            why,
-        })
-    }
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum ToldError {
-    #[error("could not read the {what} answer: {why}")]
-    Unread {
-        what: String,
-        why: serde_json::Error,
-    },
-}
 pub(crate) fn never<T>() -> Receiver<T> {
     std::sync::mpsc::sync_channel(0).1
 }
@@ -764,14 +722,6 @@ pub trait Prw {
     }
 
     fn uninstall(&self, _ask: UninstallAsk) -> Receiver<Result<Removed, String>> {
-        never()
-    }
-
-    fn tool_read(&self, _path: String) -> Receiver<Told> {
-        never()
-    }
-
-    fn tool_post(&self, _path: String, _body: serde_json::Value) -> Receiver<Told> {
         never()
     }
 

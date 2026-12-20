@@ -1,15 +1,15 @@
 use crate::prw::Prw;
-use crate::toolfeed::{Said, TypedFeed, TypedPresses};
+use crate::toolfeed::{Feed, Presses, Said};
 pub use prw_answers::instructions::TicketDraftFile as Draft;
 pub use prw_answers::newticket::{AskPress, NeededAnswer, NeededAsk, NeededHow, NeededOpened};
 use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub struct TicketAsks {
-    pub needed: TypedFeed<NeededAnswer>,
-    drafts: BTreeMap<String, TypedFeed<Draft>>,
+    pub needed: Feed<NeededAnswer>,
+    drafts: BTreeMap<String, Feed<Draft>>,
     to_read: Vec<(String, String)>,
-    presses: TypedPresses<Option<NeededOpened>>,
+    presses: Presses<Option<NeededOpened>>,
     outbox: Vec<AskPress>,
     opened: Vec<String>,
 }
@@ -43,7 +43,7 @@ impl TicketAsks {
         self.presses.is_flying(id)
     }
 
-    pub fn draft(&self, key: &str, name: &str) -> Option<&TypedFeed<Draft>> {
+    pub fn draft(&self, key: &str, name: &str) -> Option<&Feed<Draft>> {
         self.drafts.get(&Self::draft_id(key, name))
     }
 

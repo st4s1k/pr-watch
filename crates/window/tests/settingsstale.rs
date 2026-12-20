@@ -1,7 +1,8 @@
+use crate::common::Told;
 use prw_answers::repostool::{ReposAct, ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_window::accounts::Accounts;
 use prw_window::fields::Fields;
-use prw_window::prw::{Prw, Told};
+use prw_window::prw::Prw;
 use prw_window::settings::{Section, SettingsAsk, SettingsState};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -95,23 +96,6 @@ impl Prw for Counting {
             outcome.message = told.message();
         }
         Self::answered(Ok(outcome))
-    }
-
-    fn tool_read(&self, _path: String) -> Receiver<Told> {
-        self.repos.fetch_add(1, Ordering::SeqCst);
-        Self::answered(Told {
-            ok: true,
-            body: json!({"stamp": self.stamp()}),
-        })
-    }
-
-    fn tool_post(&self, path: String, body: Value) -> Receiver<Told> {
-        self.posts.lock().unwrap().push((path, body));
-        let told = self.reply.lock().unwrap().take().unwrap_or(Told {
-            ok: true,
-            body: json!({"ok": true, "message": "Saved.", "view": {"stamp": self.stamp()}}),
-        });
-        Self::answered(told)
     }
 }
 

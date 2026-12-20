@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+use super::Told;
 use eframe::egui;
 use egui_kittest::Harness;
 use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
@@ -26,7 +27,7 @@ use prw_window::history::HistoryAnswer;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
 use prw_window::merged::{MergedAnswer, MergedPress};
 use prw_window::myprs::MyPrs;
-use prw_window::prw::{CardAction, Prw, Told};
+use prw_window::prw::{CardAction, Prw};
 use prw_window::queue::QueueAnswer;
 use prw_window::queuepress::QueuePress;
 use prw_window::recent::{RecentAnswer, RecentAsk};
@@ -544,7 +545,7 @@ impl Watching {
     }
 
     fn take_tool_post(&self, path: &str, body: serde_json::Value) -> Receiver<Told> {
-        self.tool_post(path.to_string(), body)
+        self.tool_post(path, body)
     }
 
     fn post_instructions(
@@ -688,6 +689,37 @@ impl Watching {
                 .map(str::to_string);
             Err(first.unwrap_or_else(|| told.message()))
         }
+    }
+
+    fn tool_read(&self, path: &str) -> Receiver<Told> {
+        self.seen.lock().unwrap().tool_reads.push(path.to_string());
+        let mut key = path.split('?').next().unwrap_or_default().to_string();
+        if path.contains("&at=") {
+            key.push_str("?at");
+        }
+        let mut all = self.tool_reads.lock().unwrap();
+        let queue = all
+            .entry(key.clone())
+            .or_insert_with(|| Queue::new(vec![], Ok(Self::tool_world(&key))));
+        let told = queue.take().expect("a tool read answers");
+        Self::answered(told)
+    }
+
+    fn tool_post(&self, path: &str, body: serde_json::Value) -> Receiver<Told> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.tool_posts.push((path.to_string(), body));
+        if self.holding_tool.as_deref() == Some(path) {
+            let (send, receive) = mpsc::channel();
+            seen.held_tools.push(send);
+            return receive;
+        }
+        drop(seen);
+        let mut all = self.tool_posts.lock().unwrap();
+        let queue = all
+            .entry(path.to_string())
+            .or_insert_with(|| Queue::new(vec![], Ok(Self::tool_done(path))));
+        let told = queue.take().expect("a tool press answers");
+        Self::answered(told)
     }
 }
 
@@ -1231,12 +1263,12 @@ impl Prw for Watching {
         } else {
             format!("/api/chat?id={encoded}&since={since}")
         };
-        let rx = self.tool_read(path);
+        let rx = self.tool_read(&path);
         Self::map_rx(rx, |told| Self::parse_thread_told(&told))
     }
 
     fn chat_press(&self, press: ChatPress) -> Receiver<Answer<ChatPressOutcome>> {
-        let path = Self::chat_press_path(&press).to_string();
+        let path = Self::chat_press_path(&press);
         let body = press.to_api_body();
         let rx = self.tool_post(path, body);
         Self::map_rx(rx, Self::parse_chat_outcome_told)
@@ -1248,99 +1280,62 @@ impl Prw for Watching {
             "/api/ticketchat?keys={}",
             prw_answers::wire::PercentEncode::encode(&joined)
         );
-        let rx = self.tool_read(path);
+        let rx = self.tool_read(&path);
         Self::map_rx(rx, Self::parse_ticket_chats_told)
     }
 
     fn repos_tool(&self) -> Receiver<Answer<ReposAnswer>> {
-        let rx = self.tool_read("/api/settings/repos".into());
+        let rx = self.tool_read("/api/settings/repos");
         Self::map_rx(rx, |told| Self::read_told(&told))
     }
 
     fn repos_tool_press(&self, press: ReposPress) -> Receiver<Answer<ReposPressOutcome>> {
         let body = serde_json::to_value(&press).unwrap_or_else(|_| serde_json::json!({}));
-        let rx = self.tool_post("/api/settings/repos".into(), body);
+        let rx = self.tool_post("/api/settings/repos", body);
         Self::map_rx(rx, |told| Ok(Self::parse_repos_press_told(&told)))
     }
 
     fn claude_tool(&self) -> Receiver<Answer<ClaudeAnswer>> {
-        let rx = self.tool_read("/api/settings/ai-provider".into());
+        let rx = self.tool_read("/api/settings/ai-provider");
         Self::map_rx(rx, |told| Self::read_told(&told))
     }
 
     fn claude_how(&self, name: String) -> Receiver<Answer<How>> {
         let path = format!("/api/settings/ai-provider/how?name={name}");
-        let rx = self.tool_read(path);
+        let rx = self.tool_read(&path);
         Self::map_rx(rx, |told| Self::read_told(&told))
     }
 
     fn claude_switch(&self, which: String, on: bool) -> Receiver<Answer<SwitchOutcome>> {
         let body = serde_json::json!({"which": which, "on": on});
-        let rx = self.tool_post("/api/settings/ai-provider/switch".into(), body);
+        let rx = self.tool_post("/api/settings/ai-provider/switch", body);
         Self::map_rx(rx, Self::ok_read_told)
     }
 
     fn claude_reveal(&self, name: String, file: String) -> Receiver<Answer<String>> {
         let body = serde_json::json!({"name": name, "file": file});
-        let rx = self.tool_post("/api/settings/ai-provider/reveal".into(), body);
+        let rx = self.tool_post("/api/settings/ai-provider/reveal", body);
         Self::map_rx(rx, |told| Self::ok_msg_told(&told))
     }
 
     fn claude_rules(&self) -> Receiver<Answer<String>> {
-        let rx = self.tool_post(
-            "/api/settings/ai-provider/rules".into(),
-            serde_json::json!({}),
-        );
+        let rx = self.tool_post("/api/settings/ai-provider/rules", serde_json::json!({}));
         Self::map_rx(rx, |told| Self::ok_msg_told(&told))
     }
 
     fn undo_list(&self) -> Receiver<Answer<UndoList>> {
-        let rx = self.tool_read("/api/settings/undo".into());
+        let rx = self.tool_read("/api/settings/undo");
         Self::map_rx(rx, |told| Self::read_told(&told))
     }
 
     fn undo_rollback(&self, mark: String) -> Receiver<Answer<String>> {
-        let rx = self.tool_post(
-            "/api/config/rollback".into(),
-            serde_json::json!({"mark": mark}),
-        );
+        let rx = self.tool_post("/api/config/rollback", serde_json::json!({"mark": mark}));
         Self::map_rx(rx, |told| Self::ok_msg_told(&told))
     }
 
     fn uninstall(&self, ask: UninstallAsk) -> Receiver<Answer<Removed>> {
-        let rx = self.tool_post("/api/setup/uninstall".into(), Self::uninstall_body(ask));
+        let rx = self.tool_post("/api/setup/uninstall", Self::uninstall_body(ask));
         Self::map_rx(rx, |told| Self::parse_uninstall_told(&told))
-    }
-
-    fn tool_read(&self, path: String) -> Receiver<Told> {
-        self.seen.lock().unwrap().tool_reads.push(path.clone());
-        let mut key = path.split('?').next().unwrap_or_default().to_string();
-        if path.contains("&at=") {
-            key.push_str("?at");
-        }
-        let mut all = self.tool_reads.lock().unwrap();
-        let queue = all
-            .entry(key.clone())
-            .or_insert_with(|| Queue::new(vec![], Ok(Self::tool_world(&key))));
-        let told = queue.take().expect("a tool read answers");
-        Self::answered(told)
-    }
-
-    fn tool_post(&self, path: String, body: serde_json::Value) -> Receiver<Told> {
-        let mut seen = self.seen.lock().unwrap();
-        seen.tool_posts.push((path.clone(), body));
-        if self.holding_tool.as_deref() == Some(path.as_str()) {
-            let (send, receive) = mpsc::channel();
-            seen.held_tools.push(send);
-            return receive;
-        }
-        drop(seen);
-        let mut all = self.tool_posts.lock().unwrap();
-        let queue = all
-            .entry(path.clone())
-            .or_insert_with(|| Queue::new(vec![], Ok(Self::tool_done(&path))));
-        let told = queue.take().expect("a tool press answers");
-        Self::answered(told)
     }
 
     fn fields_found(&self, find: String) -> Receiver<Answer<Fields>> {

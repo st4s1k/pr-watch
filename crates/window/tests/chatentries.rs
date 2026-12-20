@@ -1,5 +1,6 @@
 use crate::common;
 
+use crate::common::Told;
 #[cfg(feature = "plus")]
 use common::fixed::{Calls, Fixed, REVIEWS_WORLD, STARTED_WORLD, TICKETS_WORLD, WORLD};
 use common::watching::{window, Seen, Watching, CHAT_WORLD};
@@ -12,7 +13,6 @@ use prw_window::chatstate::ChatUse;
 #[cfg(feature = "plus")]
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::prw::Told;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 

@@ -1,6 +1,6 @@
 use crate::prw::Prw;
 use crate::reading::Reading;
-use crate::toolfeed::TypedPresses;
+use crate::toolfeed::Presses;
 pub use prw_answers::activity::{
     ActivityAnswer, ActivityAsk, ActivityKind, ActivityRow, ModelLine, RowGo,
 };
@@ -50,7 +50,7 @@ pub struct ActivityState {
     pub ask: ActivityAsk,
     pub models_open: bool,
     pub(crate) reading: Reading<ActivityAnswer>,
-    presses: TypedPresses<String>,
+    presses: Presses<String>,
     was_shown: bool,
 }
 
@@ -60,7 +60,7 @@ impl Default for ActivityState {
             ask: ActivityAsk::default(),
             models_open: true,
             reading: Reading::new("Reading Activity"),
-            presses: TypedPresses::default(),
+            presses: Presses::default(),
             was_shown: false,
         }
     }

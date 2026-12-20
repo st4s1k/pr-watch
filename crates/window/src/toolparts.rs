@@ -42,7 +42,7 @@ impl ToolEdits {
             .collect();
         for key in left {
             if let Some(ask) = self.flush_one(&key, drafts) {
-                asks.push(SettingsAsk::Tool(ask));
+                asks.push(SettingsAsk::Tool(Box::new(ask)));
             }
         }
     }

@@ -21,7 +21,7 @@ use prw_window::layout::LayoutStore;
 use prw_window::loginitem::AskedStore;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::prw::{CardAction, Prw, ReadFileError, Told};
+use prw_window::prw::{CardAction, Prw, ReadFileError};
 use prw_window::stages::StagesAnswer;
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
@@ -33,6 +33,49 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 pub struct FileLayoutStore(pub PathBuf);
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Told {
+    pub ok: bool,
+    pub body: serde_json::Value,
+}
+
+impl Told {
+    pub fn failed(why: &str) -> Told {
+        Told {
+            ok: false,
+            body: serde_json::json!({"message": why}),
+        }
+    }
+
+    pub fn message(&self) -> String {
+        self.body["message"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    pub fn read<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<T, ToldError> {
+        let part = if key.is_empty() {
+            &self.body
+        } else {
+            &self.body[key]
+        };
+        serde_json::from_value(part.clone()).map_err(|why| ToldError::Unread {
+            what: if key.is_empty() { "tool" } else { key }.to_string(),
+            why,
+        })
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ToldError {
+    #[error("could not read the {what} answer: {why}")]
+    Unread {
+        what: String,
+        why: serde_json::Error,
+    },
+}
 
 impl LayoutStore for FileLayoutStore {
     fn read(&self) -> Option<String> {
@@ -227,6 +270,31 @@ impl Jira {
             tool_reads: Arc::default(),
         };
         (fake, reads)
+    }
+
+    fn tool_read(&self, path: &str) -> Receiver<Told> {
+        self.tool_reads.lock().unwrap().push(path.to_string());
+        let body = match path.split('?').next().unwrap_or_default() {
+            "/api/newticket/needed" => *self.needed.lock().unwrap(),
+            "/api/tickets/draft" => DRAFT_WORLD,
+            "/api/ticketchat" => r#"{"chats": {}}"#,
+            "/api/chat" => watching::CHAT_WORLD,
+            "/api/newticket/draft" => watching::CHAT_DRAFT_WORLD,
+            other => panic!("the fake `prw` knows no world for {other}"),
+        };
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Told {
+            ok: true,
+            body: serde_json::from_str(body).expect("a valid tool world"),
+        });
+        receive
+    }
+
+    fn tool_post(&self, path: String, body: serde_json::Value) -> Receiver<Told> {
+        self.posts.lock().unwrap().push((path, body));
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(self.told.lock().unwrap().clone());
+        receive
     }
 }
 
@@ -479,7 +547,7 @@ impl Prw for Jira {
         } else {
             format!("/api/chat?id={encoded}&since={since}")
         };
-        watching::Watching::map_rx(self.tool_read(path), |told| {
+        watching::Watching::map_rx(self.tool_read(&path), |told| {
             watching::Watching::parse_thread_told(&told)
         })
     }
@@ -499,34 +567,9 @@ impl Prw for Jira {
             prw_answers::wire::PercentEncode::encode(&joined)
         );
         watching::Watching::map_rx(
-            self.tool_read(path),
+            self.tool_read(&path),
             watching::Watching::parse_ticket_chats_told,
         )
-    }
-
-    fn tool_read(&self, path: String) -> Receiver<Told> {
-        self.tool_reads.lock().unwrap().push(path.clone());
-        let body = match path.split('?').next().unwrap_or_default() {
-            "/api/newticket/needed" => *self.needed.lock().unwrap(),
-            "/api/tickets/draft" => DRAFT_WORLD,
-            "/api/ticketchat" => r#"{"chats": {}}"#,
-            "/api/chat" => watching::CHAT_WORLD,
-            "/api/newticket/draft" => watching::CHAT_DRAFT_WORLD,
-            other => panic!("the fake `prw` knows no world for {other}"),
-        };
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Told {
-            ok: true,
-            body: serde_json::from_str(body).expect("a valid tool world"),
-        });
-        receive
-    }
-
-    fn tool_post(&self, path: String, body: serde_json::Value) -> Receiver<Told> {
-        self.posts.lock().unwrap().push((path, body));
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(self.told.lock().unwrap().clone());
-        receive
     }
 
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {

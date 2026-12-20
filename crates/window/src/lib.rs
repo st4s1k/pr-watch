@@ -142,7 +142,6 @@ pub mod profile;
 pub mod profilecost;
 pub mod providerrules;
 pub mod prw;
-pub mod query;
 pub mod questionsband;
 pub mod queue;
 pub mod queuepane;

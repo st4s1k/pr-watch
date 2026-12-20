@@ -1,5 +1,6 @@
 use crate::common;
 
+use crate::common::Told;
 use common::fixed::WORLD;
 use common::watching::{
     activity_world, cards_world, errors_world, events_world, fix_clock, merged_world, window,
@@ -30,7 +31,6 @@ use prw_window::mergedstate::MergedState;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::pending::Pending;
-use prw_window::prw::Told;
 use prw_window::reviews::ReviewsState;
 use prw_window::reviewspane::ReviewsPane;
 use prw_window::sidebar::Sidebar;

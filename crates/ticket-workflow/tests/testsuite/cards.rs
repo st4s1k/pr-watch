@@ -2493,23 +2493,11 @@ mod my_prs_band {
             assert!(group["open"].is_boolean(), "{group}");
         }
 
-        let post_fold = server.api(
-            "POST",
-            "/api/my-prs/fold",
-            &json!({"key": "orders#167", "part": "ready", "open": false}),
-        );
+        let post_fold = server.get("/api/my-prs/fold");
         assert_eq!(post_fold.code, 404, "{}", post_fold.body);
-        let post_group = server.api(
-            "POST",
-            "/api/my-prs/group",
-            &json!({"group": "PRJ-1", "open": false}),
-        );
+        let post_group = server.get("/api/my-prs/group");
         assert_eq!(post_group.code, 404, "{}", post_group.body);
-        let post_band = server.api(
-            "POST",
-            "/api/reviews/band",
-            &json!({"band": "me", "open": false}),
-        );
+        let post_band = server.get("/api/reviews/band");
         assert_eq!(post_band.code, 404, "{}", post_band.body);
 
         server.stop();

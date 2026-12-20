@@ -1,5 +1,6 @@
 use crate::common;
 
+use crate::common::Told;
 use common::watching::{window, window_sized, Seen, Watching};
 use eframe::egui::{Key, Role};
 use egui_kittest::{
@@ -8,7 +9,6 @@ use egui_kittest::{
 };
 use prw_window::app::App;
 use prw_window::pane::Pane;
-use prw_window::prw::Told;
 use prw_window::settings::Section;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};

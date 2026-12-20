@@ -2881,57 +2881,8 @@ mod json_answers {
     use crate::common;
 
     use common::server::Server;
-    use common::PRW;
     use serde_json::{json, Value};
     use std::path::Path;
-    use testkit::Sandbox;
-
-    const POSTS: &[&str] = &[];
-
-    const SKIPPED: &[(&str, &str)] = &[];
-
-    fn registered() -> (Vec<String>, Vec<String>) {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/backend/src");
-        let routes = std::fs::read_to_string(dir.join("routes.rs")).unwrap();
-        let mergepress = std::fs::read_to_string(dir.join("mergepress.rs")).unwrap();
-        let settingspress = std::fs::read_to_string(dir.join("settingspress.rs")).unwrap();
-
-        let extract = |text: &str| -> Vec<String> {
-            let mut found = Vec::new();
-            let mut rest = text;
-            while let Some(at) = rest.find("\"/api/") {
-                let after = &rest[at + 1..];
-                let end = after.find('"').unwrap();
-                found.push(after[..end].to_string());
-                rest = &after[end + 1..];
-            }
-            found
-        };
-
-        let mut both = extract(&routes);
-        both.extend(extract(&mergepress));
-        both.extend(extract(&settingspress));
-        both.sort();
-        both.dedup();
-        (both.clone(), both)
-    }
-
-    #[test]
-    fn the_walk_lists_every_post_the_server_registers() {
-        let mut listed: Vec<String> = POSTS.iter().map(std::string::ToString::to_string).collect();
-        listed.extend(SKIPPED.iter().map(|(path, _)| path.to_string()));
-        listed.sort();
-        assert_eq!(
-            listed.windows(2).find(|pair| pair[0] == pair[1]),
-            None,
-            "an address is both walked and skipped"
-        );
-        assert_eq!(
-            listed,
-            registered().1,
-            "POSTS and SKIPPED must name exactly the POST routes the server registers"
-        );
-    }
 
     #[test]
     fn every_ticket_post_is_a_press_or_says_why_not() {
@@ -2949,16 +2900,9 @@ mod json_answers {
                 assert_eq!(button.word(), *word);
             }
         }
-        let posts: Vec<String> = registered()
-            .1
-            .into_iter()
-            .filter(|path| path.starts_with("/api/tickets/"))
-            .collect();
-        assert_eq!(
-            posts,
-            Vec::<String>::new(),
-            "each ticket POST uses typed calls, none registered in routes.rs"
-        );
+        let routes_rs =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/backend/src/routes.rs");
+        assert!(!routes_rs.exists(), "routes.rs must be removed");
     }
 
     #[test]
@@ -2979,87 +2923,9 @@ mod json_answers {
             None,
             "an address is listed twice"
         );
-        let moved = [
-            "/api/activity",
-            "/api/chat",
-            "/api/check-steps",
-            "/api/config",
-            "/api/config/undo",
-            "/api/did",
-            "/api/errors",
-            "/api/health",
-            "/api/history",
-            "/api/keys",
-            "/api/logs",
-            "/api/map",
-            "/api/map/review",
-            "/api/merged",
-            "/api/my-prs",
-            "/api/newticket/draft",
-            "/api/newticket/needed",
-            "/api/panel",
-            "/api/presets",
-            "/api/queue",
-            "/api/recent",
-            "/api/refs",
-            "/api/repos/seen",
-            "/api/reviews",
-            "/api/runs",
-            "/api/sessions",
-            "/api/sessions/screen",
-            "/api/settings",
-            "/api/settings/ai-provider",
-            "/api/settings/ai-provider/how",
-            "/api/settings/fields",
-            "/api/settings/repos",
-            "/api/settings/undo",
-            "/api/stages",
-            "/api/status",
-            "/api/summary",
-            "/api/ticketchat",
-            "/api/tickets",
-            "/api/tickets/comments",
-            "/api/tickets/draft",
-            "/api/tickets/groups",
-            "/api/tickets/instructions",
-            "/api/tickets/jiramoves",
-            "/api/ui",
-            "/api/update/line",
-            "/api/usage",
-            "/api/welcome",
-            "/api/whatsnew",
-        ];
-        let remaining = registered().0;
-        for path in moved {
-            assert!(
-                !remaining.iter().any(|one| one == path),
-                "{path} must no longer be registered in routes.rs"
-            );
-        }
-        for path in &remaining {
-            assert!(
-                listed.contains(path),
-                "routes.rs registers unexpected GET {path}"
-            );
-        }
-    }
-
-    #[test]
-    fn every_post_that_answers_2xx_answers_json() {
-        let s = Sandbox::new(PRW);
-        s.config(r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
-        let server = Server::start(&s, &[]);
-        for path in POSTS {
-            let reply = server.api("POST", path, &json!({}));
-            if (200..300).contains(&reply.code) {
-                assert!(
-                    serde_json::from_str::<Value>(&reply.body).is_ok(),
-                    "{path} answered {} with no JSON: {:?}",
-                    reply.code,
-                    reply.body
-                );
-            }
-        }
+        let routes_rs =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/backend/src/routes.rs");
+        assert!(!routes_rs.exists(), "routes.rs must be removed");
     }
 
     fn with_recorded_world(run: impl FnOnce(&common::World, &Server)) {

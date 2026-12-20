@@ -3340,15 +3340,13 @@ mod typed_calls {
         "crates/features/reads/src/addresses.rs",
         "crates/cli/src/read.rs",
     ];
-    const ALLOWED_WINDOW_JSON: [&str; 5] = [
+    const ALLOWED_WINDOW_JSON: [&str; 3] = [
         "crates/window/src/banner.rs",
-        "crates/window/src/foldbody.rs",
         "crates/window/src/layout.rs",
         "crates/window/src/providerrules.rs",
-        "crates/window/src/replies.rs",
     ];
     const MAX_API_STRINGS: usize = 0;
-    const MAX_WINDOW_JSON_PARSES: usize = 1;
+    const MAX_WINDOW_JSON_PARSES: usize = 0;
 
     fn count_api_strings(text: &str) -> usize {
         let mut count = 0;
@@ -3402,8 +3400,8 @@ mod typed_calls {
             })
             .map(|(_, _, text)| count_window_json_parses(&text))
             .sum();
-        assert!(
-            count <= MAX_WINDOW_JSON_PARSES,
+        assert_eq!(
+            count, MAX_WINDOW_JSON_PARSES,
             "found {count} window answer JSON parses (max {MAX_WINDOW_JSON_PARSES})"
         );
     }

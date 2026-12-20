@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An Antigravity review session no longer gets stuck in plan mode
+
+- **Fixed** An Antigravity review session can now leave plan mode instead of getting stuck.
+  The guard now allows `exit_plan_mode` in all Antigravity sessions, so a session that enters plan mode can exit it and write files again.
+
 ### Solve, Rebase now, Rebase all and Re-run stand only where their press works
 
 - **Fixed** **Solve**, **Rebase now**, and **Rebase all** appear only when pressing them works.

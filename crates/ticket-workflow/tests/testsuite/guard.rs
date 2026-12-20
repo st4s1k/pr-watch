@@ -1717,7 +1717,7 @@ mod agy {
         let orch =
             json!({"kind": "fix", "folders": [folder], "jira_keys": [], "orchestrator": true})
                 .to_string();
-        for tool in ["invoke_subagent", "exit_plan_mode", "enter_plan_mode"] {
+        for tool in ["invoke_subagent", "enter_plan_mode"] {
             let call = json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": tool, "args": {}}});
             assert!(
                 denied(&agy_hook(&s, &plain, &call)).is_some(),
@@ -1728,6 +1728,11 @@ mod agy {
                 "{tool} allowed on orchestrator"
             );
         }
+        let exit_plan = json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": "exit_plan_mode", "args": {}}});
+        assert!(
+            allowed(&agy_hook(&s, &plain, &exit_plan)),
+            "exit_plan_mode allowed on plain"
+        );
     }
 
     #[test]

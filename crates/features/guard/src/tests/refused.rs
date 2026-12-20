@@ -319,14 +319,29 @@ fn a_refused_agy_helper_tool_is_info_with_nothing_to_add() {
     let call = json!({
         "cwd": folder,
         "conversationId": "conv-1",
-        "toolCall": {"name": "exit_plan_mode", "args": {}}
+        "toolCall": {"name": "enter_plan_mode", "args": {}}
     });
 
     let denied = agy_hook(&s, &review, &call);
     assert!(refused(&denied), "{}", denied.err);
-    let hint = nothing_to_add(&s, "exit_plan_mode");
+    let hint = nothing_to_add(&s, "enter_plan_mode");
     assert!(hint.contains("kept off on purpose"), "{hint}");
     assert_eq!(refusal_records(&s), 1);
+}
+
+#[test]
+fn agy_exit_plan_mode_passes_with_no_refusal_record() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let call = json!({
+        "cwd": folder,
+        "conversationId": "conv-1",
+        "toolCall": {"name": "exit_plan_mode", "args": {}}
+    });
+
+    let passed = agy_hook(&s, &review, &call);
+    assert_eq!(passed.code, 0, "{}", passed.err);
+    assert_eq!(refusal_records(&s), 0);
 }
 
 #[test]

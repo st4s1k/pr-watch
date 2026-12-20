@@ -23,12 +23,11 @@ const AGY_WRITES: [&str; 6] = [
     "multi_replace_file_content",
     "sed_file",
 ];
-const AGY_HELPERS: [&str; 6] = [
+const AGY_HELPERS: [&str; 5] = [
     "invoke_subagent",
     "define_subagent",
     "manage_subagents",
     "send_message",
-    "exit_plan_mode",
     "enter_plan_mode",
 ];
 const AGY_PATH_KEYS: [&str; 6] = [
@@ -116,7 +115,7 @@ impl Tools {
             }
             t if t.starts_with("mcp_") => Call::Server(t.to_string()),
             "ask_question" => Call::Asks,
-            "manage_task" => Call::Task,
+            "manage_task" | "exit_plan_mode" => Call::Task,
             "schedule" | "search_web" | "update_steps" => Call::KeptOff,
             t if AGY_HELPERS.contains(&t) => Call::Helper,
             other => Call::Other(other.to_string()),

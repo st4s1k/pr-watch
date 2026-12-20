@@ -27,6 +27,11 @@ pub struct TicketFlags {
     pub parts: bool,
 }
 
+pub struct PlanFlags {
+    pub no_code: bool,
+    pub session_live: bool,
+}
+
 pub struct Facts<'a> {
     pub mine: bool,
     pub done: bool,
@@ -37,9 +42,15 @@ pub struct Facts<'a> {
     pub reopened: Option<String>,
     pub work: WorkFlags,
     pub flags: TicketFlags,
+    pub plan: PlanFlags,
 }
 
 impl Facts<'_> {
+    fn nothing_to_build(&self, step: Step) -> bool {
+        let written = step == Step::PlanReady || (step == Step::Plan && !self.plan.session_live);
+        self.mine && !self.claimed && self.plan.no_code && written
+    }
+
     pub fn event(&self, step: Step) -> Option<(StepEvent, String)> {
         if step == Step::Done {
             return self
@@ -88,6 +99,12 @@ impl Facts<'_> {
                     format!("a PR of yours is open: #{}", pr.number),
                 ));
             }
+        }
+        if self.nothing_to_build(step) {
+            return Some((
+                StepEvent::ByHand,
+                "its plan has no step for an agent".into(),
+            ));
         }
         if !self.mine
             && self.flags.strayed

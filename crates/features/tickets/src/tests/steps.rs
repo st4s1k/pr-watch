@@ -2,13 +2,9 @@ use super::*;
 use crate::flow::TABLE;
 use crate::prs::TicketPrs;
 use crate::read::Read;
+use crate::runparts::RunParts;
 use crate::say::OwnerLine;
 use crate::stage::Stage;
-use crate::ticketrun::TicketRun;
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
-use prw_core::sessions::MockSessions;
 use prw_sessions::lane::Direct;
 use prw_store::door::Call;
 use prw_store::store;
@@ -75,9 +71,9 @@ impl World {
         Steps::of(&self.dir, &self.conn, KEY)
     }
 
-    fn give(&mut self, mocks: &Mocks, now: i64) -> Result<String, Error> {
+    fn give(&mut self, mocks: &RunParts, now: i64) -> Result<String, Error> {
         let (reg, dir) = (Arc::new(self.reg.clone()), self.dir.clone());
-        let run = mocks.run(&dir);
+        let run = mocks.run(&dir, None);
         Steps::give_in(
             &run.claims(),
             &Direct::on(&mut self.conn),
@@ -95,52 +91,13 @@ impl Drop for World {
     }
 }
 
-struct Mocks {
-    sessions: MockSessions,
-    programs: MockPrograms,
-    claude: MockProvider,
-    notifier: MockNotifier,
-}
-
-impl Mocks {
-    fn new() -> Self {
-        Self {
-            sessions: MockSessions::new(),
-            programs: MockPrograms::new(),
-            claude: MockProvider::new(),
-            notifier: MockNotifier::new(),
-        }
-    }
-
-    fn run<'a>(&'a self, dir: &'a StateDir) -> TicketRun<'a> {
-        TicketRun {
-            state_dir: dir,
-            sessions: &self.sessions,
-            programs: &self.programs,
-            claude: &self.claude,
-            notifier: &self.notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        }
-    }
-}
-
 const THREE: &str =
     "## Steps\n\n- You: Sign the form\n- You: Check the refund flow on staging\n- You: Tell support\n";
 
 #[test]
-fn no_agent_step_left_is_your_own_task() {
-    let mut world = World::new("own", THREE);
-    let mocks = Mocks::new();
-    let run = mocks.run(&world.dir);
-    let claims = run.claims();
+fn the_line_counts_the_steps_of_yours_that_are_left() {
+    let world = World::new("own", THREE);
     assert!(world.steps().yours_only());
-
-    let said = Steps::own_if_yours(&claims, &world.reg, &mut world.conn, KEY, T0 + 60);
-    assert!(said.is_some_and(|said| said.contains("your own task")));
-    assert_eq!(Claims::own_task(&world.conn, KEY).as_deref(), Some(WHY));
 
     Steps::tick(&world.conn, KEY, "Sign the form", true).unwrap();
     assert_eq!(world.steps().line().as_deref(), Some("2 of 3 steps left"));
@@ -149,24 +106,28 @@ fn no_agent_step_left_is_your_own_task() {
         world.steps().line().as_deref(),
         Some("1 step left: check the refund flow on staging")
     );
+}
 
-    let mut mixed = World::new("own-mixed", "- Agent: Add the flag\n- You: Tell support\n");
-    let run = mocks.run(&mixed.dir);
-    let claims = run.claims();
-    assert_eq!(
-        Steps::own_if_yours(&claims, &mixed.reg, &mut mixed.conn, KEY, T0 + 60),
-        None
+#[test]
+fn a_step_given_while_another_agent_step_is_left_makes_no_own_task() {
+    let mut mixed = World::new(
+        "own-mixed",
+        "- Agent: Build the cap\n- Agent: Add the flag\n- You: Tell support\n",
     );
+    mixed.give(&RunParts::new(), T0 + 60).unwrap();
+    assert!(!mixed.steps().yours_only());
     assert_eq!(Claims::own_task(&mixed.conn, KEY), None);
 }
 
 #[test]
 fn an_own_task_with_steps_says_yours() {
     let mut world = World::new("says", THREE);
-    let mocks = Mocks::new();
-    let run = mocks.run(&world.dir);
+    let mocks = RunParts::new();
+    let run = mocks.run(&world.dir, None);
     let claims = run.claims();
-    Steps::own_if_yours(&claims, &world.reg, &mut world.conn, KEY, T0 + 60).unwrap();
+    claims
+        .own(&world.reg, &mut world.conn, KEY, BY, WHY, T0 + 60)
+        .unwrap();
 
     let plan = Plan::of(&world.dir, KEY);
     let said = OwnerLine {
@@ -288,7 +249,7 @@ fn an_open_pr(conn: &Db) {
 #[test]
 fn giving_the_last_agent_step_makes_an_own_task() {
     let mut world = World::new("give", CHECKED);
-    let mocks = Mocks::new();
+    let mocks = RunParts::new();
     world.give(&mocks, T0 + 60).unwrap();
     assert_eq!(world.steps().list[0].by, By::You);
     assert!(world.steps().yours_only());
@@ -309,7 +270,7 @@ fn giving_the_last_agent_step_makes_an_own_task() {
 #[test]
 fn a_press_hands_over_a_step_the_new_plan_already_gives_you() {
     let mut world = World::new("give-kept", MIXED);
-    let mocks = Mocks::new();
+    let mocks = RunParts::new();
     world.give(&mocks, T0 + 60).unwrap();
     world.plan("## Steps\n\n- You: Build the cap\n- You: Check the cap on staging\n");
     an_open_pr(&world.conn);
@@ -344,10 +305,12 @@ fn done_is_off_until_every_you_step_is_ticked() {
     let done =
         |world: &World| world.steps().shown(&world.dir, &world.conn, KEY, &[])["done"].clone();
     assert_eq!(done(&world), "");
-    let mocks = Mocks::new();
-    let run = mocks.run(&world.dir);
+    let mocks = RunParts::new();
+    let run = mocks.run(&world.dir, None);
     let claims = run.claims();
-    Steps::own_if_yours(&claims, &world.reg, &mut world.conn, KEY, T0 + 60).unwrap();
+    claims
+        .own(&world.reg, &mut world.conn, KEY, BY, WHY, T0 + 60)
+        .unwrap();
 
     Steps::tick(&world.conn, KEY, "Sign the form", true).unwrap();
     assert_eq!(done(&world), "off");
@@ -365,16 +328,18 @@ fn done_is_off_until_every_you_step_is_ticked() {
 #[test]
 fn a_new_plan_or_a_reopen_clears_done() {
     let mut world = World::new("undone", "- You: Sign the form\n");
-    let mocks = Mocks::new();
-    let run = mocks.run(&world.dir);
+    let mocks = RunParts::new();
+    let run = mocks.run(&world.dir, None);
     let claims = run.claims();
-    Steps::own_if_yours(&claims, &world.reg, &mut world.conn, KEY, T0 + 60).unwrap();
+    claims
+        .own(&world.reg, &mut world.conn, KEY, BY, WHY, T0 + 60)
+        .unwrap();
     Steps::tick(&world.conn, KEY, "Sign the form", true).unwrap();
     Steps::press_done(&world.dir, &world.conn, KEY).unwrap();
     assert!(Steps::pressed(&world.conn, KEY));
 
     world.plan("- You: Sign the form\n- You: Call the bank\n");
-    Steps::planned(&claims, &world.reg, &mut world.conn, KEY, T0 + 120).unwrap();
+    Steps::undone(&world.conn, KEY).unwrap();
     assert!(!Steps::pressed(&world.conn, KEY));
 
     Steps::tick(&world.conn, KEY, "Call the bank", true).unwrap();

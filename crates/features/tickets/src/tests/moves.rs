@@ -3,13 +3,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use mockall::predicate::eq;
-use prw_core::cli::provider::MockProvider;
 use prw_core::jira::metadata::Transition;
 use prw_core::jira::ticket::{Comment, Ticket as BoardTicket};
 use prw_core::jira::Fail;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
-use prw_core::sessions::MockSessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_pr::engine::PR;
@@ -35,24 +31,8 @@ fn with_claims<R>(
     board: &dyn TicketBoard,
     run: impl FnOnce(&Claims<'_>) -> R,
 ) -> R {
-    let sessions = MockSessions::new();
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let claims = Claims {
-        run: &crate::ticketrun::TicketRun {
-            state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: Some(board),
-            git: None,
-            branches: None,
-            reads: None,
-        },
-    };
-    run(&claims)
+    let parts = crate::runparts::RunParts::new();
+    run(&parts.run(state_dir, Some(board)).claims())
 }
 
 static RUN: AtomicU32 = AtomicU32::new(0);
@@ -308,6 +288,277 @@ fn follow_and_answer_in_wire_need_loop_carry_and_move() {
         .unwrap()
         .is_none());
     assert!(Moves::line(&conn, "PRJ-3", Some(Step::MovingJira)).is_none());
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+fn no_code_at_moving_jira(name: &str, key: &str, result: &str) -> (StateDir, Db, Registry) {
+    let (state_dir, mut conn, reg) = world(
+        name,
+        &json!({"me": "me", "tickets": {"jira_moves": {
+            "merge": {"status": "Closed", "how": "auto"},
+            "story": {"status": "Ready to Test", "how": "auto"},
+        }}}),
+    );
+    let work = state_dir.ticket_work(&key.parse().unwrap());
+    fs::create_dir_all(&work).unwrap();
+    fs::write(work.join("plan.md"), "## Steps\n\n- You: Sign the form\n").unwrap();
+    let parts = json!({"parts": [{"part": "Sign the form", "result": result, "why": "seen"}]});
+    fs::write(work.join("local.json"), parts.to_string()).unwrap();
+    set_step(
+        &mut conn,
+        &reg,
+        key,
+        &[StepEvent::Plan, StepEvent::ByHand, StepEvent::Worked],
+    );
+    (state_dir, conn, reg)
+}
+
+fn no_code_board(status: &'static str, kind: &'static str) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_site().return_const("https://j.test");
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_read_ticket()
+        .returning(move |_, _| Ok(ticket_state(status, "indeterminate", kind)));
+    board.expect_transitions().returning(|_| {
+        Ok(transition_list(&[
+            ("21", "Ready to Test", "indeterminate"),
+            ("31", "Closed", "done"),
+            ("41", "Pending", "indeterminate"),
+        ]))
+    });
+    board
+        .expect_status_samples()
+        .returning(|_, _, _| Ok(Vec::new()));
+    let body = prw_core::jira::adf::to_adf("#### Status\n\n#### For QA\nYes: open the cart.");
+    board.expect_comments().returning(move |_| {
+        Ok(vec![Comment {
+            id: "5".into(),
+            body: body.clone(),
+            ..Comment::default()
+        }])
+    });
+    board
+}
+
+#[test]
+fn a_no_code_ticket_at_moving_jira_is_moved_by_the_moves_settings() {
+    for (name, key, parent, result, way) in [
+        ("no-code-sub", "ABC-13", Some("ABC-12"), "pass", "31"),
+        ("no-code-lone", "ABC-12", None, "pass", "21"),
+    ] {
+        let (state_dir, mut conn, reg) = no_code_at_moving_jira(name, key, result);
+        let mut rows = vec![issue_row(key, "In Progress", "indeterminate", parent)];
+        if let Some(parent) = parent {
+            rows.push(issue_row(parent, "In Progress", "indeterminate", None));
+            rows.push(issue_row(
+                "ABC-14",
+                "In Progress",
+                "indeterminate",
+                Some(parent),
+            ));
+        }
+        let read = json!({"rows": rows});
+        Read::keep(&mut conn, &read);
+        let kind = if parent.is_some() {
+            "Sub-task"
+        } else {
+            "Story"
+        };
+        let mut board = no_code_board("In Progress", kind);
+        board
+            .expect_move_ticket()
+            .with(eq(key.parse::<prw_types::TicketKey>().unwrap()), eq(way))
+            .times(1)
+            .returning(|_, _| Ok(()));
+        let moves = Moves {
+            state_dir: &state_dir,
+        };
+        let lines = with_claims(&state_dir, &board, |claims| {
+            moves.follow(&reg, &mut conn, &board, claims, &read, NOW)
+        });
+        assert_eq!(
+            Ticket::of(&conn, key).kept_state(),
+            Some("done"),
+            "{name}: {lines:?}"
+        );
+        assert_eq!(Claims::own_task(&conn, key), None, "{name}");
+        let _ = fs::remove_dir_all(&state_dir);
+    }
+}
+
+#[test]
+fn a_no_code_ticket_asks_in_words_that_name_no_pr() {
+    let (state_dir, mut conn, reg) = no_code_at_moving_jira("no-code-ask", "ABC-12", "pass");
+    fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
+    let read = json!({"rows": [issue_row("ABC-12", "In Progress", "indeterminate", None)]});
+    Read::keep(&mut conn, &read);
+    let board = no_code_board("In Progress", "Story");
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    with_claims(&state_dir, &board, |claims| {
+        moves.follow(&reg, &mut conn, &board, claims, &read, NOW);
+    });
+    let line = Moves::line(&conn, "ABC-12", Some(Step::MovingJira)).unwrap();
+    assert_eq!(
+        line["text"],
+        "its steps are done. Move it to Ready to Test?"
+    );
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_no_code_subtask_with_a_yours_part_moves_to_hand_and_leaves_its_story_alone() {
+    let (state_dir, mut conn, reg) = no_code_at_moving_jira("no-code-yours", "ABC-13", "yours");
+    fs::write(
+        state_dir.config(),
+        json!({"me": "me", "tickets": {"jira_moves": {
+            "hand": {"status": "Pending", "how": "auto", "subtask": "row"},
+            "merge": {"status": "Closed", "how": "auto"},
+            "story": {"status": "Ready to Test", "how": "auto"},
+        }}})
+        .to_string(),
+    )
+    .unwrap();
+    let read = json!({"rows": [
+        issue_row("ABC-12", "In Progress", "indeterminate", None),
+        issue_row("ABC-13", "In Progress", "indeterminate", Some("ABC-12")),
+    ]});
+    Read::keep(&mut conn, &read);
+
+    let mut board = no_code_board("In Progress", "Sub-task");
+    board
+        .expect_move_ticket()
+        .with(
+            eq("ABC-13".parse::<prw_types::TicketKey>().unwrap()),
+            eq("41"),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    let lines = with_claims(&state_dir, &board, |claims| {
+        claims
+            .own(&reg, &mut conn, "ABC-13", "local", "Sign the form", NOW)
+            .unwrap();
+        moves.follow(&reg, &mut conn, &board, claims, &read, NOW)
+    });
+    assert!(
+        lines.iter().all(|line| !line.contains("Ready to Test")),
+        "{lines:?}"
+    );
+    assert_eq!(Ticket::of(&conn, "ABC-13").kept_state(), Some("done"));
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn pressing_done_on_a_no_code_ticket_at_done_moves_it_out_of_pending() {
+    let (state_dir, mut conn, reg) = no_code_at_moving_jira("press-done-sub", "ABC-13", "yours");
+    fs::write(
+        state_dir.config(),
+        json!({"me": "me", "tickets": {"jira_moves": {
+            "hand": {"status": "Pending", "how": "auto", "subtask": "row"},
+            "merge": {"status": "Closed", "how": "auto"},
+            "story": {"status": "Ready to Test", "how": "auto"},
+        }}})
+        .to_string(),
+    )
+    .unwrap();
+    let initial = json!({"rows": [
+        issue_row("ABC-12", "In Progress", "indeterminate", None),
+        issue_row("ABC-13", "In Progress", "indeterminate", Some("ABC-12")),
+    ]});
+    Read::keep(&mut conn, &initial);
+    let mut first = no_code_board("In Progress", "Sub-task");
+    first
+        .expect_move_ticket()
+        .with(
+            eq("ABC-13".parse::<prw_types::TicketKey>().unwrap()),
+            eq("41"),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    with_claims(&state_dir, &first, |claims| {
+        claims
+            .own(&reg, &mut conn, "ABC-13", "local", "Sign the form", NOW)
+            .unwrap();
+        moves.follow(&reg, &mut conn, &first, claims, &initial, NOW);
+    });
+    assert_eq!(Ticket::of(&conn, "ABC-13").kept_state(), Some("done"));
+
+    crate::steps::Steps::tick(&conn, "ABC-13", "Sign the form", true).unwrap();
+    crate::steps::Steps::press_done(&state_dir, &conn, "ABC-13").unwrap();
+    let pending = json!({"rows": [
+        issue_row("ABC-12", "In Progress", "indeterminate", None),
+        issue_row("ABC-13", "Pending", "indeterminate", Some("ABC-12")),
+    ]});
+    Read::keep(&mut conn, &pending);
+    let mut second = no_code_board("Pending", "Sub-task");
+    second
+        .expect_move_ticket()
+        .with(
+            eq("ABC-13".parse::<prw_types::TicketKey>().unwrap()),
+            eq("31"),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    second
+        .expect_move_ticket()
+        .with(
+            eq("ABC-12".parse::<prw_types::TicketKey>().unwrap()),
+            eq("21"),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    with_claims(&state_dir, &second, |claims| {
+        moves.follow(&reg, &mut conn, &second, claims, &pending, NOW + 60);
+    });
+    let _ = fs::remove_dir_all(&state_dir);
+
+    let (state_dir, mut conn, reg) = no_code_at_moving_jira("press-done-lone", "ABC-12", "yours");
+    let initial = json!({"rows": [issue_row("ABC-12", "In Progress", "indeterminate", None)]});
+    Read::keep(&mut conn, &initial);
+    let mut first = no_code_board("In Progress", "Story");
+    first
+        .expect_move_ticket()
+        .with(
+            eq("ABC-12".parse::<prw_types::TicketKey>().unwrap()),
+            eq("41"),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    with_claims(&state_dir, &first, |claims| {
+        claims
+            .own(&reg, &mut conn, "ABC-12", "local", "Sign the form", NOW)
+            .unwrap();
+        moves.follow(&reg, &mut conn, &first, claims, &initial, NOW);
+    });
+    assert_eq!(Ticket::of(&conn, "ABC-12").kept_state(), Some("done"));
+
+    crate::steps::Steps::tick(&conn, "ABC-12", "Sign the form", true).unwrap();
+    crate::steps::Steps::press_done(&state_dir, &conn, "ABC-12").unwrap();
+    let pending = json!({"rows": [issue_row("ABC-12", "Pending", "indeterminate", None)]});
+    Read::keep(&mut conn, &pending);
+    let mut second = no_code_board("Pending", "Story");
+    second
+        .expect_move_ticket()
+        .with(
+            eq("ABC-12".parse::<prw_types::TicketKey>().unwrap()),
+            eq("21"),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    with_claims(&state_dir, &second, |claims| {
+        moves.follow(&reg, &mut conn, &second, claims, &pending, NOW + 60);
+    });
     let _ = fs::remove_dir_all(&state_dir);
 }
 

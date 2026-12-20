@@ -9,6 +9,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::asks::Asks;
+use crate::claims::Claims;
 use crate::donewords::DoneWords;
 use crate::event::StepEvent;
 use crate::firstpr::FirstPr;
@@ -100,15 +101,34 @@ impl Words<'_> {
             && Steps::of(run.state_dir, conn, key).hand().is_some();
         if !by_hand {
             let line = self.reached(reg, conn, word, now)?;
-            let own = match word {
-                "planned" => Steps::planned(&run.claims(), reg, conn, key, now)?,
-                _ => None,
-            };
-            return Ok(own.unwrap_or(line));
+            if word != "planned" {
+                return Ok(line);
+            }
+            return self.planned(reg, conn, run, line, now);
         }
         self.reached(reg, conn, "local", now)?;
         Ok(format!(
             "{key}: step done; a part by hand is left, so a Local work session does it next"
+        ))
+    }
+
+    fn planned(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        run: &TicketRun<'_>,
+        line: String,
+        now: i64,
+    ) -> Result<String, Error> {
+        let key = self.key;
+        Steps::undone(conn, key)?;
+        let no_code = Steps::of(run.state_dir, conn, key).yours_only();
+        if !no_code || Claims::held(conn, key).is_some() {
+            return Ok(line);
+        }
+        self.reached(reg, conn, "local", now)?;
+        Ok(format!(
+            "{line}; its plan has no step for an agent, so a Local work session does it next"
         ))
     }
 

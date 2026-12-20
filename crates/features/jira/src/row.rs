@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
-use prw_store::store::{self, Db};
+use prw_store::store::Db;
 use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::statedir::StateDir;
 use serde_json::Value;
@@ -30,7 +30,7 @@ impl<'a> Row<'a> {
             (None, true) => None,
             _ => return Err(usage("row <KEY> <PR> <file>|--remove [--dry-run]")),
         };
-        let conn = store::open(&word.state_dir().db()).map_err(usage)?;
+        let conn = word.open_db()?;
         let row = Row {
             board: word.open_board()?,
             conn: &conn,

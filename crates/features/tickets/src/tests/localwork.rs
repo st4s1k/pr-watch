@@ -3,10 +3,6 @@ use crate::flow::TABLE;
 use crate::prs::TicketPrs;
 use crate::ticketrun::TicketRun;
 use crate::words::Words;
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
-use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
 use prw_store::door::Call;
 use prw_store::registry::Registry;
@@ -76,21 +72,8 @@ impl World {
     }
 
     fn with_run<R>(dir: &StateDir, use_run: impl FnOnce(&TicketRun<'_>) -> R) -> R {
-        let sessions = MockSessions::new();
-        let programs = MockPrograms::new();
-        let claude = MockProvider::new();
-        let notifier = MockNotifier::new();
-        let run = TicketRun {
-            state_dir: dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        };
+        let parts = crate::runparts::RunParts::new();
+        let run = parts.run(dir, None);
         use_run(&run)
     }
 
@@ -323,4 +306,92 @@ fn late_done_at_over_moves_when_merged_and_refuses_without_parking_when_not() {
     hand.say("done").unwrap();
     assert_eq!(hand.state(), "moving_jira");
     assert!(!Ticket::of(&hand.conn, KEY).is_parked());
+}
+
+#[test]
+fn a_no_code_subtask_with_a_yours_part_is_not_delivered_until_steps_are_pressed() {
+    let path = std::env::temp_dir().join(format!("prw-local-yours-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let dir = StateDir::new(&path);
+    let work = dir.ticket_work(&"ABC-13".parse().unwrap());
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(work.join("plan.md"), "## Steps\n\n- You: Sign the form\n").unwrap();
+    std::fs::write(
+        work.join("local.json"),
+        json!({"parts": [{"part": "Sign the form", "result": "yours", "why": "seen"}]}).to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    for (event, by) in [
+        ("plan", "session:ABC-13-plan"),
+        ("by_hand", "session:ABC-13-plan"),
+        ("worked", "session:ABC-13-local"),
+    ] {
+        Call {
+            tbl: TABLE,
+            key: "ABC-13",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1)
+        .unwrap();
+    }
+    let rows = vec![
+        json!({"key": "ABC-12", "title": "Story", "status": "In Progress", "category": "indeterminate", "mine": true}),
+        json!({"key": "ABC-13", "title": "Sub 1", "status": "In Progress", "category": "indeterminate", "mine": true, "subtask": true, "parent": {"key": "ABC-12"}}),
+        json!({"key": "ABC-14", "title": "Sub 2", "status": "In Progress", "category": "indeterminate", "mine": true, "subtask": true, "parent": {"key": "ABC-12"}}),
+    ];
+    crate::read::Read::keep(&mut conn, &json!({"rows": rows}));
+    let parts = crate::runparts::RunParts::new();
+    let run = parts.run(&dir, None);
+    crate::claims::Claims { run: &run }
+        .own(&reg, &mut conn, "ABC-13", "local", "Sign the form", 2)
+        .unwrap();
+
+    let refs: Vec<&Value> = rows.iter().collect();
+    let prs = std::collections::HashMap::new();
+    let delivered = LocalWork::delivered(&dir, &conn, &refs);
+    assert!(!delivered.contains("ABC-13"));
+    let story = crate::points::Story::of(&refs, "ABC-12", &prs).with_delivered(&delivered);
+    assert_eq!(story.open(), Some("ABC-13"));
+    assert!(!story.ended());
+
+    Call {
+        tbl: TABLE,
+        key: "ABC-13",
+        event: "in_jira",
+        by: "check",
+        version: None,
+        why: Some("moved"),
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, 3)
+    .unwrap();
+    assert!(!LocalWork::delivered(&dir, &conn, &refs).contains("ABC-13"));
+
+    crate::steps::Steps::tick(&conn, "ABC-13", "Sign the form", true).unwrap();
+    crate::steps::Steps::press_done(&dir, &conn, "ABC-13").unwrap();
+    let delivered = LocalWork::delivered(&dir, &conn, &refs);
+    assert!(delivered.contains("ABC-13"));
+    let story = crate::points::Story::of(&refs, "ABC-12", &prs).with_delivered(&delivered);
+    assert_eq!(story.open(), Some("ABC-14"));
+
+    let done_rows = [
+        rows[0].clone(),
+        rows[1].clone(),
+        json!({"key": "ABC-14", "title": "Sub 2", "status": "Closed", "category": "done", "mine": true, "subtask": true, "parent": {"key": "ABC-12"}}),
+    ];
+    let done_refs: Vec<&Value> = done_rows.iter().collect();
+    let delivered = LocalWork::delivered(&dir, &conn, &done_refs);
+    let story = crate::points::Story::of(&done_refs, "ABC-12", &prs).with_delivered(&delivered);
+    assert_eq!(story.open(), None);
+    assert!(story.ended());
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&path);
 }

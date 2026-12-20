@@ -25,6 +25,8 @@ const WORDS: [(&str, &str); 5] = [
     ("hand", "A part by hand is left"),
 ];
 const OWN: &str = "Its PR merged";
+const STEPS_DONE: &str = "Its steps are done";
+const LAST_DONE: &str = "Its last subtask is done";
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Standing {
@@ -202,15 +204,20 @@ impl Round<'_> {
             && open.all(|pr| pr.picture(conn).is_some_and(|picture| picture.flags.draft))
     }
 
-    fn kind_row(&self, key: &str) -> Option<Owed> {
+    fn kind_row(&self, key: &str, no_code: bool) -> Option<Owed> {
+        let (merge, own) = if no_code {
+            (STEPS_DONE, STEPS_DONE)
+        } else {
+            (words("merge"), OWN)
+        };
         if self.story_of(key).is_some() {
-            Some(Owed::of(key, "merge", words("merge")))
+            Some(Owed::of(key, "merge", merge))
         } else if Story::around(&self.rows, key, &self.prs)
             .with_delivered(&self.delivered)
             .open()
             .is_none()
         {
-            Some(Owed::of(key, "story", OWN))
+            Some(Owed::of(key, "story", own))
         } else {
             None
         }
@@ -226,22 +233,25 @@ impl Round<'_> {
         let ours = self.prs.get(key).map_or(&[][..], Vec::as_slice);
         let own = Claims::own_task(conn, key).is_some();
         let pressed = Steps::pressed(conn, key);
+        let steps = Steps::of(state_dir, conn, key);
+        let no_code = ours.is_empty() && steps.yours_only();
         if !self.finished(key) {
             return match (ours.is_empty() && own, pressed) {
                 (false, _) => Vec::new(),
                 (true, false) => vec![Owed::of(key, "hand", words("hand"))],
-                (true, true) => self.kind_row(key).into_iter().collect(),
+                (true, true) => self.kind_row(key, no_code).into_iter().collect(),
             };
         }
         let story = self.story_of(key);
         let local = LocalWork::of(state_dir, key);
-        let unfinished = Steps::of(state_dir, conn, key).hand().is_some() && local.is_none();
+        let unfinished = steps.hand().is_some() && local.is_none();
         let hand = own || unfinished || local.and_then(|local| local.yours()).is_some();
         let mine = if hand && !pressed {
             Some(Owed::of(key, "hand", words("hand")))
         } else {
-            self.kind_row(key)
+            self.kind_row(key, no_code)
         };
+        let last = if no_code { LAST_DONE } else { words("story") };
         let parent = story
             .filter(|story| {
                 self.yours(story)
@@ -249,7 +259,7 @@ impl Round<'_> {
                         .with_delivered(&self.delivered)
                         .ended()
             })
-            .map(|story| Owed::of(story, "story", words("story")));
+            .map(|story| Owed::of(story, "story", last));
         let story_first = story.is_some_and(|story| {
             mine.as_ref().is_some_and(|one| one.point == "merge")
                 && parent.is_some()

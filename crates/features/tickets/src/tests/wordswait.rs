@@ -93,3 +93,29 @@ fn a_story_owing_for_qa_names_who_moves_next() {
     );
     assert_eq!(WordsWait::on_card(&conn, "ABC-14"), None);
 }
+
+#[test]
+fn a_story_that_ends_with_a_no_code_part_resumes_the_session_that_built_a_pr() {
+    use crate::rules::part::Part;
+    use crate::rules::pull::Pull;
+
+    let (_dir, conn) = world("no-code-last");
+    let part = |key: &str| Part {
+        key: key.into(),
+        mine: true,
+        over: true,
+        ..Part::default()
+    };
+    let mut facts = StoryFacts {
+        key: "ABC-12".into(),
+        parts: vec![part("ABC-13"), part("ABC-14")],
+        ..StoryFacts::default()
+    };
+    assert_eq!(WordsWait::ticket(&conn, "ABC-12", &facts), "ABC-14");
+    facts.pulls = vec![Pull {
+        ticket: "ABC-13".into(),
+        mine: true,
+        ..Pull::default()
+    }];
+    assert_eq!(WordsWait::ticket(&conn, "ABC-12", &facts), "ABC-13");
+}

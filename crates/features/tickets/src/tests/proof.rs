@@ -7,13 +7,9 @@ use std::sync::{Arc, Mutex};
 use proptest::prelude::*;
 use proptest::sample::select;
 use proptest_state_machine::{prop_state_machine, ReferenceStateMachine, StateMachineTest};
-use prw_core::cli::provider::MockProvider;
 use prw_core::jira::metadata::Transition;
 use prw_core::jira::ticket::Ticket as BoardTicket;
 use prw_core::jira::Fail;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
-use prw_core::sessions::MockSessions;
 use prw_core::state::State;
 use prw_core::table::{Owner, Who};
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
@@ -26,7 +22,6 @@ use prw_store::store::{self, Db};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::flow::TABLE;
 use crate::lefthand::LeftByHand;
@@ -293,27 +288,12 @@ impl ProofWorld {
     }
 
     fn follow(&mut self, board: &dyn TicketBoard, read: &Value) -> Vec<String> {
-        let sessions = MockSessions::new();
-        let programs = MockPrograms::new();
-        let claude = MockProvider::new();
-        let notifier = MockNotifier::new();
-        let claims = Claims {
-            run: &crate::ticketrun::TicketRun {
-                state_dir: &self.state_dir,
-                sessions: &sessions,
-                programs: &programs,
-                claude: &claude,
-                notifier: &notifier,
-                jira: Some(board),
-                git: None,
-                branches: None,
-                reads: None,
-            },
-        };
+        let parts = crate::runparts::RunParts::new();
+        let run = parts.run(&self.state_dir, Some(board));
         Moves {
             state_dir: &self.state_dir,
         }
-        .follow(&self.reg, &mut self.conn, board, &claims, read, NOW)
+        .follow(&self.reg, &mut self.conn, board, &run.claims(), read, NOW)
     }
 
     fn reset_ticket(&mut self) {

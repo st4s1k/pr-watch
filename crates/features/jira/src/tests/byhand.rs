@@ -6,7 +6,7 @@ use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, heading, memory, paragraph, state};
+use crate::docs::{board_with, doc, heading, memory, paragraph, state};
 
 fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
@@ -14,15 +14,9 @@ fn tk(raw: &str) -> TicketKey {
 use crate::qa::Qa;
 
 fn board(body: Value) -> MockTicketBoard {
-    let mut board = MockTicketBoard::new();
-    board.expect_comments().returning(move |_| {
-        Ok(vec![Comment::from_rest(&json!({
-            "id": "77",
-            "body": body.clone(),
-        }))])
-    });
-    board.expect_site().returning(|| "https://jira.test".into());
-    board
+    let mut raw = json!({"id": "77"});
+    raw["body"] = body;
+    board_with(vec![Comment::from_rest(&raw)])
 }
 
 fn status(note: &str) -> Value {
@@ -60,8 +54,7 @@ fn a_by_hand_check_goes_under_for_qa_with_the_subtask_key() {
 
 #[test]
 fn a_story_with_no_status_comment_carries_nothing_and_fails_not() {
-    let mut board = MockTicketBoard::new();
-    board.expect_comments().returning(|_| Ok(Vec::new()));
+    let mut board = board_with(Vec::new());
     board.expect_edit_comment().times(0);
     ByHand {
         board: &board,

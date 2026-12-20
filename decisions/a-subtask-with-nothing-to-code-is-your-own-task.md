@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# A subtask with nothing to code is your own task: `prw yield <KEY> "<why>"` hands it back (2026-11-09).
+# A ticket with nothing to code goes to Local work first; only parts it leaves as yours, or `ticket-workflow yield <KEY> "<why>"`, become your own task (2026-12-20).
 
 A plan or
 build session says it last, after plan.md and `prw now`. It takes a subtask or a lone ticket, never a story. It is
@@ -61,3 +61,8 @@ Then came "lgtm" to ~/.pr-watch-dev/mockups/ticket-steps/ticket-steps-dark.png. 
 ticket, the plan is no step, and one PR link sits in the head.
 Was: the 2026-11-26 Thens. A sort before any session into four kinds (Code, Check, Write, Decide), a word map per
 project, "Not sorted" and a pick.
+
+Then (2026-12-20): a plan with no Agent step is no longer your own task at once. A Local work session looks first, and only
+a part that it marks `yours` becomes your task. `ticket-workflow yield` stays as it was, and so does a press that gives you
+the last Agent step. The move in Jira: "Jira moves map each point of a ticket's work to a status", Then 2026-12-20.
+Was: A subtask with nothing to code is your own task: `prw yield <KEY> "<why>"` hands it back (2026-11-09).

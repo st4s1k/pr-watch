@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use prw_core::config::Settings;
-use prw_sessions::lane::{Direct, Lane};
+use prw_sessions::lane::Lane;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
@@ -278,17 +278,6 @@ impl Steps {
         note.save(conn, key)
     }
 
-    pub fn planned(
-        claims: &Claims<'_>,
-        reg: &Registry,
-        conn: &mut Db,
-        key: &str,
-        now: i64,
-    ) -> Result<Option<String>, Error> {
-        Self::undone(conn, key)?;
-        Ok(Self::own_if_yours(claims, reg, conn, key, now))
-    }
-
     pub fn told(&self) -> Option<String> {
         let given: Vec<String> = self
             .list
@@ -302,16 +291,6 @@ impl Steps {
                 given.join("; ")
             )
         })
-    }
-
-    pub fn own_if_yours(
-        claims: &Claims<'_>,
-        reg: &Registry,
-        conn: &mut Db,
-        key: &str,
-        now: i64,
-    ) -> Option<String> {
-        Self::own_if_yours_in(claims, &Direct::on(conn), &Arc::new(reg.clone()), key, now)
     }
 
     fn own_if_yours_in(

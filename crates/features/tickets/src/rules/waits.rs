@@ -177,7 +177,11 @@ impl Waits<'_> {
     }
 
     pub fn draw(&self, nodes: &mut Vec<Value>) {
-        if self.facts.lone() && self.facts.pulls.is_empty() {
+        let nothing_to_say = |part: &super::part::Part| !part.by_hand && !part.over;
+        if self.facts.lone()
+            && self.facts.pulls.is_empty()
+            && self.facts.parts.iter().all(nothing_to_say)
+        {
             return;
         }
         let section = Section { name: HEADING };

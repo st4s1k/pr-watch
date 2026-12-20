@@ -14,6 +14,7 @@ use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::lefthand::LeftByHand;
+use crate::localwork::LocalWork;
 use crate::mover::REOPENED;
 use crate::moves::Moves;
 use crate::path;
@@ -28,6 +29,7 @@ use crate::rules::pull::Pull;
 use crate::rules::pullstate::PullState;
 use crate::rules::storyfacts::StoryFacts;
 use crate::step::Step;
+use crate::steps::Steps;
 use crate::testing::Testing;
 use crate::ticket::Ticket;
 
@@ -82,15 +84,29 @@ impl FactsOf<'_> {
         let mine = row["mine"] == true;
         let ours = prs.get(key);
         let status = text("status");
+        let noted = self.noted(key).is_some();
+        let no_pull = !noted && ours.is_none_or(Vec::is_empty);
+        let left = mine
+            && (LeftByHand::left(self.state_dir, self.conn, key).is_some()
+                || LocalWork::of(self.state_dir, key).is_some_and(|local| {
+                    local.yours().is_some() && !Steps::pressed(self.conn, key)
+                }));
+        let step = Ticket::of(self.conn, key).step().filter(|_| mine);
+        let (at_hand, moved_on) = match step {
+            Some(Step::Local) => (no_pull, false),
+            Some(Step::MovingJira | Step::YourCall) => (false, no_pull && !left),
+            Some(Step::Done) => (false, true),
+            _ => (false, false),
+        };
         let hand = Hand {
             kept_note: mine && self.left_note(key),
-            left: mine && LeftByHand::left(self.state_dir, self.conn, key).is_some(),
-            step_done: mine && Ticket::of(self.conn, key).step() == Some(Step::Done),
+            left: at_hand || left,
+            step_done: moved_on,
         };
         let ended = Ended {
             done: read::done(row),
             finished: ours.is_some_and(|ours| points::finished(ours)),
-            noted: !ours.is_some_and(|ours| ours.iter().any(Pr::open)) && self.noted(key).is_some(),
+            noted: !ours.is_some_and(|ours| ours.iter().any(Pr::open)) && noted,
         };
         let reading = PartReading {
             mine,

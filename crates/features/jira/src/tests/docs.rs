@@ -1,3 +1,5 @@
+use prw_core::jira::ticket::{Comment, Person};
+use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store::{self, Db};
 use serde_json::{json, Value};
 
@@ -15,6 +17,21 @@ pub(crate) fn heading(said: &str) -> Value {
 
 pub(crate) fn doc(nodes: &[Value]) -> Value {
     json!({"type": "doc", "version": 1, "content": nodes})
+}
+
+pub(crate) fn board_with(comments: Vec<Comment>) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-id".parse().ok(),
+            ..Person::default()
+        })
+    });
+    board.expect_site().return_const("https://j.test");
+    board
+        .expect_comments()
+        .returning(move |_| Ok(comments.clone()));
+    board
 }
 
 pub(crate) fn memory() -> Db {

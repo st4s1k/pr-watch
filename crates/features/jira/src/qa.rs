@@ -1,7 +1,7 @@
 use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
-use prw_store::store::{self, Db};
-use prw_types::failure::{usage, Reply};
+use prw_store::store::Db;
+use prw_types::failure::Reply;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
@@ -76,7 +76,7 @@ impl Qa<'_> {
     pub(crate) fn run(word: &Word, key: &str, file: &str) -> Reply {
         let text = Wiki::read(file)?;
         let board = word.open_board()?;
-        let conn = store::open(&word.state_dir().db()).map_err(usage)?;
+        let conn = word.open_db()?;
         Qa {
             board,
             conn: &conn,

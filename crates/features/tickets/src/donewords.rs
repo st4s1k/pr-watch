@@ -5,16 +5,17 @@ use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
+use crate::localwork::LocalWork;
 use crate::mover::Qa;
 use crate::points::{self, Story as StoryRows};
 use crate::prs::{Pr, TicketPrs};
 use crate::read::{self, Read};
 use crate::rules::wordsowed::{QaSeen, WordsOwed};
+use crate::step::Step;
 use crate::ticket::Ticket;
 use crate::Error;
 
 const NOTE: &str = "For QA";
-const ENDING: [&str; 5] = ["finishing", "over", "moving_jira", "your_call", "done"];
 
 struct Asked {
     story: String,
@@ -40,17 +41,18 @@ impl DoneWords<'_> {
         }
     }
 
-    fn ask(&self, conn: &Db, at: &str, given: &Given) -> Result<Asked, Error> {
+    fn ask(&self, conn: &Db, at: Option<Step>, given: &Given) -> Result<Asked, Error> {
         let key = self.key;
         let read = Read::kept(conn);
         let rows = read::all(&read);
         let prs = Pr::by_ticket(conn);
-        let story = StoryRows::around(&rows, key, &prs);
+        let delivered = LocalWork::delivered(self.state_dir, conn, &rows);
+        let story = StoryRows::around(&rows, key, &prs).with_delivered(&delivered);
         let finishes = Ticket::finishes(self.state_dir);
         let last_merge = !story.has_subtasks() || story.open().is_none();
         let applies = match at {
-            "finishing" | "moving_jira" | "your_call" | "done" => true,
-            "over" => TicketPrs::read(conn).delivered_in_round(conn, key),
+            Some(Step::Finishing | Step::MovingJira | Step::YourCall | Step::Done) => true,
+            Some(Step::Over) => TicketPrs::read(conn).delivered_in_round(conn, key),
             _ => false,
         };
         let asked = applies
@@ -80,19 +82,22 @@ impl DoneWords<'_> {
     ) -> Result<String, Error> {
         let key = self.key;
         let given = Given::read(flag, Some(NOTE), self.board).map_err(refused)?;
-        let at = Ticket::of(conn, key)
-            .kept_state()
-            .unwrap_or_default()
-            .to_string();
-        if !ENDING.contains(&at.as_str()) {
+        let ticket = Ticket::of(conn, key);
+        let at = ticket.step();
+        let ending = matches!(
+            at,
+            Some(Step::Finishing | Step::Over | Step::MovingJira | Step::YourCall | Step::Done)
+        );
+        if !ending {
             if matches!(given, Given::Said(_)) {
+                let word = ticket.kept_state().unwrap_or_default();
                 return Err(Error::Refused(format!(
-                    "{key} is in {at}: For QA goes up with its last merge"
+                    "{key} is in {word}: For QA goes up with its last merge"
                 )));
             }
             return step(conn);
         }
-        let asked = self.ask(conn, &at, &given)?;
+        let asked = self.ask(conn, at, &given)?;
         let Given::Said(words) = given else {
             let line = step(conn)?;
             if given == Given::Nothing && asked.last_merge && Ticket::finishes(self.state_dir) {

@@ -27,7 +27,54 @@ fn facts(prs: &[Pr], done: bool) -> Facts<'_> {
             strayed: false,
             parts: false,
         },
+        plan: PlanFlags {
+            no_code: false,
+            session_live: false,
+        },
     }
+}
+
+#[test]
+fn a_plan_with_no_agent_step_leaves_plan_for_local() {
+    let mut yours = facts(&[], false);
+    yours.plan.no_code = true;
+    let local = Some((
+        StepEvent::ByHand,
+        "its plan has no step for an agent".to_string(),
+    ));
+    assert_eq!(yours.event(Step::Plan), local);
+    assert_eq!(yours.event(Step::PlanReady), local);
+    for step in [Step::Read, Step::Build, Step::Local, Step::MovingJira] {
+        assert_eq!(yours.event(step), None, "{step:?}");
+    }
+    yours.plan.session_live = true;
+    assert_eq!(yours.event(Step::Plan), None, "its session still plans");
+    assert_eq!(yours.event(Step::PlanReady), local);
+    yours.claimed = true;
+    assert_eq!(yours.event(Step::PlanReady), None, "you hold it");
+}
+
+#[test]
+fn a_ticket_with_code_keeps_its_steps() {
+    let code = facts(&[], false);
+    for step in [Step::Plan, Step::PlanReady] {
+        assert_eq!(code.event(step), None, "{step:?}");
+    }
+    let open = [pr(false, false)];
+    let mut opened = facts(&open, false);
+    opened.plan.no_code = true;
+    assert_eq!(
+        opened.event(Step::PlanReady).map(|(event, _)| event),
+        Some(StepEvent::PrOpened),
+        "a PR of yours is code"
+    );
+    let mut done = facts(&[], true);
+    done.plan.no_code = true;
+    assert_eq!(
+        done.event(Step::Plan).map(|(event, _)| event),
+        Some(StepEvent::AllMerged),
+        "Jira says Done"
+    );
 }
 
 #[test]

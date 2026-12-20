@@ -1,7 +1,6 @@
 use prw_core::jira::ticket::TicketStatus;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_store::store;
-use prw_types::failure::{usage, Failure, Reply};
+use prw_types::failure::{Failure, Reply};
 use prw_types::TicketKey;
 use std::fmt::Write as _;
 
@@ -20,7 +19,7 @@ impl Transition<'_> {
         let board = word.open_board()?;
         let given = Given::read(word.args().flag("--words"), None, Some(board))?;
         let (said, status) = Transition { board, key }.moves(id)?;
-        let conn = store::open(&word.state_dir().db()).map_err(usage)?;
+        let conn = word.open_db()?;
         let words = MovedWords {
             up: WordsUp {
                 board,

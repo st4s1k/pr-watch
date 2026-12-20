@@ -19,6 +19,7 @@ use crate::claims::Claims;
 use crate::columns::Columns;
 use crate::event::StepEvent;
 use crate::lefthand::LeftByHand;
+use crate::localwork::LocalWork;
 use crate::mover::{Mover, Qa};
 use crate::points;
 use crate::prs::Pr;
@@ -27,12 +28,13 @@ use crate::rules::moves::{
     before, lowered, Fact, Known, Left, Need, Owing, Row, Settle, Turn, Turned,
 };
 use crate::rules::movesdue::{
-    AnswerCheck, AnswerOutcome, CarryCheck, DeclineAction, DeclineCheck, Due, DuePlan, LeftAction,
-    LeftCheck, MoveLine, MoveRow,
+    AnswerCheck, AnswerOutcome, CarryCheck, DeclineAction, DeclineCheck, DoneHand, Due, DuePlan,
+    LeftAction, LeftCheck, MoveLine, MoveRow,
 };
 use crate::rules::standin::StandInInput;
 use crate::standing::{source, Owed, Round, Slot, Standing, KIND};
 use crate::step::{Column, Step};
+use crate::steps::Steps;
 use crate::storywait::Wait;
 use crate::ticket::Ticket;
 
@@ -152,14 +154,17 @@ impl Moves<'_> {
                     && !story_in(row).is_some_and(|story| theirs.contains(story));
                 let step = steps.get(key).and_then(Ticket::step);
                 let finished = round.finished(key);
+                let done_check = DuePlan::needs_left_by_hand(step, owes, finished);
                 Some(MoveRow {
                     key,
                     owes,
                     step,
                     finished,
                     story: round.story_of(key),
-                    left_by_hand: DuePlan::needs_left_by_hand(step, owes, finished)
-                        && LeftByHand::left(self.state_dir, conn, key).is_some(),
+                    hand: DoneHand {
+                        left: done_check && LeftByHand::left(self.state_dir, conn, key).is_some(),
+                        pressed: done_check && Steps::pressed(conn, key),
+                    },
                     status: row["status"].as_str().unwrap_or(""),
                 })
             })
@@ -185,7 +190,7 @@ impl Moves<'_> {
             read,
             rows: read::all(read),
             prs: Pr::by_ticket_as(conn, false),
-            delivered: Pr::merged_notes(conn),
+            delivered: LocalWork::delivered(self.state_dir, conn, &read::all(read)),
         };
         let wanted = self.rows();
         let check = Check {
@@ -516,7 +521,7 @@ impl Moves<'_> {
             rows: read::all(&read),
             read: &read,
             prs: Pr::by_ticket_as(conn, false),
-            delivered: Pr::merged_notes(conn),
+            delivered: LocalWork::delivered(self.state_dir, conn, &read::all(&read)),
         };
         round
             .owed(self.state_dir, conn, key, Column::Merged, None)
@@ -617,7 +622,7 @@ impl Moves<'_> {
                     rows: read::all(&read),
                     read: &read,
                     prs: Pr::by_ticket_as(conn, false),
-                    delivered: Pr::merged_notes(conn),
+                    delivered: LocalWork::delivered(self.state_dir, conn, &read::all(&read)),
                 };
                 self.handed(conn, board, &round, &issue)
             })?

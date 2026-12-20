@@ -12,7 +12,7 @@ fn row(
         step,
         finished: true,
         story,
-        left_by_hand: false,
+        hand: DoneHand::default(),
         status,
     }
 }
@@ -30,8 +30,8 @@ fn done_subtask_is_due_only_when_last_by_hand_or_at_standin_target() {
     .due();
     assert_eq!(due.len(), 1);
     assert_eq!(due[0].key, "PRJ-2");
-    assert!(due[0].last);
-    assert!(due[0].standin);
+    assert!(due[0].done.last);
+    assert!(due[0].done.standin);
     assert!(due[0].keeps_owed(&Owed {
         issue: "PRJ-9".into(),
         point: "story",
@@ -48,7 +48,7 @@ fn done_subtask_is_due_only_when_last_by_hand_or_at_standin_target() {
         words: ""
     }));
 
-    rows[0].left_by_hand = true;
+    rows[0].hand.left = true;
     let due = DuePlan {
         rows: &rows,
         target: Some("Ready to Test"),
@@ -208,4 +208,43 @@ fn needs_left_by_hand_only_when_done_owed_and_finished() {
     assert!(!DuePlan::needs_left_by_hand(Some(Step::Build), true, true));
     assert!(!DuePlan::needs_left_by_hand(Some(Step::Done), false, true));
     assert!(!DuePlan::needs_left_by_hand(Some(Step::Done), true, false));
+}
+
+#[test]
+fn done_ticket_with_steps_pressed_is_due_and_keeps_its_own_merge_and_story_moves() {
+    let mut subtask = row("ABC-13", Some(Step::Done), Some("ABC-12"), "Pending");
+    subtask.hand.pressed = true;
+    let mut lone = row("ABC-20", Some(Step::Done), None, "Pending");
+    lone.hand.pressed = true;
+    let due = DuePlan {
+        rows: &[subtask, lone],
+        target: Some("Ready to Test"),
+    }
+    .due();
+    assert_eq!(due.len(), 2);
+    assert!(due[0].keeps_owed(&Owed {
+        issue: "ABC-13".into(),
+        point: "merge",
+        words: ""
+    }));
+    assert!(due[0].keeps_owed(&Owed {
+        issue: "ABC-12".into(),
+        point: "story",
+        words: ""
+    }));
+    assert!(!due[0].keeps_owed(&Owed {
+        issue: "ABC-13".into(),
+        point: "hand",
+        words: ""
+    }));
+    assert!(due[1].keeps_owed(&Owed {
+        issue: "ABC-20".into(),
+        point: "story",
+        words: ""
+    }));
+    assert!(!due[1].keeps_owed(&Owed {
+        issue: "ABC-20".into(),
+        point: "hand",
+        words: ""
+    }));
 }

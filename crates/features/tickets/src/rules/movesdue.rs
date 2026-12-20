@@ -6,6 +6,12 @@ use crate::path;
 use crate::standing::{stuck, Owed};
 use crate::step::{Column, Step};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DoneHand {
+    pub left: bool,
+    pub pressed: bool,
+}
+
 #[derive(Clone, Copy)]
 pub struct MoveRow<'a> {
     pub key: &'a str,
@@ -13,8 +19,15 @@ pub struct MoveRow<'a> {
     pub step: Option<Step>,
     pub finished: bool,
     pub story: Option<&'a str>,
-    pub left_by_hand: bool,
+    pub hand: DoneHand,
     pub status: &'a str,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DoneDue {
+    pub last: bool,
+    pub pressed: bool,
+    pub standin: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,8 +36,7 @@ pub struct Due<'a> {
     pub step: Option<Step>,
     pub column: Column,
     pub owes: bool,
-    pub last: bool,
-    pub standin: bool,
+    pub done: DoneDue,
 }
 
 impl Due<'_> {
@@ -32,8 +44,11 @@ impl Due<'_> {
         if self.step != Some(Step::Done) {
             return true;
         }
-        (self.last && owed.point == "story" && owed.issue != self.key)
-            || (self.standin && owed.point == "merge" && owed.issue == self.key)
+        (self.done.last && owed.point == "story" && owed.issue != self.key)
+            || (self.done.pressed
+                && matches!(owed.point, "merge" | "story")
+                && owed.issue == self.key)
+            || (self.done.standin && owed.point == "merge" && owed.issue == self.key)
     }
 }
 
@@ -60,19 +75,23 @@ impl<'r> DuePlan<'_, 'r, '_> {
                     let last = row.owes
                         && row.finished
                         && row.story.is_some_and(|story| self.last_of(row.key, story));
-                    let by_hand = row.owes && row.finished && row.left_by_hand;
+                    let by_hand = row.owes && row.finished && row.hand.left;
+                    let pressed = row.owes && row.finished && row.hand.pressed;
                     let standin = row.owes
                         && row.finished
                         && self
                             .target
                             .is_some_and(|status| path::plain(row.status) == path::plain(status));
-                    (last || by_hand || standin).then_some(Due {
+                    (last || by_hand || pressed || standin).then_some(Due {
                         key: row.key,
                         step: row.step,
                         column: Column::Merged,
                         owes: row.owes,
-                        last,
-                        standin,
+                        done: DoneDue {
+                            last,
+                            pressed,
+                            standin,
+                        },
                     })
                 }
                 Some(step) if row.owes => Some(Due {
@@ -80,16 +99,14 @@ impl<'r> DuePlan<'_, 'r, '_> {
                     step: Some(step),
                     column: Self::column_of(step)?,
                     owes: row.owes,
-                    last: false,
-                    standin: false,
+                    done: DoneDue::default(),
                 }),
                 Some(Step::MovingJira | Step::YourCall) => Some(Due {
                     key: row.key,
                     step: row.step,
                     column: Column::Merged,
                     owes: row.owes,
-                    last: false,
-                    standin: false,
+                    done: DoneDue::default(),
                 }),
                 Some(_) => None,
                 None => (row.owes && row.finished).then_some(Due {
@@ -97,8 +114,7 @@ impl<'r> DuePlan<'_, 'r, '_> {
                     step: None,
                     column: Column::Merged,
                     owes: row.owes,
-                    last: false,
-                    standin: false,
+                    done: DoneDue::default(),
                 }),
             })
             .collect()

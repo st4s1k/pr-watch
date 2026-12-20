@@ -276,3 +276,109 @@ fn a_status_the_user_named_for_testing_hands_the_part_to_qa() {
     let story = facts(&state_dir, &conn, &data(&rows), &[]);
     assert!(over(&story, "ABC-13"));
 }
+
+#[test]
+fn a_no_code_ticket_with_a_yours_part_at_moving_jira_or_your_call_stays_by_hand() {
+    let set_step = |conn: &mut Db, reg: &prw_store::registry::Registry, event, who| {
+        crate::ticket::Ticket::of(conn, "ABC-13")
+            .advance(conn, reg, event, "test", who, 1)
+            .unwrap();
+    };
+
+    let (state_dir, mut conn) = world();
+    let mut reg = prw_store::registry::Registry::default();
+    crate::register(&mut reg);
+    let work = state_dir.ticket_work(&"ABC-13".parse().unwrap());
+    fs::create_dir_all(&work).unwrap();
+    fs::write(work.join("plan.md"), "## Steps\n\n- You: Sign the form\n").unwrap();
+    fs::write(
+        work.join("local.json"),
+        json!({"parts": [{"part": "Sign the form", "result": "yours", "why": "seen"}]}).to_string(),
+    )
+    .unwrap();
+    set_step(
+        &mut conn,
+        &reg,
+        crate::event::StepEvent::Plan,
+        prw_core::table::Who::Session("p"),
+    );
+    set_step(
+        &mut conn,
+        &reg,
+        crate::event::StepEvent::ByHand,
+        prw_core::table::Who::Session("p"),
+    );
+    set_step(
+        &mut conn,
+        &reg,
+        crate::event::StepEvent::Worked,
+        prw_core::table::Who::Session("l"),
+    );
+
+    let rows = [row("ABC-13", "In Progress", "indeterminate", true)];
+    let read = data(&rows);
+    let part = facts(&state_dir, &conn, &read, &[])
+        .part("ABC-13")
+        .unwrap()
+        .clone();
+    assert!(part.by_hand && !part.over, "at moving_jira");
+
+    set_step(
+        &mut conn,
+        &reg,
+        crate::event::StepEvent::NoWay,
+        prw_core::table::Who::Check,
+    );
+    let part = facts(&state_dir, &conn, &read, &[])
+        .part("ABC-13")
+        .unwrap()
+        .clone();
+    assert!(part.by_hand && !part.over, "at your_call");
+
+    crate::read::Read::keep(&mut conn, &read);
+    let parts = crate::runparts::RunParts::new();
+    let run = parts.run(&state_dir, None);
+    crate::claims::Claims { run: &run }
+        .own(&reg, &mut conn, "ABC-13", "local", "Sign the form", 2)
+        .unwrap();
+    crate::steps::Steps::tick(&conn, "ABC-13", "Sign the form", true).unwrap();
+    crate::steps::Steps::press_done(&state_dir, &conn, "ABC-13").unwrap();
+    let part = facts(&state_dir, &conn, &read, &[])
+        .part("ABC-13")
+        .unwrap()
+        .clone();
+    assert!(!part.by_hand && part.over, "after steps pressed");
+
+    let (state_dir, mut conn) = world();
+    let work = state_dir.ticket_work(&"ABC-13".parse().unwrap());
+    fs::create_dir_all(&work).unwrap();
+    fs::write(work.join("plan.md"), "## Steps\n\n- You: Sign the form\n").unwrap();
+    fs::write(
+        work.join("local.json"),
+        json!({"parts": [{"part": "Sign the form", "result": "pass", "why": "seen"}]}).to_string(),
+    )
+    .unwrap();
+    set_step(
+        &mut conn,
+        &reg,
+        crate::event::StepEvent::Plan,
+        prw_core::table::Who::Session("p"),
+    );
+    set_step(
+        &mut conn,
+        &reg,
+        crate::event::StepEvent::ByHand,
+        prw_core::table::Who::Session("p"),
+    );
+    set_step(
+        &mut conn,
+        &reg,
+        crate::event::StepEvent::Worked,
+        prw_core::table::Who::Session("l"),
+    );
+    let part = facts(&state_dir, &conn, &read, &[])
+        .part("ABC-13")
+        .unwrap()
+        .clone();
+    assert!(!part.by_hand && part.over, "when passed");
+}

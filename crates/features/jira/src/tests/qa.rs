@@ -6,21 +6,16 @@ use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, heading, memory, paragraph, state};
+use crate::docs::{board_with, doc, heading, memory, paragraph, state};
 
 fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
 }
 
 fn board() -> MockTicketBoard {
-    let mut board = MockTicketBoard::new();
-    board.expect_comments().returning(|_| {
-        Ok(vec![Comment::from_rest(&json!({"id": "77", "body": doc(&[
-            heading("Status"), paragraph("built"), heading("For QA"), paragraph("No: not yet"),
-        ])}))])
-    });
-    board.expect_site().returning(|| "https://jira.test".into());
-    board
+    board_with(vec![Comment::from_rest(&json!({"id": "77", "body": doc(&[
+        heading("Status"), paragraph("built"), heading("For QA"), paragraph("No: not yet"),
+    ])}))])
 }
 
 fn written(board: &MockTicketBoard, note: &str) -> Reply {
@@ -76,13 +71,9 @@ fn the_qa_note_replaces_only_the_for_qa_part() {
     .unwrap();
     assert!(crate::words::Words::qa_settled(&conn, &story));
 
-    let mut reset = MockTicketBoard::new();
-    reset.expect_site().returning(|| "https://jira.test".into());
-    reset.expect_comments().returning(|_| {
-        Ok(vec![Comment::from_rest(&json!({"id": "77", "body": doc(&[
-            heading("Status"), paragraph("built"), heading("For QA"), paragraph("Open the page."),
-        ])}))])
-    });
+    let mut reset = board_with(vec![Comment::from_rest(&json!({"id": "77", "body": doc(&[
+        heading("Status"), paragraph("built"), heading("For QA"), paragraph("Open the page."),
+    ])}))]);
     reset
         .expect_edit_comment()
         .times(1)

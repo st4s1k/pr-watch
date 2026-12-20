@@ -80,22 +80,48 @@ fn stepped(
     word: &str,
     now: i64,
 ) -> Result<String, Error> {
-    let sessions = prw_core::sessions::MockSessions::new();
-    let programs = prw_core::programs::MockPrograms::new();
-    let claude = prw_core::cli::provider::MockProvider::new();
-    let notifier = prw_core::notifier::MockNotifier::new();
-    let run = TicketRun {
-        state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts = crate::runparts::RunParts::new();
+    let run = parts.run(state_dir, None);
     words.step(reg, conn, &run, word, None, now)
+}
+
+fn planned(name: &str, plan: &str) -> (String, Option<String>, Option<String>) {
+    let dir = std::env::temp_dir().join(format!("prw-words-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let state_dir = prw_types::statedir::StateDir::new(dir.clone());
+    let work = state_dir.ticket_work(&"ABC-12".parse().unwrap());
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(work.join("plan.md"), plan).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let words = Words {
+        session: "ABC-12-plan",
+        key: "ABC-12",
+    };
+    stepped(&state_dir, &reg, &mut conn, &words, "plan", 1_000_000).unwrap();
+    let said = stepped(&state_dir, &reg, &mut conn, &words, "planned", 1_000_060).unwrap();
+    let step = Ticket::of(&conn, "ABC-12").kept_state().map(String::from);
+    let task = Claims::own_task(&conn, "ABC-12");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+    (said, step, task)
+}
+
+#[test]
+fn planned_on_a_no_code_plan_goes_to_local_and_claims_nothing() {
+    let yours = "## Steps\n\n- You: Sign the form\n";
+    let (said, step, own) = planned("no-code", yours);
+    assert_eq!(
+        said,
+        "ABC-12: step planned; its plan has no step for an agent, so a Local work session does it next"
+    );
+    assert_eq!(step.as_deref(), Some("local"));
+    assert_eq!(own, None);
+    let code = "## Steps\n\n- Agent: Build it\n- You: Sign the form\n";
+    let (said, step, _) = planned("code", code);
+    assert_eq!(said, "ABC-12: step planned");
+    assert_eq!(step.as_deref(), Some("plan_ready"));
 }
 
 #[test]
@@ -399,21 +425,8 @@ impl Ending {
         board: &prw_core::ticketboard::MockTicketBoard,
         words: Option<&str>,
     ) -> Result<String, Error> {
-        let sessions = prw_core::sessions::MockSessions::new();
-        let programs = prw_core::programs::MockPrograms::new();
-        let claude = prw_core::cli::provider::MockProvider::new();
-        let notifier = prw_core::notifier::MockNotifier::new();
-        let run = TicketRun {
-            state_dir: &self.state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: Some(board),
-            git: None,
-            branches: None,
-            reads: None,
-        };
+        let parts = crate::runparts::RunParts::new();
+        let run = parts.run(&self.state_dir, Some(board));
         Words {
             session: "",
             key: "ABC-12",
@@ -557,17 +570,7 @@ fn words_with_another_step_or_before_the_last_merge_are_refused() {
     .step(
         &world.reg,
         &mut world.conn,
-        &TicketRun {
-            state_dir: &world.state_dir,
-            sessions: &prw_core::sessions::MockSessions::new(),
-            programs: &prw_core::programs::MockPrograms::new(),
-            claude: &prw_core::cli::provider::MockProvider::new(),
-            notifier: &prw_core::notifier::MockNotifier::new(),
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
+        &crate::runparts::RunParts::new().run(&world.state_dir, None),
         "test",
         Some(&file),
         1_000_000,

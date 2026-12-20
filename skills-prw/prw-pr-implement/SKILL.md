@@ -58,7 +58,8 @@ folder.
    `- You: <what>`. Read the ticket's text first. Open code only when a step needs it, so a ticket with nothing to
    code costs a short plan. Mark each step Agent (a session can do it; it ends in a PR) or You (only your user can do
    it, such as a walk in staging no session can reach). Never write the plan itself as a step. A plan with both:
-   build the Agent steps as always, and ask your user nothing about the You steps.
+   build the Agent steps as always, and ask your user nothing about the You steps. A plan with only You steps: once it
+   is written, PR Watch starts a Local work session. That session does what it can and leaves the rest to your user.
    Why: on 2026-12-04 the maintainer chose one plan of steps over a sort into kinds, for any board, code host and model.
 5. **Write the plan, every question, the PR and every reply by the writing-std skill**: plain, short, the point
    first. PR Watch adds the AI note to every GitHub comment it posts, so write none yourself.

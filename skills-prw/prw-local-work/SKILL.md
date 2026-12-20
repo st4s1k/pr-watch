@@ -1,6 +1,6 @@
 ---
 name: prw-local-work
-description: 'Use when PR Watch starts a Local work session: do the You steps of a merged ticket on this Mac, record them in WORK.md and Jira. Only when PR Watch started this session as a Local work session for a merged ticket. Not for a session your user opened.'
+description: 'Use when PR Watch starts a Local work session: do the You steps of a ticket on this Mac, once it merged or when it has nothing to code, record them in WORK.md and Jira. Only when PR Watch started this session as a Local work session for that ticket. Not for a session your user opened.'
 metadata:
   skill-docs-version: "12"
 ---
@@ -9,10 +9,11 @@ metadata:
      both changed the same lines, yours stays and the release's goes next to it as <file>.new, named in the
      dashboard's Errors panel. For everyone: change this skill in the pr-watch repository. -->
 
-PR Watch started this session after every PR of a ticket merged. Its `plan.md` lists `- You:` steps under `## Steps`
-(older plans use `By hand:`). The first prompt names the ticket, its merged PRs, the `You` steps, the ticket's folder
-(its WORK.md) and `$WORK`. You do the parts of those steps that a session can do on this Mac, and you write down what
-you did and saw. PR Watch closes the ticket in Jira or hands your user what you could not do.
+PR Watch started this session after every PR of a ticket merged, or because its plan has only `You` steps and so no PR.
+Its `plan.md` lists `- You:` steps under `## Steps` (older plans use `By hand:`). The first prompt names the ticket, its
+merged PRs or `none`, the `You` steps, the ticket's folder (its WORK.md) and `$WORK`. You do the parts of those steps
+that a session can do on this Mac, and you write down what you did and saw. PR Watch closes the ticket in Jira or hands
+your user what you could not do.
 
 ## Rules
 

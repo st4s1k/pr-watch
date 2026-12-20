@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch keeps the status comment in Jira true by itself
+
+- **Added** At each check PR Watch corrects the pull request rows, "in dev" and "Waiting on" in your status comment.
+  It also posts a story's status comment itself, at the story's first ready pull request.
+- **Added** A story that ends with "For QA" empty says so on its card and names who writes it.
+  PR Watch resumes the story's session once. After that it is your turn.
+- **Changed** `step <KEY> done`, `settled` and `jira transition` take `--words <file>` or `--words none`.
+  PR Watch puts those words into the status comment. With **Finish in Jira** off it writes nothing there.
+- **Fixed** A ticket with nothing to code no longer stays at Planning. It goes to Local work, then moves in Jira.
+  "Waiting on" no longer says "Nothing." while a subtask is open, nor "review" for a merged pull request.
+
 ### A quiet check skips unchanged git and Jira reads
 
 - **Fixed** Quiet checks finish faster because PR Watch skips unchanged reference repos, unchanged tickets,

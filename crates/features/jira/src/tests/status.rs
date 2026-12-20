@@ -7,7 +7,7 @@ use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, heading, kept, memory, paragraph, state};
+use crate::docs::{board_with, doc, heading, kept, memory, paragraph, state};
 
 fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
@@ -105,8 +105,7 @@ fn a_dry_run_shows_the_document_and_sends_nothing() {
 
 #[test]
 fn a_story_with_no_status_comment_refuses_and_sends_nothing() {
-    let mut board = MockTicketBoard::new();
-    board.expect_comments().returning(|_| Ok(Vec::new()));
+    let board = board_with(Vec::new());
     let conn = memory();
     let dir = state();
     let status = Status {

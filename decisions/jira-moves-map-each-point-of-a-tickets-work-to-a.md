@@ -113,3 +113,8 @@ your last finished subtask goes to Ready to Test, not to Closed. When the story 
 closes, unless QA has taken it by then. Why: QA's board showed nothing although the work could be tested, and twice in three
 days a subtask was moved by hand. The maintainer agreed on 2026-12-17 ([jira-true-3]), and the dev chat added how the
 exception ends. The downside: one more rule, and QA tests a subtask while the steps stand on the story.
+
+Then (2026-12-20): part 5 of the item "PR Watch keeps the status comment in Jira true by itself" is on main. A ticket whose
+plan has no step for an agent goes from Planning to Local work, then to Moving in Jira, by the same rows as a merged ticket.
+A Local work session that ended with no failed part counts as the merge there, also for its story's last subtask. Before,
+such a ticket stayed at Planning or became your own task at once, and with no PR to count nothing moved it in Jira.

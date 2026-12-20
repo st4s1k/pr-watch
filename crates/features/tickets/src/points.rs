@@ -5,8 +5,10 @@ use prw_pr::picture::Picture;
 use prw_store::claimed::story_in;
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
+use crate::localwork::LocalWork;
 use crate::prs::Pr;
 use crate::read;
 use crate::read::Read;
@@ -111,32 +113,38 @@ impl<'a> Story<'a> {
             .filter(|row| self.finished(row))
             .filter_map(|row| {
                 let key = row["key"].as_str()?;
-                let ours = self.prs[key].iter().filter(|pr| pr.merged);
+                let ours = self.prs.get(key).into_iter().flatten();
                 Some((
                     key,
                     row["title"].as_str().unwrap_or_default(),
-                    ours.map(Pr::key).collect(),
+                    ours.filter(|pr| pr.merged).map(Pr::key).collect(),
                 ))
             })
             .collect()
     }
 }
 
-pub fn qa_waits(key: &str, conn: &Db) -> Option<String> {
+pub fn qa_waits(key: &str, state_dir: &StateDir, conn: &Db) -> Option<String> {
     let read = Read::kept(conn);
     let all = read::all(&read);
     all.iter().find(|row| row["key"] == key)?;
     let prs = Pr::by_ticket(conn);
-    let found = Story::around(&all, key, &prs);
+    let delivered = LocalWork::delivered(state_dir, conn, &all);
+    let found = Story::around(&all, key, &prs).with_delivered(&delivered);
     let (story, open) = (found.key(), found.open()?);
     Some(format!(
         "{open} of {story} is not merged yet: the session of the story's last merge writes its QA note, after that merge"
     ))
 }
 
-pub fn words_early(given: &prw_jira::Given, key: &str, conn: &Db) -> Option<String> {
+pub fn words_early(
+    given: &prw_jira::Given,
+    key: &str,
+    state_dir: &StateDir,
+    conn: &Db,
+) -> Option<String> {
     match given {
-        prw_jira::Given::Said(words) if words.for_qa() => qa_waits(key, conn),
+        prw_jira::Given::Said(words) if words.for_qa() => qa_waits(key, state_dir, conn),
         prw_jira::Given::Said(_) | prw_jira::Given::Missing | prw_jira::Given::Nothing => None,
     }
 }

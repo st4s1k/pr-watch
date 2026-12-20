@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use prw_core::log::{self, OrLog};
 use prw_store::keep;
 use prw_store::store::Db;
@@ -88,6 +90,23 @@ impl LocalWork {
 
     pub(crate) fn yours(&self) -> Option<String> {
         LocalWorkRule::yours(&self.parts)
+    }
+
+    pub(crate) fn delivered(state_dir: &StateDir, conn: &Db, rows: &[&Value]) -> HashSet<String> {
+        let ended = Ticket::with_steps(conn, rows)
+            .into_iter()
+            .filter(|(key, ticket)| {
+                let past = matches!(
+                    ticket.step(),
+                    Some(Step::MovingJira | Step::YourCall | Step::Done)
+                );
+                past && Self::of(state_dir, key).is_some_and(|local| {
+                    local.failed().is_none()
+                        && (local.yours().is_none() || crate::steps::Steps::pressed(conn, key))
+                })
+            })
+            .map(|(key, _)| key);
+        Pr::merged_notes(conn).into_iter().chain(ended).collect()
     }
 
     pub(crate) fn waiting_skill(conn: &Db, key: &str) -> Option<String> {

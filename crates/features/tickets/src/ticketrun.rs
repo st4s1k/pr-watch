@@ -26,6 +26,7 @@ use prw_store::{keep, registry::Registry, store::Db, story::Story};
 use prw_types::{prkey::PrKey, statedir::StateDir};
 use serde_json::Value;
 
+use crate::localwork::LocalWork;
 use crate::rules::flow::OWES_FINISH;
 use crate::rules::ticketrun::{
     BeginPlanGuard, BeginPlanOutcome, BuildPlan, FinishOutcome, FinishPlan, PickUp, PrFilter,
@@ -752,7 +753,8 @@ impl TicketRun<'_> {
         let read = Read::kept(conn);
         let rows = read::all(&read);
         let prs = Pr::by_ticket(conn);
-        let story = StoryRows::around(&rows, key, &prs);
+        let delivered = LocalWork::delivered(self.state_dir, conn, &rows);
+        let story = StoryRows::around(&rows, key, &prs).with_delivered(&delivered);
         let cli = ticket.merged_hearer(conn).map_or(Cli::Claude, Hearer::cli);
         let word = merged_word(key, &Pr::merged_number(conn, key), &story, cli);
         Some(match self.tell_merged(conn, key, &word) {

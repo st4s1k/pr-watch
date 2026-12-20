@@ -6,6 +6,7 @@ use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::TicketBoard;
+use prw_store::store::{self, Db};
 use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::statedir::StateDir;
 use serde_json::Value;
@@ -72,6 +73,10 @@ impl<'a> Word<'a> {
 
     pub(crate) fn reads(&self) -> Option<&'a dyn GitHost> {
         self.reads
+    }
+
+    pub(crate) fn open_db(&self) -> Result<Db, Failure> {
+        store::open(&self.state_dir.db()).map_err(usage)
     }
 
     pub(crate) fn open_board(&self) -> Result<&'a dyn TicketBoard, Failure> {

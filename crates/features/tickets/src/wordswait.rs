@@ -84,8 +84,19 @@ impl WordsWait<'_> {
             .is_ok_and(|key| Words::qa_settled(conn, &key))
     }
 
+    fn built(facts: &StoryFacts, key: &str) -> bool {
+        facts
+            .pulls
+            .iter()
+            .any(|pull| pull.mine && pull.ticket == key)
+    }
+
     fn ticket(conn: &Db, story: &str, facts: &StoryFacts) -> String {
-        let own = || facts.parts.iter().filter(|part| part.mine);
+        let coded = facts.parts.iter().any(|part| Self::built(facts, &part.key));
+        let own = || {
+            let mine = facts.parts.iter().filter(|part| part.mine);
+            mine.filter(|part| !coded || Self::built(facts, &part.key))
+        };
         own()
             .filter_map(|part| {
                 let last = Ticket::of(conn, &part.key).any_last_session(conn)?;
@@ -123,7 +134,7 @@ impl WordsWait<'_> {
                 qa_empty: lines.qa_empty && !given && !Self::settled(conn, story),
             },
             live: Self::live(conn, &keys),
-            claimed: Claims::held(conn, &ticket).is_some(),
+            resumable: Self::built(&lines.facts, &ticket) && Claims::held(conn, &ticket).is_none(),
             kept: kept.as_ref(),
             waited: kept
                 .as_ref()
@@ -170,7 +181,8 @@ impl WordsWait<'_> {
                         .or_log("owed words note");
                     continue;
                 }
-                Owes::Session | Owes::You { late: false } => {}
+                Owes::Session => {}
+                Owes::You { late: false } => owed.resumed = true,
                 Owes::Resume => followed.resume.push(story.clone()),
                 Owes::You { late: true } => {
                     if !owed.late {

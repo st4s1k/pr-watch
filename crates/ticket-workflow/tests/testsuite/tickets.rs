@@ -1278,12 +1278,7 @@ mod tickets_finish {
         github(&w, &[(167, "PRJ-2", "merged")]);
         check_with(&w, "2026-11-02T09:02:00Z", "back");
         assert_eq!(kept(&w, "PRJ-2")["state"], "finishing");
-        let done = say(
-            &w,
-            (&id, "back"),
-            &["step", "PRJ-2", "done", "--words", "none"],
-        );
-        assert_eq!(done.code, 0, "{}", done.err);
+        walk(&w, &["delivered"]);
         end(&w, &id);
         check_with(&w, "2026-11-02T09:50:00Z", "owed");
         assert!(common::wait(|| !sent(&w, "owed", "QA note").is_empty()));

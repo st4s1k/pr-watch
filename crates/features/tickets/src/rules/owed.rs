@@ -18,7 +18,7 @@ pub struct Owed<'a> {
     pub story: Story,
     pub finishes: bool,
     pub live: bool,
-    pub claimed: bool,
+    pub resumable: bool,
     pub kept: Option<&'a KeptOwed>,
     pub waited: i64,
     pub limit: i64,
@@ -36,7 +36,7 @@ impl Owed<'_> {
         if self.live && !(resumed && late) {
             return Owes::Session;
         }
-        if resumed || self.claimed {
+        if resumed || !self.resumable {
             return Owes::You { late };
         }
         Owes::Resume

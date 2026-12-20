@@ -6,13 +6,15 @@ use std::collections::HashSet;
 use crate::children::Children;
 use crate::flowact::FlowAct;
 use crate::localwork::LocalWork;
+use crate::mover::REOPENED;
 use crate::notmine::NotMine;
 use crate::order::Needs;
 use crate::parts::Parts;
+use crate::path;
 use crate::prs::TicketPrs;
 use crate::read;
 use crate::reopen::Reopen;
-use crate::rules::flow::{At, Facts, TicketFlags, WorkFlags};
+use crate::rules::flow::{At, Facts, PlanFlags, TicketFlags, WorkFlags};
 use crate::shell::Shell;
 use crate::step::{Step, DELIVERED_FACTS};
 use crate::steps::Steps;
@@ -30,13 +32,21 @@ pub struct Flow<'a> {
 }
 
 impl Flow<'_> {
-    fn reopened(row: &Value) -> Option<String> {
+    fn reopened(row: &Value, no_code: bool) -> Option<String> {
         let category = row["category"].as_str().filter(|word| !word.is_empty())?;
-        (!DELIVERED_FACTS.contains(&category)).then(|| {
-            format!(
-                "Jira says {}: back to Plan",
-                row["status"].as_str().unwrap_or("it is open again")
-            )
+        let status = row["status"].as_str().unwrap_or("");
+        let open_again = if no_code {
+            path::plain(status) == path::plain(REOPENED)
+        } else {
+            !DELIVERED_FACTS.contains(&category)
+        };
+        open_again.then(|| {
+            let said = if status.is_empty() {
+                "it is open again"
+            } else {
+                status
+            };
+            format!("Jira says {said}: back to Plan")
         })
     }
 
@@ -74,6 +84,10 @@ impl Flow<'_> {
                 .blocker(&children, &steps, key)
                 .or_else(|| teammate.map(|wait| wait.key.as_str()));
             let round_prs = prs.of_round(conn, key);
+            let planned = Steps::of(state_dir, conn, key);
+            let no_code_done = (planned.yours_only() || LocalWork::of(state_dir, key).is_some())
+                && round_prs.is_empty()
+                && !prs.delivered(key);
             let mut facts = Facts {
                 mine: row["mine"] == true,
                 done: read::done(row),
@@ -81,23 +95,28 @@ impl Flow<'_> {
                 blocker,
                 claimed: claims.held(key),
                 on_it: None,
-                reopened: Self::reopened(row),
+                reopened: Self::reopened(row, no_code_done),
                 work: WorkFlags {
                     fixing: false,
                     finishes,
-                    hand: Steps::of(state_dir, conn, key).hand().is_some(),
+                    hand: planned.hand().is_some(),
                 },
                 flags: TicketFlags {
                     strayed: strayed.contains(key),
                     parts: Parts::has(conn, key),
+                },
+                plan: PlanFlags {
+                    no_code: planned.yours_only(),
+                    session_live: !ticket.sessions(conn).is_empty(),
                 },
             };
             let Some(step) = ticket.step() else {
                 continue;
             };
             if step != Step::Done {
-                let fixing = Reopen::fixing(conn, key);
-                facts.work.fixing = fixing && !Reopen { state_dir, key }.waits(conn, &prs);
+                let waits = Reopen { state_dir, key }.waits(conn, &prs);
+                facts.work.fixing = Reopen::fixing(conn, key) && !waits;
+                facts.plan.no_code &= !waits;
             }
             let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
             if free && facts.mine && !facts.claimed && !facts.done {

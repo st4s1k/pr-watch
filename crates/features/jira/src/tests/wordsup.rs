@@ -4,7 +4,7 @@ use prw_core::jira::Fail;
 use prw_core::ticketboard::MockTicketBoard;
 
 use super::*;
-use crate::docs::{doc, heading, memory, paragraph, state};
+use crate::docs::{board_with, doc, heading, memory, paragraph, state};
 
 fn story() -> TicketKey {
     "ABC-12".parse().unwrap()
@@ -30,25 +30,10 @@ fn status() -> Comment {
     }
 }
 
-fn board(comments: Vec<Comment>) -> MockTicketBoard {
-    let mut board = MockTicketBoard::new();
-    board.expect_me().returning(|| {
-        Ok(Person {
-            account_id: "me-id".parse().ok(),
-            ..Person::default()
-        })
-    });
-    board.expect_site().return_const("https://j.test");
-    board
-        .expect_comments()
-        .returning(move |_| Ok(comments.clone()));
-    board
-}
-
 #[test]
 fn words_go_up_once_and_are_then_gone() {
     let (conn, state_dir) = (memory(), state());
-    let mut board = board(vec![status()]);
+    let mut board = board_with(vec![status()]);
     board
         .expect_edit_comment()
         .withf(|key, id, body| {
@@ -75,7 +60,7 @@ fn words_go_up_once_and_are_then_gone() {
 #[test]
 fn words_wait_while_no_comment_exists() {
     let (conn, state_dir) = (memory(), state());
-    let board = board(Vec::new());
+    let board = board_with(Vec::new());
     let said = WordsUp {
         board: &board,
         conn: &conn,
@@ -91,7 +76,7 @@ fn words_wait_while_no_comment_exists() {
 #[test]
 fn a_failed_put_keeps_the_words() {
     let (conn, state_dir) = (memory(), state());
-    let mut board = board(vec![status()]);
+    let mut board = board_with(vec![status()]);
     board.expect_edit_comment().times(1).returning(|_, _, _| {
         Err(Fail::Failed {
             status: Some(500),

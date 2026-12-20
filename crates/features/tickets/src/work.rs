@@ -302,7 +302,12 @@ impl Work {
             Outside::wrap("Jira title", None, title),
             row["url"].as_str().unwrap_or("")
         );
-        let _ = writeln!(text, "Merged PRs: {}", merged.join(", "));
+        let merged = if merged.is_empty() {
+            "none".to_string()
+        } else {
+            merged.join(", ")
+        };
+        let _ = writeln!(text, "Merged PRs: {merged}");
         let _ = writeln!(text, "By hand: {hand}");
         let _ = writeln!(
             text,

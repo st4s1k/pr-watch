@@ -527,7 +527,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[New code is written clean the first time; the Refactor lane cleans the old (2026-11-24).](decisions/new-code-is-written-clean.md)** — 2026-11-24
 - **[The code is types with methods; a free function is for a handler, `register`, `main`, word dispatch or a pure helper (2026-11-09).](decisions/the-code-is-types-with-methods-a-free-function-is.md)** — 2026-11-09
 - **[Errors are typed inside a crate and carried with context at the edge: thiserror and anyhow (2026-11-13).](decisions/errors-are-typed-inside-a-crate-and-carried-with.md)** — 2026-11-13
-- **[A subtask with nothing to code is your own task: `prw yield <KEY> "<why>"` hands it back (2026-11-09).](decisions/a-subtask-with-nothing-to-code-is-your-own-task.md)** — 2026-11-09
+- **[A ticket with nothing to code goes to Local work first; only parts it leaves as yours, or `ticket-workflow yield <KEY> "<why>"`, become your own task (2026-12-20).](decisions/a-subtask-with-nothing-to-code-is-your-own-task.md)** — 2026-11-09
 - **[A kind is any one word (2026-11-04).](decisions/a-kind-is-any-one-word.md)** — 2026-11-04
 - **[PR Watch's ticket skill is `prw-ticket-workflow`; your `ticket-workflow` is your own small skill (2026-11-04).](decisions/pr-watchs-ticket-skill-is-prw-ticket-workflow-your.md)** — 2026-11-04
 - **[Every shipped skill gets the prw- prefix, all in step two (2026-11-04).](decisions/every-shipped-skill-gets-the-prw-prefix-all-in.md)** — 2026-11-04

@@ -163,3 +163,6 @@ pub use words::Words;
 #[cfg(test)]
 #[path = "tests/proof.rs"]
 mod proof;
+#[cfg(test)]
+#[path = "tests/runparts.rs"]
+mod runparts;

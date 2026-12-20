@@ -3,10 +3,6 @@ use prw_types::statedir::StateDir;
 
 mod reads {
     use super::*;
-    use prw_core::cli::provider::MockProvider;
-    use prw_core::notifier::MockNotifier;
-    use prw_core::programs::MockPrograms;
-    use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
     use prw_store::door::Call;
     use prw_store::store::Db;
@@ -42,21 +38,8 @@ mod reads {
         now: i64,
         f: impl FnOnce(&Flow<'_>) -> R,
     ) -> R {
-        let sessions = MockSessions::new();
-        let programs = MockPrograms::new();
-        let claude = MockProvider::new();
-        let notifier = MockNotifier::new();
-        let run = crate::ticketrun::TicketRun {
-            state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        };
+        let parts = crate::runparts::RunParts::new();
+        let run = parts.run(state_dir, None);
         f(&Flow {
             run: &run,
             reg,
@@ -123,6 +106,151 @@ mod reads {
                 "{lines:?}"
             );
         });
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn a_ticket_at_plan_with_an_ended_session_and_no_code_moves() {
+        let path = std::env::temp_dir().join(format!("prw-flow-no-code-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        let state_dir = StateDir::new(path.clone());
+        let plan = |key: &str, text: &str| {
+            let work = state_dir.ticket_work(&key.parse().unwrap());
+            std::fs::create_dir_all(&work).unwrap();
+            std::fs::write(work.join("plan.md"), text).unwrap();
+        };
+        let yours = "## Steps\n\n- You: Sign the form\n";
+        plan("ABC-12", yours);
+        plan("ABC-13", yours);
+        plan("ABC-14", "## Steps\n\n- Agent: Build it\n");
+        plan("ABC-15", yours);
+        plan("ABC-16", yours);
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        reg.add(table_of::<Step>());
+        for key in ["ABC-12", "ABC-13", "ABC-14", "ABC-16"] {
+            go(&mut conn, &reg, key, &["plan"]);
+        }
+        go(&mut conn, &reg, "ABC-15", &["plan", "written"]);
+        crate::work::Work {
+            repo: "ops".into(),
+            folder: String::new(),
+            branch: "ABC-16-fix".into(),
+        }
+        .keep(&mut conn, "ABC-16")
+        .unwrap();
+        let id: prw_types::SessionId = "ABC-13-plan".parse().unwrap();
+        let live = prw_sessions::record::Record {
+            kind: prw_core::session::Kind::Plan,
+            key: prw_sessions::SessionKey::parse("ABC-13"),
+            host: Some(id.clone()),
+            ..prw_sessions::record::Record::new(id)
+        };
+        prw_sessions::record::Record::claim(&mut conn, &live, false).unwrap();
+        let rows = ["ABC-12", "ABC-13", "ABC-14", "ABC-15", "ABC-16"].map(|key| row(key, true));
+        let refs: Vec<&Value> = rows.iter().collect();
+        let lines = with_flow(&state_dir, &reg, 1_000_010, |flow| {
+            flow.pass(&mut conn, &refs, false)
+        });
+        assert_eq!(
+            lines,
+            [
+                "ABC-12: plan → local: its plan has no step for an agent",
+                "ABC-15: plan_ready → local: its plan has no step for an agent"
+            ]
+        );
+        for (key, step) in [
+            ("ABC-12", "local"),
+            ("ABC-13", "plan"),
+            ("ABC-14", "plan"),
+            ("ABC-15", "local"),
+            ("ABC-16", "plan"),
+        ] {
+            assert_eq!(Ticket::of(&conn, key).kept_state(), Some(step), "{key}");
+        }
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn a_no_code_ticket_at_done_still_in_to_do_is_not_reopened_while_reopened_or_code_is() {
+        let path = std::env::temp_dir().join(format!("prw-flow-done-todo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        let state_dir = StateDir::new(path.clone());
+        let write_file = |key: &str, name: &str, text: &str| {
+            let work = state_dir.ticket_work(&key.parse().unwrap());
+            std::fs::create_dir_all(&work).unwrap();
+            std::fs::write(work.join(name), text).unwrap();
+        };
+        let yours = "## Steps\n\n- You: Sign the form\n";
+        let local_pass =
+            json!({"parts": [{"part": "Sign the form", "result": "pass", "why": "ok"}]})
+                .to_string();
+        for key in ["ABC-12", "ABC-13"] {
+            write_file(key, "plan.md", yours);
+            write_file(key, "local.json", &local_pass);
+        }
+        write_file("ABC-14", "plan.md", "## Steps\n\n- Agent: Build it\n");
+
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        reg.add(table_of::<Step>());
+        for key in ["ABC-12", "ABC-13"] {
+            go(&mut conn, &reg, key, &["plan", "by_hand", "worked"]);
+            Call {
+                tbl: TABLE,
+                key,
+                event: "in_jira",
+                by: "check",
+                version: None,
+                why: Some("done"),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, 1_000_000)
+            .unwrap();
+        }
+        go(
+            &mut conn,
+            &reg,
+            "ABC-14",
+            &["plan", "written", "build_it", "test", "pr_opened"],
+        );
+        for (event, by) in [
+            ("merged", "check"),
+            ("delivered", "session:b"),
+            ("in_jira", "check"),
+        ] {
+            Call {
+                tbl: TABLE,
+                key: "ABC-14",
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, 1_000_000)
+            .unwrap();
+        }
+
+        let jira = |key: &str, status: &str| json!({"key": key, "title": "t", "mine": true, "components": [], "status": status, "category": "new"});
+        let rows = [
+            jira("ABC-12", "To Do"),
+            jira("ABC-13", "Reopened"),
+            jira("ABC-14", "To Do"),
+        ];
+        let refs: Vec<&Value> = rows.iter().collect();
+        let lines = with_flow(&state_dir, &reg, 1_000_010, |flow| {
+            flow.pass(&mut conn, &refs, false)
+        });
+        assert!(
+            lines.iter().all(|line| !line.contains("ABC-12")),
+            "{lines:?}"
+        );
+        assert_eq!(Ticket::of(&conn, "ABC-12").kept_state(), Some("done"));
+        assert_eq!(Ticket::of(&conn, "ABC-13").kept_state(), Some("plan"));
+        assert_eq!(Ticket::of(&conn, "ABC-14").kept_state(), Some("plan"));
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
     }

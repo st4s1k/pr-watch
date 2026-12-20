@@ -310,6 +310,10 @@ fn a_finishing_ticket_with_an_owed_note_is_told_even_without_a_prior_act() {
             strayed: false,
             parts: false,
         },
+        plan: crate::rules::flow::PlanFlags {
+            no_code: false,
+            session_live: false,
+        },
     };
     let version = Ticket::of(&conn, KEY).version();
     let at = crate::rules::flow::At {

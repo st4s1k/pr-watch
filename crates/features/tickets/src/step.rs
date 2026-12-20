@@ -199,6 +199,17 @@ impl Column {
     }
 }
 
+const PLAN_LINKS: &[Link<Step>] = &[
+    link(StepEvent::Written, Step::PlanReady, SESSION),
+    link(StepEvent::ByHand, Step::Local, CHECK_OR_SESSION).quiet(),
+    link(StepEvent::PrOpened, Step::Pr, CHECK),
+];
+
+const OVER_LINKS: &[Link<Step>] = &[
+    link(StepEvent::FinishedLate, Step::MovingJira, SESSION),
+    link(StepEvent::Worked, Step::MovingJira, SESSION),
+];
+
 const BUILD_LINKS: &[Link<Step>] = &[
     link(StepEvent::Test, Step::Test, SESSION),
     link(StepEvent::PrOpened, Step::Pr, CHECK),
@@ -217,14 +228,7 @@ impl State for Step {
     fn links(self) -> &'static [Link<Step>] {
         match self {
             Step::Read => const { &[link(StepEvent::Plan, Step::Plan, SESSION)] },
-            Step::Plan => {
-                const {
-                    &[
-                        link(StepEvent::Written, Step::PlanReady, SESSION),
-                        link(StepEvent::PrOpened, Step::Pr, CHECK),
-                    ]
-                }
-            }
+            Step::Plan => PLAN_LINKS,
             Step::Waits => {
                 const {
                     &[
@@ -238,6 +242,7 @@ impl State for Step {
                     &[
                         link(StepEvent::Changes, Step::Plan, SESSION),
                         link(StepEvent::BuildIt, Step::Build, BUILDERS),
+                        link(StepEvent::ByHand, Step::Local, CHECK_OR_SESSION).quiet(),
                         link(StepEvent::PrOpened, Step::Pr, CHECK),
                     ]
                 }
@@ -296,7 +301,7 @@ impl State for Step {
                 }
             }
             Step::Done => const { &[link(StepEvent::Reopened, Step::Plan, CHECK_OR_YOU)] },
-            Step::Over => const { &[link(StepEvent::FinishedLate, Step::MovingJira, SESSION)] },
+            Step::Over => OVER_LINKS,
             Step::NotYours => {
                 const {
                     &[
@@ -364,15 +369,7 @@ pub fn table() -> TableDef {
     let ids: Vec<&str> = Step::WORKING.iter().map(|state| def(*state).id).collect();
     table_of::<Step>()
         .true_while(&ids, WORKING_FACTS)
-        .true_while(
-            &[
-                def(Step::Finishing).id,
-                def(Step::Local).id,
-                def(Step::MovingJira).id,
-                def(Step::Done).id,
-            ],
-            DELIVERED_FACTS,
-        )
+        .true_while(&[def(Step::Finishing).id], DELIVERED_FACTS)
 }
 
 pub fn register(registry: &mut Registry) {

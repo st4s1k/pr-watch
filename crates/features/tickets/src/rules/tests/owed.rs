@@ -16,7 +16,7 @@ fn owed(kept: Option<&KeptOwed>) -> Owed<'_> {
         story: story(),
         finishes: true,
         live: false,
-        claimed: false,
+        resumable: true,
         kept,
         waited: 10,
         limit: LIMIT,
@@ -62,9 +62,9 @@ fn each_state_of_an_owed_note_names_who_moves_next() {
             Owes::You { late: false },
         ),
         (
-            "someone holds the ticket",
+            "you hold the ticket, or no PR of it was built",
             Owed {
-                claimed: true,
+                resumable: false,
                 ..owed(Some(&fresh))
             },
             Owes::You { late: false },

@@ -130,10 +130,9 @@ impl FixWords<'_> {
         let outcome = Outcome::parse(outcome)?;
         let given = Given::read(args.flag("--words"), None, self.jira())?;
         let ticket = Self::ticket(ctx, pr);
-        if let Some(line) = ticket
-            .as_ref()
-            .and_then(|key| prw_tickets::words_early(&given, key.as_str(), ctx.conn))
-        {
+        if let Some(line) = ticket.as_ref().and_then(|key| {
+            prw_tickets::words_early(&given, key.as_str(), self.app.state_dir(), ctx.conn)
+        }) {
             return Err(refused(line));
         }
         let message = args.flag("--message-file").map(Reword::read).transpose()?;

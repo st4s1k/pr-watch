@@ -69,6 +69,29 @@ fn local_work_comes_only_after_finishing_with_a_part_by_hand() {
 }
 
 #[test]
+fn local_has_a_jira_column_and_over_takes_worked() {
+    let table = table();
+    let leads = |from: &str, event: &str| {
+        table
+            .next_from(from)
+            .find(|row| row.event == event)
+            .map(|row| row.to)
+    };
+    assert_eq!(Step::Local.jira(), Some(Column::Start));
+    assert_eq!(leads("plan", "by_hand"), Some("local"));
+    assert_eq!(leads("plan_ready", "by_hand"), Some("local"));
+    assert_eq!(leads("over", "worked"), Some("moving_jira"));
+    assert_eq!(
+        table.truth_of("local"),
+        None,
+        "a ticket with no code may be at To Do still"
+    );
+    assert_eq!(table.truth_of("moving_jira"), None);
+    assert_eq!(table.truth_of("done"), None);
+    assert_eq!(table.truth_of("finishing"), Some(DELIVERED_FACTS));
+}
+
+#[test]
 fn a_waiting_subtask_names_its_sibling_once() {
     use prw_store::door::Call;
     use prw_types::statedir::StateDir;

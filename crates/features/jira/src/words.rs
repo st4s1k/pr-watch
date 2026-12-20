@@ -1,4 +1,5 @@
 use prw_core::jira::adf;
+use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep::{clear_note, put_note, Keep};
 use prw_store::store::{AsRx, Db, Tx};
@@ -104,7 +105,7 @@ impl Words {
 
     fn clear_qa_if(conn: &Db, story: &TicketKey, kind: Option<&str>) {
         let key = Self::qa_key(story);
-        let _ = conn.write(|tx| {
+        conn.write(|tx| {
             let current = Keep::on(tx).note_get(STORY_LINES, &key).ok().flatten();
             if current
                 .as_deref()
@@ -113,7 +114,8 @@ impl Words {
                 clear_note(tx, STORY_LINES, &key)?;
             }
             Ok::<_, Failure>(())
-        });
+        })
+        .or_log("story qa note");
     }
 
     pub fn clear_qa_written(conn: &Db, story: &TicketKey) {
@@ -216,10 +218,12 @@ impl Words {
             let section = Section {
                 name: &said.heading,
             };
-            match said.heading.as_str() {
-                HEADING => nodes = Qa::with_note(&json!({"content": nodes}), said.nodes.clone()),
-                SUMMARY => section.replace(&mut nodes, said.nodes.clone()),
-                _ => section.add(&mut nodes, &said.nodes),
+            if said.heading == HEADING {
+                nodes = Qa::with_note(&json!({"content": nodes}), said.nodes.clone());
+            } else if said.heading == SUMMARY {
+                section.replace(&mut nodes, said.nodes.clone());
+            } else {
+                section.add(&mut nodes, &said.nodes);
             }
         }
         nodes

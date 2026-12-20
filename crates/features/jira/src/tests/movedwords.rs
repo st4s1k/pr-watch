@@ -4,7 +4,7 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, heading, memory, paragraph, state};
+use crate::docs::{board_with, doc, heading, memory, paragraph, state};
 use crate::words::Words;
 
 fn status(name: &str, category: &str) -> TicketStatus {
@@ -41,29 +41,19 @@ fn differs() -> Given {
 
 #[test]
 fn a_move_to_done_with_words_edits_the_comment_and_prints_the_link() {
-    let mut board = MockTicketBoard::new();
-    board.expect_me().returning(|| {
-        Ok(Person {
+    let mut board = board_with(vec![Comment {
+        id: "5".into(),
+        author: Person {
             account_id: "me-id".parse().ok(),
             ..Person::default()
-        })
-    });
-    board.expect_site().return_const("https://j.test");
-    board.expect_comments().times(2).returning(|_| {
-        Ok(vec![Comment {
-            id: "5".into(),
-            author: Person {
-                account_id: "me-id".parse().ok(),
-                ..Person::default()
-            },
-            body: doc(&[
-                heading("Status"),
-                heading("Differs from the ticket"),
-                paragraph("Nothing."),
-            ]),
-            ..Comment::default()
-        }])
-    });
+        },
+        body: doc(&[
+            heading("Status"),
+            heading("Differs from the ticket"),
+            paragraph("Nothing."),
+        ]),
+        ..Comment::default()
+    }]);
     board
         .expect_edit_comment()
         .times(2)
@@ -143,23 +133,8 @@ fn a_move_with_for_qa_marks_qa_settled_and_differs_does_not() {
     let story: prw_types::TicketKey = "ABC-12".parse().unwrap();
     let done = status("Closed", "done");
 
-    let comment_board = |comment: Comment| {
-        let mut board = MockTicketBoard::new();
-        board.expect_me().returning(|| {
-            Ok(Person {
-                account_id: "me-id".parse().ok(),
-                ..Person::default()
-            })
-        });
-        board.expect_site().return_const("https://j.test");
-        board
-            .expect_comments()
-            .returning(move |_| Ok(vec![comment.clone()]));
-        board
-    };
-
     let (conn, dir) = (memory(), state());
-    let mut board = comment_board(comment.clone());
+    let mut board = board_with(vec![comment.clone()]);
     board
         .expect_edit_comment()
         .times(1)
@@ -178,7 +153,7 @@ fn a_move_with_for_qa_marks_qa_settled_and_differs_does_not() {
     assert!(!Words::qa_settled(&conn, &story));
 
     let (conn, dir) = (memory(), state());
-    let mut board = comment_board(comment);
+    let mut board = board_with(vec![comment]);
     board
         .expect_edit_comment()
         .times(1)

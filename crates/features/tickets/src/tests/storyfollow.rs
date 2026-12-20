@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use prw_core::jira::adf;
 use prw_core::jira::ticket::Comment;
 use prw_core::jira::Fail;
+use prw_core::table::Who;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_errors::Record;
 use prw_pr::engine::PR;
@@ -15,9 +16,11 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::StoryFollow;
+use crate::event::StepEvent;
 use crate::followed::Followed;
 use crate::keptlines::KeptLines;
 use crate::read::Read;
+use crate::ticket::Ticket;
 use crate::wordswait::WordsWait;
 
 const T0: i64 = 1_000_000;
@@ -685,6 +688,157 @@ fn an_own_subtask_over_with_no_code_posts_on_the_story() {
     );
 }
 
+fn no_code_at_local(state_dir: &StateDir, conn: &mut Db) -> prw_store::registry::Registry {
+    let mut reg = prw_store::registry::Registry::default();
+    crate::register(&mut reg);
+    for event in [StepEvent::Plan, StepEvent::ByHand] {
+        Ticket::of(conn, "ABC-12")
+            .advance(conn, &reg, event, "test", Who::Session("p"), T0)
+            .unwrap();
+    }
+    let work = state_dir.ticket_work(&"ABC-12".parse().unwrap());
+    fs::create_dir_all(&work).unwrap();
+    fs::write(work.join("plan.md"), "## Steps\n\n- You: Sign the form\n").unwrap();
+    reg
+}
+
+fn worked(state_dir: &StateDir, conn: &mut Db, reg: &prw_store::registry::Registry) {
+    let work = state_dir.ticket_work(&"ABC-12".parse().unwrap());
+    fs::write(
+        work.join("local.json"),
+        json!({"parts": [{"part": "Sign the form", "result": "pass", "why": "seen"}]}).to_string(),
+    )
+    .unwrap();
+    Ticket::of(conn, "ABC-12")
+        .advance(conn, reg, StepEvent::Worked, "test", Who::Session("l"), T0)
+        .unwrap();
+}
+
+#[test]
+fn a_lone_no_code_ticket_gets_its_comment_at_its_end() {
+    let (state_dir, mut conn) = world(true);
+    let reg = no_code_at_local(&state_dir, &mut conn);
+    let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
+    assert_eq!(
+        follow(&state_dir, &conn, &posts(0), &data),
+        Vec::<String>::new(),
+        "its local work goes on"
+    );
+    worked(&state_dir, &mut conn, &reg);
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board.expect_add_comment().times(1).returning(|_, body, _| {
+        let text = adf::plain(body);
+        assert!(text.contains("Waiting on\nNothing."), "{text}");
+        assert!(text.contains("For QA\nNo: not yet"), "{text}");
+        Ok(Comment::default())
+    });
+    let said = followed(&state_dir, &conn, &board, &data, T0 + 60);
+    assert_eq!(said.lines, ["ABC-12: its status comment was posted"]);
+    assert_eq!(
+        said.resume,
+        Vec::<String>::new(),
+        "no PR was built, so no build session is resumed"
+    );
+    let (say, yours) = WordsWait::on_card(&conn, "ABC-12").unwrap();
+    assert!(say.contains("ticket's chat") && yours, "{say}");
+}
+
+#[test]
+fn a_status_comment_of_a_no_code_ticket_names_the_part_by_hand_then_nothing() {
+    let (state_dir, mut conn) = world(true);
+    let reg = no_code_at_local(&state_dir, &mut conn);
+    let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
+    let waits = |waiting: &str| {
+        let markdown =
+            format!("#### Status\n\n#### Waiting on\n{waiting}\n\n#### For QA\nNo: not yet");
+        Comment::from_rest(
+            &json!({"id": "5", "created": "2026-11-16T09:00:00.000+0000",
+            "author": {"accountId": "me-id", "displayName": "Me"}, "body": adf::to_adf(&markdown)}),
+        )
+    };
+    let by_hand = "A part by hand of [ABC-12](https://j.test/browse/ABC-12).";
+    for (now, from, to) in [
+        ("local", "Nothing.", "A part by hand of ABC-12."),
+        ("moving_jira", by_hand, "Nothing."),
+    ] {
+        if now == "moving_jira" {
+            worked(&state_dir, &mut conn, &reg);
+        }
+        assert_eq!(Ticket::of(&conn, "ABC-12").kept_state(), Some(now));
+        let shown = waits(from);
+        let mut board = MockTicketBoard::new();
+        board
+            .expect_comments()
+            .returning(move |_| Ok(vec![shown.clone()]));
+        board
+            .expect_edit_comment_quietly()
+            .times(1)
+            .returning(move |_, _, body| {
+                let text = adf::plain(body);
+                assert!(text.contains(&format!("Waiting on\n{to}")), "{text}");
+                Ok(Comment::default())
+            });
+        assert_eq!(
+            follow(&state_dir, &conn, &board, &data),
+            ["ABC-12: its status comment was brought up to date"],
+            "{now}"
+        );
+    }
+}
+
+#[test]
+fn a_no_code_ticket_with_a_yours_part_at_moving_jira_posts_nothing_and_starts_no_wait() {
+    let (state_dir, mut conn) = world(true);
+    let reg = no_code_at_local(&state_dir, &mut conn);
+    let work = state_dir.ticket_work(&"ABC-12".parse().unwrap());
+    fs::write(
+        work.join("local.json"),
+        json!({"parts": [{"part": "Sign the form", "result": "yours", "why": "seen"}]}).to_string(),
+    )
+    .unwrap();
+    Ticket::of(&conn, "ABC-12")
+        .advance(
+            &mut conn,
+            &reg,
+            StepEvent::Worked,
+            "test",
+            Who::Session("l"),
+            T0,
+        )
+        .unwrap();
+    let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
+    let said = followed(&state_dir, &conn, &posts(0), &data, T0 + 60);
+    assert_eq!(said.lines, Vec::<String>::new());
+    assert_eq!(said.resume, Vec::<String>::new());
+    assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
+
+    let markdown = "#### Status\n\n#### Waiting on\nNothing.\n\n#### For QA\nNo: not yet";
+    let existing = Comment::from_rest(&json!({
+        "id": "5",
+        "created": "2026-11-16T09:00:00.000+0000",
+        "author": {"accountId": "me-id", "displayName": "Me"},
+        "body": adf::to_adf(markdown)
+    }));
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_comments()
+        .returning(move |_| Ok(vec![existing.clone()]));
+    board
+        .expect_edit_comment_quietly()
+        .times(1)
+        .returning(|_, _, body| {
+            let text = adf::plain(body);
+            assert!(text.contains("A part by hand of ABC-12."), "{text}");
+            Ok(Comment::default())
+        });
+    let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t2")]);
+    assert_eq!(
+        follow(&state_dir, &conn, &board, &data),
+        ["ABC-12: its status comment was brought up to date"]
+    );
+}
+
 #[test]
 fn old_stories_whose_subtasks_ended_before_the_first_look_get_no_comment() {
     let (state_dir, mut conn) = world(true);
@@ -811,21 +965,8 @@ fn just_ended() -> (StateDir, Db, Value) {
 }
 
 fn resumed(state_dir: &StateDir, conn: &mut Db, now: i64) {
-    let sessions = prw_core::sessions::MockSessions::new();
-    let programs = prw_core::programs::MockPrograms::new();
-    let claude = prw_core::cli::provider::MockProvider::new();
-    let notifier = prw_core::notifier::MockNotifier::new();
-    let run = crate::ticketrun::TicketRun {
-        state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts = crate::runparts::RunParts::new();
+    let run = parts.run(state_dir, None);
     WordsWait::resume(&run, conn, "ABC-12", now);
 }
 

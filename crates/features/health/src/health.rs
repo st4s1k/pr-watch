@@ -6,8 +6,8 @@ use prw_answers::health::{Check, Health as HealthAnswer, HealthProblem, HealthRe
 use prw_core::githost::GitHost;
 use prw_core::sessions::Sessions;
 use prw_store::registry::Registry;
-use prw_types::clock;
 use prw_types::statedir::StateDir;
+use prw_types::{clock, uncounted};
 use serde_json::Value;
 
 use crate::changed::Changed;
@@ -207,6 +207,7 @@ impl Health {
         sessions: &dyn Sessions,
         update_warning: impl FnOnce(&StateDir) -> Option<String>,
     ) -> Health {
+        uncounted::tick();
         let at = clock::now();
         let here = Local { state_dir };
         if let Some(broken) = here.config() {

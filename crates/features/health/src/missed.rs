@@ -7,8 +7,8 @@ use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store;
 use prw_store::store::Db;
-use prw_types::clock;
 use prw_types::statedir::StateDir;
+use prw_types::{clock, uncounted};
 use serde_json::Value;
 
 use crate::flow::DAY;
@@ -79,7 +79,7 @@ impl Missed<'_> {
             let Some(at) = clock::parse(&one.at) else {
                 continue;
             };
-            let minutes = (now - at) / 60;
+            let minutes = uncounted::awake(at, now) / 60;
             let same: Vec<usize> = (0..kept.len())
                 .filter(|&n| (kept[n].tbl.as_str(), kept[n].key.as_str()) == (&one.tbl, &one.key))
                 .collect();

@@ -538,3 +538,103 @@ fn late_reads_states_past_24h_skips_end_states_and_unwatched_repos() {
 
     assert_eq!(ids, ["late:pr:orders#182", "late:step:PRJ-1"]);
 }
+
+#[test]
+fn sleep_does_not_count_for_stopped_checks_waits_or_missed() {
+    use prw_core::table::{Expect, Limit, Mover, Owner, Row, StateDef, TableDef, Who};
+    use prw_types::uncounted;
+
+    let base = std::env::temp_dir().join(format!("prw-health-sleep-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+    let state_dir = StateDir::new(&base);
+    fs::write(state_dir.config(), "{}").unwrap();
+
+    let t0 = 1_797_500_000;
+    let now = t0 + 40 * 60;
+    write_round(&state_dir, t0);
+
+    let conn = store::open(&state_dir.db()).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, waits, waits_on, line_at) \
+             VALUES ('s1', 'review', 'orders#1', 'orders#1', '', '', '', ?1, 'running', 'reply', 'pr watch', ?1)",
+            [t0],
+        )?;
+        tx.exec(
+            "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version, refused) \
+             VALUES ('a', 'k1', 'go', 'a0', 'a1', 'app', ?1, '', 1, 0)",
+            [t0],
+        )?;
+        tx.exec(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why) \
+             VALUES ('b', 'k1', 'b0', 1, ?1, 'app', '')",
+            [t0],
+        )?;
+        Ok::<_, prw_store::store::SqlError>(())
+    })
+    .unwrap();
+
+    let table_a = TableDef {
+        name: "a",
+        states: vec![
+            StateDef::waits("a0", "Start", Mover::check(Owner::App, "go", Limit::Remind)),
+            StateDef::over("a1", "Done"),
+        ],
+        rows: Vec::new(),
+        expects: vec![(
+            "a1",
+            Expect {
+                table: "b",
+                states: &["b1"],
+                minutes: 20,
+            },
+        )],
+        truth: Vec::new(),
+    };
+    let table_b = TableDef {
+        name: "b",
+        states: vec![
+            StateDef::waits("b0", "Wait", Mover::check(Owner::App, "go", Limit::Remind)),
+            StateDef::over("b1", "Moved"),
+        ],
+        rows: vec![Row {
+            from: Some("b0"),
+            event: "go",
+            by: &[Who::App],
+            to: "b1",
+            drawn: true,
+        }],
+        expects: Vec::new(),
+        truth: Vec::new(),
+    };
+    let mut registry = prw_store::registry::Registry::default();
+    registry.add(table_a);
+    registry.add(table_b);
+
+    clock::fix(&clock::stamp(now));
+    uncounted::reset();
+    let here = Local {
+        state_dir: &state_dir,
+    };
+    let missed = crate::missed::Missed {
+        state_dir: &state_dir,
+        registry: &registry,
+    };
+    assert!(here.checks_stopped().is_some());
+    assert!(!here.waits().is_empty());
+    assert!(!missed.missed().is_empty());
+
+    uncounted::paused(true, t0);
+    uncounted::paused(false, now);
+    let stopped_after_sleep = here.checks_stopped();
+    let waits_after_sleep = here.waits();
+    let missed_after_sleep = missed.missed();
+    uncounted::reset();
+    drop(conn);
+    let _ = fs::remove_dir_all(&base);
+
+    assert!(stopped_after_sleep.is_none());
+    assert!(waits_after_sleep.is_empty());
+    assert!(missed_after_sleep.is_empty());
+}

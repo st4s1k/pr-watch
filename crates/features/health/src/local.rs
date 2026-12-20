@@ -7,8 +7,8 @@ use std::path::Path;
 
 use prw_errors::Record;
 use prw_store::store;
-use prw_types::clock;
 use prw_types::statedir::StateDir;
+use prw_types::{clock, uncounted};
 
 use crate::problem::Problem;
 
@@ -116,7 +116,7 @@ impl Local<'_> {
         }
         let allowed =
             (i64::try_from(then.max(here)).unwrap_or(i64::MAX / 2) * 2).max(STOPPED_MINUTES * 60);
-        (now - end > allowed).then(|| {
+        (uncounted::awake(end, now) > allowed).then(|| {
             Problem::new(
                 "check:stopped",
                 format!(
@@ -159,7 +159,7 @@ impl Local<'_> {
             .iter()
             .filter(|one| {
                 one.line.on.eq_ignore_ascii_case("pr watch")
-                    && now - one.line.at > WAIT_MINUTES * 60
+                    && uncounted::awake(one.line.at, now) > WAIT_MINUTES * 60
             })
             .map(|one| {
                 Problem::new(

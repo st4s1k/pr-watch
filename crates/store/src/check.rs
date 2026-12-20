@@ -1,6 +1,6 @@
 use crate::registry::Registry;
 use crate::store::Db;
-use prw_core::ticketboard::RoundMe;
+use prw_core::ticketboard::{RoundMe, RoundUpdated};
 use prw_types::commitsha::CommitSha;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -54,6 +54,7 @@ pub struct Round<'a> {
     pub failed: &'a [FailedRepo],
     pub main_shas: &'a HashMap<String, CommitSha>,
     pub jira_me: Option<&'a RoundMe>,
+    pub jira_updated: Option<&'a RoundUpdated>,
     pub found: &'a mut dyn Any,
 }
 

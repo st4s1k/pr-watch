@@ -319,6 +319,7 @@ impl<'a> Ctx<'a> {
             failed,
             main_shas: Round::no_shas(),
             jira_me: None,
+            jira_updated: None,
             found,
         }
     }

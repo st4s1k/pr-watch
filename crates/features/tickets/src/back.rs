@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use prw_core::cli::Cli;
 use prw_core::jira::ticket::Comment;
 use prw_core::log::OrLog;
@@ -14,6 +16,7 @@ use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 
 const NOTE: &str = "ticket-comment-seen";
+const UPDATED: &str = "ticket-comment-updated";
 const STEPS: [&str; 4] = ["build", "test", "pr", "finishing"];
 
 fn id_of(comment: &Comment) -> u64 {
@@ -51,6 +54,16 @@ impl Back<'_> {
     pub fn follow(&self, conn: &mut Db, run: &TicketRun<'_>) -> Vec<String> {
         let Self { board, data } = *self;
         let me = data["me"].as_str().unwrap_or("");
+        let row_updated: HashMap<&str, Option<&str>> = data["rows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|row| {
+                let key = row["key"].as_str()?;
+                let updated = row["updated"].as_str().filter(|s| !s.is_empty());
+                Some((key, updated))
+            })
+            .collect();
         let mut lines = Vec::new();
         for (key, ticket) in Ticket::with_steps(conn, &read::all(data)) {
             if !STEPS.contains(&ticket.id()) {
@@ -62,6 +75,15 @@ impl Back<'_> {
             let Ok(ticket_key) = key.parse::<TicketKey>() else {
                 continue;
             };
+            let Some(current_updated) = row_updated.get(key.as_str()).copied() else {
+                continue;
+            };
+            if let Some(cur) = current_updated {
+                let kept = keep::Keep::on(conn).note_get(UPDATED, &key).ok().flatten();
+                if kept.as_deref() == Some(cur) {
+                    continue;
+                }
+            }
             let Ok(mut found) = board.comments(&ticket_key) else {
                 continue;
             };
@@ -98,6 +120,11 @@ impl Back<'_> {
                 keep::Keep::on(conn)
                     .note_put(NOTE, &key, &newest.to_string())
                     .or_log("back note");
+            }
+            if let Some(cur) = current_updated {
+                keep::Keep::on(conn)
+                    .note_put(UPDATED, &key, cur)
+                    .or_log("back updated");
             }
         }
         lines

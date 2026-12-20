@@ -1,9 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use prw_core::git::Git;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::{Ctx, PrivateHead};
-use prw_settings::refcommits::RefCommits;
+use prw_settings::refcommits::{RefCommits, RefDiff};
 use prw_settings::refs::{Kind, RefRepos};
 use prw_store::keep;
 use prw_store::sessionreads::{Reads, SessionReads};
@@ -16,6 +16,14 @@ const READ: &str = "refs-read";
 pub const CHANGED: &str = "refs-changed";
 const REPOS: &str = "refs-changed-repos";
 const START: &str = "refs-start";
+const CHECKED: &str = "refs-checked";
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct DiffKey {
+    repo: String,
+    since: String,
+    tip: String,
+}
 
 const LINE: &str = "pass: a short pass: only {say} since the last review, at this same head. Read only that change: {commands}. Ask one thing: does it contradict this PR? A finding for each contradiction, with a permalink at the new commit; else none. No \"earlier\", no \"fixed\", no \"acs\": the code's findings and the criteria stay as they are.";
 const ALSO: &str = "reference repos: {say} since the last review: also read that change: {commands}. Ask one thing of it: does it contradict this PR? A finding for each contradiction, with a permalink at the new commit.";
@@ -59,6 +67,15 @@ impl RefsChange {
     fn marked_repos(conn: &Db, key: &str) -> BTreeMap<String, String> {
         keep::Keep::on(conn)
             .note_get(REPOS, key)
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    fn checked_repos(conn: &Db, key: &str) -> BTreeMap<String, String> {
+        keep::Keep::on(conn)
+            .note_get(CHECKED, key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -190,9 +207,11 @@ impl RefsChange {
                 &json!({"head": head, "reads": read}).to_string(),
             )?;
         }
+        keep::Keep::on(ctx.conn).note_del(CHECKED, key)?;
         keep::Keep::on(ctx.conn).note_del(START, key)
     }
 
+    #[cfg(test)]
     fn changes(
         state_dir: &StateDir,
         git: Option<&dyn Git>,
@@ -224,6 +243,41 @@ impl RefsChange {
         found
     }
 
+    fn compute_diffs(
+        state_dir: &StateDir,
+        git: Option<&dyn Git>,
+        keys: &BTreeSet<DiffKey>,
+    ) -> BTreeMap<DiffKey, RefDiff> {
+        if keys.is_empty() {
+            return BTreeMap::new();
+        }
+        let commits = RefCommits::of(state_dir, git);
+        let lookup = commits.lookup();
+        let dispatch = tracing::dispatcher::get_default(Clone::clone);
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = keys
+                .iter()
+                .map(|diff_key| {
+                    let commits = &commits;
+                    let lookup = &lookup;
+                    let dispatch = dispatch.clone();
+                    scope.spawn(move || {
+                        tracing::dispatcher::with_default(&dispatch, || {
+                            (
+                                diff_key.clone(),
+                                commits.diff_in(lookup, &diff_key.repo, &diff_key.since),
+                            )
+                        })
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .filter_map(|handle| handle.join().ok())
+                .collect()
+        })
+    }
+
     #[cfg(test)]
     pub fn watch(
         ctx: &mut Ctx,
@@ -231,29 +285,11 @@ impl RefsChange {
         git: Option<&dyn Git>,
         board: Option<&dyn TicketBoard>,
     ) -> Result<(), Failure> {
-        Self::watch_with(
-            ctx,
-            state_dir,
-            git,
-            board,
-            &std::collections::HashMap::new(),
-        )
+        Self::watch_with(ctx, state_dir, git, board, &HashMap::new(), &HashSet::new())
     }
 
-    pub fn watch_with(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        git: Option<&dyn Git>,
-        board: Option<&dyn TicketBoard>,
-        known_tips: &std::collections::HashMap<String, String>,
-    ) -> Result<(), Failure> {
-        let _part =
-            tracing::info_span!(target: "spans", "check.part", step = "act", part = "refs_watch")
-                .entered();
-        if RefRepos::of(state_dir).folders().is_empty() {
-            return Ok(());
-        }
-        let mut due: Vec<(String, String, Reads)> = Vec::new();
+    fn due_reads(ctx: &Ctx) -> Result<Vec<(String, String, Reads)>, Failure> {
+        let mut due = Vec::new();
         for (key, _) in keep::Keep::on(ctx.conn).notes(READ)? {
             let (head, read) = Self::kept_reads(ctx.conn, &key);
             if head.is_empty() || read.is_empty() {
@@ -268,12 +304,81 @@ impl RefsChange {
                 due.push((key, head, read));
             }
         }
+        Ok(due)
+    }
+
+    fn apply_diffs(
+        read: &Reads,
+        tips: &BTreeMap<String, String>,
+        diffs: &BTreeMap<DiffKey, RefDiff>,
+        checked: &mut BTreeMap<String, String>,
+    ) -> BTreeMap<String, String> {
+        let mut repos = BTreeMap::new();
+        for (name, paths) in read {
+            let Some(tip) = tips.get(name) else {
+                continue;
+            };
+            if checked.get(name) == Some(tip) {
+                continue;
+            }
+            let commits: BTreeSet<&String> = paths.values().collect();
+            let mut had_dirty = false;
+            let mut hit = false;
+            for commit in commits {
+                if commit == tip {
+                    continue;
+                }
+                had_dirty = true;
+                let at_commit: Vec<String> = paths
+                    .iter()
+                    .filter(|(_, at)| *at == commit)
+                    .map(|(path, _)| path.clone())
+                    .collect();
+                let diff_key = DiffKey {
+                    repo: name.clone(),
+                    since: commit.clone(),
+                    tip: tip.clone(),
+                };
+                if diffs
+                    .get(&diff_key)
+                    .is_some_and(|diff| diff.any_matching(&at_commit))
+                {
+                    hit = true;
+                    break;
+                }
+            }
+            if hit {
+                repos.insert(name.clone(), tip.clone());
+                checked.remove(name);
+            } else if had_dirty {
+                checked.insert(name.clone(), tip.clone());
+            }
+        }
+        repos
+    }
+
+    pub fn watch_with(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        git: Option<&dyn Git>,
+        board: Option<&dyn TicketBoard>,
+        known_tips: &HashMap<String, String>,
+        unread_urls: &HashSet<String>,
+    ) -> Result<(), Failure> {
+        let _part =
+            tracing::info_span!(target: "spans", "check.part", step = "act", part = "refs_watch")
+                .entered();
+        if RefRepos::of(state_dir).folders().is_empty() {
+            return Ok(());
+        }
+        let due = Self::due_reads(ctx)?;
         if due.is_empty() {
             return Ok(());
         }
         let tips: BTreeMap<String, String> = RefCommits::of(state_dir, git)
             .with_board(board)
             .with_known_tips(known_tips)
+            .with_unread_urls(unread_urls)
             .sync()
             .into_iter()
             .filter_map(|r| {
@@ -283,8 +388,41 @@ impl RefsChange {
                 ))
             })
             .collect();
+        let mut checked_by_pr: HashMap<String, BTreeMap<String, String>> = HashMap::new();
+        let mut diff_keys: BTreeSet<DiffKey> = BTreeSet::new();
+        for (key, _, read) in &due {
+            let checked = Self::checked_repos(ctx.conn, key);
+            for (name, paths) in read {
+                let Some(tip) = tips.get(name) else {
+                    continue;
+                };
+                if checked.get(name) == Some(tip) {
+                    continue;
+                }
+                for commit in paths.values() {
+                    if commit != tip {
+                        diff_keys.insert(DiffKey {
+                            repo: name.clone(),
+                            since: commit.clone(),
+                            tip: tip.clone(),
+                        });
+                    }
+                }
+            }
+            checked_by_pr.insert(key.clone(), checked);
+        }
+        let diffs = Self::compute_diffs(state_dir, git, &diff_keys);
         for (key, head, read) in due {
-            let repos = Self::changes(state_dir, git, &read, &tips);
+            let orig_checked = checked_by_pr.remove(&key).unwrap_or_default();
+            let mut checked = orig_checked.clone();
+            let repos = Self::apply_diffs(&read, &tips, &diffs, &mut checked);
+            if checked != orig_checked {
+                keep::Keep::on(ctx.conn).note_put(
+                    CHECKED,
+                    &key,
+                    &serde_json::to_string(&checked).unwrap_or_default(),
+                )?;
+            }
             if repos.is_empty() {
                 if Self::marked(ctx.conn, &key).is_some() {
                     keep::Keep::on(ctx.conn).note_del(CHANGED, &key)?;

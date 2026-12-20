@@ -55,3 +55,36 @@ fn ticketprint_changes_and_mark_idempotency() {
         Vec::new()
     );
 }
+
+#[test]
+fn keys_to_read_skips_only_keys_with_matching_updated_stamp() {
+    let k1: TicketKey = "ACME-1".parse().unwrap();
+    let k2: TicketKey = "ACME-2".parse().unwrap();
+    let k3: TicketKey = "ACME-3".parse().unwrap();
+    let keys = vec![k1.clone(), k2.clone(), k3.clone()];
+
+    let (read, record) = TicketPrintRule::keys_to_read(&keys, None, &HashMap::new());
+    assert_eq!(read, keys);
+    assert_eq!(record, Vec::new());
+
+    let updated = HashMap::from([
+        ("ACME-1".into(), "2026-12-19T10:00:00Z".into()),
+        ("ACME-2".into(), "2026-12-19T11:00:00Z".into()),
+    ]);
+    let kept = HashMap::from([
+        ("ACME-1".into(), "2026-12-19T10:00:00Z".into()),
+        ("ACME-2".into(), "2026-12-19T10:00:00Z".into()),
+    ]);
+    let (read, record) = TicketPrintRule::keys_to_read(&keys, Some(&updated), &kept);
+    assert_eq!(read, vec![k2.clone(), k3]);
+    assert_eq!(record, vec![(k2, "2026-12-19T11:00:00Z".into())]);
+
+    let kept_all = HashMap::from([
+        ("ACME-1".into(), "2026-12-19T10:00:00Z".into()),
+        ("ACME-2".into(), "2026-12-19T11:00:00Z".into()),
+    ]);
+    let (read, record) =
+        TicketPrintRule::keys_to_read(&[k1, "ACME-2".parse().unwrap()], Some(&updated), &kept_all);
+    assert_eq!(read, Vec::new());
+    assert_eq!(record, Vec::new());
+}

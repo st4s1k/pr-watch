@@ -55,6 +55,7 @@ impl Act {
     pub fn run(round: &mut Round, parts: &ReviewParts<'_>) {
         let (state_dir, offline) = (parts.state_dir, round.offline());
         let jira_me = round.jira_me;
+        let jira_updated = round.jira_updated;
         let known_tips: std::collections::HashMap<String, String> = round
             .repos
             .iter()
@@ -65,6 +66,19 @@ impl Act {
                         .to_ascii_lowercase(),
                     sha.to_string(),
                 ))
+            })
+            .collect();
+        let unread_urls: std::collections::HashSet<String> = round
+            .repos
+            .iter()
+            .filter(|repo| {
+                round
+                    .failed
+                    .iter()
+                    .any(|one| one.repo == repo.name.as_str())
+            })
+            .map(|repo| {
+                format!("https://{}/{}", repo.host_or_default(), repo.repo).to_ascii_lowercase()
             })
             .collect();
         let start = parts.start().with_unread(round.unread());
@@ -95,9 +109,21 @@ impl Act {
                     .sweep(ctx);
                 }
             })
-            .and_then(|()| TicketPrint::of(parts.board).with_me(jira_me).watch(ctx))
             .and_then(|()| {
-                RefsChange::watch_with(ctx, state_dir, parts.git, parts.board, &known_tips)
+                TicketPrint::of(parts.board)
+                    .with_me(jira_me)
+                    .with_updated(jira_updated)
+                    .watch(ctx)
+            })
+            .and_then(|()| {
+                RefsChange::watch_with(
+                    ctx,
+                    state_dir,
+                    parts.git,
+                    parts.board,
+                    &known_tips,
+                    &unread_urls,
+                )
             })
             .and_then(|()| TextPass::watch(ctx))
             .and_then(|()| Clear::of(parts.host).run(ctx, state_dir))

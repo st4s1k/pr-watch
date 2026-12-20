@@ -1,8 +1,9 @@
 use prw_pr::engine::PRIVATE;
 use prw_store::decision::{Change, Decision};
+use prw_types::TicketKey;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
 pub const CHANGED: &str = "ticket-changed";
@@ -31,6 +32,30 @@ impl TicketPrintRule {
             }
         }
         said.join(", ")
+    }
+
+    pub fn keys_to_read(
+        keys: &[TicketKey],
+        updated: Option<&HashMap<String, String>>,
+        kept: &HashMap<String, String>,
+    ) -> (Vec<TicketKey>, Vec<(TicketKey, String)>) {
+        let Some(updated_map) = updated else {
+            return (keys.to_vec(), Vec::new());
+        };
+        let mut to_read = Vec::new();
+        let mut to_record = Vec::new();
+        for key in keys {
+            match updated_map.get(key.as_str()) {
+                Some(current) => {
+                    if kept.get(key.as_str()).map(String::as_str) != Some(current.as_str()) {
+                        to_read.push(key.clone());
+                        to_record.push((key.clone(), current.clone()));
+                    }
+                }
+                None => to_read.push(key.clone()),
+            }
+        }
+        (to_read, to_record)
     }
 
     pub fn mark_decision(key: &str, said: &str, already_marked: bool) -> Decision<()> {

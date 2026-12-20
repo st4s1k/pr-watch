@@ -1,7 +1,7 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use prw_core::jira::ticket::Ticket;
-use prw_core::ticketboard::{RoundMe, TicketBoard, TicketScope};
+use prw_core::ticketboard::{RoundMe, RoundUpdated, TicketBoard, TicketScope};
 use prw_jira::OwnComments;
 use prw_pr::engine::{Ctx, PrivateHead};
 use prw_store::keep;
@@ -18,6 +18,7 @@ const READ: &str = "ticket-read";
 pub const CHANGED: &str = crate::rules::ticketprint::CHANGED;
 const DECIDED_AT: &str = "ticket-decided-at";
 const STAGED: &str = "ticket-staged";
+const UPDATED: &str = "ticket-print-updated";
 const NOTHING: &str = "null";
 
 pub struct Decided {
@@ -57,16 +58,27 @@ type Read = (BTreeMap<String, Value>, Option<Decided>);
 pub struct TicketPrint<'a> {
     board: Option<&'a dyn TicketBoard>,
     me: Option<&'a RoundMe>,
+    updated: Option<&'a RoundUpdated>,
 }
 
 impl<'a> TicketPrint<'a> {
     pub fn of(board: Option<&'a dyn TicketBoard>) -> Self {
-        Self { board, me: None }
+        Self {
+            board,
+            me: None,
+            updated: None,
+        }
     }
 
     #[must_use]
     pub fn with_me(mut self, me: Option<&'a RoundMe>) -> Self {
         self.me = me;
+        self
+    }
+
+    #[must_use]
+    pub fn with_updated(mut self, updated: Option<&'a RoundUpdated>) -> Self {
+        self.updated = updated;
         self
     }
 
@@ -261,9 +273,6 @@ impl<'a> TicketPrint<'a> {
         if by_jira.is_empty() {
             return Ok(());
         }
-        let Some((board, me)) = self.board_for() else {
-            return Ok(());
-        };
         let mut keys: Vec<TicketKey> = by_jira
             .iter()
             .flat_map(|(_, read)| read.keys())
@@ -271,9 +280,33 @@ impl<'a> TicketPrint<'a> {
             .collect();
         keys.sort();
         keys.dedup();
+        let updated_map = self.updated.and_then(RoundUpdated::get);
+        let kept: HashMap<String, String> = if updated_map.is_some() {
+            keys.iter()
+                .filter_map(|key| {
+                    let stamp = keep::Keep::on(ctx.conn)
+                        .note_get(UPDATED, key.as_str())
+                        .ok()
+                        .flatten()?;
+                    Some((key.to_string(), stamp))
+                })
+                .collect()
+        } else {
+            HashMap::new()
+        };
+        let (keys, to_record) = TicketPrintRule::keys_to_read(&keys, updated_map, &kept);
+        if keys.is_empty() {
+            return Ok(());
+        }
+        let Some((board, me)) = self.board_for() else {
+            return Ok(());
+        };
         let Ok(now) = Self::prints(board, &keys, &OwnComments::of(ctx.conn, &me)) else {
             return Ok(());
         };
+        for (key, stamp) in to_record {
+            keep::Keep::on(ctx.conn).note_put(UPDATED, key.as_str(), &stamp)?;
+        }
         for (key, read) in by_jira {
             let said = Self::changes(&read, &now);
             if !said.is_empty() {

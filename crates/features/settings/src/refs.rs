@@ -91,12 +91,15 @@ impl<'a> RefRepos<'a> {
     }
 
     pub fn folders(&self) -> Vec<(String, String)> {
+        self.folders_with(&self.saved())
+    }
+
+    pub(crate) fn folders_with(&self, known: &Map<String, Value>) -> Vec<(String, String)> {
         let raw = ConfigFile::of(self.state_dir)
             .read_raw()
             .ok()
             .flatten()
             .unwrap_or_default();
-        let known = self.saved();
         let (mut paths, mut real, mut urls): (Vec<String>, Vec<PathBuf>, Vec<String>) =
             (Vec::new(), Vec::new(), Vec::new());
         for path in raw["reference_repos"]
@@ -254,6 +257,9 @@ impl<'a> RefRepos<'a> {
     }
 
     pub(crate) fn close_removed(&self, kept: &[(String, String)]) {
+        if !self.state_dir.db().exists() {
+            return;
+        }
         let Ok(conn) = store::open(&self.state_dir.db()) else {
             return;
         };

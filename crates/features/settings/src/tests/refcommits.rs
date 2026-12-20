@@ -266,3 +266,85 @@ fn sync_fetches_reference_repos_in_parallel() {
     assert!(records[0]["error"].is_null(), "{:?}", records[0]["error"]);
     assert!(records[1]["error"].is_null(), "{:?}", records[1]["error"]);
 }
+
+#[test]
+fn quiet_ref_sync_with_matching_known_tip_runs_no_git_and_writes_nothing() {
+    use std::collections::HashMap;
+    use std::path::Path;
+
+    let world = RefWorld::new("commits-quiet-known-tip");
+    let folder = world.folder("platform");
+    fs::create_dir_all(Path::new(&folder).join(".git")).unwrap();
+    world.configure(&[&folder]);
+    world.save_refs(&json!({
+        &folder: {
+            "name": "platform",
+            "path": &folder,
+            "kind": "git",
+            "branch": "main",
+            "sha": "11111112222222",
+            "web": "https://github.com/acme/platform",
+            "remoteUrl": "git@github.com:acme/platform.git",
+            "fetchedAt": "2026-12-19T10:00:00Z",
+            "error": null,
+            "failedAt": null
+        }
+    }));
+    let before_json = fs::read_to_string(world.state_dir.join("refs.json")).unwrap();
+    assert!(!world.state_dir.db().exists());
+
+    let git = MockGit::default();
+    let tips = HashMap::from([(
+        "https://github.com/acme/platform".to_string(),
+        "11111112222222".to_string(),
+    )]);
+
+    let records = RefCommits::of(&world.state_dir, Some(&git))
+        .with_known_tips(&tips)
+        .sync();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0]["sha"], json!("11111112222222"));
+    assert!(records[0]["error"].is_null());
+    assert_eq!(
+        fs::read_to_string(world.state_dir.join("refs.json")).unwrap(),
+        before_json
+    );
+    assert!(!world.state_dir.db().exists());
+}
+
+#[test]
+fn ref_sync_skips_ls_remote_and_keeps_record_when_watched_repo_is_unread() {
+    use std::collections::HashSet;
+    use std::path::Path;
+
+    let world = RefWorld::new("commits-unread-watched");
+    let folder = world.folder("platform");
+    fs::create_dir_all(Path::new(&folder).join(".git")).unwrap();
+    world.configure(&[&folder]);
+    world.save_refs(&json!({
+        &folder: {
+            "name": "platform",
+            "path": &folder,
+            "kind": "git",
+            "branch": "main",
+            "sha": "11111112222222",
+            "web": "https://github.com/acme/platform",
+            "remoteUrl": "git@github.com:acme/platform.git",
+            "fetchedAt": "2026-12-19T10:00:00Z",
+            "error": null,
+            "failedAt": null
+        }
+    }));
+
+    let mut git = MockGit::default();
+    git.expect_origin_symrefs().times(0);
+    let unread = HashSet::from(["https://github.com/acme/platform".to_string()]);
+
+    let records = RefCommits::of(&world.state_dir, Some(&git))
+        .with_unread_urls(&unread)
+        .sync();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0]["sha"], json!("11111112222222"));
+    assert_eq!(records[0]["fetchedAt"], json!("2026-12-19T10:00:00Z"));
+    assert!(records[0]["error"].is_null());
+}

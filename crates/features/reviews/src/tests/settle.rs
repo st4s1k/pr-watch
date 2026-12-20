@@ -421,6 +421,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         failed: &[],
         main_shas: Round::no_shas(),
         jira_me: None,
+        jira_updated: None,
         found: &mut found,
     };
     let parts = crate::parts::ReviewParts {
@@ -655,6 +656,7 @@ mod paused {
                 failed: &failed,
                 main_shas: Round::no_shas(),
                 jira_me: None,
+                jira_updated: None,
                 found: &mut found,
             };
             let parts = ReviewParts {

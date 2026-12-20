@@ -72,3 +72,133 @@ fn ticketprint_shell_takes_finishes_and_watches_edits_once() {
         Some("ORD-5 edited")
     );
 }
+
+#[test]
+fn ticket_print_skips_unchanged_updated_and_reads_only_moved_key() {
+    use std::collections::HashMap;
+
+    let mut world = World::new("print-updated-gate");
+    let other_key = "acme/orders#2";
+    for (pr_key, ticket_key) in [(KEY, "ACME-12"), (other_key, "ACME-13")] {
+        world.picture(&Picture {
+            key: pr_key.into(),
+            head: "abc1230".parse().ok(),
+            ticket: Some(ticket_key.parse().unwrap()),
+            ..Picture::default()
+        });
+    }
+
+    let make_ticket = |key: &str, summary: &str| Ticket {
+        summary: summary.into(),
+        description: Value::Null,
+        comment_total: Some(0),
+        ..Ticket::stub(key.parse().unwrap())
+    };
+
+    let mut take_board = MockTicketBoard::default();
+    take_board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-id".parse().ok(),
+            ..Person::default()
+        })
+    });
+    take_board
+        .expect_read_tickets()
+        .times(2)
+        .returning(move |keys, _| {
+            keys.iter()
+                .map(|key| BatchItem {
+                    key: key.clone(),
+                    result: Ok(Some(make_ticket(key.as_str(), "Initial summary"))),
+                })
+                .collect()
+        });
+    world.ctx(|_, _, _, ctx| {
+        for (pr_key, ticket_key) in [(KEY, "ACME-12"), (other_key, "ACME-13")] {
+            TicketPrint::of(Some(&take_board))
+                .take(ctx, pr_key, ticket_key, false)
+                .unwrap();
+            TicketPrint::finish(ctx, pr_key).unwrap();
+            PrivateHead::set(ctx.conn, pr_key, "abc1230").unwrap();
+        }
+    });
+
+    let round1 = RoundUpdated::new();
+    round1.set(HashMap::from([
+        ("ACME-12".to_string(), "2026-12-19T10:00:00Z".to_string()),
+        ("ACME-13".to_string(), "2026-12-19T10:00:00Z".to_string()),
+    ]));
+    let mut board1 = MockTicketBoard::default();
+    board1.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-id".parse().ok(),
+            ..Person::default()
+        })
+    });
+    board1
+        .expect_read_tickets()
+        .times(1)
+        .returning(move |keys, _| {
+            keys.iter()
+                .map(|key| BatchItem {
+                    key: key.clone(),
+                    result: Ok(Some(make_ticket(key.as_str(), "Initial summary"))),
+                })
+                .collect()
+        });
+    world.ctx(|_, _, _, ctx| {
+        TicketPrint::of(Some(&board1))
+            .with_updated(Some(&round1))
+            .watch(ctx)
+            .unwrap();
+    });
+    assert_eq!(TicketPrint::marked(&world.conn, KEY), None);
+    assert_eq!(TicketPrint::marked(&world.conn, other_key), None);
+
+    let mut board2 = MockTicketBoard::default();
+    board2.expect_read_tickets().times(0);
+    world.ctx(|_, _, _, ctx| {
+        TicketPrint::of(Some(&board2))
+            .with_updated(Some(&round1))
+            .watch(ctx)
+            .unwrap();
+    });
+
+    let round3 = RoundUpdated::new();
+    round3.set(HashMap::from([
+        ("ACME-12".to_string(), "2026-12-19T11:00:00Z".to_string()),
+        ("ACME-13".to_string(), "2026-12-19T10:00:00Z".to_string()),
+    ]));
+    let mut board3 = MockTicketBoard::default();
+    board3.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-id".parse().ok(),
+            ..Person::default()
+        })
+    });
+    board3
+        .expect_read_tickets()
+        .times(1)
+        .withf(|keys, scope| {
+            *scope == TicketScope::Print && keys.len() == 1 && keys[0].as_str() == "ACME-12"
+        })
+        .returning(move |keys, _| {
+            keys.iter()
+                .map(|key| BatchItem {
+                    key: key.clone(),
+                    result: Ok(Some(make_ticket(key.as_str(), "Edited summary"))),
+                })
+                .collect()
+        });
+    world.ctx(|_, _, _, ctx| {
+        TicketPrint::of(Some(&board3))
+            .with_updated(Some(&round3))
+            .watch(ctx)
+            .unwrap();
+    });
+    assert_eq!(
+        TicketPrint::marked(&world.conn, KEY).as_deref(),
+        Some("ACME-12 edited")
+    );
+    assert_eq!(TicketPrint::marked(&world.conn, other_key), None);
+}

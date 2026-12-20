@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use prw_core::config::Settings;
@@ -6,12 +6,72 @@ use prw_core::git::Git;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
+use crate::file::ConfigFile;
 use crate::refdocs::RefDocs;
 use crate::refs::{Kind, RefRepos, STATE};
 use crate::refsync::RefSync;
 use crate::Error;
+
+pub struct RefLookup {
+    folders: Vec<(String, String)>,
+    saved: Map<String, Value>,
+}
+
+impl RefLookup {
+    fn find(&self, key: &str) -> Option<&str> {
+        let typed = if prw_core::jira::confluence::is_url(key) {
+            key.trim().trim_end_matches('/').to_string()
+        } else {
+            ConfigFile::expand(key)
+                .to_string_lossy()
+                .trim_end_matches('/')
+                .to_string()
+        };
+        self.folders
+            .iter()
+            .find(|(path, name)| key == name || typed == *path)
+            .map(|(path, _)| path.as_str())
+    }
+}
+
+pub enum RefDiff {
+    None,
+    All,
+    Files(HashSet<String>),
+    Docs { folder: String, since: String },
+}
+
+impl RefDiff {
+    pub fn matching(&self, paths: &[String]) -> Vec<String> {
+        match self {
+            Self::None => Vec::new(),
+            Self::All => paths.to_vec(),
+            Self::Files(listed) => paths
+                .iter()
+                .filter(|one| listed.contains(one.as_str()))
+                .cloned()
+                .collect(),
+            Self::Docs { folder, since } => paths
+                .iter()
+                .filter(|one| RefDocs::of(folder).file_hash(one) != *since)
+                .cloned()
+                .collect(),
+        }
+    }
+
+    pub fn any_matching(&self, paths: &[String]) -> bool {
+        match self {
+            Self::None => false,
+            Self::All => !paths.is_empty(),
+            Self::Files(listed) => paths.iter().any(|one| listed.contains(one.as_str())),
+            Self::Docs { folder, since } => paths
+                .iter()
+                .any(|one| RefDocs::of(folder).file_hash(one) != *since),
+        }
+    }
+}
 
 pub struct RefCommits<'a> {
     state_dir: &'a StateDir,
@@ -19,6 +79,7 @@ pub struct RefCommits<'a> {
     git: Option<&'a dyn Git>,
     board: Option<&'a dyn TicketBoard>,
     known_tips: Option<&'a HashMap<String, String>>,
+    unread_urls: Option<&'a HashSet<String>>,
 }
 
 impl<'a> RefCommits<'a> {
@@ -29,6 +90,7 @@ impl<'a> RefCommits<'a> {
             git,
             board: None,
             known_tips: None,
+            unread_urls: None,
         }
     }
 
@@ -41,6 +103,12 @@ impl<'a> RefCommits<'a> {
     #[must_use]
     pub fn with_known_tips(mut self, tips: &'a HashMap<String, String>) -> Self {
         self.known_tips = Some(tips);
+        self
+    }
+
+    #[must_use]
+    pub fn with_unread_urls(mut self, unread: &'a HashSet<String>) -> Self {
+        self.unread_urls = Some(unread);
         self
     }
 
@@ -87,6 +155,9 @@ impl<'a> RefCommits<'a> {
                             if let Some(tips) = self.known_tips {
                                 sync = sync.with_known_tips(tips);
                             }
+                            if let Some(unread) = self.unread_urls {
+                                sync = sync.with_unread_urls(unread);
+                            }
                             sync.sync_one(name, before)
                         })
                     })
@@ -97,20 +168,24 @@ impl<'a> RefCommits<'a> {
                 .map(|handle| handle.join().unwrap_or(Value::Null))
                 .collect()
         });
+        let mut dirty = false;
         for record in &records {
-            self.repos.told(record);
-            known.insert(
-                record["path"].as_str().unwrap_or("").to_string(),
-                record.clone(),
-            );
+            let path = record["path"].as_str().unwrap_or("");
+            if record_changed(known.get(path), record) {
+                self.repos.told(record);
+                dirty = true;
+            }
+            known.insert(path.to_string(), record.clone());
         }
-        prw_core::safefile::SafeFile::write(
-            &self.state_dir.join(STATE),
-            serde_json::to_string_pretty(&Value::Object(known))
-                .unwrap_or_default()
-                .as_bytes(),
-        )
-        .or_log("reference commits");
+        if dirty {
+            prw_core::safefile::SafeFile::write(
+                &self.state_dir.join(STATE),
+                serde_json::to_string_pretty(&Value::Object(known))
+                    .unwrap_or_default()
+                    .as_bytes(),
+            )
+            .or_log("reference commits");
+        }
         records
     }
 
@@ -183,24 +258,29 @@ impl<'a> RefCommits<'a> {
         Ok((record, sha))
     }
 
-    pub fn changed(&self, name: &str, since: &str, paths: &[String]) -> Vec<String> {
-        let Ok((folder, _)) = self.repos.find(name) else {
-            return Vec::new();
+    pub fn lookup(&self) -> RefLookup {
+        let saved = self.repos.saved();
+        let folders = self.repos.folders_with(&saved);
+        RefLookup { folders, saved }
+    }
+
+    pub fn diff_in(&self, lookup: &RefLookup, name: &str, since: &str) -> RefDiff {
+        let Some(folder) = lookup.find(name) else {
+            return RefDiff::None;
         };
-        let record = self.repos.saved().get(&folder).cloned().unwrap_or_default();
+        let record = lookup.saved.get(folder).cloned().unwrap_or_default();
         if Kind::of(&record) == Kind::Docs {
-            return paths
-                .iter()
-                .filter(|one| RefDocs::of(&folder).file_hash(one) != since)
-                .cloned()
-                .collect();
+            return RefDiff::Docs {
+                folder: folder.to_string(),
+                since: since.to_string(),
+            };
         }
         if Kind::of(&record) == Kind::Confluence {
             let current = record["sha"].as_str().unwrap_or("");
             return if !current.is_empty() && current != since {
-                paths.to_vec()
+                RefDiff::All
             } else {
-                Vec::new()
+                RefDiff::None
             };
         }
         let Some(commit) = record["sha"]
@@ -208,24 +288,38 @@ impl<'a> RefCommits<'a> {
             .filter(|s| !s.is_empty())
             .map(String::from)
         else {
-            return Vec::new();
+            return RefDiff::None;
         };
         let Some(git) = self.git else {
-            return paths.to_vec();
+            return RefDiff::All;
         };
-        let dir = Path::new(&folder);
+        let dir = Path::new(folder);
         if !since.parse().is_ok_and(|sha| git.has_commit(dir, &sha)) {
-            return paths.to_vec();
+            return RefDiff::All;
         }
-        let Ok(listed) = git.changed(dir, since, &commit) else {
-            return Vec::new();
-        };
-        paths
-            .iter()
-            .filter(|one| listed.contains(one))
-            .cloned()
-            .collect()
+        match git.changed(dir, since, &commit) {
+            Ok(listed) => RefDiff::Files(listed.into_iter().collect()),
+            Err(_) => RefDiff::None,
+        }
     }
+
+    pub fn changed(&self, name: &str, since: &str, paths: &[String]) -> Vec<String> {
+        let lookup = self.lookup();
+        self.diff_in(&lookup, name, since).matching(paths)
+    }
+}
+
+fn record_changed(before: Option<&Value>, after: &Value) -> bool {
+    before.is_none_or(|was| {
+        was["sha"] != after["sha"]
+            || was["error"] != after["error"]
+            || was["branch"] != after["branch"]
+            || was["remoteUrl"] != after["remoteUrl"]
+            || was["kind"] != after["kind"]
+            || was["title"] != after["title"]
+            || was["date"] != after["date"]
+            || was["pageId"] != after["pageId"]
+    })
 }
 
 #[cfg(test)]

@@ -150,3 +150,214 @@ fn a_repo_read_outside_the_reference_repos_is_never_marked_changed() {
     let state_dir = world.state_dir();
     assert!(RefsChange::changes(&state_dir, None, &read, &tips).is_empty());
 }
+
+#[test]
+fn refs_watch_skips_diff_on_second_round_at_same_tip_and_diffs_on_new_tip() {
+    use prw_core::git::MockGit;
+    use std::collections::HashMap;
+
+    let mut world = World::new("refschange-checked-tip");
+    let state_dir = world.state_dir();
+    let repo_dir = world.dir.join("arch");
+    fs::create_dir_all(repo_dir.join(".git")).unwrap();
+    let folder = repo_dir.to_string_lossy().to_string();
+    fs::write(
+        state_dir.config(),
+        json!({"me": "me", "reference_repos": [&folder]}).to_string(),
+    )
+    .unwrap();
+    fs::write(
+        state_dir.join("refs.json"),
+        json!({
+            &folder: {
+                "name": "arch",
+                "path": &folder,
+                "kind": "git",
+                "branch": "main",
+                "sha": "22222222222222",
+                "web": "https://github.com/acme/arch",
+                "remoteUrl": "git@github.com:acme/arch.git",
+                "fetchedAt": "2026-12-19T10:00:00Z",
+                "error": null,
+                "failedAt": null
+            }
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    world.picture(&Picture {
+        key: KEY.into(),
+        head: "abc1230".parse().ok(),
+        ..Picture::default()
+    });
+    world.ctx(|_, _, _, ctx| {
+        PrivateHead::set(ctx.conn, KEY, "abc1230").unwrap();
+        keep::Keep::on(ctx.conn)
+            .note_put(
+                READ,
+                KEY,
+                &json!({
+                    "head": "abc1230",
+                    "reads": {"arch": {"docs/a.md": "11111111111111"}}
+                })
+                .to_string(),
+            )
+            .unwrap();
+    });
+
+    let tips = HashMap::from([(
+        "https://github.com/acme/arch".to_string(),
+        "22222222222222".to_string(),
+    )]);
+
+    let unread = HashSet::new();
+    let mut first_git = MockGit::default();
+    first_git.expect_has_commit().returning(|_, _| true);
+    first_git
+        .expect_changed()
+        .times(1)
+        .returning(|_, _, _| Ok(vec!["docs/other.md".into()]));
+    world.ctx(|_, _, _, ctx| {
+        RefsChange::watch_with(ctx, &state_dir, Some(&first_git), None, &tips, &unread).unwrap();
+    });
+    assert_eq!(RefsChange::marked(&world.conn, KEY), None);
+
+    let mut second_git = MockGit::default();
+    second_git.expect_changed().times(0);
+    world.ctx(|_, _, _, ctx| {
+        RefsChange::watch_with(ctx, &state_dir, Some(&second_git), None, &tips, &unread).unwrap();
+    });
+    assert_eq!(RefsChange::marked(&world.conn, KEY), None);
+
+    let moved_tips = HashMap::from([(
+        "https://github.com/acme/arch".to_string(),
+        "33333333333333".to_string(),
+    )]);
+    let mut moved_git = MockGit::default();
+    moved_git.expect_prefix().returning(|_| Ok(String::new()));
+    moved_git
+        .expect_remote_url()
+        .returning(|_| Some("git@github.com:acme/arch.git".into()));
+    moved_git
+        .expect_default_branch()
+        .returning(|_| "main".into());
+    moved_git
+        .expect_fetch_ref()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    let fetched = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let fetched_read = std::sync::Arc::clone(&fetched);
+    moved_git
+        .expect_resolve()
+        .returning(move |_, name| match name {
+            "refs/remotes/origin/main" => "22222222222222".parse().ok(),
+            "refs/remotes/origin/main^{commit}" => {
+                if fetched_read.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    "33333333333333".parse().ok()
+                } else {
+                    "22222222222222".parse().ok()
+                }
+            }
+            _ => None,
+        });
+    moved_git.expect_has_commit().returning(|_, _| true);
+    moved_git
+        .expect_changed()
+        .times(1)
+        .returning(|_, _, _| Ok(vec!["docs/a.md".into()]));
+    world.ctx(|_, _, _, ctx| {
+        RefsChange::watch_with(
+            ctx,
+            &state_dir,
+            Some(&moved_git),
+            None,
+            &moved_tips,
+            &unread,
+        )
+        .unwrap();
+    });
+    assert_eq!(
+        RefsChange::marked(&world.conn, KEY).as_deref(),
+        Some("arch changed")
+    );
+}
+
+#[test]
+fn refs_watch_runs_one_diff_when_two_prs_share_repo_commit_and_tip() {
+    use prw_core::git::MockGit;
+    use std::collections::HashMap;
+
+    let mut world = World::new("refschange-dedup-diff");
+    let state_dir = world.state_dir();
+    let repo_dir = world.dir.join("arch");
+    fs::create_dir_all(repo_dir.join(".git")).unwrap();
+    let folder = repo_dir.to_string_lossy().to_string();
+    fs::write(
+        state_dir.config(),
+        json!({"me": "me", "reference_repos": [&folder]}).to_string(),
+    )
+    .unwrap();
+    fs::write(
+        state_dir.join("refs.json"),
+        json!({
+            &folder: {
+                "name": "arch",
+                "path": &folder,
+                "kind": "git",
+                "branch": "main",
+                "sha": "22222222222222",
+                "web": "https://github.com/acme/arch",
+                "remoteUrl": "git@github.com:acme/arch.git",
+                "fetchedAt": "2026-12-19T10:00:00Z",
+                "error": null,
+                "failedAt": null
+            }
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let other_key = "acme/orders#2";
+    for (pr_key, path) in [(KEY, "docs/a.md"), (other_key, "docs/b.md")] {
+        world.picture(&Picture {
+            key: pr_key.into(),
+            head: "abc1230".parse().ok(),
+            ..Picture::default()
+        });
+        world.ctx(|_, _, _, ctx| {
+            PrivateHead::set(ctx.conn, pr_key, "abc1230").unwrap();
+            keep::Keep::on(ctx.conn)
+                .note_put(
+                    READ,
+                    pr_key,
+                    &json!({
+                        "head": "abc1230",
+                        "reads": {"arch": {path: "11111111111111"}}
+                    })
+                    .to_string(),
+                )
+                .unwrap();
+        });
+    }
+
+    let tips = HashMap::from([(
+        "https://github.com/acme/arch".to_string(),
+        "22222222222222".to_string(),
+    )]);
+    let mut git = MockGit::default();
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_changed()
+        .times(1)
+        .returning(|_, _, _| Ok(vec!["docs/a.md".into()]));
+
+    let unread = HashSet::new();
+    world.ctx(|_, _, _, ctx| {
+        RefsChange::watch_with(ctx, &state_dir, Some(&git), None, &tips, &unread).unwrap();
+    });
+    assert_eq!(
+        RefsChange::marked(&world.conn, KEY).as_deref(),
+        Some("arch changed")
+    );
+    assert_eq!(RefsChange::marked(&world.conn, other_key), None);
+}

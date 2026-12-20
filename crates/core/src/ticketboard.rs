@@ -204,6 +204,23 @@ impl RoundMe {
     }
 }
 
+#[derive(Default)]
+pub struct RoundUpdated(std::sync::OnceLock<std::collections::HashMap<String, String>>);
+
+impl RoundUpdated {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn set(&self, updated: std::collections::HashMap<String, String>) {
+        let _ = self.0.set(updated);
+    }
+
+    pub fn get(&self) -> Option<&std::collections::HashMap<String, String>> {
+        self.0.get()
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/ticketboard.rs"]
 mod tests;

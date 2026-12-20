@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A quiet check skips unchanged git and Jira reads
+
+- **Fixed** Quiet checks finish faster because PR Watch skips unchanged reference repos, unchanged tickets,
+  and unchanged ticket comments. Reference repo syncs reuse the known tip without running git or writing
+  unchanged state. Unread watched repos keep their last record until the next check. Review checks skip
+  diffing reference repos that already matched at the same tip and deduplicate shared diffs. Ticket print
+  and comment checks read Jira only when a ticket's `updated` timestamp moves.
+
 ### The Terminal panel's Folder button lines up with its tabs
 
 - **Fixed** The Terminal panel's Folder button now matches the tab row's height and sits flat at rest like the `+` button beside it.

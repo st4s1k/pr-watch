@@ -3,7 +3,7 @@ use std::time::Instant;
 use prw_core::jira::Fail;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
-use prw_core::ticketboard::{RoundMe, TicketBoard};
+use prw_core::ticketboard::{RoundMe, RoundUpdated, TicketBoard};
 use prw_pr::check::JiraStep;
 use prw_sessions::handover::Handover;
 use prw_sessions::keys::Keys;
@@ -107,6 +107,7 @@ impl Check<'_> {
         kept: &Kept,
         board: &dyn TicketBoard,
         me: Option<&RoundMe>,
+        updated: Option<&RoundUpdated>,
         now: i64,
     ) -> RoundFetch {
         let _part = tracing::info_span!(
@@ -119,6 +120,19 @@ impl Check<'_> {
         let began = clock::begin();
         let (testing, statuses) = Testing::fetch(state_dir, &kept.statuses, board, now);
         let result = Read::fetch_with(board, &kept.tickets, now, &testing, me);
+        if let (Ok(data), Some(slot)) = (&result, updated) {
+            let map = data["rows"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|row| {
+                    let key = row["key"].as_str()?;
+                    let stamp = row["updated"].as_str()?;
+                    (!stamp.is_empty()).then(|| (key.to_string(), stamp.to_string()))
+                })
+                .collect();
+            slot.set(map);
+        }
         RoundFetch::Done {
             statuses,
             result,

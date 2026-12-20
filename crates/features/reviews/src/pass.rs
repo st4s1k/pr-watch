@@ -9,6 +9,7 @@ use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
 use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
+use prw_sessions::pulse::Pulse;
 use prw_store::door::{self, Machine, MoveRow, Moved};
 use prw_store::keep;
 use prw_store::pass::{Pass, PassEvent};
@@ -132,6 +133,12 @@ impl<'a> ReviewPass<'a> {
             .send(ctx.conn, ctx.reg, ctx.now)?;
         if event == PassEvent::Resume {
             Claim::refresh(ctx.conn, self.key, ctx.now)?;
+        }
+        if matches!(
+            event,
+            PassEvent::Start | PassEvent::Resume | PassEvent::Again
+        ) {
+            Pulse::beat_owner(ctx.conn, self.key, ctx.now)?;
         }
         Ok(moved)
     }

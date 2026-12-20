@@ -35,6 +35,7 @@ mod stamps;
 pub mod store;
 mod storeerror;
 pub mod story;
+mod tx;
 pub mod versioned;
 
 pub use applock::AppLock;

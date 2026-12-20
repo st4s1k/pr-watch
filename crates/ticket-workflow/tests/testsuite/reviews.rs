@@ -5308,6 +5308,52 @@ mod reviews_queue {
         one_line(&prw(&w, T3, &["review-now", "orders", "205"]));
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "205")]);
     }
+
+    #[test]
+    fn a_pause_on_a_pr_past_its_limit_survives_a_check() {
+        let w = World::new(CONFIG);
+        github(&w);
+        let past_limit = "2026-11-02T10:15:00Z";
+
+        check(&w, T1);
+        one_line(&prw(&w, T1, &["review-stop", "orders", "201"]));
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
+        assert_eq!(card(&w, "orders#202")["state"], "in_review");
+
+        let (args, log) = (w.log("rev-args"), w.log("rev"));
+        let mut env = tag_env(&args, &log).to_vec();
+        env.extend([("PRW_NOW", past_limit), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
+        let server = Server::start(&w.s, &env);
+        let pr_202 = Server::pr("orders", 202);
+        let pause_reply = server.press_button(prw_action::action::Button::Review(
+            prw_action::action::ReviewButton::Pause(pr_202.clone()),
+        ));
+        assert_eq!(
+            (pause_reply.code, &pause_reply.json()["ok"]),
+            (200, &json!(true))
+        );
+
+        check(&w, past_limit);
+        let paused = card(&w, "orders#202");
+        assert_eq!(paused["background"]["phase"], "reviewing", "{paused}");
+        assert!(paused["background"]["paused"].is_string(), "{paused}");
+        assert_eq!(paused["state"], "in_review", "{paused}");
+        assert_eq!(paused["pass"]["state"], "paused", "{paused}");
+
+        let resume_reply = server.review_resume(pr_202, false);
+        assert_eq!(
+            (resume_reply.code, &resume_reply.json()["ok"]),
+            (200, &json!(true))
+        );
+
+        check(&w, past_limit);
+        let resumed = card(&w, "orders#202");
+        assert_eq!(resumed["background"]["phase"], "reviewing", "{resumed}");
+        assert!(resumed["background"]["paused"].is_null(), "{resumed}");
+        assert_eq!(resumed["state"], "in_review", "{resumed}");
+        assert_eq!(resumed["pass"]["state"], "running", "{resumed}");
+        server.stop();
+    }
 }
 
 mod reviews_queue_lines {

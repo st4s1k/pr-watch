@@ -179,3 +179,143 @@ fn a_pass_started_before_view_writes_is_not_overwritten_with_empty() {
     assert_eq!(bg["runs"]["mine"], json!([PR_KEY]), "{bg}");
     drop(std::fs::remove_dir_all(&dir));
 }
+
+#[test]
+fn view_write_holds_one_write_lock_for_its_read_and_write() {
+    struct CountingLane<'a, 'b> {
+        ctx: std::cell::RefCell<&'a mut Ctx<'b>>,
+        write_locks: std::cell::Cell<u64>,
+    }
+
+    impl CtxLane for CountingLane<'_, '_> {
+        fn read<T>(&self, job: impl FnOnce(&mut Ctx) -> T) -> Result<T, Failure> {
+            Ok(job(&mut self.ctx.borrow_mut()))
+        }
+
+        fn write<T: Send + 'static>(
+            &self,
+            job: impl FnOnce(&mut Ctx) -> T + Send + 'static,
+        ) -> Result<T, Failure> {
+            let mut guard = self.ctx.borrow_mut();
+            let before = guard.conn.read_locks();
+            let out = job(&mut guard);
+            let after = guard.conn.read_locks();
+            self.write_locks.set(after - before);
+            Ok(out)
+        }
+    }
+
+    let dir = std::env::temp_dir().join(format!("prw-rv-view-lock-{}", std::process::id()));
+    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    crate::register(&mut reg);
+    send(&mut conn, &reg, "queue", "app", BEGAN);
+    send(&mut conn, &reg, "start", "app", BEGAN);
+    send(&mut conn, &reg, "pause", "you", BEGAN + 10);
+    let state_dir = StateDir::new(&dir);
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: BEGAN + 10,
+        settings: prw_core::config::Settings::of(&state_dir),
+        auto_work: prw_store::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_store::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
+    };
+    let w = crate::sessionworld::World::new("view-lock");
+    let lane = CountingLane {
+        ctx: std::cell::RefCell::new(&mut ctx),
+        write_locks: std::cell::Cell::new(0),
+    };
+    View::write_in(
+        &lane,
+        &state_dir,
+        &Close::of(&state_dir, &w.sessions, &w.programs),
+    )
+    .unwrap();
+    assert_eq!(lane.write_locks.get(), 1);
+    let card = keep::Keep::on(&conn)
+        .note_get(CARD, PR_KEY)
+        .unwrap()
+        .unwrap();
+    let parsed: Value = serde_json::from_str(&card).unwrap();
+    assert!(parsed["background"]["paused"].is_string(), "{parsed}");
+    drop(std::fs::remove_dir_all(&dir));
+}
+
+#[test]
+fn a_pause_before_view_writes_keeps_paused_on_the_card() {
+    struct PauseBeforeWrite<'a, 'b> {
+        ctx: std::cell::RefCell<&'a mut Ctx<'b>>,
+        paused: std::cell::Cell<bool>,
+    }
+
+    impl CtxLane for PauseBeforeWrite<'_, '_> {
+        fn read<T>(&self, job: impl FnOnce(&mut Ctx) -> T) -> Result<T, Failure> {
+            Ok(job(&mut self.ctx.borrow_mut()))
+        }
+
+        fn write<T: Send + 'static>(
+            &self,
+            job: impl FnOnce(&mut Ctx) -> T + Send + 'static,
+        ) -> Result<T, Failure> {
+            let mut guard = self.ctx.borrow_mut();
+            let ctx: &mut Ctx = &mut guard;
+            if !self.paused.replace(true) {
+                send(ctx.conn, ctx.reg, "pause", "you", BEGAN + 10);
+            }
+            Ok(job(ctx))
+        }
+    }
+
+    let dir = std::env::temp_dir().join(format!("prw-rv-view-pause-race-{}", std::process::id()));
+    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    crate::register(&mut reg);
+    send(&mut conn, &reg, "queue", "app", BEGAN);
+    send(&mut conn, &reg, "start", "app", BEGAN);
+    let state_dir = StateDir::new(&dir);
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: BEGAN + 10,
+        settings: prw_core::config::Settings::of(&state_dir),
+        auto_work: prw_store::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_store::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
+    };
+    let w = crate::sessionworld::World::new("view-pause-race");
+    let lane = PauseBeforeWrite {
+        ctx: std::cell::RefCell::new(&mut ctx),
+        paused: std::cell::Cell::new(false),
+    };
+    View::write_in(
+        &lane,
+        &state_dir,
+        &Close::of(&state_dir, &w.sessions, &w.programs),
+    )
+    .unwrap();
+    let card = keep::Keep::on(&conn)
+        .note_get(CARD, PR_KEY)
+        .unwrap()
+        .unwrap();
+    let parsed: Value = serde_json::from_str(&card).unwrap();
+    assert!(parsed["background"]["paused"].is_string(), "{parsed}");
+    drop(std::fs::remove_dir_all(&dir));
+}

@@ -50,3 +50,97 @@ fn reread_over_twenty_prs_takes_no_settings_stats() {
     reread.run(&mut round);
     assert_eq!(prw_core::configkept::ConfigKept::stats() - before, 0);
 }
+
+fn send_pass(conn: &mut prw_store::store::Db, events: &[(&str, &str)], at: i64) {
+    let mut reg = prw_store::registry::Registry::default();
+    reg.add(prw_core::state::table_of::<prw_store::pass::Pass>());
+    for &(event, by) in events {
+        prw_store::door::Call {
+            tbl: prw_pr::engine::PASS,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(conn, &reg, at)
+        .unwrap();
+    }
+}
+
+fn reread_while_press_lands(
+    name: &str,
+    initial_pass: &[(&str, &str)],
+    press: impl Fn(&mut prw_store::store::Db) + Send + Sync + 'static,
+) -> (String, Option<String>) {
+    let mut world = World::new(name);
+    world
+        .reg
+        .add(prw_core::state::table_of::<prw_store::pass::Pass>());
+    world.pr(KEY, Pr::InReview, picture("old"));
+    if !initial_pass.is_empty() {
+        send_pass(&mut world.conn, initial_pass, NOW);
+    }
+    let pr_key: PrKey = KEY.parse().unwrap();
+    std::fs::create_dir_all(world.state_dir.pr_worktree(&pr_key)).unwrap();
+    let db_path = world.state_dir.db();
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing_from().returning(move |_| {
+        let mut other = prw_store::store::open(&db_path).unwrap();
+        press(&mut other);
+        None
+    });
+    let state_dir = world.state_dir.clone();
+    let reread = Reread {
+        parts: mocks.rebases(&state_dir),
+    };
+    reread.each(&mut world.ctx(NOW + 15 * 60), KEY).unwrap();
+    let pr_state = Kept::read(&world.conn, PR, KEY).unwrap().unwrap().state;
+    let pass_state = Kept::read(&world.conn, prw_pr::engine::PASS, KEY)
+        .unwrap()
+        .map(|kept| kept.state);
+    (pr_state, pass_state)
+}
+
+#[test]
+fn reread_leaves_pr_in_review_when_pause_lands_mid_check() {
+    let (pr_state, pass_state) = reread_while_press_lands(
+        "reread-pause-race",
+        &[("queue", "app"), ("start", "app")],
+        |other| send_pass(other, &[("pause", "you")], NOW + 15 * 60),
+    );
+    assert_eq!(pr_state, Pr::InReview.id());
+    assert_eq!(pass_state.as_deref(), Some("paused"));
+}
+
+#[test]
+fn reread_leaves_pr_in_review_when_resume_lands_mid_check() {
+    let (pr_state, pass_state) = reread_while_press_lands(
+        "reread-resume-race",
+        &[("queue", "app"), ("start", "app"), ("stop", "you")],
+        |other| send_pass(other, &[("again", "app")], NOW + 15 * 60),
+    );
+    assert_eq!(pr_state, Pr::InReview.id());
+    assert_eq!(pass_state.as_deref(), Some("running"));
+}
+
+#[test]
+fn reread_leaves_pr_in_review_when_stop_lands_mid_check() {
+    let (pr_state, pass_state) = reread_while_press_lands(
+        "reread-stop-race",
+        &[("queue", "app"), ("start", "app")],
+        |other| send_pass(other, &[("stop", "you")], NOW + 15 * 60),
+    );
+    assert_eq!(pr_state, Pr::InReview.id());
+    assert_eq!(pass_state.as_deref(), Some("ended"));
+}
+
+#[test]
+fn reread_leaves_pr_in_review_when_review_now_lands_mid_check() {
+    let (pr_state, pass_state) = reread_while_press_lands("reread-now-race", &[], |other| {
+        send_pass(other, &[("queue", "app")], NOW + 15 * 60);
+    });
+    assert_eq!(pr_state, Pr::InReview.id());
+    assert_eq!(pass_state.as_deref(), Some("queued"));
+}

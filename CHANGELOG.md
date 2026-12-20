@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A Pause pressed while a check runs stays paused
+
+- **Fixed** A pause you press while a check runs is no longer lost.
+
 ### Settings uses checkboxes and info icons
 
 - **Fixed** Every on and off setting in Settings now uses a checkbox instead of a switch, and clicking its label flips it. Rows with extra help now show an info icon instead of typed `(i)` text.

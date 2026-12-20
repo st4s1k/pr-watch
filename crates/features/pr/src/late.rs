@@ -2,6 +2,7 @@ use prw_core::config::Settings;
 use prw_core::state::State;
 use prw_core::table::StateDef;
 use prw_store::keep;
+use prw_store::pass::Pass;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::uncounted;
@@ -56,6 +57,9 @@ impl<'a> Late<'a> {
         let state = self.fix.lived(tbl, key, since, def);
         let mut counted_from = since;
         if tbl == PR && Pr::parse(def.id) == Some(Pr::InReview) {
+            if Pass::kept(self.conn, key)? == Some(Pass::Paused) {
+                return Ok(None);
+            }
             counted_from = since.max(self.owner_beat(key));
         }
         Ok(state.overdue(counted_from, now, settings).then_some(state))

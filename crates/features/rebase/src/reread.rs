@@ -1,9 +1,10 @@
 use std::fmt::Write as _;
 
 use prw_core::log;
+use prw_core::state::State;
 use prw_core::table::Who;
 use prw_pr::call::REREAD_WHY;
-use prw_pr::engine::{Ctx, PR};
+use prw_pr::engine::{Ctx, PASS, PR};
 use prw_pr::pictures::Pictures;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
@@ -13,12 +14,35 @@ use prw_push::yourcall::YourCall;
 use prw_sessions::judge::Judge;
 use prw_store::check::Round;
 use prw_store::door;
+use prw_store::pass::Pass;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 
 use crate::rebases::Rebases;
 
 const OLD_PARK: &str = " minutes: parked";
+
+#[derive(PartialEq, Eq)]
+struct PassStamp {
+    state: String,
+    version: i64,
+    since: i64,
+}
+
+impl PassStamp {
+    fn read(conn: &Db, key: &str) -> Result<Option<Self>, Failure> {
+        Ok(door::Kept::read(conn, PASS, key)?.map(|kept| Self {
+            state: kept.state,
+            version: kept.version,
+            since: kept.since,
+        }))
+    }
+
+    fn is_paused(&self) -> bool {
+        Pass::parse(&self.state) == Some(Pass::Paused)
+    }
+}
 
 pub struct Reread<'a> {
     pub parts: Rebases<'a>,
@@ -71,6 +95,7 @@ impl Reread<'_> {
         let Some((kept, def)) = due else {
             return Ok(());
         };
+        let pass_before = PassStamp::read(ctx.conn, key)?;
         let pr = PullRequest::load(ctx, key)?;
         let pr_key: PrKey = key.parse()?;
         let world = WorldOf {
@@ -80,21 +105,35 @@ impl Reread<'_> {
         }
         .read(ctx, def.owner.session(), kept.since);
         let found = world.reread(&pr, ctx)?;
-        let mut line = format!(
-            "{}: read again at its limit: {}",
-            PrKey::shown_of(key),
-            found.words
-        );
-        if let Some(to) = found.to {
-            let why = format!("{REREAD_WHY}{}", found.words);
-            let mut moved = pr.enter(ctx, to, Who::App, &why)?;
-            PullRequest::take_waiting(ctx, key, &mut moved)?;
-            if to == Pr::YourCall {
-                YourCall::note_the_fact(ctx, key, world.unsaved > 0)?;
-            }
-            let _ = write!(line, ", moved to {}", ctx.word(to.id()));
-        }
-        Said::keep(ctx.conn, PR, key, kept.since, &found.words)?;
+        let line = Db::write_step_in(
+            ctx,
+            |ctx| ctx.conn,
+            |ctx| -> Result<String, Failure> {
+                let pass_now = PassStamp::read(ctx.conn, key)?;
+                if pass_now != pass_before || pass_now.as_ref().is_some_and(PassStamp::is_paused) {
+                    return Ok(format!(
+                        "{}: read again at its limit: left as it is",
+                        PrKey::shown_of(key)
+                    ));
+                }
+                let mut line = format!(
+                    "{}: read again at its limit: {}",
+                    PrKey::shown_of(key),
+                    found.words
+                );
+                if let Some(to) = found.to {
+                    let why = format!("{REREAD_WHY}{}", found.words);
+                    let mut moved = pr.enter(ctx, to, Who::App, &why)?;
+                    PullRequest::take_waiting(ctx, key, &mut moved)?;
+                    if to == Pr::YourCall {
+                        YourCall::note_the_fact(ctx, key, world.unsaved > 0)?;
+                    }
+                    let _ = write!(line, ", moved to {}", ctx.word(to.id()));
+                }
+                Said::keep(ctx.conn, PR, key, kept.since, &found.words)?;
+                Ok(line)
+            },
+        )?;
         log::action(&line);
         Ok(())
     }

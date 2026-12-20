@@ -112,6 +112,27 @@ fn in_review_with_an_open_pass_is_late_past_its_limit() {
 }
 
 #[test]
+fn in_review_with_a_paused_pass_is_not_late() {
+    let paused = |conn: &mut Db| {
+        let mut reg = Registry::default();
+        reg.add(prw_core::state::table_of::<prw_store::pass::Pass>());
+        for (event, by) in [("queue", "app"), ("start", "app"), ("pause", "you")] {
+            let call = Call {
+                tbl: PASS,
+                key: KEY,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            };
+            call.send(conn, &reg, BEGAN).unwrap();
+        }
+    };
+    assert!(late_for("paused", Pr::InReview, false, paused, 11).is_none());
+}
+
+#[test]
 fn fixing_that_waits_on_you_with_auto_fix_off_is_not_late() {
     let found = late_for("fix-off", Pr::Fixing, false, |_| {}, 300);
     assert!(

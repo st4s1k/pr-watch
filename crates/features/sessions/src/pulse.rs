@@ -16,6 +16,7 @@ use prw_pr::engine::{OWNER_BEAT, PR, SESSION_BEAT};
 use prw_store::door;
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
 
@@ -347,19 +348,19 @@ impl<'a> Pulse<'a> {
         }
     }
 
+    pub fn beat_owner(conn: &Db, pr: &str, at: i64) -> Result<(), Failure> {
+        let kept = keep::Keep::on(conn)
+            .note_get(OWNER_BEAT, pr)?
+            .and_then(|text| text.parse::<i64>().ok())
+            .unwrap_or(0);
+        keep::Keep::on(conn).note_put(OWNER_BEAT, pr, &at.max(kept).to_string())
+    }
+
     fn apply_db(conn: &mut Db, act: Act) {
         match act {
             Act::Log(id, entry) => entry.keep(conn, &id),
             Act::Beat(pr, at) => {
-                let kept = keep::Keep::on(conn)
-                    .note_get(OWNER_BEAT, &pr)
-                    .ok()
-                    .flatten()
-                    .and_then(|text| text.parse::<i64>().ok())
-                    .unwrap_or(0);
-                keep::Keep::on(conn)
-                    .note_put(OWNER_BEAT, &pr, &at.max(kept).to_string())
-                    .or_log("owner beat note");
+                Self::beat_owner(conn, &pr, at).or_log("owner beat note");
             }
             Act::SessionBeat(id, at) => {
                 keep::Keep::on(conn)

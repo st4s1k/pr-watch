@@ -1,5 +1,6 @@
 use crate::authorizer::{Authorizer, Role};
-use crate::dbkey::DbKey;
+pub use crate::tx::{AsRx, Rx, Tx};
+use crate::tx::{NestedTx, TxInner};
 use crate::StoreError;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -29,22 +30,7 @@ pub struct Db {
     step_depth: Cell<usize>,
     step_open: Cell<bool>,
     read_depth: Cell<usize>,
-}
-
-pub struct Rx<'a> {
-    id: u64,
-    conn: &'a Connection,
-    locks: &'a Cell<u64>,
-    step_depth: &'a Cell<usize>,
-    step_open: &'a Cell<bool>,
-}
-
-pub struct Tx<'a> {
-    id: u64,
-    inner: Transaction<'a>,
-    locks: &'a Cell<u64>,
-    step_depth: &'a Cell<usize>,
-    step_open: &'a Cell<bool>,
+    write_depth: Cell<usize>,
 }
 
 struct ReadGuard<'a>(&'a Db);
@@ -85,139 +71,9 @@ impl Drop for StepGuard<'_> {
     }
 }
 
-pub trait AsRx {
-    fn as_rx(&self) -> Rx<'_>;
-}
-
 impl AsRx for Db {
     fn as_rx(&self) -> Rx<'_> {
         self.rx()
-    }
-}
-
-impl AsRx for Rx<'_> {
-    fn as_rx(&self) -> Rx<'_> {
-        Rx {
-            id: self.id,
-            conn: self.conn,
-            locks: self.locks,
-            step_depth: self.step_depth,
-            step_open: self.step_open,
-        }
-    }
-}
-
-impl AsRx for Tx<'_> {
-    fn as_rx(&self) -> Rx<'_> {
-        self.rx()
-    }
-}
-
-impl Rx<'_> {
-    pub(crate) fn cache_key(&self) -> DbKey {
-        DbKey::of(self.conn, self.id)
-    }
-
-    fn locked(&self) -> &Connection {
-        if self.conn.is_autocommit() {
-            if self.step_depth.get() > 0 && self.conn.execute_batch("BEGIN DEFERRED").is_ok() {
-                self.step_open.set(true);
-            }
-            self.locks.set(self.locks.get() + 1);
-        }
-        self.conn
-    }
-
-    pub fn query_row<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
-        &self,
-        sql: &str,
-        params: P,
-        f: F,
-    ) -> SqlResult<T> {
-        self.locked().prepare_cached(sql)?.query_row(params, f)
-    }
-
-    pub fn query_opt<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
-        &self,
-        sql: &str,
-        params: P,
-        f: F,
-    ) -> SqlResult<Option<T>> {
-        self.query_row(sql, params, f).optional()
-    }
-
-    pub fn query_map<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
-        &self,
-        sql: &str,
-        params: P,
-        f: F,
-    ) -> SqlResult<Vec<T>> {
-        let mut statement = self.locked().prepare(sql)?;
-        let rows = statement.query_map(params, f)?;
-        rows.collect()
-    }
-
-    pub fn query_map_cached<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
-        &self,
-        sql: &str,
-        params: P,
-        f: F,
-    ) -> SqlResult<Vec<T>> {
-        let mut statement = self.locked().prepare_cached(sql)?;
-        let rows = statement.query_map(params, f)?;
-        rows.collect()
-    }
-
-    pub fn data_version(&self) -> SqlResult<i64> {
-        self.locked()
-            .query_row("PRAGMA data_version", [], |row| row.get(0))
-    }
-}
-
-impl Tx<'_> {
-    pub fn exec<P: Params>(&self, sql: &str, params: P) -> SqlResult<usize> {
-        self.inner.execute(sql, params)
-    }
-
-    pub fn last_insert_rowid(&self) -> i64 {
-        self.inner.last_insert_rowid()
-    }
-
-    pub fn rx(&self) -> Rx<'_> {
-        Rx {
-            id: self.id,
-            conn: &self.inner,
-            locks: self.locks,
-            step_depth: self.step_depth,
-            step_open: self.step_open,
-        }
-    }
-
-    pub fn query_row<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
-        &self,
-        sql: &str,
-        params: P,
-        f: F,
-    ) -> SqlResult<T> {
-        self.inner.prepare_cached(sql)?.query_row(params, f)
-    }
-
-    pub fn query_opt<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
-        &self,
-        sql: &str,
-        params: P,
-        f: F,
-    ) -> SqlResult<Option<T>> {
-        self.query_row(sql, params, f).optional()
-    }
-
-    pub fn query_map<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
-        &self,
-        sql: &str,
-        params: P,
-        f: F,
-    ) -> SqlResult<Vec<T>> {
-        self.rx().query_map(sql, params, f)
     }
 }
 
@@ -290,23 +146,81 @@ impl Db {
         }
     }
 
+    fn enter_write_step(&self) -> SqlResult<bool> {
+        let depth = self.write_depth.get();
+        if depth == 0 {
+            if self.read_depth.get() == 0 && self.step_open.get() {
+                self.commit_step_read()?;
+            }
+            self.conn.execute_batch("BEGIN IMMEDIATE")?;
+            self.took_lock();
+        }
+        self.write_depth.set(depth + 1);
+        Ok(depth == 0)
+    }
+
+    fn leave_write_step(&self, outer: bool, commit: bool) -> SqlResult<()> {
+        self.write_depth
+            .set(self.write_depth.get().saturating_sub(1));
+        if outer && !self.conn.is_autocommit() {
+            if commit {
+                if let Err(err) = self.conn.execute_batch("COMMIT") {
+                    let _ = self.conn.execute_batch("ROLLBACK");
+                    return Err(err);
+                }
+            } else {
+                let _ = self.conn.execute_batch("ROLLBACK");
+            }
+        }
+        Ok(())
+    }
+
+    pub fn write_step_in<C, T, E: From<SqlError>>(
+        ctx: &mut C,
+        db: impl Fn(&C) -> &Db,
+        work: impl FnOnce(&mut C) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let outer = db(ctx).enter_write_step()?;
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(ctx)));
+        match result {
+            Ok(Ok(out)) => {
+                db(ctx).leave_write_step(outer, true)?;
+                Ok(out)
+            }
+            Ok(Err(err)) => {
+                let _ = db(ctx).leave_write_step(outer, false);
+                Err(err)
+            }
+            Err(payload) => {
+                let _ = db(ctx).leave_write_step(outer, false);
+                std::panic::resume_unwind(payload);
+            }
+        }
+    }
+
     pub fn write<T, E: From<SqlError>>(
         &self,
         work: impl FnOnce(&Tx<'_>) -> Result<T, E>,
     ) -> Result<T, E> {
-        if self.read_depth.get() == 0 && self.step_open.get() {
-            self.commit_step_read()?;
-        }
-        let tx = Tx {
-            id: self.id,
-            inner: Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?,
-            locks: &self.locks,
-            step_depth: &self.step_depth,
-            step_open: &self.step_open,
+        let inner = if self.write_depth.get() > 0 {
+            TxInner::Nested(NestedTx::open(&self.conn, self.write_depth.get())?)
+        } else {
+            if self.read_depth.get() == 0 && self.step_open.get() {
+                self.commit_step_read()?;
+            }
+            let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
+            self.took_lock();
+            TxInner::Tx(tx)
         };
-        self.took_lock();
+        let tx = Tx::new(
+            self.id,
+            inner,
+            &self.locks,
+            &self.step_depth,
+            &self.step_open,
+        );
         let done = work(&tx)?;
-        tx.inner.commit()?;
+        tx.commit()?;
         Ok(done)
     }
 
@@ -332,13 +246,13 @@ impl Db {
     }
 
     pub fn rx(&self) -> Rx<'_> {
-        Rx {
-            id: self.id,
-            conn: &self.conn,
-            locks: &self.locks,
-            step_depth: &self.step_depth,
-            step_open: &self.step_open,
-        }
+        Rx::new(
+            self.id,
+            &self.conn,
+            &self.locks,
+            &self.step_depth,
+            &self.step_open,
+        )
     }
 
     pub fn path(&self) -> Option<&str> {
@@ -382,6 +296,7 @@ impl From<Connection> for Db {
             step_depth: Cell::new(0),
             step_open: Cell::new(false),
             read_depth: Cell::new(0),
+            write_depth: Cell::new(0),
         }
     }
 }

@@ -597,3 +597,115 @@ fn prepared_statement_cache_holds_more_than_twenty_distinct_queries_across_round
     }
     assert_eq!(prepares.load(Ordering::Relaxed), 32);
 }
+
+#[test]
+fn write_step_in_holds_one_write_lock_and_rolls_back_on_error() {
+    let folder = Folder::new("write-step-in");
+    let mut db = open(&folder.db()).unwrap();
+    let before = db.read_locks();
+    let done: Result<(), SqlError> = Db::write_step_in(
+        &mut db,
+        |db| db,
+        |db| {
+            db.write::<_, SqlError>(|tx| {
+                tx.exec(
+                    "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                    ["k1", "v1"],
+                )?;
+                Ok(())
+            })?;
+            db.write::<_, SqlError>(|tx| {
+                tx.exec(
+                    "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                    ["k2", "v2"],
+                )?;
+                Ok(())
+            })?;
+            Ok(())
+        },
+    );
+    done.unwrap();
+    assert_eq!(db.read_locks() - before, 1);
+
+    let failed: Result<(), SqlError> = Db::write_step_in(
+        &mut db,
+        |db| db,
+        |db| {
+            db.write::<_, SqlError>(|tx| {
+                tx.exec(
+                    "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                    ["k3", "v3"],
+                )?;
+                Ok(())
+            })?;
+            Err(SqlError::InvalidQuery)
+        },
+    );
+    assert!(failed.is_err());
+    let kept: Option<String> = db
+        .rx()
+        .query_opt("SELECT value FROM serve WHERE name = 'k3'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert!(kept.is_none());
+}
+
+#[test]
+fn write_step_in_blocks_a_second_connection_until_commit() {
+    use std::sync::{Arc, Barrier};
+
+    let folder = Folder::new("write-step-race");
+    let db_path = folder.db();
+    let mut first = open(&db_path).unwrap();
+    let entered = Arc::new(Barrier::new(2));
+    let entered_other = Arc::clone(&entered);
+    let path_other = db_path.clone();
+
+    let writer = std::thread::spawn(move || {
+        let second = open(&path_other).unwrap();
+        entered_other.wait();
+        second
+            .write::<_, SqlError>(|tx| {
+                let seen: Option<String> =
+                    tx.query_opt("SELECT value FROM serve WHERE name = 'race'", [], |row| {
+                        row.get(0)
+                    })?;
+                tx.exec(
+                    "INSERT INTO serve (name, value) VALUES ('race', 'second')
+                     ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+                    [],
+                )?;
+                Ok(seen)
+            })
+            .unwrap()
+    });
+
+    Db::write_step_in(
+        &mut first,
+        |db| db,
+        |db| -> Result<(), SqlError> {
+            entered.wait();
+            db.write::<_, SqlError>(|tx| {
+                tx.exec(
+                    "INSERT INTO serve (name, value) VALUES ('race', 'first')
+                     ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+                    [],
+                )?;
+                Ok(())
+            })?;
+            Ok(())
+        },
+    )
+    .unwrap();
+
+    let seen_by_second = writer.join().unwrap();
+    assert_eq!(seen_by_second.as_deref(), Some("first"));
+    let final_val: String = first
+        .rx()
+        .query_row("SELECT value FROM serve WHERE name = 'race'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(final_val, "second");
+}

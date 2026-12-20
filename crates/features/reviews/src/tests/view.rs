@@ -114,3 +114,68 @@ fn a_running_pass_says_how_to_open_its_session() {
     );
     drop(std::fs::remove_dir_all(&dir));
 }
+
+#[test]
+fn a_pass_started_before_view_writes_is_not_overwritten_with_empty() {
+    struct RacyLane<'a, 'b> {
+        ctx: std::cell::RefCell<&'a mut Ctx<'b>>,
+        started: std::cell::Cell<bool>,
+    }
+
+    impl CtxLane for RacyLane<'_, '_> {
+        fn read<T>(&self, job: impl FnOnce(&mut Ctx) -> T) -> Result<T, Failure> {
+            Ok(job(&mut self.ctx.borrow_mut()))
+        }
+
+        fn write<T: Send + 'static>(
+            &self,
+            job: impl FnOnce(&mut Ctx) -> T + Send + 'static,
+        ) -> Result<T, Failure> {
+            let mut guard = self.ctx.borrow_mut();
+            let ctx: &mut Ctx = &mut guard;
+            if !self.started.replace(true) {
+                send(ctx.conn, ctx.reg, "start", "app", BEGAN);
+            }
+            Ok(job(ctx))
+        }
+    }
+
+    let dir = std::env::temp_dir().join(format!("prw-rv-view-race-{}", std::process::id()));
+    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    crate::register(&mut reg);
+    send(&mut conn, &reg, "queue", "app", BEGAN);
+    let state_dir = StateDir::new(&dir);
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: BEGAN,
+        settings: prw_core::config::Settings::of(&state_dir),
+        auto_work: prw_store::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_store::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
+    };
+    let w = crate::sessionworld::World::new("view-race");
+    let lane = RacyLane {
+        ctx: std::cell::RefCell::new(&mut ctx),
+        started: std::cell::Cell::new(false),
+    };
+    View::write_in(
+        &lane,
+        &state_dir,
+        &Close::of(&state_dir, &w.sessions, &w.programs),
+    )
+    .unwrap();
+    let bg = View::background(&conn, &state_dir);
+    assert_eq!(bg["running"], json!([PR_KEY]), "{bg}");
+    assert_eq!(bg["runs"]["mine"], json!([PR_KEY]), "{bg}");
+    drop(std::fs::remove_dir_all(&dir));
+}

@@ -293,22 +293,48 @@ impl View {
         close: &Close,
     ) -> Result<(), Failure> {
         let working = close.workers_in_lane(lane)?;
-        let Drafts {
-            queued: drafts,
-            cards: mut rest,
-        } = lane.read(|ctx| Self::read_drafts(ctx, state_dir, &working))??;
-        let running_val = rest.pop().map_or_else(|| json!({}), |(_, v)| v);
-        let mut cards = Vec::new();
-        for mut draft in drafts {
+        let (running_before, Drafts { queued: drafts, .. }) = lane.read(|ctx| {
+            let running = ReviewPass::keys_in(ctx, "running")?;
+            let drafts = Self::read_drafts(ctx, state_dir, &working)?;
+            Ok::<_, Failure>((running, drafts))
+        })??;
+        let extra_working: Vec<String> = working
+            .into_iter()
+            .filter(|key| !running_before.contains(key))
+            .collect();
+        let mut blockers = std::collections::HashMap::new();
+        for draft in drafts {
             if draft.needs_blocker {
                 if let Some(holder) = close.holder_in(lane, &draft.key)? {
-                    draft.note["blockedBy"] = holder.card();
+                    blockers.insert(draft.key, holder.card());
                 }
             }
-            cards.push((draft.key, json!({"queued": draft.note})));
         }
-        cards.extend(rest);
+        let dir = state_dir.clone();
         lane.write(move |ctx| {
+            let mut working = ReviewPass::keys_in(ctx, "running")?;
+            let paused = ReviewPass::keys_in(ctx, "paused")?;
+            for key in extra_working {
+                if !working.contains(&key) && !paused.contains(&key) {
+                    working.push(key);
+                }
+            }
+            working.sort();
+            let Drafts {
+                queued: drafts,
+                cards: mut rest,
+            } = Self::read_drafts(ctx, &dir, &working)?;
+            let running_val = rest.pop().map_or_else(|| json!({}), |(_, v)| v);
+            let mut cards = Vec::new();
+            for mut draft in drafts {
+                if draft.needs_blocker {
+                    if let Some(holder) = blockers.get(&draft.key) {
+                        draft.note["blockedBy"] = holder.clone();
+                    }
+                }
+                cards.push((draft.key, json!({"queued": draft.note})));
+            }
+            cards.extend(rest);
             keep::Keep::on(ctx.conn).note_put(RUNNING, "all", &running_val.to_string())?;
             for (key, why) in keep::Keep::on(ctx.conn).notes(NOT_STARTED)? {
                 if !cards.iter().any(|(name, _)| *name == key) {

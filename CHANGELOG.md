@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed running reviews disappearing from the status bar after a pause
+
+- **Fixed** Pausing one review while the next review started could leave the status bar showing no running reviews.
+  The review view now reads the latest running passes inside its write step instead of saving a stale list.
+
 ### A check with many PRs reads the settings once for the cards
 
 - **Fixed** Building the cards no longer reads the settings file again for each card.

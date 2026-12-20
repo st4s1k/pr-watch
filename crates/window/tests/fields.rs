@@ -645,3 +645,54 @@ fn pressing_escape_discards_a_typed_working_hour_and_switching_sends_nothing() {
     harness.run_steps(6);
     assert_eq!(saved(&seen), Vec::<(String, String)>::new());
 }
+
+#[test]
+fn a_second_provider_rule_change_made_while_the_first_saves_is_saved_too() {
+    let (prw, seen) = Watching::new();
+    let mut state = prw_window::settings::SettingsState::new();
+    state.fields.answer = Some(Arc::new(fields_world()));
+    let key = "sessions.provider_rules";
+    let first = r#"[{"session":"review","cli":"agy","model":"","effort":""}]"#;
+    let second = r#"[{"session":"review","cli":"agy","model":"","effort":"high"}]"#;
+    for value in [first, second] {
+        state.drafts.insert(key.into(), value.into());
+        state.send(
+            prw_window::settings::SettingsAsk::Set {
+                key: key.into(),
+                value: value.into(),
+            },
+            &prw,
+        );
+    }
+    state.poll(&prw, 0.0);
+    assert_eq!(state.fields.value(key), Some(first));
+    state.poll(&prw, 0.1);
+    assert_eq!(saved(&seen), [pair(key, first), pair(key, second)]);
+    assert_eq!(state.fields.value(key), Some(second));
+}
+
+#[test]
+fn three_provider_rule_changes_while_the_first_saves_send_first_and_third() {
+    let (prw, seen) = Watching::new();
+    let mut state = prw_window::settings::SettingsState::new();
+    state.fields.answer = Some(Arc::new(fields_world()));
+    let key = "sessions.provider_rules";
+    let first = r#"[{"session":"review","cli":"agy","model":"","effort":""}]"#;
+    let second = r#"[{"session":"review","cli":"agy","model":"","effort":"medium"}]"#;
+    let third = r#"[{"session":"review","cli":"agy","model":"","effort":"high"}]"#;
+    for value in [first, second, third] {
+        state.drafts.insert(key.into(), value.into());
+        state.send(
+            prw_window::settings::SettingsAsk::Set {
+                key: key.into(),
+                value: value.into(),
+            },
+            &prw,
+        );
+    }
+    state.poll(&prw, 0.0);
+    state.poll(&prw, 0.1);
+    assert_eq!(state.fields.value(key), Some(third));
+    state.poll(&prw, 0.2);
+    assert_eq!(saved(&seen), [pair(key, first), pair(key, third)]);
+}

@@ -8,6 +8,7 @@ use crate::keysettings::{KeysSection, KeysState};
 use crate::longlist::LongList;
 use crate::prw::Prw;
 use crate::reading::Reading;
+use crate::savequeue::SaveQueue;
 use crate::tokenrow::{GithubTokens, TokenRow};
 use crate::tools::{ToolAsk, Tools};
 use crate::undodialog::UndoDialog;
@@ -286,7 +287,7 @@ pub struct SettingsState {
     read_at: Option<f64>,
     reread: bool,
     reading: Option<Receiver<Result<Accounts, String>>>,
-    saving: Vec<(String, Receiver<Result<String, String>>)>,
+    saving: SaveQueue<String>,
     pub(crate) sign_in_starting: BTreeMap<String, Receiver<Result<String, String>>>,
     pub(crate) sign_in_sending: BTreeMap<String, Receiver<Result<String, String>>>,
     pub(crate) sign_in_cancelling: BTreeMap<String, Receiver<Result<String, String>>>,
@@ -309,12 +310,10 @@ impl SettingsState {
                 self.fields.read(prw);
             }
             SettingsAsk::Set { key, value } => {
-                if self.saving.iter().any(|(k, _)| *k == key) {
-                    return;
-                }
                 self.clear_field_error(&key);
                 self.drafts.insert(key.clone(), value.clone());
-                self.saving.push((key.clone(), prw.set_setting(key, value)));
+                self.saving
+                    .send(key, value, |k, v| prw.set_setting(k.clone(), v));
             }
             SettingsAsk::SignIn(target) => {
                 if self.sign_in_starting.contains_key(&target)
@@ -446,38 +445,36 @@ impl SettingsState {
         }
     }
 
-    fn poll_saving(&mut self) -> bool {
+    fn poll_saving(&mut self, prw: &dyn Prw) -> bool {
         let mut reread = false;
-        let mut saving = Vec::with_capacity(self.saving.len());
-        for (key, rx) in std::mem::take(&mut self.saving) {
-            let Some(result) = Reading::recv(&rx, "Saving") else {
-                saving.push((key, rx));
-                continue;
-            };
-            match result {
+        for landed in self.saving.poll(|k, v| prw.set_setting(k.clone(), v)) {
+            match landed.result {
                 Ok(_) => {
-                    if let Some(value) = self.drafts.remove(&key) {
-                        self.set_saved_value(&key, value);
+                    self.set_saved_value(&landed.key, landed.value.clone());
+                    if !landed.has_next {
+                        if self.drafts.get(&landed.key) == Some(&landed.value) {
+                            self.drafts.remove(&landed.key);
+                        }
+                        reread = true;
                     }
-                    self.clear_field_error(&key);
-                    reread = true;
+                    self.clear_field_error(&landed.key);
                 }
-                Err(why) => {
-                    if self.fields.is_chosen(&key) {
-                        self.drafts.remove(&key);
+                Err(why) if !landed.has_next => {
+                    if self.fields.is_chosen(&landed.key) {
+                        self.drafts.remove(&landed.key);
                     }
-                    self.refusals.insert(key, why);
+                    self.refusals.insert(landed.key, why);
                     self.after_save.sign_in = None;
                     self.after_save.check = false;
                 }
+                Err(_) => {}
             }
         }
-        self.saving = saving;
         reread
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> bool {
-        let mut reread = self.poll_saving();
+        let mut reread = self.poll_saving(prw);
 
         if self.saving.is_empty() {
             if let Some(target) = self.after_save.sign_in.take() {
@@ -749,7 +746,7 @@ impl SettingsState {
         if !self.editing.remove(key) {
             return None;
         }
-        if self.saving.iter().any(|(k, _)| k == key) {
+        if self.saving.is_saving(key) {
             return None;
         }
         let text = self.drafts.get(key)?.clone();
@@ -830,7 +827,7 @@ impl SettingsState {
         width: f32,
         attach: impl FnOnce(egui::Response, &str) -> egui::Response,
     ) -> Option<SettingsAsk> {
-        let saving = self.saving.iter().any(|(k, _)| k == key);
+        let saving = self.saving.is_saving(key);
         let mut text = Cow::Borrowed(self.drafts.get(key).map_or(saved, String::as_str));
         let field = TextEdit::singleline(&mut text)
             .hint_text(hint)
@@ -861,7 +858,7 @@ impl SettingsState {
 
     pub(crate) fn status(&self, ui: &mut Ui, key: &str) {
         let t = theme::tokens(ui.ctx());
-        if self.saving.iter().any(|(k, _)| k == key) {
+        if self.saving.is_saving(key) {
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new("Saving…").color(t.muted));
         } else if let Some(rule) = self.field_error(key) {

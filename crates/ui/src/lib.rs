@@ -5,6 +5,7 @@ pub mod codespan;
 pub mod collision;
 pub mod controls;
 pub mod daychart;
+pub mod dayscale;
 pub mod density;
 pub mod dialogfoot;
 pub mod draftrow;

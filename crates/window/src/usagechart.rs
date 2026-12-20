@@ -333,6 +333,7 @@ impl SourceChartView<'_> {
             .map(|h| DayHour {
                 hour: usize::from(h.hour),
                 total: h.total,
+                builds: 0.0,
                 prwatch: h.prwatch,
                 sessions: h.sessions,
             })
@@ -374,11 +375,12 @@ impl SourceChartView<'_> {
             start_hour: usize::from(day.start_hour),
             from: day.from,
             to: day.to,
-            base: day.base,
+            base: 0.0,
             floor: day.floor,
             high: day.high,
             week_colour: Self::tone_colour(&self.source.week.week_tone, t),
             used: &day.used,
+            builds: &[],
             prwatch: &day.prwatch,
             calendar: &day.calendar,
             allowed: &day.allowed,
@@ -386,17 +388,22 @@ impl SourceChartView<'_> {
             go_on: &day.go_on,
             steps: &day.steps,
             zig: &[],
+            extra: &[],
+            extra_label: None,
+            cross: None,
+            room: None,
             hours: &hours,
-            totals: DayTotals {
+            totals: Some(DayTotals {
                 total: day.totals.total,
                 prwatch: day.totals.prwatch,
                 sessions: day.totals.sessions,
                 max_total: day.totals.max_total,
                 max_prwatch: day.totals.max_prwatch,
                 max_sessions: day.totals.max_sessions,
-            },
+            }),
             active_5h,
             lit_line: self.lit_line,
+            show_gate_legend: true,
             note: &day.note,
         };
         let out = DayChart::show(ui, &plot);

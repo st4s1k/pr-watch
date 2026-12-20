@@ -12,11 +12,8 @@ fn the_day_chart_grows_with_the_day() {
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
             .with_size(egui::vec2(600.0, 400.0))
             .build_ui(move |ui| {
-                DayView::chart(ui, &Usage::default(), &seen.borrow());
-                let id = egui::Id::unique(("day chart", 1i64));
-                if let Some(m) = egui_plot::PlotMemory::load(ui.ctx(), id) {
-                    shown.set(m.bounds().max()[1]);
-                }
+                let out = DayView::chart(ui, &Usage::default(), &seen.borrow());
+                shown.set(out.y_max);
             });
     h.run_ok();
     assert!(

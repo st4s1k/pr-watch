@@ -331,12 +331,14 @@ fn chart_pick_day_chart_five_hour_chart_and_gate_controls_render_collision_free_
             DayHour {
                 hour: 8,
                 total: 3.0,
+                builds: 0.0,
                 prwatch: 1.0,
                 sessions: 2.0,
             },
             DayHour {
                 hour: 9,
                 total: 2.0,
+                builds: 0.0,
                 prwatch: 0.5,
                 sessions: 1.5,
             },
@@ -362,11 +364,12 @@ fn chart_pick_day_chart_five_hour_chart_and_gate_controls_render_collision_free_
                     start_hour: 0,
                     from: 28.5,
                     to: 42.8,
-                    base: 10.0,
+                    base: 0.0,
                     floor: 8.0,
                     high: 28.0,
                     week_colour: SPRING_NIGHT.green,
                     used: &[[28.5, 10.0], [36.0, 15.0], [42.8, 20.0]],
+                    builds: &[],
                     prwatch: &[[28.5, 4.0], [36.0, 6.0], [42.8, 8.0]],
                     calendar: &[[28.5, 28.5], [42.8, 42.8]],
                     allowed: &[[28.5, 10.0], [42.8, 24.0]],
@@ -374,15 +377,19 @@ fn chart_pick_day_chart_five_hour_chart_and_gate_controls_render_collision_free_
                     go_on: &[[28.5, 17.0], [42.8, 21.0]],
                     steps: &[],
                     zig: &[],
+                    extra: &[],
+                    extra_label: None,
+                    cross: None,
+                    room: None,
                     hours: &hours,
-                    totals: DayTotals {
+                    totals: Some(DayTotals {
                         total: 10.0,
                         prwatch: 4.0,
                         sessions: 6.0,
                         max_total: 3.0,
                         max_prwatch: 1.0,
                         max_sessions: 2.0,
-                    },
+                    }),
                     active_5h: Some(DayClip {
                         x0: 35.0,
                         x1: 38.0,
@@ -391,6 +398,7 @@ fn chart_pick_day_chart_five_hour_chart_and_gate_controls_render_collision_free_
                         used: 44.0,
                     }),
                     lit_line: None,
+                    show_gate_legend: true,
                     note: "The week allowed 14.0 % that day.",
                 };
                 let _ = DayChart::show(ui, &day);
@@ -462,6 +470,7 @@ fn partial_day_renders_only_its_hours_starting_from_start_hour() {
         .map(|hour| DayHour {
             hour,
             total: 1.0,
+            builds: 0.0,
             prwatch: 0.4,
             sessions: 0.6,
         })
@@ -478,11 +487,12 @@ fn partial_day_renders_only_its_hours_starting_from_start_hour() {
                 start_hour: 9,
                 from: 0.0,
                 to: 8.928,
-                base: 12.0,
+                base: 0.0,
                 floor: 10.0,
                 high: 30.0,
                 week_colour: SPRING_NIGHT.green,
                 used: &[[0.0, 12.0], [8.928, 27.0]],
+                builds: &[],
                 prwatch: &[[0.0, 4.0], [8.928, 10.0]],
                 calendar: &[[0.0, 0.0], [8.928, 8.928]],
                 allowed: &[[0.0, 12.0], [8.928, 20.0]],
@@ -490,17 +500,22 @@ fn partial_day_renders_only_its_hours_starting_from_start_hour() {
                 go_on: &[],
                 steps: &[],
                 zig: &[],
+                extra: &[],
+                extra_label: None,
+                cross: None,
+                room: None,
                 hours: &hours,
-                totals: DayTotals {
+                totals: Some(DayTotals {
                     total: 15.0,
                     prwatch: 6.0,
                     sessions: 9.0,
                     max_total: 1.0,
                     max_prwatch: 0.4,
                     max_sessions: 0.6,
-                },
+                }),
                 active_5h: None,
                 lit_line: None,
+                show_gate_legend: true,
                 note: "Partial day.",
             };
             let _ = DayChart::show(ui, &day);
@@ -511,4 +526,160 @@ fn partial_day_renders_only_its_hours_starting_from_start_hour() {
         &h.output().shapes,
         Rect::from_min_size(egui::Pos2::ZERO, vec2(540.0, 420.0)),
     );
+}
+
+#[test]
+fn day_chart_builds_band_legend_and_hover_are_optional() {
+    use prw_ui::daychart::{DayChart, DayHour, DayPlot};
+
+    let run_case = |with_builds: bool| {
+        let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+        let plot_rect_out = Rc::clone(&plot_rect);
+        let hours = vec![DayHour {
+            hour: 0,
+            total: 4.0,
+            builds: if with_builds { 1.5 } else { 0.0 },
+            prwatch: 1.0,
+            sessions: 1.5,
+        }];
+        let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+            .with_size(vec2(640.0, 400.0))
+            .build_ui(move |ui| {
+                ui.ctx()
+                    .global_style_mut(|s| s.interaction.tooltip_delay = 0.0);
+                let builds: &[[f64; 2]] = if with_builds {
+                    &[[0.0, 0.0], [10.0, 1.5]]
+                } else {
+                    &[]
+                };
+                let day = DayPlot {
+                    id: if with_builds {
+                        "day-with-builds"
+                    } else {
+                        "day-no-builds"
+                    },
+                    title: "Mon 2",
+                    prev: None,
+                    next: None,
+                    start_hour: 7,
+                    from: 0.0,
+                    to: 14.2857,
+                    base: 0.0,
+                    floor: 0.0,
+                    high: 10.0,
+                    week_colour: SPRING_NIGHT.green,
+                    used: &[[0.0, 0.0], [10.0, 4.0]],
+                    builds,
+                    prwatch: &[[0.0, 0.0], [10.0, 2.5]],
+                    calendar: &[[0.0, 0.0], [14.2857, 14.2857]],
+                    allowed: &[[0.0, 0.0], [14.2857, 14.2857]],
+                    pause: &[],
+                    go_on: &[],
+                    steps: &[],
+                    zig: &[],
+                    extra: &[],
+                    extra_label: None,
+                    cross: None,
+                    room: None,
+                    hours: &hours,
+                    totals: None,
+                    active_5h: None,
+                    lit_line: None,
+                    show_gate_legend: false,
+                    note: "",
+                };
+                let out = DayChart::show(ui, &day);
+                plot_rect_out.set(out.response.rect);
+            });
+        h.run_steps(2);
+        let legend_has_builds = h.query_by_label("Builds").is_some();
+        h.hover_at(plot_rect.get().center());
+        h.run_steps(2);
+        let builds_count = h.query_all_by_label("Builds").count();
+        (legend_has_builds, builds_count)
+    };
+
+    let (has_legend, hover_count) = run_case(true);
+    assert!(has_legend, "Builds swatch shown when builds series given");
+    assert!(
+        hover_count >= 2,
+        "Builds shown in both legend and hover tip: {hover_count}"
+    );
+
+    let (no_legend, no_hover) = run_case(false);
+    assert!(!no_legend, "no Builds swatch when builds series empty");
+    assert_eq!(no_hover, 0, "no Builds in legend or hover when empty");
+}
+
+#[test]
+fn day_chart_builds_stop_extra_cross_and_room_follow_inputs() {
+    use prw_ui::daychart::{DayChart, DayPlot, DayRoom};
+
+    let run_case = |with_extras: bool, step_y: f64| {
+        let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+            .with_size(vec2(640.0, 400.0))
+            .build_ui(move |ui| {
+                let steps: &[[f64; 2]] = if with_extras {
+                    &[[0.0, step_y], [14.2857, step_y]]
+                } else {
+                    &[]
+                };
+                let extra: &[[f64; 2]] = if with_extras {
+                    &[[0.0, 3.0], [14.2857, 6.0]]
+                } else {
+                    &[]
+                };
+                let day = DayPlot {
+                    id: if with_extras {
+                        "day-extras-on"
+                    } else {
+                        "day-extras-off"
+                    },
+                    title: "Mon 2",
+                    prev: None,
+                    next: None,
+                    start_hour: 7,
+                    from: 0.0,
+                    to: 14.2857,
+                    base: 0.0,
+                    floor: 0.0,
+                    high: 10.0,
+                    week_colour: SPRING_NIGHT.green,
+                    used: &[[0.0, 0.0], [7.0, 4.0]],
+                    builds: &[],
+                    prwatch: &[],
+                    calendar: &[[0.0, 0.0], [14.2857, 14.2857]],
+                    allowed: &[[0.0, 0.0], [14.2857, 14.2857]],
+                    pause: &[],
+                    go_on: &[],
+                    steps,
+                    zig: &[],
+                    extra,
+                    extra_label: with_extras.then_some("Sonnet"),
+                    cross: with_extras.then_some([12.0, 10.0]),
+                    room: with_extras.then_some(DayRoom {
+                        running: 0.5,
+                        cost: 1.5,
+                        fits: false,
+                        ring: Some([10.0, 6.0]),
+                    }),
+                    hours: &[],
+                    totals: None,
+                    active_5h: None,
+                    lit_line: None,
+                    show_gate_legend: false,
+                    note: "",
+                };
+                let _ = DayChart::show(ui, &day);
+            });
+        h.run_steps(2);
+        (
+            h.query_by_label("Builds stop").is_some(),
+            h.query_by_label("Sonnet").is_some(),
+        )
+    };
+
+    assert_eq!(run_case(true, 5.0), (true, true));
+    assert_eq!(run_case(true, 25.0), (false, true));
+    assert_eq!(run_case(false, 5.0), (false, false));
 }

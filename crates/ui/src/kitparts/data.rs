@@ -708,6 +708,7 @@ impl Part for DayChartPart {
         let hours = [DayHour {
             hour: 9,
             total: 2.0,
+            builds: 0.0,
             prwatch: 0.8,
             sessions: 1.2,
         }];
@@ -719,7 +720,7 @@ impl Part for DayChartPart {
             start_hour: 0,
             from: 28.5,
             to: 42.8,
-            base: 10.0,
+            base: 0.0,
             floor: 8.0,
             high: 26.0,
             week_colour: if state == PartState::Error {
@@ -728,6 +729,7 @@ impl Part for DayChartPart {
                 t.green
             },
             used: &[[28.5, 10.0], [36.0, 14.0], [42.8, 18.0]],
+            builds: &[],
             prwatch: &[[28.5, 4.0], [36.0, 5.5], [42.8, 7.0]],
             calendar: &[[28.5, 28.5], [42.8, 42.8]],
             allowed: &[[28.5, 10.0], [42.8, 25.0]],
@@ -735,17 +737,22 @@ impl Part for DayChartPart {
             go_on: &[],
             steps: &[],
             zig: &[],
+            extra: &[],
+            extra_label: None,
+            cross: None,
+            room: None,
             hours: &hours,
-            totals: DayTotals {
+            totals: Some(DayTotals {
                 total: 8.0,
                 prwatch: 3.0,
                 sessions: 5.0,
                 max_total: 2.0,
                 max_prwatch: 0.8,
                 max_sessions: 1.2,
-            },
+            }),
             active_5h: None,
             lit_line: None,
+            show_gate_legend: true,
             note: "The week allowed 15.0 % that day.",
         };
         let width = ui.available_width().min(theme::KIT_PLOT_WIDTH);

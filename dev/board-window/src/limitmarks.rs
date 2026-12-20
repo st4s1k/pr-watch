@@ -1,25 +1,15 @@
-use crate::dayscale::DayScale;
 use crate::gatebox::tenth;
 use crate::paths::Paths;
 use crate::reader::usage::Usage;
 use crate::snapshot::Snapshot;
 use crate::weekchart::WeekChart;
-use egui_plot::PlotUi;
 use prw_ui::theme::Palette;
-use serde_json::Value;
 
 pub use prw_ui::weekchart::AxisTag as Tag;
 
 pub struct LimitMarks;
 
 impl LimitMarks {
-    pub fn day(p: &mut PlotUi<'_>, d: &Value, high: f64, lit: Option<&str>) {
-        let floor = Snapshot::num(d, "floor");
-        let pause = DayScale::runs(&Snapshot::points(&d["pause"]), floor, high);
-        let go_on = DayScale::runs(&Snapshot::points(&d["go_on"]), floor, high);
-        prw_ui::weekchart::WeekChart::day_limits(p, &pause, &go_on, lit);
-    }
-
     pub fn tags(u: &Usage, t: &Palette) -> Vec<Tag> {
         let Some(now) = WeekChart::series(u, "points").last().map(|p| p[0]) else {
             return vec![];

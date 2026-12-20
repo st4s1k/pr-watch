@@ -179,7 +179,7 @@ fn info_guard_refusals_do_not_inflate_status_but_stay_visible_in_errors() {
 }
 
 #[test]
-fn strip_fit_drops_update_cores_done_cells_load_then_status() {
+fn strip_fit_drops_cores_update_done_cells_load_then_status() {
     let w = StripWidths {
         fixed: 500.0,
         strip_sep: 12.0,
@@ -220,10 +220,10 @@ fn strip_fit_drops_update_cores_done_cells_load_then_status() {
             load: LoadFit {
                 text: true,
                 cells: true,
-                cores: true,
+                cores: false,
             },
             done: true,
-            update: false,
+            update: true,
         }
     );
     assert_eq!(

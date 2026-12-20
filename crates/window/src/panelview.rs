@@ -288,7 +288,7 @@ impl PanelView {
     pub fn count_colour(tile: &PanelTile, answer: &PanelAnswer, t: &Palette) -> Color32 {
         match (tile.count, tile.id.as_str()) {
             (0, _) => t.muted,
-            (_, "me") => t.green,
+            (_, "me") => t.amber,
             (_, "mine") if Self::findings(answer) => t.blue,
             _ => t.text,
         }

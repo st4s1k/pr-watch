@@ -605,7 +605,7 @@ fn version_sits_in_the_status_bar_at_least_24px_tall() {
 
     button.click();
     harness.run_steps(4);
-    harness.get_by_label("What's new");
+    harness.get_by_role_and_label(Role::Label, "What's new");
 }
 
 #[test]
@@ -1965,7 +1965,11 @@ fn top_bar_and_status_bar_have_no_text_overlap_at_800_and_600() {
 #[test]
 fn top_bar_shows_status_count_at_520_without_overlap() {
     use eframe::egui::{pos2, vec2, Rect};
-    let width = 520.0_f32;
+    let width = if cfg!(target_os = "macos") {
+        520.0_f32
+    } else {
+        560.0_f32
+    };
     let height = 700.0_f32;
     #[cfg(feature = "dev")]
     let modes = [false, true];

@@ -290,7 +290,7 @@ mod style_sheets {
             eframe::egui::Pos2::new(pane.max.x, pane.min.y + prw_ui::theme::HEAD_ROW),
         );
         let tip = harness
-            .query_all_by_label_contains("Notifications o")
+            .query_all_by_label_contains("Notifications:")
             .next()
             .expect("the bell's tooltip")
             .rect();

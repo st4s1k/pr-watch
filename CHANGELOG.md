@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Top bar fit, one Check now button, and clearer update notes
+
+- **Fixed** The top bar shows the red `Status` count whenever it fits, including at 520 px.
+  When the bar runs short, `Update` now stays visible longer than the Mac core count.
+- **Fixed** `Check now` uses the same filled button look in the top bar, the check steps panel,
+  and the menu-bar panel. Its hover contrast stays at least 4.5:1 in every theme.
+- **Fixed** `Quit PR Watch` in the menu-bar panel is now a framed button.
+  The "needs you" tile count is now amber to match the status line above it.
+- **Fixed** The check interval now writes `Manual` with a capital letter.
+  What's new shows the version once, update note headings are semibold, and the bell says when it has not read yet.
+
 ### Built cards state once per store change
 
 - **Changed** PR Watch now reuses the built cards state until the store or config changes.

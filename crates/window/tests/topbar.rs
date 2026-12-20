@@ -325,7 +325,7 @@ fn bell_before_first_answer_says_not_read_yet_and_click_does_nothing() {
         .get_by_role_and_label(Role::Button, "Notifications")
         .click();
     harness.run_steps(3);
-    assert!(presses(&asked).is_empty());
+    assert_eq!(presses(&asked), []);
 }
 
 #[test]

@@ -691,6 +691,30 @@ mod panel {
         }
     }
 
+    #[test]
+    fn needs_you_tile_count_is_amber_and_passes_contrast_in_every_theme() {
+        let answer = PanelAnswer::default();
+        let tile = prw_window::panel::PanelTile {
+            id: "me".into(),
+            name: "needs you".into(),
+            count: 4,
+            ..prw_window::panel::PanelTile::default()
+        };
+        for scheme in prw_ui::themes::Scheme::ALL {
+            let p = scheme.palette;
+            let colour = PanelView::count_colour(&tile, &answer, p);
+            assert_eq!(colour, p.amber, "{} needs you count", scheme.name);
+            let on_bg = prw_ui::theme::contrast(colour, p.bg);
+            assert!(on_bg >= 4.5, "{} amber on bg {on_bg:.2} < 4.5", scheme.name);
+            let on_wash = prw_ui::theme::contrast(colour, p.blue_wash);
+            assert!(
+                on_wash >= 4.5,
+                "{} amber on blue_wash {on_wash:.2} < 4.5",
+                scheme.name
+            );
+        }
+    }
+
     fn panel_rect_shapes(harness: &Harness<'static>) -> Vec<egui::epaint::RectShape> {
         fn walk(shape: &egui::Shape, out: &mut Vec<egui::epaint::RectShape>) {
             match shape {

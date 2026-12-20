@@ -103,14 +103,16 @@ impl StripFit {
                 return out;
             }
         }
-        if used + w.load_cores <= room {
-            used += w.load_cores;
-            out.load.cores = true;
-        } else {
-            return out;
+        if w.update > 0.0 {
+            if used + w.update <= room {
+                used += w.update;
+                out.update = true;
+            } else {
+                return out;
+            }
         }
-        if w.update > 0.0 && used + w.update <= room {
-            out.update = true;
+        if used + w.load_cores <= room {
+            out.load.cores = true;
         }
         out
     }

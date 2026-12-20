@@ -1490,7 +1490,7 @@ fn rust_yml_dispatch_can_set_how_many_tests_run_at_once() {
     for step_name in ["Test", "Dev window tests"] {
         let s = step(&rust, step_name);
         assert!(
-            s.contains("THREADS: ${{ inputs.threads }}"),
+            s.contains("THREADS: ${{ inputs.threads || (runner.os == 'macOS' && '8' || '') }}"),
             "{step_name} lacks THREADS env: {s}"
         );
         let mut nextest_lines = 0;

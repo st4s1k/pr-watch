@@ -12,9 +12,27 @@ use std::rc::Rc;
 
 const CHART_HIGH: f32 = 200.0;
 pub const AXIS: f32 = 46.0;
-const NEAR: f64 = 10.0;
 const LIT: f32 = 2.5;
 const TAG_HIGH: f32 = 18.0;
+const LABEL_CLEARANCE: f32 = 1.0;
+
+#[derive(Clone, Copy)]
+struct StackItem {
+    target: f32,
+    high: f32,
+}
+
+#[derive(Clone, Copy)]
+struct Band {
+    top: f32,
+    bottom: f32,
+}
+
+#[derive(Clone, Copy)]
+struct PinnedHover {
+    y: f64,
+    colour: Color32,
+}
 
 #[derive(Clone)]
 pub struct AxisTag {
@@ -142,7 +160,6 @@ impl WeekChart {
 
     pub fn show(ui: &mut Ui, plot: &WeekPlot) -> WeekPlotOutcome {
         let t = theme::tokens(ui.ctx());
-        let tag_at: Vec<f64> = plot.tags.iter().map(|tag| tag.y).collect();
         let held = Cell::new(None::<f64>);
 
         let prev_text = ui.visuals().override_text_color;
@@ -152,7 +169,7 @@ impl WeekChart {
         let plot_width = (ui.available_width() - axis_width - 8.0).max(1.0);
         let label_marks = Self::label_marks(ui, &plot.day_marks, plot_width);
         let bottom = Self::inset_floor(ui, 0.0, plot.top, CHART_HIGH);
-        let frame = Self::frame(plot, t, &held, tag_at, axis_width, label_marks);
+        let frame = Self::frame(plot, t, axis_width, label_marks);
         let shown = frame.default_y_bounds(bottom, plot.top).show(ui, |p| {
             Self::guides(p, plot, t);
             Self::limits(p, plot, t);
@@ -161,16 +178,16 @@ impl WeekChart {
             Self::hover_line(p, t, &held)
         });
         ui.visuals_mut().override_text_color = prev_text;
-        if let Some(y) = held.get() {
-            Self::held_line(
-                ui,
-                &shown.transform,
-                shown.response.rect,
+        let pinned = held.get().map(|y| {
+            Self::held_line(ui, &shown.transform, y, plot.week_colour);
+            PinnedHover {
                 y,
-                plot.week_colour,
-            );
-        }
-        let tag_rects = Self::axis_tags(ui, &shown.transform, card_left, &plot.tags);
+                colour: plot.week_colour,
+            }
+        });
+        let tag_rects = Self::axis_stack(ui, &shown.transform, card_left, &plot.tags, pinned);
+        Self::y_axis_labels(ui, &shown.transform, t.faint, &tag_rects);
+        Self::spend_label(ui, &shown.transform, plot, t, &tag_rects);
         let hover = shown.inner.filter(|at| (0.0..=100.0).contains(&at.x));
         WeekPlotOutcome {
             response: shown.response,
@@ -198,22 +215,21 @@ impl WeekChart {
             );
             let center = (x / 100.0) * width;
             let left = center - w / 2.0;
-            if left >= last_right + 4.0 {
+            let right = center + w / 2.0;
+            if left >= last_right + 4.0 && right <= width {
                 kept.push((x, label));
-                last_right = center + w / 2.0;
+                last_right = right;
             }
         }
         kept
     }
 
-    fn frame<'a>(
+    fn frame(
         plot: &WeekPlot,
         t: &theme::Palette,
-        held: &'a Cell<Option<f64>>,
-        tag_at: Vec<f64>,
         axis_width: f32,
         label_marks: Vec<(f64, &'static str)>,
-    ) -> Plot<'a> {
+    ) -> Plot<'static> {
         let marks: Rc<[(f64, &'static str)]> = plot.day_marks.as_slice().into();
         let x_marks: Rc<[(f64, &'static str)]> = label_marks.into();
         Plot::new(plot.id)
@@ -253,11 +269,7 @@ impl WeekChart {
                     .map(|d| d.1.to_string())
                     .unwrap_or_default()
             })
-            .y_axis_formatter(move |m, _| match held.get() {
-                Some(y) if (y - m.value).abs() < NEAR => String::new(),
-                _ if tag_at.iter().any(|y| (y - m.value).abs() < NEAR) => String::new(),
-                _ => Self::percent(m.value),
-            })
+            .y_axis_formatter(|_, _| String::new())
     }
 
     fn line(pts: Vec<[f64; 2]>) -> Line<'static> {
@@ -315,18 +327,6 @@ impl WeekChart {
         let lit_line = plot.lit_line.as_deref();
         if let Some(spend) = &plot.spend {
             Area::between(p, &spend.base, &spend.top, t.amber, 0.22);
-            if let Some(&[x, y]) = spend.top.get(spend.top.len() / 4).or(spend.top.first()) {
-                p.text(
-                    Text::new(
-                        "",
-                        PlotPoint::new(x, (y + 3.0).min(plot.top - 2.0)),
-                        RichText::new(&spend.label)
-                            .font(semibold(SMALL))
-                            .color(t.amber),
-                    )
-                    .anchor(egui::Align2::CENTER_BOTTOM),
-                );
-            }
             if let Some(end) = &spend.end {
                 p.vline(
                     VLine::new("", end.x)
@@ -484,7 +484,7 @@ impl WeekChart {
         at
     }
 
-    fn held_line(ui: &Ui, shown: &PlotTransform, rect: Rect, y: f64, week: Color32) {
+    fn held_line(ui: &Ui, shown: &PlotTransform, y: f64, week: Color32) {
         let height = shown.position_from_point_y(y);
         let frame = *shown.frame();
         if (frame.top()..=frame.bottom()).contains(&height) {
@@ -494,10 +494,16 @@ impl WeekChart {
             let shapes = egui::Shape::dashed_line(&line, Stroke::new(1.0, week), dash, gap);
             ui.painter().with_clip_rect(frame).extend(shapes);
         }
-        Self::on_axis(ui, rect, height, &Self::percent(y), week, false);
     }
 
-    pub fn on_axis(ui: &Ui, chart: Rect, y: f32, words: &str, colour: Color32, inside: bool) {
+    pub fn on_axis(
+        ui: &Ui,
+        chart: Rect,
+        y: f32,
+        words: &str,
+        colour: Color32,
+        inside: bool,
+    ) -> Rect {
         let t = theme::tokens(ui.ctx());
         let paint = ui.painter();
         let galley = paint.layout_no_wrap(words.to_string(), semibold(SMALL), colour);
@@ -516,30 +522,225 @@ impl WeekChart {
             StrokeKind::Inside,
         );
         paint.galley(tag.min + vec2(4.0, 1.0), galley, colour);
+        tag
+    }
+
+    fn item_gap(a: f32, b: f32) -> f32 {
+        TAG_HIGH.max(f32::midpoint(a, b) + 2.0)
+    }
+
+    fn pack_band(items: &[StackItem], band: Band) -> Option<Vec<f32>> {
+        if items.is_empty() {
+            return Some(Vec::new());
+        }
+        let mut ys = vec![0.0; items.len()];
+        ys[0] = items[0].target.max(band.top + items[0].high / 2.0);
+        for i in 1..items.len() {
+            let sep = Self::item_gap(items[i - 1].high, items[i].high);
+            ys[i] = items[i].target.max(ys[i - 1] + sep);
+        }
+        let last = items.len() - 1;
+        ys[last] = ys[last].min(band.bottom - items[last].high / 2.0);
+        for i in (0..last).rev() {
+            let sep = Self::item_gap(items[i].high, items[i + 1].high);
+            ys[i] = ys[i].min(ys[i + 1] - sep);
+        }
+        if ys[0] - items[0].high / 2.0 < band.top - 0.5
+            || ys[last] + items[last].high / 2.0 > band.bottom + 0.5
+        {
+            return None;
+        }
+        Some(ys)
+    }
+
+    fn stack_centers(items: &[StackItem], band: Band, pinned: Option<StackItem>) -> Vec<f32> {
+        if let Some(pin) = pinned {
+            let mut best: Option<(f32, Vec<f32>)> = None;
+            for split in 0..=items.len() {
+                let above_bottom = if split > 0 {
+                    let prev = items[split - 1];
+                    pin.target - Self::item_gap(prev.high, pin.high) + prev.high / 2.0
+                } else {
+                    band.bottom
+                };
+                let below_top = if split < items.len() {
+                    let next = items[split];
+                    pin.target + Self::item_gap(pin.high, next.high) - next.high / 2.0
+                } else {
+                    band.top
+                };
+                let Some(mut ys) = Self::pack_band(
+                    &items[..split],
+                    Band {
+                        top: band.top,
+                        bottom: above_bottom.min(band.bottom),
+                    },
+                ) else {
+                    continue;
+                };
+                let Some(below) = Self::pack_band(
+                    &items[split..],
+                    Band {
+                        top: below_top.max(band.top),
+                        bottom: band.bottom,
+                    },
+                ) else {
+                    continue;
+                };
+                ys.extend(below);
+                let cost: f32 = ys
+                    .iter()
+                    .zip(items)
+                    .map(|(y, item)| (y - item.target).abs())
+                    .sum();
+                if best.as_ref().is_none_or(|(best_cost, _)| cost < *best_cost) {
+                    best = Some((cost, ys));
+                }
+            }
+            if let Some((_, ys)) = best {
+                return ys;
+            }
+        }
+        if let Some(ys) = Self::pack_band(items, band) {
+            return ys;
+        }
+        let mut ys = Vec::with_capacity(items.len());
+        let mut prev_y = f32::NEG_INFINITY;
+        let mut prev_high = 0.0_f32;
+        for item in items {
+            let y = if ys.is_empty() {
+                item.target.max(band.top + item.high / 2.0)
+            } else {
+                item.target
+                    .max(prev_y + Self::item_gap(prev_high, item.high))
+            };
+            ys.push(y);
+            prev_y = y;
+            prev_high = item.high;
+        }
+        ys
+    }
+
+    fn axis_stack(
+        ui: &Ui,
+        shown: &PlotTransform,
+        min_left: f32,
+        all: &[AxisTag],
+        pinned: Option<PinnedHover>,
+    ) -> Vec<Rect> {
+        let frame = *shown.frame();
+        let mut rects = Vec::new();
+        let pinned_item = pinned.and_then(|pin| {
+            let y = shown.position_from_point_y(pin.y);
+            if !(frame.top()..=frame.bottom()).contains(&y) {
+                return None;
+            }
+            let rect = Self::on_axis(ui, frame, y, &Self::percent(pin.y), pin.colour, false);
+            rects.push(rect);
+            Some(StackItem {
+                target: y,
+                high: rect.height(),
+            })
+        });
+        let mut visible: Vec<(&AxisTag, f32, std::sync::Arc<egui::Galley>)> = all
+            .iter()
+            .filter_map(|tag| {
+                let target = shown.position_from_point_y(tag.y);
+                if !(frame.top()..=frame.bottom()).contains(&target) {
+                    return None;
+                }
+                let galley =
+                    ui.painter()
+                        .layout_no_wrap(tag.words.clone(), semibold(SMALL), tag.colour);
+                Some((tag, target, galley))
+            })
+            .collect();
+        visible.sort_by(|a, b| b.0.y.total_cmp(&a.0.y));
+        let items: Vec<StackItem> = visible
+            .iter()
+            .map(|(_, target, galley)| StackItem {
+                target: *target,
+                high: galley.size().y,
+            })
+            .collect();
+        let band = Band {
+            top: frame.top(),
+            bottom: frame.bottom(),
+        };
+        let centers = Self::stack_centers(&items, band, pinned_item);
+        for ((tag, _, galley), center_y) in visible.into_iter().zip(centers) {
+            let size = galley.size();
+            let at = pos2(
+                (frame.left() - size.x - 4.0).max(min_left),
+                center_y - size.y / 2.0,
+            );
+            rects.push(Rect::from_min_size(at, size));
+            ui.painter().galley(at, galley, tag.colour);
+        }
+        rects
     }
 
     pub fn axis_tags(ui: &Ui, shown: &PlotTransform, min_left: f32, all: &[AxisTag]) -> Vec<Rect> {
-        let mut ordered: Vec<&AxisTag> = all.iter().collect();
-        ordered.sort_by(|a, b| b.y.total_cmp(&a.y));
+        Self::axis_stack(ui, shown, min_left, all, None)
+    }
+
+    fn y_axis_labels(ui: &Ui, shown: &PlotTransform, ink: Color32, blocked: &[Rect]) {
         let frame = *shown.frame();
-        let mut floor = f32::NEG_INFINITY;
-        let mut rects = Vec::new();
-        for t in ordered {
-            let y = shown.position_from_point_y(t.y).max(floor);
-            floor = y + TAG_HIGH;
-            if (frame.top()..=frame.bottom()).contains(&y) {
-                let galley =
-                    ui.painter()
-                        .layout_no_wrap(t.words.clone(), semibold(SMALL), t.colour);
-                let size = galley.size();
-                let at = pos2(
-                    (frame.left() - size.x - 4.0).max(min_left),
-                    y - size.y / 2.0,
-                );
-                rects.push(Rect::from_min_size(at, size));
-                ui.painter().galley(at, galley, t.colour);
+        let font = ui.style().text_styles[&egui::TextStyle::Body].clone();
+        for v in [0.0, 50.0, 100.0] {
+            let y = shown.position_from_point_y(v);
+            if !(frame.top()..=frame.bottom()).contains(&y) {
+                continue;
             }
+            let galley = ui
+                .painter()
+                .layout_no_wrap(Self::percent(v), font.clone(), ink);
+            let size = galley.size();
+            let at = pos2(frame.left() - size.x - 6.0, y - size.y / 2.0);
+            let rect = Rect::from_min_size(at, size);
+            if blocked
+                .iter()
+                .any(|r| r.expand(LABEL_CLEARANCE).intersects(rect))
+            {
+                continue;
+            }
+            ui.painter().galley(at, galley, ink);
         }
-        rects
+    }
+
+    fn spend_label(
+        ui: &Ui,
+        shown: &PlotTransform,
+        plot: &WeekPlot,
+        t: &theme::Palette,
+        blocked: &[Rect],
+    ) {
+        let Some(spend) = &plot.spend else {
+            return;
+        };
+        if spend.label.is_empty() {
+            return;
+        }
+        let Some(&[x, y]) = spend.top.get(spend.top.len() / 4).or(spend.top.first()) else {
+            return;
+        };
+        let frame = *shown.frame();
+        let galley = ui
+            .painter()
+            .layout_no_wrap(spend.label.clone(), semibold(SMALL), t.amber);
+        let size = galley.size();
+        if size.x + 8.0 > frame.width() || size.y + 4.0 > frame.height() {
+            return;
+        }
+        let pos = shown.position_from_point(&PlotPoint::new(x, (y + 3.0).min(plot.top - 2.0)));
+        let left = (pos.x - size.x / 2.0).clamp(frame.left() + 4.0, frame.right() - size.x - 4.0);
+        let top = (pos.y - size.y).clamp(frame.top() + 2.0, frame.bottom() - size.y - 2.0);
+        let rect = Rect::from_min_size(pos2(left, top), size);
+        if blocked.iter().any(|r| r.intersects(rect)) {
+            return;
+        }
+        ui.painter()
+            .with_clip_rect(frame)
+            .galley(rect.min, galley, t.amber);
     }
 }

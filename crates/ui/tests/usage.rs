@@ -3,7 +3,7 @@ use egui::{vec2, Context, FontDefinitions, FontFamily, Rect};
 use egui_kittest::kittest::Queryable;
 use prw_ui::theme::{install, Tone, SEMIBOLD, SPRING_NIGHT};
 use prw_ui::usage::{figures, Figure, FigurePill};
-use prw_ui::weekchart::{AxisTag, RunOut, WeekChart, WeekPlot};
+use prw_ui::weekchart::{AxisTag, RunOut, SpendBand, WeekChart, WeekPlot};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -301,6 +301,253 @@ fn the_week_floor_label_stays_and_clears_the_first_day() {
     };
     let (floor, day) = (painted("0 %"), painted("Sun"));
     assert!(!floor.intersects(day), "{floor:?} sits over {day:?}");
+}
+
+fn picture_case_plot(id: &'static str) -> WeekPlot {
+    WeekPlot {
+        id,
+        top: 104.0,
+        week_colour: SPRING_NIGHT.amber,
+        day_marks: vec![
+            (14.2, "Mon"),
+            (28.5, "Tue"),
+            (42.8, "Wed"),
+            (57.1, "Thu"),
+            (71.4, "Fri"),
+            (85.6, "Sat"),
+            (99.9, "Sun"),
+        ],
+        lit_day: None,
+        staircase: vec![[0.0, 13.0], [14.2, 13.0]],
+        plan_lines: vec![],
+        week_line: vec![[0.0, 0.0], [100.0, 100.0]],
+        quiet_from: None,
+        free_at: None,
+        pause_line: vec![[0.0, 13.2], [14.2, 13.2]],
+        go_on_line: vec![],
+        spend: Some(SpendBand {
+            base: vec![[0.0, 0.0], [10.0, 8.0]],
+            top: vec![[0.0, 5.0], [10.0, 13.0]],
+            label: "+5 %".into(),
+            end: None,
+        }),
+        ring: None,
+        extra: vec![],
+        extra_label: None,
+        allowed: None,
+        prwatch: vec![],
+        builds: vec![],
+        used: vec![[0.0, 0.0], [10.0, 12.0]],
+        ahead: vec![],
+        wait_dot: None,
+        run_out: None,
+        lit_line: None,
+        tags: vec![
+            AxisTag {
+                words: "13.2 %".into(),
+                colour: SPRING_NIGHT.amber,
+                y: 13.2,
+            },
+            AxisTag {
+                words: "4.9 % until 00:06".into(),
+                colour: SPRING_NIGHT.builds,
+                y: 13.8,
+            },
+            AxisTag {
+                words: "13.0 %".into(),
+                colour: SPRING_NIGHT.red,
+                y: 13.0,
+            },
+        ],
+    }
+}
+
+fn painted_texts(h: &egui_kittest::Harness<'_>, wanted: &[&str]) -> Vec<(String, Rect)> {
+    h.output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::Text(text) => {
+                let words = text.galley.text();
+                wanted
+                    .contains(&words)
+                    .then(|| (words.to_string(), text.visual_bounding_rect()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn assert_pairwise_disjoint(labels: &[(String, Rect)]) {
+    for (i, (a_words, a_rect)) in labels.iter().enumerate() {
+        for (b_words, b_rect) in &labels[i + 1..] {
+            assert!(
+                !a_rect.intersects(*b_rect),
+                "{a_words:?} ({a_rect:?}) intersects {b_words:?} ({b_rect:?})"
+            );
+        }
+    }
+}
+
+#[test]
+fn week_chart_picture_case_idle_has_no_overlapping_labels() {
+    let seen = Rc::new(RefCell::new(None::<(Rect, Vec<Rect>)>));
+    let out = Rc::clone(&seen);
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(320.0, 260.0))
+        .build_ui(move |ui| {
+            let plot = picture_case_plot("week-picture-idle");
+            let shown = WeekChart::show(ui, &plot);
+            *out.borrow_mut() = Some((shown.response.rect, shown.tag_rects));
+        });
+    h.run_steps(2);
+    let (plot_rect, tag_rects) = seen.borrow().clone().expect("the chart drew");
+    assert_eq!(tag_rects.len(), 3);
+    assert!(
+        tag_rects.iter().all(|r| r.max.x <= plot_rect.left()),
+        "{tag_rects:?} left of {plot_rect:?}"
+    );
+    let labels = painted_texts(
+        &h,
+        &[
+            "13.2 %",
+            "4.9 % until 00:06",
+            "13.0 %",
+            "0 %",
+            "50 %",
+            "100 %",
+            "+5 %",
+        ],
+    );
+    for required in ["13.2 %", "4.9 % until 00:06", "13.0 %"] {
+        assert!(
+            labels.iter().any(|(w, _)| w == required),
+            "missing tag {required:?} in {labels:?}"
+        );
+    }
+    assert_pairwise_disjoint(&labels);
+}
+
+#[test]
+fn week_chart_hover_pins_its_label_and_tags_step_aside() {
+    let seen = Rc::new(RefCell::new(None::<(Rect, Option<egui_plot::PlotPoint>)>));
+    let out = Rc::clone(&seen);
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(320.0, 260.0))
+        .build_ui(move |ui| {
+            let plot = picture_case_plot("week-picture-hover");
+            let shown = WeekChart::show(ui, &plot);
+            *out.borrow_mut() = Some((shown.response.rect, shown.hover));
+        });
+    h.run_steps(2);
+    let plot_rect = seen.borrow().expect("the chart drew").0;
+    let pointer_y = plot_rect.bottom() - plot_rect.height() * 0.16;
+    h.hover_at(egui::pos2(plot_rect.center().x, pointer_y));
+    h.run_steps(2);
+    let hovered = seen.borrow().unwrap().1.expect("hover reported");
+    let hover_words = WeekChart::percent(hovered.y.max(0.0));
+    let wanted = [
+        hover_words.as_str(),
+        "13.2 %",
+        "4.9 % until 00:06",
+        "13.0 %",
+        "0 %",
+        "50 %",
+        "100 %",
+        "+5 %",
+    ];
+    let labels = painted_texts(&h, &wanted);
+    let hover_rect = labels.iter().find(|(w, _)| w == &hover_words).map_or_else(
+        || panic!("missing hover label {hover_words:?} in {labels:?}"),
+        |(_, r)| *r,
+    );
+    assert!(
+        (hover_rect.center().y - pointer_y).abs() <= 2.0,
+        "hover label y {} drifted from pointer y {pointer_y}",
+        hover_rect.center().y
+    );
+    for required in ["13.2 %", "4.9 % until 00:06", "13.0 %"] {
+        assert!(
+            labels.iter().any(|(w, _)| w == required),
+            "missing tag {required:?} in {labels:?}"
+        );
+    }
+    assert_pairwise_disjoint(&labels);
+}
+
+#[test]
+fn week_chart_tags_near_floor_stack_upward_in_order() {
+    let seen = Rc::new(RefCell::new(None::<Rect>));
+    let out = Rc::clone(&seen);
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(300.0, 260.0))
+        .build_ui(move |ui| {
+            let mut plot = picture_case_plot("week-floor-stack");
+            plot.spend = None;
+            plot.tags = vec![
+                AxisTag {
+                    words: "5.0 %".into(),
+                    colour: SPRING_NIGHT.builds,
+                    y: 5.0,
+                },
+                AxisTag {
+                    words: "3.0 %".into(),
+                    colour: SPRING_NIGHT.amber,
+                    y: 3.0,
+                },
+                AxisTag {
+                    words: "1.0 %".into(),
+                    colour: SPRING_NIGHT.red,
+                    y: 1.0,
+                },
+            ];
+            let shown = WeekChart::show(ui, &plot);
+            *out.borrow_mut() = Some(shown.response.rect);
+        });
+    h.run_steps(2);
+    let plot_rect = seen.borrow().expect("the chart drew");
+    let labels = painted_texts(&h, &["5.0 %", "3.0 %", "1.0 %", "0 %", "50 %", "100 %"]);
+    let rect_of = |w: &str| {
+        labels
+            .iter()
+            .find(|(k, _)| k == w)
+            .map_or_else(|| panic!("missing {w:?} in {labels:?}"), |(_, r)| *r)
+    };
+    let (r5, r3, r1) = (rect_of("5.0 %"), rect_of("3.0 %"), rect_of("1.0 %"));
+    assert!(
+        r1.max.y <= plot_rect.bottom() + 0.5,
+        "lowest tag {r1:?} passes floor {}",
+        plot_rect.bottom()
+    );
+    assert!(
+        r5.center().y < r3.center().y && r3.center().y < r1.center().y,
+        "order broken: 5={r5:?}, 3={r3:?}, 1={r1:?}"
+    );
+    assert_pairwise_disjoint(&labels);
+}
+
+#[test]
+fn week_chart_drops_last_day_label_that_clips_right_edge() {
+    let seen = Rc::new(RefCell::new(None::<Rect>));
+    let out = Rc::clone(&seen);
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(300.0, 260.0))
+        .build_ui(move |ui| {
+            let mut plot = picture_case_plot("week-right-day");
+            plot.tags = vec![];
+            plot.spend = None;
+            let shown = WeekChart::show(ui, &plot);
+            *out.borrow_mut() = Some(shown.response.rect);
+        });
+    h.run_steps(2);
+    let plot_rect = seen.borrow().expect("the chart drew");
+    for (_, rect) in painted_texts(&h, &["Sun"]) {
+        assert!(
+            rect.max.x <= plot_rect.right() + 0.5,
+            "last day label {rect:?} clips right edge {}",
+            plot_rect.right()
+        );
+    }
 }
 
 #[test]

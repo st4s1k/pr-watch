@@ -20,6 +20,7 @@ use prw_ui::weekchart::{RunOut, SpendBand, WeekChart as SharedWeekChart, WeekPlo
 use serde_json::Value;
 
 const DAY_X: f64 = 100.0 / 7.0;
+const MAX_DAY_MARK_X: f64 = 96.0;
 const WEEK_SECS: i64 = 7 * 24 * 3600;
 const WEEK_SECS_F64: f64 = 7.0 * 24.0 * 3600.0;
 
@@ -71,7 +72,7 @@ impl WeekChart {
         }
     }
 
-    fn pool_day_marks(start: i64, end: i64, tz: &TimeZone) -> Vec<(f64, &'static str)> {
+    pub(crate) fn pool_day_marks(start: i64, end: i64, tz: &TimeZone) -> Vec<(f64, &'static str)> {
         let Ok(start_ts) = Timestamp::from_second(start) else {
             return vec![];
         };
@@ -87,7 +88,9 @@ impl WeekChart {
             let ts = midnight.timestamp().as_second();
             if ts > start && ts < end {
                 let x = (ts - start).to_f64().unwrap_or(0.0) / WEEK_SECS_F64 * 100.0;
-                marks.push((x, Self::weekday_short(date.weekday())));
+                if x <= MAX_DAY_MARK_X {
+                    marks.push((x, Self::weekday_short(date.weekday())));
+                }
             }
         }
         marks

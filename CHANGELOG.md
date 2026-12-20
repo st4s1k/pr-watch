@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Week chart labels stay clear of each other and the axis
+
+- **Fixed** Week chart tags, the hover percentage, the spend label, and the axis percentages no longer overlap or run past the plot floor.
+- **Fixed** The week chart drops a last day label that would clip at the right edge.
+
 ### Menu-bar panel opens under the clicked icon on any display
 
 - **Fixed** Clicking the menu-bar icon on another display now opens the panel under that icon, instead of on the main display.

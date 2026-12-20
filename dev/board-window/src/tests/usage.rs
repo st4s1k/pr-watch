@@ -1610,3 +1610,24 @@ fn raw_week_points_excludes_prior_refill_window() {
     let got = raw_week_points(Pool::Gemini, Some(&stale_quota), &history, start, end);
     assert_eq!(got, vec![(start + 200, 10.0), (start + 300, 15.0)]);
 }
+
+#[test]
+fn pool_day_marks_skips_last_day_too_close_to_right_edge() {
+    use jiff::tz::TimeZone;
+
+    let tz = TimeZone::UTC;
+    let just_after_midnight: Timestamp = "2026-12-20T00:06:00Z".parse().unwrap();
+    let start = just_after_midnight.as_second();
+    let end = start + 7 * 24 * 3600;
+    let marks = WeekChart::pool_day_marks(start, end, &tz);
+    assert!(
+        marks.iter().all(|(x, _)| *x <= 96.0),
+        "mark too close to right edge: {marks:?}"
+    );
+    assert_eq!(marks.len(), 6);
+
+    let midday: Timestamp = "2026-12-20T12:00:00Z".parse().unwrap();
+    let start_mid = midday.as_second();
+    let mid_marks = WeekChart::pool_day_marks(start_mid, start_mid + 7 * 24 * 3600, &tz);
+    assert_eq!(mid_marks.len(), 7);
+}

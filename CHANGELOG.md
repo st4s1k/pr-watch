@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The status follow is quicker with many stories
+
+- **Fixed** Status comment checks now read each PR picture once per round instead of once per story.
+
 ### Updated how-it-works docs for review limits and quiet checks
 
 - **Changed** Nothing changes in the app, only the docs. `docs/how-it-works/ticket-states/README.md` now notes that In

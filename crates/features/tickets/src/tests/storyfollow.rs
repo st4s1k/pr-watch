@@ -1364,3 +1364,37 @@ fn direct_for_qa_upload_suppresses_words_wait_when_story_row_is_absent_or_unchan
     assert_eq!(unchanged.resume, Vec::<String>::new());
     assert_eq!(open_errors(&conn), Vec::<String>::new());
 }
+
+#[test]
+fn follow_parses_each_pr_picture_once_per_round_regardless_of_story_count() {
+    let prs = 8usize;
+    for stories in [3usize, 6] {
+        let (state_dir, mut conn) = world(true);
+        let mut rows = Vec::new();
+        for i in 1..=stories {
+            let key = format!("ABC-{}", 10 + i);
+            pull(&conn, i as u64, &key, true);
+            rows.push(lone(&key, true, "indeterminate", "t1"));
+        }
+        for i in (stories + 1)..=prs {
+            pull(&conn, i as u64, &format!("XYZ-{}", 100 + i), true);
+        }
+        let data = read(&mut conn, &rows);
+        let mut board = quiet();
+        board.expect_comments().returning(|key| {
+            let num: u64 = key.as_str().rsplit('-').next().unwrap().parse().unwrap();
+            Ok(vec![status_of(key.as_str(), num - 10, "Open", "me-id")])
+        });
+        board
+            .expect_edit_comment_quietly()
+            .returning(|_, _, _| Ok(Comment::default()));
+        crate::prs::reset_picture_parses();
+        let said = follow(&state_dir, &conn, &board, &data);
+        assert_eq!(said.len(), stories);
+        let passes = crate::prs::picture_parses().div_ceil(prs);
+        assert_eq!(
+            passes, 1,
+            "expected 1 pass for {stories} stories and {prs} PRs, got {passes}"
+        );
+    }
+}

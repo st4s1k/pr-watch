@@ -16,6 +16,7 @@ use crate::drawplan::Plan;
 use crate::factsof::FactsOf;
 use crate::followed::Followed;
 use crate::keptlines::{KeptLines, KIND};
+use crate::prs::Pr;
 use crate::read;
 use crate::rules::pullstate::PullState;
 use crate::rules::storyfacts::StoryFacts;
@@ -66,6 +67,7 @@ impl StoryFollow<'_> {
         data: &Value,
         story: &str,
         read_repos: Option<&HashMap<String, Vec<String>>>,
+        prs: &HashMap<String, Vec<Pr>>,
     ) -> Option<Due> {
         let key = story.parse::<TicketKey>().ok()?;
         if StoryDrawing::skip(data, story).is_some() {
@@ -81,6 +83,7 @@ impl StoryFollow<'_> {
             state_dir: self.state_dir,
             conn,
             data,
+            prs,
             before: kept.as_ref().map(|one| &one.facts),
             named: &named,
         }
@@ -104,6 +107,7 @@ impl StoryFollow<'_> {
         board: &dyn TicketBoard,
         data: &Value,
         due: &Due,
+        prs: &HashMap<String, Vec<Pr>>,
     ) -> Result<(Drawn, Option<Plan>), Fail> {
         let drawing = StoryDrawing {
             state_dir: self.state_dir,
@@ -120,7 +124,7 @@ impl StoryFollow<'_> {
             &due.key,
             me,
             |nodes| {
-                let plan = drawing.plan(conn, data, &due.story, nodes, before)?;
+                let plan = drawing.plan(conn, data, &due.story, nodes, before, prs)?;
                 let drawn = plan.drawn.clone();
                 seen = Some(plan);
                 drawn
@@ -179,8 +183,13 @@ impl StoryFollow<'_> {
         let unsaid = self.words_up(conn, board, data, &drawn, &mut lines);
         reads += unsaid.tried;
         tried.extend(unsaid.failed.iter().cloned());
+        let prs = if drawn.is_empty() {
+            HashMap::new()
+        } else {
+            Pr::by_ticket_as(conn, true)
+        };
         for story in &drawn {
-            let Some(due) = self.due(conn, data, story, read_repos) else {
+            let Some(due) = self.due(conn, data, story, read_repos, &prs) else {
                 continue;
             };
             if reads >= STORIES {
@@ -188,7 +197,7 @@ impl StoryFollow<'_> {
             }
             reads += 1;
             let source = format!("{SOURCE}:{story}");
-            match self.draw(conn, board, data, &due) {
+            match self.draw(conn, board, data, &due, &prs) {
                 Ok((Drawn::Busy, _)) => {}
                 Ok((drawn, plan)) => {
                     if !unsaid.failed.contains(&source) {

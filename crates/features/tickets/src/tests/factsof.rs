@@ -79,10 +79,12 @@ fn main_ci(conn: &Db, state: &str, commit: &str, read_at: &str) {
 }
 
 fn facts(state_dir: &StateDir, conn: &Db, data: &Value, named: &[String]) -> StoryFacts {
+    let prs = crate::prs::Pr::by_ticket_as(conn, true);
     FactsOf {
         state_dir,
         conn,
         data,
+        prs: &prs,
         before: None,
         named,
     }
@@ -182,11 +184,13 @@ fn what_was_in_dev_stays_in_dev_and_what_was_waiting_stays_waiting() {
         story
     };
     let data = data(&rows);
+    let prs = crate::prs::Pr::by_ticket_as(&conn, true);
     let now = |before: &StoryFacts| {
         FactsOf {
             state_dir: &state_dir,
             conn: &conn,
             data: &data,
+            prs: &prs,
             before: Some(before),
             named: &[],
         }

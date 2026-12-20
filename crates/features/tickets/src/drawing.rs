@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use prw_core::config::Settings;
 use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
@@ -14,6 +16,7 @@ use crate::factsof::FactsOf;
 use crate::keptlines::KeptLines;
 use crate::outline::Outline;
 use crate::points;
+use crate::prs::Pr;
 use crate::read::{self, Read};
 use crate::rules::drawing::Drawing;
 use crate::rules::firstcomment::FirstComment;
@@ -105,12 +108,14 @@ impl StoryDrawing<'_> {
         story: &str,
         nodes: &[Value],
         before: Option<&StoryFacts>,
+        prs: &HashMap<String, Vec<Pr>>,
     ) -> Option<Plan> {
         let named = self.named(nodes);
         let facts = FactsOf {
             state_dir: self.state_dir,
             conn,
             data,
+            prs,
             before,
             named: &named,
         };
@@ -148,10 +153,12 @@ impl StoryDrawing<'_> {
         if !first.due() {
             return None;
         }
+        let empty = HashMap::new();
         let known = FactsOf {
             state_dir: self.state_dir,
             conn,
             data,
+            prs: &empty,
             before: None,
             named: &[],
         }
@@ -166,10 +173,12 @@ impl StoryDrawing<'_> {
     }
 
     fn missing(&self, conn: &Db, data: &Value, story: &str) -> Seen {
+        let prs = Pr::by_ticket_as(conn, true);
         let facts = FactsOf {
             state_dir: self.state_dir,
             conn,
             data,
+            prs: &prs,
             before: None,
             named: &[],
         }
@@ -208,7 +217,8 @@ impl StoryDrawing<'_> {
             .unwrap_or_default();
         let kept = KeptLines::read(conn, story);
         let before = kept.as_ref().map(|one| &one.facts);
-        let Some(plan) = self.plan(conn, data, story, &nodes, before) else {
+        let prs = Pr::by_ticket_as(conn, true);
+        let Some(plan) = self.plan(conn, data, story, &nodes, before, &prs) else {
             return Seen::Skipped("no facts of it".into());
         };
         match plan.drawn {

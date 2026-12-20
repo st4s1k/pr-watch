@@ -39,6 +39,7 @@ pub(crate) struct FactsOf<'a> {
     pub state_dir: &'a StateDir,
     pub conn: &'a Db,
     pub data: &'a Value,
+    pub prs: &'a HashMap<String, Vec<Pr>>,
     pub before: Option<&'a StoryFacts>,
     pub named: &'a [String],
 }
@@ -281,7 +282,6 @@ impl FactsOf<'_> {
 
     pub(crate) fn story(&self, story: &str) -> Option<StoryFacts> {
         let rows = read::all(self.data);
-        let prs = Pr::by_ticket_as(self.conn, true);
         let site = self.data["site"].as_str().unwrap_or_default();
         let mut subtasks: Vec<&Value> = rows
             .iter()
@@ -291,11 +291,11 @@ impl FactsOf<'_> {
         subtasks.sort_by_key(|row| row["key"].as_str().unwrap_or_default());
         let own = rows.iter().copied().find(|row| row["key"] == story);
         let parts: Vec<Part> = if subtasks.is_empty() {
-            vec![self.part(own?, &prs)?]
+            vec![self.part(own?, self.prs)?]
         } else {
             subtasks
                 .iter()
-                .filter_map(|row| self.part(row, &prs))
+                .filter_map(|row| self.part(row, self.prs))
                 .collect()
         };
         let title = own
@@ -310,7 +310,7 @@ impl FactsOf<'_> {
         if !tickets.contains(&story) {
             tickets.push(story);
         }
-        let pulls = self.pulls(&tickets, &prs);
+        let pulls = self.pulls(&tickets, self.prs);
         Some(StoryFacts {
             key: story.into(),
             url: format!("{site}/browse/{story}"),

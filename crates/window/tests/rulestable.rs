@@ -2,7 +2,7 @@ use crate::common;
 
 use crate::common::Told;
 use common::watching::{Watching, REPOS_WORLD};
-use eframe::egui::{self, Rect, Role};
+use eframe::egui::{self, epaint::Shape, Color32, FontFamily, Rect, Role};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
@@ -557,6 +557,19 @@ fn draft_row_draws_in_its_group_table_and_error_draws_under_the_table() {
         draft_repo.top() < everyone_y,
         "default empty draft row sits inside the Each repo group table above Everyone"
     );
+    let new_mark = h.query_by_label("New").expect("New mark on draft row");
+    assert!(
+        new_mark.rect().right() <= draft_repo.left() + 1.0,
+        "New mark sits left of the draft Repo picker"
+    );
+    let hint = h
+        .query_by_label("Pick what it changes")
+        .expect("draft hint line")
+        .rect();
+    assert!(
+        hint.top() >= draft_repo.bottom() - 1.0 && hint.bottom() <= everyone_y + 1.0,
+        "draft hint ({hint:?}) sits directly under draft row ({draft_repo:?}) and above Everyone ({everyone_y})"
+    );
     h.get_by_role_and_label(Role::TextInput, "Author of the new rule")
         .scroll_to_me();
     h.run_steps(3);
@@ -576,6 +589,80 @@ fn draft_row_draws_in_its_group_table_and_error_draws_under_the_table() {
         draft_author.top() > authors_band.bottom() && draft_author.bottom() < each_repo_band.top(),
         "draft with an author moves into the Authors table"
     );
+
+    h.get_by_label("Discard").scroll_to_me();
+    h.run_steps(3);
+    h.get_by_label("Discard").click();
+    h.run_steps(5);
+    assert!(
+        h.query_by_label("New").is_none(),
+        "New mark clears after Discard"
+    );
+    assert!(
+        h.query_by_label("Pick what it changes").is_none(),
+        "draft hint clears after Discard"
+    );
+
+    h.get_by_label("+ Add rule").scroll_to_me();
+    h.run_steps(4);
+    h.get_by_label("+ Add rule").click();
+    h.run_steps(5);
+    assert!(h.query_by_label("New").is_some());
+    assert!(h.query_by_label("Pick what it changes").is_some());
+    let level_name = "How the new rule's PRs are reviewed";
+    h.get_by_role_and_label(Role::ComboBox, level_name)
+        .scroll_to_me();
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::ComboBox, level_name).click();
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::Button, "Not reviewed")
+        .click();
+    h.run_steps(6);
+    assert!(
+        h.query_by_label("New").is_none(),
+        "New mark clears after a pick saves the draft"
+    );
+    assert!(
+        h.query_by_label("Pick what it changes").is_none(),
+        "draft hint clears after a pick saves the draft"
+    );
+}
+
+fn text_style(h: &Harness<'static, App>, words: &str) -> Option<(FontFamily, Color32)> {
+    fn find(shape: &Shape, words: &str) -> Option<(FontFamily, Color32)> {
+        match shape {
+            Shape::Text(text) if text.galley.text() == words => {
+                let section = text.galley.job.sections.first()?;
+                let color = if section.format.color == Color32::PLACEHOLDER {
+                    text.override_text_color.unwrap_or(Color32::PLACEHOLDER)
+                } else {
+                    section.format.color
+                };
+                Some((section.format.font_id.family.clone(), color))
+            }
+            Shape::Vec(shapes) => shapes.iter().find_map(|s| find(s, words)),
+            _ => None,
+        }
+    }
+    h.output()
+        .shapes
+        .iter()
+        .find_map(|clipped| find(&clipped.shape, words))
+}
+
+#[test]
+fn column_heads_are_semibold_and_differ_from_default_value_labels() {
+    let mut h = open_default("rules-head-font.json");
+    to_rules(&mut h);
+    let muted = theme::tokens(&h.ctx).muted;
+    let (head_family, head_color) =
+        text_style(&h, "Review").expect("Review column head text shape");
+    let (default_family, default_color) =
+        text_style(&h, "manual").expect("default value text shape");
+    assert_eq!(head_family, FontFamily::Name(theme::SEMIBOLD.into()));
+    assert_eq!(head_color, muted);
+    assert_ne!(head_family, default_family);
+    assert_eq!(default_color, muted);
 }
 
 fn save_picture(dir: &PathBuf, name: &str, dark: bool) {
@@ -624,6 +711,10 @@ fn save_picture(dir: &PathBuf, name: &str, dark: bool) {
         source: egui::MouseWheelSource::Unknown,
     });
     h.run_steps(4);
+    h.get_by_label("+ Add rule").scroll_to_me();
+    h.run_steps(4);
+    h.get_by_label("+ Add rule").click();
+    h.run_steps(5);
     let image = h.render().expect("draw rules table picture");
     std::fs::create_dir_all(dir).unwrap();
     image.save(dir.join(format!("{name}.png"))).unwrap();

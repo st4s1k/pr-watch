@@ -163,7 +163,11 @@ impl RulesSection<'_> {
             r.bottom() - theme::KIT_STROKE / 2.0,
             egui::Stroke::new(theme::KIT_STROKE, t.hair),
         );
-        ui.label(RichText::new(words).small().color(t.muted));
+        ui.label(
+            RichText::new(words)
+                .font(theme::semibold(theme::SMALL))
+                .color(t.muted),
+        );
     }
 
     fn face(ui: &mut Ui, choices: &[Choice], name: &str) -> Option<String> {
@@ -362,8 +366,11 @@ impl RulesSection<'_> {
             Size::exact(theme::RULE_COL_DROP),
         ];
         let mut edits = RowEdits::default();
-        let mut next_draft = None;
-        let mut discard_draft = false;
+        let mut draft_edit = DraftEdit {
+            here: table.draft_here,
+            next: None,
+            discard: false,
+        };
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = theme::NO_GAP;
             TableParts::row_strip(
@@ -414,40 +421,42 @@ impl RulesSection<'_> {
                     );
                 },
             );
-            if table.draft_here {
-                if let Some(draft) = self.state.new_rule.clone() {
-                    let tint = (rows.len() % 2 == 1).then_some(t.stripe);
-                    TableParts::row_strip(
-                        ui,
-                        ("rules-draft", &table.group.key),
-                        TableParts::ROW_HIGH,
-                        &cols,
-                        tint,
-                        |strip| {
-                            let (updated, discard) =
-                                Self::draft_cells(strip, table.blank, table.lists, draft);
-                            if discard {
-                                discard_draft = true;
-                            } else {
-                                next_draft = Some(updated);
-                            }
-                        },
-                    );
-                }
-            }
+            draft_edit = self.draft_row(ui, table, &cols);
         });
-        self.apply_rule_edits(
-            ui,
-            table.group,
-            &group_key,
-            edits,
-            DraftEdit {
-                here: table.draft_here,
-                next: next_draft,
-                discard: discard_draft,
-            },
-            asks,
-        );
+        self.apply_rule_edits(ui, table.group, &group_key, edits, draft_edit, asks);
+    }
+
+    fn draft_row(&self, ui: &mut Ui, table: &RuleTable<'_>, cols: &[Size]) -> DraftEdit {
+        let mut next = None;
+        let mut discard = false;
+        if table.draft_here {
+            if let Some(draft) = self.state.new_rule.clone() {
+                let t = theme::tokens(ui.ctx());
+                let tint = (table.group.rows.len() % 2 == 1).then_some(t.stripe);
+                TableParts::row_strip(
+                    ui,
+                    ("rules-draft", &table.group.key),
+                    TableParts::ROW_HIGH,
+                    cols,
+                    tint,
+                    |strip| {
+                        let (updated, dropped) =
+                            Self::draft_cells(strip, table.blank, table.lists, draft);
+                        if dropped {
+                            discard = true;
+                        } else {
+                            next = Some(updated);
+                        }
+                    },
+                );
+                toolparts::muted(ui, "Pick what it changes");
+            }
+        }
+        DraftEdit {
+            here: table.draft_here,
+            next,
+            discard,
+        }
     }
 
     fn row<'a>(
@@ -634,6 +643,9 @@ impl RulesSection<'_> {
         let mut pressed = false;
         let mut discard = false;
         r.cell(|ui| {
+            let t = theme::tokens(ui.ctx());
+            ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
+            ui.label(RichText::new("New").small().color(t.amber));
             if let Some(repo) = Self::repo_cell(ui, lists, &draft.repo, "Repo of the new rule") {
                 draft.repo = repo;
                 pressed = true;

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings rules use one number per row and always show a refused press
+- **Fixed** Rule tooltips, names and error lines in Settings, **Repos & rules**, now share one 1-based shown number per row.
+- **Fixed** A refused press after an outside settings change now always shows under the group's last row, even when that rule is gone.
+- **Changed** Rule table column heads are now semibold so they stand apart from muted default values.
+- **Changed** A new rule row now shows a **New** mark and a "Pick what it changes" line until a pick saves or discards it.
+
 ### Week chart labels stay clear of each other and the axis
 
 - **Fixed** Week chart tags, the hover percentage, the spend label, and the axis percentages no longer overlap or run past the plot floor.

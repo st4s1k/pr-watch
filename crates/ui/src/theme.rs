@@ -863,7 +863,7 @@ impl Palette {
 pub const ROW: f32 = 22.0;
 pub const CARD_ROW: f32 = ROW * 2.0;
 pub const REVIEW_ROW: f32 = 52.0;
-pub const RULE_COL_REPO: f32 = 80.0;
+pub const RULE_COL_REPO: f32 = 108.0;
 pub const RULE_COL_AUTHOR: f32 = 114.0;
 pub const RULE_AUTHOR_FIELD: f32 = 82.0;
 pub const RULE_COL_REVIEW: f32 = 112.0;

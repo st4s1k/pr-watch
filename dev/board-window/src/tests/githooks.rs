@@ -205,3 +205,31 @@ fn check_commits_output_rejects_matching_strings() {
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn commit_msg_refuses_maintainer_quote_except_on_queue_branch() {
+    let dir = std::env::temp_dir().join(format!("prw-commit-msg-quotes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let strings_file = dir.join("strings.txt");
+    std::fs::write(&strings_file, "SecretCorp\n").unwrap();
+    let strings = Strings::at(&strings_file);
+
+    let msg_file = dir.join("COMMIT_EDITMSG");
+    std::fs::write(
+        &msg_file,
+        "Short title\n\nThe maintainer (2026-01-02): \"never commit this\".\n",
+    )
+    .unwrap();
+    assert_eq!(GitHooks::commit_msg_with(&msg_file, &strings, false), 1);
+    assert_eq!(GitHooks::commit_msg_with(&msg_file, &strings, true), 0);
+
+    std::fs::write(
+        &msg_file,
+        "Short title\n\nThe maintainer asked for this on 2026-01-02.\n",
+    )
+    .unwrap();
+    assert_eq!(GitHooks::commit_msg_with(&msg_file, &strings, false), 0);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -7,11 +7,13 @@ use crate::cmds::windowstest::BRANCH_PREFIX;
 use crate::decisionswriting::DecisionsWriting;
 use crate::error::IoAt;
 use crate::program::Program;
+use crate::quotes::Quotes;
 use crate::reader::procs;
 use crate::ship::cargo::Cargo;
 use crate::ship::hold::{LockWorld, Slot, Step};
 use crate::ship::process::Process;
 use crate::ship::short;
+use crate::toolsland::notes::Notes;
 use crate::Error;
 use std::cell::Cell;
 use std::fmt::Write as _;
@@ -65,6 +67,15 @@ impl GitHooks {
                 eprintln!("Commit refused: {e}");
                 return 1;
             }
+            let quote_hits = Quotes::hits(&stripped);
+            if !quote_hits.is_empty() {
+                eprintln!(
+                    "Commit refused: quote of the maintainer in commit message, line {}. {}",
+                    quote_hits[0],
+                    Quotes::GUIDANCE
+                );
+                return 1;
+            }
         }
         let beside = PathBuf::from(format!("{}.strip", file.display()));
         let done = std::fs::write(&beside, &stripped).and_then(|()| std::fs::rename(&beside, file));
@@ -91,10 +102,22 @@ impl GitHooks {
             return 0;
         }
         let root = PathBuf::from(String::from_utf8_lossy(&root.stdout).trim());
+        Notes::strip_staged_meta(&root);
         let (passed, said) = Strings::here().check(&root, true);
         if !passed {
             println!("{}", said.trim_end_matches('\n'));
             eprintln!("Commit refused: personal or company strings above (prw-dev run strings).");
+            return 1;
+        }
+        let quote_hits = Quotes::staged_hits(&root);
+        if !quote_hits.is_empty() {
+            for (file, line) in &quote_hits {
+                println!("{file}:{line}: quote of the maintainer");
+            }
+            eprintln!(
+                "Commit refused: quote of the maintainer above. {}",
+                Quotes::GUIDANCE
+            );
             return 1;
         }
         if !formatted(&root) {

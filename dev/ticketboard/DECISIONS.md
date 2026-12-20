@@ -1,7 +1,7 @@
 # Ticket board: what was decided while building, version by version
 
 Moved out of SPEC.md on 2026-10-07 (the maintainer: "feel free to create work.md or claude.md decisions.md"). Each
-entry: what changed, the maintainer's words that asked for it, and why. Newest at the end. A new version adds its entry
+entry: what changed, the essence of what the maintainer asked for with the date (never a quote), and why. Newest at the end. A new version adds its entry
 here in the same commit.
 
 ## 0.1.0 and on

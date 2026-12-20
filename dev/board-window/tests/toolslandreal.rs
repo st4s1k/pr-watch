@@ -842,3 +842,19 @@ fn fresh_tree_recovers_a_missing_locked_worktree() {
         "no duplicate branches created"
     );
 }
+
+#[test]
+fn notes_strip_frontmatter_session_and_modified_but_keep_body_words() {
+    let m = made("notes-meta", &[("memory/a.md", "a\n")]);
+    m.ahead(&[("other.md", "o\n")], "ahead");
+    write(
+        &m.w.clone.join("dev/memory/a.md"),
+        "---\nname: a\noriginSessionId: sess-99\nmodified: 2026-12-20T01:02:03Z\n---\n\nKeep originSessionId: and modified: in the body.\n",
+    );
+    let took = m.real.take_main();
+    assert_eq!(took.waits, "", "{}", log(&m.w.q));
+    let committed = m.origin(&["show", "main:dev/memory/a.md"]) + "\n";
+    let expected = "---\nname: a\n---\n\nKeep originSessionId: and modified: in the body.\n";
+    assert_eq!(committed, expected);
+    assert_eq!(m.in_clone("dev/memory/a.md"), expected);
+}

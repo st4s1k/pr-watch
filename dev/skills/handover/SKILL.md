@@ -9,7 +9,7 @@ metadata:
 The maintainer (2026-11-03 18:44): "or make it a separate command / hook, that settle uses, cause settle has a certain
 responsibility attached to it". A big chat clears here with its topic still open; /settle ends by running this.
 
-Write the topic file and the hand-over in programmer shorthand, since only the dev chat reads them back after a clear (DECISIONS "Text that only sessions read is written in programmer shorthand"). Keep the maintainer's words verbatim. Run no writing check on shorthand.
+Write the topic file and the hand-over in programmer shorthand, since only the dev chat reads them back after a clear (DECISIONS "Text that only sessions read is written in programmer shorthand"). Keep the maintainer's words verbatim in the topic file and hand-over only (never in repo files). Run no writing check on shorthand.
 
 1. The open topic's file `~/.pr-watch-dev/topics/<name>.md` (make the folder and the file if they are not there): a header (name,
    one line, state, opened), then one `## State` block. Rewrite the whole file at each save, never add a dated

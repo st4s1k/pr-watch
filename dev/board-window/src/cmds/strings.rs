@@ -1,4 +1,5 @@
 use crate::cmds::realtickets::RealTickets;
+use crate::quotes::Quotes;
 use crate::Error;
 use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
@@ -7,9 +8,10 @@ use std::process::{Command, Output};
 use std::sync::OnceLock;
 
 pub const ARGS: &str = "[--staged]";
-pub const HELP: &str = "no personal or company strings in the repo's tracked files: the regexes in ~/.pr-watch-dev/strings.txt (one per line) searched with git grep, case-insensitive; a hit is printed as file:line:text and exits 1. It also finds four words in a row of a real ticket title and a real ticket number behind any prefix, read on this Mac from PR Watch's tickets_dir and db; and a phone number (a plus sign and 10 to 13 digits, or 9 digits after a leading zero, that zero included). These hits name the file and line, never the text. --staged: the files as staged (the pre-commit hook), these only in the files that change. No words file: it says where to make it and fails. On another Mac the file is copied by hand.";
+pub const HELP: &str = "no personal or company strings in the repo's tracked files: the regexes in ~/.pr-watch-dev/strings.txt (one per line) searched with git grep, case-insensitive; a hit is printed as file:line:text and exits 1. It also finds four words in a row of a real ticket title and a real ticket number behind any prefix, read on this Mac from PR Watch's tickets_dir and db; a phone number (a plus sign and 10 to 13 digits, or 9 digits after a leading zero, that zero included); and quotes of the maintainer in clean markdown folders. These hits name the file and line, never the text. --staged: the files as staged (the pre-commit hook), these only in the files that change. No words file: it says where to make it and fails. On another Mac the file is copied by hand.";
 
 const EXEMPT: [&str; 3] = [":!*.png", ":!*.ttf", ":!*Cargo.lock"];
+const CLEAN_QUOTES: &[&str] = &["dev/memory"];
 
 pub struct Strings {
     file: PathBuf,
@@ -120,12 +122,40 @@ impl Strings {
         let found = self.words().and_then(|words| {
             let mut said = Self::find_words(repo, staged, &words)?;
             said.push_str(&self.find_untold(repo, staged)?);
+            if !staged {
+                said.push_str(&Self::find_quotes(repo)?);
+            }
             Ok(said)
         });
         match found {
             Ok(said) => (said.is_empty(), said),
             Err(why) => (false, format!("{why}\n")),
         }
+    }
+
+    fn find_quotes(repo: &Path) -> Result<String, Error> {
+        if CLEAN_QUOTES.is_empty() {
+            return Ok(String::new());
+        }
+        let mut ls = Command::new("git");
+        ls.arg("-C")
+            .arg(repo)
+            .args(["ls-files", "-z", "--"])
+            .args(CLEAN_QUOTES);
+        let listed = Self::said_by(&mut ls)?;
+        let mut said = String::new();
+        for path in listed.split_terminator('\0') {
+            if !Quotes::is_markdown(path) || Quotes::is_exempt(path) {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(repo.join(path)) else {
+                continue;
+            };
+            for line in Quotes::hits(&text) {
+                let _ = writeln!(said, "{path}:{line}: quote of the maintainer");
+            }
+        }
+        Ok(said)
     }
 
     fn find_words(repo: &Path, staged: bool, words: &[String]) -> Result<String, Error> {

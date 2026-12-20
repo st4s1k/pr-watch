@@ -29,3 +29,5 @@ Was: a skill that writes for people points at it in one line. Why: on 2026-11-03
 markdown writer follow writing-std, so its files are easy to read. A quiz picked naming it plus the check over either
 one alone (items writing-std-check-before-it-leaves, dev-writers-name-writing-std, ship-docs-checks-with-prw,
 rust-fixed-words-pass-writing-check).
+
+Then (2026-12-20): the 2026-11-03 exception that left copied words and older text untouched no longer holds for quotes of the maintainer in repo files.

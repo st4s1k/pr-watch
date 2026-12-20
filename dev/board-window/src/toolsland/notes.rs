@@ -1,8 +1,11 @@
 use super::noteedit::NoteEdit;
 use crate::queue::Queue;
+use crate::quotes::Quotes;
 
 use std::fs;
+use std::io::Write as _;
 use std::path::Path;
+use std::process::{Command, Stdio};
 
 const BASE: &str = ".notes-base";
 
@@ -15,6 +18,114 @@ pub struct Notes<'a> {
 
 impl Notes<'_> {
     pub const COMMIT: &'static str = "Memory and notes, from the clone";
+
+    pub fn strip_meta(text: &str) -> String {
+        let after_open = if let Some(rest) = text.strip_prefix("---\r\n") {
+            rest
+        } else if let Some(rest) = text.strip_prefix("---\n") {
+            rest
+        } else {
+            return text.to_string();
+        };
+        let open_len = text.len() - after_open.len();
+        let mut out = String::with_capacity(text.len());
+        out.push_str(&text[..open_len]);
+        let mut offset = 0usize;
+        for line in after_open.split_inclusive('\n') {
+            offset += line.len();
+            let trimmed = line.trim_end_matches(['\r', '\n']);
+            if trimmed == "---" {
+                out.push_str(line);
+                out.push_str(&after_open[offset..]);
+                return out;
+            }
+            if !trimmed.starts_with("originSessionId:") && !trimmed.starts_with("modified:") {
+                out.push_str(line);
+            }
+        }
+        text.to_string()
+    }
+
+    pub fn strip_staged_meta(root: &Path) {
+        let Ok(staged) = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args([
+                "diff",
+                "--cached",
+                "--name-only",
+                "--diff-filter=ACMR",
+                "-z",
+                "--",
+                "dev/memory/",
+            ])
+            .output()
+        else {
+            return;
+        };
+        if !staged.status.success() {
+            return;
+        }
+        for rel in staged.stdout.split(|&b| b == 0) {
+            let Ok(path) = std::str::from_utf8(rel) else {
+                continue;
+            };
+            if path.is_empty() || !Quotes::is_markdown(path) {
+                continue;
+            }
+            let Ok(blob) = Command::new("git")
+                .arg("-C")
+                .arg(root)
+                .args(["show", &format!(":{path}")])
+                .output()
+            else {
+                continue;
+            };
+            if !blob.status.success() {
+                continue;
+            }
+            let Ok(old_text) = String::from_utf8(blob.stdout) else {
+                continue;
+            };
+            let stripped = Self::strip_meta(&old_text);
+            if stripped == old_text {
+                continue;
+            }
+            let Ok(mut hash) = Command::new("git")
+                .arg("-C")
+                .arg(root)
+                .args(["hash-object", "-w", "--stdin"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+            else {
+                continue;
+            };
+            if let Some(mut stdin) = hash.stdin.take() {
+                let _ = stdin.write_all(stripped.as_bytes());
+            }
+            let Ok(hashed) = hash.wait_with_output() else {
+                continue;
+            };
+            if !hashed.status.success() {
+                continue;
+            }
+            let sha = String::from_utf8_lossy(&hashed.stdout).trim().to_string();
+            let _ = Command::new("git")
+                .arg("-C")
+                .arg(root)
+                .args([
+                    "update-index",
+                    "--cacheinfo",
+                    &format!("100644,{sha},{path}"),
+                ])
+                .status();
+            let disk = root.join(path);
+            if fs::read_to_string(&disk).is_ok_and(|t| t == old_text) {
+                let _ = fs::write(&disk, &stripped);
+            }
+        }
+    }
 
     fn edited(&self) -> Vec<NoteEdit> {
         let (q, dirs) = (self.q, self.dirs);
@@ -97,6 +208,14 @@ impl Notes<'_> {
                 let _ = fs::copy(&mine, &theirs);
             } else {
                 let _ = fs::remove_file(&theirs);
+            }
+            if Quotes::is_markdown(&e.path) && theirs.is_file() {
+                if let Ok(text) = fs::read_to_string(&theirs) {
+                    let stripped = Self::strip_meta(&text);
+                    if stripped != text {
+                        let _ = fs::write(&theirs, stripped);
+                    }
+                }
             }
         }
         let add: Vec<&str> = ["add", "-A", "--"]

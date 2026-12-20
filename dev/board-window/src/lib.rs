@@ -90,6 +90,7 @@ pub mod queue;
 mod queuecard;
 pub mod quota_beat;
 pub mod quota_read;
+pub mod quotes;
 pub mod reader;
 pub mod restart;
 pub mod restartwatch;

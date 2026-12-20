@@ -346,3 +346,26 @@ fn a_phone_number_is_a_hit_with_no_tickets_folder_and_is_not_told() {
     assert_eq!(w.run(&[]), (1, both.clone()));
     assert_eq!(w.run(&["--staged"]), (1, both));
 }
+
+#[test]
+fn a_maintainer_quote_fails_in_a_clean_folder_and_passes_in_an_unlisted_one() {
+    let w = world("quotes", WORDS);
+    w.put(
+        "notes/other.md",
+        "The maintainer (2026-01-02): \"unlisted folder passes\".\n",
+    );
+    w.add();
+    assert_eq!(w.run(&[]), (0, String::new()));
+    w.put(
+        "dev/memory/rule.md",
+        "Fine.\nThe maintainer said: \"clean folder fails\".\n",
+    );
+    w.add();
+    assert_eq!(
+        w.run(&[]),
+        (
+            1,
+            "dev/memory/rule.md:2: quote of the maintainer\n".to_string()
+        )
+    );
+}

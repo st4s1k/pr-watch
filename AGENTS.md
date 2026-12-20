@@ -22,7 +22,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 2. `BUILDING.md`: the rules for building.
 3. `~/.pr-watch-dev/topics/`: one file per open topic, what is going on now.
 4. `DECISIONS.md`: the settled choices, one file each in `decisions/`. List the titles with `grep -n '^- \*\*' DECISIONS.md`, open the files your
-   item touches. Never reopen one; a new decision needs the maintainer's words.
+   item touches. Never reopen one; a new decision needs the maintainer's yes.
 5. `dev/memory/MEMORY.md`, then the notes it lists that touch your item: how the maintainer wants the work done,
    learned over many sessions (one note per file, a Why and a How to apply in each). They were written for Claude
    Code: where a note names a Claude-only tool (agents, SendMessage, skills, /commands), follow its intent with

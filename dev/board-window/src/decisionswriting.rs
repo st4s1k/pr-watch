@@ -9,15 +9,77 @@ pub struct AddedDecisionFile {
 pub struct DecisionsWriting;
 
 impl DecisionsWriting {
+    fn parse_hunk_start(line: &str) -> Option<usize> {
+        let after_plus = line.split_once(" +")?.1;
+        let num = after_plus.split([',', ' ']).next().unwrap_or_default();
+        num.parse().ok()
+    }
+
+    pub(crate) fn each_file(diff: &str, mut f: impl FnMut(&str, &str)) {
+        let mut current_path: Option<String> = None;
+        let mut current_diff = String::new();
+        for line in diff.lines() {
+            if line.starts_with("diff --git ") {
+                if let Some(path) = current_path.take() {
+                    f(&path, &current_diff);
+                }
+                current_diff.clear();
+            } else if let Some(path) = line.strip_prefix("+++ b/") {
+                current_path = Some(path.to_string());
+            } else {
+                current_diff.push_str(line);
+                current_diff.push('\n');
+            }
+        }
+        if let Some(path) = current_path {
+            f(&path, &current_diff);
+        }
+    }
+
+    pub(crate) fn each_added_hunk(diff: &str, mut f: impl FnMut(usize, &str)) {
+        let mut next_line: usize = 1;
+        let mut block_start: usize = 1;
+        let mut block = String::new();
+        for line in diff.lines() {
+            if line.starts_with("@@") {
+                if !block.is_empty() {
+                    f(block_start, &block);
+                    block.clear();
+                }
+                if let Some(start) = Self::parse_hunk_start(line) {
+                    next_line = start;
+                }
+            } else if let Some(added) = line.strip_prefix('+').filter(|_| !line.starts_with("+++"))
+            {
+                if block.is_empty() {
+                    block_start = next_line;
+                }
+                block.push_str(added);
+                block.push('\n');
+                next_line += 1;
+            } else if line.starts_with(' ') {
+                if !block.is_empty() {
+                    f(block_start, &block);
+                    block.clear();
+                }
+                next_line += 1;
+            } else if line.starts_with('-') && !line.starts_with("---") && !block.is_empty() {
+                f(block_start, &block);
+                block.clear();
+            }
+        }
+        if !block.is_empty() {
+            f(block_start, &block);
+        }
+    }
+
     pub fn added_prose(diff: &str) -> String {
         let mut out = String::new();
         let mut in_frontmatter = false;
         let mut seen_added = false;
-        for line in diff.lines() {
-            if line.starts_with("@@") {
-                out.push('\n');
-            } else if let Some(added) = line.strip_prefix('+').filter(|_| !line.starts_with("+++"))
-            {
+        Self::each_added_hunk(diff, |_, hunk| {
+            out.push('\n');
+            for added in hunk.lines() {
                 if !seen_added && added.trim() == "---" {
                     in_frontmatter = true;
                     seen_added = true;
@@ -35,36 +97,21 @@ impl DecisionsWriting {
                     out.push('\n');
                 }
             }
-        }
+        });
         out
     }
 
     pub fn added_by_file(diff: &str) -> Vec<AddedDecisionFile> {
         let mut files = Vec::new();
-        let mut current_path: Option<String> = None;
-        let mut current_diff = String::new();
-        for line in diff.lines() {
-            if line.starts_with("diff --git ") {
-                if let Some(path) = current_path.take() {
-                    let prose = Self::added_prose(&current_diff);
-                    if !prose.trim().is_empty() {
-                        files.push(AddedDecisionFile { path, prose });
-                    }
-                }
-                current_diff.clear();
-            } else if let Some(path) = line.strip_prefix("+++ b/") {
-                current_path = Some(path.to_string());
-            } else {
-                current_diff.push_str(line);
-                current_diff.push('\n');
-            }
-        }
-        if let Some(path) = current_path {
-            let prose = Self::added_prose(&current_diff);
+        Self::each_file(diff, |path, file_diff| {
+            let prose = Self::added_prose(file_diff);
             if !prose.trim().is_empty() {
-                files.push(AddedDecisionFile { path, prose });
+                files.push(AddedDecisionFile {
+                    path: path.to_string(),
+                    prose,
+                });
             }
-        }
+        });
         files
     }
 

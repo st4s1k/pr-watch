@@ -9,50 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Settings says plainly when it cannot read your appearance, and Shortcuts names each view
-
-- **Fixed** Settings › General now says "Could not read your appearance settings" with a **Try again** link when reading your appearance fails.
-- **Fixed** Settings › Shortcuts and the search palette now name each tab shortcut after its view or tool. **Search** is now **Search everything**.
-
-### Docs updated for Health placement and Clear this chat
-- **Changed** Nothing changes in the app, only its docs. `docs/using/errors/README.md` now says Health sits after open errors and starts folded when green. `docs/using/README.md` and `docs/using/my-prs/README.md` now name **Clear this chat** and note that it asks before wiping the thread.
-
-### Settings under 700 px shows the section list first
-
-- **Fixed** When Settings is under 700 px wide, it now shows the list of sections instead of squeezing the sidebar beside the page.
-  Each row shows the section name and its summary, and picking one opens that section at full width.
-  Use `‹ Settings` to return to the list, while links to a specific section still open that section directly.
-
-### Faster Jira ticket follow with many tickets
-
-- **Changed** Following Jira tickets takes less work with many tickets.
-
-### A slow window alert names the pane that took the time
-
-- **Changed** When a window frame takes longer than 0.1 s because of drawing, its alert now says which pane took the most time and how long, so the slow pane can be fixed.
-
-### Clear in a chat asks before it wipes the thread
-
-- **Fixed** Pressing the Clear button in a chat now asks before it wipes the thread. Cancel keeps the thread, and typed `/clear` still clears at once.
-
-### Quicker reads from the local store
-
-- **Changed** Reading a PR's facts from the local store is quicker.
-
-### Settings shows the right sections, aligned columns, blue links and clear hints
-
-- **Fixed** Rules and Effective settings now name `Settings › Reviews` instead of the removed Automation section.
-- **Fixed** In Settings, the Repos tab hides its duplicate `Repos` heading and centres `Auto review` over its switches.
-  The `Checks` picker now fits inside its column.
-- **Fixed** Web links now draw in link blue in every theme. Gone instruction files show `file gone`, and empty review
-  limit fields show `no limit`.
-- **Fixed** In Accounts, GitHub now has a heading and two-column rows like Jira, and `Save` uses box buttons. Jira
-  `Site` says its address once, and `What these may never do` is now a fold.
-
 ## 2026-12
 
+- [v1.452.0](changelog/v1.452.0.md) · 2026-12-21 · Settings says plainly when it cannot read your appearance, and Shortcuts names each view; Docs updated for Health placement and Clear this chat; Settings under 700 px shows the section list first; Faster Jira ticket follow with many tickets; A slow window alert names the pane that took the time; Clear in a chat asks before it wipes the thread; Quicker reads from the local store; Settings shows the right sections, aligned columns, blue links and clear hints
 - [v1.451.0](changelog/v1.451.0.md) · 2026-12-20 · A ticket's story is looked up once per change; Fixed running reviews disappearing from the status bar after a pause; A check with many PRs reads the settings once for the cards; A Dock click opens a hidden window; Fixed Jira refusing status comment updates with HTTP 400; Narrow windows keep text clear and let open side panes fill the space; The tickets answer copies less; A Settings save that lands during a repos press stays saved; After an update on Mac the Dock shows PR Watch once; Parse the kept tickets read once per change; Side panes and Usage look alike, line up and mark external links; Docs sweep for the user guides; Faster checks by reading each PR picture once; Top bar fit, one Check now button, and clearer update notes; Built cards state once per store change; PRs built on yours also move after a fix or conflict push and at a later check; A whole Settings form saved beside another save keeps both
 - [v1.450.0](changelog/v1.450.0.md) · 2026-12-20 · A check with many PRs to review is quicker; Settings rules use one number per row and always show a refused press; Week chart labels stay clear of each other and the axis; Menu-bar panel opens under the clicked icon on any display; The status follow is quicker with many stories; Updated how-it-works docs for review limits and quiet checks; My PRs hides missing subtasks, the queue counts workers once, and Auto review stays grey while idle; Four chat controls work as shown; Spring theme: amber badges and one edge on picked rows; A picked tab of a chat widget stays picked; A link to a PR opens its band even when you folded that band
 - [v1.449.0](changelog/v1.449.0.md) · 2026-12-20 · Reference repo reads fetch the latest main themselves; Saving a rule or removing a group keeps other unsaved Settings edits; A rebase by PR Watch moves your PRs built on it; A PR follows its own repo's settings; Mid-flight window requests are queued, and Search reuses the window's tickets list; Two settings saved at the same moment both stay saved; Pressing the rail button of a hidden side panel shows it; Search group heads show the match count; A picked repo narrows My PRs again; A pull request past its time limit moves to Your call; Health shows what is true now; App start keeps the waiting-PRs hook that `session-start --install` put in; A new or renamed group never replaces another group; New chat stays disabled while a chat is opening; PR Watch's share of your Claude plan counts each conversation once, with its helper agents; A ticket refresh running during an update no longer logs a save error; One unreachable GitHub server stops only its own repos; An Antigravity review session no longer gets stuck in plan mode; Solve, Rebase now, Rebase all and Re-run stand only where their press works; A review session may check the syntax of a script in its own scratchpad; At GitHub's limit the app waits for the time GitHub names; History follows the GitHub account you use, and a repo you no longer watch leaves the counts; A session at its limit closes only after the one that goes on for it runs; Jira replies, times and refusals; Simplified BundleMask::from_config; Sleep never counts as work time, also after a restart and on Windows; The window calls the app's own code directly; Reduce animations works in the window again; Round elapsed time when recording a review pass end; PR reviews, My PRs and the review queue count and name things right; Less processor time on each check; A quiet check probes each repo lightly and reads only moved PRs in full; Two Confluence pages with the same title each get their own reference name; A session's settings say that hooks stay on; PR Watch rests while no window is on screen; Usage Day chart shows the whole day cleanly; One failed question to Antigravity no longer empties its usage numbers; PR Watch keeps the status comment in Jira true by itself; A quiet check skips unchanged git and Jira reads; The Terminal panel's Folder button lines up with its tabs; Window frames stay under 0.1 s during menu-bar updates; The Claude sign-in is done when claude ends, even if a helper keeps running

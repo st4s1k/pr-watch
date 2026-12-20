@@ -63,7 +63,6 @@ impl Mocks {
             programs: &self.programs,
             claude: &self.claude,
             notifier: &self.notifier,
-            jira: None,
         }
     }
 

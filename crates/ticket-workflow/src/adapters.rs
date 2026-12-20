@@ -26,11 +26,8 @@ impl AppAdapters {
         &self.0
     }
 
-    pub fn rebases<'a>(
-        &'a self,
-        jira: Option<&'a dyn TicketBoard>,
-    ) -> Result<prw_rebase::Rebases<'a>, &'a str> {
-        BackendParts::rebases(self, self.state_dir(), jira)
+    pub fn rebases(&self) -> Result<prw_rebase::Rebases<'_>, &str> {
+        BackendParts::rebases(self, self.state_dir())
     }
 }
 

@@ -99,11 +99,7 @@ pub trait BackendParts: Send + Sync {
         })
     }
 
-    fn rebases<'a>(
-        &'a self,
-        state_dir: &'a StateDir,
-        jira: Option<&'a dyn TicketBoard>,
-    ) -> Result<Rebases<'a>, &'a str> {
+    fn rebases<'a>(&'a self, state_dir: &'a StateDir) -> Result<Rebases<'a>, &'a str> {
         Ok(Rebases {
             state_dir,
             git: self.git_or()?,
@@ -112,7 +108,6 @@ pub trait BackendParts: Send + Sync {
             programs: self.programs(),
             claude: self.claude(),
             notifier: self.notifier(),
-            jira,
         })
     }
 

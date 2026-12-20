@@ -10,7 +10,7 @@ use prw_pr::request::PullRequest;
 use prw_pr::reread::Reread as Said;
 use prw_push::world::WorldOf;
 use prw_push::yourcall::YourCall;
-use prw_sessions::judge::{Judge, KeyLook};
+use prw_sessions::judge::Judge;
 use prw_store::check::Round;
 use prw_store::door;
 use prw_types::failure::Failure;
@@ -85,7 +85,6 @@ impl Reread<'_> {
             PrKey::shown_of(key),
             found.words
         );
-        let mut looking = false;
         if let Some(to) = found.to {
             let why = format!("{REREAD_WHY}{}", found.words);
             let mut moved = pr.enter(ctx, to, Who::App, &why)?;
@@ -94,58 +93,10 @@ impl Reread<'_> {
                 YourCall::note_the_fact(ctx, key, world.unsaved > 0)?;
             }
             let _ = write!(line, ", moved to {}", ctx.word(to.id()));
-        } else if !world.owner_alive {
-            let (said, again) = self.look(ctx, key, &kept.state, &found.words);
-            line.push_str(&said);
-            looking = again;
         }
-        if looking {
-            Said::keep_looking(ctx.conn, PR, key, kept.since, &found.words)?;
-        } else {
-            Said::keep(ctx.conn, PR, key, kept.since, &found.words)?;
-        }
+        Said::keep(ctx.conn, PR, key, kept.since, &found.words)?;
         log::action(&line);
         Ok(())
-    }
-
-    fn look(&self, ctx: &mut Ctx, key: &str, state: &str, found: &str) -> (String, bool) {
-        let state = ctx.word(state);
-        let look = KeyLook {
-            tbl: PR,
-            key,
-            state: &state,
-            found,
-        };
-        let started = Judge {
-            state_dir: self.parts.state_dir,
-            sessions: self.parts.sessions,
-            programs: self.parts.programs,
-            claude: self.parts.claude,
-            notifier: self.parts.notifier,
-            jira: self.parts.jira,
-            conn: &mut *ctx.conn,
-        }
-        .wake_key(&look, ctx.now);
-        match started {
-            Ok(true) => (", the watch looks at it".into(), true),
-            Ok(false) => {
-                let because = format!("the watch looked at it {}", Judge::limit_words());
-                let sent = YourCall {
-                    key,
-                    job: "",
-                    word: Pr::YourCall.id(),
-                    because: &because,
-                    moves: true,
-                }
-                .send(ctx, self.parts.git, self.parts.host);
-                let said = match sent {
-                    Ok(_) => format!(", Your call: {because}"),
-                    Err(why) => format!(", not sent to Your call: {}", why.line),
-                };
-                (said, false)
-            }
-            Err(why) => (format!(", the watch did not start: {why}"), true),
-        }
     }
 }
 

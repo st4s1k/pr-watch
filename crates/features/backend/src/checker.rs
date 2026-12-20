@@ -137,7 +137,7 @@ impl Checker {
             let a = Arc::clone(parts);
             registry.add_step(Place::Rebase, move |round| {
                 let dir = round.state_dir;
-                let rebases = a.rebases(dir, a.jira()).ok();
+                let rebases = a.rebases(dir).ok();
                 prw_rebase::Act::run(round, rebases, a.sessions(), a.programs());
             });
             let a = Arc::clone(parts);
@@ -211,7 +211,7 @@ impl Checker {
             let a = Arc::clone(parts);
             registry.add_step(Place::After, move |round| {
                 let dir = round.state_dir;
-                if let Ok(parts) = a.rebases(dir, a.jira()) {
+                if let Ok(parts) = a.rebases(dir) {
                     prw_rebase::Reread { parts }.run(round);
                 }
             });

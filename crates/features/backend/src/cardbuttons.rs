@@ -321,7 +321,7 @@ impl CardButtons {
         let jira = board.signed_in().then_some(board);
         let (ok, message) = match call {
             Call::Rebase { keys, ask } => {
-                return Pressed::press_in(lane, parts.rebases(state_dir, jira), &keys, ask)
+                return Pressed::press_in(lane, parts.rebases(state_dir), &keys, ask)
             }
             Call::Reviewers { pr, add, remove } => {
                 Self::reviewers_split(lane, pressing, &pr, &add, &remove)
@@ -333,7 +333,7 @@ impl CardButtons {
             Call::Rerun { pr, check } => Self::rerun_split(lane, parts, &pr, check),
             Call::Send { pr, ids } => Self::send_split(lane, pressing, &pr, &ids),
             Call::Ready(pr) => Self::ready_split(lane, pressing, &pr),
-            Call::Conflict(pr) => ConflictJob::press_in(lane, parts.rebases(state_dir, jira), &pr),
+            Call::Conflict(pr) => ConflictJob::press_in(lane, parts.rebases(state_dir), &pr),
             Call::CheckAgain(pr) => CheckSession {
                 key: &pr.to_string(),
             }

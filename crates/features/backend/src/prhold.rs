@@ -64,10 +64,9 @@ impl<L: CtxLane> PrStarters for LiveStarters<'_, L> {
     }
 
     fn conflicts(&self, key: &str) -> Result<String, Hold> {
-        let board = self.parts.board();
         let rebases = self
             .parts
-            .rebases(self.state_dir, board.signed_in().then_some(board))
+            .rebases(self.state_dir)
             .map_err(|err| Hold::Failed(err.to_string()))?;
         ConflictJob::of(rebases)
             .start_in(self.lane, key)

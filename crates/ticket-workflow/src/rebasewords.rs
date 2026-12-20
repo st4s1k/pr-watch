@@ -19,10 +19,7 @@ impl RebaseWords<'_> {
         let folder = self.args.flag("--folder");
         match said? {
             Conflict::Solved(pr) => {
-                let board = adapters.board();
-                let rebases = adapters
-                    .rebases(board.signed_in().then_some(board))
-                    .map_err(usage)?;
+                let rebases = adapters.rebases().map_err(usage)?;
                 ConflictJob::of(rebases).solved(&mut ctx, &pr, folder)
             }
             Conflict::Call { pr, why } => {

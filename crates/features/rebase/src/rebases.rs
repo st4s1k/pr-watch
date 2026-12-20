@@ -5,7 +5,6 @@ use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
@@ -38,7 +37,6 @@ pub struct Rebases<'a> {
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
 }
 
 impl<'a> Rebases<'a> {

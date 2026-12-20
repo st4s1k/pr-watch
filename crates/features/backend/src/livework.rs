@@ -25,7 +25,7 @@ impl JobWork for LiveWork {
         match work {
             PrWork::Push => parts.pushes().one(ctx, key),
             PrWork::Rebase | PrWork::Conflict => {
-                let rebases = parts.rebases(dir, parts.jira()).map_err(usage)?;
+                let rebases = parts.rebases(dir).map_err(usage)?;
                 prw_rebase::Act::one(ctx, rebases, key)
             }
             PrWork::Fix => {

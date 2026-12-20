@@ -35,10 +35,10 @@ impl<K: Ord + Clone> SaveQueue<K> {
         self.saving.is_empty() && self.next.is_empty()
     }
 
-    pub fn is_saving<Q: ?Sized>(&self, key: &Q) -> bool
+    pub fn is_saving<Q>(&self, key: &Q) -> bool
     where
         K: Borrow<Q>,
-        Q: Ord,
+        Q: Ord + ?Sized,
     {
         self.saving.iter().any(|item| item.key.borrow() == key) || self.next.contains_key(key)
     }

@@ -81,6 +81,6 @@ impl Dialogs {
             state.read_at,
             cfg!(feature = "plus") && state.jira_signed_in,
         );
-        Search::show(ctx, &mut state.search, &sources, prw)
+        Search::show(ctx, &mut state.search, &sources, &mut state.tickets, prw)
     }
 }

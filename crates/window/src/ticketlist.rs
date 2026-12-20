@@ -47,6 +47,7 @@ pub struct TicketsState {
     again: Option<TicketsRead>,
     to_show: Option<String>,
     pub shown: Option<ExpandView>,
+    version: u64,
 }
 
 impl TicketsState {
@@ -100,12 +101,17 @@ impl TicketsState {
         self.read(prw, TicketsRead::Kept);
     }
 
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
     fn keep(&mut self, answer: Option<Tickets>) {
         self.chat_keys = answer
             .as_ref()
             .map(|answer| answer.keys().join(","))
             .unwrap_or_default();
         self.answer = answer;
+        self.version = self.version.wrapping_add(1);
     }
 
     pub fn poll_chats(&mut self, prw: &dyn Prw, now: f64, shown: bool) {

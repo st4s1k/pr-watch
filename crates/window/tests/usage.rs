@@ -11,9 +11,14 @@ use prw_window::pane::Pane;
 use prw_window::usage::{ChartView, UsageSource};
 use std::sync::{Arc, Mutex};
 
+struct SlowSave {
+    value: String,
+    send: std::sync::mpsc::Sender<Result<String, String>>,
+}
+
 #[derive(Default)]
 struct SlowSaves {
-    saves: Mutex<Vec<(String, std::sync::mpsc::Sender<Result<String, String>>)>>,
+    saves: Mutex<Vec<SlowSave>>,
 }
 
 impl prw_window::prw::Prw for SlowSaves {
@@ -23,7 +28,7 @@ impl prw_window::prw::Prw for SlowSaves {
         value: String,
     ) -> std::sync::mpsc::Receiver<Result<String, String>> {
         let (send, receive) = std::sync::mpsc::channel();
-        self.saves.lock().unwrap().push((value, send));
+        self.saves.lock().unwrap().push(SlowSave { value, send });
         receive
     }
 }
@@ -35,7 +40,7 @@ fn a_second_step_on_a_limit_while_the_first_still_saves_is_saved_after_it() {
     let points = prw_window::usage::UsageKey::Points;
     state.save(points, "1".into(), &prw);
     state.save(points, "2".into(), &prw);
-    let first = prw.saves.lock().unwrap()[0].1.clone();
+    let first = prw.saves.lock().unwrap()[0].send.clone();
     first.send(Ok("Saved.".into())).unwrap();
     state.poll(&prw);
     state.poll(&prw);
@@ -44,7 +49,7 @@ fn a_second_step_on_a_limit_while_the_first_still_saves_is_saved_after_it() {
         .lock()
         .unwrap()
         .iter()
-        .map(|(v, _)| v.clone())
+        .map(|s| s.value.clone())
         .collect();
     assert_eq!(
         sent,
@@ -63,11 +68,11 @@ fn three_steps_while_the_first_saves_send_first_and_newest() {
     state.save(points, "3".into(), &prw);
     assert_eq!(state.shown(points), Some("3"));
     assert!(state.is_reading());
-    let first = prw.saves.lock().unwrap()[0].1.clone();
+    let first = prw.saves.lock().unwrap()[0].send.clone();
     first.send(Ok("Saved.".into())).unwrap();
     state.poll(&prw);
     assert!(state.is_reading(), "the newest value is still saving");
-    let second = prw.saves.lock().unwrap()[1].1.clone();
+    let second = prw.saves.lock().unwrap()[1].send.clone();
     second.send(Ok("Saved.".into())).unwrap();
     state.poll(&prw);
     state.poll(&prw);
@@ -76,7 +81,7 @@ fn three_steps_while_the_first_saves_send_first_and_newest() {
         .lock()
         .unwrap()
         .iter()
-        .map(|(v, _)| v.clone())
+        .map(|s| s.value.clone())
         .collect();
     assert_eq!(sent, ["1", "3"]);
 }
@@ -90,10 +95,10 @@ fn gap_draft_clears_and_refused_queued_save_shows_refusal() {
     state.gap_draft = Some("4".into());
     state.save(gap, "4".into(), &prw);
     assert_eq!(state.gap_draft, None, "gap draft clears on mid-save save");
-    let first = prw.saves.lock().unwrap()[0].1.clone();
+    let first = prw.saves.lock().unwrap()[0].send.clone();
     first.send(Ok("Saved.".into())).unwrap();
     state.poll(&prw);
-    let second = prw.saves.lock().unwrap()[1].1.clone();
+    let second = prw.saves.lock().unwrap()[1].send.clone();
     second.send(Err("Must be 3 or less".into())).unwrap();
     state.poll(&prw);
     assert_eq!(state.shown(gap), None);

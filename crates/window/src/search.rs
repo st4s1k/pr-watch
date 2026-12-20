@@ -2,15 +2,14 @@ use crate::keys::{Act, KeyTable};
 use crate::myprs::{Card, MyPrs};
 use crate::pane::Pane;
 use crate::prw::Prw;
-use crate::reading;
 use crate::settings::{Section, Settings};
+use crate::ticketlist::TicketsState;
 use crate::tickets::{TicketLine, Tickets, TicketsRead};
 use eframe::egui::{
     self, Align2, Id, Key, Modal, Modifiers, Pos2, Response, RichText, ScrollArea, Sense, TextEdit,
     Ui, Vec2, WidgetInfo,
 };
 use prw_ui::{theme, widgets};
-use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FoundKind {
@@ -225,24 +224,19 @@ impl<'a> Sources<'a> {
 struct FindableKey {
     cards: Option<f64>,
     jira_signed_in: bool,
+    tickets_version: u64,
+    has_tickets: bool,
 }
 
 impl FindableKey {
-    fn of(sources: &Sources) -> Self {
+    fn of(sources: &Sources, tickets: &TicketsState) -> Self {
         FindableKey {
             cards: sources.cards_version,
             jira_signed_in: sources.jira_signed_in,
+            tickets_version: tickets.version(),
+            has_tickets: tickets.answer.is_some(),
         }
     }
-}
-
-type TicketsAnswer = Result<Tickets, String>;
-
-enum Reading {
-    Wanted,
-    Waiting(Receiver<TicketsAnswer>),
-    Done,
-    Failed(String),
 }
 
 #[derive(Clone, Copy)]
@@ -270,9 +264,7 @@ pub struct Search {
     pub query: String,
     pub scope: Scope,
     pub picked: usize,
-    lines: Vec<TicketLine>,
     findable: Option<(FindableKey, Findable)>,
-    tickets: Reading,
     fresh: bool,
 }
 
@@ -282,43 +274,40 @@ impl Search {
             query: String::new(),
             scope,
             picked: 0,
-            lines: Vec::new(),
             findable: None,
-            tickets: Reading::Wanted,
             fresh: true,
         }
-    }
-
-    pub fn is_reading(&self) -> bool {
-        matches!(self.tickets, Reading::Waiting(_))
     }
 
     pub fn show(
         ctx: &egui::Context,
         slot: &mut Option<Search>,
         sources: &Sources,
+        tickets: &mut TicketsState,
         prw: &dyn Prw,
     ) -> Option<Found> {
         crate::profile_fn!();
         let search = slot.as_mut()?;
-        search.poll(prw, sources.jira_signed_in);
-        let key = FindableKey::of(sources);
+        search.ensure_tickets(tickets, prw, sources.jira_signed_in);
+        let key = FindableKey::of(sources, tickets);
         let findable = match search.findable.take() {
             Some((kept, findable)) if kept == key => findable,
-            _ => Findable::of(
-                sources.table,
-                sources.cards,
-                &search.lines,
-                sources.jira_signed_in,
-            ),
+            _ => {
+                let lines = tickets
+                    .answer
+                    .as_ref()
+                    .map(Tickets::lines)
+                    .unwrap_or_default();
+                Findable::of(sources.table, sources.cards, &lines, sources.jira_signed_in)
+            }
         };
         let steps = Steps::take(ctx);
         let id = Id::unique("prw-search");
         let area =
             Modal::default_area(id).anchor(Align2::CENTER_TOP, Vec2::new(0.0, theme::SEARCH_TOP));
-        let modal = Modal::new(id)
-            .area(area)
-            .show(ctx, |ui| search.body(ui, &findable, sources, steps));
+        let modal = Modal::new(id).area(area).show(ctx, |ui| {
+            search.body(ui, &findable, sources, tickets, steps)
+        });
         let close = modal.should_close();
         if let Some(found) = modal.inner {
             *slot = None;
@@ -333,23 +322,10 @@ impl Search {
         }
     }
 
-    fn poll(&mut self, prw: &dyn Prw, jira_signed_in: bool) {
+    fn ensure_tickets(&self, tickets: &mut TicketsState, prw: &dyn Prw, jira_signed_in: bool) {
         let wanted = jira_signed_in && self.scope.holds(FoundKind::Tickets);
-        if wanted && matches!(self.tickets, Reading::Wanted) {
-            self.tickets = Reading::Waiting(prw.tickets(TicketsRead::Kept));
-        }
-        let Reading::Waiting(answer) = &self.tickets else {
-            return;
-        };
-        if let Some(result) = reading::Reading::recv(answer, "the read") {
-            match result {
-                Ok(tickets) => {
-                    self.lines = tickets.lines();
-                    self.findable = None;
-                    self.tickets = Reading::Done;
-                }
-                Err(why) => self.tickets = Reading::Failed(why),
-            }
+        if wanted && tickets.answer.is_none() && !tickets.is_reading() && tickets.failed.is_none() {
+            tickets.read(prw, TicketsRead::Kept);
         }
     }
 
@@ -358,6 +334,7 @@ impl Search {
         ui: &mut Ui,
         findable: &Findable,
         sources: &Sources,
+        tickets: &TicketsState,
         steps: Steps,
     ) -> Option<Found> {
         let t = theme::tokens(ui.ctx());
@@ -380,8 +357,10 @@ impl Search {
             .collect();
         self.step(steps, finds.len());
         ui.add_space(theme::SECTION_GAP);
+        let wanted = sources.jira_signed_in && self.scope.holds(FoundKind::Tickets);
+        let reading = wanted && tickets.is_reading() && tickets.answer.is_none();
         let mut pick = None;
-        if finds.is_empty() && !self.is_reading() {
+        if finds.is_empty() && !reading {
             ui.label(RichText::new("Nothing found.").color(t.muted));
         }
         ScrollArea::vertical()
@@ -408,7 +387,7 @@ impl Search {
                     ui.add_space(theme::ROW_GAP);
                 }
             });
-        self.say_tickets(ui);
+        Self::say_tickets(ui, wanted, tickets);
         if steps.enter && pick.is_none() {
             pick = finds.get(self.picked).map(|find| find.found.clone());
         }
@@ -427,14 +406,15 @@ impl Search {
         }
     }
 
-    fn say_tickets(&self, ui: &mut Ui) {
+    fn say_tickets(ui: &mut Ui, wanted: bool, tickets: &TicketsState) {
+        if !wanted || tickets.answer.is_some() {
+            return;
+        }
         let t = theme::tokens(ui.ctx());
-        match &self.tickets {
-            Reading::Waiting(_) => Settings::busy(ui, "Reading your tickets…"),
-            Reading::Failed(why) => {
-                ui.label(RichText::new(format!("Tickets: {why}")).color(t.red));
-            }
-            Reading::Wanted | Reading::Done => {}
+        if tickets.is_reading() {
+            Settings::busy(ui, "Reading your tickets…");
+        } else if let Some(why) = tickets.failed.as_deref() {
+            ui.label(RichText::new(format!("Tickets: {why}")).color(t.red));
         }
     }
 

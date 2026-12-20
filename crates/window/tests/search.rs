@@ -9,8 +9,9 @@ use prw_window::keys::{DoubleShift, KeyTable, Keys};
 use prw_window::myprs::{Band, Card, MyPrs};
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
-use prw_window::search::{Findable, Found, FoundKind, Scope};
+use prw_window::search::{Findable, Found, FoundKind, Scope, Search, Sources};
 use prw_window::settings::Section;
+use prw_window::ticketlist::TicketsState;
 use prw_window::tickets::{TicketGroup, TicketLine, TicketRow, Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
 use std::collections::BTreeMap;
@@ -773,7 +774,7 @@ fn a_ticket_picked_shows_its_row_in_my_tickets() {
 
 #[cfg(feature = "plus")]
 #[test]
-fn tickets_are_read_once_per_open_only_while_signed_in() {
+fn opening_search_with_tickets_loaded_makes_no_read() {
     let mut out = window("signed-out.json", false);
     out.open_popup();
     out.type_in_the_field("api");
@@ -790,8 +791,8 @@ fn tickets_are_read_once_per_open_only_while_signed_in() {
     world.harness.run_steps(5);
     assert_eq!(
         world.ticket_reads(),
-        before + 1,
-        "read once, however many frames"
+        before,
+        "uses the window's loaded tickets with no extra read"
     );
     world.harness.get_by_label("API-31 Rotate the client keys");
     world.press(Key::Escape);
@@ -799,8 +800,55 @@ fn tickets_are_read_once_per_open_only_while_signed_in() {
     world.harness.run_steps(5);
     assert_eq!(
         world.ticket_reads(),
-        before + 2,
-        "once more for the next open"
+        before,
+        "opening again still makes no extra read"
+    );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn opening_search_while_a_tickets_read_flies_waits_for_it_with_no_extra_read() {
+    let mut world = window_holding_the_tickets("tickets-in-flight.json");
+    let before = world.ticket_reads();
+    world.open_popup();
+    world.type_in_the_field("API-31");
+    world.harness.run_steps(5);
+    assert_eq!(
+        world.ticket_reads(),
+        before,
+        "waits for the in-flight read instead of starting another"
+    );
+    world.answer_tickets();
+    world.harness.get_by_label("API-31 Rotate the client keys");
+}
+
+#[test]
+fn opening_search_with_no_tickets_loaded_or_reading_starts_one_read() {
+    let ticket_reads = Arc::new(AtomicUsize::new(0));
+    let held: Held = Arc::default();
+    let prw = Searching {
+        jira: true,
+        held: Some(Arc::clone(&held)),
+        tickets_fail: None,
+        checks: Arc::new(AtomicUsize::new(0)),
+        ticket_reads: Arc::clone(&ticket_reads),
+    };
+    let table = KeyTable::default();
+    let sources = Sources::new(&table, None, None, true);
+    let mut slot = Some(Search::new(Scope::All));
+    let mut tickets = TicketsState::new();
+    let ctx = egui::Context::default();
+    prw_ui::theme::install(&ctx, &prw_ui::theme::SPRING_NIGHT);
+    for _ in 0..2 {
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            Search::show(ui.ctx(), &mut slot, &sources, &mut tickets, &prw);
+        });
+        out.textures_delta.clear();
+    }
+    assert_eq!(
+        ticket_reads.load(Ordering::SeqCst),
+        1,
+        "starts one read when nothing is loaded or reading"
     );
 }
 

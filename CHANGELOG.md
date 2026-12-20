@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Mid-flight window requests are queued, and Search reuses the window's tickets list
+
+- **Fixed** My tickets now reads the list again after an in-flight read when you sign in or ask for a read.
+- **Fixed** Changing a Usage limit during a save now keeps your newest value and saves it once the first save lands.
+- **Fixed** Changing a provider rule during a save now keeps your newest value and saves it once the first save lands.
+- **Fixed** Search now reads tickets from the window's tickets list instead of starting a second tickets read on its own.
+
 ### Two settings saved at the same moment both stay saved
 
 - **Fixed** A setting saved from the window and another saved from a session at the same moment no longer undo each other: both stay saved.

@@ -89,3 +89,76 @@ fn before_your_call_moves_dead_owner_unless_still_alive() {
     };
     assert_eq!(RereadRule::before_your_call(&alive, &table()).to, None);
 }
+
+#[test]
+fn a_silent_live_owner_at_limit_moves_to_your_call_but_before_your_call_keeps_it() {
+    let alive = RereadSnap {
+        pr_state: Pr::Fixing,
+        owner: OwnerRead {
+            kind: Some(Kind::Fix),
+            alive: true,
+            began: true,
+        },
+        in_folder: None,
+        stopped_from: None,
+        folder_head: None,
+        unsaved: 0,
+        picture: mine(),
+        routes: AppRoutes {
+            pick: true,
+            your_call: true,
+        },
+    };
+    assert_eq!(RereadRule::reread(&alive, &table()).to, Some(Pr::YourCall));
+    assert_eq!(RereadRule::before_your_call(&alive, &table()).to, None);
+}
+
+#[test]
+fn a_timed_app_step_at_limit_moves_to_your_call() {
+    for state in [Pr::Pushing, Pr::BehindMain, Pr::Merging] {
+        let snap = RereadSnap {
+            pr_state: state,
+            owner: OwnerRead {
+                kind: None,
+                alive: false,
+                began: false,
+            },
+            in_folder: None,
+            stopped_from: None,
+            folder_head: None,
+            unsaved: 0,
+            picture: mine(),
+            routes: AppRoutes {
+                pick: false,
+                your_call: true,
+            },
+        };
+        assert_eq!(
+            RereadRule::reread(&snap, &table()).to,
+            Some(Pr::YourCall),
+            "{state:?}"
+        );
+    }
+}
+
+#[test]
+fn a_dead_session_at_limit_moves_to_your_call() {
+    let snap = RereadSnap {
+        pr_state: Pr::Fixing,
+        owner: OwnerRead {
+            kind: Some(Kind::Fix),
+            alive: false,
+            began: true,
+        },
+        in_folder: None,
+        stopped_from: None,
+        folder_head: None,
+        unsaved: 0,
+        picture: mine(),
+        routes: AppRoutes {
+            pick: false,
+            your_call: true,
+        },
+    };
+    assert_eq!(RereadRule::reread(&snap, &table()).to, Some(Pr::YourCall));
+}

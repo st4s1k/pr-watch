@@ -36,6 +36,11 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** Picking a repo in the Repos list now narrows My PRs along with the merged list and Recent.
 - **Fixed** When the picked repo is removed or renamed in Settings, the next read resets the pick to All repos.
 
+### A pull request past its time limit moves to Your call
+
+- **Fixed** A pull request that stayed past its time limit now moves to **Your call** instead of staying stuck.
+  This covers a step the app times itself, a session that died or stayed silent, and an In review with a review still open.
+
 ### Health shows what is true now
 
 - **Fixed** Health now updates by itself after each check ends while the Errors panel is open.

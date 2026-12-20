@@ -44,71 +44,6 @@ struct Hole {
 
 const OPEN_HOLES: &[Hole] = &[
     Hole {
-        state: Pr::InReview,
-        why: "session-died-at-limit",
-        item: "a-pr-stays-stuck-after-its-session-dies",
-    },
-    Hole {
-        state: Pr::Fixing,
-        why: "session-died-at-limit",
-        item: "a-pr-stays-stuck-after-its-session-dies",
-    },
-    Hole {
-        state: Pr::ConflictsWithMain,
-        why: "session-died-at-limit",
-        item: "a-pr-stays-stuck-after-its-session-dies",
-    },
-    Hole {
-        state: Pr::CheckFailing,
-        why: "session-died-at-limit",
-        item: "a-pr-stays-stuck-after-its-session-dies",
-    },
-    Hole {
-        state: Pr::InReview,
-        why: "session-silent-at-limit",
-        item: "a-pr-stays-stuck-when-a-live-session-sto",
-    },
-    Hole {
-        state: Pr::Fixing,
-        why: "session-silent-at-limit",
-        item: "a-pr-stays-stuck-when-a-live-session-sto",
-    },
-    Hole {
-        state: Pr::ConflictsWithMain,
-        why: "session-silent-at-limit",
-        item: "a-pr-stays-stuck-when-a-live-session-sto",
-    },
-    Hole {
-        state: Pr::CheckFailing,
-        why: "session-silent-at-limit",
-        item: "a-pr-stays-stuck-when-a-live-session-sto",
-    },
-    Hole {
-        state: Pr::Reworking,
-        why: "session-silent-at-limit",
-        item: "a-pr-stays-stuck-when-a-live-session-sto",
-    },
-    Hole {
-        state: Pr::InReview,
-        why: "pass-blocks-limit",
-        item: "a-pr-in-review-stays-stuck-past-its-limi",
-    },
-    Hole {
-        state: Pr::Pushing,
-        why: "timer-no-timeout-move",
-        item: "a-pr-in-a-timed-app-step-stays-stuck-at",
-    },
-    Hole {
-        state: Pr::BehindMain,
-        why: "timer-no-timeout-move",
-        item: "a-pr-in-a-timed-app-step-stays-stuck-at",
-    },
-    Hole {
-        state: Pr::Merging,
-        why: "timer-no-timeout-move",
-        item: "a-pr-in-a-timed-app-step-stays-stuck-at",
-    },
-    Hole {
         state: Pr::ChecksRunning,
         why: "check-no-timeout",
         item: "a-pr-waiting-on-github-checks-or-teammat",
@@ -623,7 +558,6 @@ fn is_terminal_or_yours(state: Pr) -> bool {
 }
 
 fn hole_matches(world: &SimWorld, state: Pr) -> Option<usize> {
-    let pass_active = Pass::is_active(&world.conn, KEY).unwrap_or(false);
     let derived = Look::new(
         &world.conn,
         &world.reg,
@@ -639,10 +573,6 @@ fn hole_matches(world: &SimWorld, state: Pr) -> Option<usize> {
             return false;
         }
         match hole.why {
-            "session-died-at-limit" => world.owner_began && !world.owner_alive,
-            "session-silent-at-limit" => world.owner_alive,
-            "pass-blocks-limit" => pass_active,
-            "timer-no-timeout-move" => !world.owner_alive,
             "check-no-timeout" => {
                 if state == Pr::ChecksRunning {
                     matches!(fact, Fact::ChecksRunning | Fact::Unsure)

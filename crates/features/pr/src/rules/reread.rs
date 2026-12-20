@@ -88,12 +88,12 @@ impl RereadRule {
             facts.join(", ")
         };
         let to = if snap.owner.alive {
-            None
+            snap.routes.your_call.then_some(Pr::YourCall)
         } else if snap.pr_state.lost_its_change(&snap.picture) {
             Some(Pr::YourCall)
         } else if snap.picture.sure() && pick != snap.pr_state && snap.routes.pick {
             Some(pick)
-        } else if snap.owner.kind.is_some() && !snap.owner.began && snap.routes.your_call {
+        } else if snap.routes.your_call {
             Some(Pr::YourCall)
         } else {
             None
@@ -103,10 +103,10 @@ impl RereadRule {
 
     pub fn before_your_call(snap: &RereadSnap, table: &TableDef) -> Found<Pr> {
         let found = Self::reread(snap, table);
-        let to = match found.to {
-            None if snap.owner.alive => None,
-            None => Some(Pr::YourCall),
-            other => other,
+        let to = if snap.owner.alive {
+            None
+        } else {
+            found.to.or(Some(Pr::YourCall))
         };
         Found { to, ..found }
     }

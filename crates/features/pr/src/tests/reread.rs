@@ -122,9 +122,9 @@ fn fixing_whose_fix_session_never_began_goes_to_your_call_with_the_reason() {
 }
 
 #[test]
-fn a_living_owner_gets_no_move_even_when_github_says_another_state() {
+fn a_living_owner_at_limit_goes_to_your_call_not_githubs_pick() {
     let found = read_again("living", Pr::Fixing, nothing_open, &alive());
-    assert_eq!(found.to, None);
+    assert_eq!(found.to, Some(Pr::YourCall));
     assert!(
         found.words.contains("GitHub says Waits for approval"),
         "{}",
@@ -140,7 +140,7 @@ fn pushing_past_its_limit_takes_the_fresh_pick() {
 }
 
 #[test]
-fn case_2_behind_main_names_the_idle_fix_session_in_its_folder_and_moves_nothing() {
+fn case_2_behind_main_names_the_idle_fix_session_in_its_folder_and_moves_to_your_call() {
     let world = World {
         in_folder: Some("fix session f-3".into()),
         ..World::default()
@@ -151,7 +151,7 @@ fn case_2_behind_main_names_the_idle_fix_session_in_its_folder_and_moves_nothing
         |p| p.main_diff.behind_main = true,
         &world,
     );
-    assert_eq!(found.to, None);
+    assert_eq!(found.to, Some(Pr::YourCall));
     assert_eq!(found.words, "fix session f-3 is in its folder");
 }
 
@@ -162,7 +162,7 @@ fn case_3_fixing_with_only_the_conflict_session_says_no_fix_session_lives() {
         ..died()
     };
     let found = read_again("case3", Pr::Fixing, findings, &world);
-    assert_eq!(found.to, None, "a fix session began, it is the watch's");
+    assert_eq!(found.to, Some(Pr::YourCall));
     assert!(found.words.starts_with("no fix session lives, "));
     assert!(found
         .words
@@ -189,9 +189,9 @@ fn case_4_names_the_stopped_rebase_head_and_github_s_head() {
 }
 
 #[test]
-fn case_5_a_world_that_agrees_gets_no_move() {
+fn case_5_a_world_that_agrees_at_limit_moves_to_your_call() {
     let found = read_again("case5", Pr::Fixing, findings, &alive());
-    assert_eq!(found.to, None);
+    assert_eq!(found.to, Some(Pr::YourCall));
     assert_eq!(found.words, "the world agrees");
 }
 
@@ -202,7 +202,7 @@ fn case_6_a_clean_folder_at_the_pushed_head_with_a_finding_open_says_github_stil
         ..died()
     };
     let found = read_again("case6", Pr::Fixing, findings, &world);
-    assert_eq!(found.to, None);
+    assert_eq!(found.to, Some(Pr::YourCall));
     assert_eq!(
         found.words,
         "no fix session lives, GitHub still says Fixing"
@@ -308,7 +308,7 @@ fn behind_main_on_an_unsure_read_takes_no_pick() {
         },
         &died(),
     );
-    assert_eq!(found.to, None);
+    assert_eq!(found.to, Some(Pr::YourCall));
     assert!(found
         .words
         .contains("GitHub has not answered on conflicts yet"));

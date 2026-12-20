@@ -92,7 +92,7 @@ fn in_review_with_a_beating_owner_is_not_late() {
 }
 
 #[test]
-fn in_review_with_a_pass_coming_is_not_late() {
+fn in_review_with_an_open_pass_is_late_past_its_limit() {
     let coming = |conn: &mut Db| {
         let mut reg = Registry::default();
         reg.add(prw_core::state::table_of::<prw_store::pass::Pass>());
@@ -107,7 +107,8 @@ fn in_review_with_a_pass_coming_is_not_late() {
         };
         call.send(conn, &reg, BEGAN).unwrap();
     };
-    assert!(late_for("coming", Pr::InReview, false, coming, 60).is_none());
+    assert!(late_for("coming-in", Pr::InReview, false, coming, 9).is_none());
+    assert!(late_for("coming", Pr::InReview, false, coming, 11).is_some());
 }
 
 #[test]

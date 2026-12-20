@@ -4,7 +4,7 @@ use crate::pushworld::{World, BRANCH};
 
 use super::*;
 
-fn yours(tip: &'static str, clean: bool) -> MockGit {
+fn yours_with(tip: &'static str, clean: bool, rebasing: Option<String>) -> MockGit {
     let mut git = MockGit::new();
     git.expect_resolve()
         .returning(move |_, name| match name.strip_prefix("refs/heads/") {
@@ -15,10 +15,15 @@ fn yours(tip: &'static str, clean: bool) -> MockGit {
         });
     git.expect_worktrees()
         .returning(|dir| vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))]);
-    git.expect_rebasing_branch().returning(|_| None);
+    git.expect_rebasing_branch()
+        .returning(move |_| rebasing.clone());
     git.expect_clean().returning(move |_| clean);
     git.expect_is_ancestor().returning(|_, _, _| false);
     git
+}
+
+fn yours(tip: &'static str, clean: bool) -> MockGit {
+    yours_with(tip, clean, None)
 }
 
 fn problem(world: &World, git: &MockGit, heads: [&str; 2]) -> Option<String> {
@@ -71,4 +76,14 @@ fn uncommitted_changes_in_your_checkout_of_the_branch_hold_the_push() {
     let held = problem(&world, &yours("read", false), ["staged", "read"]);
     let why = format!("your checkout of {BRANCH} has uncommitted changes");
     assert_eq!(held, Some(why));
+}
+
+#[test]
+fn a_branch_mid_rebase_is_not_followed() {
+    let world = World::new("mid-rebase");
+    let mut git = yours_with("aaaa111", true, Some(format!("refs/heads/{BRANCH}")));
+    git.expect_fetch_branch().times(0);
+    git.expect_reset_keep().times(0);
+    let new = "bbbb222".parse().unwrap();
+    assert!(!Local::follow(&git, &world.repo(), BRANCH, "aaaa111", &new));
 }

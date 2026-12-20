@@ -324,6 +324,245 @@ mod pushes {
         }
 
         #[test]
+        fn a_word_held_while_the_session_was_busy_is_told_at_the_next_check() {
+            let (w, remote) = staged_world();
+            let job = kept(&w.s, "orders#167")["job"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            for (event, by, kind) in [
+                ("found", "app", Some("finding")),
+                ("agree", "session", None),
+                ("fixed", "session", None),
+            ] {
+                let mut item = vec![
+                    "state",
+                    "item",
+                    "orders#167",
+                    "f1",
+                    event,
+                    "--by",
+                    by,
+                    "--job",
+                    &job,
+                ];
+                if let Some(k) = kind {
+                    item.extend(["--kind", k]);
+                }
+                assert_eq!(w.s.prw(&item).code, 0);
+            }
+            let folder = w.folder("fix");
+            let flags = [
+                "--repo",
+                "orders",
+                "--pr",
+                "167",
+                "--ticket",
+                "ORD-5",
+                "--folder",
+                folder.to_str().unwrap(),
+            ];
+            w.start("fix", "fix", &flags);
+            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            let prev_state: String = db
+                .read(|tx| {
+                    tx.query_row(
+                        "SELECT state FROM sessions WHERE id = ?1",
+                        [fix_id()],
+                        |row| row.get(0),
+                    )
+                })
+                .unwrap();
+            db.write(|tx| {
+                tx.exec(
+                    "UPDATE sessions SET state = 'waits_for_approval' WHERE id = ?1",
+                    [fix_id()],
+                )
+            })
+            .unwrap();
+            stage(&w.s, "fix.txt", "the fix\n");
+            let run = w.s.prw(&["fixes-staged", "orders", "167", "--json"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+            assert_eq!(run.json()["outcome"], "pushed");
+            assert!(prw_store::keep::Keep::on(&db)
+                .note_get("settle-held", "orders#167")
+                .unwrap()
+                .is_some());
+            assert!(!log_of(&w, "fix").contains("resolve"));
+
+            let pushed = remote.branch_head(&w.s);
+            let pr_open = node(
+                167,
+                "me",
+                TITLE,
+                &json!({"headRefOid": pushed, "headRefName": BRANCH}),
+            );
+            w.s.world(
+                &json!({"answers": [
+                    common::ghworld::user("me"),
+                    common::ghworld::open_list("acme/orders", &[167]),
+                    answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr_open)]).to_string()),
+                ]})
+                .to_string(),
+            );
+            db.write(|tx| {
+                tx.exec(
+                    "UPDATE sessions SET state = ?1 WHERE id = ?2",
+                    [prev_state.as_str(), fix_id()],
+                )
+            })
+            .unwrap();
+            assert_eq!(w.s.prw(&["check", "--once"]).code, 0);
+            assert!(
+                wait(|| log_of(&w, "fix").contains("resolve")),
+                "held word told at next check: {:?}",
+                log_of(&w, "fix")
+            );
+            assert!(log_of(&w, "fix").contains("f1"), "{:?}", log_of(&w, "fix"));
+
+            let w2 = World::new(CONFIG);
+            common::gitworld::keep_auto_push(&w2.s, true);
+            let remote2 = common::gitworld::remote(&w2.s);
+            send(
+                &w2.s,
+                &[picture(&remote2.head, &json!({"ticket": "ORD-5"}))],
+            );
+            assert_eq!(
+                w2.s.prw(&["reply", "orders", "167", "t-1", "Fixed."]).code,
+                0
+            );
+            let folder2 = w2.folder("fix");
+            let flags2 = [
+                "--repo",
+                "orders",
+                "--pr",
+                "167",
+                "--ticket",
+                "ORD-5",
+                "--folder",
+                folder2.to_str().unwrap(),
+            ];
+            w2.start("fix", "fix", &flags2);
+            let db2 = prw_store::store::open(&w2.s.state().join("pr-watch.db")).unwrap();
+            db2.write(|tx| {
+                tx.exec(
+                    "UPDATE sessions SET state = 'waits_for_approval' WHERE id = ?1",
+                    [fix_id()],
+                )
+            })
+            .unwrap();
+            stage(&w2.s, "fix.txt", "the fix\n");
+            let run2 = w2.s.prw(&["fixes-staged", "orders", "167", "--json"]);
+            assert_eq!(run2.code, 0, "{}", run2.err);
+            assert_eq!(run2.json()["outcome"], "pushed");
+            let pushed2 = remote2.branch_head(&w2.s);
+            let t1 = json!({
+                "id": "t-1",
+                "isResolved": false,
+                "isOutdated": false,
+                "path": "b.txt",
+                "line": 1,
+                "comments": {"nodes": [{"author": {"login": "ann", "name": "Ann"}, "body": "why?", "url": "https://github.com/acme/orders/pull/167#t-1", "createdAt": "2026-11-02T09:00:00Z"}]}
+            });
+            let pr_open2 = node(
+                167,
+                "me",
+                TITLE,
+                &json!({"headRefOid": pushed2, "headRefName": BRANCH, "reviewThreads": {"nodes": [t1]}}),
+            );
+            w2.s.world(
+                &json!({"answers": [
+                    common::ghworld::user("me"),
+                    common::ghworld::thread_quiet(),
+                    json!({
+                        "call": "POST graphql",
+                        "has": ["addPullRequestReviewThreadReply"],
+                        "body": {"data": {"addPullRequestReviewThreadReply": {"comment": {"id": "c-1"}}}}
+                    }),
+                    common::ghworld::open_list("acme/orders", &[167]),
+                    answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr_open2)]).to_string()),
+                ]})
+                .to_string(),
+            );
+            assert_eq!(w2.s.prw(&["check", "--once"]).code, 0);
+            assert!(prw_store::keep::Keep::on(&db2)
+                .note_get("settle-held", "orders#167")
+                .unwrap()
+                .is_some());
+
+            db2.write(|tx| {
+                tx.exec(
+                    "UPDATE sessions SET state = 'running' WHERE id = ?1",
+                    [fix_id()],
+                )
+            })
+            .unwrap();
+            w2.crash_end("fix", fix_id());
+            assert_eq!(w2.s.prw(&["check", "--once"]).code, 0);
+            assert!(
+                wait(|| w2.session(fix_id()).is_some()),
+                "the ended fix session is reopened"
+            );
+            assert!(prw_store::keep::Keep::on(&db2)
+                .note_get("settle-held", "orders#167")
+                .unwrap()
+                .is_none());
+        }
+
+        #[test]
+        fn staging_from_a_fix_session_takes_the_pr_back_from_ready_to_merge() {
+            let ready_pic = |head: &str| {
+                picture(
+                    head,
+                    &json!({
+                        "ticket": "ORD-5",
+                        "main": "main",
+                        "merge_state": "CLEAN",
+                        "findings": 0,
+                        "threads": [],
+                        "teammate_comments": 0,
+                        "approvals": 1,
+                        "review_decision": "APPROVED",
+                        "reviews": [{"by": "ann", "state": "APPROVED", "head": head, "mine": false, "by_a_person": true}],
+                        "checks": {"total": 1, "passed": 1}
+                    }),
+                )
+            };
+
+            let w = World::new(CONFIG);
+            let remote_a = remote(&w.s);
+            send(&w.s, &[ready_pic(&remote_a.head)]);
+            assert_eq!(kept(&w.s, "orders#167")["state"], "ready_to_merge");
+            let mut conn = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            let sid: prw_types::SessionId = fix_id().parse().unwrap();
+            let rec = prw_sessions::record::Record {
+                kind: Kind::Fix,
+                pr: "orders#167".into(),
+                host: Some(sid.clone()),
+                ..prw_sessions::record::Record::new(sid)
+            };
+            prw_sessions::record::Record::claim(&mut conn, &rec, false).unwrap();
+            let _ = w.s.prw(&["fixes-staged", "orders", "167"]);
+            assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+
+            let w2 = World::new(CONFIG);
+            let remote_b = remote(&w2.s);
+            send(&w2.s, &[ready_pic(&remote_b.head)]);
+            assert_eq!(kept(&w2.s, "orders#167")["state"], "ready_to_merge");
+            let mut conn2 = prw_store::store::open(&w2.s.state().join("pr-watch.db")).unwrap();
+            let rsid: prw_types::SessionId = review_id().parse().unwrap();
+            let rrec = prw_sessions::record::Record {
+                kind: Kind::Review,
+                pr: "orders#167".into(),
+                host: Some(rsid.clone()),
+                ..prw_sessions::record::Record::new(rsid)
+            };
+            prw_sessions::record::Record::claim(&mut conn2, &rrec, false).unwrap();
+            let _ = w2.s.prw(&["fixes-staged", "orders", "167"]);
+            assert_eq!(kept(&w2.s, "orders#167")["state"], "ready_to_merge");
+        }
+
+        #[test]
         fn stage_with_a_folder_that_is_no_worktree_is_refused() {
             let (w, _) = staged_world();
             let checkout = stage(&w.s, "fix.txt", "the fix\n");
@@ -1972,6 +2211,50 @@ mod pr_push {
         assert!(
             !checkout_dir(&s).exists(),
             "the worktree is removed once the session ends"
+        );
+    }
+
+    #[test]
+    fn a_worktree_is_kept_while_a_session_of_another_pr_works_in_it() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let remote = remote(&s);
+        github(&s, &remote, &json!({}));
+        send(&s, &[picture(&remote.head, &json!({}))]);
+        assert_eq!(s.prw(&["checkout", "orders", "167"]).code, 0);
+        assert!(checkout_dir(&s).exists());
+
+        let mut conn = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        let sid: prw_types::SessionId = "fix-orders-168".parse().unwrap();
+        let record = prw_sessions::record::Record {
+            kind: prw_core::session::Kind::Fix,
+            pr: "orders#168".into(),
+            folder: checkout_dir(&s).join("src").to_string_lossy().into_owned(),
+            host: Some(sid.clone()),
+            ..prw_sessions::record::Record::new(sid)
+        };
+        prw_sessions::record::Record::claim(&mut conn, &record, false).unwrap();
+
+        github(&s, &remote, &json!({"merged": true}));
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
+        assert!(
+            checkout_dir(&s).exists(),
+            "the worktree is kept while a live session of another PR works in it"
+        );
+
+        let elsewhere = s.home().join("elsewhere").to_string_lossy().into_owned();
+        conn.write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET folder = ?1 WHERE id = ?2",
+                [elsewhere.as_str(), "fix-orders-168"],
+            )
+        })
+        .unwrap();
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
+        assert!(
+            !checkout_dir(&s).exists(),
+            "the worktree is removed once the other session moves elsewhere"
         );
     }
 }

@@ -139,3 +139,41 @@ fn a_check_hands_a_due_push_to_its_job_and_leaves_a_pr_whose_job_runs() {
         assert!(world.staged_heads(KEY).is_some(), "{name}");
     }
 }
+
+#[test]
+fn one_pushes_a_staged_pr() {
+    let mut world = World::new("one-pushes");
+    world.pr(KEY, Pr::Pushing, picture("aaaa111"));
+    world.staged(KEY, "aaaa111", "aaaa111");
+    let folder = world.worktree();
+    let mut mocks = Mocks {
+        host: quiet_thread(),
+        ..Mocks::default()
+    };
+    mocks.git.expect_staged().returning(|_| Ok(true));
+    mocks.git.expect_amend().times(1).returning(|_, _| Ok(()));
+    no_local_branch(&mut mocks.git);
+    mocks
+        .git
+        .expect_push_leased()
+        .withf(move |at, branch, read| {
+            at == folder && branch == crate::pushworld::BRANCH && read.as_str() == "aaaa111"
+        })
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
+
+    Act {
+        parts: Some(mocks.parts()),
+    }
+    .one(&mut world.ctx(NOW), KEY)
+    .unwrap();
+
+    assert_eq!(world.state(KEY), Pr::InReview);
+    let kept = prw_store::pushoutcome::PushOutcome::of(&world.conn, KEY).expect("PushOutcome kept");
+    assert_eq!(kept.word, "pushed");
+    assert_eq!(kept.head, "bbbb222");
+}

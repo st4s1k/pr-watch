@@ -10,7 +10,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-num-traits.workspace = true
 prw-action.workspace = true
 prw-core.workspace = true
 prw-store.workspace = true

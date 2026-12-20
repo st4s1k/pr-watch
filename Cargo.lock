@@ -5337,7 +5337,6 @@ name = "prw-pr"
 version = "0.1.0"
 dependencies = [
  "mockall",
- "num-traits",
  "proptest",
  "proptest-state-machine",
  "prw-action",
@@ -5457,7 +5456,6 @@ dependencies = [
  "prw-errors",
  "prw-store",
  "prw-types",
- "serde",
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
@@ -5549,7 +5547,6 @@ dependencies = [
  "num-traits",
  "proptest",
  "prw-ui",
- "serde_json",
  "testkit",
 ]
 
@@ -5597,7 +5594,6 @@ dependencies = [
  "eframe",
  "egui_extras",
  "egui_kittest",
- "egui_plot",
  "image",
  "jc-adf",
  "libc",
@@ -5631,7 +5627,6 @@ version = "0.1.0"
 dependencies = [
  "num-traits",
  "proptest",
- "prw-core",
  "prw-types",
  "serde_json",
  "testkit",

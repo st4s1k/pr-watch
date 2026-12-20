@@ -225,7 +225,6 @@
     "prw-window -> prw-core",
     "prw-window -> prw-types",
     "prw-window -> prw-ui",
-    "prw-writing -> prw-core",
     "prw-writing -> prw-types",
     "testkit -> prw-store",
     "testkit -> prw-types",

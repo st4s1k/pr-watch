@@ -20,7 +20,6 @@ arboard.workspace = true
 base64.workspace = true
 eframe.workspace = true
 egui_extras.workspace = true
-egui_plot.workspace = true
 image.workspace = true
 jc-adf.workspace = true
 num-traits.workspace = true

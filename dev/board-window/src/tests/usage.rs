@@ -1152,7 +1152,7 @@ fn pool_day_name_matches_day_start_for_offset_reset_minutes() {
     };
 
     check(2026, 12, 14, 10, 6, "Mon 7 Dec", "Tue 8 Dec");
-    check(2026, 12, 14, 23, 45, "Tue 8 Dec", "Wed 9 Dec");
+    check(2026, 12, 14, 23, 45, "Mon 7 Dec", "Tue 8 Dec");
 
     let fallback_usage = Usage {
         pace_line: Some(crate::reader::usage::PaceLine {

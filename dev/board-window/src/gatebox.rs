@@ -11,18 +11,13 @@ use crate::run::cmd;
 use crate::spend::{end_ms, lane_eta_snap, read_key, sloping, spend_now, when_hm, SLOPE_MS};
 use crate::whole::Whole;
 use crate::Board;
-use eframe::egui::{
-    self, accesskit::Role, vec2, Align, Color32, CornerRadius, DragValue, Id, Key, Label, Layout,
-    Rect, Response, RichText, Sense, Shape, Slider, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo,
-};
+use eframe::egui::{Id, Label, RichText, Sense, Ui};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
-use prw_ui::icons::Icon;
-use prw_ui::theme::{self, Tone, CONTROL_CORNER, CONTROL_HIGH};
+use prw_ui::gatecontrols::{GateControls, GateSpec, GateUnit};
+use prw_ui::theme::{self, Tone};
 use serde_json::{json, Map, Value};
-
-const FIELD: f32 = 74.0;
-const ARROWS: f32 = 14.0;
+use std::borrow::Cow;
 
 const UNTILS: [(&str, &str); 5] = [
     ("tools", "the tools lane is empty"),
@@ -38,19 +33,13 @@ const HOURS: [&str; 24] = [
     "20:00", "21:00", "22:00", "23:00",
 ];
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Unit {
-    Pct,
-    None,
-}
-
 pub struct Spec {
     pub key: &'static str,
     pub value: f64,
     pub lo: f64,
     pub hi: f64,
     pub step: f64,
-    pub unit: Unit,
+    pub unit: GateUnit,
     pub label: &'static str,
     pub hover: &'static str,
     pub note: String,
@@ -59,217 +48,38 @@ pub struct Spec {
 }
 
 impl Spec {
+    fn gate_spec(&self, amber: bool, read_only: bool) -> GateSpec {
+        GateSpec {
+            key: self.key,
+            line_key: None,
+            value: self.value,
+            lo: self.lo,
+            hi: self.hi,
+            step: self.step,
+            unit: self.unit,
+            label: self.label,
+            hover: self.hover,
+            note: Cow::Owned(self.note.clone()),
+            then: self.then.clone(),
+            bad: self.bad.clone(),
+            read_only,
+            amber,
+        }
+    }
+
     pub fn control(&self, ui: &mut Ui, b: &mut Board) {
-        match (self.key, self.unit) {
-            ("corner", _) => self.corner(ui, b),
-            _ => self.field(ui, b),
-        }
-    }
-
-    fn held(ui: &Ui, id: Id) -> Option<f64> {
-        ui.data(|d| d.get_temp::<f64>(id))
-    }
-
-    fn dragging(&self, ui: &Ui, b: &mut Board, res: &Response, id: Id, v: f64) {
-        if res.dragged() {
-            ui.data_mut(|d| d.insert_temp(id, snap(v, self.step)));
-        } else if res.drag_stopped() {
-            ui.data_mut(|d| d.remove_temp::<f64>(id));
-            write(b, self, v);
-        }
-    }
-
-    fn corner(&self, ui: &mut Ui, b: &mut Board) {
-        let t = theme::tokens(ui.ctx());
-        let key = ui.scope_id().with(self.key);
-        let mut v = Self::held(ui, key).unwrap_or(self.value);
-        ui.label(RichText::new("Sharp").color(t.faint));
-        ui.spacing_mut().slider_width = 92.0;
-        let res = ui.add(
-            Slider::new(&mut v, self.lo..=self.hi)
-                .step_by(self.step)
-                .show_value(false)
-                .trailing_fill(true),
-        );
-        ui.label(RichText::new("Soft").color(t.faint));
-        ui.label(RichText::new(tenth(v)).color(t.text));
-        res.widget_info(|| WidgetInfo::slider(true, v, self.label));
-        self.dragging(ui, b, &res, key, v);
-        if res.changed() && !res.dragged() && !res.drag_stopped() {
-            write(b, self, v);
-        }
-    }
-
-    fn field(&self, ui: &mut Ui, b: &mut Board) {
-        if let Some(next) = self.field_edit(ui, false, false) {
+        if let Some(next) = GateControls::row_control(ui, &self.gate_spec(false, false)) {
             write(b, self, next);
         }
     }
 
     fn field_edit(&self, ui: &mut Ui, amber: bool, read_only: bool) -> Option<f64> {
-        let t = theme::tokens(ui.ctx());
-        let key = ui.scope_id().with(self.key);
-        let mut v = Self::held(ui, key).unwrap_or(self.value);
-        let (rect, _) = ui.allocate_exact_size(vec2(FIELD, CONTROL_HIGH), Sense::hover());
-        let frame = ui.painter().add(Shape::Noop);
-        let text = if read_only {
-            rect
-        } else {
-            Rect::from_min_max(rect.min, rect.max - vec2(ARROWS, 0.0))
-        };
-        let mut inner = ui.new_child(
-            UiBuilder::new()
-                .max_rect(text)
-                .layout(Layout::left_to_right(Align::Center)),
-        );
-        Self::plain(&mut inner);
-        let round = CornerRadius::same(CONTROL_CORNER);
-        if read_only {
-            let label = format!("+{}\u{a0}%", tenth(self.value));
-            inner.centered_and_justified(|ui| {
-                ui.label(RichText::new(label).color(t.muted));
-            });
-            ui.painter().set(
-                frame,
-                Shape::Rect(egui::epaint::RectShape::new(
-                    rect,
-                    round,
-                    t.raised,
-                    Stroke::new(1.0, t.edge),
-                    StrokeKind::Inside,
-                )),
-            );
-            return None;
-        }
-        if amber {
-            inner.visuals_mut().override_text_color = Some(t.amber);
-        }
-        let is_spend = self.key == "spend";
-        let shown = DragValue::new(&mut v)
-            .range(self.lo..=self.hi)
-            .speed(self.step * 0.2)
-            .clamp_existing_to_range(false)
-            .update_while_editing(false)
-            .custom_formatter(move |n, _| {
-                if is_spend && n > 0.0 {
-                    format!("+{}", tenth(n))
-                } else {
-                    tenth(n)
-                }
-            });
-        let res = inner.add_sized(
-            text.size(),
-            if self.unit == Unit::Pct {
-                shown.suffix("\u{a0}%")
-            } else {
-                shown
-            },
-        );
-        res.widget_info(|| {
-            let mut info = WidgetInfo::drag_value(true, v);
-            info.label = Some(self.label.into());
-            info
-        });
-        let kept = Self::typed(ui, &res);
-        let focus = ui.memory(|m| m.has_focus(res.id));
-        let (fill, edge) = match (focus, amber, res.hovered()) {
-            (true, _, _) => (t.bg, t.blue),
-            (_, true, _) => (t.raised, t.amber),
-            (_, _, true) => (t.raised, t.raised_edge),
-            _ => (t.raised, t.edge),
-        };
-        ui.painter().set(
-            frame,
-            Shape::Rect(egui::epaint::RectShape::new(
-                rect,
-                round,
-                fill,
-                Stroke::new(1.0, edge),
-                StrokeKind::Inside,
-            )),
-        );
-        let divide = Stroke::new(1.0, edge.gamma_multiply(0.6));
-        ui.painter()
-            .vline(rect.right() - ARROWS, rect.y_range().shrink(3.0), divide);
-        let by = self.arrows(ui, rect);
-        if by != 0.0 {
-            return Some(self.value + by * self.step);
-        }
-        if res.dragged() {
-            ui.data_mut(|d| d.insert_temp(key, snap(v, self.step)));
-            return None;
-        }
-        if res.drag_stopped() {
-            ui.data_mut(|d| d.remove_temp::<f64>(key));
-            return Some(v);
-        }
-        if kept {
-            return Some(v);
-        }
-        None
-    }
-
-    fn plain(ui: &mut Ui) {
-        let vis = ui.visuals_mut();
-        for w in [
-            &mut vis.widgets.inactive,
-            &mut vis.widgets.hovered,
-            &mut vis.widgets.active,
-        ] {
-            w.bg_fill = Color32::TRANSPARENT;
-            w.weak_bg_fill = Color32::TRANSPARENT;
-            w.bg_stroke = Stroke::NONE;
-        }
-        ui.spacing_mut().interact_size = vec2(0.0, CONTROL_HIGH);
-    }
-
-    fn arrows(&self, ui: &mut Ui, field: Rect) -> f64 {
-        let t = theme::tokens(ui.ctx());
-        let up = Rect::from_min_max(field.right_top() - vec2(ARROWS, 0.0), field.right_center());
-        let down = Rect::from_min_max(
-            field.right_center() - vec2(ARROWS, 0.0),
-            field.right_bottom(),
-        );
-        let mut by = 0.0;
-        for (r, icon, way, name) in [(up, Icon::Up, 1.0, "up"), (down, Icon::Down, -1.0, "down")] {
-            let res = ui.interact(r, ui.scope_id().with((self.key, name)), Sense::click());
-            res.widget_info(|| {
-                WidgetInfo::labeled(Role::Button, true, format!("{} {name}", self.label))
-            });
-            if res.hovered() {
-                ui.painter()
-                    .rect_filled(r.shrink(1.0), CornerRadius::same(2), t.hover);
-            }
-            icon.image(10.0)
-                .tint(t.muted)
-                .paint_at(ui, Rect::from_center_size(r.center(), vec2(10.0, 10.0)));
-            if res.clicked() {
-                by = way;
-            }
-        }
-        by
-    }
-
-    fn typed(ui: &mut Ui, res: &Response) -> bool {
-        let (editing, dropped) = (res.id.with("editing"), res.id.with("dropped"));
-        let was = ui.data(|d| d.get_temp::<bool>(editing)) == Some(true);
-        let skip = ui.data_mut(|d| d.remove_temp::<bool>(dropped)) == Some(true);
-        if was && ui.input(|i| i.key_pressed(Key::Escape)) {
-            ui.data_mut(|d| d.insert_temp(dropped, true));
-        }
-        let now = ui.memory(|m| m.has_focus(res.id));
-        ui.data_mut(|d| d.insert_temp(editing, now));
-        res.changed() && !skip
+        GateControls::numeric(ui, &self.gate_spec(amber, read_only))
     }
 }
 
 pub fn tenth(n: f64) -> String {
-    let n = (n * 10.0).round() / 10.0;
-    if n.fract() == 0.0 {
-        format!("{}", Whole::of(n))
-    } else {
-        format!("{n:.1}")
-    }
+    GateControls::tenth(n)
 }
 
 fn spec(key: &'static str, value: f64, hi: f64, label: &'static str, hover: &'static str) -> Spec {
@@ -279,7 +89,7 @@ fn spec(key: &'static str, value: f64, hi: f64, label: &'static str, hover: &'st
         lo: 0.0,
         hi,
         step: 1.0,
-        unit: Unit::Pct,
+        unit: GateUnit::Pct,
         label,
         hover,
         note: String::new(),
@@ -353,7 +163,7 @@ fn calendar(u: &Usage, tz: &TimeZone) -> Vec<Spec> {
     };
     let start = Spec {
         hi: 10.0,
-        unit: Unit::None,
+        unit: GateUnit::None,
         note: "times the calendar's pace".into(),
         ..spec(
             "pause_start",
@@ -365,7 +175,7 @@ fn calendar(u: &Usage, tz: &TimeZone) -> Vec<Spec> {
     };
     let corner = Spec {
         step: 0.1,
-        unit: Unit::None,
+        unit: GateUnit::None,
         ..spec(
             "corner",
             u.gate.corner,
@@ -597,8 +407,7 @@ fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
 }
 
 pub(crate) fn snap(n: f64, step: f64) -> f64 {
-    let n = (n / step).round() * step;
-    (n * 10.0).round() / 10.0
+    GateControls::snap(n, step)
 }
 
 pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {

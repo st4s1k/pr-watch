@@ -8,7 +8,7 @@ mod unix {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    const DUMP_TIMEOUT: Duration = Duration::from_secs(20);
+    const DUMP_TIMEOUT: Duration = Duration::from_secs(25);
     const TERM_WAIT: Duration = Duration::from_secs(2);
     const POLL_STEP: Duration = Duration::from_millis(25);
 
@@ -98,7 +98,7 @@ mod unix {
         let pid_str = pid.to_string();
         match run_tool(
             "sample",
-            &[&pid_str, "1", "-mayDie", "-file", "/dev/stdout"],
+            &[&pid_str, "1", "1000", "-mayDie", "-file", "/dev/stdout"],
         ) {
             Ok(bytes) => bytes,
             Err(why) => format!("stack-on-term: sample failed: {why}\n").into_bytes(),

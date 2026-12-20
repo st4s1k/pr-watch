@@ -27,6 +27,15 @@ impl Followers<'_> {
             .collect()
     }
 
+    pub(crate) fn pushed(ctx: &Ctx) -> Result<Vec<String>, Failure> {
+        let notes = keep::Keep::on(ctx.conn).notes(FROM)?;
+        Ok(notes.into_iter().map(|(key, _)| key).collect())
+    }
+
+    pub(crate) fn any(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+        Ok(!Self::of(ctx, &ctx.picture(key)?).is_empty())
+    }
+
     pub(crate) fn move_in(&self, lane: &impl CtxLane, key: &str, by: By) {
         if let Err(why) = self.try_move_in(lane, key, by) {
             log::action(&format!("{key}: the PRs built on it stay: {}", why.line));
@@ -50,7 +59,7 @@ impl Followers<'_> {
             Rebase::short(new)
         );
         for other in above.iter().filter(|other| other.head_str() != new) {
-            if let Err(failed) = self.one_in(lane, other, &old, &why, by) {
+            if let Err(failed) = self.one_in(lane, other, [&old, new], &why, by) {
                 log::action(&format!("{}: {}", other.key, failed.line));
             }
         }
@@ -61,11 +70,11 @@ impl Followers<'_> {
         &self,
         lane: &impl CtxLane,
         other: &Picture,
-        old: &str,
+        heads: [&str; 2],
         why: &str,
         by: By,
     ) -> Result<(), Failure> {
-        if !self.holds(other, old)? {
+        if !self.behind(other, heads)? {
             return Ok(());
         }
         let (key, why) = (other.key.clone(), why.to_string());
@@ -75,7 +84,7 @@ impl Followers<'_> {
             .map(drop)
     }
 
-    fn holds(&self, other: &Picture, old: &str) -> Result<bool, Failure> {
+    fn behind(&self, other: &Picture, [old, new]: [&str; 2]) -> Result<bool, Failure> {
         let (repo, _) =
             Rebase::repo_of(self.rebases.state_dir, &other.key, Some(self.rebases.host))?;
         let clone = self
@@ -83,6 +92,7 @@ impl Followers<'_> {
             .checkouts()
             .clone_fetch(&repo, &[&other.branch])
             .map_err(prw_types::failure::usage)?;
-        Ok(self.rebases.git.is_ancestor(&clone, old, other.head_str()))
+        let holds = |sha: &str| self.rebases.git.is_ancestor(&clone, sha, other.head_str());
+        Ok(holds(old) && !holds(new))
     }
 }

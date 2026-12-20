@@ -45,7 +45,7 @@ const READ: &str = "aaaa111122223333444455556666777788889999";
 const MINE: &str = "bbbb111122223333444455556666777788889999";
 const LONG: Duration = Duration::from_secs(60);
 const JOBS: usize = 8;
-const STEADY_LOCKS: u64 = 20;
+const STEADY_LOCKS: u64 = 21;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Fate {

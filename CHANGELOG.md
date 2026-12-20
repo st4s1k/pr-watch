@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PRs built on yours also move after a fix or conflict push and at a later check
+
+- **Fixed** Your PRs built on another PR of yours now move onto its new head at the next check after a fix or conflict session pushes it, and at a later check when one was passed over.
+
 ### A check with many PRs to review is quicker
 
 - **Fixed** A check now reads your settings once to decide which PRs to review by themselves, instead of once for every PR.

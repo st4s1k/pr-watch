@@ -3,6 +3,7 @@ use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::DirectCtx;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::{Looked, Owner};
 use prw_store::check::Round;
@@ -14,6 +15,7 @@ use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
 use crate::conflict::ConflictJob;
+use crate::followers::Followers;
 use crate::rebase::{By, Ran, Rebase};
 use crate::rebases::Rebases;
 use crate::result::Last;
@@ -162,12 +164,23 @@ impl Act {
         (Did { key, line }).said(ctx);
     }
 
-    fn each(ctx: &mut Ctx, rebases: Rebases) -> Result<(), Failure> {
+    pub(crate) fn each(ctx: &mut Ctx, rebases: Rebases) -> Result<(), Failure> {
         let mut keys = PullRequest::free_keys(ctx)?;
         keys.sort();
         let looks = Looks::of(ctx, rebases.state_dir);
-        for key in keys {
-            Self::turn(ctx, rebases, &key, &looks, By::Check)?;
+        for key in &keys {
+            Self::turn(ctx, rebases, key, &looks, By::Check)?;
+        }
+        if !looks.working {
+            return Ok(());
+        }
+        for key in Followers::pushed(ctx)? {
+            if keys.contains(&key)
+                && Self::on(ctx, looks.settings.auto_rebase(), &key, REBASE_SWITCH)?
+                && Followers::any(ctx, &key)?
+            {
+                Followers { rebases }.move_in(&DirectCtx::on(ctx), &key, By::Check);
+            }
         }
         Ok(())
     }

@@ -35,11 +35,17 @@ struct Seen {
 struct Stack {
     layers: Vec<Layer>,
     holds: Vec<(&'static str, &'static str)>,
-    lost: Vec<&'static str>,
+    lost: Mutex<Vec<&'static str>>,
+    stopped: Mutex<Vec<&'static str>>,
     seen: Mutex<Seen>,
 }
 
 impl Stack {
+    fn stopped_at(&self, at: &std::path::Path) -> bool {
+        self.layer_at(at)
+            .is_some_and(|one| self.stopped.lock().unwrap().contains(&one.key))
+    }
+
     fn layer_at(&self, at: &std::path::Path) -> Option<&Layer> {
         self.layers.iter().find(|one| one.folder == at)
     }
@@ -110,7 +116,8 @@ fn stack_of(
     Stack {
         layers: all,
         holds: Vec::new(),
-        lost: Vec::new(),
+        lost: Mutex::default(),
+        stopped: Mutex::default(),
         seen: Mutex::default(),
     }
 }
@@ -159,7 +166,7 @@ fn moving(stack: Stack) -> (Mocks, Arc<Stack>) {
                 .unwrap()
                 .pushed
                 .push(format!("{branch} {read}"));
-            if seen.lost.contains(&branch) {
+            if seen.lost.lock().unwrap().contains(&branch) {
                 Err(Failed::Said("! [rejected] stale info".into()))
             } else {
                 Ok(())
@@ -173,7 +180,28 @@ fn moving(stack: Stack) -> (Mocks, Arc<Stack>) {
         .git
         .expect_default_branch()
         .returning(|_| "main".into());
-    mocks.git.expect_rebasing().returning(|_| false);
+    let seen = Arc::clone(&stack);
+    mocks
+        .git
+        .expect_rebasing()
+        .returning(move |at| seen.stopped_at(at));
+    let seen = Arc::clone(&stack);
+    mocks.git.expect_rebase_continue().returning(move |at| {
+        let layer = seen.layer_at(at).unwrap();
+        seen.stopped.lock().unwrap().retain(|one| *one != layer.key);
+        seen.seen.lock().unwrap().moved.push(layer.key);
+        Ok(())
+    });
+    let seen = Arc::clone(&stack);
+    mocks.git.expect_detach().returning(move |at, _| {
+        let layer = seen.layer_at(at).unwrap();
+        seen.seen
+            .lock()
+            .unwrap()
+            .moved
+            .retain(|one| *one != layer.key);
+        Ok(())
+    });
     mocks.git.expect_fetch().returning(|_, _| Ok(()));
     mocks.git.expect_has_commit().returning(|_, _| true);
     mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
@@ -332,7 +360,7 @@ fn a_follower_whose_lease_is_refused_keeps_its_head_and_note() {
     stacked(&mut world, &[ON_TOP]);
     let mut stack = stack_of(&world, &[ON_TOP]);
     stack.holds.push(("0000111", "dddd444"));
-    stack.lost.push(ABOVE_BRANCH);
+    stack.lost.get_mut().unwrap().push(ABOVE_BRANCH);
     let (mocks, stack) = moving(stack);
 
     rebased_by_check(&mut world, &mocks);
@@ -377,7 +405,7 @@ fn a_lost_lease_on_the_rebased_pr_moves_no_follower() {
     stacked(&mut world, &[ON_TOP]);
     let mut stack = stack_of(&world, &[ON_TOP]);
     stack.holds.push(("0000111", "dddd444"));
-    stack.lost.push(BRANCH);
+    stack.lost.get_mut().unwrap().push(BRANCH);
     let (mocks, stack) = moving(stack);
 
     rebased_by_check(&mut world, &mocks);
@@ -385,6 +413,199 @@ fn a_lost_lease_on_the_rebased_pr_moves_no_follower() {
     let seen = stack.seen.lock().unwrap();
     assert_eq!(seen.rebased, vec![format!("{KEY} {UPSTREAM} None")]);
     assert_eq!(seen.pushed, vec![format!("{BRANCH} 0000111")]);
+}
+
+fn auto_rebasing(world: &World) {
+    prw_core::config::Settings::put(
+        &world.state_dir,
+        &["auto_rebase"],
+        serde_json::json!({"on": true}),
+    )
+    .unwrap();
+}
+
+fn pushed_below(world: &mut World) -> Stack {
+    stacked(world, &[ON_TOP]);
+    world.enter(KEY, Pr::InReview);
+    let card = Picture {
+        head: "bbbb222".parse().ok(),
+        ..world.pictured(KEY)
+    };
+    world.picture(KEY, card);
+    world.keep_note(FROM, KEY, "0000111");
+    auto_rebasing(world);
+    let mut stack = stack_of(world, &[ON_TOP]);
+    stack.seen.get_mut().unwrap().moved.push(KEY);
+    stack
+}
+
+fn checked(world: &mut World, mocks: &Mocks) {
+    let state_dir = world.state_dir.clone();
+    crate::act::Act::each(&mut world.ctx(NOW), mocks.rebases(&state_dir)).unwrap();
+}
+
+fn pushes_above(stack: &Stack) -> usize {
+    let seen = stack.seen.lock().unwrap();
+    seen.pushed
+        .iter()
+        .filter(|one| one.starts_with(ABOVE_BRANCH))
+        .count()
+}
+
+#[test]
+fn a_check_moves_the_prs_built_on_one_a_fix_session_pushed() {
+    let mut world = World::new("follows-fix-push");
+    let mut stack = pushed_below(&mut world);
+    stack.holds.push(("0000111", "dddd444"));
+    let (mocks, stack) = moving(stack);
+
+    checked(&mut world, &mocks);
+
+    let seen = stack.seen.lock().unwrap();
+    assert_eq!(
+        seen.rebased,
+        vec![format!(
+            "{ABOVE} refs/remotes/origin/{BRANCH} Some(\"0000111\")"
+        )]
+    );
+    assert_eq!(seen.pushed, vec![format!("{ABOVE_BRANCH} dddd444")]);
+    assert!(
+        seen.comments
+            .iter()
+            .any(|one| one.starts_with("#168 ") && one.contains("Rebased on #167 `bbbb222`")),
+        "{:?}",
+        seen.comments
+    );
+    drop(seen);
+    assert_eq!(world.note(FROM, ABOVE).as_deref(), Some("dddd444"));
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+}
+
+#[test]
+fn a_check_moves_the_prs_built_on_one_a_conflict_session_pushed() {
+    let mut world = World::new("follows-conflict-push");
+    stacked(&mut world, &[ON_TOP]);
+    world.enter(KEY, Pr::ConflictsWithMain);
+    world.started();
+    auto_rebasing(&world);
+    let mut stack = stack_of(&world, &[ON_TOP]);
+    stack.holds.push(("0000111", "dddd444"));
+    stack.stopped.get_mut().unwrap().push(KEY);
+    let (mocks, stack) = moving(stack);
+    let state_dir = world.state_dir.clone();
+    crate::conflict::ConflictJob::of(mocks.rebases(&state_dir))
+        .solved(&mut world.ctx(NOW), &KEY.parse().unwrap(), None)
+        .unwrap();
+    assert_eq!(pushes_above(&stack), 0);
+
+    checked(&mut world, &mocks);
+
+    assert_eq!(
+        stack.seen.lock().unwrap().pushed,
+        vec![
+            format!("{BRANCH} 0000111"),
+            format!("{ABOVE_BRANCH} dddd444")
+        ]
+    );
+    assert_eq!(world.note(FROM, ABOVE).as_deref(), Some("dddd444"));
+}
+
+#[test]
+fn a_follower_passed_over_at_one_check_moves_at_a_later_one() {
+    let mut world = World::new("follows-later");
+    let mut stack = pushed_below(&mut world);
+    stack.holds.push(("0000111", "dddd444"));
+    stack.lost.get_mut().unwrap().push(ABOVE_BRANCH);
+    let (mocks, stack) = moving(stack);
+
+    checked(&mut world, &mocks);
+    assert_eq!(world.pictured(ABOVE).head_str(), "dddd444");
+    stack.lost.lock().unwrap().clear();
+    checked(&mut world, &mocks);
+
+    assert_eq!(pushes_above(&stack), 2);
+    assert_eq!(world.note(FROM, ABOVE).as_deref(), Some("dddd444"));
+}
+
+#[test]
+fn a_check_leaves_a_teammates_pr_on_top_alone() {
+    let mut world = World::new("follows-check-teammate");
+    let mut stack = pushed_below(&mut world);
+    stack.holds.push(("0000111", "dddd444"));
+    let theirs = Picture {
+        mine: false,
+        ..world.pictured(ABOVE)
+    };
+    let facts = serde_json::to_string(&theirs).unwrap();
+    keep::Keep::on(&world.conn)
+        .put_picture(prw_pr::engine::PR, ABOVE, NOW, &facts)
+        .unwrap();
+    let (mocks, stack) = moving(stack);
+
+    checked(&mut world, &mocks);
+
+    assert_eq!(stack.seen.lock().unwrap().rebased, Vec::<String>::new());
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+}
+
+#[test]
+fn a_check_leaves_a_follower_whose_head_moved_alone() {
+    let mut world = World::new("follows-check-moved");
+    let stack = pushed_below(&mut world);
+    let (mocks, stack) = moving(stack);
+
+    checked(&mut world, &mocks);
+
+    assert_eq!(stack.seen.lock().unwrap().pushed, Vec::<String>::new());
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+}
+
+#[test]
+fn a_check_moves_nothing_on_a_base_pr_watch_never_pushed() {
+    let mut world = World::new("follows-check-no-note");
+    let mut stack = pushed_below(&mut world);
+    stack.holds.push(("0000111", "dddd444"));
+    keep::Keep::on(&world.conn).note_del(FROM, KEY).unwrap();
+    let (mocks, stack) = moving(stack);
+
+    checked(&mut world, &mocks);
+
+    assert_eq!(stack.seen.lock().unwrap().pushed, Vec::<String>::new());
+}
+
+#[test]
+fn a_second_check_with_nothing_new_moves_nothing() {
+    let mut world = World::new("follows-check-twice");
+    let mut stack = pushed_below(&mut world);
+    stack.holds.extend([
+        ("0000111", "dddd444"),
+        ("0000111", "eeee555"),
+        ("bbbb222", "eeee555"),
+    ]);
+    let (mocks, stack) = moving(stack);
+
+    checked(&mut world, &mocks);
+    checked(&mut world, &mocks);
+
+    assert_eq!(pushes_above(&stack), 1);
+}
+
+#[test]
+fn a_check_with_auto_rebase_off_moves_no_follower() {
+    let mut world = World::new("follows-check-off");
+    let mut stack = pushed_below(&mut world);
+    stack.holds.push(("0000111", "dddd444"));
+    prw_core::config::Settings::put(
+        &world.state_dir,
+        &["auto_rebase"],
+        serde_json::json!({"on": false}),
+    )
+    .unwrap();
+    let (mocks, stack) = moving(stack);
+
+    checked(&mut world, &mocks);
+
+    assert_eq!(stack.seen.lock().unwrap().pushed, Vec::<String>::new());
 }
 
 #[test]

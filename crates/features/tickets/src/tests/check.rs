@@ -42,6 +42,10 @@ fn with_check<R>(state_dir: &StateDir, now: i64, run: impl FnOnce(&Check<'_>) ->
     with_check_sessions(state_dir, now, |_| {}, run)
 }
 
+fn mock_board() -> MockTicketBoard {
+    MockTicketBoard::new()
+}
+
 #[test]
 fn run_wires_skipped_login_failed_read_and_drops_old_owes() {
     let path = std::env::temp_dir().join(format!("prw-check-skip-{}", std::process::id()));
@@ -58,7 +62,7 @@ fn run_wires_skipped_login_failed_read_and_drops_old_owes() {
     owes("PRJ-2-orders-build", now - 30 * clock::DAY - 1);
     owes("PRJ-3-orders-build", now - 29 * clock::DAY);
 
-    let mut board = MockTicketBoard::new();
+    let mut board = mock_board();
     let calls = std::sync::atomic::AtomicU32::new(0);
     board.expect_check_login().returning(move || {
         if calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
@@ -129,7 +133,7 @@ fn fetch_now_reads_jira_without_writing_and_apply_fetched_saves_and_closes_done_
     )
     .unwrap();
 
-    let mut board = MockTicketBoard::new();
+    let mut board = mock_board();
     board.expect_check_login().returning(|| Ok(()));
     board
         .expect_site()
@@ -189,7 +193,7 @@ fn fetch_now_reads_jira_without_writing_and_apply_fetched_saves_and_closes_done_
 fn round_me_calls_myself_once_across_reads_and_again_next_round() {
     use prw_core::ticketboard::RoundMe;
 
-    let mut board = MockTicketBoard::new();
+    let mut board = mock_board();
     board.expect_me().times(2).returning(|| {
         Ok(Person {
             account_id: "me-id".parse().ok(),
@@ -351,5 +355,107 @@ fn handover_limited_logs_failure_once_per_session_and_why_leaving_old_live() {
         None => std::env::remove_var("HOME"),
     }
     prw_core::cli::providers::Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn one_jira_check_over_five_stories_and_fifteen_prs_parses_each_picture_once() {
+    let dir = std::env::temp_dir().join(format!("prw-check-shelf-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    std::fs::write(
+        state_dir.config(),
+        json!({
+            "me": "me",
+            "repos": [{"name": "orders", "repo": "acme/orders"}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    crate::register(&mut reg);
+    let now = 1_762_074_000;
+
+    let mut issues = Vec::new();
+    let mut pr_num = 1u64;
+    for story in 1..=5u64 {
+        let ticket = format!("PRJ-{}", 100 + story);
+        issues.push(Ticket {
+            summary: format!("Story {story}"),
+            status: TicketStatus {
+                name: "In Progress".into(),
+                category: "indeterminate".into(),
+            },
+            issue_type: IssueType {
+                name: "Story".into(),
+                subtask: false,
+            },
+            assignee: Some(Person {
+                account_id: "me".parse().ok(),
+                display_name: "Me".into(),
+                ..Person::default()
+            }),
+            ..Ticket::stub(ticket.parse().unwrap())
+        });
+        for _ in 0..3 {
+            let key = format!("orders#{pr_num}");
+            let pic = prw_pr::picture::Picture {
+                key: key.clone(),
+                mine: true,
+                ticket: Some(ticket.parse().unwrap()),
+                head: format!("aaaa{pr_num:03}").parse().ok(),
+                branch: format!("feat-{pr_num}"),
+                base: "main".into(),
+                main: "main".into(),
+                ..prw_pr::picture::Picture::default()
+            };
+            prw_store::keep::Keep::on(&conn)
+                .put_picture(
+                    prw_pr::engine::PR,
+                    &key,
+                    now,
+                    &serde_json::to_string(&pic).unwrap(),
+                )
+                .unwrap();
+            pr_num += 1;
+        }
+    }
+
+    let mut board = mock_board();
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_all_statuses().returning(|| Ok(Vec::new()));
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me".parse().ok(),
+            display_name: "Me".into(),
+            ..Person::default()
+        })
+    });
+    board.expect_my_tickets().returning(move |_| {
+        Ok(TicketList {
+            tickets: issues.clone(),
+            ..TicketList::default()
+        })
+    });
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+
+    crate::prs::reset_picture_parses();
+    let step = with_check_sessions(
+        &state_dir,
+        now,
+        |sessions| {
+            sessions.expect_list().returning(Vec::new);
+        },
+        |check| check.run(&reg, &mut conn, &board),
+    );
+    assert_eq!(step.state, "done");
+    assert_eq!(crate::prs::picture_parses(), 15);
     let _ = std::fs::remove_dir_all(&dir);
 }

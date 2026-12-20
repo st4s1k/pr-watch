@@ -81,6 +81,7 @@ impl<'a> Look<'a> {
         }
     }
 
+    #[must_use]
     pub fn with_pictures(mut self, pictures: PictureShelf) -> Self {
         self.pictures = pictures;
         self
@@ -211,7 +212,7 @@ impl<'a> Look<'a> {
             .picture_keys(PR)?
             .iter()
             .filter(|key| **key != picture.key && PrKey::same_repo(&picture.key, key))
-            .filter_map(|key| Picture::kept(self.conn, key))
+            .filter_map(|key| Picture::kept_on(self.conn, &self.pictures, key))
             .any(|other| other.checks.total > 0);
         Ok(has_checks.then_some(end))
     }

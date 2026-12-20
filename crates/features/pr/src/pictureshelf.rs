@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -9,6 +9,10 @@ use prw_types::failure::{usage, Failure};
 
 use crate::engine::PR;
 use crate::picture::Picture;
+
+thread_local! {
+    static TOTAL_PARSES: Cell<usize> = const { Cell::new(0) };
+}
 
 #[derive(Default)]
 struct ShelfState {
@@ -78,6 +82,14 @@ impl PictureShelf {
         self.state.borrow_mut().parses = 0;
     }
 
+    pub fn total_parses() -> usize {
+        TOTAL_PARSES.get()
+    }
+
+    pub fn reset_total_parses() {
+        TOTAL_PARSES.set(0);
+    }
+
     fn read(&self, conn: &impl AsRx, key: &str) -> Result<Option<Rc<Picture>>, Failure> {
         let Some(facts) = keep::Keep::on(conn).picture(PR, key)? else {
             return Ok(None);
@@ -85,6 +97,7 @@ impl PictureShelf {
         let picture: Picture = serde_json::from_str(&facts)
             .map_err(|why| usage(format!("the picture of {key} is not readable: {why}")))?;
         self.state.borrow_mut().parses += 1;
+        TOTAL_PARSES.set(TOTAL_PARSES.get() + 1);
         Ok(Some(Rc::new(picture)))
     }
 }

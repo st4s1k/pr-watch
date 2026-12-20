@@ -75,7 +75,11 @@ impl AutoFix<'_> {
         ))
     }
 
-    fn top_flipped(&self, conn: &mut Db) -> Vec<String> {
+    fn top_flipped(
+        &self,
+        conn: &mut Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
         let on = self.top();
         let word = if on { "on" } else { "off" };
         let before = keep::Keep::on(conn).note_get(TOP, "all").ok().flatten();
@@ -88,7 +92,7 @@ impl AutoFix<'_> {
         if before.is_none() {
             return lines;
         }
-        for (ticket, prs) in Pr::by_ticket(conn) {
+        for (ticket, prs) in Pr::by_ticket_on(conn, shelf) {
             if Work::of(conn, &ticket).is_none() || Self::own(conn, &ticket).is_some() {
                 continue;
             }
@@ -107,8 +111,16 @@ impl AutoFix<'_> {
     }
 
     pub fn switches(&self, conn: &mut Db) -> Vec<String> {
-        let mut lines = self.top_flipped(conn);
-        for (ticket, prs) in Pr::by_ticket(conn) {
+        self.switches_on(conn, &prw_pr::pictureshelf::PictureShelf::new())
+    }
+
+    pub fn switches_on(
+        &self,
+        conn: &mut Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
+        let mut lines = self.top_flipped(conn, shelf);
+        for (ticket, prs) in Pr::by_ticket_on(conn, shelf) {
             if Work::of(conn, &ticket).is_none() {
                 continue;
             }

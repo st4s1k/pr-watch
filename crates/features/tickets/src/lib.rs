@@ -126,7 +126,7 @@ pub use autofix::AutoFix;
 pub use branches::{Branches, PrefetchedBranches};
 pub use button::{Button, ButtonFlags};
 pub use card::Card;
-pub use check::{Check, Fetched, Kept, RoundFetch};
+pub use check::{Check, Fetched, Kept, RoundContext, RoundFetch};
 pub use claimask::ClaimAsk;
 pub use claimer::{Claimer, Live};
 pub use claims::Claims;

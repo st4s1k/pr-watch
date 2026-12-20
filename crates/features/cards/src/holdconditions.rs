@@ -2,6 +2,7 @@ use prw_core::config::Settings;
 use prw_pr::condition::Condition;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_pr::waits::Held;
 use prw_store::keep;
 use prw_store::store::Db;
@@ -12,17 +13,17 @@ use serde_json::{json, Value};
 pub(crate) struct HoldConditions;
 
 impl HoldConditions {
-    pub(crate) fn of(conn: &Db, held: &Held) -> Vec<Value> {
+    pub(crate) fn of(conn: &Db, held: &Held, shelf: &PictureShelf) -> Vec<Value> {
         let Some(mark) = &held.mark else {
             return Vec::new();
         };
         mark.conditions()
             .iter()
-            .map(|condition| Self::one(conn, held, condition))
+            .map(|condition| Self::one(conn, held, shelf, condition))
             .collect()
     }
 
-    fn one(conn: &Db, held: &Held, condition: &Condition) -> Value {
+    fn one(conn: &Db, held: &Held, shelf: &PictureShelf, condition: &Condition) -> Value {
         let check = match (condition.check.is_empty(), condition.is_link()) {
             (true, _) => Value::Null,
             (false, true) => json!({"kind": "link", "text": condition.check}),
@@ -31,12 +32,12 @@ impl HoldConditions {
         let names: Vec<Value> = condition
             .named()
             .iter()
-            .map(|key| Self::pr(conn, key, Self::picture(conn, key).as_ref()))
+            .map(|key| Self::pr(conn, key, Self::picture(conn, shelf, key).as_ref()))
             .collect();
         let mut said = json!({"text": condition.text, "check": check, "names": names,
             "status": "you check", "by": "", "at": "", "gone": false, "pr": null});
         if let Some(key) = &condition.pr {
-            let picture = Self::picture(conn, key);
+            let picture = Self::picture(conn, shelf, key);
             said["pr"] = Self::pr(conn, key, picture.as_ref());
             if let Some(pr) = picture {
                 said["status"] = json!(if pr.merged { "met" } else { "not met" });
@@ -52,8 +53,8 @@ impl HoldConditions {
         said
     }
 
-    fn picture(conn: &Db, key: &str) -> Option<Picture> {
-        let mut picture = Picture::kept(conn, key)?;
+    fn picture(conn: &Db, shelf: &PictureShelf, key: &str) -> Option<Picture> {
+        let mut picture = Picture::kept_on(conn, shelf, key)?;
         picture.same_heads = Picture::same_heads_of(conn, key, picture.head_str()).ok()?;
         Some(picture)
     }

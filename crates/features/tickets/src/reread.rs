@@ -21,11 +21,21 @@ pub(crate) struct Reread<'a> {
 }
 
 impl Reread<'_> {
+    #[cfg(test)]
     pub(crate) fn run(&self, reg: &Registry, conn: &mut Db) -> Vec<String> {
+        self.run_on(reg, conn, &prw_pr::pictureshelf::PictureShelf::new())
+    }
+
+    pub(crate) fn run_on(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
         let Self { run, now } = *self;
         let state_dir = run.state_dir;
         let settings = Settings::of(state_dir);
-        let prs = TicketPrs::read(conn);
+        let prs = TicketPrs::read_on(conn, shelf);
         let mut lines = Vec::new();
         for one in door::KeyState::list(conn, reg, Some(TABLE)).unwrap_or_default() {
             if Judge::watching(conn, &one.key) {

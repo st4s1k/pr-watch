@@ -22,9 +22,9 @@ pub(crate) struct OwnDone<'a> {
 }
 
 impl OwnDone<'_> {
-    fn ended(&self, conn: &Db) -> Vec<String> {
+    fn ended(&self, conn: &Db, shelf: &prw_pr::pictureshelf::PictureShelf) -> Vec<String> {
         let steps = Ticket::with_steps(conn, self.rows);
-        let prs = Pr::by_ticket(conn);
+        let prs = Pr::by_ticket_on(conn, shelf);
         let snapshots: Vec<OwnDoneRow<'_>> = self
             .rows
             .iter()
@@ -46,7 +46,16 @@ impl OwnDone<'_> {
         OwnDonePlan::ended(&snapshots)
     }
 
+    #[cfg(test)]
     pub(crate) fn run(&self, conn: &mut Db) -> Vec<String> {
+        self.run_on(conn, &prw_pr::pictureshelf::PictureShelf::new())
+    }
+
+    pub(crate) fn run_on(
+        &self,
+        conn: &mut Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
         let reg = Arc::new(self.reg.clone());
         let back = GiveBack {
             run: self.run,
@@ -56,7 +65,7 @@ impl OwnDone<'_> {
             take: false,
         };
         let mut lines = Vec::new();
-        for key in self.ended(conn) {
+        for key in self.ended(conn, shelf) {
             let outcome = back.key(conn, &key);
             let (ok, err) = match &outcome {
                 Ok(_) => (true, String::new()),

@@ -31,7 +31,8 @@ pub(crate) fn card(state: Pr, why: &str, pic: Picture) -> Card {
         auto_fix: true,
         review: ReviewNotes::default(),
         push: PushNotes::of(&conn, KEY).unwrap(),
-        merge: MergeNotes::of(&conn, KEY, &pic).unwrap(),
+        merge: MergeNotes::of(&conn, KEY, &pic, &prw_pr::pictureshelf::PictureShelf::new())
+            .unwrap(),
         asking: AskNotes::of(&conn, KEY).unwrap(),
         questions: Vec::new(),
         said: json!({}),

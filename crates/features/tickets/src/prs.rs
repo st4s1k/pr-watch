@@ -1,5 +1,4 @@
-#[cfg(test)]
-use std::cell::Cell;
+use std::rc::Rc;
 
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
@@ -11,6 +10,7 @@ use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pictures::MERGED_NOTE;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_pr::pr::Pr as PrState;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
@@ -20,18 +20,13 @@ use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::statedir::StateDir;
 
 #[cfg(test)]
-thread_local! {
-    static PICTURE_PARSES: Cell<usize> = const { Cell::new(0) };
-}
-
-#[cfg(test)]
 pub(crate) fn reset_picture_parses() {
-    PICTURE_PARSES.set(0);
+    PictureShelf::reset_total_parses();
 }
 
 #[cfg(test)]
 pub(crate) fn picture_parses() -> usize {
-    PICTURE_PARSES.get()
+    PictureShelf::total_parses()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,8 +62,12 @@ impl Pr {
     }
 
     pub(crate) fn newest_merge(conn: &Db, prs: &[Pr]) -> Option<i64> {
+        Self::newest_merge_on(conn, &PictureShelf::new(), prs)
+    }
+
+    pub(crate) fn newest_merge_on(conn: &Db, shelf: &PictureShelf, prs: &[Pr]) -> Option<i64> {
         Self::max_merged(prs, |pr| {
-            pr.picture(conn)
+            pr.picture_on(conn, shelf)
                 .and_then(|pic| prw_types::clock::parse(&pic.merged_at))
                 .or_else(|| {
                     door::Kept::read(conn, PR, &pr.key())
@@ -94,7 +93,15 @@ impl Pr {
     }
 
     pub(crate) fn by_ticket_as(conn: &Db, kept: bool) -> HashMap<String, Vec<Pr>> {
-        conn.read(|conn| Ok::<_, SqlError>(TicketPrs::walk(conn, kept).own))
+        Self::by_ticket_as_on(conn, &PictureShelf::new(), kept)
+    }
+
+    pub(crate) fn by_ticket_as_on(
+        conn: &Db,
+        shelf: &PictureShelf,
+        kept: bool,
+    ) -> HashMap<String, Vec<Pr>> {
+        conn.read(|conn| Ok::<_, SqlError>(TicketPrs::walk_on(conn, shelf, kept).own))
             .unwrap_or_default()
     }
 
@@ -131,11 +138,12 @@ impl Pr {
     }
 
     pub fn picture(&self, conn: &Db) -> Option<Picture> {
-        let facts = keep::Keep::on(conn)
-            .picture(PR, &self.key())
-            .ok()
-            .flatten()?;
-        serde_json::from_str(&facts).ok()
+        self.picture_on(conn, &PictureShelf::new())
+            .map(|picture| (*picture).clone())
+    }
+
+    pub fn picture_on(&self, conn: &impl AsRx, shelf: &PictureShelf) -> Option<Rc<Picture>> {
+        shelf.kept(conn, &self.key())
     }
 
     pub(crate) fn word(&self, conn: &Db) -> String {
@@ -219,6 +227,10 @@ impl Pr {
         Self::by_ticket_as(conn, true)
     }
 
+    pub fn by_ticket_on(conn: &Db, shelf: &PictureShelf) -> HashMap<String, Vec<Pr>> {
+        Self::by_ticket_as_on(conn, shelf, true)
+    }
+
     pub fn merged_number(conn: &Db, key: &str) -> String {
         Self::by_ticket(conn)
             .get(key)
@@ -250,30 +262,29 @@ pub struct TicketPrs {
 
 impl TicketPrs {
     pub fn read(conn: &Db) -> Self {
-        conn.read(|conn| Ok::<_, SqlError>(Self::read_in(conn)))
+        Self::read_on(conn, &PictureShelf::new())
+    }
+
+    pub fn read_on(conn: &Db, shelf: &PictureShelf) -> Self {
+        conn.read(|conn| Ok::<_, SqlError>(Self::read_in_on(conn, shelf)))
             .unwrap_or_default()
     }
 
     pub fn read_in(conn: &impl AsRx) -> Self {
+        Self::read_in_on(conn, &PictureShelf::new())
+    }
+
+    pub fn read_in_on(conn: &impl AsRx, shelf: &PictureShelf) -> Self {
         Self {
             merged: Pr::merged_notes(conn),
-            ..Self::walk(conn, true)
+            ..Self::walk_on(conn, shelf, true)
         }
     }
 
-    fn walk(conn: &impl AsRx, kept: bool) -> Self {
+    fn walk_on(conn: &impl AsRx, shelf: &PictureShelf, kept: bool) -> Self {
         let mut found = Self::default();
         for key in keep::Keep::on(conn).picture_keys(PR).unwrap_or_default() {
-            let Some(picture) = keep::Keep::on(conn)
-                .picture(PR, &key)
-                .ok()
-                .flatten()
-                .and_then(|facts| {
-                    #[cfg(test)]
-                    PICTURE_PARSES.set(PICTURE_PARSES.get() + 1);
-                    serde_json::from_str::<Picture>(&facts).ok()
-                })
-            else {
+            let Some(picture) = shelf.kept(conn, &key) else {
                 continue;
             };
             let Some(ticket) = picture.ticket.as_ref().map(ToString::to_string) else {
@@ -305,7 +316,7 @@ impl TicketPrs {
                     .get(&ticket)
                     .is_none_or(|(first, _)| pr.place() < first.place())
             {
-                found.teammates.insert(ticket, (pr, picture.author));
+                found.teammates.insert(ticket, (pr, picture.author.clone()));
             }
         }
         for prs in found.own.values_mut() {

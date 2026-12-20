@@ -62,10 +62,10 @@ impl StoryFollow<'_> {
     fn due(
         &self,
         conn: &Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
         rows: &StoryRows,
         kept: Option<&KeptLines>,
         story: &str,
-        read_repos: Option<&HashMap<String, Vec<String>>>,
         prs: &HashMap<String, Vec<Pr>>,
     ) -> Option<Due> {
         let key = story.parse::<TicketKey>().ok()?;
@@ -77,6 +77,7 @@ impl StoryFollow<'_> {
         let facts = FactsOf {
             state_dir: self.state_dir,
             conn,
+            shelf,
             rows,
             prs,
             before: kept.map(|one| &one.facts),
@@ -85,7 +86,7 @@ impl StoryFollow<'_> {
         .story(story)?;
         let same = kept
             .is_some_and(|one| one.rule == RULE && one.updated == updated && one.facts == facts);
-        (!same && !Self::half_a_picture(&facts, read_repos)).then(|| Due {
+        (!same).then(|| Due {
             story: story.to_string(),
             key,
             kept: kept.cloned(),
@@ -98,6 +99,7 @@ impl StoryFollow<'_> {
     fn draw(
         &self,
         conn: &Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
         board: &dyn TicketBoard,
         rows: &StoryRows,
         due: &Due,
@@ -109,6 +111,15 @@ impl StoryFollow<'_> {
         let before = due.kept.as_ref().map(|one| &one.facts);
         let mut seen: Option<Plan> = None;
         let me = rows.data["meId"].as_str().unwrap_or_default();
+        let facts = FactsOf {
+            state_dir: self.state_dir,
+            conn,
+            shelf,
+            rows,
+            prs,
+            before,
+            named: &[],
+        };
         let drawn = StatusEdit {
             board,
             conn,
@@ -118,12 +129,12 @@ impl StoryFollow<'_> {
             &due.key,
             me,
             |nodes| {
-                let plan = drawing.plan(conn, rows, &due.story, nodes, before, prs)?;
+                let plan = drawing.plan(&facts, &due.story, nodes)?;
                 let drawn = plan.drawn.clone();
                 seen = Some(plan);
                 drawn
             },
-            || drawing.first(conn, rows, &due.facts, before),
+            || drawing.first(conn, shelf, rows, &due.facts, before),
         )?;
         Ok((drawn, seen))
     }
@@ -162,12 +173,30 @@ impl StoryFollow<'_> {
         kept.get(story).is_some_and(|one| !one.facts.all_over())
     }
 
+    #[cfg(test)]
     pub(crate) fn follow(
         &self,
         conn: &Db,
         board: &dyn TicketBoard,
         data: &Value,
         read_repos: Option<&HashMap<String, Vec<String>>>,
+    ) -> Followed {
+        self.follow_on(
+            conn,
+            board,
+            data,
+            read_repos,
+            &prw_pr::pictureshelf::PictureShelf::new(),
+        )
+    }
+
+    pub(crate) fn follow_on(
+        &self,
+        conn: &Db,
+        board: &dyn TicketBoard,
+        data: &Value,
+        read_repos: Option<&HashMap<String, Vec<String>>>,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Followed {
         let mut lines = Vec::new();
         let mut tried = Vec::new();
@@ -193,25 +222,22 @@ impl StoryFollow<'_> {
         let prs = if drawn.is_empty() {
             HashMap::new()
         } else {
-            Pr::by_ticket_as(conn, true)
+            Pr::by_ticket_as_on(conn, shelf, true)
         };
         for story in &drawn {
-            let Some(due) = self.due(
-                conn,
-                &rows,
-                kept.get(story.as_str()),
-                story,
-                read_repos,
-                &prs,
-            ) else {
+            let Some(due) = self.due(conn, shelf, &rows, kept.get(story.as_str()), story, &prs)
+            else {
                 continue;
             };
+            if Self::half_a_picture(&due.facts, read_repos) {
+                continue;
+            }
             if reads >= STORIES {
                 continue;
             }
             reads += 1;
             let source = format!("{SOURCE}:{story}");
-            match self.draw(conn, board, &rows, &due, &prs) {
+            match self.draw(conn, shelf, board, &rows, &due, &prs) {
                 Ok((Drawn::Busy, _)) => {}
                 Ok((drawn, plan)) => {
                     if !unsaid.failed.contains(&source) {

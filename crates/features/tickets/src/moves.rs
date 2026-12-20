@@ -64,6 +64,12 @@ fn story_status<'a>(wanted: &'a [(&'static str, Row)]) -> Option<&'a str> {
         .and_then(|(_, (status, _))| status.as_deref())
 }
 
+struct MoveRead<'a> {
+    read: &'a Value,
+    now: i64,
+    shelf: &'a prw_pr::pictureshelf::PictureShelf,
+}
+
 pub struct Moves<'a> {
     pub state_dir: &'a StateDir,
 }
@@ -185,11 +191,50 @@ impl Moves<'_> {
         read: &Value,
         now: i64,
     ) -> Vec<String> {
+        let shelf = prw_pr::pictureshelf::PictureShelf::new();
+        self.follow_with_claims(
+            reg,
+            conn,
+            board,
+            claims,
+            &MoveRead {
+                read,
+                now,
+                shelf: &shelf,
+            },
+        )
+    }
+
+    pub fn follow_on(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        run: &crate::ticketrun::TicketRun<'_>,
+        read: &Value,
+        now: i64,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
+        let Some(board) = run.jira else {
+            return Vec::new();
+        };
+        let claims = run.claims();
+        self.follow_with_claims(reg, conn, board, &claims, &MoveRead { read, now, shelf })
+    }
+
+    fn follow_with_claims(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        board: &dyn TicketBoard,
+        claims: &Claims<'_>,
+        input: &MoveRead<'_>,
+    ) -> Vec<String> {
+        let MoveRead { read, now, shelf } = *input;
         self.forget_old(conn);
         let round = Round {
             read,
             rows: read::all(read),
-            prs: Pr::by_ticket_as(conn, false),
+            prs: Pr::by_ticket_as_on(conn, shelf, false),
             delivered: LocalWork::delivered(self.state_dir, conn, &read::all(read)),
         };
         let wanted = self.rows();

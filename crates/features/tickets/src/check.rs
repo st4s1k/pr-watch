@@ -68,6 +68,14 @@ pub struct Fetched {
     began: Instant,
 }
 
+#[derive(Default)]
+pub struct RoundContext<'a> {
+    pub prefetched: Option<RoundFetch>,
+    pub branches: Option<&'a PrefetchedBranches<'a>>,
+    pub me: Option<&'a RoundMe>,
+    pub pictures: Option<&'a prw_pr::pictureshelf::PictureShelf>,
+}
+
 pub struct Check<'a> {
     pub run: &'a TicketRun<'a>,
     pub now: i64,
@@ -143,7 +151,7 @@ impl Check<'_> {
     }
 
     pub fn run(&self, reg: &Registry, conn: &mut Db, board: &dyn TicketBoard) -> JiraStep {
-        self.run_with(reg, conn, board, None, None, None)
+        self.run_with(reg, conn, board, RoundContext::default())
     }
 
     fn read_here(
@@ -178,26 +186,11 @@ impl Check<'_> {
         reg: &Registry,
         conn: &mut Db,
         board: &dyn TicketBoard,
-        prefetched: Option<RoundFetch>,
-        branches_prefetched: Option<&PrefetchedBranches<'_>>,
-        me: Option<&RoundMe>,
+        round: RoundContext<'_>,
     ) -> JiraStep {
         let Self { now, .. } = *self;
         Worked::of(self.run.state_dir).drop_lapsed(conn, now);
-        let run = &TicketRun {
-            jira: Some(board),
-            ..*self.run
-        };
-        let TicketRun {
-            state_dir,
-            sessions,
-            programs,
-            claude,
-            notifier,
-            branches,
-            ..
-        } = *run;
-        let (data, fetch_seconds) = match prefetched {
+        let (data, fetch_seconds) = match round.prefetched {
             Some(RoundFetch::Skipped(why)) => return JiraStep::skipped(why),
             Some(RoundFetch::Failed { fail, seconds }) => {
                 return self.failed_read_after(conn, &fail, seconds);
@@ -215,72 +208,15 @@ impl Check<'_> {
                     Err(fail) => return self.failed_read_after(conn, &fail, seconds),
                 }
             }
-            None => match self.read_here(conn, board, me) {
+            None => match self.read_here(conn, board, round.me) {
                 Ok(read) => read,
                 Err(step) => return step,
             },
         };
+        let own_shelf = prw_pr::pictureshelf::PictureShelf::new();
+        let shelf = round.pictures.unwrap_or(&own_shelf);
         let follow_began = clock::begin();
-        let _part = tracing::info_span!(
-            target: "spans",
-            "check.part",
-            step = "jira",
-            part = "jira_follow"
-        )
-        .entered();
-        Read::keep(conn, &data);
-        Worked::of(state_dir).pay(conn, board);
-        Columns::follow(state_dir, conn, board, &data, now);
-        Keys { state_dir, conn }.renew(&data);
-        prw_errors::Record::recovered(state_dir, SOURCE);
-        let mut lines = Branches {
-            state_dir,
-            branches,
-        }
-        .look_with(conn, &data, branches_prefetched);
-        lines.extend(flow::Flow { run, reg, now }.follow(conn, &data));
-        lines.extend(self.stories(reg, conn, board, &data, branches_prefetched));
-        Others::close_done(state_dir, conn, &data);
-        let claims = run.claims();
-        lines.extend(Moves { state_dir }.follow(reg, conn, board, &claims, &data, now));
-        lines.extend(Auto { state_dir }.follow(reg, conn, run, &data, now));
-        lines.extend(Ended { state_dir }.follow(reg, conn, run, &data, now));
-        let launcher = run.launcher();
-        lines.extend(Self::handover_limited(conn, &launcher, now));
-        lines.extend(Parts { run }.follow(conn, &data));
-        lines.extend(OnBase::follow(conn, run));
-        lines.extend(Back { board, data: &data }.follow(conn, run));
-        lines.extend(Triage::follow(
-            state_dir, conn, board, claude, notifier, &data, now,
-        ));
-        lines.extend(
-            FinishLate {
-                state_dir,
-                sessions,
-                programs,
-                now,
-            }
-            .run(reg, conn),
-        );
-        lines.extend(Reread { run, now }.run(reg, conn));
-        lines.extend(
-            Strays {
-                sessions,
-                data: &data,
-                now,
-            }
-            .end(conn),
-        );
-        lines.extend(
-            NewComments {
-                board,
-                data: &data,
-                now,
-            }
-            .follow(reg, conn),
-        );
-        MergeAfters { board }.follow(conn);
-        lines.extend(Remind { run }.run(reg, conn, now));
+        let lines = self.follow_all(reg, conn, board, &data, round.branches, shelf);
         let count = data["rows"].as_array().map_or(0, Vec::len);
         log::action(&format!(
             "tickets: {count} tickets read from Jira, {} moves",
@@ -294,6 +230,80 @@ impl Check<'_> {
         }
     }
 
+    fn follow_all(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        board: &dyn TicketBoard,
+        data: &Value,
+        branches_prefetched: Option<&PrefetchedBranches<'_>>,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
+        let Self { now, .. } = *self;
+        let run = &TicketRun {
+            jira: Some(board),
+            ..*self.run
+        };
+        let TicketRun {
+            state_dir,
+            sessions,
+            programs,
+            branches,
+            ..
+        } = *run;
+        let _part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "jira",
+            part = "jira_follow"
+        )
+        .entered();
+        Read::keep(conn, data);
+        Worked::of(state_dir).pay(conn, board);
+        Columns::follow(state_dir, conn, board, data, now);
+        Keys { state_dir, conn }.renew(data);
+        prw_errors::Record::recovered(state_dir, SOURCE);
+        let mut lines = Branches {
+            state_dir,
+            branches,
+        }
+        .look_with(conn, data, branches_prefetched);
+        lines.extend(flow::Flow { run, reg, now }.follow_on(conn, data, shelf));
+        lines.extend(self.stories(reg, conn, board, data, branches_prefetched, shelf));
+        Others::close_done_on(state_dir, conn, data, shelf);
+        lines.extend(Moves { state_dir }.follow_on(reg, conn, run, data, now, shelf));
+        lines.extend(Auto { state_dir }.follow_on(reg, conn, run, data, now, shelf));
+        lines.extend(Ended { state_dir }.follow_on(reg, conn, run, data, now, shelf));
+        let launcher = run.launcher();
+        lines.extend(Self::handover_limited(conn, &launcher, now));
+        lines.extend(Parts { run }.follow_on(conn, data, shelf));
+        lines.extend(OnBase::follow(conn, run));
+        lines.extend(Back { board, data }.follow(conn, run));
+        lines.extend(Triage::follow_on(run, conn, board, data, now, shelf));
+        lines.extend(
+            FinishLate {
+                state_dir,
+                sessions,
+                programs,
+                now,
+            }
+            .run(reg, conn),
+        );
+        lines.extend(Reread { run, now }.run_on(reg, conn, shelf));
+        lines.extend(
+            Strays {
+                sessions,
+                data,
+                now,
+            }
+            .end(conn),
+        );
+        lines.extend(NewComments { board, data, now }.follow(reg, conn));
+        MergeAfters { board }.follow(conn);
+        lines.extend(Remind { run }.run(reg, conn, now));
+        lines
+    }
+
     fn stories(
         &self,
         reg: &Registry,
@@ -301,6 +311,7 @@ impl Check<'_> {
         board: &dyn TicketBoard,
         data: &Value,
         branches: Option<&PrefetchedBranches<'_>>,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Vec<String> {
         let Self { run, now, .. } = *self;
         let Followed { mut lines, resume } = StoryFollow {
@@ -308,7 +319,7 @@ impl Check<'_> {
             now,
             limit: FinishLate::limit(reg, run.state_dir),
         }
-        .follow(conn, board, data, branches.map(|one| one.by_repo));
+        .follow_on(conn, board, data, branches.map(|one| one.by_repo), shelf);
         for story in resume {
             lines.extend(WordsWait::resume(run, conn, &story, now));
         }

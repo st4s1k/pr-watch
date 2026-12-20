@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 
 use prw_core::table::Expect;
-
+use prw_pr::engine::PR;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_store::door::{self, MoveRow};
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -9,7 +10,6 @@ use prw_store::store;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
-use serde_json::Value;
 
 use crate::flow::DAY;
 use crate::problem::Problem;
@@ -38,29 +38,28 @@ pub(crate) struct Missed<'a> {
 }
 
 impl Missed<'_> {
-    fn picture(conn: &Db, tbl: &str, key: &str) -> Option<Value> {
-        let facts = keep::Keep::on(conn).picture(tbl, key).ok().flatten()?;
-        serde_json::from_str(&facts).ok()
-    }
-
-    fn ticket_of(conn: &Db, tbl: &str, key: &str) -> Option<String> {
-        let ticket = Self::picture(conn, tbl, key)?["ticket"]
-            .as_str()?
-            .to_string();
+    fn ticket_of(conn: &Db, shelf: &PictureShelf, tbl: &str, key: &str) -> Option<String> {
+        if tbl != PR {
+            return None;
+        }
+        let ticket = shelf.kept(conn, key)?.ticket.as_ref()?.to_string();
         (!ticket.is_empty()).then_some(ticket)
     }
 
-    fn sibling_open(conn: &Db, tbl: &str, key: &str, ticket: &str) -> bool {
+    fn sibling_open(conn: &Db, shelf: &PictureShelf, tbl: &str, key: &str, ticket: &str) -> bool {
+        if tbl != PR {
+            return false;
+        }
         keep::Keep::on(conn)
             .picture_keys(tbl)
             .unwrap_or_default()
             .iter()
             .any(|other| {
                 other != key
-                    && Self::picture(conn, tbl, other).is_some_and(|facts| {
-                        facts["ticket"] == ticket
-                            && facts["merged"] != true
-                            && facts["closed"] != true
+                    && shelf.kept(conn, other).is_some_and(|pic| {
+                        pic.ticket.as_ref().is_some_and(|t| t.as_str() == ticket)
+                            && !pic.merged
+                            && !pic.closed
                     })
             })
     }
@@ -70,6 +69,7 @@ impl Missed<'_> {
         let Ok(conn) = store::open(&state_dir.db()) else {
             return Vec::new();
         };
+        let shelf = PictureShelf::new();
         let now = clock::now();
         let all = door::MoveRow::since(&conn, now - DAY).unwrap_or_default();
         let keys: HashSet<&str> = all.iter().map(|one| one.key.as_str()).collect();
@@ -91,7 +91,7 @@ impl Missed<'_> {
             let Some(table) = registry.table(&one.tbl) else {
                 continue;
             };
-            let ticket = Self::ticket_of(&conn, &one.tbl, &one.key);
+            let ticket = Self::ticket_of(&conn, &shelf, &one.tbl, &one.key);
             let mut tied: Vec<&str> = named(&one.why, &keys);
             tied.extend(ticket.as_deref());
             for expect in table.expected(&one.to) {
@@ -118,9 +118,9 @@ impl Missed<'_> {
                             .any(|row| expect.states.contains(&row.to))
                     })
                 });
-                let open = ticket
-                    .as_deref()
-                    .is_some_and(|ticket| Self::sibling_open(&conn, &one.tbl, &one.key, ticket));
+                let open = ticket.as_deref().is_some_and(|ticket| {
+                    Self::sibling_open(&conn, &shelf, &one.tbl, &one.key, ticket)
+                });
                 let Some(shown) = there.filter(|_| !open) else {
                     continue;
                 };

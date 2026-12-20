@@ -118,8 +118,17 @@ impl Parts<'_> {
         }
     }
 
+    #[cfg(test)]
     fn end_parts(&self, conn: &mut Db) -> Vec<String> {
-        let all = Pr::by_ticket(conn);
+        self.end_parts_on(conn, &prw_pr::pictureshelf::PictureShelf::new())
+    }
+
+    fn end_parts_on(
+        &self,
+        conn: &mut Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
+        let all = Pr::by_ticket_on(conn, shelf);
         let mut lines = Vec::new();
         for (ticket, repo, session) in Self::live_parts(conn) {
             let why = Self::ends(
@@ -214,9 +223,19 @@ impl Parts<'_> {
         }
     }
 
+    #[cfg(test)]
     fn begin_parts(&self, conn: &mut Db, data: &Value) -> Vec<String> {
+        self.begin_parts_on(conn, &prw_pr::pictureshelf::PictureShelf::new(), data)
+    }
+
+    fn begin_parts_on(
+        &self,
+        conn: &mut Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+        data: &Value,
+    ) -> Vec<String> {
         let state_dir = self.run.state_dir;
-        let all = Pr::by_ticket(conn);
+        let all = Pr::by_ticket_on(conn, shelf);
         let settings = Settings::of(state_dir);
         let mut lines = Vec::new();
         for row in read::all(data) {
@@ -347,9 +366,14 @@ impl Parts<'_> {
             })
     }
 
-    pub fn follow(&self, conn: &mut Db, data: &Value) -> Vec<String> {
-        let mut lines = self.end_parts(conn);
-        lines.extend(self.begin_parts(conn, data));
+    pub fn follow_on(
+        &self,
+        conn: &mut Db,
+        data: &Value,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
+        let mut lines = self.end_parts_on(conn, shelf);
+        lines.extend(self.begin_parts_on(conn, shelf, data));
         lines.extend(self.tell_parts(conn));
         let tickets: BTreeSet<String> = keep::Keep::on(conn)
             .notes(NOTE)
@@ -361,7 +385,7 @@ impl Parts<'_> {
                     .map(|(one, _)| one.to_string())
             })
             .collect();
-        let all = Pr::by_ticket(conn);
+        let all = Pr::by_ticket_on(conn, shelf);
         for ticket in tickets {
             let found = all.get(&ticket).map_or(&[][..], Vec::as_slice);
             lines.extend(self.order(conn, &ticket, found));

@@ -123,6 +123,7 @@ impl Ended<'_> {
         Ok(format!("{key}: resumed, session {id} goes on"))
     }
 
+    #[cfg(test)]
     pub fn follow(
         &self,
         reg: &Registry,
@@ -131,6 +132,25 @@ impl Ended<'_> {
         data: &Value,
         now: i64,
     ) -> Vec<String> {
+        self.follow_on(
+            reg,
+            conn,
+            run,
+            data,
+            now,
+            &prw_pr::pictureshelf::PictureShelf::new(),
+        )
+    }
+
+    pub fn follow_on(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        run: &TicketRun<'_>,
+        data: &Value,
+        now: i64,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
         let state_dir = self.state_dir;
         End::of(state_dir, run.sessions, run.programs)
             .reap(conn)
@@ -138,7 +158,7 @@ impl Ended<'_> {
         let auto = Auto { state_dir };
         let again = auto.switch("auto_plan") && auto.working(now);
         let shell = Shell { reg, now };
-        let prs = TicketPrs::read(conn);
+        let prs = TicketPrs::read_on(conn, shelf);
         let mut lines = Vec::new();
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
             let session = self.of(conn, &prs, key);

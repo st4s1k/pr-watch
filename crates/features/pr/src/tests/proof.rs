@@ -312,6 +312,7 @@ impl SimWorld {
                 merge: settings.auto_merge(),
                 rebase: settings.auto_rebase(),
             },
+            pictures: crate::pictureshelf::PictureShelf::new(),
         }
     }
 

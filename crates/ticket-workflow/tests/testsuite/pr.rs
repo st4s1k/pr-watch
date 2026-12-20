@@ -1469,6 +1469,7 @@ mod pr_type {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         let pr = PullRequest::load(&ctx, "orders#182").unwrap();
         assert_eq!(pr.key(), "orders#182");

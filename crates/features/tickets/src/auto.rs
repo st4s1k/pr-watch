@@ -201,11 +201,12 @@ impl Auto<'_> {
         run: &TicketRun<'_>,
         data: &Value,
         now: i64,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Vec<String> {
         let rows = read::all(data);
         let steps = Ticket::with_steps(conn, &rows);
         let needs = Needs::of(conn, &rows);
-        let prs = TicketPrs::read(conn);
+        let prs = TicketPrs::read_on(conn, shelf);
         let children = Children::of(&rows);
         let claims = TicketClaims::read(conn);
         let busy = steps
@@ -341,6 +342,7 @@ impl Auto<'_> {
         lines
     }
 
+    #[cfg(test)]
     pub fn follow(
         &self,
         reg: &Registry,
@@ -349,12 +351,31 @@ impl Auto<'_> {
         data: &Value,
         now: i64,
     ) -> Vec<String> {
+        self.follow_on(
+            reg,
+            conn,
+            run,
+            data,
+            now,
+            &prw_pr::pictureshelf::PictureShelf::new(),
+        )
+    }
+
+    pub fn follow_on(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        run: &TicketRun<'_>,
+        data: &Value,
+        now: i64,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
         if !self.working(now) {
             return Vec::new();
         }
         let mut lines = Vec::new();
         if self.switch("auto_plan") {
-            lines.extend(self.plan(reg, conn, run, data, now));
+            lines.extend(self.plan(reg, conn, run, data, now, shelf));
         }
         if self.switch("auto_build") {
             lines.extend(Self::build(reg, conn, run, data, now));

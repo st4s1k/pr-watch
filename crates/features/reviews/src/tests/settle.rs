@@ -69,6 +69,7 @@ impl World {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         ReviewPass::of(PR_KEY).queue(&mut ctx).unwrap();
         ReviewPass::of(PR_KEY)
@@ -134,6 +135,7 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
             merge: false,
             rebase: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     let mocks = crate::sessionworld::Mocks::default();
     Act::settle(
@@ -170,6 +172,7 @@ impl World {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         }
     }
 
@@ -189,6 +192,7 @@ impl World {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         let mocks = crate::sessionworld::Mocks::default();
         Act::settle(

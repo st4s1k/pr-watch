@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Faster checks by reading each PR picture once
+- **Changed** Each check round now reads and parses each pull request's saved picture once instead of repeating that work across steps.
+- **Changed** Acting steps still re-read the saved picture from the database right before they push, rebase, rerun checks, ask reviewers, or merge.
+
 ### Top bar fit, one Check now button, and clearer update notes
 
 - **Fixed** The top bar shows the red `Status` count whenever it fits, including at 520 px.

@@ -33,9 +33,19 @@ pub struct Cleanup<'a> {
 }
 
 impl Cleanup<'_> {
+    #[cfg(test)]
     pub fn run(&self, conn: &mut Db, rows: &[&Value]) -> Vec<String> {
+        self.run_on(conn, &prw_pr::pictureshelf::PictureShelf::new(), rows)
+    }
+
+    pub fn run_on(
+        &self,
+        conn: &mut Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+        rows: &[&Value],
+    ) -> Vec<String> {
         let steps = Ticket::with_steps(conn, rows);
-        let prs = Pr::by_ticket(conn);
+        let prs = Pr::by_ticket_on(conn, shelf);
         let live = Record::live(conn).unwrap_or_default();
         let mut lines = Vec::new();
         for (key, ticket) in &steps {

@@ -246,6 +246,7 @@ impl<'a> Pulse<'a> {
             && working
                 .iter()
                 .all(|session| seen_at(session) > signs::SILENT);
+        let shelf = prw_pr::pictureshelf::PictureShelf::new();
         for session in watched {
             let transcript = places.path(session);
             let latest = Pulse::beat(session, Pulse::changed(transcript.as_ref()));
@@ -253,7 +254,7 @@ impl<'a> Pulse<'a> {
             let calls = transcript.as_deref().map_or_else(Vec::new, |path| {
                 Call::calls_for(session.cli, path, CALLS, session.began)
             });
-            let items = Owed::of(session).items(conn);
+            let items = Owed::of(session).items_on(conn, &shelf);
             let seen = Seen {
                 session,
                 silent,

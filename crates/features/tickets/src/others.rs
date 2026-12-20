@@ -103,7 +103,21 @@ impl Others<'_> {
     }
 
     pub fn close_done(state_dir: &StateDir, conn: &mut Db, data: &Value) {
-        let prs = TicketPrs::read(conn);
+        Self::close_done_on(
+            state_dir,
+            conn,
+            data,
+            &prw_pr::pictureshelf::PictureShelf::new(),
+        );
+    }
+
+    pub fn close_done_on(
+        state_dir: &StateDir,
+        conn: &mut Db,
+        data: &Value,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) {
+        let prs = TicketPrs::read_on(conn, shelf);
         for row in read::all(data) {
             if !read::done(row) {
                 continue;

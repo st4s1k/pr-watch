@@ -150,14 +150,31 @@ impl LocalWork {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn start_all(
         state_dir: &StateDir,
         conn: &mut Db,
         rows: &[&Value],
         launcher: &dyn Launches,
     ) -> Vec<String> {
+        Self::start_all_on(
+            state_dir,
+            conn,
+            &prw_pr::pictureshelf::PictureShelf::new(),
+            rows,
+            launcher,
+        )
+    }
+
+    pub(crate) fn start_all_on(
+        state_dir: &StateDir,
+        conn: &mut Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+        rows: &[&Value],
+        launcher: &dyn Launches,
+    ) -> Vec<String> {
         let steps = Ticket::with_steps(conn, rows);
-        let prs = Pr::by_ticket(conn);
+        let prs = Pr::by_ticket_on(conn, shelf);
         let folder_state = Self::skill_folder_state(state_dir);
         let mut lines = Vec::new();
         for row in rows {

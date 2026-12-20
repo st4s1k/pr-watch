@@ -96,29 +96,17 @@ impl StoryDrawing<'_> {
         closed.then_some("done in Jira")
     }
 
-    pub(crate) fn plan(
-        &self,
-        conn: &Db,
-        rows: &StoryRows,
-        story: &str,
-        nodes: &[Value],
-        before: Option<&StoryFacts>,
-        prs: &HashMap<String, Vec<Pr>>,
-    ) -> Option<Plan> {
+    pub(crate) fn plan(&self, facts: &FactsOf<'_>, story: &str, nodes: &[Value]) -> Option<Plan> {
         let named = self.named(nodes);
         let facts = FactsOf {
-            state_dir: self.state_dir,
-            conn,
-            rows,
-            prs,
-            before,
             named: &named,
+            ..*facts
         };
         let now = facts.story(story)?;
         let known = facts.known();
         let drawn = Drawing {
             facts: &now,
-            before,
+            before: facts.before,
             known: &known,
             make: false,
         }
@@ -140,6 +128,7 @@ impl StoryDrawing<'_> {
     pub(crate) fn first(
         &self,
         conn: &Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
         rows: &StoryRows,
         facts: &StoryFacts,
         before: Option<&StoryFacts>,
@@ -152,6 +141,7 @@ impl StoryDrawing<'_> {
         let known = FactsOf {
             state_dir: self.state_dir,
             conn,
+            shelf,
             rows,
             prs: &empty,
             before: None,
@@ -168,10 +158,12 @@ impl StoryDrawing<'_> {
     }
 
     fn missing(&self, conn: &Db, rows: &StoryRows, story: &str) -> Seen {
-        let prs = Pr::by_ticket_as(conn, true);
+        let shelf = prw_pr::pictureshelf::PictureShelf::new();
+        let prs = Pr::by_ticket_as_on(conn, &shelf, true);
         let facts = FactsOf {
             state_dir: self.state_dir,
             conn,
+            shelf: &shelf,
             rows,
             prs: &prs,
             before: None,
@@ -180,7 +172,7 @@ impl StoryDrawing<'_> {
         .story(story);
         let kept = KeptLines::read(conn, story);
         let before = kept.as_ref().map(|one| &one.facts);
-        match facts.and_then(|facts| self.first(conn, rows, &facts, before)) {
+        match facts.and_then(|facts| self.first(conn, &shelf, rows, &facts, before)) {
             Some(nodes) => Seen::Changed(Outline::of(&[]).changes(&Outline::of(&nodes))),
             None => Seen::Skipped("no status comment of yours".into()),
         }
@@ -212,8 +204,18 @@ impl StoryDrawing<'_> {
             .unwrap_or_default();
         let kept = KeptLines::read(conn, story);
         let before = kept.as_ref().map(|one| &one.facts);
-        let prs = Pr::by_ticket_as(conn, true);
-        let Some(plan) = self.plan(conn, rows, story, &nodes, before, &prs) else {
+        let shelf = prw_pr::pictureshelf::PictureShelf::new();
+        let prs = Pr::by_ticket_as_on(conn, &shelf, true);
+        let facts = FactsOf {
+            state_dir: self.state_dir,
+            conn,
+            shelf: &shelf,
+            rows,
+            prs: &prs,
+            before,
+            named: &[],
+        };
+        let Some(plan) = self.plan(&facts, story, &nodes) else {
             return Seen::Skipped("no facts of it".into());
         };
         match plan.drawn {

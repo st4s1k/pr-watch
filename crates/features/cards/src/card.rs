@@ -241,15 +241,23 @@ impl Card {
     }
 
     pub fn all(conn: &Db, reg: &Registry) -> Result<Vec<Card>, Failure> {
+        Self::all_on(conn, reg, &prw_pr::pictureshelf::PictureShelf::new())
+    }
+
+    pub fn all_on(
+        conn: &Db,
+        reg: &Registry,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Result<Vec<Card>, Failure> {
         let table = reg.table(PR);
         let listed = door::KeyState::list(conn, reg, Some(ITEM))?;
         let mut cards = Vec::new();
         for kept in door::KeyState::list(conn, reg, Some(PR))? {
             let (repo, number) = PrKey::parts_of(&kept.key);
             let repo = repo.to_string();
-            let mut pic: Picture = keep::Keep::on(conn)
-                .picture(PR, &kept.key)?
-                .and_then(|facts| serde_json::from_str(&facts).ok())
+            let mut pic: Picture = shelf
+                .kept(conn, &kept.key)
+                .map(|picture| (*picture).clone())
                 .unwrap_or_default();
             pic.settle_closed(conn);
             pic.read_app_draft(conn);
@@ -300,7 +308,7 @@ impl Card {
                 questions: Self::blocking_questions(conn, pic.ticket.as_ref()),
                 said: Self::said(conn, &kept.key, &pic.threads, &push.pushed)?,
                 review: ReviewNotes::of(conn, &kept.key, pic.ticket.as_ref(), pic.head_str())?,
-                merge: MergeNotes::of(conn, &kept.key, &pic)?,
+                merge: MergeNotes::of(conn, &kept.key, &pic, shelf)?,
                 asking: AskNotes::of(conn, &kept.key)?,
                 items: Items::of(conn, &kept.key, &listed)?,
                 author_name,
@@ -354,7 +362,7 @@ impl Card {
     ) -> Result<Vec<Card>, Failure> {
         #[cfg(any(test, feature = "mocks"))]
         ALL_IN_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let mut cards = Self::all(conn, reg)?;
+        let mut cards = Self::all_on(conn, reg, shelf)?;
         let settings = Settings::of(state_dir);
         let watched: std::collections::HashSet<String> = settings
             .watched()

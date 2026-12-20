@@ -4,6 +4,7 @@ use prw_core::config::Settings;
 use prw_pr::mainred::Main;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::MERGED_NOTE;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_store::door::LEFT_BY_HAND;
 use prw_store::keep;
 use prw_store::store::Db;
@@ -35,9 +36,11 @@ use crate::ticket::Ticket;
 
 const SETTLE: i64 = 60;
 
+#[derive(Clone, Copy)]
 pub(crate) struct FactsOf<'a> {
     pub state_dir: &'a StateDir,
     pub conn: &'a Db,
+    pub shelf: &'a PictureShelf,
     pub rows: &'a StoryRows<'a>,
     pub prs: &'a HashMap<String, Vec<Pr>>,
     pub before: Option<&'a StoryFacts>,
@@ -222,12 +225,8 @@ impl FactsOf<'_> {
         })
     }
 
-    fn picture(&self, key: &str) -> Option<Picture> {
-        let text = keep::Keep::on(self.conn)
-            .picture(prw_pr::engine::PR, key)
-            .ok()
-            .flatten()?;
-        serde_json::from_str(&text).ok()
+    fn picture(&self, key: &str) -> Option<std::rc::Rc<Picture>> {
+        self.shelf.kept(self.conn, key)
     }
 
     fn pulls(&self, tickets: &[&str], prs: &HashMap<String, Vec<Pr>>) -> Vec<Pull> {

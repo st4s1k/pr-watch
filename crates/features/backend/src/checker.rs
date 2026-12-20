@@ -555,6 +555,7 @@ impl Check for Checker {
                 asked: &read.branch_keys,
                 by_repo: &read.branches,
             };
+            let shelf = prw_pr::pictureshelf::PictureShelf::from_round(&round);
             prw_tickets::Check {
                 run: &self.parts.ticket_run(round.state_dir, None),
                 now: round.now,
@@ -563,9 +564,12 @@ impl Check for Checker {
                 round.registry,
                 round.conn,
                 self.parts.board(),
-                Some(jira_prefetched),
-                Some(&prefetched_branches),
-                Some(&round_me),
+                prw_tickets::RoundContext {
+                    prefetched: Some(jira_prefetched),
+                    branches: Some(&prefetched_branches),
+                    me: Some(&round_me),
+                    pictures: Some(&shelf),
+                },
             )
         };
         #[cfg(not(feature = "plus"))]

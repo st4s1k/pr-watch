@@ -50,7 +50,23 @@ impl Flow<'_> {
         })
     }
 
+    #[cfg(test)]
     fn pass(&self, conn: &mut Db, rows: &[&Value], siblings: bool) -> Vec<String> {
+        self.pass_on(
+            conn,
+            &prw_pr::pictureshelf::PictureShelf::new(),
+            rows,
+            siblings,
+        )
+    }
+
+    fn pass_on(
+        &self,
+        conn: &mut Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+        rows: &[&Value],
+        siblings: bool,
+    ) -> Vec<String> {
         let Self { run, reg, now } = *self;
         let TicketRun {
             state_dir,
@@ -70,7 +86,7 @@ impl Flow<'_> {
         let needs = Needs::of(conn, rows);
         let children = Children::of(rows);
         let claims = TicketClaims::read(conn);
-        let prs = TicketPrs::read(conn);
+        let prs = TicketPrs::read_on(conn, shelf);
         let teammates = TeammateWait::by_story(rows);
         let finishes = Ticket::finishes(state_dir);
         let mut lines = Vec::new();
@@ -146,7 +162,17 @@ impl Flow<'_> {
         lines
     }
 
+    #[cfg(test)]
     pub fn follow(&self, conn: &mut Db, data: &Value) -> Vec<String> {
+        self.follow_on(conn, data, &prw_pr::pictureshelf::PictureShelf::new())
+    }
+
+    pub fn follow_on(
+        &self,
+        conn: &mut Db,
+        data: &Value,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
         let Self { run, reg, now } = *self;
         let TicketRun {
             state_dir,
@@ -163,11 +189,11 @@ impl Flow<'_> {
             rows: &rows,
             now,
         }
-        .run(conn);
+        .run_on(conn, shelf);
         lines.extend(run.owed_finish(conn));
-        lines.extend(self.pass(conn, &rows, false));
-        lines.extend(self.pass(conn, &rows, true));
-        lines.extend(LocalWork::start_all(state_dir, conn, &rows, run));
+        lines.extend(self.pass_on(conn, shelf, &rows, false));
+        lines.extend(self.pass_on(conn, shelf, &rows, true));
+        lines.extend(LocalWork::start_all_on(state_dir, conn, shelf, &rows, run));
         lines.extend(
             crate::stay::Stay {
                 state_dir,
@@ -175,16 +201,16 @@ impl Flow<'_> {
                 programs,
                 now,
             }
-            .run(conn, &rows),
+            .run_on(conn, shelf, &rows),
         );
-        lines.extend(crate::autofix::AutoFix { state_dir }.switches(conn));
+        lines.extend(crate::autofix::AutoFix { state_dir }.switches_on(conn, shelf));
         lines.extend(
             crate::cleanup::Cleanup {
                 state_dir,
                 git,
                 branches,
             }
-            .run(conn, &rows),
+            .run_on(conn, shelf, &rows),
         );
         lines
     }

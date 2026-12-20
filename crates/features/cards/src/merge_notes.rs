@@ -3,6 +3,7 @@ use prw_pr::call::Call;
 use prw_pr::engine::HAND_TICKED;
 use prw_pr::mergeafter::MergeAfter;
 use prw_pr::picture::Picture;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_pr::refusal::Refusal;
 use prw_pr::rerun::Rerun;
 use prw_pr::waits::{Held, Mark};
@@ -34,7 +35,12 @@ pub struct MergeNotes {
 }
 
 impl MergeNotes {
-    pub(crate) fn of(conn: &Db, key: &str, pic: &Picture) -> Result<Self, Failure> {
+    pub(crate) fn of(
+        conn: &Db,
+        key: &str,
+        pic: &Picture,
+        shelf: &PictureShelf,
+    ) -> Result<Self, Failure> {
         let refusal = Refusal::of(conn, key)?;
         let held = Held::of(conn, pic)?;
         Ok(Self {
@@ -43,7 +49,7 @@ impl MergeNotes {
                 .unwrap_or(true),
             conditions: held
                 .as_ref()
-                .map(|held| HoldConditions::of(conn, held))
+                .map(|held| HoldConditions::of(conn, held, shelf))
                 .unwrap_or_default(),
             held,
             refused: refusal.as_ref().map(|r| r.why.clone()).unwrap_or_default(),

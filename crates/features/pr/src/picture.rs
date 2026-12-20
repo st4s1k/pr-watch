@@ -599,11 +599,15 @@ impl Picture {
     }
 
     pub fn kept(conn: &prw_store::store::Db, key: &str) -> Option<Picture> {
-        prw_store::keep::Keep::on(conn)
-            .picture(crate::engine::PR, key)
-            .ok()
-            .flatten()
-            .and_then(|facts| serde_json::from_str(&facts).ok())
+        Self::kept_on(conn, &crate::pictureshelf::PictureShelf::new(), key)
+    }
+
+    pub fn kept_on(
+        conn: &impl prw_store::store::AsRx,
+        shelf: &crate::pictureshelf::PictureShelf,
+        key: &str,
+    ) -> Option<Picture> {
+        shelf.kept(conn, key).map(|picture| (*picture).clone())
     }
 
     fn rewrite(

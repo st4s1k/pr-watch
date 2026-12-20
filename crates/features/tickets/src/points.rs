@@ -173,12 +173,19 @@ pub(crate) struct Points;
 
 impl Points {
     pub(crate) fn pictures(conn: &Db) -> Vec<Picture> {
+        Self::pictures_on(conn, &prw_pr::pictureshelf::PictureShelf::new())
+    }
+
+    pub(crate) fn pictures_on(
+        conn: &Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<Picture> {
         keep::Keep::on(conn)
             .picture_keys(PR)
             .unwrap_or_default()
             .iter()
-            .filter_map(|key| keep::Keep::on(conn).picture(PR, key).ok().flatten())
-            .filter_map(|facts| serde_json::from_str(&facts).ok())
+            .filter_map(|key| shelf.kept(conn, key))
+            .map(|picture| (*picture).clone())
             .collect()
     }
 }

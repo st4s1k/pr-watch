@@ -1,3 +1,4 @@
+use prw_pr::pictureshelf::PictureShelf;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
@@ -16,21 +17,20 @@ struct Said {
 }
 
 impl Said {
-    fn of_pr(conn: &Db, key: &str, now: i64) -> Option<(&'static str, Said)> {
+    fn of_pr(conn: &Db, shelf: &PictureShelf, key: &str, now: i64) -> Option<(&'static str, Said)> {
         let at = keep::Keep::on(conn).picture_at("pr", key).ok().flatten()?;
-        let pic: Value =
-            serde_json::from_str(&keep::Keep::on(conn).picture("pr", key).ok().flatten()?).ok()?;
+        let pic = shelf.kept(conn, key)?;
         if now - at > FRESH {
             return None;
         }
-        let facts: Vec<&str> = if pic["merged"] == true {
+        let facts: Vec<&str> = if pic.merged {
             vec!["merged"]
-        } else if pic["closed"] == true {
+        } else if pic.closed {
             vec!["gone"]
         } else {
             let mut open = vec!["open"];
-            open.extend((pic["conflicts"] == true).then_some("conflicts"));
-            open.extend((pic["checks"]["failing"].as_u64() > Some(0)).then_some("failing"));
+            open.extend(pic.main_diff.conflicts.then_some("conflicts"));
+            open.extend((pic.checks.failing > 0).then_some("failing"));
             open
         };
         let says = |fact: &&str| match *fact {
@@ -49,7 +49,12 @@ impl Said {
         ))
     }
 
-    fn of_step(conn: &Db, key: &str, now: i64) -> Option<(&'static str, Said)> {
+    fn of_step(
+        conn: &Db,
+        _shelf: &PictureShelf,
+        key: &str,
+        now: i64,
+    ) -> Option<(&'static str, Said)> {
         let read: Value = serde_json::from_str(
             &keep::Keep::on(conn)
                 .serve_get(claimed::READ)
@@ -76,7 +81,7 @@ impl Said {
     }
 }
 
-type Facts = fn(&Db, &str, i64) -> Option<(&'static str, Said)>;
+type Facts = fn(&Db, &PictureShelf, &str, i64) -> Option<(&'static str, Said)>;
 
 const SOURCES: [(&str, Facts); 2] = [("pr", Said::of_pr), ("step", Said::of_step)];
 
@@ -92,6 +97,7 @@ impl Truth<'_> {
             return Vec::new();
         };
         let now = clock::now();
+        let shelf = PictureShelf::new();
         let mut found = Vec::new();
         for (name, facts) in SOURCES {
             let Some(table) = registry.table(name) else {
@@ -103,7 +109,7 @@ impl Truth<'_> {
                 else {
                     continue;
                 };
-                let Some((source, said)) = facts(&conn, &kept.key, now) else {
+                let Some((source, said)) = facts(&conn, &shelf, &kept.key, now) else {
                     continue;
                 };
                 if now - since <= FRESH

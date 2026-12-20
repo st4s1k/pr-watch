@@ -37,6 +37,12 @@ fn key(row: &Value) -> &str {
     row["key"].as_str().unwrap_or("")
 }
 
+struct TriageRead<'a> {
+    data: &'a Value,
+    now: i64,
+    shelf: &'a prw_pr::pictureshelf::PictureShelf,
+}
+
 pub struct Triage;
 
 impl Triage {
@@ -237,6 +243,7 @@ impl Triage {
         (lines, failure)
     }
 
+    #[cfg(test)]
     pub fn follow(
         state_dir: &StateDir,
         conn: &mut Db,
@@ -246,6 +253,48 @@ impl Triage {
         data: &Value,
         now: i64,
     ) -> Vec<String> {
+        let shelf = prw_pr::pictureshelf::PictureShelf::new();
+        Self::follow_with(
+            state_dir,
+            conn,
+            board,
+            claude,
+            notifier,
+            &TriageRead {
+                data,
+                now,
+                shelf: &shelf,
+            },
+        )
+    }
+
+    pub fn follow_on(
+        run: &crate::ticketrun::TicketRun<'_>,
+        conn: &mut Db,
+        board: &dyn TicketBoard,
+        data: &Value,
+        now: i64,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Vec<String> {
+        Self::follow_with(
+            run.state_dir,
+            conn,
+            board,
+            run.claude,
+            run.notifier,
+            &TriageRead { data, now, shelf },
+        )
+    }
+
+    fn follow_with(
+        state_dir: &StateDir,
+        conn: &mut Db,
+        board: &dyn TicketBoard,
+        claude: &dyn Provider,
+        notifier: &dyn Notifier,
+        input: &TriageRead<'_>,
+    ) -> Vec<String> {
+        let TriageRead { data, now, shelf } = *input;
         let mut lines = Vec::new();
         let mut failure = None;
         let pick =
@@ -262,7 +311,7 @@ impl Triage {
         .ok();
         let rows = read::all(data);
         let answers = Self::kept(conn);
-        let mut prs = TicketPrs::read(conn);
+        let mut prs = TicketPrs::read_on(conn, shelf);
         let next = active.and_then(|active_pick| {
             Self::stories(conn, &prs, &rows)
                 .into_iter()
@@ -286,7 +335,7 @@ impl Triage {
                 Ok(line) => lines.push(line),
                 Err(why) => failure = Some(why.to_string()),
             }
-            prs = TicketPrs::read(conn);
+            prs = TicketPrs::read_on(conn, shelf);
         }
         let (assigned, broke) = Self::assign(conn, &prs, board, data, now);
         lines.extend(assigned);

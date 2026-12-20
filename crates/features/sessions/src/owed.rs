@@ -1,8 +1,8 @@
 use prw_core::session::Kind;
 use prw_core::table::Owner;
-use prw_pr::engine::{PASS, PASS_SESSION, PASS_SHORT, PR, REVIEW_END, REVIEW_MOVES};
+use prw_pr::engine::{PASS, PASS_SESSION, PASS_SHORT, REVIEW_END, REVIEW_MOVES};
 use prw_pr::items::ITEM;
-use prw_pr::picture::Picture;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_store::door::{self, Kept};
 use prw_store::keep;
 use prw_store::pass::PRIVATE;
@@ -33,14 +33,18 @@ impl<'a> Owed<'a> {
     }
 
     pub fn items(&self, conn: &Db) -> Option<String> {
+        self.items_on(conn, &PictureShelf::new())
+    }
+
+    pub fn items_on(&self, conn: &Db, shelf: &PictureShelf) -> Option<String> {
         let session = self.session;
         if session.line.for_a_person() || session.done_since(conn).unwrap_or(false) {
             return None;
         }
         match session.kind {
-            Kind::Review => self.by_review(conn),
+            Kind::Review => self.by_review(conn, shelf),
             Kind::Plan | Kind::Build | Kind::Local => self.by_ticket(conn),
-            Kind::Fix => self.by_fix(conn),
+            Kind::Fix => self.by_fix(conn, shelf),
             Kind::Conflict | Kind::Check => self.by_job(conn),
             Kind::Chat | Kind::Watch | Kind::Mine => None,
         }
@@ -64,11 +68,6 @@ impl<'a> Owed<'a> {
         Some(uncounted::awake(kept.since, now))
     }
 
-    fn picture(conn: &Db, pr: &str) -> Option<Picture> {
-        let facts = keep::Keep::on(conn).picture(PR, pr).ok().flatten()?;
-        serde_json::from_str(&facts).ok()
-    }
-
     fn by_job(&self, conn: &Db) -> Option<String> {
         let ended = Self::pass(conn, self.session).is_some_and(|kept| kept.state != "running");
         (!ended).then(|| "the job PR Watch gave you".into())
@@ -86,7 +85,7 @@ impl<'a> Owed<'a> {
             .map(String::from)
     }
 
-    fn by_review(&self, conn: &Db) -> Option<String> {
+    fn by_review(&self, conn: &Db, shelf: &PictureShelf) -> Option<String> {
         let key = &self.session.pr;
         Self::pass(conn, self.session).filter(|kept| kept.state == "running")?;
         let ending = keep::Keep::on(conn)
@@ -113,7 +112,7 @@ impl<'a> Owed<'a> {
         let Some((step, _)) = moves.last() else {
             return Some(BEFORE.into());
         };
-        let private = Self::picture(conn, key).is_some_and(|picture| picture.mine);
+        let private = shelf.kept(conn, key).is_some_and(|picture| picture.mine);
         let skipped = |number: &usize| private && PRIVATE.iter().any(|(skip, _)| skip == number);
         let mut left: Vec<&str> = (*step..=WORK.len())
             .filter(|number| !skipped(number))
@@ -123,7 +122,7 @@ impl<'a> Owed<'a> {
         Some(left.join(", "))
     }
 
-    fn by_fix(&self, conn: &Db) -> Option<String> {
+    fn by_fix(&self, conn: &Db, shelf: &PictureShelf) -> Option<String> {
         let pr = &self.session.pr;
         let table = prw_pr::item::table();
         let mut owed = Vec::new();
@@ -138,7 +137,7 @@ impl<'a> Owed<'a> {
                 owed.push(format!("{item} ({})", state.word));
             }
         }
-        let picture = Self::picture(conn, pr);
+        let picture = shelf.kept(conn, pr);
         let threads = picture.iter().flat_map(|picture| &picture.threads);
         owed.extend(
             threads

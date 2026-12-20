@@ -27,13 +27,23 @@ fn stayed(merged: i64, stay_minutes: i64, now: i64) -> bool {
 }
 
 impl Stay<'_> {
+    #[cfg(test)]
     pub fn run(&self, conn: &mut Db, rows: &[&Value]) -> Vec<String> {
+        self.run_on(conn, &prw_pr::pictureshelf::PictureShelf::new(), rows)
+    }
+
+    pub fn run_on(
+        &self,
+        conn: &mut Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+        rows: &[&Value],
+    ) -> Vec<String> {
         let (state_dir, now) = (self.state_dir, self.now);
         let (finish_on, stay) = (
             Ticket::finishes(state_dir),
             Settings::of(state_dir).stay_open_minutes(),
         );
-        let all = Pr::by_ticket(conn);
+        let all = Pr::by_ticket_on(conn, shelf);
         let held = WordsWait::held(conn);
         let mut lines = Vec::new();
         for (key, ticket) in Ticket::with_steps(conn, rows) {

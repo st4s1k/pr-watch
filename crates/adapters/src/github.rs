@@ -8,8 +8,8 @@ use prw_core::githost::remotepr::Talk;
 use prw_core::githost::{
     CheckRun, CommitAuthor, Compared, Detail, Edit, EndedPr, Facts, GitHost, HostComment,
     HostReview, Inline, Keyed, LineComment, MainRuns, MergeMethod, MergedReview, OpenPr, Posted,
-    PrBatch, PrState, RepoDocument, ReviewEvent, RunFilter, RunJob, SignInRefused, Standing,
-    Summary, Thread, ThreadTalk, Unread, VisibleRepo, WorkflowRun, Wrote,
+    PrBatch, PrState, RepoDocument, RepoProbe, ReviewEvent, RunFilter, RunJob, SignInRefused,
+    Standing, Summary, Thread, ThreadTalk, Unread, VisibleRepo, WorkflowRun, Wrote,
 };
 use prw_core::process::Failed;
 use prw_core::reach::Reach;
@@ -61,7 +61,7 @@ use linelist::LineList;
 use mainruns::MainRunsAnswer;
 use openlist::OpenList;
 use pr::GithubPr;
-use pranswer::{DocumentRead, PrAnswer};
+use pranswer::{DocumentRead, PrAnswer, ProbeRead};
 use prlist::{PrList, MINE};
 use prquery::PrQuery;
 use releaselist::ReleaseList;
@@ -288,11 +288,21 @@ impl GithubApi {
     }
 
     fn repository(&self, repo: &Repo, query: &str, extra: &[(&str, &str)]) -> Result<Value, Error> {
+        self.repository_within(repo, query, extra, LIMIT)
+    }
+
+    fn repository_within(
+        &self,
+        repo: &Repo,
+        query: &str,
+        extra: &[(&str, &str)],
+        limit: Duration,
+    ) -> Result<Value, Error> {
         let more = extra
             .iter()
             .map(|(name, value)| ((*name).to_string(), (*value).into()))
             .collect();
-        let out = self.graphql_within(repo, query, more, LIMIT)?;
+        let out = self.graphql_within(repo, query, more, limit)?;
         let page: Value = serde_json::from_str(&out).map_err(|why| Self::garbled(repo, why))?;
         Ok(page["data"]["repository"].clone())
     }
@@ -474,6 +484,27 @@ impl GitHost for GithubApi {
                 .extend(self.open_numbers_from(repo, Some(cursor), limit)?);
         }
         Ok(doc)
+    }
+
+    fn repo_probe(
+        &self,
+        repo: &Repo,
+        numbers: &[PrNumber],
+        merged: &[PrNumber],
+        limit: Duration,
+    ) -> Result<RepoProbe, Error> {
+        let query = PrQuery::probe(numbers, merged);
+        let out = self.graphql_within(repo, &query, Map::new(), limit)?;
+        let ProbeRead { mut probe, next } = PrAnswer::read(&out)
+            .map_err(|why| Self::garbled(repo, why))?
+            .probe(numbers, merged)
+            .map_err(|why| Self::garbled(repo, why))?;
+        if let Some(cursor) = next {
+            probe
+                .open
+                .extend(self.open_numbers_from(repo, Some(cursor), limit)?);
+        }
+        Ok(probe)
     }
 
     fn prs(&self, repo: &Repo, numbers: &[PrNumber], limit: Duration) -> Result<PrBatch, Error> {
@@ -863,6 +894,15 @@ impl GitHost for GithubApi {
     }
 
     fn branches(&self, repo: &Repo, keys: &[TicketKey]) -> Result<Vec<String>, Error> {
+        self.branches_within(repo, keys, LIMIT)
+    }
+
+    fn branches_within(
+        &self,
+        repo: &Repo,
+        keys: &[TicketKey],
+        limit: Duration,
+    ) -> Result<Vec<String>, Error> {
         if keys.is_empty() {
             return Ok(Vec::new());
         }
@@ -890,7 +930,7 @@ impl GitHost for GithubApi {
             .iter()
             .map(|(name, key)| (name.as_str(), *key))
             .collect();
-        let found = self.repository(repo, &query, &extra)?;
+        let found = self.repository_within(repo, &query, &extra, limit)?;
         let mut all: Vec<String> = (0..keys.len())
             .flat_map(|n| names(&found[format!("k{n}")]))
             .collect();

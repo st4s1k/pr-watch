@@ -482,6 +482,15 @@ mod big {
         ) -> Result<prw_core::githost::RepoDocument, prw_core::HostError> {
             (self.doc)(repo, numbers)
         }
+        fn repo_probe(
+            &self,
+            _: &settings::Repo,
+            _: &[PrNumber],
+            _: &[PrNumber],
+            _: Duration,
+        ) -> Result<prw_core::githost::RepoProbe, prw_core::HostError> {
+            unreachable!()
+        }
         fn prs(
             &self,
             repo: &settings::Repo,
@@ -770,6 +779,14 @@ mod big {
             &self,
             _: &settings::Repo,
             _: &[prw_types::TicketKey],
+        ) -> Result<Vec<String>, prw_core::HostError> {
+            unreachable!()
+        }
+        fn branches_within(
+            &self,
+            _: &settings::Repo,
+            _: &[prw_types::TicketKey],
+            _: Duration,
         ) -> Result<Vec<String>, prw_core::HostError> {
             unreachable!()
         }

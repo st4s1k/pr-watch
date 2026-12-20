@@ -144,3 +144,24 @@ fn a_batch_asks_twenty_threads_and_the_read_again_asks_a_hundred() {
         .text()
         .contains("reviewThreads(first: 100)"));
 }
+
+#[test]
+fn probe_of_ten_prs_costs_one_point_and_threads_do_not_multiply() {
+    let ten = numbers(10);
+    let query = PrQuery::probe(&ten, &[prw_types::PrNumber::new(99)]);
+    let depths = depths(&query);
+    assert_eq!(depths.last(), Some(&0), "unbalanced: {query}");
+    assert!(depths.iter().all(|d| *d >= 0), "closed too early: {query}");
+    assert!(points(&query) <= 1, "points={}: {query}", points(&query));
+    assert!(
+        query.contains(
+            "reviewThreads(first: 100) { totalCount nodes { id isResolved isOutdated comments { totalCount } } }"
+        ),
+        "{query}"
+    );
+    assert!(
+        query.contains("m99: pullRequest(number: 99) { headRef { name } }"),
+        "{query}"
+    );
+    assert!(points(&PrQuery::document(&ten, &[])) <= 6);
+}

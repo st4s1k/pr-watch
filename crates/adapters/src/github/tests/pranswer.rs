@@ -98,3 +98,272 @@ fn a_pr_with_more_threads_than_asked_is_named_and_not_read_as_whole() {
     let answer = PrAnswer::read(&short).expect("the answer");
     assert_eq!(answer.long_threads(&numbers), Vec::<PrNumber>::new());
 }
+
+fn probe_node(number: u64) -> Value {
+    json!({
+        "number": number,
+        "updatedAt": "2026-12-20T00:00:00Z",
+        "headRefOid": "head111122223333444455556666777788889999",
+        "baseRefName": "main",
+        "baseRefOid": "base111122223333444455556666777788889999",
+        "isDraft": false,
+        "closed": false,
+        "merged": false,
+        "mergeable": "MERGEABLE",
+        "mergeStateStatus": "BLOCKED",
+        "reviewDecision": "REVIEW_REQUIRED",
+        "reviewRequests": {"totalCount": 1},
+        "timelineItems": {"totalCount": 2},
+        "reviewThreads": {
+            "totalCount": 2,
+            "nodes": [
+                {"id": "T1", "isResolved": false, "isOutdated": false, "comments": {"totalCount": 1}},
+                {"id": "T2", "isResolved": true, "isOutdated": false, "comments": {"totalCount": 3}}
+            ]
+        },
+        "comments": {
+            "totalCount": 2,
+            "nodes": [
+                {"id": "C1", "isMinimized": false},
+                {"id": "C2", "isMinimized": true}
+            ]
+        },
+        "reviews": {
+            "totalCount": 2,
+            "nodes": [
+                {"id": "R1", "state": "APPROVED"},
+                {"id": "R2", "state": "COMMENTED"}
+            ]
+        },
+        "commits": {
+            "nodes": [{
+                "commit": {
+                    "oid": "head111122223333444455556666777788889999",
+                    "statusCheckRollup": {
+                        "state": "FAILURE",
+                        "contexts": {
+                            "totalCount": 2,
+                            "nodes": [
+                                {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"},
+                                {"__typename": "StatusContext", "context": "deploy", "state": "FAILURE"}
+                            ]
+                        }
+                    }
+                }
+            }]
+        }
+    })
+}
+
+fn probe_answer(pr7: &Value) -> Value {
+    json!({
+        "data": {
+            "repository": {
+                "defaultBranchRef": {"name": "main", "target": {"oid": "aaaa111122223333444455556666777788889999"}},
+                "pushedAt": "2026-12-20T01:00:00Z",
+                "pullRequests": {
+                    "pageInfo": {"hasNextPage": false, "endCursor": null},
+                    "nodes": [{"number": 7}, {"number": 8}]
+                },
+                "mainRuns": {
+                    "target": {
+                        "oid": "aaaa111122223333444455556666777788889999",
+                        "statusCheckRollup": {
+                            "state": "SUCCESS",
+                            "contexts": {
+                                "totalCount": 2,
+                                "nodes": [
+                                    {"__typename": "CheckRun", "name": "build", "status": "COMPLETED", "conclusion": "SUCCESS"},
+                                    {"__typename": "StatusContext", "context": "ci/lint", "state": "SUCCESS"}
+                                ]
+                            }
+                        }
+                    }
+                },
+                "pr7": pr7,
+                "pr8": null,
+                "m10": {"headRef": {"name": "feat/old"}},
+                "m11": {"headRef": null}
+            }
+        }
+    })
+}
+
+#[test]
+fn probe_reads_signs_ran_main_runs_and_skips_gone_pr() {
+    let text = probe_answer(&probe_node(7)).to_string();
+    let read = PrAnswer::read(&text)
+        .expect("read")
+        .probe(
+            &[PrNumber::new(7), PrNumber::new(8)],
+            &[PrNumber::new(10), PrNumber::new(11)],
+        )
+        .expect("probe");
+    assert_eq!(read.probe.main, "main");
+    assert_eq!(
+        read.probe
+            .main_sha
+            .as_ref()
+            .map(prw_types::CommitSha::as_str),
+        Some("aaaa111122223333444455556666777788889999")
+    );
+    assert_eq!(read.probe.pushed_at, "2026-12-20T01:00:00Z");
+    assert_eq!(read.probe.open, vec![PrNumber::new(7), PrNumber::new(8)]);
+    assert!(read.probe.prs.contains_key(&PrNumber::new(7)));
+    assert!(!read.probe.prs.contains_key(&PrNumber::new(8)));
+    assert_eq!(
+        read.probe.prs[&PrNumber::new(7)].ran(),
+        vec!["test", "deploy"]
+    );
+    assert_eq!(
+        read.probe.main_runs.oid,
+        "aaaa111122223333444455556666777788889999"
+    );
+    assert_eq!(read.probe.main_runs.contexts.len(), 2);
+    assert_eq!(read.probe.merged_heads.get(&PrNumber::new(10)), Some(&true));
+    assert_eq!(
+        read.probe.merged_heads.get(&PrNumber::new(11)),
+        Some(&false)
+    );
+}
+
+#[test]
+fn probe_fingerprint_changes_for_each_tracked_field_and_is_stable() {
+    struct Mutation {
+        label: &'static str,
+        apply: fn(&mut Value),
+    }
+
+    let parse_pr = |pr: Value| {
+        let text = probe_answer(&pr).to_string();
+        PrAnswer::read(&text)
+            .expect("read")
+            .probe(&[PrNumber::new(7)], &[])
+            .expect("probe")
+            .probe
+    };
+    let base_probe = parse_pr(probe_node(7));
+    let base_fp = base_probe.prs[&PrNumber::new(7)].fingerprint();
+    let again_probe = parse_pr(probe_node(7));
+    assert_eq!(again_probe.prs[&PrNumber::new(7)].fingerprint(), base_fp);
+    assert_eq!(
+        again_probe.main_runs.fingerprint(),
+        base_probe.main_runs.fingerprint()
+    );
+
+    let mut reordered = probe_node(7);
+    reordered["reviewThreads"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .reverse();
+    reordered["comments"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .reverse();
+    reordered["reviews"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .reverse();
+    reordered["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .reverse();
+    assert_eq!(
+        parse_pr(reordered).prs[&PrNumber::new(7)].fingerprint(),
+        base_fp
+    );
+
+    let mutations = [
+        Mutation {
+            label: "thread resolved",
+            apply: |pr| {
+                pr["reviewThreads"]["nodes"][0]["isResolved"] = json!(true);
+            },
+        },
+        Mutation {
+            label: "thread reply count",
+            apply: |pr| {
+                pr["reviewThreads"]["nodes"][0]["comments"]["totalCount"] = json!(2);
+            },
+        },
+        Mutation {
+            label: "comment minimized",
+            apply: |pr| {
+                pr["comments"]["nodes"][0]["isMinimized"] = json!(true);
+            },
+        },
+        Mutation {
+            label: "review dismissed",
+            apply: |pr| {
+                pr["reviews"]["nodes"][0]["state"] = json!("DISMISSED");
+            },
+        },
+        Mutation {
+            label: "check conclusion with same rollup state",
+            apply: |pr| {
+                pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"][0]
+                    ["conclusion"] = json!("FAILURE");
+            },
+        },
+        Mutation {
+            label: "reviewDecision",
+            apply: |pr| {
+                pr["reviewDecision"] = json!("APPROVED");
+            },
+        },
+        Mutation {
+            label: "head oid",
+            apply: |pr| {
+                pr["headRefOid"] = json!("head999922223333444455556666777788889999");
+            },
+        },
+        Mutation {
+            label: "base oid",
+            apply: |pr| {
+                pr["baseRefOid"] = json!("base999922223333444455556666777788889999");
+            },
+        },
+        Mutation {
+            label: "review request removed with same count",
+            apply: |pr| {
+                pr["timelineItems"]["totalCount"] = json!(3);
+            },
+        },
+    ];
+    for mutation in mutations {
+        let mut changed = probe_node(7);
+        (mutation.apply)(&mut changed);
+        assert_ne!(
+            parse_pr(changed).prs[&PrNumber::new(7)].fingerprint(),
+            base_fp,
+            "{}",
+            mutation.label
+        );
+    }
+
+    let mut main_oid_changed = probe_answer(&probe_node(7));
+    main_oid_changed["data"]["repository"]["mainRuns"]["target"]["oid"] =
+        json!("bbbb111122223333444455556666777788889999");
+    let main_oid_probe = PrAnswer::read(&main_oid_changed.to_string())
+        .unwrap()
+        .probe(&[PrNumber::new(7)], &[])
+        .unwrap()
+        .probe;
+    assert_ne!(
+        main_oid_probe.main_runs.fingerprint(),
+        base_probe.main_runs.fingerprint()
+    );
+
+    let mut main_run_changed = probe_answer(&probe_node(7));
+    main_run_changed["data"]["repository"]["mainRuns"]["target"]["statusCheckRollup"]["contexts"]
+        ["nodes"][0]["conclusion"] = json!("FAILURE");
+    let main_run_probe = PrAnswer::read(&main_run_changed.to_string())
+        .unwrap()
+        .probe(&[PrNumber::new(7)], &[])
+        .unwrap()
+        .probe;
+    assert_ne!(
+        main_run_probe.main_runs.fingerprint(),
+        base_probe.main_runs.fingerprint()
+    );
+}

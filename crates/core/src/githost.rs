@@ -22,10 +22,12 @@ mod page;
 mod post;
 mod posted;
 mod prbatch;
+mod prsign;
 mod prstate;
 mod remark;
 pub mod remotepr;
 mod repodocument;
+mod repoprobe;
 mod reviewevent;
 mod runfilter;
 mod runjob;
@@ -64,9 +66,11 @@ pub use page::Page;
 pub use post::Post;
 pub use posted::Posted;
 pub use prbatch::PrBatch;
+pub use prsign::{CommentSign, ContextSign, MainRunsSign, PrSign, ReviewSign, ThreadSign};
 pub use prstate::PrState;
 pub use remark::Remark;
 pub use repodocument::RepoDocument;
+pub use repoprobe::RepoProbe;
 pub use reviewevent::ReviewEvent;
 pub use runfilter::RunFilter;
 pub use runjob::RunJob;
@@ -127,6 +131,13 @@ pub trait GitHost: Send + Sync {
         ticket_keys: &[TicketKey],
         limit: Duration,
     ) -> Result<RepoDocument, HostError>;
+    fn repo_probe(
+        &self,
+        repo: &Repo,
+        numbers: &[PrNumber],
+        merged: &[PrNumber],
+        limit: Duration,
+    ) -> Result<RepoProbe, HostError>;
     fn prs(&self, repo: &Repo, numbers: &[PrNumber], limit: Duration)
         -> Result<PrBatch, HostError>;
     fn branch_tips(
@@ -204,6 +215,12 @@ pub trait GitHost: Send + Sync {
 
     fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, HostError>;
     fn branches(&self, repo: &Repo, keys: &[TicketKey]) -> Result<Vec<String>, HostError>;
+    fn branches_within(
+        &self,
+        repo: &Repo,
+        keys: &[TicketKey],
+        limit: Duration,
+    ) -> Result<Vec<String>, HostError>;
     fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, HostError>;
     fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, HostError>;
     fn base_merged(&self, repo: &Repo, branch: &str) -> Result<bool, HostError>;

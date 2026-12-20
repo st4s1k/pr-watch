@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 const AUTHOR: &str = "author { login __typename ... on User { name } }";
 const RUN_NODES: &str = "nodes { __typename ... on CheckRun { name detailsUrl startedAt completedAt status conclusion checkSuite { app { slug } workflowRun { workflow { name } } } } }";
 const RUN_PAGE_INFO: &str = "pageInfo { hasNextPage endCursor }";
+const PROBE_CONTEXTS: &str = "statusCheckRollup { state contexts(first: 100) { totalCount nodes { __typename ... on CheckRun { name status conclusion } ... on StatusContext { context state } } } }";
 pub(super) const THREADS_FIRST: u64 = 20;
 const THREADS_ALL: u64 = 100;
 const OPEN_PAGE: &str = "query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) { pullRequests(states: [OPEN], first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { number } } } }";
@@ -54,6 +55,36 @@ impl<'a> PrQuery<'a> {
         format!(
             "query($owner: String!, $name: String!{declared}) {{ repository(owner: $owner, name: $name) {{ defaultBranchRef {{ name target {{ oid }} }} mainRuns: ref(qualifiedName: \"refs/heads/main\") {{ target {{ oid ... on Commit {{ statusCheckRollup {{ contexts(first: 100) {{ {RUN_PAGE_INFO} {RUN_NODES} }} }} }} }} }} pullRequests(states: [OPEN], first: 100) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ number }} }} {parts}{branch_fields}}} }}"
         )
+    }
+
+    pub fn probe(numbers: &[PrNumber], merged: &[PrNumber]) -> String {
+        let parts: String = numbers
+            .iter()
+            .map(|number| Self::probe_part(*number))
+            .collect();
+        let merged_parts: String = merged
+            .iter()
+            .map(|number| Self::merged_part(*number))
+            .collect();
+        format!(
+            "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ defaultBranchRef {{ name target {{ oid }} }} pushedAt pullRequests(states: [OPEN], first: 100) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ number }} }} mainRuns: ref(qualifiedName: \"refs/heads/main\") {{ target {{ oid ... on Commit {{ {PROBE_CONTEXTS} }} }} }} {parts}{merged_parts}}} }}"
+        )
+    }
+
+    fn probe_part(number: PrNumber) -> String {
+        format!(
+            "pr{number}: pullRequest(number: {number}) {{ number updatedAt headRefOid baseRefName baseRefOid isDraft closed merged mergeable mergeStateStatus reviewDecision \
+             reviewRequests {{ totalCount }} \
+             timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT]) {{ totalCount }} \
+             reviewThreads(first: 100) {{ totalCount nodes {{ id isResolved isOutdated comments {{ totalCount }} }} }} \
+             comments(last: 100) {{ totalCount nodes {{ id isMinimized }} }} \
+             reviews(last: 50) {{ totalCount nodes {{ id state }} }} \
+             commits(last: 1) {{ nodes {{ commit {{ oid {PROBE_CONTEXTS} }} }} }} }} "
+        )
+    }
+
+    fn merged_part(number: PrNumber) -> String {
+        format!("m{number}: pullRequest(number: {number}) {{ headRef {{ name }} }} ")
     }
 
     pub fn runs_page(oid: &CommitSha) -> String {

@@ -64,7 +64,7 @@ impl ReposSection<'_> {
         let head_pad = (details_w
             + ui.spacing().item_spacing.x
             + theme::SECTION_GAP
-            + widgets::SWITCH_WIDTH / 2.0
+            + ui.spacing().icon_width / 2.0
             - head_w / 2.0)
             .max(0.0);
         ui.horizontal(|ui| {
@@ -131,7 +131,15 @@ impl ReposSection<'_> {
                 ui.add_enabled_ui(
                     !self.state.presses.is_flying(key) && !view.review_off,
                     |ui| {
-                        let switch = widgets::switch(ui, &mut on, &names.switch);
+                        let switch = controls::checkbox(ui, &mut on, "");
+                        switch.widget_info(|| {
+                            egui::WidgetInfo::selected(
+                                egui::accesskit::Role::CheckBox,
+                                ui.is_enabled(),
+                                on,
+                                &names.switch,
+                            )
+                        });
                         let switch = if hover.is_empty() {
                             switch
                         } else {

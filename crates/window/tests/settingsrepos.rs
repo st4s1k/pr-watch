@@ -1024,6 +1024,12 @@ fn repos_tab_auto_review_head_centres_over_switches_at_1280_and_520() {
         let switch = h
             .get_by_role_and_label(Role::CheckBox, "Auto review acme/api")
             .rect();
+        assert!(
+            switch.width() < prw_ui::widgets::SWITCH_WIDTH,
+            "width {width}: Auto review must be a checkbox, not a {} px switch (got {})",
+            prw_ui::widgets::SWITCH_WIDTH,
+            switch.width()
+        );
         let diff = (head.center().x - switch.center().x).abs();
         assert!(
             diff <= 1.0,

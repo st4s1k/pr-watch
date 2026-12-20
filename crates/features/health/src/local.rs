@@ -94,13 +94,17 @@ impl Local<'_> {
             .collect()
     }
 
-    pub(crate) fn checks_stopped(&self) -> Option<Problem> {
-        let state_dir = self.state_dir;
-        let round = prw_loop::Steps::new(state_dir).shown();
-        let end = round["endedAt"]
+    pub(crate) fn round_end(&self) -> Option<i64> {
+        let round = prw_loop::Steps::new(self.state_dir).shown();
+        round["endedAt"]
             .as_str()
             .or_else(|| round["last"]["endedAt"].as_str())
-            .and_then(clock::parse)?;
+            .and_then(clock::parse)
+    }
+
+    pub(crate) fn checks_stopped(&self) -> Option<Problem> {
+        let state_dir = self.state_dir;
+        let end = self.round_end()?;
         let now = clock::now();
         let timing = prw_loop::Timing::read(state_dir);
         let (then, here) = (

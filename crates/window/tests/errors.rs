@@ -1027,3 +1027,33 @@ fn health_no_answer_picture() {
             .unwrap();
     }
 }
+
+#[test]
+fn quiet_health_load_updates_time_and_drops_changed_tail_even_when_checks_match() {
+    let first = Health {
+        at: "2026-11-23T14:41:00Z".into(),
+        when: "14:41".into(),
+        checks: vec![check("a", "green")],
+        changed: Some(vec![moved_check("a")]),
+    };
+    let newer = Health {
+        at: "2026-11-23T14:46:00Z".into(),
+        when: "14:46".into(),
+        checks: vec![check("a", "green")],
+        changed: None,
+    };
+    let (recorder, _) = Recorder::new(Ok(world()), vec![Ok(first), Ok(newer)]);
+    let mut state = HealthState::default();
+    state.read(&recorder, true);
+    assert!(state.poll(10.0));
+    assert_eq!(state.said.text(), "Checked 14:41 · 1 changed: Name a");
+
+    state.read(&recorder, false);
+    assert!(!state.poll(20.0), "equal checks do not re-read Errors");
+    assert_eq!(
+        state.answer.as_ref().map(|h| h.at.as_str()),
+        Some("2026-11-23T14:46:00Z")
+    );
+    assert_eq!(state.said.text(), "Checked 14:46");
+    assert!(!state.is_lit("a", 20.0));
+}

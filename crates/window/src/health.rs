@@ -122,9 +122,22 @@ impl HealthState {
                     .answer
                     .as_ref()
                     .is_some_and(|shown| shown.checks == health.checks);
-                if !same {
-                    self.answer = Some(health);
+                let newer = self
+                    .answer
+                    .as_ref()
+                    .is_none_or(|shown| shown.at != health.at);
+                if !health.when.is_empty() {
+                    match (&mut self.said, newer) {
+                        (Said::Checked { at, .. }, false) => {
+                            *at = health.when.clone();
+                        }
+                        (Said::Failed(_), false) => {}
+                        _ => {
+                            self.said = Said::of(&health.when, None);
+                        }
+                    }
                 }
+                self.answer = Some(health);
                 !same
             }
             Err(why) => {

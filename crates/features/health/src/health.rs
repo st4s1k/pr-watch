@@ -1,4 +1,5 @@
 use std::fmt::Write as _;
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use prw_answers::health::{Check, Health as HealthAnswer, HealthProblem, HealthReport};
@@ -269,19 +270,40 @@ impl Health {
         update_warning: impl FnOnce(&StateDir) -> Option<String>,
         fresh: bool,
     ) -> HealthReport {
+        let round_end = Local { state_dir }.round_end();
+        let now = clock::now();
         let before = LAST.lock().ok().and_then(|last| last.clone());
-        if let (false, Some(last)) = (fresh, &before) {
-            return last.clone();
+        let same_dir = before
+            .as_ref()
+            .is_some_and(|kept| kept.state_dir.as_path() == &**state_dir);
+        if !fresh && same_dir {
+            if let Some(kept) = &before {
+                if kept.round_end == round_end && !kept.expired(state_dir, now) {
+                    let mut report = kept.report.clone();
+                    report.health.when = clock::when(kept.at, now);
+                    report.health.changed = None;
+                    return report;
+                }
+            }
         }
-        let mut found = Self::check(state_dir, registry, account, sessions, update_warning).typed();
+        let checked = Self::check(state_dir, registry, account, sessions, update_warning);
+        let at = checked.at;
+        let mut found = checked.typed();
         if let Ok(mut last) = LAST.lock() {
-            *last = Some(found.clone());
+            *last = Some(Kept {
+                state_dir: state_dir.to_path_buf(),
+                round_end,
+                at,
+                report: found.clone(),
+            });
         }
-        if let Some(before) = before {
-            found.health.changed = Some(Changed::between_checks(
-                &before.health.checks,
-                &found.health.checks,
-            ));
+        if fresh && same_dir {
+            if let Some(before) = before {
+                found.health.changed = Some(Changed::between_checks(
+                    &before.report.health.checks,
+                    &found.health.checks,
+                ));
+            }
         }
         found
     }
@@ -312,4 +334,19 @@ impl Health {
     }
 }
 
-static LAST: Mutex<Option<HealthReport>> = Mutex::new(None);
+#[derive(Clone)]
+struct Kept {
+    state_dir: PathBuf,
+    round_end: Option<i64>,
+    at: i64,
+    report: HealthReport,
+}
+
+impl Kept {
+    fn expired(&self, state_dir: &StateDir, now: i64) -> bool {
+        let interval = prw_loop::Timing::read(state_dir).secs(clock::local_minutes(now));
+        interval > 0 && now - self.at > i64::try_from(interval).unwrap_or(i64::MAX)
+    }
+}
+
+static LAST: Mutex<Option<Kept>> = Mutex::new(None);

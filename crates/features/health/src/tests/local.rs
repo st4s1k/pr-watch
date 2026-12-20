@@ -340,3 +340,137 @@ fn a_sign_in_check_with_no_answer_is_an_amber_row_that_is_never_a_problem() {
     assert_eq!(silent["green"], true);
     assert_eq!(silent["problems"], serde_json::json!([]));
 }
+
+fn write_round(state_dir: &StateDir, ended: i64) {
+    let conn = store::open(&state_dir.db()).unwrap();
+    let stamp = clock::stamp(ended);
+    let round = serde_json::json!({"startedAt": stamp, "endedAt": stamp, "prs": [], "steps": []});
+    prw_store::keep::Keep::on(&conn)
+        .serve_put(prw_store::power::CHECK, &round.to_string())
+        .unwrap();
+}
+
+#[test]
+fn kept_answer_ends_with_the_next_check_and_respects_state_dir_and_interval() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    let base = std::env::temp_dir().join(format!("prw-health-kept-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    let dir_a = StateDir::new(base.join("a"));
+    let dir_b = StateDir::new(base.join("b"));
+    fs::create_dir_all(base.join("a")).unwrap();
+    fs::create_dir_all(base.join("b")).unwrap();
+    let cfg = r#"{"me": "me", "check_interval": 300, "auto_review": {"on": false}}"#;
+    fs::write(dir_a.config(), cfg).unwrap();
+    fs::write(dir_b.config(), cfg).unwrap();
+
+    let t0 = 1_797_500_000;
+    write_round(&dir_a, t0);
+    write_round(&dir_b, t0);
+    clock::fix(&clock::stamp(t0 + 10));
+    crate::health::Health::clear_cache();
+
+    let calls = Arc::new(AtomicUsize::new(0));
+    let signed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let make_account = || {
+        let calls = Arc::clone(&calls);
+        let signed = Arc::clone(&signed);
+        let mut account = prw_core::githost::MockGitHost::new();
+        account.expect_quick_login().returning(move |_| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            if signed.load(Ordering::SeqCst) {
+                Ok("me".parse().ok())
+            } else {
+                Ok(None)
+            }
+        });
+        account
+    };
+    let mut sessions = prw_core::sessions::MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    let reg = prw_store::registry::Registry::default();
+
+    let first = crate::health::Health::answer_typed(
+        &dir_a,
+        &reg,
+        Ok(&make_account()),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert!(!first.green);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    let first_at = first.health.at.clone();
+
+    signed.store(true, Ordering::SeqCst);
+    clock::fix(&clock::stamp(t0 + 20));
+    let same_round = crate::health::Health::answer_typed(
+        &dir_a,
+        &reg,
+        Ok(&make_account()),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert!(!same_round.green);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(same_round.health.at, first_at);
+    assert_eq!(same_round.health.when, clock::when(t0 + 10, t0 + 20));
+
+    write_round(&dir_a, t0 + 60);
+    clock::fix(&clock::stamp(t0 + 70));
+    let next_round = crate::health::Health::answer_typed(
+        &dir_a,
+        &reg,
+        Ok(&make_account()),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert!(next_round.green);
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert_eq!(next_round.health.at, clock::stamp(t0 + 70));
+    assert_eq!(next_round.health.changed, None);
+
+    let other_dir = crate::health::Health::answer_typed(
+        &dir_b,
+        &reg,
+        Ok(&make_account()),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert!(other_dir.green);
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+
+    write_round(&dir_a, t0 + 60);
+    clock::fix(&clock::stamp(t0 + 70));
+    let _ = crate::health::Health::answer_typed(
+        &dir_a,
+        &reg,
+        Ok(&make_account()),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+
+    clock::fix(&clock::stamp(t0 + 60 + 40 * 60));
+    let past_interval = crate::health::Health::answer_typed(
+        &dir_a,
+        &reg,
+        Ok(&make_account()),
+        &sessions,
+        |_| None,
+        false,
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 5);
+    assert!(past_interval
+        .problems
+        .iter()
+        .any(|p| p.id == "check:stopped"));
+
+    crate::health::Health::clear_cache();
+    let _ = fs::remove_dir_all(&base);
+}

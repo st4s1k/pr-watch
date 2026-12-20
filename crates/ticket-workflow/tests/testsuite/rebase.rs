@@ -1777,67 +1777,11 @@ pub(crate) mod rebase_own_session {
     }
 
     #[test]
-    fn a_late_pr_the_read_did_not_move_gets_one_look_by_the_watch() {
+    fn a_late_pr_the_read_did_not_move_goes_to_your_call_with_no_watch() {
         let w = behind_and_waiting();
         check_at(&w, LATE);
-        assert_eq!(watches(&w).len(), 1, "{:?}", w.sessions());
-        check_at(&w, LATE);
-        check_at(&w, LATE);
-        assert_eq!(watches(&w).len(), 1, "one look a stay: {:?}", w.sessions());
-        assert_eq!(state(&w.s), "behind_main", "the watch moves nothing itself");
-    }
-
-    fn looks_of_167(w: &World) -> usize {
-        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        let kept: String = db
-            .rx()
-            .query_row(
-                "SELECT value FROM serve WHERE name = 'note:watchlooks:orders#167'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap_or_else(|_| "[]".into());
-        serde_json::from_str::<Vec<i64>>(&kept).unwrap().len()
-    }
-
-    #[test]
-    fn a_look_that_moved_nothing_is_followed_by_another_when_it_is_over() {
-        let w = behind_and_waiting();
-        check_at(&w, LATE);
-        assert_eq!(looks_of_167(&w), 1, "{:?}", w.sessions());
-        check_at(&w, LATE);
-        assert_eq!(looks_of_167(&w), 1, "no second look while one runs");
-        let id = watches(&w)[0]["id"].as_str().unwrap().to_string();
-        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        db.write(|tx| tx.exec("UPDATE sessions SET state = 'ended' WHERE id = ?1", [&id]))
-            .unwrap();
-        drop(db);
-        check_at(&w, LATE);
-        assert_eq!(
-            looks_of_167(&w),
-            2,
-            "the stay is read again: {}",
-            actions(&w)
-        );
-        assert_eq!(state(&w.s), "behind_main");
-    }
-
-    #[test]
-    fn a_note_by_the_watch_leaves_the_stay_alone_and_no_look_follows() {
-        let w = behind_and_waiting();
-        check_at(&w, LATE);
-        let id = watches(&w)[0]["id"].as_str().unwrap().to_string();
-        let noted =
-            w.s.prw(&["watch", "note", "orders#167", "it", "ends", "by", "itself"]);
-        assert_eq!(noted.code, 0, "{}", noted.err);
-        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        db.write(|tx| tx.exec("UPDATE sessions SET state = 'ended' WHERE id = ?1", [&id]))
-            .unwrap();
-        drop(db);
-        check_at(&w, LATE);
-        check_at(&w, LATE);
-        assert_eq!(looks_of_167(&w), 1, "no look after a note: {}", actions(&w));
-        assert_eq!(state(&w.s), "behind_main");
+        assert!(watches(&w).is_empty(), "{:?}", w.sessions());
+        assert_eq!(state(&w.s), "your_call", "{}", actions(&w));
     }
 
     fn looks_used(w: &World) {
@@ -1878,7 +1822,7 @@ pub(crate) mod rebase_own_session {
     }
 
     #[test]
-    fn a_pr_in_review_whose_review_session_began_and_ended_goes_to_your_call_by_the_app_after_the_looks(
+    fn a_pr_in_review_whose_review_session_began_and_ended_goes_to_your_call_by_the_app_at_its_limit(
     ) {
         let w = clean_in("in_review");
         let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
@@ -1893,7 +1837,7 @@ pub(crate) mod rebase_own_session {
         assert_eq!(state(&w.s), "your_call", "{}", actions(&w));
         let log = actions(&w);
         assert!(
-            log.contains("read before Your call: no review session lives, GitHub"),
+            log.contains("read again at its limit: no review session lives, GitHub"),
             "{log}"
         );
         assert!(!log.contains("none started"), "{log}");

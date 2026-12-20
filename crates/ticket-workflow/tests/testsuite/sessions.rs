@@ -338,7 +338,7 @@ mod sessions_end_and_flow {
     }
 
     #[test]
-    fn in_review_with_its_pass_coming_is_not_late() {
+    fn in_review_with_its_pass_coming_is_late_past_its_limit() {
         let s = Sandbox::new(PRW);
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
         let picture = |at: &str, head: &str| {
@@ -361,9 +361,11 @@ mod sessions_end_and_flow {
         picture(T0, "a000001");
         pass("queue");
         picture("2026-11-02T09:01:00Z", "a000002");
-        assert!(!late("2026-11-02T09:30:00Z"), "the pass is queued");
-        pass("drop");
-        assert!(late("2026-11-02T09:30:00Z"), "no pass is coming");
+        assert!(!late("2026-11-02T09:05:00Z"), "inside its 10 minutes");
+        assert!(
+            late("2026-11-02T09:30:00Z"),
+            "the queued pass holds no limit"
+        );
     }
 
     #[test]

@@ -800,7 +800,7 @@ mod held_session_told {
     }
 
     #[test]
-    fn without_the_holder_the_card_says_the_fix_session_and_the_late_line_stays_with_no_park() {
+    fn without_the_holder_the_pr_goes_to_your_call_at_80_minutes_with_no_park() {
         let (w, _, file) = held("waiting");
         check(&w, T0);
         std::fs::remove_file(file).unwrap();
@@ -811,7 +811,8 @@ mod held_session_told {
             reread(&w).is_some_and(|found| found.ends_with("the world agrees")),
             "read again at the limit"
         );
-        assert!(late(&w, T80), "the flow alarm");
+        assert_eq!(state_of(&w), "your_call");
+        assert!(!late(&w, T80), "it left the late state");
     }
 
     fn moves(w: &World) -> i64 {
@@ -858,7 +859,7 @@ mod held_session_told {
                 .is_some_and(|found| found.contains("GitHub has not answered on conflicts yet")),
             "the world is read at the limit"
         );
-        assert_eq!(state_of(&w), "fixing", "and GitHub's guess moves nothing");
+        assert_eq!(state_of(&w), "your_call", "and GitHub's guess is no pick");
     }
 
     #[test]

@@ -391,7 +391,7 @@ impl Search {
                 let mut at = 0;
                 for (kind, found) in &groups {
                     ui.label(
-                        RichText::new(kind.title())
+                        RichText::new(format!("{} · {}", kind.title(), found.len()))
                             .font(theme::semibold(theme::SMALL))
                             .color(t.muted),
                     );

@@ -921,3 +921,20 @@ fn the_tickets_follow_the_jira_sign_in_while_the_popup_is_open() {
     world.harness.run_steps(3);
     world.harness.get_by_label("API-31 Rotate the client keys");
 }
+
+#[test]
+fn each_search_group_head_shows_its_match_count() {
+    let mut world = window("group-count.json", false);
+    let app = world.harness.state_mut();
+    let data = app.state.my_prs.as_mut().expect("My PRs was read in");
+    for n in 1..=30 {
+        data.band
+            .cards
+            .push(card("api", 600 + n, &format!("Batch item {n}")));
+    }
+    app.state.read_at = app.state.read_at.map(|at| at + 10.0);
+    world.harness.run_steps(3);
+    world.open_popup();
+    world.type_in_the_field("Batch item");
+    world.harness.get_by_label("PRs · 30");
+}

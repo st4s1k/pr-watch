@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Search group heads show the match count
+
+- **Changed** Each group head in Search now shows how many matches it found, such as `PRs · 60` or `Actions · 1`.
+
 ### A picked repo narrows My PRs again
 
 - **Fixed** Picking a repo in the Repos list now narrows My PRs along with the merged list and Recent.

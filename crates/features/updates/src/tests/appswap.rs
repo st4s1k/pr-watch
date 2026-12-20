@@ -235,50 +235,108 @@ fn install_beside_verifies_and_installs_without_replacing_current_app() {
 }
 
 #[cfg(unix)]
-#[test]
-fn swap_never_leaves_the_app_missing_while_running() {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
-    use std::thread;
+struct RecordingOps {
+    calls: std::sync::Mutex<Vec<String>>,
+}
 
-    let root = std::env::temp_dir().join(format!("prw-swap-poll-{}", std::process::id()));
+#[cfg(unix)]
+impl RecordingOps {
+    fn new() -> Self {
+        Self {
+            calls: std::sync::Mutex::new(Vec::new()),
+        }
+    }
+
+    fn calls(&self) -> Vec<String> {
+        self.calls.lock().unwrap().clone()
+    }
+}
+
+#[cfg(unix)]
+impl SwapOps for RecordingOps {
+    fn exchange(&self, target: &Path, fresh: &Path) -> Result<Exchange, std::io::Error> {
+        self.calls.lock().unwrap().push(format!(
+            "exchange({}, {})",
+            target.display(),
+            fresh.display()
+        ));
+        RealSwapOps.exchange(target, fresh)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), std::io::Error> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("rename({}, {})", from.display(), to.display()));
+        RealSwapOps.rename(from, to)
+    }
+
+    fn remove_entry(&self, path: &Path) -> Result<(), std::io::Error> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("remove_entry({})", path.display()));
+        RealSwapOps.remove_entry(path)
+    }
+
+    fn check_writable(&self, dir: &Path) -> Result<(), std::io::Error> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("check_writable({})", dir.display()));
+        RealSwapOps.check_writable(dir)
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn swap_in_exchanges_in_one_step_without_moving_the_app_away() {
+    let root = std::env::temp_dir().join(format!("prw-swap-in-one-step-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let app = root.join("PR Watch.app");
+    let fresh = root.join("fresh.app");
     let old = root.join(".PR Watch.old.app");
     fs::create_dir_all(&app).unwrap();
     fs::write(app.join("v"), "0").unwrap();
+    fs::create_dir_all(&fresh).unwrap();
+    fs::write(fresh.join("v"), "1").unwrap();
 
-    let done = Arc::new(AtomicBool::new(false));
-    let missed = Arc::new(AtomicBool::new(false));
-    let app_poll = app.clone();
-    let done_poll = Arc::clone(&done);
-    let missed_poll = Arc::clone(&missed);
-    let poller = thread::spawn(move || {
-        while !done_poll.load(Ordering::Acquire) {
-            if !app_poll.exists() {
-                missed_poll.store(true, Ordering::Release);
-            }
-        }
-    });
+    let ops = RecordingOps::new();
+    AppSwap::swap_in(&app, &fresh, &old, &ops).unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
 
-    for round in 1..=20 {
-        let fresh = root.join(format!("fresh-{round}.app"));
-        fs::create_dir_all(&fresh).unwrap();
-        fs::write(fresh.join("v"), round.to_string()).unwrap();
-        AppSwap::swap_in(&app, &fresh, &old, &REAL_OPS)
-            .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
-        assert_eq!(
-            fs::read_to_string(app.join("v")).unwrap(),
-            round.to_string()
-        );
-    }
-    done.store(true, Ordering::Release);
-    poller.join().unwrap();
-    assert!(
-        !missed.load(Ordering::Acquire),
-        "app.exists() was false during swap"
+    let calls = ops.calls();
+    assert_eq!(
+        calls,
+        vec![
+            format!("remove_entry({})", old.display()),
+            format!("exchange({}, {})", app.display(), fresh.display()),
+            format!("rename({}, {})", fresh.display(), old.display()),
+        ]
     );
-    assert_eq!(fs::read_to_string(old.join("v")).unwrap(), "19");
+    assert!(!calls
+        .iter()
+        .any(|c| c.starts_with(&format!("rename({},", app.display()))));
+    assert_eq!(fs::read_to_string(app.join("v")).unwrap(), "1");
+    assert_eq!(fs::read_to_string(old.join("v")).unwrap(), "0");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[cfg(unix)]
+#[test]
+fn real_ops_exchange_swaps_two_folders_in_one_step() {
+    let root = std::env::temp_dir().join(format!("prw-real-ops-exchange-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let a = root.join("a.app");
+    let b = root.join("b.app");
+    fs::create_dir_all(&a).unwrap();
+    fs::write(a.join("from"), "a").unwrap();
+    fs::create_dir_all(&b).unwrap();
+    fs::write(b.join("from"), "b").unwrap();
+
+    let outcome = REAL_OPS.exchange(&a, &b).unwrap();
+    assert!(matches!(outcome, Exchange::Swapped));
+    assert_eq!(fs::read_to_string(a.join("from")).unwrap(), "b");
+    assert_eq!(fs::read_to_string(b.join("from")).unwrap(), "a");
     let _ = fs::remove_dir_all(&root);
 }
 

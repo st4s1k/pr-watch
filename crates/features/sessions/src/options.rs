@@ -70,7 +70,7 @@ impl FromSql for Pass {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Job<'a> {
     pub kind: Kind,
     pub repo: &'a str,

@@ -462,11 +462,10 @@ async fn stale_draft_version_returns_409_no_write() {
 
 fn creating(created: &Arc<AtomicUsize>, hold: &Arc<dyn Fn() + Send + Sync>) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
-    let held = Arc::clone(hold);
-    board.expect_site().returning(move || {
-        held();
-        "https://jira.test".to_string()
-    });
+    board
+        .expect_site()
+        .returning(|| "https://jira.test".to_string());
+    board.expect_signed_in().returning(|| false);
     board.expect_check_login().returning(|| Ok(()));
     board.expect_me().returning(|| Ok(Person::default()));
     board.expect_issue_types().returning(|_| {
@@ -486,6 +485,16 @@ fn creating(created: &Arc<AtomicUsize>, hold: &Arc<dyn Fn() + Send + Sync>) -> M
             made.fetch_add(1, Ordering::SeqCst);
             Ok("PRJ-77".parse::<TicketKey>().unwrap())
         });
+    let held = Arc::clone(hold);
+    board.expect_link_types().returning(move || {
+        held();
+        Ok(vec![prw_core::jira::metadata::LinkTypeSpec {
+            name: "Blocks".into(),
+            inward: "is blocked by".into(),
+            outward: "blocks".into(),
+        }])
+    });
+    board.expect_link_tickets().returning(|_, _, _| Ok(()));
     board
 }
 
@@ -497,7 +506,9 @@ async fn create_crash_between_jira_and_finish_creates_once() {
     parts.board = creating(&created, &hold);
     let lean = Lean::start("chat-routes-crash", parts).await;
     let id = chat_in(&lean, "").await;
-    draft_in(&lean, &id, fresh("create", 1)).await;
+    let mut draft = fresh("create", 1);
+    draft["fields"]["links"] = json!([{"kind": "blocks", "key": "PRJ-1"}]);
+    draft_in(&lean, &id, draft).await;
 
     let rt = Arc::clone(&lean.runtime);
     let chat = id.clone();

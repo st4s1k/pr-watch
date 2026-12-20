@@ -368,7 +368,7 @@ impl TicketRun<'_> {
             text
         };
         match session.go_on(state_dir, self.sessions, self.programs, git, body) {
-            Ok(()) | Err(prw_sessions::Error::RunsAlready(_)) => Ok(()),
+            Ok(_) | Err(prw_sessions::Error::RunsAlready(_)) => Ok(()),
             Err(why) => Err(why.into()),
         }
     }
@@ -540,7 +540,8 @@ impl TicketRun<'_> {
                 self.git.ok_or(&GitError::NoGit),
                 session.go_on_words(),
             ) {
-                Ok(()) | Err(prw_sessions::Error::RunsAlready(_)) => Ok(line),
+                Ok(id) => Ok(format!("{key}: session {id} goes on")),
+                Err(prw_sessions::Error::RunsAlready(_)) => Ok(line),
                 Err(why) => Err(Error::from(why)),
             },
             (ReworkResume::AlreadyRunning(line), _, _) => Ok(line),
@@ -708,7 +709,7 @@ impl TicketRun<'_> {
         text: &str,
     ) -> Result<Heard, Error> {
         let text = &prw_sessions::story::StoryLine::of(self.state_dir).added(session, text);
-        if Ticket::of(conn, &session.key.to_string())
+        let ran = if Ticket::of(conn, &session.key.to_string())
             .sessions(conn)
             .iter()
             .any(|one| one.id == session.id)
@@ -721,16 +722,19 @@ impl TicketRun<'_> {
             if let Sent::NotNow(wait) = sent {
                 return Ok(Heard::Waits(session.id.to_string(), wait));
             }
+            session.id.to_string()
         } else {
-            session.go_on(
-                self.state_dir,
-                self.sessions,
-                self.programs,
-                self.git.ok_or(&GitError::NoGit),
-                text,
-            )?;
-        }
-        Ok(Heard::Typed(session.id.to_string()))
+            session
+                .go_on(
+                    self.state_dir,
+                    self.sessions,
+                    self.programs,
+                    self.git.ok_or(&GitError::NoGit),
+                    text,
+                )?
+                .to_string()
+        };
+        Ok(Heard::Typed(ran))
     }
 
     fn clear_finish_note(conn: &Db, key: &str) {

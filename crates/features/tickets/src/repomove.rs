@@ -37,7 +37,9 @@ impl Restart {
                 let session = Record::get(&conn, id)?
                     .ok_or_else(|| Error::Refused(format!("no session {id} is kept")))?;
                 End::of(state_dir, sessions, programs).close(&mut conn, &session)?;
-                Launcher::resume_only(state_dir, sessions, programs, id, text).map_err(Error::from)
+                Launcher::resume_only(state_dir, sessions, programs, id, text)
+                    .map(|_| ())
+                    .map_err(Error::from)
             }
             Restart::Detached => programs
                 .prw(

@@ -200,7 +200,7 @@ impl Record {
         programs: &dyn Programs,
         git: Result<&dyn Git, &GitError>,
         text: &str,
-    ) -> Result<(), Error> {
+    ) -> Result<SessionId, Error> {
         if !self.folder.is_empty() {
             let fetched = git.map_err(ToString::to_string).and_then(|git| {
                 git.fetch(Path::new(&self.folder), &[])
@@ -339,10 +339,31 @@ impl Record {
             .map_err(Error::Db)
     }
 
+    pub(crate) fn resumable(
+        conn: &impl AsRx,
+        pr: &str,
+        key: &SessionKey,
+        kind: Kind,
+    ) -> Result<Option<Record>, Error> {
+        conn.as_rx()
+            .query_opt(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
+                     ORDER BY began DESC LIMIT 1"
+                ),
+                params![pr, key, kind],
+                Self::read,
+            )
+            .map_err(Error::Db)
+    }
+
     fn place(conn: &mut Db, wanted: &Record, resume: Option<&Ended<'_>>) -> Result<Claim, Error> {
         conn.write(|tx| {
             let holding = Self::holding(tx, &wanted.pr, &wanted.key, wanted.kind)?;
-            if let Some(held) = holding.into_iter().next() {
+            if let Some(held) = holding
+                .into_iter()
+                .find(|one| wanted.continued_from.as_ref() != Some(&one.id))
+            {
                 return Ok(Claim::Has(held.id));
             }
             let before = match resume {
@@ -382,8 +403,8 @@ impl Record {
                 id = wanted.id.suffixed(round);
             }
             tx.exec(
-                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7, ?9, ?10, ?11, ?12, ?13, ?14)",
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from, restarted)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
                 params![
                     &id,
                     wanted.kind,
@@ -404,7 +425,8 @@ impl Record {
                     wanted
                         .continued_from
                         .as_ref()
-                        .map_or("", SessionId::as_str)
+                        .map_or("", SessionId::as_str),
+                    wanted.restarted
                 ],
             )?;
             Ok(Claim::Placed(id))

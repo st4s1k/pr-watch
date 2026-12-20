@@ -662,3 +662,42 @@ fn restarting_an_ended_record_twice_claims_only_once() {
         Restarted::RunsAlready
     );
 }
+
+#[test]
+fn claim_ignores_live_holder_named_in_continued_from() {
+    let mut conn = memory();
+    let prior = Record {
+        kind: Kind::Build,
+        key: SessionKey::parse("PRJ-12"),
+        state: "starting".into(),
+        ..Record::new(sid("PRJ-12-build"))
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &prior, false).unwrap(),
+        Claim::Placed(prior.id.clone())
+    );
+    Record::set_state(&mut conn, &prior.id, Session::Working).unwrap();
+
+    let unrelated = Record {
+        kind: Kind::Build,
+        key: SessionKey::parse("PRJ-12"),
+        state: "starting".into(),
+        ..Record::new(sid("PRJ-12-build-other"))
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &unrelated, false).unwrap(),
+        Claim::Has(prior.id.clone())
+    );
+
+    let continuation = Record {
+        kind: Kind::Build,
+        key: SessionKey::parse("PRJ-12"),
+        state: "starting".into(),
+        continued_from: Some(prior.id.clone()),
+        ..Record::new(sid("PRJ-12-build-agy"))
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &continuation, false).unwrap(),
+        Claim::Placed(continuation.id.clone())
+    );
+}

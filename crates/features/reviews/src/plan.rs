@@ -7,7 +7,7 @@ use prw_core::log;
 use prw_core::table::Who;
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
-use prw_sessions::handover::Handover;
+use prw_sessions::handover::{Continued, Handover};
 use prw_sessions::launch::Launcher;
 use prw_sessions::planhold::PlanHold;
 use prw_sessions::record::Record;
@@ -212,16 +212,29 @@ impl PlanLimit {
             } else {
                 Self::hold(ctx, state_dir, session.cli, &said, reset)?;
             }
-            if let Ok(Some(next_id)) =
-                Handover::continue_on_other(launcher, ctx.conn, &session, ctx.now)
-            {
-                ReviewPass::of(&key).set_session(ctx, next_id.as_str())?;
-                SessionWords::rebind_start(ctx.conn, &key, session.id.as_str(), next_id.as_str())?;
-                log::action(&format!(
-                    "{key}: {} hit its limit, continued as {next_id}",
-                    session.cli.name()
-                ));
-                continue;
+            match Handover::continue_on_other(launcher, ctx.conn, &session, ctx.now) {
+                Continued::As(next_id) => {
+                    ReviewPass::of(&key).set_session(ctx, next_id.as_str())?;
+                    SessionWords::rebind_start(
+                        ctx.conn,
+                        &key,
+                        session.id.as_str(),
+                        next_id.as_str(),
+                    )?;
+                    log::action(&format!(
+                        "{key}: {} hit its limit, continued as {next_id}",
+                        session.cli.name()
+                    ));
+                    continue;
+                }
+                Continued::CouldNot { other, why } => {
+                    log::action(&format!(
+                        "{key}: {} hit its limit ({said}), could not go on with {}: {why}",
+                        session.cli.name(),
+                        other.name()
+                    ));
+                }
+                Continued::NotPossible => {}
             }
             Self::stop(ctx, hung, &key, reset)?;
         }

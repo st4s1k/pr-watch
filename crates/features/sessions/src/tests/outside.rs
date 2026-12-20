@@ -117,6 +117,7 @@ fn handover_prompt_closes_wrapper_when_a_long_comment_is_cut() {
     );
     let mut record = Record::new("PRJ-1-plan".parse().unwrap());
     record.cli = Cli::Claude;
+    record.first = "Plan PRJ-1.".into();
     let entry = |who: LogWho, text: String| LogEntry {
         who,
         at: None,

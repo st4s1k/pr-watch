@@ -104,7 +104,7 @@ impl<'a> Launcher<'a> {
         programs: &'a dyn Programs,
         id: &SessionId,
         input: &str,
-    ) -> Result<(), Error> {
+    ) -> Result<SessionId, Error> {
         Self {
             state_dir,
             sessions,
@@ -229,6 +229,11 @@ impl<'a> Launcher<'a> {
             None => None,
         };
         let wanted = Self::wanted_record(job, from_same, mode.named, &pick)?;
+        if mode.own.is_none() && mode.resumes && job.kind != Kind::Chat {
+            if let Some(started) = self.resume_or_handover(&mut conn, job, &wanted)? {
+                return Ok(started);
+            }
+        }
         let claimed = match mode.own {
             None => Record::claim(&mut conn, &wanted, mode.resumes)?,
             Some(_) => Record::claim_chat(&mut conn, &wanted, mode.own)?,
@@ -302,7 +307,7 @@ impl<'a> Launcher<'a> {
         }
     }
 
-    pub fn resume(&self, id: &SessionId) -> Result<(), Error> {
+    pub fn resume(&self, id: &SessionId) -> Result<SessionId, Error> {
         self.resume_with(id, "")
     }
 
@@ -327,22 +332,33 @@ impl<'a> Launcher<'a> {
         Ok(())
     }
 
-    pub fn resume_with(&self, id: &SessionId, input: &str) -> Result<(), Error> {
+    pub fn resume_with(&self, id: &SessionId, input: &str) -> Result<SessionId, Error> {
         let mut conn = store::open(&self.state_dir.db())?;
         let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.to_string()))?;
         if session.state != "ended" {
             return Err(Error::RunsAlready(id.to_string()));
+        }
+        let kind = session.kind;
+        if kind == Kind::Mine {
+            return Err(Error::MineIsNoKind);
+        }
+        self.check_worktree(&conn, &session)?;
+        if let Some(other) = Handover::resume_cli(
+            &mut conn,
+            self.state_dir,
+            &session,
+            clock::now(),
+            self.claude,
+            self.notifier,
+        )? {
+            let prompt = Handover::resume_prompt(&session, input);
+            return self.continue_from(&mut conn, &session, other, &prompt);
         }
         let input = if input.is_empty() {
             session.first_or("")
         } else {
             input
         };
-        let kind = session.kind;
-        if kind == Kind::Mine {
-            return Err(Error::MineIsNoKind);
-        }
-        self.check_worktree(&conn, &session)?;
         let pr = session
             .pr
             .parse::<PrKey>()
@@ -376,7 +392,49 @@ impl<'a> Launcher<'a> {
             resume: true,
             pick: &pick,
         };
-        self.go(&mut conn, &args)
+        self.go(&mut conn, &args)?;
+        Ok(id.clone())
+    }
+
+    fn resume_or_handover(
+        &self,
+        conn: &mut store::Db,
+        job: &Job<'_>,
+        wanted: &Record,
+    ) -> Result<Option<Started>, Error> {
+        if let Some(held) = Record::holding(conn, &wanted.pr, &wanted.key, wanted.kind)?
+            .into_iter()
+            .next()
+        {
+            return Ok(Some(Started::Has(held.id)));
+        }
+        let Some(prior) = Record::resumable(conn, &wanted.pr, &wanted.key, wanted.kind)? else {
+            return Ok(None);
+        };
+        let Some(other) = Handover::resume_cli(
+            conn,
+            self.state_dir,
+            &prior,
+            clock::now(),
+            self.claude,
+            self.notifier,
+        )?
+        else {
+            return Ok(None);
+        };
+        let prompt = Handover::resume_prompt(&prior, job.input);
+        let folder = job
+            .folder
+            .clone()
+            .or_else(|| (!prior.folder.is_empty()).then(|| PathBuf::from(&prior.folder)));
+        let next_job = Job {
+            folder,
+            input: &prompt,
+            model: None,
+            ..job.clone()
+        };
+        let id = self.continue_job(conn, &prior, &next_job, other)?;
+        Ok(Some(Started::Started(id)))
     }
 
     pub fn continue_from(
@@ -392,6 +450,16 @@ impl<'a> Launcher<'a> {
             .map_or(String::new(), |pr| pr.number().to_string());
         let key_str = prior.key.to_string();
         let job = Self::job_again(prior, &pr, &key_str, input);
+        self.continue_job(conn, prior, &job, cli)
+    }
+
+    fn continue_job(
+        &self,
+        conn: &mut store::Db,
+        prior: &Record,
+        job: &Job<'_>,
+        cli: Cli,
+    ) -> Result<SessionId, Error> {
         let pick = Pick {
             cli,
             model: String::new(),
@@ -403,10 +471,17 @@ impl<'a> Launcher<'a> {
             ),
         };
         let named = format!("{}-{}", prior.id, cli.word());
-        let mut wanted = Self::wanted_record(&job, None, Some(&named), &pick)?;
+        let mut wanted = Self::wanted_record(job, None, Some(&named), &pick)?;
         wanted.continued_from = Some(prior.id.clone());
+        wanted.restarted = prior.restarted;
         let (id, resume, placed) = match Record::claim(conn, &wanted, false)? {
-            Claim::Has(id) => return Ok(id),
+            Claim::Has(id) => {
+                let held = Record::get(conn, &id)?;
+                if held.as_ref().and_then(|one| one.continued_from.as_ref()) == Some(&prior.id) {
+                    return Ok(id);
+                }
+                return Err(Error::Stored(format!("{id} holds its place")));
+            }
             Claim::Placed(id) => (id, false, true),
             Claim::Resumed(id) => (id, true, false),
         };
@@ -415,21 +490,26 @@ impl<'a> Launcher<'a> {
             Ok(program) => program,
             Err(why) => {
                 if placed {
-                    Record::remove(conn, &session.id)?;
+                    let _ = Record::remove(conn, &session.id);
                 } else {
-                    Record::set_state(conn, &session.id, Session::Ended)?;
+                    let _ = Record::set_state(conn, &session.id, Session::Ended);
                 }
                 return Err(why.into());
             }
         };
         let args = RunArgs {
-            job: &job,
+            job,
             session: &session,
             program: &program,
             resume,
             pick: &pick,
         };
-        self.go(conn, &args)?;
+        if let Err(why) = self.go(conn, &args) {
+            if placed {
+                let _ = Record::remove(conn, &session.id);
+            }
+            return Err(why);
+        }
         Ok(id)
     }
 

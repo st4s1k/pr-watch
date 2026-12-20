@@ -10,8 +10,14 @@ use serde_json::json;
 
 use super::*;
 
-fn with_check<R>(state_dir: &StateDir, now: i64, run: impl FnOnce(&Check<'_>) -> R) -> R {
-    let sessions = MockSessions::new();
+fn with_check_sessions<R>(
+    state_dir: &StateDir,
+    now: i64,
+    setup: impl FnOnce(&mut MockSessions),
+    run: impl FnOnce(&Check<'_>) -> R,
+) -> R {
+    let mut sessions = MockSessions::new();
+    setup(&mut sessions);
     let programs = MockPrograms::new();
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
@@ -30,6 +36,10 @@ fn with_check<R>(state_dir: &StateDir, now: i64, run: impl FnOnce(&Check<'_>) ->
         now,
     };
     run(&check)
+}
+
+fn with_check<R>(state_dir: &StateDir, now: i64, run: impl FnOnce(&Check<'_>) -> R) -> R {
+    with_check_sessions(state_dir, now, |_| {}, run)
 }
 
 #[test]
@@ -214,4 +224,132 @@ fn round_me_calls_myself_once_across_reads_and_again_next_round() {
     let round_two = RoundMe::new();
     let p2 = round_two.get(&board).unwrap();
     assert_eq!(p2.display_name, "Me");
+}
+
+#[cfg(unix)]
+#[test]
+fn handover_limited_logs_failure_once_per_session_and_why_leaving_old_live() {
+    use std::os::unix::fs::PermissionsExt;
+
+    use prw_core::cli::Cli;
+    use prw_core::config::Settings;
+    use prw_core::session::StartError;
+    use prw_sessions::record::Claim;
+    use prw_sessions::Session;
+
+    let dir = std::env::temp_dir().join(format!("prw-check-handover-fail-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(dir.join("state"));
+    std::fs::create_dir_all(&state_dir).unwrap();
+    Settings::put(
+        &state_dir,
+        &["sessions", "usage_fallback"],
+        serde_json::json!(true),
+    )
+    .unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let agy = bin.join("agy");
+    std::fs::write(&agy, "#!/bin/sh\necho 'Gemini 4 Neon'\n").unwrap();
+    std::fs::set_permissions(&agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    let prev_home = std::env::var_os("HOME");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    std::env::set_var("HOME", &dir);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    let work = dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let skill_dir = state_dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill_dir).unwrap();
+    std::fs::write(
+        skill_dir.join("SKILL.md"),
+        "---\nname: prw-pr-implement\n---\nbody\n",
+    )
+    .unwrap();
+    let conv: prw_types::ConversationId = "conv-handover-fail".parse().unwrap();
+    let slug: String = work
+        .display()
+        .to_string()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let log_dir = dir.join(".claude/projects").join(slug);
+    std::fs::create_dir_all(&log_dir).unwrap();
+    std::fs::write(
+        log_dir.join(format!("{conv}.jsonl")),
+        "{\"type\":\"assistant\",\"isApiErrorMessage\":true,\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"You've hit your session limit · resets 9pm (UTC)\"}]}}\n",
+    )
+    .unwrap();
+
+    let session = prw_sessions::record::Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse("PRJ-55"),
+        job: "build".into(),
+        conversation: Some(conv),
+        state: "starting".into(),
+        cli: Cli::Claude,
+        folder: work.display().to_string(),
+        ..prw_sessions::record::Record::new("PRJ-55-build".parse().unwrap())
+    };
+    assert_eq!(
+        prw_sessions::record::Record::claim(&mut conn, &session, false).unwrap(),
+        Claim::Placed(session.id.clone())
+    );
+    prw_sessions::record::Record::set_state(&mut conn, &session.id, Session::Working).unwrap();
+
+    with_check_sessions(
+        &state_dir,
+        1_762_074_000,
+        |sessions| {
+            sessions
+                .expect_start()
+                .times(2)
+                .returning(|_, _, _, _| Err(StartError::EndedAtOnce("agy down".into())));
+            sessions.expect_end().times(0);
+        },
+        |check| {
+            let launcher = check.run.launcher();
+            let first = Check::handover_limited(&mut conn, &launcher, 1_762_074_000);
+            assert_eq!(first.len(), 1, "{first:?}");
+            assert!(first[0].contains("PRJ-55:"), "{}", first[0]);
+            assert!(first[0].contains("could not go on with"), "{}", first[0]);
+            assert!(first[0].contains("agy down"), "{}", first[0]);
+            assert_eq!(
+                prw_sessions::record::Record::get(&conn, &session.id)
+                    .unwrap()
+                    .unwrap()
+                    .state,
+                "working"
+            );
+            assert!(
+                prw_sessions::planhold::PlanHold::until(&conn, Cli::Claude, 1_762_074_000)
+                    .unwrap()
+                    .is_none()
+            );
+
+            let second = Check::handover_limited(&mut conn, &launcher, 1_762_074_060);
+            assert!(second.is_empty(), "{second:?}");
+        },
+    );
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    match prev_home {
+        Some(v) => std::env::set_var("HOME", v),
+        None => std::env::remove_var("HOME"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -496,4 +496,48 @@ mod handover_and_short {
         assert_eq!(entry.at, NOW);
         assert!(entry.asked.is_none());
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn failed_handover_logs_why_and_queues_review_again() {
+        let mut w = World::new("handover-fail-log");
+        let _agy = FakeAgy::on(&w.dir);
+        w.watched();
+        w.opened();
+        Settings::put(
+            &w.state_dir(),
+            &["sessions", "usage_fallback"],
+            serde_json::json!(true),
+        )
+        .unwrap();
+        w.ctx(|_, _, _, ctx| {
+            let pass = ReviewPass::of(KEY);
+            pass.queue(ctx).unwrap();
+            pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+            pass.started(ctx, S1, false).unwrap();
+        });
+        w.live(S1, SessionKind::Review, "working", NOW - 60);
+        w.sessions.expect_screen().returning(|_| {
+            Ok(serde_json::json!({
+                "lines": ["  ⎿  You've hit your session limit · resets 9pm (UTC)"]
+            }))
+        });
+        w.gone_on_end();
+        w.sessions.expect_end().returning(|_| Ok(()));
+        w.sessions.expect_start().returning(|_, _, _, _| {
+            Err(prw_core::session::StartError::EndedAtOnce(
+                "agy down".into(),
+            ))
+        });
+        let mocks = Mocks::default();
+
+        let ((), logged) = prw_core::log::captured(|| run_plan_limit(&mut w, &mocks));
+        assert!(
+            logged.iter().any(|line| line.contains(KEY)
+                && line.contains("could not go on with")
+                && line.contains("agy down")),
+            "{logged:?}"
+        );
+        assert!(Entry::get(&w.conn, KEY).unwrap().is_some());
+    }
 }

@@ -229,6 +229,81 @@ fn handover_prompt_carries_original_task_progress_and_recent_turns() {
 }
 
 #[test]
+fn handover_prompt_reads_original_task_from_first_user_entry_at_or_after_since() {
+    let long_build_task = format!("Build task: {} END_OF_TASK", "x".repeat(700));
+    let rec = Record {
+        kind: Kind::Build,
+        cli: Cli::Claude,
+        since: 200,
+        began: 500,
+        first: String::new(),
+        ..Record::new("T-2-build".parse().unwrap())
+    };
+    let make = |who: LogWho, at: Option<i64>, text: String, meta: bool, sidechain: bool| LogEntry {
+        who,
+        at,
+        at_raw: String::new(),
+        text,
+        thoughts: Vec::new(),
+        calls: Vec::new(),
+        results: Vec::new(),
+        api_error: false,
+        error_code: String::new(),
+        meta,
+        sidechain,
+        tokens: None,
+    };
+    let mut entries = vec![
+        make(
+            LogWho::User,
+            Some(100),
+            "Plan task for T-2".into(),
+            false,
+            false,
+        ),
+        make(LogWho::Model, Some(110), "Plan reply".into(), false, false),
+        make(LogWho::User, Some(200), "Meta prompt".into(), true, false),
+        make(
+            LogWho::User,
+            Some(201),
+            "Sidechain prompt".into(),
+            false,
+            true,
+        ),
+        make(
+            LogWho::User,
+            Some(205),
+            long_build_task.clone(),
+            false,
+            false,
+        ),
+    ];
+    for step in 1..=8 {
+        entries.push(make(
+            LogWho::User,
+            Some(300 + step * 10),
+            format!("User follow-up {step}"),
+            false,
+            false,
+        ));
+        entries.push(make(
+            LogWho::Model,
+            Some(305 + step * 10),
+            format!("Model reply {step}"),
+            false,
+            false,
+        ));
+    }
+
+    let prompt = Handover::prompt_from_entries(&rec, &entries);
+    assert!(prompt.contains("Original task:"), "{prompt}");
+    assert!(prompt.contains(&long_build_task), "{prompt}");
+    assert!(!prompt.contains("Plan task for T-2"), "{prompt}");
+    assert!(!prompt.contains("Meta prompt"), "{prompt}");
+    assert!(!prompt.contains("Sidechain prompt"), "{prompt}");
+}
+
+#[test]
 fn agy_out_triggers_when_5h_bucket_is_zero_even_when_weekly_and_other_group_have_quota() {
     use prw_core::cli::usagebucket::UsageBucket;
     use prw_core::cli::usagegroup::UsageGroup;
@@ -401,5 +476,304 @@ fn agy_out_until_uses_the_given_time_for_the_cached_answer() {
     assert_eq!(saved_after["at"], 1_000_000);
 
     prw_core::cli::providers::Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn continue_on_other_keeps_old_session_live_when_new_start_fails_or_program_is_missing() {
+    use std::os::unix::fs::PermissionsExt;
+
+    use prw_core::cli::provider::MockProvider;
+    use prw_core::notifier::MockNotifier;
+    use prw_core::programs::MockPrograms;
+    use prw_core::session::StartError;
+    use prw_core::sessions::MockSessions;
+
+    use crate::handover::Continued;
+    use crate::launch::Launcher;
+    use crate::record::Claim;
+    use crate::Session;
+
+    let (dir, state, mut conn) = starts_world(
+        "continue-fail",
+        r#"{"sessions":{"cli":"claude","usage_fallback":true}}"#,
+    );
+    let work = dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let prior = Record {
+        kind: Kind::Build,
+        key: crate::sessionkey::SessionKey::parse("PRJ-41"),
+        job: "build".into(),
+        state: "starting".into(),
+        cli: Cli::Claude,
+        folder: work.display().to_string(),
+        ..Record::new("PRJ-41-build".parse().unwrap())
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &prior, false).unwrap(),
+        Claim::Placed(prior.id.clone())
+    );
+    Record::set_state(&mut conn, &prior.id, Session::Working).unwrap();
+    let live_prior = Record::get(&conn, &prior.id).unwrap().unwrap();
+
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let agy = bin.join("agy");
+    std::fs::write(&agy, "#!/bin/sh\necho 'Gemini 4 Neon'\n").unwrap();
+    std::fs::set_permissions(&agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("host boom".into())));
+    sessions.expect_end().times(0);
+    let programs = MockPrograms::new();
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
+
+    let outcome = Handover::continue_as(&launcher, &mut conn, &live_prior, Cli::Agy);
+    match outcome {
+        Continued::CouldNot { other, why } => {
+            assert_eq!(other, Cli::Agy);
+            assert!(why.contains("host boom"), "{why}");
+        }
+        other @ (Continued::As(_) | Continued::NotPossible) => {
+            panic!("expected CouldNot, got {other:?}")
+        }
+    }
+    assert_eq!(
+        Record::get(&conn, &prior.id).unwrap().unwrap().state,
+        "working"
+    );
+    assert!(Record::get(&conn, &"PRJ-41-build-agy".parse().unwrap())
+        .unwrap()
+        .is_none());
+
+    let empty_bin = dir.join("empty-bin");
+    std::fs::create_dir_all(&empty_bin).unwrap();
+    std::env::set_var("PATH", &empty_bin);
+    std::env::set_var("PRW_PLACES", &empty_bin);
+    let mut sessions_missing = MockSessions::new();
+    sessions_missing.expect_start().times(0);
+    sessions_missing.expect_end().times(0);
+    let launcher_missing = Launcher::of(&state, &sessions_missing, &programs, &claude, &notifier);
+    let missing_outcome =
+        Handover::continue_as(&launcher_missing, &mut conn, &live_prior, Cli::Agy);
+    assert!(matches!(
+        missing_outcome,
+        Continued::CouldNot {
+            other: Cli::Agy,
+            ..
+        }
+    ));
+    assert_eq!(
+        Record::get(&conn, &prior.id).unwrap().unwrap().state,
+        "working"
+    );
+    assert!(Record::get(&conn, &"PRJ-41-build-agy".parse().unwrap())
+        .unwrap()
+        .is_none());
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn continue_on_other_starts_new_session_before_closing_the_old_one() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::{Arc, Mutex};
+
+    use prw_core::cli::provider::MockProvider;
+    use prw_core::notifier::MockNotifier;
+    use prw_core::programs::MockPrograms;
+    use prw_core::session::ClientError;
+    use prw_core::sessions::MockSessions;
+
+    use crate::handover::Continued;
+    use crate::launch::Launcher;
+    use crate::record::Claim;
+    use crate::Session;
+
+    let (dir, state, mut conn) = starts_world(
+        "continue-order",
+        r#"{"sessions":{"cli":"claude","usage_fallback":true}}"#,
+    );
+    let work = dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let prior = Record {
+        kind: Kind::Build,
+        key: crate::sessionkey::SessionKey::parse("PRJ-42"),
+        job: "build".into(),
+        state: "starting".into(),
+        cli: Cli::Claude,
+        folder: work.display().to_string(),
+        ..Record::new("PRJ-42-build".parse().unwrap())
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &prior, false).unwrap(),
+        Claim::Placed(prior.id.clone())
+    );
+    Record::set_state(&mut conn, &prior.id, Session::Working).unwrap();
+    let live_prior = Record::get(&conn, &prior.id).unwrap().unwrap();
+
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let agy = bin.join("agy");
+    std::fs::write(&agy, "#!/bin/sh\necho 'Gemini 4 Neon'\n").unwrap();
+    std::fs::set_permissions(&agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    let order = Arc::new(Mutex::new(Vec::<String>::new()));
+    let order_start = Arc::clone(&order);
+    let order_end = Arc::clone(&order);
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(move |id, _, _, _| {
+            order_start.lock().unwrap().push(format!("start:{id}"));
+            Ok(())
+        });
+    sessions.expect_end().times(1).returning(move |id| {
+        order_end.lock().unwrap().push(format!("end:{id}"));
+        Ok(())
+    });
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
+
+    let outcome = Handover::continue_as(&launcher, &mut conn, &live_prior, Cli::Agy);
+    let next_id = match outcome {
+        Continued::As(id) => id,
+        other @ (Continued::CouldNot { .. } | Continued::NotPossible) => {
+            panic!("expected As, got {other:?}")
+        }
+    };
+    let next = Record::get(&conn, &next_id).unwrap().unwrap();
+    assert_eq!(next.continued_from, Some(prior.id.clone()));
+    assert_eq!(
+        Record::get(&conn, &prior.id).unwrap().unwrap().state,
+        "ended"
+    );
+    assert_eq!(
+        *order.lock().unwrap(),
+        vec![format!("start:{next_id}"), format!("end:{}", prior.id)]
+    );
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn continue_on_other_fails_and_names_holder_when_unrelated_session_holds_place() {
+    use prw_core::cli::provider::MockProvider;
+    use prw_core::notifier::MockNotifier;
+    use prw_core::programs::MockPrograms;
+    use prw_core::sessions::MockSessions;
+
+    use crate::handover::Continued;
+    use crate::launch::Launcher;
+    use crate::record::Claim;
+    use crate::Session;
+
+    let (dir, state, mut conn) = starts_world(
+        "continue-held",
+        r#"{"sessions":{"cli":"claude","usage_fallback":true}}"#,
+    );
+    let work = dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let prior = Record {
+        kind: Kind::Build,
+        key: crate::sessionkey::SessionKey::parse("PRJ-43"),
+        job: "build".into(),
+        state: "starting".into(),
+        cli: Cli::Claude,
+        folder: work.display().to_string(),
+        ..Record::new("PRJ-43-build".parse().unwrap())
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &prior, false).unwrap(),
+        Claim::Placed(prior.id.clone())
+    );
+    Record::set_state(&mut conn, &prior.id, Session::Working).unwrap();
+    let live_prior = Record::get(&conn, &prior.id).unwrap().unwrap();
+
+    let holder = Record {
+        kind: Kind::Build,
+        key: crate::sessionkey::SessionKey::parse("PRJ-43"),
+        job: "build".into(),
+        state: "starting".into(),
+        cli: Cli::Claude,
+        folder: work.display().to_string(),
+        continued_from: Some(prior.id.clone()),
+        ..Record::new("PRJ-43-other-holder".parse().unwrap())
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &holder, false).unwrap(),
+        Claim::Placed(holder.id.clone())
+    );
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'working', continued_from = '' WHERE id = ?1",
+            [&holder.id],
+        )
+    })
+    .unwrap();
+
+    let mut sessions = MockSessions::new();
+    sessions.expect_start().times(0);
+    sessions.expect_end().times(0);
+    let programs = MockPrograms::new();
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
+
+    let outcome = Handover::continue_as(&launcher, &mut conn, &live_prior, Cli::Agy);
+    match outcome {
+        Continued::CouldNot { other, why } => {
+            assert_eq!(other, Cli::Agy);
+            assert!(why.contains("PRJ-43-other-holder"), "{why}");
+        }
+        other @ (Continued::As(_) | Continued::NotPossible) => {
+            panic!("expected CouldNot, got {other:?}")
+        }
+    }
+    assert_eq!(
+        Record::get(&conn, &prior.id).unwrap().unwrap().state,
+        "working"
+    );
     let _ = std::fs::remove_dir_all(dir);
 }

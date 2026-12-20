@@ -219,8 +219,8 @@ impl SessionsWords<'_> {
             error.detail = Some(format!("{id}: {why}"));
             error.send(state_dir);
         }
-        went.map_err(refused)?;
-        Ok(format!("{id} goes on\n"))
+        let ran = went.map_err(refused)?;
+        Ok(format!("{ran} goes on\n"))
     }
 
     pub fn event(&self, id: &str, word: &str) -> Reply {

@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session at its limit closes only after the one that goes on for it runs
+
+- **Fixed** A session at its usage limit now stays open when the other CLI fails to start. Its work and folder remain
+  intact, and the log records why it could not continue.
+- **Fixed** When the other CLI starts, PR Watch closes the old session only after the new one runs.
+- **Fixed** A continuation session now receives the original task even when the old session worked for hours.
+- **Fixed** A fix, conflict or check session started again while its CLI is out of usage now continues on the other CLI.
+  It receives the hand-over text and the new words.
+
 ### Jira replies, times and refusals
 
 - **Fixed** A Jira reply with the same text as another thread now posts to its own thread instead of being skipped.

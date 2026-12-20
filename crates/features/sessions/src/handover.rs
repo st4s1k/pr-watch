@@ -10,6 +10,7 @@ use prw_core::cli::providers::Providers;
 use prw_core::cli::usagegroup::UsageGroup;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
+use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_store::store::{self, Db};
@@ -27,6 +28,14 @@ use crate::Error;
 const TURNS: usize = 6;
 const TURN_CHARS: usize = 600;
 const TAIL: u64 = 64 * 1024;
+
+#[derive(Debug, PartialEq, Eq)]
+#[must_use]
+pub enum Continued {
+    As(SessionId),
+    CouldNot { other: Cli, why: String },
+    NotPossible,
+}
 
 pub struct Handover;
 
@@ -248,6 +257,43 @@ impl Handover {
         Self::prompt_from_entries(record, &entries)
     }
 
+    pub(crate) fn resume_prompt(prior: &Record, input: &str) -> String {
+        let mut prompt = Self::prompt(prior);
+        if !input.trim().is_empty() {
+            prompt.push('\n');
+            prompt.push_str(input.trim());
+        }
+        prompt
+    }
+
+    fn original_task<'a>(
+        record: &'a Record,
+        entries: &'a [prw_core::cli::logentry::LogEntry],
+    ) -> Option<&'a str> {
+        let first = record.first.trim();
+        if !first.is_empty() {
+            return Some(first);
+        }
+        let user_entries: Vec<_> = entries
+            .iter()
+            .filter(|entry| {
+                entry.who == LogWho::User
+                    && !entry.meta
+                    && !entry.sidechain
+                    && !entry.text.trim().is_empty()
+            })
+            .collect();
+        let has_at = user_entries.iter().any(|entry| entry.at.is_some());
+        let picked = if has_at {
+            user_entries
+                .iter()
+                .find(|entry| entry.at.is_some_and(|at| at >= record.since))
+        } else {
+            user_entries.first()
+        };
+        picked.map(|entry| entry.text.trim())
+    }
+
     pub(crate) fn prompt_from_entries(
         record: &Record,
         entries: &[prw_core::cli::logentry::LogEntry],
@@ -257,8 +303,8 @@ impl Handover {
             record.id,
             record.cli.name()
         );
-        if !record.first.trim().is_empty() {
-            let _ = write!(out, "\nOriginal task:\n{}\n", record.first.trim());
+        if let Some(task) = Self::original_task(record, entries) {
+            let _ = write!(out, "\nOriginal task:\n{task}\n");
         }
         let doing = if record.line.doing.is_empty() {
             record.now.as_str()
@@ -341,24 +387,111 @@ impl Handover {
         (signed_in(other) && !is_exhausted(other)).then_some(other)
     }
 
+    pub fn resume_cli(
+        conn: &mut Db,
+        state_dir: &StateDir,
+        record: &Record,
+        now: i64,
+        claude: Option<&dyn Provider>,
+        notifier: Option<&dyn Notifier>,
+    ) -> Result<Option<Cli>, Error> {
+        let fallback_on = Cli::usage_fallback(&Settings::of(state_dir));
+        let net = Providers::new(state_dir);
+        Self::resume_cli_with(
+            record,
+            fallback_on,
+            &mut |cli| {
+                let candidate = Pick {
+                    cli,
+                    model: if cli == record.cli {
+                        record.cli_model.clone()
+                    } else {
+                        String::new()
+                    },
+                    effort: String::new(),
+                    why: String::new(),
+                };
+                match (claude, notifier) {
+                    (Some(claude), Some(notifier)) => Self::exhausted(
+                        conn,
+                        state_dir,
+                        &candidate,
+                        record.kind,
+                        now,
+                        claude,
+                        notifier,
+                    ),
+                    _ => Ok(Self::exhausted_read(
+                        conn,
+                        state_dir,
+                        &candidate,
+                        record.kind,
+                        now,
+                    )),
+                }
+            },
+            &|cli| net.standing_for(cli).is_in(),
+        )
+    }
+
+    pub(crate) fn resume_cli_with(
+        record: &Record,
+        fallback_on: bool,
+        exhausted: &mut dyn FnMut(Cli) -> Result<Option<String>, Error>,
+        signed_in: &dyn Fn(Cli) -> bool,
+    ) -> Result<Option<Cli>, Error> {
+        if record.kind == Kind::Chat || !fallback_on || record.continued_from.is_some() {
+            return Ok(None);
+        }
+        if exhausted(record.cli)?.is_none() {
+            return Ok(None);
+        }
+        let other = record.cli.other();
+        if !signed_in(other) || exhausted(other)?.is_some() {
+            return Ok(None);
+        }
+        Ok(Some(other))
+    }
+
     pub fn continue_on_other(
         launcher: &Launcher<'_>,
         conn: &mut Db,
         record: &Record,
         now: i64,
-    ) -> Result<Option<SessionId>, Error> {
+    ) -> Continued {
         let (Some(claude), Some(notifier)) = (launcher.claude(), launcher.notifier()) else {
-            return Ok(None);
+            return Continued::NotPossible;
         };
         let Some(other) =
             Self::can_continue(conn, launcher.state_dir(), record, now, claude, notifier)
         else {
-            return Ok(None);
+            return Continued::NotPossible;
         };
+        Self::continue_as(launcher, conn, record, other)
+    }
+
+    pub(crate) fn continue_as(
+        launcher: &Launcher<'_>,
+        conn: &mut Db,
+        record: &Record,
+        other: Cli,
+    ) -> Continued {
         let prompt = Self::prompt(record);
-        launcher.end().close(conn, record)?;
-        let id = launcher.continue_from(conn, record, other, &prompt)?;
-        Ok(Some(id))
+        match launcher.continue_from(conn, record, other, &prompt) {
+            Ok(id) => {
+                if let Err(why) = launcher.end().close(conn, record) {
+                    log::action(&format!(
+                        "{}: continued as {id}, old session did not close: {why}",
+                        record.id
+                    ));
+                }
+                Continued::As(id)
+            }
+            Err(why) => Continued::CouldNot {
+                other,
+                why: why.to_string(),
+            },
+        }
     }
 
     pub fn log_hit_limit(record: &Record) -> Option<String> {

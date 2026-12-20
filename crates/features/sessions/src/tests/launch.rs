@@ -7,6 +7,15 @@ use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 
+fn with_launcher<R>(state: &StateDir, run: impl FnOnce(&Launcher<'_>) -> R) -> R {
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+    let launcher = Launcher::of(state, &sessions, &programs, &claude, &notifier);
+    run(&launcher)
+}
+
 fn claude_pick() -> Pick {
     Pick {
         cli: Cli::Claude,
@@ -32,86 +41,57 @@ fn a_review_adds_the_tickets_folder_when_it_exists() {
 #[test]
 fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_more() {
     let state = StateDir::new("/s");
-    for kind in Kind::ALL {
-        let folders = Launcher::of(
-            &state,
-            &MockSessions::new(),
-            &MockPrograms::new(),
-            &MockProvider::new(),
-            &MockNotifier::new(),
-        )
-        .read_folders(kind, false);
-        for skill in prw_guard::spec(kind).skills {
+    with_launcher(&state, |launcher| {
+        for kind in Kind::ALL {
+            let folders = launcher.read_folders(kind, false);
+            for skill in prw_guard::spec(kind).skills {
+                assert!(
+                    folders.contains(&format!("~/.claude/skills/{skill}")),
+                    "{kind:?} cannot read the link of {skill}"
+                );
+                assert!(
+                    folders
+                        .iter()
+                        .any(|one| one.replace('\\', "/") == format!("/s/skills/{skill}")),
+                    "{kind:?} cannot read the copy of {skill}"
+                );
+            }
+        }
+        let fix = launcher.read_folders(Kind::Fix, false);
+        for extra in [
+            "/s/skills/prw-pr-implement/references",
+            "/s/session-skills/skills/prw-pr-implement/references",
+            "~/.claude/skills/code-style-rules",
+            "~/.claude/skills/verify-changes",
+        ] {
             assert!(
-                folders.contains(&format!("~/.claude/skills/{skill}")),
-                "{kind:?} cannot read the link of {skill}"
-            );
-            assert!(
-                folders
-                    .iter()
-                    .any(|one| one.replace('\\', "/") == format!("/s/skills/{skill}")),
-                "{kind:?} cannot read the copy of {skill}"
+                fix.iter().any(|one| one.replace('\\', "/") == extra),
+                "{extra}"
             );
         }
-    }
-    let fix = Launcher::of(
-        &state,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-    )
-    .read_folders(Kind::Fix, false);
-    for extra in [
-        "/s/skills/prw-pr-implement/references",
-        "/s/session-skills/skills/prw-pr-implement/references",
-        "~/.claude/skills/code-style-rules",
-        "~/.claude/skills/verify-changes",
-    ] {
-        assert!(
-            fix.iter().any(|one| one.replace('\\', "/") == extra),
-            "{extra}"
+        let on_ticket: Vec<String> = launcher
+            .read_folders(Kind::Build, true)
+            .into_iter()
+            .map(|one| one.replace('\\', "/"))
+            .collect();
+        assert_eq!(
+            on_ticket,
+            ["~/.claude/skills", "/s/skills", "/s/session-skills"]
         );
-    }
-    let on_ticket: Vec<String> = Launcher::of(
-        &state,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-    )
-    .read_folders(Kind::Build, true)
-    .into_iter()
-    .map(|one| one.replace('\\', "/"))
-    .collect();
-    assert_eq!(
-        on_ticket,
-        ["~/.claude/skills", "/s/skills", "/s/session-skills"]
-    );
-    assert!(!Launcher::of(
-        &state,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new()
-    )
-    .read_folders(Kind::Review, false)
-    .iter()
-    .any(|folder| folder == "~/.claude" || folder.ends_with("skills")));
+        assert!(!launcher
+            .read_folders(Kind::Review, false)
+            .iter()
+            .any(|folder| folder == "~/.claude" || folder.ends_with("skills")));
+    });
 }
 
 #[test]
 fn a_session_reads_the_plugin_folder_of_the_session_only_skills_it_lists() {
     let state = StateDir::new("/s");
     let plugin = state.session_skills().display().to_string();
-    let review = Launcher::of(
-        &state,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-    )
-    .read_folders(Kind::Review, false);
+    let review = with_launcher(&state, |launcher| {
+        launcher.read_folders(Kind::Review, false)
+    });
     for skill in prw_guard::spec(Kind::Review).skills {
         let own = format!("{plugin}/skills/{skill}");
         assert_eq!(
@@ -130,14 +110,7 @@ fn a_chat_session_gets_the_plugin_folder_and_starts_without_the_widget_skill() {
     let state = StateDir::new(&dir);
     std::fs::create_dir_all(state.session_skills()).unwrap();
 
-    let plugin = Launcher::of(
-        &state,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-    )
-    .session_skills(Kind::Chat);
+    let plugin = with_launcher(&state, |launcher| launcher.session_skills(Kind::Chat));
 
     assert_eq!(plugin, Some(state.session_skills()));
     assert_eq!(skillcheck::first_of(Kind::Chat), None);
@@ -184,19 +157,14 @@ fn a_session_s_environment_names_its_kind() {
         pass: Pass::Full,
         model: None,
     };
-    let env = Launcher::of(
-        &state,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-    )
-    .environment(
-        Path::new("/bin/prw"),
-        &job,
-        Kind::Review,
-        &"id".parse().unwrap(),
-    );
+    let env = with_launcher(&state, |launcher| {
+        launcher.environment(
+            Path::new("/bin/prw"),
+            &job,
+            Kind::Review,
+            &"id".parse().unwrap(),
+        )
+    });
     assert!(env.contains(&("PRW_SESSION_KIND".to_string(), "review".to_string())));
 }
 
@@ -204,57 +172,49 @@ fn a_session_s_environment_names_its_kind() {
 fn session_environment_sets_git_credential_helper_via_git_config_env() {
     let state = StateDir::new("/no/such/state");
     let job = job_of(Kind::Fix, "", "");
-    let sessions = MockSessions::new();
-    let programs = MockPrograms::new();
-    let provider = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let launcher = Launcher::of(&state, &sessions, &programs, &provider, &notifier);
-    for (prw, expected_value) in [
-        ("/bin/prw", "!'/bin/prw' git-credential"),
-        (
-            "/Applications/PR Watch.app/Contents/MacOS/prw",
-            "!'/Applications/PR Watch.app/Contents/MacOS/prw' git-credential",
-        ),
-    ] {
-        let env = launcher.environment(
-            Path::new(prw),
-            &job,
-            Kind::Fix,
-            &"orders-1-fix".parse().unwrap(),
-        );
-        for pair in [
-            ("GIT_CONFIG_COUNT", "2"),
-            ("GIT_CONFIG_KEY_0", "credential.helper"),
-            ("GIT_CONFIG_VALUE_0", ""),
-            ("GIT_CONFIG_KEY_1", "credential.helper"),
-            ("GIT_CONFIG_VALUE_1", expected_value),
+    with_launcher(&state, |launcher| {
+        for (prw, expected_value) in [
+            ("/bin/prw", "!'/bin/prw' git-credential"),
+            (
+                "/Applications/PR Watch.app/Contents/MacOS/prw",
+                "!'/Applications/PR Watch.app/Contents/MacOS/prw' git-credential",
+            ),
         ] {
-            assert!(
-                env.contains(&(pair.0.to_string(), pair.1.to_string())),
-                "missing {pair:?} in {env:?}"
+            let env = launcher.environment(
+                Path::new(prw),
+                &job,
+                Kind::Fix,
+                &"orders-1-fix".parse().unwrap(),
             );
+            for pair in [
+                ("GIT_CONFIG_COUNT", "2"),
+                ("GIT_CONFIG_KEY_0", "credential.helper"),
+                ("GIT_CONFIG_VALUE_0", ""),
+                ("GIT_CONFIG_KEY_1", "credential.helper"),
+                ("GIT_CONFIG_VALUE_1", expected_value),
+            ] {
+                assert!(
+                    env.contains(&(pair.0.to_string(), pair.1.to_string())),
+                    "missing {pair:?} in {env:?}"
+                );
+            }
         }
-    }
+    });
 }
 
 #[test]
 fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_session() {
     let world = SessionWorld::new("no-first-skill");
     let session = Record::new("fix-1".parse().unwrap());
-    let (sessions, programs, claude, notifier) = (
-        MockSessions::new(),
-        MockPrograms::new(),
-        MockProvider::new(),
-        MockNotifier::new(),
-    );
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
-    let missing = launcher.first_skill_loads(Kind::Fix, &session);
-    assert!(matches!(missing, Err(Error::SkillMissing(name)) if name == "prw:prw-pr-fix"));
-    let skill = world.state.session_skills().join("skills/prw-pr-fix");
-    std::fs::create_dir_all(&skill).unwrap();
-    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-fix\n---\nbody\n").unwrap();
-    assert!(launcher.first_skill_loads(Kind::Fix, &session).is_ok());
-    assert!(launcher.first_skill_loads(Kind::Review, &session).is_ok());
+    with_launcher(&world.state, |launcher| {
+        let missing = launcher.first_skill_loads(Kind::Fix, &session);
+        assert!(matches!(missing, Err(Error::SkillMissing(name)) if name == "prw:prw-pr-fix"));
+        let skill = world.state.session_skills().join("skills/prw-pr-fix");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-fix\n---\nbody\n").unwrap();
+        assert!(launcher.first_skill_loads(Kind::Fix, &session).is_ok());
+        assert!(launcher.first_skill_loads(Kind::Review, &session).is_ok());
+    });
 }
 
 #[test]
@@ -262,19 +222,12 @@ fn a_session_that_cannot_start_writes_its_start_span_with_the_result() {
     let dir = std::env::temp_dir().join(format!("prw-start-span-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let (sessions, programs, claude, notifier) = (
-        MockSessions::new(),
-        MockPrograms::new(),
-        MockProvider::new(),
-        MockNotifier::new(),
-    );
     let blocked = dir.join("not-a-dir");
     std::fs::write(&blocked, "").unwrap();
     let state = StateDir::new(blocked.join("state"));
-    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier);
     let job = job_of(Kind::Chat, "", "");
-    let (started, lines) = prw_core::spans::Spans::caught(&StateDir::new(&dir), || {
-        launcher.start_chat(&job, None, "")
+    let (started, lines) = with_launcher(&state, |launcher| {
+        prw_core::spans::Spans::caught(&StateDir::new(&dir), || launcher.start_chat(&job, None, ""))
     });
     assert!(started.is_err());
     assert_eq!(lines.len(), 1);
@@ -301,20 +254,15 @@ fn settings_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Value {
     let state = StateDir::new("/no/such/state");
     let job = job_of(kind, ticket, pr);
     let options = Options::of(&job, &state, "orders-chat", &claude_pick());
-    Launcher::of(
-        &state,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-    )
-    .settings_json(
-        Path::new("/bin/prw"),
-        &options,
-        &job,
-        &"orders-chat".parse().unwrap(),
-        Cli::Claude,
-    )
+    with_launcher(&state, |launcher| {
+        launcher.settings_json(
+            Path::new("/bin/prw"),
+            &options,
+            &job,
+            &"orders-chat".parse().unwrap(),
+            Cli::Claude,
+        )
+    })
 }
 
 #[test]
@@ -1775,4 +1723,258 @@ fn every_kind_launches_with_hooks_switched_on_at_the_top_level() {
             "{kind:?} must say hooks stay on"
         );
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn fix_session_resumes_on_other_cli_when_its_cli_is_out_through_start_and_resume_with() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let world = SessionWorld::new("fix-resume-handover");
+    let skill_dir = world.state.session_skills().join("skills/prw-pr-fix");
+    std::fs::create_dir_all(&skill_dir).unwrap();
+    std::fs::write(
+        skill_dir.join("SKILL.md"),
+        "---\nname: prw-pr-fix\n---\nbody\n",
+    )
+    .unwrap();
+    let work_dir = world.dir.join("work");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    let bin = world.dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for (name, body) in [
+        ("claude", "#!/bin/sh\necho ok\n"),
+        ("agy", "#!/bin/sh\necho 'Gemini 4 Neon'\n"),
+    ] {
+        let path = bin.join(name);
+        std::fs::write(&path, body).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    Settings::put(
+        &world.state,
+        &["sessions", "usage_fallback"],
+        serde_json::json!(true),
+    )
+    .unwrap();
+    let mut conn = store::open(&world.state.db()).unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .note_put("plan-until", "claude", "9999999999")
+        .unwrap();
+
+    let prior1 = Record {
+        kind: Kind::Fix,
+        pr: "orders#9501".into(),
+        job: "fix".into(),
+        state: "starting".into(),
+        cli: Cli::Claude,
+        folder: work_dir.display().to_string(),
+        restarted: true,
+        ..Record::new("orders-9501-fix".parse().unwrap())
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &prior1, false).unwrap(),
+        Claim::Placed(prior1.id.clone())
+    );
+    Record::set_state(&mut conn, &prior1.id, Session::Ended).unwrap();
+
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(2)
+        .returning(|_, _, _, _| Ok(()));
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
+
+    let job = Job {
+        kind: Kind::Fix,
+        repo: "orders",
+        pr: "9501",
+        ticket: "",
+        folder: Some(work_dir.clone()),
+        input: "new review finding on line 42",
+        short: false,
+        pass: Pass::Recheck,
+        model: None,
+    };
+    let Started::Started(started_id) = launcher.start(&job).unwrap() else {
+        panic!("expected Started");
+    };
+    let moved1 = Record::get(&conn, &started_id).unwrap().unwrap();
+    assert_eq!(moved1.cli, Cli::Agy);
+    assert_eq!(moved1.continued_from, Some(prior1.id.clone()));
+    assert!(moved1.restarted);
+    assert!(
+        moved1.first.contains("new review finding on line 42"),
+        "{}",
+        moved1.first
+    );
+
+    let prior2 = Record {
+        kind: Kind::Fix,
+        pr: "orders#9502".into(),
+        job: "fix".into(),
+        state: "starting".into(),
+        cli: Cli::Claude,
+        folder: work_dir.display().to_string(),
+        ..Record::new("orders-9502-fix".parse().unwrap())
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &prior2, false).unwrap(),
+        Claim::Placed(prior2.id.clone())
+    );
+    Record::set_state(&mut conn, &prior2.id, Session::Ended).unwrap();
+
+    let resumed_id = launcher
+        .resume_with(&prior2.id, "second finding on line 88")
+        .unwrap();
+    let moved2 = Record::get(&conn, &resumed_id).unwrap().unwrap();
+    assert_eq!(moved2.cli, Cli::Agy);
+    assert_eq!(moved2.continued_from, Some(prior2.id.clone()));
+    assert!(
+        moved2.first.contains("second finding on line 88"),
+        "{}",
+        moved2.first
+    );
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+}
+
+#[cfg(unix)]
+#[test]
+fn resume_with_keeps_own_cli_with_room_or_both_out_and_keeps_old_record_on_handover_failure() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let world = SessionWorld::new("resume-with-edges");
+    let skill_dir = world.state.session_skills().join("skills/prw-pr-fix");
+    std::fs::create_dir_all(&skill_dir).unwrap();
+    std::fs::write(
+        skill_dir.join("SKILL.md"),
+        "---\nname: prw-pr-fix\n---\nbody\n",
+    )
+    .unwrap();
+    let work_dir = world.dir.join("work");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    let bin = world.dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for (name, body) in [
+        ("claude", "#!/bin/sh\necho ok\n"),
+        ("agy", "#!/bin/sh\necho 'Gemini 4 Neon'\n"),
+    ] {
+        let path = bin.join(name);
+        std::fs::write(&path, body).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    Settings::put(
+        &world.state,
+        &["sessions", "usage_fallback"],
+        serde_json::json!(true),
+    )
+    .unwrap();
+    let mut conn = store::open(&world.state.db()).unwrap();
+
+    let rec1 = Record {
+        kind: Kind::Fix,
+        pr: "orders#9601".into(),
+        job: "fix".into(),
+        state: "starting".into(),
+        cli: Cli::Claude,
+        folder: work_dir.display().to_string(),
+        ..Record::new("orders-9601-fix".parse().unwrap())
+    };
+    Record::claim(&mut conn, &rec1, false).unwrap();
+    Record::set_state(&mut conn, &rec1.id, Session::Ended).unwrap();
+
+    let mut sessions_ok = MockSessions::new();
+    sessions_ok
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions_ok
+        .expect_start()
+        .times(2)
+        .returning(|_, _, _, _| Ok(()));
+    let programs = MockPrograms::new();
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let launcher_ok = Launcher::of(&world.state, &sessions_ok, &programs, &claude, &notifier);
+
+    let same_id = launcher_ok.resume_with(&rec1.id, "go on").unwrap();
+    assert_eq!(same_id, rec1.id);
+    assert_eq!(
+        Record::get(&conn, &rec1.id).unwrap().unwrap().cli,
+        Cli::Claude
+    );
+
+    Record::set_state(&mut conn, &rec1.id, Session::Ended).unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .note_put("plan-until", "claude", "9999999999")
+        .unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .note_put("plan-until", "agy", "9999999999")
+        .unwrap();
+    let both_out_id = launcher_ok.resume_with(&rec1.id, "still go on").unwrap();
+    assert_eq!(both_out_id, rec1.id);
+    assert_eq!(
+        Record::get(&conn, &rec1.id).unwrap().unwrap().cli,
+        Cli::Claude
+    );
+
+    Record::set_state(&mut conn, &rec1.id, Session::Ended).unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .note_del("plan-until", "agy")
+        .unwrap();
+    let before = Record::get(&conn, &rec1.id).unwrap().unwrap();
+    let mut sessions_fail = MockSessions::new();
+    sessions_fail
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| {
+            Err(prw_core::session::StartError::EndedAtOnce(
+                "agy failed".into(),
+            ))
+        });
+    let launcher_fail = Launcher::of(&world.state, &sessions_fail, &programs, &claude, &notifier);
+    assert!(launcher_fail.resume_with(&rec1.id, "try agy").is_err());
+    let after = Record::get(&conn, &rec1.id).unwrap().unwrap();
+    assert_eq!(after.state, "ended");
+    assert_eq!(after.began, before.began);
+    assert!(Record::get(&conn, &"orders-9601-fix-agy".parse().unwrap())
+        .unwrap()
+        .is_none());
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
 }

@@ -95,6 +95,7 @@ impl Host for RealHost<'_> {
             id,
             input,
         )
+        .map(|_| ())
     }
 }
 

@@ -134,7 +134,7 @@ impl DraftReady {
                 &session.id,
                 &text,
             ) {
-                Ok(()) => Word::Told,
+                Ok(_) => Word::Told,
                 Err(why) => Word::Broke(format!("{key}: the ready word was not sent: {why}")),
             };
         }

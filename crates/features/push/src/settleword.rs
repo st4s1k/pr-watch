@@ -39,13 +39,14 @@ impl Hears for SessionsHear<'_> {
     }
 
     fn reopen(&self, session: &Record, text: &str) -> Result<(), Error> {
-        Ok(session.go_on(
+        session.go_on(
             self.state_dir,
             self.parts.sessions,
             self.parts.programs,
             Ok(self.parts.git),
             text,
-        )?)
+        )?;
+        Ok(())
     }
 }
 

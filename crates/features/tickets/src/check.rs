@@ -5,7 +5,7 @@ use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_core::ticketboard::{RoundMe, RoundUpdated, TicketBoard};
 use prw_pr::check::JiraStep;
-use prw_sessions::handover::Handover;
+use prw_sessions::handover::{Continued, Handover};
 use prw_sessions::keys::Keys;
 use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
@@ -316,6 +316,7 @@ impl Check<'_> {
     }
 
     fn handover_limited(conn: &mut Db, launcher: &Launcher, now: i64) -> Vec<String> {
+        const HANDOVER_FAILED: &str = "handover-failed";
         let mut lines = Vec::new();
         let live: Vec<Record> = Record::live(conn)
             .unwrap_or_default()
@@ -326,21 +327,42 @@ impl Check<'_> {
             let Some(said) = Handover::log_hit_limit(&session) else {
                 continue;
             };
-            let next_id = Handover::continue_on_other(launcher, conn, &session, now)
-                .ok()
-                .flatten();
-            let notice = HandoverNotice {
-                key: &session.key.to_string(),
-                cli_name: session.cli.name(),
-                said: &said,
-                next_id: next_id.as_ref().map(prw_types::SessionId::as_str),
-                now,
-            };
-            if let Some((reset, line)) = notice.decide() {
-                prw_sessions::planhold::PlanHold::set(conn, session.cli, reset)
-                    .or_log("plan-until note");
-                log::action(&line);
-                lines.push(line);
+            match Handover::continue_on_other(launcher, conn, &session, now) {
+                Continued::As(next_id) => {
+                    let notice = HandoverNotice {
+                        key: &session.key.to_string(),
+                        cli_name: session.cli.name(),
+                        said: &said,
+                        next_id: Some(next_id.as_str()),
+                        now,
+                    };
+                    if let Some((reset, line)) = notice.decide() {
+                        prw_sessions::planhold::PlanHold::set(conn, session.cli, reset)
+                            .or_log("plan-until note");
+                        log::action(&line);
+                        lines.push(line);
+                    }
+                }
+                Continued::CouldNot { other, why } => {
+                    let prev = prw_store::keep::Keep::on(conn)
+                        .note_get(HANDOVER_FAILED, session.id.as_str())
+                        .ok()
+                        .flatten();
+                    if prev.as_deref() != Some(why.as_str()) {
+                        prw_store::keep::Keep::on(conn)
+                            .note_put(HANDOVER_FAILED, session.id.as_str(), &why)
+                            .or_log("handover failed note");
+                        let line = format!(
+                            "{}: {} hit its limit ({said}), could not go on with {}: {why}",
+                            session.key,
+                            session.cli.name(),
+                            other.name()
+                        );
+                        log::action(&line);
+                        lines.push(line);
+                    }
+                }
+                Continued::NotPossible => {}
             }
         }
         lines

@@ -130,15 +130,15 @@ impl BuildStart<'_> {
             end.close_in(lane, &live)?;
         }
         match choice {
-            BuildChoice::ResumeBuild(line) => {
-                Launcher::resume_only(
+            BuildChoice::ResumeBuild(_) => {
+                let id = Launcher::resume_only(
                     state_dir,
                     self.run.sessions,
                     self.run.programs,
                     &session.id,
                     input,
                 )?;
-                Ok(line)
+                Ok(format!("{key}: building, session {id} goes on"))
             }
             BuildChoice::FromPlan(from_id) => {
                 let id = self.run.build_from(&session, input)?;

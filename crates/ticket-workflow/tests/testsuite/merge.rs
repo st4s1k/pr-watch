@@ -392,6 +392,83 @@ pub(crate) mod pr_merge {
     }
 
     #[test]
+    fn the_wait_press_sets_the_mark_and_an_empty_who_is_refused() {
+        let s = Sandbox::new(common::PRW);
+        s.config(CONFIG);
+        approved(&s, "a000167", false, vec![]);
+        check(&s);
+        let server = Server::start(&s, &[]);
+        let ok = server.wait_set(&prw_answers::actions::WaitSet {
+            pr: Server::pr("orders", 167),
+            ticket: String::new(),
+            who: "Lena".into(),
+            what: "q".into(),
+            link: String::new(),
+            story: false,
+        });
+        assert_eq!(ok.code, 200, "{}", ok.body);
+        assert_eq!(ok.json()["ok"], true, "{}", ok.body);
+        let cards = s.prw(&["cards", "--json"]).json();
+        assert_eq!(cards["cards"][0]["wait"]["mark"]["who"], "Lena");
+
+        let bad = server.wait_set(&prw_answers::actions::WaitSet {
+            pr: Server::pr("orders", 167),
+            ticket: String::new(),
+            who: String::new(),
+            what: "q".into(),
+            link: String::new(),
+            story: false,
+        });
+        assert_eq!(bad.code, 400, "{}", bad.body);
+        assert_eq!(bad.json()["ok"], false, "{}", bad.body);
+        assert!(
+            bad.json()["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains("send {"),
+            "{}",
+            bad.body
+        );
+        server.stop();
+    }
+
+    #[test]
+    fn each_new_wait_is_told_to_the_session_once() {
+        let s = Sandbox::new(common::PRW);
+        s.config(CONFIG);
+        approved(&s, "a000167", false, vec![]);
+        check(&s);
+        let ask_count = || -> i64 {
+            let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+            db.read(|tx| {
+                tx.query_row(
+                    "SELECT COUNT(*) FROM chat_messages WHERE kind = 'ask'",
+                    [],
+                    |row| row.get(0),
+                )
+            })
+            .unwrap()
+        };
+
+        assert_eq!(s.prw(&["wait", "orders", "167", "you", "first"]).code, 0);
+        assert_eq!(ask_count(), 1);
+        assert_eq!(s.prw(&["wait", "orders", "167", "you", "second"]).code, 0);
+        assert_eq!(ask_count(), 2);
+        assert_eq!(
+            s.prw(&["wait", "orders", "167", "you", "second", "--story"])
+                .code,
+            0
+        );
+        assert_eq!(ask_count(), 3);
+        assert_eq!(
+            s.prw(&["wait", "orders", "167", "you", "second", "--story"])
+                .code,
+            0
+        );
+        assert_eq!(ask_count(), 3);
+    }
+
+    #[test]
     fn a_pr_can_wait_for_another_pr_of_its_ticket() {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
@@ -430,6 +507,71 @@ pub(crate) mod pr_merge {
         server.stop();
         check(&s);
         assert_eq!(merges(&s).len(), 1, "{:?}", s.github_seen());
+    }
+
+    #[test]
+    fn clearing_a_wait_set_on_the_ticket_or_story_resumes_the_pr() {
+        let setup_behind = |s: &Sandbox| {
+            let (number, mut node) = mine(167, ("a000167", BRANCH, "main"), "behind");
+            node["reviews"] = json!({"nodes": [review("me", "COMMENTED", "a000167")]});
+            open_prs_with(s, &[(number, node)], vec![]);
+            check(s);
+        };
+        let s = Sandbox::new(common::PRW);
+        s.config(CONFIG);
+        setup_behind(&s);
+        assert_eq!(
+            s.prw(&["wait", "orders", "167", "Lena", "q", "--story"])
+                .code,
+            0
+        );
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "UPDATE states SET state = 'your_call' WHERE tbl = 'pr' AND key = 'orders#167'",
+                [],
+            )
+        })
+        .unwrap();
+        let out = s.prw(&["unwait", "orders", "167"]);
+        assert_eq!(out.code, 0, "{}", out.err);
+        assert!(
+            out.out.contains("orders#167 waits for nobody now"),
+            "{}",
+            out.out
+        );
+        assert_ne!(state(&s, "orders#167"), "your_call");
+
+        let s2 = Sandbox::new(common::PRW);
+        s2.config(CONFIG);
+        setup_behind(&s2);
+        let db2 = prw_store::store::open(&s2.state().join("pr-watch.db")).unwrap();
+        prw_store::keep::Keep::on(&db2)
+            .serve_put(
+                prw_store::claimed::STORIES,
+                &json!([["ORD-5", "ORD-1", null]]).to_string(),
+            )
+            .unwrap();
+        assert_eq!(
+            s2.prw(&["wait", "orders", "167", "Lena", "q", "--story"])
+                .code,
+            0
+        );
+        db2.write(|tx| {
+            tx.exec(
+                "UPDATE states SET state = 'your_call' WHERE tbl = 'pr' AND key = 'orders#167'",
+                [],
+            )
+        })
+        .unwrap();
+        let out2 = s2.prw(&["unwait", "orders", "167"]);
+        assert_eq!(out2.code, 0, "{}", out2.err);
+        assert!(
+            out2.out.contains("orders#167 waits for nobody now"),
+            "{}",
+            out2.out
+        );
+        assert_ne!(state(&s2, "orders#167"), "your_call");
     }
 
     #[test]
@@ -1115,6 +1257,16 @@ mod act_merge_guards {
         check(&s);
         assert_eq!(merged(&s), 1, "{:?}", s.github_seen());
         assert_eq!(state(&s), "merged");
+    }
+
+    #[test]
+    fn one_check_merges_one_pr_per_repo() {
+        let s = start(ON);
+        world(&s, &[approved(167, "main"), approved(168, "main")], vec![]);
+        check(&s);
+        assert_eq!(merges(&s).len(), 1, "{:?}", s.github_seen());
+        check(&s);
+        assert_eq!(merges(&s).len(), 2, "{:?}", s.github_seen());
     }
 
     fn check_at(now: &str) -> (Sandbox, usize) {

@@ -174,3 +174,26 @@ fn picture_written_by_another_connection_mid_round_is_seen_by_merge() {
     Merge::of(&host).run(&mut ctx, &[]).unwrap();
     assert_eq!(world.state(KEY), Pr::Merged);
 }
+
+#[test]
+fn a_pr_that_turns_red_or_held_while_merging_is_not_merged() {
+    let mut world = World::new("held-while-merging");
+    world.pr(KEY, Pr::Merging, approved("a000167"));
+    let mut host_a = host();
+    host_a.expect_merge().times(0);
+    let mut ctx = world.ctx(NOON);
+    ctx.auto_branch.merge = false;
+    Merge::of(&host_a).run(&mut ctx, &[]).unwrap();
+    assert_eq!(world.state(KEY), Pr::Merging);
+
+    let mut world = World::new("red-while-merging");
+    let mut pic = approved("a000167");
+    pic.approvals = 0;
+    pic.merge_facts.review_decision = "CHANGES_REQUESTED".into();
+    pic.reviews.clear();
+    world.pr(KEY, Pr::Merging, pic);
+    let mut host_b = host();
+    host_b.expect_merge().times(0);
+    Merge::of(&host_b).run(&mut world.ctx(NOON), &[]).unwrap();
+    assert_eq!(world.state(KEY), Pr::Merging);
+}

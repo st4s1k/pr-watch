@@ -188,10 +188,10 @@ fn whole_steps(steps: &Value) {
         .iter()
         .map(|call| call["name"].as_str().unwrap())
         .collect();
-    assert_eq!(calls, ["open PRs", "main base"]);
+    assert_eq!(calls, ["probe", "open PRs", "main base"]);
     assert!(
         ms(&repo["start"]) <= ms(&repo["calls"][0]["start"])
-            && ms(&repo["calls"][1]["end"]) <= ms(&repo["end"])
+            && ms(&repo["calls"][2]["end"]) <= ms(&repo["end"])
     );
     let acts: Vec<&str> = list[2]["lines"]
         .as_array()

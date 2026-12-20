@@ -190,6 +190,34 @@ impl Parts {
                     .collect(),
             })
         });
+        let remote_probe = Arc::clone(remote);
+        host.expect_repo_probe().returning(move |_, _, _, _| {
+            let title = remote_probe.title.lock().unwrap().clone();
+            let head = remote_probe.head.lock().unwrap().clone();
+            let mut prs = std::collections::HashMap::new();
+            for number in numbers {
+                let n = PrNumber::new(*number);
+                prs.insert(
+                    n,
+                    prw_core::githost::PrSign {
+                        number: n,
+                        updated_at: title.clone(),
+                        head_ref_oid: head.clone(),
+                        base_ref_name: "main".into(),
+                        mergeable: "MERGEABLE".into(),
+                        merge_state_status: "CLEAN".into(),
+                        ..Default::default()
+                    },
+                );
+            }
+            Ok(prw_core::githost::RepoProbe {
+                main: "main".into(),
+                main_sha: READ.parse().ok(),
+                open: numbers.iter().copied().map(PrNumber::new).collect(),
+                prs,
+                ..Default::default()
+            })
+        });
         let remote = Arc::clone(remote);
         host.expect_repo_document().returning(move |_, _, _, _| {
             let prs = numbers.iter().map(|number| Self::pr(&remote, *number));

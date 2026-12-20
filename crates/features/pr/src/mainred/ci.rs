@@ -139,6 +139,20 @@ impl<'a> Ci<'a> {
             .map_or("GitHub was not read", |one| one.why.as_str());
         self.failed(&said(why))
     }
+
+    pub fn unchanged(&self) -> Value {
+        let mut kept = self
+            .before
+            .filter(|ci| ci["state"].is_string())
+            .cloned()
+            .unwrap_or_else(|| {
+                json!({"state": "none", "sha": null, "commit": null, "failing": [], "running": 0,
+                    "going": [], "redSince": null, "readAt": null, "error": null})
+            });
+        kept["readAt"] = json!(self.now);
+        kept["error"] = Value::Null;
+        kept
+    }
 }
 
 pub fn secs(stamp: &str) -> i64 {

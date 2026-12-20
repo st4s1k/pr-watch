@@ -1,0 +1,1512 @@
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+
+use prw_core::githost::remotepr::{RemotePr, Talk};
+use prw_core::githost::{
+    CheckRun, CommitAuthor, Compared, ContextSign, Detail, Edit, EndedPr, Facts, GitHost,
+    HostComment, HostReview, Inline, Keyed, LineComment, MainRuns, MainRunsSign, MergeMethod,
+    MergedReview, OpenPr, Posted, PrBatch, PrSign, PrState, RepoDocument, RepoProbe, ReviewEvent,
+    RunFilter, RunJob, SignInRefused, Standing, Summary, Thread, ThreadSign, ThreadTalk, Unread,
+    VisibleRepo, WorkflowRun, Wrote,
+};
+use prw_core::table::Who;
+use prw_core::tokens::TokenPlace;
+use prw_core::HostError;
+use prw_store::check::{AutoBranch, AutoWork};
+use prw_store::keep::{Keep, NAMES_KEPT};
+use prw_store::registry::Registry;
+use prw_store::store;
+use prw_types::commitsha::CommitSha;
+use prw_types::reposlug::RepoSlug;
+use prw_types::settings;
+use prw_types::statedir::StateDir;
+use prw_types::{GitLogin, PrNumber, TicketKey};
+use serde_json::{json, Value};
+use testkit::Whole;
+
+use super::probe::{RepoStamp, PR_SIGN, REPO_PROBE};
+use super::Repos;
+use crate::compare::KeptCompare;
+use crate::engine::{Ctx, PR};
+use crate::event::PrEvent;
+use crate::mainred::Main;
+use crate::picture::Picture;
+use crate::pictures::Pictures;
+use crate::pr::Pr;
+use crate::register;
+use crate::request::PullRequest;
+
+const MAIN_OID: &str = "aaaa111122223333444455556666777788889999";
+const MAIN_OID_TWO: &str = "bbbb111122223333444455556666777788889999";
+const HEAD_OID: &str = "cccc111122223333444455556666777788889999";
+const HEAD_OID_TWO: &str = "dddd222222223333444455556666777788889999";
+const BASE_OID: &str = "eeee111122223333444455556666777788889999";
+
+type ProbeHandler = Box<
+    dyn Fn(&settings::Repo, &[PrNumber], &[PrNumber], Duration) -> Result<RepoProbe, HostError>
+        + Send
+        + Sync,
+>;
+type DocHandler = Box<
+    dyn Fn(&settings::Repo, &[PrNumber], &[TicketKey], Duration) -> Result<RepoDocument, HostError>
+        + Send
+        + Sync,
+>;
+type PrsHandler =
+    Box<dyn Fn(&settings::Repo, &[PrNumber], Duration) -> Result<PrBatch, HostError> + Send + Sync>;
+type BranchesHandler = Box<
+    dyn Fn(&settings::Repo, &[TicketKey], Duration) -> Result<Vec<String>, HostError> + Send + Sync,
+>;
+type BehindHandler =
+    Box<dyn Fn(&settings::Repo, &str, &str, Duration) -> Result<Compared, HostError> + Send + Sync>;
+
+#[derive(Default)]
+struct ProbeHost {
+    probe_calls: AtomicUsize,
+    doc_calls: AtomicUsize,
+    prs_calls: AtomicUsize,
+    branches_calls: AtomicUsize,
+    behind_calls: AtomicUsize,
+    last_prs: Mutex<Vec<PrNumber>>,
+    last_branches_limit: Mutex<Option<Duration>>,
+    on_probe: Option<ProbeHandler>,
+    on_doc: Option<DocHandler>,
+    on_prs: Option<PrsHandler>,
+    on_branches: Option<BranchesHandler>,
+    on_behind: Option<BehindHandler>,
+}
+
+impl ProbeHost {
+    fn with_probe(
+        mut self,
+        f: impl Fn(&settings::Repo, &[PrNumber], &[PrNumber], Duration) -> Result<RepoProbe, HostError>
+            + Send
+            + Sync
+            + 'static,
+    ) -> Self {
+        self.on_probe = Some(Box::new(f));
+        self
+    }
+
+    fn with_doc(
+        mut self,
+        f: impl Fn(
+                &settings::Repo,
+                &[PrNumber],
+                &[TicketKey],
+                Duration,
+            ) -> Result<RepoDocument, HostError>
+            + Send
+            + Sync
+            + 'static,
+    ) -> Self {
+        self.on_doc = Some(Box::new(f));
+        self
+    }
+
+    fn with_prs(
+        mut self,
+        f: impl Fn(&settings::Repo, &[PrNumber], Duration) -> Result<PrBatch, HostError>
+            + Send
+            + Sync
+            + 'static,
+    ) -> Self {
+        self.on_prs = Some(Box::new(f));
+        self
+    }
+
+    fn with_branches(
+        mut self,
+        f: impl Fn(&settings::Repo, &[TicketKey], Duration) -> Result<Vec<String>, HostError>
+            + Send
+            + Sync
+            + 'static,
+    ) -> Self {
+        self.on_branches = Some(Box::new(f));
+        self
+    }
+
+    fn with_behind(
+        mut self,
+        f: impl Fn(&settings::Repo, &str, &str, Duration) -> Result<Compared, HostError>
+            + Send
+            + Sync
+            + 'static,
+    ) -> Self {
+        self.on_behind = Some(Box::new(f));
+        self
+    }
+
+    fn probe_calls(&self) -> usize {
+        self.probe_calls.load(Ordering::SeqCst)
+    }
+
+    fn doc_calls(&self) -> usize {
+        self.doc_calls.load(Ordering::SeqCst)
+    }
+
+    fn prs_calls(&self) -> usize {
+        self.prs_calls.load(Ordering::SeqCst)
+    }
+
+    fn branches_calls(&self) -> usize {
+        self.branches_calls.load(Ordering::SeqCst)
+    }
+
+    fn behind_calls(&self) -> usize {
+        self.behind_calls.load(Ordering::SeqCst)
+    }
+
+    fn last_prs(&self) -> Vec<PrNumber> {
+        self.last_prs.lock().unwrap().clone()
+    }
+
+    fn last_branches_limit(&self) -> Option<Duration> {
+        *self.last_branches_limit.lock().unwrap()
+    }
+}
+
+impl GitHost for ProbeHost {
+    fn commits(&self, _: &settings::Repo, _: PrNumber) -> Result<Vec<CommitAuthor>, HostError> {
+        unreachable!()
+    }
+    fn facts(&self, _: &settings::Repo, _: PrNumber) -> Result<Facts, HostError> {
+        unreachable!()
+    }
+    fn standing(&self, _: &settings::Repo, _: PrNumber, _: &str) -> Result<Standing, HostError> {
+        unreachable!()
+    }
+    fn review_off(&self, _: &settings::Repo, _: PrNumber, _: &str) -> bool {
+        unreachable!()
+    }
+    fn compare(
+        &self,
+        _: &settings::Repo,
+        _: PrNumber,
+        _: &CommitSha,
+        _: &CommitSha,
+    ) -> Result<String, HostError> {
+        unreachable!()
+    }
+    fn state(&self, _: &settings::Repo, _: PrNumber) -> PrState {
+        unreachable!()
+    }
+    fn threads(&self, _: &settings::Repo, _: PrNumber) -> Result<Vec<Thread>, HostError> {
+        unreachable!()
+    }
+    fn diff(&self, _: &settings::Repo, _: PrNumber) -> Result<String, HostError> {
+        unreachable!()
+    }
+    fn files(&self, _: &settings::Repo, _: PrNumber) -> Result<Vec<String>, HostError> {
+        unreachable!()
+    }
+    fn thread_starter(&self, _: &settings::Repo, _: &str) -> Result<Option<GitLogin>, HostError> {
+        unreachable!()
+    }
+    fn comment_author(&self, _: &settings::Repo, _: &str) -> Result<Option<GitLogin>, HostError> {
+        unreachable!()
+    }
+    fn job_log(&self, _: &settings::Repo, _: &str) -> Result<String, HostError> {
+        unreachable!()
+    }
+    fn failed_runs(&self, _: &settings::Repo, _: &CommitSha) -> Result<Vec<String>, HostError> {
+        unreachable!()
+    }
+    fn merged_reviews(&self, _: &settings::Repo, _: &str) -> Result<Vec<MergedReview>, HostError> {
+        unreachable!()
+    }
+    fn failed_checks(&self, _: &settings::Repo, _: &str) -> Result<u64, HostError> {
+        unreachable!()
+    }
+    fn my_teams(&self, _: &settings::Repo) -> Result<Vec<String>, HostError> {
+        Ok(Vec::new())
+    }
+    fn open_numbers(&self, _: &settings::Repo, _: Duration) -> Result<Vec<PrNumber>, HostError> {
+        unreachable!()
+    }
+    fn repo_document(
+        &self,
+        repo: &settings::Repo,
+        numbers: &[PrNumber],
+        keys: &[TicketKey],
+        limit: Duration,
+    ) -> Result<RepoDocument, HostError> {
+        self.doc_calls.fetch_add(1, Ordering::SeqCst);
+        let handler = self.on_doc.as_ref().expect("unexpected repo_document call");
+        handler(repo, numbers, keys, limit)
+    }
+    fn repo_probe(
+        &self,
+        repo: &settings::Repo,
+        numbers: &[PrNumber],
+        merged: &[PrNumber],
+        limit: Duration,
+    ) -> Result<RepoProbe, HostError> {
+        self.probe_calls.fetch_add(1, Ordering::SeqCst);
+        let handler = self.on_probe.as_ref().expect("unexpected repo_probe call");
+        handler(repo, numbers, merged, limit)
+    }
+    fn prs(
+        &self,
+        repo: &settings::Repo,
+        numbers: &[PrNumber],
+        limit: Duration,
+    ) -> Result<PrBatch, HostError> {
+        self.prs_calls.fetch_add(1, Ordering::SeqCst);
+        *self.last_prs.lock().unwrap() = numbers.to_vec();
+        let handler = self.on_prs.as_ref().expect("unexpected prs call");
+        handler(repo, numbers, limit)
+    }
+    fn branch_tips(
+        &self,
+        _: &settings::Repo,
+        _: &[String],
+        _: Duration,
+    ) -> Result<Vec<Keyed<String, CommitSha>>, HostError> {
+        unreachable!()
+    }
+    fn behind(
+        &self,
+        repo: &settings::Repo,
+        tip: &str,
+        head: &str,
+        limit: Duration,
+    ) -> Result<Compared, HostError> {
+        self.behind_calls.fetch_add(1, Ordering::SeqCst);
+        let handler = self.on_behind.as_ref().expect("unexpected behind call");
+        handler(repo, tip, head, limit)
+    }
+    fn talk(&self, _: &settings::Repo, _: PrNumber) -> Result<Talk, HostError> {
+        unreachable!()
+    }
+    fn reviews(&self, _: &settings::Repo, _: PrNumber) -> Result<Vec<HostReview>, HostError> {
+        unreachable!()
+    }
+    fn conversation(&self, _: &settings::Repo, _: PrNumber) -> Result<Vec<HostComment>, HostError> {
+        unreachable!()
+    }
+    fn line_comments(
+        &self,
+        _: &settings::Repo,
+        _: PrNumber,
+    ) -> Result<Vec<LineComment>, HostError> {
+        unreachable!()
+    }
+    fn posted(&self, _: &settings::Repo, _: PrNumber) -> Result<Posted, HostError> {
+        unreachable!()
+    }
+    fn summary(&self, _: &settings::Repo, _: PrNumber) -> Result<Summary, HostError> {
+        unreachable!()
+    }
+    fn detail(&self, _: &settings::Repo, _: PrNumber) -> Result<Detail, HostError> {
+        unreachable!()
+    }
+    fn thread_talk(&self, _: &settings::Repo, _: &str) -> Result<Option<ThreadTalk>, HostError> {
+        unreachable!()
+    }
+    fn check_runs(&self, _: &settings::Repo, _: &str) -> Result<Vec<CheckRun>, HostError> {
+        unreachable!()
+    }
+    fn open_prs(&self, _: &settings::Repo) -> Result<Vec<OpenPr>, HostError> {
+        unreachable!()
+    }
+    fn search_prs(
+        &self,
+        _: &settings::Repo,
+        _: &str,
+        _: Option<String>,
+    ) -> Result<Vec<OpenPr>, HostError> {
+        unreachable!()
+    }
+    fn workflow_runs(
+        &self,
+        _: &settings::Repo,
+        _: &RunFilter,
+    ) -> Result<Vec<WorkflowRun>, HostError> {
+        unreachable!()
+    }
+    fn run_jobs(
+        &self,
+        _: &settings::Repo,
+        _: &str,
+        _: Option<u32>,
+    ) -> Result<Vec<RunJob>, HostError> {
+        unreachable!()
+    }
+    fn repo_comments(&self, _: &settings::Repo, _: u32) -> Result<Vec<LineComment>, HostError> {
+        unreachable!()
+    }
+    fn visible(&self, _: &str) -> Result<Vec<VisibleRepo>, HostError> {
+        unreachable!()
+    }
+    fn my_ended(&self, _: &str, _: Option<String>) -> Result<Vec<EndedPr>, HostError> {
+        unreachable!()
+    }
+    fn note(&self, _: &settings::Repo, _: PrNumber, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn comment(&self, _: &settings::Repo, _: PrNumber, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn comment_once(&self, _: &settings::Repo, _: PrNumber, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn reply(&self, _: &settings::Repo, _: PrNumber, _: &str, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn edit(&self, _: &settings::Repo, _: PrNumber, _: &Edit) -> Wrote {
+        unreachable!()
+    }
+    fn set_base(&self, _: &settings::Repo, _: PrNumber, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn approve(&self, _: &settings::Repo, _: PrNumber, _: &CommitSha) -> Wrote {
+        unreachable!()
+    }
+    fn review(
+        &self,
+        _: &settings::Repo,
+        _: PrNumber,
+        _: ReviewEvent,
+        _: &CommitSha,
+        _: &str,
+        _: &[Inline],
+    ) -> Wrote {
+        unreachable!()
+    }
+    fn edit_review(&self, _: &settings::Repo, _: PrNumber, _: &str, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn dismiss(&self, _: &settings::Repo, _: PrNumber, _: &str, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn hide_review(&self, _: &settings::Repo, _: PrNumber, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn fold_notes_after_merge(&self, _: &settings::Repo, _: PrNumber) -> Result<(), HostError> {
+        unreachable!()
+    }
+    fn fold_old_reviews(&self, _: &settings::Repo, _: PrNumber, _: &str) -> Result<(), HostError> {
+        unreachable!()
+    }
+    fn ready(&self, _: &settings::Repo, _: PrNumber) -> Wrote {
+        unreachable!()
+    }
+    fn merge(&self, _: &settings::Repo, _: PrNumber, _: MergeMethod, _: &CommitSha) -> Wrote {
+        unreachable!()
+    }
+    fn request_reviewers(&self, _: &settings::Repo, _: PrNumber, _: &[GitLogin]) -> Wrote {
+        unreachable!()
+    }
+    fn remove_reviewers(&self, _: &settings::Repo, _: PrNumber, _: &[GitLogin]) -> Wrote {
+        unreachable!()
+    }
+    fn minimize(&self, _: &settings::Repo, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn delete_comment(&self, _: &settings::Repo, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn edit_comment(&self, _: &settings::Repo, _: &str, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn edit_inline(&self, _: &settings::Repo, _: &str, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn resolve(&self, _: &settings::Repo, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn rerun_failed(&self, _: &settings::Repo, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn branches_named(&self, _: &settings::Repo, _: &TicketKey) -> Result<Vec<String>, HostError> {
+        unreachable!()
+    }
+    fn branches(&self, _: &settings::Repo, _: &[TicketKey]) -> Result<Vec<String>, HostError> {
+        unreachable!()
+    }
+    fn branches_within(
+        &self,
+        repo: &settings::Repo,
+        keys: &[TicketKey],
+        limit: Duration,
+    ) -> Result<Vec<String>, HostError> {
+        self.branches_calls.fetch_add(1, Ordering::SeqCst);
+        *self.last_branches_limit.lock().unwrap() = Some(limit);
+        let handler = self
+            .on_branches
+            .as_ref()
+            .expect("unexpected branches_within call");
+        handler(repo, keys, limit)
+    }
+    fn open_prs_on(&self, _: &settings::Repo, _: &str) -> Result<Vec<String>, HostError> {
+        unreachable!()
+    }
+    fn open_pr_on(&self, _: &settings::Repo, _: &str) -> Result<Option<String>, HostError> {
+        unreachable!()
+    }
+    fn base_merged(&self, _: &settings::Repo, _: &str) -> Result<bool, HostError> {
+        unreachable!()
+    }
+    fn delete_branch(&self, _: &settings::Repo, _: &str) -> Wrote {
+        unreachable!()
+    }
+    fn create_pr(&self, _: &settings::Repo, _: &str, _: &str, _: &str, _: &Path, _: bool) -> Wrote {
+        unreachable!()
+    }
+    fn merged_under(
+        &self,
+        _: &settings::Repo,
+        _: &str,
+        _: &str,
+    ) -> Result<Option<(PrNumber, CommitSha)>, HostError> {
+        unreachable!()
+    }
+    fn merged_into(
+        &self,
+        _: &settings::Repo,
+        _: &str,
+    ) -> Result<Vec<(PrNumber, CommitSha)>, HostError> {
+        unreachable!()
+    }
+    fn code_holds(&self, _: &settings::Repo, _: &str) -> Result<bool, HostError> {
+        unreachable!()
+    }
+    fn clone_repo(&self, _: &settings::Repo, _: &str) -> Result<(), prw_core::process::Failed> {
+        unreachable!()
+    }
+    fn file_since(
+        &self,
+        _: &str,
+        _: &RepoSlug,
+        _: &str,
+        _: Option<String>,
+    ) -> Result<(Option<String>, String), HostError> {
+        unreachable!()
+    }
+    fn login(&self, _: &str) -> Result<GitLogin, Unread> {
+        unreachable!()
+    }
+    fn unreadable(&self, _: &str, _: &RepoSlug) -> Option<Unread> {
+        unreachable!()
+    }
+    fn quick_login(&self, _: &str) -> Result<Option<GitLogin>, prw_core::process::Failed> {
+        unreachable!()
+    }
+    fn quick_repo(&self, _: &str, _: &RepoSlug) -> Result<(), prw_core::process::Failed> {
+        unreachable!()
+    }
+    fn signed_in(&self, _: &str) -> bool {
+        unreachable!()
+    }
+    fn unreachable(&self, _: &str) -> bool {
+        unreachable!()
+    }
+    fn sign_in(&self, _: &str, _: &str) -> Result<GitLogin, SignInRefused> {
+        unreachable!()
+    }
+    fn credential(&self, _: &str) -> Option<String> {
+        unreachable!()
+    }
+    fn token_place(&self, _: &str) -> TokenPlace {
+        unreachable!()
+    }
+    fn token_page(&self, _: &str, _: &str) -> String {
+        unreachable!()
+    }
+}
+
+struct Sandbox {
+    dir: std::path::PathBuf,
+    state_dir: StateDir,
+    conn: store::Db,
+    reg: Registry,
+}
+
+impl Sandbox {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("prw-probe-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let state_dir = StateDir::new(&dir);
+        let conn = store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        register(&mut reg);
+        Self {
+            dir,
+            state_dir,
+            conn,
+            reg,
+        }
+    }
+
+    fn ctx(&mut self, now: i64) -> Ctx<'_> {
+        Ctx {
+            conn: &mut self.conn,
+            state_dir: &self.state_dir,
+            reg: &self.reg,
+            now,
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
+        }
+    }
+
+    fn read(
+        &mut self,
+        now: i64,
+        host: &dyn GitHost,
+        repos: &[settings::Repo],
+        keys: &[TicketKey],
+        finish: bool,
+    ) -> Repos {
+        let state_dir = self.state_dir.clone();
+        let mut ctx = self.ctx(now);
+        let mut read =
+            Repos::read_with_clock(&mut ctx, &state_dir, repos, Some(host), keys, None).unwrap();
+        if finish {
+            read.finish(&mut ctx, repos);
+        }
+        read
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn orders() -> settings::Repo {
+    settings::Repo {
+        repo: "acme/orders".parse().unwrap(),
+        name: "orders".parse().unwrap(),
+        host: String::new(),
+        me: Some("me".parse().unwrap()),
+        folder: String::new(),
+    }
+}
+
+fn cache_teams(conn: &store::Db, now: i64, teams: &[&str]) {
+    Keep::on(conn)
+        .note_put(
+            "github_teams",
+            "github.com",
+            &json!({"at": now, "teams": teams}).to_string(),
+        )
+        .unwrap();
+}
+
+fn pr_node(number: u64, title: &str) -> Value {
+    let mut node = Whole::pr();
+    node["number"] = json!(number);
+    node["title"] = json!(title);
+    node["headRefOid"] = json!(HEAD_OID);
+    node["baseRefName"] = json!("main");
+    node
+}
+
+fn batch_of(nodes: &[Value]) -> PrBatch {
+    PrBatch {
+        main: "main".into(),
+        main_sha: MAIN_OID.parse().ok(),
+        prs: nodes
+            .iter()
+            .map(|node| Keyed {
+                key: PrNumber::new(node["number"].as_u64().unwrap()),
+                result: Ok(Some(RemotePr::read(node).expect("a whole node"))),
+            })
+            .collect(),
+    }
+}
+
+fn base_sign(number: u64) -> PrSign {
+    PrSign {
+        number: PrNumber::new(number),
+        updated_at: "2026-12-20T00:00:00Z".into(),
+        head_ref_oid: HEAD_OID.into(),
+        base_ref_name: "main".into(),
+        base_ref_oid: BASE_OID.into(),
+        mergeable: "MERGEABLE".into(),
+        merge_state_status: "CLEAN".into(),
+        review_decision: "REVIEW_REQUIRED".into(),
+        threads_total: 1,
+        threads: vec![ThreadSign {
+            id: "T1".into(),
+            is_resolved: false,
+            is_outdated: false,
+            comments_total: 1,
+        }],
+        contexts_total: 1,
+        contexts: vec![ContextSign {
+            kind: "CheckRun".into(),
+            name: "test".into(),
+            status: "COMPLETED".into(),
+            conclusion: "SUCCESS".into(),
+            state: String::new(),
+        }],
+        ..Default::default()
+    }
+}
+
+fn base_main_runs() -> MainRunsSign {
+    MainRunsSign {
+        oid: MAIN_OID.into(),
+        rollup_state: "SUCCESS".into(),
+        contexts_total: 1,
+        contexts: vec![ContextSign {
+            kind: "CheckRun".into(),
+            name: "build".into(),
+            status: "COMPLETED".into(),
+            conclusion: "SUCCESS".into(),
+            state: String::new(),
+        }],
+    }
+}
+
+fn seed_open_pr(sb: &mut Sandbox, now: i64, pic: &Picture, sign_fp: &str) {
+    let mut ctx = sb.ctx(now);
+    PullRequest::first_seen(&mut ctx, &pic.key, PrEvent::SeenDraft, Pr::Draft).unwrap();
+    let pr = PullRequest::load(&ctx, &pic.key).unwrap();
+    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+    let facts = serde_json::to_string(pic).unwrap();
+    Keep::on(ctx.conn)
+        .put_picture(PR, &pic.key, now - 60, &facts)
+        .unwrap();
+    Keep::on(ctx.conn)
+        .note_put(PR_SIGN, &pic.key, sign_fp)
+        .unwrap();
+}
+
+fn seed_warm_repo(conn: &store::Db, repo: &str, stamp: &RepoStamp, main_read_at: &str) {
+    Keep::on(conn)
+        .note_put(REPO_PROBE, repo, &serde_json::to_string(stamp).unwrap())
+        .unwrap();
+    Keep::on(conn)
+        .note_put(
+            "main-ci",
+            repo,
+            &json!({
+                "state": "green",
+                "sha": "aaaa111",
+                "commit": MAIN_OID,
+                "failing": [],
+                "running": 0,
+                "going": [],
+                "redSince": null,
+                "readAt": main_read_at,
+                "error": null
+            })
+            .to_string(),
+        )
+        .unwrap();
+}
+
+fn base_picture(number: u64, author: &str) -> Picture {
+    Picture {
+        key: format!("orders#{number}"),
+        author: author.into(),
+        mine: author == "me",
+        head: HEAD_OID.parse().ok(),
+        base: "main".into(),
+        main: "main".into(),
+        merge_state: "CLEAN".into(),
+        ..Picture::default()
+    }
+}
+
+#[test]
+fn quiet_round_probes_once_reuses_pictures_touches_picture_at_and_keeps_names() {
+    let mut sb = Sandbox::new("quiet");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    cache_teams(&sb.conn, now, &[]);
+    let sign = base_sign(7);
+    let pic = base_picture(7, "ann");
+    seed_open_pr(&mut sb, now, &pic, &sign.fingerprint());
+    let ann: GitLogin = "ann".parse().unwrap();
+    Keep::on(&sb.conn)
+        .put_names(&[(ann.clone(), "Ann Dev".into())], now - NAMES_KEPT - 10)
+        .unwrap();
+    let main_runs = base_main_runs();
+    let stamp = RepoStamp {
+        pushed_at: Some("2026-12-20T00:00:00Z".into()),
+        open: vec![PrNumber::new(7)],
+        ticket_keys: Vec::new(),
+        branches: Vec::new(),
+        main_runs: main_runs.fingerprint(),
+        teams: Some(Vec::new()),
+        force_full: false,
+    };
+    seed_warm_repo(&sb.conn, "orders", &stamp, "2026-12-19T23:59:00Z");
+
+    let host = ProbeHost::default().with_probe(move |_, _, _, _| {
+        let mut prs = HashMap::new();
+        prs.insert(PrNumber::new(7), sign.clone());
+        Ok(RepoProbe {
+            main: "main".into(),
+            main_sha: MAIN_OID.parse().ok(),
+            pushed_at: "2026-12-20T00:00:00Z".into(),
+            open: vec![PrNumber::new(7)],
+            main_runs: main_runs.clone(),
+            prs,
+            merged_heads: HashMap::new(),
+        })
+    });
+
+    let read = sb.read(now, &host, &repos, &[], true);
+    let mut ctx = sb.ctx(now);
+    Keep::on(ctx.conn).put_names(&read.names, ctx.now).unwrap();
+    Pictures::of(&read.found)
+        .apply_beside(&mut ctx, &HashSet::new())
+        .unwrap();
+
+    assert_eq!(host.probe_calls(), 1);
+    assert_eq!(host.doc_calls(), 0);
+    assert_eq!(host.prs_calls(), 0);
+    assert_eq!(host.branches_calls(), 0);
+    assert_eq!(read.found.len(), 1);
+    assert_eq!(read.found[0].key, "orders#7");
+    assert_eq!(
+        Keep::on(ctx.conn).picture_at(PR, "orders#7").unwrap(),
+        Some(now)
+    );
+    assert_eq!(
+        Keep::on(ctx.conn).name_of(&ann).unwrap().as_deref(),
+        Some("Ann Dev")
+    );
+}
+
+#[test]
+fn moved_pr_reads_only_that_pr_in_full_and_reuses_others() {
+    struct SignMutation {
+        label: &'static str,
+        apply: fn(&mut PrSign),
+    }
+
+    let mutations = [
+        SignMutation {
+            label: "updated_at",
+            apply: |s| {
+                s.updated_at = "2026-12-20T02:00:00Z".into();
+            },
+        },
+        SignMutation {
+            label: "head_oid",
+            apply: |s| {
+                s.head_ref_oid = HEAD_OID_TWO.into();
+            },
+        },
+        SignMutation {
+            label: "thread_resolved",
+            apply: |s| {
+                s.threads[0].is_resolved = true;
+            },
+        },
+        SignMutation {
+            label: "check_names",
+            apply: |s| {
+                s.contexts.push(ContextSign {
+                    kind: "CheckRun".into(),
+                    name: "lint".into(),
+                    status: "COMPLETED".into(),
+                    conclusion: "SUCCESS".into(),
+                    state: String::new(),
+                });
+            },
+        },
+        SignMutation {
+            label: "merge_state_status",
+            apply: |s| {
+                s.merge_state_status = "BLOCKED".into();
+            },
+        },
+    ];
+
+    for mutation in mutations {
+        let label = mutation.label;
+        let mut sb = Sandbox::new(&format!("moved-{label}"));
+        let now = 1_800_000_000;
+        let repos = [orders()];
+        cache_teams(&sb.conn, now, &[]);
+        let s7 = base_sign(7);
+        let s8 = base_sign(8);
+        seed_open_pr(&mut sb, now, &base_picture(7, "me"), &s7.fingerprint());
+        seed_open_pr(&mut sb, now, &base_picture(8, "ann"), &s8.fingerprint());
+        let main_runs = base_main_runs();
+        let stamp = RepoStamp {
+            pushed_at: Some("2026-12-20T00:00:00Z".into()),
+            open: vec![PrNumber::new(7), PrNumber::new(8)],
+            ticket_keys: Vec::new(),
+            branches: Vec::new(),
+            main_runs: main_runs.fingerprint(),
+            teams: Some(Vec::new()),
+            force_full: false,
+        };
+        seed_warm_repo(&sb.conn, "orders", &stamp, "2026-12-19T23:59:00Z");
+
+        let mut moved7 = s7.clone();
+        (mutation.apply)(&mut moved7);
+        let host = ProbeHost::default()
+            .with_probe(move |_, _, _, _| {
+                let mut prs = HashMap::new();
+                prs.insert(PrNumber::new(7), moved7.clone());
+                prs.insert(PrNumber::new(8), s8.clone());
+                Ok(RepoProbe {
+                    main: "main".into(),
+                    main_sha: MAIN_OID.parse().ok(),
+                    pushed_at: "2026-12-20T00:00:00Z".into(),
+                    open: vec![PrNumber::new(7), PrNumber::new(8)],
+                    main_runs: main_runs.clone(),
+                    prs,
+                    merged_heads: HashMap::new(),
+                })
+            })
+            .with_prs(move |_, _, _| Ok(batch_of(&[pr_node(7, &format!("Updated {label}"))])));
+
+        let read = sb.read(now, &host, &repos, &[], true);
+        assert_eq!(host.probe_calls(), 1, "{label}");
+        assert_eq!(host.doc_calls(), 0, "{label}");
+        assert_eq!(host.prs_calls(), 1, "{label}");
+        assert_eq!(host.last_prs(), vec![PrNumber::new(7)], "{label}");
+        assert_eq!(read.found.len(), 2, "{label}");
+        let p7 = read.found.iter().find(|p| p.key == "orders#7").unwrap();
+        assert_eq!(p7.title, format!("Updated {label}"));
+        assert!(read.found.iter().any(|p| p.key == "orders#8"));
+    }
+}
+
+#[test]
+fn new_pr_is_read_in_full_and_gone_pr_prunes_its_sign() {
+    let mut sb = Sandbox::new("new-gone");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    cache_teams(&sb.conn, now, &[]);
+    let s7 = base_sign(7);
+    seed_open_pr(&mut sb, now, &base_picture(7, "me"), &s7.fingerprint());
+    let main_runs = base_main_runs();
+    let stamp = RepoStamp {
+        pushed_at: Some("2026-12-20T00:00:00Z".into()),
+        open: vec![PrNumber::new(7)],
+        ticket_keys: Vec::new(),
+        branches: Vec::new(),
+        main_runs: main_runs.fingerprint(),
+        teams: Some(Vec::new()),
+        force_full: false,
+    };
+    seed_warm_repo(&sb.conn, "orders", &stamp, "2026-12-19T23:59:00Z");
+
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            Ok(RepoProbe {
+                main: "main".into(),
+                main_sha: MAIN_OID.parse().ok(),
+                pushed_at: "2026-12-20T00:00:00Z".into(),
+                open: vec![PrNumber::new(9)],
+                main_runs: main_runs.clone(),
+                prs: HashMap::new(),
+                merged_heads: HashMap::new(),
+            })
+        })
+        .with_prs(|_, _, _| {
+            let mut closed7 = pr_node(7, "Closed 7");
+            closed7["closed"] = json!(true);
+            let open9 = pr_node(9, "New 9");
+            Ok(batch_of(&[closed7, open9]))
+        });
+
+    let read = sb.read(now, &host, &repos, &[], true);
+    assert_eq!(host.probe_calls(), 1);
+    assert_eq!(host.doc_calls(), 0);
+    assert_eq!(host.prs_calls(), 1);
+    assert_eq!(host.last_prs(), vec![PrNumber::new(7), PrNumber::new(9)]);
+    assert_eq!(read.found.len(), 2);
+    assert!(Keep::on(&sb.conn)
+        .note_get(PR_SIGN, "orders#7")
+        .unwrap()
+        .is_none());
+}
+
+#[test]
+fn forced_conditions_read_full_despite_equal_sign() {
+    let cases = [
+        "unsure",
+        "hide_refused",
+        "team_ask_unread",
+        "threads_over_100",
+        "teams_changed",
+    ];
+    for case in cases {
+        let mut sb = Sandbox::new(&format!("forced-{case}"));
+        let now = 1_800_000_000;
+        let repos = [orders()];
+        let cached_teams = if case == "teams_changed" {
+            vec!["platform".to_string()]
+        } else {
+            Vec::new()
+        };
+        cache_teams(
+            &sb.conn,
+            now,
+            &cached_teams.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        let mut sign = base_sign(7);
+        if case == "threads_over_100" {
+            sign.threads_total = 101;
+        }
+        let mut pic = base_picture(7, "ann");
+        match case {
+            "unsure" => pic.flags.unsure = true,
+            "hide_refused" => pic.hide_refused = vec!["refused".into()],
+            "team_ask_unread" => pic.team_ask.unread = true,
+            _ => {}
+        }
+        seed_open_pr(&mut sb, now, &pic, &sign.fingerprint());
+        let main_runs = base_main_runs();
+        let stamp = RepoStamp {
+            pushed_at: Some("2026-12-20T00:00:00Z".into()),
+            open: vec![PrNumber::new(7)],
+            ticket_keys: Vec::new(),
+            branches: Vec::new(),
+            main_runs: main_runs.fingerprint(),
+            teams: Some(Vec::new()),
+            force_full: false,
+        };
+        seed_warm_repo(&sb.conn, "orders", &stamp, "2026-12-19T23:59:00Z");
+
+        let host = ProbeHost::default()
+            .with_probe(move |_, _, _, _| {
+                let mut prs = HashMap::new();
+                prs.insert(PrNumber::new(7), sign.clone());
+                Ok(RepoProbe {
+                    main: "main".into(),
+                    main_sha: MAIN_OID.parse().ok(),
+                    pushed_at: "2026-12-20T00:00:00Z".into(),
+                    open: vec![PrNumber::new(7)],
+                    main_runs: main_runs.clone(),
+                    prs,
+                    merged_heads: HashMap::new(),
+                })
+            })
+            .with_prs(move |_, _, _| Ok(batch_of(&[pr_node(7, &format!("Forced {case}"))])));
+
+        let read = sb.read(now, &host, &repos, &[], false);
+        assert_eq!(host.probe_calls(), 1, "{case}");
+        assert_eq!(host.doc_calls(), 0, "{case}");
+        assert_eq!(host.prs_calls(), 1, "{case}");
+        assert_eq!(host.last_prs(), vec![PrNumber::new(7)], "{case}");
+        assert_eq!(read.found[0].title, format!("Forced {case}"), "{case}");
+    }
+}
+
+#[test]
+fn cold_start_skips_probe_and_failures_preserve_fingerprints() {
+    let mut sb = Sandbox::new("cold-fail");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    cache_teams(&sb.conn, now, &[]);
+
+    let cold_host = ProbeHost::default()
+        .with_doc(|_, _, _, _| {
+            Ok(RepoDocument {
+                open: vec![PrNumber::new(7)],
+                batch: PrBatch::default(),
+                branches: Vec::new(),
+                main_runs: MainRuns(Ok(Vec::new())),
+            })
+        })
+        .with_prs(|_, _, _| Ok(batch_of(&[pr_node(7, "Cold")])));
+    {
+        let read = sb.read(now, &cold_host, &repos, &[], true);
+        let mut ctx = sb.ctx(now);
+        Pictures::of(&read.found)
+            .apply_beside(&mut ctx, &HashSet::new())
+            .unwrap();
+    }
+    assert_eq!(cold_host.probe_calls(), 0);
+    assert_eq!(cold_host.doc_calls(), 1);
+    let stamp_text = Keep::on(&sb.conn)
+        .note_get(REPO_PROBE, "orders")
+        .unwrap()
+        .unwrap();
+    let stamp: RepoStamp = serde_json::from_str(&stamp_text).unwrap();
+    assert!(!stamp.force_full);
+
+    let s7 = base_sign(7);
+    let orig_fp = s7.fingerprint();
+    Keep::on(&sb.conn)
+        .note_put(PR_SIGN, "orders#7", &orig_fp)
+        .unwrap();
+
+    let fail_probe_host = ProbeHost::default().with_probe(|_, _, _, _| Err(HostError::TimedOut));
+    let _ = sb.read(now + 60, &fail_probe_host, &repos, &[], false);
+    assert_eq!(fail_probe_host.probe_calls(), 1);
+    assert_eq!(fail_probe_host.doc_calls(), 0);
+    assert_eq!(
+        Keep::on(&sb.conn)
+            .note_get(PR_SIGN, "orders#7")
+            .unwrap()
+            .as_deref(),
+        Some(orig_fp.as_str())
+    );
+    let after_fail: RepoStamp = serde_json::from_str(
+        &Keep::on(&sb.conn)
+            .note_get(REPO_PROBE, "orders")
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(after_fail.force_full);
+
+    let recover_host = ProbeHost::default().with_doc(|_, _, _, _| {
+        Ok(RepoDocument {
+            open: vec![PrNumber::new(7)],
+            batch: batch_of(&[pr_node(7, "Recovered")]),
+            branches: Vec::new(),
+            main_runs: MainRuns(Ok(Vec::new())),
+        })
+    });
+    let _ = sb.read(now + 120, &recover_host, &repos, &[], true);
+    assert_eq!(recover_host.probe_calls(), 0);
+    assert_eq!(recover_host.doc_calls(), 1);
+    assert_eq!(recover_host.prs_calls(), 0);
+
+    let main_runs = base_main_runs();
+    seed_warm_repo(
+        &sb.conn,
+        "orders",
+        &RepoStamp {
+            pushed_at: Some("2026-12-20T00:00:00Z".into()),
+            open: vec![PrNumber::new(7)],
+            ticket_keys: Vec::new(),
+            branches: Vec::new(),
+            main_runs: main_runs.fingerprint(),
+            teams: Some(Vec::new()),
+            force_full: false,
+        },
+        "2026-12-19T23:59:00Z",
+    );
+    Keep::on(&sb.conn)
+        .note_put(PR_SIGN, "orders#7", &orig_fp)
+        .unwrap();
+    let mut moved_sign = s7;
+    moved_sign.updated_at = "2026-12-20T09:00:00Z".into();
+    let fail_prs_host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            let mut prs = HashMap::new();
+            prs.insert(PrNumber::new(7), moved_sign.clone());
+            Ok(RepoProbe {
+                main: "main".into(),
+                main_sha: MAIN_OID.parse().ok(),
+                pushed_at: "2026-12-20T00:00:00Z".into(),
+                open: vec![PrNumber::new(7)],
+                main_runs: main_runs.clone(),
+                prs,
+                merged_heads: HashMap::new(),
+            })
+        })
+        .with_prs(|_, _, _| Err(HostError::Said("HTTP 502".into())));
+    let _ = sb.read(now + 180, &fail_prs_host, &repos, &[], false);
+    assert_eq!(fail_prs_host.probe_calls(), 1);
+    assert_eq!(fail_prs_host.prs_calls(), 1);
+    assert_eq!(
+        Keep::on(&sb.conn)
+            .note_get(PR_SIGN, "orders#7")
+            .unwrap()
+            .as_deref(),
+        Some(orig_fp.as_str())
+    );
+}
+
+#[test]
+fn cold_read_after_probe_failure_clears_stale_pr_sign() {
+    let mut sb = Sandbox::new("cold-clears-sign");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    cache_teams(&sb.conn, now, &[]);
+    let green_sign = base_sign(7);
+    seed_open_pr(
+        &mut sb,
+        now,
+        &base_picture(7, "ann"),
+        &green_sign.fingerprint(),
+    );
+    let main_runs = base_main_runs();
+    seed_warm_repo(
+        &sb.conn,
+        "orders",
+        &RepoStamp {
+            pushed_at: Some("2026-12-20T00:00:00Z".into()),
+            open: vec![PrNumber::new(7)],
+            ticket_keys: Vec::new(),
+            branches: Vec::new(),
+            main_runs: main_runs.fingerprint(),
+            teams: Some(Vec::new()),
+            force_full: false,
+        },
+        "2026-12-19T23:59:00Z",
+    );
+
+    let fail_probe = ProbeHost::default().with_probe(|_, _, _, _| Err(HostError::TimedOut));
+    let _ = sb.read(now + 60, &fail_probe, &repos, &[], false);
+
+    let mid_cold = ProbeHost::default().with_doc(|_, _, _, _| {
+        Ok(RepoDocument {
+            open: vec![PrNumber::new(7)],
+            batch: batch_of(&[pr_node(7, "Mid check")]),
+            branches: Vec::new(),
+            main_runs: MainRuns(Ok(Vec::new())),
+        })
+    });
+    let read2 = sb.read(now + 120, &mid_cold, &repos, &[], true);
+    assert_eq!(read2.found[0].title, "Mid check");
+    assert!(Keep::on(&sb.conn)
+        .note_get(PR_SIGN, "orders#7")
+        .unwrap()
+        .is_none());
+
+    let same_green = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            let mut prs = HashMap::new();
+            prs.insert(PrNumber::new(7), green_sign.clone());
+            Ok(RepoProbe {
+                main: "main".into(),
+                main_sha: MAIN_OID.parse().ok(),
+                pushed_at: "2026-12-20T00:00:00Z".into(),
+                open: vec![PrNumber::new(7)],
+                main_runs: main_runs.clone(),
+                prs,
+                merged_heads: HashMap::new(),
+            })
+        })
+        .with_doc(|_, numbers, _, _| {
+            assert_eq!(numbers, &[PrNumber::new(7)]);
+            Ok(RepoDocument {
+                open: vec![PrNumber::new(7)],
+                batch: batch_of(&[pr_node(7, "Green again")]),
+                branches: Vec::new(),
+                main_runs: MainRuns(Ok(Vec::new())),
+            })
+        });
+    let read3 = sb.read(now + 180, &same_green, &repos, &[], true);
+    assert_eq!(same_green.doc_calls(), 1);
+    assert_eq!(same_green.prs_calls(), 0);
+    assert_eq!(read3.found[0].title, "Green again");
+}
+
+#[test]
+fn cut_pr_after_teams_change_keeps_prior_stamp_teams_so_next_check_retries() {
+    let mut sb = Sandbox::new("cut-teams");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    cache_teams(&sb.conn, now, &["platform"]);
+    let sign = base_sign(7);
+    seed_open_pr(&mut sb, now, &base_picture(7, "ann"), &sign.fingerprint());
+    let main_runs = base_main_runs();
+    seed_warm_repo(
+        &sb.conn,
+        "orders",
+        &RepoStamp {
+            pushed_at: Some("2026-12-20T00:00:00Z".into()),
+            open: vec![PrNumber::new(7)],
+            ticket_keys: Vec::new(),
+            branches: Vec::new(),
+            main_runs: main_runs.fingerprint(),
+            teams: Some(Vec::new()),
+            force_full: false,
+        },
+        "2026-12-19T23:59:00Z",
+    );
+
+    let sign1 = sign.clone();
+    let mr1 = main_runs.clone();
+    let cut_host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            let mut prs = HashMap::new();
+            prs.insert(PrNumber::new(7), sign1.clone());
+            Ok(RepoProbe {
+                main: "main".into(),
+                main_sha: MAIN_OID.parse().ok(),
+                pushed_at: "2026-12-20T00:00:00Z".into(),
+                open: vec![PrNumber::new(7)],
+                main_runs: mr1.clone(),
+                prs,
+                merged_heads: HashMap::new(),
+            })
+        })
+        .with_prs(|_, _, _| {
+            Ok(PrBatch {
+                main: "main".into(),
+                main_sha: MAIN_OID.parse().ok(),
+                prs: vec![Keyed {
+                    key: PrNumber::new(7),
+                    result: Err(HostError::Garbled {
+                        what: "cut".into(),
+                        why: serde_json::from_str::<u8>("").unwrap_err(),
+                    }),
+                }],
+            })
+        });
+    let _ = sb.read(now + 60, &cut_host, &repos, &[], true);
+    let stamp1: RepoStamp = serde_json::from_str(
+        &Keep::on(&sb.conn)
+            .note_get(REPO_PROBE, "orders")
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(stamp1.teams, Some(Vec::new()));
+
+    let retry_host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            let mut prs = HashMap::new();
+            prs.insert(PrNumber::new(7), sign.clone());
+            Ok(RepoProbe {
+                main: "main".into(),
+                main_sha: MAIN_OID.parse().ok(),
+                pushed_at: "2026-12-20T00:00:00Z".into(),
+                open: vec![PrNumber::new(7)],
+                main_runs: main_runs.clone(),
+                prs,
+                merged_heads: HashMap::new(),
+            })
+        })
+        .with_prs(|_, _, _| Ok(batch_of(&[pr_node(7, "Teams refreshed")])));
+    let read2 = sb.read(now + 120, &retry_host, &repos, &[], true);
+    assert_eq!(retry_host.prs_calls(), 1);
+    assert_eq!(retry_host.last_prs(), vec![PrNumber::new(7)]);
+    assert_eq!(read2.found[0].title, "Teams refreshed");
+    let stamp2: RepoStamp = serde_json::from_str(
+        &Keep::on(&sb.conn)
+            .note_get(REPO_PROBE, "orders")
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(stamp2.teams, Some(vec!["platform".into()]));
+}
+
+#[test]
+fn reused_pr_feeds_ran_to_fill_missing_and_updates_behind_when_main_moves() {
+    let mut sb = Sandbox::new("behind-ran");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    cache_teams(&sb.conn, now, &[]);
+    let s7 = base_sign(7);
+    let mut s8 = base_sign(8);
+    s8.contexts.push(ContextSign {
+        kind: "CheckRun".into(),
+        name: "lint".into(),
+        status: "COMPLETED".into(),
+        conclusion: "SUCCESS".into(),
+        state: String::new(),
+    });
+    let mut pic7 = base_picture(7, "me");
+    pic7.merge_state = "BLOCKED".into();
+    pic7.stale_main = Some(crate::picture::StaleMain {
+        state: "red".into(),
+        text: String::new(),
+        at: String::new(),
+    });
+    pic7.compared = Some(KeptCompare {
+        tip: MAIN_OID.parse().unwrap(),
+        head: HEAD_OID.parse().unwrap(),
+        behind: 1,
+        base: BASE_OID.parse().unwrap(),
+    });
+    let pic8 = base_picture(8, "ann");
+    seed_open_pr(&mut sb, now, &pic7, &s7.fingerprint());
+    seed_open_pr(&mut sb, now, &pic8, &s8.fingerprint());
+    let main_runs = base_main_runs();
+    seed_warm_repo(
+        &sb.conn,
+        "orders",
+        &RepoStamp {
+            pushed_at: Some("2026-12-20T00:00:00Z".into()),
+            open: vec![PrNumber::new(7), PrNumber::new(8)],
+            ticket_keys: Vec::new(),
+            branches: Vec::new(),
+            main_runs: main_runs.fingerprint(),
+            teams: Some(Vec::new()),
+            force_full: false,
+        },
+        "2026-12-19T23:59:00Z",
+    );
+
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            let mut prs = HashMap::new();
+            prs.insert(PrNumber::new(7), s7.clone());
+            prs.insert(PrNumber::new(8), s8.clone());
+            Ok(RepoProbe {
+                main: "main".into(),
+                main_sha: MAIN_OID_TWO.parse().ok(),
+                pushed_at: "2026-12-20T00:00:00Z".into(),
+                open: vec![PrNumber::new(7), PrNumber::new(8)],
+                main_runs: main_runs.clone(),
+                prs,
+                merged_heads: HashMap::new(),
+            })
+        })
+        .with_behind(|_, tip, _, _| {
+            assert_eq!(tip, MAIN_OID_TWO);
+            Ok(Compared {
+                behind: 5,
+                base: BASE_OID.parse().unwrap(),
+            })
+        });
+
+    let read = sb.read(now, &host, &repos, &[], false);
+    assert_eq!(host.probe_calls(), 1);
+    assert_eq!(host.doc_calls(), 0);
+    assert_eq!(host.prs_calls(), 0);
+    assert_eq!(host.behind_calls(), 1);
+    let p7 = read.found.iter().find(|p| p.key == "orders#7").unwrap();
+    assert_eq!(p7.missing_checks, vec!["lint"]);
+    assert_eq!(p7.behind_by, 5);
+}
+
+#[test]
+fn main_runs_and_branches_are_gated_by_probe_signs() {
+    let mut sb = Sandbox::new("gating");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let key: TicketKey = "ACME-12".parse().unwrap();
+    cache_teams(&sb.conn, now, &[]);
+    let s7 = base_sign(7);
+    seed_open_pr(&mut sb, now, &base_picture(7, "ann"), &s7.fingerprint());
+    let main_runs = base_main_runs();
+    seed_warm_repo(
+        &sb.conn,
+        "orders",
+        &RepoStamp {
+            pushed_at: Some("2026-12-20T00:00:00Z".into()),
+            open: vec![PrNumber::new(7)],
+            ticket_keys: vec!["ACME-12".into()],
+            branches: vec!["feat/ACME-12".into()],
+            main_runs: main_runs.fingerprint(),
+            teams: Some(Vec::new()),
+            force_full: false,
+        },
+        "2026-12-19T23:59:00Z",
+    );
+
+    let s7_a = s7.clone();
+    let mr_a = main_runs.clone();
+    let host_quiet = ProbeHost::default().with_probe(move |_, _, _, _| {
+        let mut prs = HashMap::new();
+        prs.insert(PrNumber::new(7), s7_a.clone());
+        Ok(RepoProbe {
+            main: "main".into(),
+            main_sha: MAIN_OID.parse().ok(),
+            pushed_at: "2026-12-20T00:00:00Z".into(),
+            open: vec![PrNumber::new(7)],
+            main_runs: mr_a.clone(),
+            prs,
+            merged_heads: HashMap::new(),
+        })
+    });
+    {
+        let read = sb.read(now, &host_quiet, &repos, std::slice::from_ref(&key), true);
+        assert_eq!(host_quiet.probe_calls(), 1);
+        assert_eq!(host_quiet.doc_calls(), 0);
+        assert_eq!(host_quiet.branches_calls(), 0);
+        assert_eq!(host_quiet.prs_calls(), 0);
+        assert_eq!(
+            read.branches.get("orders").map(Vec::as_slice),
+            Some(&["feat/ACME-12".to_string()][..])
+        );
+        let ci = Main::of("orders").ci(&sb.conn).unwrap();
+        assert_eq!(ci["state"], "green");
+        assert_eq!(ci["readAt"], prw_types::clock::stamp(now));
+    }
+
+    let s7_b = s7.clone();
+    let mr_b = main_runs.clone();
+    let host_pushed = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            let mut prs = HashMap::new();
+            prs.insert(PrNumber::new(7), s7_b.clone());
+            Ok(RepoProbe {
+                main: "main".into(),
+                main_sha: MAIN_OID.parse().ok(),
+                pushed_at: "2026-12-20T00:05:00Z".into(),
+                open: vec![PrNumber::new(7)],
+                main_runs: mr_b.clone(),
+                prs,
+                merged_heads: HashMap::new(),
+            })
+        })
+        .with_branches(|_, _, _| Ok(vec!["feat/ACME-12-v2".into()]));
+    {
+        let read = sb.read(
+            now + 60,
+            &host_pushed,
+            &repos,
+            std::slice::from_ref(&key),
+            true,
+        );
+        assert_eq!(host_pushed.probe_calls(), 1);
+        assert_eq!(host_pushed.doc_calls(), 0);
+        assert_eq!(host_pushed.prs_calls(), 0);
+        assert_eq!(host_pushed.branches_calls(), 1);
+        assert!(
+            host_pushed.last_branches_limit().unwrap() <= Duration::from_secs(super::LIMIT_SECS)
+        );
+        assert_eq!(
+            read.branches.get("orders").map(Vec::as_slice),
+            Some(&["feat/ACME-12-v2".to_string()][..])
+        );
+    }
+
+    let s7_c = s7;
+    let mut mr_c = main_runs;
+    mr_c.oid = MAIN_OID_TWO.into();
+    let host_main = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            let mut prs = HashMap::new();
+            prs.insert(PrNumber::new(7), s7_c.clone());
+            Ok(RepoProbe {
+                main: "main".into(),
+                main_sha: MAIN_OID_TWO.parse().ok(),
+                pushed_at: "2026-12-20T00:05:00Z".into(),
+                open: vec![PrNumber::new(7)],
+                main_runs: mr_c.clone(),
+                prs,
+                merged_heads: HashMap::new(),
+            })
+        })
+        .with_doc(|_, numbers, keys, _| {
+            assert_eq!(numbers, &[]);
+            assert_eq!(keys, &[]);
+            Ok(RepoDocument {
+                open: vec![PrNumber::new(7)],
+                batch: PrBatch::default(),
+                branches: Vec::new(),
+                main_runs: MainRuns(Ok(vec![prw_core::githost::CheckRun {
+                    name: Some("build".into()),
+                    status: "COMPLETED".into(),
+                    conclusion: "FAILURE".into(),
+                    sha: MAIN_OID_TWO.into(),
+                    ..Default::default()
+                }])),
+            })
+        });
+    {
+        let _ = sb.read(
+            now + 120,
+            &host_main,
+            &repos,
+            std::slice::from_ref(&key),
+            true,
+        );
+        assert_eq!(host_main.probe_calls(), 1);
+        assert_eq!(host_main.doc_calls(), 1);
+        assert_eq!(host_main.prs_calls(), 0);
+        assert_eq!(host_main.branches_calls(), 0);
+        let ci = Main::of("orders").ci(&sb.conn).unwrap();
+        assert_eq!(ci["state"], "red");
+    }
+}

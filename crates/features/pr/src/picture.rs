@@ -324,7 +324,7 @@ pub struct PrFlags {
 #[serde(default)]
 pub struct TeamAsk {
     pub team_requested: bool,
-    #[serde(skip)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unread: bool,
 }
 

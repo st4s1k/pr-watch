@@ -204,9 +204,25 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
 
     let clock2 = Arc::new(TestClock::new(1_800_000_060));
     let clock2_a = Arc::clone(&clock2);
+    let clock2_probe = Arc::clone(&clock2);
     let mut host2 = MockGitHost::new();
     host2.expect_my_teams().returning(|_| Ok(Vec::new()));
     host2.expect_check_runs().returning(|_, _| Ok(Vec::new()));
+    host2
+        .expect_repo_probe()
+        .returning(move |repo, _, _, left| {
+            if repo.name.as_str() == "fast" {
+                Ok(prw_core::githost::RepoProbe {
+                    main: "main".into(),
+                    open: vec![PrNumber::new(2)],
+                    ..Default::default()
+                })
+            } else {
+                let waited = left.min(Duration::from_secs(20));
+                clock2_probe.set_current_ms(u64::try_from(waited.as_millis()).unwrap_or(u64::MAX));
+                Err(HostError::TimedOut)
+            }
+        });
     host2
         .expect_repo_document()
         .returning(move |repo, _, _, left| {
@@ -339,6 +355,13 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
     late_host
         .expect_check_runs()
         .returning(|_, _| Ok(Vec::new()));
+    late_host.expect_repo_probe().returning(|_, _, _, _| {
+        Ok(prw_core::githost::RepoProbe {
+            main: "main".into(),
+            open: vec![PrNumber::new(1)],
+            ..Default::default()
+        })
+    });
     late_host
         .expect_repo_document()
         .returning(move |_, _, _, _| {
@@ -387,6 +410,13 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
     let mut host3 = MockGitHost::new();
     host3.expect_my_teams().returning(|_| Ok(Vec::new()));
     host3.expect_check_runs().returning(|_, _| Ok(Vec::new()));
+    host3.expect_repo_probe().returning(|_, _, _, _| {
+        Ok(prw_core::githost::RepoProbe {
+            main: "main".into(),
+            open: Vec::new(),
+            ..Default::default()
+        })
+    });
     host3.expect_repo_document().returning(|_, _, _, _| {
         Ok(RepoDocument {
             open: Vec::new(),

@@ -3,6 +3,7 @@ mod behind;
 mod faillog;
 mod hostgate;
 mod node;
+mod probe;
 mod repo;
 
 pub use node::Node;
@@ -38,6 +39,7 @@ use serde::{Deserialize, Serialize};
 
 use self::faillog::Faillog;
 use self::hostgate::{HostGate, Turn};
+use self::probe::{ProbeCache, RepoProbeCache, PR_SIGN, REPO_PROBE};
 use self::repo::{Got, Repo, Timed};
 
 pub const LIMIT_SECS: u64 = 8;
@@ -84,6 +86,7 @@ pub struct Repos {
     unread: Vec<(String, prw_types::PrNumber, String)>,
     pub main_shas: HashMap<String, CommitSha>,
     main_runs: HashMap<String, MainRuns>,
+    main_runs_unchanged: HashSet<String>,
     pub branches: HashMap<String, Vec<String>>,
     pub branch_keys: Vec<prw_types::TicketKey>,
     main: Vec<Notice>,
@@ -100,8 +103,9 @@ struct ReadBatch<'a> {
     github: Option<&'a dyn GitHost>,
     repos: &'a [settings::Repo],
     known: &'a [Vec<prw_types::PrNumber>],
+    merged: &'a [Vec<prw_types::PrNumber>],
+    caches: &'a HashMap<String, RepoProbeCache>,
     kept: &'a HashMap<String, KeptCompare>,
-    again: &'a [String],
     ticket_keys: &'a [prw_types::TicketKey],
     now: i64,
     clock: Option<&'a dyn prw_types::clocks::Clock>,
@@ -179,27 +183,21 @@ impl Repos {
         ticket_keys: &[prw_types::TicketKey],
         now: i64,
     ) -> Vec<(Timed, Result<Got, Error>)> {
+        let merged: Vec<Vec<prw_types::PrNumber>> =
+            repos.iter().map(|repo| numbers_of(again, repo)).collect();
+        let caches = HashMap::new();
         Self::read_all_with_clock(&ReadBatch {
             conn,
             github,
             repos,
             known,
+            merged: &merged,
+            caches: &caches,
             kept: &HashMap::new(),
-            again,
             ticket_keys,
             now,
             clock: None,
         })
-    }
-
-    fn kept_compares(conn: &Db, open: &[String]) -> HashMap<String, KeptCompare> {
-        open.iter()
-            .filter_map(|key| {
-                let facts = keep::Keep::on(conn).picture(PR, key).ok()??;
-                let picture: Picture = serde_json::from_str(&facts).ok()?;
-                Some((key.clone(), picture.compared?))
-            })
-            .collect()
     }
 
     fn read_all_with_clock(batch: &ReadBatch<'_>) -> Vec<(Timed, Result<Got, Error>)> {
@@ -208,8 +206,9 @@ impl Repos {
             github,
             repos,
             known,
+            merged,
+            caches,
             kept,
-            again,
             ticket_keys,
             now,
             clock,
@@ -261,14 +260,17 @@ impl Repos {
                                     Turn::Probe(guard) => Some(guard),
                                     Turn::Go => None,
                                 };
-                                let wanted = [known[at].clone(), numbers_of(again, repo)].concat();
                                 let mine = teams.get(&repo.host).and_then(Option::as_deref);
-                                let (timed, got) = Repo::new(host, repo, limit)
+                                let mut builder = Repo::new(host, repo, limit)
                                     .with_teams(mine)
                                     .with_ticket_keys(ticket_keys)
                                     .with_kept(kept)
-                                    .with_clock(clock)
-                                    .read_probing(&wanted, probe);
+                                    .with_merged(&merged[at])
+                                    .with_clock(clock);
+                                if let Some(cache) = caches.get(repo.name.as_str()) {
+                                    builder = builder.with_probe_cache(cache);
+                                }
+                                let (timed, got) = builder.read_probing(&known[at], probe);
                                 if let Err(ref err) = got {
                                     if err.reach() == Reach::Offline {
                                         gate.mark_offline(&repo.host, err.to_string());
@@ -370,15 +372,18 @@ impl Repos {
         let open = PullRequest::open_keys(ctx)?;
         let known: Vec<Vec<prw_types::PrNumber>> =
             repos.iter().map(|repo| numbers_of(&open, repo)).collect();
-        let kept = Self::kept_compares(ctx.conn, &open);
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
+        let merged: Vec<Vec<prw_types::PrNumber>> =
+            repos.iter().map(|repo| numbers_of(&again, repo)).collect();
+        let loaded = ProbeCache::load(ctx.conn, repos, &open, &again);
         let reads = Self::read_all_with_clock(&ReadBatch {
             conn: ctx.conn,
             github,
             repos,
             known: &known,
-            kept: &kept,
-            again: &again,
+            merged: &merged,
+            caches: &loaded.caches,
+            kept: &loaded.kept_compares,
             ticket_keys,
             now: ctx.now,
             clock,
@@ -420,6 +425,7 @@ impl Repos {
         match read {
             Ok(got) => {
                 one.prs = got.pictures.len();
+                Self::persist_probe(ctx, repo, &got);
                 self.take(repo.name.as_str(), got);
                 if let Some(line) = Faillog::of(repo.name.as_str()).worked(ctx.conn, ctx.now) {
                     log::action(&line);
@@ -427,6 +433,9 @@ impl Repos {
                 }
             }
             Err(err @ Error::TimedOut { .. }) => {
+                if took.probe_failed {
+                    ProbeCache::mark_force_full(ctx.conn, repo.name.as_str());
+                }
                 let why = err.to_string();
                 if let Some((line, still)) =
                     Faillog::of(repo.name.as_str()).slow(ctx.conn, &why, ctx.now)
@@ -450,6 +459,9 @@ impl Repos {
                 one.skipped = Some(why);
             }
             Err(error) => {
+                if took.probe_failed {
+                    ProbeCache::mark_force_full(ctx.conn, repo.name.as_str());
+                }
                 Faillog::of(repo.name.as_str()).clear_slow(ctx.conn);
                 let reach = error.reach();
                 let network = error.is_network();
@@ -486,11 +498,35 @@ impl Repos {
         self.timed.push(one);
     }
 
+    fn persist_probe(ctx: &mut Ctx, repo: &settings::Repo, got: &Got) {
+        let keep = keep::Keep::on(ctx.conn);
+        let Ok(repo_name) = repo.name.as_str().parse::<prw_types::reporef::RepoRef>() else {
+            return;
+        };
+        for (number, fp) in &got.new_signs {
+            let key = PrKey::of(repo_name.clone(), *number).to_string();
+            keep.note_put(PR_SIGN, &key, fp).or_log("pr-sign put");
+        }
+        for number in &got.ended_signs {
+            let key = PrKey::of(repo_name.clone(), *number).to_string();
+            keep.note_del(PR_SIGN, &key).or_log("pr-sign del");
+        }
+        if let Some(ref stamp) = got.next_stamp {
+            if let Ok(text) = serde_json::to_string(stamp) {
+                keep.note_put(REPO_PROBE, repo.name.as_str(), &text)
+                    .or_log("repo-probe put");
+            }
+        }
+    }
+
     fn take(&mut self, repo: &str, got: Got) {
         self.found.extend(got.pictures);
         self.names.extend(got.names);
         if let Some(sha) = got.main_sha {
             self.main_shas.insert(repo.to_string(), sha);
+        }
+        if got.main_runs_unchanged {
+            self.main_runs_unchanged.insert(repo.to_string());
         }
         self.main_runs.insert(repo.to_string(), got.main_runs);
         self.branches.insert(repo.to_string(), got.branches);
@@ -515,6 +551,11 @@ impl Repos {
         ctx.mute_settled(&mut self.found);
         self.found.iter_mut().for_each(|picture| {
             picture.settle_closed(ctx.conn);
+            if picture.merged || picture.closed {
+                keep::Keep::on(ctx.conn)
+                    .note_del(PR_SIGN, &picture.key)
+                    .or_log("pr-sign del");
+            }
             Readers::forget_gone(picture, ctx.conn);
             Opening::on(ctx.conn)
                 .adopt(picture)
@@ -525,8 +566,9 @@ impl Repos {
         let mut round = ctx.round(repos, &unread, &mut self.found);
         round.main_shas = &self.main_shas;
         round.run(Place::Read);
-        self.main =
-            crate::mainred::Reads::of(&self.main_runs, &unread).check(ctx.conn, repos, ctx.now);
+        self.main = crate::mainred::Reads::of(&self.main_runs, &unread)
+            .with_unchanged(&self.main_runs_unchanged)
+            .check(ctx.conn, repos, ctx.now);
         let mut round = ctx.round(repos, &unread, &mut self.found);
         round.main_shas = &self.main_shas;
         round.run(Place::Base);
@@ -611,3 +653,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/slow.rs"]
 mod slow_tests;
+
+#[cfg(test)]
+#[path = "tests/probe.rs"]
+mod probe_tests;

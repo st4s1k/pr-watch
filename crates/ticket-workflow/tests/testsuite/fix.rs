@@ -1530,12 +1530,7 @@ mod pr_fix_description {
         ok(&say(&format!("{F1},{F2}")));
         assert_eq!(state_of(&w, F1), "done");
         assert_eq!(state_of(&w, F2), "done");
-        let pushes =
-            w.s.github_seen()
-                .into_iter()
-                .filter(|call| call.contains("push"))
-                .count();
-        assert_eq!(pushes, 0);
+        assert_eq!(remote.branch_head(&w.s), remote.head);
     }
 
     const BOARD: &str = "UPL-752-orders";

@@ -34,3 +34,8 @@ Then (2026-12-19): 12 repos at once, the maintainer's yes; est. 4 to 6 s off eve
 Measured on v1.448.0 the same night: reading GitHub took 7.4 s, not 9.4 s, which is 2 s off and not 4 to 6. With 13 queries
 at once the company's server answered each in 5.1 s, against 2.5 s with 4 at once. More queries at once cut little
 more: smaller queries are the next lever.
+
+Then (2026-12-20): each known repo starts with one light alias probe query. A full PR query runs only for PRs whose
+probe changed, or that are new, gone or unsure. The check panel keeps one row per repo. Why: on v1.448.0 a quiet
+check spent 7.18 s reading GitHub, and 10 of 64 rounds hit the 8 s repo limit. The dev chat picked option B1 in
+topic quiet-round-github-read.

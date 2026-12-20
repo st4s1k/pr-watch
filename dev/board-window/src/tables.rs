@@ -260,6 +260,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let table_w = total_w.max(ui_room);
     let sizes: Vec<Size> = col_state.cols.iter().map(|&w| Size::exact(w)).collect();
     let outer_top = ui.cursor().top();
+    let outer_left = ui.cursor().left();
     let was = hovered_row(&ctx, t.key);
     let mut now = None;
     let last = t.columns.len() - 1;
@@ -339,26 +340,18 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     crate::pin::note_columns(&ctx, t.key, names);
 
     TableParts::set_hovered_row(&ctx, t.key, now);
-    if total > t.first.min(total) || b.rows.contains_key(t.key) {
-        footer(
-            ui,
-            b,
-            t.key,
-            Page {
-                from,
-                count: rows.len(),
-                total,
-            },
-            armed,
-        );
-    }
-    let area = Rect::from_min_max(
-        pos2(ui.min_rect().left(), outer_top),
-        ui.min_rect().right_bottom(),
+    t.finish(
+        ui,
+        b,
+        Page {
+            from,
+            count: rows.len(),
+            total,
+        },
+        armed,
+        pos2(outer_left, outer_top),
+        ui_room,
     );
-    if let Some(first) = Wheel::scroll(ui, b, t.key, area, (from, n, total)) {
-        b.pages.insert(t.key.into(), first);
-    }
 }
 
 struct RowDraw<'a> {
@@ -378,6 +371,28 @@ struct RowDraw<'a> {
 }
 
 impl Table<'_> {
+    fn finish(
+        &self,
+        ui: &mut Ui,
+        b: &mut Board,
+        page: Page,
+        armed: bool,
+        origin: egui::Pos2,
+        ui_room: f32,
+    ) {
+        if page.total > self.first.min(page.total) || b.rows.contains_key(self.key) {
+            footer(ui, b, self.key, page, armed);
+        }
+        let area = Rect::from_min_max(origin, pos2(origin.x + ui_room, ui.min_rect().bottom()));
+        if b.opened.as_ref().is_some_and(|(k, _)| k == self.key) {
+            Wheel::select(ui, b, self.key, area);
+        } else if let Some(first) =
+            Wheel::scroll(ui, b, self.key, area, (page.from, page.count, page.total))
+        {
+            b.pages.insert(self.key.into(), first);
+        }
+    }
+
     fn draw_row(
         &self,
         ui: &mut Ui,
@@ -624,14 +639,31 @@ fn draw_drawer(
     room: f32,
     tok: &theme::Palette,
 ) {
+    let inner_w = (room - 20.0).max(0.0);
+    let top = ui.cursor().min;
+    let clip = ui
+        .clip_rect()
+        .intersect(Rect::from_min_max(top, pos2(top.x + room, f32::INFINITY)));
+    let mut child = ui.new_child(
+        UiBuilder::new()
+            .max_rect(Rect::from_min_size(
+                top,
+                vec2(room, ui.available_height().max(0.0)),
+            ))
+            .layout(*ui.layout()),
+    );
+    child.set_clip_rect(clip);
     egui::Frame::new()
         .fill(tok.head)
         .inner_margin(egui::Margin::symmetric(10, 6))
-        .show(ui, |ui| {
-            ui.set_width((room - 20.0).max(0.0));
+        .show(&mut child, |ui| {
+            ui.set_width(inner_w);
+            ui.set_max_width(inner_w);
             ui.spacing_mut().item_spacing.y = 4.0;
             cells.open_drawer(ui, title, b);
         });
+    let high = child.min_rect().height();
+    ui.advance_cursor_after_rect(Rect::from_min_size(top, vec2(room, high)));
 }
 
 pub fn nothing(_: &str, _: &Row) -> Cmd {

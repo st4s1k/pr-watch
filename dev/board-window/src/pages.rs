@@ -52,11 +52,13 @@ pub fn footer(ui: &mut Ui, b: &mut Board, key: &str, p: Page, armed: bool) {
                     b.rows
                         .insert(key.into(), pick.parse().unwrap_or(usize::MAX));
                     b.pages.remove(key);
+                    clear_opened(b, key);
                 }
                 if Controls::quiet(ui, b, Icon::Left, "Previous page", key, p.from > 0, vec![])
                     && armed
                 {
                     b.pages.insert(key.into(), p.from.saturating_sub(p.count));
+                    clear_opened(b, key);
                 }
                 let end = p.from + p.count;
                 if Controls::quiet(ui, b, Icon::Right, "Next page", key, end < p.total, vec![])
@@ -64,7 +66,14 @@ pub fn footer(ui: &mut Ui, b: &mut Board, key: &str, p: Page, armed: bool) {
                 {
                     b.pages
                         .insert(key.into(), (p.from + p.count).min(p.total - p.count));
+                    clear_opened(b, key);
                 }
             },
         );
+}
+
+fn clear_opened(b: &mut Board, key: &str) {
+    if b.opened.as_ref().is_some_and(|(k, _)| k == key) {
+        b.opened = None;
+    }
 }

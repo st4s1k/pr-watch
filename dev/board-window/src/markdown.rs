@@ -74,8 +74,10 @@ impl Markdown {
         for piece in Self::split(md) {
             match piece {
                 Piece::Prose(text) => {
+                    let max_w = ui.available_width().max(0.0);
                     let blocks = Self::blocks(&mut Self::events(&Self::line_breaks(&text)));
                     ui.scope(|ui| {
+                        ui.set_max_width(max_w);
                         ui.style_mut().wrap_mode = Some(TextWrapMode::Wrap);
                         ui.spacing_mut().item_spacing = vec2(NO_GAP, NO_GAP);
                         ui.spacing_mut().interact_size.y = ui.text_style_height(&TextStyle::Body);
@@ -375,7 +377,9 @@ impl Markdown {
                     ui.add(Separator::default().horizontal().spacing(RULE_SPACE));
                 }
                 Block::Fence(md) => {
+                    let max_w = ui.available_width().max(0.0);
                     ui.scope(|ui| {
+                        ui.set_max_width(max_w);
                         ui.spacing_mut().item_spacing = theme::GAP;
                         CommonMarkViewer::new().show(ui, marks, md);
                     });
@@ -616,7 +620,7 @@ impl Markdown {
         let pad_x = f32::from(frame.inner_margin.left) + f32::from(frame.inner_margin.right);
         let gap_x = ui.spacing().item_spacing.x;
         let cols_f = f32::from(u16::try_from(cols).unwrap_or(u16::MAX));
-        let inner_w = (ui.available_width() - pad_x - gap_x * (cols_f - 1.0)).max(cols_f * 20.0);
+        let inner_w = (ui.available_width() - pad_x - gap_x * (cols_f - 1.0)).max(cols_f);
         let widths = Self::column_widths(ui, &table, inner_w);
         let id = ui.scope_id().with("md_table").with(source.header.join("|"));
         let head = Ink {

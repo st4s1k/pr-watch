@@ -1210,3 +1210,260 @@ fn full_jobs_channel_keeps_every_press_without_blocking() {
     expected.extend((0..total).map(|i| format!("cmd-{i}")));
     assert_eq!(*runner.seen.lock().unwrap(), expected);
 }
+
+#[test]
+fn opened_row_with_long_unbroken_path_stays_inside_table_and_border() {
+    use prw_ui::theme::SPRING_NIGHT;
+
+    fn selection_borders(h: &Harness<'static, Board>) -> Vec<Rect> {
+        fn walk(s: &egui::Shape, out: &mut Vec<Rect>) {
+            match s {
+                egui::Shape::Rect(r)
+                    if r.stroke.color == SPRING_NIGHT.blue
+                        && (r.stroke.width - 1.0).abs() < f32::EPSILON
+                        && r.fill.a() == 0 =>
+                {
+                    out.push(r.rect);
+                }
+                egui::Shape::Vec(all) => all.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        h.output()
+            .shapes
+            .iter()
+            .for_each(|c| walk(&c.shape, &mut out));
+        out
+    }
+
+    let long_path = "dev/board-window/src/{lanebutton,header,tables,markdown,wheel,pages,widths,cells,panes,controls,rowmenu,dragrow,parts,cards}.rs";
+    assert!(long_path.len() >= 120);
+    for width in [640.0, 420.0] {
+        let mut read = saved();
+        common::queue(&mut read, "queue", |q| {
+            q.rows[0].md =
+                format!("Path: {long_path}\n\nCode: `{long_path}`\n\n```\n{long_path}\n```\n");
+        });
+        let title: String = next(&read, "queue", 0)["title"]
+            .as_str()
+            .unwrap()
+            .chars()
+            .take(30)
+            .collect();
+        let mut h = common::drawn_with_boxes(Board::new(read), width);
+        h.state_mut().selected = Some("FEATURES QUEUE".into());
+        settle(&mut h);
+        h.get_by_label_contains(&title).click();
+        settle(&mut h);
+        assert!(h.state().opened.is_some());
+
+        let queue = card(&h, "FEATURES QUEUE");
+        let screen = h.ctx.content_rect();
+        assert!(
+            queue.content.max.x <= queue.frame.max.x + 0.5,
+            "width {width}: drawer pushed card content past frame: content={:?} frame={:?}",
+            queue.content,
+            queue.frame
+        );
+        assert!(
+            queue.frame.max.x <= screen.max.x + 0.5,
+            "width {width}: card ran past narrow window: frame={:?} screen={:?}",
+            queue.frame,
+            screen
+        );
+
+        let borders = selection_borders(&h);
+        assert_eq!(
+            borders.len(),
+            1,
+            "width {width}: expected 1 selection border"
+        );
+        let border = borders[0];
+        assert!(
+            border.min.x >= queue.frame.min.x - 3.0 && border.max.x <= queue.frame.max.x + 3.0,
+            "width {width}: selection border jumped outside table: border={border:?} frame={:?}",
+            queue.frame
+        );
+
+        let drawer_rects: Vec<Rect> = h
+            .output()
+            .shapes
+            .iter()
+            .flat_map(|c| {
+                fn walk(s: &egui::Shape, out: &mut Vec<Rect>) {
+                    match s {
+                        egui::Shape::Rect(r) if r.fill == SPRING_NIGHT.head => out.push(r.rect),
+                        egui::Shape::Vec(all) => all.iter().for_each(|s| walk(s, out)),
+                        _ => {}
+                    }
+                }
+                let mut out = Vec::new();
+                walk(&c.shape, &mut out);
+                out
+            })
+            .filter(|r| queue.frame.intersects(*r) && r.height() > 30.0)
+            .collect();
+        assert!(
+            !drawer_rects.is_empty(),
+            "width {width}: expected opened drawer background"
+        );
+        for rect in drawer_rects {
+            assert!(
+                rect.min.x >= queue.frame.min.x - 1.0 && rect.max.x <= queue.frame.max.x + 1.0,
+                "width {width}: drawer background overflowed table: drawer={rect:?} frame={:?}",
+                queue.frame
+            );
+        }
+    }
+}
+
+#[test]
+fn opened_row_blocks_table_wheel_paging() {
+    use prw_dev::reader::queue::QueueRow;
+
+    let mut read = saved();
+    let rows = (1..=19)
+        .map(|n| QueueRow {
+            id: format!("r{n}"),
+            title: format!("Row {n:02}"),
+            md: "Line 1\nLine 2\nLine 3\nLine 4\n".into(),
+            n,
+            ..QueueRow::default()
+        })
+        .collect();
+    common::queue(&mut read, "refactor", |q| q.rows = rows);
+    let mut b = Board::new(read);
+    for k in [
+        "RUNNERS", "JOBS", "SOURCES", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS",
+    ] {
+        b.folded.insert(k.to_string());
+    }
+    b.selected = Some("REFACTOR QUEUE".into());
+    b.opened = Some(("REFACTOR QUEUE".into(), "Row 01".into()));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(700.0, 1003.0))
+        .with_pixels_per_point(2.0)
+        .with_render_cursor(false)
+        .build_ui_state(|ui, b: &mut Board| b.ui(ui), b);
+    settle(&mut h);
+
+    let top_before = card(&h, "REFACTOR QUEUE").frame.min.y;
+    let screen = h.ctx.content_rect();
+    let at = common::texts_and_dots(&h)
+        .0
+        .into_iter()
+        .find(|t| t.words == "Row 01" && screen.contains(t.rect.center()))
+        .expect("Row 01 on screen")
+        .rect
+        .center();
+    h.hover_at(at);
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -66.0),
+        modifiers: egui::Modifiers::NONE,
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+    });
+    for _ in 0..8 {
+        settle(&mut h);
+    }
+
+    assert_eq!(
+        h.state().pages.get("REFACTOR QUEUE").copied().unwrap_or(0),
+        0,
+        "wheel paging must not flip page while a row is open"
+    );
+    assert!(
+        card(&h, "REFACTOR QUEUE").frame.min.y < top_before,
+        "outer board must scroll when wheel is used over an open row"
+    );
+}
+
+#[test]
+fn opened_row_closes_on_page_rows_and_activity_tab_change() {
+    use prw_dev::panes::{ActivityTab, DevCard};
+
+    let mut h = board(WIDE);
+    let read = saved();
+    let title0: String = next(&read, "queue", 0)["title"]
+        .as_str()
+        .unwrap()
+        .chars()
+        .take(30)
+        .collect();
+    h.state_mut().selected = Some("FEATURES QUEUE".into());
+    settle(&mut h);
+    h.get_by_label_contains(&title0).click();
+    settle(&mut h);
+    assert!(h.state().opened.is_some());
+
+    click_in(&mut h, "FEATURES QUEUE", "Next page");
+    assert!(
+        h.state().opened.is_none(),
+        "Next page must close opened row"
+    );
+    click_in(&mut h, "FEATURES QUEUE", "Previous page");
+    assert!(
+        h.state().opened.is_none(),
+        "returning to page 1 must leave row closed"
+    );
+
+    click_in(&mut h, "FEATURES QUEUE", "Next page");
+    let title4: String = next(&read, "queue", 4)["title"]
+        .as_str()
+        .unwrap()
+        .chars()
+        .take(30)
+        .collect();
+    h.get_by_label_contains(&title4).click();
+    settle(&mut h);
+    assert!(h.state().opened.is_some());
+    click_in(&mut h, "FEATURES QUEUE", "Previous page");
+    assert!(
+        h.state().opened.is_none(),
+        "Previous page must close opened row"
+    );
+
+    h.get_by_label_contains(&title0).click();
+    settle(&mut h);
+    assert!(h.state().opened.is_some());
+    h.get_by_label("FEATURES QUEUE rows").click();
+    settle(&mut h);
+    h.query_all(By::new().label("6"))
+        .find(|n| n.accesskit_node().role() != Role::Label)
+        .expect("6 in Rows dropdown")
+        .click();
+    settle(&mut h);
+    assert!(
+        h.state().opened.is_none(),
+        "Rows dropdown change must close opened row"
+    );
+
+    let mut b = Board::new(saved());
+    b.activity_tab = ActivityTab::Released;
+    b.opened = Some(("RELEASED".into(), "Some release".into()));
+    let mut set_up = false;
+    let mut act = Harness::builder()
+        .with_size(egui::vec2(700.0, 500.0))
+        .with_pixels_per_point(2.0)
+        .build_ui_state(
+            move |ui, b: &mut Board| {
+                if !set_up {
+                    prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
+                    prw_dev::fonts::Fonts::install(ui.ctx());
+                    set_up = true;
+                }
+                b.logic(ui.ctx());
+                DevCard::BuildActivity.draw(ui, b);
+            },
+            b,
+        );
+    settle(&mut act);
+    act.get_by_label("Runners").click();
+    settle(&mut act);
+    assert!(
+        act.state().opened.is_none(),
+        "switching ActivityTab must close opened row"
+    );
+}

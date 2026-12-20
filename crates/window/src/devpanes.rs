@@ -35,6 +35,9 @@ pub struct DevPanes {
     settle_cleared: Option<SystemTime>,
     settle_checking: Option<Receiver<bool>>,
     settle_restart: bool,
+    drawn_pass: u64,
+    drawn_prev: Vec<DevCard>,
+    drawn_now: Vec<DevCard>,
 }
 
 impl Default for DevPanes {
@@ -55,6 +58,9 @@ impl DevPanes {
             settle_cleared: None,
             settle_checking: None,
             settle_restart: false,
+            drawn_pass: 0,
+            drawn_prev: Vec::new(),
+            drawn_now: Vec::new(),
         }
     }
 
@@ -266,6 +272,14 @@ impl DevPanes {
                 }
             }
         }
+        let pass = ctx.cumulative_pass_nr();
+        if !self.drawn_now.is_empty() && self.drawn_pass + 1 < pass {
+            self.drawn_now.clear();
+            self.drawn_prev.clear();
+            if let Some(board) = &mut self.board {
+                board.opened = None;
+            }
+        }
         if let Some(board) = &mut self.board {
             board.tick(ctx, seen);
         }
@@ -273,6 +287,17 @@ impl DevPanes {
 
     pub fn draw(&mut self, ui: &mut Ui, card: DevCard) {
         if let Some(board) = &mut self.board {
+            let pass = ui.ctx().cumulative_pass_nr();
+            if self.drawn_pass != pass {
+                self.drawn_prev = std::mem::take(&mut self.drawn_now);
+                self.drawn_pass = pass;
+            }
+            if !self.drawn_prev.is_empty() && !self.drawn_prev.contains(&card) {
+                board.opened = None;
+            }
+            if !self.drawn_now.contains(&card) {
+                self.drawn_now.push(card);
+            }
             card.draw(ui, board);
         } else {
             let t = theme::tokens(ui.ctx());

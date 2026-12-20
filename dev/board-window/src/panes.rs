@@ -131,8 +131,9 @@ fn activity_body(ui: &mut Ui, board: &mut Board) {
                 rect.center().y - galley.size().y / 2.0,
             );
             ui.painter().galley(text_pos, galley, colour);
-            if response.clicked() {
+            if response.clicked() && board.activity_tab != tab {
                 board.activity_tab = tab;
+                board.opened = None;
             }
             if board.activity_tab == tab {
                 active_rect = Some(rect);

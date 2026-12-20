@@ -2855,3 +2855,50 @@ fn returning_on_screen_wakes_the_board_reader_at_once() {
     watched.file_events(1);
     assert_eq!(watched.reads, before + 2);
 }
+
+#[test]
+fn switching_devboard_tab_closes_opened_row() {
+    use prw_dev::panes::DevCard;
+    use prw_window::devpanes::DevPanes;
+
+    struct TabState {
+        panes: DevPanes,
+        card: DevCard,
+    }
+
+    let mut board = Board::new(board_fixture());
+    board.opened = Some(("FEATURES QUEUE".into(), "Item 1".into()));
+    let mut panes = DevPanes::new();
+    panes.set_board(board);
+    let mut set_up = false;
+    let mut h = Harness::builder()
+        .with_size(vec2(700.0, 500.0))
+        .with_pixels_per_point(2.0)
+        .build_ui_state(
+            move |ui, s: &mut TabState| {
+                if !set_up {
+                    prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
+                    prw_dev::fonts::Fonts::install(ui.ctx());
+                    set_up = true;
+                }
+                s.panes.tick(ui.ctx(), true);
+                s.panes.draw(ui, s.card);
+            },
+            TabState {
+                panes,
+                card: DevCard::Lanes,
+            },
+        );
+    h.run_steps(2);
+    assert!(
+        h.state().panes.board().unwrap().opened.is_some(),
+        "row stays open while staying on the same devboard tab"
+    );
+
+    h.state_mut().card = DevCard::Topics;
+    h.run_steps(2);
+    assert!(
+        h.state().panes.board().unwrap().opened.is_none(),
+        "switching devboard tab must close opened row"
+    );
+}

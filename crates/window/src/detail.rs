@@ -27,6 +27,7 @@ use eframe::egui::{
     Ui, UiBuilder, WidgetInfo,
 };
 use prw_ui::controls;
+use prw_ui::density::Density;
 use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::spin::Spin;
 use prw_ui::theme;
@@ -288,12 +289,12 @@ impl Detail<'_> {
             .corner_radius(theme::corner())
             .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
             .show(ui, |ui| {
-                if ui.available_width() < theme::STEPS_WRAP {
-                    for (at, chunk) in steps.chunks(2).enumerate() {
+                if Density::of_ui(ui).is_compact() {
+                    for (at, step) in steps.iter().enumerate() {
                         if at > 0 {
                             ui.add_space(theme::ROW_GAP);
                         }
-                        Self::step_row(ui, chunk, 2, outs);
+                        Self::step_cell(ui, step, outs);
                     }
                 } else {
                     Self::step_row(ui, steps, steps.len(), outs);

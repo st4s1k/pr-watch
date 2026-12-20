@@ -855,7 +855,6 @@ pub const CHOSEN_LINE: f32 = 3.0;
 pub const MARK_FULL_R: f32 = 5.0;
 pub const MARK_HOLLOW_R: f32 = 4.4;
 pub const HEAD_ROW: f32 = 24.0;
-pub const STEPS_WRAP: f32 = 340.0;
 pub const PILL_WASH: f32 = 0.14;
 pub const PILL_HOVER_WASH: f32 = 0.28;
 pub const STORY_HEAD: f32 = 28.0;

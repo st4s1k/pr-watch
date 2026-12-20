@@ -85,6 +85,7 @@ mod myprs;
 #[cfg(feature = "plus")]
 mod mytickets;
 mod narrow;
+mod narrowwindow;
 mod panelclose;
 mod panelkept;
 mod pending;

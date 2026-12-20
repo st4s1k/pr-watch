@@ -149,7 +149,7 @@ fn merged_heading_words_end_before_its_buttons() {
 }
 
 #[test]
-fn detail_steps_take_two_lines_under_340() {
+fn detail_steps_stack_one_per_line_under_compact() {
     let mut state = my_prs_state();
     if let Some(data) = state.my_prs.as_mut() {
         let card = &mut data.band.cards[0];
@@ -195,12 +195,16 @@ fn detail_steps_take_two_lines_under_340() {
         );
     }
 
-    assert!(
-        rects[2].1.top() >= rects[0].1.bottom() - 0.5,
-        "third step {:?} did not wrap below first step {:?}",
-        rects[2].1,
-        rects[0].1
-    );
+    for pair in rects.windows(2) {
+        assert!(
+            pair[1].1.top() >= pair[0].1.bottom() - 0.5,
+            "step '{}' {:?} did not stack below '{}' {:?}",
+            pair[1].0,
+            pair[1].1,
+            pair[0].0,
+            pair[0].1
+        );
+    }
 }
 
 #[test]

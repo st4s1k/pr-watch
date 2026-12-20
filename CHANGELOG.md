@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A link to a PR opens its band even when you folded that band
+
+- **Fixed** Opening a PR from a link now unfolds its band even when you folded that band by hand. The list then scrolls to the PR row.
+
 ### Reference repo reads fetch the latest main themselves
 
 - **Fixed** Reading a git reference repo with `read refs` now fetches its default branch when the last fetch is older than 30 seconds. The sync also follows a renamed default branch on the next fetch.

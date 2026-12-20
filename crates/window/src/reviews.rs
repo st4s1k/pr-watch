@@ -240,9 +240,7 @@ impl ReviewsState {
             bands.find(|b| b.rows.iter().any(|r| r.key == key))
         });
         if let Some(band) = band {
-            if band.folded {
-                self.shown_bands.borrow_mut().insert(band.name.clone());
-            }
+            self.shown_bands.borrow_mut().insert(band.name.clone());
             self.scroll_to.set(Some(key));
         }
     }

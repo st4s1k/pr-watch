@@ -1655,3 +1655,29 @@ fn review_detail_draws_the_servers_stage_for_findings_and_clean_new_commits() {
         "review with findings still shows Changes asked"
     );
 }
+
+#[test]
+fn a_link_opens_the_band_of_its_pr_though_you_folded_that_band() {
+    let world = cards_world();
+    let row = world.band.bands[1].rows[0].clone();
+    let (prw, _) = Watching::new();
+    let mut harness = reviews_window(
+        "reviews-link-into-folded-band.json",
+        prw.review_answers(vec![Ok(world.clone()), Ok(world.clone()), Ok(world)]),
+    );
+    harness.run_steps(4);
+    let band = prw_window::folds::Folds::band("in_review");
+    harness.state_mut().state.folds.keep(&band, false);
+    harness.run_steps(4);
+    assert!(
+        harness.query_by_label(&row.label()).is_none(),
+        "you folded In review"
+    );
+    harness.state_mut().state.reviews.show(&row.key);
+    harness.run_steps(8);
+    assert!(
+        harness.query_by_label(&row.label()).is_some(),
+        "a link to {} opens the band it stands in",
+        row.key
+    );
+}

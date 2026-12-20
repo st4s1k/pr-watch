@@ -72,17 +72,21 @@ impl DevHome {
         }
     }
 
-    fn guard(home: DevHome) -> DevHome {
+    pub fn guard_path(path: &Path) {
         if Self::in_test() {
             if let Some(real_home) = Self::real_user_home() {
                 let real = real_home.join(".pr-watch-dev");
                 assert!(
-                    !Self::is_real(&home.0, &real),
+                    !Self::is_real(path, &real),
                     "test resolved real dev home: {}",
-                    home.0.display()
+                    path.display()
                 );
             }
         }
+    }
+
+    fn guard(home: DevHome) -> DevHome {
+        Self::guard_path(&home.0);
         home
     }
 

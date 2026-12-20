@@ -996,3 +996,59 @@ fn restart_stop_is_not_maintainers_and_does_not_hide_dead_runner() {
         "live .restart hold suppresses alert"
     );
 }
+
+#[test]
+fn session_aim_env_strips_standing_file() {
+    let t = Tools::new("aim-env-standing");
+    let real = prw_dev::session::world::Real::at(
+        t.path(),
+        t.path(),
+        prw_dev::session::flags::Flags::default(),
+    );
+    let mut cmd = std::process::Command::new("true");
+    cmd.env(standing::ENV_FILE, "/tmp/standing-tools.json");
+    real.aim_env(&mut cmd, "build", true, None);
+    assert!(cmd
+        .get_envs()
+        .any(|(key, value)| key == standing::ENV_FILE && value.is_none()));
+}
+
+#[test]
+fn dev_day_fixture_clears_standing_file_in_nextest_env() {
+    let root = dir("fixture-env");
+    let env_file = root.join("nextest.env");
+    let status = std::process::Command::new(env!("CARGO_BIN_EXE_dev-day-fixture"))
+        .arg(&root)
+        .env("NEXTEST_ENV", &env_file)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let text = fs::read_to_string(&env_file).unwrap();
+    let expected = format!("{}=", standing::ENV_FILE);
+    assert!(
+        text.lines().any(|line| line == expected),
+        "missing {expected} in {text}"
+    );
+}
+
+#[test]
+fn standing_test_guard_panics_on_real_dev_home() {
+    let Some(real_home) = prw_dev::cmds::devhome::DevHome::real_user_home() else {
+        return;
+    };
+    let real_standing = real_home.join(".pr-watch-dev/state/standing-tools.json");
+    let s = Standing::new("tools", "tools", Stage::Idle, 1_700_000_000);
+    assert!(std::panic::catch_unwind(|| {
+        let _ = s.write(&real_standing);
+    })
+    .is_err());
+    assert!(std::panic::catch_unwind(|| {
+        standing::update_file(&real_standing, |_, _| {});
+    })
+    .is_err());
+    assert!(std::panic::catch_unwind(|| {
+        let _guard = standing::scope(real_standing.clone(), false);
+        let _ = standing::current_path();
+    })
+    .is_err());
+}

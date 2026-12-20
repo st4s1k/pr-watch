@@ -264,7 +264,7 @@ impl Real {
             .unwrap_or_default()
     }
 
-    fn aim_env(
+    pub fn aim_env(
         &self,
         run: &mut Command,
         label: &str,
@@ -280,7 +280,8 @@ impl Real {
         self.seed_session_folder(label);
         run.env_remove("PR_WATCH_TOOLS")
             .env_remove("HELD")
-            .env_remove("PRW_SESSION_LOOP");
+            .env_remove("PRW_SESSION_LOOP")
+            .env_remove(crate::standing::ENV_FILE);
         let ttl = (!on_agy)
             .then(|| {
                 LaneSet::in_file(&self.state().join("sessions.json"), &self.ship.lane.env).cache_ttl

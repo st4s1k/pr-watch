@@ -57,6 +57,7 @@ fn run() -> Result<()> {
         writeln!(file, "RUSTUP_HOME={}", rustup_home.display())?;
         writeln!(file, "HOME={}", home.display())?;
         writeln!(file, "PR_WATCH_DEV_HOME={}", dev.display())?;
+        writeln!(file, "{}=", prw_dev::standing::ENV_FILE)?;
     }
     Ok(())
 }

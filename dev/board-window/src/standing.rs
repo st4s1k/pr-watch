@@ -329,6 +329,7 @@ impl Standing {
     }
 
     pub fn write(&self, path: &Path) -> Result<(), Error> {
+        crate::cmds::devhome::DevHome::guard_path(path);
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent)?;
         }
@@ -504,12 +505,13 @@ pub fn start_worker(tools: &Path, lane: &str) -> StandingScope {
 }
 
 pub fn current_path() -> Option<PathBuf> {
-    if let Some(path) = CURRENT.with(|slot| slot.borrow().clone()) {
-        return Some(path);
-    }
-    std::env::var_os(ENV_FILE)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
+    let path = CURRENT.with(|slot| slot.borrow().clone()).or_else(|| {
+        std::env::var_os(ENV_FILE)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    })?;
+    crate::cmds::devhome::DevHome::guard_path(&path);
+    Some(path)
 }
 
 pub fn set_process_env(path: &Path) {
@@ -522,6 +524,7 @@ pub fn now_seconds() -> i64 {
 }
 
 pub fn update_file(path: &Path, f: impl FnOnce(&mut Standing, i64)) {
+    crate::cmds::devhome::DevHome::guard_path(path);
     let Some(mut standing) = Standing::read(path) else {
         return;
     };

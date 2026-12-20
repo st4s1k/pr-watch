@@ -43,6 +43,7 @@ impl RealTmux {
     fn ask(args: &[&str]) -> bool {
         Command::new("tmux")
             .args(args)
+            .env_remove(crate::standing::ENV_FILE)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -179,13 +180,15 @@ impl HostSessions {
     }
 
     fn build_setup() -> Setup {
+        let mut unset: Vec<String> = session_env::MARKS
+            .iter()
+            .map(|k| (*k).to_string())
+            .collect();
+        unset.push(crate::standing::ENV_FILE.to_string());
         let mut setup = Setup {
             dir: None,
             env: Vec::new(),
-            unset: session_env::MARKS
-                .iter()
-                .map(|k| (*k).to_string())
-                .collect(),
+            unset,
         };
         if let Ok(home) = std::env::var("PR_WATCH_DEV_HOME") {
             if !home.is_empty() {
@@ -406,6 +409,7 @@ pub(crate) fn restart_detached_with(exe: &Path, tools: &Path, name: &str, comman
     let _ = Command::new(exe)
         .args(["run", "restart-session", name, command])
         .env("PR_WATCH_TOOLS", tools)
+        .env_remove(crate::standing::ENV_FILE)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

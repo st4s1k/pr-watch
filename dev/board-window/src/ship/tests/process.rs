@@ -53,3 +53,13 @@ fn a_command_of_the_check_asks_for_its_compilers_first() {
         .get_envs()
         .any(|(key, value)| key == "PRW_FIRST" && value.is_some_and(|v| v == "1")));
 }
+
+#[test]
+fn a_command_of_the_check_never_gets_the_standing_file() {
+    let mut command = Command::new("true");
+    command.env(crate::standing::ENV_FILE, "/tmp/standing-tools.json");
+    Process::prepare_env(&mut command, |_| {});
+    assert!(command
+        .get_envs()
+        .any(|(key, value)| key == crate::standing::ENV_FILE && value.is_none()));
+}

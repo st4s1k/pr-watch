@@ -4,7 +4,34 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const BRAIN_TTL: Duration = Duration::from_secs(30);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct DirMark {
+    mtime: SystemTime,
+    nlink: u64,
+}
+
+struct BrainScan {
+    dir_mark: Option<DirMark>,
+    at: Instant,
+    logs: Arc<[BrainLog]>,
+}
+
+fn dir_mark(dir: &Path) -> Option<DirMark> {
+    let meta = fs::metadata(dir).ok()?;
+    let mtime = meta.modified().ok()?;
+    #[cfg(unix)]
+    let nlink = {
+        use std::os::unix::fs::MetadataExt;
+        meta.nlink()
+    };
+    #[cfg(not(unix))]
+    let nlink = 0;
+    Some(DirMark { mtime, nlink })
+}
 
 #[derive(Default)]
 pub struct Listings {
@@ -13,7 +40,7 @@ pub struct Listings {
     pub stats: usize,
     open: bool,
     names: HashMap<PathBuf, Arc<[String]>>,
-    brain: HashMap<PathBuf, Arc<[BrainLog]>>,
+    brain: HashMap<PathBuf, BrainScan>,
     old: HashMap<PathBuf, HashMap<String, BrainLog>>,
 }
 
@@ -21,13 +48,11 @@ impl Listings {
     pub fn begin(&mut self) {
         self.open = !self.apart;
         self.names.clear();
-        self.brain.clear();
     }
 
     pub fn end(&mut self) {
         self.open = false;
         self.names.clear();
-        self.brain.clear();
     }
 
     pub fn names(&mut self, dir: &Path) -> Arc<[String]> {
@@ -48,9 +73,19 @@ impl Listings {
     }
 
     pub fn brain(&mut self, dir: &Path, since: i64) -> Arc<[BrainLog]> {
-        if let Some(hit) = self.brain.get(dir) {
-            return Arc::clone(hit);
+        self.brain_at(dir, since, Instant::now())
+    }
+
+    pub fn brain_at(&mut self, dir: &Path, since: i64, now: Instant) -> Arc<[BrainLog]> {
+        let mark = dir_mark(dir);
+        if !self.apart {
+            if let Some(hit) = self.brain.get(dir) {
+                if hit.dir_mark == mark && now.saturating_duration_since(hit.at) < BRAIN_TTL {
+                    return Arc::clone(&hit.logs);
+                }
+            }
         }
+        *self.lists.entry(dir.to_path_buf()).or_default() += 1;
         let mut old = self.old.remove(dir).unwrap_or_default();
         let mut still = HashMap::new();
         let mut found = Vec::new();
@@ -90,8 +125,15 @@ impl Listings {
         }
         self.old.insert(dir.to_path_buf(), still);
         let found: Arc<[BrainLog]> = found.into();
-        if self.open {
-            self.brain.insert(dir.to_path_buf(), Arc::clone(&found));
+        if !self.apart {
+            self.brain.insert(
+                dir.to_path_buf(),
+                BrainScan {
+                    dir_mark: mark,
+                    at: now,
+                    logs: Arc::clone(&found),
+                },
+            );
         }
         found
     }

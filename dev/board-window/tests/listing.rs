@@ -211,14 +211,182 @@ fn a_second_read_stats_only_the_brain_logs_inside_the_window() {
     let mut kept = Kept::default();
     assert_eq!(read(&mut kept), 3);
     assert_eq!(kept.listed.stats, 43, "the first read stats each log once");
+    assert_eq!(listings_of(&kept, &brain), 1);
     assert_eq!(read(&mut kept), 3);
-    assert_eq!(kept.listed.stats, 46, "old logs are not stat again");
+    assert_eq!(kept.listed.stats, 43, "unchanged brain dir reuses the scan");
+    assert_eq!(listings_of(&kept, &brain), 1);
     old_folder(&brain, "sid-new", old);
     assert_eq!(read(&mut kept), 3);
-    assert_eq!(kept.listed.stats, 50, "a new folder is one stat more");
+    assert_eq!(kept.listed.stats, 47, "a new folder rescans recent logs");
+    assert_eq!(listings_of(&kept, &brain), 2);
     fs::remove_dir_all(brain.join("sid-other")).unwrap();
     assert_eq!(read(&mut kept), 2, "a gone folder counts no more");
-    assert_eq!(kept.listed.stats, 52);
+    assert_eq!(kept.listed.stats, 49);
+    assert_eq!(listings_of(&kept, &brain), 3);
+}
+
+#[test]
+fn brain_scan_expires_after_thirty_seconds() {
+    use std::time::{Duration, Instant};
+
+    let w = Week::new("brain-ttl");
+    let brain = w.brain();
+    let old = std::time::UNIX_EPOCH + Duration::from_secs(1_000_000);
+    for i in 0..5 {
+        old_folder(&brain, &format!("sid-old-{i}"), old);
+    }
+    let mut kept = Kept::default();
+    let t0 = Instant::now();
+    assert_eq!(kept.listed.brain_at(&brain, w.start, t0).len(), 8);
+    assert_eq!(listings_of(&kept, &brain), 1);
+    assert_eq!(kept.listed.stats, 8);
+
+    let t1 = t0 + Duration::from_secs(29);
+    assert_eq!(kept.listed.brain_at(&brain, w.start, t1).len(), 8);
+    assert_eq!(listings_of(&kept, &brain), 1, "reused within 30 s");
+    assert_eq!(kept.listed.stats, 8);
+
+    let t2 = t0 + Duration::from_secs(30);
+    assert_eq!(kept.listed.brain_at(&brain, w.start, t2).len(), 8);
+    assert_eq!(listings_of(&kept, &brain), 2, "rescanned at 30 s");
+    assert_eq!(kept.listed.stats, 11, "only recent logs are restatted");
+
+    let t3 = t2 + Duration::from_secs(29);
+    assert_eq!(kept.listed.brain_at(&brain, w.start, t3).len(), 8);
+    assert_eq!(listings_of(&kept, &brain), 2, "reused again after rescan");
+    assert_eq!(kept.listed.stats, 11);
+}
+
+#[test]
+fn agy_usage_cache_is_parsed_once_until_it_changes() {
+    let w = Week::new("agy-cache-kept");
+    let brain = w.brain();
+    let db = w.tools.path().join("none.db");
+    let window = AgyWindow {
+        pool: Pool::Gemini,
+        start: w.start,
+        end: w.end,
+    };
+    let mut kept = Kept::default();
+    let rows = pass(&mut kept, |k| {
+        let rows = series::read_agy_rows(k, w.tools.path(), &brain, &db, window, &w.tz);
+        let _ = shares::read_agy(
+            k,
+            w.tools.path(),
+            &brain,
+            Pool::Gemini,
+            w.start,
+            w.end,
+            &w.tz,
+        );
+        rows
+    });
+    assert_eq!(rows.len(), 3);
+    let parsed_after_write = kept.parsed;
+    let rows = pass(&mut kept, |k| {
+        let rows = series::read_agy_rows(k, w.tools.path(), &brain, &db, window, &w.tz);
+        let _ = shares::read_agy(
+            k,
+            w.tools.path(),
+            &brain,
+            Pool::Gemini,
+            w.start,
+            w.end,
+            &w.tz,
+        );
+        rows
+    });
+    assert_eq!(rows.len(), 3);
+    assert_eq!(
+        kept.parsed, parsed_after_write,
+        "cached agy usage is not reparsed when unchanged"
+    );
+
+    let mut fresh = Kept::default();
+    let rows = pass(&mut fresh, |k| {
+        let rows = series::read_agy_rows(k, w.tools.path(), &brain, &db, window, &w.tz);
+        let _ = shares::read_agy(
+            k,
+            w.tools.path(),
+            &brain,
+            Pool::Gemini,
+            w.start,
+            w.end,
+            &w.tz,
+        );
+        rows
+    });
+    assert_eq!(rows.len(), 3);
+    assert_eq!(
+        fresh.parsed, 1,
+        "a fresh Kept parses agy-usage-cache.json once across series and shares"
+    );
+    let _ = pass(&mut fresh, |k| {
+        series::read_agy_rows(k, w.tools.path(), &brain, &db, window, &w.tz)
+    });
+    assert_eq!(fresh.parsed, 1, "a second read does not reparse");
+
+    let cache_file = DevHome::of(w.tools.path()).join("usage/agy-usage-cache.json");
+    let mut text = fs::read_to_string(&cache_file).unwrap();
+    text.push('\n');
+    fs::write(&cache_file, text).unwrap();
+    let _ = pass(&mut fresh, |k| {
+        series::read_agy_rows(k, w.tools.path(), &brain, &db, window, &w.tz)
+    });
+    assert_eq!(fresh.parsed, 2, "a changed file mark reparses once");
+}
+
+#[test]
+fn prw_db_callers_are_cached_by_file_mark() {
+    let w = Week::new("prw-db-kept");
+    let db_path = w.tools.path().join("pr-watch.db");
+    {
+        let db = prw_store::store::open(&db_path).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                ("s1", "review", "k1", "org/repo#1", "j1", "github.com", "sid-prw-1", w.start, "done"),
+            )?;
+            Ok::<_, anyhow::Error>(())
+        })
+        .unwrap();
+    }
+    let mut kept = Kept::default();
+    let first = pass(&mut kept, |k| {
+        series::agy_callers(k, w.tools.path(), &db_path, w.start, &w.tz)
+    });
+    assert!(first.prwatch.contains("sid-prw-1"));
+    let reads_after_first = kept.reads;
+    let second = pass(&mut kept, |k| {
+        series::agy_callers(k, w.tools.path(), &db_path, w.start, &w.tz)
+    });
+    assert!(second.prwatch.contains("sid-prw-1"));
+    assert_eq!(
+        kept.reads, reads_after_first,
+        "unchanged pr-watch.db is not requeried"
+    );
+
+    {
+        let db = prw_store::store::open(&db_path).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                ("s2", "review", "k2", "org/repo#2", "j2", "github.com", "sid-prw-2", w.start, "done"),
+            )?;
+            Ok::<_, anyhow::Error>(())
+        })
+        .unwrap();
+    }
+    let third = pass(&mut kept, |k| {
+        series::agy_callers(k, w.tools.path(), &db_path, w.start, &w.tz)
+    });
+    assert!(third.prwatch.contains("sid-prw-1"));
+    assert!(third.prwatch.contains("sid-prw-2"));
+    assert_eq!(
+        kept.reads,
+        reads_after_first + 1,
+        "updated pr-watch.db is requeried once"
+    );
 }
 
 #[test]

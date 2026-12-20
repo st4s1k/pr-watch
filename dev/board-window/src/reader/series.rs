@@ -11,6 +11,7 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
 const BEFORE_SECS: i64 = 12 * 3600;
 const GRID_STEP: i64 = 900;
@@ -137,9 +138,9 @@ pub struct AgyWindow {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
-struct CachedLog {
-    stamp: String,
-    replies: Vec<(i64, f64, Pool)>,
+pub(crate) struct CachedLog {
+    pub(crate) stamp: String,
+    pub(crate) replies: Vec<(i64, f64, Pool)>,
 }
 
 #[derive(Clone, Copy)]
@@ -148,6 +149,58 @@ struct QuotaSpan {
     to: i64,
     from_u: f64,
     to_u: f64,
+}
+
+pub(crate) fn agy_cache(kept: &mut Kept, file: &Path) -> Arc<BTreeMap<String, CachedLog>> {
+    let mark = kept::mark(file);
+    if let Some((was, cached)) = kept.agy_cache.get(file) {
+        if *was == mark {
+            return Arc::clone(cached);
+        }
+    }
+    let parsed: Arc<BTreeMap<String, CachedLog>> = match mark.and_then(|_| {
+        kept.reads += 1;
+        fs::read_to_string(file).ok()
+    }) {
+        Some(text) => {
+            kept.parsed += 1;
+            Arc::new(serde_json::from_str(&text).unwrap_or_default())
+        }
+        None => Arc::default(),
+    };
+    kept.agy_cache
+        .insert(file.to_path_buf(), (mark, Arc::clone(&parsed)));
+    parsed
+}
+
+fn prw_callers(kept: &mut Kept, prw_db: &Path) -> Arc<[String]> {
+    let mark = kept::db_mark(prw_db);
+    if let Some((was, ids)) = kept.prw_callers.get(prw_db) {
+        if *was == mark {
+            return Arc::clone(ids);
+        }
+    }
+    if mark.db.is_none() || !prw_db.is_file() {
+        let empty: Arc<[String]> = Arc::default();
+        kept.prw_callers
+            .insert(prw_db.to_path_buf(), (mark, Arc::clone(&empty)));
+        return empty;
+    }
+    kept.reads += 1;
+    let Ok(db) = Store::open_read(prw_db) else {
+        return Arc::default();
+    };
+    let Ok(rows) = db.rx().query_map(
+        "SELECT claude FROM sessions WHERE claude != '' AND kind NOT IN ('mine', 'chat')",
+        [],
+        |row| row.get::<_, String>(0),
+    ) else {
+        return Arc::default();
+    };
+    let ids: Arc<[String]> = rows.into_iter().filter(|s| !s.is_empty()).collect();
+    kept.prw_callers
+        .insert(prw_db.to_path_buf(), (mark, Arc::clone(&ids)));
+    ids
 }
 
 pub fn agy_callers(
@@ -178,19 +231,9 @@ pub fn agy_callers(
         }
     }
     let mut prwatch = HashSet::new();
-    if prw_db.is_file() {
-        if let Ok(db) = Store::open_read(prw_db) {
-            if let Ok(ids) = db.rx().query_map(
-                "SELECT claude FROM sessions WHERE claude != '' AND kind NOT IN ('mine', 'chat')",
-                [],
-                |row| row.get::<_, String>(0),
-            ) {
-                for sid in ids {
-                    if !sid.is_empty() && !builds.contains(&sid) {
-                        prwatch.insert(sid);
-                    }
-                }
-            }
+    for sid in prw_callers(kept, prw_db).iter() {
+        if !builds.contains(sid) {
+            prwatch.insert(sid.clone());
         }
     }
     AgyCallers { builds, prwatch }
@@ -205,48 +248,50 @@ pub fn read_agy_rows(
     tz: &TimeZone,
 ) -> Vec<AgyRow> {
     let cache_file = DevHome::of(tools).join("usage/agy-usage-cache.json");
-    let mut cache: BTreeMap<String, CachedLog> = kept
-        .read(&cache_file)
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default();
-    let mut changed = false;
+    let cached = agy_cache(kept, &cache_file);
+    let mut updated: Option<BTreeMap<String, CachedLog>> = None;
     let callers = agy_callers(kept, tools, prw_db, window.start, tz);
     let mut rows = Vec::new();
     let logs = kept.listed.brain(brain, window.start);
     if brain.is_dir() {
         let mut seen = HashSet::new();
         for found in logs.iter() {
-            let (sid, log) = (found.sid.clone(), &found.log);
+            let (sid, log) = (&found.sid, &found.log);
             if found.mtime < window.start {
                 continue;
             }
             seen.insert(sid.clone());
             let stamp = found.stamp();
-            let replies = if let Some(hit) = cache.get(&sid).filter(|c| c.stamp == stamp) {
-                hit.replies.clone()
+            let hit = updated
+                .as_ref()
+                .unwrap_or(&cached)
+                .get(sid)
+                .filter(|c| c.stamp == stamp);
+            let parsed_fresh;
+            let replies: &[(i64, f64, Pool)] = if let Some(entry) = hit {
+                &entry.replies
             } else {
                 let Ok(text) = fs::read_to_string(log) else {
                     continue;
                 };
-                let parsed = transcripts::agy_model_replies(&text);
-                cache.insert(
+                parsed_fresh = transcripts::agy_model_replies(&text);
+                updated.get_or_insert_with(|| (*cached).clone()).insert(
                     sid.clone(),
                     CachedLog {
                         stamp,
-                        replies: parsed.clone(),
+                        replies: parsed_fresh.clone(),
                     },
                 );
-                changed = true;
-                parsed
+                &parsed_fresh
             };
-            let caller = if callers.builds.contains(&sid) {
+            let caller = if callers.builds.contains(sid) {
                 Caller::Builds
-            } else if callers.prwatch.contains(&sid) {
+            } else if callers.prwatch.contains(sid) {
                 Caller::PrWatch
             } else {
                 Caller::Sessions
             };
-            for (at, units, pool) in replies {
+            for &(at, units, pool) in replies {
                 if pool == window.pool && at >= window.start && at <= window.end {
                     rows.push(AgyRow {
                         at,
@@ -257,18 +302,26 @@ pub fn read_agy_rows(
                 }
             }
         }
-        let before = cache.len();
-        cache.retain(|sid, _| seen.contains(sid));
-        if cache.len() != before {
-            changed = true;
+        let has_stale = updated
+            .as_ref()
+            .unwrap_or(&cached)
+            .keys()
+            .any(|sid| !seen.contains(sid));
+        if has_stale {
+            updated
+                .get_or_insert_with(|| (*cached).clone())
+                .retain(|sid, _| seen.contains(sid));
         }
     }
-    if changed {
+    if let Some(next) = updated {
         if let Some(parent) = cache_file.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        if let Ok(text) = serde_json::to_string(&cache) {
-            let _ = kept::save(&cache_file, &text);
+        if let Ok(text) = serde_json::to_string(&next) {
+            if kept::save(&cache_file, &text) {
+                let mark = kept::mark(&cache_file);
+                kept.agy_cache.insert(cache_file, (mark, Arc::new(next)));
+            }
         }
     }
     rows

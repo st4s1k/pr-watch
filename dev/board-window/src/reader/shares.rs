@@ -370,12 +370,6 @@ pub fn read(
     }))
 }
 
-#[derive(Deserialize, Default)]
-struct CachedReplyLog {
-    stamp: String,
-    replies: Vec<(i64, f64, Pool)>,
-}
-
 pub fn read_agy(
     kept: &mut Kept,
     tools: &Path,
@@ -403,36 +397,36 @@ pub fn read_agy(
         }
     }
     let cache_file = DevHome::of(tools).join("usage/agy-usage-cache.json");
-    let cache: BTreeMap<String, CachedReplyLog> = kept
-        .read(&cache_file)
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default();
+    let cache = super::series::agy_cache(kept, &cache_file);
     let job_keys = super::settings::JOBS.map(|(k, _, _)| k);
     let mut by = ByRunner::default();
     let logs = kept.listed.brain(brain, start);
     if brain.is_dir() {
         for found in logs.iter() {
-            let (sid, log) = (found.sid.clone(), &found.log);
+            let (sid, log) = (&found.sid, &found.log);
             if found.mtime < start {
                 continue;
             }
             let stamp = found.stamp();
-            let replies = if let Some(hit) = cache.get(&sid).filter(|c| c.stamp == stamp) {
-                hit.replies.clone()
-            } else if let Ok(text) = fs::read_to_string(log) {
-                agy_model_replies(&text)
-            } else {
-                continue;
-            };
+            let parsed_fresh;
+            let replies: &[(i64, f64, Pool)] =
+                if let Some(hit) = cache.get(sid).filter(|c| c.stamp == stamp) {
+                    &hit.replies
+                } else if let Ok(text) = fs::read_to_string(log) {
+                    parsed_fresh = agy_model_replies(&text);
+                    &parsed_fresh
+                } else {
+                    continue;
+                };
             let sum: f64 = replies
-                .into_iter()
+                .iter()
                 .filter(|(at, _, reply_pool)| *reply_pool == pool && *at >= start && *at <= end)
                 .map(|(_, units, _)| units / 1e6)
                 .sum();
             if sum <= 0.0 {
                 continue;
             }
-            match owners.get(&sid) {
+            match owners.get(sid) {
                 Some((lane, _)) if lane == "runner" => by.runner += sum,
                 Some((lane, _)) if lane == "bugs" => by.bugs += sum,
                 Some((lane, _)) if lane == "testfix" => by.testfix += sum,

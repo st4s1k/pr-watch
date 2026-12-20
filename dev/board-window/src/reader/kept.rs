@@ -1,11 +1,13 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use super::hang::{LogEnd, Usual};
 use super::listings::Listings;
 use super::partsrow::PartsKept;
+use super::series::CachedLog;
 use super::transcripts::Places;
 
 pub(crate) type Mark = Option<(SystemTime, u64)>;
@@ -14,6 +16,12 @@ pub(crate) type Mark = Option<(SystemTime, u64)>;
 pub(crate) struct BackfillMark {
     pub history: Mark,
     pub costs: Mark,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct DbMark {
+    pub db: Mark,
+    pub wal: Mark,
 }
 
 #[derive(Default)]
@@ -31,6 +39,8 @@ pub struct Kept {
     pub(crate) quota_backfill: Option<BackfillMark>,
     pub(crate) usuals: HashMap<String, (LogEnd, Usual)>,
     pub(crate) parts: PartsKept,
+    pub(crate) agy_cache: HashMap<PathBuf, (Mark, Arc<BTreeMap<String, CachedLog>>)>,
+    pub(crate) prw_callers: HashMap<PathBuf, (DbMark, Arc<[String]>)>,
 }
 
 impl Kept {
@@ -64,6 +74,15 @@ pub(crate) fn mark(path: &Path) -> Mark {
     fs::metadata(path)
         .ok()
         .map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()))
+}
+
+pub(crate) fn db_mark(path: &Path) -> DbMark {
+    let mut wal = path.as_os_str().to_os_string();
+    wal.push("-wal");
+    DbMark {
+        db: mark(path),
+        wal: mark(Path::new(&wal)),
+    }
 }
 
 pub(crate) fn save(file: &Path, text: &str) -> bool {

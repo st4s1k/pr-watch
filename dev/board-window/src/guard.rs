@@ -138,7 +138,7 @@ fn is_read_only_pipe(before: &str) -> bool {
     let pipeline = pipeline.rsplit("&&").next().unwrap_or(pipeline);
     let pipeline = pipeline.rsplit("||").next().unwrap_or(pipeline);
     let first_stage = pipeline.split('|').next().unwrap_or(pipeline);
-    let Some(words) = segments(first_stage).into_iter().next() else {
+    let Some(words) = segments(first_stage).into_iter().last() else {
         return false;
     };
     let mut iter = words.iter().skip_while(|w| w.contains('='));

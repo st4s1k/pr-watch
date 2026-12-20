@@ -308,6 +308,12 @@ fn a_pipe_into_tail_or_head_whose_exit_is_used_is_refused() {
         "git worktree add -b x /tmp/x origin/main 2>&1 | tail -2 && echo ok"
     ))
     .is_some());
+    assert!(Guard::refusal(&bash(
+        "s=$(find raw/Users -type d -name samples | head -1) && cp $s/* samples/"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash("(git status --short | head -5) && echo ok")).is_none());
+    assert!(Guard::refusal(&bash("s=$(cargo test 2>&1 | tail -5) && echo ok")).is_some());
 }
 
 #[test]

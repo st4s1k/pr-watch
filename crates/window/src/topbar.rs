@@ -340,7 +340,7 @@ impl TopBar<'_> {
             chip_words,
             theme::semibold(theme::BODY),
         );
-        let chip_overhead = theme::STATUS_DOT_BOX + gap + btn_pad + theme::CARET + gap;
+        let chip_overhead = theme::STATUS_DOT_BOX + gap + btn_pad;
         let interval_w = self
             .app
             .state
@@ -380,7 +380,7 @@ impl TopBar<'_> {
             })
             + btn_pad
             + gap;
-        let icons_w = 4.0 * theme::ICON_BUTTON.x + 5.0 * gap + sep_w + theme::BAR_GAP;
+        let icons_w = 4.0 * theme::ICON_BUTTON.x + 3.0 * gap + sep_w + theme::BAR_GAP;
         #[cfg(feature = "dev")]
         let (dev_switch_w, dev_label_w) = {
             let dev_id = egui::Id::unique("top-bar-dev-w");
@@ -400,10 +400,8 @@ impl TopBar<'_> {
         };
         #[cfg(not(feature = "dev"))]
         let (dev_switch_w, dev_label_w) = (0.0, 0.0);
-        let margins = 2.0 * f32::from(theme::BAR_PAD_X);
         let room = ui.available_width();
-        let chip_max_w =
-            (room - margins - interval_w - check_w - icons_w - chip_overhead).max(80.0);
+        let chip_max_w = (room - interval_w - check_w - icons_w - chip_overhead).max(80.0);
         let chip_w = raw_chip_w.min(chip_max_w) + chip_overhead;
         #[cfg(feature = "dev")]
         let done_w = if self.app.frame.dev_tools_on() && self.app.state.dev_panes.has_board_read() {
@@ -421,7 +419,7 @@ impl TopBar<'_> {
             .as_ref()
             .map_or(0.0, |line| UpdateSpot { line }.min_width(ui) + gap);
         let widths = crate::status::StripWidths {
-            fixed: margins + chip_w + interval_w + check_w + icons_w,
+            fixed: chip_w + interval_w + check_w + icons_w,
             strip_sep: sep_w,
             status: crate::status::StatusButton::width(ui, status_count) + gap,
             dev_switch: dev_switch_w,

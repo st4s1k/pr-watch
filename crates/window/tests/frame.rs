@@ -1963,6 +1963,46 @@ fn top_bar_and_status_bar_have_no_text_overlap_at_800_and_600() {
 }
 
 #[test]
+fn top_bar_shows_status_count_at_520_without_overlap() {
+    use eframe::egui::{pos2, vec2, Rect};
+    let width = 520.0_f32;
+    let height = 700.0_f32;
+    #[cfg(feature = "dev")]
+    let modes = [false, true];
+    #[cfg(not(feature = "dev"))]
+    let modes = [false];
+    for dev_on in modes {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let prw = Counting::with_bars(asked);
+        let mut h =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(vec2(width, height))
+                .build_eframe(move |_cc| {
+                    let mut app = App::new(
+                        fresh(&format!("bars-status-520-{dev_on}.json")),
+                        Box::new(prw),
+                    );
+                    #[cfg(feature = "dev")]
+                    app.frame.set_dev_tools(dev_on);
+                    app.state
+                        .errors
+                        .set_answer(Some(prw_window::errors::ErrorsAnswer {
+                            summary: prw_window::errors::Summary {
+                                open: 3,
+                                worst: Some("error".into()),
+                            },
+                            errors: Vec::new(),
+                        }));
+                    app
+                });
+        h.run_steps(4);
+        h.get_by_role_and_label(Role::Button, "Status 3");
+        let top_band = Rect::from_min_max(pos2(0.0, 0.0), pos2(width, theme::BAR + 2.0));
+        assert_bar_clear(&h, "top_bar (520)", top_band, width);
+    }
+}
+
+#[test]
 fn fresh_default_starts_calm_while_saved_layout_is_kept() {
     let default_frame = FrameLayout::default();
     assert_eq!(default_frame.right_top.open, None);

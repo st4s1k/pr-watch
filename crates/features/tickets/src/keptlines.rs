@@ -18,21 +18,57 @@ pub(crate) struct KeptLines {
     pub facts: StoryFacts,
 }
 
+#[cfg(test)]
+thread_local! {
+    static NOTE_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn reset_note_reads() {
+    NOTE_READS.set(0);
+}
+
+#[cfg(test)]
+pub(crate) fn note_reads() -> usize {
+    NOTE_READS.get()
+}
+
+#[cfg(test)]
+fn count_read() {
+    NOTE_READS.set(NOTE_READS.get() + 1);
+}
+
 impl KeptLines {
     pub(crate) fn read(conn: &Db, story: &str) -> Option<KeptLines> {
+        #[cfg(test)]
+        count_read();
         let text = keep::Keep::on(conn).note_get(KIND, story).ok().flatten()?;
-        serde_json::from_str(&text).ok()
+        Self::parse(&text)
     }
 
-    pub(crate) fn mark_qa_written(conn: &Db, story: &str) {
-        let Some(mut note) = Self::read(conn, story).filter(|one| one.qa_empty) else {
-            return;
-        };
-        note.qa_empty = false;
-        if let Ok(text) = serde_json::to_string(&note) {
+    pub(crate) fn notes(conn: &Db) -> Vec<(String, String)> {
+        #[cfg(test)]
+        count_read();
+        keep::Keep::on(conn).notes(KIND).unwrap_or_default()
+    }
+
+    pub(crate) fn parse(text: &str) -> Option<KeptLines> {
+        serde_json::from_str(text).ok()
+    }
+
+    pub(crate) fn put(&self, conn: &Db, story: &str) {
+        if let Ok(text) = serde_json::to_string(self) {
             keep::Keep::on(conn)
                 .note_put(KIND, story, &text)
                 .or_log("story lines note");
         }
+    }
+
+    pub(crate) fn mark_qa_written(conn: &Db, story: &str, kept: Option<&mut KeptLines>) {
+        let Some(note) = kept.filter(|one| one.qa_empty) else {
+            return;
+        };
+        note.qa_empty = false;
+        note.put(conn, story);
     }
 }

@@ -15,13 +15,13 @@ use crate::drawplan::Plan;
 use crate::factsof::FactsOf;
 use crate::keptlines::KeptLines;
 use crate::outline::Outline;
-use crate::points;
 use crate::prs::Pr;
 use crate::read::{self, Read};
 use crate::rules::drawing::Drawing;
 use crate::rules::firstcomment::FirstComment;
 use crate::rules::storyfacts::StoryFacts;
 use crate::rules::wordsowed::WordsOwed;
+use crate::storyrows::StoryRows;
 use crate::ticket::Ticket;
 
 pub struct StoryDrawing<'a> {
@@ -35,8 +35,7 @@ enum Seen {
 }
 
 impl StoryDrawing<'_> {
-    pub(crate) fn stories(data: &Value, only: &[&str]) -> Vec<String> {
-        let rows = read::all(data);
+    pub(crate) fn stories(rows: &[&Value], only: &[&str]) -> Vec<String> {
         let story_of = |row: &Value| {
             story_in(row)
                 .or_else(|| row["key"].as_str())
@@ -86,17 +85,13 @@ impl StoryDrawing<'_> {
         found
     }
 
-    pub(crate) fn skip(data: &Value, story: &str) -> Option<&'static str> {
-        let rows = read::all(data);
-        if points::foreign(data).contains(story) {
+    pub(crate) fn skip(rows: &StoryRows, story: &str) -> Option<&'static str> {
+        if rows.foreign.contains(story) {
             return Some("a teammate's story");
         }
-        let closed = match rows.iter().find(|row| row["key"] == story) {
+        let closed = match rows.own(story) {
             Some(row) => read::done(row),
-            None => rows
-                .iter()
-                .filter(|row| story_in(row) == Some(story))
-                .all(|row| read::done(row)),
+            None => rows.subtasks(story).iter().all(|row| read::done(row)),
         };
         closed.then_some("done in Jira")
     }
@@ -104,7 +99,7 @@ impl StoryDrawing<'_> {
     pub(crate) fn plan(
         &self,
         conn: &Db,
-        data: &Value,
+        rows: &StoryRows,
         story: &str,
         nodes: &[Value],
         before: Option<&StoryFacts>,
@@ -114,7 +109,7 @@ impl StoryDrawing<'_> {
         let facts = FactsOf {
             state_dir: self.state_dir,
             conn,
-            data,
+            rows,
             prs,
             before,
             named: &named,
@@ -145,7 +140,7 @@ impl StoryDrawing<'_> {
     pub(crate) fn first(
         &self,
         conn: &Db,
-        data: &Value,
+        rows: &StoryRows,
         facts: &StoryFacts,
         before: Option<&StoryFacts>,
     ) -> Option<Vec<Value>> {
@@ -157,7 +152,7 @@ impl StoryDrawing<'_> {
         let known = FactsOf {
             state_dir: self.state_dir,
             conn,
-            data,
+            rows,
             prs: &empty,
             before: None,
             named: &[],
@@ -172,12 +167,12 @@ impl StoryDrawing<'_> {
         .of(&FirstComment::nodes())
     }
 
-    fn missing(&self, conn: &Db, data: &Value, story: &str) -> Seen {
+    fn missing(&self, conn: &Db, rows: &StoryRows, story: &str) -> Seen {
         let prs = Pr::by_ticket_as(conn, true);
         let facts = FactsOf {
             state_dir: self.state_dir,
             conn,
-            data,
+            rows,
             prs: &prs,
             before: None,
             named: &[],
@@ -185,14 +180,14 @@ impl StoryDrawing<'_> {
         .story(story);
         let kept = KeptLines::read(conn, story);
         let before = kept.as_ref().map(|one| &one.facts);
-        match facts.and_then(|facts| self.first(conn, data, &facts, before)) {
+        match facts.and_then(|facts| self.first(conn, rows, &facts, before)) {
             Some(nodes) => Seen::Changed(Outline::of(&[]).changes(&Outline::of(&nodes))),
             None => Seen::Skipped("no status comment of yours".into()),
         }
     }
 
-    fn seen(&self, conn: &Db, board: &dyn TicketBoard, data: &Value, story: &str) -> Seen {
-        if let Some(why) = Self::skip(data, story) {
+    fn seen(&self, conn: &Db, board: &dyn TicketBoard, rows: &StoryRows, story: &str) -> Seen {
+        if let Some(why) = Self::skip(rows, story) {
             return Seen::Skipped(why.into());
         }
         let Ok(key) = story.parse::<TicketKey>() else {
@@ -202,11 +197,11 @@ impl StoryDrawing<'_> {
             Ok(comments) => comments,
             Err(fail) => return Seen::Skipped(format!("its comments were not read: {fail}")),
         };
-        let me = data["meId"].as_str().unwrap_or_default();
+        let me = rows.data["meId"].as_str().unwrap_or_default();
         let owned = OwnComments::of(conn, me);
         let Some(comment) = owned.status(&comments) else {
             return if owned.nobodys(&comments) {
-                self.missing(conn, data, story)
+                self.missing(conn, rows, story)
             } else {
                 Seen::Skipped("no status comment of yours".into())
             };
@@ -218,7 +213,7 @@ impl StoryDrawing<'_> {
         let kept = KeptLines::read(conn, story);
         let before = kept.as_ref().map(|one| &one.facts);
         let prs = Pr::by_ticket_as(conn, true);
-        let Some(plan) = self.plan(conn, data, story, &nodes, before, &prs) else {
+        let Some(plan) = self.plan(conn, rows, story, &nodes, before, &prs) else {
             return Seen::Skipped("no facts of it".into());
         };
         match plan.drawn {
@@ -238,8 +233,9 @@ impl StoryDrawing<'_> {
             out.push("Finish in Jira is off: the check would draw nothing.".into());
         }
         let (mut same, mut changed, mut skipped) = (0, 0, 0);
-        for story in Self::stories(&data, only) {
-            match self.seen(conn, board, &data, &story) {
+        let rows = StoryRows::of(&data);
+        for story in Self::stories(&rows.all, only) {
+            match self.seen(conn, board, &rows, &story) {
                 Seen::Skipped(why) => {
                     skipped += 1;
                     out.push(format!("{story}: skipped, {why}"));

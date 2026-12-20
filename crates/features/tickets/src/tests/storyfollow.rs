@@ -1398,3 +1398,40 @@ fn follow_parses_each_pr_picture_once_per_round_regardless_of_story_count() {
         );
     }
 }
+
+#[test]
+fn follow_builds_its_row_index_teammate_set_and_kept_notes_once_regardless_of_story_count() {
+    for stories in [1usize, 3, 10] {
+        let (state_dir, mut conn) = world(true);
+        let mut rows = Vec::new();
+        for i in 1..=stories {
+            let key = format!("ABC-{}", 10 + i);
+            pull(&conn, i as u64, &key, true);
+            rows.push(lone(&key, true, "indeterminate", "t1"));
+        }
+        let data = read(&mut conn, &rows);
+        let mut board = quiet();
+        board.expect_comments().returning(|key| {
+            let num: u64 = key.as_str().rsplit('-').next().unwrap().parse().unwrap();
+            Ok(vec![status_of(key.as_str(), num - 10, "Open", "me-id")])
+        });
+        board
+            .expect_edit_comment_quietly()
+            .returning(|_, _, _| Ok(Comment::default()));
+        crate::read::reset_row_scans();
+        crate::points::reset_foreign_builds();
+        crate::keptlines::reset_note_reads();
+        let said = follow(&state_dir, &conn, &board, &data);
+        assert_eq!(said.len(), stories);
+        let counts = (
+            crate::read::row_scans(),
+            crate::points::foreign_builds(),
+            crate::keptlines::note_reads(),
+        );
+        assert_eq!(
+            counts,
+            (1, 1, 1),
+            "row scans, teammate sets, kept note reads for {stories} stories"
+        );
+    }
+}

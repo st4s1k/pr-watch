@@ -13,8 +13,28 @@ use crate::prs::Pr;
 use crate::read;
 use crate::read::Read;
 
+#[cfg(test)]
+thread_local! {
+    static FOREIGN_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn reset_foreign_builds() {
+    FOREIGN_BUILDS.set(0);
+}
+
+#[cfg(test)]
+pub(crate) fn foreign_builds() -> usize {
+    FOREIGN_BUILDS.get()
+}
+
 pub fn foreign(read: &Value) -> HashSet<String> {
-    let all = read::all(read);
+    foreign_of(&read::all(read))
+}
+
+pub(crate) fn foreign_of(all: &[&Value]) -> HashSet<String> {
+    #[cfg(test)]
+    FOREIGN_BUILDS.set(FOREIGN_BUILDS.get() + 1);
     let yours: HashSet<&str> = all
         .iter()
         .filter(|row| row["mine"] == true)

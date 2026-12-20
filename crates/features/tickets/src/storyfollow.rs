@@ -17,10 +17,10 @@ use crate::factsof::FactsOf;
 use crate::followed::Followed;
 use crate::keptlines::{KeptLines, KIND};
 use crate::prs::Pr;
-use crate::read;
 use crate::rules::pullstate::PullState;
 use crate::rules::storyfacts::StoryFacts;
 use crate::storydue::Due;
+use crate::storyrows::StoryRows;
 use crate::ticket::Ticket;
 use crate::unsaid::Unsaid;
 use crate::wordswait::WordsWait;
@@ -36,14 +36,12 @@ pub(crate) struct StoryFollow<'a> {
 }
 
 impl StoryFollow<'_> {
-    fn updated(data: &Value, story: &str) -> String {
-        let rows = read::all(data);
-        let own = rows.iter().find(|row| row["key"] == story);
-        let mut stamps: Vec<&str> = match own {
+    fn updated(rows: &StoryRows, story: &str) -> String {
+        let mut stamps: Vec<&str> = match rows.own(story) {
             Some(row) => row["updated"].as_str().into_iter().collect(),
             None => rows
+                .subtasks(story)
                 .iter()
-                .filter(|row| prw_store::claimed::story_in(row) == Some(story))
                 .filter_map(|row| row["updated"].as_str())
                 .collect(),
         };
@@ -64,37 +62,33 @@ impl StoryFollow<'_> {
     fn due(
         &self,
         conn: &Db,
-        data: &Value,
+        rows: &StoryRows,
+        kept: Option<&KeptLines>,
         story: &str,
         read_repos: Option<&HashMap<String, Vec<String>>>,
         prs: &HashMap<String, Vec<Pr>>,
     ) -> Option<Due> {
         let key = story.parse::<TicketKey>().ok()?;
-        if StoryDrawing::skip(data, story).is_some() {
+        if StoryDrawing::skip(rows, story).is_some() {
             return None;
         }
-        let kept = KeptLines::read(conn, story);
-        let updated = Self::updated(data, story);
-        let named = kept
-            .as_ref()
-            .map(|one| one.named.clone())
-            .unwrap_or_default();
+        let updated = Self::updated(rows, story);
+        let named = kept.map(|one| one.named.clone()).unwrap_or_default();
         let facts = FactsOf {
             state_dir: self.state_dir,
             conn,
-            data,
+            rows,
             prs,
-            before: kept.as_ref().map(|one| &one.facts),
+            before: kept.map(|one| &one.facts),
             named: &named,
         }
         .story(story)?;
         let same = kept
-            .as_ref()
             .is_some_and(|one| one.rule == RULE && one.updated == updated && one.facts == facts);
         (!same && !Self::half_a_picture(&facts, read_repos)).then(|| Due {
             story: story.to_string(),
             key,
-            kept,
+            kept: kept.cloned(),
             updated,
             facts,
             named,
@@ -105,7 +99,7 @@ impl StoryFollow<'_> {
         &self,
         conn: &Db,
         board: &dyn TicketBoard,
-        data: &Value,
+        rows: &StoryRows,
         due: &Due,
         prs: &HashMap<String, Vec<Pr>>,
     ) -> Result<(Drawn, Option<Plan>), Fail> {
@@ -114,7 +108,7 @@ impl StoryFollow<'_> {
         };
         let before = due.kept.as_ref().map(|one| &one.facts);
         let mut seen: Option<Plan> = None;
-        let me = data["meId"].as_str().unwrap_or_default();
+        let me = rows.data["meId"].as_str().unwrap_or_default();
         let drawn = StatusEdit {
             board,
             conn,
@@ -124,17 +118,23 @@ impl StoryFollow<'_> {
             &due.key,
             me,
             |nodes| {
-                let plan = drawing.plan(conn, data, &due.story, nodes, before, prs)?;
+                let plan = drawing.plan(conn, rows, &due.story, nodes, before, prs)?;
                 let drawn = plan.drawn.clone();
                 seen = Some(plan);
                 drawn
             },
-            || drawing.first(conn, data, &due.facts, before),
+            || drawing.first(conn, rows, &due.facts, before),
         )?;
         Ok((drawn, seen))
     }
 
-    fn remember(conn: &Db, due: Due, plan: Option<Plan>, drawn: Drawn) {
+    fn remember(
+        conn: &Db,
+        kept: &mut HashMap<String, KeptLines>,
+        due: Due,
+        plan: Option<Plan>,
+        drawn: Drawn,
+    ) {
         let posted = drawn == Drawn::Posted;
         let (facts, named, qa_empty) = match plan {
             Some(plan) => (plan.facts, plan.named, plan.qa_empty),
@@ -148,17 +148,18 @@ impl StoryFollow<'_> {
             qa_empty,
             facts,
         };
-        if let Ok(text) = serde_json::to_string(&note) {
-            keep::Keep::on(conn)
-                .note_put(KIND, &due.story, &text)
-                .or_log("story lines note");
-        }
+        note.put(conn, &due.story);
         if !note.facts.all_over() {
             Words::clear_qa_none(conn, &due.key);
         }
         if !note.qa_empty {
             Words::clear_qa_written(conn, &due.key);
         }
+        kept.insert(due.story, note);
+    }
+
+    fn still_open(kept: &HashMap<String, KeptLines>, story: &str) -> bool {
+        kept.get(story).is_some_and(|one| !one.facts.all_over())
     }
 
     pub(crate) fn follow(
@@ -171,16 +172,22 @@ impl StoryFollow<'_> {
         let mut lines = Vec::new();
         let mut tried = Vec::new();
         let mut reads = 0;
-        let stories = StoryDrawing::stories(data, &[]);
-        Self::sweep(conn, data, &stories);
+        let rows = StoryRows::new(data);
+        let stories = StoryDrawing::stories(&rows.all, &[]);
+        let rows = if stories.is_empty() {
+            rows
+        } else {
+            rows.indexed()
+        };
+        let mut kept = Self::sweep(conn, &rows, &stories);
         let finishes = Ticket::finishes(self.state_dir);
         let drawn = if finishes { stories } else { Vec::new() };
         let mut ended: Vec<String> = drawn
             .iter()
-            .filter(|story| WordsWait::still_open(conn, story))
+            .filter(|story| Self::still_open(&kept, story))
             .cloned()
             .collect();
-        let unsaid = self.words_up(conn, board, data, &drawn, &mut lines);
+        let unsaid = self.words_up(conn, board, &rows, &mut kept, &drawn, &mut lines);
         reads += unsaid.tried;
         tried.extend(unsaid.failed.iter().cloned());
         let prs = if drawn.is_empty() {
@@ -189,7 +196,14 @@ impl StoryFollow<'_> {
             Pr::by_ticket_as(conn, true)
         };
         for story in &drawn {
-            let Some(due) = self.due(conn, data, story, read_repos, &prs) else {
+            let Some(due) = self.due(
+                conn,
+                &rows,
+                kept.get(story.as_str()),
+                story,
+                read_repos,
+                &prs,
+            ) else {
                 continue;
             };
             if reads >= STORIES {
@@ -197,14 +211,14 @@ impl StoryFollow<'_> {
             }
             reads += 1;
             let source = format!("{SOURCE}:{story}");
-            match self.draw(conn, board, data, &due, &prs) {
+            match self.draw(conn, board, &rows, &due, &prs) {
                 Ok((Drawn::Busy, _)) => {}
                 Ok((drawn, plan)) => {
                     if !unsaid.failed.contains(&source) {
                         tried.push(source.clone());
                         Record::recovered(self.state_dir, &source);
                     }
-                    Self::remember(conn, due, plan, drawn);
+                    Self::remember(conn, &mut kept, due, plan, drawn);
                     lines.extend(match drawn {
                         Drawn::Edited => Some(format!(
                             "{story}: its status comment was brought up to date"
@@ -223,7 +237,7 @@ impl StoryFollow<'_> {
             }
         }
         self.forget_failures(conn, &tried);
-        ended.retain(|story| !WordsWait::still_open(conn, story));
+        ended.retain(|story| !Self::still_open(&kept, story));
         let mut followed = Followed {
             lines,
             resume: Vec::new(),
@@ -241,7 +255,8 @@ impl StoryFollow<'_> {
         &self,
         conn: &Db,
         board: &dyn TicketBoard,
-        data: &Value,
+        rows: &StoryRows,
+        kept: &mut HashMap<String, KeptLines>,
         stories: &[String],
         lines: &mut Vec<String>,
     ) -> Unsaid {
@@ -250,7 +265,7 @@ impl StoryFollow<'_> {
             conn,
             state_dir: self.state_dir,
         };
-        let me = data["meId"].as_str().unwrap_or_default();
+        let me = rows.data["meId"].as_str().unwrap_or_default();
         let mut unsaid = Unsaid::default();
         for story in stories {
             let Ok(key) = story.parse::<TicketKey>() else {
@@ -259,9 +274,10 @@ impl StoryFollow<'_> {
             let words = Words::kept(conn, &key);
             let waits = !words.is_empty()
                 && unsaid.tried < STORIES
-                && StoryDrawing::skip(data, story).is_none();
-            let nowhere = KeptLines::read(conn, story)
-                .is_some_and(|one| one.no_comment && one.updated == Self::updated(data, story));
+                && StoryDrawing::skip(rows, story).is_none();
+            let nowhere = kept
+                .get(story.as_str())
+                .is_some_and(|one| one.no_comment && one.updated == Self::updated(rows, story));
             if !waits || nowhere {
                 continue;
             }
@@ -269,7 +285,7 @@ impl StoryFollow<'_> {
             match up.try_put(&key, me) {
                 Ok(Some(_)) => {
                     if words.for_qa() {
-                        KeptLines::mark_qa_written(conn, story);
+                        KeptLines::mark_qa_written(conn, story, kept.get_mut(story.as_str()));
                     }
                     lines.push(format!("{story}: its words went into the status comment"));
                 }
@@ -305,16 +321,22 @@ impl StoryFollow<'_> {
         }
     }
 
-    fn sweep(conn: &Db, data: &Value, stories: &[String]) {
+    fn sweep(conn: &Db, rows: &StoryRows, stories: &[String]) -> HashMap<String, KeptLines> {
         let notes = keep::Keep::on(conn);
-        for (key, _) in notes.notes(KIND).unwrap_or_default() {
+        let mut kept = HashMap::new();
+        for (key, text) in KeptLines::notes(conn) {
             let story = key.split(' ').next().unwrap_or_default();
             let open =
-                stories.iter().any(|one| one == story) && StoryDrawing::skip(data, story).is_none();
+                stories.iter().any(|one| one == story) && StoryDrawing::skip(rows, story).is_none();
             if !open {
                 notes.note_del(KIND, &key).or_log("story lines note");
+            } else if key == story {
+                if let Some(one) = KeptLines::parse(&text) {
+                    kept.insert(key, one);
+                }
             }
         }
+        kept
     }
 }
 

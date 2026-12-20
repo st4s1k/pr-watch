@@ -16,6 +16,7 @@ use crate::rules::dev::Dev;
 use crate::rules::pull::Pull;
 use crate::rules::pullstate::PullState;
 use crate::rules::storyfacts::StoryFacts;
+use crate::storyrows::StoryRows;
 
 static RUN: AtomicU32 = AtomicU32::new(0);
 const MERGED_AT: &str = "2026-11-16T14:00:00Z";
@@ -80,10 +81,11 @@ fn main_ci(conn: &Db, state: &str, commit: &str, read_at: &str) {
 
 fn facts(state_dir: &StateDir, conn: &Db, data: &Value, named: &[String]) -> StoryFacts {
     let prs = crate::prs::Pr::by_ticket_as(conn, true);
+    let rows = StoryRows::of(data);
     FactsOf {
         state_dir,
         conn,
-        data,
+        rows: &rows,
         prs: &prs,
         before: None,
         named,
@@ -185,11 +187,12 @@ fn what_was_in_dev_stays_in_dev_and_what_was_waiting_stays_waiting() {
     };
     let data = data(&rows);
     let prs = crate::prs::Pr::by_ticket_as(&conn, true);
+    let rows = StoryRows::of(&data);
     let now = |before: &StoryFacts| {
         FactsOf {
             state_dir: &state_dir,
             conn: &conn,
-            data: &data,
+            rows: &rows,
             prs: &prs,
             before: Some(before),
             named: &[],

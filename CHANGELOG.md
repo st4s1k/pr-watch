@@ -34,6 +34,7 @@ no line, or a file whose first heading differs from its line.
 ### The status follow is quicker with many stories
 
 - **Fixed** Status comment checks now read each PR picture once per round instead of once per story.
+- **Fixed** Status comment checks now sort the Jira rows, find teammates' stories and read their saved notes once per round instead of once per story.
 
 ### Updated how-it-works docs for review limits and quiet checks
 

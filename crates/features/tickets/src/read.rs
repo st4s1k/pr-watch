@@ -151,6 +151,21 @@ pub(crate) fn key_lookups() -> usize {
     KEY_LOOKUPS.get()
 }
 
+#[cfg(test)]
+thread_local! {
+    static ROW_SCANS: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn reset_row_scans() {
+    ROW_SCANS.set(0);
+}
+
+#[cfg(test)]
+pub(crate) fn row_scans() -> usize {
+    ROW_SCANS.get()
+}
+
 pub struct Read;
 
 impl Read {
@@ -281,6 +296,8 @@ impl Read {
 }
 
 pub fn all(read: &Value) -> Vec<&Value> {
+    #[cfg(test)]
+    ROW_SCANS.set(ROW_SCANS.get() + 1);
     prw_store::claimed::rows(read).collect()
 }
 

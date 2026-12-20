@@ -99,6 +99,7 @@ mod storydue;
 mod storyfollow;
 mod storyline;
 mod storymap;
+mod storyrows;
 mod storystart;
 mod storywait;
 mod strays;

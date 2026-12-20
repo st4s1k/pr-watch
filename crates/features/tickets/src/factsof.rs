@@ -4,7 +4,6 @@ use prw_core::config::Settings;
 use prw_pr::mainred::Main;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::MERGED_NOTE;
-use prw_store::claimed::story_in;
 use prw_store::door::LEFT_BY_HAND;
 use prw_store::keep;
 use prw_store::store::Db;
@@ -30,6 +29,7 @@ use crate::rules::pullstate::PullState;
 use crate::rules::storyfacts::StoryFacts;
 use crate::step::Step;
 use crate::steps::Steps;
+use crate::storyrows::StoryRows;
 use crate::testing::Testing;
 use crate::ticket::Ticket;
 
@@ -38,7 +38,7 @@ const SETTLE: i64 = 60;
 pub(crate) struct FactsOf<'a> {
     pub state_dir: &'a StateDir,
     pub conn: &'a Db,
-    pub data: &'a Value,
+    pub rows: &'a StoryRows<'a>,
     pub prs: &'a HashMap<String, Vec<Pr>>,
     pub before: Option<&'a StoryFacts>,
     pub named: &'a [String],
@@ -281,15 +281,9 @@ impl FactsOf<'_> {
     }
 
     pub(crate) fn story(&self, story: &str) -> Option<StoryFacts> {
-        let rows = read::all(self.data);
-        let site = self.data["site"].as_str().unwrap_or_default();
-        let mut subtasks: Vec<&Value> = rows
-            .iter()
-            .copied()
-            .filter(|row| story_in(row) == Some(story))
-            .collect();
-        subtasks.sort_by_key(|row| row["key"].as_str().unwrap_or_default());
-        let own = rows.iter().copied().find(|row| row["key"] == story);
+        let site = self.rows.data["site"].as_str().unwrap_or_default();
+        let subtasks = self.rows.subtasks(story);
+        let own = self.rows.own(story);
         let parts: Vec<Part> = if subtasks.is_empty() {
             vec![self.part(own?, self.prs)?]
         } else {
@@ -328,7 +322,7 @@ impl FactsOf<'_> {
             .filter_map(|name| name.as_str().map(String::from))
             .collect();
         let mut people: Vec<String> = Vec::new();
-        for row in read::all(self.data) {
+        for row in &self.rows.all {
             statuses.extend(row["status"].as_str().map(String::from));
             people.extend(row["assignee"].as_str().map(String::from));
         }

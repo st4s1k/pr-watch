@@ -69,10 +69,6 @@ impl WordsWait<'_> {
             .collect()
     }
 
-    pub(crate) fn still_open(conn: &Db, story: &str) -> bool {
-        KeptLines::read(conn, story).is_some_and(|kept| !kept.facts.all_over())
-    }
-
     fn live(conn: &Db, keys: &[&str]) -> bool {
         keys.iter()
             .any(|key| !Ticket::of(conn, key).sessions(conn).is_empty())

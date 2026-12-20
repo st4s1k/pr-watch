@@ -8139,7 +8139,7 @@ mod safe_file_writes {
                 || rel.contains("/tests/")
                 || rel.ends_with("/tests.rs")
                 || rel.starts_with("crates/testkit/")
-                || rel == "crates/core/src/safefile.rs"
+                || rel == "crates/types/src/safefile.rs"
             {
                 continue;
             }

@@ -216,6 +216,19 @@ fn a_sleep_over_the_gap_counts_as_nothing() {
 }
 
 #[test]
+fn eight_hours_of_sleep_via_tick_at_does_not_mark_session_idle() {
+    uncounted::reset();
+    let mut w = world("sleep-tick");
+    working(&mut w, "fix-1", Kind::Fix);
+    let eight_hours = 8 * 60 * MINUTE;
+    uncounted::tick_at(T0, std::time::Duration::from_secs(0));
+    uncounted::tick_at(T0 + eight_hours, std::time::Duration::from_secs(0));
+    let acts = look_at(&mut w, T0 + eight_hours + MINUTE);
+    assert_eq!(nudges(&acts), 0, "{acts:?}");
+    uncounted::reset();
+}
+
+#[test]
 fn a_closed_idle_session_is_not_watched() {
     let mut w = world("closed");
     working(&mut w, "fix-1", Kind::Fix);

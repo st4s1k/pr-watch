@@ -58,3 +58,33 @@ fn holder_hold_silent_remind_and_nudge_follow_timers_and_idempotency() {
     );
     assert_eq!(diff.changes.len(), 2);
 }
+
+#[test]
+fn eight_hours_of_sleep_does_not_make_holder_silent_or_nudge() {
+    prw_types::uncounted::reset();
+    let t0 = 1_700_000_000;
+    let eight_hours = 8 * 3600;
+    prw_types::uncounted::tick_at(t0, std::time::Duration::from_secs(0));
+    prw_types::uncounted::tick_at(t0 + eight_hours, std::time::Duration::from_secs(0));
+    let item = TellItemSnap {
+        id: "c1".into(),
+        told_at: Some(t0),
+        answered: false,
+        nudged: false,
+    };
+    assert!(!HolderRule::decide_silent(true, &[item], t0 + eight_hours));
+    let nudge = HolderRule::decide_nudge(
+        &NudgeSnap {
+            key: "orders#1".into(),
+            for_person: false,
+            stopped: false,
+            told_at: Some(t0),
+            due_ids: vec!["c1".into()],
+            now: t0 + eight_hours,
+            after: 600,
+        },
+        " suffix",
+    );
+    assert!(nudge.is_none());
+    prw_types::uncounted::reset();
+}

@@ -1,4 +1,5 @@
 pub mod accountid;
+pub mod awakeclock;
 pub mod binary;
 pub mod chatid;
 pub mod claim;
@@ -21,6 +22,7 @@ pub mod prkey;
 pub mod reponame;
 pub mod reporef;
 pub mod reposlug;
+pub mod safefile;
 pub mod seen;
 pub mod sessionid;
 pub mod settings;

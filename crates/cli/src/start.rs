@@ -40,6 +40,7 @@ impl Start {
         let args = Args::parse(raw)?;
         Store::set_process_role(self.role());
         let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
+        prw_types::uncounted::use_file(state_dir.sleep_spans());
         Spans::over_budget_to(prw_errors::Report::over_budget);
         prw_core::log::save_failed_to(prw_errors::Report::save_failed);
         Logs::new(&state_dir).init();

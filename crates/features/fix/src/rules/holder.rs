@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use prw_pr::autofix;
 use prw_store::decision::{Change, Decision};
 use prw_types::clock::stamp;
+use prw_types::uncounted;
 
 use crate::holder::{SINCE, WAIT};
 use crate::nudge::NUDGED;
@@ -62,9 +63,11 @@ impl HolderRule {
 
     pub fn decide_silent(takes: bool, items: &[TellItemSnap], now: i64) -> bool {
         takes
-            && items
-                .iter()
-                .any(|item| item.told_at.is_some_and(|at| now - at >= WAIT) && !item.answered)
+            && items.iter().any(|item| {
+                item.told_at
+                    .is_some_and(|at| uncounted::awake(at, now) >= WAIT)
+                    && !item.answered
+            })
     }
 
     pub fn untolded(items: &[TellItemSnap]) -> Vec<String> {
@@ -90,7 +93,7 @@ impl HolderRule {
             .iter()
             .filter_map(|item| {
                 let at = item.told_at?;
-                (now - at >= WAIT && !item.answered && !item.nudged)
+                (uncounted::awake(at, now) >= WAIT && !item.answered && !item.nudged)
                     .then_some((item.id.as_str(), at))
             })
             .collect();
@@ -175,7 +178,7 @@ impl HolderRule {
             return None;
         }
         let told = snap.told_at?;
-        if snap.due_ids.is_empty() || snap.now - told < snap.after {
+        if snap.due_ids.is_empty() || uncounted::awake(told, snap.now) < snap.after {
             return None;
         }
         let id_refs: Vec<&str> = snap.due_ids.iter().map(String::as_str).collect();

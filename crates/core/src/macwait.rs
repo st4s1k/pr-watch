@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use prw_types::clock;
 use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
+use prw_types::uncounted;
 
 const POLL_MS: u64 = 10_000;
 const LIMIT_S: u64 = 540;
@@ -104,9 +105,13 @@ impl<'a> Macwait<'a> {
                 }
                 Some(mark)
             })
-            .filter(|mark| now - mark.since <= LIMIT_S.cast_signed() + 60)
+            .filter(|mark| uncounted::awake(mark.since, now) <= LIMIT_S.cast_signed() + 60)
             .collect();
         marks.sort_by_key(|mark| mark.since);
         marks
     }
 }
+
+#[cfg(test)]
+#[path = "tests/macwait.rs"]
+mod tests;

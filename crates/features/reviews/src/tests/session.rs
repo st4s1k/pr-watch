@@ -1019,6 +1019,16 @@ fn a_claim_stays_held_through_a_sleep_longer_than_its_three_hours() {
 }
 
 #[test]
+fn eight_hours_of_sleep_via_tick_at_does_not_time_out_a_review_pass() {
+    prw_types::uncounted::reset();
+    let w = World::new().claimed();
+    prw_types::uncounted::tick_at(NOW, std::time::Duration::from_secs(0));
+    prw_types::uncounted::tick_at(NOW + 8 * HOURS, std::time::Duration::from_secs(0));
+    assert!(holds(&w, NOW + 8 * HOURS));
+    prw_types::uncounted::reset();
+}
+
+#[test]
 fn a_claim_whose_session_is_gone_runs_out_after_three_hours_awake() {
     let w = World::new().claimed();
     assert!(holds(&w, NOW + 3 * HOURS - 1));

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Sleep never counts as work time, also after a restart and on Windows
+
+- **Fixed** Sleep time no longer counts as work time after an app restart or on Windows. Sessions, review passes, waiters, and fix nudges stay alive across an overnight sleep.
+
 ### The window calls the app's own code directly
 
 - **Changed** Nothing changes for you. The window now calls `prw-backend` directly with typed Rust values instead of string routes and JSON.

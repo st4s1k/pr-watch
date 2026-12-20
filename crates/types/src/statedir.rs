@@ -65,6 +65,10 @@ impl StateDir {
         self.join("pr-watch.db")
     }
 
+    pub fn sleep_spans(&self) -> PathBuf {
+        self.join("sleep-spans.json")
+    }
+
     pub fn session_skills(&self) -> PathBuf {
         self.join("session-skills")
     }

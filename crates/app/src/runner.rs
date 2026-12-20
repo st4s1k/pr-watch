@@ -100,6 +100,7 @@ impl Runner {
             Some(Action::WindowIcon { path, size }) => Self::icon(path, size),
             Some(Action::Window { relaunched, .. }) => {
                 let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
+                prw_types::uncounted::use_file(state_dir.sleep_spans());
                 #[cfg(target_os = "macos")]
                 let _awake = Awake::hold(&ProcessActivity);
                 Self::open(&state_dir, relaunched)

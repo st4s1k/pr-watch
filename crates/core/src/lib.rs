@@ -42,7 +42,7 @@ pub mod redact;
 pub mod release;
 mod releaseerror;
 pub mod releasefeed;
-pub mod safefile;
+pub use prw_types::safefile;
 pub mod session;
 pub mod sessions;
 pub mod sessionskills;

@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use prw_types::computer::Computer;
+use crate::computer::Computer;
 
 static SEQ: AtomicU64 = AtomicU64::new(0);
 

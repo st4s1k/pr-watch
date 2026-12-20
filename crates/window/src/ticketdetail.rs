@@ -21,6 +21,7 @@ use crate::ticketlist::TicketsState;
 use crate::tickets::{CardDialog, CardQuestion, OtherQuestion, OwnerLine, TicketRow, Tickets};
 use crate::ticketsteps::TicketSteps;
 use eframe::egui::{containers::Sides, Frame, Margin, RichText, ScrollArea, Stroke, Ui};
+use prw_types::StateVersion;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::theme;
@@ -75,7 +76,7 @@ impl TicketDetail<'_> {
         let start_full = answer.as_ref().is_some_and(|a| a.start_full);
         let version = answer
             .as_ref()
-            .map(|answer| row.version_in(&answer.versions).to_string())
+            .map(|answer| row.version_in(&answer.versions))
             .unwrap_or_default();
         let questions = answer.as_ref();
         let mut outs = DetailOuts {
@@ -98,10 +99,10 @@ impl TicketDetail<'_> {
                         ui.set_max_width(ui.available_width());
                         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
                         Self::head(ui, row, &mut outs);
-                        Self::actions(ui, row, &version, start_full, chats, &mut outs);
-                        Self::needs_answer(ui, row, &version, questions, asks, &mut outs);
-                        Self::pipeline(ui, row, &version, &mut outs);
-                        Self::secondary_folds(ui, row, &version, shown, &mut outs);
+                        Self::actions(ui, row, version, start_full, chats, &mut outs);
+                        Self::needs_answer(ui, row, version, questions, asks, &mut outs);
+                        Self::pipeline(ui, row, version, &mut outs);
+                        Self::secondary_folds(ui, row, version, shown, &mut outs);
                     });
             });
     }
@@ -151,7 +152,7 @@ impl TicketDetail<'_> {
     fn actions(
         ui: &mut Ui,
         row: &TicketRow,
-        version: &str,
+        version: StateVersion,
         start_full: bool,
         chats: &TicketChats,
         outs: &mut DetailOuts<'_>,
@@ -178,7 +179,7 @@ impl TicketDetail<'_> {
                 if let Some(ask) = &row.stop_ask {
                     let action = CardAction::Ticket {
                         key: row.key.clone(),
-                        version: version.to_string(),
+                        version: Some(version),
                         press: TicketPress::Stop,
                     };
                     let place = InPlace::of(outs.pending, &action);
@@ -199,7 +200,7 @@ impl TicketDetail<'_> {
     fn run(
         ui: &Ui,
         row: &TicketRow,
-        version: &str,
+        version: StateVersion,
         start_full: bool,
         action: &RowAction,
         outs: &mut DetailOuts<'_>,
@@ -207,12 +208,17 @@ impl TicketDetail<'_> {
         match action.does() {
             Does::Send(press) => *outs.pressed = Some(press),
             Does::AskStart => {
-                *outs.starting = Some(StartAsk::new(&row.key, &row.title, version, start_full));
+                *outs.starting = Some(StartAsk::new(
+                    &row.key,
+                    &row.title,
+                    Some(version),
+                    start_full,
+                ));
             }
             Does::AskClaim => {
                 *outs.claim_wanted = Some(ClaimTarget {
                     key: row.key.clone(),
-                    version: version.to_string(),
+                    version: Some(version),
                 });
             }
             Does::AskStop => {
@@ -229,7 +235,7 @@ impl TicketDetail<'_> {
     fn needs_answer(
         ui: &mut Ui,
         row: &TicketRow,
-        version: &str,
+        version: StateVersion,
         tickets: Option<&Tickets>,
         asks: &mut TicketAsks,
         outs: &mut DetailOuts<'_>,
@@ -295,7 +301,7 @@ impl TicketDetail<'_> {
     fn dialog_body(
         ui: &mut Ui,
         row: &TicketRow,
-        version: &str,
+        version: StateVersion,
         dialog: &CardDialog,
         outs: &mut DetailOuts<'_>,
     ) {
@@ -321,7 +327,7 @@ impl TicketDetail<'_> {
             for (n, choice) in dialog.choices.iter().enumerate() {
                 let action = CardAction::Ticket {
                     key: row.key.clone(),
-                    version: version.to_string(),
+                    version: Some(version),
                     press: TicketPress::Choose {
                         id: dialog.id.clone(),
                         question: dialog.n,
@@ -366,7 +372,7 @@ impl TicketDetail<'_> {
         }
     }
 
-    fn pipeline(ui: &mut Ui, row: &TicketRow, version: &str, outs: &mut DetailOuts<'_>) {
+    fn pipeline(ui: &mut Ui, row: &TicketRow, version: StateVersion, outs: &mut DetailOuts<'_>) {
         if let Some(work) = &row.work {
             ui.add_space(theme::ROW_GAP);
             TicketCardView::steps(ui, work);
@@ -376,7 +382,7 @@ impl TicketDetail<'_> {
             if let Some(press) = (TicketSteps { steps }).ui(ui) {
                 *outs.pressed = Some(CardAction::Ticket {
                     key: row.key.clone(),
-                    version: version.to_string(),
+                    version: Some(version),
                     press,
                 });
             }
@@ -386,7 +392,7 @@ impl TicketDetail<'_> {
     fn secondary_folds(
         ui: &mut Ui,
         row: &TicketRow,
-        version: &str,
+        version: StateVersion,
         shown: &mut Option<ExpandView>,
         outs: &mut DetailOuts<'_>,
     ) {
@@ -474,7 +480,12 @@ impl TicketDetail<'_> {
         }
     }
 
-    fn automation_fold(ui: &mut Ui, row: &TicketRow, version: &str, outs: &mut DetailOuts<'_>) {
+    fn automation_fold(
+        ui: &mut Ui,
+        row: &TicketRow,
+        version: StateVersion,
+        outs: &mut DetailOuts<'_>,
+    ) {
         let Some(card) = &row.card else {
             return;
         };
@@ -499,7 +510,7 @@ impl TicketDetail<'_> {
         if let Some(on) = TicketCardView::auto_switch(ui, &row.key, card.prs.full, outs.pending) {
             *outs.pressed = Some(CardAction::Ticket {
                 key: row.key.clone(),
-                version: version.to_string(),
+                version: Some(version),
                 press: TicketPress::Auto { on },
             });
         }

@@ -6,9 +6,7 @@ mod chat {
     use common::chatworld::serve_at;
     use common::jiraworld::issue;
     use common::server::Server;
-    use common::ticketworld::{
-        check, jira_of, post, row, say, setup, stage, sub, ticket, world_of, T0,
-    };
+    use common::ticketworld::{check, jira_of, row, say, setup, stage, sub, ticket, world_of, T0};
     use common::{gitworld, wait, World};
     use serde_json::json;
     use testkit::FakeJira;
@@ -24,7 +22,12 @@ mod chat {
     fn asking() -> (World, Server, FakeJira) {
         let (w, jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve_at(&w, "t", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         assert!(
             wait(|| w.session(session_name()).is_some()),
@@ -44,11 +47,12 @@ mod chat {
         let (w, server, _jira) = asking();
         let long = "a long answer ".repeat(200);
         let version = stage(&w, "PRJ-2121")["version"].clone();
-        let sent = post(
-            &server,
-            "/api/tickets/answer",
-            &json!({"key": "PRJ-2121", "text": long, "version": version}),
-        );
+        let sent = server
+            .ticket_press(
+                prw_action::action::TicketWord::Answer,
+                &json!({"key": "PRJ-2121", "text": long, "version": version}),
+            )
+            .json();
         assert_eq!(sent["ok"], true, "{sent}");
         let file = w.s.state().join("tickets/PRJ-2121/answer.md");
         assert!(
@@ -67,11 +71,12 @@ mod chat {
 
     fn answer_card(w: &World, server: &Server, text: &str) {
         let version = stage(w, "PRJ-2121")["version"].clone();
-        let sent = post(
-            server,
-            "/api/tickets/answer",
-            &json!({"key": "PRJ-2121", "text": text, "version": version}),
-        );
+        let sent = server
+            .ticket_press(
+                prw_action::action::TicketWord::Answer,
+                &json!({"key": "PRJ-2121", "text": text, "version": version}),
+            )
+            .json();
         assert_eq!(sent["ok"], true, "{sent}");
     }
 
@@ -99,11 +104,12 @@ mod chat {
         let (_w, server, _jira) = asking();
         let version =
             groups(&server)["tickets"]["PRJ-2121"]["card"]["questions"][0]["version"].clone();
-        let sent = post(
-            &server,
-            "/api/tickets/answer",
-            &json!({"key": "PRJ-2121", "text": "Both", "version": version}),
-        );
+        let sent = server
+            .ticket_press(
+                prw_action::action::TicketWord::Answer,
+                &json!({"key": "PRJ-2121", "text": "Both", "version": version}),
+            )
+            .json();
         assert_eq!(sent["ok"], true, "{sent}");
         let card = groups(&server)["tickets"]["PRJ-2121"]["card"].clone();
         assert_eq!(card["questions"], json!([]), "{card}");
@@ -246,7 +252,12 @@ mod chat {
         let _remote = gitworld::remote(&w.s);
         check(&w, T0);
         let server = serve_at(&w, "t", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-1"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-1"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let session = w
             .sessions()
@@ -289,11 +300,12 @@ mod chat {
         let (w, server, session) = story_asking();
         let asked = &row(&w, "PRJ-1")["subtasks"][0]["card"]["questions"][0];
         assert_eq!(asked["key"], "PRJ-2", "the card lists {asked}");
-        let sent = post(
-            &server,
-            "/api/tickets/answer",
-            &json!({"key": "PRJ-2", "text": "Call it voidFlag"}),
-        );
+        let sent = server
+            .ticket_press(
+                prw_action::action::TicketWord::Answer,
+                &json!({"key": "PRJ-2", "text": "Call it voidFlag"}),
+            )
+            .json();
         assert_eq!(sent["ok"], true, "{sent}");
         assert!(
             wait(|| screen(&w, &session).contains("Call it voidFlag")),
@@ -308,7 +320,7 @@ mod start {
 
     use common::jiraworld::{base, issue, page, start, SEARCH};
     use common::ticketworld::{
-        check, github, post, prompt, say, serve, setup, setup_with, ticket, world_of, CHECKS, T0,
+        check, github, prompt, say, serve, setup, setup_with, ticket, world_of, CHECKS, T0,
     };
     use common::{gitworld, World};
     use serde_json::{json, Value};
@@ -346,7 +358,12 @@ mod start {
             None,
         );
         let server = serve(&w, "t");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         prompt(&w, "t", 0)
     }
@@ -375,7 +392,12 @@ mod start {
         std::fs::write(rules.join("assertj.md"), "Use AssertJ\n").unwrap();
         std::fs::write(rules.join("story-only.md"), "Ask the story first\n").unwrap();
         let server = serve(&w, "t");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let (page, path) = page_of(&w.launched("t"));
         assert!(path.contains("/instructions/pages/build-plan-"), "{path}");
@@ -409,7 +431,12 @@ mod start {
         )
         .unwrap();
         let server = serve(&w, "t");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert!(
             started["ok"] == false,
             "the start went on and left the gone file out: {}",
@@ -467,7 +494,12 @@ mod start {
         github(&w, &[]);
         check(&w, T0);
         let server = serve(&w, "t");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         walk(&w, &["plan", "written", "build_it", "test"]);
         let refused = say(&w, ("s", "word"), &["step", "PRJ-2", "pr"]);
@@ -486,7 +518,7 @@ mod stories {
     use prw_core::session::Kind;
 
     use common::chatworld::{get, jira_with_create, serve_at, story};
-    use common::ticketworld::{check, post, say, world_of, T0};
+    use common::ticketworld::{check, say, world_of, T0};
     use common::{wait, World};
     use serde_json::json;
     use testkit::FakeJira;
@@ -504,7 +536,12 @@ mod stories {
     fn a_created_ticket_is_told_to_its_session_with_where_to_put_it_in_the_status_comment() {
         let (w, _jira) = needed_world();
         let server = serve_at(&w, "nt", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let session = session_id(Kind::Plan, "PRJ-2121", "orders", "");
         let asked = say(
@@ -527,11 +564,9 @@ mod stories {
             .expect("the id")
             .trim_end_matches(['.', '\n'])
             .to_string();
-        let opened = post(
-            &server,
-            "/api/newticket/needed/open",
-            &json!({"id": id, "how": "open"}),
-        );
+        let opened = server
+            .needed_open(&id, prw_answers::newticket::NeededHow::Open)
+            .json();
         assert_eq!(opened["ok"], true, "{opened}");
         let chat = opened["chat"]["id"].as_str().unwrap().to_string();
         let mine = session_id(Kind::Chat, chat.as_str(), "", "");
@@ -551,11 +586,13 @@ mod stories {
         ]);
         draft(&["body", "# Add the audit line\n\nOne paragraph.\n"]);
         let version = get(&server, &format!("/api/newticket/draft?chat={chat}"))["version"].clone();
-        let made = post(
-            &server,
-            "/api/newticket/create",
-            &json!({"chat": chat, "version": version}),
-        );
+        let made = server
+            .draft_press(
+                &chat,
+                version.as_i64(),
+                &prw_answers::newticket::DraftPress::Create { anyway: false },
+            )
+            .json();
         assert_eq!(made["ok"], true, "{made}");
         let screen = || w.s.prw(&["screen", session]).out;
         assert!(
@@ -580,8 +617,8 @@ mod subtasks {
     use common::jiraworld::issue;
     use common::server::Server;
     use common::ticketworld::{
-        check, check_with, github, jira_of, kept, post, row, say, setup, setup_with, sub, ticket,
-        world, T0,
+        check, check_with, github, jira_of, kept, row, say, setup, setup_with, sub, ticket, world,
+        T0,
     };
     use common::World;
     use serde_json::{json, Value};
@@ -780,7 +817,12 @@ mod subtasks {
     fn asked_with(one: &Value) -> (World, Server, FakeJira) {
         let (w, jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve_at(&w, "t", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let parts = w.s.home().join("q.json");
         std::fs::write(&parts, one.to_string()).unwrap();
@@ -871,7 +913,7 @@ mod subtasks {
 mod tickets_auto {
     use crate::common;
 
-    use common::ticketworld::{post, serve, setup_with, ticket};
+    use common::ticketworld::{serve, setup_with, ticket};
     use serde_json::json;
 
     #[test]
@@ -882,11 +924,12 @@ mod tickets_auto {
             None,
         );
         let server = serve(&w, "refused");
-        let pressed = post(
-            &server,
-            "/api/tickets/auto",
-            &json!({"key": "PRJ-10", "on": false}),
-        );
+        let pressed = server
+            .ticket_press(
+                prw_action::action::TicketWord::Auto,
+                &json!({"key": "PRJ-10", "on": false}),
+            )
+            .json();
         assert_eq!(pressed["ok"], false, "{pressed}");
 
         let word = w.run(&[], "", &["press", "auto", "PRJ-10", "off"]);
@@ -920,7 +963,7 @@ mod tickets_choose {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ticketworld::{post, row, say, serve, setup, ticket};
+    use common::ticketworld::{row, say, serve, setup, ticket};
     use serde_json::json;
 
     const KEY: &str = "PRJ-2121";
@@ -932,7 +975,9 @@ mod tickets_choose {
     fn a_question_that_names_a_draft_lists_it_by_its_file_name() {
         let (w, _jira) = setup(&[ticket(KEY, "Add the gift flag to orders")]);
         let server = serve(&w, "drafts");
-        let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+        let started = server
+            .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let folder = w.s.state().join("tickets").join(KEY);
         std::fs::create_dir_all(&folder).unwrap();
@@ -978,7 +1023,9 @@ mod tickets_choose {
     fn a_round_that_names_a_draft_lists_it_under_its_question() {
         let (w, _jira) = setup(&[ticket(KEY, "Add the gift flag to orders")]);
         let server = serve(&w, "rounddrafts");
-        let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+        let started = server
+            .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let draft = json!({"key": KEY, "name": "jira-comment-ABC-9.md"});
 
@@ -1032,7 +1079,7 @@ mod tickets_ended {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ticketworld::{check_with, post, row, say, setup_with, ticket};
+    use common::ticketworld::{check_with, row, say, setup_with, ticket};
     use common::wait;
     use serde_json::{json, Value};
     use testkit::FakeJira;
@@ -1062,7 +1109,9 @@ mod tickets_ended {
         let env = [&common::tag_env(&args, &log)[..], more].concat();
         let server = common::server::Server::start(&w.s, &env);
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+            server
+                .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+                .json()["ok"],
             true
         );
         w.launches(the_id().1, 1);
@@ -1406,9 +1455,8 @@ mod tickets_finish {
         assert_eq!(questions.len(), 1, "{card}");
         let version = questions[0]["version"].clone();
         let reply = server
-            .api(
-                "POST",
-                "/api/tickets/answer",
+            .ticket_press(
+                prw_action::action::TicketWord::Answer,
                 &json!({"key": "PRJ-2", "text": "No, skip the CSV export", "version": version}),
             )
             .json();
@@ -1465,7 +1513,7 @@ mod tickets_first_pr {
 
     use common::ghworld::{node, open_prs_with, pr_list};
     use common::gitworld::git;
-    use common::ticketworld::{check, kept, post, say, serve, setup_with_remote, ticket};
+    use common::ticketworld::{check, kept, say, serve, setup_with_remote, ticket};
     use serde_json::{json, Value};
 
     const KEY: &str = "PRJ-10";
@@ -1489,7 +1537,9 @@ mod tickets_first_pr {
     fn the_staged_word_opens_the_first_pr_from_the_plans_base_and_a_second_opens_none() {
         let (w, _jira, remote) = setup_with_remote(&[ticket(KEY, "Add the gift flag to orders")]);
         let server = serve(&w, "first");
-        let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+        let started = server
+            .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         server.stop();
         let me = (the_id(), "first");
@@ -1621,7 +1671,9 @@ mod tickets_first_pr {
             let (w, _jira, remote) =
                 setup_with_remote(&[ticket(KEY, "Add the gift flag to orders")]);
             let server = serve(&w, "first");
-            let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+            let started = server
+                .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+                .json();
             assert_eq!(started["ok"], true, "{started}");
             server.stop();
             let me = (the_id(), "first");
@@ -1907,18 +1959,16 @@ mod tickets_flow {
         let version = shown["stage"]["version"].clone();
         assert_eq!(shown["stage"]["state"], "plan_ready");
         let server = Server::start(&w.s, &[]);
-        let old = server.api(
-            "POST",
-            "/api/tickets/build",
+        let old = server.ticket_press(
+            prw_action::action::TicketWord::Build,
             &json!({"key": "PRJ-2", "version": "0"}),
         );
         assert_eq!(old.code, 409, "a stale click is a conflict");
         assert_eq!(old.json()["ok"], false);
         assert_eq!(old.json()["message"], "This ticket changed: reload");
         assert_eq!(kept(&w, "PRJ-2")["state"], "plan_ready");
-        let right = server.api(
-            "POST",
-            "/api/tickets/build",
+        let right = server.ticket_press(
+            prw_action::action::TicketWord::Build,
             &json!({"key": "PRJ-2", "version": version}),
         );
         assert_eq!(right.json()["ok"], true, "{}", right.json());
@@ -1936,7 +1986,7 @@ mod tickets_folders {
     use std::process::{Command, Stdio};
 
     use crate::common;
-    use crate::common::ticketworld::{post, prompt, serve, setup, ticket};
+    use crate::common::ticketworld::{prompt, serve, setup, ticket};
     use serde_json::{json, Value};
 
     fn hook_of(w: &common::World) -> String {
@@ -1987,7 +2037,12 @@ mod tickets_folders {
         std::os::unix::fs::symlink(&skill, skills.join("code-style-rules")).unwrap();
         std::fs::write(w.s.home().join(".claude/settings.json"), "{}").unwrap();
         let server = serve(&w, "work");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
 
         let work = w.s.state().join("tickets/PRJ-2121");
@@ -2021,15 +2076,25 @@ mod tickets_folders {
 mod tickets_instructions {
     use crate::common;
 
-    use common::server::Server;
+    use common::server::Reply;
     use common::ticketworld::{serve, setup, ticket};
+    use prw_answers::instructions::{InstructionAdd, InstructionEdit};
     use serde_json::{json, Value};
 
     const LIST: &str = "/api/tickets/instructions";
 
-    fn change(server: &Server, what: &str, body: &Value) -> (u16, Value) {
-        let reply = server.api("POST", &format!("{LIST}/{what}"), body);
+    fn pair(reply: &Reply) -> (u16, Value) {
         (reply.code, reply.json())
+    }
+
+    fn add(kind: &str, place: &str, value: &str) -> InstructionAdd {
+        InstructionAdd {
+            kind: kind.into(),
+            place: place.into(),
+            value: value.into(),
+            step: None,
+            mode: None,
+        }
     }
 
     fn skill(home: &std::path::Path, name: &str) {
@@ -2048,11 +2113,8 @@ mod tickets_instructions {
         std::fs::write(&rules, "Be kind\n").unwrap();
         let server = serve(&w, "instructions");
 
-        let (code, said) = change(
-            &server,
-            "add",
-            &json!({"kind": "text", "where": "", "value": "Use AssertJ, never Hamcrest\n"}),
-        );
+        let (code, said) =
+            pair(&server.instruct_add(&add("text", "", "Use AssertJ, never Hamcrest\n")));
         assert_eq!((code, &said["ok"]), (200, &json!(true)), "{said}");
         assert_eq!(said["items"][0]["value"], "use-assertj-never-hamcrest");
         assert_eq!(said["items"][0]["text"], "Use AssertJ, never Hamcrest\n");
@@ -2068,57 +2130,44 @@ mod tickets_instructions {
         );
 
         let path = rules.to_string_lossy().to_string();
-        let (_, said) = change(
-            &server,
-            "add",
-            &json!({"kind": "file", "where": "orders", "value": path}),
-        );
+        let (_, said) = pair(&server.instruct_add(&add("file", "orders", &path)));
         assert_eq!(said["items"][1]["id"], 2, "{said}");
-        let (_, said) = change(
-            &server,
-            "add",
-            &json!({"kind": "skill", "where": "", "value": "my-style"}),
-        );
+        let (_, said) = pair(&server.instruct_add(&add("skill", "", "my-style")));
         assert_eq!(said["items"][2]["id"], 3, "{said}");
 
         let refused = [
             (
-                json!({"kind": "file", "where": "", "value": "rules.md"}),
+                add("file", "", "rules.md"),
                 "Write the file's whole path, from / or ~/",
             ),
+            (add("file", "", "/no/such/file"), "No file at /no/such/file"),
             (
-                json!({"kind": "file", "where": "", "value": "/no/such/file"}),
-                "No file at /no/such/file",
-            ),
-            (
-                json!({"kind": "skill", "where": "", "value": "prw-pr-implement"}),
+                add("skill", "", "prw-pr-implement"),
                 "No installed skill named prw-pr-implement",
             ),
             (
-                json!({"kind": "text", "where": "billing", "value": "x"}),
+                add("text", "billing", "x"),
                 "billing is not one of your repos",
             ),
-            (
-                json!({"kind": "text", "where": "", "value": "  "}),
-                "Write the text",
-            ),
-            (
-                json!({"kind": "note", "where": "", "value": "x"}),
-                "No kind note: file, skill, text",
-            ),
+            (add("text", "", "  "), "Write the text"),
+            (add("note", "", "x"), "No kind note: file, skill, text"),
         ];
-        for (body, why) in refused {
-            let (code, said) = change(&server, "add", &body);
-            assert_eq!((code, said["message"].as_str()), (400, Some(why)), "{body}");
+        for (req, why) in refused {
+            let (code, said) = pair(&server.instruct_add(&req));
+            assert_eq!(
+                (code, said["message"].as_str()),
+                (400, Some(why)),
+                "{req:?}"
+            );
         }
         let listed = server.get(LIST).json();
         assert_eq!(listed["items"].as_array().unwrap().len(), 3, "{listed}");
 
-        let (_, said) = change(
-            &server,
-            "edit",
-            &json!({"id": 1, "where": "ops", "value": "Use AssertJ only"}),
-        );
+        let (_, said) = pair(&server.instruct_edit(&InstructionEdit {
+            id: 1,
+            place: "ops".into(),
+            value: "Use AssertJ only".into(),
+        }));
         assert_eq!(said["ok"], true, "{said}");
         assert_eq!(said["items"][0]["where"], "ops");
         assert_eq!(said["items"][0]["kind"], "text");
@@ -2127,26 +2176,26 @@ mod tickets_instructions {
             std::fs::read_to_string(&kept).unwrap(),
             "Use AssertJ only\n"
         );
-        let (code, said) = change(
-            &server,
-            "edit",
-            &json!({"id": 9, "where": "", "value": "x"}),
-        );
+        let (code, said) = pair(&server.instruct_edit(&InstructionEdit {
+            id: 9,
+            place: String::new(),
+            value: "x".into(),
+        }));
         assert_eq!(code, 400);
         assert_eq!(
             said["message"],
             "That instruction is gone already: Settings shows the list again"
         );
 
-        let (_, said) = change(&server, "remove", &json!({"id": 1}));
+        let (_, said) = pair(&server.instruct_remove(1));
         assert_eq!(said["items"].as_array().unwrap().len(), 2, "{said}");
         assert!(!kept.exists(), "the text's file goes with it");
         assert_eq!(said["items"][0]["id"], 2);
 
-        let (code, said) = change(&server, "mine", &json!({"skill": "no-such"}));
+        let (code, said) = pair(&server.instruct_mine("no-such"));
         assert_eq!(code, 400);
         assert_eq!(said["message"], "No installed skill named no-such");
-        let (_, said) = change(&server, "mine", &json!({"skill": "my-style"}));
+        let (_, said) = pair(&server.instruct_mine("my-style"));
         assert_eq!(
             said["mine"],
             json!({"skill": "my-style", "gone": "", "said": "", "choices": [["", "None"], ["my-style", "my-style"]]}),
@@ -2158,7 +2207,7 @@ mod tickets_instructions {
             listed["mine"]["gone"], "your skill is gone: my-style",
             "{listed}"
         );
-        let (_, said) = change(&server, "mine", &json!({"skill": ""}));
+        let (_, said) = pair(&server.instruct_mine(""));
         assert_eq!(said["mine"]["skill"], "", "{said}");
 
         let log = std::fs::read_to_string(state.join("logs/settings.log")).unwrap();
@@ -2518,9 +2567,7 @@ mod tickets_jira {
                 .json(),
             "jiramoves",
         );
-        let shown = server
-            .api("POST", "/api/tickets/jiramoves/read", &json!({}))
-            .json();
+        let shown = server.ticket_moves_read().json();
         assert_eq!(
             shown["names"],
             json!([
@@ -2901,9 +2948,8 @@ mod tickets_jira {
             assert!(jira.writes().is_empty());
             let server = Server::start(&s, &[]);
             let said = server
-                .api(
-                    "POST",
-                    "/api/tickets/jiramove",
+                .ticket_press(
+                    prw_action::action::TicketWord::JiraMove,
                     &json!({"key": "PRJ-2", "point": "pr", "yes": yes}),
                 )
                 .json();
@@ -3285,9 +3331,8 @@ mod tickets_jira {
         check(&s);
         let server = Server::start(&s, &[]);
         let said = server
-            .api(
-                "POST",
-                "/api/tickets/jiramove",
+            .ticket_press(
+                prw_action::action::TicketWord::JiraMove,
                 &json!({"key": "PRJ-2", "point": "story", "yes": true}),
             )
             .json();
@@ -3712,9 +3757,8 @@ mod tickets_jira {
         );
         let server = Server::start(&s, &[]);
         let said = server
-            .api(
-                "POST",
-                "/api/tickets/jiramove",
+            .ticket_press(
+                prw_action::action::TicketWord::JiraMove,
                 &json!({"key": "PRJ-2", "point": "merge", "yes": false}),
             )
             .json();
@@ -3805,9 +3849,8 @@ mod tickets_jira {
         assert!(jira.writes().is_empty());
         let server = Server::start(&s, &[]);
         let said = server
-            .api(
-                "POST",
-                "/api/tickets/jiramove",
+            .ticket_press(
+                prw_action::action::TicketWord::JiraMove,
                 &json!({"key": "PRJ-2", "point": "story", "yes": true}),
             )
             .json();
@@ -3937,9 +3980,8 @@ mod tickets_jira {
         check(&s);
         let server = Server::start(&s, &[]);
         let said = server
-            .api(
-                "POST",
-                "/api/tickets/jiramove",
+            .ticket_press(
+                prw_action::action::TicketWord::JiraMove,
                 &json!({"key": "PRJ-2", "point": "story", "yes": true}),
             )
             .json();
@@ -4495,7 +4537,7 @@ mod tickets_last_list {
     use common::ghworld::open_prs;
     use common::jiraworld::{base, page, start, SEARCH};
     use common::server::Server;
-    use common::ticketworld::{post, ticket, world};
+    use common::ticketworld::{ticket, world};
     use common::World;
     use prw_types::clock;
     use serde_json::{json, Value};
@@ -4578,7 +4620,7 @@ mod tickets_last_list {
         check_steps(&w, false);
         assert_eq!(keys(&tab(&server)), ["PRJ-1"]);
         check_steps(&w, true);
-        let (before, got) = (clock::now(), post(&server, "/api/tickets/read", &json!({})));
+        let (before, got) = (clock::now(), server.ticket_tab_read(false).json());
         assert_eq!(keys(&got), ["PRJ-1", "PRJ-2"], "{got}");
         assert_eq!(got["checking"], false, "{got}");
         let lasted = [as_of(before), as_of(clock::now())];
@@ -4623,7 +4665,7 @@ mod tickets_last_list {
         let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
         let (_w, server) = kept_world(&jira);
         drop(jira);
-        let (before, got) = (clock::now(), post(&server, "/api/tickets/read", &json!({})));
+        let (before, got) = (clock::now(), server.ticket_tab_read(false).json());
         assert_eq!(keys(&got), ["PRJ-1"], "{got}");
         assert_eq!(got["kept"], true, "{got}");
         assert_eq!(got["stale"], true, "{got}");
@@ -4672,10 +4714,10 @@ mod tickets_last_list {
         let (w, server) = kept_world(&jira);
         let young = kept_at(&w, Some(10));
         let before = jira.seen().len();
-        post(&server, "/api/tickets/read", &json!({}));
+        server.ticket_tab_read(false).json();
         assert_eq!(jira.seen().len(), before, "the opening skips a young read");
         assert_eq!(kept_at(&w, None), young);
-        post(&server, "/api/tickets/read", &json!({"now": true}));
+        server.ticket_tab_read(true).json();
         assert!(jira.seen().len() > before, "the press reads Jira");
         assert_ne!(kept_at(&w, None), young, "the kept time moves");
         server.stop();
@@ -4687,7 +4729,7 @@ mod tickets_last_list {
         let (w, server) = kept_world(&jira);
         kept_at(&w, Some(10));
         drop(jira);
-        let got = post(&server, "/api/tickets/read", &json!({"now": true}));
+        let got = server.ticket_tab_read(true).json();
         assert_eq!(keys(&got), ["PRJ-1"], "{got}");
         assert_eq!(got["stale"], true, "{got}");
         assert!(
@@ -4706,7 +4748,7 @@ mod tickets_my_session {
 
     use common::ghworld::{answer, node, open_prs_with};
     use common::jiraworld::issue;
-    use common::ticketworld::{check, kept, post, row, serve, setup, sub, ticket};
+    use common::ticketworld::{check, kept, row, serve, setup, sub, ticket};
     use serde_json::{json, Value};
 
     fn menu(label: &str, act: &str) -> Value {
@@ -4735,18 +4777,19 @@ mod tickets_my_session {
         let server = serve(&w, "mine");
 
         assert_eq!(row(&w, "PRJ-1")["menu"], json!([]));
-        let refused = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-1"}));
+        let refused = server
+            .ticket_press(
+                prw_action::action::TicketWord::Mine,
+                &json!({"key": "PRJ-1"}),
+            )
+            .json();
         assert_eq!(refused["ok"], false, "{refused}");
         assert_eq!(
             refused["message"],
             "Pick your skill first: Settings › Tickets › Start in my session"
         );
 
-        let picked = post(
-            &server,
-            "/api/tickets/instructions/mine",
-            &json!({"skill": "my-style"}),
-        );
+        let picked = server.instruct_mine("my-style").json();
         assert_eq!(picked["ok"], true, "{picked}");
         let start = menu("Start in my session", "mine");
         assert_eq!(row(&w, "PRJ-1")["menu"], start);
@@ -4754,17 +4797,32 @@ mod tickets_my_session {
         assert_eq!(row(&w, "PRJ-51")["menu"], json!([]), "never a subtask");
         assert_eq!(row(&w, "PRJ-6")["menu"], json!([]), "never a Done ticket");
 
-        let begun = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2"}));
+        let begun = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2"}),
+            )
+            .json();
         assert_eq!(begun["ok"], true, "{begun}");
         w.launches("mine", 1);
         assert_eq!(row(&w, "PRJ-2")["menu"], json!([]));
-        let refused = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-2"}));
+        let refused = server
+            .ticket_press(
+                prw_action::action::TicketWord::Mine,
+                &json!({"key": "PRJ-2"}),
+            )
+            .json();
         assert_eq!(
             refused["message"],
             "PR Watch's session is on PRJ-2: Stop it on its card first"
         );
 
-        let opened = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-1"}));
+        let opened = server
+            .ticket_press(
+                prw_action::action::TicketWord::Mine,
+                &json!({"key": "PRJ-1"}),
+            )
+            .json();
         assert_eq!(opened["ok"], true, "{opened}");
         let prompt =
             |launched: &Value| launched["args"].as_array().unwrap().last().unwrap().clone();
@@ -4793,7 +4851,12 @@ mod tickets_my_session {
             yours["id"].as_str().unwrap()
         ));
         assert_eq!(screen.code, 200, "{}", screen.body);
-        let again = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-1"}));
+        let again = server
+            .ticket_press(
+                prw_action::action::TicketWord::Mine,
+                &json!({"key": "PRJ-1"}),
+            )
+            .json();
         assert_eq!(again["ok"], false, "{again}");
         assert!(
             again["message"]
@@ -4851,7 +4914,12 @@ mod tickets_my_session {
         assert_eq!(mate["now"]["href"], "#orders/40");
 
         let server = serve(&w, "who");
-        let refused = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3"}));
+        let refused = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-3"}),
+            )
+            .json();
         assert_eq!(refused["ok"], false, "{refused}");
         assert!(
             refused["message"]
@@ -4868,7 +4936,7 @@ mod tickets_my_session {
 mod tickets_on_prs {
     use crate::common;
 
-    use common::ticketworld::{check, github, post, serve, setup, ticket};
+    use common::ticketworld::{check, github, serve, setup, ticket};
     use serde_json::json;
 
     #[test]
@@ -4879,7 +4947,12 @@ mod tickets_on_prs {
         assert_eq!(w.s.prw_with(&[], "", &["logs", "rotate"]).code, 0);
         let server = serve(&w, "refused");
 
-        let refused = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3003"}));
+        let refused = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-3003"}),
+            )
+            .json();
         assert_eq!(refused["ok"], false, "{refused}");
         let message = refused["message"].as_str().unwrap_or("");
         assert!(message.contains("#167"), "the PR is named: {refused}");
@@ -4899,7 +4972,7 @@ mod tickets_page_answers {
     use crate::common;
 
     use common::server::Server;
-    use common::ticketworld::{kept, post, row, serve, setup, ticket};
+    use common::ticketworld::{kept, row, serve, setup, ticket};
     use common::World;
     use serde_json::{json, Value};
 
@@ -4949,7 +5022,9 @@ mod tickets_page_answers {
         let (w, _jira) = setup(&[ticket(KEY, "Add the gift flag to orders")]);
         let server = serve(&w, "page-says");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+            server
+                .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+                .json()["ok"],
             true
         );
         wait_until_started(&w);
@@ -4998,7 +5073,9 @@ mod tickets_page_answers {
         let (w, _jira) = setup(&[ticket(KEY, "Add the gift flag to orders")]);
         let server = serve(&w, "page-yours");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+            server
+                .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+                .json()["ok"],
             true
         );
         step(&w, "plan");
@@ -5015,7 +5092,9 @@ mod tickets_page_answers {
             "you",
         );
 
-        let stopped = post(&server, "/api/tickets/stop", &json!({"key": KEY}));
+        let stopped = server
+            .ticket_press(prw_action::action::TicketWord::Stop, &json!({"key": KEY}))
+            .json();
         assert_eq!(stopped["ok"], true, "{stopped}");
         is(
             &w,
@@ -5037,7 +5116,9 @@ mod tickets_page_answers {
         assert_eq!(before["tickets"][KEY]["card"], Value::Null);
 
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+            server
+                .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+                .json()["ok"],
             true
         );
         let got = groups(&server, &format!("{KEY},PRJ-6999"));
@@ -5052,7 +5133,9 @@ mod tickets_page_answers {
         assert_eq!(found["PRJ-6999"]["running"], false);
         assert_eq!(found["PRJ-6999"]["story"], "PRJ-6999");
 
-        let stopped = post(&server, "/api/tickets/stop", &json!({"key": KEY}));
+        let stopped = server
+            .ticket_press(prw_action::action::TicketWord::Stop, &json!({"key": KEY}))
+            .json();
         assert_eq!(stopped["ok"], true, "{stopped}");
         assert_eq!(groups(&server, KEY)["tickets"][KEY]["running"], false);
         server.stop();
@@ -5063,7 +5146,9 @@ mod tickets_page_answers {
         let (w, _jira) = setup(&[ticket(KEY, "Stop from Sessions sheet")]);
         let server = serve(&w, "plan-stop-row");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+            server
+                .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+                .json()["ok"],
             true
         );
         let sheet = server.api("GET", "/api/sessions", &json!({}));
@@ -5075,7 +5160,9 @@ mod tickets_page_answers {
         assert_eq!(row["can"]["end"], "ticket-stop", "{row}");
         let ticket_key = row["key"].as_str().unwrap_or_default();
         let key = ticket_key.split('@').next().unwrap_or(ticket_key);
-        let stopped = post(&server, "/api/tickets/stop", &json!({"key": key}));
+        let stopped = server
+            .ticket_press(prw_action::action::TicketWord::Stop, &json!({"key": key}))
+            .json();
         assert_eq!(stopped["ok"], true, "{stopped}");
         assert_eq!(kept(&w, KEY)["state"], "stopped");
         server.stop();
@@ -5083,7 +5170,9 @@ mod tickets_page_answers {
 
     fn start(w: &World, server: &Server) {
         assert_eq!(
-            post(server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+            server
+                .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+                .json()["ok"],
             true
         );
         wait_until_started(w);
@@ -5168,7 +5257,7 @@ mod tickets_page_answers {
 mod tickets_plan_card {
     use crate::common;
 
-    use common::ticketworld::{post, row, serve, setup, ticket};
+    use common::ticketworld::{row, serve, setup, ticket};
     use serde_json::json;
 
     #[test]
@@ -5176,7 +5265,12 @@ mod tickets_plan_card {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve(&w, "card");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
+            server
+                .ticket_press(
+                    prw_action::action::TicketWord::Start,
+                    &json!({"key": "PRJ-2121"})
+                )
+                .json()["ok"],
             true
         );
 
@@ -5218,7 +5312,7 @@ mod tickets_round {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ticketworld::{post, row, say, serve, setup, ticket};
+    use common::ticketworld::{row, say, serve, setup, ticket};
     use serde_json::{json, Value};
 
     fn the_id() -> (&'static str, &'static str) {
@@ -5247,18 +5341,24 @@ mod tickets_round {
     }
 
     fn mark(server: &common::server::Server, marks: &Value) -> Value {
-        post(
-            server,
-            "/api/tickets/mark",
-            &json!({"key": "PRJ-3001", "marks": marks}),
-        )
+        server
+            .ticket_press(
+                prw_action::action::TicketWord::Mark,
+                &json!({"key": "PRJ-3001", "marks": marks}),
+            )
+            .json()
     }
 
     #[test]
     fn a_round_asked_again_keeps_your_answers_and_goes_again_at_your_next_press() {
         let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the gift flag")]);
         let server = serve(&w, "round");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3001"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-3001"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         w.launches("round", 1);
         round(&w, &[]);
@@ -5298,7 +5398,12 @@ mod tickets_round {
     fn accept_all_keeps_a_written_answer_and_unask_clears_the_round() {
         let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the gift flag")]);
         let server = serve(&w, "round");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3001"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-3001"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         w.launches("round", 1);
         let said = say(
@@ -5379,7 +5484,7 @@ mod tickets_story_card {
     use common::jiraworld::issue;
     use common::server::Server;
     use common::ticketworld::{
-        check, check_with, github, jira_of, post, row, say, serve, setup_with, sub, world,
+        check, check_with, github, jira_of, row, say, serve, setup_with, sub, world,
     };
     use common::World;
     use serde_json::{json, Value};
@@ -5408,7 +5513,9 @@ mod tickets_story_card {
         );
         github(&w, &[]);
         let server = serve(&w, TAG);
-        let started = post(&server, "/api/tickets/start", &json!({"key": SUB}));
+        let started = server
+            .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": SUB}))
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         w.launches(TAG, 1);
         assert_eq!(say(&w, (the_id(), TAG), &["step", SUB, "plan"]).code, 0);
@@ -5480,7 +5587,7 @@ mod tickets_work {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ticketworld::{kept, post, prompt, say, serve, setup, stage, ticket};
+    use common::ticketworld::{kept, prompt, say, serve, setup, stage, ticket};
     use common::{flag, wait};
     use serde_json::{json, Value};
 
@@ -5508,7 +5615,12 @@ mod tickets_work {
         assert_eq!(listed["items"][0]["text"], "Use AssertJ\n");
         assert_eq!(listed["repos"], json!(["ops", "orders"]));
 
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "work");
         assert_eq!(kept(&w, "PRJ-2121")["state"], "read");
@@ -5539,7 +5651,12 @@ mod tickets_work {
         let claude = session["claude"].clone();
         w.plant_log(claude.as_str().unwrap(), &[]);
 
-        let again = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let again = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(again["ok"], false);
         assert!(
             again["message"].as_str().unwrap().contains("already"),
@@ -5604,17 +5721,19 @@ mod tickets_work {
 
         assert_eq!(say(&w, id, &["step", "PRJ-2121", "planned"]).code, 0);
         let version = stage(&w, "PRJ-2121")["version"].clone();
-        let old = post(
-            &server,
-            "/api/tickets/build",
-            &json!({"key": "PRJ-2121", "version": "0"}),
-        );
+        let old = server
+            .ticket_press(
+                prw_action::action::TicketWord::Build,
+                &json!({"key": "PRJ-2121", "version": "0"}),
+            )
+            .json();
         assert_eq!(old["message"], "This ticket changed: reload");
-        let built = post(
-            &server,
-            "/api/tickets/build",
-            &json!({"key": "PRJ-2121", "version": version}),
-        );
+        let built = server
+            .ticket_press(
+                prw_action::action::TicketWord::Build,
+                &json!({"key": "PRJ-2121", "version": version}),
+            )
+            .json();
         assert_eq!(built["ok"], true, "{built}");
         assert_eq!(kept(&w, "PRJ-2121")["state"], "build");
         let sheet = w.sheet();
@@ -5641,20 +5760,22 @@ mod tickets_work {
         assert!(args.last().unwrap().as_str().unwrap().contains("Build it"));
 
         let version = stage(&w, "PRJ-2121")["version"].clone();
-        let stopped = post(
-            &server,
-            "/api/tickets/stop",
-            &json!({"key": "PRJ-2121", "version": version}),
-        );
+        let stopped = server
+            .ticket_press(
+                prw_action::action::TicketWord::Stop,
+                &json!({"key": "PRJ-2121", "version": version}),
+            )
+            .json();
         assert_eq!(stopped["ok"], true, "{stopped}");
         assert_eq!(kept(&w, "PRJ-2121")["state"], "stopped");
         assert!(wait(|| w.state_of(build_id()) == "ended"));
         let version = stage(&w, "PRJ-2121")["version"].clone();
-        let resumed = post(
-            &server,
-            "/api/tickets/start",
-            &json!({"key": "PRJ-2121", "version": version}),
-        );
+        let resumed = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121", "version": version}),
+            )
+            .json();
         assert_eq!(resumed["ok"], true, "{resumed}");
         assert_eq!(kept(&w, "PRJ-2121")["state"], "build");
         assert!(wait(|| w.state_of(build_id()) == "working"));
@@ -5676,7 +5797,7 @@ mod ticket_type {
     use prw_store::store;
     use prw_tickets::event::StepEvent;
     use prw_tickets::ticket::Ticket;
-    use serde_json::{json, Value};
+    use serde_json::json;
     use testkit::Sandbox;
 
     use crate::common::PRW;
@@ -5724,19 +5845,30 @@ mod ticket_type {
             .unwrap();
 
         let ticket = Ticket::of(&conn, "ABC-1");
-        assert_eq!(ticket.pinned(&Value::Null).ok(), Some(None));
-        assert_eq!(ticket.pinned(&json!(1)).ok(), Some(Some(1)));
-        assert_eq!(ticket.pinned(&json!("1")).ok(), Some(Some(1)));
+        assert_eq!(ticket.pinned(None).ok(), Some(None));
+        assert_eq!(
+            ticket.pinned(Some(prw_types::StateVersion::new(1))).ok(),
+            Some(Some(1))
+        );
+        assert_eq!(
+            ticket
+                .pinned(Some(serde_json::from_value(json!("1")).unwrap()))
+                .ok(),
+            Some(Some(1))
+        );
         assert!(matches!(
-            ticket.pinned(&json!(7)),
+            ticket.pinned(Some(prw_types::StateVersion::new(7))),
             Err(prw_tickets::Error::Stale)
         ));
-        assert!(matches!(
-            ticket.pinned(&json!("x")),
-            Err(prw_tickets::Error::Stale)
-        ));
+        assert!(serde_json::from_value::<prw_types::StateVersion>(json!("x")).is_err());
 
-        let pressed = ticket.press(&mut conn, &reg, StepEvent::Plan, &json!(7), 101);
+        let pressed = ticket.press(
+            &mut conn,
+            &reg,
+            StepEvent::Plan,
+            Some(prw_types::StateVersion::new(7)),
+            101,
+        );
         assert!(matches!(pressed, Err(prw_tickets::Error::Stale)));
         assert_eq!(Ticket::of(&conn, "ABC-1").id(), "read", "nothing moved");
     }
@@ -6518,7 +6650,7 @@ mod leftovers_story {
     use crate::common::ghworld::{answer, node, open_prs_with};
     use crate::common::server::Server;
     use crate::common::session_id;
-    use crate::common::ticketworld::{check_with, post, say, serve, setup, ticket};
+    use crate::common::ticketworld::{check_with, say, serve, setup, ticket};
     use crate::common::World;
     use prw_core::session::Kind;
     use serde_json::{json, Value};
@@ -6556,7 +6688,9 @@ mod leftovers_story {
         let (w, _jira) = setup(&[ticket(KEY, "Add the gift flag")]);
         let server = serve(&w, "story");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+            server
+                .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+                .json()["ok"],
             true
         );
         w.launches("story", 1);
@@ -6726,7 +6860,7 @@ mod tickets_reopen {
     use common::chatworld::{open_started, serve_at};
     use common::gitworld::git;
     use common::jiraworld::{base, issue, page, start, SEARCH};
-    use common::ticketworld::{check, github, kept, post, row, say, serve, world_of, CHECKS, T0};
+    use common::ticketworld::{check, github, kept, row, say, serve, world_of, CHECKS, T0};
     use common::{gitworld, wait, World};
     use serde_json::{json, Value};
     use testkit::FakeJira;
@@ -6886,7 +7020,9 @@ mod tickets_reopen {
         check(&w, T0);
         check(&w, MORE);
         let server = serve(&w, "fix");
-        let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+        let started = server
+            .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         assert!(wait(|| w.session(plan_id()).is_some()), "its plan session");
         server.stop();
@@ -6968,7 +7104,9 @@ mod tickets_reopen {
         check(&w, T0);
         check(&w, MORE);
         let server = serve(&w, "fix");
-        let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+        let started = server
+            .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         assert!(wait(|| w.session(plan_id()).is_some()), "its plan session");
         server.stop();
@@ -7132,7 +7270,9 @@ mod tickets_reopen {
         assert_eq!(row(&w, KEY)["button"]["label"], "Start");
         assert_eq!(work_branch(&w), "PRJ-2-fix");
         let server = serve(&w, "start");
-        let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+        let started = server
+            .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         assert!(wait(|| w.session(plan_id()).is_some()), "its plan session");
         server.stop();

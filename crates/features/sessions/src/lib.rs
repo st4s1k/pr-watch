@@ -16,6 +16,7 @@ pub mod history;
 pub mod images;
 pub mod instructions;
 mod instructionserror;
+mod instructionstyped;
 pub mod judge;
 pub mod keepgoing;
 pub mod keys;

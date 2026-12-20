@@ -9,7 +9,7 @@ use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::launch::Launcher;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use serde_json::Value;
+use prw_types::StateVersion;
 
 use crate::event::StepEvent;
 use crate::rules::storystart::StoryPlan;
@@ -24,7 +24,7 @@ pub(crate) struct BuildStart<'a> {
     pub reg: &'a Arc<Registry>,
     pub key: &'a str,
     pub who: Who<'static>,
-    pub version: &'a Value,
+    pub version: Option<StateVersion>,
     pub why: &'a str,
     pub now: i64,
 }

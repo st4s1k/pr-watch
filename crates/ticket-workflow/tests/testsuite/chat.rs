@@ -714,7 +714,12 @@ mod chats {
     ) {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve_at(&w, "tell", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let story_id = session_id(Kind::Plan, "PRJ-2121", "orders", "");
         let plan_name = story_id;
@@ -847,7 +852,12 @@ mod chats {
     fn a_message_typed_while_a_work_sessions_question_is_open_goes_to_the_chats_own_session() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve_at(&w, "own", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let story_id = session_id(Kind::Plan, "PRJ-2121", "orders", "");
         let id = open_started(&server, "Chat", &json!({"key": "PRJ-2121"}));
@@ -882,7 +892,12 @@ mod chats {
     fn a_press_from_a_chats_session_is_logged_as_you_via_chat() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve_at(&w, "any", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         open_started(&server, "Chat", &json!({"key": "PRJ-2121"}));
         let mine = session_id(Kind::Chat, "PRJ-2121", "orders", "");
@@ -917,7 +932,12 @@ mod chats {
             Some(json!({"on": true, "from": "08:00", "to": "19:00"})),
         );
         let server = serve_at(&w, "build", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-10"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-10"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let id = (session_id(Kind::Plan, "PRJ-10", "orders", ""), "build");
         assert_eq!(say(&w, id, &["step", "PRJ-10", "plan"]).code, 0);
@@ -977,7 +997,12 @@ mod chat_ask_back {
     fn told(tag: &str) -> (World, common::server::Server, String) {
         let (w, _jira) = setup(&[ticket("PRJ-2131", "Add the gift flag to orders")]);
         let server = serve_at(&w, tag, T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2131"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2131"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let id = open_started(&server, "Chat", &json!({"key": "PRJ-2131"}));
         let mine = session_id(Kind::Chat, "PRJ-2131", "orders", "");
@@ -1231,7 +1256,12 @@ mod chat_questions {
     fn a_questions_chat_starts_with_its_parts_and_its_card() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve_at(&w, "t", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "PRJ-2121"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         let parts = w.s.home().join("q.json");
         let asked = json!({"title": "Nullable flag", "why": "The ticket does not say.", "case": "An old order has no flag.",

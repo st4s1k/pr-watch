@@ -347,12 +347,13 @@ async fn a_draft_create_and_update_do_not_block_writer_while_jira_answers() {
 
         let chat = id.clone();
         let (free, answer) = call(&lean, &gate, move |rt| {
-            let request = json!({"chat": chat, "version": 3});
-            if mode == "create" {
-                ChatRoutes::create(rt, &request)
+            let press = if mode == "create" {
+                prw_answers::newticket::DraftPress::Create { anyway: false }
             } else {
-                ChatRoutes::update(rt, &request)
-            }
+                prw_answers::newticket::DraftPress::Update
+            };
+            let reply = ChatRoutes::press_draft_typed(rt, &chat, Some(3), &press).unwrap();
+            (reply.code, json!({"message": reply.said.message}))
         })
         .await;
 
@@ -380,10 +381,21 @@ async fn stale_draft_version_returns_409_no_write() {
     let rt = Arc::clone(&lean.runtime);
     let chat = id.clone();
     let (create, update) = tokio::task::spawn_blocking(move || {
-        let request = json!({"chat": chat, "version": 4});
         (
-            ChatRoutes::create(&rt, &request),
-            ChatRoutes::update(&rt, &request),
+            ChatRoutes::press_draft_typed(
+                &rt,
+                &chat,
+                Some(4),
+                &prw_answers::newticket::DraftPress::Create { anyway: false },
+            )
+            .unwrap(),
+            ChatRoutes::press_draft_typed(
+                &rt,
+                &chat,
+                Some(4),
+                &prw_answers::newticket::DraftPress::Update,
+            )
+            .unwrap(),
         )
     })
     .await
@@ -391,9 +403,13 @@ async fn stale_draft_version_returns_409_no_write() {
 
     let after = draft_of(&lean, &id).await;
     lean.end().await;
-    assert_eq!(create.0, 409, "{}", create.1);
-    assert_eq!(create.1["changed"], true, "{}", create.1);
-    assert_eq!(update.0, 404, "an update finds no edit draft: {}", update.1);
+    assert_eq!(create.code, 409, "{:?}", create.said);
+    assert!(create.said.changed, "{:?}", create.said);
+    assert_eq!(
+        update.code, 404,
+        "an update finds no edit draft: {:?}",
+        update.said
+    );
     assert_eq!(after, before, "the draft is not touched");
 }
 
@@ -439,7 +455,13 @@ async fn create_crash_between_jira_and_finish_creates_once() {
     let rt = Arc::clone(&lean.runtime);
     let chat = id.clone();
     let pressed = tokio::task::spawn_blocking(move || {
-        ChatRoutes::create(&rt, &json!({"chat": chat, "version": 1}))
+        ChatRoutes::press_draft_typed(
+            &rt,
+            &chat,
+            Some(1),
+            &prw_answers::newticket::DraftPress::Create { anyway: false },
+        )
+        .unwrap()
     });
     gate.wait_inside();
     let mid_way = tokio::time::timeout(Duration::from_secs(5), draft_of(&lean, &id)).await;
@@ -463,16 +485,22 @@ async fn create_crash_between_jira_and_finish_creates_once() {
     draft_in(&lean, &other, crashed).await;
     let rt = Arc::clone(&lean.runtime);
     let again = tokio::task::spawn_blocking(move || {
-        ChatRoutes::create(&rt, &json!({"chat": other, "version": 1}))
+        ChatRoutes::press_draft_typed(
+            &rt,
+            &other,
+            Some(1),
+            &prw_answers::newticket::DraftPress::Create { anyway: false },
+        )
+        .unwrap()
     })
     .await
     .unwrap();
 
     lean.end().await;
     assert_eq!(mid_way["created"]["key"], "PRJ-77", "{mid_way}");
-    assert_eq!(first.0, 200, "{}", first.1);
-    assert_eq!(again.0, 200, "{}", again.1);
-    assert_eq!(again.1["key"], "PRJ-77", "{}", again.1);
+    assert_eq!(first.code, 200, "{:?}", first.said);
+    assert_eq!(again.code, 200, "{:?}", again.said);
+    assert_eq!(again.key, "PRJ-77", "{again:?}");
     assert_eq!(created.load(Ordering::SeqCst), 1, "Jira was asked twice");
 }
 

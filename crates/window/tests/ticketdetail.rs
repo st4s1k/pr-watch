@@ -649,6 +649,7 @@ fn a_decision_row_keeps_its_date_words_and_link_apart() {
         at: "2026-12-06T14:00:00Z".into(),
         says: says.into(),
         link: "https://example.invalid/d/1".into(),
+        ..Default::default()
     }];
     let (mut harness, _, _) = window_answering("td-decisions.json", vec![Ok(world)]);
     pick(&mut harness, STORY);
@@ -1024,6 +1025,7 @@ fn calm_ticket_detail_surfaces_needs_your_answer_first_and_folds_secondary_secti
             at: "2026-10-12T10:00:00Z".into(),
             says: "Keep dual-key verification".into(),
             link: "https://example.invalid/d/1".into(),
+            ..Default::default()
         }],
         ..Default::default()
     });
@@ -1120,13 +1122,15 @@ fn needs_your_answer_shows_multi_choices_and_question_reply_and_round() {
             text: "Confirm the fallback path".into(),
             answer: None,
             reply: Some("Previous reply".into()),
-            version: "1".into(),
+            version: Some(prw_types::StateVersion::new(1)),
             drafts: Vec::new(),
             round: vec![prw_window::tickets::RoundQuestion {
                 text: "Sub-question?".into(),
                 recommended: "Keep it".into(),
                 said: String::new(),
+                ..Default::default()
             }],
+            ..Default::default()
         }];
     }
     let (mut harness, _, _) = window_answering("td-multi-round.json", vec![Ok(world)]);

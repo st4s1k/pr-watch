@@ -541,7 +541,10 @@ fn a_started_ticket_parses_its_work_card_and_stop() {
         "Its session ends. Its branch, worktree and plan stay."
     );
     assert!(ticket.opens(), "a started ticket opens");
-    assert_eq!(ticket.version_in(&tickets.versions), "1.4");
+    assert_eq!(
+        ticket.version_in(&tickets.versions),
+        prw_types::StateVersion::new(14)
+    );
 
     let story = &rows[1];
     assert!(story.work.is_none(), "its worked subtask has the bar");
@@ -549,7 +552,7 @@ fn a_started_ticket_parses_its_work_card_and_stop() {
     assert!(story.has_card(), "its card holds Stop");
     assert_eq!(
         story.version_in(&tickets.versions),
-        "0",
+        prw_types::StateVersion::new(0),
         "a story keeps no step"
     );
     assert!(
@@ -636,7 +639,7 @@ fn stop_asks_first_and_sends_once() {
         *actions.lock().unwrap(),
         [CardAction::Ticket {
             key: "API-191".into(),
-            version: "1.4".into(),
+            version: Some(prw_types::StateVersion::new(14)),
             press: TicketPress::Stop,
         }],
         "once, with the ticket's step version"
@@ -1981,7 +1984,7 @@ fn ended_and_parked_rows_show_stop_on_the_row_and_confirm_before_sending() {
         *actions.lock().unwrap(),
         [CardAction::Ticket {
             key: "API-191".into(),
-            version: "1.4".into(),
+            version: Some(prw_types::StateVersion::new(14)),
             press: TicketPress::Stop,
         }]
     );
@@ -2010,7 +2013,7 @@ fn ended_and_parked_rows_show_stop_on_the_row_and_confirm_before_sending() {
         *actions_parked.lock().unwrap(),
         [CardAction::Ticket {
             key: "API-191".into(),
-            version: "1.4".into(),
+            version: Some(prw_types::StateVersion::new(14)),
             press: TicketPress::Stop,
         }]
     );

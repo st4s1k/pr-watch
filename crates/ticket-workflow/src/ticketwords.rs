@@ -13,7 +13,7 @@ use prw_types::claim::Holder;
 use prw_types::clock;
 use prw_types::computer::Computer;
 use prw_types::failure::{refused, usage, Failure, Reply};
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::app::App;
 
@@ -300,7 +300,7 @@ impl TicketWords<'_> {
             &prw_sessions::lane::Direct::on(&mut conn),
             adapters.board(),
             button,
-            &Value::Null,
+            None,
         );
         let line = done.map_err(refused)?;
         let pressed = Caller::of(&conn).pressed(&self.args.words());

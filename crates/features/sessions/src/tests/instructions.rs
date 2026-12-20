@@ -342,3 +342,41 @@ fn remove_logs_when_forgetting_seen_fails() {
         "{lines:?}"
     );
 }
+
+#[test]
+fn typed_instruction_methods_match_json_and_bypass_value_round_trip() {
+    let (path, state_dir) = with_repo("typed-instr");
+    let instructions = Instructions {
+        state_dir: &state_dir,
+    };
+    instructions
+        .add_typed(&prw_answers::instructions::InstructionAdd {
+            kind: "text".into(),
+            place: String::new(),
+            value: "Be concise".into(),
+            step: Some("build".into()),
+            mode: Some("append".into()),
+        })
+        .unwrap();
+    let listed = instructions.listed_typed();
+    assert_eq!(listed.items.len(), 1);
+    assert_eq!(listed.items[0].words.shown, "Be concise");
+    let from_json: prw_answers::instructions::Instructions =
+        serde_json::from_value(instructions.listed()).unwrap();
+    assert_eq!(listed, from_json);
+    instructions
+        .edit_typed(&prw_answers::instructions::InstructionEdit {
+            id: listed.items[0].id,
+            place: "api".into(),
+            value: "Stay short".into(),
+        })
+        .unwrap();
+    assert_eq!(
+        instructions.listed_typed().items[0].words.shown,
+        "Stay short"
+    );
+    instructions.choose_mine_typed("").unwrap();
+    instructions.remove_typed(listed.items[0].id).unwrap();
+    assert_eq!(instructions.listed_typed().items, Vec::new());
+    std::fs::remove_dir_all(&path).unwrap();
+}

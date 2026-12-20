@@ -1,7 +1,13 @@
 #![allow(dead_code)]
-use super::watching::{Watching, DID_RUNS_WORLD};
+use super::watching::{Watching, CHAT_DRAFT_WORLD, DID_RUNS_WORLD, DRAFT_WORLD, STATUSES_WORLD};
 use prw_answers::did::DidPanelWire;
+use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
+use prw_answers::newticket::{
+    AskPress, Draft as AnswerDraft, DraftPress, DraftRead, DraftSaid, DraftWritten, NeededAnswer,
+    NeededOpened,
+};
 use prw_answers::queue::{Cost, QueueOutcome, Raise};
+use prw_answers::tickets::StatusesAnswer;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
@@ -335,6 +341,189 @@ impl Prw for Fixed {
 
     fn layout_store(&self, path: std::path::PathBuf) -> Box<dyn prw_window::layout::LayoutStore> {
         Box::new(crate::common::FileLayoutStore(path))
+    }
+
+    fn statuses(&self) -> Receiver<Result<StatusesAnswer, String>> {
+        self.log("GET /api/tickets/jiramoves");
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(
+            StatusesAnswer::parse(self.world("/api/tickets/jiramoves", STATUSES_WORLD))
+                .map_err(|err| err.to_string()),
+        );
+        receive
+    }
+
+    fn statuses_again(&self) -> Receiver<Result<StatusesAnswer, String>> {
+        self.log("POST /api/tickets/jiramoves/read");
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(
+            StatusesAnswer::parse(self.world("/api/tickets/jiramoves/read", STATUSES_WORLD))
+                .map_err(|err| err.to_string()),
+        );
+        receive
+    }
+
+    fn add_instruction(&self, _add: InstructionAdd) -> Receiver<Result<Instructions, String>> {
+        self.log("POST /api/tickets/instructions/add");
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(Instructions::default()));
+        receive
+    }
+
+    fn edit_instruction(&self, _edit: InstructionEdit) -> Receiver<Result<Instructions, String>> {
+        self.log("POST /api/tickets/instructions/edit");
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(Instructions::default()));
+        receive
+    }
+
+    fn remove_instruction(&self, _id: i64) -> Receiver<Result<Instructions, String>> {
+        self.log("POST /api/tickets/instructions/remove");
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(Instructions::default()));
+        receive
+    }
+
+    fn pick_mine_instruction(&self, _skill: String) -> Receiver<Result<Instructions, String>> {
+        self.log("POST /api/tickets/instructions/mine");
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(Instructions::default()));
+        receive
+    }
+
+    fn edit_learned_instruction(
+        &self,
+        _scope: String,
+        _text: String,
+    ) -> Receiver<Result<Instructions, String>> {
+        self.log("POST /api/tickets/instructions/learned/edit");
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(Instructions::default()));
+        receive
+    }
+
+    fn remove_learned_instruction(&self, _scope: String) -> Receiver<Result<Instructions, String>> {
+        self.log("POST /api/tickets/instructions/learned/remove");
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(Instructions::default()));
+        receive
+    }
+
+    fn ticket_draft(&self, key: String, name: String) -> Receiver<Result<TicketDraftFile, String>> {
+        self.log(format!("GET /api/tickets/draft?key={key}&name={name}"));
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(
+            TicketDraftFile::parse(self.world("/api/tickets/draft", DRAFT_WORLD))
+                .map_err(|err| err.to_string()),
+        );
+        receive
+    }
+
+    fn needed_asks(&self) -> Receiver<Result<NeededAnswer, String>> {
+        self.log("GET /api/newticket/needed");
+        let raw = self
+            .needed
+            .unwrap_or_else(|| self.world("/api/newticket/needed", r#"{"asks": []}"#));
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(NeededAnswer::parse(raw).map_err(|err| err.to_string()));
+        receive
+    }
+
+    fn needed_press(&self, press: AskPress) -> Receiver<Result<Option<NeededOpened>, String>> {
+        let (path, is_open) = match &press {
+            AskPress::Open { .. } => ("POST /api/newticket/needed/open", true),
+            AskPress::Dismiss { .. } => ("POST /api/newticket/needed/dismiss", false),
+        };
+        self.log(path);
+        let (send, receive) = mpsc::channel();
+        if self.hold_presses.load(Ordering::SeqCst) {
+            self.park(send);
+        } else if is_open {
+            let _ = send.send(Ok(Some(NeededOpened {
+                chat_id: "ab12cd34".into(),
+            })));
+        } else {
+            let _ = send.send(Ok(None));
+        }
+        receive
+    }
+
+    fn newticket_draft(&self, chat: String) -> Receiver<Result<DraftRead, String>> {
+        self.log(format!("GET /api/newticket/draft?chat={chat}"));
+        let raw = self.world("/api/newticket/draft", CHAT_DRAFT_WORLD);
+        let (send, receive) = mpsc::channel();
+        let answer = if let Ok(value) = serde_json::from_str::<serde_json::Value>(raw) {
+            if value["ok"] == false {
+                if value["written"].is_object() {
+                    serde_json::from_value::<DraftWritten>(value["written"].clone())
+                        .map(DraftRead::Written)
+                        .map_err(|err| err.to_string())
+                } else {
+                    Ok(DraftRead::Missing)
+                }
+            } else {
+                AnswerDraft::parse_value(&value)
+                    .map(|d| DraftRead::Draft(Box::new(d)))
+                    .map_err(|err| err.to_string())
+            }
+        } else {
+            Err("invalid draft world".into())
+        };
+        let _ = send.send(answer);
+        receive
+    }
+
+    fn newticket_press(
+        &self,
+        _chat: String,
+        _version: Option<i64>,
+        press: DraftPress,
+    ) -> Receiver<Result<DraftSaid, String>> {
+        let path = match press {
+            DraftPress::Create { .. } => "POST /api/newticket/create",
+            DraftPress::Update => "POST /api/newticket/update",
+            DraftPress::Discard => "POST /api/newticket/discard",
+            DraftPress::Unlink { .. } => "POST /api/newticket/unlink",
+            DraftPress::Title { .. } => "POST /api/newticket/title",
+        };
+        self.log(path);
+        let (send, receive) = mpsc::channel();
+        if self.hold_presses.load(Ordering::SeqCst) {
+            self.park(send);
+        } else {
+            let _ = send.send(Ok(DraftSaid {
+                ok: true,
+                message: "Saved.".into(),
+                ..Default::default()
+            }));
+        }
+        receive
+    }
+
+    fn ticket_mark(
+        &self,
+        _key: String,
+        _marks: Vec<serde_json::Value>,
+    ) -> Receiver<Result<String, String>> {
+        self.log("POST /api/tickets/mark");
+        let (send, receive) = mpsc::channel();
+        if self.hold_presses.load(Ordering::SeqCst) {
+            self.park(send);
+        } else {
+            let _ = send.send(Ok("Saved.".into()));
+        }
+        receive
+    }
+
+    fn ticket_build(&self, _key: String) -> Receiver<Result<String, String>> {
+        self.log("POST /api/tickets/build");
+        let (send, receive) = mpsc::channel();
+        if self.hold_presses.load(Ordering::SeqCst) {
+            self.park(send);
+        } else {
+            let _ = send.send(Ok("Saved.".into()));
+        }
+        receive
     }
 
     fn tool_read(&self, path: String) -> Receiver<Told> {

@@ -248,7 +248,7 @@ impl Auto<'_> {
                         lines.extend(Ticket::of(conn, key).wait(conn, reg, now));
                     }
                     Action::StartSession { key, .. } => {
-                        match run.start_by(reg, conn, key, &Value::Null, Who::App, now) {
+                        match run.start_by(reg, conn, key, None, Who::App, now) {
                             Ok(said) => {
                                 keep::Keep::on(conn)
                                     .note_del(REFUSED, key)
@@ -318,7 +318,7 @@ impl Auto<'_> {
                 reg: &shared,
                 key,
                 who: Who::App,
-                version: &Value::Null,
+                version: None,
                 why: "Build by itself",
                 now,
             }

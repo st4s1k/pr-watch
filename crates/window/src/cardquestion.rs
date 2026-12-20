@@ -9,13 +9,14 @@ use crate::ticketasks::TicketAsks;
 use crate::ticketcard::Pressed;
 use crate::tickets::{CardDialog, CardQuestion, TicketCard, TicketRow};
 use eframe::egui::{RichText, Ui};
+use prw_types::StateVersion;
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::theme;
 use prw_ui::widgets;
 
 pub struct CardQuestions<'a> {
     pub row: &'a TicketRow,
-    pub version: &'a str,
+    pub version: StateVersion,
     pub pending: &'a Pending,
 }
 
@@ -49,10 +50,10 @@ impl CardQuestions<'_> {
         ui.label(RichText::new(words).color(t.muted).strong());
     }
 
-    fn action(key: &str, version: &str, press: TicketPress) -> CardAction {
+    fn action(key: &str, version: StateVersion, press: TicketPress) -> CardAction {
         CardAction::Ticket {
             key: key.to_string(),
-            version: version.to_string(),
+            version: Some(version),
             press,
         }
     }

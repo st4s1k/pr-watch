@@ -1,35 +1,21 @@
-use crate::myprs::null_default;
 use crate::prw::Prw;
-use crate::toolfeed::{Feed, Presses};
-use serde::Deserialize;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct StatusesAnswer {
-    #[serde(deserialize_with = "null_default")]
-    pub line: String,
-    #[serde(deserialize_with = "null_default")]
-    pub error: String,
-}
+use crate::toolfeed::{TypedFeed, TypedPresses};
+pub use prw_answers::tickets::StatusesAnswer;
+use std::sync::Arc;
 
 #[derive(Default)]
 pub struct StatusesState {
-    pub feed: Feed<StatusesAnswer>,
-    presses: Presses,
+    pub feed: TypedFeed<StatusesAnswer>,
+    presses: TypedPresses<StatusesAnswer>,
 }
-
-const KEPT: &str = "/api/tickets/jiramoves";
-const AGAIN: &str = "/api/tickets/jiramoves/read";
 
 impl StatusesState {
     pub fn ensure(&mut self, prw: &dyn Prw) {
-        self.feed.ensure(|| prw.tool_read(KEPT.into()));
+        self.feed.ensure(|| prw.statuses());
     }
 
     pub fn again(&mut self, prw: &dyn Prw) {
-        self.presses.send("again", || {
-            prw.tool_post(AGAIN.into(), serde_json::json!({}))
-        });
+        self.presses.send("again", || prw.statuses_again());
     }
 
     pub fn is_reading(&self) -> bool {
@@ -37,10 +23,17 @@ impl StatusesState {
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) -> bool {
-        self.feed.poll(|| prw.tool_read(KEPT.into()));
+        self.feed.poll(|| prw.statuses());
         let mut read = false;
-        for (_, told) in self.presses.poll() {
-            read |= self.feed.take(&told);
+        for (_, result) in self.presses.poll_with(|_| String::new()) {
+            match result {
+                Ok(answer) => {
+                    self.feed.answer = Some(Arc::new(answer));
+                    self.feed.failed = None;
+                    read = true;
+                }
+                Err(why) => self.feed.failed = Some(why),
+            }
         }
         read
     }

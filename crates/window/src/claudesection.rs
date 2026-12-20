@@ -197,13 +197,14 @@ impl ClaudeSection<'_> {
         toolparts::said(
             ui,
             self.state
-                .presses
-                .said("instruction")
+                .instruction_said("instruction")
                 .filter(|said| !said.ok),
         );
         toolparts::said(
             ui,
-            self.state.presses.said("learned").filter(|said| !said.ok),
+            self.state
+                .instruction_said("learned")
+                .filter(|said| !said.ok),
         );
     }
 
@@ -464,8 +465,7 @@ impl ClaudeSection<'_> {
         }
         let refused = self
             .state
-            .presses
-            .said("mine")
+            .instruction_said("mine")
             .filter(|said| !said.ok)
             .cloned();
         match refused {

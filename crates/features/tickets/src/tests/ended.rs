@@ -818,7 +818,7 @@ fn stopping_ended_or_parked_ticket_moves_to_stopped_unparks_and_clears_ended() {
     with_run(dir, 0, |run, ended| {
         let prs = TicketPrs::read(conn);
         assert!(ended.of(conn, &prs, KEY).is_some());
-        run.stop_in(&reg, &Direct::on(conn), KEY, &Value::Null, T0 + 30)
+        run.stop_in(&reg, &Direct::on(conn), KEY, None, T0 + 30)
             .unwrap();
         let ticket = Ticket::of(conn, KEY);
         assert_eq!(ticket.step(), Some(Step::Stopped));
@@ -839,7 +839,7 @@ fn stopping_ended_or_parked_ticket_moves_to_stopped_unparks_and_clears_ended() {
     let reg_parked = Arc::new(env_parked.reg.clone());
     let (dir_p, conn_p) = (&env_parked.dir, &mut env_parked.conn);
     with_run(dir_p, 0, |run, ended| {
-        run.stop_in(&reg_parked, &Direct::on(conn_p), KEY, &Value::Null, T0 + 30)
+        run.stop_in(&reg_parked, &Direct::on(conn_p), KEY, None, T0 + 30)
             .unwrap();
         let ticket = Ticket::of(conn_p, KEY);
         assert_eq!(ticket.step(), Some(Step::Stopped));

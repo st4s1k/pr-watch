@@ -120,19 +120,23 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
         last
     );
 
-    let stale = post(
-        &server,
-        "/api/newticket/create",
-        &json!({"chat": id, "version": 1}),
-    );
+    let stale = server
+        .draft_press(
+            &id,
+            Some(1),
+            &prw_answers::newticket::DraftPress::Create { anyway: false },
+        )
+        .json();
     assert_eq!(stale["ok"], false, "{stale}");
     assert!(jira.writes().is_empty());
 
-    let made = post(
-        &server,
-        "/api/newticket/create",
-        &json!({"chat": id, "version": draft["version"]}),
-    );
+    let made = server
+        .draft_press(
+            &id,
+            draft["version"].as_i64(),
+            &prw_answers::newticket::DraftPress::Create { anyway: false },
+        )
+        .json();
     assert_eq!(made["ok"], true, "{made}");
     assert_eq!(made["key"], "PRJ-2300");
     assert_eq!(jira.writes().len(), 1, "{:?}", jira.writes());
@@ -169,7 +173,13 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
     assert!(of_kind(&server, &id, "status")
         .iter()
         .any(|one| one["text"].as_str().unwrap().contains("PRJ-2300 created")));
-    let again = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    let again = server
+        .draft_press(
+            &id,
+            None,
+            &prw_answers::newticket::DraftPress::Create { anyway: false },
+        )
+        .json();
     assert_eq!(again["ok"], false);
     assert_eq!(jira.writes().len(), 1, "never a second create");
     server.stop();
@@ -201,15 +211,18 @@ fn asked(w: &World, session: &str, what: &str) -> String {
 fn a_chat_begun_by_a_ticket_that_is_needed_hears_the_ask_at_every_start() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+    let started = server
+        .ticket_press(
+            prw_action::action::TicketWord::Start,
+            &json!({"key": "PRJ-2121"}),
+        )
+        .json();
     assert_eq!(started["ok"], true, "{started}");
     let plan = session_id(Kind::Plan, "PRJ-2121", "orders", "");
     let ask = asked(&w, plan, "Add the audit line");
-    let opened = post(
-        &server,
-        "/api/newticket/needed/open",
-        &json!({"id": ask, "how": "open"}),
-    );
+    let opened = server
+        .needed_open(&ask, prw_answers::newticket::NeededHow::Open)
+        .json();
     assert_eq!(opened["ok"], true, "{opened}");
     let chat_id = opened["chat"]["id"].as_str().unwrap().to_string();
     let first = common::ticketworld::prompt(&w, "nt", 1);
@@ -237,7 +250,12 @@ fn a_chat_begun_by_a_ticket_that_is_needed_hears_the_ask_at_every_start() {
 fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+    let started = server
+        .ticket_press(
+            prw_action::action::TicketWord::Start,
+            &json!({"key": "PRJ-2121"}),
+        )
+        .json();
     assert_eq!(started["ok"], true, "{started}");
     let session = session_id(Kind::Plan, "PRJ-2121", "orders", "");
     let first = asked(&w, session, "Add the audit line");
@@ -246,11 +264,9 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
     let listed = get(&server, "/api/newticket/needed");
     assert_eq!(listed["asks"].as_array().unwrap().len(), 2, "{listed}");
 
-    let opened = post(
-        &server,
-        "/api/newticket/needed/open",
-        &json!({"id": second, "how": "open"}),
-    );
+    let opened = server
+        .needed_open(&second, prw_answers::newticket::NeededHow::Open)
+        .json();
     assert_eq!(opened["ok"], true, "{opened}");
     let chat_id = opened["chat"]["id"].as_str().unwrap().to_string();
     let draft = get(&server, &format!("/api/newticket/draft?chat={chat_id}"));
@@ -259,7 +275,7 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
     assert!(draft["lines"].to_string().contains("PRJ-2121"), "{draft}");
 
     for id in [&first, &second] {
-        let gone = post(&server, "/api/newticket/needed/dismiss", &json!({"id": id}));
+        let gone = server.needed_dismiss(id).json();
         assert_eq!(gone["ok"], true, "{gone}");
     }
     assert_eq!(stage(&w, "PRJ-2121")["needed"], Value::Null);
@@ -390,17 +406,20 @@ fn typed_lines(w: &World, needle: &str) -> usize {
 fn a_new_key_reaches_the_storys_running_session_once_when_the_asker_ended() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+    let started = server
+        .ticket_press(
+            prw_action::action::TicketWord::Start,
+            &json!({"key": "PRJ-2121"}),
+        )
+        .json();
     assert_eq!(started["ok"], true, "{started}");
     let plan = session_id(Kind::Plan, "PRJ-2121", "orders", "");
     let ask = asked(&w, plan, "Add the audit line");
     w.crash_once("nt", plan, 120);
 
-    let opened = post(
-        &server,
-        "/api/newticket/needed/open",
-        &json!({"id": ask, "how": "open"}),
-    );
+    let opened = server
+        .needed_open(&ask, prw_answers::newticket::NeededHow::Open)
+        .json();
     assert_eq!(opened["ok"], true, "{opened}");
     let chat_id = opened["chat"]["id"].as_str().unwrap().to_string();
     let drafted = say(
@@ -414,7 +433,13 @@ fn a_new_key_reaches_the_storys_running_session_once_when_the_asker_ended() {
         ],
     );
     assert_eq!(drafted.code, 0, "{}", drafted.err);
-    let made = post(&server, "/api/newticket/create", &json!({"chat": chat_id}));
+    let made = server
+        .draft_press(
+            &chat_id,
+            None,
+            &prw_answers::newticket::DraftPress::Create { anyway: false },
+        )
+        .json();
     assert_eq!(made["ok"], true, "{made}");
     let needle = "is created for your ask";
     assert!(
@@ -438,17 +463,25 @@ fn a_new_key_reaches_the_storys_running_session_once_when_the_asker_ended() {
 fn a_new_key_told_to_no_session_is_sent_once_when_one_runs_again() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+    let started = server
+        .ticket_press(
+            prw_action::action::TicketWord::Start,
+            &json!({"key": "PRJ-2121"}),
+        )
+        .json();
     assert_eq!(started["ok"], true, "{started}");
     let plan = session_id(Kind::Plan, "PRJ-2121", "orders", "");
     let ask = asked(&w, plan, "Add the audit line");
-    let stopped = post(&server, "/api/tickets/stop", &json!({"key": "PRJ-2121"}));
+    let stopped = server
+        .ticket_press(
+            prw_action::action::TicketWord::Stop,
+            &json!({"key": "PRJ-2121"}),
+        )
+        .json();
     assert_eq!(stopped["ok"], true, "{stopped}");
-    let opened = post(
-        &server,
-        "/api/newticket/needed/open",
-        &json!({"id": ask, "how": "open"}),
-    );
+    let opened = server
+        .needed_open(&ask, prw_answers::newticket::NeededHow::Open)
+        .json();
     let chat_id = opened["chat"]["id"].as_str().unwrap().to_string();
     let drafted = say(
         &w,
@@ -461,12 +494,23 @@ fn a_new_key_told_to_no_session_is_sent_once_when_one_runs_again() {
         ],
     );
     assert_eq!(drafted.code, 0, "{}", drafted.err);
-    let made = post(&server, "/api/newticket/create", &json!({"chat": chat_id}));
+    let made = server
+        .draft_press(
+            &chat_id,
+            None,
+            &prw_answers::newticket::DraftPress::Create { anyway: false },
+        )
+        .json();
     assert_eq!(made["ok"], true, "{made}");
     let needle = "is created for your ask";
     assert_eq!(typed_lines(&w, needle), 0, "no session runs to hear it");
 
-    let again = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+    let again = server
+        .ticket_press(
+            prw_action::action::TicketWord::Start,
+            &json!({"key": "PRJ-2121"}),
+        )
+        .json();
     assert_eq!(again["ok"], true, "{again}");
     common::ticketworld::check(&w, T0);
     assert!(
@@ -515,12 +559,24 @@ fn create_tells_the_chats_session_the_key_once() {
     let (id, session) = started_chat(&w, &server);
     titled_draft(&w, &id, session);
 
-    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    let made = server
+        .draft_press(
+            &id,
+            None,
+            &prw_answers::newticket::DraftPress::Create { anyway: false },
+        )
+        .json();
     assert_eq!(made["ok"], true, "{made}");
     let needle = format!("{} is created in Jira", made["key"].as_str().unwrap());
     assert!(common::wait(|| typed_lines(&w, &needle) == 1));
 
-    let again = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    let again = server
+        .draft_press(
+            &id,
+            None,
+            &prw_answers::newticket::DraftPress::Create { anyway: false },
+        )
+        .json();
     assert_eq!(again["ok"], false, "{again}");
     common::ticketworld::check(&w, T0);
     assert_eq!(typed_lines(&w, &needle), 1, "one press, one message");
@@ -534,7 +590,13 @@ fn a_failed_create_tells_the_session_nothing() {
     let (id, session) = started_chat(&w, &server);
     titled_draft(&w, &id, session);
 
-    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    let made = server
+        .draft_press(
+            &id,
+            None,
+            &prw_answers::newticket::DraftPress::Create { anyway: false },
+        )
+        .json();
     assert_eq!(made["ok"], false, "{made}");
     assert_eq!(typed_lines(&w, "is created in Jira"), 0);
     server.stop();
@@ -549,7 +611,13 @@ fn create_with_no_live_session_still_creates() {
     let stopped = post(&server, "/api/chat/stop", &json!({"id": id}));
     assert_eq!(stopped["ok"], true, "{stopped}");
 
-    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    let made = server
+        .draft_press(
+            &id,
+            None,
+            &prw_answers::newticket::DraftPress::Create { anyway: false },
+        )
+        .json();
     assert_eq!(made["ok"], true, "{made}");
     assert_eq!(typed_lines(&w, "is created in Jira"), 0);
     server.stop();

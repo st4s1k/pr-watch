@@ -1,13 +1,16 @@
-use std::collections::HashMap;
-
-use prw_action::action::{TicketButton, TicketWord};
+use prw_action::action::TicketButton;
+use prw_answers::refusal::Refusal;
+use prw_answers::tickets::{
+    ClaimQuestion, Comments, StatusesAnswer, TicketGroupsAnswer, TicketPress, TicketPressOutcome,
+    TicketPressRefusal, Tickets,
+};
 use prw_core::log::OrLog;
 use prw_store::power::Power;
 use prw_store::store::{Db, Store};
 use prw_store::DbChange;
-use prw_types::clock;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use prw_types::{clock, StateVersion};
+use serde_json::json;
 
 use crate::lane::RuntimeLane;
 use crate::parts::BackendParts;
@@ -16,16 +19,12 @@ use crate::runtime::AppRuntime;
 pub struct TicketRoutes;
 
 impl TicketRoutes {
-    pub fn tab(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
-        let value = match Store::open_read(&state_dir.db()) {
-            Ok(conn) => {
-                let mut answer = prw_tickets::Tab::answer(state_dir, &conn, parts.board());
-                answer["checking"] = json!(Power::of(state_dir).checking(clock::now()));
-                answer
-            }
-            Err(why) => json!({"ok": false, "message": why.to_string()}),
-        };
-        (200, value)
+    pub fn tab_typed(state_dir: &StateDir, parts: &dyn BackendParts) -> Result<Tickets, Refusal> {
+        let conn =
+            Store::open_read(&state_dir.db()).map_err(|why| Refusal::failed(why.to_string()))?;
+        let mut answer = prw_tickets::Tab::answer(state_dir, &conn, parts.board());
+        answer["checking"] = json!(Power::of(state_dir).checking(clock::now()));
+        serde_json::from_value(answer).map_err(|why| Refusal::failed(why.to_string()))
     }
 
     fn reading<'a>(
@@ -40,7 +39,7 @@ impl TicketRoutes {
         }
     }
 
-    pub fn tab_read(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
+    pub fn tab_read_typed(runtime: &AppRuntime, now: bool) -> Result<Tickets, Refusal> {
         let _part = tracing::info_span!(
             target: "spans",
             "check.part",
@@ -48,122 +47,115 @@ impl TicketRoutes {
             part = "tab_read"
         )
         .entered();
-        let at_once = request["now"] == true;
-        let now = clock::now();
+        let clock_now = clock::now();
         let kept = runtime
             .reader()
             .map(|conn| prw_tickets::Check::read_kept(&conn))
             .unwrap_or_default();
-        if at_once || !prw_tickets::Check::is_young(&kept, now) {
+        if now || !prw_tickets::Check::is_young(&kept, clock_now) {
             let run = Self::reading(&*runtime.parts, &runtime.state_dir);
-            let check = prw_tickets::Check { run: &run, now };
+            let check = prw_tickets::Check {
+                run: &run,
+                now: clock_now,
+            };
             if let Some(fetched) = check.fetch_now(&kept, runtime.parts.board()) {
                 let got = TicketsFetched {
                     state_dir: runtime.state_dir.clone(),
-                    now,
+                    now: clock_now,
                     fetched,
                 };
                 runtime.write_blocking(got).or_log("apply fetched tickets");
             }
         }
-        Self::tab(&runtime.state_dir, &*runtime.parts)
+        runtime.nudge();
+        Self::tab_typed(&runtime.state_dir, &*runtime.parts)
     }
 
-    pub fn moves_read_only(state_dir: &StateDir) -> (u16, Value) {
-        match Store::open_read(&state_dir.db()) {
-            Ok(mut conn) => (
-                200,
-                prw_tickets::Statuses {
-                    state_dir,
-                    board: None,
-                }
-                .shown(&mut conn, false),
-            ),
-            Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
+    pub fn moves_read_only_typed(state_dir: &StateDir) -> Result<StatusesAnswer, Refusal> {
+        let mut conn =
+            Store::open_read(&state_dir.db()).map_err(|why| Refusal::failed(why.to_string()))?;
+        let value = prw_tickets::Statuses {
+            state_dir,
+            board: None,
         }
+        .shown(&mut conn, false);
+        serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
     }
 
-    pub fn moves(runtime: &AppRuntime, fresh: bool) -> (u16, Value) {
+    pub fn moves_typed(runtime: &AppRuntime, fresh: bool) -> Result<StatusesAnswer, Refusal> {
         let board = runtime.parts.board();
         let statuses = prw_tickets::Statuses {
             state_dir: &runtime.state_dir,
             board: board.signed_in().then_some(board),
         };
-        match statuses.shown_in(&RuntimeLane(runtime), fresh) {
-            Ok(found) => (200, found),
-            Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
-        }
+        let value = statuses
+            .shown_in(&RuntimeLane(runtime), fresh)
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        runtime.nudge();
+        serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
     }
 
-    pub fn groups(
+    pub fn groups_typed(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let keys = ask.get("keys").cloned().unwrap_or_default();
-        match Store::open_read(&state_dir.db()) {
-            Ok(conn) => {
-                let asked: Vec<&str> = keys
-                    .split(',')
-                    .map(str::trim)
-                    .filter(|key| !key.is_empty())
-                    .collect();
-                (
-                    200,
-                    prw_tickets::Tab::groups_of(state_dir, &conn, parts.board(), &asked),
-                )
-            }
-            Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
-        }
+        asked: &[&str],
+    ) -> Result<TicketGroupsAnswer, Refusal> {
+        let conn =
+            Store::open_read(&state_dir.db()).map_err(|why| Refusal::failed(why.to_string()))?;
+        let value = prw_tickets::Tab::groups_of(state_dir, &conn, parts.board(), asked);
+        serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
     }
 
-    pub fn comments(
+    pub fn comments_typed(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let key = ask.get("key").cloned().unwrap_or_default();
-        match Store::open_read(&state_dir.db()) {
-            Ok(conn) => {
-                let board = parts.board();
-                prw_tickets::Comments {
-                    key: &key,
-                    board: board.signed_in().then_some(board),
-                }
-                .listed(&conn)
-            }
-            Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
+        key: &str,
+    ) -> Result<Comments, Refusal> {
+        let conn =
+            Store::open_read(&state_dir.db()).map_err(|why| Refusal::failed(why.to_string()))?;
+        let board = parts.board();
+        let (code, value) = prw_tickets::Comments {
+            key,
+            board: board.signed_in().then_some(board),
         }
+        .listed(&conn);
+        if code >= 400 {
+            return Err(Refusal::from_reply(code, &value));
+        }
+        serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
     }
 
-    pub fn claim_ask(state_dir: &StateDir, request: &Value) -> (u16, Value) {
-        let key = request["key"].as_str().unwrap_or_default();
-        match Store::open_read(&state_dir.db()) {
-            Ok(conn) => match prw_tickets::ClaimAsk::of(&conn, key) {
-                Ok(body) => (200, body),
-                Err(why) => (400, json!({"ok": false, "message": why.to_string()})),
-            },
-            Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
-        }
+    pub fn claim_ask_typed(state_dir: &StateDir, key: &str) -> Result<ClaimQuestion, Refusal> {
+        let conn =
+            Store::open_read(&state_dir.db()).map_err(|why| Refusal::failed(why.to_string()))?;
+        let value = prw_tickets::ClaimAsk::of(&conn, key)
+            .map_err(|why| Refusal::bad_input(why.to_string()))?;
+        serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
     }
 
-    pub fn press(runtime: &AppRuntime, word: TicketWord, request: &Value) -> (u16, Value) {
-        let button = TicketButton::parse(word, request);
+    pub fn press_typed(
+        runtime: &AppRuntime,
+        button: TicketButton<'_>,
+        version: Option<StateVersion>,
+    ) -> Result<TicketPressOutcome, TicketPressRefusal> {
         let key = button.key().to_string();
+        let word = button.word().as_str();
         let _guard = if key.is_empty() {
             None
         } else {
             match runtime.inflight.try_enter(&key) {
                 Some(guard) => Some(guard),
                 None => {
-                    return (
-                        409,
-                        json!({"ok": false, "message": format!("{key}: already running")}),
-                    );
+                    return Err(TicketPressRefusal {
+                        refusal: Refusal::conflict(format!("{key}: already running")),
+                        answer: Box::new(
+                            Self::tab_typed(&runtime.state_dir, &*runtime.parts)
+                                .unwrap_or_default(),
+                        ),
+                    });
                 }
             }
         };
-        let version = request["version"].clone();
         let run = runtime.parts.ticket_run(&runtime.state_dir, None);
         let outcome = prw_tickets::Press {
             run: &run,
@@ -174,25 +166,64 @@ impl TicketRoutes {
             &RuntimeLane(runtime),
             runtime.parts.board(),
             button,
-            &version,
+            version,
         );
-        let (_, answer) = Self::tab(&runtime.state_dir, &*runtime.parts);
-        let mut said = json!({"ok": outcome.is_ok(), "answer": answer});
-        let line = outcome
-            .as_ref()
-            .map_or_else(ToString::to_string, Clone::clone);
-        if outcome.is_err() {
-            prw_core::log::action(&format!("tickets: {key} {} refused: {line}", word.as_str()));
+        let answer = Self::tab_typed(&runtime.state_dir, &*runtime.parts).unwrap_or_default();
+        match outcome {
+            Ok(message) => {
+                runtime.nudge();
+                Ok(TicketPressOutcome { message, answer })
+            }
+            Err(why) => {
+                let line = why.to_string();
+                prw_core::log::action(&format!("tickets: {key} {word} refused: {line}"));
+                let refusal = if matches!(why, prw_tickets::Error::Stale) {
+                    Refusal::conflict(line)
+                } else {
+                    Refusal::bad_input(line)
+                };
+                Err(TicketPressRefusal {
+                    refusal,
+                    answer: Box::new(answer),
+                })
+            }
         }
-        if !line.is_empty() {
-            said["message"] = json!(line);
-        }
-        let code = match outcome {
-            Ok(_) => 200,
-            Err(prw_tickets::Error::Stale) => 409,
-            Err(_) => 400,
+    }
+
+    pub fn press_ui_typed(
+        runtime: &AppRuntime,
+        key: &str,
+        version: Option<StateVersion>,
+        press: &TicketPress,
+    ) -> Result<String, Refusal> {
+        let asked;
+        let button = match press {
+            TicketPress::Stop => TicketButton::Stop(key),
+            TicketPress::Start { full } => TicketButton::Start { key, full: *full },
+            TicketPress::Unclaim => TicketButton::Unclaim(key),
+            TicketPress::Mine => TicketButton::Mine(key),
+            TicketPress::JiraMove { point, yes } => TicketButton::JiraMove {
+                key,
+                point,
+                yes: *yes,
+            },
+            TicketPress::Auto { on } => TicketButton::Auto { key, on: *on },
+            TicketPress::Build => TicketButton::Build(key),
+            TicketPress::Answer { text } => TicketButton::Answer { key, text },
+            TicketPress::Choose {
+                id,
+                question,
+                choice,
+            } => {
+                asked = json!({"id": id, "question": question, "choice": choice});
+                TicketButton::Choose { key, asked }
+            }
+            TicketPress::Steps { does, step } => TicketButton::Steps { key, does, step },
+            TicketPress::QuestionDismiss { id } => TicketButton::QuestionDismiss { key, id },
         };
-        (code, said)
+        Self::press_typed(runtime, button, version)
+            .map(|outcome| outcome.message)
+            .map_err(|err| err.refusal)
     }
 }
 

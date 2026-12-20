@@ -1,7 +1,10 @@
 use crate::atomicfile::{AtomicFile, LockScope};
-use crate::learned::LearnedRules;
+use crate::instructionstyped::InstructionsTyped;
 use crate::seen::Seen;
 use crate::InstructionsError;
+use prw_answers::instructions::{
+    InstructionAdd, InstructionEdit, Instructions as TypedInstructions,
+};
 use prw_core::config::Settings;
 use prw_guard::StepKind;
 use std::path::{Path, PathBuf};
@@ -14,11 +17,12 @@ use prw_types::statedir::StateDir;
 
 use serde_json::{json, Value};
 
-const KINDS: [&str; 3] = ["file", "skill", "text"];
+pub(crate) const KINDS: [&str; 3] = ["file", "skill", "text"];
 const MODES: [&str; 2] = ["main", "append"];
-const MAIN: &str = "main";
+pub(crate) const MAIN: &str = "main";
 const APPEND: &str = "append";
 pub const OWN: &str = "prw-pr-implement";
+pub(crate) const SETTINGS_LOG: &str = log::SETTINGS;
 
 const WORDS_IN_NAME: usize = 5;
 const NAME_LONGEST: usize = 48;
@@ -42,7 +46,7 @@ impl Instructions<'_> {
         self.folder().join(format!("{name}.md"))
     }
 
-    fn text_of(&self, name: &str) -> Option<String> {
+    pub(crate) fn text_of(&self, name: &str) -> Option<String> {
         std::fs::read_to_string(self.text_path(name)).ok()
     }
 
@@ -164,7 +168,7 @@ impl Instructions<'_> {
             .filter(|one| Self::of_step(one, StepKind::Build) && !Self::is_main(one))
     }
 
-    fn skills() -> Vec<String> {
+    pub(crate) fn skills() -> Vec<String> {
         let Some(dir) =
             Self::skill_file("x").and_then(|file| file.parent()?.parent().map(Path::to_path_buf))
         else {
@@ -197,72 +201,17 @@ impl Instructions<'_> {
         }
     }
 
-    pub fn listed(&self) -> Value {
-        let repos = self.repos();
-        let seen = Seen {
-            state_dir: self.state_dir,
-        };
-        let shown: Vec<Value> = self
-            .items()
-            .into_iter()
-            .map(|mut one| {
-                let place = one["where"].as_str().unwrap_or("").to_string();
-                one["gone"] = json!(self.gone(&one));
-                one["changed"] = json!(StepKind::parse(one["step"].as_str().unwrap_or(""))
-                    .zip(self.bytes_of(&one))
-                    .is_some_and(|(step, bytes)| seen.changed(step, &one["id"], &bytes)));
-                one["watched"] = json!(place.is_empty() || repos.contains(&place));
-                if one["kind"] == "text" {
-                    one["text"] = json!(self
-                        .text_of(one["value"].as_str().unwrap_or(""))
-                        .unwrap_or_default());
-                }
-                one["words"] = Self::words(&one, &repos);
-                one
-            })
-            .collect();
-        json!({
-            "items": shown,
-            "repos": repos,
-            "skills": Self::skills(),
-            "mine": self.mine_shown(),
-            "learned": LearnedRules::listed(self.state_dir, &repos),
-        })
+    pub fn listed_typed(&self) -> TypedInstructions {
+        InstructionsTyped(self).listed()
     }
 
-    fn words(one: &Value, repos: &[String]) -> Value {
-        let kind = one["kind"].as_str().unwrap_or("");
-        let value = one["value"].as_str().unwrap_or("");
-        let shown = match kind {
-            "skill" => format!("{value}, loaded at the start"),
-            "text" => one["text"]
-                .as_str()
-                .unwrap_or("")
-                .lines()
-                .map(str::trim)
-                .find(|line| !line.is_empty())
-                .unwrap_or("")
-                .to_string(),
-            _ => value.to_string(),
-        };
-        let place = one["where"].as_str().unwrap_or("");
-        let label = match kind {
-            "file" => "File",
-            "skill" => "Skill",
-            _ => "Text",
-        };
-        json!({"place": if place.is_empty() { "Every repo" } else { place }, "kind": label, "shown": shown,
-            "places": Self::places(one, repos)})
+    pub fn listed(&self) -> Value {
+        serde_json::to_value(self.listed_typed()).unwrap_or(Value::Null)
     }
 
     pub fn places(one: &Value, repos: &[String]) -> Value {
-        let mut places = vec![json!({"v": "", "l": "Every repo"})];
-        places.extend(repos.iter().map(|repo| json!({"v": repo, "l": repo})));
         let place = one["where"].as_str().unwrap_or("");
-        if !place.is_empty() && !repos.iter().any(|repo| repo == place) {
-            places.push(json!({"v": place, "l": format!("{place} · not watched")}));
-        }
-        json!(places)
+        serde_json::to_value(InstructionsTyped::places(place, repos)).unwrap_or(Value::Null)
     }
 
     pub fn for_triage(&self, cli: Cli) -> Result<String, InstructionsError> {
@@ -299,7 +248,7 @@ impl Instructions<'_> {
         asked[name].as_str().unwrap_or("").trim().to_string()
     }
 
-    fn repos(&self) -> Vec<String> {
+    pub(crate) fn repos(&self) -> Vec<String> {
         Settings::of(self.state_dir)
             .watched()
             .into_iter()
@@ -307,17 +256,17 @@ impl Instructions<'_> {
             .collect()
     }
 
-    fn checked(
+    pub(crate) fn checked_fields(
         &self,
-        asked: &Value,
+        place: &str,
+        value: &str,
         kind: &str,
         was: &str,
     ) -> Result<(String, String), InstructionsError> {
-        let place = asked["where"].as_str().unwrap_or("").to_string();
-        if !place.is_empty() && place != was && !self.repos().contains(&place) {
-            return Err(InstructionsError::NotYourRepo(place.clone()));
+        if !place.is_empty() && place != was && !self.repos().contains(&place.to_string()) {
+            return Err(InstructionsError::NotYourRepo(place.to_string()));
         }
-        let value = Self::asked_text(asked, "value");
+        let value = value.trim().to_string();
         if value.is_empty() {
             return Err(InstructionsError::Refused(
                 match kind {
@@ -337,12 +286,12 @@ impl Instructions<'_> {
             return Err(InstructionsError::Refused(format!("No file at {value}")));
         }
         if kind == "skill" && !Self::skills().contains(&value) {
-            return Err(InstructionsError::NoSkill(value.clone()));
+            return Err(InstructionsError::NoSkill(value));
         }
-        Ok((place, value))
+        Ok((place.to_string(), value))
     }
 
-    fn name_for(&self, text: &str, taken: &[String]) -> String {
+    pub(crate) fn name_for(&self, text: &str, taken: &[String]) -> String {
         let words: Vec<&str> = text.split_whitespace().take(WORDS_IN_NAME).collect();
         let mut base = String::new();
         for c in words.join(" ").to_lowercase().chars() {
@@ -362,7 +311,7 @@ impl Instructions<'_> {
         name
     }
 
-    fn said(item: &Value) -> String {
+    pub(crate) fn said(item: &Value) -> String {
         let place = item["where"].as_str().filter(|place| !place.is_empty());
         format!(
             "{} {} ({})",
@@ -372,7 +321,7 @@ impl Instructions<'_> {
         )
     }
 
-    fn write_text(&self, name: &str, words: &str) -> Result<(), InstructionsError> {
+    pub(crate) fn write_text(&self, name: &str, words: &str) -> Result<(), InstructionsError> {
         AtomicFile::write(
             &self.text_path(name),
             format!("{}\n", words.trim_end()).as_bytes(),
@@ -393,7 +342,7 @@ impl Instructions<'_> {
         })
     }
 
-    fn change(
+    pub(crate) fn change(
         &self,
         how: impl FnOnce(&mut Vec<Value>) -> Result<String, InstructionsError>,
     ) -> Result<(), InstructionsError> {
@@ -421,9 +370,9 @@ impl Instructions<'_> {
         )
     }
 
-    fn position(kept: &[Value], asked: &Value) -> Result<usize, InstructionsError> {
+    pub(crate) fn position_of(kept: &[Value], id: i64) -> Result<usize, InstructionsError> {
         kept.iter()
-            .position(|one| one["id"] == asked["id"] && !asked["id"].is_null())
+            .position(|one| one["id"].as_i64() == Some(id))
             .ok_or_else(|| {
                 InstructionsError::Refused(
                     "That instruction is gone already: Settings shows the list again".into(),
@@ -431,50 +380,29 @@ impl Instructions<'_> {
             })
     }
 
+    pub fn add_typed(&self, asked: &InstructionAdd) -> Result<(), InstructionsError> {
+        InstructionsTyped(self).add(asked)
+    }
+
     pub fn add(&self, asked: &Value) -> Result<(), InstructionsError> {
-        let kind = Self::asked_text(asked, "kind");
-        if !KINDS.iter().any(|one| *one == kind) {
-            return Err(InstructionsError::Refused(format!(
-                "No kind {kind}: {}",
-                KINDS.join(", ")
-            )));
-        }
-        let (step, mode) = Self::slot(asked)?;
-        self.change(|kept| {
-            let (place, mut value) = self.checked(asked, &kind, "")?;
-            if mode == MAIN {
-                self.drop_main(kept, step);
-            }
-            if kind == "text" {
-                let taken: Vec<String> = kept
-                    .iter()
-                    .filter(|one| one["kind"] == "text")
-                    .filter_map(|one| one["value"].as_str().map(String::from))
-                    .collect();
-                let name = self.name_for(&value, &taken);
-                self.write_text(&name, &value)?;
-                value = name;
-            }
-            let id = kept
-                .iter()
-                .filter_map(|one| one["id"].as_i64())
-                .max()
-                .unwrap_or(0)
-                + 1;
-            let item = json!({"id": id, "where": place, "kind": kind, "value": value,
-                "step": step.key(), "mode": mode});
-            let line = format!("{} added", Self::said(&item));
-            kept.push(item);
-            Ok(line)
+        self.add_typed(&InstructionAdd {
+            kind: Self::asked_text(asked, "kind"),
+            place: asked["where"].as_str().unwrap_or("").to_string(),
+            value: Self::asked_text(asked, "value"),
+            step: asked["step"].as_str().map(str::to_string),
+            mode: asked["mode"].as_str().map(str::to_string),
         })
     }
 
-    fn slot(asked: &Value) -> Result<(StepKind, String), InstructionsError> {
-        let key = Self::asked_text(asked, "step");
+    pub(crate) fn slot_for(
+        step: Option<&str>,
+        mode: Option<&str>,
+    ) -> Result<(StepKind, String), InstructionsError> {
+        let key = step.map_or("", str::trim);
         let key = if key.is_empty() {
             StepKind::Build.key().into()
         } else {
-            key
+            key.to_string()
         };
         if StepKind::GUARDED.iter().any(|one| *one == key) {
             return Err(InstructionsError::Refused(format!(
@@ -484,8 +412,12 @@ impl Instructions<'_> {
         let step = StepKind::parse(&key).ok_or_else(|| {
             InstructionsError::Refused(format!("No step {key}: {}", StepKind::keys()))
         })?;
-        let mode = Self::asked_text(asked, "mode");
-        let mode = if mode.is_empty() { APPEND.into() } else { mode };
+        let mode = mode.map_or("", str::trim);
+        let mode = if mode.is_empty() {
+            APPEND.into()
+        } else {
+            mode.to_string()
+        };
         if !MODES.iter().any(|one| *one == mode) {
             return Err(InstructionsError::Refused(format!(
                 "No slot {mode}: {}",
@@ -495,7 +427,7 @@ impl Instructions<'_> {
         Ok((step, mode))
     }
 
-    fn drop_main(&self, kept: &mut Vec<Value>, step: StepKind) {
+    pub(crate) fn drop_main(&self, kept: &mut Vec<Value>, step: StepKind) {
         if let Some(at) = kept
             .iter()
             .position(|one| Self::of_step(one, step) && Self::is_main(one))
@@ -504,7 +436,7 @@ impl Instructions<'_> {
         }
     }
 
-    fn forget(&self, item: &Value) {
+    pub(crate) fn forget(&self, item: &Value) {
         if item["kind"] == "text" {
             let _ = std::fs::remove_file(self.text_path(item["value"].as_str().unwrap_or("")));
         }
@@ -515,37 +447,41 @@ impl Instructions<'_> {
         .or_log("forget seen instruction");
     }
 
+    pub fn edit_typed(&self, asked: &InstructionEdit) -> Result<(), InstructionsError> {
+        InstructionsTyped(self).edit(asked)
+    }
+
     pub fn edit(&self, asked: &Value) -> Result<(), InstructionsError> {
-        self.change(|kept| {
-            let at = Self::position(kept, asked)?;
-            let item = &mut kept[at];
-            let kind = item["kind"].as_str().unwrap_or("").to_string();
-            let was = item["where"].as_str().unwrap_or("").to_string();
-            let (place, mut value) = self.checked(asked, &kind, &was)?;
-            if kind == "text" {
-                let name = item["value"].as_str().unwrap_or("").to_string();
-                self.write_text(&name, &value)?;
-                value = name;
-            }
-            item["where"] = json!(place);
-            item["value"] = json!(value);
-            Ok(format!("{} edited", Self::said(item)))
+        let Some(id) = asked["id"].as_i64() else {
+            return Err(InstructionsError::Refused(
+                "That instruction is gone already: Settings shows the list again".into(),
+            ));
+        };
+        self.edit_typed(&InstructionEdit {
+            id,
+            place: asked["where"].as_str().unwrap_or("").to_string(),
+            value: Self::asked_text(asked, "value"),
         })
+    }
+
+    pub fn remove_typed(&self, id: i64) -> Result<(), InstructionsError> {
+        InstructionsTyped(self).remove(id)
     }
 
     pub fn remove(&self, asked: &Value) -> Result<(), InstructionsError> {
-        self.change(|kept| {
-            let item = kept.remove(Self::position(kept, asked)?);
-            self.forget(&item);
-            Ok(format!("{} removed", Self::said(&item)))
-        })
+        let Some(id) = asked["id"].as_i64() else {
+            return Err(InstructionsError::Refused(
+                "That instruction is gone already: Settings shows the list again".into(),
+            ));
+        };
+        self.remove_typed(id)
     }
 
-    fn mine_file(&self) -> PathBuf {
+    pub(crate) fn mine_file(&self) -> PathBuf {
         self.folder().join("mine.json")
     }
 
-    fn mine_picked(&self) -> String {
+    pub(crate) fn mine_picked(&self) -> String {
         std::fs::read_to_string(self.mine_file())
             .ok()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
@@ -554,51 +490,15 @@ impl Instructions<'_> {
     }
 
     pub fn mine_shown(&self) -> Value {
-        let skill = self.mine_picked();
-        let missing = if skill.is_empty() {
-            String::new()
-        } else {
-            self.gone(&json!({"kind": "skill", "value": skill}))
-        };
-        let skills = Self::skills();
-        let mut choices = vec![json!(["", "None"])];
-        choices.extend(skills.iter().map(|name| json!([name, name])));
-        if !skill.is_empty() && !skills.contains(&skill) {
-            choices.push(json!([skill, format!("{skill} · gone")]));
-        }
-        let mut first = missing.chars();
-        let said = first.next().map_or(String::new(), |c| {
-            c.to_uppercase().collect::<String>() + first.as_str()
-        });
-        json!({"skill": skill, "gone": missing, "choices": choices, "said": said})
+        serde_json::to_value(InstructionsTyped(self).mine_shown()).unwrap_or(Value::Null)
+    }
+
+    pub fn choose_mine_typed(&self, skill: &str) -> Result<(), InstructionsError> {
+        InstructionsTyped(self).choose_mine(skill)
     }
 
     pub fn choose_mine(&self, asked: &Value) -> Result<(), InstructionsError> {
-        let skill = asked["skill"].as_str().unwrap_or("").trim().to_string();
-        if !skill.is_empty() && !Self::skills().contains(&skill) {
-            return Err(InstructionsError::NoSkill(skill.clone()));
-        }
-        if self.mine_picked() == skill {
-            return Ok(());
-        }
-        AtomicFile::lock_and_run(
-            self.state_dir,
-            LockScope::List,
-            |why| InstructionsError::Refused(format!("your pick is not saved: {why}")),
-            || {
-                AtomicFile::write(
-                    &self.mine_file(),
-                    json!({"skill": skill}).to_string().as_bytes(),
-                )
-                .map_err(|why| InstructionsError::Refused(format!("your pick is not saved: {why}")))
-            },
-        )?;
-        let said = if skill.is_empty() { "none" } else { &skill };
-        Logs::new(self.state_dir).line(
-            log::SETTINGS,
-            &format!("config changed: Start in my session: {said}"),
-        );
-        Ok(())
+        self.choose_mine_typed(asked["skill"].as_str().unwrap_or(""))
     }
 
     pub fn mine_usable(&self) -> Result<String, InstructionsError> {

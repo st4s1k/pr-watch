@@ -37,7 +37,7 @@ fn world() -> MyPrs {
     card.wait_ticket = "API-12".into();
     card.ticket_stop = Some(TicketStop {
         key: "API-12".into(),
-        version: "1.4".into(),
+        version: Some(prw_types::StateVersion::new(14)),
     });
     card.did = Some(panel());
     let moves = [

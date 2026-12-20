@@ -26,6 +26,7 @@ pub mod sessionid;
 pub mod settings;
 mod settingserror;
 pub mod statedir;
+pub mod stateversion;
 pub mod ticketkey;
 pub mod uncounted;
 pub mod usagelimits;
@@ -45,6 +46,7 @@ pub use reporef::RepoRef;
 pub use reposlug::RepoSlug;
 pub use sessionid::SessionId;
 pub use settingserror::SettingsError;
+pub use stateversion::StateVersion;
 pub use ticketkey::TicketKey;
 
 #[cfg(test)]

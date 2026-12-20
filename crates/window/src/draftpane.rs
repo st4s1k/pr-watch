@@ -1,5 +1,6 @@
 use crate::chattext::ChatView;
 use crate::draft::Draft;
+use crate::draftbody::DraftBodyView;
 use crate::draftrow::{DraftGo, WriteButton};
 use crate::draftstate::DraftState;
 use eframe::egui::{
@@ -281,7 +282,7 @@ impl DraftPane<'_> {
             });
         }
         match &draft.body.diff {
-            Some(_) => draft.body.show(ui, &mut self.state.folds),
+            Some(_) => DraftBodyView::show(&draft.body, ui, &mut self.state.folds),
             None if draft.body.body.trim().is_empty() => {
                 ui.label(RichText::new("(no body yet)").color(t.muted));
             }

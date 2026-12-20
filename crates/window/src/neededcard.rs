@@ -1,4 +1,4 @@
-use crate::ticketasks::{AskPress, NeededAsk, TicketAsks};
+use crate::ticketasks::{AskPress, NeededAsk, NeededHow, TicketAsks};
 use crate::tickets::Tickets;
 use eframe::egui::{Frame, Margin, RichText, Ui};
 use prw_types::clock;
@@ -74,13 +74,13 @@ impl NeededCard<'_> {
                         if widgets::main_button(ui, "Open a ticket").clicked() {
                             asks.press(AskPress::Open {
                                 id: ask.id.clone(),
-                                how: "open",
+                                how: NeededHow::Open,
                             });
                         }
                         if widgets::link(ui, "Chat about it", false).clicked() {
                             asks.press(AskPress::Open {
                                 id: ask.id.clone(),
-                                how: "chat",
+                                how: NeededHow::Chat,
                             });
                         }
                         if widgets::link(ui, "Not needed", false).clicked() {

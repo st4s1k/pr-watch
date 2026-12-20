@@ -2860,13 +2860,6 @@ mod json_answers {
         "/api/config",
         "/api/config/rollback",
         "/api/keys",
-        "/api/newticket/create",
-        "/api/newticket/discard",
-        "/api/newticket/needed/dismiss",
-        "/api/newticket/needed/open",
-        "/api/newticket/title",
-        "/api/newticket/unlink",
-        "/api/newticket/update",
         "/api/repos/add",
         "/api/sessions/keys",
         "/api/sessions/size",
@@ -2881,23 +2874,6 @@ mod json_answers {
         "/api/settings/sign-in/cancel",
         "/api/settings/sign-in/code",
         "/api/terminal/export",
-        "/api/tickets/answer",
-        "/api/tickets/auto",
-        "/api/tickets/choose",
-        "/api/tickets/instructions/add",
-        "/api/tickets/instructions/edit",
-        "/api/tickets/instructions/learned/edit",
-        "/api/tickets/instructions/learned/remove",
-        "/api/tickets/instructions/mine",
-        "/api/tickets/instructions/remove",
-        "/api/tickets/jiramoves/read",
-        "/api/tickets/mark",
-        "/api/tickets/mine",
-        "/api/tickets/question-dismiss",
-        "/api/tickets/read",
-        "/api/tickets/steps",
-        "/api/tickets/stop",
-        "/api/tickets/unclaim",
         "/api/ui",
         "/api/update/check",
     ];
@@ -2908,38 +2884,6 @@ mod json_answers {
         ("/api/update", "starts the update"),
         ("/api/update/plus", "installs PR Watch Plus"),
         ("/api/setup/uninstall", "removes the install"),
-        ("/api/tickets/build", "starts a build session"),
-        ("/api/tickets/start", "starts a session on a ticket"),
-        ("/api/tickets/jiramove", "writes to Jira"),
-    ];
-
-    const NOT_A_PRESS: &[(&str, &str)] = &[
-        ("/api/tickets/read", "a read of Jira, not a move"),
-        ("/api/tickets/jiramoves/read", "a read of Jira, not a move"),
-        (
-            "/api/tickets/instructions/add",
-            "a setting of Settings › Tickets",
-        ),
-        (
-            "/api/tickets/instructions/edit",
-            "a setting of Settings › Tickets",
-        ),
-        (
-            "/api/tickets/instructions/learned/edit",
-            "a setting of Settings › Tickets",
-        ),
-        (
-            "/api/tickets/instructions/learned/remove",
-            "a setting of Settings › Tickets",
-        ),
-        (
-            "/api/tickets/instructions/mine",
-            "a setting of Settings › Tickets",
-        ),
-        (
-            "/api/tickets/instructions/remove",
-            "a setting of Settings › Tickets",
-        ),
     ];
 
     fn registered() -> (Vec<String>, Vec<String>) {
@@ -2961,7 +2905,7 @@ mod json_answers {
         };
 
         let get_start = routes.find("fn get_inner(").unwrap();
-        let get_end = routes[get_start..].find("fn post_ticket(").unwrap() + get_start;
+        let get_end = routes[get_start..].find("fn post_route(").unwrap() + get_start;
         let mut gets = extract(&routes[get_start..get_end]);
 
         let post_async_start = routes.find("pub async fn post_async(").unwrap();
@@ -2969,10 +2913,10 @@ mod json_answers {
             .find("pub(crate) fn get_inner(")
             .unwrap()
             + post_async_start;
-        let post_ticket_start = routes.find("fn post_ticket(").unwrap();
+        let post_route_start = routes.find("fn post_route(").unwrap();
         let has_post_start = routes.find("fn has_post(").unwrap();
         let mut posts = extract(&routes[post_async_start..post_async_end]);
-        posts.extend(extract(&routes[post_ticket_start..has_post_start]));
+        posts.extend(extract(&routes[post_route_start..has_post_start]));
         posts.extend(extract(&mergepress));
         posts.extend(extract(&settingspress));
 
@@ -3002,28 +2946,29 @@ mod json_answers {
 
     #[test]
     fn every_ticket_post_is_a_press_or_says_why_not() {
-        use prw_action::action::TicketWord;
+        use prw_action::action::{TicketButton, TicketWord};
         const CLI_ONLY: &[TicketWord] = &[
             TicketWord::Resume,
             TicketWord::CommentSeen,
             TicketWord::Question,
             TicketWord::Decision,
         ];
-        let mut listed: Vec<String> = TicketWord::ALL
-            .iter()
-            .filter(|word| !CLI_ONLY.contains(word))
-            .map(|word| format!("/api/tickets/{}", word.as_str()))
-            .collect();
-        listed.extend(NOT_A_PRESS.iter().map(|(path, _)| path.to_string()));
-        listed.sort();
+        let request = json!({"key": "ORD-1"});
+        for word in TicketWord::ALL {
+            if !CLI_ONLY.contains(word) {
+                let button = TicketButton::parse(*word, &request);
+                assert_eq!(button.word(), *word);
+            }
+        }
         let posts: Vec<String> = registered()
             .1
             .into_iter()
             .filter(|path| path.starts_with("/api/tickets/"))
             .collect();
         assert_eq!(
-            listed, posts,
-            "each ticket POST is a press word or stands in NOT_A_PRESS"
+            posts,
+            Vec::<String>::new(),
+            "each ticket POST uses typed calls, none registered in routes.rs"
         );
     }
 
@@ -3057,6 +3002,8 @@ mod json_answers {
             "/api/map/review",
             "/api/merged",
             "/api/my-prs",
+            "/api/newticket/draft",
+            "/api/newticket/needed",
             "/api/panel",
             "/api/queue",
             "/api/recent",
@@ -3065,6 +3012,12 @@ mod json_answers {
             "/api/stages",
             "/api/status",
             "/api/summary",
+            "/api/tickets",
+            "/api/tickets/comments",
+            "/api/tickets/draft",
+            "/api/tickets/groups",
+            "/api/tickets/instructions",
+            "/api/tickets/jiramoves",
             "/api/usage",
             "/api/whatsnew",
         ];
@@ -3584,6 +3537,98 @@ mod json_answers {
             let no_resume = ReviewPress::resume_typed(rt, missing_pr, false).unwrap_err();
             assert_eq!(no_resume.kind, RefusalKind::BadInput);
             assert_ne!(no_resume.words, "");
+        });
+    }
+
+    #[test]
+    fn part3_typed_answers_equal_recorded_window_structs() {
+        with_recorded_world(|_, server| {
+            let rt = &server.runtime;
+            assert_eq!(
+                prw_backend::tickets::TicketRoutes::tab_typed(&rt.state_dir, &*rt.parts).unwrap(),
+                prw_answers::tickets::Tickets::parse(&server.get("/api/tickets").body).unwrap()
+            );
+            assert_eq!(
+                prw_backend::tickets::TicketRoutes::groups_typed(
+                    &rt.state_dir,
+                    &*rt.parts,
+                    &["ORD-1"],
+                )
+                .unwrap(),
+                prw_answers::tickets::TicketGroupsAnswer::parse(
+                    &server.get("/api/tickets/groups?keys=ORD-1").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::tickets::TicketRoutes::comments_typed(
+                    &rt.state_dir,
+                    &*rt.parts,
+                    "ORD-1",
+                )
+                .unwrap(),
+                prw_answers::tickets::Comments::parse(
+                    &server.get("/api/tickets/comments?key=ORD-1").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::tickets::TicketRoutes::moves_typed(rt, false).unwrap(),
+                prw_answers::tickets::StatusesAnswer::parse(
+                    &server.get("/api/tickets/jiramoves").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::instructroutes::InstructRoutes::list_typed(&rt.state_dir).unwrap(),
+                prw_answers::instructions::Instructions::parse(
+                    &server.get("/api/tickets/instructions").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::chatroutes::ChatRoutes::draft_typed(&rt.state_dir, &*rt.parts, "c1")
+                    .unwrap(),
+                prw_answers::newticket::DraftRead::Missing
+            );
+            assert_eq!(
+                prw_backend::chatroutes::ChatRoutes::needed_typed(&rt.state_dir, &*rt.parts)
+                    .unwrap(),
+                prw_answers::newticket::NeededAnswer::parse(
+                    &server.get("/api/newticket/needed").body
+                )
+                .unwrap()
+            );
+        });
+    }
+
+    #[test]
+    fn part3_refusals_keep_their_words() {
+        use prw_answers::newticket::NeededHow;
+        use prw_answers::refusal::RefusalKind;
+        use prw_backend::chatroutes::ChatRoutes;
+        use prw_backend::instructroutes::InstructRoutes;
+        use prw_backend::tickets::TicketRoutes;
+
+        with_recorded_world(|_, server| {
+            let rt = &server.runtime;
+            let miss_draft =
+                InstructRoutes::draft_typed(&rt.state_dir, "ORD-1", "plan.md").unwrap_err();
+            assert_eq!(miss_draft.kind, RefusalKind::NotFound);
+            assert_eq!(miss_draft.words, "Draft not found: plan.md");
+
+            let bad_claim = TicketRoutes::claim_ask_typed(&rt.state_dir, "NOPE-1").unwrap_err();
+            assert_eq!(bad_claim.kind, RefusalKind::BadInput);
+            assert_ne!(bad_claim.words, "");
+
+            let bad_remove = InstructRoutes::remove_typed(rt, 999).unwrap_err();
+            assert_eq!(bad_remove.refusal.kind, RefusalKind::BadInput);
+            assert_ne!(bad_remove.refusal.words, "");
+
+            let bad_needed =
+                ChatRoutes::needed_open_typed(rt, "missing", NeededHow::Open).unwrap_err();
+            assert_eq!(bad_needed.kind, RefusalKind::NotFound);
+            assert_ne!(bad_needed.words, "");
         });
     }
 }

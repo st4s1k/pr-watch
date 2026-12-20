@@ -7,6 +7,7 @@ use prw_core::table::Who;
 use prw_sessions::lane::Lane;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
+use prw_types::StateVersion;
 use serde_json::{json, Value};
 
 use crate::autofix::AutoFix;
@@ -51,7 +52,7 @@ impl StoryStart<'_> {
         &self,
         lane: &impl Lane,
         key: &str,
-        version: &Value,
+        version: Option<StateVersion>,
         full: Option<bool>,
     ) -> Result<String, Error> {
         let Self { run, reg, now } = *self;
@@ -83,7 +84,7 @@ impl StoryStart<'_> {
             }
             StoryStartChoice::FirstAndWaiting { first, waiting } => (first, waiting),
         };
-        let said = run.start_by_in(reg, lane, &first, &Value::Null, Who::You, now)?;
+        let said = run.start_by_in(reg, lane, &first, None, Who::You, now)?;
         self.chosen(lane, &first, full)?;
         if !waiting.is_empty() {
             let shared = Arc::clone(reg);
@@ -106,7 +107,12 @@ impl StoryStart<'_> {
         })?
     }
 
-    pub fn stop_in(&self, lane: &impl Lane, key: &str, version: &Value) -> Result<String, Error> {
+    pub fn stop_in(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+        version: Option<StateVersion>,
+    ) -> Result<String, Error> {
         let Self { run, reg, now } = *self;
         let turns: Vec<String> = lane.read(|conn| {
             let data = Read::kept(conn);
@@ -125,7 +131,7 @@ impl StoryStart<'_> {
             let ticket = lane.read(|conn| Ticket::of(conn, &sub))?;
             match StoryPlan::stop_action(ticket.id()) {
                 StopSubtask::StopSession => {
-                    run.stop_in(reg, lane, &sub, &Value::Null, now)?;
+                    run.stop_in(reg, lane, &sub, None, now)?;
                     stopped += 1;
                 }
                 StopSubtask::ForgetWait => {
@@ -143,7 +149,7 @@ impl StoryStart<'_> {
         &self,
         lane: &impl Lane,
         key: &str,
-        version: &Value,
+        version: Option<StateVersion>,
     ) -> Result<String, Error> {
         BuildStart {
             run: self.run,

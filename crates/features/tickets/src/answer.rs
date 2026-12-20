@@ -6,8 +6,7 @@ use prw_sessions::lane::Lane;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
-use prw_types::TicketKey;
-use serde_json::Value;
+use prw_types::{StateVersion, TicketKey};
 use std::sync::Arc;
 
 use crate::question::Question;
@@ -59,7 +58,7 @@ impl Answer<'_> {
         state_dir: &StateDir,
         key: &str,
         text: &str,
-        version: &Value,
+        version: Option<StateVersion>,
     ) -> Result<Planned, Error> {
         Ticket::of(conn, key).pinned(version)?;
         if text.trim().is_empty() {
@@ -83,7 +82,7 @@ impl Answer<'_> {
         reg: &Arc<Registry>,
         lane: &impl Lane,
         run: &TicketRun<'_>,
-        version: &Value,
+        version: Option<StateVersion>,
         now: i64,
     ) -> Result<String, Error> {
         let Self { key, text } = *self;

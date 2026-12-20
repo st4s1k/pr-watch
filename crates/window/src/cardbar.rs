@@ -169,7 +169,7 @@ impl CardBar {
                 if want_claim {
                     *outs.claim_wanted = Some(ClaimTarget {
                         key: claim.key.clone(),
-                        version: String::new(),
+                        version: None,
                     });
                 }
             }
@@ -376,7 +376,7 @@ impl CardBar {
         {
             let go = CardAction::Ticket {
                 key: stop.key.clone(),
-                version: stop.version.clone(),
+                version: stop.version,
                 press: TicketPress::Stop,
             };
             let title = format!("Stop the session on {}?", stop.key);

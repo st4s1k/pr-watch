@@ -32,7 +32,7 @@ fn row_in<'a>(tickets: &'a Tickets, key: &str) -> &'a TicketRow {
 
 fn weights(key: &str) -> Vec<(String, Weight)> {
     let tickets = actions_world();
-    RowActions::of(row_in(&tickets, key), "1.0")
+    RowActions::of(row_in(&tickets, key), prw_types::StateVersion::new(10))
         .into_iter()
         .filter(|action| !matches!(action.does(), Does::Show(_)))
         .map(|action| (action.label.to_string(), action.weight))
@@ -59,10 +59,10 @@ fn window_on(name: &str, tickets: Tickets) -> (Harness<'static, App>, Reads, Han
     window_answering(name, vec![Ok(tickets)])
 }
 
-fn ticket(key: &str, version: &str, press: TicketPress) -> CardAction {
+fn ticket(key: &str, version: i64, press: TicketPress) -> CardAction {
     CardAction::Ticket {
         key: key.into(),
-        version: version.into(),
+        version: Some(prw_types::StateVersion::new(version)),
         press,
     }
 }
@@ -80,7 +80,7 @@ fn no_row_has_two_boxes() {
     let tickets = actions_world();
     let mut boxes = 0;
     for row in rows_of(&tickets) {
-        let here = RowActions::of(row, "1.0")
+        let here = RowActions::of(row, prw_types::StateVersion::new(10))
             .iter()
             .filter(|action| action.weight == Weight::Main)
             .count();
@@ -145,7 +145,7 @@ fn the_web_weights_hold() {
 fn each_button_does_what_its_words_say() {
     let tickets = actions_world();
     let does = |key: &str, label: &str| -> Does {
-        let actions = RowActions::of(row_in(&tickets, key), "1.0");
+        let actions = RowActions::of(row_in(&tickets, key), prw_types::StateVersion::new(10));
         let found: &RowAction = actions
             .iter()
             .find(|action| action.label == label)
@@ -155,7 +155,7 @@ fn each_button_does_what_its_words_say() {
     assert_eq!(does("API-201", "Start"), Does::AskStart);
     assert_eq!(
         does("API-202", "Resume"),
-        Does::Send(ticket("API-202", "1.0", TicketPress::Start { full: None }))
+        Does::Send(ticket("API-202", 10, TicketPress::Start { full: None }))
     );
     assert_eq!(
         does("API-205", "Write the note"),
@@ -172,7 +172,7 @@ fn each_button_does_what_its_words_say() {
         does("API-205", "It needs none"),
         Does::Send(ticket(
             "API-205",
-            "1.0",
+            10,
             TicketPress::JiraMove {
                 point: "qa".into(),
                 yes: true
@@ -187,7 +187,7 @@ fn stuck_row_opens_in_jira_instead_of_moving() {
     let jira = row.jira.as_mut().expect("API-206 has a jira line");
     jira.stuck = true;
     jira.href = "https://jira.example/browse/API-206".into();
-    let actions = RowActions::of(&row, "1.0");
+    let actions = RowActions::of(&row, prw_types::StateVersion::new(10));
     let open = actions
         .iter()
         .find(|action| action.label == "Open in Jira")
@@ -341,7 +341,7 @@ fn start_asks_how_far_then_sends_start_once() {
         *handles.actions.lock().unwrap(),
         [ticket(
             "API-201",
-            "1.0",
+            10,
             TicketPress::Start { full: Some(true) }
         )],
         "once, with the ticket's version and the choice"
@@ -363,7 +363,7 @@ fn start_opens_on_the_fully_automatic_choice_when_prw_says_so() {
         *handles.actions.lock().unwrap(),
         [ticket(
             "API-201",
-            "1.0",
+            10,
             TicketPress::Start { full: Some(true) }
         )]
     );
@@ -379,22 +379,16 @@ fn resume_move_and_not_now_send_their_press_once() {
         (
             "API-202",
             "Resume",
-            "2.2",
+            22,
             TicketPress::Start { full: None },
             "Resuming\u{2026}",
         ),
-        ("API-204", "Close", "1.2", move_to(true), "Moving\u{2026}"),
-        (
-            "API-204",
-            "Not now",
-            "1.2",
-            move_to(false),
-            "Sending\u{2026}",
-        ),
+        ("API-204", "Close", 12, move_to(true), "Moving\u{2026}"),
+        ("API-204", "Not now", 12, move_to(false), "Sending\u{2026}"),
         (
             "API-205",
             "It needs none",
-            "1.3",
+            13,
             TicketPress::JiraMove {
                 point: "qa".into(),
                 yes: true,
@@ -404,7 +398,7 @@ fn resume_move_and_not_now_send_their_press_once() {
         (
             "API-209",
             "Start in my session",
-            "1.5",
+            15,
             TicketPress::Mine,
             "Starting\u{2026}",
         ),
@@ -496,7 +490,7 @@ fn claim_asks_first_then_sends_unclaim_once() {
     harness.run_steps(4);
     assert_eq!(
         *handles.actions.lock().unwrap(),
-        [ticket("API-203", "1.1", TicketPress::Unclaim)],
+        [ticket("API-203", 11, TicketPress::Unclaim)],
         "once"
     );
     assert!(
@@ -584,7 +578,7 @@ fn the_fully_automatic_switch_sends_auto_and_shows_at_once() {
     harness.run_steps(3);
     assert_eq!(
         *handles.actions.lock().unwrap(),
-        [ticket("API-202", "2.2", TicketPress::Auto { on: true })],
+        [ticket("API-202", 22, TicketPress::Auto { on: true })],
         "once"
     );
     assert!(full_of(&harness), "on before `prw` has answered");

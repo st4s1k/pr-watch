@@ -5,21 +5,30 @@ use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 use prw_action::action::{
-    Button, ButtonWord, FixButton, LoopButton, ReviewButton, SettingsButton, Tell, Told as FixTold,
+    Button, ButtonWord, FixButton, LoopButton, ReviewButton, SettingsButton, Tell, TicketButton,
+    Told as FixTold,
 };
 use prw_answers::actions::{MinePress, StagesTarget, SwitchKind, SwitchPress};
+use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
+use prw_answers::newticket::{
+    AskPress, DraftPress, DraftRead, DraftSaid, NeededAnswer, NeededOpened,
+};
 use prw_answers::queue::{QueueOutcome, QueuePress};
 use prw_answers::refusal::Refusal;
+use prw_answers::tickets::StatusesAnswer;
 use prw_answers::whatsnew::WhatsNewAsk;
 use prw_backend::action::Buttons;
 use prw_backend::cards::CardRoutes;
+use prw_backend::chatroutes::ChatRoutes;
 use prw_backend::fixpress::FixPress;
 use prw_backend::historyroutes::HistoryRoutes;
+use prw_backend::instructroutes::InstructRoutes;
 use prw_backend::maproutes::MapRoutes;
 use prw_backend::mergepress::MergePress;
 use prw_backend::reports::Reports;
 use prw_backend::reviewpress::ReviewPress;
 use prw_backend::runs::RunPicker;
+use prw_backend::tickets::TicketRoutes;
 use prw_backend::updatepress::UpdatePress;
 use prw_backend::usagepress::UsagePress;
 use prw_backend::{AppRuntime, Backend};
@@ -45,7 +54,7 @@ use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
 #[cfg(feature = "dev")]
 use prw_window::profile::ProfileStore;
-use prw_window::prw::{CardAction, Prw, ReadFileError, TicketPress, Told};
+use prw_window::prw::{CardAction, Prw, ReadFileError, Told};
 use prw_window::query::Query;
 use prw_window::queue::QueueAnswer;
 use prw_window::rebaseask::RebaseFacts;
@@ -82,31 +91,6 @@ impl BackendPrw {
     fn pr_key(repo: &str, number: PrNumber) -> PrKey {
         repo.parse()
             .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))
-    }
-
-    pub(crate) fn request(action: CardAction) -> (&'static str, Value) {
-        match action {
-            CardAction::Ticket {
-                key,
-                version,
-                press,
-            } => Self::ticket_request(&key, &version, press),
-            CardAction::Session { .. }
-            | CardAction::AutoFix { .. }
-            | CardAction::AutoPush { .. }
-            | CardAction::Press { .. }
-            | CardAction::Start { .. }
-            | CardAction::Approve { .. }
-            | CardAction::Busy { .. }
-            | CardAction::HeldMine { .. }
-            | CardAction::ReviewNow { .. }
-            | CardAction::ReviewResume { .. }
-            | CardAction::PrAutoReview { .. }
-            | CardAction::Mine { .. }
-            | CardAction::RepoAutoReview { .. }
-            | CardAction::AutoReview { .. }
-            | CardAction::Queue { .. } => ("", json!({})),
-        }
     }
 
     pub(crate) fn action_button(action: &CardAction) -> Option<Button<'_>> {
@@ -242,12 +226,11 @@ impl BackendPrw {
                 &key,
                 &word,
             ),
-            action @ CardAction::Ticket { .. } => {
-                let (path, body) = Self::request(action);
-                let (status, raw) = Backend::post(rt, path, &body);
-                Self::accepted(status, &raw)
-                    .ok_or_else(|| Refusal::bad_input(Self::why(status, &raw)))
-            }
+            CardAction::Ticket {
+                key,
+                version,
+                press,
+            } => TicketRoutes::press_ui_typed(rt, &key, version, &press),
             CardAction::AutoFix { .. }
             | CardAction::AutoPush { .. }
             | CardAction::Start { .. }
@@ -501,9 +484,9 @@ impl BackendPrw {
         }
         if word == "ticket-stop" {
             let ticket = key.split('@').next().unwrap_or(key);
-            let (status, raw) = Backend::post(rt, "/api/tickets/stop", &json!({"key": ticket}));
-            return Self::accepted(status, &raw)
-                .ok_or_else(|| Refusal::bad_input(Self::why(status, &raw)));
+            return TicketRoutes::press_typed(rt, TicketButton::Stop(ticket), None)
+                .map(|outcome| outcome.message)
+                .map_err(|err| err.refusal);
         }
         let button = if word == ButtonWord::EndRogue.as_str() {
             Button::EndRogue(id)
@@ -513,55 +496,6 @@ impl BackendPrw {
             return Self::sync_button(rt, Self::word_button(pr, word, false)?);
         };
         Self::sync_button(rt, button)
-    }
-
-    fn ticket_request(key: &str, version: &str, press: TicketPress) -> (&'static str, Value) {
-        let mut body = json!({"key": key, "version": version});
-        let path = match press {
-            TicketPress::Stop => "/api/tickets/stop",
-            TicketPress::Start { full } => {
-                if let Some(full) = full {
-                    body["full"] = json!(full);
-                }
-                "/api/tickets/start"
-            }
-            TicketPress::Unclaim => "/api/tickets/unclaim",
-            TicketPress::Mine => "/api/tickets/mine",
-            TicketPress::JiraMove { point, yes } => {
-                body["point"] = json!(point);
-                body["yes"] = json!(yes);
-                "/api/tickets/jiramove"
-            }
-            TicketPress::Auto { on } => {
-                body["on"] = json!(on);
-                "/api/tickets/auto"
-            }
-            TicketPress::Build => "/api/tickets/build",
-            TicketPress::Answer { text } => {
-                body["text"] = json!(text);
-                "/api/tickets/answer"
-            }
-            TicketPress::Steps { does, step } => {
-                body["does"] = json!(does);
-                body["step"] = json!(step);
-                "/api/tickets/steps"
-            }
-            TicketPress::Choose {
-                id,
-                question,
-                choice,
-            } => {
-                body["id"] = json!(id);
-                body["question"] = json!(question);
-                body["choice"] = json!(choice);
-                "/api/tickets/choose"
-            }
-            TicketPress::QuestionDismiss { id } => {
-                body["id"] = json!(id);
-                "/api/tickets/question-dismiss"
-            }
-        };
-        (path, body)
     }
 
     fn on_thread<T: Send + 'static>(
@@ -993,17 +927,12 @@ impl Prw for BackendPrw {
 
     fn tickets(&self, read: TicketsRead) -> Receiver<Result<Tickets, String>> {
         self.on_thread(move |rt| {
-            let (status, body) = match read {
-                TicketsRead::Kept => Backend::get(rt, "/api/tickets"),
-                TicketsRead::Opened => Backend::post(rt, "/api/tickets/read", &json!({})),
-                TicketsRead::Now => Backend::post(rt, "/api/tickets/read", &json!({"now": true})),
+            let result = match read {
+                TicketsRead::Kept => TicketRoutes::tab_typed(&rt.state_dir, &*rt.parts),
+                TicketsRead::Opened => TicketRoutes::tab_read_typed(rt, false),
+                TicketsRead::Now => TicketRoutes::tab_read_typed(rt, true),
             };
-            if status == 200 {
-                Tickets::parse(&body.to_string())
-                    .map_err(|err| format!("could not read the tickets answer: {err}"))
-            } else {
-                Err(Self::why(status, &body))
-            }
+            result.map_err(|r| r.words)
         })
     }
 
@@ -1111,24 +1040,136 @@ impl Prw for BackendPrw {
 
     fn claim_ask(&self, key: String) -> Receiver<Result<ClaimQuestion, String>> {
         self.on_thread(move |rt| {
-            let body = json!({"key": key, "ask": true});
-            let (status, raw) = Backend::post(rt, "/api/tickets/unclaim", &body);
-            if status == 200 && Self::accepted(status, &raw).is_some() {
-                ClaimQuestion::parse(&raw.to_string())
-                    .map_err(|err| format!("could not read the Claim answer: {err}"))
-            } else {
-                Err(Self::why(status, &raw))
-            }
+            TicketRoutes::claim_ask_typed(&rt.state_dir, &key).map_err(|r| r.words)
         })
     }
 
     fn comments(&self, key: String) -> Receiver<Result<Comments, String>> {
-        let path = format!("/api/tickets/comments?key={}", Query::encoded(&key));
-        self.read(path, "comments", Comments::parse)
+        self.on_thread(move |rt| {
+            TicketRoutes::comments_typed(&rt.state_dir, &*rt.parts, &key).map_err(|r| r.words)
+        })
     }
 
     fn reveal(&self, reveal: Reveal) -> Receiver<Result<String, String>> {
         self.on_thread(move |rt| Buttons::press_reveal(rt, reveal).map_err(|r| r.words))
+    }
+
+    fn statuses(&self) -> Receiver<Result<StatusesAnswer, String>> {
+        self.on_thread(|rt| TicketRoutes::moves_typed(rt, false).map_err(|r| r.words))
+    }
+
+    fn statuses_again(&self) -> Receiver<Result<StatusesAnswer, String>> {
+        self.on_thread(|rt| TicketRoutes::moves_typed(rt, true).map_err(|r| r.words))
+    }
+
+    fn add_instruction(&self, add: InstructionAdd) -> Receiver<Result<Instructions, String>> {
+        self.on_thread(move |rt| {
+            InstructRoutes::add_typed(rt, &add)
+                .map(|o| o.instructions)
+                .map_err(|e| e.refusal.words)
+        })
+    }
+
+    fn edit_instruction(&self, edit: InstructionEdit) -> Receiver<Result<Instructions, String>> {
+        self.on_thread(move |rt| {
+            InstructRoutes::edit_typed(rt, &edit)
+                .map(|o| o.instructions)
+                .map_err(|e| e.refusal.words)
+        })
+    }
+
+    fn remove_instruction(&self, id: i64) -> Receiver<Result<Instructions, String>> {
+        self.on_thread(move |rt| {
+            InstructRoutes::remove_typed(rt, id)
+                .map(|o| o.instructions)
+                .map_err(|e| e.refusal.words)
+        })
+    }
+
+    fn pick_mine_instruction(&self, skill: String) -> Receiver<Result<Instructions, String>> {
+        self.on_thread(move |rt| {
+            InstructRoutes::mine_typed(rt, &skill)
+                .map(|o| o.instructions)
+                .map_err(|e| e.refusal.words)
+        })
+    }
+
+    fn edit_learned_instruction(
+        &self,
+        scope: String,
+        text: String,
+    ) -> Receiver<Result<Instructions, String>> {
+        self.on_thread(move |rt| {
+            InstructRoutes::edit_learned_typed(rt, &scope, &text)
+                .map(|o| o.instructions)
+                .map_err(|e| e.refusal.words)
+        })
+    }
+
+    fn remove_learned_instruction(&self, scope: String) -> Receiver<Result<Instructions, String>> {
+        self.on_thread(move |rt| {
+            InstructRoutes::remove_learned_typed(rt, &scope)
+                .map(|o| o.instructions)
+                .map_err(|e| e.refusal.words)
+        })
+    }
+
+    fn ticket_draft(&self, key: String, name: String) -> Receiver<Result<TicketDraftFile, String>> {
+        self.on_thread(move |rt| {
+            InstructRoutes::draft_typed(&rt.state_dir, &key, &name).map_err(|r| r.words)
+        })
+    }
+
+    fn needed_asks(&self) -> Receiver<Result<NeededAnswer, String>> {
+        self.on_thread(|rt| {
+            ChatRoutes::needed_typed(&rt.state_dir, &*rt.parts).map_err(|r| r.words)
+        })
+    }
+
+    fn needed_press(&self, press: AskPress) -> Receiver<Result<Option<NeededOpened>, String>> {
+        self.on_thread(move |rt| match press {
+            AskPress::Open { id, how } => ChatRoutes::needed_open_typed(rt, &id, how)
+                .map(Some)
+                .map_err(|r| r.words),
+            AskPress::Dismiss { id } => ChatRoutes::needed_dismiss_typed(rt, &id)
+                .map(|()| None)
+                .map_err(|r| r.words),
+        })
+    }
+
+    fn newticket_draft(&self, chat: String) -> Receiver<Result<DraftRead, String>> {
+        self.on_thread(move |rt| {
+            ChatRoutes::draft_typed(&rt.state_dir, &*rt.parts, &chat).map_err(|r| r.words)
+        })
+    }
+
+    fn newticket_press(
+        &self,
+        chat: String,
+        version: Option<i64>,
+        press: DraftPress,
+    ) -> Receiver<Result<DraftSaid, String>> {
+        self.on_thread(move |rt| {
+            ChatRoutes::press_draft_typed(rt, &chat, version, &press)
+                .map(|reply| reply.said)
+                .map_err(|r| r.words)
+        })
+    }
+
+    fn ticket_mark(&self, key: String, marks: Vec<Value>) -> Receiver<Result<String, String>> {
+        self.on_thread(move |rt| {
+            TicketRoutes::press_typed(rt, TicketButton::Mark { key: &key, marks }, None)
+                .map(|o| o.message)
+                .map_err(|e| e.refusal.words)
+        })
+    }
+
+    fn ticket_build(&self, key: String) -> Receiver<Result<String, String>> {
+        self.on_thread(move |rt| {
+            TicketRoutes::press_typed(rt, TicketButton::Build(&key), None)
+                .map(|o| o.message)
+                .map_err(|e| e.refusal.words)
+        })
     }
 
     fn tool_read(&self, path: String) -> Receiver<Told> {

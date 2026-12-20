@@ -16,7 +16,7 @@ fn world() -> MyPrs {
     card.send_all = true;
     card.ticket_stop = Some(TicketStop {
         key: "API-12".into(),
-        version: "1.4".into(),
+        version: Some(prw_types::StateVersion::new(14)),
     });
     let fold = card.fold.as_mut().expect("a fold");
     if let Some(prw_window::myprs::FoldOpens::Finding(finding)) = &mut fold.rows[0].opens {

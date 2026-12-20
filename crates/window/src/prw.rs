@@ -32,8 +32,14 @@ use crate::updateline::{InstallDone, UpdateLine};
 use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
 use crate::whatsnew::WhatsNew;
+use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
+pub use prw_answers::newticket::AskPress;
+use prw_answers::newticket::{DraftPress, DraftRead, DraftSaid, NeededAnswer, NeededOpened};
 use prw_answers::queue::QueueOutcome;
+use prw_answers::tickets::StatusesAnswer;
+pub use prw_answers::tickets::TicketPress;
 use prw_types::prkey::{PrKey, PrNumber};
+use prw_types::StateVersion;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
@@ -111,7 +117,7 @@ pub enum CardAction {
     },
     Ticket {
         key: String,
-        version: String,
+        version: Option<StateVersion>,
         press: TicketPress,
     },
     Mine {
@@ -132,42 +138,11 @@ pub enum CardAction {
     },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TicketPress {
-    Stop,
-    Start {
-        full: Option<bool>,
-    },
-    Unclaim,
-    Mine,
-    JiraMove {
-        point: String,
-        yes: bool,
-    },
-    Auto {
-        on: bool,
-    },
-    Build,
-    Answer {
-        text: String,
-    },
-    Choose {
-        id: String,
-        question: usize,
-        choice: usize,
-    },
-    Steps {
-        does: String,
-        step: String,
-    },
-    QuestionDismiss {
-        id: String,
-    },
-}
+pub struct TicketPressUi;
 
-impl TicketPress {
-    pub fn control(&self) -> Control {
-        let word = match self {
+impl TicketPressUi {
+    pub fn control(press: &TicketPress) -> Control {
+        let word = match press {
             TicketPress::Auto { .. } => return Control::TicketAuto,
             TicketPress::Choose {
                 question, choice, ..
@@ -194,8 +169,8 @@ impl TicketPress {
         Control::Ticket(word.to_string())
     }
 
-    pub fn intent(&self) -> Intent {
-        let words = match self {
+    pub fn intent(press: &TicketPress) -> Intent {
+        let words = match press {
             TicketPress::Auto { on } => return Intent::On(*on),
             TicketPress::Answer { text } => return Intent::Picked(text.clone()),
             TicketPress::Stop => "Stopping\u{2026}",
@@ -263,7 +238,7 @@ impl CardAction {
             }
             CardAction::Mine { key, press, .. } => (press.control(), key.clone()),
             CardAction::Ticket { key, press, .. } => {
-                let mut keys = vec![(press.control(), key.clone())];
+                let mut keys = vec![(TicketPressUi::control(press), key.clone())];
                 if *press == TicketPress::Stop {
                     keys.push(word("ticket-stop", key));
                 } else if *press == TicketPress::Unclaim {
@@ -283,7 +258,7 @@ impl CardAction {
             | CardAction::RepoAutoReview { on, .. }
             | CardAction::AutoReview { on }
             | CardAction::PrAutoReview { on, .. } => Some(Intent::On(*on)),
-            CardAction::Ticket { press, .. } => Some(press.intent()),
+            CardAction::Ticket { press, .. } => Some(TicketPressUi::intent(press)),
             CardAction::Mine { press, .. } => press.intent(),
             CardAction::Press { word, .. } | CardAction::Session { word, .. } => {
                 Some(Intent::Words(Self::pressing(word)))
@@ -647,6 +622,83 @@ pub trait Prw {
     }
 
     fn reveal(&self, _reveal: Reveal) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn statuses(&self) -> Receiver<Result<StatusesAnswer, String>> {
+        never()
+    }
+
+    fn statuses_again(&self) -> Receiver<Result<StatusesAnswer, String>> {
+        never()
+    }
+
+    fn add_instruction(&self, _add: InstructionAdd) -> Receiver<Result<Instructions, String>> {
+        never()
+    }
+
+    fn edit_instruction(&self, _edit: InstructionEdit) -> Receiver<Result<Instructions, String>> {
+        never()
+    }
+
+    fn remove_instruction(&self, _id: i64) -> Receiver<Result<Instructions, String>> {
+        never()
+    }
+
+    fn pick_mine_instruction(&self, _skill: String) -> Receiver<Result<Instructions, String>> {
+        never()
+    }
+
+    fn edit_learned_instruction(
+        &self,
+        _scope: String,
+        _text: String,
+    ) -> Receiver<Result<Instructions, String>> {
+        never()
+    }
+
+    fn remove_learned_instruction(&self, _scope: String) -> Receiver<Result<Instructions, String>> {
+        never()
+    }
+
+    fn ticket_draft(
+        &self,
+        _key: String,
+        _name: String,
+    ) -> Receiver<Result<TicketDraftFile, String>> {
+        never()
+    }
+
+    fn needed_asks(&self) -> Receiver<Result<NeededAnswer, String>> {
+        never()
+    }
+
+    fn needed_press(&self, _press: AskPress) -> Receiver<Result<Option<NeededOpened>, String>> {
+        never()
+    }
+
+    fn newticket_draft(&self, _chat: String) -> Receiver<Result<DraftRead, String>> {
+        never()
+    }
+
+    fn newticket_press(
+        &self,
+        _chat: String,
+        _version: Option<i64>,
+        _press: DraftPress,
+    ) -> Receiver<Result<DraftSaid, String>> {
+        never()
+    }
+
+    fn ticket_mark(
+        &self,
+        _key: String,
+        _marks: Vec<serde_json::Value>,
+    ) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn ticket_build(&self, _key: String) -> Receiver<Result<String, String>> {
         never()
     }
 

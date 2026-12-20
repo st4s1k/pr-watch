@@ -55,7 +55,7 @@
           "leftovers": []
         },
         "waitTicket": "API-12",
-        "ticketStop": { "key": "API-12", "version": "1.0" },
+        "ticketStop": { "key": "API-12", "version": "10" },
         "did": {
           "title": "Review at 11:15",
           "head": "abc1234",

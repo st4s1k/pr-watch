@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use prw_answers::actions::{MapTarget, StagesTarget};
+use prw_answers::newticket::DraftRead;
 use prw_answers::recent::RecentAsk;
 use prw_answers::refusal::Refusal;
 use prw_answers::whatsnew::{WhatsNew, WhatsNewAsk};
@@ -13,13 +14,16 @@ use serde_json::{json, Value};
 
 use crate::action::Buttons;
 use crate::cards::CardRoutes;
+use crate::chatroutes::ChatRoutes;
 use crate::historyroutes::HistoryRoutes;
+use crate::instructroutes::InstructRoutes;
 use crate::maproutes::MapRoutes;
 use crate::parts::BackendParts;
 use crate::reports::Reports;
 use crate::routes::Backend;
 use crate::runs::RunPicker;
 use crate::runtime::AppRuntime;
+use crate::tickets::TicketRoutes;
 use crate::updatepress::UpdatePress;
 use crate::usagepress::UsagePress;
 
@@ -232,21 +236,137 @@ impl ReadPath {
             | ReadAddress::Activity
             | ReadAddress::Logs
             | ReadAddress::WhatsNew
-            | ReadAddress::Sessions
             | ReadAddress::Tickets
             | ReadAddress::TicketsGroups
             | ReadAddress::TicketsComments
             | ReadAddress::TicketsInstructions
             | ReadAddress::TicketsJiraMoves
             | ReadAddress::NewTicketNeeded
+            | ReadAddress::NewTicketDraft
+            | ReadAddress::TicketsDraft
+            | ReadAddress::Sessions
             | ReadAddress::Config
             | ReadAddress::Presets
             | ReadAddress::Refs
             | ReadAddress::ConfigUndo
             | ReadAddress::Chat
             | ReadAddress::TicketChat
-            | ReadAddress::NewTicketDraft
-            | ReadAddress::TicketsDraft
+            | ReadAddress::SessionsScreen
+            | ReadAddress::Settings
+            | ReadAddress::SettingsFields
+            | ReadAddress::SettingsRepos
+            | ReadAddress::SettingsAiProvider
+            | ReadAddress::SettingsAiProviderHow
+            | ReadAddress::SettingsUndo
+            | ReadAddress::Keys
+            | ReadAddress::Ui
+            | ReadAddress::ReposSeen
+            | ReadAddress::Welcome
+            | ReadAddress::UpdateLine => return None,
+        })
+    }
+
+    fn read_newticket_draft(
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        chat: &str,
+    ) -> (u16, Value) {
+        match ChatRoutes::draft_typed(state_dir, parts, chat) {
+            Ok(DraftRead::Draft(draft)) => {
+                let mut value = serde_json::to_value(draft).unwrap_or(Value::Null);
+                if let Some(map) = value.as_object_mut() {
+                    map.insert("ok".into(), json!(true));
+                }
+                (200, value)
+            }
+            Ok(DraftRead::Written(written)) => (
+                404,
+                json!({"ok": false, "message": "That draft is not there.", "written": written}),
+            ),
+            Ok(DraftRead::Missing) => {
+                Refusal::not_found("That draft is not there.").status_and_json()
+            }
+            Err(refusal) => refusal.status_and_json(),
+        }
+    }
+
+    fn dispatch_part3(
+        address: ReadAddress,
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        runtime: Option<&AppRuntime>,
+        ask: &HashMap<String, String>,
+    ) -> Option<(u16, Value)> {
+        let get = |name: &str| ask.get(name).map_or("", String::as_str);
+        Some(match address {
+            ReadAddress::Tickets => match TicketRoutes::tab_typed(state_dir, parts) {
+                Ok(tickets) => Refusal::json_ok(&tickets),
+                Err(refusal) => (200, json!({"ok": false, "message": refusal.words})),
+            },
+            ReadAddress::TicketsGroups => {
+                let asked: Vec<&str> = get("keys")
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|key| !key.is_empty())
+                    .collect();
+                Refusal::json_result(TicketRoutes::groups_typed(state_dir, parts, &asked))
+            }
+            ReadAddress::TicketsComments => {
+                match TicketRoutes::comments_typed(state_dir, parts, get("key")) {
+                    Ok(comments) => (200, comments.to_read_json()),
+                    Err(refusal) => refusal.status_and_json(),
+                }
+            }
+            ReadAddress::TicketsJiraMoves => match runtime {
+                Some(rt) => Refusal::json_result(TicketRoutes::moves_typed(rt, false)),
+                None => Refusal::json_result(TicketRoutes::moves_read_only_typed(state_dir)),
+            },
+            ReadAddress::TicketsInstructions => {
+                Refusal::json_result(InstructRoutes::list_typed(state_dir))
+            }
+            ReadAddress::TicketsDraft => {
+                match InstructRoutes::draft_typed(state_dir, get("key"), get("name")) {
+                    Ok(file) => (
+                        200,
+                        json!({"ok": true, "name": file.name, "text": file.text}),
+                    ),
+                    Err(refusal) => refusal.status_and_json(),
+                }
+            }
+            ReadAddress::NewTicketDraft => {
+                Self::read_newticket_draft(state_dir, parts, get("chat"))
+            }
+            ReadAddress::NewTicketNeeded => {
+                Refusal::json_result(ChatRoutes::needed_typed(state_dir, parts))
+            }
+            ReadAddress::Status
+            | ReadAddress::Summary
+            | ReadAddress::CheckSteps
+            | ReadAddress::MyPrs
+            | ReadAddress::Reviews
+            | ReadAddress::Queue
+            | ReadAddress::Panel
+            | ReadAddress::Merged
+            | ReadAddress::Recent
+            | ReadAddress::Map
+            | ReadAddress::MapReview
+            | ReadAddress::Stages
+            | ReadAddress::Runs
+            | ReadAddress::Did
+            | ReadAddress::History
+            | ReadAddress::Usage
+            | ReadAddress::Errors
+            | ReadAddress::Health
+            | ReadAddress::Activity
+            | ReadAddress::Logs
+            | ReadAddress::WhatsNew
+            | ReadAddress::Sessions
+            | ReadAddress::Config
+            | ReadAddress::Presets
+            | ReadAddress::Refs
+            | ReadAddress::ConfigUndo
+            | ReadAddress::Chat
+            | ReadAddress::TicketChat
             | ReadAddress::SessionsScreen
             | ReadAddress::Settings
             | ReadAddress::SettingsFields
@@ -272,6 +392,9 @@ impl ReadPath {
     ) -> (u16, Value) {
         if let Some(reply) = Self::dispatch_part2(address, state_dir, parts, registry, runtime, ask)
         {
+            return reply;
+        }
+        if let Some(reply) = Self::dispatch_part3(address, state_dir, parts, runtime, ask) {
             return reply;
         }
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
@@ -312,22 +435,22 @@ impl ReadPath {
             | ReadAddress::MapReview
             | ReadAddress::Stages
             | ReadAddress::Runs
-            | ReadAddress::Did => unreachable!(),
-            ReadAddress::Sessions
+            | ReadAddress::Did
             | ReadAddress::Tickets
             | ReadAddress::TicketsGroups
             | ReadAddress::TicketsComments
             | ReadAddress::TicketsInstructions
             | ReadAddress::TicketsJiraMoves
             | ReadAddress::NewTicketNeeded
+            | ReadAddress::NewTicketDraft
+            | ReadAddress::TicketsDraft => unreachable!(),
+            ReadAddress::Sessions
             | ReadAddress::Config
             | ReadAddress::Presets
             | ReadAddress::Refs
             | ReadAddress::ConfigUndo
             | ReadAddress::Chat
             | ReadAddress::TicketChat
-            | ReadAddress::NewTicketDraft
-            | ReadAddress::TicketsDraft
             | ReadAddress::SessionsScreen
             | ReadAddress::Settings
             | ReadAddress::SettingsFields

@@ -1,5 +1,6 @@
 use crate::prw::{CardAction, TicketPress};
 use eframe::egui::{self, Context, Id, Modal, RichText, Ui};
+use prw_types::StateVersion;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 
@@ -27,17 +28,17 @@ enum Answer {
 pub struct StartAsk {
     key: String,
     title: String,
-    version: String,
+    version: Option<StateVersion>,
     full: bool,
     fresh: bool,
 }
 
 impl StartAsk {
-    pub fn new(key: &str, title: &str, version: &str, full: bool) -> Self {
+    pub fn new(key: &str, title: &str, version: Option<StateVersion>, full: bool) -> Self {
         StartAsk {
             key: key.into(),
             title: title.into(),
-            version: version.into(),
+            version,
             full,
             fresh: true,
         }

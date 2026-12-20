@@ -1,4 +1,4 @@
-use prw_types::clock;
+use prw_types::{clock, StateVersion};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
@@ -549,8 +549,8 @@ pub struct TellMove {
 pub struct TicketStop {
     #[serde(deserialize_with = "NullDefault::read")]
     pub key: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub version: String,
+    #[serde(deserialize_with = "StateVersion::deserialize_opt")]
+    pub version: Option<StateVersion>,
 }
 
 pub mod parts {

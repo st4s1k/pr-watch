@@ -199,6 +199,27 @@ impl<'a> TicketButton<'a> {
         }
     }
 
+    pub const fn word(&self) -> TicketWord {
+        match self {
+            TicketButton::Start { .. } => TicketWord::Start,
+            TicketButton::Build(_) => TicketWord::Build,
+            TicketButton::Mine(_) => TicketWord::Mine,
+            TicketButton::Auto { .. } => TicketWord::Auto,
+            TicketButton::JiraMove { .. } => TicketWord::JiraMove,
+            TicketButton::Answer { .. } => TicketWord::Answer,
+            TicketButton::Mark { .. } => TicketWord::Mark,
+            TicketButton::Choose { .. } => TicketWord::Choose,
+            TicketButton::Unclaim(_) => TicketWord::Unclaim,
+            TicketButton::Decision { .. } => TicketWord::Decision,
+            TicketButton::Stop(_) => TicketWord::Stop,
+            TicketButton::Resume(_) => TicketWord::Resume,
+            TicketButton::CommentSeen(_) => TicketWord::CommentSeen,
+            TicketButton::Steps { .. } => TicketWord::Steps,
+            TicketButton::Question { .. } => TicketWord::Question,
+            TicketButton::QuestionDismiss { .. } => TicketWord::QuestionDismiss,
+        }
+    }
+
     pub fn key(&self) -> &'a str {
         match self {
             TicketButton::Build(key)

@@ -1,7 +1,7 @@
 use eframe::egui::{self, Role};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::theme::SPRING_NIGHT;
-use prw_window::draftbody::{DiffRow, DraftBody, Line, Piece};
+use prw_window::draftbody::{DiffRow, DraftBody, DraftBodyView, Line, Piece};
 use std::collections::HashSet;
 
 const EDIT: &str = include_str!("worlds/draft-diff.json");
@@ -19,7 +19,8 @@ fn drawn(world: &str) -> Harness<'static> {
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
             .with_size(egui::vec2(640.0, 520.0))
             .build_ui(move |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| draft.show(ui, &mut open));
+                egui::ScrollArea::vertical()
+                    .show(ui, |ui| DraftBodyView::show(&draft, ui, &mut open));
             });
     harness.run();
     harness

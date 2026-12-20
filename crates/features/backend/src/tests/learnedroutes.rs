@@ -18,6 +18,7 @@ use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
+use crate::instructroutes::InstructRoutes;
 use crate::parts::BackendParts;
 use crate::reports::Reports;
 use crate::runtime::AppRuntime;
@@ -203,23 +204,22 @@ async fn learned_undo_promote_and_settings_routes_update_db_and_activity() {
     assert!(undone.is_ok(), "{undone:?}");
     assert_eq!(again.kind, prw_answers::refusal::RefusalKind::BadInput);
 
-    let (code, edited) = crate::routes::Backend::post_async(
-        &runtime,
-        "/api/tickets/instructions/learned/edit",
-        &json!({"scope": "api", "text": "- Validate all inputs\n"}),
-    )
-    .await;
-    assert_eq!(code, 200, "{edited}");
-    assert_eq!(edited["learned"][1]["scope"], "api");
-    assert_eq!(edited["learned"][1]["count"], 1);
-
-    let (code, removed) = crate::routes::Backend::post_async(
-        &runtime,
-        "/api/tickets/instructions/learned/remove",
-        &json!({"scope": "api"}),
-    )
-    .await;
-    assert_eq!(code, 200, "{removed}");
+    let (rt2, rt3) = (Arc::clone(&runtime), Arc::clone(&runtime));
+    let (edited, removed) = tokio::task::spawn_blocking(move || {
+        let edited = InstructRoutes::edit_learned_typed(&rt2, "api", "- Validate all inputs\n")
+            .expect("edit learned");
+        let removed = InstructRoutes::remove_learned_typed(&rt3, "api").expect("remove learned");
+        (edited, removed)
+    })
+    .await
+    .unwrap();
+    assert_eq!(edited.instructions.learned[1].scope, "api");
+    assert_eq!(edited.instructions.learned[1].count, 1);
+    assert!(!removed
+        .instructions
+        .learned
+        .iter()
+        .any(|l| l.scope == "api"));
     assert!(!LearnedRules::repo_path(&state_dir, "api").exists());
 
     runtime.shutdown("test").await;

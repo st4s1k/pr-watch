@@ -21,6 +21,7 @@ use crate::ticketcolumns::Columns;
 use crate::ticketrow::{PrRow, RowFlags, RowLook, RowView};
 use crate::tickets::{TicketGroup, TicketRow, Tickets, TicketsRead};
 use eframe::egui::{self, text::LayoutJob, Frame, IdSalt, Margin, Rect, RichText, TextFormat, Ui};
+use prw_types::StateVersion;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, FoldNote};
 use std::collections::BTreeMap;
@@ -276,7 +277,7 @@ impl MyTickets<'_> {
                 {
                     Some(QuestionAction::Chat(using)) => *show = Some(Show::Chat(using)),
                     Some(QuestionAction::Dismiss { key, id }) => {
-                        let version = answer.versions.get(&key).cloned().unwrap_or_default();
+                        let version = answer.versions.get(&key).copied();
                         *pressed = Some(CardAction::Ticket {
                             key,
                             version,
@@ -383,7 +384,7 @@ struct Opening<'a> {
     asks: &'a mut TicketAsks,
     needs: &'a BTreeMap<&'a str, Vec<&'a NeededAsk>>,
     picked: &'a mut Option<String>,
-    versions: &'a BTreeMap<String, String>,
+    versions: &'a BTreeMap<String, StateVersion>,
     asking: &'a mut Option<Ask>,
     starting: &'a mut Option<StartAsk>,
     claim_wanted: &'a mut Option<ClaimTarget>,
@@ -485,7 +486,7 @@ impl Opening<'_> {
                     Some(Pressed::Auto(on)) => {
                         *self.pressed = Some(CardAction::Ticket {
                             key: row.key.clone(),
-                            version: version.to_string(),
+                            version: Some(version),
                             press: TicketPress::Auto { on },
                         });
                     }
@@ -521,21 +522,21 @@ impl Opening<'_> {
         }
     }
 
-    fn run(&mut self, ui: &Ui, row: &TicketRow, version: &str, action: &RowAction) {
+    fn run(&mut self, ui: &Ui, row: &TicketRow, version: StateVersion, action: &RowAction) {
         match action.does() {
             Does::Send(press) => *self.pressed = Some(press),
             Does::AskStart => {
                 *self.starting = Some(StartAsk::new(
                     &row.key,
                     &row.title,
-                    version,
+                    Some(version),
                     self.start_full,
                 ));
             }
             Does::AskClaim => {
                 *self.claim_wanted = Some(ClaimTarget {
                     key: row.key.clone(),
-                    version: version.to_string(),
+                    version: Some(version),
                 });
             }
             Does::AskStop => {

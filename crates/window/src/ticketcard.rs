@@ -12,6 +12,7 @@ use crate::sessions::Watch;
 use crate::ticketasks::TicketAsks;
 use crate::tickets::{TicketRow, Work, WorkPart};
 use eframe::egui::{Color32, Pos2, Rect, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo};
+use prw_types::StateVersion;
 use prw_ui::controls;
 use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme::{self, Palette};
@@ -73,7 +74,7 @@ pub struct CardDrawn {
 
 pub struct TicketCardView<'a> {
     pub row: &'a TicketRow,
-    pub version: &'a str,
+    pub version: StateVersion,
     pub depth: u8,
     pub actions: &'a [RowAction<'a>],
     pub pending: &'a Pending,
@@ -415,7 +416,7 @@ impl TicketCardView<'_> {
         };
         let action = CardAction::Ticket {
             key: self.row.key.clone(),
-            version: self.version.to_string(),
+            version: Some(self.version),
             press: TicketPress::Stop,
         };
         let place = InPlace::of(self.pending, &action);

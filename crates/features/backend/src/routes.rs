@@ -11,7 +11,6 @@ use crate::accountspress::AccountRoutes;
 use crate::chatroutes::ChatRoutes;
 use crate::exportpress::ExportPress;
 use crate::installpress::InstallPress;
-use crate::instructroutes::InstructRoutes;
 use crate::keepwrites::ServePut;
 use crate::keyspress::KeyRoutes;
 use crate::parts::BackendParts;
@@ -19,7 +18,6 @@ use crate::repospress::RepoRoutes;
 use crate::runtime::AppRuntime;
 use crate::sessions::SessionRoutes;
 use crate::settingspress::SettingsPress;
-use crate::tickets::TicketRoutes;
 use crate::toolspress::ToolRoutes;
 use crate::updatepress::UpdatePress;
 use crate::welcomepress::WelcomeRoutes;
@@ -154,17 +152,6 @@ impl Backend {
             "/api/settings/ai-provider" => ToolRoutes::claude(state_dir),
             "/api/settings/ai-provider/how" => ToolRoutes::how(state_dir, ask),
             "/api/settings/undo" => ToolRoutes::undo(state_dir, parts),
-            "/api/tickets" => TicketRoutes::tab(state_dir, parts),
-            "/api/tickets/groups" => TicketRoutes::groups(state_dir, parts, ask),
-            "/api/tickets/comments" => TicketRoutes::comments(state_dir, parts, ask),
-            "/api/tickets/jiramoves" => match runtime {
-                Some(rt) => TicketRoutes::moves(rt, false),
-                None => TicketRoutes::moves_read_only(state_dir),
-            },
-            "/api/tickets/instructions" => InstructRoutes::list(state_dir),
-            "/api/tickets/draft" => InstructRoutes::draft(state_dir, ask),
-            "/api/newticket/draft" => ChatRoutes::draft(state_dir, parts, ask),
-            "/api/newticket/needed" => ChatRoutes::needed(state_dir, parts),
             "/api/chat" => ChatRoutes::read(state_dir, parts, ask),
             "/api/ticketchat" => ChatRoutes::ticket_chats(state_dir, parts, ask),
             "/api/sessions" => SessionRoutes::list(state_dir, parts, ask),
@@ -182,24 +169,6 @@ impl Backend {
                 json!({"error": "method not allowed", "message": "Use POST for this address."}),
             ),
             _ => Self::not_yet(),
-        }
-    }
-
-    fn post_ticket(route: &str) -> Option<prw_action::action::TicketWord> {
-        use prw_action::action::TicketWord;
-        match route {
-            "/api/tickets/jiramove" => Some(TicketWord::JiraMove),
-            "/api/tickets/build" => Some(TicketWord::Build),
-            "/api/tickets/start" => Some(TicketWord::Start),
-            "/api/tickets/mine" => Some(TicketWord::Mine),
-            "/api/tickets/stop" => Some(TicketWord::Stop),
-            "/api/tickets/answer" => Some(TicketWord::Answer),
-            "/api/tickets/mark" => Some(TicketWord::Mark),
-            "/api/tickets/steps" => Some(TicketWord::Steps),
-            "/api/tickets/auto" => Some(TicketWord::Auto),
-            "/api/tickets/choose" => Some(TicketWord::Choose),
-            "/api/tickets/question-dismiss" => Some(TicketWord::QuestionDismiss),
-            _ => None,
         }
     }
 
@@ -234,13 +203,6 @@ impl Backend {
             "/api/chat/seen" => Some(|rt, req| ChatRoutes::seen(rt, req)),
             "/api/chat/widget" => Some(|rt, req| ChatRoutes::widget(rt, req)),
             "/api/chat/widget/close" => Some(|rt, req| ChatRoutes::widget_close(rt, req)),
-            "/api/newticket/create" => Some(|rt, req| ChatRoutes::create(rt, req)),
-            "/api/newticket/update" => Some(|rt, req| ChatRoutes::update(rt, req)),
-            "/api/newticket/unlink" => Some(|rt, req| ChatRoutes::unlink(rt, req)),
-            "/api/newticket/title" => Some(|rt, req| ChatRoutes::title(rt, req)),
-            "/api/newticket/discard" => Some(|rt, req| ChatRoutes::discard(rt, req)),
-            "/api/newticket/needed/open" => Some(|rt, req| ChatRoutes::needed_open(rt, req)),
-            "/api/newticket/needed/dismiss" => Some(|rt, req| ChatRoutes::needed_dismiss(rt, req)),
             "/api/repos/add" => Some(|rt, req| RepoRoutes::add(&rt.state_dir, req)),
             "/api/sessions/size" => Some(|rt, req| SessionRoutes::size(&*rt.parts, req)),
             "/api/sessions/keys" => Some(|rt, req| SessionRoutes::keys(&*rt.parts, req)),
@@ -260,33 +222,6 @@ impl Backend {
             }
             "/api/settings/ai-provider/rules" => Some(|rt, _| ToolRoutes::rules(&rt.state_dir)),
             "/api/keys" => Some(|rt, req| KeyRoutes::keep(rt, req)),
-            "/api/tickets/read" => Some(|rt, req| TicketRoutes::tab_read(rt, req)),
-            "/api/tickets/jiramoves/read" => Some(|rt, _| TicketRoutes::moves(rt, true)),
-            "/api/tickets/unclaim" => Some(|rt, req| {
-                if req["ask"] == true {
-                    TicketRoutes::claim_ask(&rt.state_dir, req)
-                } else {
-                    TicketRoutes::press(rt, prw_action::action::TicketWord::Unclaim, req)
-                }
-            }),
-            "/api/tickets/instructions/add" => {
-                Some(|rt, req| InstructRoutes::add(&rt.state_dir, req))
-            }
-            "/api/tickets/instructions/edit" => {
-                Some(|rt, req| InstructRoutes::edit(&rt.state_dir, req))
-            }
-            "/api/tickets/instructions/remove" => {
-                Some(|rt, req| InstructRoutes::remove(&rt.state_dir, req))
-            }
-            "/api/tickets/instructions/mine" => {
-                Some(|rt, req| InstructRoutes::mine(&rt.state_dir, req))
-            }
-            "/api/tickets/instructions/learned/edit" => {
-                Some(|rt, req| InstructRoutes::edit_learned(rt, req))
-            }
-            "/api/tickets/instructions/learned/remove" => {
-                Some(|rt, req| InstructRoutes::remove_learned(rt, req))
-            }
             "/api/update/check" => Some(|rt, _| UpdatePress::check(&rt.state_dir, &*rt.parts)),
             "/api/update" => Some(|rt, req| UpdatePress::apply(&rt.state_dir, &*rt.parts, req)),
             "/api/update/plus" => {
@@ -297,15 +232,10 @@ impl Backend {
     }
 
     pub(crate) fn has_post(route: &str) -> bool {
-        route == "/api/setup/uninstall"
-            || Self::post_ticket(route).is_some()
-            || Self::post_route(route).is_some()
+        route == "/api/setup/uninstall" || Self::post_route(route).is_some()
     }
 
     fn post_sync(runtime: &Arc<AppRuntime>, route: &str, request: &Value) -> (u16, Value) {
-        if let Some(word) = Self::post_ticket(route) {
-            return TicketRoutes::press(runtime, word, request);
-        }
         match Self::post_route(route) {
             Some(handler) => handler(runtime, request),
             None => Self::not_yet(),

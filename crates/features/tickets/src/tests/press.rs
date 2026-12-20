@@ -92,7 +92,7 @@ fn changed(name: &str, button: TicketButton, change: Change) -> (Result<String, 
         },
         &board,
         button,
-        &Value::Null,
+        None,
     );
     (said, conn)
 }
@@ -173,7 +173,7 @@ fn each_press_calls_its_own_owner() {
     board.expect_signed_in().returning(|| false);
     let mut said = |button| {
         press
-            .run_in(&Direct::on(&mut conn), &board, button, &Value::Null)
+            .run_in(&Direct::on(&mut conn), &board, button, None)
             .map_err(|why| why.to_string())
     };
     let key = "PRJ-1";
@@ -204,7 +204,7 @@ fn each_press_calls_its_own_owner() {
     assert_eq!(
         said(TicketButton::Choose {
             key,
-            asked: Value::Null
+            asked: serde_json::Value::Null
         }),
         Err("PR Watch's session is not asking in PRJ-1's window".into())
     );

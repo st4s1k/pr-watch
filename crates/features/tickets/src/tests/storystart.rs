@@ -153,7 +153,7 @@ mod build_it {
             reg: &ready.reg,
             now: 100,
         }
-        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-31", &Value::Null);
+        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-31", None);
 
         let why = first.unwrap_err().to_string();
         assert!(why.contains("exit 1"), "{why}");
@@ -202,7 +202,7 @@ mod build_it {
             reg: &ready.reg,
             now: 200,
         }
-        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-31", &Value::Null);
+        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-31", None);
 
         assert!(second.is_ok(), "{second:?}");
         assert_eq!(ready.kept("PRJ-31").unwrap().state, "build");
@@ -257,7 +257,7 @@ mod build_it {
             reg: &ready.reg,
             now: 100,
         }
-        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-32", &Value::Null);
+        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-32", None);
         assert!(err.is_err());
         assert_eq!(ready.kept("PRJ-32").unwrap().state, "plan_ready");
         assert_eq!(
@@ -288,7 +288,7 @@ mod build_it {
             reg: &ready.reg,
             now: 100,
         }
-        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-33", &Value::Null);
+        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-33", None);
         assert!(held.is_err());
         assert_eq!(ready.kept("PRJ-33").unwrap().state, "plan_ready");
         assert_eq!(
@@ -341,7 +341,7 @@ mod build_it {
             reg: &ready.reg,
             now: 100,
         }
-        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-34", &Value::Null);
+        .build_it_in(&Direct::on(&mut ready.conn), "PRJ-34", None);
         assert!(kept_build.is_err());
         assert_eq!(ready.kept("PRJ-34").unwrap().state, "build");
     }
@@ -441,7 +441,7 @@ fn start_stop_and_shown_wire_subtask_chain_and_lone_auto_choice() {
 
     with_start(&dir, &reg, Some(&clone), 1, 1, |press| {
         let said = press
-            .start_in(&Direct::on(&mut conn), "PRJ-11", &Value::Null, Some(false))
+            .start_in(&Direct::on(&mut conn), "PRJ-11", None, Some(false))
             .unwrap();
         assert!(said.contains("PRJ-12"), "{said}");
         assert_eq!(
@@ -481,7 +481,7 @@ fn start_stop_and_shown_wire_subtask_chain_and_lone_auto_choice() {
         assert_eq!(lines["PRJ-13"]["turn"]["place"], json!("next"));
 
         let stopped = press
-            .stop_in(&Direct::on(&mut conn), "PRJ-11", &Value::Null)
+            .stop_in(&Direct::on(&mut conn), "PRJ-11", None)
             .unwrap();
         assert_eq!(stopped, "PRJ-11: stopped, 2 subtask(s)");
     });
@@ -524,7 +524,7 @@ fn build_it_wires_ready_and_refused_states() {
 
     with_start(&dir, &reg, None, 0, 0, |press| {
         assert!(press
-            .build_it_in(&Direct::on(&mut conn), "PRJ-1", &Value::Null)
+            .build_it_in(&Direct::on(&mut conn), "PRJ-1", None)
             .is_ok());
         assert_eq!(
             door::Kept::read(&conn, TABLE, "PRJ-1")
@@ -534,10 +534,10 @@ fn build_it_wires_ready_and_refused_states() {
             "build"
         );
         assert!(press
-            .build_it_in(&Direct::on(&mut conn), "PRJ-1", &Value::Null)
+            .build_it_in(&Direct::on(&mut conn), "PRJ-1", None)
             .is_err());
         let refused = press
-            .build_it_in(&Direct::on(&mut conn), "PRJ-2", &Value::Null)
+            .build_it_in(&Direct::on(&mut conn), "PRJ-2", None)
             .unwrap_err();
         assert!(refused.to_string().contains("no Agent step"), "{refused}");
         assert_eq!(

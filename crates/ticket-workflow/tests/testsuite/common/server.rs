@@ -3,17 +3,24 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use prw_action::action::Button;
+use prw_action::action::{Button, TicketButton, TicketWord};
 use prw_answers::actions::{Pressed, ReviewRefusal, SwitchPress, WaitSet};
 use prw_answers::errors::Reveal;
+use prw_answers::instructions::{
+    InstructionAdd, InstructionEdit, InstructionOutcome, InstructionRefusal,
+};
 use prw_answers::merged::MergedPress;
+use prw_answers::newticket::{DraftPress, NeededHow};
 use prw_answers::queue::{QueueOutcome, QueuePress};
 use prw_answers::refusal::Refusal;
 use prw_backend::action::Buttons;
 use prw_backend::cards::CardRoutes;
+use prw_backend::chatroutes::ChatRoutes;
 use prw_backend::fixpress::FixPress;
+use prw_backend::instructroutes::InstructRoutes;
 use prw_backend::mergepress::MergePress;
 use prw_backend::reviewpress::ReviewPress;
+use prw_backend::tickets::TicketRoutes;
 use prw_backend::{AppRuntime, Backend, BackendParts, Checker};
 use prw_cli::adapters::Adapters;
 use prw_core::cli::provider::Provider;
@@ -34,6 +41,7 @@ use prw_switch::{OldFiles, Switch};
 use prw_types::clocks::Clock;
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::statedir::StateDir;
+use prw_types::StateVersion;
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
@@ -452,6 +460,168 @@ impl Server {
 
     pub fn team_mark(&self, pr: &PrKey, id: &str, mark: &str) -> Reply {
         Self::reply_msg(FixPress::mark_typed(&self.runtime, pr, id, mark))
+    }
+
+    fn json_reply((code, body): &(u16, Value)) -> Reply {
+        Reply {
+            code: *code,
+            head: String::new(),
+            body: body.to_string(),
+        }
+    }
+
+    pub fn ticket_tab_read(&self, now: bool) -> Reply {
+        Self::json_reply(&Refusal::json_result(TicketRoutes::tab_read_typed(
+            &self.runtime,
+            now,
+        )))
+    }
+
+    pub fn ticket_moves_read(&self) -> Reply {
+        Self::json_reply(&Refusal::json_result(TicketRoutes::moves_typed(
+            &self.runtime,
+            true,
+        )))
+    }
+
+    pub fn ticket_claim_ask(&self, key: &str) -> Reply {
+        Self::json_reply(&Refusal::json_result(TicketRoutes::claim_ask_typed(
+            &self.runtime.state_dir,
+            key,
+        )))
+    }
+
+    pub fn ticket_press(&self, word: TicketWord, request: &Value) -> Reply {
+        let button = TicketButton::parse(word, request);
+        let version = match &request["version"] {
+            Value::Null => None,
+            other => match StateVersion::deserialize_opt(other) {
+                Ok(v) => v,
+                Err(_) => {
+                    return Self::reply_msg(Err(Refusal::conflict("This ticket changed: reload")));
+                }
+            },
+        };
+        match TicketRoutes::press_typed(&self.runtime, button, version) {
+            Ok(outcome) => Reply {
+                code: 200,
+                head: String::new(),
+                body: json!({
+                    "ok": true,
+                    "message": outcome.message,
+                    "tickets": outcome.answer,
+                })
+                .to_string(),
+            },
+            Err(err) => {
+                let (code, mut value) = err.refusal.status_and_json();
+                value["tickets"] = serde_json::to_value(err.answer).unwrap_or(Value::Null);
+                Reply {
+                    code,
+                    head: String::new(),
+                    body: value.to_string(),
+                }
+            }
+        }
+    }
+
+    fn reply_instructions(result: Result<InstructionOutcome, InstructionRefusal>) -> Reply {
+        match result {
+            Ok(outcome) => {
+                let mut value = serde_json::to_value(outcome.instructions).unwrap_or(Value::Null);
+                if let Some(map) = value.as_object_mut() {
+                    map.insert("ok".into(), json!(true));
+                    if !outcome.message.is_empty() {
+                        map.insert("message".into(), json!(outcome.message));
+                    }
+                }
+                Reply {
+                    code: 200,
+                    head: String::new(),
+                    body: value.to_string(),
+                }
+            }
+            Err(err) => {
+                let (code, mut value) = err.refusal.status_and_json();
+                if let Ok(Value::Object(extra)) = serde_json::to_value(err.instructions) {
+                    if let Some(map) = value.as_object_mut() {
+                        for (k, v) in extra {
+                            map.entry(k).or_insert(v);
+                        }
+                    }
+                }
+                Reply {
+                    code,
+                    head: String::new(),
+                    body: value.to_string(),
+                }
+            }
+        }
+    }
+
+    pub fn instruct_add(&self, add: &InstructionAdd) -> Reply {
+        Self::reply_instructions(InstructRoutes::add_typed(&self.runtime, add))
+    }
+
+    pub fn instruct_edit(&self, edit: &InstructionEdit) -> Reply {
+        Self::reply_instructions(InstructRoutes::edit_typed(&self.runtime, edit))
+    }
+
+    pub fn instruct_remove(&self, id: i64) -> Reply {
+        Self::reply_instructions(InstructRoutes::remove_typed(&self.runtime, id))
+    }
+
+    pub fn instruct_mine(&self, skill: &str) -> Reply {
+        Self::reply_instructions(InstructRoutes::mine_typed(&self.runtime, skill))
+    }
+
+    pub fn instruct_learned_edit(&self, scope: &str, text: &str) -> Reply {
+        Self::reply_instructions(InstructRoutes::edit_learned_typed(
+            &self.runtime,
+            scope,
+            text,
+        ))
+    }
+
+    pub fn instruct_learned_remove(&self, scope: &str) -> Reply {
+        Self::reply_instructions(InstructRoutes::remove_learned_typed(&self.runtime, scope))
+    }
+
+    pub fn draft_press(&self, chat: &str, version: Option<i64>, press: &DraftPress) -> Reply {
+        match ChatRoutes::press_draft_typed(&self.runtime, chat, version, press) {
+            Ok(reply) => Reply {
+                code: reply.code,
+                head: String::new(),
+                body: json!({
+                    "ok": reply.said.ok,
+                    "message": reply.said.message,
+                    "link": reply.said.link,
+                    "duplicate": reply.said.duplicate,
+                    "changed": reply.said.changed,
+                    "version": reply.said.version,
+                    "key": reply.key,
+                    "notLinked": reply.not_linked,
+                    "changedInJira": reply.changed_in_jira,
+                })
+                .to_string(),
+            },
+            Err(refusal) => Self::reply_msg(Err(refusal)),
+        }
+    }
+
+    pub fn needed_open(&self, id: &str, how: NeededHow) -> Reply {
+        match ChatRoutes::needed_open_typed(&self.runtime, id, how) {
+            Ok(opened) => Reply {
+                code: 200,
+                head: String::new(),
+                body: json!({"ok": true, "chat": {"id": opened.chat_id}}).to_string(),
+            },
+            Err(refusal) => Self::reply_msg(Err(refusal)),
+        }
+    }
+
+    pub fn needed_dismiss(&self, id: &str) -> Reply {
+        Self::reply_msg(ChatRoutes::needed_dismiss_typed(&self.runtime, id).map(|()| String::new()))
     }
 }
 

@@ -110,15 +110,22 @@ fn the_merged_word_goes_to_the_build_session_and_never_to_the_plan() {
 fn an_untouched_ticket_accepts_version_zero_and_refuses_stale_versions() {
     let ticket = Ticket::from_kept("PRJ-1", None);
     assert_eq!(ticket.version(), 0);
-    assert_eq!(ticket.pinned(&serde_json::json!("0")).unwrap(), Some(0));
+    assert_eq!(
+        ticket
+            .pinned(Some(prw_types::StateVersion::new(0)))
+            .unwrap(),
+        Some(0)
+    );
     assert!(matches!(
-        ticket.pinned(&serde_json::json!("1")),
+        ticket.pinned(Some(prw_types::StateVersion::new(1))),
         Err(Error::Stale)
     ));
-    assert!(matches!(
-        ticket.pinned(&serde_json::json!("0.0")),
-        Err(Error::Stale)
-    ));
+    assert_eq!(ticket.pinned(None).unwrap(), None);
+    assert_eq!(
+        serde_json::from_value::<prw_types::StateVersion>(serde_json::json!("0")).unwrap(),
+        prw_types::StateVersion::new(0)
+    );
+    assert!(serde_json::from_value::<prw_types::StateVersion>(serde_json::json!("0.0")).is_err());
 }
 
 #[test]

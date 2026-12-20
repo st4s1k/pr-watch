@@ -82,8 +82,26 @@ fn prw_serve_answers_every_listed_control() {
         "/api/merged/clear",
         "/api/merged/hand",
         "/api/merged/remove",
+        "/api/newticket/create",
+        "/api/newticket/discard",
+        "/api/newticket/needed/dismiss",
+        "/api/newticket/needed/open",
+        "/api/newticket/unlink",
+        "/api/newticket/update",
         "/api/teamcomments/mark",
         "/api/teamcomments/post",
+        "/api/tickets/answer",
+        "/api/tickets/auto",
+        "/api/tickets/build",
+        "/api/tickets/choose",
+        "/api/tickets/jiramove",
+        "/api/tickets/mark",
+        "/api/tickets/question-dismiss",
+        "/api/tickets/read",
+        "/api/tickets/start",
+        "/api/tickets/steps",
+        "/api/tickets/stop",
+        "/api/tickets/unclaim",
         "/api/usage/mine",
         "/api/waits/after/clear",
         "/api/waits/clear",
@@ -525,29 +543,24 @@ mod controls_own {
             links(&server)
         );
 
-        let off = post(
-            &server,
-            "/api/newticket/unlink",
-            &json!({"chat": id, "key": "PRJ-2121"}),
-        );
+        let unlink = |key: &str| {
+            server.draft_press(
+                &id,
+                None,
+                &prw_answers::newticket::DraftPress::Unlink { key: key.into() },
+            )
+        };
+        let off = unlink("PRJ-2121").json();
         assert_eq!(off["ok"], true, "{off}");
         assert_eq!(links(&server), json!([]));
-        let gone = server.api(
-            "POST",
-            "/api/newticket/unlink",
-            &json!({"chat": id, "key": "PRJ-2121"}),
-        );
+        let gone = unlink("PRJ-2121");
         assert_eq!(
             gone.json()["ok"],
             false,
             "a link that is not there: {}",
             gone.body
         );
-        let odd = server.api(
-            "POST",
-            "/api/newticket/unlink",
-            &json!({"chat": id, "key": "not a key"}),
-        );
+        let odd = unlink("not a key");
         assert_eq!(odd.json()["ok"], false, "{}", odd.body);
         server.stop();
     }

@@ -4720,7 +4720,7 @@ mod reviews_private_ticket_reads {
 
     use common::jiraworld::{base, page, start, SEARCH};
     use common::ticketworld::{
-        check, github, post, row, row_in, save_tickets, say, serve, setup_with_remote, sub, ticket,
+        check, github, row, row_in, save_tickets, say, serve, setup_with_remote, sub, ticket,
         world_of, T0,
     };
     use common::wait;
@@ -4801,7 +4801,12 @@ mod reviews_private_ticket_reads {
         let (w, _jira, _remote) = setup_with_remote(&[ticket("ORD-5", "Add the thing to orders")]);
         rules(&w);
         let server = serve(&w, "rev");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "ORD-5"}));
+        let started = server
+            .ticket_press(
+                prw_action::action::TicketWord::Start,
+                &json!({"key": "ORD-5"}),
+            )
+            .json();
         assert_eq!(started["ok"], true, "{started}");
         github(&w, &[(167, "ORD-5", "open")]);
         check(&w, T1);

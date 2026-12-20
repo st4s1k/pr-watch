@@ -10,7 +10,7 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::atomicfile::{AtomicFile, LockScope};
 
@@ -702,43 +702,17 @@ impl LearnedRules {
         Self::replace_text(conn, state_dir, scope, "", now)
     }
 
+    pub fn listed_typed(
+        state_dir: &StateDir,
+        repos: &[String],
+    ) -> Vec<prw_answers::instructions::LearnedFile> {
+        crate::instructionstyped::InstructionsTyped::learned_listed(state_dir, repos)
+    }
+
     pub fn listed(state_dir: &StateDir, repos: &[String]) -> Vec<Value> {
-        let Ok(conn) = Store::open_read(&state_dir.db()) else {
-            return Vec::new();
-        };
-        let Ok(notes) = Keep::on(&conn).notes(RULES_NOTE) else {
-            return Vec::new();
-        };
-        let mut entries: Vec<(String, Vec<LearnedRule>)> = notes
+        Self::listed_typed(state_dir, repos)
             .into_iter()
-            .filter_map(|(scope, raw)| {
-                let rules: Vec<LearnedRule> = serde_json::from_str(&raw).ok()?;
-                (!rules.is_empty()).then_some((scope, rules))
-            })
-            .collect();
-        entries.sort_by(|(a, _), (b, _)| match (a == ALL_SCOPE, b == ALL_SCOPE) {
-            (true, false) => std::cmp::Ordering::Less,
-            (false, true) => std::cmp::Ordering::Greater,
-            _ => a.cmp(b),
-        });
-        entries
-            .into_iter()
-            .map(|(scope, rules)| {
-                let place = if scope == ALL_SCOPE {
-                    "Every repo".to_string()
-                } else {
-                    scope.clone()
-                };
-                let watched = scope == ALL_SCOPE || repos.iter().any(|repo| repo == &scope);
-                json!({
-                    "scope": scope,
-                    "place": place,
-                    "watched": watched,
-                    "steps": "Plan and build, Private review, Fix",
-                    "text": Self::render_markdown(&rules),
-                    "count": rules.len(),
-                })
-            })
+            .map(|file| serde_json::to_value(file).unwrap_or(Value::Null))
             .collect()
     }
 

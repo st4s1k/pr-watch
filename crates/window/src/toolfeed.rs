@@ -250,10 +250,8 @@ impl<R> TypedPresses<R> {
     pub fn forget(&mut self, key: &str) {
         self.says.remove(key);
     }
-}
 
-impl<R: ToString> TypedPresses<R> {
-    pub fn poll(&mut self) -> Vec<(String, Result<R, String>)> {
+    pub fn poll_with(&mut self, words: impl Fn(&R) -> String) -> Vec<(String, Result<R, String>)> {
         let mut done = Vec::new();
         let mut flying = Vec::with_capacity(self.flying.len());
         for (key, receiver) in std::mem::take(&mut self.flying) {
@@ -268,7 +266,7 @@ impl<R: ToString> TypedPresses<R> {
             let said = match result {
                 Ok(value) => Said {
                     ok: true,
-                    words: value.to_string(),
+                    words: words(value),
                 },
                 Err(why) => Said {
                     ok: false,
@@ -278,5 +276,11 @@ impl<R: ToString> TypedPresses<R> {
             self.says.insert(key.clone(), said);
         }
         done
+    }
+}
+
+impl<R: ToString> TypedPresses<R> {
+    pub fn poll(&mut self) -> Vec<(String, Result<R, String>)> {
+        self.poll_with(ToString::to_string)
     }
 }

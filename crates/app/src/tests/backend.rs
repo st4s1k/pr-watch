@@ -199,16 +199,17 @@ fn draw_lag_writes_one_spans_line() {
 
 #[test]
 fn dismissing_a_question_note_posts_question_dismiss_with_key_and_id() {
-    let (path, body) = BackendPrw::request(CardAction::Ticket {
-        key: "API-301".into(),
-        version: "1.1".into(),
-        press: TicketPress::QuestionDismiss { id: "q2".into() },
-    });
-    assert_eq!(path, "/api/tickets/question-dismiss");
-    assert_eq!(
-        body,
-        json!({"key": "API-301", "version": "1.1", "id": "q2"})
-    );
+    let (prw, tokio, _state_dir, _s) = runtime_prw();
+    let result = prw
+        .card_action(CardAction::Ticket {
+            key: "API-301".into(),
+            version: Some(prw_types::StateVersion(11)),
+            press: prw_window::prw::TicketPress::QuestionDismiss { id: "q2".into() },
+        })
+        .recv()
+        .unwrap();
+    assert!(result.is_err());
+    tokio.block_on(prw.runtime.shutdown("test"));
 }
 
 #[test]

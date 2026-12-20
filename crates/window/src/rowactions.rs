@@ -5,21 +5,22 @@ use crate::expand::ExpandView;
 use crate::inplace::InPlace;
 use crate::pane::Pane;
 use crate::pending::Pending;
-use crate::prw::{CardAction, TicketPress};
+use crate::prw::{CardAction, TicketPress, TicketPressUi};
 use crate::sessions::Watch;
 use crate::stages::{StagesView, TICKET};
 use crate::tickets::{MoveAsk, RowButton, TicketRow};
 use eframe::egui::{self, Rect, Response, Role, Sense, Ui, Vec2, WidgetInfo};
+use prw_types::StateVersion;
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
 
-pub fn stop_confirm(row: &TicketRow, version: &str) -> Option<Ask> {
+pub fn stop_confirm(row: &TicketRow, version: StateVersion) -> Option<Ask> {
     let ask = row.stop_ask.as_ref()?;
     let action = CardAction::Ticket {
         key: row.key.clone(),
-        version: version.to_string(),
+        version: Some(version),
         press: TicketPress::Stop,
     };
     Some(Ask::new(&ask.title, &ask.sub, "Stop", action))
@@ -85,7 +86,7 @@ pub struct RowAction<'a> {
     pub hover: &'a str,
     pub weight: Weight,
     key: &'a str,
-    version: &'a str,
+    version: StateVersion,
     act: Act<'a>,
 }
 
@@ -125,7 +126,11 @@ impl RowAction<'_> {
             Act::AskStop => TicketPress::Stop,
             Act::Chat | Act::Open(_) | Act::Watch(_) => return None,
         };
-        Some(InPlace::at(pending, press.control(), self.key.to_string()))
+        Some(InPlace::at(
+            pending,
+            TicketPressUi::control(&press),
+            self.key.to_string(),
+        ))
     }
 
     pub fn is_stop(&self) -> bool {
@@ -168,7 +173,7 @@ impl RowAction<'_> {
     fn sent(&self, press: TicketPress) -> Does {
         Does::Send(CardAction::Ticket {
             key: self.key.to_string(),
-            version: self.version.to_string(),
+            version: Some(self.version),
             press,
         })
     }
@@ -191,7 +196,7 @@ impl RowAction<'_> {
 
 struct Of<'a> {
     key: &'a str,
-    version: &'a str,
+    version: StateVersion,
 }
 
 impl<'a> Of<'a> {
@@ -282,7 +287,7 @@ const ACTS: [(&str, Weight, Doing); 5] = [
 pub struct RowActions;
 
 impl RowActions {
-    pub fn of<'a>(row: &'a TicketRow, version: &'a str) -> Vec<RowAction<'a>> {
+    pub fn of(row: &TicketRow, version: StateVersion) -> Vec<RowAction<'_>> {
         let of = Of {
             key: &row.key,
             version,

@@ -97,7 +97,7 @@ impl TicketRun<'_> {
         reg: &Registry,
         conn: &mut Db,
         key: &str,
-        version: &Value,
+        version: Option<prw_types::StateVersion>,
         who: Who<'static>,
         now: i64,
     ) -> Result<String, Error> {
@@ -111,7 +111,13 @@ impl TicketRun<'_> {
         )
     }
 
-    fn start_read(&self, conn: &Db, key: &str, version: &Value, who: Who) -> Result<Begun, Error> {
+    fn start_read(
+        &self,
+        conn: &Db,
+        key: &str,
+        version: Option<prw_types::StateVersion>,
+        who: Who,
+    ) -> Result<Begun, Error> {
         let state_dir = self.state_dir;
         let ticket = Ticket::of(conn, key);
         let pinned = ticket.pinned(version)?;
@@ -174,7 +180,7 @@ impl TicketRun<'_> {
         reg: &Arc<Registry>,
         lane: &impl Lane,
         key: &str,
-        version: &Value,
+        version: Option<prw_types::StateVersion>,
         who: Who<'static>,
         now: i64,
     ) -> Result<String, Error> {
@@ -372,7 +378,7 @@ impl TicketRun<'_> {
         reg: &Arc<Registry>,
         lane: &impl Lane,
         key: &str,
-        version: &Value,
+        version: Option<prw_types::StateVersion>,
         now: i64,
     ) -> Result<String, Error> {
         let pinned = lane.read(|conn| Ticket::of(conn, key).pinned(version))??;
@@ -567,7 +573,7 @@ impl TicketRun<'_> {
         reg: &Arc<Registry>,
         lane: &impl Lane,
         key: &str,
-        version: &Value,
+        version: Option<prw_types::StateVersion>,
         now: i64,
     ) -> Result<String, Error> {
         let (pinned, session, left, target) = lane.read(|conn| {

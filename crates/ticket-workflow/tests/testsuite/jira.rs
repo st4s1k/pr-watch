@@ -1309,7 +1309,7 @@ mod act_jira_create {
     use prw_core::session::Kind;
 
     use common::chatworld::{get, jira_with_create, open_started, serve_at, story};
-    use common::ticketworld::{post, say, world_of, T0};
+    use common::ticketworld::{say, world_of, T0};
     use serde_json::{json, Value};
 
     #[test]
@@ -1355,12 +1355,14 @@ mod act_jira_create {
         assert_eq!(draft["looksLike"], "PRJ-2121", "{draft}");
         assert_eq!(jira.writes().len(), before, "{:?}", jira.writes());
 
-        let version = draft["version"].clone();
-        let held = post(
-            &server,
-            "/api/newticket/create",
-            &json!({"chat": id, "version": version}),
-        );
+        let version = draft["version"].as_i64();
+        let held = server
+            .draft_press(
+                &id,
+                version,
+                &prw_answers::newticket::DraftPress::Create { anyway: false },
+            )
+            .json();
         assert_eq!(held["ok"], false, "{held}");
         assert!(
             held["message"].as_str().unwrap().contains("Create anyway?"),
@@ -1373,11 +1375,13 @@ mod act_jira_create {
             "a likely duplicate sends nothing"
         );
 
-        let made = post(
-            &server,
-            "/api/newticket/create",
-            &json!({"chat": id, "version": version, "anyway": true}),
-        );
+        let made = server
+            .draft_press(
+                &id,
+                version,
+                &prw_answers::newticket::DraftPress::Create { anyway: true },
+            )
+            .json();
         assert_eq!(made["ok"], true, "{made}");
         let writes = jira.writes();
         assert_eq!(writes.len(), before + 1, "{writes:?}");
@@ -1387,11 +1391,13 @@ mod act_jira_create {
             .to_string()
             .contains("Stop after three tries."));
         assert_eq!(sent["fields"]["customfield_10300"]["id"], "1");
-        let again = post(
-            &server,
-            "/api/newticket/create",
-            &json!({"chat": id, "anyway": true}),
-        );
+        let again = server
+            .draft_press(
+                &id,
+                None,
+                &prw_answers::newticket::DraftPress::Create { anyway: true },
+            )
+            .json();
         assert_eq!(again["ok"], false);
         assert_eq!(jira.writes().len(), before + 1);
         server.stop();

@@ -8,7 +8,7 @@
   "count": 3,
   "waiting": 0,
   "checking": false,
-  "versions": { "API-191": "1.4", "API-182": "2.1" },
+  "versions": { "API-191": "14", "API-182": "21" },
   "groups": [
     {
       "id": "status:24:in-progress",

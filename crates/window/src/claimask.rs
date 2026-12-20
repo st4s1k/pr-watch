@@ -1,31 +1,16 @@
 use crate::ask::Ask;
-use crate::myprs::null_default;
 use crate::pending::{Control, Pending};
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::reading::Reading as PollReading;
 use crate::said::{Press, Said};
-use serde::Deserialize;
+pub use prw_answers::tickets::ClaimQuestion;
+use prw_types::StateVersion;
 use std::sync::mpsc::Receiver;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ClaimQuestion {
-    #[serde(deserialize_with = "null_default")]
-    pub title: String,
-    #[serde(deserialize_with = "null_default")]
-    pub sub: String,
-}
-
-impl ClaimQuestion {
-    pub fn parse(body: &str) -> Result<ClaimQuestion, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClaimTarget {
     pub key: String,
-    pub version: String,
+    pub version: Option<StateVersion>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -9,9 +9,9 @@
   "waiting": 0,
   "checking": false,
   "versions": {
-    "API-212": "1.0",
-    "API-214": "2.1",
-    "API-230": "1.0"
+    "API-212": "10",
+    "API-214": "21",
+    "API-230": "10"
   },
   "groups": [
     {

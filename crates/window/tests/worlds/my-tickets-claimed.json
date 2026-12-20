@@ -10,9 +10,9 @@
   "checking": false,
   "startFull": false,
   "versions": {
-    "API-221": "1.0",
-    "API-222": "1.0",
-    "API-223": "1.0"
+    "API-221": "10",
+    "API-222": "10",
+    "API-223": "10"
   },
   "groups": [
     {

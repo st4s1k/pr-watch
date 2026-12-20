@@ -2,6 +2,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use prw_answers::newticket::{
+    Draft, DraftPress, DraftRead, DraftReply, DraftSaid, DraftWritten, NeededAnswer, NeededHow,
+    NeededOpened,
+};
+use prw_answers::refusal::Refusal;
 use prw_chat::api::Api;
 use prw_chat::chips::{Chips, PreparedChips};
 use prw_chat::session::{ChatSession, PreparedTyping, Typing};
@@ -422,68 +427,141 @@ impl ChatRoutes {
         )
     }
 
-    pub fn draft(
+    pub fn draft_typed(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
+        chat: &str,
+    ) -> Result<DraftRead, Refusal> {
         let Ok(mut conn) = Store::open_read(&state_dir.db()) else {
-            return (500, json!({"ok": false, "message": "the read broke"}));
+            return Err(Refusal::failed("the read broke"));
         };
-        Self::new_ticket(state_dir, parts, &mut conn).read(&json!({"chat": ask.get("chat")}))
+        let (code, value) =
+            Self::new_ticket(state_dir, parts, &mut conn).read(&json!({"chat": chat}));
+        if code == 200 {
+            let draft: Draft =
+                serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))?;
+            return Ok(DraftRead::Draft(Box::new(draft)));
+        }
+        if code == 404 {
+            if value["written"].is_object() {
+                let written: DraftWritten = serde_json::from_value(value["written"].clone())
+                    .map_err(|why| Refusal::failed(why.to_string()))?;
+                return Ok(DraftRead::Written(written));
+            }
+            return Ok(DraftRead::Missing);
+        }
+        Err(Refusal::from_reply(code, &value))
     }
 
-    pub fn create(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let _flight = match Self::flight(runtime, "draft", Self::text(request, "chat")) {
-            Ok(flight) => flight,
-            Err(busy) => return busy,
+    fn draft_reply(code: u16, value: &Value) -> DraftReply {
+        let text = |field: &str| value[field].as_str().unwrap_or_default().to_string();
+        DraftReply {
+            code,
+            said: DraftSaid {
+                ok: code < 400 && value["ok"] == true,
+                message: text("message"),
+                link: text("link"),
+                duplicate: text("duplicate"),
+                changed: value["changed"] == true,
+                version: value["version"].as_i64(),
+            },
+            key: text("key"),
+            not_linked: value["notLinked"]
+                .as_array()
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(|one| one.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            changed_in_jira: value["changedInJira"] == true,
+        }
+    }
+
+    pub fn press_draft_typed(
+        runtime: &AppRuntime,
+        chat: &str,
+        version: Option<i64>,
+        press: &DraftPress,
+    ) -> Result<DraftReply, Refusal> {
+        let (code, value) = match press {
+            DraftPress::Create { anyway } => {
+                let _flight = match Self::flight(runtime, "draft", chat) {
+                    Ok(flight) => flight,
+                    Err((code, body)) => return Ok(Self::draft_reply(code, &body)),
+                };
+                let req = json!({"chat": chat, "version": version, "anyway": anyway});
+                Self::ticket_api(runtime).make(&req, runtime.parts.board())
+            }
+            DraftPress::Update => {
+                let _flight = match Self::flight(runtime, "draft", chat) {
+                    Ok(flight) => flight,
+                    Err((code, body)) => return Ok(Self::draft_reply(code, &body)),
+                };
+                let req = json!({"chat": chat, "version": version});
+                Self::ticket_api(runtime).change(&req, runtime.parts.board())
+            }
+            DraftPress::Unlink { key } => {
+                let req = json!({"chat": chat, "version": version, "key": key});
+                Self::plain(runtime, Plain::Unlink, &req)
+            }
+            DraftPress::Title { summary } => {
+                let req = json!({"chat": chat, "version": version, "summary": summary});
+                Self::plain(runtime, Plain::Title, &req)
+            }
+            DraftPress::Discard => {
+                let req = json!({"chat": chat, "version": version});
+                Self::plain(runtime, Plain::Discard, &req)
+            }
         };
-        let answer = Self::ticket_api(runtime).make(request, runtime.parts.board());
-        runtime.nudge();
-        answer
+        if code < 400 {
+            runtime.nudge();
+        }
+        Ok(Self::draft_reply(code, &value))
     }
 
-    pub fn update(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let _flight = match Self::flight(runtime, "draft", Self::text(request, "chat")) {
-            Ok(flight) => flight,
-            Err(busy) => return busy,
-        };
-        let answer = Self::ticket_api(runtime).change(request, runtime.parts.board());
-        runtime.nudge();
-        answer
-    }
-
-    pub fn unlink(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        Self::plain(runtime, Plain::Unlink, request)
-    }
-
-    pub fn title(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        Self::plain(runtime, Plain::Title, request)
-    }
-
-    pub fn discard(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        Self::plain(runtime, Plain::Discard, request)
-    }
-
-    pub fn needed(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
+    pub fn needed_typed(
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+    ) -> Result<NeededAnswer, Refusal> {
         let Ok(mut conn) = Store::open_read(&state_dir.db()) else {
-            return (500, json!({"ok": false, "message": "the read broke"}));
+            return Err(Refusal::failed("the read broke"));
         };
-        Self::new_ticket(state_dir, parts, &mut conn).needed()
+        let (code, value) = Self::new_ticket(state_dir, parts, &mut conn).needed();
+        if code >= 400 {
+            return Err(Refusal::from_reply(code, &value));
+        }
+        serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
     }
 
-    pub fn needed_open(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let _flight = match Self::flight(runtime, "needed", Self::text(request, "id")) {
+    pub fn needed_open_typed(
+        runtime: &AppRuntime,
+        id: &str,
+        how: NeededHow,
+    ) -> Result<NeededOpened, Refusal> {
+        let _flight = match Self::flight(runtime, "needed", id) {
             Ok(flight) => flight,
-            Err(busy) => return busy,
+            Err((code, body)) => return Err(Refusal::from_reply(code, &body)),
         };
-        let answer = Self::ticket_api(runtime).needed_open(request);
+        let (code, value) =
+            Self::ticket_api(runtime).needed_open(&json!({"id": id, "how": how.as_str()}));
+        if code >= 400 {
+            return Err(Refusal::from_reply(code, &value));
+        }
         runtime.nudge();
-        answer
+        Ok(NeededOpened {
+            chat_id: value["chat"]["id"].as_str().unwrap_or_default().to_string(),
+        })
     }
 
-    pub fn needed_dismiss(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        Self::plain(runtime, Plain::Dismiss, request)
+    pub fn needed_dismiss_typed(runtime: &AppRuntime, id: &str) -> Result<(), Refusal> {
+        let (code, value) = Self::plain(runtime, Plain::Dismiss, &json!({"id": id}));
+        if code >= 400 {
+            return Err(Refusal::from_reply(code, &value));
+        }
+        runtime.nudge();
+        Ok(())
     }
 }
 

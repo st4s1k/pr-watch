@@ -39,10 +39,6 @@ const STOPPED_FROM: &str = "ticket-stopped-from";
 
 pub const STALE: &str = "This ticket changed: reload";
 
-fn version_of(sent: &Value) -> Option<i64> {
-    sent.as_i64().or_else(|| sent.as_str()?.trim().parse().ok())
-}
-
 fn is_work(one: &Record) -> bool {
     one.kind.on_ticket()
 }
@@ -177,11 +173,11 @@ impl Ticket {
             .find(|one| one.state == "starting")
     }
 
-    pub fn pinned(&self, sent: &Value) -> Result<Option<i64>, Error> {
-        if sent.is_null() {
+    pub fn pinned(&self, sent: Option<prw_types::StateVersion>) -> Result<Option<i64>, Error> {
+        let Some(sent) = sent else {
             return Ok(None);
-        }
-        let read = version_of(sent).ok_or(Error::Stale)?;
+        };
+        let read = sent.get();
         if read == self.version() {
             Ok(Some(read))
         } else {
@@ -290,7 +286,7 @@ impl Ticket {
         conn: &mut Db,
         reg: &Registry,
         event: StepEvent,
-        version: &Value,
+        version: Option<prw_types::StateVersion>,
         now: i64,
     ) -> Result<(), Error> {
         let pinned = self.pinned(version)?;

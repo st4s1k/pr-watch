@@ -1,104 +1,163 @@
-use std::collections::HashMap;
-
-use prw_tickets::{Drafts, Instructions};
+use prw_answers::instructions::{
+    InstructionAdd, InstructionEdit, InstructionOutcome, InstructionRefusal, Instructions,
+    TicketDraftFile,
+};
+use prw_answers::refusal::Refusal;
+use prw_tickets::Drafts;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
 
 use crate::learnedwrite::{LearnedEdit, LearnedWrite};
 use crate::runtime::AppRuntime;
 
-type Change = fn(&StateDir, &Value) -> Result<(), prw_tickets::InstructionsError>;
-
 pub struct InstructRoutes;
 
 impl InstructRoutes {
-    pub fn list(state_dir: &StateDir) -> (u16, Value) {
-        (200, Instructions { state_dir }.listed())
+    pub fn list_typed(state_dir: &StateDir) -> Result<Instructions, Refusal> {
+        Ok(prw_tickets::Instructions { state_dir }.listed_typed())
     }
 
-    pub fn add(state_dir: &StateDir, request: &Value) -> (u16, Value) {
-        Self::apply(state_dir, request, |dir, asked| {
-            Instructions { state_dir: dir }.add(asked)
-        })
+    pub fn add_typed(
+        runtime: &AppRuntime,
+        asked: &InstructionAdd,
+    ) -> Result<InstructionOutcome, InstructionRefusal> {
+        Self::apply_result(
+            runtime,
+            prw_tickets::Instructions {
+                state_dir: &runtime.state_dir,
+            }
+            .add_typed(asked),
+        )
     }
 
-    pub fn edit(state_dir: &StateDir, request: &Value) -> (u16, Value) {
-        Self::apply(state_dir, request, |dir, asked| {
-            Instructions { state_dir: dir }.edit(asked)
-        })
+    pub fn edit_typed(
+        runtime: &AppRuntime,
+        asked: &InstructionEdit,
+    ) -> Result<InstructionOutcome, InstructionRefusal> {
+        Self::apply_result(
+            runtime,
+            prw_tickets::Instructions {
+                state_dir: &runtime.state_dir,
+            }
+            .edit_typed(asked),
+        )
     }
 
-    pub fn remove(state_dir: &StateDir, request: &Value) -> (u16, Value) {
-        Self::apply(state_dir, request, |dir, asked| {
-            Instructions { state_dir: dir }.remove(asked)
-        })
+    pub fn remove_typed(
+        runtime: &AppRuntime,
+        id: i64,
+    ) -> Result<InstructionOutcome, InstructionRefusal> {
+        Self::apply_result(
+            runtime,
+            prw_tickets::Instructions {
+                state_dir: &runtime.state_dir,
+            }
+            .remove_typed(id),
+        )
     }
 
-    pub fn mine(state_dir: &StateDir, request: &Value) -> (u16, Value) {
-        Self::apply(state_dir, request, |dir, asked| {
-            Instructions { state_dir: dir }.choose_mine(asked)
-        })
+    pub fn mine_typed(
+        runtime: &AppRuntime,
+        skill: &str,
+    ) -> Result<InstructionOutcome, InstructionRefusal> {
+        Self::apply_result(
+            runtime,
+            prw_tickets::Instructions {
+                state_dir: &runtime.state_dir,
+            }
+            .choose_mine_typed(skill),
+        )
     }
 
-    pub fn edit_learned(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let scope = request["scope"].as_str().unwrap_or("").trim().to_string();
-        let text = request["text"].as_str().unwrap_or("").to_string();
-        Self::learned(runtime, LearnedEdit::Replace { scope, text })
+    pub fn edit_learned_typed(
+        runtime: &AppRuntime,
+        scope: &str,
+        text: &str,
+    ) -> Result<InstructionOutcome, InstructionRefusal> {
+        Self::learned_typed(
+            runtime,
+            LearnedEdit::Replace {
+                scope: scope.trim().to_string(),
+                text: text.to_string(),
+            },
+        )
     }
 
-    pub fn remove_learned(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let scope = request["scope"].as_str().unwrap_or("").trim().to_string();
-        Self::learned(runtime, LearnedEdit::Clear { scope })
+    pub fn remove_learned_typed(
+        runtime: &AppRuntime,
+        scope: &str,
+    ) -> Result<InstructionOutcome, InstructionRefusal> {
+        Self::learned_typed(
+            runtime,
+            LearnedEdit::Clear {
+                scope: scope.trim().to_string(),
+            },
+        )
     }
 
-    fn learned(runtime: &AppRuntime, edit: LearnedEdit) -> (u16, Value) {
+    fn learned_typed(
+        runtime: &AppRuntime,
+        edit: LearnedEdit,
+    ) -> Result<InstructionOutcome, InstructionRefusal> {
         let result = runtime.write_blocking(LearnedWrite {
             state_dir: runtime.state_dir.clone(),
             edit,
         });
-        Self::learned_reply(&runtime.state_dir, result.map(|inner| inner.map(|_| ())))
-    }
-
-    fn learned_reply(
-        state_dir: &StateDir,
-        result: Result<Result<(), prw_types::failure::Failure>, crate::error::Write>,
-    ) -> (u16, Value) {
-        let mut said = Instructions { state_dir }.listed();
+        let instructions = prw_tickets::Instructions {
+            state_dir: &runtime.state_dir,
+        }
+        .listed_typed();
         match result {
-            Ok(Ok(())) => {
-                said["ok"] = json!(true);
-                (200, said)
+            Ok(Ok(_)) => {
+                runtime.nudge();
+                Ok(InstructionOutcome {
+                    message: String::new(),
+                    instructions,
+                })
             }
-            Ok(Err(why)) => {
-                said["ok"] = json!(false);
-                said["message"] = json!(why.line);
-                (400, said)
-            }
-            Err(why) => {
-                said["ok"] = json!(false);
-                said["message"] = json!(why.to_string());
-                (500, said)
-            }
+            Ok(Err(why)) => Err(InstructionRefusal {
+                refusal: Refusal::bad_input(why.line),
+                instructions: Box::new(instructions),
+            }),
+            Err(why) => Err(InstructionRefusal {
+                refusal: Refusal::failed(why.to_string()),
+                instructions: Box::new(instructions),
+            }),
         }
     }
 
-    fn apply(state_dir: &StateDir, request: &Value, change: Change) -> (u16, Value) {
-        let result = change(state_dir, request);
-        let mut said = Instructions { state_dir }.listed();
-        said["ok"] = json!(result.is_ok());
-        if let Err(message) = &result {
-            said["message"] = json!(message.to_string());
+    fn apply_result(
+        runtime: &AppRuntime,
+        result: Result<(), prw_tickets::InstructionsError>,
+    ) -> Result<InstructionOutcome, InstructionRefusal> {
+        let instructions = prw_tickets::Instructions {
+            state_dir: &runtime.state_dir,
         }
-        (if result.is_ok() { 200 } else { 400 }, said)
+        .listed_typed();
+        match result {
+            Ok(()) => {
+                runtime.nudge();
+                Ok(InstructionOutcome {
+                    message: String::new(),
+                    instructions,
+                })
+            }
+            Err(why) => Err(InstructionRefusal {
+                refusal: Refusal::bad_input(why.to_string()),
+                instructions: Box::new(instructions),
+            }),
+        }
     }
 
-    pub fn draft(state_dir: &StateDir, ask: &HashMap<String, String>) -> (u16, Value) {
-        let text = |name: &str| ask.get(name).cloned().unwrap_or_default();
-        Drafts {
-            state_dir,
-            key: &text("key"),
+    pub fn draft_typed(
+        state_dir: &StateDir,
+        key: &str,
+        name: &str,
+    ) -> Result<TicketDraftFile, Refusal> {
+        let (code, value) = Drafts { state_dir, key }.read(name);
+        if code >= 400 {
+            return Err(Refusal::from_reply(code, &value));
         }
-        .read(&text("name"))
+        serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
     }
 }
 

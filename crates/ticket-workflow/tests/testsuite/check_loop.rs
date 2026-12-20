@@ -1142,11 +1142,16 @@ mod refs {
     #[test]
     fn every_path_prw_leaves_in_the_state_folder_is_in_the_table() {
         use common::chatworld::{open_started, serve_at};
-        use common::ticketworld::{post, setup, ticket, T0};
+        use common::ticketworld::{setup, ticket, T0};
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve_at(&w, "tab", T0);
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
+            server
+                .ticket_press(
+                    prw_action::action::TicketWord::Start,
+                    &json!({"key": "PRJ-2121"})
+                )
+                .json()["ok"],
             true
         );
         open_started(&server, "Ticket", &json!({"key": "PRJ-2121"}));
@@ -1647,17 +1652,18 @@ mod sessions {
     #[test]
     fn presses_of_create_at_the_same_moment_send_one_create() {
         use common::chatworld::{jira_with_create, serve_at, story};
-        use common::ticketworld::{post, world_of, T0};
+        use common::ticketworld::{world_of, T0};
         let jira = jira_with_create(&[story("PRJ-2121", "Add the gift flag to orders")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         common::ticketworld::check(&w, T0);
         let before = jira.writes().len();
         let server = serve_at(&w, "act", T0);
         let (id, version) = drafted(&w, &server);
-        let body = json!({"chat": id, "version": version, "anyway": true});
+        let version_i64 = version.as_i64();
+        let press = prw_answers::newticket::DraftPress::Create { anyway: true };
         std::thread::scope(|scope| {
             let presses: Vec<_> = (0..4)
-                .map(|_| scope.spawn(|| post(&server, "/api/newticket/create", &body)))
+                .map(|_| scope.spawn(|| server.draft_press(&id, version_i64, &press).json()))
                 .collect();
             for press in presses {
                 drop(press.join());
@@ -1669,7 +1675,7 @@ mod sessions {
     #[test]
     fn a_ticket_made_by_the_new_ticket_chat_is_never_planned_by_itself() {
         use common::chatworld::{jira_with_create, serve_at, story};
-        use common::ticketworld::{check, check_with, post, save_tickets, world_of, T0};
+        use common::ticketworld::{check, check_with, save_tickets, world_of, T0};
         let jira = jira_with_create(&[
             story("PRJ-2121", "Add the gift flag to orders"),
             story("PRJ-2300", "Add the retry flag"),
@@ -1679,11 +1685,13 @@ mod sessions {
         check(&w, T0);
         let server = serve_at(&w, "act", T0);
         let (id, version) = drafted(&w, &server);
-        let made = post(
-            &server,
-            "/api/newticket/create",
-            &json!({"chat": id, "version": version, "anyway": true}),
-        );
+        let made = server
+            .draft_press(
+                &id,
+                version.as_i64(),
+                &prw_answers::newticket::DraftPress::Create { anyway: true },
+            )
+            .json();
         assert_eq!(made["ok"], true, "{made}");
         server.stop();
         save_tickets(&w, &jira, json!({"auto_plan": true, "at_once": 2}), None);

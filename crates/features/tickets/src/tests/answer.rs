@@ -81,7 +81,7 @@ fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidde
         key: KEY,
         text: "the nullable one",
     }
-    .send_in(&reg, &Direct::on(&mut conn), &run, &Value::Null, 200)
+    .send_in(&reg, &Direct::on(&mut conn), &run, None, 200)
     .unwrap_err()
     .to_string();
 
@@ -133,7 +133,7 @@ fn an_answer_reaches_the_session_once_and_closes_the_question() {
         key: KEY,
         text: "the nullable one",
     }
-    .send_in(&reg, &Direct::on(&mut conn), &run, &Value::Null, 200)
+    .send_in(&reg, &Direct::on(&mut conn), &run, None, 200)
     .unwrap();
 
     assert_eq!(said, format!("Sent to {SESSION}"));
@@ -178,7 +178,7 @@ fn an_answer_at_a_prompt_leaves_the_question_open_and_is_sent_after_the_prompt()
     };
 
     let refused = answer
-        .send_in(&reg, &Direct::on(&mut conn), &run, &Value::Null, 200)
+        .send_in(&reg, &Direct::on(&mut conn), &run, None, 200)
         .unwrap_err()
         .to_string();
     assert!(refused.contains("waits for your approval"), "{refused}");
@@ -186,7 +186,7 @@ fn an_answer_at_a_prompt_leaves_the_question_open_and_is_sent_after_the_prompt()
     conn.write(|tx| tx.exec("UPDATE sessions SET state = 'idle'", []))
         .unwrap();
     answer
-        .send_in(&reg, &Direct::on(&mut conn), &run, &Value::Null, 300)
+        .send_in(&reg, &Direct::on(&mut conn), &run, None, 300)
         .unwrap();
 
     assert_eq!(Question::asked(&conn, KEY), None);

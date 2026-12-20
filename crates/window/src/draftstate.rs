@@ -1,16 +1,12 @@
-use crate::draft::{Draft, Said};
+use crate::draft::{Draft, DraftPress, DraftRead, Said};
 use crate::draftrow::DraftGo;
-use crate::prw::{Prw, Told};
-use crate::query::Query;
+use crate::prw::Prw;
 use crate::reading::Reading;
-use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 const READ_EVERY: f64 = 3.0;
-
-type Answer = Receiver<Told>;
 
 pub enum DraftOut {
     Focus,
@@ -32,10 +28,10 @@ pub struct DraftState {
     pub folds: HashSet<u64>,
     pub noted: i64,
     pub title: String,
-    reading: Option<Answer>,
+    reading: Option<Receiver<Result<DraftRead, String>>>,
     again: bool,
     next: f64,
-    pressing: Option<(Doing, Answer)>,
+    pressing: Option<(Doing, Receiver<Result<Said, String>>)>,
     version: Option<i64>,
 }
 
@@ -68,8 +64,7 @@ impl DraftState {
         if self.reading.is_some() {
             self.again = true;
         } else {
-            let path = format!("/api/newticket/draft?chat={}", Query::encoded(chat));
-            self.reading = Some(prw.tool_read(path));
+            self.reading = Some(prw.newticket_draft(chat.to_string()));
         }
     }
 
@@ -77,37 +72,35 @@ impl DraftState {
         self.again = true;
     }
 
-    fn press(&mut self, prw: &dyn Prw, chat: &str, what: &str, doing: Doing, extra: &Value) {
+    fn press(&mut self, prw: &dyn Prw, chat: &str, doing: Doing, press: DraftPress) {
         let Some(shown) = self.shown.as_ref().filter(|_| self.pressing.is_none()) else {
             return;
         };
-        let mut body = json!({"chat": chat, "version": shown.version});
-        if let (Some(body), Some(extra)) = (body.as_object_mut(), extra.as_object()) {
-            body.extend(extra.clone());
-        }
-        let answer = prw.tool_post(format!("/api/newticket/{what}"), body);
+        let answer = prw.newticket_press(chat.to_string(), Some(shown.version), press);
         self.pressing = Some((doing, answer));
     }
 
     pub fn create(&mut self, prw: &dyn Prw, chat: &str, anyway: bool) {
-        let extra = if anyway {
-            json!({"anyway": true})
-        } else {
-            json!({})
-        };
-        self.press(prw, chat, "create", Doing::Write, &extra);
+        self.press(prw, chat, Doing::Write, DraftPress::Create { anyway });
     }
 
     pub fn update(&mut self, prw: &dyn Prw, chat: &str) {
-        self.press(prw, chat, "update", Doing::Write, &json!({}));
+        self.press(prw, chat, Doing::Write, DraftPress::Update);
     }
 
     pub fn discard(&mut self, prw: &dyn Prw, chat: &str) {
-        self.press(prw, chat, "discard", Doing::Discard, &json!({}));
+        self.press(prw, chat, Doing::Discard, DraftPress::Discard);
     }
 
     pub fn unlink(&mut self, prw: &dyn Prw, chat: &str, key: &str) {
-        self.press(prw, chat, "unlink", Doing::Unlink, &json!({"key": key}));
+        self.press(
+            prw,
+            chat,
+            Doing::Unlink,
+            DraftPress::Unlink {
+                key: key.to_string(),
+            },
+        );
     }
 
     pub fn retitle(&mut self, prw: &dyn Prw, chat: &str, typed: &str) {
@@ -122,23 +115,35 @@ impl DraftState {
             return;
         }
         let doing = Doing::Title(summary.to_string());
-        self.press(prw, chat, "title", doing, &json!({"summary": summary}));
+        self.press(
+            prw,
+            chat,
+            doing,
+            DraftPress::Title {
+                summary: summary.to_string(),
+            },
+        );
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, chat: Option<&str>, now: f64, shown: bool) {
         if let Some(receiver) = &self.reading {
-            if let Some(outcome) = Reading::<Told>::recv_raw(receiver) {
-                let told = outcome.unwrap_or_else(|| Told::failed(""));
+            if let Some(outcome) = Reading::<Result<DraftRead, String>>::recv_raw(receiver) {
                 self.reading = None;
                 self.next = now + READ_EVERY;
-                self.took(&told);
+                if let Some(Ok(read)) = outcome {
+                    self.took(read);
+                }
             }
         }
         if let Some((_, receiver)) = &self.pressing {
-            if let Some(outcome) = Reading::<Told>::recv_raw(receiver) {
-                let told = outcome.unwrap_or_else(|| Told::failed("Jira did not answer"));
+            if let Some(outcome) = Reading::<Result<Said, String>>::recv_raw(receiver) {
+                let said = match outcome {
+                    Some(Ok(said)) => said,
+                    Some(Err(why)) => Said::refused(&why),
+                    None => Said::refused("Jira did not answer"),
+                };
                 if let Some((doing, _)) = self.pressing.take() {
-                    self.answered(&doing, &told);
+                    self.answered(&doing, said);
                 }
                 self.again = true;
             }
@@ -161,33 +166,33 @@ impl DraftState {
         shown.then(|| (self.next - now).max(0.0))
     }
 
-    fn took(&mut self, told: &Told) {
-        let written = &told.body["written"];
-        if !told.ok && written.is_object() && self.pressing.is_none() {
-            self.said = Some(Said::written(written));
-            self.written();
-            return;
+    fn took(&mut self, read: DraftRead) {
+        match read {
+            DraftRead::Draft(data) => {
+                let draft = Draft::from_answer(*data);
+                if self.version != Some(draft.version) {
+                    self.version = Some(draft.version);
+                    self.said = self.said.take().filter(|said| said.ok || said.changed);
+                }
+                if self.title.is_empty()
+                    || self.shown.as_ref().map(|old| &old.summary) != Some(&draft.summary)
+                {
+                    self.title.clone_from(&draft.summary);
+                }
+                self.shown = Some(Arc::new(draft));
+            }
+            DraftRead::Written(written) => {
+                if self.pressing.is_none() {
+                    self.said = Some(Said::written(written));
+                    self.written();
+                }
+            }
+            DraftRead::Missing => {
+                if !self.is_created() && self.pressing.is_none() {
+                    self.clear();
+                }
+            }
         }
-        if !told.ok && !self.is_created() && self.pressing.is_none() && told.body["ok"] == false {
-            self.clear();
-            return;
-        }
-        let Some(draft) = Some(told)
-            .filter(|told| told.ok)
-            .and_then(|told| Draft::parse(&told.body).ok())
-        else {
-            return;
-        };
-        if self.version != Some(draft.version) {
-            self.version = Some(draft.version);
-            self.said = self.said.take().filter(|said| said.ok || said.changed);
-        }
-        if self.title.is_empty()
-            || self.shown.as_ref().map(|old| &old.summary) != Some(&draft.summary)
-        {
-            self.title.clone_from(&draft.summary);
-        }
-        self.shown = Some(Arc::new(draft));
     }
 
     fn clear(&mut self) {
@@ -206,26 +211,27 @@ impl DraftState {
         }
     }
 
-    fn answered(&mut self, doing: &Doing, told: &Told) {
+    fn answered(&mut self, doing: &Doing, said: Said) {
+        let ok = said.ok;
         match doing {
             Doing::Write => {
-                self.said = Some(Said::of(told));
-                if told.ok {
+                self.said = Some(said);
+                if ok {
                     self.written();
                 }
             }
             Doing::Discard => {
-                if told.ok {
+                if ok {
                     self.clear();
                 } else {
-                    self.said = Some(Said::of(told));
+                    self.said = Some(said);
                 }
             }
             Doing::Unlink => {}
-            Doing::Title(kept) => match (&mut self.shown, told.ok) {
+            Doing::Title(kept) => match (&mut self.shown, ok) {
                 (Some(draft), true) => Arc::make_mut(draft).summary.clone_from(kept),
                 (shown, _) => {
-                    self.said = Some(Said::of(told));
+                    self.said = Some(said);
                     self.title = shown
                         .as_ref()
                         .map_or_else(String::new, |draft| draft.summary.clone());

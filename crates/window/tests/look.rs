@@ -237,7 +237,7 @@ fn claim_ask_picture() {
             "Claim",
             prw_window::prw::CardAction::Ticket {
                 key: "API-221".into(),
-                version: "1.0".into(),
+                version: Some(prw_types::StateVersion::new(10)),
                 press: prw_window::prw::TicketPress::Unclaim,
             },
         ));
@@ -248,7 +248,12 @@ fn claim_ask_picture() {
 fn ticket_start_picture() {
     tickets_shot(ACTIONS_WORLD, "ticket-start.png", |app| {
         let title = "Audit log for price changes";
-        app.state.starting = Some(StartAsk::new("API-201", title, "1.0", false));
+        app.state.starting = Some(StartAsk::new(
+            "API-201",
+            title,
+            Some(prw_types::StateVersion::new(10)),
+            false,
+        ));
     });
 }
 
@@ -928,7 +933,7 @@ fn draft_diff_picture() {
             .build_ui(move |ui| {
                 let fill = ui.visuals().panel_fill;
                 ui.painter().rect_filled(ui.max_rect(), 0.0, fill);
-                draft.show(ui, &mut open);
+                prw_window::draftbody::DraftBodyView::show(&draft, ui, &mut open);
             });
     harness.run_steps(6);
     let image = harness.render().expect("draw the draft");
@@ -1231,10 +1236,10 @@ fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool
         .claude
         .feed
         .take(&told(include_str!("worlds/settings-claude.json")));
-    tools
-        .statuses
-        .feed
-        .take(&told(include_str!("worlds/settings-statuses.json")));
+    tools.statuses.feed.answer = Some(std::sync::Arc::new(
+        prw_window::statuses::StatusesAnswer::parse(include_str!("worlds/settings-statuses.json"))
+            .unwrap(),
+    ));
     if undo {
         tools.undo.open = true;
         tools

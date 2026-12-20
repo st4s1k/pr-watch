@@ -2,7 +2,13 @@
 use eframe::egui;
 use egui_kittest::Harness;
 use prw_answers::did::DidPanelWire;
+use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
+use prw_answers::newticket::{
+    AskPress, Draft as AnswerDraft, DraftPress, DraftRead, DraftSaid, DraftWritten, NeededAnswer,
+    NeededOpened,
+};
 use prw_answers::queue::QueueOutcome;
+use prw_answers::tickets::StatusesAnswer;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
@@ -523,6 +529,44 @@ impl Watching {
         let _ = send.send(answer);
         receive
     }
+    fn take_tool_read(&self, key: &str, logged: String) -> Told {
+        self.seen.lock().unwrap().tool_reads.push(logged);
+        let mut all = self.tool_reads.lock().unwrap();
+        let queue = all
+            .entry(key.to_string())
+            .or_insert_with(|| Queue::new(vec![], Ok(Self::tool_world(key))));
+        queue.take().expect("a tool read answers")
+    }
+
+    fn take_tool_post(&self, path: &str, body: serde_json::Value) -> Receiver<Told> {
+        self.tool_post(path.to_string(), body)
+    }
+
+    fn post_instructions(
+        &self,
+        path: &str,
+        body: serde_json::Value,
+    ) -> Receiver<Answer<Instructions>> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.tool_posts.push((path.to_string(), body));
+        drop(seen);
+        let mut all = self.tool_posts.lock().unwrap();
+        let queue = all
+            .entry(path.to_string())
+            .or_insert_with(|| Queue::new(vec![], Ok(Self::tool_done(path))));
+        let told = queue.take().expect("a tool press answers");
+        let answer = if told.ok {
+            if told.body["instructions"].is_object() {
+                serde_json::from_value(told.body["instructions"].clone())
+                    .map_err(|err| err.to_string())
+            } else {
+                Ok(Instructions::default())
+            }
+        } else {
+            Err(told.message())
+        };
+        Self::answered(answer)
+    }
 }
 
 impl Prw for Watching {
@@ -815,6 +859,232 @@ impl Prw for Watching {
         self.seen.lock().unwrap().fields += 1;
         let answer = self.fields.lock().unwrap().take();
         Self::answered(answer)
+    }
+
+    fn statuses(&self) -> Receiver<Answer<StatusesAnswer>> {
+        let told = self.take_tool_read(
+            "/api/tickets/jiramoves",
+            "/api/tickets/jiramoves".to_string(),
+        );
+        let answer = if told.ok {
+            told.read::<StatusesAnswer>("")
+                .map_err(|err| err.to_string())
+        } else {
+            Err(told.message())
+        };
+        Self::answered(answer)
+    }
+
+    fn statuses_again(&self) -> Receiver<Answer<StatusesAnswer>> {
+        let rx = self.take_tool_post("/api/tickets/jiramoves/read", serde_json::json!({}));
+        let told = rx.recv().unwrap_or_else(|_| Told::failed("no answer"));
+        let answer = if told.ok {
+            told.read::<StatusesAnswer>("")
+                .map_err(|err| err.to_string())
+        } else {
+            Err(told.message())
+        };
+        Self::answered(answer)
+    }
+
+    fn add_instruction(&self, add: InstructionAdd) -> Receiver<Answer<Instructions>> {
+        self.post_instructions(
+            "/api/tickets/instructions/add",
+            serde_json::json!({
+                "kind": add.kind,
+                "where": add.place,
+                "value": add.value,
+                "step": add.step,
+                "mode": add.mode,
+            }),
+        )
+    }
+
+    fn edit_instruction(&self, edit: InstructionEdit) -> Receiver<Answer<Instructions>> {
+        self.post_instructions(
+            "/api/tickets/instructions/edit",
+            serde_json::json!({
+                "id": edit.id,
+                "where": edit.place,
+                "value": edit.value,
+            }),
+        )
+    }
+
+    fn remove_instruction(&self, id: i64) -> Receiver<Answer<Instructions>> {
+        self.post_instructions(
+            "/api/tickets/instructions/remove",
+            serde_json::json!({"id": id}),
+        )
+    }
+
+    fn pick_mine_instruction(&self, skill: String) -> Receiver<Answer<Instructions>> {
+        self.post_instructions(
+            "/api/tickets/instructions/mine",
+            serde_json::json!({"skill": skill}),
+        )
+    }
+
+    fn edit_learned_instruction(
+        &self,
+        scope: String,
+        text: String,
+    ) -> Receiver<Answer<Instructions>> {
+        self.post_instructions(
+            "/api/tickets/instructions/learned/edit",
+            serde_json::json!({"scope": scope, "text": text}),
+        )
+    }
+
+    fn remove_learned_instruction(&self, scope: String) -> Receiver<Answer<Instructions>> {
+        self.post_instructions(
+            "/api/tickets/instructions/learned/remove",
+            serde_json::json!({"scope": scope}),
+        )
+    }
+
+    fn ticket_draft(&self, key: String, name: String) -> Receiver<Answer<TicketDraftFile>> {
+        let told = self.take_tool_read(
+            "/api/tickets/draft",
+            format!("/api/tickets/draft?key={key}&name={name}"),
+        );
+        let answer = if told.ok {
+            told.read::<TicketDraftFile>("")
+                .map_err(|err| err.to_string())
+        } else {
+            Err(told.message())
+        };
+        Self::answered(answer)
+    }
+
+    fn needed_asks(&self) -> Receiver<Answer<NeededAnswer>> {
+        let told =
+            self.take_tool_read("/api/newticket/needed", "/api/newticket/needed".to_string());
+        let answer = if told.ok {
+            told.read::<NeededAnswer>("").map_err(|err| err.to_string())
+        } else {
+            Err(told.message())
+        };
+        Self::answered(answer)
+    }
+
+    fn needed_press(&self, press: AskPress) -> Receiver<Answer<Option<NeededOpened>>> {
+        let (path, body, is_open) = match &press {
+            AskPress::Open { id, how } => (
+                "/api/newticket/needed/open",
+                serde_json::json!({"id": id, "how": how.as_str()}),
+                true,
+            ),
+            AskPress::Dismiss { id } => (
+                "/api/newticket/needed/dismiss",
+                serde_json::json!({"id": id}),
+                false,
+            ),
+        };
+        let rx = self.take_tool_post(path, body);
+        let told = rx.recv().unwrap_or_else(|_| Told::failed("no answer"));
+        let answer = if !told.ok {
+            Err(told.message())
+        } else if is_open {
+            Ok(Some(NeededOpened {
+                chat_id: told.body["chat"]["id"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
+            }))
+        } else {
+            Ok(None)
+        };
+        Self::answered(answer)
+    }
+
+    fn newticket_draft(&self, chat: String) -> Receiver<Answer<DraftRead>> {
+        let told = self.take_tool_read(
+            "/api/newticket/draft",
+            format!("/api/newticket/draft?chat={chat}"),
+        );
+        let answer = if told.ok {
+            AnswerDraft::parse_value(&told.body)
+                .map(|d| DraftRead::Draft(Box::new(d)))
+                .map_err(|err| err.to_string())
+        } else if told.body["written"].is_object() {
+            serde_json::from_value::<DraftWritten>(told.body["written"].clone())
+                .map(DraftRead::Written)
+                .map_err(|err| err.to_string())
+        } else {
+            Ok(DraftRead::Missing)
+        };
+        Self::answered(answer)
+    }
+
+    fn newticket_press(
+        &self,
+        chat: String,
+        version: Option<i64>,
+        press: DraftPress,
+    ) -> Receiver<Answer<DraftSaid>> {
+        let (path, body) = match &press {
+            DraftPress::Create { anyway: true } => (
+                "/api/newticket/create",
+                serde_json::json!({"chat": chat, "version": version, "anyway": true}),
+            ),
+            DraftPress::Create { anyway: false } => (
+                "/api/newticket/create",
+                serde_json::json!({"chat": chat, "version": version}),
+            ),
+            DraftPress::Update => (
+                "/api/newticket/update",
+                serde_json::json!({"chat": chat, "version": version}),
+            ),
+            DraftPress::Discard => (
+                "/api/newticket/discard",
+                serde_json::json!({"chat": chat, "version": version}),
+            ),
+            DraftPress::Unlink { key } => (
+                "/api/newticket/unlink",
+                serde_json::json!({"chat": chat, "version": version, "key": key}),
+            ),
+            DraftPress::Title { summary } => (
+                "/api/newticket/title",
+                serde_json::json!({"chat": chat, "version": version, "summary": summary}),
+            ),
+        };
+        let rx = self.take_tool_post(path, body);
+        let told = rx.recv().unwrap_or_else(|_| Told::failed("no answer"));
+        Self::answered(Ok(DraftSaid {
+            ok: told.ok,
+            message: told.message(),
+            link: told.body["link"].as_str().unwrap_or_default().to_string(),
+            duplicate: told.body["duplicate"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            changed: told.body["changed"] == true,
+            version: told.body["version"].as_i64(),
+        }))
+    }
+
+    fn ticket_mark(&self, key: String, marks: Vec<serde_json::Value>) -> Receiver<Answer<String>> {
+        let rx = self.take_tool_post(
+            "/api/tickets/mark",
+            serde_json::json!({"key": key, "marks": marks}),
+        );
+        let told = rx.recv().unwrap_or_else(|_| Told::failed("no answer"));
+        Self::answered(if told.ok {
+            Ok(told.message())
+        } else {
+            Err(told.message())
+        })
+    }
+
+    fn ticket_build(&self, key: String) -> Receiver<Answer<String>> {
+        let rx = self.take_tool_post("/api/tickets/build", serde_json::json!({"key": key}));
+        let told = rx.recv().unwrap_or_else(|_| Told::failed("no answer"));
+        Self::answered(if told.ok {
+            Ok(told.message())
+        } else {
+            Err(told.message())
+        })
     }
 
     fn tool_read(&self, path: String) -> Receiver<Told> {

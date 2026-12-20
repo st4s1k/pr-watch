@@ -29,10 +29,6 @@ impl Tasks {
         self
     }
 
-    pub fn cancel(&self) -> CancellationToken {
-        self.cancel.clone()
-    }
-
     pub fn spawn(&mut self, name: &'static str, task: impl Future<Output = ()> + Send + 'static) {
         while self.set.try_join_next().is_some() {}
         let state_dir = self.state_dir.clone();

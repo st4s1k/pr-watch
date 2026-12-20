@@ -222,7 +222,7 @@ pub mod ticketcolumns;
 pub mod ticketdetail;
 pub mod ticketlist;
 pub mod ticketrow;
-pub mod tickets;
+pub use prw_answers::tickets;
 pub mod ticketsteps;
 pub mod tokenrow;
 pub mod tool;

@@ -80,7 +80,19 @@ fn press(
     word: TicketWord,
     request: Value,
 ) -> impl FnOnce(&Arc<crate::runtime::AppRuntime>) -> (u16, Value) + Send + 'static {
-    move |rt| TicketRoutes::press(rt, word, &request)
+    move |rt| {
+        let button = prw_action::action::TicketButton::parse(word, &request);
+        let version = prw_types::StateVersion::deserialize_opt(&request["version"])
+            .ok()
+            .flatten();
+        match TicketRoutes::press_typed(rt, button, version) {
+            Ok(outcome) => (200, json!({"ok": true, "message": outcome.message})),
+            Err(err) => (
+                err.refusal.kind.code(),
+                json!({"ok": false, "message": err.refusal.words}),
+            ),
+        }
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -97,7 +109,10 @@ async fn the_moves_list_does_not_block_writer_while_jira_answers() {
     let lean = Lean::start("tickets-moves", parts).await;
     read_row(&lean).await;
 
-    let (free, answer) = chatroutes::call(&lean, &gate, |rt| TicketRoutes::moves(rt, true)).await;
+    let (free, answer) = chatroutes::call(&lean, &gate, |rt| {
+        prw_answers::refusal::Refusal::json_result(TicketRoutes::moves_typed(rt, true))
+    })
+    .await;
 
     lean.end().await;
     assert!(free, "a write waited behind Jira");
@@ -466,7 +481,11 @@ async fn a_stop_press_on_a_changed_ticket_answers_409_and_ends_nothing() {
 
     let rt = Arc::clone(&lean.runtime);
     let answer = tokio::task::spawn_blocking(move || {
-        TicketRoutes::press(&rt, TicketWord::Stop, &json!({"key": KEY, "version": 9999}))
+        TicketRoutes::press_typed(
+            &rt,
+            prw_action::action::TicketButton::Stop(KEY),
+            Some(prw_types::StateVersion::new(9999)),
+        )
     })
     .await
     .unwrap();
@@ -478,7 +497,8 @@ async fn a_stop_press_on_a_changed_ticket_answers_409_and_ends_nothing() {
         .await
         .unwrap();
     lean.end().await;
-    assert_eq!(answer.0, 409, "{}", answer.1);
+    let err = answer.unwrap_err();
+    assert_eq!(err.refusal.kind.code(), 409, "{}", err.refusal.words);
     assert_eq!(step.as_deref(), Some("read"));
 }
 

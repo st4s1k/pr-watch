@@ -1,56 +1,12 @@
 use eframe::egui::text::LayoutJob;
 use eframe::egui::{Color32, FontId, Pos2, Rect, Role, Sense, TextFormat, Ui, Vec2, WidgetInfo};
+pub use prw_answers::newticket::{BodyDiff, DiffPiece as Piece, DiffRow, DraftBody};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, FoldNote};
-use serde::Deserialize;
 use std::collections::HashSet;
 
 const NO_BODY: &str = "(no body yet)";
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-pub struct DraftBody {
-    #[serde(default)]
-    pub body: String,
-    #[serde(default)]
-    pub diff: Option<BodyDiff>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-pub struct BodyDiff {
-    pub head: String,
-    #[serde(default)]
-    pub same: bool,
-    #[serde(default)]
-    pub rows: Vec<DiffRow>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-pub enum DiffRow {
-    Context {
-        text: String,
-    },
-    Fold {
-        n: usize,
-        text: String,
-        #[serde(default)]
-        lines: Vec<String>,
-    },
-    Removed {
-        parts: Vec<Piece>,
-    },
-    Added {
-        parts: Vec<Piece>,
-    },
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-pub struct Piece {
-    pub text: String,
-    #[serde(default)]
-    pub marked: bool,
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Side {
@@ -69,37 +25,33 @@ impl Side {
     }
 }
 
-impl DraftBody {
-    pub fn parse(json: &str) -> Result<DraftBody, serde_json::Error> {
-        serde_json::from_str(json)
-    }
+pub struct DraftBodyView;
 
-    pub fn show(&self, ui: &mut Ui, open: &mut HashSet<u64>) {
+impl DraftBodyView {
+    pub fn show(body: &DraftBody, ui: &mut Ui, open: &mut HashSet<u64>) {
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-            match &self.diff {
-                Some(diff) => diff.show(ui, open),
-                None => self.whole(ui),
+            match &body.diff {
+                Some(diff) => Self::show_diff(diff, ui, open),
+                None => Self::whole(&body.body, ui),
             }
         });
     }
 
-    fn whole(&self, ui: &mut Ui) {
-        if self.body.trim().is_empty() {
+    fn whole(body: &str, ui: &mut Ui) {
+        if body.trim().is_empty() {
             Line::whole(NO_BODY).show(ui);
             return;
         }
-        for line in self.body.lines() {
+        for line in body.lines() {
             Line::whole(line).show(ui);
         }
     }
-}
 
-impl BodyDiff {
-    pub fn show(&self, ui: &mut Ui, open: &mut HashSet<u64>) {
+    pub fn show_diff(diff: &BodyDiff, ui: &mut Ui, open: &mut HashSet<u64>) {
         crate::profile_fn!();
-        self.head_line(ui);
-        for row in &self.rows {
+        Self::head_line(&diff.head, ui);
+        for row in &diff.rows {
             match row {
                 DiffRow::Context { text } => Line::whole(text).show(ui),
                 DiffRow::Removed { parts } => Line::pieces(Side::Removed, parts).show(ui),
@@ -126,15 +78,15 @@ impl BodyDiff {
         }
     }
 
-    fn head_line(&self, ui: &mut Ui) {
+    fn head_line(head: &str, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
-        let (name, counts) = self.head.split_once(" · ").unwrap_or((&self.head, ""));
+        let (name, counts) = head.split_once(" · ").unwrap_or((head, ""));
         let mut job = LayoutJob::default();
         let format = |font: FontId, colour| TextFormat::simple(font, colour);
         job.append(name, 0.0, format(theme::semibold(theme::BODY), t.text));
         if !counts.is_empty() {
             job.append(
-                &self.head[name.len()..],
+                &head[name.len()..],
                 0.0,
                 format(theme::regular(theme::BODY), t.muted),
             );
@@ -143,7 +95,7 @@ impl BodyDiff {
             Vec2::new(ui.available_width(), theme::HEAD_ROW),
             Sense::hover(),
         );
-        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &self.head));
+        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, head));
         ui.painter().rect_filled(rect, 0.0, t.head);
         let galley = ui.painter().layout_job(job);
         ui.painter().galley(

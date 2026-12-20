@@ -490,28 +490,16 @@ fn resume_and_rework_wire_git_fetch_pr_stop_and_rollback() {
                 });
         },
         |run| {
-            run.stop_in(
-                &reg,
-                &Direct::on(&mut conn),
-                "PRJ-2124",
-                &Value::Null,
-                T0 + 10,
-            )
-            .unwrap();
+            run.stop_in(&reg, &Direct::on(&mut conn), "PRJ-2124", None, T0 + 10)
+                .unwrap();
             assert_eq!(Ticket::of(&conn, "PRJ-2124").step(), Some(Step::Stopped));
 
             run.resume_rework_in(&Direct::on(&mut conn), &reg, "orders#904", T0 + 20)
                 .unwrap();
             assert_eq!(Ticket::of(&conn, "PRJ-2124").step(), Some(Step::Build));
 
-            run.stop_in(
-                &reg,
-                &Direct::on(&mut conn),
-                "PRJ-2124",
-                &Value::Null,
-                T0 + 30,
-            )
-            .unwrap();
+            run.stop_in(&reg, &Direct::on(&mut conn), "PRJ-2124", None, T0 + 30)
+                .unwrap();
             conn.write(|tx| {
                 tx.exec(
                     "UPDATE sessions SET state = 'ended' WHERE id = 'PRJ-2124-orders-build'",
@@ -626,10 +614,10 @@ fn stop_and_resume(
         },
         |run| {
             if stop_first {
-                run.stop_in(reg, &Direct::on(&mut *conn), KEY, &Value::Null, T0 + 10)
+                run.stop_in(reg, &Direct::on(&mut *conn), KEY, None, T0 + 10)
                     .unwrap();
             }
-            run.resume_in(reg, &Direct::on(&mut *conn), KEY, &Value::Null, T0 + 20)
+            run.resume_in(reg, &Direct::on(&mut *conn), KEY, None, T0 + 20)
         },
     );
     let sent = sent.lock().unwrap().clone();
@@ -837,7 +825,7 @@ fn build_start_on_reopened_ticket_builds_from_new_plan_never_old_build() {
                 reg: &reg,
                 key: KEY,
                 who: Who::You,
-                version: &Value::Null,
+                version: None,
                 why: "Build it",
                 now: T0 + 1010,
             }
@@ -927,7 +915,7 @@ fn resume_on_stopped_reopened_ticket_ignores_old_merged_pr_and_checks_out_empty_
         },
         |run| {
             let said = run
-                .resume_in(&reg, &Direct::on(&mut conn), KEY, &Value::Null, T0 + 920)
+                .resume_in(&reg, &Direct::on(&mut conn), KEY, None, T0 + 920)
                 .unwrap();
             assert!(said.contains("started"), "{said}");
         },

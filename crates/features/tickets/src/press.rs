@@ -4,7 +4,7 @@ use prw_action::action::TicketButton;
 use prw_core::ticketboard::TicketBoard;
 use prw_sessions::lane::Lane;
 use prw_store::registry::Registry;
-use serde_json::Value;
+use prw_types::StateVersion;
 
 use crate::standing::Slot;
 use crate::steps::Steps;
@@ -25,7 +25,7 @@ impl Press<'_> {
         lane: &impl Lane,
         board: &dyn TicketBoard,
         button: TicketButton,
-        version: &Value,
+        version: Option<StateVersion>,
     ) -> Result<String, Error> {
         let Self { reg, now, .. } = *self;
         let board_ok = board.signed_in().then_some(board);

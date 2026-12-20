@@ -39,10 +39,10 @@ fn actions(handles: &Handles) -> Vec<CardAction> {
     handles.actions.lock().unwrap().clone()
 }
 
-fn ticket(key: &str, version: &str, press: TicketPress) -> CardAction {
+fn ticket(key: &str, version: i64, press: TicketPress) -> CardAction {
     CardAction::Ticket {
         key: key.into(),
-        version: version.into(),
+        version: Some(prw_types::StateVersion::new(version)),
         press,
     }
 }
@@ -53,7 +53,7 @@ fn build_it_sends_the_ticket_with_the_version_of_its_plan() {
     click(&mut harness, "Build it");
     assert_eq!(
         actions(&handles),
-        vec![ticket("API-302", "1.2", TicketPress::Build)]
+        vec![ticket("API-302", 12, TicketPress::Build)]
     );
 }
 
@@ -92,7 +92,7 @@ fn a_choice_of_the_dialog_sends_the_dialog_the_question_and_the_choice() {
         actions(&handles),
         vec![ticket(
             "API-303",
-            "1.3",
+            13,
             TicketPress::Choose {
                 id: "toolu_1".into(),
                 question: 0,

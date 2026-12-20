@@ -7,6 +7,10 @@ pub mod windowed;
 use eframe::egui;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+use prw_answers::instructions::TicketDraftFile;
+use prw_answers::newticket::{
+    AskPress, Draft as AnswerDraft, DraftPress, DraftRead, DraftSaid, NeededAnswer, NeededOpened,
+};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
@@ -316,6 +320,155 @@ impl Prw for Jira {
 
     fn check_now(&self) -> Receiver<Result<String, String>> {
         mpsc::channel().1
+    }
+
+    fn ticket_draft(&self, key: String, name: String) -> Receiver<Result<TicketDraftFile, String>> {
+        self.tool_reads
+            .lock()
+            .unwrap()
+            .push(format!("/api/tickets/draft?key={key}&name={name}"));
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(TicketDraftFile::parse(DRAFT_WORLD).map_err(|err| err.to_string()));
+        receive
+    }
+
+    fn needed_asks(&self) -> Receiver<Result<NeededAnswer, String>> {
+        self.tool_reads
+            .lock()
+            .unwrap()
+            .push("/api/newticket/needed".into());
+        let body = *self.needed.lock().unwrap();
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(NeededAnswer::parse(body).map_err(|err| err.to_string()));
+        receive
+    }
+
+    fn needed_press(&self, press: AskPress) -> Receiver<Result<Option<NeededOpened>, String>> {
+        let (path, body, is_open) = match &press {
+            AskPress::Open { id, how } => (
+                "/api/newticket/needed/open",
+                serde_json::json!({"id": id, "how": how.as_str()}),
+                true,
+            ),
+            AskPress::Dismiss { id } => (
+                "/api/newticket/needed/dismiss",
+                serde_json::json!({"id": id}),
+                false,
+            ),
+        };
+        self.posts.lock().unwrap().push((path.into(), body));
+        let told = self.told.lock().unwrap().clone();
+        let (send, receive) = mpsc::channel();
+        let answer = if !told.ok {
+            Err(told.message())
+        } else if is_open {
+            Ok(Some(NeededOpened {
+                chat_id: told.body["chat"]["id"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
+            }))
+        } else {
+            Ok(None)
+        };
+        let _ = send.send(answer);
+        receive
+    }
+
+    fn newticket_draft(&self, chat: String) -> Receiver<Result<DraftRead, String>> {
+        self.tool_reads
+            .lock()
+            .unwrap()
+            .push(format!("/api/newticket/draft?chat={chat}"));
+        let (send, receive) = mpsc::channel();
+        let draft = AnswerDraft::parse(watching::CHAT_DRAFT_WORLD)
+            .map(|d| DraftRead::Draft(Box::new(d)))
+            .map_err(|err| err.to_string());
+        let _ = send.send(draft);
+        receive
+    }
+
+    fn newticket_press(
+        &self,
+        chat: String,
+        version: Option<i64>,
+        press: DraftPress,
+    ) -> Receiver<Result<DraftSaid, String>> {
+        let (path, body) = match &press {
+            DraftPress::Create { anyway: true } => (
+                "/api/newticket/create",
+                serde_json::json!({"chat": chat, "version": version, "anyway": true}),
+            ),
+            DraftPress::Create { anyway: false } => (
+                "/api/newticket/create",
+                serde_json::json!({"chat": chat, "version": version}),
+            ),
+            DraftPress::Update => (
+                "/api/newticket/update",
+                serde_json::json!({"chat": chat, "version": version}),
+            ),
+            DraftPress::Discard => (
+                "/api/newticket/discard",
+                serde_json::json!({"chat": chat, "version": version}),
+            ),
+            DraftPress::Unlink { key } => (
+                "/api/newticket/unlink",
+                serde_json::json!({"chat": chat, "version": version, "key": key}),
+            ),
+            DraftPress::Title { summary } => (
+                "/api/newticket/title",
+                serde_json::json!({"chat": chat, "version": version, "summary": summary}),
+            ),
+        };
+        self.posts.lock().unwrap().push((path.into(), body));
+        let told = self.told.lock().unwrap().clone();
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(DraftSaid {
+            ok: told.ok,
+            message: told.message(),
+            link: told.body["link"].as_str().unwrap_or_default().to_string(),
+            duplicate: told.body["duplicate"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            changed: told.body["changed"] == true,
+            version: told.body["version"].as_i64(),
+        }));
+        receive
+    }
+
+    fn ticket_mark(
+        &self,
+        key: String,
+        marks: Vec<serde_json::Value>,
+    ) -> Receiver<Result<String, String>> {
+        self.posts.lock().unwrap().push((
+            "/api/tickets/mark".into(),
+            serde_json::json!({"key": key, "marks": marks}),
+        ));
+        let told = self.told.lock().unwrap().clone();
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(if told.ok {
+            Ok(told.message())
+        } else {
+            Err(told.message())
+        });
+        receive
+    }
+
+    fn ticket_build(&self, key: String) -> Receiver<Result<String, String>> {
+        self.posts
+            .lock()
+            .unwrap()
+            .push(("/api/tickets/build".into(), serde_json::json!({"key": key})));
+        let told = self.told.lock().unwrap().clone();
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(if told.ok {
+            Ok(told.message())
+        } else {
+            Err(told.message())
+        });
+        receive
     }
 
     fn tool_read(&self, path: String) -> Receiver<Told> {

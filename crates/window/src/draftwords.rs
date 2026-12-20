@@ -1,4 +1,4 @@
-use crate::draft::Draft;
+use prw_answers::newticket::Draft;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DraftWords {

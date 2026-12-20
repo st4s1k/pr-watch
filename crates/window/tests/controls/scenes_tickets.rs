@@ -19,7 +19,7 @@ const NOTE_WORLD: &str = r#"{
   "waiting": 1,
   "checking": false,
   "startFull": false,
-  "versions": { "API-301": "1.1" },
+  "versions": { "API-301": "11" },
   "questions": [
     {
       "key": "API-301",

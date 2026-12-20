@@ -1,6 +1,10 @@
 use crate::myprs::null_default;
 use crate::prw::{Prw, Told};
-use crate::toolfeed::{Feed, Presses};
+use crate::toolfeed::{Feed, Presses, Said, TypedPresses};
+pub use prw_answers::instructions::{
+    Instruction, InstructionAdd, InstructionEdit, InstructionPlace as Place,
+    InstructionWords as Words, Instructions, LearnedFile, MineSkill as Mine,
+};
 use serde::Deserialize;
 use serde_json::json;
 use std::sync::Arc;
@@ -16,117 +20,6 @@ pub struct Switch {
     pub status: String,
     #[serde(deserialize_with = "null_default")]
     pub how: Vec<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-pub struct Place {
-    pub v: String,
-    pub l: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Words {
-    #[serde(deserialize_with = "null_default")]
-    pub place: String,
-    #[serde(deserialize_with = "null_default")]
-    pub kind: String,
-    #[serde(deserialize_with = "null_default")]
-    pub shown: String,
-    #[serde(deserialize_with = "null_default")]
-    pub places: Vec<Place>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Instruction {
-    #[serde(deserialize_with = "null_default")]
-    pub id: i64,
-    #[serde(rename = "where", deserialize_with = "null_default")]
-    pub place: String,
-    #[serde(deserialize_with = "null_default")]
-    pub kind: String,
-    #[serde(deserialize_with = "null_default")]
-    pub value: String,
-    #[serde(deserialize_with = "null_default")]
-    pub text: String,
-    #[serde(deserialize_with = "null_default")]
-    pub gone: String,
-    #[serde(deserialize_with = "null_default")]
-    pub watched: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub words: Words,
-}
-
-impl Instruction {
-    pub fn editable(&self) -> &str {
-        if self.kind == "text" {
-            &self.text
-        } else {
-            &self.value
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Mine {
-    #[serde(deserialize_with = "null_default")]
-    pub skill: String,
-    #[serde(deserialize_with = "null_default")]
-    pub gone: String,
-    #[serde(deserialize_with = "null_default")]
-    pub said: String,
-    #[serde(deserialize_with = "null_default")]
-    pub choices: Vec<[String; 2]>,
-}
-
-impl Mine {
-    pub fn words_of<'a>(&'a self, value: &'a str) -> &'a str {
-        self.choices
-            .iter()
-            .find(|[kept, _]| kept == value)
-            .map_or(value, |[_, words]| words.as_str())
-    }
-
-    pub fn all_words(&self) -> Vec<&str> {
-        self.choices
-            .iter()
-            .map(|[_, words]| words.as_str())
-            .collect()
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct LearnedFile {
-    #[serde(deserialize_with = "null_default")]
-    pub scope: String,
-    #[serde(deserialize_with = "null_default")]
-    pub place: String,
-    #[serde(deserialize_with = "null_default")]
-    pub watched: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub steps: String,
-    #[serde(deserialize_with = "null_default")]
-    pub text: String,
-    #[serde(deserialize_with = "null_default")]
-    pub count: usize,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Instructions {
-    #[serde(deserialize_with = "null_default")]
-    pub items: Vec<Instruction>,
-    #[serde(deserialize_with = "null_default")]
-    pub learned: Vec<LearnedFile>,
-    #[serde(deserialize_with = "null_default")]
-    pub repos: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub skills: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub mine: Mine,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -184,6 +77,7 @@ pub const FIRST_HOW: &str = "prw-pr-review";
 pub struct ClaudeState {
     pub feed: Feed<ClaudeAnswer>,
     pub presses: Presses,
+    pub instruction_presses: TypedPresses<Instructions>,
     pub editor: Option<Editor>,
     pub learned_editor: Option<LearnedEditor>,
     pub how: Option<(String, Feed<How>)>,
@@ -195,6 +89,10 @@ pub struct ClaudeState {
 const ADDRESS: &str = "/api/settings/ai-provider";
 
 impl ClaudeState {
+    pub fn instruction_said(&self, key: &str) -> Option<&Said> {
+        self.instruction_presses.said(key)
+    }
+
     pub fn ensure(&mut self, prw: &dyn Prw) {
         self.feed.ensure(|| prw.tool_read(ADDRESS.into()));
     }
@@ -231,44 +129,42 @@ impl ClaudeState {
     }
 
     pub fn save_instruction(&mut self, editor: &Editor, prw: &dyn Prw) {
-        let (path, body) = match editor.id {
-            Some(id) => (
-                "/api/tickets/instructions/edit",
-                json!({"id": id, "where": editor.place, "value": editor.value}),
-            ),
-            None => (
-                "/api/tickets/instructions/add",
-                json!({"kind": editor.kind, "where": editor.place, "value": editor.value}),
-            ),
-        };
-        self.presses
-            .send("instruction", || prw.tool_post(path.into(), body));
+        self.instruction_presses
+            .send("instruction", || match editor.id {
+                Some(id) => prw.edit_instruction(InstructionEdit {
+                    id,
+                    place: editor.place.clone(),
+                    value: editor.value.clone(),
+                }),
+                None => prw.add_instruction(InstructionAdd {
+                    kind: editor.kind.clone(),
+                    place: editor.place.clone(),
+                    value: editor.value.clone(),
+                    step: None,
+                    mode: None,
+                }),
+            });
     }
 
     pub fn remove_instruction(&mut self, id: i64, prw: &dyn Prw) {
-        self.presses.send("instruction", || {
-            prw.tool_post("/api/tickets/instructions/remove".into(), json!({"id": id}))
-        });
+        self.instruction_presses
+            .send("instruction", || prw.remove_instruction(id));
     }
 
     pub fn pick_mine(&mut self, skill: &str, prw: &dyn Prw) {
-        let body = json!({"skill": skill});
-        self.presses.send("mine", || {
-            prw.tool_post("/api/tickets/instructions/mine".into(), body)
-        });
+        self.instruction_presses
+            .send("mine", || prw.pick_mine_instruction(skill.to_string()));
     }
 
     pub fn save_learned(&mut self, scope: &str, text: &str, prw: &dyn Prw) {
-        let body = json!({"scope": scope, "text": text});
-        self.presses.send("learned", || {
-            prw.tool_post("/api/tickets/instructions/learned/edit".into(), body)
+        self.instruction_presses.send("learned", || {
+            prw.edit_learned_instruction(scope.to_string(), text.to_string())
         });
     }
 
     pub fn remove_learned(&mut self, scope: &str, prw: &dyn Prw) {
-        let body = json!({"scope": scope});
-        self.presses.send("learned", || {
-            prw.tool_post("/api/tickets/instructions/learned/remove".into(), body)
+        self.instruction_presses.send("learned", || {
+            prw.remove_learned_instruction(scope.to_string())
         });
     }
 
@@ -280,6 +176,21 @@ impl ClaudeState {
         for (key, told) in self.presses.poll() {
             self.pressed(&key, &told, prw);
         }
+        for (key, result) in self.instruction_presses.poll_with(|_| String::new()) {
+            if let Ok(listed) = result {
+                if key == "instruction" {
+                    self.editor = None;
+                }
+                if key == "learned" {
+                    self.learned_editor = None;
+                }
+                self.removing = None;
+                self.removing_learned = None;
+                if let Some(answer) = self.feed.answer.as_mut() {
+                    Arc::make_mut(answer).instructions = listed;
+                }
+            }
+        }
     }
 
     fn pressed(&mut self, key: &str, told: &Told, prw: &dyn Prw) {
@@ -290,22 +201,6 @@ impl ClaudeState {
             match told.read::<ClaudeAnswer>("view") {
                 Ok(view) => self.feed.answer = Some(Arc::new(view)),
                 Err(_) => self.feed.reread(|| prw.tool_read(ADDRESS.into())),
-            }
-        } else if key == "instruction" || key == "mine" || key == "learned" {
-            if told.ok {
-                if key == "instruction" {
-                    self.editor = None;
-                }
-                if key == "learned" {
-                    self.learned_editor = None;
-                }
-                self.removing = None;
-                self.removing_learned = None;
-            }
-            if let (Ok(listed), Some(answer)) =
-                (told.read::<Instructions>(""), self.feed.answer.as_mut())
-            {
-                Arc::make_mut(answer).instructions = listed;
             }
         }
     }

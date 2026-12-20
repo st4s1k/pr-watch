@@ -273,7 +273,7 @@ fn a_session_press_holds_until_sessions_is_read() {
 fn ticket_press(key: &str, press: TicketPress) -> CardAction {
     CardAction::Ticket {
         key: key.into(),
-        version: "1.1".into(),
+        version: Some(prw_types::StateVersion::new(11)),
         press,
     }
 }

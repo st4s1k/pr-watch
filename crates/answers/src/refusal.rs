@@ -98,4 +98,16 @@ impl Refusal {
     pub fn from_json<T: DeserializeOwned>(value: Value) -> Result<T, Refusal> {
         serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
     }
+
+    pub fn from_reply(code: u16, body: &Value) -> Self {
+        let words = body["message"].as_str().unwrap_or_default().to_string();
+        match code {
+            400 => Self::bad_input(words),
+            403 => Self::forbidden(words),
+            404 => Self::not_found(words),
+            409 => Self::conflict(words),
+            502 => Self::upstream(words),
+            _ => Self::failed(words),
+        }
+    }
 }

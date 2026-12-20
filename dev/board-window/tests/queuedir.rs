@@ -105,7 +105,10 @@ fn to_json_writes_what_node_wrote() {
 fn ensure_makes_and_pushes_an_empty_branch() {
     let w = world("ensure-makes");
     let before = git(&w.clone, &["rev-parse", "main"]);
-    assert_eq!(call(&w.q, &["ensure"]), Ok(String::new()));
+    assert_eq!(
+        call(&w.q, &["ensure"]),
+        Ok("ensure: queue branch ready".to_string())
+    );
     assert_eq!(
         git(&w.q.pairs.root, &["rev-parse", "--abbrev-ref", "HEAD"]),
         "queue"
@@ -118,7 +121,10 @@ fn ensure_makes_and_pushes_an_empty_branch() {
     assert_eq!(git(&w.clone, &["rev-parse", "main"]), before);
     assert_eq!(git(&w.origin, &["rev-parse", "main"]), before);
     assert!(!git(&w.clone, &["status", "--porcelain", "dev"]).contains("queue"));
-    assert_eq!(call(&w.q, &["ensure"]), Ok(String::new()));
+    assert_eq!(
+        call(&w.q, &["ensure"]),
+        Ok("ensure: queue branch ready".to_string())
+    );
 }
 
 #[test]
@@ -126,7 +132,10 @@ fn ensure_takes_origins_branch() {
     let w = ready("ensure-takes");
     add(&w.q, "first", "First one.");
     let other = second(&w);
-    assert_eq!(call(&other, &["ensure"]), Ok(String::new()));
+    assert_eq!(
+        call(&other, &["ensure"]),
+        Ok("ensure: queue branch ready".to_string())
+    );
     assert_eq!(files(&other, "tools"), vec!["first.json"]);
 }
 
@@ -136,7 +145,7 @@ fn done_moves_the_pair_in_one_commit() {
     add(&w.q, "one", "One thing.");
     assert_eq!(
         call(&w.q, &["done", "tools", "One thing.", LANDED]),
-        Ok(String::new())
+        Ok(format!("done: One thing. ({LANDED})"))
     );
     assert_eq!(files(&w.q, "tools"), Vec::<String>::new());
     let done: Value = serde_json::from_str(&at_done(&w, "done/tools/one.json")).unwrap();
@@ -160,7 +169,7 @@ fn an_item_shipped_twice_names_both_shas() {
         add(&w.q, "docs-sweep", "Docs sweep.");
         assert_eq!(
             call(&w.q, &["done", "tools", "docs-sweep", sha]),
-            Ok(String::new())
+            Ok(format!("done: Docs sweep. ({sha})"))
         );
     }
     let mut shas = w.q.shipped_shas("tools", "Docs sweep.");
@@ -2068,7 +2077,7 @@ fn done_deletes_the_specs_nothing_else_names_in_a_commit_on_main() {
     assert!(w.q.branch.save("words"));
     assert_eq!(
         call(&w.q, &["done", "tools", "One thing.", LANDED]),
-        Ok(String::new())
+        Ok(format!("done: One thing. ({LANDED})"))
     );
     assert_eq!(
         main_files(&w),
@@ -2093,7 +2102,7 @@ fn done_deletes_the_specs_nothing_else_names_in_a_commit_on_main() {
     assert!(!w.clone.join("dev/specs/own.md").exists());
     assert_eq!(
         call(&w.q, &["done", "tools", "Two things.", LANDED_FULL]),
-        Ok(String::new())
+        Ok(format!("done: Two things. ({LANDED_FULL})"))
     );
     assert_eq!(
         main_files(&w),
@@ -2109,7 +2118,7 @@ fn done_with_no_spec_in_its_text_makes_no_commit_on_main() {
     let before = git(&w.origin, &["rev-parse", "main"]);
     assert_eq!(
         call(&w.q, &["done", "tools", "One thing.", LANDED]),
-        Ok(String::new())
+        Ok(format!("done: One thing. ({LANDED})"))
     );
     assert_eq!(git(&w.origin, &["rev-parse", "main"]), before);
 }
@@ -2440,7 +2449,10 @@ fn uses_the_queue_remote_when_configured_and_leaves_origin_untouched() {
         &["remote", "add", "queue", queue_bare.to_str().unwrap()],
     );
 
-    assert_eq!(call(&w.q, &["ensure"]), Ok(String::new()));
+    assert_eq!(
+        call(&w.q, &["ensure"]),
+        Ok("ensure: queue branch ready".to_string())
+    );
     add(&w.q, "private-item", "Private item.");
 
     let on_queue = Command::new("git")
@@ -2512,4 +2524,46 @@ fn done_takes_a_commit_on_main_even_when_it_came_after_the_last_fetch() {
         serde_json::from_str::<Value>(&at_done(&w, "done/tools/two.json")).unwrap()["done"]["sha"],
         json!(later)
     );
+}
+
+#[test]
+fn join_says_what_it_did() {
+    let w = ready("join-says");
+    add(&w.q, "one", "One thing.");
+    let file = w.tmp.join("more.md");
+    fs::write(&file, "A new yes.\n").unwrap();
+    let line = call(
+        &w.q,
+        &["join", "tools", "One thing.", file.to_str().unwrap()],
+    )
+    .unwrap();
+    assert_eq!(line, "joined: One thing.");
+    assert_eq!(line, last(&w));
+}
+
+#[test]
+fn replace_says_what_it_did() {
+    let w = ready("replace-says");
+    add(&w.q, "one", "One thing.");
+    let file = w.tmp.join("whole.md");
+    fs::write(&file, "One thing.\n\nNew words.\n").unwrap();
+    let line = call(
+        &w.q,
+        &["replace", "tools", "One thing.", file.to_str().unwrap()],
+    )
+    .unwrap();
+    assert!(line.contains("One thing."), "{line}");
+    assert_eq!(line, last(&w));
+}
+
+#[test]
+fn a_refused_join_says_nothing_on_stdout() {
+    let w = ready("join-refused");
+    add(&w.q, "one", "One thing.");
+    let file = w.tmp.join("more.md");
+    fs::write(&file, "A new yes.\n").unwrap();
+    let args = ["join", "tools", "One thing.", file.to_str().unwrap()];
+    assert!(call(&w.q, &args).is_ok());
+    let why = call(&w.q, &args).unwrap_err();
+    assert!(why.contains("already holds that part"), "{why}");
 }

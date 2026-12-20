@@ -61,10 +61,11 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-wa
                                                       to main: refused, try again). A part whose first line is already
                                                       joined is refused (use queuedir replace). A replace by hand of a
                                                       queued item is handed on the same way
+each command that worked prints one line on stdout: what it did
 <lane>: app, bugs, tests, tools, refactor";
 
 enum Went {
-    Pushed,
+    Pushed(String),
     NotPushed,
     Refused(String),
 }
@@ -82,7 +83,7 @@ fn states(how: &str) -> &'static [&'static str] {
 
 fn saved(q: &Queue, moved: Result<(), Error>, message: &str) -> Went {
     match moved {
-        Ok(()) if q.branch.save(message) => Went::Pushed,
+        Ok(()) if q.branch.save(message) => Went::Pushed(message.to_string()),
         Ok(()) => Went::NotPushed,
         Err(why) => {
             q.not_queued(&format!("queue move: {why}"));
@@ -93,7 +94,7 @@ fn saved(q: &Queue, moved: Result<(), Error>, message: &str) -> Went {
 
 fn edited(q: &Queue, done: Result<(), Error>, message: &str) -> Went {
     match done {
-        Ok(()) if q.branch.save(message) => Went::Pushed,
+        Ok(()) if q.branch.save(message) => Went::Pushed(message.to_string()),
         Ok(()) => Went::NotPushed,
         Err(why) => Went::Refused(why.to_string()),
     }
@@ -104,7 +105,7 @@ fn synced(q: &Queue) -> Went {
         q.not_queued(&format!("queue check: VIP marks not converted: {why}"));
     }
     if q.sync() {
-        Went::Pushed
+        Went::Pushed("sync: queue folder synced".to_string())
     } else {
         Went::NotPushed
     }
@@ -140,7 +141,7 @@ fn go(q: &Queue, args: &[String]) -> Went {
         return Went::Refused(USAGE.to_string());
     }
     if how == "ensure" {
-        return Went::Pushed;
+        return Went::Pushed("ensure: queue branch ready".to_string());
     }
     let lock = DevHome::of(&q.tools).join("state/queue-folder.lock.d");
     let word = |i: usize| args.get(i).map_or("", String::as_str);
@@ -306,7 +307,7 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
                 ok(Landing::of(q).done_or_park(lane, &name, last)),
                 &format!("done: {title} ({last})"),
             );
-            if !matches!(first, Went::Pushed) {
+            if !matches!(first, Went::Pushed(_)) {
                 return first;
             }
             itemcosts::shipped_now(&q.tools, &name);
@@ -322,7 +323,7 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
                 Specs(q).drop(&specs, &title);
             }
             if went {
-                Went::Pushed
+                Went::Pushed(format!("done: {title} ({last})"))
             } else {
                 Went::NotPushed
             }
@@ -392,7 +393,7 @@ pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
 
 pub fn run_on(q: &Queue, args: &[String]) -> Result<String, Error> {
     match go(q, args) {
-        Went::Pushed => Ok(String::new()),
+        Went::Pushed(line) => Ok(line),
         Went::NotPushed => Err(Error::Failed(
             "queuedir: committed here, not on origin: queue.log says why".to_string(),
         )),
@@ -402,7 +403,8 @@ pub fn run_on(q: &Queue, args: &[String]) -> Result<String, Error> {
 
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     match go(&Queue::at(tools), args) {
-        Went::Pushed => {
+        Went::Pushed(line) => {
+            println!("{line}");
             let by_runner = std::env::var("QUEUE_BY").is_ok_and(|v| !v.is_empty());
             let lane = args.get(1).map_or("", String::as_str);
             if !by_runner

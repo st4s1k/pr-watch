@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The tickets answer copies less
+
+- **Fixed** The tickets view no longer copies the kept Jira read three times to build its answer, so a big read takes less memory.
+
 ### A Settings save that lands during a repos press stays saved
 
 - **Fixed** A change saved in Settings at the same moment as a press on the repos page is no longer lost.

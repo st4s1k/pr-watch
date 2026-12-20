@@ -48,9 +48,9 @@ fn last_read(read: &Value, signed: bool) -> String {
     }
 }
 
-fn merged(mut answer: Value, more: &Value) -> Value {
-    if let (Some(all), Some(extra)) = (answer.as_object_mut(), more.as_object()) {
-        all.extend(extra.clone());
+fn merged(mut answer: Value, more: Value) -> Value {
+    if let (Some(all), Value::Object(extra)) = (answer.as_object_mut(), more) {
+        all.extend(extra);
     }
     answer
 }
@@ -176,14 +176,14 @@ impl Tab {
         if !signed {
             let shown = json!({"login": false, "kept": false, "lastRead": "", "note": "Connect Jira to see your tickets.", "stale": false,
                 "refused": false, "count": 0, "points": false, "waiting": 0, "groups": []});
-            return merged(shown, &base);
+            return merged(shown, base);
         }
         let all = read::all(&data);
-        let rows = data["rows"].as_array().cloned().unwrap_or_default();
+        let rows: &[Value] = data["rows"].as_array().map_or(&[], Vec::as_slice);
         let steps = Ticket::with_steps(conn, &all);
         let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
         let key_set: HashSet<&str> = keys.iter().copied().collect();
-        let units = Self::units(&rows, &Children::of(&all), &key_set);
+        let units = Self::units(rows, &Children::of(&all), &key_set);
         let lines = Page {
             state_dir,
             conn,
@@ -215,11 +215,13 @@ impl Tab {
             String::new()
         };
         let questions = Others::questions(conn, &keys);
-        let answer = json!({"login": true, "kept": data["at"].is_string(), "lastRead": last_read(&data, signed), "note": note,
+        let mut answer = json!({"login": true, "kept": data["at"].is_string(), "lastRead": last_read(&data, signed), "note": note,
             "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
-            "points": data["points"] == true, "waiting": Groups::waiting(&shown), "groups": shown, "versions": versions,
-            "questions": questions});
-        merged(base, &answer)
+            "points": data["points"] == true, "waiting": Groups::waiting(&shown)});
+        answer["groups"] = Value::Array(shown);
+        answer["versions"] = Value::Object(versions);
+        answer["questions"] = Value::Array(questions);
+        merged(base, answer)
     }
 
     pub fn groups_of(

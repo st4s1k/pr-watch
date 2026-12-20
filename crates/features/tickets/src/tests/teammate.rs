@@ -569,3 +569,67 @@ fn kept_tickets_read_is_parsed_once_across_tab_and_claims_reads() {
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&raw_dir);
 }
+
+mod bytes {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+
+    pub struct Counting;
+
+    thread_local! {
+        static BYTES: Cell<usize> = const { Cell::new(0) };
+    }
+
+    #[global_allocator]
+    static ALLOC: Counting = Counting;
+
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            let _ = BYTES.try_with(|bytes| bytes.set(bytes.get() + layout.size()));
+            unsafe { System.alloc(layout) }
+        }
+
+        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+            unsafe { System.dealloc(ptr, layout) }
+        }
+
+        unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+            let _ = BYTES.try_with(|bytes| bytes.set(bytes.get() + new_size));
+            unsafe { System.realloc(ptr, layout, new_size) }
+        }
+    }
+
+    pub fn of<T>(work: impl FnOnce() -> T) -> (T, usize) {
+        let before = BYTES.get();
+        let result = work();
+        (result, BYTES.get() - before)
+    }
+}
+
+#[test]
+fn the_answer_allocates_little_beyond_the_rows_it_shows() {
+    let (dir, mut conn, _) = world("answer-bytes");
+    let rows: Vec<Value> = (0..200)
+        .map(|i| {
+            story_row(
+                &format!("PRJ-{}", 1000 + i),
+                true,
+                "In Progress",
+                "indeterminate",
+            )
+        })
+        .collect();
+    Read::keep(&mut conn, &read_data(&rows, &[]));
+    let board = signed_in_board();
+    let _ = Tab::answer(&dir, &conn, &board);
+
+    let (answer, answered) = bytes::of(|| Tab::answer(&dir, &conn, &board));
+    let (_, one_copy) = bytes::of(|| Read::kept(&conn)["rows"].clone());
+
+    assert_eq!(answer["count"], 200);
+    assert!(
+        answered <= one_copy * 12,
+        "answer allocated {answered} bytes, one copy of the rows is {one_copy}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

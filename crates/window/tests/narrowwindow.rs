@@ -2,12 +2,13 @@ use crate::common;
 
 use common::fixed::WORLD;
 use common::watching::{fields_world, window_sized, Watching};
-use eframe::egui::{vec2, Pos2, Rect, Role};
+use eframe::egui::{self, vec2, Pos2, Rect, Role};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_ui::collision;
 use prw_ui::theme;
 use prw_window::app::App;
+use prw_window::keys::Act;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::settings::Section;
@@ -96,5 +97,52 @@ fn settings_general_and_reviews_have_no_overlap_at_480_and_520_window() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn settings_shortcuts_have_no_overlap_and_reset_fits_at_480_and_520_window() {
+    for width in NARROW_WIDTHS {
+        let act = Act::CheckNow;
+        let mut map = std::collections::BTreeMap::new();
+        map.insert(act.id(), "Cmd+Shift+K".to_string());
+        let (prw, _) = Watching::new();
+        let prw = prw.with_keys(map);
+        let mut harness = window_sized(
+            &format!("narrow-shortcuts-{width}.json"),
+            prw,
+            vec2(width, HEIGHT),
+        );
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().state.settings.section = Section::Shortcuts;
+        harness.state_mut().focus_pane(Pane::Settings);
+        harness.run_steps(6);
+
+        assert_clean(&harness, width);
+
+        let pane = harness
+            .state()
+            .pane_rect(Pane::Settings)
+            .expect("Settings pane rect");
+        let reset = harness
+            .get_by_role_and_label(Role::Link, &format!("Reset {}", act.label()))
+            .rect();
+        assert!(
+            reset.right() <= pane.right() + 0.5,
+            "Reset link {reset:?} overflows Settings pane {pane:?} at {width}"
+        );
+        let full_w = harness.ctx.fonts_mut(|f| {
+            f.layout_no_wrap(
+                "Reset".to_string(),
+                theme::regular(theme::BODY),
+                egui::Color32::WHITE,
+            )
+            .size()
+            .x
+        });
+        assert!(
+            reset.width() + 0.5 >= full_w,
+            "Reset link {reset:?} narrower than text width {full_w}"
+        );
     }
 }

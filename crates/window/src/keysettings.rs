@@ -3,7 +3,7 @@ use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
 use eframe::egui::{
-    accesskit::Role, vec2, Align, Context, Event, Key, KeyboardShortcut, Layout, Modifiers,
+    accesskit::Role, vec2, Align, Context, Event, Key, KeyboardShortcut, Label, Layout, Modifiers,
     RichText, Ui, WidgetInfo,
 };
 use prw_ui::controls::{self, Kind};
@@ -204,12 +204,30 @@ impl KeysSection<'_> {
         let t = theme::tokens(ui.ctx());
         let recording = keys.recording == Some(act);
         let key = keys.table.key_of(act);
+        let gap = ui.spacing().item_spacing.x;
+        let has_reset = !keys.table.is_default(act);
+        let reset_w = if has_reset {
+            ui.painter()
+                .layout_no_wrap("Reset".to_owned(), theme::regular(theme::BODY), t.blue)
+                .size()
+                .x
+                + gap
+        } else {
+            0.0
+        };
+        let face_w = theme::KEY_FACE_WIDTH + gap;
+        let label_w = (ui.available_width() - face_w - reset_w)
+            .clamp(theme::STEP_NAME_MIN, theme::KEY_LABEL_WIDTH);
         ui.horizontal(|ui| {
             let name = Layout::left_to_right(Align::Center);
-            let width = vec2(theme::KEY_LABEL_WIDTH, theme::ROW);
+            let width = vec2(label_w, theme::ROW);
             ui.allocate_ui_with_layout(width, name, |ui| {
+                ui.set_max_width(label_w);
                 ui.set_min_size(width);
-                ui.label(RichText::new(act.label()).color(t.text))
+                let label = ui.add(Label::new(RichText::new(act.label()).color(t.text)).truncate());
+                if label_w < theme::KEY_LABEL_WIDTH {
+                    label.on_hover_text(act.label());
+                }
             });
             let (face, colour) = match (recording, key) {
                 (true, _) => ("Press a key…".to_string(), t.blue),

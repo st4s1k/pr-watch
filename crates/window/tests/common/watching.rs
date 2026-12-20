@@ -254,6 +254,7 @@ pub struct Watching {
     queue: Mutex<Queue<QueueAnswer>>,
     usage: Mutex<Queue<UsageAnswer>>,
     fields: Mutex<Queue<Fields>>,
+    keys: Mutex<BTreeMap<String, String>>,
     settings: Mutex<Queue<String>>,
     review_now: Mutex<Queue<Pressed>>,
     added: Mutex<Queue<String>>,
@@ -292,6 +293,7 @@ impl Watching {
             queue: Mutex::new(Queue::new(vec![], Ok(queue_world()))),
             usage: Mutex::new(Queue::new(vec![], Ok(usage_world()))),
             fields: Mutex::new(Queue::new(vec![], Ok(fields_world()))),
+            keys: Mutex::new(BTreeMap::new()),
             settings: Mutex::new(Queue::new(vec![], Ok("Saved.".into()))),
             review_now: Mutex::new(Queue::new(vec![], Ok(Pressed::default()))),
             added: Mutex::new(Queue::new(vec![], Ok("added".into()))),
@@ -373,6 +375,11 @@ impl Watching {
 
     pub fn field_answers(self, answers: Vec<Answer<Fields>>) -> Self {
         *self.fields.lock().unwrap() = Queue::new(answers, Ok(fields_world()));
+        self
+    }
+
+    pub fn with_keys(self, keys: BTreeMap<String, String>) -> Self {
+        *self.keys.lock().unwrap() = keys;
         self
     }
 
@@ -1363,7 +1370,7 @@ impl Prw for Watching {
     }
 
     fn keys(&self) -> Receiver<Answer<BTreeMap<String, String>>> {
-        mpsc::channel().1
+        Self::answered(Ok(self.keys.lock().unwrap().clone()))
     }
 
     fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Receiver<Answer<String>> {

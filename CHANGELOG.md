@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Saving a rule or removing a group keeps other unsaved Settings edits
+
+- **Fixed** Saving rule 1 no longer drops what you typed into rules 10 to 19, removing a group keeps the new group you are typing, and removing one instruction keeps the editor of another open.
+
 ### A rebase by PR Watch moves your PRs built on it
 
 - **Fixed** When Auto-rebase or Rebase now pushes a PR of yours, your PRs built on it move onto its new head in the same turn, base first, instead of staying red with conflicts. Rebase now's question names only those PRs.

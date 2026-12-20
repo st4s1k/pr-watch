@@ -40,6 +40,7 @@ mod chatwidgets;
 mod chipage;
 #[cfg(feature = "plus")]
 mod claimedcard;
+mod claudeinstructions;
 #[cfg(feature = "plus")]
 mod controls;
 #[cfg(feature = "dev")]

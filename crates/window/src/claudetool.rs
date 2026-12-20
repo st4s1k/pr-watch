@@ -94,7 +94,7 @@ impl ClaudeState {
 
     pub fn remove_instruction(&mut self, id: i64, prw: &dyn Prw) {
         self.instruction_presses
-            .send("instruction", || prw.remove_instruction(id));
+            .send("instruction remove", || prw.remove_instruction(id));
     }
 
     pub fn pick_mine(&mut self, skill: &str, prw: &dyn Prw) {
@@ -145,7 +145,10 @@ impl ClaudeState {
                     Arc::make_mut(answer).instructions = reply.instructions;
                 }
                 if reply.ok {
-                    if key == "instruction" {
+                    let removed_own = key == "instruction remove"
+                        && self.removing.is_some()
+                        && self.editor.as_ref().and_then(|editor| editor.id) == self.removing;
+                    if key == "instruction" || removed_own {
                         self.editor = None;
                     }
                     if key == "learned" {

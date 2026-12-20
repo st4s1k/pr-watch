@@ -254,10 +254,24 @@ impl ReposState {
             self.new_rule = None;
             self.sent_rule = None;
         } else if kept("rule ") {
-            self.drafts.retain(|draft, _| !draft.starts_with(key));
+            let own = format!("{key} ");
+            self.drafts
+                .retain(|draft, _| draft != key && !draft.starts_with(&own));
         } else if kept("group") {
-            self.group = None;
-            self.dropping = None;
+            if self
+                .group
+                .as_ref()
+                .is_some_and(|editor| key == format!("group {}", editor.was))
+            {
+                self.group = None;
+            }
+            if self
+                .dropping
+                .as_ref()
+                .is_some_and(|name| key == format!("group {name}"))
+            {
+                self.dropping = None;
+            }
         } else if key == "preset save" {
             self.preset = None;
         } else if key == "preset delete" {

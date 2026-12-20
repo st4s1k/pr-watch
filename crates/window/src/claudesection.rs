@@ -203,6 +203,12 @@ impl ClaudeSection<'_> {
         toolparts::said(
             ui,
             self.state
+                .instruction_said("instruction remove")
+                .filter(|said| !said.ok),
+        );
+        toolparts::said(
+            ui,
+            self.state
                 .instruction_said("learned")
                 .filter(|said| !said.ok),
         );

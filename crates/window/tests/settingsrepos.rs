@@ -895,3 +895,83 @@ fn a_repos_press_without_view_keeps_the_existing_answer() {
     assert_eq!(kept.stamp, "keep");
     assert_eq!(kept.repos.len(), 1);
 }
+
+#[test]
+fn removing_a_group_keeps_the_new_group_being_typed() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window_tab("groups-drop-keeps.json", ReposTab::GroupsPresets, prw);
+    press(&mut harness, "+ Add group");
+    type_in(&mut harness, Role::TextInput, "Group name", "web");
+    press(&mut harness, "Remove");
+    press(&mut harness, "Remove for good");
+    assert_eq!(posts(&seen), [json!({"do": "group.drop", "name": "core"})]);
+    assert!(
+        has(&harness, "Save group"),
+        "the new group's editor stays open"
+    );
+}
+
+struct OkPrw;
+
+impl prw_window::prw::Prw for OkPrw {
+    fn repos_tool_press(
+        &self,
+        _press: prw_window::repostool::ReposPress,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::repostool::ReposPressOutcome, String>> {
+        let (send, receive) = std::sync::mpsc::sync_channel(1);
+        let _ = send.send(Ok(prw_window::repostool::ReposPressOutcome {
+            ok: true,
+            status: 200,
+            ..Default::default()
+        }));
+        receive
+    }
+}
+
+fn state_with_drafts(names: &[&str]) -> prw_window::repostool::ReposState {
+    let mut state = prw_window::repostool::ReposState::default();
+    for name in names {
+        state
+            .drafts
+            .insert((*name).to_string(), "dana-example".into());
+    }
+    state
+}
+
+#[test]
+fn saving_rule_1_keeps_the_typed_texts_of_rule_10_and_up() {
+    let mut state =
+        state_with_drafts(&["rule 1", "rule 1 who", "rule 10 who", "rule 11", "rule 2"]);
+    state.send(
+        "rule 1",
+        prw_window::repostool::ReposAct::RuleDrop { n: 1 },
+        &OkPrw,
+    );
+    state.poll(&OkPrw);
+    let kept: Vec<&str> = state.drafts.keys().map(String::as_str).collect();
+    assert_eq!(kept, ["rule 10 who", "rule 11", "rule 2"]);
+}
+
+#[test]
+fn removing_another_group_keeps_an_open_editor_and_the_saved_group_closes_its_own() {
+    let editor = |was: &str| prw_window::repostool::GroupEditor {
+        was: was.into(),
+        ..Default::default()
+    };
+    let mut state = prw_window::repostool::ReposState::default();
+    state.group = Some(editor("core"));
+    state.dropping = Some("legacy".into());
+    let drop = prw_window::repostool::ReposAct::GroupDrop {
+        name: "legacy".into(),
+    };
+    state.send("group legacy", drop, &OkPrw);
+    state.poll(&OkPrw);
+    assert!(state.group.is_some());
+    assert_eq!(state.dropping, None);
+    state.dropping = Some("other".into());
+    let save = state.group.as_ref().unwrap().act();
+    state.send("group core", save, &OkPrw);
+    state.poll(&OkPrw);
+    assert!(state.group.is_none());
+    assert_eq!(state.dropping.as_deref(), Some("other"));
+}

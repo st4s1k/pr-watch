@@ -240,6 +240,18 @@ impl Sent {
         found
     }
 
+    pub fn read_panel(runtime: &AppRuntime) -> Slices {
+        let now = clock::now();
+        let mut found = Slices::default();
+        let Ok(conn) = runtime.reader() else {
+            return found;
+        };
+        let errors = ErrorSlice::of(&conn).read(now);
+        found.panel = Some(CardRoutes::panel_icon(runtime, &conn, errors.as_ref(), now));
+        found.errors = errors;
+        found
+    }
+
     pub fn diff(&mut self, next: &Slices) -> bool {
         let merged = self.0.merged(next);
         if merged == self.0 {

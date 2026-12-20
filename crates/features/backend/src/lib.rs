@@ -34,6 +34,7 @@ mod logacts;
 pub mod lookpress;
 pub mod maproutes;
 pub mod mergepress;
+mod panelicon;
 pub mod parts;
 #[cfg(test)]
 #[path = "tests/pictureshelf.rs"]

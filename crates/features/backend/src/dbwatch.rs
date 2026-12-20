@@ -21,11 +21,27 @@ pub type SliceReader = Arc<dyn Fn() -> Slices + Send + Sync>;
 pub type AsksHandler = Arc<dyn Fn() + Send + Sync>;
 pub type Repaint = Arc<dyn Fn() + Send + Sync>;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReadKind {
+    Full,
+    Icon,
+}
+
+impl ReadKind {
+    fn merge(self, next: ReadKind) -> ReadKind {
+        match (self, next) {
+            (ReadKind::Full, _) | (_, ReadKind::Full) => ReadKind::Full,
+            (ReadKind::Icon, ReadKind::Icon) => ReadKind::Icon,
+        }
+    }
+}
+
 pub struct DbWatch {
     db_path: PathBuf,
     slices: Arc<ArcSwap<Slices>>,
     repaint: Repaint,
     read_slices: SliceReader,
+    read_icon: Option<SliceReader>,
     on_asks: AsksHandler,
     watch_wal_file: bool,
     external_wake: Arc<Notify>,
@@ -46,6 +62,7 @@ impl DbWatch {
             slices,
             repaint,
             read_slices,
+            read_icon: None,
             on_asks,
             watch_wal_file: true,
             external_wake: Arc::new(Notify::new()),
@@ -75,6 +92,12 @@ impl DbWatch {
     #[must_use]
     pub fn with_eyes(mut self, eyes: Eyes) -> DbWatch {
         self.eyes = Some(eyes);
+        self
+    }
+
+    #[must_use]
+    pub fn with_icon_read(mut self, reader: SliceReader) -> DbWatch {
+        self.read_icon = Some(reader);
         self
     }
 
@@ -116,8 +139,11 @@ impl DbWatch {
         Some(watcher)
     }
 
-    fn spawn_slices(&self) -> tokio::task::JoinHandle<Slices> {
-        let reader = Arc::clone(&self.read_slices);
+    fn spawn_read(&self, kind: ReadKind) -> tokio::task::JoinHandle<Slices> {
+        let reader = match kind {
+            ReadKind::Full => Arc::clone(&self.read_slices),
+            ReadKind::Icon => Arc::clone(self.read_icon.as_ref().unwrap_or(&self.read_slices)),
+        };
         tokio::task::spawn_blocking(move || reader())
     }
 
@@ -146,11 +172,19 @@ impl DbWatch {
         }
     }
 
-    fn ask_read(&self, job: &mut Option<tokio::task::JoinHandle<Slices>>, dirty: &mut bool) {
+    fn ask_read(
+        &self,
+        kind: ReadKind,
+        job: &mut Option<tokio::task::JoinHandle<Slices>>,
+        dirty: &mut Option<ReadKind>,
+    ) {
         if job.is_none() {
-            *job = Some(self.spawn_slices());
+            *job = Some(self.spawn_read(kind));
         } else {
-            *dirty = true;
+            *dirty = Some(match *dirty {
+                Some(existing) => existing.merge(kind),
+                None => kind,
+            });
         }
     }
 
@@ -193,22 +227,22 @@ impl DbWatch {
         if !self.run_asks(&stop).await {
             return;
         }
-        let mut slice_job = Some(self.spawn_slices());
-        let mut slice_dirty = false;
-        let mut old: Option<Instant> = None;
+        let mut slice_job = Some(self.spawn_read(ReadKind::Full));
+        let mut slice_dirty: Option<ReadKind> = None;
+        let mut full_owed = false;
+        let mut icon_at: Option<Instant> = None;
 
         let mut tick = tokio::time::interval(POLL);
         tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
         tick.tick().await;
         loop {
-            let mut read = false;
+            let mut read: Option<ReadKind> = None;
             tokio::select! {
                 () = stop.cancelled() => return,
                 pairs = Self::next_slice(&mut slice_job) => {
                     self.apply_slices(&mut sent, &pairs);
-                    if slice_dirty {
-                        slice_dirty = false;
-                        slice_job = Some(self.spawn_slices());
+                    if let Some(next_kind) = slice_dirty.take() {
+                        slice_job = Some(self.spawn_read(next_kind));
                     }
                     continue;
                 }
@@ -219,7 +253,7 @@ impl DbWatch {
                         if !self.run_asks(&stop).await {
                             return;
                         }
-                        read = self.changed(&mut old);
+                        read = self.changed(&mut full_owed, &mut icon_at);
                     }
                 }
                 () = self.external_wake.notified() => {
@@ -227,36 +261,46 @@ impl DbWatch {
                     if !self.run_asks(&stop).await {
                         return;
                     }
-                    old = None;
-                    read = true;
+                    full_owed = false;
+                    icon_at = None;
+                    read = Some(ReadKind::Full);
                 }
                 () = self.news.notified() => {
-                    read = self.changed(&mut old);
+                    read = self.changed(&mut full_owed, &mut icon_at);
                 }
                 () = self.looked() => {
-                    if self.eyes.as_ref().is_some_and(Eyes::is_seen) {
-                        read = old.take().is_some();
+                    if self.eyes.as_ref().is_some_and(Eyes::is_seen) && full_owed {
+                        full_owed = false;
+                        icon_at = None;
+                        read = Some(ReadKind::Full);
                     }
                 }
-                () = Self::net(old) => {
-                    old = None;
-                    read = true;
+                () = Self::net(icon_at) => {
+                    icon_at = None;
+                    if self.looks_away() {
+                        read = Some(ReadKind::Icon);
+                    } else {
+                        full_owed = false;
+                        read = Some(ReadKind::Full);
+                    }
                 }
             }
-            if read {
-                self.ask_read(&mut slice_job, &mut slice_dirty);
+            if let Some(kind) = read {
+                self.ask_read(kind, &mut slice_job, &mut slice_dirty);
             }
         }
     }
 
-    fn changed(&self, old: &mut Option<Instant>) -> bool {
+    fn changed(&self, full_owed: &mut bool, icon_at: &mut Option<Instant>) -> Option<ReadKind> {
         if !self.looks_away() {
-            *old = None;
-            return true;
+            *full_owed = false;
+            *icon_at = None;
+            return Some(ReadKind::Full);
         }
-        old.get_or_insert_with(Instant::now);
+        *full_owed = true;
+        icon_at.get_or_insert_with(Instant::now);
         (self.repaint)();
-        false
+        None
     }
 }
 

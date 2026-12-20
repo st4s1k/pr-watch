@@ -197,6 +197,7 @@ async fn idle_pulse_ticks_over_three_minutes_do_not_trigger_slice_reads() {
 
 struct Rig {
     reads: Arc<AtomicUsize>,
+    icon_reads: Arc<AtomicUsize>,
     asks: Arc<AtomicUsize>,
     frames: Arc<AtomicUsize>,
     held: Arc<AtomicBool>,
@@ -211,12 +212,21 @@ struct Rig {
 
 impl Rig {
     async fn start(name: &str, held: bool) -> Rig {
+        Self::start_with(name, held, false).await
+    }
+
+    async fn start_with_icon(name: &str) -> Rig {
+        Self::start_with(name, false, true).await
+    }
+
+    async fn start_with(name: &str, held: bool, with_icon: bool) -> Rig {
         let dir = std::env::temp_dir().join(format!("prw-dbwatch-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let state = StateDir::new(&dir);
         let _app = Store::open_app(&state).unwrap();
         let cli = Store::open_cli(&state, Role::PrWatch).unwrap();
         let reads = Arc::new(AtomicUsize::new(0));
+        let icon_reads = Arc::new(AtomicUsize::new(0));
         let asks = Arc::new(AtomicUsize::new(0));
         let frames = Arc::new(AtomicUsize::new(0));
         let held = Arc::new(AtomicBool::new(held));
@@ -238,7 +248,7 @@ impl Rig {
             }
         });
         let (ask_count, frame_count) = (Arc::clone(&asks), Arc::clone(&frames));
-        let watcher = DbWatch::new(
+        let mut watcher = DbWatch::new(
             state.db(),
             SliceStore::new_store(),
             Arc::new(move || {
@@ -253,11 +263,22 @@ impl Rig {
         .with_wake(Arc::clone(&press))
         .with_news(Arc::clone(&news))
         .with_eyes(eyes.clone());
+        if with_icon {
+            let count = Arc::clone(&icon_reads);
+            watcher = watcher.with_icon_read(Arc::new(move || {
+                count.fetch_add(1, Ordering::SeqCst);
+                Slices {
+                    panel: Some(prw_answers::panel::PanelAnswer::default()),
+                    ..Default::default()
+                }
+            }));
+        }
         let stop = CancellationToken::new();
         let run_stop = stop.clone();
         let handle = tokio::spawn(async move { watcher.run(run_stop).await });
         let rig = Rig {
             reads,
+            icon_reads,
             asks,
             frames,
             held,
@@ -294,6 +315,10 @@ impl Rig {
 
     fn reads(&self) -> usize {
         self.reads.load(Ordering::SeqCst)
+    }
+
+    fn icon_reads(&self) -> usize {
+        self.icon_reads.load(Ordering::SeqCst)
     }
 
     fn asks(&self) -> usize {
@@ -425,5 +450,34 @@ async fn a_job_end_without_a_commit_waits_out_of_sight_and_reads_at_once_in_sigh
     rig.news.notify_one();
     rig.pass(Duration::from_millis(300)).await;
     assert_eq!(rig.reads(), base + 2);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn out_of_sight_a_commit_runs_only_the_icon_reader_until_the_window_is_seen() {
+    let rig = Rig::start_with_icon("icon-only").await;
+    let base = rig.reads();
+    assert_eq!(rig.icon_reads(), 0);
+
+    rig.commit();
+    rig.pass(Duration::from_secs(31)).await;
+    assert_eq!(rig.reads(), base, "no full read while unseen");
+    assert_eq!(rig.icon_reads(), 1, "icon read ran after NET");
+
+    rig.pass(Duration::from_secs(60)).await;
+    assert_eq!(rig.reads(), base);
+    assert_eq!(rig.icon_reads(), 1);
+
+    rig.eyes.mark();
+    rig.pass(Duration::from_millis(300)).await;
+    assert_eq!(
+        rig.reads(),
+        base + 1,
+        "full read runs once the window is seen"
+    );
+    assert_eq!(rig.icon_reads(), 1);
+
+    rig.pass(Duration::from_secs(60)).await;
+    assert_eq!(rig.reads(), base + 1);
     rig.end().await;
 }

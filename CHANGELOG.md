@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Less CPU while the window is out of sight
+
+- **Changed** While the window and menu-bar panel are closed, checks read only what the menu-bar icon shows. Pages refresh when you open the window.
+
 ### Five crates drop a dependency they never use
 
 - **Changed** Nothing changes for you, only internal build files. Five crates dropped an unused dependency (`serde_json` in `prw-ui`, `serde` in `prw-settings`, `num-traits` in `prw-pr`, `prw-core` in `prw-writing`, `egui_plot` in `prw-window`).

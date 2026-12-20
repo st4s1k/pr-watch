@@ -97,6 +97,26 @@ impl AppRuntime {
         show_window: Option<SyncSender<()>>,
         quit_window: Option<SyncSender<Leave>>,
     ) -> Result<Arc<AppRuntime>, Failure> {
+        Self::start_with_tasks(state_dir, parts, lock, show_window, quit_window, true).await
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn start_idle(
+        state_dir: StateDir,
+        parts: Arc<dyn BackendParts>,
+        lock: AppLock,
+    ) -> Result<Arc<AppRuntime>, Failure> {
+        Self::start_with_tasks(state_dir, parts, lock, None, None, false).await
+    }
+
+    async fn start_with_tasks(
+        state_dir: StateDir,
+        parts: Arc<dyn BackendParts>,
+        lock: AppLock,
+        show_window: Option<SyncSender<()>>,
+        quit_window: Option<SyncSender<Leave>>,
+        spawn_tasks: bool,
+    ) -> Result<Arc<AppRuntime>, Failure> {
         Self::settle();
         let wanted =
             prw_core::config::Settings::of(&state_dir).setting("session_list") == json!(true);
@@ -156,37 +176,49 @@ impl AppRuntime {
         });
         let _ = itself.set(Arc::downgrade(&runtime));
 
-        let mut tasks = Tasks::new(cancel.clone()).with_state_dir(state_dir.clone());
-        tasks.spawn("watcher", watcher.run(cancel.clone()));
+        if spawn_tasks {
+            let mut tasks = Tasks::new(cancel.clone()).with_state_dir(state_dir.clone());
+            tasks.spawn("watcher", watcher.run(cancel.clone()));
+            tasks.spawn(
+                "dbwatch",
+                Self::dbwatch(&runtime, on_change, watch_wake, news_wake, eyes).run(cancel.clone()),
+            );
+            tasks.spawn(
+                "sessions",
+                SessionRoutes::tick(Arc::clone(&runtime), cancel.clone()),
+            );
+            tasks.spawn("updates", UpdatePress::follow(Arc::clone(&runtime), cancel));
 
-        let repaint = Self::repainting(Arc::clone(&on_change));
-        let slice_rt = Arc::clone(&runtime);
-        let slice_reader = Arc::new(move || Sent::read(&slice_rt));
-        let asks_rt = Arc::clone(&runtime);
-        let asks_handler = Arc::new(move || asks_rt.process_asks());
-        let dbwatch = DbWatch::new(
-            state_dir.db(),
-            Arc::clone(&slices),
-            repaint,
-            slice_reader,
-            asks_handler,
-        )
-        .with_wake(Arc::clone(&watch_wake))
-        .with_news(news_wake)
-        .with_eyes(eyes);
-        tasks.spawn("dbwatch", dbwatch.run(cancel.clone()));
-        tasks.spawn(
-            "sessions",
-            SessionRoutes::tick(Arc::clone(&runtime), cancel.clone()),
-        );
-        tasks.spawn("updates", UpdatePress::follow(Arc::clone(&runtime), cancel));
-
-        *runtime
-            .tasks
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(tasks);
-        runtime.nudge();
+            *runtime
+                .tasks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(tasks);
+            runtime.nudge();
+        }
         Ok(runtime)
+    }
+
+    fn dbwatch(
+        runtime: &Arc<AppRuntime>,
+        on_change: Arc<Mutex<Option<ChangeCallback>>>,
+        watch_wake: Arc<Notify>,
+        news_wake: Arc<Notify>,
+        eyes: Eyes,
+    ) -> DbWatch {
+        let slice_rt = Arc::clone(runtime);
+        let icon_rt = Arc::clone(runtime);
+        let asks_rt = Arc::clone(runtime);
+        DbWatch::new(
+            runtime.state_dir.db(),
+            Arc::clone(&runtime.slices),
+            Self::repainting(on_change),
+            Arc::new(move || Sent::read(&slice_rt)),
+            Arc::new(move || asks_rt.process_asks()),
+        )
+        .with_icon_read(Arc::new(move || Sent::read_panel(&icon_rt)))
+        .with_wake(watch_wake)
+        .with_news(news_wake)
+        .with_eyes(eyes)
     }
 
     fn restarting(itself: Arc<OnceLock<Weak<AppRuntime>>>) -> Restart {

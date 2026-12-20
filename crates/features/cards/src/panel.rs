@@ -17,6 +17,18 @@ const ROWS: usize = 5;
 
 const JUST_NOW: i64 = 10;
 
+pub struct IconInputs<'a> {
+    pub configured: bool,
+    pub your_turn: usize,
+    pub needs_you: usize,
+    pub watcher: &'a Value,
+    pub errors_open: usize,
+    pub errors_worst: Option<&'a str>,
+    pub update: &'a UpdateStatus,
+    pub plus_migration: bool,
+    pub now: i64,
+}
+
 pub struct Panel<'a> {
     answer: &'a Value,
     update: &'a UpdateStatus,
@@ -44,56 +56,88 @@ impl Panel<'_> {
         .typed()
     }
 
-    fn typed(&self) -> PanelAnswer {
-        let (turn, needs) = (self.your_turn(), self.needs_you());
-        let watcher = &self.answer["watcher"];
-        let (off, manual) = (truthy(&watcher["off"]), truthy(&watcher["manual"]));
-        let paused = truthy(&watcher["paused"]);
-        let critical = self.answer["errors"]["worst"] == "critical";
-        let line = self.line(turn, needs, false);
-        let bar = PanelBar::new(self.answer, self.update, self.now);
+    pub fn of_icon(inputs: &IconInputs<'_>) -> PanelAnswer {
+        let (off, manual) = (
+            truthy(&inputs.watcher["off"]),
+            truthy(&inputs.watcher["manual"]),
+        );
+        let paused = truthy(&inputs.watcher["paused"]);
+        let critical = inputs.errors_worst == Some("critical");
+        let line = Self::line_for(
+            inputs.configured,
+            off,
+            inputs.your_turn,
+            inputs.needs_you,
+            false,
+        );
         PanelAnswer {
-            configured: truthy(&self.answer["configured"]),
-            your_turn: turn,
-            needs_you: needs,
-            count: turn + needs,
+            configured: inputs.configured,
+            your_turn: inputs.your_turn,
+            needs_you: inputs.needs_you,
+            count: inputs.your_turn + inputs.needs_you,
             look: IconLook {
                 badge: off.then_some(Badge::Off),
                 dot: critical,
                 grey: off || manual || paused,
             },
-            tip: self.tip(&line, manual, critical),
+            tip: Self::tip_for(inputs.watcher, inputs.now, &line, manual, critical),
             line,
-            panel_line: self.line(turn, needs, true),
-            state: self.state(),
+            panel_line: Self::line_for(
+                inputs.configured,
+                off,
+                inputs.your_turn,
+                inputs.needs_you,
+                true,
+            ),
             off,
             manual,
-            interval: watcher["interval"].as_i64().unwrap_or(0),
-            after_hours: self.after_hours(),
-            hours: self.hours(),
-            presets: CHECK_PRESETS
-                .map(|seconds| PanelPreset {
-                    seconds,
-                    text: interval_text(seconds),
-                })
-                .to_vec(),
-            tiles: self.tiles(),
-            switches: self.switches(),
+            interval: inputs.watcher["interval"].as_i64().unwrap_or(0),
             errors: PanelErrors {
-                open: usize::try_from(self.answer["errors"]["open"].as_u64().unwrap_or(0))
-                    .unwrap_or(0),
-                worst: self.answer["errors"]["worst"].as_str().map(str::to_string),
+                open: inputs.errors_open,
+                worst: inputs.errors_worst.map(str::to_string),
             },
-            running: self.running(),
-            update: self.update(),
-            plus_migration: Some(truthy(&self.answer["plusMigration"])),
-            version: bar.version(),
-            cli_source: bar.cli_source_typed(),
-            pause_note: bar.pause_note_typed(),
-            provider_note: bar.provider_note_typed(),
-            banner: bar.banner_typed(),
-            check: bar.check_typed(),
+            update: inputs.update.available().map(|version| PanelUpdate {
+                version: version.to_string(),
+            }),
+            plus_migration: Some(inputs.plus_migration),
+            ..PanelAnswer::default()
         }
+    }
+
+    fn typed(&self) -> PanelAnswer {
+        let (turn, needs) = (self.your_turn(), self.needs_you());
+        let bar = PanelBar::new(self.answer, self.update, self.now);
+        let mut answer = Self::of_icon(&IconInputs {
+            configured: truthy(&self.answer["configured"]),
+            your_turn: turn,
+            needs_you: needs,
+            watcher: &self.answer["watcher"],
+            errors_open: usize::try_from(self.answer["errors"]["open"].as_u64().unwrap_or(0))
+                .unwrap_or(0),
+            errors_worst: self.answer["errors"]["worst"].as_str(),
+            update: self.update,
+            plus_migration: truthy(&self.answer["plusMigration"]),
+            now: self.now,
+        });
+        answer.state = self.state();
+        answer.after_hours = self.after_hours();
+        answer.hours = self.hours();
+        answer.presets = CHECK_PRESETS
+            .map(|seconds| PanelPreset {
+                seconds,
+                text: interval_text(seconds),
+            })
+            .to_vec();
+        answer.tiles = self.tiles();
+        answer.switches = self.switches();
+        answer.running = self.running();
+        answer.version = bar.version();
+        answer.cli_source = bar.cli_source_typed();
+        answer.pause_note = bar.pause_note_typed();
+        answer.provider_note = bar.provider_note_typed();
+        answer.banner = bar.banner_typed();
+        answer.check = bar.check_typed();
+        answer
     }
 
     fn your_turn(&self) -> usize {
@@ -118,11 +162,17 @@ impl Panel<'_> {
             .collect()
     }
 
-    fn line(&self, turn: usize, needs: usize, beside_tiles: bool) -> String {
-        if !truthy(&self.answer["configured"]) {
+    fn line_for(
+        configured: bool,
+        off: bool,
+        turn: usize,
+        needs: usize,
+        beside_tiles: bool,
+    ) -> String {
+        if !configured {
             return "Not set up yet".into();
         }
-        if truthy(&self.answer["watcher"]["off"]) {
+        if off {
             return "Watcher off".into();
         }
         let calls = match needs {
@@ -144,11 +194,10 @@ impl Panel<'_> {
         }
     }
 
-    fn tip(&self, line: &str, manual: bool, critical: bool) -> String {
-        let watcher = &self.answer["watcher"];
+    fn tip_for(watcher: &Value, now: i64, line: &str, manual: bool, critical: bool) -> String {
         let since = |at: &Value| {
             clock::parse(text(at)).map_or(String::new(), |at| {
-                format!(" since {}", clock::when(at, self.now))
+                format!(" since {}", clock::when(at, now))
             })
         };
         let state = if truthy(&watcher["off"]) {
@@ -338,12 +387,6 @@ impl Panel<'_> {
             .iter()
             .map(|key| text(key).replace('#', " #"))
             .collect()
-    }
-
-    fn update(&self) -> Option<PanelUpdate> {
-        self.update.available().map(|version| PanelUpdate {
-            version: version.to_string(),
-        })
     }
 
     fn after_hours(&self) -> Option<PanelAfterHours> {

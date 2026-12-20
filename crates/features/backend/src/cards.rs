@@ -31,6 +31,7 @@ use crate::error::Read;
 use crate::errorslice::ErrorSlice;
 use crate::keepwrites::ServePut;
 use crate::lookpress::LookPress;
+use crate::panelicon::PanelIcon;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
 use crate::slices::SliceStore;
@@ -174,6 +175,15 @@ impl CardRoutes {
             now,
             cfg!(feature = "plus"),
         ))
+    }
+
+    pub fn panel_icon(
+        runtime: &AppRuntime,
+        conn: &Db,
+        errors: Option<&prw_answers::slices::ErrorsSlice>,
+        now: i64,
+    ) -> PanelAnswer {
+        PanelIcon::read(runtime, conn, errors, now)
     }
 
     pub fn merged_typed(

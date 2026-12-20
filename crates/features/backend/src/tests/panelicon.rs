@@ -1,0 +1,306 @@
+use std::fs;
+use std::sync::Arc;
+
+use prw_answers::panel::PanelAnswer;
+use prw_cards::Card;
+use prw_core::table::Who;
+use prw_pr::engine::{Ctx, PASS_ENDED_AT, PR};
+use prw_pr::event::PrEvent;
+use prw_pr::picture::{Checks, FailedCheck, MainDiff, Picture, Review};
+use prw_pr::pictureshelf::PictureShelf;
+use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
+use prw_store::applock::AppLock;
+use prw_store::keep::Keep;
+use prw_store::power::Power;
+use prw_store::registry::Registry;
+use prw_store::store;
+use prw_types::statedir::StateDir;
+use serde_json::json;
+
+use crate::cards::tests::FakeParts;
+use crate::parts::BackendParts;
+use crate::runtime::AppRuntime;
+use crate::slices::Sent;
+
+const NOW: i64 = 1_800_000_000;
+const HEAD: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+fn assert_icon_matches(full: &PanelAnswer, narrow: &PanelAnswer, label: &str) {
+    assert_eq!(narrow.look, full.look, "{label}: look");
+    assert_eq!(narrow.count, full.count, "{label}: count");
+    assert_eq!(narrow.tip, full.tip, "{label}: tip");
+    assert_eq!(narrow.your_turn, full.your_turn, "{label}: your_turn");
+    assert_eq!(narrow.needs_you, full.needs_you, "{label}: needs_you");
+    assert_eq!(narrow.line, full.line, "{label}: line");
+    assert_eq!(narrow.off, full.off, "{label}: off");
+    assert_eq!(narrow.manual, full.manual, "{label}: manual");
+    assert_eq!(narrow.errors, full.errors, "{label}: errors");
+    assert_eq!(narrow.update, full.update, "{label}: update");
+}
+
+fn add_pr(
+    conn: &mut store::Db,
+    state_dir: &StateDir,
+    reg: &Registry,
+    key: &str,
+    pic: &Picture,
+    state: Pr,
+) {
+    Keep::on(conn)
+        .put_picture(PR, key, NOW, &serde_json::to_string(pic).unwrap())
+        .unwrap();
+    let mut ctx = Ctx {
+        conn,
+        state_dir,
+        reg,
+        now: NOW,
+        settings: prw_core::config::Settings::of(state_dir),
+        auto_work: prw_store::check::AutoWork::default(),
+        auto_branch: prw_store::check::AutoBranch::default(),
+        pictures: PictureShelf::new(),
+    };
+    PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
+    let pr = PullRequest::load(&ctx, key).unwrap();
+    if state != Pr::Draft {
+        pr.enter(&mut ctx, Pr::InReview, Who::App, "seed").unwrap();
+        if state != Pr::InReview {
+            let pr = PullRequest::load(&ctx, key).unwrap();
+            let _ = pr.enter(&mut ctx, state, Who::App, "seed");
+        }
+    }
+}
+
+fn seed_world(name: &str, config: &serde_json::Value) -> (std::path::PathBuf, StateDir) {
+    std::env::set_var("PRW_NOW", "2027-01-15T08:00:00Z");
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let dir = std::env::temp_dir().join(format!("prw-panelicon-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    fs::write(state_dir.config(), config.to_string()).unwrap();
+    Power::of(&state_dir).set(true).unwrap();
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    prw_tickets::register(&mut reg);
+
+    let ready_pic = Picture {
+        key: "harbor#1".into(),
+        mine: false,
+        author: "sam".into(),
+        head: Some(HEAD.parse().unwrap()),
+        reviews: vec![Review {
+            by: "me".into(),
+            state: "COMMENTED".into(),
+            mine: true,
+            ..Review::default()
+        }],
+        ..Picture::default()
+    };
+    add_pr(
+        &mut conn,
+        &state_dir,
+        &reg,
+        "harbor#1",
+        &ready_pic,
+        Pr::InReview,
+    );
+    Keep::on(&conn)
+        .note_put("review-offered", "harbor#1", HEAD)
+        .unwrap();
+    Keep::on(&conn)
+        .note_put(PASS_ENDED_AT, "harbor#1", "2027-01-15T07:50:00Z")
+        .unwrap();
+
+    let quiet_theirs = Picture {
+        key: "harbor#2".into(),
+        mine: false,
+        author: "alex".into(),
+        head: Some(HEAD.parse().unwrap()),
+        ..Picture::default()
+    };
+    add_pr(
+        &mut conn,
+        &state_dir,
+        &reg,
+        "harbor#2",
+        &quiet_theirs,
+        Pr::InReview,
+    );
+
+    let mine_failing = Picture {
+        key: "harbor#3".into(),
+        mine: true,
+        author: "me".into(),
+        head: Some(HEAD.parse().unwrap()),
+        checks: Checks {
+            failing: 1,
+            rows: vec![FailedCheck {
+                name: "build".into(),
+                ..FailedCheck::default()
+            }],
+            ..Checks::default()
+        },
+        ..Picture::default()
+    };
+    add_pr(
+        &mut conn,
+        &state_dir,
+        &reg,
+        "harbor#3",
+        &mine_failing,
+        Pr::CheckFailing,
+    );
+
+    let mine_behind = Picture {
+        key: "harbor#4".into(),
+        mine: true,
+        author: "me".into(),
+        head: Some(HEAD.parse().unwrap()),
+        main_diff: MainDiff {
+            behind_main: true,
+            conflicts: false,
+        },
+        ..Picture::default()
+    };
+    add_pr(
+        &mut conn,
+        &state_dir,
+        &reg,
+        "harbor#4",
+        &mine_behind,
+        Pr::BehindMain,
+    );
+
+    let mine_quiet = Picture {
+        key: "harbor#5".into(),
+        mine: true,
+        author: "me".into(),
+        head: Some(HEAD.parse().unwrap()),
+        ..Picture::default()
+    };
+    add_pr(
+        &mut conn,
+        &state_dir,
+        &reg,
+        "harbor#5",
+        &mine_quiet,
+        Pr::ChecksRunning,
+    );
+
+    (dir, state_dir)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn narrow_panel_read_matches_full_read_without_card_build_or_picture_shelf() {
+    let (dir, state_dir) = seed_world(
+        "match",
+        &json!({"repos": [{"repo": "acme/harbor", "name": "harbor"}]}),
+    );
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = AppRuntime::start_idle(state_dir.clone(), parts, lock)
+        .await
+        .unwrap();
+
+    let rt = Arc::clone(&runtime);
+    let (full, narrow, cards_before, cards_after, parses) =
+        tokio::task::spawn_blocking(move || {
+            let full = Sent::read(&rt);
+            let cards_before = Card::all_in_calls();
+            PictureShelf::reset_total_parses();
+            let narrow = Sent::read_panel(&rt);
+            let cards_after = Card::all_in_calls();
+            let parses = PictureShelf::total_parses();
+            (full, narrow, cards_before, cards_after, parses)
+        })
+        .await
+        .unwrap();
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&dir);
+
+    assert_eq!(
+        cards_after, cards_before,
+        "narrow panel read must not call Card::all_in"
+    );
+    assert_eq!(parses, 0, "narrow panel read must not use PictureShelf");
+    assert!(narrow.status.is_none(), "narrow read leaves status unset");
+    assert!(narrow.my_prs.is_none(), "narrow read leaves my_prs unset");
+    assert!(narrow.reviews.is_none(), "narrow read leaves reviews unset");
+
+    let full_panel = full.panel.as_ref().unwrap();
+    let narrow_panel = narrow.panel.as_ref().unwrap();
+    assert_eq!(full_panel.your_turn, 1);
+    if cfg!(feature = "plus") {
+        assert_eq!(full_panel.needs_you, 2);
+    }
+    assert_icon_matches(full_panel, narrow_panel, "needs-you counts");
+
+    let mut sent = Sent::default();
+    assert!(sent.diff(&full));
+    let mut modified = narrow.clone();
+    modified.panel.as_mut().unwrap().count += 1;
+    assert!(sent.diff(&modified));
+    let merged = full.merged(&modified);
+    assert_eq!(merged.status, full.status);
+    assert_eq!(merged.my_prs, full.my_prs);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn narrow_panel_read_matches_full_read_for_off_manual_and_critical_error() {
+    let (dir, state_dir) = seed_world(
+        "states",
+        &json!({
+            "check_interval": 0,
+            "repos": [{"repo": "acme/harbor", "name": "harbor"}]
+        }),
+    );
+    {
+        let conn = store::open(&state_dir.db()).unwrap();
+        conn.write(|tx| {
+            tx.exec(
+                "INSERT INTO errors (id, key, source, severity, message, reporter, count, first_seen, last_seen)
+                 VALUES ('err-1', 'github:token', 'github', 'critical', 'token expired', 'test', 1, ?1, ?1)",
+                [NOW],
+            )
+        })
+        .unwrap();
+    }
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = AppRuntime::start_idle(state_dir.clone(), parts, lock)
+        .await
+        .unwrap();
+
+    let rt = Arc::clone(&runtime);
+    let (full, narrow) =
+        tokio::task::spawn_blocking(move || (Sent::read(&rt), Sent::read_panel(&rt)))
+            .await
+            .unwrap();
+    runtime.shutdown("test").await;
+    let full_panel = full.panel.as_ref().unwrap();
+    let narrow_panel = narrow.panel.as_ref().unwrap();
+    assert!(narrow_panel.manual, "manual mode");
+    assert!(narrow_panel.look.dot, "critical error dot");
+    assert!(narrow_panel.look.grey, "manual mode grey");
+    assert_icon_matches(full_panel, narrow_panel, "manual + critical error");
+
+    Power::of(&state_dir).set(false).unwrap();
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = AppRuntime::start_idle(state_dir.clone(), parts, lock)
+        .await
+        .unwrap();
+    let rt = Arc::clone(&runtime);
+    let (full, narrow) =
+        tokio::task::spawn_blocking(move || (Sent::read(&rt), Sent::read_panel(&rt)))
+            .await
+            .unwrap();
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&dir);
+    let full_panel = full.panel.as_ref().unwrap();
+    let narrow_panel = narrow.panel.as_ref().unwrap();
+    assert!(narrow_panel.off, "watcher off");
+    assert_icon_matches(full_panel, narrow_panel, "watcher off");
+}

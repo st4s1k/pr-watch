@@ -637,3 +637,33 @@ fn panel_reads_update_status_from_its_typed_argument_not_answer_json() {
     assert_eq!(panel.version, "v1.9.0");
     assert_eq!(panel.update, None);
 }
+
+#[test]
+fn of_icon_matches_of_typed_for_paused_off_critical_and_update() {
+    let mut paused = state(&[pr(1, "me")], &[mine(2, true)]);
+    paused["watcher"]["paused"] = json!({"since": "2026-11-23T11:30:00Z"});
+    paused["errors"] = json!({"open": 2, "worst": "critical"});
+    let update = prw_answers::updates::UpdateStatus {
+        behind: 1,
+        new_version: Some("v2.0.0".into()),
+        ..Default::default()
+    };
+    let full = Panel::of_typed(&paused, &update, now(), true);
+    let icon = Panel::of_icon(&super::IconInputs {
+        configured: true,
+        your_turn: 1,
+        needs_you: 1,
+        watcher: &paused["watcher"],
+        errors_open: 2,
+        errors_worst: Some("critical"),
+        update: &update,
+        plus_migration: false,
+        now: now(),
+    });
+    assert_eq!(icon.look, full.look);
+    assert_eq!(icon.count, full.count);
+    assert_eq!(icon.tip, full.tip);
+    assert_eq!(icon.line, full.line);
+    assert_eq!(icon.update, full.update);
+    assert_eq!(icon.errors, full.errors);
+}

@@ -1,5 +1,5 @@
 use crate::cards::{part, Head};
-use crate::controls::{web_link, Controls, Kind};
+use crate::controls::{web_link, Controls};
 use crate::flightfacts::{Facts, FlightFacts};
 use crate::lanehead::LaneHead;
 use crate::links::Links;
@@ -98,24 +98,15 @@ impl FlightPart {
     fn head_actions(ui: &mut Ui, b: &mut Board, lane: &str, owner: &str) {
         let held = b.snap.holds.lanes.contains_key(lane);
         if held {
-            Controls::action(
+            Controls::header_action(
                 ui,
                 b,
                 Icon::Play,
                 "Resume runner",
                 owner,
-                Kind::Plain,
                 cmd(&["resume", lane]),
             );
-        } else if Controls::action(
-            ui,
-            b,
-            Icon::Pause,
-            "Pause runner",
-            owner,
-            Kind::Plain,
-            vec![],
-        ) {
+        } else if Controls::header_action(ui, b, Icon::Pause, "Pause runner", owner, vec![]) {
             pausewhy::ask(
                 ui.ctx(),
                 pausewhy::Ask::new(

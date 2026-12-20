@@ -8,6 +8,8 @@ use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, ICON_BOX};
 
 const ICON: f32 = ICON_BOX;
+const HEADER_BUTTON_HIGH: f32 = 20.0;
+const HEADER_BUTTON_PAD_Y: f32 = 1.0;
 
 pub struct Controls;
 
@@ -71,6 +73,23 @@ impl Controls {
         prw_ui::controls::plain_button(ui, icon.image(ICON).tint(kind.colour(t)), words, kind)
     }
 
+    fn press_button(
+        ui: &mut Ui,
+        b: &mut Board,
+        words: &str,
+        owner: &str,
+        cmd: Cmd,
+        draw: impl FnOnce(&mut Ui) -> Response,
+    ) -> bool {
+        let what = format!("{words} {owner}");
+        let busy = b.busy(ui.ctx(), what.trim_end());
+        let pressed = ui.add_enabled_ui(!busy, draw).inner.clicked();
+        if pressed {
+            b.press(what.trim_end(), cmd);
+        }
+        pressed
+    }
+
     pub fn action(
         ui: &mut Ui,
         b: &mut Board,
@@ -80,18 +99,51 @@ impl Controls {
         kind: Kind,
         cmd: Cmd,
     ) -> bool {
-        let what = format!("{words} {owner}");
-        let busy = b.busy(ui.ctx(), what.trim_end());
-        let pressed = ui
-            .add_enabled_ui(!busy, |ui| {
-                Self::action_button(ui, icon, words, owner, kind)
+        Self::press_button(ui, b, words, owner, cmd, |ui| {
+            Self::action_button(ui, icon, words, owner, kind)
+        })
+    }
+
+    pub(crate) fn header_button(ui: &mut Ui, icon: Icon, words: &str, owner: &str) -> Response {
+        let t = theme::tokens(ui.ctx());
+        let res = ui
+            .scope(|ui| {
+                ui.spacing_mut().button_padding = egui::vec2(theme::SMALL_GAP, HEADER_BUTTON_PAD_Y);
+                ui.spacing_mut().interact_size.y = HEADER_BUTTON_HIGH;
+                let v = ui.visuals_mut();
+                v.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+                v.widgets.inactive.bg_stroke = egui::Stroke::NONE;
+                v.widgets.noninteractive.weak_bg_fill = egui::Color32::TRANSPARENT;
+                v.widgets.noninteractive.bg_stroke = egui::Stroke::NONE;
+                v.widgets.hovered.weak_bg_fill = t.hovered_fill;
+                v.widgets.hovered.bg_stroke = egui::Stroke::NONE;
+                v.widgets.active.weak_bg_fill = t.active_weak;
+                v.widgets.active.bg_stroke = egui::Stroke::NONE;
+                let face = prw_ui::controls::image_button(
+                    icon.image(ICON).tint(t.muted),
+                    egui::RichText::new(words).color(t.muted),
+                )
+                .image_tint_follows_text_color(true)
+                .corner_radius(theme::corner())
+                .min_size(egui::vec2(theme::NO_GAP, HEADER_BUTTON_HIGH))
+                .frame_when_inactive(theme::forced_hover(ui.ctx()));
+                ui.add(face)
             })
-            .inner
-            .clicked();
-        if pressed {
-            b.press(what.trim_end(), cmd);
-        }
-        pressed
+            .inner;
+        Self::button_tip(res, Tips::tip(words, owner))
+    }
+
+    pub(crate) fn header_action(
+        ui: &mut Ui,
+        b: &mut Board,
+        icon: Icon,
+        words: &str,
+        owner: &str,
+        cmd: Cmd,
+    ) -> bool {
+        Self::press_button(ui, b, words, owner, cmd, |ui| {
+            Self::header_button(ui, icon, words, owner)
+        })
     }
 
     pub fn session(

@@ -1,5 +1,5 @@
 use crate::cards::{part, Head};
-use crate::controls::{Controls, Kind, QuietTip};
+use crate::controls::{Controls, QuietTip};
 use crate::discuss::Discuss;
 use crate::lanehead::LaneHead;
 use crate::parts::{self, cut, quiet};
@@ -59,37 +59,27 @@ impl LaneCmd {
         let held = b.snap.holds.lanes.contains_key("tests");
         match (off, held) {
             (true, _) => {
-                Controls::action(
+                Controls::header_action(
                     ui,
                     b,
                     Icon::Play,
                     "Start job",
                     "tests job",
-                    Kind::Plain,
                     cmd(&["start-tests"]),
                 );
             }
             (_, true) => {
-                Controls::action(
+                Controls::header_action(
                     ui,
                     b,
                     Icon::Play,
                     "Resume job",
                     "tests job",
-                    Kind::Plain,
                     cmd(&["resume", "tests"]),
                 );
             }
             _ => {
-                if Controls::action(
-                    ui,
-                    b,
-                    Icon::Pause,
-                    "Pause job",
-                    "tests job",
-                    Kind::Plain,
-                    vec![],
-                ) {
+                if Controls::header_action(ui, b, Icon::Pause, "Pause job", "tests job", vec![]) {
                     pausewhy::ask(
                         ui.ctx(),
                         pausewhy::Ask::new(

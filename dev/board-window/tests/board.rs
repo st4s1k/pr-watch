@@ -654,9 +654,15 @@ fn one_look_per_kind() {
             let r = n.rect();
             let name = n.accesskit_node().label().unwrap_or_default();
             let inner_arrow = name.ends_with(" up") || name.ends_with(" down");
+            let header_button = r.width() > 22.5
+                && matches!(
+                    name.as_str(),
+                    "Pause runner" | "Resume runner" | "Start job" | "Pause job" | "Resume job"
+                );
+            let want = if header_button { 20.0 } else { 22.0 };
             assert!(
-                inner_arrow || (r.height() - 22.0).abs() <= 0.5,
-                "{name} is {} tall, not 22 ({mode})",
+                inner_arrow || (r.height() - want).abs() <= 0.5,
+                "{name} is {} tall, not {want} ({mode})",
                 r.height()
             );
             if [

@@ -8,6 +8,7 @@ use super::flight::{Flight, ItemChange};
 use super::git::Git;
 use super::lane::Lane;
 use super::macwait::{Hold, MacWait};
+use super::onmain::OnMain;
 use super::park::Park;
 use super::push::{Broke, Push, Who};
 use super::queue::ShipQueue;
@@ -111,12 +112,26 @@ impl<'a> Shipping<'a> {
         how
     }
 
-    fn walk(&self, lane: &Lane, sha: &str, given: &str) -> Shipped {
-        let folder = lane.folder.as_str();
+    fn refused(&self, lane: &Lane, sha: &str) -> bool {
         if !self.w.is_commit(sha) {
             self.release
                 .say(&format!("  {sha} is not a commit: nothing shipped"));
-            Flight::forget(self.release, folder, sha);
+            Flight::forget(self.release, &lane.folder, sha);
+            return true;
+        }
+        let words = lane
+            .is_hand()
+            .then(|| OnMain::refusal(self.git, sha))
+            .flatten();
+        if let Some(words) = &words {
+            self.release.say(&format!("  {words}"));
+        }
+        words.is_some()
+    }
+
+    fn walk(&self, lane: &Lane, sha: &str, given: &str) -> Shipped {
+        let folder = lane.folder.as_str();
+        if self.refused(lane, sha) {
             return Shipped::Held;
         }
         Flight::settle_left(self.git, self.queue, self.release, folder);
@@ -162,10 +177,7 @@ impl<'a> Shipping<'a> {
         given: &str,
     ) -> Shipped {
         let folder = lane.folder.as_str();
-        if !self.w.is_commit(sha) {
-            self.release
-                .say(&format!("  {sha} is not a commit: nothing shipped"));
-            Flight::forget(self.release, folder, sha);
+        if self.refused(lane, sha) {
             return Shipped::Held;
         }
         Flight::settle_left(self.git, self.queue, self.release, folder);

@@ -25,7 +25,16 @@ pub trait DraftRelease {
     }
 }
 
-pub trait Git: DraftRelease {
+pub trait HandRefusal {
+    fn rebase_stopped(&self, _sha: &str) -> Option<String> {
+        None
+    }
+    fn on_main(&self, _sha: &str) -> bool {
+        false
+    }
+}
+
+pub trait Git: DraftRelease + HandRefusal {
     fn fetch(&self);
     fn main_head(&self) -> String;
     fn subject(&self, sha: &str) -> String;

@@ -7,7 +7,7 @@ use prw_dev::ship::clock::Clock;
 use prw_dev::ship::covered::Covered;
 use prw_dev::ship::flight::{Flight, ItemChange};
 use prw_dev::ship::freeze::Freeze;
-use prw_dev::ship::git::{CutEnd, DraftRelease, Git, ReleaseState};
+use prw_dev::ship::git::{CutEnd, DraftRelease, Git, HandRefusal, ReleaseState};
 use prw_dev::ship::handpush::{Checkout, HandPush};
 use prw_dev::ship::held::{CutLock, LandingTurn, RunsSince};
 use prw_dev::ship::lane::Lane;
@@ -591,6 +591,8 @@ impl Git for Roles {
         }
     }
 }
+
+impl HandRefusal for Roles {}
 
 impl DraftRelease for Roles {
     fn release_state(&self, version: &str) -> ReleaseState {

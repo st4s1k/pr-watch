@@ -6,7 +6,7 @@ use super::clock::Clock;
 use super::cloudcheck::CloudCheck;
 use super::flight::Flight;
 use super::freeze::Freeze;
-use super::git::{CutEnd, DraftRelease, Git, ReleaseState};
+use super::git::{CutEnd, DraftRelease, Git, HandRefusal, ReleaseState};
 use super::held::{CutLock, LandingTurn, RunsSince};
 use super::hold::{LockWorld, Slot, Step};
 use super::lane::Lane;
@@ -694,6 +694,34 @@ impl Git for Real {
             "test \"$(git rev-parse HEAD)\" = {sha} && {run} docs-pictures {folder} --version {version}"
         );
         self.run_release_script(version, sha, &[version, "--at-head"], Some(&tests))
+    }
+}
+
+impl HandRefusal for Real {
+    fn on_main(&self, sha: &str) -> bool {
+        self.fetch();
+        self.is_ancestor(sha, MAIN)
+    }
+
+    fn rebase_stopped(&self, sha: &str) -> Option<String> {
+        let full = self.out(&["rev-parse", &format!("{sha}^{{commit}}")]);
+        let listed = self.out(&["worktree", "list", "--porcelain"]);
+        let mut tree = "";
+        for line in listed.lines() {
+            if let Some(path) = line.strip_prefix("worktree ") {
+                tree = path;
+            } else if line.strip_prefix("HEAD ") == Some(full.as_str()) {
+                let dir =
+                    self.q
+                        .branch
+                        .run(Path::new(tree), &["rev-parse", "--absolute-git-dir"], "");
+                let dir = Path::new(dir.stdout.trim());
+                if dir.join("rebase-merge").exists() || dir.join("rebase-apply").exists() {
+                    return Some(tree.to_string());
+                }
+            }
+        }
+        None
     }
 }
 

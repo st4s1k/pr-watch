@@ -19,6 +19,7 @@ pub mod lane;
 pub mod leftovers;
 pub mod lints;
 pub mod macwait;
+pub mod onmain;
 pub mod ownchecks;
 pub mod packages;
 pub mod park;
@@ -48,7 +49,7 @@ pub mod world;
 pub mod wrong;
 
 pub use clock::Clock;
-pub use git::{DraftRelease, Git, ReleaseState};
+pub use git::{DraftRelease, Git, HandRefusal, ReleaseState};
 pub use joins::ShipJoins;
 pub use queue::ShipQueue;
 pub use release::ShipRelease;

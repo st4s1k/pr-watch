@@ -313,3 +313,85 @@ fn the_app_lanes_red_ship_still_gets_its_fix_session() {
             && !queueworld::log(&h.w.q).contains("[hand]")
     );
 }
+
+impl Hand {
+    fn stopped_rebase_at(&self, sha: &str) -> PathBuf {
+        let tree = self.w.tmp.join("stopped");
+        let at = tree.display().to_string();
+        git(
+            &self.w.clone,
+            &["worktree", "add", "-q", "--detach", &at, sha],
+        );
+        let going = PathBuf::from(git(&tree, &["rev-parse", "--git-path", "rebase-merge"]));
+        let going = if going.is_absolute() {
+            going
+        } else {
+            tree.join(going)
+        };
+        fs::create_dir_all(&going).unwrap();
+        tree
+    }
+
+    fn pushes_and_marks(&self) -> (String, Vec<String>) {
+        (
+            git(&self.w.origin, &["rev-parse", "main"]),
+            queueworld::files(&self.w.q, "app"),
+        )
+    }
+}
+
+#[test]
+fn a_ship_by_hand_of_a_commit_main_holds_says_so_and_pushes_nothing() {
+    let h = Hand::new("hand-onmain");
+    h.main_moves("other.txt", "other\n");
+    let sha = git(&h.w.origin, &["rev-parse", "main"]);
+    let before = h.pushes_and_marks();
+
+    assert_eq!(h.ship(&sha, "The item."), 1);
+
+    assert_eq!(
+        h.answered(),
+        format!(
+            "held: {sha} is on main already: nothing to ship. A rebase may have stopped; finish it, then ship the new HEAD.\n"
+        )
+    );
+    assert_eq!(h.pushes_and_marks(), before);
+    assert_eq!(h.sessions(), 0);
+    assert_eq!(h.left(), Vec::<String>::new());
+}
+
+#[test]
+fn a_ship_by_hand_from_a_stopped_rebase_says_to_finish_it_first() {
+    let h = Hand::new("hand-stopped");
+    let sha = h.built("item.sh", "echo hi\n", "The item");
+    let tree = h.stopped_rebase_at(&sha);
+    let before = h.pushes_and_marks();
+
+    assert_eq!(h.ship(&sha, "The item."), 1);
+
+    assert_eq!(
+        h.answered(),
+        format!(
+            "held: a rebase is stopped in {}: finish or abort it, then ship.\n",
+            tree.display()
+        )
+    );
+    assert_eq!(h.pushes_and_marks(), before);
+}
+
+#[test]
+fn a_stopped_rebase_is_named_before_a_commit_main_holds() {
+    let h = Hand::new("hand-both");
+    h.main_moves("other.txt", "other\n");
+    let sha = git(&h.w.origin, &["rev-parse", "main"]);
+    let tree = h.stopped_rebase_at(&sha);
+
+    assert_eq!(h.ship(&sha, "The item."), 1);
+
+    assert!(
+        h.answered()
+            .starts_with(&format!("held: a rebase is stopped in {}", tree.display())),
+        "{}",
+        h.answered()
+    );
+}

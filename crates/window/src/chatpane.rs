@@ -50,6 +50,7 @@ impl ChatPane<'_> {
             .map(|at| (at, theme::tokens(ui.ctx()).violet));
         #[cfg(not(feature = "dev"))]
         let dot = None;
+        let opening = self.tabs.is_opening();
         let strip = if marks.len() < 2 {
             None
         } else {
@@ -61,7 +62,7 @@ impl ChatPane<'_> {
                         picked: self.tabs.picked,
                         dot,
                     }
-                    .show(ui)
+                    .show_enabled(ui, !opening)
                 })
                 .inner
         };
@@ -103,8 +104,15 @@ impl ChatPane<'_> {
 
     pub fn controls(&mut self, ui: &mut Ui) -> Option<ChatGo> {
         let alone = self.tabs.marks().len() == 1;
+        let opening = self.tabs.is_opening();
         let state = self.tabs.current_mut()?;
-        let add = alone && widgets::icon_button(ui, Icon::Plus, "New chat", false).clicked();
+        let add = alone
+            && ui
+                .add_enabled_ui(!opening, |ui| {
+                    widgets::icon_button(ui, Icon::Plus, "New chat", false)
+                })
+                .inner
+                .clicked();
         add.then_some(ChatGo::Add)
             .or(ChatTabView { state }.controls(ui))
     }

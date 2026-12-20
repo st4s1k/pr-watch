@@ -141,7 +141,11 @@ pub struct TabStrip<'a> {
 
 impl TabStrip<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<TabGo> {
-        self.show_with(ui, TabLabels::CHAT)
+        self.show_enabled(ui, true)
+    }
+
+    pub fn show_enabled(&self, ui: &mut Ui, add_enabled: bool) -> Option<TabGo> {
+        self.show_inner(ui, TabLabels::CHAT, 0.0, |_| {}, add_enabled)
     }
 
     pub fn show_with(&self, ui: &mut Ui, labels: TabLabels<'_>) -> Option<TabGo> {
@@ -154,6 +158,17 @@ impl TabStrip<'_> {
         labels: TabLabels<'_>,
         extra_w: f32,
         extra: impl FnOnce(&mut Ui),
+    ) -> Option<TabGo> {
+        self.show_inner(ui, labels, extra_w, extra, true)
+    }
+
+    fn show_inner(
+        &self,
+        ui: &mut Ui,
+        labels: TabLabels<'_>,
+        extra_w: f32,
+        extra: impl FnOnce(&mut Ui),
+        add_enabled: bool,
     ) -> Option<TabGo> {
         let avail = ui.available_width().max(0.0);
         let extra_take = if extra_w > 0.0 {
@@ -198,7 +213,13 @@ impl TabStrip<'_> {
                     for &at in &shown {
                         go = self.tab_box(ui, at, single_cap, labels.close_verb).or(go);
                     }
-                    if widgets::icon_button(ui, Icon::Plus, labels.add, false).clicked() {
+                    if ui
+                        .add_enabled_ui(add_enabled, |ui| {
+                            widgets::icon_button(ui, Icon::Plus, labels.add, false)
+                        })
+                        .inner
+                        .clicked()
+                    {
                         go = Some(TabGo::Add);
                     }
                     extra(ui);

@@ -41,6 +41,10 @@ impl ChatTabs {
             .position(|tab| tab.using.as_ref().is_some_and(ChatUse::is_dev_chat))
     }
 
+    pub fn is_opening(&self) -> bool {
+        self.tabs.iter().any(ChatState::is_opening)
+    }
+
     pub fn open(&mut self, prw: &dyn Prw, using: ChatUse) {
         let same = (!using.is_clean())
             .then(|| {
@@ -140,7 +144,7 @@ impl ChatTabs {
     ) -> Option<ChatOut> {
         match go {
             ChatGo::Open(using) => return Some(ChatOut::Open(using)),
-            ChatGo::Add => return Some(ChatOut::Open(ChatUse::clean())),
+            ChatGo::Add => return (!self.is_opening()).then(|| ChatOut::Open(ChatUse::clean())),
             #[cfg(feature = "dev")]
             ChatGo::DevChat => return Some(ChatOut::DevChat),
             ChatGo::Pick(at) => {

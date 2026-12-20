@@ -351,6 +351,12 @@ impl ChatState {
         }
     }
 
+    pub fn is_opening(&self) -> bool {
+        self.pressing
+            .iter()
+            .any(|pressing| matches!(pressing.doing, Doing::Open))
+    }
+
     pub fn is_clearing(&self) -> bool {
         self.pressing
             .iter()

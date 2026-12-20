@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### New chat stays disabled while a chat is opening
+
+- **Fixed** Pressing **New chat** twice before the first open request answers no longer sends two open requests. The **New chat** button now stays disabled until the first request finishes.
+
 ### PR Watch's share of your Claude plan counts each conversation once, with its helper agents
 
 - **Fixed** PR Watch's share of your Claude plan now counts each conversation once and includes its helper agents.

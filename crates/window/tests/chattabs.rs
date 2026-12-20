@@ -227,3 +227,22 @@ fn a_tab_name_has_no_chat_prefix() {
         "the pane title keeps it"
     );
 }
+
+#[test]
+fn pressing_new_chat_twice_before_its_answer_sends_one_open_request() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.holding_tool_posts("/api/chat/open");
+    let mut harness = dock(prw);
+    harness.get_by_label("Chat").click();
+    harness.run_steps(4);
+    harness.get_by_label("New chat").click();
+    harness.run_steps(4);
+    assert_eq!(posted(&seen, "/api/chat/open").len(), 1);
+    harness.get_by_label("New chat").click();
+    harness.run_steps(4);
+    assert_eq!(
+        posted(&seen, "/api/chat/open").len(),
+        1,
+        "a second press while the first open is in flight sends nothing"
+    );
+}

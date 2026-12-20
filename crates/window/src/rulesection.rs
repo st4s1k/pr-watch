@@ -26,10 +26,14 @@ enum Word {
 
 #[derive(Default)]
 struct RowEdits<'a> {
-    word: Option<(&'a str, &'a RuleRow, Word)>,
+    word: Option<(&'a RuleRow, Word)>,
     ask: Option<ToolAsk>,
-    moved: Option<(&'a str, &'a RuleRow, MoveDir)>,
-    dropped: Option<(&'a str, &'a RuleRow)>,
+    moved: Option<(&'a RuleRow, MoveDir)>,
+    dropped: Option<&'a RuleRow>,
+}
+
+fn group_press_key(group: &str) -> String {
+    format!("rule group {group}")
 }
 
 fn value_of(choices: &[Choice], words: &str) -> Option<String> {
@@ -340,7 +344,9 @@ impl RulesSection<'_> {
     }
 
     fn rule_table(&mut self, ui: &mut Ui, table: &RuleTable<'_>, asks: &mut Vec<ToolAsk>) {
+        let group_key = group_press_key(&table.group.key);
         if table.group.rows.is_empty() && !table.draft_here {
+            toolparts::said(ui, self.state.presses.said(&group_key).filter(|s| !s.ok));
             return;
         }
         let t = theme::tokens(ui.ctx());
@@ -396,7 +402,14 @@ impl RulesSection<'_> {
                         &cols,
                         (at % 2 == 1).then_some(t.stripe),
                         |strip| {
-                            self.row(strip, table.lists, row, &table.labels[at], &mut edits);
+                            self.row(
+                                strip,
+                                table.lists,
+                                row,
+                                &table.labels[at],
+                                &group_key,
+                                &mut edits,
+                            );
                         },
                     );
                 },
@@ -426,7 +439,7 @@ impl RulesSection<'_> {
         self.apply_rule_edits(
             ui,
             table.group,
-            table.labels,
+            &group_key,
             edits,
             DraftEdit {
                 here: table.draft_here,
@@ -443,22 +456,23 @@ impl RulesSection<'_> {
         lists: &RuleLists,
         row: &'a RuleRow,
         names: &'a RuleNames,
+        group_key: &str,
         edits: &mut RowEdits<'a>,
     ) {
         crate::profile_fn!();
         r.cell(|ui| {
             if let Some(picked) = Self::repo_cell(ui, lists, &row.repo, &names.repo) {
-                edits.word = Some((&names.key, row, Word::Repo(picked)));
+                edits.word = Some((row, Word::Repo(picked)));
             }
         });
         r.cell(|ui| {
-            if let Some(ask) = self.who_cell(ui, lists, row, names) {
+            if let Some(ask) = self.who_cell(ui, lists, row, names, group_key) {
                 edits.ask = Some(ask);
             }
         });
         r.cell(|ui| {
             if let Some(level) = Self::face(ui, &row.levels, &names.level) {
-                edits.word = Some((&names.key, row, Word::Level(level)));
+                edits.word = Some((row, Word::Level(level)));
             }
         });
         for (switch, [_, name]) in row.switches.iter().zip(&names.switches) {
@@ -466,7 +480,7 @@ impl RulesSection<'_> {
                 if !row.uses(&switch.key) {
                     Self::none(ui);
                 } else if let Some(v) = Self::face(ui, &switch.choices, name) {
-                    edits.word = Some((&names.key, row, Word::Switch(switch.key.clone(), v)));
+                    edits.word = Some((row, Word::Switch(switch.key.clone(), v)));
                 }
             });
         }
@@ -478,7 +492,7 @@ impl RulesSection<'_> {
         });
         r.cell(|ui| {
             if widgets::icon_button(ui, Icon::Cross, &names.remove, false).clicked() {
-                edits.dropped = Some((&names.key, row));
+                edits.dropped = Some(row);
             }
         });
     }
@@ -527,9 +541,10 @@ impl RulesSection<'_> {
         lists: &RuleLists,
         row: &RuleRow,
         names: &RuleNames,
+        group_key: &str,
     ) -> Option<ToolAsk> {
         let row_for_ask = row.clone();
-        let key_for_ask = names.key.clone();
+        let key_for_ask = group_key.to_string();
         let mut ask = toolparts::typed(
             ui,
             &mut self.state.drafts,
@@ -545,7 +560,7 @@ impl RulesSection<'_> {
             self.state.drafts.remove(&names.who_key);
             self.state.edits.cancel(&names.who_key);
             ask = Some(ToolAsk::Repos {
-                key: names.key.clone(),
+                key: group_key.to_string(),
                 act: Self::change(row, Word::Who(picked)),
             });
         }
@@ -592,18 +607,18 @@ impl RulesSection<'_> {
         ui: &mut Ui,
         row: &'a RuleRow,
         names: &'a RuleNames,
-        moved: &mut Option<(&'a str, &'a RuleRow, MoveDir)>,
+        moved: &mut Option<(&'a RuleRow, MoveDir)>,
     ) {
         if row.up {
             if widgets::icon_button_tip(ui, Icon::ArrowUp, "Up", &names.up, false).clicked() {
-                *moved = Some((&names.key, row, MoveDir::Up));
+                *moved = Some((row, MoveDir::Up));
             }
         } else {
             ui.allocate_exact_size(theme::ICON_BUTTON, egui::Sense::hover());
         }
         if row.down {
             if widgets::icon_button_tip(ui, Icon::ArrowDown, "Down", &names.down, false).clicked() {
-                *moved = Some((&names.key, row, MoveDir::Down));
+                *moved = Some((row, MoveDir::Down));
             }
         } else {
             ui.allocate_exact_size(theme::ICON_BUTTON, egui::Sense::hover());
@@ -716,29 +731,29 @@ impl RulesSection<'_> {
         &mut self,
         ui: &mut Ui,
         group: &RuleGroup,
-        group_labels: &[RuleNames],
+        group_key: &str,
         edits: RowEdits<'_>,
         draft: DraftEdit,
         asks: &mut Vec<ToolAsk>,
     ) {
-        if let Some((key, row, word)) = edits.word {
+        if let Some((row, word)) = edits.word {
             asks.push(ToolAsk::Repos {
-                key: key.to_string(),
+                key: group_key.to_string(),
                 act: Self::change(row, word),
             });
         }
         if let Some(ask) = edits.ask {
             asks.push(ask);
         }
-        if let Some((key, row, dir)) = edits.moved {
+        if let Some((row, dir)) = edits.moved {
             asks.push(ToolAsk::Repos {
-                key: key.to_string(),
+                key: group_key.to_string(),
                 act: ReposAct::RuleMove { n: row.n, dir },
             });
         }
-        if let Some((key, row)) = edits.dropped {
+        if let Some(row) = edits.dropped {
             asks.push(ToolAsk::Repos {
-                key: key.to_string(),
+                key: group_key.to_string(),
                 act: ReposAct::RuleDrop { n: row.n },
             });
         }
@@ -757,12 +772,12 @@ impl RulesSection<'_> {
                 self.state.new_rule = Some(next);
             }
         }
-        for (row, names) in group.rows.iter().zip(group_labels) {
+        for row in &group.rows {
             if !row.error.is_empty() {
                 toolparts::red(ui, &row.error);
             }
-            toolparts::said(ui, self.state.presses.said(&names.key).filter(|s| !s.ok));
         }
+        toolparts::said(ui, self.state.presses.said(group_key).filter(|s| !s.ok));
         if draft.here {
             toolparts::said(ui, self.state.presses.said("rule new").filter(|s| !s.ok));
         }

@@ -1,9 +1,13 @@
+use crate::common::watching::{window, Watching, REPOS_WORLD};
 use crate::common::Told;
+use eframe::egui::Role;
+use egui_kittest::kittest::Queryable;
 use prw_answers::repostool::{ReposAct, ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_window::accounts::Accounts;
 use prw_window::fields::Fields;
+use prw_window::pane::Pane;
 use prw_window::prw::Prw;
-use prw_window::settings::{Section, SettingsAsk, SettingsState};
+use prw_window::settings::{ReposTab, Section, SettingsAsk, SettingsState};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver};
@@ -231,5 +235,70 @@ fn a_refused_press_shows_its_line_and_takes_the_new_view() {
             .as_ref()
             .map(|shown| shown.stamp.as_str()),
         Some("b")
+    );
+}
+
+#[test]
+fn a_refused_stale_press_on_a_dropped_rule_shows_under_the_groups_last_row() {
+    let mut initial: Value = serde_json::from_str(REPOS_WORLD).unwrap();
+    let base_row = initial["rules"]["groups"][1]["rows"][0].clone();
+    let mut row1 = base_row.clone();
+    row1["n"] = json!(1);
+    row1["who"] = json!("erin");
+    let mut row2 = base_row.clone();
+    row2["n"] = json!(2);
+    row2["who"] = json!("fay");
+    initial["rules"]["groups"][1]["rows"] = json!([base_row.clone(), row1, row2]);
+
+    let mut after = initial.clone();
+    after["stamp"] = json!("b");
+    after["rules"]["groups"][1]["rows"] = json!([base_row]);
+
+    let address = "/api/settings/repos";
+    let (prw, _) = Watching::new();
+    let prw = prw
+        .tool_read_answers(
+            address,
+            vec![Told {
+                ok: true,
+                body: initial,
+            }],
+        )
+        .tool_post_answers(
+            address,
+            vec![Told {
+                ok: false,
+                body: json!({
+                    "ok": false,
+                    "message": CHANGED,
+                    "errors": {},
+                    "view": after
+                }),
+            }],
+        );
+    let mut harness = window("stale-dropped-rule.json", prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().state.settings.section = Section::ReposRules;
+    harness.state_mut().state.settings.repos_tab = ReposTab::Rules;
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.run_steps(8);
+
+    harness.get_by_label("Remove rule 3").scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_label("Remove rule 3").click();
+    harness.run_steps(6);
+
+    let said = harness
+        .query_by_label(CHANGED)
+        .expect("refused stale press line must show even when the pressed row is gone")
+        .rect();
+    let last_row = harness
+        .get_by_role_and_label(Role::ComboBox, "Repo of rule 1")
+        .rect();
+    let next_band = harness.get_by_label("Each repo").rect();
+    assert!(
+        said.top() >= last_row.bottom() - 1.0 && said.bottom() <= next_band.top() + 1.0,
+        "expected {CHANGED:?} ({said:?}) under last row ({last_row:?}) and above Each repo ({next_band:?})"
     );
 }

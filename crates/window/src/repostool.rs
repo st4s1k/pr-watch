@@ -258,6 +258,8 @@ impl ReposState {
         } else if key == "rule new" {
             self.new_rule = None;
             self.sent_rule = None;
+        } else if kept("rule group ") {
+            self.drafts.retain(|draft, _| !draft.starts_with("rule "));
         } else if kept("rule ") {
             let own = format!("{key} ");
             self.drafts

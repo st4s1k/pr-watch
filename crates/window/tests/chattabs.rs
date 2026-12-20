@@ -93,7 +93,7 @@ fn clear_gives_a_clean_chat_in_the_same_tab_and_shows_no_old_bubble() {
     let mut harness = dock(prw);
     opened(&mut harness, ChatUse::ticket("SHOP-8600"));
     assert!(shown(&harness, OLD));
-    harness.get_by_label("Clear").click();
+    harness.get_by_label("Clear this chat").click();
     harness.run_steps(10);
     assert_eq!(
         posted(&seen, "/api/chat/clear"),

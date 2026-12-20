@@ -79,7 +79,7 @@ impl ChatTabView<'_> {
                     .inner;
             }
             ui.add_enabled_ui(self.state.id.is_some(), |ui| {
-                widgets::icon_button(ui, Icon::CleanUp, "Clear", false)
+                widgets::icon_button(ui, Icon::CleanUp, "Clear this chat", false)
             })
             .inner
         })

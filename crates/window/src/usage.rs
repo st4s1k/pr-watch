@@ -126,7 +126,6 @@ pub struct UsageState {
     pub source: Option<String>,
     pub day_start: Option<i64>,
     pub lit_line: Option<String>,
-    pub gap_draft: Option<String>,
     pub refusals: BTreeMap<UsageKey, String>,
     pub(crate) cache: RefCell<UsageDrawCache>,
     pending: BTreeMap<UsageKey, String>,
@@ -176,9 +175,6 @@ impl UsageState {
 
     pub fn save(&mut self, key: UsageKey, value: String, prw: &dyn Prw) {
         self.refusals.remove(&key);
-        if key == UsageKey::Gap {
-            self.gap_draft = None;
-        }
         self.pending.insert(key, value.clone());
         self.saving
             .send(key, value, |k, v| prw.set_setting(k.key().into(), v));
@@ -189,7 +185,6 @@ impl UsageState {
             UsageGo::Models => return true,
             UsageGo::Refresh => self.refresh(prw),
             UsageGo::Save(key, value) => self.save(key, value, prw),
-            UsageGo::Gap(text) => self.gap_draft = text,
             UsageGo::View(view) => {
                 if view != ChartView::Day {
                     self.day_start = None;

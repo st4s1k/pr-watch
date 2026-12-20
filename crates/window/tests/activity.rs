@@ -296,7 +296,16 @@ fn opened_urls(harness: &Harness<'static, App>) -> Vec<String> {
 fn the_models_fold_lists_each_line_and_stays_as_you_leave_it() {
     let (prw, _) = Watching::new();
     let mut harness = activity_window("activity-models.json", prw);
-    assert!(harness.state().state.activity.models_open, "open at start");
+    assert!(
+        !harness.state().state.activity.models_open,
+        "folded at start"
+    );
+    assert!(harness
+        .query_by_label("Full review of others' PRs · Opus")
+        .is_none());
+    harness.get_by_label("Models this week").click();
+    harness.run_steps(3);
+    assert!(harness.state().state.activity.models_open);
     assert!(harness
         .query_by_label("Full review of others' PRs · Opus")
         .is_some());
@@ -390,6 +399,45 @@ fn a_my_prs_round_reads_activity_no_more_while_the_tab_shows() {
     harness.get_by_label("Refresh Activity").click();
     harness.run_steps(6);
     assert_eq!(asked(&seen).len(), 2, "the refresh icon still reads it");
+}
+
+#[test]
+fn models_fold_starts_closed_with_short_note_and_rows_in_view_at_520x900() {
+    let (prw, _) = Watching::new();
+    let mut harness = common::watching::window_sized(
+        "activity-folded-520.json",
+        prw,
+        eframe::egui::vec2(520.0, 900.0),
+    );
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().focus_pane(Pane::Activity);
+    harness.run_steps(6);
+
+    harness.get_by_label("Models this week");
+    assert!(
+        harness
+            .query_by_label("Full review of others' PRs · Opus")
+            .is_none(),
+        "Models this week must start folded"
+    );
+    let first_row = harness
+        .get_by_label("api #215: review pass, changes requested")
+        .rect();
+    assert!(
+        first_row.bottom() <= 900.0,
+        "first Activity row {first_row:?} must be visible at 520x900"
+    );
+
+    harness.get_by_label("Models this week").click();
+    harness.run_steps(3);
+    harness.get_by_label("Last 7 days, in plan units");
+    assert!(
+        harness
+            .query_by_label_contains("The shares are of")
+            .is_none(),
+        "long models note must be replaced"
+    );
 }
 
 #[test]

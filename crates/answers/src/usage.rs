@@ -125,6 +125,8 @@ impl Default for UsageLimits {
 }
 
 impl UsageLimits {
+    pub const DEFAULT_GAP: f64 = 5.0;
+
     fn default_mode() -> String {
         "whole".into()
     }

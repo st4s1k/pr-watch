@@ -58,7 +58,7 @@ impl Default for ActivityState {
     fn default() -> Self {
         ActivityState {
             ask: ActivityAsk::default(),
-            models_open: true,
+            models_open: false,
             reading: Reading::new("Reading Activity"),
             presses: Presses::default(),
             was_shown: false,

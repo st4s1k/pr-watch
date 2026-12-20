@@ -3,6 +3,7 @@ use crate::logdays::Day;
 use crate::logrow::{self, LogRow};
 use crate::logs::{LogLine, LogName, LogsState, ALL, SCROLLED_DOWN};
 use crate::longlist::LongList;
+use crate::recent::{RecentKind, RecentKindUi};
 use eframe::egui::{self, Frame, IdSalt, Margin, OpenUrl, RichText, TextEdit, Ui};
 use prw_types::clock;
 use prw_ui::controls::{self, Barred};
@@ -283,6 +284,11 @@ impl LogsPane<'_> {
 
     fn event_look(kind: &str) -> (Icon, Tone) {
         match kind {
+            "new" | "push" => {
+                let recent = RecentKind::of(kind);
+                (recent.icon(), recent.tone())
+            }
+            "check" => (Icon::Refresh, Tone::Muted),
             "comment" => (Icon::Comment, Tone::Amber),
             "approval" => (Icon::Check, Tone::Green),
             "merge" => (Icon::PullRequest, Tone::Green),

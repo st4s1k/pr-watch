@@ -22,7 +22,6 @@ use prw_ui::widgets;
 pub enum UsageGo {
     Refresh,
     Save(UsageKey, String),
-    Gap(Option<String>),
     View(ChartView),
     Source(String),
     Day(i64),

@@ -651,8 +651,14 @@ fn the_tab_reads_health_when_it_opens() {
     harness.run_steps(6);
     assert_eq!(log.lock().unwrap().health_reads, [false]);
     assert!(
+        harness.query_by_label("Name gh").is_none(),
+        "all-green Health starts folded"
+    );
+    scrolled_click(&mut harness, "Health");
+    harness.run_steps(3);
+    assert!(
         harness.query_by_label("Name gh").is_some(),
-        "its row is drawn"
+        "its row is drawn after opening Health"
     );
 }
 
@@ -699,7 +705,7 @@ fn acknowledge_all_posts_all_and_a_filter_posts_the_shown_ones() {
 fn check_again_reads_health_fresh_once() {
     let (mut harness, log) = errors_window("check-again.json");
     let reads = log.lock().unwrap().error_reads;
-    harness.get_by_label("Check again").click();
+    scrolled_click(&mut harness, "Check again");
     harness.run_steps(6);
     let asked = log.lock().unwrap().health_reads.clone();
     assert_eq!(
@@ -870,9 +876,7 @@ fn health_sign_in_opens_tab_and_starts_flow() {
     harness.run_steps(6);
     harness.get_by_label("Or run claude auth login in a terminal.");
 
-    harness
-        .get_by_role_and_label(egui::Role::Link, "Sign in…")
-        .click();
+    scrolled_click(&mut harness, "Sign in…");
     harness.run_steps(4);
 
     assert!(harness.state().on_screen(Pane::Settings));
@@ -1056,4 +1060,77 @@ fn quiet_health_load_updates_time_and_drops_changed_tail_even_when_checks_match(
     );
     assert_eq!(state.said.text(), "Checked 14:46");
     assert!(!state.is_lit("a", 20.0));
+}
+
+#[test]
+fn foot_and_row_links_keep_wide_gap() {
+    let (harness, _) = errors_window("errors-link-gaps.json");
+    let logs = harness
+        .get_by_role_and_label(egui::Role::Link, "Logs folder")
+        .rect();
+    let bundle = harness
+        .get_by_role_and_label(egui::Role::Link, "Support bundle")
+        .rect();
+    let foot_gap = bundle.left() - logs.right();
+    assert!(
+        foot_gap >= prw_ui::theme::WIDE_GAP - 0.5,
+        "foot link gap {foot_gap} < WIDE_GAP {}",
+        prw_ui::theme::WIDE_GAP
+    );
+
+    let copy = harness
+        .get_by_role_and_label(egui::Role::Link, "Copy details: GitHub rejected the token")
+        .rect();
+    let ack = harness
+        .get_by_role_and_label(egui::Role::Link, "Acknowledge: GitHub rejected the token")
+        .rect();
+    let row_gap = ack.left() - copy.right();
+    assert!(
+        row_gap >= prw_ui::theme::WIDE_GAP - 0.5,
+        "row link gap {row_gap} < WIDE_GAP {}",
+        prw_ui::theme::WIDE_GAP
+    );
+}
+
+#[test]
+fn errors_appear_above_folded_green_health_and_red_check_auto_opens() {
+    let (recorder, _) = Recorder::new(Ok(world()), vec![Ok(health(vec![check("gh", "green")]))]);
+    let mut harness = window("errors-health-order-green.json", recorder);
+    harness.state_mut().focus_pane(Pane::Errors);
+    harness.run_steps(6);
+
+    let err_row = harness.get_by_label("GitHub rejected the token").rect();
+    let health_head = harness.get_by_label("Health").rect();
+    assert!(
+        err_row.top() < health_head.top(),
+        "open error row ({err_row:?}) must appear above Health ({health_head:?})"
+    );
+    assert!(
+        harness.query_by_label("Name gh").is_none(),
+        "all-green Health must start folded"
+    );
+
+    scrolled_click(&mut harness, "Health");
+    harness.run_steps(3);
+    assert!(
+        harness.query_by_label("Name gh").is_some(),
+        "clicking Health opens check rows"
+    );
+    harness.run_steps(3);
+    assert!(
+        harness.query_by_label("Name gh").is_some(),
+        "user toggle persists across frames"
+    );
+
+    let (recorder_red, _) = Recorder::new(
+        Ok(world()),
+        vec![Ok(health(vec![check("gh", "green"), check("disk", "red")]))],
+    );
+    let mut red_h = window("errors-health-red.json", recorder_red);
+    red_h.state_mut().focus_pane(Pane::Errors);
+    red_h.run_steps(6);
+    assert!(
+        red_h.query_by_label("Name disk").is_some(),
+        "red check must auto-open Health"
+    );
 }

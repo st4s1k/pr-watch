@@ -1353,3 +1353,71 @@ fn steps_hover_brightens_week_line_when_staircase_is_empty() {
         "steps hover keeps week_line normal when staircase is drawn"
     );
 }
+
+#[test]
+fn corner_slider_light_theme_draws_raised_edge_rail_with_3_to_1_contrast() {
+    use prw_ui::gatecontrols::{GateControls, GateSpec, GateUnit};
+    use prw_ui::themes::LIGHT;
+
+    let contrast = prw_ui::theme::contrast(LIGHT.raised_edge, LIGHT.panel);
+    assert!(
+        contrast >= 3.0,
+        "raised_edge contrast on panel in light theme must be >= 3.0, got {contrast:.2}"
+    );
+
+    let mut h = prw_ui::kit_harness::builder(&LIGHT, set_up)
+        .with_size(vec2(320.0, 80.0))
+        .build_ui(|ui| {
+            let spec = GateSpec {
+                key: "corner",
+                line_key: Some("pause"),
+                value: 1.0,
+                lo: 0.0,
+                hi: 10.0,
+                step: 0.1,
+                unit: GateUnit::None,
+                label: "Corner",
+                hover: "Corner",
+                note: "".into(),
+                then: None,
+                bad: None,
+                read_only: false,
+                amber: false,
+            };
+            ui.horizontal(|ui| {
+                let _ = GateControls::slider(ui, &spec);
+            });
+        });
+    h.run_steps(2);
+    let slider_rect = h.get_by_label("Corner").rect();
+    let mut fills = Vec::new();
+    collect_fills_in(&h.output().shapes, slider_rect, &mut fills);
+    assert!(
+        fills.contains(&LIGHT.raised_edge),
+        "light slider rail must use raised_edge {:?}, got {fills:?}",
+        LIGHT.raised_edge
+    );
+}
+
+fn collect_fills_in(
+    shapes: &[egui::epaint::ClippedShape],
+    area: Rect,
+    out: &mut Vec<egui::Color32>,
+) {
+    fn walk(shape: &egui::Shape, area: Rect, out: &mut Vec<egui::Color32>) {
+        match shape {
+            egui::Shape::Rect(rect) if rect.rect.intersects(area) && rect.fill.a() > 0 => {
+                out.push(rect.fill);
+            }
+            egui::Shape::Vec(list) => {
+                for item in list {
+                    walk(item, area, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    for clipped in shapes {
+        walk(&clipped.shape, area, out);
+    }
+}

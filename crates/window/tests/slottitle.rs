@@ -45,7 +45,7 @@ fn an_open_chat_has_its_title_once_and_its_clear_button_in_the_same_row() {
     let title = ChatUse::ticket("SHOP-8600").title;
     assert_eq!(titles(&harness, &title), 1, "the chat's title once");
     assert_eq!(titles(&harness, Pane::Chat.title()), 0);
-    let clear = harness.get_by_label("Clear").rect().center().y;
+    let clear = harness.get_by_label("Clear this chat").rect().center().y;
     let head = harness
         .query_all_by_label(&title)
         .find(|node| node.accesskit_node().toggled().is_none())

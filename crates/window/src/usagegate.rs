@@ -1,6 +1,6 @@
 use crate::usage::{UsageKey, UsageLimits, UsageState};
 use crate::usagepane::UsageGo;
-use eframe::egui::{self, RichText, TextEdit, Ui};
+use eframe::egui::{RichText, Ui};
 use prw_ui::controls::{self, Barred};
 use prw_ui::gatecontrols::{GateControls, GateSpec, GateUnit};
 use prw_ui::parts::{fill, grid};
@@ -14,9 +14,9 @@ const MODES: [(&str, &str); 3] = [
     ("calendar", "Calendar"),
 ];
 
-const SPEND_UNTIL_LABELS: [&str; 5] = ["Until reset", "+2 h", "+6 h", "+12 h", "+24 h"];
+const SPEND_UNTIL_LABELS: [&str; 5] = ["reset", "+2 h", "+6 h", "+12 h", "+24 h"];
 const SPEND_UNTIL_SECS: [(&str, i64); 5] = [
-    ("Until reset", 0),
+    ("reset", 0),
     ("+2 h", 2 * 3600),
     ("+6 h", 6 * 3600),
     ("+12 h", 12 * 3600),
@@ -169,7 +169,7 @@ impl UsageGate {
                                 unit: GateUnit::Pct,
                                 label: "Ahead at most",
                                 hover: "How far ahead of the calendar PR Watch may go.",
-                                note: "% ahead of calendar".into(),
+                                note: "ahead of calendar".into(),
                                 then: None,
                                 bad: Self::refusal_text(state, UsageKey::Points),
                                 read_only: false,
@@ -278,7 +278,7 @@ impl UsageGate {
         let target = Self::spend_target(state, limits);
         let until_shown: Cow<'static, str> = match target {
             Some(ts) => Cow::Owned(prw_types::clock::local_time(ts)),
-            None => Cow::Borrowed("Until reset"),
+            None => Cow::Borrowed("reset"),
         };
         let mut resume_on = Self::flag(state, UsageKey::Resume, limits.resume);
         grid(ui, "usage pace extras", 2, |ui| {
@@ -326,8 +326,8 @@ impl UsageGate {
                     *go = Some(UsageGo::Save(UsageKey::Resume, resume_on.to_string()));
                 }
                 ui.add_enabled_ui(resume_on, |ui| {
-                    let gap_label = ui.label(RichText::new("Gap").color(t.muted));
-                    Self::gap_field(ui, state, limits, gap_label.id, go);
+                    ui.label(RichText::new("Gap").color(t.muted));
+                    Self::gap_field(ui, state, limits, go);
                     ui.label(RichText::new("% of your week").color(t.muted));
                 });
                 if let Some(why) = state.refusals.get(&UsageKey::Gap) {
@@ -338,37 +338,29 @@ impl UsageGate {
         });
     }
 
-    fn gap_field(
-        ui: &mut Ui,
-        state: &UsageState,
-        limits: &UsageLimits,
-        label: egui::Id,
-        go: &mut Option<UsageGo>,
-    ) {
-        let mut text = state.gap_draft.clone().unwrap_or_else(|| {
-            state
-                .shown(UsageKey::Gap)
-                .map(str::to_string)
-                .or_else(|| limits.gap.map(|gap| gap.to_string()))
-                .unwrap_or_default()
-        });
-        let field = ui
-            .add(TextEdit::singleline(&mut text).desired_width(theme::KIT_FIELD_WIDTH / 3.0))
-            .labelled_by(label);
-        if field.changed() {
-            *go = Some(UsageGo::Gap(Some(text.clone())));
-        }
-        if field.lost_focus() {
-            let kept = state
-                .shown(UsageKey::Gap)
-                .map(str::to_string)
-                .or_else(|| limits.gap.map(|gap| gap.to_string()))
-                .unwrap_or_default();
-            *go = Some(if text.trim() == kept {
-                UsageGo::Gap(None)
-            } else {
-                UsageGo::Save(UsageKey::Gap, text.trim().to_string())
-            });
+    fn gap_field(ui: &mut Ui, state: &UsageState, limits: &UsageLimits, go: &mut Option<UsageGo>) {
+        let gap_spec = GateSpec {
+            key: "gap",
+            line_key: None,
+            value: Self::number(
+                state,
+                UsageKey::Gap,
+                limits.gap.unwrap_or(UsageLimits::DEFAULT_GAP),
+            ),
+            lo: 0.0,
+            hi: 100.0,
+            step: 0.1,
+            unit: GateUnit::None,
+            label: "Gap",
+            hover: "Minimum % below the pause line before PR Watch resumes.",
+            note: "".into(),
+            then: None,
+            bad: None,
+            read_only: false,
+            amber: false,
+        };
+        if let Some(next) = GateControls::numeric(ui, &gap_spec) {
+            *go = Some(UsageGo::Save(UsageKey::Gap, GateControls::tenth(next)));
         }
     }
 

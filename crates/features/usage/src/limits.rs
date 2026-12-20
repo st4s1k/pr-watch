@@ -116,7 +116,7 @@ fn integer(value: &Value) -> Option<i64> {
 
 impl Limits {
     pub const SLOPE_SECS: i64 = 12 * 3600;
-    pub const DEFAULT_PACE_GAP: f64 = 5.0;
+    pub const DEFAULT_PACE_GAP: f64 = prw_answers::usage::UsageLimits::DEFAULT_GAP;
 
     pub fn of(usage: &Value) -> Limits {
         let def = Limits::default();

@@ -437,7 +437,7 @@ fn a_tab_after_clear_drops_session_chips_and_keeps_general_quick_chips() {
     assert!(harness.query_by_label(CHIP_ITEMS[0].0).is_some());
     assert!(harness.query_by_label("Why is it stuck?").is_some());
     assert!(harness.query_by_label("What is next?").is_some());
-    harness.get_by_label("Clear").click();
+    harness.get_by_label("Clear this chat").click();
     harness.run_steps(10);
     for (chip, _) in CHIP_ITEMS {
         assert!(harness.query_by_label(chip).is_none(), "{chip} after Clear");
@@ -621,4 +621,23 @@ fn clicking_a_quick_prompt_chip_shows_the_message_before_the_server_replies() {
         .expect("quick-prompt chip shows optimistic sending message");
     assert_eq!(sending.message.text, "What is next?");
     assert!(harness.query_by_label("Sending\u{2026}").is_some());
+}
+
+#[test]
+fn hovering_a_quick_prompt_chip_shows_its_question_text() {
+    let (prw, _) = Watching::new();
+    let mut harness = window("chat-chip-hover.json", prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::clean());
+    harness.run_steps(10);
+
+    harness.get_by_label("What waits on whom").hover();
+    harness.run_steps(40);
+    assert!(
+        harness
+            .query_by_label("What waits on whom? List each open PR and ticket and who holds it.")
+            .is_some(),
+        "chip hover must show its full question"
+    );
 }

@@ -519,7 +519,7 @@ fn clear_header_button_is_not_dropped_when_body_also_resizes() {
     harness.state_mut().focus_pane(Pane::Terminal);
     harness.run_steps(4);
 
-    let pos = harness.get_by_label("Clear").rect().center();
+    let pos = harness.get_by_label("Clear the screen").rect().center();
     harness.state_mut().state.terminal.tabs[0].size = ScreenSize { cols: 10, rows: 2 };
     harness.input_mut().events.push(Event::PointerMoved(pos));
     harness.input_mut().events.push(Event::PointerButton {
@@ -773,5 +773,50 @@ fn chat_model_picker_keeps_composer_button_height() {
         "chat model picker height {} != {}",
         rect.height(),
         prw_ui::theme::COMPOSER_BUTTON.y
+    );
+}
+
+#[test]
+fn clear_button_uses_clear_the_screen_and_picked_tab_uses_picked_fill() {
+    let root = temp_dir("clear-label-tab-fill");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, _) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-clear-label-tab-fill.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+
+    harness.get_by_label("Clear the screen");
+    let tab_rect = harness.get_by_label("Home").rect();
+    let t = prw_ui::theme::tokens(&harness.ctx);
+    let mut fills = Vec::new();
+    fn walk_rects(
+        shape: &eframe::egui::Shape,
+        point: eframe::egui::Pos2,
+        out: &mut Vec<eframe::egui::Color32>,
+    ) {
+        match shape {
+            eframe::egui::Shape::Rect(r) if r.rect.contains(point) && r.fill.a() > 0 => {
+                out.push(r.fill);
+            }
+            eframe::egui::Shape::Vec(list) => {
+                for item in list {
+                    walk_rects(item, point, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    for clipped in &harness.output().shapes {
+        walk_rects(&clipped.shape, tab_rect.center(), &mut fills);
+    }
+    assert!(
+        fills.contains(&t.picked),
+        "picked terminal tab must fill with t.picked {:?}, got {fills:?}",
+        t.picked
     );
 }

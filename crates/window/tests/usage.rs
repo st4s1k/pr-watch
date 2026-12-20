@@ -87,14 +87,12 @@ fn three_steps_while_the_first_saves_send_first_and_newest() {
 }
 
 #[test]
-fn gap_draft_clears_and_refused_queued_save_shows_refusal() {
+fn refused_queued_save_shows_refusal() {
     let prw = SlowSaves::default();
     let mut state = prw_window::usage::UsageState::default();
     let gap = prw_window::usage::UsageKey::Gap;
     state.save(gap, "3".into(), &prw);
-    state.gap_draft = Some("4".into());
     state.save(gap, "4".into(), &prw);
-    assert_eq!(state.gap_draft, None, "gap draft clears on mid-save save");
     let first = prw.saves.lock().unwrap()[0].send.clone();
     first.send(Ok("Saved.".into())).unwrap();
     state.poll(&prw);
@@ -246,7 +244,7 @@ fn the_limits_show_what_prw_gave_and_the_gap_its_number() {
         "90 %"
     );
     assert_eq!(value(&mut harness, "Stop PR Watch at, week"), "90 %");
-    let gap = reach(&mut harness, Role::TextInput, "Gap");
+    let gap = reach(&mut harness, Role::SpinButton, "Gap");
     assert_eq!(gap.accesskit_node().value().as_deref(), Some("2.4"));
 }
 
@@ -395,21 +393,21 @@ fn the_resume_switch_saves_usage_resume() {
 fn the_gap_saves_when_it_is_left_with_a_new_number_and_not_while_it_is_typed_or_when_unchanged() {
     let (prw, seen) = Watching::new();
     let mut harness = usage_window("usage-gap.json", prw);
-    reach(&mut harness, Role::TextInput, "Gap").click();
+    reach(&mut harness, Role::SpinButton, "Gap").click();
     harness.run_steps(2);
     harness.key_press(Key::Enter);
     harness.run_steps(3);
     assert!(saved(&seen).is_empty(), "left as it was: nothing to save");
-    reach(&mut harness, Role::TextInput, "Gap").click();
+    reach(&mut harness, Role::SpinButton, "Gap").click();
     harness.run_steps(2);
     harness
-        .get_by_role_and_label(Role::TextInput, "Gap")
-        .type_text("5");
+        .get_by_role_and_label(Role::SpinButton, "Gap")
+        .type_text("2.5");
     harness.run_steps(3);
     assert!(saved(&seen).is_empty(), "typing sends nothing");
     harness.key_press(Key::Enter);
     harness.run_steps(3);
-    assert_eq!(saved(&seen), [pair("usage.gap", "2.45")]);
+    assert_eq!(saved(&seen), [pair("usage.gap", "2.5")]);
 }
 
 #[test]
@@ -418,7 +416,7 @@ fn the_gap_is_greyed_while_the_resume_row_is_off() {
     answer.limits.resume = false;
     let (prw, _) = Watching::new();
     let mut harness = usage_window("usage-gap-off.json", prw.usage_answers(vec![Ok(answer)]));
-    let gap = reach(&mut harness, Role::TextInput, "Gap");
+    let gap = reach(&mut harness, Role::SpinButton, "Gap");
     assert!(gap.accesskit_node().is_disabled());
 }
 
@@ -559,14 +557,14 @@ fn spend_until_clears_spend_end_and_updates_combo_face() {
             .as_deref(),
         Some("14:50")
     );
-    pick(&mut harness, "Spend until", "Until reset");
+    pick(&mut harness, "Spend until", "reset");
     assert_eq!(saved(&seen), [pair("usage.spend_at", "")]);
     let face = reach(&mut harness, Role::ComboBox, "Spend until")
         .accesskit_node()
         .value()
         .unwrap_or_default()
         .clone();
-    assert_eq!(face, "Until reset");
+    assert_eq!(face, "reset");
 }
 
 #[test]
@@ -633,4 +631,51 @@ fn partial_day_renders_with_start_hour_and_exact_active_5h_span() {
     harness.get_by_role_and_label(Role::Button, "Day").click();
     harness.run_steps(4);
     assert_ne!(painted(&harness, "09"), []);
+}
+
+#[test]
+fn ahead_of_calendar_has_single_percent_and_spend_until_uses_reset() {
+    let (prw, _) = Watching::new();
+    let mut harness = usage_window("usage-ahead-reset.json", prw);
+    assert!(
+        harness.query_by_label_contains("% % ahead").is_none(),
+        "must not duplicate %"
+    );
+    assert_eq!(
+        harness
+            .query_all_by_label_contains("ahead of calendar")
+            .count(),
+        1,
+        "ahead of calendar appears once"
+    );
+    assert!(
+        harness.query_by_label_contains("Until reset").is_none(),
+        "Until reset must be replaced by reset"
+    );
+    assert_eq!(
+        reach(&mut harness, Role::ComboBox, "Spend until")
+            .accesskit_node()
+            .value()
+            .as_deref(),
+        Some("reset")
+    );
+}
+
+#[test]
+fn gap_uses_stepper_with_default_when_unset() {
+    let mut answer = usage_world();
+    answer.limits.gap = None;
+    let (prw, seen) = Watching::new();
+    let mut harness = usage_window(
+        "usage-gap-stepper.json",
+        prw.usage_answers(vec![Ok(answer)]),
+    );
+    let gap = reach(&mut harness, Role::SpinButton, "Gap");
+    assert_eq!(gap.accesskit_node().value().as_deref(), Some("5"));
+    harness.get_by_role_and_label(Role::Button, "Gap down");
+    harness
+        .get_by_role_and_label(Role::Button, "Gap up")
+        .click();
+    harness.run_steps(3);
+    assert_eq!(saved(&seen), [pair("usage.gap", "5.1")]);
 }

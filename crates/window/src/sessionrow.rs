@@ -81,20 +81,25 @@ impl SessionRowView<'_> {
         let state_left = left + name.size().x + theme::SMALL_GAP;
         ui.painter()
             .galley(Pos2::new(left, first - name.size().y / 2.0), name, t.text);
-        if !name_cut && !state.is_empty() {
-            let state = widgets::truncated(
+        let state_elided = if !name_cut && !state.is_empty() {
+            let state_galley = widgets::truncated(
                 ui,
                 state,
                 theme::regular(theme::SMALL),
                 t.muted,
                 (presses_left - theme::WIDE_GAP - state_left).max(0.0),
             );
+            let elided = state_galley.elided;
             ui.painter().galley(
-                Pos2::new(state_left, first - state.size().y / 2.0),
-                state,
+                Pos2::new(state_left, first - state_galley.size().y / 2.0),
+                state_galley,
                 t.muted,
             );
-        }
+            elided
+        } else {
+            false
+        };
+        let state_cut = !state.is_empty() && (name_cut || state_elided);
         let line = widgets::truncated(
             ui,
             &rest,
@@ -112,6 +117,7 @@ impl SessionRowView<'_> {
         };
         let cut: Vec<&str> = [
             (name_cut, self.row.name.as_str()),
+            (state_cut, state),
             (line_cut, rest.as_str()),
         ]
         .into_iter()

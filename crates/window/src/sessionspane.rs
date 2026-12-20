@@ -10,7 +10,7 @@ use eframe::egui::{Frame, IdSalt, Margin, RichText, Ui};
 use prw_types::clock;
 use prw_ui::theme;
 
-const NO_SESSION: &str = "No session yet. Each review PR Watch starts shows here, live or ended, as long as the logs are kept (Settings › General).";
+const NO_SESSION: &str = "No session yet. Each session PR Watch starts shows here, live or ended, as long as the logs are kept (Settings › General).";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SessionsGo {
@@ -37,7 +37,7 @@ impl SessionsPane<'_> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         Frame::new()
-            .fill(t.panel)
+            .fill(t.bg)
             .inner_margin(Margin::same(theme::KIT_MARGIN))
             .show(ui, |ui| {
                 LongList::area()
@@ -84,12 +84,18 @@ impl SessionsPane<'_> {
         let t = theme::tokens(ui.ctx());
         let Some(answer) = self.state.answer() else {
             if self.state.failed().is_none() {
-                ui.label(RichText::new("Reading Sessions…").color(t.muted));
+                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.vertical_centered(|ui| {
+                    ui.label(RichText::new("Reading Sessions…").color(t.muted));
+                });
             }
             return;
         };
         if answer.rows.is_empty() {
-            ui.label(RichText::new(NO_SESSION).color(t.muted));
+            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.vertical_centered(|ui| {
+                ui.label(RichText::new(NO_SESSION).color(t.muted));
+            });
             return;
         }
         let now = clock::now();

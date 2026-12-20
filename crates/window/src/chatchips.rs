@@ -122,8 +122,12 @@ impl Chips {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = theme::GAP;
                     for chip in chips {
-                        if RowAction::chip(ui, chip.label).clicked() {
-                            said = Some(chip.question.text());
+                        let question = chip.question.text();
+                        if RowAction::chip(ui, chip.label)
+                            .on_hover_text(&question)
+                            .clicked()
+                        {
+                            said = Some(question);
                         }
                     }
                 });

@@ -85,22 +85,22 @@ fn the_head_has_no_end_button_with_one_chat_or_two() {
 fn clear_is_an_icon_with_no_word_until_hover_and_a_press_clears() {
     let (prw, seen) = Watching::new();
     let mut harness = chats("chathead-clear.json", prw, 1);
-    assert!(in_head(&harness, "Clear"));
+    assert!(in_head(&harness, "Clear this chat"));
     assert_eq!(
-        harness.get_by_label("Clear").rect().size(),
+        harness.get_by_label("Clear this chat").rect().size(),
         theme::ICON_BUTTON
     );
-    assert!(!written(&harness, "Clear"), "the word is drawn");
-    let clear = harness.get_by_label("Clear").rect();
+    assert!(!written(&harness, "Clear this chat"), "the word is drawn");
+    let clear = harness.get_by_label("Clear this chat").rect();
     let add = harness.get_by_label("New chat").rect();
     let close = harness.get_by_label(&format!("Close {TITLE}")).rect();
     assert!(clear.right() <= add.left() + 0.5, "{clear:?} {add:?}");
     assert!(add.right() <= close.left() + 0.5, "{add:?} {close:?}");
-    harness.get_by_label("Clear").hover();
+    harness.get_by_label("Clear this chat").hover();
     harness.run_steps(40);
-    assert!(written(&harness, "Clear"), "no word on hover");
+    assert!(written(&harness, "Clear this chat"), "no word on hover");
     harness
-        .get_all_by_label("Clear")
+        .get_all_by_label("Clear this chat")
         .find(|node| node.accesskit_node().role() == Role::Button)
         .expect("the button")
         .click();
@@ -116,14 +116,14 @@ fn while_clearing_the_button_is_disabled_and_says_so() {
         prw.holding_tool_posts("/api/chat/clear"),
         1,
     );
-    harness.get_by_label("Clear").click();
+    harness.get_by_label("Clear this chat").click();
     harness.run_steps(2);
     assert!(written(&harness, "Clearing\u{2026}"));
     assert!(harness
         .get_by_label("Clearing\u{2026}")
         .accesskit_node()
         .is_disabled());
-    assert!(harness.query_by_label("Clear").is_none());
+    assert!(harness.query_by_label("Clear this chat").is_none());
     harness.get_by_label("Clearing\u{2026}").click();
     harness.run_steps(2);
     assert_eq!(posted(&seen, "/api/chat/clear").len(), 1);
@@ -133,7 +133,7 @@ fn while_clearing_the_button_is_disabled_and_says_so() {
 fn with_two_tabs_the_strip_has_the_plus_and_the_crosses_and_the_head_has_clear() {
     let (prw, _) = Watching::new();
     let harness = chats("chathead-two.json", prw, 2);
-    assert!(in_head(&harness, "Clear"));
+    assert!(in_head(&harness, "Clear this chat"));
     assert_eq!(harness.query_all_by_label("New chat").count(), 1);
     assert!(!in_head(&harness, "New chat"));
     assert!(!in_head(&harness, "Hide SHOP-8600"));
@@ -146,11 +146,11 @@ fn the_head_row_keeps_its_height() {
         let (prw, _) = Watching::new();
         let harness = chats(&format!("chathead-high-{count}.json"), prw, count);
         let close = harness.get_by_label(&format!("Close {TITLE}")).rect();
-        let clear = harness.get_by_label("Clear").rect();
+        let clear = harness.get_by_label("Clear this chat").rect();
         assert!((close.height() - theme::HEAD_ROW).abs() <= 0.5);
         assert!((clear.height() - theme::HEAD_ROW).abs() <= 0.5);
         assert!((clear.top() - close.top()).abs() <= 0.5);
-        assert!(in_head(&harness, "Clear"));
+        assert!(in_head(&harness, "Clear this chat"));
     }
 }
 

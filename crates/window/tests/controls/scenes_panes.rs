@@ -112,7 +112,7 @@ impl PaneScenes {
             Scene::of("My PRs › Press Reload", Pane::List, Worlds::prs)
                 .sends("POST /api/merged/hand"),
             Scene::of("Icon bar › Terminal", Pane::List, Worlds::prs).shows("New terminal"),
-            Scene::of("Terminal › Clear", Pane::Terminal, Worlds::prs).hides("ready $ "),
+            Scene::of("Terminal › Clear the screen", Pane::Terminal, Worlds::prs).hides("ready $ "),
             Scene::of("Terminal › New terminal", Pane::Terminal, Worlds::prs).shows("Home (2)"),
             Scene::of("Terminal › Folder", Pane::Terminal, Worlds::prs).shows("workspace"),
         ]

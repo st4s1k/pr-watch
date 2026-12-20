@@ -190,3 +190,55 @@ fn narrow_tab_strip_truncates_single_active_tab_without_collision() {
         );
     }
 }
+
+#[test]
+fn picked_tab_uses_neutral_picked_fill_not_green_selection_in_dark_and_light() {
+    use prw_ui::themes::LIGHT;
+
+    for scheme_palette in [&SPRING_NIGHT, &LIGHT] {
+        let mut harness = prw_ui::kit_harness::builder(scheme_palette, |ctx| {
+            egui_extras::install_image_loaders(ctx);
+        })
+        .with_size(Vec2::new(400.0, 80.0))
+        .build_ui(|ui| {
+            let tabs = vec![
+                ("First".to_string(), TabMark::None),
+                ("Second".to_string(), TabMark::None),
+            ];
+            let _ = TabStrip {
+                tabs: &tabs,
+                picked: 0,
+                dot: None,
+            }
+            .show(ui);
+        });
+        harness.run_steps(2);
+        let tab_rect = harness.get_by_label("First").rect();
+        let mut fills = Vec::new();
+        fn walk(shape: &egui::Shape, area: Rect, out: &mut Vec<egui::Color32>) {
+            match shape {
+                egui::Shape::Rect(rect) if rect.rect.intersects(area) && rect.fill.a() > 0 => {
+                    out.push(rect.fill);
+                }
+                egui::Shape::Vec(list) => {
+                    for item in list {
+                        walk(item, area, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for clipped in &harness.output().shapes {
+            walk(&clipped.shape, tab_rect, &mut fills);
+        }
+        assert!(
+            fills.contains(&scheme_palette.picked),
+            "picked tab must fill with t.picked {:?}, got {fills:?}",
+            scheme_palette.picked
+        );
+        assert!(
+            !fills.contains(&scheme_palette.green),
+            "picked tab must not fill with green wash"
+        );
+    }
+}

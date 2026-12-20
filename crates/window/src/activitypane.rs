@@ -18,10 +18,8 @@ const ALL: &str = "All";
 const NOTHING_YET: &str = "Nothing yet. Each review pass, update and settings change shows here.";
 const NO_MATCH: &str = "Nothing matches these filters.";
 
-const MODELS_NOTE_CLAUDE: &str =
-    "Last 7 days. Use in units, tokens weighed as your plan weighs them (Sonnet 0.6 of Opus). \
-The shares are of these sessions' use.";
-const MODELS_NOTE_PLAIN: &str = "Last 7 days. Use in units. The shares are of these sessions' use.";
+const MODELS_NOTE_CLAUDE: &str = "Last 7 days, in plan units";
+const MODELS_NOTE_PLAIN: &str = "Last 7 days, in units";
 
 pub struct ActivityPane<'a> {
     pub state: &'a mut ActivityState,

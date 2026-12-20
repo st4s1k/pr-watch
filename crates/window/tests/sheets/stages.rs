@@ -114,7 +114,7 @@ impl Stages {
                         Act::Cut(Cut {
                             id: "chat-bubble",
                             anchors: &[
-                                Anchor::every("Clear"),
+                                Anchor::every("Clear this chat"),
                                 Anchor::every("SHOP-8600"),
                                 Anchor::every("Undo"),
                             ],

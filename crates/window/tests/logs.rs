@@ -747,6 +747,116 @@ fn a_log_row_shows_its_lines_on_hover_only_when_cut() {
 }
 
 #[test]
+fn events_rows_paint_distinct_icons_and_tones_for_new_push_and_check() {
+    let (prw, _) = Watching::new();
+    let answer = LogsAnswer {
+        name: "events".into(),
+        file: "events.log".into(),
+        end: 100,
+        lines: vec![
+            LogLine {
+                n: 1,
+                at: "2026-11-23T14:41:00Z".into(),
+                repo: Some("web".into()),
+                number: Some(prw_types::PrNumber::new(10)),
+                kind: "new".into(),
+                text: "new PR by Lena Kim".into(),
+                ..LogLine::default()
+            },
+            LogLine {
+                n: 2,
+                at: "2026-11-23T14:42:00Z".into(),
+                repo: Some("web".into()),
+                number: Some(prw_types::PrNumber::new(11)),
+                kind: "push".into(),
+                text: "pushed abc1234".into(),
+                ..LogLine::default()
+            },
+            LogLine {
+                n: 3,
+                at: "2026-11-23T14:43:00Z".into(),
+                kind: "check".into(),
+                text: "check done: 2 repos".into(),
+                ..LogLine::default()
+            },
+        ],
+        ..LogsAnswer::default()
+    };
+    let mut harness = logs_window(
+        "logs-event-looks.json",
+        prw.log_answers(LogName::Events, vec![Ok(answer)]),
+    );
+    let t = prw_ui::theme::tokens(&harness.ctx);
+    let pane = harness.state().pane_rect(Pane::Logs).unwrap();
+    let mut meshes = Vec::new();
+    fn collect_meshes(
+        shape: &eframe::egui::Shape,
+        area: eframe::egui::Rect,
+        out: &mut Vec<(eframe::egui::TextureId, eframe::egui::Color32, f32)>,
+    ) {
+        match shape {
+            eframe::egui::Shape::Mesh(mesh) => {
+                let bounds = mesh.calc_bounds();
+                if area.contains(bounds.center()) && bounds.height() <= 20.0 {
+                    if let Some(v) = mesh.vertices.first() {
+                        out.push((mesh.texture_id, v.color, bounds.top()));
+                    }
+                }
+            }
+            eframe::egui::Shape::Rect(rect)
+                if rect.fill_texture_id() != eframe::egui::TextureId::default()
+                    && area.contains(rect.rect.center())
+                    && rect.rect.height() <= 20.0 =>
+            {
+                out.push((rect.fill_texture_id(), rect.fill, rect.rect.top()));
+            }
+            eframe::egui::Shape::Vec(items) => {
+                for item in items {
+                    collect_meshes(item, area, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    for row_label in [
+        "web #10: new PR by Lena Kim",
+        "web #11: pushed abc1234",
+        "check done: 2 repos",
+    ] {
+        let row_rect = harness.get_by_label(row_label).rect();
+        let icon_area = eframe::egui::Rect::from_min_max(
+            row_rect.left_top(),
+            eframe::egui::pos2(row_rect.left() + 40.0, row_rect.bottom()),
+        );
+        let mut row_meshes = Vec::new();
+        for clipped in &harness.output().shapes {
+            collect_meshes(&clipped.shape, icon_area, &mut row_meshes);
+        }
+        assert!(
+            pane.contains(row_rect.center()) && !row_meshes.is_empty(),
+            "missing icon mesh for {row_label}"
+        );
+        meshes.push(row_meshes[0]);
+    }
+    assert_eq!(meshes[0].1, t.blue, "new PR uses blue tone");
+    assert_eq!(meshes[1].1, t.blue, "push uses blue tone");
+    assert_eq!(meshes[2].1, t.muted, "check done uses muted tone");
+    assert_ne!(
+        meshes[0].0, meshes[1].0,
+        "new PR and push have different icons"
+    );
+    assert_ne!(
+        meshes[1].0, meshes[2].0,
+        "push and check have different icons"
+    );
+    assert_ne!(
+        meshes[0].0, meshes[2].0,
+        "new PR and check have different icons"
+    );
+    let _ = &mut harness;
+}
+
+#[test]
 fn logs_draws_fewer_lines_than_it_holds() {
     Screen::named("Logs").draws_fewer_rows_than_it_holds();
 }

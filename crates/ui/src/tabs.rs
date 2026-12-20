@@ -2,7 +2,7 @@ use crate::controls;
 use crate::icons::Icon;
 use crate::splitrow::SplitRow;
 use crate::tablist::TabList;
-use crate::theme;
+use crate::theme::{self, Palette};
 use crate::widgets;
 use egui::{
     Align, Color32, Frame, Layout, Pos2, Response, Role, Sense, Stroke, TextStyle, Ui, Vec2,
@@ -40,13 +40,20 @@ impl TabMark {
         matches!(self, TabMark::Stopped | TabMark::Ended)
     }
 
-    fn paint(self, ui: &mut Ui, idle: Option<Color32>) {
+    fn paint(self, ui: &mut Ui, idle: Option<Color32>, on: bool) {
         let t = theme::tokens(ui.ctx());
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(theme::MARK_BOX), Sense::hover());
         let c = rect.center();
+        let paint_dot = |colour| {
+            if on {
+                widgets::raw_dot(ui, c, colour);
+            } else {
+                widgets::dot(ui, c, colour);
+            }
+        };
         match self {
-            TabMark::Waits => widgets::dot(ui, c, t.amber),
-            TabMark::Unread => widgets::dot(ui, c, t.blue),
+            TabMark::Waits => paint_dot(t.amber),
+            TabMark::Unread => paint_dot(t.blue),
             TabMark::Working => {
                 for step in [-1.0, 0.0, 1.0] {
                     ui.painter().circle_filled(
@@ -57,14 +64,14 @@ impl TabMark {
                 }
             }
             TabMark::Ended => {
-                widgets::dot(ui, c, t.faint);
+                paint_dot(t.faint);
                 let half = Vec2::splat(theme::TAB_STRIKE);
                 ui.painter()
                     .line_segment([c - half, c + half], Stroke::new(1.0, t.faint));
             }
             TabMark::Stopped | TabMark::None => {
                 if let Some(colour) = idle {
-                    widgets::dot(ui, c, colour);
+                    paint_dot(colour);
                 }
             }
         }
@@ -91,12 +98,12 @@ pub(crate) struct Washes {
 }
 
 impl Washes {
-    fn of_tab(visuals: &Visuals) -> Washes {
+    fn of_tab(t: &Palette, visuals: &Visuals) -> Washes {
         let hovered = visuals.widgets.hovered;
         Washes {
             picked: Wash {
-                fill: visuals.selection.bg_fill,
-                edge: visuals.selection.stroke.color,
+                fill: t.picked,
+                edge: t.raised_edge,
             },
             hover: Wash {
                 fill: hovered.bg_fill,
@@ -105,8 +112,8 @@ impl Washes {
         }
     }
 
-    pub(crate) fn unedged(visuals: &Visuals) -> Washes {
-        let mut washes = Washes::of_tab(visuals);
+    pub(crate) fn unedged(t: &Palette, visuals: &Visuals) -> Washes {
+        let mut washes = Washes::of_tab(t, visuals);
         washes.picked.edge = Color32::TRANSPARENT;
         washes.hover.edge = Color32::TRANSPARENT;
         washes
@@ -293,7 +300,7 @@ impl TabStrip<'_> {
         let title = &self.tabs[at].0;
         let natural = Self::name_width(ui, title);
         let width = cap.map_or(natural, |max| natural.min(max));
-        let washes = Washes::of_tab(ui.visuals());
+        let washes = Washes::of_tab(theme::tokens(ui.ctx()), ui.visuals());
         self.entry(ui, at, title, close_verb, width, washes)
     }
 
@@ -327,7 +334,7 @@ impl TabStrip<'_> {
             .content_ui
             .allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = theme::NO_GAP;
-                mark.paint(ui, own.map(|(_, colour)| colour));
+                mark.paint(ui, own.map(|(_, colour)| colour), on);
                 let mut go = None;
                 if Self::name(ui, title, label, name_width, ink, on).clicked() {
                     go = Some(TabGo::Pick(at));

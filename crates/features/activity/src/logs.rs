@@ -15,12 +15,16 @@ use crate::Error;
 
 const LIMIT: usize = 1000;
 const MOST: usize = 5000;
-const KINDS: [(&str, &str); 5] = [
+const KINDS: [(&str, &str); 9] = [
     ("comment from", "comment"),
     ("approved", "approval"),
     ("merged", "merge"),
     ("closed", "closed"),
     ("a required check", "red-check"),
+    ("new PR", "new"),
+    ("new push", "push"),
+    ("pushed ", "push"),
+    ("check done", "check"),
 ];
 
 pub struct Ask {
@@ -234,3 +238,7 @@ fn event(line: &str, repos: &[settings::Repo]) -> LogLine {
         ..LogLine::default()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/logs.rs"]
+mod tests;

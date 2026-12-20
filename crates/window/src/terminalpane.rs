@@ -28,7 +28,7 @@ pub struct TerminalPane<'a> {
 
 impl TerminalPane<'_> {
     pub fn controls(&mut self, ui: &mut Ui) -> Option<TerminalGo> {
-        widgets::icon_button(ui, Icon::CleanUp, "Clear", false)
+        widgets::icon_button(ui, Icon::CleanUp, "Clear the screen", false)
             .clicked()
             .then_some(TerminalGo::Clear)
     }

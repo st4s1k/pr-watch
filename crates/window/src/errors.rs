@@ -92,6 +92,7 @@ struct Pressing {
 pub struct ErrorsState {
     pub filter: Filter,
     pub health: HealthState,
+    pub health_open: Option<bool>,
     pub resolved_open: bool,
     pub details: HashSet<String>,
     pub(crate) reading: Reading<ErrorsAnswer>,

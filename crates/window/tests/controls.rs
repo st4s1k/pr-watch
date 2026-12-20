@@ -307,10 +307,10 @@ mod walk {
     #[test]
     fn a_line_marked_at_once_reads_its_words() {
         let line = Listed::of(
-            "- Chat, Clear (button) · `POST /api/chat/clear` · window: Chat › Clear · at once: Clearing…",
+            "- Chat, Clear (button) · `POST /api/chat/clear` · window: Chat › Clear this chat · at once: Clearing…",
         );
         let control = line.controls().remove(0);
-        assert_eq!(control.label, "Clear");
+        assert_eq!(control.label, "Clear this chat");
         assert_eq!(control.at_once.as_deref(), Some("Clearing…"));
     }
 
@@ -327,12 +327,12 @@ mod walk {
     #[test]
     fn a_line_marked_at_once_passes_when_the_next_frame_shows_its_pending_words() {
         walked(
-            "- Chat, Clear (button) · `POST /api/chat/clear` · window: Chat › Clear · at once: Clearing\u{2026}",
-            &Scene::of("Chat › Clear", Pane::Chat, Worlds::prs)
+            "- Chat, Clear (button) · `POST /api/chat/clear` · window: Chat › Clear this chat · at once: Clearing\u{2026}",
+            &Scene::of("Chat › Clear this chat", Pane::Chat, Worlds::prs)
                 .after(&[Target::label("New chat")])
                 .sends("POST /api/chat/clear"),
         )
-        .expect("Clear shows Clearing… at once before any answer");
+        .expect("Clear this chat shows Clearing… at once before any answer");
     }
 
     #[test]

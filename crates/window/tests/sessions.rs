@@ -1257,7 +1257,7 @@ fn a_cut_session_line_shows_in_full_on_hover() {
     harness.get_by_label_contains("api #212 · review").hover();
     harness.run_steps(8);
     assert!(
-        harness.query_by_label(&line).is_some(),
+        harness.query_by_label_contains(&line).is_some(),
         "the hover shows the cut line whole"
     );
 }
@@ -1368,6 +1368,120 @@ fn session_row_keeps_both_lines_inside_its_rect_in_every_theme() {
             );
         }
     }
+}
+
+#[test]
+fn a_cut_name_or_state_shows_state_on_hover_and_uncut_shows_nothing() {
+    fix_clock();
+    let now = prw_types::clock::now();
+    let mut row = sessions_world().rows[0].clone();
+    row.name = "api #212 · very long session title that truncates".into();
+    row.facts = "running".into();
+    row.detail.clear();
+    row.watchlog.clear();
+    row.presses.clear();
+
+    let mut narrow =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(170.0, 100.0))
+            .build_ui({
+                let row = row.clone();
+                move |ui| {
+                    let pending = prw_window::pending::Pending::default();
+                    let _ = prw_window::sessionrow::SessionRowView {
+                        row: &row,
+                        now,
+                        pending: &pending,
+                    }
+                    .show(ui);
+                }
+            });
+    narrow.run_steps(2);
+    narrow.get_by_label_contains(&row.name).hover();
+    narrow.run_steps(10);
+    assert!(
+        narrow
+            .query_by_label(&format!("{}\nrunning", row.name))
+            .is_some(),
+        "cut name hover must include name and state"
+    );
+
+    let mut state_row = row.clone();
+    state_row.name = "api #2".into();
+    state_row.facts = "very long state label that gets clipped".into();
+    let mut state_cut_h =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(210.0, 100.0))
+            .build_ui({
+                let state_row = state_row.clone();
+                move |ui| {
+                    let pending = prw_window::pending::Pending::default();
+                    let _ = prw_window::sessionrow::SessionRowView {
+                        row: &state_row,
+                        now,
+                        pending: &pending,
+                    }
+                    .show(ui);
+                }
+            });
+    state_cut_h.run_steps(2);
+    state_cut_h.get_by_label_contains("api #2").hover();
+    state_cut_h.run_steps(10);
+    assert!(
+        state_cut_h
+            .query_by_label("very long state label that gets clipped")
+            .is_some(),
+        "state cut alone must show state on hover"
+    );
+
+    let mut wide_row = row.clone();
+    wide_row.name = "api #2".into();
+    wide_row.facts = "running".into();
+    let mut wide = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+        .with_size(eframe::egui::vec2(600.0, 100.0))
+        .build_ui(move |ui| {
+            let pending = prw_window::pending::Pending::default();
+            let _ = prw_window::sessionrow::SessionRowView {
+                row: &wide_row,
+                now,
+                pending: &pending,
+            }
+            .show(ui);
+        });
+    wide.run_steps(2);
+    wide.get_by_label_contains("api #2").hover();
+    wide.run_steps(10);
+    assert!(
+        wide.query_by_label("running").is_none(),
+        "uncut row must have no hover tooltip"
+    );
+}
+
+#[test]
+fn empty_sessions_pane_centres_text_on_bg_ground_with_session_wording() {
+    let (prw, _) = Watching::new();
+    let prw = prw.session_answers(vec![Ok(SessionsAnswer {
+        page: 1,
+        pages: 1,
+        ..SessionsAnswer::default()
+    })]);
+    let harness = sessions_window("sessions-empty-centre.json", prw);
+    let pane = harness.state().pane_rect(Pane::Sessions).unwrap();
+    let empty = harness
+        .get_by_label_contains("Each session PR Watch starts")
+        .rect();
+    assert!(
+        (empty.center().x - pane.center().x).abs() <= 1.0,
+        "empty text center {} != pane center {}",
+        empty.center().x,
+        pane.center().x
+    );
+    let t = prw_ui::theme::tokens(&harness.ctx);
+    let has_bg = harness.output().shapes.iter().any(|c| match &c.shape {
+        eframe::egui::Shape::Rect(r) => r.rect.contains(pane.center()) && r.fill == t.bg,
+        _ => false,
+    });
+    assert!(has_bg, "Sessions pane ground must use t.bg");
 }
 
 #[test]

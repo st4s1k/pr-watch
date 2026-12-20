@@ -246,12 +246,17 @@ impl GateControls {
         let mut v = Self::held(ui, key).unwrap_or(spec.value);
         ui.label(RichText::new("Sharp").color(t.faint));
         ui.spacing_mut().slider_width = 92.0;
-        let res = ui.add(
-            Slider::new(&mut v, spec.lo..=spec.hi)
-                .step_by(spec.step)
-                .show_value(false)
-                .trailing_fill(true),
-        );
+        let res = ui
+            .scope(|ui| {
+                ui.visuals_mut().widgets.inactive.bg_fill = t.raised_edge;
+                ui.add(
+                    Slider::new(&mut v, spec.lo..=spec.hi)
+                        .step_by(spec.step)
+                        .show_value(false)
+                        .trailing_fill(true),
+                )
+            })
+            .inner;
         ui.label(RichText::new("Soft").color(t.faint));
         ui.label(RichText::new(Self::tenth(v)).color(t.text));
         res.widget_info(|| WidgetInfo::slider(ui.is_enabled(), v, spec.label));

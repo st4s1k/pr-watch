@@ -48,9 +48,9 @@ impl ErrorsPane<'_> {
                     .show(ui, |ui| {
                         self.head(ui, free, &mut ask);
                         ui.add_space(theme::KIT_SECTION_GAP);
-                        self.health(ui, now, &mut ask);
-                        ui.add_space(theme::KIT_SECTION_GAP);
                         self.list(ui, free, &mut ask);
+                        ui.add_space(theme::KIT_SECTION_GAP);
+                        self.health(ui, now, &mut ask);
                     });
             });
         ask
@@ -63,6 +63,7 @@ impl ErrorsPane<'_> {
         }
         let bundle_hover = SupportBundle::hover();
         ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
             let links = [
                 (
                     Reveal::Logs,
@@ -93,24 +94,89 @@ impl ErrorsPane<'_> {
         });
     }
 
-    fn health(&self, ui: &mut Ui, now: f64, ask: &mut Option<ErrorsAsk>) {
+    fn health(&mut self, ui: &mut Ui, now: f64, ask: &mut Option<ErrorsAsk>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let health = &self.state.health;
+        let Some(answer) = self.state.health.answer.as_ref() else {
+            let health = &self.state.health;
+            Sides::new().shrink_left().truncate().show(
+                ui,
+                |ui| {
+                    ui.horizontal_centered(|ui| {
+                        ui.label(
+                            RichText::new("Health")
+                                .font(theme::semibold(theme::HEADING))
+                                .color(t.text),
+                        );
+                        Self::said(ui, &health.said);
+                    });
+                },
+                |ui| {
+                    if health.is_checking() {
+                        Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
+                        ui.add_enabled_ui(false, |ui| widgets::link(ui, "Checking…", false));
+                    } else if widgets::link(ui, "Check again", false)
+                        .on_hover_text(
+                            "Run the self-check now, and check who is signed in to GitHub",
+                        )
+                        .clicked()
+                    {
+                        *ask = Some(ErrorsAsk::CheckAgain);
+                    }
+                },
+            );
+            let words = health.failed.as_deref().unwrap_or("Checking…");
+            let colour = if health.failed.is_some() {
+                t.red
+            } else {
+                t.muted
+            };
+            ui.label(RichText::new(words).color(colour));
+            return;
+        };
+        let all_green = answer.checks.iter().all(|c| c.tone() == Tone::Green);
+        let mut open = self.state.health_open.unwrap_or(!all_green);
+        let was = open;
+        let checking = self.state.health.is_checking();
+        let said_text = self.state.health.said.text();
+        let warm = matches!(self.state.health.said, Said::Failed(_))
+            || matches!(
+                &self.state.health.said,
+                Said::Checked { moved: Some(m), .. } if !m.is_empty()
+            );
+        let green_note = if all_green {
+            if said_text.is_empty() {
+                "all green".to_string()
+            } else {
+                format!("all green \u{b7} {said_text}")
+            }
+        } else {
+            String::new()
+        };
+        let note = if warm {
+            FoldNote {
+                lead: &said_text,
+                warm: true,
+                rest: if all_green { "\u{b7} all green" } else { "" },
+                ..FoldNote::default()
+            }
+        } else {
+            FoldNote {
+                rest: if all_green {
+                    green_note.as_str()
+                } else {
+                    said_text.as_str()
+                },
+                ..FoldNote::default()
+            }
+        };
         Sides::new().shrink_left().truncate().show(
             ui,
             |ui| {
-                ui.horizontal_centered(|ui| {
-                    ui.label(
-                        RichText::new("Health")
-                            .font(theme::semibold(theme::HEADING))
-                            .color(t.text),
-                    );
-                    Self::said(ui, &health.said);
-                });
+                widgets::fold_header(ui, "Health", "", note, None, &mut open);
             },
             |ui| {
-                if health.is_checking() {
+                if checking {
                     Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
                     ui.add_enabled_ui(false, |ui| widgets::link(ui, "Checking…", false));
                 } else if widgets::link(ui, "Check again", false)
@@ -121,21 +187,16 @@ impl ErrorsPane<'_> {
                 }
             },
         );
-        let Some(answer) = &health.answer else {
-            let words = health.failed.as_deref().unwrap_or("Checking…");
-            let colour = if health.failed.is_some() {
-                t.red
-            } else {
-                t.muted
-            };
-            ui.label(RichText::new(words).color(colour));
-            return;
-        };
-        widgets::busy_faded(ui, health.is_checking(), |ui| {
-            for check in &answer.checks {
-                Self::check(ui, check, health.is_lit(&check.id, now), t, ask);
-            }
-        });
+        if open != was {
+            self.state.health_open = Some(open);
+        }
+        if open {
+            widgets::busy_faded(ui, checking, |ui| {
+                for check in &answer.checks {
+                    Self::check(ui, check, self.state.health.is_lit(&check.id, now), t, ask);
+                }
+            });
+        }
     }
 
     fn said(ui: &mut Ui, said: &Said) {
@@ -411,6 +472,7 @@ impl ErrorsPane<'_> {
 
     fn buttons(ui: &mut Ui, row: &ErrorRow, free: bool, ask: &mut Option<ErrorsAsk>) {
         ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
             if let Some(words) = row.link_words() {
                 let url = row.link.as_deref().unwrap_or_default();
                 if widgets::link(ui, words, true).clicked() {

@@ -320,7 +320,7 @@ fn watching(tools: &Path, poll: bool, eyes: Eyes) -> Option<Box<dyn Watcher + Se
 
 pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
     crate::quota_beat::QuotaBeat::start(tools);
-    run(tools, ctx, false, Pace::LIVE, read)
+    run(tools, ctx, false, Pace::LIVE, since_now(), read)
 }
 
 pub fn start_with(
@@ -328,16 +328,22 @@ pub fn start_with(
     ctx: Option<Context>,
     read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static,
 ) -> Live {
-    run(tools, ctx, true, Pace::ALWAYS_SEEN, read)
+    run(tools, ctx, true, Pace::ALWAYS_SEEN, since_now(), read)
 }
 
 pub fn start_paced(
     tools: &Path,
     ctx: Option<Context>,
     pace: Pace,
+    passed: Passed,
     read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static,
 ) -> Live {
-    run(tools, ctx, true, pace, read)
+    run(tools, ctx, true, pace, passed, read)
+}
+
+fn since_now() -> Passed {
+    let base = Instant::now();
+    Box::new(move || base.elapsed())
 }
 
 fn run(
@@ -345,14 +351,16 @@ fn run(
     ctx: Option<Context>,
     poll: bool,
     pace: Pace,
+    passed: Passed,
     read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static,
 ) -> Live {
     let (wake, woken) = sync_channel::<()>(1);
     let keep = wake.clone();
     let (send, rx) = latest::<Reading>();
     let seen_wake = wake.clone();
-    let frames = Arc::new(Seen::clocked(
+    let frames = Arc::new(Seen::new(
         pace.seen_for,
+        passed,
         Box::new(move || {
             let _ = seen_wake.try_send(());
         }),

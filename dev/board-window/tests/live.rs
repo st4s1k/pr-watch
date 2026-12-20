@@ -5,10 +5,11 @@ use egui_kittest::Harness;
 use prw_dev::live::{self, Reading};
 use prw_dev::reader::Kept;
 use prw_dev::{Board, Error};
+use prw_types::seen::Passed;
 use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -677,6 +678,7 @@ fn each_quiet_file_is_read_again_within_the_net() {
                 net,
                 seen_for: Duration::MAX,
             },
+            Dial::new().passed(),
             move |_: &Path, _: &mut Kept| -> Reading {
                 Ok(snap_now(fs::read_to_string(&file).unwrap_or_default()))
             },
@@ -695,7 +697,26 @@ fn each_quiet_file_is_read_again_within_the_net() {
 
 const SEEN_FOR: Duration = Duration::from_millis(150);
 
-fn unseen_live(w: &World, net: Duration, ctx: Option<egui::Context>) -> live::Live {
+struct Dial(Arc<AtomicU64>);
+
+impl Dial {
+    fn new() -> Dial {
+        Dial(Arc::new(AtomicU64::new(0)))
+    }
+
+    fn passed(&self) -> Passed {
+        let millis = Arc::clone(&self.0);
+        Box::new(move || Duration::from_millis(millis.load(Ordering::SeqCst)))
+    }
+
+    fn pass(&self, by: Duration) {
+        let millis = u64::try_from(by.as_millis()).unwrap();
+        self.0.fetch_add(millis, Ordering::SeqCst);
+    }
+}
+
+fn unseen_live(w: &World, net: Duration, ctx: Option<egui::Context>) -> (live::Live, Dial) {
+    let dial = Dial::new();
     let live = live::start_paced(
         w.path(),
         ctx,
@@ -703,19 +724,20 @@ fn unseen_live(w: &World, net: Duration, ctx: Option<egui::Context>) -> live::Li
             net,
             seen_for: SEEN_FOR,
         },
+        dial.passed(),
         counting(w.path().join("fail")),
     );
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 1);
-    std::thread::sleep(SEEN_FOR * 3);
+    dial.pass(SEEN_FOR * 3);
     assert!(!live.frames.is_seen());
-    live
+    (live, dial)
 }
 
 #[test]
 fn an_unseen_board_reads_at_most_once_per_net_however_often_a_file_changes() {
     let w = World::new("unseen-net");
     let net = Duration::from_millis(1200);
-    let live = unseen_live(&w, net, None);
+    let (live, _dial) = unseen_live(&w, net, None);
     let began = Instant::now();
     let mut reads = 0;
     let mut i = 0;
@@ -736,7 +758,7 @@ fn an_unseen_board_reads_at_most_once_per_net_however_often_a_file_changes() {
 #[test]
 fn a_press_reads_at_once_even_when_the_board_is_unseen() {
     let w = World::new("unseen-press");
-    let live = unseen_live(&w, Duration::from_secs(20), None);
+    let (live, _dial) = unseen_live(&w, Duration::from_secs(20), None);
     live.wake.send(()).unwrap();
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 2);
 }
@@ -744,7 +766,7 @@ fn a_press_reads_at_once_even_when_the_board_is_unseen() {
 #[test]
 fn the_first_drawn_frame_after_unseen_wakes_one_read_at_once_and_no_more() {
     let w = World::new("unseen-edge");
-    let live = unseen_live(&w, Duration::from_secs(20), None);
+    let (live, _dial) = unseen_live(&w, Duration::from_secs(20), None);
     live.frames.mark();
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 2);
     live.frames.mark();
@@ -752,14 +774,38 @@ fn the_first_drawn_frame_after_unseen_wakes_one_read_at_once_and_no_more() {
     assert!(live.rx.recv_timeout(Duration::from_millis(800)).is_err());
 }
 
+fn slow(
+    read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static,
+    by: Duration,
+) -> impl Fn(&Path, &mut Kept) -> Reading + Send + 'static {
+    move |path, kept| {
+        std::thread::sleep(by);
+        read(path, kept)
+    }
+}
+
 #[test]
 fn a_drawn_board_reads_a_change_at_once_not_at_the_net() {
-    let w = World::new("seen-change");
-    let live = unseen_live(&w, Duration::from_secs(20), None);
-    live.frames.mark();
-    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 2);
-    w.touch("queue.log");
-    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 3);
+    for by in [SEEN_FOR + Duration::from_millis(50), SEEN_FOR * 14] {
+        let w = World::new("seen-change");
+        let dial = Dial::new();
+        let live = live::start_paced(
+            w.path(),
+            None,
+            live::Pace {
+                net: Duration::from_secs(3600),
+                seen_for: SEEN_FOR,
+            },
+            dial.passed(),
+            slow(counting(w.path().join("fail")), by),
+        );
+        assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(30)).unwrap()), 1);
+        dial.pass(SEEN_FOR * 3);
+        live.frames.mark();
+        assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(60)).unwrap()), 2);
+        w.touch("queue.log");
+        assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(60)).unwrap()), 3);
+    }
 }
 
 #[test]
@@ -782,7 +828,7 @@ fn a_change_while_unseen_asks_the_window_for_a_frame_so_an_idle_open_window_is_n
 #[test]
 fn a_board_taking_its_reading_counts_as_drawn() {
     let w = World::new("take-marks");
-    let live = unseen_live(&w, Duration::from_secs(20), None);
+    let (live, _dial) = unseen_live(&w, Duration::from_secs(20), None);
     let frames = Arc::clone(&live.frames);
     let mut board = Board::new(serde_json::Value::Null);
     board.follow(live);

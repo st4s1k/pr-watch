@@ -270,3 +270,43 @@ fn a_hidden_window_with_the_menu_bar_panel_open_marks_itself_drawn() {
     harness.step();
     assert_eq!(drawn_marks(&asked), before + 1);
 }
+
+fn logic_alone(harness: &mut Harness<'static, App>) -> Vec<ViewportCommand> {
+    let ctx = harness.ctx.clone();
+    let app = harness.state_mut();
+    ctx.run_logic(&RawInput::default(), |ctx| app.run_logic(ctx))
+        .viewport_commands
+        .get(&ViewportId::ROOT)
+        .cloned()
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_dock_click_on_a_hidden_window_is_taken_without_a_pass_of_ui() {
+    let mut harness = open("dock-logic.json");
+    let dock = harness.state().knocks();
+    close_asked(&mut harness);
+    dock.send(Knock::Reopen).unwrap();
+    let commands = logic_alone(&mut harness);
+    assert!(shows(&commands), "{commands:?}");
+    assert!(!harness.state().is_hidden());
+}
+
+#[test]
+fn a_quit_asked_of_a_hidden_window_is_taken_without_a_pass_of_ui() {
+    let mut harness = open("quit-logic.json");
+    let dock = harness.state().knocks();
+    close_asked(&mut harness);
+    dock.send(Knock::Quit("cmd-q / macos")).unwrap();
+    let commands = logic_alone(&mut harness);
+    assert!(commands.contains(&ViewportCommand::Close), "{commands:?}");
+}
+
+#[test]
+fn a_dock_click_on_a_shown_window_in_the_logic_step_changes_nothing() {
+    let mut harness = open("dock-shown-logic.json");
+    let dock = harness.state().knocks();
+    dock.send(Knock::Reopen).unwrap();
+    let commands = logic_alone(&mut harness);
+    assert!(!shows(&commands), "{commands:?}");
+}

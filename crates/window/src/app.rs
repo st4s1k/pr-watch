@@ -154,11 +154,11 @@ impl App {
         #[cfg(feature = "dev")]
         self.profiler.new_frame();
         crate::profile_fn!();
-        let knocked = self.timed("presence", |app| app.presence.frame(ui.ctx()));
+        self.timed("presence", |app| app.presence.frame(ui.ctx()));
         if let Some(refusal) = &self.refusal {
             ui.painter()
                 .rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
-            if refusal.show(ui.ctx()) || knocked.is_some() {
+            if refusal.show(ui.ctx()) {
                 self.presence.quit(ui.ctx());
             }
             return;
@@ -173,7 +173,6 @@ impl App {
                 app.presence.quit(ui.ctx());
             }
         });
-        self.knocked(knocked, ui.ctx());
         if self.presence.is_hidden() {
             self.state.settings.begin_frame();
             let mut asks = Vec::new();
@@ -591,6 +590,17 @@ impl App {
         }
     }
 
+    fn take_knocks(&mut self, ctx: &Context) {
+        let knock = self.presence.knocked(ctx);
+        if self.refusal.is_some() {
+            if knock.is_some() {
+                self.presence.quit(ctx);
+            }
+            return;
+        }
+        self.knocked(knock, ctx);
+    }
+
     fn knocked(&mut self, knock: Option<Knock>, ctx: &Context) {
         match knock {
             Some(Knock::Quit(reason)) => self.timed("quit", |app| {
@@ -881,6 +891,7 @@ impl App {
     pub fn run_logic(&mut self, ctx: &Context) {
         self.timed("sync_app_menu", |app| app.sync_app_menu(ctx));
         self.timed("run_menu_actions", |app| app.run_menu_actions(ctx));
+        self.timed("knocks", |app| app.take_knocks(ctx));
         self.timed("poll_swap", |app| {
             let shown = !app.presence.is_hidden();
             if app.shell.poll_swap(ctx, shown, POLL_EVERY) {

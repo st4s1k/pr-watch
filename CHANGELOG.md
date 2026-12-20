@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A Dock click opens a hidden window
+
+- **Fixed** A click on the Dock icon opens the window again while it is hidden, and a quit asked then quits.
+
 ### Fixed Jira refusing status comment updates with HTTP 400
 
 - **Fixed** Status comment updates in Jira no longer fail with `HTTP 400: INVALID_INPUT` on pull

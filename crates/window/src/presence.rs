@@ -75,7 +75,7 @@ impl Presence {
         self.hidden = true;
     }
 
-    pub fn frame(&mut self, ctx: &Context) -> Option<Knock> {
+    pub fn frame(&mut self, ctx: &Context) {
         self.painted_at = Some(ctx.input(|i| i.time));
         if self.settling > 0 {
             self.settling -= 1;
@@ -87,6 +87,9 @@ impl Presence {
             Self::tell(ctx, ViewportCommand::CancelClose);
             self.hide(ctx);
         }
+    }
+
+    pub fn knocked(&mut self, ctx: &Context) -> Option<Knock> {
         let knocks: Vec<Knock> = self.dock.try_iter().collect();
         if knocks.contains(&Knock::Reopen) {
             self.show(ctx);

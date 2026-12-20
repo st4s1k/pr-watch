@@ -80,6 +80,7 @@ impl Running {
                 y: 0.0,
                 width: 24.0,
                 height: 24.0,
+                display: None,
             })
             .unwrap();
         self.harness.step();

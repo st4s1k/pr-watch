@@ -38,15 +38,27 @@ impl PanelWindow {
     }
 
     pub fn place(&mut self, click: Click, ctx: &Context) {
-        let scale = ctx.pixels_per_point();
-        let screen = ctx.input(|i| i.viewport().monitor_size);
+        let scale = click
+            .display
+            .map(|display| display.scale)
+            .filter(|scale| scale.is_finite() && *scale > 0.0)
+            .unwrap_or_else(|| ctx.pixels_per_point());
         let icon_middle = (click.x + click.width / 2.0) / scale;
-        let mut x = icon_middle - theme::PANEL_WIDTH / 2.0;
-        if let Some(screen) = screen {
-            x = x.min(screen.x - theme::PANEL_WIDTH - theme::PANEL_EDGE);
-        }
+        let x = icon_middle - theme::PANEL_WIDTH / 2.0;
+        let clamped_x = if let Some(display) = click.display {
+            let left = display.x / scale + theme::PANEL_EDGE;
+            let right =
+                (display.x + display.width) / scale - theme::PANEL_WIDTH - theme::PANEL_EDGE;
+            x.min(right).max(left)
+        } else {
+            let mut x = x;
+            if let Some(screen) = ctx.input(|i| i.viewport().monitor_size) {
+                x = x.min(screen.x - theme::PANEL_WIDTH - theme::PANEL_EDGE);
+            }
+            x.max(theme::PANEL_EDGE)
+        };
         self.spot = Pos2::new(
-            x.max(theme::PANEL_EDGE),
+            clamped_x,
             (click.y + click.height) / scale + theme::PANEL_GAP,
         );
     }

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Menu-bar panel opens under the clicked icon on any display
+
+- **Fixed** Clicking the menu-bar icon on another display now opens the panel under that icon, instead of on the main display.
+- **Fixed** The panel now opens under the icon even when displays use different scale factors.
+
 ### The status follow is quicker with many stories
 
 - **Fixed** Status comment checks now read each PR picture once per round instead of once per story.

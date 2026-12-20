@@ -7,20 +7,54 @@ use num_traits::ToPrimitive;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DisplayFrame {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub scale: f32,
+}
+
+impl DisplayFrame {
+    pub fn from_logical(x: f64, y: f64, width: f64, height: f64, scale: f64) -> DisplayFrame {
+        let scale = if scale.is_finite() && scale > 0.0 {
+            scale
+        } else {
+            1.0
+        };
+        DisplayFrame {
+            x: (x * scale).to_f32().unwrap_or_default(),
+            y: (y * scale).to_f32().unwrap_or_default(),
+            width: (width * scale).to_f32().unwrap_or_default(),
+            height: (height * scale).to_f32().unwrap_or_default(),
+            scale: scale.to_f32().unwrap_or(1.0),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Click {
     pub x: f32,
     pub y: f32,
     pub width: f32,
     pub height: f32,
+    pub display: Option<DisplayFrame>,
 }
 
 impl Click {
-    pub fn physical(x: f64, y: f64, width: u32, height: u32) -> Click {
+    pub fn physical(
+        x: f64,
+        y: f64,
+        width: u32,
+        height: u32,
+        display: Option<DisplayFrame>,
+    ) -> Click {
         Click {
             x: x.to_f32().unwrap_or_default(),
             y: y.to_f32().unwrap_or_default(),
             width: width.to_f32().unwrap_or_default(),
             height: height.to_f32().unwrap_or_default(),
+            display,
         }
     }
 }

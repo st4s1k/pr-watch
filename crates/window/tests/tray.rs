@@ -783,3 +783,152 @@ mod night {
         assert!(state.answer.as_ref().unwrap().manual);
     }
 }
+
+mod panel_place {
+    use eframe::egui::{self, Pos2, RawInput, Vec2, ViewportCommand, ViewportId, ViewportInfo};
+    use prw_ui::theme;
+    use prw_window::panelstate::PanelState;
+    use prw_window::panelwindow::PanelWindow;
+    use prw_window::tray::{Click, DisplayFrame};
+
+    fn placed_at(root_scale: f32, root_monitor: Vec2, click: Click) -> Pos2 {
+        let ctx = egui::Context::default();
+        ctx.set_embed_viewports(false);
+        let input = || {
+            let mut raw = RawInput::default();
+            raw.viewports.insert(
+                ViewportId::ROOT,
+                ViewportInfo {
+                    native_pixels_per_point: Some(root_scale),
+                    monitor_size: Some(root_monitor),
+                    ..ViewportInfo::default()
+                },
+            );
+            raw
+        };
+        let mut window = PanelWindow::default();
+        let mut state = PanelState::default();
+        state.open();
+        ctx.run_ui(input(), |ui| window.show(ui.ctx(), &state, false))
+            .textures_delta
+            .clear();
+        let mut out = ctx.run_ui(input(), |ui| {
+            window.place(click, ui.ctx());
+            window.show(ui.ctx(), &state, false);
+        });
+        out.textures_delta.clear();
+        let panel = ViewportId::from_hash_of("prw menu-bar panel");
+        let commands = &out
+            .viewport_output
+            .get(&panel)
+            .expect("the panel's window")
+            .commands;
+        commands
+            .iter()
+            .find_map(|command| match command {
+                ViewportCommand::OuterPosition(spot) => Some(*spot),
+                _ => None,
+            })
+            .expect("the panel is placed")
+    }
+
+    #[test]
+    fn a_click_on_the_icon_of_a_second_display_opens_the_panel_under_that_icon() {
+        let click = Click {
+            x: 3100.0,
+            y: 0.0,
+            width: 30.0,
+            height: 24.0,
+            display: Some(DisplayFrame::from_logical(1512.0, 0.0, 1920.0, 1080.0, 1.0)),
+        };
+        let spot = placed_at(1.0, egui::vec2(1440.0, 900.0), click);
+        let icon_middle = click.x + click.width / 2.0;
+        assert!(
+            spot.x > icon_middle - theme::PANEL_WIDTH && spot.x < icon_middle,
+            "the panel spans the icon at x {icon_middle} on the second display; it opened at {spot:?}"
+        );
+    }
+
+    #[test]
+    fn a_click_on_a_display_left_of_main_opens_under_the_icon() {
+        let click = Click {
+            x: -500.0,
+            y: 0.0,
+            width: 30.0,
+            height: 24.0,
+            display: Some(DisplayFrame::from_logical(
+                -1920.0, 0.0, 1920.0, 1080.0, 1.0,
+            )),
+        };
+        let spot = placed_at(1.0, egui::vec2(1440.0, 900.0), click);
+        let icon_middle = click.x + click.width / 2.0;
+        assert!(
+            spot.x > icon_middle - theme::PANEL_WIDTH && spot.x < icon_middle,
+            "the panel opens under the icon on the left display; it opened at {spot:?}"
+        );
+    }
+
+    #[test]
+    fn a_click_near_a_displays_right_edge_clamps_inside_that_display() {
+        let click = Click {
+            x: 3390.0,
+            y: 0.0,
+            width: 30.0,
+            height: 24.0,
+            display: Some(DisplayFrame::from_logical(1512.0, 0.0, 1920.0, 1080.0, 1.0)),
+        };
+        let spot = placed_at(1.0, egui::vec2(1440.0, 900.0), click);
+        let expected_x = 1512.0 + 1920.0 - theme::PANEL_WIDTH - theme::PANEL_EDGE;
+        assert_eq!(spot.x, expected_x);
+    }
+
+    #[test]
+    fn a_click_without_a_display_frame_falls_back_to_root_monitor() {
+        let click = Click {
+            x: 1380.0,
+            y: 0.0,
+            width: 30.0,
+            height: 24.0,
+            display: None,
+        };
+        let spot = placed_at(1.0, egui::vec2(1440.0, 900.0), click);
+        let expected_x = 1440.0 - theme::PANEL_WIDTH - theme::PANEL_EDGE;
+        assert_eq!(spot.x, expected_x);
+    }
+
+    #[test]
+    fn a_click_on_one_display_opens_at_the_same_spot_as_before() {
+        let without_frame = Click {
+            x: 2000.0,
+            y: 0.0,
+            width: 60.0,
+            height: 48.0,
+            display: None,
+        };
+        let with_frame = Click {
+            display: Some(DisplayFrame::from_logical(0.0, 0.0, 1440.0, 900.0, 2.0)),
+            ..without_frame
+        };
+        let old_spot = placed_at(2.0, egui::vec2(1440.0, 900.0), without_frame);
+        let new_spot = placed_at(2.0, egui::vec2(1440.0, 900.0), with_frame);
+        assert_eq!(new_spot, old_spot);
+    }
+
+    #[test]
+    fn a_click_on_a_1x_display_with_a_2x_root_window_opens_under_that_icon() {
+        let click = Click {
+            x: 3100.0,
+            y: 0.0,
+            width: 30.0,
+            height: 24.0,
+            display: Some(DisplayFrame::from_logical(1512.0, 0.0, 1920.0, 1080.0, 1.0)),
+        };
+        let spot = placed_at(2.0, egui::vec2(1512.0, 982.0), click);
+        let icon_middle = click.x + click.width / 2.0;
+        assert!(
+            spot.x > icon_middle - theme::PANEL_WIDTH && spot.x < icon_middle,
+            "the panel spans the icon at x {icon_middle} on the 1x display; it opened at {spot:?}"
+        );
+        assert_eq!(spot.y, click.y + click.height + theme::PANEL_GAP);
+    }
+}

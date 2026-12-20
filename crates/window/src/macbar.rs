@@ -1,10 +1,10 @@
 use crate::appmenu::AppMenu;
 use crate::menuaction::MenuAction;
 use crate::menuicon::{IconLook, Ink, MenuIcon};
-use crate::tray::{Bar, Click, Item, Listen};
+use crate::tray::{Bar, Click, DisplayFrame, Item, Listen};
 use crate::traymenu::{Choice, Entry};
 use objc2::MainThreadMarker;
-use objc2_app_kit::NSApplication;
+use objc2_app_kit::{NSApplication, NSEvent, NSScreen};
 use objc2_foundation::NSString;
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -43,6 +43,7 @@ impl Bar for MacBar {
                 rect.position.y,
                 rect.size.width,
                 rect.size.height,
+                screen_for_click(),
             ));
             wake.request_repaint();
         }));
@@ -213,4 +214,44 @@ impl Drop for MacItem {
             menu.remove_for_nsapp();
         }
     }
+}
+
+fn screen_for_click() -> Option<DisplayFrame> {
+    let mtm = MainThreadMarker::new()?;
+    let point = NSEvent::mouseLocation();
+    let screens = NSScreen::screens(mtm);
+    let mut edge = None;
+    for screen in screens {
+        let frame = screen.frame();
+        let right = frame.origin.x + frame.size.width;
+        let top = frame.origin.y + frame.size.height;
+        if point.x >= frame.origin.x
+            && point.x < right
+            && point.y >= frame.origin.y
+            && point.y < top
+        {
+            return Some(DisplayFrame::from_logical(
+                frame.origin.x,
+                frame.origin.y,
+                frame.size.width,
+                frame.size.height,
+                screen.backingScaleFactor(),
+            ));
+        }
+        if edge.is_none()
+            && point.x >= frame.origin.x
+            && point.x <= right
+            && point.y >= frame.origin.y
+            && point.y <= top
+        {
+            edge = Some(DisplayFrame::from_logical(
+                frame.origin.x,
+                frame.origin.y,
+                frame.size.width,
+                frame.size.height,
+                screen.backingScaleFactor(),
+            ));
+        }
+    }
+    edge
 }

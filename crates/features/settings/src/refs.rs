@@ -137,7 +137,7 @@ impl<'a> RefRepos<'a> {
                 .collect::<Vec<_>>()
                 .join("/")
         };
-        paths
+        let named: Vec<(String, String)> = paths
             .iter()
             .map(|path| {
                 if confluence::is_url(path) {
@@ -158,7 +158,50 @@ impl<'a> RefRepos<'a> {
                 });
                 (path.clone(), name.unwrap_or_else(|| path.clone()))
             })
+            .collect();
+        let count = |name: &str| named.iter().filter(|(_, other)| other == name).count();
+        let with_space: Vec<String> = named
+            .iter()
+            .map(|(path, name)| {
+                if confluence::is_url(path) && count(name) > 1 {
+                    Self::page_name(path, name, false)
+                } else {
+                    name.clone()
+                }
+            })
+            .collect();
+        let count_space = |name: &str| with_space.iter().filter(|other| *other == name).count();
+        named
+            .iter()
+            .zip(&with_space)
+            .map(|((path, name), spaced)| {
+                let clashes = confluence::is_url(path) && count(name) > 1;
+                let unique = !clashes || count_space(spaced) == 1;
+                let final_name = if unique {
+                    spaced.clone()
+                } else {
+                    Self::page_name(path, name, true)
+                };
+                (path.clone(), final_name)
+            })
             .collect()
+    }
+
+    fn page_name(url: &str, title: &str, with_id: bool) -> String {
+        let space = url
+            .split_once("/spaces/")
+            .and_then(|(_, rest)| rest.split('/').next())
+            .filter(|key| !key.is_empty());
+        let id = confluence::parse_address(url)
+            .ok()
+            .map(|address| address.id);
+        let tag = match (space, id, with_id) {
+            (Some(space), Some(id), true) => format!("{space}/{id}"),
+            (None, Some(id), _) => id,
+            (Some(space), _, _) => space.to_string(),
+            (None, None, _) => return url.to_string(),
+        };
+        format!("{title} ({tag})")
     }
 
     pub(crate) fn saved(&self) -> Map<String, Value> {

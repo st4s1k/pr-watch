@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Two Confluence pages with the same title each get their own reference name
+
+- **Fixed** Two reference pages with one title no longer share a name, so a review reads the right page. The second one is named with its space, or with its space and page id when the space is the same too.
+
 ### PR Watch rests while no window is on screen
 
 - **Fixed** While its window is closed, minimized or covered, PR Watch no longer draws it or reads its data many

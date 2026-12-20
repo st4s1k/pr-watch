@@ -85,3 +85,79 @@ fn a_missing_folder_is_not_found() {
         "folder not found"
     );
 }
+
+#[test]
+fn two_confluence_pages_with_the_same_title_get_two_names() {
+    let world = RefWorld::new("names-same-title");
+    let first = "https://acme.atlassian.net/wiki/spaces/ENG/pages/111/Architecture";
+    let second = "https://acme.atlassian.net/wiki/spaces/OPS/pages/222/Architecture";
+    world.configure(&[first, second]);
+    world.save_refs(&serde_json::json!({
+        first: {"kind": "confluence", "title": "Architecture", "sha": "3"},
+        second: {"kind": "confluence", "title": "Architecture", "sha": "9"},
+    }));
+
+    let repos = super::RefRepos::of(&world.state_dir);
+    let names: Vec<String> = repos.folders().into_iter().map(|(_, name)| name).collect();
+    assert_ne!(
+        names[0], names[1],
+        "each page needs a name of its own: {names:?}"
+    );
+    assert_eq!(repos.find(&names[1]).unwrap().0, second);
+}
+
+#[test]
+fn clashing_page_names_stay_the_same_when_the_sha_changes() {
+    let world = RefWorld::new("names-stable");
+    let first = "https://acme.atlassian.net/wiki/spaces/ENG/pages/111/Architecture";
+    let second = "https://acme.atlassian.net/wiki/spaces/OPS/pages/222/Architecture";
+    world.configure(&[first, second]);
+    let names = |sha: &str| {
+        world.save_refs(&serde_json::json!({
+            first: {"kind": "confluence", "title": "Architecture", "sha": sha},
+            second: {"kind": "confluence", "title": "Architecture", "sha": "9"},
+        }));
+        let repos = super::RefRepos::of(&world.state_dir);
+        repos
+            .folders()
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect::<Vec<_>>()
+    };
+    let before = names("3");
+    assert_eq!(before, vec!["Architecture (ENG)", "Architecture (OPS)"]);
+    assert_eq!(names("4"), before);
+}
+
+#[test]
+fn a_page_with_a_unique_title_keeps_its_plain_title() {
+    let world = RefWorld::new("names-unique");
+    let first = "https://acme.atlassian.net/wiki/spaces/ENG/pages/111/Architecture";
+    let second = "https://acme.atlassian.net/wiki/spaces/OPS/pages/222/Runbook";
+    world.configure(&[first, second]);
+    world.save_refs(&serde_json::json!({
+        first: {"kind": "confluence", "title": "Architecture", "sha": "3"},
+        second: {"kind": "confluence", "title": "Runbook", "sha": "9"},
+    }));
+    let repos = super::RefRepos::of(&world.state_dir);
+    let names: Vec<String> = repos.folders().into_iter().map(|(_, name)| name).collect();
+    assert_eq!(names, vec!["Architecture", "Runbook"]);
+}
+
+#[test]
+fn pages_in_one_space_with_one_title_get_their_ids() {
+    let world = RefWorld::new("names-ids");
+    let first = "https://acme.atlassian.net/wiki/spaces/ENG/pages/111/Architecture";
+    let second = "https://acme.atlassian.net/wiki/spaces/ENG/pages/222/Architecture";
+    world.configure(&[first, second]);
+    world.save_refs(&serde_json::json!({
+        first: {"kind": "confluence", "title": "Architecture", "sha": "3"},
+        second: {"kind": "confluence", "title": "Architecture", "sha": "9"},
+    }));
+    let repos = super::RefRepos::of(&world.state_dir);
+    let names: Vec<String> = repos.folders().into_iter().map(|(_, name)| name).collect();
+    assert_eq!(
+        names,
+        vec!["Architecture (ENG/111)", "Architecture (ENG/222)"]
+    );
+}

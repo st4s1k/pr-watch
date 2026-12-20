@@ -585,7 +585,7 @@ the usage gate paces each Antigravity subscription pool by its own week, and it 
   Resets in 2h49m28s." (stderr: `error: ...` and `AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429)...`; exit 3;
   the stream's result has status ERROR and an empty response). It was on the Google plan. Saved in
   board-window/fixtures/agy-refused-stderr.txt and agy-refused.jsonl.
-- Screen guard: each agy runner stage passes `--add-dir` with `.agents/hooks.json`, which runs `prw-dev run screenguard`.
+- Screen guard: each agy runner stage passes `--add-dir` with `.agents/hooks.json`, which runs `prw-dev run screenguard` and `prw-dev run stage-task`. The stage starts with a neutral opening line and gets its task only when PreInvocation runs. After three starts without hooks, that source rests for 10 min.
 - Its steps show in In flight and Watch (board-window/src/cmds/livestream.rs reads agy's `init`, `step_update` and `result` events), the
   session line says "Antigravity 8.6k tokens", the Session window shows those lines (<answer>.live) as its steps, with no whole command or result to open (2026-11-22, the dev chat added this).
 - The model and the effort go to agy apart: `--model gemini-3.8-flash --effort low` (2026-11-12; it was one id,

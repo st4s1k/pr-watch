@@ -33,6 +33,7 @@ pub struct RunOutcome {
     pub in_cloud: bool,
     pub ram: u64,
     pub signed_in: bool,
+    pub task_given: bool,
     pub sid_text: String,
     pub own_sid: String,
     pub guard_dir: String,
@@ -107,6 +108,7 @@ impl Run {
                         in_cloud: false,
                         ram,
                         signed_in: false,
+                        task_given: true,
                         sid_text: String::new(),
                         own_sid: String::new(),
                         guard_dir: String::new(),
@@ -118,15 +120,15 @@ impl Run {
             false
         };
         let mut guard_dir = String::new();
+        let mut task_given = true;
         if on_agy {
             if ctx.sources.agy_key(&ctx.step) {
                 let told = ctx.prompt_tpl.for_agy(&self.prompt, self.sid.is_empty());
-                guard_dir = ctx.sessions.agy_guard_dir(ctx.answer, &self.sid_dir);
+                guard_dir = ctx.sessions.agy_guard_dir(ctx.answer, &self.sid_dir, &told);
                 ram = ctx.sessions.claude(
                     ctx.answer,
                     ctx.label,
                     &Agy::args(
-                        &told,
                         &self.sid,
                         ctx.agy_model,
                         ctx.step_s,
@@ -136,6 +138,7 @@ impl Run {
                     ),
                     Agy::bin(&ctx.step),
                 );
+                task_given = ctx.sessions.agy_task_given(&guard_dir);
                 ctx.sessions.agy_guard_drop(&guard_dir);
             } else {
                 ctx.state.say(&format!(
@@ -168,7 +171,7 @@ impl Run {
         let signed_in = Agy::on_key(&ctx.step) && ctx.sessions.agy_signed_in(ctx.answer, ctx.step);
         let sid_text = ctx.state.read(&format!("{}.sid", ctx.answer));
         let own_sid = sid_text.split('\n').next().unwrap_or("").to_string();
-        if !own_sid.is_empty() && !in_cloud {
+        if !own_sid.is_empty() && !in_cloud && (!on_agy || task_given) {
             self.last_sid = Some(ResumeSid {
                 sid: own_sid.clone(),
                 agy: on_agy,
@@ -182,6 +185,7 @@ impl Run {
             in_cloud,
             ram,
             signed_in,
+            task_given,
             sid_text,
             own_sid,
             guard_dir,

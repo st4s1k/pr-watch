@@ -21,6 +21,7 @@ use super::texts::Texts;
 use super::{Session, Settings};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::object;
+use crate::cmds::stagetask::{GIVEN_FILE, TASK_FILE};
 use crate::cmds::switches::Switches;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, healthcheck, usage};
@@ -883,7 +884,7 @@ impl Sessions for Real {
             .replace("{WORD_TABLE}", Cli::word_table().trim_end())
     }
 
-    fn agy_guard_dir(&self, answer: &str, reuse: &str) -> String {
+    fn agy_guard_dir(&self, answer: &str, reuse: &str, task: &str) -> String {
         let dir = if reuse.is_empty() {
             let stem = Path::new(answer)
                 .file_stem()
@@ -898,11 +899,36 @@ impl Sessions for Real {
         };
         let agents = dir.join(".agents");
         let _ = fs::create_dir_all(&agents);
+        let dir_str = dir.display().to_string();
         let _ = fs::write(
             agents.join("hooks.json"),
-            Texts::agy_guard_hooks(&self.tools().display().to_string()),
+            Texts::agy_guard_hooks(&self.tools().display().to_string(), &dir_str),
         );
-        dir.display().to_string()
+        let _ = fs::remove_file(dir.join(GIVEN_FILE));
+        let task_path = dir.join(TASK_FILE);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+            if let Ok(mut file) = fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(&task_path)
+            {
+                let _ = file.write_all(task.as_bytes());
+                let _ = fs::set_permissions(&task_path, fs::Permissions::from_mode(0o600));
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = fs::write(&task_path, task);
+        }
+        dir_str
+    }
+
+    fn agy_task_given(&self, dir: &str) -> bool {
+        !dir.is_empty() && Path::new(dir).join(GIVEN_FILE).is_file()
     }
 
     fn agy_guard_drop(&self, dir: &str) {

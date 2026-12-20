@@ -652,16 +652,7 @@ fn agy_args_pass_the_model_whole_and_its_effort_apart() {
     };
     let listed = AgyCatalog::fallback("a test");
     let ends = |model: &str, step: &str| {
-        Agy::args(
-            "Do it.",
-            "",
-            step,
-            &s(model, "low"),
-            &listed,
-            &GEMINI_API,
-            "",
-        )[10..]
-            .join(" ")
+        Agy::args("", step, &s(model, "low"), &listed, &GEMINI_API, "")[10..].join(" ")
     };
     assert_eq!(
         ends("gemini-3.8-flash", "gemini-3.8-flash"),
@@ -672,7 +663,6 @@ fn agy_args_pass_the_model_whole_and_its_effort_apart() {
     ));
     assert_eq!(
         Agy::args(
-            "Do it.",
             "",
             "gemini-4-hydrogen",
             &s("sonnet", "low"),
@@ -694,9 +684,10 @@ fn agy_args_pick_the_gemini_api_provider_for_the_call_alone() {
         flows: String::new(),
     };
     let listed = AgyCatalog::fallback("a test");
+    let opening = prw_core::cli::Cli::Agy.provider().info().opening.unwrap();
     let first = [
         "-p",
-        "Do it.",
+        opening,
         "--dangerously-skip-permissions",
         "--mode",
         "auto",
@@ -711,22 +702,14 @@ fn agy_args_pick_the_gemini_api_provider_for_the_call_alone() {
         "medium",
     ];
     assert_eq!(
-        Agy::args("Do it.", "", "gemini-4-neon", &s, &listed, &GEMINI_API, ""),
+        Agy::args("", "gemini-4-neon", &s, &listed, &GEMINI_API, ""),
         words(&first)
     );
-    let on = Agy::args(
-        "Go on.",
-        "c-1",
-        "gemini-4-neon",
-        &s,
-        &listed,
-        &GEMINI_API,
-        "",
-    );
+    let on = Agy::args("c-1", "gemini-4-neon", &s, &listed, &GEMINI_API, "");
     assert_eq!(
         on,
         [
-            words(&["-p", "Go on.", "--conversation", "c-1"]),
+            words(&["-p", opening, "--conversation", "c-1"]),
             words(&first[2..])
         ]
         .concat()
@@ -741,9 +724,10 @@ fn only_the_gemini_api_step_gets_settings_and_the_sign_in_steps_carry_none() {
         flows: String::new(),
     };
     let listed = AgyCatalog::fallback("a test");
+    let opening = prw_core::cli::Cli::Agy.provider().info().opening.unwrap();
     let first = [
         "-p",
-        "Do it.",
+        opening,
         "--dangerously-skip-permissions",
         "--mode",
         "auto",
@@ -756,17 +740,15 @@ fn only_the_gemini_api_step_gets_settings_and_the_sign_in_steps_carry_none() {
         "medium",
     ];
     assert_eq!(
-        Agy::args("Do it.", "", "gemini-4-neon", &s, &listed, &GEMINI_SUB, ""),
+        Agy::args("", "gemini-4-neon", &s, &listed, &GEMINI_SUB, ""),
         words(&first)
     );
     for step in [
         Step::Agy(Pool::Claude, Way::Subscription),
         Step::Agy(Pool::Claude, Way::Api),
     ] {
-        assert!(
-            !Agy::args("Do it.", "", "claude-sonnet-5-5", &s, &listed, &step, "")
-                .contains(&"--settings".to_string())
-        );
+        assert!(!Agy::args("", "claude-sonnet-5-5", &s, &listed, &step, "")
+            .contains(&"--settings".to_string()));
     }
 }
 
@@ -779,7 +761,7 @@ fn an_orchestrator_cell_passes_its_model_planner_and_executor_and_no_effort() {
             effort: effort.into(),
             flows: String::new(),
         };
-        Agy::args("Do it.", "", model, &s, &listed, step, "")
+        Agy::args("", model, &s, &listed, step, "")
     };
     let neon = at("gemini-pro-orchestrator-neon", "high", &GEMINI_SUB);
     assert_eq!(
@@ -958,10 +940,7 @@ fn a_build_goes_neon_then_claude_code() {
         let end = run(&mut w, "Do it.", label);
         assert_eq!(bins(&w), ["agy-key", "claude"], "{label}");
         assert_eq!(agy_ran(&w.calls[0]), "gemini-4-neon medium");
-        assert_eq!(
-            w.calls[0].args[1],
-            format!("{}\n\nAGY NOTE", ruled("Do it."))
-        );
+        assert_eq!(w.agy_tasks[0], format!("{}\n\nAGY NOTE", ruled("Do it.")));
         assert_eq!(
             after(&w.calls[0], "--settings"),
             Some(r#"{"modelProvider":"gemini"}"#)
@@ -1047,7 +1026,7 @@ fn a_build_goes_neon_then_claude_code() {
         (bins(&cut), after(&cut.calls[1], "--conversation")),
         (vec!["agy", "agy"], Some("conv-1"))
     );
-    assert_eq!(cut.calls[1].args[1], Texts::cut_off(true));
+    assert_eq!(cut.agy_tasks[1], Texts::cut_off(true));
     let mut net = Fake {
         agy: true,
         ..world(&[failed("getaddrinfo ENOTFOUND x\n", "c2\n"), answered(READY)])
@@ -1224,9 +1203,9 @@ fn a_server_error_on_antigravity_retries_once_without_resting_the_source() {
     );
     assert_eq!(after(&retried.calls[1], "--conversation"), None);
     assert!(
-        retried.calls[1].args[1].starts_with(AGY_GOES_ON),
+        retried.agy_tasks[1].starts_with(AGY_GOES_ON),
         "{}",
-        retried.calls[1].args[1]
+        retried.agy_tasks[1]
     );
     assert!(
         retried.said.iter().any(|line| line
@@ -1774,16 +1753,7 @@ fn a_refusal_names_its_wait() {
     };
     let listed = AgyCatalog::fallback("a test");
     let ends = |model: &str, effort: &str, step: &str| {
-        Agy::args(
-            "Do it.",
-            "",
-            step,
-            &s(model, effort),
-            &listed,
-            &GEMINI_API,
-            "",
-        )[11..]
-            .join(" ")
+        Agy::args("", step, &s(model, effort), &listed, &GEMINI_API, "")[11..].join(" ")
     };
     for (effort, level) in [
         ("low", "low"),
@@ -1959,7 +1929,7 @@ fn an_order_session_runs_api_then_agy_then_the_subscription() {
         (end.result.as_str(), bins(&w)),
         ("READY abc1234 build", vec!["api", "agy"])
     );
-    assert!(w.calls[1].args[1].starts_with(AGY_GOES_ON));
+    assert!(w.agy_tasks[0].starts_with(AGY_GOES_ON));
     assert_eq!(
         w.said
             .iter()
@@ -2220,7 +2190,7 @@ fn neon_refusing_midway_with_no_room_waits_and_goes_on_on_neon() {
         w.said
     );
     assert!(
-        w.calls[1].args[1].starts_with(AGY_GOES_ON),
+        w.agy_tasks[1].starts_with(AGY_GOES_ON),
         "it goes on with the task again"
     );
 }
@@ -3228,7 +3198,7 @@ fn agy_stage_passes_add_dir_and_drops_its_guard_folder() {
     let dir = &w.guard_dirs[0];
     assert_eq!(after(&w.calls[0], "--add-dir"), Some(dir.as_str()));
     assert_eq!(w.guard_dropped, std::slice::from_ref(dir));
-    let hooks_json = Texts::agy_guard_hooks("/x/dev");
+    let hooks_json = Texts::agy_guard_hooks("/x/dev", "/x/stage");
     let parsed: Value = serde_json::from_str(&hooks_json).unwrap();
     assert_eq!(parsed["prw"]["PreToolUse"][0]["matcher"], "*");
     assert_eq!(
@@ -3238,6 +3208,11 @@ fn agy_stage_passes_add_dir_and_drops_its_guard_folder() {
     assert_eq!(
         parsed["prw"]["PreToolUse"][0]["hooks"][0]["command"],
         "'/x/dev/board-window/target/release/prw-dev' run screenguard"
+    );
+    assert_eq!(parsed["prw"]["PreInvocation"][0]["type"], "command");
+    assert_eq!(
+        parsed["prw"]["PreInvocation"][0]["command"],
+        "'/x/dev/board-window/target/release/prw-dev' run stage-task '/x/stage'"
     );
 }
 
@@ -3343,8 +3318,8 @@ fn agy_stage_args_match_trait() {
         effort: "medium".into(),
         flows: String::new(),
     };
+    let opening = prw_core::cli::Cli::Agy.provider().info().opening.unwrap();
     let got = Agy::args(
-        "Build it.",
         "conv-9",
         "gemini-4-neon",
         &settings,
@@ -3354,7 +3329,7 @@ fn agy_stage_args_match_trait() {
     );
     let expected = [
         "-p",
-        "Build it.",
+        opening,
         "--conversation",
         "conv-9",
         "--dangerously-skip-permissions",
@@ -3395,7 +3370,6 @@ fn agy_stage_args_match_trait() {
         flows: String::new(),
     };
     let orch_args = Agy::args(
-        "Build it.",
         "",
         "gemini-pro-orchestrator-neon",
         &orch,
@@ -3940,7 +3914,7 @@ fn agy_session_skips_workflows_note_and_log() {
     };
     run(&mut w, "Build it.", "build");
     assert_eq!(bins(&w), ["agy"]);
-    let prompt = after(&w.calls[0], "-p").unwrap_or("");
+    let prompt = &w.agy_tasks[0];
     assert!(!prompt.contains(WORKFLOWS_NOTE), "{prompt}");
     let how = file(&w, &format!("{ANSWER}.how"));
     assert!(!how.contains("workflows"), "{how}");
@@ -4411,5 +4385,251 @@ fn fallback_after_agy_partway_over_subscription_keeps_skip_why_week_log_and_sing
             .any(|l| l == "  the Claude week is full: the session goes on to the API credit"),
         "{:?}",
         week.said
+    );
+}
+
+#[test]
+fn three_deaf_agy_starts_rest_the_source_for_ten_minutes_and_move_on() {
+    let deaf = Run {
+        answer: "ready\n",
+        sid: "conv-deaf\n",
+        deaf: true,
+        ..Run::default()
+    };
+    let mut w = Fake {
+        agy: true,
+        order: Some(vec![GEMINI_SUB, Step::Subscription]),
+        ..world(&[deaf.clone(), deaf.clone(), deaf, answered(READY)])
+    };
+    let end = run(&mut w, "Do the task.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(bins(&w), ["agy", "agy", "agy", "claude"]);
+    assert_eq!(
+        w.refusals,
+        [("its hooks were not loaded".to_string(), now_s() + 600)]
+    );
+    assert_eq!(w.misses, 0);
+    assert_eq!(w.oks, 0);
+    assert!(
+        w.said.iter().any(
+            |l| l == "  build session: its hooks were not loaded: it is started again (1 of 2)"
+        ),
+        "{:?}",
+        w.said
+    );
+    assert!(
+        w.said.iter().any(
+            |l| l == "  build session: its hooks were not loaded: it is started again (2 of 2)"
+        ),
+        "{:?}",
+        w.said
+    );
+    assert!(
+        !w.calls[3].args[1].starts_with(AGY_GOES_ON),
+        "next step gets the task, not AGY_GOES_ON: {}",
+        w.calls[3].args[1]
+    );
+    assert!(w.calls[3].args[1].contains("Do the task."));
+}
+
+#[test]
+fn three_deaf_agy_starts_on_a_held_runner_wait_and_then_run() {
+    let deaf = Run {
+        answer: "ready\n",
+        sid: "conv-deaf\n",
+        deaf: true,
+        ..Run::default()
+    };
+    let mut w = Fake {
+        agy: true,
+        pick: Some(Source::Antigravity),
+        order: Some(vec![GEMINI_SUB]),
+        refill: 1,
+        ..world(&[deaf.clone(), deaf.clone(), deaf, answered(READY)])
+    };
+    let end = run(&mut w, "Do the task.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(bins(&w), ["agy", "agy", "agy", "agy"]);
+    assert_eq!(w.slept, vec![60]);
+    assert_eq!(w.refusals.len(), 1);
+    assert_eq!(w.misses, 0);
+    assert!(!w.agy_tasks[3].starts_with(AGY_GOES_ON));
+}
+
+#[test]
+fn a_resumed_deaf_agy_turn_restarts_on_the_prior_sid_and_never_keeps_the_deaf_sid() {
+    let deaf = Run {
+        answer: "ready\n",
+        sid: "conv-deaf\n",
+        deaf: true,
+        ..Run::default()
+    };
+    let mut w = Fake {
+        agy: true,
+        order: Some(vec![GEMINI_SUB]),
+        ..world(&[
+            deaf,
+            Run {
+                sid: "conv-old\n",
+                ..answered(READY)
+            },
+        ])
+    };
+    let end = run_session(
+        &mut w,
+        "Fix one line.",
+        "build",
+        Opts {
+            resume: Some(prw_dev::session::end::ResumeSid {
+                sid: "conv-old".into(),
+                agy: true,
+                guard_dir: "/t/old-guard".into(),
+            }),
+            ..Opts::default()
+        },
+    );
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(after(&w.calls[0], "--conversation"), Some("conv-old"));
+    assert_eq!(after(&w.calls[1], "--conversation"), Some("conv-old"));
+    assert_eq!(w.guard_dirs, ["/t/old-guard", "/t/old-guard"]);
+    assert_eq!(w.agy_tasks[0], "Fix one line.");
+    assert_eq!(w.agy_tasks[1], "Fix one line.");
+    assert_eq!(
+        end.resume.as_ref().map(|r| r.sid.as_str()),
+        Some("conv-old")
+    );
+
+    let mut abandoned = Fake {
+        agy: true,
+        pick: Some(Source::Order),
+        order: Some(vec![GEMINI_SUB]),
+        ..world(&[
+            Run {
+                answer: "ready\n",
+                sid: "conv-deaf\n",
+                deaf: true,
+                ..Run::default()
+            },
+            Run {
+                answer: "ready\n",
+                sid: "conv-deaf\n",
+                deaf: true,
+                ..Run::default()
+            },
+            Run {
+                answer: "ready\n",
+                sid: "conv-deaf\n",
+                deaf: true,
+                ..Run::default()
+            },
+        ])
+    };
+    let end = run(&mut abandoned, "Do it.", "build");
+    assert_eq!(end.resume, None);
+}
+
+#[test]
+fn deaf_agy_offline_or_paused_keeps_same_prompt_while_handed_over_uses_cut_off() {
+    let mut offline = Fake {
+        agy: true,
+        order: Some(vec![GEMINI_SUB]),
+        ..world(&[
+            Run {
+                err: "getaddrinfo ENOTFOUND x\n",
+                sid: "conv-deaf\n",
+                deaf: true,
+                ..Run::default()
+            },
+            answered(READY),
+        ])
+    };
+    let end = run(&mut offline, "Do the task.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(offline.slept, vec![60]);
+    assert_eq!(after(&offline.calls[1], "--conversation"), None);
+    assert_eq!(offline.agy_tasks[1], offline.agy_tasks[0]);
+    assert!(!offline.agy_tasks[1].contains("You were cut off"));
+
+    let mut paused = Fake {
+        agy: true,
+        order: Some(vec![GEMINI_SUB]),
+        looks: [false, true, false].into(),
+        ..world(&[
+            Run {
+                sid: "conv-deaf\n",
+                deaf: true,
+                ..Run::default()
+            },
+            answered(READY),
+        ])
+    };
+    let end = run(&mut paused, "Do the task.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(after(&paused.calls[1], "--conversation"), None);
+    assert_eq!(paused.agy_tasks[1], paused.agy_tasks[0]);
+    assert!(!paused.agy_tasks[1].contains("You were cut off"));
+
+    let mut handed = Fake {
+        agy: true,
+        order: Some(vec![GEMINI_SUB]),
+        ..world(&[
+            Run {
+                err: "getaddrinfo ENOTFOUND x\n",
+                sid: "conv-1\n",
+                deaf: false,
+                ..Run::default()
+            },
+            answered(READY),
+        ])
+    };
+    let end = run(&mut handed, "Do the task.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(after(&handed.calls[1], "--conversation"), Some("conv-1"));
+    assert_eq!(handed.agy_tasks[1], Texts::cut_off(false));
+}
+
+#[test]
+fn not_handed_over_with_429_is_a_refusal_not_a_deaf_start() {
+    let mut w = Fake {
+        agy: true,
+        order: Some(vec![GEMINI_SUB, Step::Subscription]),
+        ..world(&[
+            Run {
+                err: QUOTA,
+                deaf: true,
+                ..Run::default()
+            },
+            answered(READY),
+        ])
+    };
+    let end = run(&mut w, "Do the task.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(bins(&w), ["agy", "claude"]);
+    assert_eq!(w.refusals.len(), 1);
+    assert!(w.refusals[0].0.contains("RESOURCE_EXHAUSTED"));
+    assert!(
+        w.said
+            .iter()
+            .all(|l| !l.contains("its hooks were not loaded")),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn claude_stage_args_and_end_are_unchanged() {
+    let mut w = world(&[Run {
+        sid: "sid-claude-1\n",
+        ..answered(READY)
+    }]);
+    let end = run(&mut w, "Do the Claude task.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(bins(&w), ["claude"]);
+    assert_eq!(w.calls[0].args[0], "-p");
+    assert!(w.calls[0].args[1].contains("Do the Claude task."));
+    assert_eq!(w.agy_tasks, Vec::<String>::new());
+    assert_eq!(
+        end.resume.as_ref().map(|r| (r.sid.as_str(), r.agy)),
+        Some(("sid-claude-1", false))
     );
 }

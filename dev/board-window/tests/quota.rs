@@ -292,7 +292,7 @@ impl Sessions for QuotaWorld {
     fn agy_note(&self) -> String {
         String::new()
     }
-    fn agy_guard_dir(&self, _answer: &str, _reuse: &str) -> String {
+    fn agy_guard_dir(&self, _answer: &str, _reuse: &str, _task: &str) -> String {
         String::new()
     }
     fn agy_guard_drop(&self, _dir: &str) {}

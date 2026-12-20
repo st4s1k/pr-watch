@@ -66,10 +66,17 @@ impl Texts {
             .guard_hook_settings(&Self::guard_command(tools))
     }
 
-    pub fn agy_guard_hooks(tools: &str) -> String {
-        Cli::Agy
-            .provider()
-            .guard_hook_settings(&Self::guard_command(tools))
+    fn stage_task_command(tools: &str, dir: &str) -> String {
+        let program = format!("{tools}/{PROGRAM}").replace('\'', "'\\''");
+        let folder = dir.replace('\'', "'\\''");
+        format!("'{program}' run stage-task '{folder}'")
+    }
+
+    pub fn agy_guard_hooks(tools: &str, dir: &str) -> String {
+        prw_core::cli::hooks::Hooks::agy_stage_hooks(
+            &Self::guard_command(tools),
+            &Self::stage_task_command(tools, dir),
+        )
     }
 
     pub fn fill(text: &str, tools: &Path, state_dir: &Path, work: &Path, repo: &Path) -> String {

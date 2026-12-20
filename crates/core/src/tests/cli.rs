@@ -218,17 +218,44 @@ fn launch_builds_cli_specific_commands() {
 }
 
 #[test]
-fn headless_agy_args_pass_mode_auto() {
-    let args = Cli::Agy
+fn headless_agy_args_pass_opening_line_never_the_prompt() {
+    let opening = Cli::Agy.provider().info().opening.unwrap();
+    let fresh = Cli::Agy
         .provider()
         .command(&crate::cli::runcommand::RunCommand::Headless(
             &crate::cli::headless::Headless {
-                prompt: "hi".into(),
+                prompt: "SECRET TASK TEXT".into(),
                 model: "gemini-4-neon".into(),
                 ..crate::cli::headless::Headless::default()
             },
         ));
-    assert!(args.windows(2).any(|w| w == ["--mode", "auto"]));
+    assert_eq!(&fresh[..2], ["-p", opening]);
+    assert!(fresh.windows(2).any(|w| w == ["--mode", "auto"]));
+    assert!(fresh.iter().all(|a| !a.contains("SECRET TASK TEXT")));
+
+    let resumed = Cli::Agy
+        .provider()
+        .command(&crate::cli::runcommand::RunCommand::Headless(
+            &crate::cli::headless::Headless {
+                prompt: "SECRET RESUME TASK".into(),
+                conversation: "conv-42".into(),
+                model: "gemini-4-neon".into(),
+                ..crate::cli::headless::Headless::default()
+            },
+        ));
+    assert_eq!(&resumed[..4], ["-p", opening, "--conversation", "conv-42"]);
+    assert!(resumed.iter().all(|a| !a.contains("SECRET RESUME TASK")));
+
+    let claude = Cli::Claude
+        .provider()
+        .command(&crate::cli::runcommand::RunCommand::Headless(
+            &crate::cli::headless::Headless {
+                prompt: "CLAUDE TASK TEXT".into(),
+                model: "opus".into(),
+                ..crate::cli::headless::Headless::default()
+            },
+        ));
+    assert_eq!(&claude[..2], ["-p", "CLAUDE TASK TEXT"]);
 }
 
 #[test]

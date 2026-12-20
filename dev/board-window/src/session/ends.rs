@@ -1,3 +1,4 @@
+use super::agy::Agy;
 use super::clock::Clock;
 use super::end::{Cutoff, End, ResumeSid};
 use super::goeson::GoesOn;
@@ -111,6 +112,8 @@ pub enum Ended {
     FableLimited,
     LoginFailed,
     GoesOn(GoesOn),
+    GoesOnSame(GoesOn),
+    AgyDeaf,
     AgyPartway,
     Done,
 }
@@ -123,6 +126,8 @@ pub struct ClassifyCtx<'a> {
     pub label: &'a str,
     pub item: &'a str,
     pub on_agy: bool,
+    pub task_given: bool,
+    pub signed_in: bool,
     pub cuts: u32,
     pub sid_text: &'a str,
     pub text: &'a str,
@@ -155,6 +160,19 @@ impl Ended {
         }
         if !ctx.item.is_empty() && ctx.state.item_parked(ctx.item) {
             return Self::Parked;
+        }
+        if ctx.on_agy
+            && !ctx.task_given
+            && !ctx.signed_in
+            && !Agy::refused(ctx.err)
+            && !Agy::has_error(ctx.err)
+        {
+            if let Some(on) =
+                GoesOn::of(ctx.state, ctx.text, ctx.err, true).filter(|_| ctx.cuts < MOST_CUTS)
+            {
+                return Self::GoesOnSame(on);
+            }
+            return Self::AgyDeaf;
         }
         if ctx.step == Step::Api && Ends::credit_gone(ctx.text, ctx.err) {
             return Self::CreditGone;

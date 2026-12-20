@@ -50,7 +50,7 @@ use crate::reader::settings::{Source, JOBS, JOB_SETTINGS};
 use crate::reader::sources::{Pool, Step};
 use crate::reader::when::When;
 use crate::standing::{self, WaitWhy};
-use agy::Agy;
+use agy::{Agy, MOST_DEAF_RETRIES};
 use chain::{Chain, ChainSources};
 use clock::Clock;
 use config::SessionConfig;
@@ -166,6 +166,7 @@ struct WalkChain {
     start_at: usize,
     picked: Option<usize>,
     agy_retried: bool,
+    deaf_tries: u32,
 }
 
 impl WalkChain {
@@ -453,6 +454,8 @@ impl<'a> Session<'a> {
                 label: env.label,
                 item: &env.item,
                 on_agy: meta.on_agy,
+                task_given: outcome.task_given,
+                signed_in: outcome.signed_in,
                 cuts: run.cuts,
                 sid_text: &outcome.sid_text,
                 text: output.text,
@@ -557,6 +560,7 @@ impl<'a> Session<'a> {
             start_at: 0,
             picked: None,
             agy_retried: false,
+            deaf_tries: 0,
         };
         if masters.any_agy() {
             for step in Chain::api_agy(&chain.src(), masters) {
@@ -815,6 +819,11 @@ impl<'a> Session<'a> {
                 self.advance_goes_on(chain, run, on, turn.label, turn.at, turn.outcome);
                 Ok(None)
             }
+            Ended::GoesOnSame(on) => {
+                self.advance_goes_on_same(chain, run, &on, turn.label, turn.at);
+                Ok(None)
+            }
+            Ended::AgyDeaf => Ok(self.advance_agy_deaf(chain, run, turn)),
             Ended::AgyPartway => Ok(self.advance_agy_partway(chain, run, turn)),
             Ended::Done => Ok(Some(String::new())),
         }
@@ -894,6 +903,79 @@ impl<'a> Session<'a> {
         }
         chain.picked = None;
         chain.start_at = at;
+    }
+
+    fn advance_goes_on_same(
+        &self,
+        chain: &mut WalkChain,
+        run: &mut Run,
+        on: &GoesOn,
+        label: &str,
+        at: usize,
+    ) {
+        let said = on.said;
+        let wait = on.wait;
+        run.cuts += 1;
+        self.state.say(&format!(
+            "  {label} session {said}: it goes on in the same session when it is green"
+        ));
+        if wait > 0 {
+            self.clock.sleep(wait);
+        }
+        chain.picked = None;
+        chain.start_at = at;
+    }
+
+    fn advance_agy_deaf(
+        &self,
+        chain: &mut WalkChain,
+        run: &mut Run,
+        turn: &StepTurn,
+    ) -> Option<String> {
+        if chain.deaf_tries < MOST_DEAF_RETRIES {
+            chain.deaf_tries += 1;
+            self.state.say(&format!(
+                "  {} session: its hooks were not loaded: it is started again ({} of {MOST_DEAF_RETRIES})",
+                turn.label, chain.deaf_tries
+            ));
+            chain.picked = Some(turn.at);
+            return None;
+        }
+        chain.deaf_tries = 0;
+        run.out_till = Agy::deaf_until(self.clock.now());
+        self.sources
+            .agy_refused(&turn.step, "its hooks were not loaded", run.out_till);
+        chain.tried[turn.at] = true;
+        let Some(next_at) = self.next_ready_from(
+            0,
+            &chain.steps,
+            &chain.tried,
+            chain.walk,
+            chain.masters,
+            &mut chain.quota,
+        ) else {
+            if self.no_source_yet(
+                &chain.steps,
+                chain.walk,
+                self.sources.masters(),
+                &chain.quota,
+            ) {
+                chain.picked = Some(chain.steps.len());
+                return None;
+            }
+            self.state.say(&format!(
+                "  {} session: its hooks were not loaded: no step left to run",
+                turn.label
+            ));
+            return Some(String::new());
+        };
+        chain.picked = Some(next_at);
+        self.state.say(&format!(
+            "  {} session: its hooks were not loaded: it goes on at once {}",
+            turn.label,
+            Self::goes(chain.steps[next_at])
+        ));
+        None
     }
 
     fn advance_agy_partway(

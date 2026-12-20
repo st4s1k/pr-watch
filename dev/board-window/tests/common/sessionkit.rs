@@ -33,6 +33,7 @@ pub struct Run {
     pub tokens: u64,
     pub opens_api: bool,
     pub ram: u64,
+    pub deaf: bool,
 }
 
 pub fn answered(answer: &'static str) -> Run {
@@ -133,6 +134,8 @@ pub struct Fake {
     pub rams: VecDeque<u64>,
     pub guard_dirs: Vec<String>,
     pub guard_dropped: Vec<String>,
+    pub agy_tasks: Vec<String>,
+    pub last_given: Option<bool>,
 }
 
 pub fn world(runs: &[Run]) -> Fake {
@@ -198,6 +201,8 @@ pub fn world(runs: &[Run]) -> Fake {
         rams: VecDeque::new(),
         guard_dirs: vec![],
         guard_dropped: vec![],
+        agy_tasks: vec![],
+        last_given: None,
     }
 }
 
@@ -538,6 +543,7 @@ impl Sessions for Roles {
             bin: bin.to_string(),
         });
         let run = w.runs.pop_front().unwrap_or_default();
+        w.last_given = Some(!run.deaf);
         w.files.insert(answer.to_string(), run.answer.to_string());
         w.files.insert(format!("{answer}.err"), run.err.to_string());
         w.files.insert(format!("{answer}.sid"), run.sid.to_string());
@@ -558,7 +564,7 @@ impl Sessions for Roles {
     fn agy_note(&self) -> String {
         "AGY NOTE".into()
     }
-    fn agy_guard_dir(&self, answer: &str, reuse: &str) -> String {
+    fn agy_guard_dir(&self, answer: &str, reuse: &str, task: &str) -> String {
         let dir = if reuse.is_empty() {
             format!(
                 "/t/agy-stages/{}",
@@ -567,8 +573,13 @@ impl Sessions for Roles {
         } else {
             reuse.to_string()
         };
-        self.borrow_mut().guard_dirs.push(dir.clone());
+        let mut w = self.borrow_mut();
+        w.guard_dirs.push(dir.clone());
+        w.agy_tasks.push(task.to_string());
         dir
+    }
+    fn agy_task_given(&self, _dir: &str) -> bool {
+        self.borrow().last_given.unwrap_or(true)
     }
     fn agy_guard_drop(&self, dir: &str) {
         self.borrow_mut().guard_dropped.push(dir.to_string());

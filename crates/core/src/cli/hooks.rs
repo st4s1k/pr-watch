@@ -62,4 +62,17 @@ impl Hooks {
             r#"{{"prw":{{"PreToolUse":[{{"matcher":"*","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#
         )
     }
+
+    pub fn agy_stage_hooks(guard: &str, pre_invocation: &str) -> String {
+        json!({
+            "prw": {
+                "PreToolUse": [{
+                    "matcher": "*",
+                    "hooks": [{"type": "command", "command": guard}]
+                }],
+                "PreInvocation": [{"type": "command", "command": pre_invocation}]
+            }
+        })
+        .to_string()
+    }
 }

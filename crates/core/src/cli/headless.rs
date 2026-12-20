@@ -50,7 +50,12 @@ impl Headless {
     }
 
     pub(crate) fn agy_args(&self) -> Vec<String> {
-        let mut args = vec!["-p".to_string(), self.prompt.clone()];
+        let opening = super::Cli::Agy
+            .provider()
+            .info()
+            .opening
+            .unwrap_or_default();
+        let mut args = vec!["-p".to_string(), opening.to_string()];
         if !self.conversation.is_empty() {
             args.extend(["--conversation".to_string(), self.conversation.clone()]);
         }

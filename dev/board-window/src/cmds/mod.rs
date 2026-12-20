@@ -51,6 +51,7 @@ pub mod sonarissues;
 pub mod sonarscan;
 pub mod splitchangelog;
 pub mod splitdecisions;
+pub mod stagetask;
 pub mod streamspan;
 pub mod strings;
 pub mod survived;
@@ -90,6 +91,7 @@ use setorder::SetOrder;
 use setsetting::SetSetting;
 use shipdocs::ShipDocs;
 use sizereminder::SizeReminder;
+use stagetask::StageTask;
 use std::path::{Path, PathBuf};
 use strings::Strings;
 use switches::Switches;
@@ -133,6 +135,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("limit-alert", "", "one macOS notification when a provider's usage limit really blocks, then it ends (it looks every 5 min)."),
     ("changelog-merge", "%O %A %B", "git's merge driver for pr-watch's CHANGELOG.md: main's file plus the item's new Unreleased sections on top; the result goes to %A."),
     ("screenguard", "", "the runner sessions' PreToolUse hook for Claude (Bash, Monitor) and agy (run_command, schedule): its JSON on stdin; a screen command, docker run or agy schedule is refused (stderr and exit 2 for Claude; JSON decision on stdout and exit 0 for agy)."),
+    ("stage-task", "<stage folder>", "the runner sessions' PreInvocation hook for agy: atomically renames task.txt to task.given once and prints the userMessage reply JSON; prints {} and exits 0 otherwise."),
     ("egui-version", "[--accept]", "says whether the egui skill's references are for the latest egui crates (crates.io): one line, current or STALE. Always exit 0. --accept stamps the references with the latest versions, after they were rewritten for them."),
     ("github-release", githubrelease::ARGS, githubrelease::HELP),
     ("artifact", artifact::ARGS, artifact::HELP),
@@ -297,6 +300,7 @@ pub fn own_folder(word: &str) -> Option<PathBuf> {
 fn early(name: &str, args: &[String]) -> Option<i32> {
     match name {
         "screenguard" => Some(ScreenGuard::main()),
+        "stage-task" => Some(StageTask::main(&args[1..])),
         "github-release" => {
             crate::nowindow::NoWindow::stay_out_of_the_dock();
             Some(githubrelease::GithubRelease::main(&args[1..]))

@@ -11,6 +11,8 @@ use serde_json::{json, Value};
 use std::sync::LazyLock;
 
 const REST: i64 = 3600;
+pub const DEAF_REST: i64 = 600;
+pub const MOST_DEAF_RETRIES: u32 = 2;
 
 pub struct Orchestrator {
     pub id: &'static str,
@@ -140,7 +142,6 @@ impl Agy {
     }
 
     pub fn args(
-        prompt: &str,
         conversation: &str,
         model: &str,
         s: &Settings,
@@ -157,7 +158,6 @@ impl Agy {
             .provider()
             .command(&prw_core::cli::runcommand::RunCommand::Headless(
                 &Headless {
-                    prompt: prompt.to_string(),
                     conversation: conversation.to_string(),
                     model: model.to_string(),
                     effort: effort.to_string(),
@@ -223,6 +223,12 @@ impl Agy {
         !Self::refusal_line(err).is_empty()
     }
 
+    pub fn has_error(err: &str) -> bool {
+        Ends::split_lines(err)
+            .into_iter()
+            .any(|l| Self::agy_error_body(l).is_some())
+    }
+
     pub fn server_error(err: &str) -> Option<ServerError> {
         let line = Ends::split_lines(err)
             .into_iter()
@@ -271,6 +277,10 @@ impl Agy {
 
     fn seconds_of(at: Timestamp) -> i64 {
         (at.as_millisecond() + 500).div_euclid(1000)
+    }
+
+    pub fn deaf_until(now: Timestamp) -> i64 {
+        Self::seconds_of(now) + DEAF_REST
     }
 
     pub fn refusal_until(line: &str, now: Timestamp) -> i64 {

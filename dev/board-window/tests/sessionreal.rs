@@ -49,10 +49,11 @@ echo "$ANT_TOKEN"
 
 const AGY: &str = r#"#!/bin/sh
 [ "$2" = "/usage" ] && { echo "$*" >> "$OUT/agy-usage"; exit 3; }
-for word; do [ "$last" = "--model" ] && model=$word; [ "$last" = "--settings" ] && settings=$word; last=$word; done
+for word; do [ "$last" = "--model" ] && model=$word; [ "$last" = "--settings" ] && settings=$word; [ "$last" = "--add-dir" ] && guard_dir=$word; last=$word; done
 echo "$model $last key=${GEMINI_API_KEY-none} api=${ANTHROPIC_API_KEY-none} settings=${settings-none}" >> "$OUT/agy"
 printf '%s\n' "$@" >> "$OUT/agy-args"
 printf '%s\n' "$2" > "$OUT/agy-prompt"
+[ -f "$guard_dir/task.txt" ] && cp "$guard_dir/task.txt" "$OUT/agy-task"
 [ -n "$LEAK" ] && echo "agy: the key $GEMINI_API_KEY was refused" >&2
 [ -n "$REFUSAL" ] && { cat "$REFUSAL" >&2; exit 3; }
 echo 'AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s."}' >&2
@@ -571,11 +572,15 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
         h.out("agy"),
         format!("gemini-4-neon low key=gem-made-up api=none {settings}\n")
     );
+    assert_eq!(
+        h.out("agy-prompt").trim(),
+        prw_core::cli::Cli::Agy.provider().info().opening.unwrap()
+    );
     assert!(
-        h.out("agy-prompt").starts_with("# Who does what")
-            && h.out("agy-prompt").ends_with("\n\nAGY NOTE\n\n"),
+        h.out("agy-task").starts_with("# Who does what")
+            && h.out("agy-task").ends_with("\n\nAGY NOTE\n"),
         "{}",
-        h.out("agy-prompt")
+        h.out("agy-task")
     );
     assert!(h.out("args").starts_with("-p\nA first session stopped partway: look at the folder's state, then go on.\n\n# Who does what\n\nFixing is ours.\n\nDo the task.\n\n") && !h.out("args").contains("--resume"), "{}", h.out("args"));
     let ended: Value = serde_json::from_str(&fs::read_to_string(&end).unwrap()).unwrap();
@@ -1111,6 +1116,8 @@ done
 printf '%s\n' "$guard_dir" > "$OUT/guard-dir"
 printf '%s\n' "${PRW_SCREENGUARD_CLI-none}" > "$OUT/guard-cli"
 [ -f "$guard_dir/.agents/hooks.json" ] && cp "$guard_dir/.agents/hooks.json" "$OUT/hooks.json"
+[ -f "$guard_dir/task.txt" ] && (stat -c '%a' "$guard_dir/task.txt" 2>/dev/null || stat -f '%Lp' "$guard_dir/task.txt") > "$OUT/task-mode"
+"$PRW_DEV" run stage-task "$guard_dir" > "$OUT/stage-task.json"
 echo '{"event":"init","conversation_id":"c-guard"}'
 echo '{"event":"result","result":{"response":"READY - build","usage":{"total_tokens":10}}}'
 "#;
@@ -1125,6 +1132,7 @@ echo '{"event":"result","result":{"response":"READY - build","usage":{"total_tok
     let guard_dir = h.out("guard-dir").trim().to_string();
     assert!(!guard_dir.is_empty(), "expected --add-dir on agy");
     assert_eq!(h.out("guard-cli").trim(), "agy");
+    assert_eq!(h.out("task-mode").trim(), "600");
     let hooks_text = h.out("hooks.json");
     assert!(
         hooks_text.contains("prw-dev' run screenguard")
@@ -1133,10 +1141,133 @@ echo '{"event":"result","result":{"response":"READY - build","usage":{"total_tok
     );
     let hooks: Value = serde_json::from_str(&hooks_text).unwrap();
     assert_eq!(hooks["prw"]["PreToolUse"][0]["matcher"], "*");
+    assert_eq!(hooks["prw"]["PreInvocation"][0]["type"], "command");
+    assert!(
+        hooks["prw"]["PreInvocation"][0]["command"]
+            .as_str()
+            .unwrap_or("")
+            .contains("run stage-task"),
+        "{hooks_text}"
+    );
     assert!(
         !Path::new(&guard_dir).exists(),
         "guard folder must be removed after the stage: {guard_dir}"
     );
+}
+
+#[test]
+fn deaf_agy_stage_never_gets_the_task_and_starts_again_with_hooks() {
+    let h = home("agy-deaf-retry");
+    order_of(&h, &ON_THE_SIGN_IN);
+    let (repo, end) = (
+        h.repo.display().to_string(),
+        h.top.join("end.json").display().to_string(),
+    );
+    fs::write(
+        h.tools.join("state/sessions.json"),
+        r#"{"":{"source":"antigravity"}}"#,
+    )
+    .unwrap();
+    fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
+    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
+    let script = r#"#!/bin/sh
+[ "$2" = "/usage" ] && exit 3
+last=""
+for word; do
+  [ "$last" = "--add-dir" ] && guard_dir=$word
+  last=$word
+done
+if [ ! -f "$OUT/seen" ]; then
+  echo 1 > "$OUT/seen"
+  printf '%s\n' "$@" > "$OUT/run1-args"
+  echo '{"event":"init","conversation_id":"c-deaf"}' | tee "$OUT/run1-out"
+  echo '{"event":"result","result":{"response":"ready","usage":{"total_tokens":5}}}' | tee -a "$OUT/run1-out"
+  exit 0
+fi
+"$PRW_DEV" run stage-task "$guard_dir" > "$OUT/run2-hook.json"
+echo '{"event":"init","conversation_id":"c-good"}'
+echo '{"event":"result","result":{"response":"READY - build","usage":{"total_tokens":10}}}'
+"#;
+    program(&h.top.join("bin/agy"), script);
+    let ran = h.run(&["session", "build", &repo, &end, "SECRET STAGE TASK"]);
+    assert!(
+        ran.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&ran.stderr),
+        h.log()
+    );
+    assert!(!h.out("run1-args").contains("SECRET STAGE TASK"));
+    assert!(!h.out("run1-out").contains("SECRET STAGE TASK"));
+    let hook: Value = serde_json::from_str(&h.out("run2-hook.json")).unwrap();
+    let injected = hook["injectSteps"][0]["userMessage"].as_str().unwrap_or("");
+    assert!(injected.contains("SECRET STAGE TASK"), "{hook}");
+    let ended: Value = serde_json::from_str(&text(&end)).unwrap();
+    assert_eq!(ended["result"], "READY - build");
+    let log = h.log();
+    let retry_lines: Vec<&str> = log
+        .lines()
+        .filter(|l| l.contains("its hooks were not loaded: it is started again"))
+        .collect();
+    assert_eq!(
+        retry_lines.len(),
+        1,
+        "expected 1 deaf retry line in log:\n{log}"
+    );
+    assert!(
+        retry_lines[0]
+            .ends_with("  build session: its hooks were not loaded: it is started again (1 of 2)"),
+        "{}",
+        retry_lines[0]
+    );
+}
+
+#[test]
+fn agy_stage_task_is_handed_over_once_byte_whole_across_multiple_pre_invocations() {
+    let h = home("agy-task-once");
+    order_of(&h, &ON_THE_SIGN_IN);
+    let (repo, end) = (
+        h.repo.display().to_string(),
+        h.top.join("end.json").display().to_string(),
+    );
+    fs::write(
+        h.tools.join("state/sessions.json"),
+        r#"{"":{"source":"antigravity"}}"#,
+    )
+    .unwrap();
+    fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
+    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
+    let script = r#"#!/bin/sh
+[ "$2" = "/usage" ] && exit 3
+last=""
+for word; do
+  [ "$last" = "--add-dir" ] && guard_dir=$word
+  last=$word
+done
+"$PRW_DEV" run stage-task "$guard_dir" > "$OUT/hook1.json"
+"$PRW_DEV" run stage-task "$guard_dir" > "$OUT/hook2.json"
+"$PRW_DEV" run stage-task "$guard_dir" > "$OUT/hook3.json"
+echo '{"event":"init","conversation_id":"c-once"}'
+echo '{"event":"result","result":{"response":"READY - build","usage":{"total_tokens":10}}}'
+"#;
+    program(&h.top.join("bin/agy"), script);
+    let mut big_task = String::from("/slash-first\nline \"two\" 'three' $VAR `tick`\n");
+    while big_task.len() < 52_000 {
+        big_task.push_str("0123456789abcdef \"q\" 's' $HOME\n");
+    }
+    let ran = h.run(&["session", "build", &repo, &end, &big_task]);
+    assert!(
+        ran.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&ran.stderr),
+        h.log()
+    );
+    let h1: Value = serde_json::from_str(&h.out("hook1.json")).unwrap();
+    let h2: Value = serde_json::from_str(&h.out("hook2.json")).unwrap();
+    let h3: Value = serde_json::from_str(&h.out("hook3.json")).unwrap();
+    let msg = h1["injectSteps"][0]["userMessage"].as_str().unwrap_or("");
+    assert!(msg.contains(&big_task), "byte-whole task missing");
+    assert_eq!(h2, serde_json::json!({}));
+    assert_eq!(h3, serde_json::json!({}));
 }
 
 #[test]
@@ -1147,13 +1278,15 @@ fn a_resumed_agy_stage_recreates_the_same_guard_folder() {
 
     let h = home("agy-guard-reuse");
     let w = Real::at(&h.tools, &h.repo, Flags::default());
-    let first = w.agy_guard_dir("/t/20261213-010000-build.txt", "");
+    let first = w.agy_guard_dir("/t/20261213-010000-build.txt", "", "first task");
     assert!(Path::new(&first).join(".agents/hooks.json").is_file());
+    assert!(Path::new(&first).join("task.txt").is_file());
     w.agy_guard_drop(&first);
     assert!(!Path::new(&first).exists());
-    let second = w.agy_guard_dir("/t/20261213-020000-build.txt", &first);
+    let second = w.agy_guard_dir("/t/20261213-020000-build.txt", &first, "second task");
     assert_eq!(second, first);
     assert!(Path::new(&second).join(".agents/hooks.json").is_file());
+    assert!(Path::new(&second).join("task.txt").is_file());
     w.agy_guard_drop(&second);
     assert!(!Path::new(&second).exists());
 }

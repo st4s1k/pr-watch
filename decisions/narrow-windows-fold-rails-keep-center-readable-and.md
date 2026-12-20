@@ -20,3 +20,5 @@ Both app and dev panes share three width tiers: `Compact` under 360 px, `Medium`
 Layout tests check for zero text overlap and zero left or right edge overflow at 320, 480, 800, and 1200 px across every pane.
 
 Why: On 2026-12-15, a narrow window with Chat open crushed Lanes to 200 px and caused overlapping headers and left-edge bleed. The maintainer asked for a root fix and chose 1A and 2A.
+
+Then (2026-12-20): a window too narrow for an open side pane beside the center pane's 320 px is about 600 px wide. There the side pane fills the window, with "‹ Back" to the list, as Settings does under 700 px. The maintainer picked this over a pane that slides over the list and a smallest window width of 600 px.

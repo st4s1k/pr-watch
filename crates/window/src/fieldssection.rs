@@ -342,7 +342,7 @@ impl FieldsSection<'_> {
             return;
         }
 
-        let total = ui.available_width().max(260.0);
+        let total = ui.available_width();
         let right_reserve = if setting.parts.len() > 1 {
             280.0
         } else if setting
@@ -354,33 +354,48 @@ impl FieldsSection<'_> {
         } else {
             210.0
         };
-        let left_w = (total - right_reserve)
-            .clamp(160.0, (total * 0.62).max(160.0))
-            .min(total);
         let mut label_id = ui.scope_id();
-        ui.horizontal(|ui| {
-            ui.allocate_ui_with_layout(
-                egui::vec2(left_w, 0.0),
-                Layout::top_down(Align::Min),
-                |ui| {
-                    ui.set_min_width(left_w);
-                    ui.horizontal_wrapped(|ui| {
-                        label_id = Self::name_with_info(ui, &setting.name, &setting.more).id;
-                        if let [part] = setting.parts.as_slice() {
-                            self.section_link(ui, &part.key);
+        if let Some(left_w) = crate::settings::Settings::field_row_split(total, right_reserve) {
+            ui.horizontal(|ui| {
+                ui.allocate_ui_with_layout(
+                    egui::vec2(left_w, 0.0),
+                    Layout::top_down(Align::Min),
+                    |ui| {
+                        ui.set_min_width(left_w);
+                        ui.horizontal_wrapped(|ui| {
+                            label_id = Self::name_with_info(ui, &setting.name, &setting.more).id;
+                            if let [part] = setting.parts.as_slice() {
+                                self.section_link(ui, &part.key);
+                            }
+                        });
+                        if !setting.help.is_empty() {
+                            ui.label(RichText::new(&setting.help).color(t.muted));
                         }
-                    });
-                    if !setting.help.is_empty() {
-                        ui.label(RichText::new(&setting.help).color(t.muted));
+                    },
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    for part in setting.parts.iter().rev() {
+                        self.part_rtl(ui, setting, part, label_id, asks);
                     }
-                },
-            );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                for part in setting.parts.iter().rev() {
-                    self.part_rtl(ui, setting, part, label_id, asks);
+                });
+            });
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                label_id = Self::name_with_info(ui, &setting.name, &setting.more).id;
+                if let [part] = setting.parts.as_slice() {
+                    self.section_link(ui, &part.key);
                 }
             });
-        });
+            if !setting.help.is_empty() {
+                ui.label(RichText::new(&setting.help).color(t.muted));
+            }
+            ui.add_space(theme::ROW_GAP);
+            ui.horizontal_wrapped(|ui| {
+                for part in &setting.parts {
+                    self.part_ltr(ui, setting, part, label_id, asks);
+                }
+            });
+        }
         for part in &setting.parts {
             self.settings.status(ui, &part.key);
         }
@@ -472,6 +487,29 @@ impl FieldsSection<'_> {
                     }
                 });
         });
+    }
+
+    fn part_ltr(
+        &mut self,
+        ui: &mut Ui,
+        setting: &FieldSetting,
+        part: &FieldPart,
+        name: egui::Id,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
+        let t = theme::tokens(ui.ctx());
+        if setting.parts.len() > 1 && !part.label.is_empty() {
+            let id = ui.make_persistent_id(("part_label", &setting.name, &part.key));
+            ui.push_id(id, |ui| {
+                ui.label(RichText::new(&part.label).color(t.muted));
+            });
+            self.control_core(ui, setting, part, id, asks);
+        } else {
+            self.control_core(ui, setting, part, name, asks);
+        }
+        if let Some(unit) = part.unit() {
+            ui.label(RichText::new(unit).color(t.muted));
+        }
     }
 
     fn part_rtl(
@@ -576,7 +614,7 @@ impl FieldsSection<'_> {
             }
             FieldKind::Text | FieldKind::Number | FieldKind::Clock => {
                 let width = if part.kind == FieldKind::Text {
-                    theme::KIT_PREVIEW_MIN
+                    theme::KIT_PREVIEW_MIN.min(ui.available_width())
                 } else {
                     theme::KIT_FIELD_WIDTH / 3.0
                 };

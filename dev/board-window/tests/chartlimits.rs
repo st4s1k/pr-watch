@@ -264,7 +264,7 @@ fn the_day_draws_the_extra_line_cut_to_it() {
 }
 
 #[test]
-fn following_the_line_draws_the_stop_line_on_the_dashed_one() {
+fn following_the_line_draws_one_weeks_line_and_legend_entry() {
     let (mut read, mut u) = read(Mode::Calendar);
     u.gate.follow_line = true;
     u.follow = Some([20.0, 10.0]);
@@ -276,13 +276,41 @@ fn following_the_line_draws_the_stop_line_on_the_dashed_one() {
         (line[0][0] - 20.0).abs() < 0.01 && (line[0][1] - 10.0).abs() < 1e-6,
         "{line:?}"
     );
-    assert_eq!(WeekChart::staircase(&u), line);
+    assert!(WeekChart::staircase(&u).is_empty(), "no red staircase");
+    assert_eq!(WeekChart::allowed_piece(&u), None, "no gray allowed piece");
     assert!(read["usage"]["chart"]["limits"]["pause"].is_null());
     let names: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
         .into_iter()
         .map(|s| s.name)
         .collect();
-    for name in ["Builds stop", "Week's line"] {
+    assert_eq!(
+        names.iter().filter(|n| *n == "Week's line").count(),
+        1,
+        "{names:?}"
+    );
+    for removed in ["Builds stop", "The week allows"] {
+        assert!(
+            !names.iter().any(|n| n == removed),
+            "{removed} dropped when following: {names:?}"
+        );
+    }
+}
+
+#[test]
+fn follow_off_keeps_staircase_allowed_and_legend_entries() {
+    let (read, u) = read(Mode::Workdays);
+    let line = points(&read["usage"]["chart"]["week_line"]);
+    assert!(!line.is_empty(), "week_line present");
+    assert!(!WeekChart::staircase(&u).is_empty(), "staircase present");
+    assert!(
+        WeekChart::allowed_piece(&u).is_some(),
+        "allowed piece present"
+    );
+    let names: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    for name in ["Week's line", "Builds stop", "The week allows"] {
         assert_eq!(names.iter().filter(|n| *n == name).count(), 1, "{names:?}");
     }
 }

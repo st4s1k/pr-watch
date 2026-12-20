@@ -1035,3 +1035,74 @@ fn day_chart_back_link_does_not_overlap_nav_when_narrow() {
         "Back to the week ({back:?}) must not overlap heading ({heading:?})"
     );
 }
+
+#[test]
+fn steps_hover_brightens_week_line_when_staircase_is_empty() {
+    let base = WeekPlot {
+        id: "week-lit",
+        top: 104.0,
+        week_colour: SPRING_NIGHT.amber,
+        day_marks: vec![],
+        lit_day: None,
+        staircase: vec![],
+        plan_lines: vec![],
+        week_line: vec![[0.0, 0.0], [100.0, 100.0]],
+        quiet_from: None,
+        free_at: None,
+        pause_line: vec![],
+        go_on_line: vec![],
+        spend: None,
+        ring: None,
+        extra: vec![],
+        extra_label: None,
+        allowed: None,
+        prwatch: vec![],
+        builds: vec![],
+        used: vec![],
+        ahead: vec![],
+        wait_dot: None,
+        run_out: None,
+        lit_line: None,
+        tags: vec![],
+    };
+    let normal = WeekChart::week_line_width(&base);
+    let follow_steps = WeekChart::week_line_width(&WeekPlot {
+        lit_line: Some("steps".into()),
+        ..base
+    });
+    assert!(
+        follow_steps > normal,
+        "steps hover brightens week_line when staircase is empty: {follow_steps} vs {normal}"
+    );
+    let with_staircase = WeekChart::week_line_width(&WeekPlot {
+        id: "week-lit-off",
+        top: 104.0,
+        week_colour: SPRING_NIGHT.amber,
+        day_marks: vec![],
+        lit_day: None,
+        staircase: vec![[0.0, 20.0], [100.0, 20.0]],
+        plan_lines: vec![],
+        week_line: vec![[0.0, 0.0], [100.0, 100.0]],
+        quiet_from: None,
+        free_at: None,
+        pause_line: vec![],
+        go_on_line: vec![],
+        spend: None,
+        ring: None,
+        extra: vec![],
+        extra_label: None,
+        allowed: None,
+        prwatch: vec![],
+        builds: vec![],
+        used: vec![],
+        ahead: vec![],
+        wait_dot: None,
+        run_out: None,
+        lit_line: Some("steps".into()),
+        tags: vec![],
+    });
+    assert_eq!(
+        with_staircase, normal,
+        "steps hover keeps week_line normal when staircase is drawn"
+    );
+}

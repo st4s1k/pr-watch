@@ -82,6 +82,15 @@ impl WeekChart {
         }
     }
 
+    pub fn week_line_width(plot: &WeekPlot) -> f32 {
+        let lit = plot.lit_line.as_deref();
+        if lit == Some("builds") || (plot.staircase.is_empty() && lit == Some("steps")) {
+            LIT
+        } else {
+            1.5
+        }
+    }
+
     pub fn percent(v: f64) -> String {
         format!("{v:.0} %")
     }
@@ -256,7 +265,7 @@ impl WeekChart {
             p.line(
                 Self::line(plot.week_line.clone())
                     .color(t.builds)
-                    .width(builds_width)
+                    .width(Self::week_line_width(plot))
                     .style(LineStyle::Dashed { length: 6.0 }),
             );
         }

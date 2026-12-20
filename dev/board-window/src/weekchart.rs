@@ -38,8 +38,10 @@ impl WeekChart {
         }
         all.push(Swatch::line("Calendar", t.faint));
         all.push(Swatch::dashed("Week's line", t.builds));
-        all.push(Swatch::dashed("Builds stop", t.red));
-        all.push(Swatch::dashed("The week allows", t.muted));
+        if !Self::following(u) {
+            all.push(Swatch::dashed("Builds stop", t.red));
+            all.push(Swatch::dashed("The week allows", t.muted));
+        }
         for (key, name, colour) in [("pause", "Pause", t.amber), ("go_on", "Go on", t.green)] {
             if !Self::chart(u)["limits"][key].is_null() {
                 all.push(Swatch::dashed(name, colour));
@@ -174,9 +176,13 @@ impl WeekChart {
         })
     }
 
+    fn following(u: &Usage) -> bool {
+        u.gate.follow_line && u.follow.is_some()
+    }
+
     pub fn staircase(u: &Usage) -> Vec<[f64; 2]> {
-        if u.gate.follow_line && u.follow.is_some() {
-            return Snapshot::points(&Self::chart(u)["week_line"]);
+        if Self::following(u) {
+            return vec![];
         }
         Snapshot::list(&Self::chart(u)["steps"])
             .iter()
@@ -190,6 +196,9 @@ impl WeekChart {
     }
 
     pub fn allowed_piece(u: &Usage) -> Option<[[f64; 2]; 2]> {
+        if Self::following(u) {
+            return None;
+        }
         let day = Snapshot::list(&Self::chart(u)["days"])
             .iter()
             .find(|d| d["today"].as_bool() == Some(true))?;

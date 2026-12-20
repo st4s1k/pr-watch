@@ -208,6 +208,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "weekchart.rs::percent",
     "weekchart.rs::inset_floor",
     "weekchart.rs::axis_width",
+    "weekchart.rs::week_line_width",
     "dayscale.rs::runs",
     "dayscale.rs::hundred",
     "dayscale.rs::plain",

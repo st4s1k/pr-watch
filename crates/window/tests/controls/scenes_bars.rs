@@ -95,7 +95,7 @@ impl BarScenes {
             Scene::of("Status bar › What's new", Pane::List, || {
                 Self::over(|_| {})
             })
-            .shows("Version v1.261.16"),
+            .shows("The window stays in the menu bar"),
             Scene::of("Status bar › Close the failure", Pane::List, Worlds::prs)
                 .after(&[Target::label("Check now")])
                 .hides("Close the failure"),

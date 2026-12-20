@@ -8,7 +8,6 @@ use prw_ui::widgets;
 use std::sync::mpsc::Receiver;
 
 pub struct WhatsNewState {
-    version: String,
     reading: Option<Receiver<Result<WhatsNew, String>>>,
     answer: Option<Result<WhatsNew, String>>,
 }
@@ -16,7 +15,6 @@ pub struct WhatsNewState {
 impl WhatsNewState {
     pub fn open(version: &str, prw: &dyn Prw) -> Self {
         WhatsNewState {
-            version: version.into(),
             reading: Some(prw.whats_new(version.into())),
             answer: None,
         }
@@ -52,7 +50,6 @@ impl WhatsNewDialog {
         let t = theme::tokens(ui.ctx());
         ui.set_max_width(theme::DIALOG_WIDTH);
         ui.label(RichText::new("What's new").font(semibold(theme::HEADING)));
-        ui.label(RichText::new(format!("Version {}", state.version)).color(t.muted));
         ui.add_space(theme::SECTION_GAP);
         match &state.answer {
             None => {

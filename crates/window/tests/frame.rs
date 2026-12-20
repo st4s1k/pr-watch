@@ -605,7 +605,7 @@ fn version_sits_in_the_status_bar_at_least_24px_tall() {
 
     button.click();
     harness.run_steps(4);
-    harness.get_by_label("Version v1.261.16");
+    harness.get_by_label("What's new");
 }
 
 #[test]

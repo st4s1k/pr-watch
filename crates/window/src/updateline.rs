@@ -285,7 +285,11 @@ impl UpdateDialog {
                     ui.label(RichText::new(&note.title).font(semibold(theme::BODY)));
                     Self::marked(ui, &note.lines);
                     for part in &note.parts {
-                        ui.label(RichText::new(&part.title).color(t.muted));
+                        ui.label(
+                            RichText::new(&part.title)
+                                .font(semibold(theme::BODY))
+                                .color(t.muted),
+                        );
                         Self::marked(ui, &part.lines);
                     }
                     ui.add_space(theme::SMALL_GAP);

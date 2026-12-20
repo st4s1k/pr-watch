@@ -253,7 +253,13 @@ fn the_version_button_opens_whats_new_with_the_notes_of_that_version() {
         .click();
     harness.run_steps(4);
     assert_eq!(asked.lock().unwrap().whats_new, ["v1.261.16"]);
-    harness.get_by_label("Version v1.261.16");
+    assert!(
+        harness
+            .query_all(By::new().label_contains("Version "))
+            .next()
+            .is_none(),
+        "What's new must not repeat the version on a second line"
+    );
     harness.get_by_label("The window stays in the menu bar");
     harness.get_by_label("Closing it hides it.");
     for marks in ["**", "`"] {
@@ -266,7 +272,60 @@ fn the_version_button_opens_whats_new_with_the_notes_of_that_version() {
     harness.get_by_label_contains("prw press question <KEY>");
     button(&harness, "Close", true).click();
     harness.run_steps(3);
-    assert!(harness.query_by_label("Version v1.261.16").is_none());
+    assert!(harness
+        .query_by_label("The window stays in the menu bar")
+        .is_none());
+}
+
+fn words_font(harness: &Harness<'static, App>, words: &str) -> Option<egui::FontFamily> {
+    fn walk(shape: &egui::Shape, words: &str) -> Option<egui::FontFamily> {
+        match shape {
+            egui::Shape::Vec(items) => items.iter().find_map(|item| walk(item, words)),
+            egui::Shape::Text(text) if text.galley.text() == words => text
+                .galley
+                .job
+                .sections
+                .first()
+                .map(|s| s.format.font_id.family.clone()),
+            _ => None,
+        }
+    }
+    harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| walk(&clipped.shape, words))
+}
+
+#[test]
+fn update_notes_part_head_is_semibold_and_differs_from_line() {
+    let (mut harness, _) = open("notes-part-head.json", WORLD);
+    harness
+        .get_by_role_and_label(Role::Button, "What's new")
+        .click();
+    harness.run_steps(4);
+    let head_font =
+        words_font(&harness, "The window stays in the menu bar").expect("part head painted");
+    let line_font = words_font(&harness, "Closing it hides it.").expect("body line painted");
+    assert_eq!(head_font, theme::semibold(theme::BODY).family);
+    assert_ne!(head_font, line_font);
+}
+
+#[test]
+fn bell_before_first_answer_says_not_read_yet_and_click_does_nothing() {
+    let (mut harness, asked) = open("bell-unready.json", WORLD);
+    harness.state_mut().state.panel.answer = None;
+    harness.run_steps(2);
+    harness
+        .get_by_role_and_label(Role::Button, "Notifications")
+        .hover();
+    harness.run_steps(6);
+    harness.get_by_label("Notifications: not read yet");
+    harness
+        .get_by_role_and_label(Role::Button, "Notifications")
+        .click();
+    harness.run_steps(3);
+    assert!(presses(&asked).is_empty());
 }
 
 #[test]

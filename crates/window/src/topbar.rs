@@ -542,6 +542,7 @@ impl TopBar<'_> {
             Some(true) => {
                 "Notifications on: click to turn them off (a critical error always notifies)"
             }
+            None => "Notifications: not read yet",
             _ => "Notifications off: click to turn them on",
         };
         let response = widgets::icon_button_tip(ui, icon, "Notifications", tip, on == Some(true));

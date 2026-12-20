@@ -114,3 +114,8 @@ fn a_repo_switch_finds_the_repo_by_the_short_name_it_shows() {
         json!([{"repo": "acme/billing", "auto_review": false}])
     );
 }
+
+#[test]
+fn interval_text_zero_is_manual() {
+    assert_eq!(super::interval_text(0), "Manual");
+}

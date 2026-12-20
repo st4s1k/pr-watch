@@ -12,7 +12,7 @@ use crate::{pattern, Error};
 
 pub fn interval_text(seconds: i64) -> String {
     match seconds {
-        0 => "manual".into(),
+        0 => "Manual".into(),
         n if n % 3600 == 0 => format!("{} h", n / 3600),
         n if n % 60 == 0 => format!("{} min", n / 60),
         n => format!("{n} s"),

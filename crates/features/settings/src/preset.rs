@@ -134,7 +134,7 @@ impl Preset<'_> {
 
     fn interval_text(seconds: &Value) -> String {
         match seconds.as_i64() {
-            Some(0) => "manual".into(),
+            Some(0) => "Manual".into(),
             Some(n) if n % 3600 == 0 => format!("{} h", n / 3600),
             Some(n) if n % 60 == 0 => format!("{} min", n / 60),
             Some(n) => format!("{n} s"),
@@ -415,5 +415,16 @@ impl Preset<'_> {
             };
         }
         said
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Preset;
+    use serde_json::json;
+
+    #[test]
+    fn interval_text_zero_is_manual() {
+        assert_eq!(Preset::interval_text(&json!(0)), "Manual");
     }
 }

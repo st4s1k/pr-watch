@@ -263,7 +263,7 @@ fn the_picker_has_the_page_presets_and_the_one_in_force() {
         .map(|preset| preset["seconds"].as_i64().unwrap())
         .collect();
     assert_eq!(seconds, [0, 60, 300, 900, 1800, 3600]);
-    assert_eq!(panel["presets"][0]["text"], "manual");
+    assert_eq!(panel["presets"][0]["text"], "Manual");
 }
 
 #[test]

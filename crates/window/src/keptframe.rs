@@ -100,6 +100,7 @@ impl KeptFrame {
             modal: None,
             draft: DraftState::Closed,
             last_opened_side,
+            side_fit: crate::framelayout::SideFit::Both,
             sizes: self.sizes,
         }
     }

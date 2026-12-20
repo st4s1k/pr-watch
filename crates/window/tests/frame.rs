@@ -1883,6 +1883,39 @@ fn narrow_window_hides_older_side_dock_and_keeps_saved_sizes() {
 }
 
 #[test]
+fn a_rail_press_on_a_side_panel_the_narrow_window_hides_shows_it() {
+    use eframe::egui::vec2;
+    let asked = Arc::new(AtomicUsize::new(0));
+    let prw = Counting::with_bars(asked);
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+        .with_size(vec2(700.0, 700.0))
+        .build_eframe(move |_cc| {
+            let mut app = App::new(fresh("hidden-side-press.json"), Box::new(prw));
+            app.frame.move_tool(Tool::Repos, Slot::LeftTop, 0);
+            app.frame.open_tool(Tool::Detail);
+            app.frame.open_tool(Tool::Repos);
+            app
+        });
+    h.run_steps(4);
+    assert!(
+        h.state().pane_rect(Pane::Detail).is_none(),
+        "the narrow window hides Detail"
+    );
+
+    h.get_all_by_role_and_label(Role::Button, "Detail")
+        .next()
+        .expect("Detail's rail button")
+        .click();
+    h.run_steps(4);
+
+    assert!(
+        h.state().pane_rect(Pane::Detail).is_some(),
+        "one press on Detail's rail button shows Detail; open on the right: {:?}",
+        h.state().frame.open_in(Slot::RightTop)
+    );
+}
+
+#[test]
 fn top_bar_and_status_bar_have_no_text_overlap_at_800_and_600() {
     use eframe::egui::{pos2, vec2, Rect};
     for width in [800.0_f32, 600.0] {

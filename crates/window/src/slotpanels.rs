@@ -81,16 +81,8 @@ impl SlotPanels<'_, '_> {
     fn sides(&mut self, ui: &mut Ui, seen: &mut PanelSizes) {
         let sizes = self.frame.sizes;
         let width = ui.available_width();
-        let mut left_tool = self.frame.open_in(Slot::LeftTop);
-        let mut right_tool = self.frame.open_in(Slot::RightTop);
-        let both_fit = width >= theme::CENTER_MIN + 2.0 * theme::SIDE_MIN;
-        if left_tool.is_some() && right_tool.is_some() && !both_fit {
-            if self.frame.last_opened_side == Some(Slot::LeftTop) {
-                right_tool = None;
-            } else {
-                left_tool = None;
-            }
-        }
+        let left_tool = self.frame.shown_in(Slot::LeftTop);
+        let right_tool = self.frame.shown_in(Slot::RightTop);
         let both_shown = left_tool.is_some() && right_tool.is_some();
         let left_max = if both_shown {
             PanelSizes::side_limit(width)

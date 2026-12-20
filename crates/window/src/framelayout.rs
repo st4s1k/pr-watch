@@ -15,6 +15,7 @@ use crate::tooldrag::ToolDrag;
 #[cfg(feature = "dev")]
 use crate::windowhosts::WindowHosts;
 use eframe::egui::{Rect, Ui};
+use prw_ui::theme;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -23,6 +24,13 @@ pub enum DraftState {
     #[default]
     Closed,
     Open,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum SideFit {
+    #[default]
+    Both,
+    One,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -58,6 +66,8 @@ pub struct FrameLayout {
     pub draft: DraftState,
     #[serde(skip)]
     pub last_opened_side: Option<Slot>,
+    #[serde(skip)]
+    pub side_fit: SideFit,
 }
 
 impl Default for FrameLayout {
@@ -83,6 +93,7 @@ impl Default for FrameLayout {
             modal: None,
             draft: DraftState::Closed,
             last_opened_side: Some(Slot::RightTop),
+            side_fit: SideFit::Both,
         };
         frame.normalize();
         frame
@@ -222,9 +233,10 @@ impl FrameLayout {
         if !self.dev_tools_on() && tool.is_dev() {
             return;
         }
+        let shown = self.on_screen(tool.pane());
         let opened = {
             let state = self.slot_for(tool);
-            if state.open == Some(tool) {
+            if shown && state.open == Some(tool) {
                 state.open = None;
                 false
             } else {
@@ -336,11 +348,34 @@ impl FrameLayout {
         }
     }
 
+    pub fn hidden_side(&self) -> Option<Slot> {
+        if self.side_fit == SideFit::Both {
+            return None;
+        }
+        if self.open_in(Slot::LeftTop).is_some() && self.open_in(Slot::RightTop).is_some() {
+            if self.last_opened_side == Some(Slot::LeftTop) {
+                Some(Slot::RightTop)
+            } else {
+                Some(Slot::LeftTop)
+            }
+        } else {
+            None
+        }
+    }
+
+    pub fn shown_in(&self, slot: Slot) -> Option<Tool> {
+        if self.hidden_side() == Some(slot) {
+            None
+        } else {
+            self.open_in(slot)
+        }
+    }
+
     pub fn on_screen(&self, pane: Pane) -> bool {
         if let Some(tool) = pane.tool() {
             Slot::ALL
                 .into_iter()
-                .any(|slot| self.open_in(slot) == Some(tool))
+                .any(|slot| self.shown_in(slot) == Some(tool))
         } else if pane.modal_size().is_some() {
             self.modal == Some(pane)
         } else {
@@ -563,6 +598,16 @@ impl FrameLayout {
         focused: &mut Option<Pane>,
         pane_rects: &mut HashMap<Pane, Rect>,
     ) -> (Asked, Option<Pane>) {
+        self.side_fit = if ui.available_width() < theme::CENTER_MIN + 2.0 * theme::SIDE_MIN {
+            SideFit::One
+        } else {
+            SideFit::Both
+        };
+        if let Some(pane) = *focused {
+            if !self.on_screen(pane) {
+                *focused = None;
+            }
+        }
         state.settings.begin_frame();
         pane_rects.clear();
         let mut look = Look {

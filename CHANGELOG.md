@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Pressing the rail button of a hidden side panel shows it
+
+- **Fixed** Pressing the rail button of a side panel hidden in a narrow window now shows it and hides the other side.
+- **Fixed** A hidden side panel's rail button is no longer lit, and focus no longer lands on a hidden pane.
+
 ### Search group heads show the match count
 
 - **Changed** Each group head in Search now shows how many matches it found, such as `PRs · 60` or `Actions · 1`.

@@ -265,6 +265,10 @@ impl AppRuntime {
         Ok(Store::open_read(&self.state_dir.db())?)
     }
 
+    pub fn is_stopped(&self) -> bool {
+        self.stopped.load(Ordering::Acquire)
+    }
+
     pub fn write_handle(&self) -> Result<WriteHandle, Write> {
         let guard = self
             .writer

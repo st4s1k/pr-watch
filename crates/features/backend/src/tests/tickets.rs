@@ -525,3 +525,29 @@ async fn a_start_press_does_not_block_writer_while_the_session_starts() {
     assert!(free, "a write waited behind the host");
     assert_ne!(answer.0, 500, "{}", answer.1);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_ticket_refresh_finishing_after_shutdown_logs_no_save_error() {
+    let mut parts = TestParts::signed_in();
+    parts.board.expect_check_login().returning(|| Ok(()));
+    parts.board.expect_all_statuses().returning(|| Ok(vec![]));
+    parts
+        .board
+        .expect_me()
+        .returning(|| Err(Fail::NoLogin("no login".into())));
+    let lean = Lean::start("tickets-shutdown", parts).await;
+    lean.runtime.shutdown("update swap").await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let _ = tokio::task::spawn_blocking(move || TicketRoutes::tab_read_typed(&rt, true))
+        .await
+        .unwrap();
+
+    let actions =
+        std::fs::read_to_string(lean.state_dir.log(prw_core::log::ACTIONS)).unwrap_or_default();
+    lean.end().await;
+    assert!(
+        !actions.contains("save failed (apply fetched tickets)"),
+        "{actions}"
+    );
+}

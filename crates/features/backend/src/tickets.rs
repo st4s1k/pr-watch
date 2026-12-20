@@ -64,7 +64,13 @@ impl TicketRoutes {
                     now: clock_now,
                     fetched,
                 };
-                runtime.write_blocking(got).or_log("apply fetched tickets");
+                if !runtime.is_stopped() {
+                    if let Err(err) = runtime.write_blocking(got) {
+                        if !runtime.is_stopped() {
+                            Err::<(), _>(err).or_log("apply fetched tickets");
+                        }
+                    }
+                }
             }
         }
         runtime.nudge();

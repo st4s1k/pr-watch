@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket refresh running during an update no longer logs a save error
+
+- **Fixed** Updating PR Watch while a ticket refresh is in flight no longer logs a false
+  `Could not save apply fetched tickets` warning.
+
 ### One unreachable GitHub server stops only its own repos
 
 - **Fixed** If one GitHub server does not answer, PR Watch keeps checking your other servers. Repos on the offline

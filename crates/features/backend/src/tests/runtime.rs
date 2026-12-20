@@ -109,11 +109,19 @@ pub(crate) struct TestParts {
 
 impl TestParts {
     pub(crate) fn new() -> Self {
+        Self::with_signed_in(false)
+    }
+
+    pub(crate) fn signed_in() -> Self {
+        Self::with_signed_in(true)
+    }
+
+    fn with_signed_in(signed_in: bool) -> Self {
         let mut sessions = MockSessions::new();
         sessions.expect_list().returning(Vec::new);
         let mut board = MockTicketBoard::new();
         board.expect_site().returning(String::new);
-        board.expect_signed_in().returning(|| false);
+        board.expect_signed_in().returning(move || signed_in);
         Self {
             git: MockGit::new(),
             hosted: None,

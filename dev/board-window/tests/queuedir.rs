@@ -135,16 +135,16 @@ fn done_moves_the_pair_in_one_commit() {
     let w = ready("done-moves");
     add(&w.q, "one", "One thing.");
     assert_eq!(
-        call(&w.q, &["done", "tools", "One thing.", "abc1234"]),
+        call(&w.q, &["done", "tools", "One thing.", LANDED]),
         Ok(String::new())
     );
     assert_eq!(files(&w.q, "tools"), Vec::<String>::new());
     let done: Value = serde_json::from_str(&at_done(&w, "done/tools/one.json")).unwrap();
-    assert_eq!(done["done"], json!({"sha": "abc1234"}));
+    assert_eq!(done["done"], json!({"sha": LANDED}));
     assert_eq!(at_done(&w, "items/one.md"), "Words of One thing.");
     assert_eq!(
         git(&w.origin, &["log", "-2", "--format=%s", "queue"]),
-        "shipped: One thing.\ndone: One thing. (abc1234)"
+        format!("shipped: One thing.\ndone: One thing. ({LANDED})")
     );
     assert!(on_origin(&w).is_empty(), "its files left the branch");
     add(&w.q, "two", "Two things.");
@@ -156,7 +156,7 @@ fn done_moves_the_pair_in_one_commit() {
 #[test]
 fn an_item_shipped_twice_names_both_shas() {
     let w = ready("shipped-twice");
-    for sha in ["aaa1111", "bbb2222"] {
+    for sha in [LANDED, LANDED_FULL] {
         add(&w.q, "docs-sweep", "Docs sweep.");
         assert_eq!(
             call(&w.q, &["done", "tools", "docs-sweep", sha]),
@@ -165,7 +165,7 @@ fn an_item_shipped_twice_names_both_shas() {
     }
     let mut shas = w.q.shipped_shas("tools", "Docs sweep.");
     shas.sort();
-    assert_eq!(shas, ["aaa1111", "bbb2222"]);
+    assert_eq!(shas, [LANDED, LANDED_FULL]);
 }
 
 #[test]
@@ -243,7 +243,7 @@ fn needs(q: &Queue, rel: &str) -> Vec<String> {
 #[test]
 fn shipped_frees_the_waiting_items() {
     let w = waiting_world("shipped-frees");
-    assert!(call(&w.q, &["done", "tools", "a", "abc1234"]).is_ok());
+    assert!(call(&w.q, &["done", "tools", "a", LANDED]).is_ok());
     assert_eq!(needs(&w.q, "tools/b.json"), Vec::<String>::new());
     assert_eq!(needs(&w.q, "tools/e.json"), vec!["x"]);
     assert_eq!(needs(&w.q, "tools/f.json"), vec!["typo"]);
@@ -265,7 +265,7 @@ fn shipped_frees_the_waiting_items() {
         "shipped: A. · 2 back in the queue"
     );
     let kept: Value = serde_json::from_str(&at_done(&w, "done/tools/a.json")).unwrap();
-    assert_eq!(kept["done"], json!({"sha": "abc1234"}));
+    assert_eq!(kept["done"], json!({"sha": LANDED}));
     assert!(kept.get("priority").is_none());
 }
 
@@ -284,7 +284,7 @@ fn shipped_keeps_a_maintainer_later_item_in_later() {
     );
     w.q.later("tools", "b", "app name and split later").unwrap();
     assert!(w.q.branch.save("added by hand"));
-    assert!(call(&w.q, &["done", "tools", "a", "abc1234"]).is_ok());
+    assert!(call(&w.q, &["done", "tools", "a", LANDED]).is_ok());
     assert!(w.q.pairs.root.join("later/tools/b.json").exists());
     assert!(!w.q.pairs.root.join("tools/b.json").exists());
     assert_eq!(needs(&w.q, "later/tools/b.json"), Vec::<String>::new());
@@ -304,7 +304,7 @@ fn shipped_queues_a_needs_only_later_item() {
         false,
     );
     assert!(w.q.branch.save("added by hand"));
-    assert!(call(&w.q, &["done", "tools", "a", "abc1234"]).is_ok());
+    assert!(call(&w.q, &["done", "tools", "a", LANDED]).is_ok());
     assert!(w.q.pairs.root.join("tools/b.json").exists());
     assert!(!w.q.pairs.root.join("later/tools/b.json").exists());
     assert_eq!(needs(&w.q, "tools/b.json"), Vec::<String>::new());
@@ -322,7 +322,7 @@ fn a_done_file_keeps_its_priority() {
         json!({"priority": "high", "priority_by": "groom"}),
         true,
     );
-    assert!(call(&w.q, &["done", "tools", "a", "abc1234"]).is_ok());
+    assert!(call(&w.q, &["done", "tools", "a", LANDED]).is_ok());
     let kept: Value = serde_json::from_str(&at_done(&w, "done/tools/a.json")).unwrap();
     assert_eq!(
         (&kept["priority"], &kept["priority_by"]),
@@ -335,7 +335,7 @@ fn a_listed_text_file_stays() {
     let w = waiting_world("listed-stays");
     put(&w.q, "queued", "app", "a", "A in app.", json!({}), false);
     assert!(w.q.branch.save("added by hand"));
-    assert!(call(&w.q, &["done", "tools", "a", "abc1234"]).is_ok());
+    assert!(call(&w.q, &["done", "tools", "a", LANDED]).is_ok());
     assert!(w.q.pairs.root.join("items/a.md").exists());
 }
 
@@ -685,7 +685,7 @@ fn an_old_item_file_is_refused() {
     )
     .unwrap();
     for how in [
-        ["done", "tools", "Old one.", "abc1234"],
+        ["done", "tools", "Old one.", LANDED],
         ["park", "tools", "Old one.", "why"],
         ["drop", "tools", "Old one.", "why"],
     ] {
@@ -788,7 +788,7 @@ fn a_hung_git_ends_and_the_lock_is_free() {
 fn an_unknown_item_lets_the_lock_go() {
     let w = ready("unknown-item");
     add(&w.q, "same", "Same.");
-    let why = call(&w.q, &["done", "tools", "Not there", "abc1234"]).unwrap_err();
+    let why = call(&w.q, &["done", "tools", "Not there", LANDED]).unwrap_err();
     assert!(why.contains("no tools item 'Not there'"), "{why}");
     assert!(!w.q.tools.join("state/queue-folder.lock.d").exists());
 }
@@ -813,7 +813,7 @@ fn the_plan_file_goes_when_parked_or_done() {
     ] {
         fs::write(plans.join(format!("{name}.md")), "plan").unwrap();
     }
-    assert!(call(&w.q, &["done", "tools", "One thing.", "abc1234"]).is_ok());
+    assert!(call(&w.q, &["done", "tools", "One thing.", LANDED]).is_ok());
     assert!(call(&w.q, &["park", "tools", "Two things.", "why"]).is_ok());
     let mut left: Vec<String> = fs::read_dir(&plans)
         .unwrap()
@@ -837,14 +837,14 @@ fn a_move_onto_a_record_or_with_a_broken_why_is_refused() {
         "tools",
         "one",
         "One thing.",
-        json!({"done": {"sha": "abc1234"}}),
+        json!({"done": {"sha": LANDED}}),
         true,
     );
-    let why = call(&w.q, &["done", "tools", "One thing.", "def5678"]).unwrap_err();
+    let why = call(&w.q, &["done", "tools", "One thing.", LANDED_FULL]).unwrap_err();
     assert!(why.contains("already there"), "{why}");
     assert_eq!(
         json_of(&w.q, "done/tools/one.json")["done"],
-        json!({"sha": "abc1234"})
+        json!({"sha": LANDED})
     );
 }
 
@@ -1419,7 +1419,7 @@ fn join_adds_a_second_part_with_a_different_first_line() {
 fn join_on_a_done_item_is_refused_with_the_follow_up_hint() {
     let w = ready("join-done");
     add(&w.q, "one", "One thing.");
-    call(&w.q, &["done", "tools", "one", "abc1234"]).unwrap();
+    call(&w.q, &["done", "tools", "one", LANDED]).unwrap();
     let before = git(&w.origin, &["rev-parse", "queue"]);
     let file = text_file(&w, "yes.md", "Pass a repeat too.\n");
     for named in ["one", "One thing."] {
@@ -2067,7 +2067,7 @@ fn done_deletes_the_specs_nothing_else_names_in_a_commit_on_main() {
     words("two", "Reads specs/another-items.md.\n");
     assert!(w.q.branch.save("words"));
     assert_eq!(
-        call(&w.q, &["done", "tools", "One thing.", "abc1234"]),
+        call(&w.q, &["done", "tools", "One thing.", LANDED]),
         Ok(String::new())
     );
     assert_eq!(
@@ -2092,7 +2092,7 @@ fn done_deletes_the_specs_nothing_else_names_in_a_commit_on_main() {
     );
     assert!(!w.clone.join("dev/specs/own.md").exists());
     assert_eq!(
-        call(&w.q, &["done", "tools", "Two things.", "bcd2345"]),
+        call(&w.q, &["done", "tools", "Two things.", LANDED_FULL]),
         Ok(String::new())
     );
     assert_eq!(
@@ -2108,7 +2108,7 @@ fn done_with_no_spec_in_its_text_makes_no_commit_on_main() {
     add(&w.q, "one", "One thing.");
     let before = git(&w.origin, &["rev-parse", "main"]);
     assert_eq!(
-        call(&w.q, &["done", "tools", "One thing.", "abc1234"]),
+        call(&w.q, &["done", "tools", "One thing.", LANDED]),
         Ok(String::new())
     );
     assert_eq!(git(&w.origin, &["rev-parse", "main"]), before);
@@ -2122,7 +2122,7 @@ fn done_and_park_end_a_hand_builds_hold() {
     for (how, id) in [("done", "held-done"), ("park", "held-park")] {
         add(&w.q, id, id);
         assert!(HandHolds::put(&state, id, &folder));
-        let _ = call(&w.q, &[how, "tools", id, "abc1234"]);
+        let _ = call(&w.q, &[how, "tools", id, LANDED]);
         assert!(!HandHolds::holds(&state, id), "{how}");
     }
 }
@@ -2463,5 +2463,53 @@ fn uses_the_queue_remote_when_configured_and_leaves_origin_untouched() {
     assert!(
         !on_origin.status.success(),
         "origin stays clean of queue branch"
+    );
+}
+
+fn commit_on(dir: &std::path::Path, file: &str) -> String {
+    fs::write(dir.join(file), file).unwrap();
+    git(dir, &["add", file]);
+    git(dir, &["commit", "-q", "-m", file]);
+    git(dir, &["rev-parse", "HEAD"])
+}
+
+#[test]
+fn done_refuses_a_commit_that_is_not_on_main() {
+    let w = ready("done-side");
+    add(&w.q, "one", "One thing.");
+    git(&w.clone, &["checkout", "-q", "-b", "side"]);
+    let side = commit_on(&w.clone, "side.txt");
+    git(&w.clone, &["checkout", "-q", "main"]);
+    let said = call(&w.q, &["done", "tools", "One thing.", &side]).unwrap_err();
+    assert_eq!(said, format!("not done: its commit {side} is not on main"));
+    assert!(
+        files(&w.q, "tools").is_empty(),
+        "{:?}",
+        files(&w.q, "tools")
+    );
+    assert_eq!(files(&w.q, "parked/tools"), vec!["one.json"]);
+    assert!(json_of(&w.q, "parked/tools/one.json")["parked"]["why"]
+        .as_str()
+        .unwrap()
+        .contains("is not on main"));
+    assert!(!log(&w.q).contains("shipped"), "{}", log(&w.q));
+}
+
+#[test]
+fn done_takes_a_commit_on_main_even_when_it_came_after_the_last_fetch() {
+    let w = ready("done-main");
+    add(&w.q, "one", "One thing.");
+    add(&w.q, "two", "Two things.");
+    let first = commit_on(&w.clone, "first.txt");
+    git(&w.clone, &["push", "-q", "origin", "main"]);
+    assert!(call(&w.q, &["done", "tools", "One thing.", &first]).is_ok());
+    let _ = second(&w);
+    let other = w.tmp.join("other");
+    let later = commit_on(&other, "later.txt");
+    git(&other, &["push", "-q", "origin", "main"]);
+    assert!(call(&w.q, &["done", "tools", "Two things.", &later]).is_ok());
+    assert_eq!(
+        serde_json::from_str::<Value>(&at_done(&w, "done/tools/two.json")).unwrap()["done"]["sha"],
+        json!(later)
     );
 }

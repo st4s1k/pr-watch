@@ -452,7 +452,7 @@ fn a_move_inside_a_level_changes_order_only_there_and_across_is_refused() {
     assert_eq!(order(&w), ["h2", "h1", "m1", "m2"]);
     assert_eq!(moved(["tools", "m1", "after", "m2"]).code, 0);
     assert_eq!(order(&w), ["h2", "h1", "m2", "m1"]);
-    w.q.done("tools", "h2", "abc1234").unwrap();
+    w.q.done("tools", "h2", crate::queueworld::LANDED).unwrap();
     let kept = fs::read_to_string(w.q.tools.join("state/order-tools.json")).unwrap();
     assert!(!kept.contains("h2") && kept.contains("m1"), "{kept}");
 }

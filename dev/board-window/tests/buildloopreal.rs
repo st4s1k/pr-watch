@@ -151,7 +151,7 @@ fn an_item_whose_need_is_not_done_is_left_out() {
     assert_eq!(titles(&mut real, &sha), ["First one.", "Plain one."]);
     queuedir::run_on(
         &w.q,
-        &["done", "app", "first-one", "abc1234"].map(String::from),
+        &["done", "app", "first-one", queueworld::LANDED].map(String::from),
     )
     .unwrap();
     assert_eq!(titles(&mut real, &sha), ["Later one.", "Plain one."]);

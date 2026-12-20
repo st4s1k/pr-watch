@@ -8,6 +8,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+pub const LANDED: &str = "0baff55";
+pub const LANDED_FULL: &str = "0baff5584b9fd83582050c2b348c37cfa77cef03";
+
 pub fn git(dir: &Path, args: &[&str]) -> String {
     git_env(dir, args, &[])
 }
@@ -71,7 +74,14 @@ pub fn world(name: &str) -> World {
     fs::write(clone.join("dev/work.md"), "# Tools queue\n").unwrap();
     fs::write(clone.join("dev/.gitignore"), "state/\n/queue/\n").unwrap();
     git(&clone, &["add", "-A"]);
-    git(&clone, &["commit", "-q", "-m", "start"]);
+    git_env(
+        &clone,
+        &["commit", "-q", "-m", "start"],
+        &[
+            ("GIT_AUTHOR_DATE", "2026-01-01T00:00:00+00:00"),
+            ("GIT_COMMITTER_DATE", "2026-01-01T00:00:00+00:00"),
+        ],
+    );
     git(
         &clone,
         &["remote", "add", "origin", origin.to_str().unwrap()],

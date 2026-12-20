@@ -3,6 +3,7 @@ use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::loops::handholds::HandHolds;
 use crate::queue::joined::Joined;
+use crate::queue::landing::Landing;
 use crate::queue::pictures::Waits;
 use crate::queue::priority::Priorities;
 use crate::queue::specs::Specs;
@@ -302,7 +303,7 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
         "done" => {
             let first = saved(
                 q,
-                ok(q.done(lane, &name, last)),
+                ok(Landing::of(q).done_or_park(lane, &name, last)),
                 &format!("done: {title} ({last})"),
             );
             if !matches!(first, Went::Pushed) {

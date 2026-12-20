@@ -6,6 +6,7 @@ pub mod fold;
 pub mod found;
 pub mod history;
 pub mod joined;
+pub mod landing;
 pub mod pairs;
 pub mod partfiles;
 pub mod pictures;
@@ -27,7 +28,7 @@ use self::queuegit::QueueGit;
 use self::text::{from_text, no_dots, slug, slug_of, title_of_text};
 use crate::cmds::devhome::DevHome;
 use crate::reader::handorder::HandOrder;
-use crate::reader::items::{is_version, lanes, Done, Item, Priority, Why};
+use crate::reader::items::{is_sha, is_version, lanes, Done, Item, Priority, Why};
 use crate::reader::order::Order;
 use crate::reader::parts::{need_of, total_of_item};
 use crate::reader::Kept;
@@ -661,6 +662,9 @@ impl Queue {
     }
 
     pub fn done(&self, lane: &str, name: &str, mark: &str) -> Result<String, Error> {
+        if is_sha(mark) {
+            landing::Landing::of(self).check(mark)?;
+        }
         let from = self.where_is(lane, name, &["queued", "later", "parked"]);
         let done = if is_version(mark) {
             Done {

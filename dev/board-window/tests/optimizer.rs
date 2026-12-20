@@ -809,8 +809,9 @@ fn shipped_ids_in_reads_done_date_from_queue_history_after_ship_deletes_file() {
         "**Cut ship lock** *(S · behaviour)* Cuts it.\nFiles: dev/work.md\nGain: 20 min saved\n";
     let added = add_item(&w.q, text, true);
     assert!(added.ok, "{}", added.said);
-    w.q.done("tools", &added.id, "abc1234").unwrap();
-    w.q.branch.save("done: Cut ship lock (abc1234)");
+    w.q.done("tools", &added.id, crate::queueworld::LANDED)
+        .unwrap();
+    w.q.branch.save("done: Cut ship lock (0baff55)");
     w.q.shipped("tools", &added.id, "Cut ship lock");
     w.q.branch.save("shipped: Cut ship lock");
     assert!(!w
@@ -1278,9 +1279,9 @@ fn tracked_seed_in_app_and_refactor_survives_drop_closed_and_reads_done() {
     card.drop_closed(&existing, &BTreeMap::new());
     assert_eq!(card.tracked.len(), 2);
 
-    w.q.done("refactor", "window-frame-fix", "deadbeef")
+    w.q.done("refactor", "window-frame-fix", crate::queueworld::LANDED)
         .unwrap();
-    w.q.branch.save("done: Window frame fix (deadbeef)");
+    w.q.branch.save("done: Window frame fix (0baff55)");
     let shipped = shipped_ids_in(&w.q, "refactor");
     assert!(shipped.contains_key("window-frame-fix"));
     let sha = prw_dev::cmds::optimizer::shipped_sha_in(
@@ -1288,5 +1289,5 @@ fn tracked_seed_in_app_and_refactor_survives_drop_closed_and_reads_done() {
         &["app", "refactor", "tools"],
         "window-frame-fix",
     );
-    assert_eq!(sha.as_deref(), Some("deadbeef"));
+    assert_eq!(sha.as_deref(), Some(crate::queueworld::LANDED));
 }

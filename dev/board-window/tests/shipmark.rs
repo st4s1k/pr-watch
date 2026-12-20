@@ -137,7 +137,7 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
     let part = q.tools.join("state/items/tools-big-item.item");
     let w = Real::on(q, Lane::of("tools", "", "", ""));
 
-    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
     assert_eq!(
         *w.said.borrow(),
         ["  'Big item' has parts left and its build wrote no part text: it stays queued"]
@@ -150,7 +150,7 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
         "**Big item.** *(S · bug)* Words.\nBuilt in 2 parts.\nPart 1 built.\n",
     )
     .unwrap();
-    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
     assert_eq!(
         fs::read_to_string(w.q.pairs.root.join("items/big.md")).unwrap(),
         "Words.\nBuilt in 2 parts.\nPart 1 built.\n"
@@ -167,7 +167,7 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
         "**Big item.** *(S · bug)* Words.\nBuilt in 2 parts.\nPart 1 built.\nPart 2 built.\n",
     )
     .unwrap();
-    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
     assert!(
         queueworld::files(&w.q, "tools").is_empty(),
         "a part text with every part built closes its item with that commit"
@@ -188,7 +188,10 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
     .unwrap();
     assert!(w.q.branch.save("added again"));
 
-    assert_eq!(w.queue_done("tools", "No such item.", "abcdef0123"), "");
+    assert_eq!(
+        w.queue_done("tools", "No such item.", queueworld::LANDED),
+        ""
+    );
     assert_eq!(
         w.said.borrow().last().unwrap(),
         "  could not mark No such item. done: no queued item has that title"
@@ -198,7 +201,7 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
         "the whole title only, its full stop or not"
     );
 
-    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
     assert!(
         queueworld::files(&w.q, "tools").is_empty(),
         "the last part closes its item"
@@ -237,7 +240,7 @@ fn the_mark_of_a_part_takes_its_own_file_and_leaves_the_next_parts() {
     .unwrap();
     let w = Real::on(q, Lane::of("app", "", "", ""));
 
-    assert_eq!(w.queue_done("app", "Big item", "abcdef0123"), "");
+    assert_eq!(w.queue_done("app", "Big item", queueworld::LANDED), "");
     assert_eq!(
         fs::read_to_string(w.q.pairs.root.join("items/big.md")).unwrap(),
         "Words.\nBuilt in 3 parts.\nPart 1 built.\n"
@@ -247,7 +250,7 @@ fn the_mark_of_a_part_takes_its_own_file_and_leaves_the_next_parts() {
         "part 1's text is used; part 2's waits for its own ship"
     );
 
-    assert_eq!(w.queue_done("app", "Big item", "abcdef0123"), "");
+    assert_eq!(w.queue_done("app", "Big item", queueworld::LANDED), "");
     assert_eq!(
         fs::read_to_string(w.q.pairs.root.join("items/big.md")).unwrap(),
         "Words.\nBuilt in 3 parts.\nPart 1 built.\nPart 2 built.\n"
@@ -358,7 +361,7 @@ fn an_item_with_its_parts_in_words_stays_until_its_last_part() {
     .unwrap();
     assert!(q.branch.save("added"));
     let w = Real::on(q, Lane::of("tools", "", "", ""));
-    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
     assert_eq!(
         *w.said.borrow(),
         ["  'Big item' has parts left and its build wrote no part text: it stays queued"]
@@ -369,7 +372,7 @@ fn an_item_with_its_parts_in_words_stays_until_its_last_part() {
         "Built in three parts.\nPart 1 built.\nPart 2 built.\n",
     )
     .unwrap();
-    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
     assert!(
         queueworld::files(&w.q, "tools").is_empty(),
         "the last part closes its item"
@@ -447,6 +450,7 @@ fn queue_done_closes_multi_part_item_when_all_parts_are_in_commits() {
         ],
     );
     let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    queueworld::git(&clone, &["push", "-q", "origin", "main"]);
     queueworld::git(&clone, &["update-ref", "refs/parked/big-item", &sha]);
     let w = Real::on(q, Lane::of("app", "", "", ""));
 

@@ -402,27 +402,36 @@ fn move_reaches_every_place_with_its_why() {
     assert_eq!(
         run(
             &w,
-            &["move", "tools", "Parked", "done", "abc1234 shipped on main"]
+            &[
+                "move",
+                "tools",
+                "Parked",
+                "done",
+                &format!("{LANDED} shipped on main")
+            ]
         )
         .0,
         0
     );
     assert_eq!(
         json_of(&w.q, "done/tools/par.json")["done"]["sha"],
-        json!("abc1234")
+        json!(LANDED)
     );
     assert!(
-        log(&w.q).contains("tools: Parked one.: parked → done (done abc1234) by the groom"),
+        log(&w.q).contains(&format!(
+            "tools: Parked one.: parked → done (done {LANDED}) by the groom"
+        )),
         "{}",
         log(&w.q)
     );
 
-    let note =
-        "built and shipped as f33a7c7 by the doctor; the commit's title differs from the item's";
-    assert_eq!(run(&w, &["move", "tools", "Later", "done", note]).0, 0);
+    let note = format!(
+        "built and shipped as {LANDED} by the doctor; the commit's title differs from the item's"
+    );
+    assert_eq!(run(&w, &["move", "tools", "Later", "done", &note]).0, 0);
     assert_eq!(
         json_of(&w.q, "done/tools/lat.json")["done"]["sha"],
-        json!("f33a7c7")
+        json!(LANDED)
     );
     assert_eq!(
         state(&w, "groom.json")["changed"]
@@ -433,7 +442,9 @@ fn move_reaches_every_place_with_its_why() {
         json!(note)
     );
     assert!(
-        log(&w.q).contains("tools: Later one.: later → done (done f33a7c7) by the groom"),
+        log(&w.q).contains(&format!(
+            "tools: Later one.: later → done (done {LANDED}) by the groom"
+        )),
         "{}",
         log(&w.q)
     );

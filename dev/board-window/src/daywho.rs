@@ -1,6 +1,6 @@
 use crate::gate::At;
-use crate::paths::Paths;
 use crate::reader::series::WeekSeries;
+use prw_types::usagesums::UsageSums;
 use serde_json::{json, Value};
 
 const HOURS: u32 = 24;
@@ -40,48 +40,28 @@ impl Courses {
             if path.is_empty() {
                 0.0
             } else {
-                level(path, x, after)
+                UsageSums::level(path, x, after)
             }
         };
         Who::of(
             course(&self.builds),
             course(&self.prwatch),
-            level(&self.all, x, after),
+            UsageSums::level(&self.all, x, after),
         )
     }
 
     fn climbs(&self, a: f64, b: f64) -> Who {
-        let up = |path: &[At]| moves(path, a, b).0;
+        let up = |path: &[At]| UsageSums::climb(path, a, b);
         Who::of(up(&self.builds), up(&self.prwatch), up(&self.all))
     }
 
     fn gave_back(&self, a: f64, b: f64) -> f64 {
-        moves(&self.all, a, b).1
+        UsageSums::gave_back(&self.all, a, b)
     }
-}
-
-fn level(path: &[At], x: f64, after: bool) -> f64 {
-    match path.iter().rev().find(|p| p[0] <= x) {
-        Some(p) if after && (p[0] - x).abs() < f64::EPSILON => p[1],
-        _ => Paths(path).height_at(x),
-    }
-}
-
-fn moves(path: &[At], a: f64, b: f64) -> (f64, f64) {
-    if path.is_empty() {
-        return (0.0, 0.0);
-    }
-    let mut walk = vec![[a, Paths(path).height_at(a)]];
-    walk.extend(path.iter().filter(|p| p[0] >= a && p[0] < b));
-    walk.push([b, Paths(path).height_at(b)]);
-    walk.windows(2).fold((0.0, 0.0), |(up, down), w| {
-        let d = w[1][1] - w[0][1];
-        (up + d.max(0.0), down + (-d).max(0.0))
-    })
 }
 
 pub fn allowed_day(used: f64, from: f64, to: f64) -> f64 {
-    (100.0 - used) / ((100.0 - from) / (to - from))
+    UsageSums::allowed_day(used, from, to)
 }
 
 pub fn day_who(s: &WeekSeries, from: f64, to: f64, floor: f64) -> Value {

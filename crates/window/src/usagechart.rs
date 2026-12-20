@@ -311,6 +311,31 @@ impl SourceChartView<'_> {
             });
     }
 
+    fn active_5h_clip(&self, day: &crate::usage::DaySeries) -> Option<DayClip> {
+        let fh = self.source.five_hour.as_ref()?;
+        let day_end = if day.end > day.start {
+            day.end
+        } else {
+            day.start + DAY_SECS
+        };
+        if fh.end <= day.start || fh.start >= day_end {
+            return None;
+        }
+        let span_s = (day_end - day.start).max(1).to_f64().unwrap_or(86_400.0);
+        let to_x = |ts: i64| {
+            day.from + (ts - day.start).to_f64().unwrap_or(0.0) / span_s * (day.to - day.from)
+        };
+        let x0 = to_x(fh.start).max(day.from);
+        let x1 = to_x(fh.end).min(day.to);
+        (x1 > x0).then_some(DayClip {
+            x0,
+            x1,
+            left_in: fh.start >= day.start,
+            right_in: fh.end <= day_end,
+            used: fh.used,
+        })
+    }
+
     fn show_day(&self, ui: &mut Ui) -> Option<UsageGo> {
         let t = theme::tokens(ui.ctx());
         if self.source.days.is_empty() {
@@ -338,29 +363,7 @@ impl SourceChartView<'_> {
                 sessions: h.sessions,
             })
             .collect();
-        let active_5h = self.source.five_hour.as_ref().and_then(|fh| {
-            let day_end = if day.end > day.start {
-                day.end
-            } else {
-                day.start + DAY_SECS
-            };
-            if fh.end <= day.start || fh.start >= day_end {
-                return None;
-            }
-            let span_s = (day_end - day.start).max(1).to_f64().unwrap_or(86_400.0);
-            let to_x = |ts: i64| {
-                day.from + (ts - day.start).to_f64().unwrap_or(0.0) / span_s * (day.to - day.from)
-            };
-            let x0 = to_x(fh.start).max(day.from);
-            let x1 = to_x(fh.end).min(day.to);
-            (x1 > x0).then_some(DayClip {
-                x0,
-                x1,
-                left_in: fh.start >= day.start,
-                right_in: fh.end <= day_end,
-                used: fh.used,
-            })
-        });
+        let active_5h = self.active_5h_clip(day);
         let plot_id = match self.source.id.as_str() {
             "claude" => "usage-day-claude",
             "agy-claude" => "usage-day-agy-claude",

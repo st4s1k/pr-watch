@@ -28,6 +28,7 @@ pub mod statedir;
 pub mod ticketkey;
 pub mod uncounted;
 pub mod usagelimits;
+pub mod usagesums;
 pub mod version;
 pub mod whole;
 pub mod window;

@@ -1,22 +1,11 @@
 use crate::gate::At;
+use prw_types::usagesums::UsageSums;
 
 pub struct Paths<'a>(pub &'a [At]);
 
 impl Paths<'_> {
     pub fn height_at(&self, x: f64) -> f64 {
-        let path = self.0;
-        let Some(after) = path.iter().position(|p| p[0] >= x) else {
-            return path.last().map_or(0.0, |p| p[1]);
-        };
-        if after == 0 {
-            return path[0][1];
-        }
-        let ([x0, y0], [x1, y1]) = (path[after - 1], path[after]);
-        if (x1 - x0).abs() < f64::EPSILON {
-            y1
-        } else {
-            y0 + (y1 - y0) * (x - x0) / (x1 - x0)
-        }
+        UsageSums::height_at(self.0, x)
     }
 
     pub fn cut(&self, a: f64, b: f64) -> Vec<At> {

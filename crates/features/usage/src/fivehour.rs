@@ -1,5 +1,6 @@
 use num_traits::ToPrimitive;
 use prw_types::clock;
+use prw_types::usagesums::UsageSums;
 use serde_json::{json, Value};
 
 use crate::series::Snap;
@@ -14,26 +15,8 @@ impl FiveHourBuilder {
         clock::local_time(secs)
     }
 
-    fn climb(points: &[(f64, f64)], from: f64, to: f64) -> f64 {
-        if points.is_empty() || to <= from {
-            return 0.0;
-        }
-        let val_at = |x: f64| {
-            if x <= points[0].0 {
-                return points[0].1;
-            }
-            for w in points.windows(2) {
-                if x <= w[1].0 {
-                    let span = (w[1].0 - w[0].0).max(1e-9);
-                    return w[0].1 + (w[1].1 - w[0].1) * (x - w[0].0) / span;
-                }
-            }
-            points.last().map_or(0.0, |p| p.1)
-        };
-        let mut walk = vec![(from, val_at(from))];
-        walk.extend(points.iter().copied().filter(|(x, _)| *x > from && *x < to));
-        walk.push((to, val_at(to)));
-        walk.windows(2).map(|w| (w[1].1 - w[0].1).max(0.0)).sum()
+    fn climb(points: &[[f64; 2]], from: f64, to: f64) -> f64 {
+        UsageSums::climb(points, from, to)
     }
 
     pub fn build(
@@ -56,13 +39,13 @@ impl FiveHourBuilder {
         let start_hm = ticks[0].clone();
         let reset_hm = ticks[5].clone();
 
-        let total_pts: Vec<(f64, f64)> = snaps
+        let total_pts: Vec<[f64; 2]> = snaps
             .iter()
-            .map(|s| (s.at.to_f64().unwrap_or_default(), s.total))
+            .map(|s| [s.at.to_f64().unwrap_or_default(), s.total])
             .collect();
-        let prw_pts: Vec<(f64, f64)> = snaps
+        let prw_pts: Vec<[f64; 2]> = snaps
             .iter()
-            .map(|s| (s.at.to_f64().unwrap_or_default(), s.prwatch))
+            .map(|s| [s.at.to_f64().unwrap_or_default(), s.prwatch])
             .collect();
 
         let from_s = start.to_f64().unwrap_or_default();

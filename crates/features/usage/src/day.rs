@@ -1,5 +1,6 @@
 use num_traits::ToPrimitive;
 use prw_types::clock::{self, DAY};
+use prw_types::usagesums::UsageSums;
 use prw_types::whole::Whole;
 use serde_json::{json, Value};
 
@@ -13,6 +14,12 @@ const MONTHS: [&str; 12] = [
 ];
 
 pub struct DayBuilder;
+
+struct GateCurves {
+    pause: Vec<[f64; 2]>,
+    go_on: Vec<[f64; 2]>,
+    steps: Vec<[f64; 2]>,
+}
 
 struct DaySpan {
     start: i64,
@@ -35,19 +42,7 @@ impl DayBuilder {
     }
 
     fn interp(series: &[[f64; 2]], x: f64) -> f64 {
-        if series.is_empty() {
-            return 0.0;
-        }
-        if x <= series[0][0] {
-            return series[0][1];
-        }
-        for pair in series.windows(2) {
-            if x <= pair[1][0] {
-                let span = (pair[1][0] - pair[0][0]).max(1e-9);
-                return pair[0][1] + (pair[1][1] - pair[0][1]) * (x - pair[0][0]) / span;
-            }
-        }
-        series.last().map_or(0.0, |p| p[1])
+        UsageSums::height_at(series, x)
     }
 
     fn clip_series(series: &[[f64; 2]], low: f64, high: f64) -> Vec<[f64; 2]> {
@@ -159,6 +154,55 @@ impl DayBuilder {
         (rows, totals)
     }
 
+    fn gate_curves(
+        span: &DaySpan,
+        now: i64,
+        week_reset: i64,
+        limits: &Limits,
+        follow_anchor: Option<[f64; 2]>,
+    ) -> GateCurves {
+        let (pause, go_on) = if limits.mode == Mode::Calendar {
+            let drop = if limits.resume {
+                limits.pace_gap()
+            } else {
+                0.0
+            };
+            let steps = 16;
+            let p_pts: Vec<[f64; 2]> = (0..=steps)
+                .map(|k| {
+                    let x =
+                        span.from_x + (span.to_x - span.from_x) * f64::from(k) / f64::from(steps);
+                    [x, limits.pause_cal(x, now, follow_anchor, 0.0)]
+                })
+                .collect();
+            let g_pts: Vec<[f64; 2]> = if limits.resume {
+                (0..=steps)
+                    .map(|k| {
+                        let x = span.from_x
+                            + (span.to_x - span.from_x) * f64::from(k) / f64::from(steps);
+                        [x, limits.pause_cal(x, now, follow_anchor, drop)]
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            (p_pts, g_pts)
+        } else {
+            (Vec::new(), Vec::new())
+        };
+        let steps = if limits.mode == Mode::Workdays {
+            let cap = (100.0 - limits.workdays_kept(span.start, week_reset)).max(0.0);
+            vec![[span.from_x, cap], [span.to_x, cap]]
+        } else {
+            Vec::new()
+        };
+        GateCurves {
+            pause,
+            go_on,
+            steps,
+        }
+    }
+
     pub fn build(
         week_start: i64,
         now: i64,
@@ -195,43 +239,16 @@ impl DayBuilder {
                 let prwatch = Self::clip_series(&prw_pts, span.from_x, span.to_x);
                 let calendar = vec![[span.from_x, span.from_x], [span.to_x, span.to_x]];
                 let base = Self::interp(&total_pts, span.from_x);
-                let allowed_val = (100.0 - base)
-                    * ((span.to_x - span.from_x) / (100.0 - span.from_x).max(1e-9)).min(1.0);
+                let allowed_val = UsageSums::allowed_day(base, span.from_x, span.to_x);
                 let allowed = vec![
                     [span.from_x, base],
                     [span.to_x, (base + allowed_val).min(100.0)],
                 ];
-                let (pause, go_on) = if limits.mode == Mode::Calendar {
-                    let drop = if limits.resume { limits.pace_gap() } else { 0.0 };
-                    let steps = 16;
-                    let p_pts: Vec<[f64; 2]> = (0..=steps)
-                        .map(|k| {
-                            let x = span.from_x
-                                + (span.to_x - span.from_x) * f64::from(k) / f64::from(steps);
-                            [x, limits.pause_cal(x, now, follow_anchor, 0.0)]
-                        })
-                        .collect();
-                    let g_pts: Vec<[f64; 2]> = if limits.resume {
-                        (0..=steps)
-                            .map(|k| {
-                                let x = span.from_x
-                                    + (span.to_x - span.from_x) * f64::from(k) / f64::from(steps);
-                                [x, limits.pause_cal(x, now, follow_anchor, drop)]
-                            })
-                            .collect()
-                    } else {
-                        Vec::new()
-                    };
-                    (p_pts, g_pts)
-                } else {
-                    (Vec::new(), Vec::new())
-                };
-                let steps = if limits.mode == Mode::Workdays {
-                    let cap = (100.0 - limits.workdays_kept(span.start, week_reset)).max(0.0);
-                    vec![[span.from_x, cap], [span.to_x, cap]]
-                } else {
-                    Vec::new()
-                };
+                let GateCurves {
+                    pause,
+                    go_on,
+                    steps,
+                } = Self::gate_curves(&span, now, week_reset, limits, follow_anchor);
                 let mut high = used
                     .iter()
                     .chain(pause.iter())

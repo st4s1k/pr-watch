@@ -1,13 +1,13 @@
 use crate::clock::Clock;
 use crate::curve::WEEK_MS;
 use crate::gate::{pace_ms, At};
-use crate::paths::Paths;
 use crate::reader::usage::Usage;
 use crate::whole::Whole;
 use eframe::egui::{RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
+use prw_types::usagesums::UsageSums;
 use prw_ui::fivehourchart::{FiveHourChart, FiveHourPlot};
 use prw_ui::theme::{self, semibold, Tone, BODY};
 
@@ -51,13 +51,7 @@ fn hm(ms: i64, tz: &TimeZone) -> String {
 }
 
 fn climb(path: &[At], a: f64, b: f64) -> f64 {
-    if path.is_empty() || b <= a {
-        return 0.0;
-    }
-    let mut walk = vec![[a, Paths(path).height_at(a)]];
-    walk.extend(path.iter().filter(|p| p[0] >= a && p[0] < b));
-    walk.push([b, Paths(path).height_at(b)]);
-    walk.windows(2).map(|w| (w[1][1] - w[0][1]).max(0.0)).sum()
+    UsageSums::climb(path, a, b)
 }
 
 fn whole_non_neg(v: f64) -> f64 {

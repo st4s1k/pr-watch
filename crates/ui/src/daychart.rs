@@ -1,15 +1,16 @@
 use crate::area::Area;
 use crate::controls;
+pub use crate::dayplot::{DayClip, DayHour, DayOutcome, DayPlot, DayRoom, DayTotals};
 use crate::dayscale::DayScale;
 use crate::icons::Icon;
 use crate::theme::{self, regular, semibold, Palette, BODY, SMALL};
 use crate::usage::{legend, swatch, Swatch};
 use crate::weekchart::WeekChart;
 use crate::whole::Whole;
-use egui::{self, Align, Color32, Layout, Pos2, Rect, Response, RichText, Stroke, Ui};
+use egui::{self, Align, Color32, Layout, Pos2, Rect, RichText, Stroke, Ui};
 use egui_plot::{
     AxisHints, Bar, BarChart, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoint,
-    PlotPoints, Points, VLine,
+    PlotPoints, PlotTransform, PlotUi, Points, VLine,
 };
 use num_traits::ToPrimitive;
 
@@ -18,88 +19,24 @@ const Y_LABEL_FULL: f32 = 14.0;
 const STRIP: f64 = 0.2;
 const LIT: f32 = 2.5;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct DayHour {
-    pub hour: usize,
-    pub total: f64,
-    pub builds: f64,
-    pub prwatch: f64,
-    pub sessions: f64,
+struct DayGeom {
+    from: f64,
+    to: f64,
+    hours_count: usize,
+    hour_x: f64,
+    floor: f64,
+    high: f64,
+    tall: f64,
+    strip: f64,
+    strip_top: f64,
+    foot: f64,
+    has_builds: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct DayTotals {
-    pub total: f64,
-    pub prwatch: f64,
-    pub sessions: f64,
-    pub max_total: f64,
-    pub max_prwatch: f64,
-    pub max_sessions: f64,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DayClip {
-    pub x0: f64,
-    pub x1: f64,
-    pub left_in: bool,
-    pub right_in: bool,
-    pub used: f64,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DayRoom {
-    pub running: f64,
-    pub cost: f64,
-    pub fits: bool,
-    pub ring: Option<[f64; 2]>,
-}
-
-pub struct DayPlot<'a> {
-    pub id: &'a str,
-    pub title: &'a str,
-    pub prev: Option<&'a str>,
-    pub next: Option<&'a str>,
-    pub start_hour: usize,
-    pub start_min: usize,
-    pub end_day: &'a str,
-    pub end_hour: usize,
-    pub end_min: usize,
-    pub from: f64,
-    pub to: f64,
-    pub base: f64,
-    pub floor: f64,
-    pub high: f64,
-    pub week_colour: Color32,
-    pub used: &'a [[f64; 2]],
-    pub builds: &'a [[f64; 2]],
-    pub prwatch: &'a [[f64; 2]],
-    pub calendar: &'a [[f64; 2]],
-    pub allowed: &'a [[f64; 2]],
-    pub pause: &'a [[f64; 2]],
-    pub go_on: &'a [[f64; 2]],
-    pub steps: &'a [[f64; 2]],
-    pub zig: &'a [[f64; 2]],
-    pub extra: &'a [[f64; 2]],
-    pub extra_label: Option<&'a str>,
-    pub cross: Option<[f64; 2]>,
-    pub room: Option<DayRoom>,
-    pub hours: &'a [DayHour],
-    pub totals: Option<DayTotals>,
-    pub active_5h: Option<DayClip>,
-    pub lit_line: Option<&'a str>,
-    pub show_gate_legend: bool,
-    pub note: &'a str,
-}
-
-pub struct DayOutcome {
-    pub response: Response,
-    pub hover: Option<PlotPoint>,
-    pub y_max: f64,
-    pub y_floor_px: f32,
-    pub y_strip_px: Option<f32>,
-    pub prev_clicked: bool,
-    pub next_clicked: bool,
-    pub back_clicked: bool,
+struct NavClicks {
+    prev: bool,
+    next: bool,
+    back: bool,
 }
 
 pub struct DayChart;
@@ -113,84 +50,14 @@ impl DayChart {
         }
     }
 
-    fn heading(plot: &DayPlot<'_>) -> String {
-        if plot.end_day.is_empty() {
-            plot.title.to_string()
-        } else {
-            format!(
-                "{}, {:02}:{:02} to {} {:02}:{:02}",
-                plot.title,
-                plot.start_hour % 24,
-                plot.start_min % 60,
-                plot.end_day,
-                plot.end_hour % 24,
-                plot.end_min % 60
-            )
-        }
-    }
-
-    fn span_hours(plot: &DayPlot<'_>, hours_count: usize) -> f64 {
-        if plot.end_day.is_empty() {
-            return hours_count.to_f64().unwrap_or(24.0);
-        }
-        let s = (plot.start_hour % 24) * 60 + (plot.start_min % 60);
-        let e = (plot.end_hour % 24) * 60 + (plot.end_min % 60);
-        let diff = (e + 1440 - s) % 1440;
-        let mins = if diff == 0 { 1440 } else { diff };
-        mins.to_f64().unwrap_or(1440.0) / 60.0
-    }
-
-    pub fn show(ui: &mut Ui, plot: &DayPlot<'_>) -> DayOutcome {
-        let t = theme::tokens(ui.ctx());
-        let mut prev_clicked = false;
-        let mut next_clicked = false;
-        let mut back_clicked = false;
-        let heading = Self::heading(plot);
-
-        let mut back_on_own_row = false;
-        ui.horizontal_wrapped(|ui| {
-            if let Some(prev) = plot.prev {
-                if controls::walk(ui, Icon::Left.image(theme::SPINNER_SMALL), prev, true) {
-                    prev_clicked = true;
-                }
-            }
-            ui.label(RichText::new(&heading).font(semibold(BODY)).color(t.text));
-            if let Some(next) = plot.next {
-                if controls::walk(ui, Icon::Right.image(theme::SPINNER_SMALL), next, false) {
-                    next_clicked = true;
-                }
-            }
-            let link_w = ui.fonts_mut(|f| {
-                f.layout_no_wrap("Back to the week".into(), regular(BODY), t.text)
-                    .size()
-                    .x
-            }) + ui.spacing().item_spacing.x;
-            if ui.available_width() >= link_w {
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.link(RichText::new("Back to the week")).clicked() {
-                        back_clicked = true;
-                    }
-                });
-            } else {
-                back_on_own_row = true;
-            }
-        });
-        if back_on_own_row {
-            ui.horizontal(|ui| {
-                if ui.link(RichText::new("Back to the week")).clicked() {
-                    back_clicked = true;
-                }
-            });
-        }
-
+    fn geometry(ui: &Ui, plot: &DayPlot<'_>) -> DayGeom {
         let (from, to) = (plot.from, plot.to.max(plot.from + 0.01));
         let hours_count = if plot.hours.is_empty() {
             24
         } else {
             plot.hours.len().clamp(1, 24)
         };
-        let span_hours = Self::span_hours(plot, hours_count);
-        let hour_x = (to - from) / span_hours;
+        let hour_x = (to - from) / plot.span_hours(hours_count);
         let floor = plot.floor;
         let high = plot
             .high
@@ -207,13 +74,81 @@ impl DayChart {
                     .map(|p| p[1])
                     .fold(f64::NEG_INFINITY, f64::max),
             );
-        let has_builds = !plot.builds.is_empty();
-        let zig_runs = DayScale::runs(plot.zig, floor, high);
-        let extra_runs = DayScale::runs(plot.extra, floor, high);
-        let step_runs = DayScale::runs(plot.steps, floor, high);
+        let tall = high - floor;
+        let strip = tall * STRIP;
+        let strip_top = floor - tall * 0.09;
+        let foot = WeekChart::inset_floor(ui, strip_top - strip, high * 1.04, CHART_HIGH);
+        DayGeom {
+            from,
+            to,
+            hours_count,
+            hour_x,
+            floor,
+            high,
+            tall,
+            strip,
+            strip_top,
+            foot,
+            has_builds: !plot.builds.is_empty(),
+        }
+    }
 
+    fn nav(ui: &mut Ui, t: &Palette, plot: &DayPlot<'_>) -> NavClicks {
+        let mut clicks = NavClicks {
+            prev: false,
+            next: false,
+            back: false,
+        };
+        let heading = plot.heading();
+        let mut back_on_own_row = false;
         ui.horizontal_wrapped(|ui| {
-            let mut marks = if has_builds {
+            if let Some(prev) = plot.prev {
+                if controls::walk(ui, Icon::Left.image(theme::SPINNER_SMALL), prev, true) {
+                    clicks.prev = true;
+                }
+            }
+            ui.label(RichText::new(&heading).font(semibold(BODY)).color(t.text));
+            if let Some(next) = plot.next {
+                if controls::walk(ui, Icon::Right.image(theme::SPINNER_SMALL), next, false) {
+                    clicks.next = true;
+                }
+            }
+            let link_w = ui.fonts_mut(|f| {
+                f.layout_no_wrap("Back to the week".into(), regular(BODY), t.text)
+                    .size()
+                    .x
+            }) + ui.spacing().item_spacing.x;
+            if ui.available_size_before_wrap().x >= link_w {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.link(RichText::new("Back to the week")).clicked() {
+                        clicks.back = true;
+                    }
+                });
+            } else {
+                back_on_own_row = true;
+            }
+        });
+        if back_on_own_row {
+            ui.horizontal(|ui| {
+                if ui.link(RichText::new("Back to the week")).clicked() {
+                    clicks.back = true;
+                }
+            });
+        }
+        clicks
+    }
+
+    fn legend_row(
+        ui: &mut Ui,
+        t: &Palette,
+        plot: &DayPlot<'_>,
+        g: &DayGeom,
+        zig_runs: &[Vec<[f64; 2]>],
+        extra_runs: &[Vec<[f64; 2]>],
+        step_runs: &[Vec<[f64; 2]>],
+    ) {
+        ui.horizontal_wrapped(|ui| {
+            let mut marks = if g.has_builds {
                 vec![
                     Swatch::band("Builds", t.builds),
                     Swatch::band("PR Watch", t.prwatch),
@@ -257,37 +192,44 @@ impl DayChart {
             }
             legend(ui, &marks);
         });
+    }
 
-        let top = DayScale::hundred(plot.base, high);
-        let tall = high - floor;
-        let strip = tall * STRIP;
-        let strip_top = floor - tall * 0.09;
-        let foot = WeekChart::inset_floor(ui, strip_top - strip, high * 1.04, CHART_HIGH);
-        let marks = DayScale::y_marks(plot.base, floor, high);
-        let labels = marks.clone();
+    fn x_ticks(plot: &DayPlot<'_>, g: &DayGeom) -> Vec<(f64, usize)> {
         let start_h = plot.start_hour % 24;
         let start_m = plot.start_min % 60;
-        let first_whole_off = if start_m == 0 {
+        let first_off = if start_m == 0 {
             0.0
         } else {
             (60 - start_m).to_f64().unwrap_or_default() / 60.0
         };
-        let first_whole_h = if start_m == 0 {
+        let first_h = if start_m == 0 {
             start_h
         } else {
             (start_h + 1) % 24
         };
-        let mut x_ticks = Vec::new();
+        let mut out = Vec::new();
         for k in 0..=25usize {
-            let x = from + (first_whole_off + k.to_f64().unwrap_or_default()) * hour_x;
-            if x > to + 1e-6 {
+            let x = g.from + (first_off + k.to_f64().unwrap_or_default()) * g.hour_x;
+            if x > g.to + 1e-6 {
                 break;
             }
-            x_ticks.push((x, (first_whole_h + k) % 24));
+            out.push((x, (first_h + k) % 24));
         }
+        out
+    }
+
+    pub fn show(ui: &mut Ui, plot: &DayPlot<'_>) -> DayOutcome {
+        let t = theme::tokens(ui.ctx());
+        let clicks = Self::nav(ui, t, plot);
+        let g = Self::geometry(ui, plot);
+        let zig_runs = DayScale::runs(plot.zig, g.floor, g.high);
+        let extra_runs = DayScale::runs(plot.extra, g.floor, g.high);
+        let step_runs = DayScale::runs(plot.steps, g.floor, g.high);
+        Self::legend_row(ui, t, plot, &g, &zig_runs, &extra_runs, &step_runs);
+        let marks = DayScale::y_marks(plot.base, g.floor, g.high);
+        let labels = marks.clone();
+        let x_ticks = Self::x_ticks(plot, &g);
         let x_tick_labels = x_ticks.clone();
-        let pause_runs = DayScale::runs(plot.pause, floor, high);
-        let go_on_runs = DayScale::runs(plot.go_on, floor, high);
         let active_5h_row = plot.active_5h.map(|_| {
             let row_h = ui.text_style_height(&egui::TextStyle::Small) + 6.0;
             ui.allocate_exact_size(
@@ -296,6 +238,7 @@ impl DayChart {
             )
             .0
         });
+        let (from, to, hour_x, tall) = (g.from, g.to, g.hour_x, g.tall);
         let prev_text = ui.visuals().override_text_color;
         ui.visuals_mut().override_text_color = Some(t.faint);
         let shown = Plot::new(plot.id)
@@ -310,7 +253,7 @@ impl DayChart {
             .show_crosshair(false)
             .grid_color(t.edge)
             .default_x_bounds(from, to)
-            .default_y_bounds(foot, high * 1.04)
+            .default_y_bounds(g.foot, g.high * 1.04)
             .reset()
             .x_grid_spacer(move |_| {
                 x_ticks
@@ -354,152 +297,206 @@ impl DayChart {
                         .unwrap_or_default()
                 })])
             .show(ui, |p| {
-                if let Some(clip) = plot.active_5h {
-                    Area::between(
-                        p,
-                        &[[clip.x0, foot], [clip.x1, foot]],
-                        &[[clip.x0, high * 1.04], [clip.x1, high * 1.04]],
-                        t.violet,
-                        0.12,
-                    );
-                }
-                let line =
-                    |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
-                if has_builds {
-                    for (band, colour) in [
-                        (plot.used, t.sessions),
-                        (plot.prwatch, t.prwatch),
-                        (plot.builds, t.builds),
-                    ] {
-                        Area::under(p, band, floor, colour, 0.85);
-                        for run in DayScale::runs(band, floor, high) {
-                            p.line(line(run).color(t.bg).width(1.0));
-                        }
-                    }
-                } else if !plot.prwatch.is_empty() {
-                    if !plot.used.is_empty() {
-                        Area::under(p, plot.used, floor, t.sessions, 0.35);
-                    }
-                    Area::under(p, plot.prwatch, floor, t.prwatch, 0.55);
-                }
-                if !plot.hours.is_empty() {
-                    p.hline(
-                        HLine::new("", strip_top)
-                            .color(t.edge)
-                            .width(1.0)
-                            .allow_hover(false),
-                    );
-                }
-                Self::bars(p, t, plot.hours, from, hour_x, foot, strip, has_builds);
-                for (path, colour, dashed) in [
-                    (plot.calendar, t.faint, false),
-                    (plot.allowed, t.muted, true),
-                ] {
-                    for run in DayScale::runs(path, floor, high) {
-                        p.line(line(run.clone()).color(t.bg).width(4.0));
-                        let l = line(run).color(colour).width(1.5);
-                        p.line(if dashed {
-                            l.style(LineStyle::Dashed { length: 6.0 })
-                        } else {
-                            l
-                        });
-                    }
-                }
-                WeekChart::day_limits(p, &pause_runs, &go_on_runs, plot.lit_line);
-                for run in &step_runs {
-                    p.line(
-                        line(run.clone())
-                            .color(t.red.gamma_multiply(0.8))
-                            .width(Self::line_width(plot.lit_line, "steps"))
-                            .style(LineStyle::Dashed { length: 4.0 }),
-                    );
-                }
-                for run in &zig_runs {
-                    p.line(
-                        line(run.clone())
-                            .color(plot.week_colour.gamma_multiply(0.8))
-                            .width(1.5)
-                            .style(LineStyle::Dotted { spacing: 5.0 }),
-                    );
-                }
-                if let Some(top) = top {
-                    p.hline(
-                        HLine::new("", top)
-                            .color(t.red.gamma_multiply(0.8))
-                            .width(1.0)
-                            .style(LineStyle::Dashed { length: 4.0 }),
-                    );
-                }
-                if let Some(at) = plot.cross {
-                    p.vline(
-                        VLine::new("", at[0])
-                            .color(plot.week_colour.gamma_multiply(0.7))
-                            .width(1.0)
-                            .style(LineStyle::Dashed { length: 4.0 }),
-                    );
-                    p.points(
-                        Points::new("", vec![at])
-                            .shape(MarkerShape::Circle)
-                            .radius(5.0)
-                            .filled(false)
-                            .color(plot.week_colour),
-                    );
-                }
-                for run in &extra_runs {
-                    p.line(line(run.clone()).color(t.violet).width(2.0));
-                }
-                p.line(line(plot.used.to_vec()).color(plot.week_colour).width(2.0));
-                if let Some(last) = plot.used.last().copied() {
-                    p.points(
-                        Points::new("", vec![last])
-                            .shape(MarkerShape::Circle)
-                            .radius(4.0)
-                            .filled(true)
-                            .color(plot.week_colour),
-                    );
-                    if let Some(room) = plot.room {
-                        Self::room_bar(p, t, room, last, plot.week_colour);
-                    }
-                }
-                if let Some(clip) = plot.active_5h {
-                    let border = |x: f64| {
-                        VLine::new("", x)
-                            .color(t.violet.gamma_multiply(0.75))
-                            .width(1.0)
-                            .style(LineStyle::Dashed { length: 4.0 })
-                    };
-                    if clip.left_in {
-                        p.vline(border(clip.x0));
-                    }
-                    if clip.right_in {
-                        p.vline(border(clip.x1));
-                    }
-                }
-                let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
-                if let Some(at) = at.filter(|at| (from..=to).contains(&at.x)) {
-                    p.vline(VLine::new("", at.x).color(t.faint).width(1.0));
-                }
-                at
+                Self::draw_plot(p, t, plot, &g, &step_runs, &zig_runs, &extra_runs)
             });
         ui.visuals_mut().override_text_color = prev_text;
-        let plot_left = shown
-            .transform
-            .position_from_point(&PlotPoint::new(from, floor))
-            .x;
-        let plot_right = shown
-            .transform
-            .position_from_point(&PlotPoint::new(to, floor))
-            .x;
-        let y_floor_px = shown
-            .transform
-            .position_from_point(&PlotPoint::new(from, floor))
-            .y;
+        let (y_floor_px, y_strip_px) =
+            Self::draw_overlays(ui, t, plot, &g, &shown.transform, active_5h_row);
+        let hover = shown.inner.filter(|at| (from..=to).contains(&at.x));
+        if let Some(at) = hover {
+            let h =
+                Whole::count(((at.x - from) / hour_x).floor()).min(g.hours_count.saturating_sub(1));
+            if let Some(row) = plot.hours.get(h) {
+                let (sh, sm) = (plot.start_hour % 24, plot.start_min % 60);
+                shown
+                    .response
+                    .clone()
+                    .on_hover_ui_at_pointer(|ui| Self::hover_tip(ui, sh, sm, row, g.has_builds));
+            }
+        }
+        if let Some(totals) = plot.totals {
+            ui.add_space(theme::SMALL_GAP);
+            Self::table(ui, plot, totals);
+        }
+        if !plot.note.is_empty() {
+            ui.label(RichText::new(plot.note).color(t.faint));
+        }
+        DayOutcome {
+            response: shown.response,
+            hover,
+            y_max: shown.transform.bounds().max()[1],
+            y_floor_px,
+            y_strip_px,
+            prev_clicked: clicks.prev,
+            next_clicked: clicks.next,
+            back_clicked: clicks.back,
+        }
+    }
+
+    fn draw_plot(
+        p: &mut PlotUi<'_>,
+        t: &Palette,
+        plot: &DayPlot<'_>,
+        g: &DayGeom,
+        step_runs: &[Vec<[f64; 2]>],
+        zig_runs: &[Vec<[f64; 2]>],
+        extra_runs: &[Vec<[f64; 2]>],
+    ) -> Option<PlotPoint> {
+        if let Some(clip) = plot.active_5h {
+            Area::between(
+                p,
+                &[[clip.x0, g.foot], [clip.x1, g.foot]],
+                &[[clip.x0, g.high * 1.04], [clip.x1, g.high * 1.04]],
+                t.violet,
+                0.12,
+            );
+        }
+        let line = |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
+        if g.has_builds {
+            for (band, colour) in [
+                (plot.used, t.sessions),
+                (plot.prwatch, t.prwatch),
+                (plot.builds, t.builds),
+            ] {
+                Area::under(p, band, g.floor, colour, 0.85);
+                for run in DayScale::runs(band, g.floor, g.high) {
+                    p.line(line(run).color(t.bg).width(1.0));
+                }
+            }
+        } else if !plot.prwatch.is_empty() {
+            if !plot.used.is_empty() {
+                Area::under(p, plot.used, g.floor, t.sessions, 0.35);
+            }
+            Area::under(p, plot.prwatch, g.floor, t.prwatch, 0.55);
+        }
+        if !plot.hours.is_empty() {
+            p.hline(
+                HLine::new("", g.strip_top)
+                    .color(t.edge)
+                    .width(1.0)
+                    .allow_hover(false),
+            );
+        }
+        Self::bars(p, t, plot.hours, g);
+        for (path, colour, dashed) in [
+            (plot.calendar, t.faint, false),
+            (plot.allowed, t.muted, true),
+        ] {
+            for run in DayScale::runs(path, g.floor, g.high) {
+                p.line(line(run.clone()).color(t.bg).width(4.0));
+                let l = line(run).color(colour).width(1.5);
+                p.line(if dashed {
+                    l.style(LineStyle::Dashed { length: 6.0 })
+                } else {
+                    l
+                });
+            }
+        }
+        let pause_runs = DayScale::runs(plot.pause, g.floor, g.high);
+        let go_on_runs = DayScale::runs(plot.go_on, g.floor, g.high);
+        WeekChart::day_limits(p, &pause_runs, &go_on_runs, plot.lit_line);
+        for run in step_runs {
+            p.line(
+                line(run.clone())
+                    .color(t.red.gamma_multiply(0.8))
+                    .width(Self::line_width(plot.lit_line, "steps"))
+                    .style(LineStyle::Dashed { length: 4.0 }),
+            );
+        }
+        for run in zig_runs {
+            p.line(
+                line(run.clone())
+                    .color(plot.week_colour.gamma_multiply(0.8))
+                    .width(1.5)
+                    .style(LineStyle::Dotted { spacing: 5.0 }),
+            );
+        }
+        if let Some(top) = DayScale::hundred(plot.base, g.high) {
+            p.hline(
+                HLine::new("", top)
+                    .color(t.red.gamma_multiply(0.8))
+                    .width(1.0)
+                    .style(LineStyle::Dashed { length: 4.0 }),
+            );
+        }
+        Self::draw_marks(p, t, plot, extra_runs);
+        let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
+        if let Some(at) = at.filter(|at| (g.from..=g.to).contains(&at.x)) {
+            p.vline(VLine::new("", at.x).color(t.faint).width(1.0));
+        }
+        at
+    }
+
+    fn draw_marks(
+        p: &mut PlotUi<'_>,
+        t: &Palette,
+        plot: &DayPlot<'_>,
+        extra_runs: &[Vec<[f64; 2]>],
+    ) {
+        let line = |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
+        if let Some(at) = plot.cross {
+            p.vline(
+                VLine::new("", at[0])
+                    .color(plot.week_colour.gamma_multiply(0.7))
+                    .width(1.0)
+                    .style(LineStyle::Dashed { length: 4.0 }),
+            );
+            p.points(
+                Points::new("", vec![at])
+                    .shape(MarkerShape::Circle)
+                    .radius(5.0)
+                    .filled(false)
+                    .color(plot.week_colour),
+            );
+        }
+        for run in extra_runs {
+            p.line(line(run.clone()).color(t.violet).width(2.0));
+        }
+        p.line(line(plot.used.to_vec()).color(plot.week_colour).width(2.0));
+        if let Some(last) = plot.used.last().copied() {
+            p.points(
+                Points::new("", vec![last])
+                    .shape(MarkerShape::Circle)
+                    .radius(4.0)
+                    .filled(true)
+                    .color(plot.week_colour),
+            );
+            if let Some(room) = plot.room {
+                Self::room_bar(p, t, room, last, plot.week_colour);
+            }
+        }
+        if let Some(clip) = plot.active_5h {
+            let border = |x: f64| {
+                VLine::new("", x)
+                    .color(t.violet.gamma_multiply(0.75))
+                    .width(1.0)
+                    .style(LineStyle::Dashed { length: 4.0 })
+            };
+            if clip.left_in {
+                p.vline(border(clip.x0));
+            }
+            if clip.right_in {
+                p.vline(border(clip.x1));
+            }
+        }
+    }
+
+    fn draw_overlays(
+        ui: &mut Ui,
+        t: &Palette,
+        plot: &DayPlot<'_>,
+        g: &DayGeom,
+        tr: &PlotTransform,
+        active_5h_row: Option<Rect>,
+    ) -> (f32, Option<f32>) {
+        let plot_left = tr.position_from_point(&PlotPoint::new(g.from, g.floor)).x;
+        let plot_right = tr.position_from_point(&PlotPoint::new(g.to, g.floor)).x;
+        let y_floor_px = tr.position_from_point(&PlotPoint::new(g.from, g.floor)).y;
         let y_strip_px = if plot.hours.is_empty() {
             None
         } else {
-            let y = shown
-                .transform
-                .position_from_point(&PlotPoint::new(from, strip_top))
+            let y = tr
+                .position_from_point(&PlotPoint::new(g.from, g.strip_top))
                 .y;
             let text_size = ui.fonts_mut(|f| {
                 f.layout_no_wrap("Each hour".into(), regular(SMALL), t.faint)
@@ -517,14 +514,12 @@ impl DayChart {
             Some(y)
         };
         if let (Some(clip), Some(row_rect)) = (plot.active_5h, active_5h_row) {
-            let x0 = shown
-                .transform
-                .position_from_point(&PlotPoint::new(clip.x0, floor))
+            let x0 = tr
+                .position_from_point(&PlotPoint::new(clip.x0, g.floor))
                 .x
                 .clamp(plot_left, plot_right);
-            let x1 = shown
-                .transform
-                .position_from_point(&PlotPoint::new(clip.x1, floor))
+            let x1 = tr
+                .position_from_point(&PlotPoint::new(clip.x1, g.floor))
                 .x
                 .clamp(plot_left, plot_right);
             let bracket_y = row_rect.bottom() - 3.0;
@@ -557,42 +552,10 @@ impl DayChart {
                         .selectable(false),
                 );
         }
-        let hover = shown.inner.filter(|at| (from..=to).contains(&at.x));
-        if let Some(at) = hover {
-            let h =
-                Whole::count(((at.x - from) / hour_x).floor()).min(hours_count.saturating_sub(1));
-            if let Some(row) = plot.hours.get(h) {
-                shown.response.clone().on_hover_ui_at_pointer(|ui| {
-                    Self::hover_tip(ui, start_h, start_m, row, has_builds)
-                });
-            }
-        }
-        if let Some(totals) = plot.totals {
-            ui.add_space(theme::SMALL_GAP);
-            Self::table(ui, plot, totals);
-        }
-        if !plot.note.is_empty() {
-            ui.label(RichText::new(plot.note).color(t.faint));
-        }
-        DayOutcome {
-            response: shown.response,
-            hover,
-            y_max: shown.transform.bounds().max()[1],
-            y_floor_px,
-            y_strip_px,
-            prev_clicked,
-            next_clicked,
-            back_clicked,
-        }
+        (y_floor_px, y_strip_px)
     }
 
-    fn room_bar(
-        plot: &mut egui_plot::PlotUi<'_>,
-        t: &Palette,
-        room: DayRoom,
-        now: [f64; 2],
-        week: Color32,
-    ) {
+    fn room_bar(plot: &mut PlotUi<'_>, t: &Palette, room: DayRoom, now: [f64; 2], week: Color32) {
         let [x, y] = now;
         let bar = |a: f64, b: f64| {
             Line::new("", PlotPoints::from(vec![[x, a], [x, b]]))
@@ -627,55 +590,45 @@ impl DayChart {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn bars(
-        p: &mut egui_plot::PlotUi<'_>,
-        t: &Palette,
-        rows: &[DayHour],
-        from: f64,
-        hour_x: f64,
-        foot: f64,
-        strip: f64,
-        has_builds: bool,
-    ) {
+    fn bars(p: &mut PlotUi<'_>, t: &Palette, rows: &[DayHour], g: &DayGeom) {
         if rows.is_empty() {
             return;
         }
         let most = rows
             .iter()
             .map(|h| {
-                if has_builds {
+                if g.has_builds {
                     h.builds + h.prwatch + h.sessions
                 } else {
                     h.prwatch + h.sessions
                 }
             })
             .fold(1e-9, f64::max);
-        let mut base = vec![foot; rows.len()];
-        let series: Vec<(&str, Color32, fn(&DayHour) -> f64)> = if has_builds {
-            vec![
-                ("Builds", t.builds, |h| h.builds),
-                ("PR Watch", t.prwatch, |h| h.prwatch),
-                ("Your sessions", t.sessions, |h| h.sessions),
-            ]
-        } else {
-            vec![
-                ("PR Watch", t.prwatch, |h| h.prwatch),
-                ("Your sessions", t.sessions, |h| h.sessions),
-            ]
-        };
-        for (name, colour, pick) in series {
+        let mut base = vec![g.foot; rows.len()];
+        let all = [
+            (
+                "Builds",
+                t.builds,
+                (|h: &DayHour| h.builds) as fn(&DayHour) -> f64,
+            ),
+            ("PR Watch", t.prwatch, |h| h.prwatch),
+            ("Your sessions", t.sessions, |h| h.sessions),
+        ];
+        let series = if g.has_builds { &all[..] } else { &all[1..] };
+        for &(name, colour, pick) in series {
             let bars = rows
                 .iter()
                 .enumerate()
                 .map(|(n, h)| {
-                    let tall = pick(h) / most * strip;
-                    let bar =
-                        Bar::new(from + (n.to_f64().unwrap_or_default() + 0.5) * hour_x, tall)
-                            .width(hour_x * 0.8)
-                            .base_offset(base[n])
-                            .fill(colour.gamma_multiply(0.85))
-                            .stroke(egui::Stroke::NONE);
+                    let tall = pick(h) / most * g.strip;
+                    let bar = Bar::new(
+                        g.from + (n.to_f64().unwrap_or_default() + 0.5) * g.hour_x,
+                        tall,
+                    )
+                    .width(g.hour_x * 0.8)
+                    .base_offset(base[n])
+                    .fill(colour.gamma_multiply(0.85))
+                    .stroke(egui::Stroke::NONE);
                     base[n] += tall;
                     bar
                 })

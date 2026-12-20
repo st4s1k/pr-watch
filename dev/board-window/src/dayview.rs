@@ -1,4 +1,4 @@
-use crate::dayscale::{self, DayScale};
+use crate::dayscale::{DayScale, DaySteps};
 use crate::fivehour::FiveHour;
 use crate::limits::Limits;
 use crate::reader::usage::Usage;
@@ -79,7 +79,7 @@ impl DayView {
         let allowed = Snapshot::points(&d["allowed"]);
         let pause = Snapshot::points(&d["pause"]);
         let go_on = Snapshot::points(&d["go_on"]);
-        let steps = dayscale::steps(d);
+        let steps = DaySteps::of(d);
         let zig = if today {
             Snapshot::points(&d["zig"])
         } else {

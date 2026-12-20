@@ -968,3 +968,70 @@ fn five_hour_chart_shows_resets_real_clock_hover_and_optional_builds() {
         "hover around x = 2.5 h must show real clock time around 11:30"
     );
 }
+
+#[test]
+fn day_chart_back_link_does_not_overlap_nav_when_narrow() {
+    use prw_ui::daychart::{DayChart, DayHour, DayPlot};
+    use prw_ui::theme::KIT_PLOT_WIDTH;
+
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(KIT_PLOT_WIDTH, 360.0))
+        .build_ui(move |ui| {
+            let hours = [DayHour {
+                hour: 9,
+                total: 2.0,
+                builds: 0.0,
+                prwatch: 0.8,
+                sessions: 1.2,
+            }];
+            let day = DayPlot {
+                id: "day-narrow-nav",
+                title: "Wed 4",
+                prev: Some("Tue"),
+                next: Some("Thu"),
+                start_hour: 0,
+                start_min: 0,
+                end_day: "Thu",
+                end_hour: 0,
+                end_min: 0,
+                from: 28.5,
+                to: 42.8,
+                base: 0.0,
+                floor: 8.0,
+                high: 26.0,
+                week_colour: SPRING_NIGHT.green,
+                used: &[[28.5, 10.0], [42.8, 18.0]],
+                builds: &[],
+                prwatch: &[],
+                calendar: &[[28.5, 28.5], [42.8, 42.8]],
+                allowed: &[[28.5, 10.0], [42.8, 25.0]],
+                pause: &[],
+                go_on: &[],
+                steps: &[],
+                zig: &[],
+                extra: &[],
+                extra_label: None,
+                cross: None,
+                room: None,
+                hours: &hours,
+                totals: None,
+                active_5h: None,
+                lit_line: None,
+                show_gate_legend: false,
+                note: "",
+            };
+            let _ = DayChart::show(ui, &day);
+        });
+    h.run_steps(2);
+    let back = h.get_by_label("Back to the week").rect();
+    let next = h.get_by_label("Thu").rect();
+    let heading = h.get_by_label("Wed 4, 00:00 to Thu 00:00").rect();
+    assert!(
+        !back.intersects(next),
+        "Back to the week ({back:?}) must not overlap Thu ({next:?})"
+    );
+    assert!(
+        !back.intersects(heading),
+        "Back to the week ({back:?}) must not overlap heading ({heading:?})"
+    );
+}

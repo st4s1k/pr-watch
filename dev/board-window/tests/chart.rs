@@ -68,11 +68,11 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
             .flatten()
             .chain(want["days"].as_array_mut().into_iter().flatten())
         {
-            day.as_object_mut().map(|d| {
+            if let Some(d) = day.as_object_mut() {
                 d.remove("who");
                 d.remove("builds");
                 d.remove("start");
-            });
+            }
         }
         for (key, tol) in [("room", 1e-9), ("steps", 1e-9), ("days", 1e-3)] {
             if let Some(why) = differs(&format!("{name} {key}"), &chart[key], &want[key], tol) {

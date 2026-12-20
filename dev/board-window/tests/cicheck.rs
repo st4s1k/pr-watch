@@ -986,6 +986,304 @@ fn release_workflow_builds_windows_and_linux_with_checksums() {
     }
 }
 
+fn workflow_jobs(text: &str) -> Vec<(&str, &str)> {
+    let (_, jobs) = text.split_once("\njobs:\n").unwrap();
+    let mut starts = vec![];
+    let mut offset = 0;
+    for line in jobs.split_inclusive('\n') {
+        let stripped = line.trim_end_matches(['\r', '\n']);
+        if stripped.len() > 2
+            && stripped.starts_with("  ")
+            && !stripped[2..].starts_with([' ', '#'])
+        {
+            if let Some(name) = stripped[2..].strip_suffix(':') {
+                starts.push((name, offset + line.len()));
+            }
+        }
+        offset += line.len();
+    }
+    starts
+        .iter()
+        .enumerate()
+        .map(|(index, (name, body_start))| {
+            let body_end = starts
+                .get(index + 1)
+                .map_or(jobs.len(), |(next_name, next_body)| {
+                    *next_body - next_name.len() - 4
+                });
+            (*name, &jobs[*body_start..body_end])
+        })
+        .collect()
+}
+
+fn top_level_block<'a>(text: &'a str, header: &str) -> &'a str {
+    let (_, rest) = text.split_once(&format!("\n{header}\n")).unwrap();
+    let mut offset = 0;
+    for line in rest.split_inclusive('\n') {
+        let stripped = line.trim_end_matches(['\r', '\n']);
+        if !stripped.is_empty() && !stripped.starts_with([' ', '#']) {
+            return &rest[..offset];
+        }
+        offset += line.len();
+    }
+    rest
+}
+
+fn step_blocks(job_body: &str) -> Vec<&str> {
+    let Some((_, steps)) = job_body.split_once("\n    steps:\n") else {
+        return vec![];
+    };
+    let mut starts = vec![];
+    let mut offset = 0;
+    for line in steps.split_inclusive('\n') {
+        if line.starts_with("      - ") {
+            starts.push(offset);
+        }
+        offset += line.len();
+    }
+    starts
+        .iter()
+        .enumerate()
+        .map(|(index, start)| {
+            let end = starts.get(index + 1).copied().unwrap_or(steps.len());
+            &steps[*start..end]
+        })
+        .collect()
+}
+
+fn is_build_job(body: &str) -> bool {
+    body.contains("cargo") || body.contains("build-app.sh")
+}
+
+#[test]
+fn release_workflow_top_level_permissions_are_read_only_and_only_attach_jobs_write() {
+    let text = workflow("release-dmg.yml");
+    let perms: Vec<&str> = top_level_block(&text, "permissions:")
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .collect();
+    assert_eq!(perms, vec!["contents: read"]);
+
+    let jobs = workflow_jobs(&text);
+    let mut writers = vec![];
+    for (name, body) in &jobs {
+        if body.contains("contents: write") {
+            assert!(
+                !is_build_job(body),
+                "build job {name} must not hold contents: write"
+            );
+            writers.push(*name);
+        }
+    }
+    assert!(
+        !writers.is_empty(),
+        "expected at least one attach job with contents: write"
+    );
+}
+
+#[test]
+fn release_workflow_build_jobs_hold_no_token_and_do_not_persist_credentials() {
+    let text = workflow("release-dmg.yml");
+    let build_jobs: Vec<(&str, &str)> = workflow_jobs(&text)
+        .into_iter()
+        .filter(|(_, body)| is_build_job(body))
+        .collect();
+    assert_eq!(
+        build_jobs.len(),
+        3,
+        "expected dmg, windows, linux build jobs"
+    );
+
+    for (name, body) in build_jobs {
+        for forbidden in [
+            "GH_TOKEN",
+            "GH_ENTERPRISE_TOKEN",
+            "github.token",
+            "secrets.GITHUB_TOKEN",
+        ] {
+            assert!(
+                !body.contains(forbidden),
+                "build job {name} must not mention {forbidden}"
+            );
+        }
+        let checkouts: Vec<&str> = step_blocks(body)
+            .into_iter()
+            .filter(|step| step.contains("actions/checkout@"))
+            .collect();
+        assert!(
+            !checkouts.is_empty(),
+            "build job {name} has no checkout step"
+        );
+        for step in checkouts {
+            assert!(
+                step.contains("persist-credentials: false"),
+                "build job {name} checkout misses persist-credentials: false:\n{step}"
+            );
+        }
+    }
+}
+
+#[test]
+fn release_workflow_attach_jobs_run_no_repo_code_and_upload_every_asset() {
+    let text = workflow("release-dmg.yml");
+    let jobs = workflow_jobs(&text);
+    let build_names: Vec<&str> = jobs
+        .iter()
+        .filter(|(_, body)| is_build_job(body))
+        .map(|(name, _)| *name)
+        .collect();
+    let attach_jobs: Vec<(&str, &str)> = jobs
+        .iter()
+        .copied()
+        .filter(|(_, body)| body.contains("contents: write"))
+        .collect();
+    assert!(!attach_jobs.is_empty(), "expected attach jobs");
+
+    for (name, body) in &attach_jobs {
+        for forbidden in ["actions/checkout", "cargo", "build-app.sh"] {
+            assert!(
+                !body.contains(forbidden),
+                "attach job {name} must not run {forbidden}"
+            );
+        }
+        let has_build_need = build_names.iter().any(|build| {
+            body.contains(&format!("needs: {build}")) || body.contains(&format!("- {build}"))
+        });
+        assert!(has_build_need, "attach job {name} must need a build job");
+        assert!(
+            body.contains("actions/download-artifact@"),
+            "attach job {name} must download build artifacts"
+        );
+        assert!(
+            body.contains("--repo \"$GITHUB_REPOSITORY\""),
+            "attach job {name} must pass --repo \"$GITHUB_REPOSITORY\" to gh"
+        );
+    }
+
+    let combined: String = attach_jobs.iter().map(|(_, body)| *body).collect();
+    for asset in [
+        "PR-Watch-$TAG.dmg",
+        "PR-Watch-$TAG.dmg.sha256",
+        "PR-Watch-$TAG.zip",
+        "PR-Watch-$TAG.zip.sha256",
+        "PR-Watch-Plus-$TAG.dmg",
+        "PR-Watch-Plus-$TAG.dmg.sha256",
+        "PR-Watch-Plus-$TAG.zip",
+        "PR-Watch-Plus-$TAG.zip.sha256",
+        "PR-Watch-Dev-$TAG.dmg",
+        "PR-Watch-Dev-$TAG.dmg.sha256",
+        "PR-Watch-Dev-$TAG.zip",
+        "PR-Watch-Dev-$TAG.zip.sha256",
+        "pr-watch-$TAG",
+        "pr-watch-$TAG.sha256",
+        "pr-watch-$TAG.dSYM.zip",
+        "ticket-workflow-$TAG",
+        "ticket-workflow-$TAG.sha256",
+        "ticket-workflow-$TAG.dSYM.zip",
+        "PR-Watch-$TAG-windows-x86_64.zip",
+        "PR-Watch-$TAG-windows-x86_64.zip.sha256",
+        "pr-watch-$TAG-windows-x86_64.exe",
+        "pr-watch-$TAG-windows-x86_64.exe.sha256",
+        "ticket-workflow-$TAG-windows-x86_64.exe",
+        "ticket-workflow-$TAG-windows-x86_64.exe.sha256",
+        "PR-Watch-$TAG-linux-x86_64.tar.gz",
+        "PR-Watch-$TAG-linux-x86_64.tar.gz.sha256",
+        "pr-watch-$TAG-linux-x86_64",
+        "pr-watch-$TAG-linux-x86_64.sha256",
+        "ticket-workflow-$TAG-linux-x86_64",
+        "ticket-workflow-$TAG-linux-x86_64.sha256",
+    ] {
+        assert!(
+            combined.contains(&format!("\"dist/{asset}\"")),
+            "attach jobs miss dist/{asset}"
+        );
+    }
+
+    let sha_pos = combined
+        .find("\"PR-Watch-$TAG.dmg.sha256\"")
+        .expect("macos delete list");
+    let dmg_pos = combined
+        .find("\"PR-Watch-$TAG.dmg\"")
+        .expect("macos delete list");
+    assert!(
+        sha_pos < dmg_pos,
+        ".sha256 files must be deleted before their files"
+    );
+}
+
+#[test]
+fn release_workflow_has_no_cache_and_pins_every_action_by_commit() {
+    let text = workflow("release-dmg.yml");
+    assert!(
+        !text.contains("actions/cache"),
+        "release-dmg.yml must not use actions/cache"
+    );
+    let mut uses_count = 0;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        let Some(rest) = trimmed
+            .strip_prefix("uses:")
+            .or_else(|| trimmed.strip_prefix("- uses:"))
+        else {
+            continue;
+        };
+        uses_count += 1;
+        let spec = rest.split('#').next().unwrap().trim();
+        let (_, rev) = spec
+            .split_once('@')
+            .unwrap_or_else(|| panic!("uses line misses @sha: {line}"));
+        assert!(
+            rev.len() == 40
+                && rev
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
+            "uses line is not pinned to a 40-hex commit: {line}"
+        );
+    }
+    assert!(uses_count > 0, "expected at least one uses: line");
+}
+
+#[test]
+fn release_workflow_keeps_macos_signing_secrets_only_in_the_macos_build_job() {
+    let text = workflow("release-dmg.yml");
+    let jobs = workflow_jobs(&text);
+    let secrets = [
+        "MACOS_CERTIFICATE",
+        "MACOS_CERTIFICATE_PASSWORD",
+        "MACOS_SIGN_IDENTITY",
+        "NOTARY_APPLE_ID",
+        "NOTARY_PASSWORD",
+        "NOTARY_TEAM_ID",
+    ];
+    let dmg = jobs
+        .iter()
+        .find(|(name, _)| *name == "dmg")
+        .map(|(_, body)| *body)
+        .expect("dmg job");
+    assert!(
+        dmg.contains("vars.MACOS_RUNNER || 'macos-latest'"),
+        "dmg job must keep vars.MACOS_RUNNER"
+    );
+    for secret in secrets {
+        assert!(
+            dmg.contains(&format!("secrets.{secret}")),
+            "dmg job misses secrets.{secret}"
+        );
+    }
+    for (name, body) in &jobs {
+        if *name == "dmg" {
+            continue;
+        }
+        for secret in secrets {
+            assert!(
+                !body.contains(secret),
+                "job {name} must not mention {secret}"
+            );
+        }
+    }
+}
+
 const KEPT_BUILD: &str = "../actions/kept-build/action.yml";
 
 fn workflow(name: &str) -> String {

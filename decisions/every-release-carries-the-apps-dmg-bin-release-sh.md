@@ -17,3 +17,5 @@ Actions workflow builds it again on a macOS runner and replaces it, signed when 
 
 Then (2026-12-17): the workflow file itself keeps it off: no job runs unless the repo variable `RELEASE_BUILDS` is `on`. GitHub's
 own switch was lost when the workflow's old runs were deleted, and the next tag would have started it.
+
+Then (2026-12-17, topic security-tokens-updates-network): the workflow builds with a read-only token, and a separate attach job with write access attaches the files.

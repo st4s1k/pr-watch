@@ -19,7 +19,7 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   RUST_VERSION: "1.99.1"
@@ -31,18 +31,16 @@ jobs:
     timeout-minutes: 60
     env:
       TAG: ${{ github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
-      GH_ENTERPRISE_TOKEN: ${{ github.token }}
       SIGNED: ${{ secrets.MACOS_CERTIFICATE != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Where the releases are
         run: |
           host=${GITHUB_SERVER_URL#*://}
-          echo "GH_HOST=$host" >> "$GITHUB_ENV"
           echo "PR_WATCH_UPSTREAM=$host/$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
 
       - name: Rust
@@ -83,16 +81,43 @@ jobs:
           bin/build-app.sh --plus --version "$TAG" --out dist
           bin/build-app.sh --dev --version "$TAG" --out dist
 
+      - name: Upload build files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist-macos
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  attach-dmg:
+    if: vars.RELEASE_BUILDS == 'on'
+    needs: dmg
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_ENTERPRISE_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download build files
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist-macos
+          path: dist
+
       - name: Attach to the release
         run: |
+          export GH_HOST="${GITHUB_SERVER_URL#*://}"
           for attempt in $(seq 60); do                # bin/release.sh creates the release just after the push
-            gh release view "$TAG" > /dev/null 2>&1 && break
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break
             sleep 10
           done
           for name in "PR-Watch-$TAG.dmg.sha256" "PR-Watch-$TAG.dmg" "PR-Watch-$TAG.zip.sha256" "PR-Watch-$TAG.zip" "PR-Watch-Plus-$TAG.dmg.sha256" "PR-Watch-Plus-$TAG.dmg" "PR-Watch-Plus-$TAG.zip.sha256" "PR-Watch-Plus-$TAG.zip" "PR-Watch-Dev-$TAG.dmg.sha256" "PR-Watch-Dev-$TAG.dmg" "PR-Watch-Dev-$TAG.zip.sha256" "PR-Watch-Dev-$TAG.zip" "pr-watch-$TAG.sha256" "pr-watch-$TAG" "pr-watch-$TAG.dSYM.zip" "ticket-workflow-$TAG.sha256" "ticket-workflow-$TAG" "ticket-workflow-$TAG.dSYM.zip"; do
-            gh release delete-asset "$TAG" "$name" --yes 2> /dev/null || true   # none: released with --no-dmg
+            gh release delete-asset "$TAG" "$name" --repo "$GITHUB_REPOSITORY" --yes 2> /dev/null || true   # none: released with --no-dmg
           done
-          gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256" "dist/PR-Watch-$TAG.zip" "dist/PR-Watch-$TAG.zip.sha256" "dist/PR-Watch-Plus-$TAG.dmg" "dist/PR-Watch-Plus-$TAG.dmg.sha256" "dist/PR-Watch-Plus-$TAG.zip" "dist/PR-Watch-Plus-$TAG.zip.sha256" "dist/PR-Watch-Dev-$TAG.dmg" "dist/PR-Watch-Dev-$TAG.dmg.sha256" "dist/PR-Watch-Dev-$TAG.zip" "dist/PR-Watch-Dev-$TAG.zip.sha256" "dist/pr-watch-$TAG" "dist/pr-watch-$TAG.sha256" "dist/pr-watch-$TAG.dSYM.zip" "dist/ticket-workflow-$TAG" "dist/ticket-workflow-$TAG.sha256" "dist/ticket-workflow-$TAG.dSYM.zip"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256" "dist/PR-Watch-$TAG.zip" "dist/PR-Watch-$TAG.zip.sha256" "dist/PR-Watch-Plus-$TAG.dmg" "dist/PR-Watch-Plus-$TAG.dmg.sha256" "dist/PR-Watch-Plus-$TAG.zip" "dist/PR-Watch-Plus-$TAG.zip.sha256" "dist/PR-Watch-Dev-$TAG.dmg" "dist/PR-Watch-Dev-$TAG.dmg.sha256" "dist/PR-Watch-Dev-$TAG.zip" "dist/PR-Watch-Dev-$TAG.zip.sha256" "dist/pr-watch-$TAG" "dist/pr-watch-$TAG.sha256" "dist/pr-watch-$TAG.dSYM.zip" "dist/ticket-workflow-$TAG" "dist/ticket-workflow-$TAG.sha256" "dist/ticket-workflow-$TAG.dSYM.zip"
 
   windows:
     if: vars.RELEASE_BUILDS == 'on'
@@ -103,17 +128,15 @@ jobs:
         shell: bash
     env:
       TAG: ${{ github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
-      GH_ENTERPRISE_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Where the releases are
         run: |
           host=${GITHUB_SERVER_URL#*://}
-          echo "GH_HOST=$host" >> "$GITHUB_ENV"
           echo "PR_WATCH_UPSTREAM=$host/$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
 
       - name: Rust
@@ -123,17 +146,6 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal
           "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
-
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-release-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-release-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-
-            ${{ runner.os }}-release-${{ env.RUST_VERSION }}-
 
       - name: Build
         run: '"$HOME/.cargo/bin/cargo" build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host'
@@ -164,13 +176,40 @@ jobs:
             sha256sum "ticket-workflow-$TAG-windows-x86_64.exe" > "ticket-workflow-$TAG-windows-x86_64.exe.sha256"
           )
 
+      - name: Upload build files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist-windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  attach-windows:
+    if: vars.RELEASE_BUILDS == 'on'
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_ENTERPRISE_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download build files
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist-windows
+          path: dist
+
       - name: Attach to the release
         run: |
+          export GH_HOST="${GITHUB_SERVER_URL#*://}"
           for attempt in $(seq 60); do
-            gh release view "$TAG" > /dev/null 2>&1 && break
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break
             sleep 10
           done
-          gh release upload "$TAG" --clobber \
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
             "dist/PR-Watch-$TAG-windows-x86_64.zip" \
             "dist/PR-Watch-$TAG-windows-x86_64.zip.sha256" \
             "dist/pr-watch-$TAG-windows-x86_64.exe" \
@@ -184,17 +223,15 @@ jobs:
     timeout-minutes: 60
     env:
       TAG: ${{ github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
-      GH_ENTERPRISE_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Where the releases are
         run: |
           host=${GITHUB_SERVER_URL#*://}
-          echo "GH_HOST=$host" >> "$GITHUB_ENV"
           echo "PR_WATCH_UPSTREAM=$host/$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
 
       - name: Linux deps
@@ -213,17 +250,6 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal
           "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
-
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-release-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-release-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-
-            ${{ runner.os }}-release-${{ env.RUST_VERSION }}-
 
       - name: Build
         run: '"$HOME/.cargo/bin/cargo" build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host'
@@ -254,13 +280,40 @@ jobs:
             sha256sum "ticket-workflow-$TAG-linux-x86_64" > "ticket-workflow-$TAG-linux-x86_64.sha256"
           )
 
+      - name: Upload build files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist-linux
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  attach-linux:
+    if: vars.RELEASE_BUILDS == 'on'
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_ENTERPRISE_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download build files
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist-linux
+          path: dist
+
       - name: Attach to the release
         run: |
+          export GH_HOST="${GITHUB_SERVER_URL#*://}"
           for attempt in $(seq 60); do
-            gh release view "$TAG" > /dev/null 2>&1 && break
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && break
             sleep 10
           done
-          gh release upload "$TAG" --clobber \
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
             "dist/PR-Watch-$TAG-linux-x86_64.tar.gz" \
             "dist/PR-Watch-$TAG-linux-x86_64.tar.gz.sha256" \
             "dist/pr-watch-$TAG-linux-x86_64" \

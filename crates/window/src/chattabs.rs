@@ -1,9 +1,11 @@
+use crate::ask::Ask;
 use crate::chatlook::ChatLook;
 use crate::chatpane::ChatGo;
 use crate::chatstate::{ChatEvent, ChatState, ChatUse};
+use crate::chattabview::{CLEAR_SUB, CLEAR_TITLE, CLEAR_YES};
 use crate::desk::Desk;
 use crate::draftstate::DraftOut;
-use crate::prw::Prw;
+use crate::prw::{CardAction, Prw};
 use crate::sessions::Watch;
 use eframe::egui::Context;
 use prw_ui::tabs::TabMark;
@@ -16,6 +18,7 @@ pub enum ChatOut {
     FocusDraft,
     CloseDraft,
     Url(String),
+    Ask(Ask),
 }
 
 #[derive(Default)]
@@ -167,6 +170,13 @@ impl ChatTabs {
                         None
                     }
                 };
+            }
+            ChatGo::AskClear => {
+                return self
+                    .current()
+                    .is_some_and(|chat| chat.id.is_some() && !chat.is_clearing())
+                    .then(|| Ask::new(CLEAR_TITLE, CLEAR_SUB, CLEAR_YES, CardAction::ChatClear))
+                    .map(ChatOut::Ask);
             }
             ChatGo::Clear
             | ChatGo::Send

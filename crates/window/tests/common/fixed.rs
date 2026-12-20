@@ -291,6 +291,7 @@ impl Fixed {
                 };
                 format!("POST /api/tickets/{act}")
             }
+            CardAction::ChatClear => "POST /api/chat/clear".into(),
         }
     }
 

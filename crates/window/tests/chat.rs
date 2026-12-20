@@ -907,6 +907,38 @@ fn slash_exit_and_clear_stop_or_clear_without_sending() {
 }
 
 #[test]
+fn clear_button_asks_first_and_only_clears_on_confirm() {
+    use prw_window::chattabview::{CLEAR_SUB, CLEAR_TITLE, CLEAR_YES};
+    let (prw, seen) = Watching::new();
+    let mut harness = chat_window("chat-clear-ask.json", prw);
+
+    harness.get_by_label("Clear this chat").click();
+    harness.run_steps(4);
+    assert_eq!(posted(&seen, "/api/chat/clear"), [] as [Value; 0]);
+    assert!(shown(&harness, CLEAR_TITLE));
+    assert!(shown(&harness, CLEAR_SUB));
+
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(4);
+    assert_eq!(posted(&seen, "/api/chat/clear"), [] as [Value; 0]);
+    assert!(!shown(&harness, CLEAR_TITLE));
+    assert_eq!(
+        harness.state().state.chats.current().unwrap().id.as_deref(),
+        Some("ab12cd34")
+    );
+
+    harness.get_by_label("Clear this chat").click();
+    harness.run_steps(4);
+    assert!(shown(&harness, CLEAR_TITLE));
+    harness.get_by_label(CLEAR_YES).click();
+    harness.run_steps(8);
+    assert_eq!(
+        posted(&seen, "/api/chat/clear"),
+        vec![json!({"id": "ab12cd34"})]
+    );
+}
+
+#[test]
 fn live_turn_activity_shows_collapsed_summary_with_stop_and_expands_on_click() {
     let (prw, seen) = Watching::new();
     let working = thread(|body| {

@@ -104,6 +104,7 @@ pub enum CardAction {
     HeldMine {
         key: String,
     },
+    ChatClear,
     ReviewNow {
         key: String,
         repo: String,
@@ -254,6 +255,7 @@ impl CardAction {
                 return keys;
             }
             CardAction::Queue { press } => return press.keys(),
+            CardAction::ChatClear => return Vec::new(),
         };
         vec![one]
     }
@@ -278,6 +280,7 @@ impl CardAction {
             CardAction::ReviewNow { .. } => Some(Intent::Words("Queuing\u{2026}")),
             CardAction::ReviewResume { .. } => Some(Intent::Words("Resuming\u{2026}")),
             CardAction::Queue { press } => Some(press.intent()),
+            CardAction::ChatClear => None,
         }
     }
 

@@ -222,6 +222,7 @@ impl Asked {
             Some(ChatOut::FocusDraft) => app.focus_pane(Pane::Draft),
             Some(ChatOut::CloseDraft) => app.close_pane(Pane::Draft),
             Some(ChatOut::Url(url)) => ctx.open_url(egui::OpenUrl::new_tab(url)),
+            Some(ChatOut::Ask(ask)) => app.state.asking = Some(ask),
             None => {}
         }
     }

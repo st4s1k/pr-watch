@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Clear in a chat asks before it wipes the thread
+
+- **Fixed** Pressing the Clear button in a chat now asks before it wipes the thread. Cancel keeps the thread, and typed `/clear` still clears at once.
+
 ### Quicker reads from the local store
 
 - **Changed** Reading a PR's facts from the local store is quicker.

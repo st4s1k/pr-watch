@@ -327,9 +327,10 @@ mod walk {
     #[test]
     fn a_line_marked_at_once_passes_when_the_next_frame_shows_its_pending_words() {
         walked(
-            "- Chat, Clear (button) · `POST /api/chat/clear` · window: Chat › Clear this chat · at once: Clearing\u{2026}",
+            "- Chat, Clear (button) · `POST /api/chat/clear` · window: Chat › Clear this chat · asks first · at once: Clearing\u{2026}",
             &Scene::of("Chat › Clear this chat", Pane::Chat, Worlds::prs)
                 .after(&[Target::label("New chat")])
+                .asks(Target::label(prw_window::chattabview::CLEAR_YES))
                 .sends("POST /api/chat/clear"),
         )
         .expect("Clear this chat shows Clearing… at once before any answer");

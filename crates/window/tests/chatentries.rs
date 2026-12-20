@@ -438,6 +438,10 @@ fn a_tab_after_clear_drops_session_chips_and_keeps_general_quick_chips() {
     assert!(harness.query_by_label("Why is it stuck?").is_some());
     assert!(harness.query_by_label("What is next?").is_some());
     harness.get_by_label("Clear this chat").click();
+    harness.run_steps(2);
+    harness
+        .get_by_label(prw_window::chattabview::CLEAR_YES)
+        .click();
     harness.run_steps(10);
     for (chip, _) in CHIP_ITEMS {
         assert!(harness.query_by_label(chip).is_none(), "{chip} after Clear");

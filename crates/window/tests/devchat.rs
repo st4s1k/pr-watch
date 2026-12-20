@@ -550,6 +550,10 @@ fn dev_chat_keeps_persistent_quick_chips_across_active_turns_and_clear() {
     );
 
     harness.get_by_label("Clear this chat").click();
+    harness.run_steps(2);
+    harness
+        .get_by_label(prw_window::chattabview::CLEAR_YES)
+        .click();
     harness.run_steps(10);
     for label in ["Stand-up", "Lanes status", "Open topics", "Usage"] {
         assert!(

@@ -39,6 +39,7 @@ impl ChatScenes {
             Scene::of("Chat › New chat", Pane::Chat, Worlds::prs).sends("POST /api/chat/open"),
             Scene::of("Chat › Clear this chat", Pane::Chat, Worlds::prs)
                 .after(&[OPEN])
+                .asks(Target::label(prw_window::chattabview::CLEAR_YES))
                 .sends("POST /api/chat/clear"),
             Scene::of("Chat › Hide Chat", Pane::Chat, Worlds::prs)
                 .after(TWO_CHATS)

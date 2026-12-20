@@ -19,6 +19,10 @@ use prw_ui::widgets;
 
 const NEAR: f32 = 80.0;
 
+pub const CLEAR_TITLE: &str = "Clear this chat?";
+pub const CLEAR_SUB: &str = "Its thread leaves this tab and cannot be brought back.";
+pub const CLEAR_YES: &str = "Clear";
+
 pub struct ChatTabView<'a> {
     pub state: &'a mut ChatState,
 }
@@ -84,7 +88,7 @@ impl ChatTabView<'_> {
             .inner
         })
         .clicked()
-        .then_some(ChatGo::Clear)
+        .then_some(ChatGo::AskClear)
     }
 
     fn foot(&mut self, ui: &mut Ui, go: &mut Option<ChatGo>) {

@@ -443,7 +443,7 @@ impl Pending {
                     }
                     done.review_now_refused.push((key.clone(), why));
                 }
-                CardAction::Queue { .. } => {}
+                CardAction::Queue { .. } | CardAction::ChatClear => {}
                 CardAction::AutoFix { .. }
                 | CardAction::AutoPush { .. }
                 | CardAction::Press { .. }

@@ -668,6 +668,12 @@ impl App {
     }
 
     pub fn send_card_action(&mut self, action: CardAction) {
+        if matches!(action, CardAction::ChatClear) {
+            if let Some(chat) = self.state.chats.current_mut() {
+                chat.clear(&*self.prw);
+            }
+            return;
+        }
         if let CardAction::ReviewNow { key, .. } = &action {
             self.state.reviews.now.forget(key);
         }

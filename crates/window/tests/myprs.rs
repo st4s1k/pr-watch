@@ -252,7 +252,8 @@ impl Prw for FakePrw {
                 | CardAction::AutoReview { .. }
                 | CardAction::PrAutoReview { .. }
                 | CardAction::Queue { .. }
-                | CardAction::Ticket { .. } => {}
+                | CardAction::Ticket { .. }
+                | CardAction::ChatClear => {}
             }
         }
         self.actions.lock().unwrap().push(action);

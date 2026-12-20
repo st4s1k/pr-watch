@@ -104,6 +104,10 @@ fn clear_is_an_icon_with_no_word_until_hover_and_a_press_clears() {
         .find(|node| node.accesskit_node().role() == Role::Button)
         .expect("the button")
         .click();
+    harness.run_steps(2);
+    harness
+        .get_by_label(prw_window::chattabview::CLEAR_YES)
+        .click();
     harness.run_steps(8);
     assert_eq!(posted(&seen, "/api/chat/clear").len(), 1);
 }
@@ -117,6 +121,10 @@ fn while_clearing_the_button_is_disabled_and_says_so() {
         1,
     );
     harness.get_by_label("Clear this chat").click();
+    harness.run_steps(2);
+    harness
+        .get_by_label(prw_window::chattabview::CLEAR_YES)
+        .click();
     harness.run_steps(2);
     assert!(written(&harness, "Clearing\u{2026}"));
     assert!(harness

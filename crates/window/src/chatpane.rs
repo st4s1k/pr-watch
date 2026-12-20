@@ -16,6 +16,7 @@ pub enum ChatGo {
     Pick(usize),
     Hide(usize),
     Add,
+    AskClear,
     Clear,
     Send,
     Say(String),

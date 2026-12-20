@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A picked tab of a chat widget stays picked
+
+- **Fixed** A picked tab in a chat widget now stays picked when another tab is added or removed before it. If the picked tab is removed, the widget opens the first tab.
+
 ### A link to a PR opens its band even when you folded that band
 
 - **Fixed** Opening a PR from a link now unfolds its band even when you folded that band by hand. The list then scrolls to the PR row.

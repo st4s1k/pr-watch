@@ -255,3 +255,53 @@ fn every_node_kind_draws_with_no_unnamed_widget() {
     let unnamed = harness.unnamed_widgets();
     assert!(unnamed.is_empty(), "unnamed widgets: {unnamed:?}");
 }
+
+fn tabbed(names: &[&str]) -> Node {
+    Node::Tabs {
+        id: "steps".to_owned(),
+        tabs: names
+            .iter()
+            .map(|name| ((*name).to_owned(), text(&format!("{name} body"))))
+            .collect(),
+    }
+}
+
+#[test]
+fn a_picked_tab_stays_picked_when_a_tab_is_added_before_it() {
+    let mut harness = showing(tabbed(&["Summary", "Files", "Log"]), &[]);
+    harness.get_by_label("Log").click();
+    harness.run();
+    assert!(harness.query_by_label("Log body").is_some());
+    harness.state_mut().root = tabbed(&["Checks", "Summary", "Files", "Log"]);
+    harness.run();
+    let shown: Vec<&str> = ["Checks body", "Summary body", "Files body", "Log body"]
+        .into_iter()
+        .filter(|body| harness.query_by_label(body).is_some())
+        .collect();
+    assert_eq!(shown, vec!["Log body"]);
+}
+
+#[test]
+fn a_removed_picked_tab_falls_back_to_the_first_tab() {
+    let mut harness = showing(tabbed(&["Summary", "Files", "Log"]), &[]);
+    harness.get_by_label("Files").click();
+    harness.run();
+    assert!(harness.query_by_label("Files body").is_some());
+    harness.state_mut().root = tabbed(&["Summary", "Log"]);
+    harness.run();
+    let shown: Vec<&str> = ["Summary body", "Files body", "Log body"]
+        .into_iter()
+        .filter(|body| harness.query_by_label(body).is_some())
+        .collect();
+    assert_eq!(shown, vec!["Summary body"]);
+}
+
+#[test]
+fn a_first_time_tab_set_opens_on_the_first_tab() {
+    let harness = showing(tabbed(&["Summary", "Files", "Log"]), &[]);
+    let shown: Vec<&str> = ["Summary body", "Files body", "Log body"]
+        .into_iter()
+        .filter(|body| harness.query_by_label(body).is_some())
+        .collect();
+    assert_eq!(shown, vec!["Summary body"]);
+}

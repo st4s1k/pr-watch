@@ -403,10 +403,11 @@ impl SurfaceView<'_> {
 
     fn tabs(&self, ui: &mut Ui, id: &str, tabs: &[(String, Node)], go: &mut Option<SurfaceGo>) {
         let key = ui.make_persistent_id(("tabs", id));
-        let mut picked = ui
-            .data(|d| d.get_temp::<usize>(key))
-            .unwrap_or_default()
-            .min(tabs.len().saturating_sub(1));
+        let stored = ui.data(|d| d.get_temp::<String>(key));
+        let mut picked = stored
+            .as_deref()
+            .and_then(|name| tabs.iter().position(|(title, _)| title == name))
+            .unwrap_or(0);
         ui.horizontal(|ui| {
             for (at, (title, _)) in tabs.iter().enumerate() {
                 let tab = ui.selectable_label(at == picked, title.as_str());
@@ -415,8 +416,8 @@ impl SurfaceView<'_> {
                 }
             }
         });
-        ui.data_mut(|d| d.insert_temp(key, picked));
-        if let Some((_, child)) = tabs.get(picked) {
+        if let Some((title, child)) = tabs.get(picked) {
+            ui.data_mut(|d| d.insert_temp(key, title.clone()));
             self.node(ui, child, go);
         }
     }

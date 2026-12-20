@@ -691,6 +691,160 @@ mod panel {
         }
     }
 
+    fn panel_rect_shapes(harness: &Harness<'static>) -> Vec<egui::epaint::RectShape> {
+        fn walk(shape: &egui::Shape, out: &mut Vec<egui::epaint::RectShape>) {
+            match shape {
+                egui::Shape::Vec(items) => items.iter().for_each(|item| walk(item, out)),
+                egui::Shape::Rect(rect) => out.push(rect.clone()),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        for clipped in &harness.output().shapes {
+            walk(&clipped.shape, &mut out);
+        }
+        out
+    }
+
+    fn panel_button_fill(harness: &Harness<'static>, button: egui::Rect) -> Option<egui::Color32> {
+        panel_rect_shapes(harness)
+            .iter()
+            .filter(|one| one.brush.is_none() && one.fill != egui::Color32::TRANSPARENT)
+            .filter(|one| {
+                one.rect.center().distance(button.center()) < 2.0
+                    && (one.rect.size() - button.size()).length() < 6.0
+            })
+            .map(|one| one.fill)
+            .next_back()
+    }
+
+    fn panel_button_has_frame(harness: &Harness<'static>, button: egui::Rect) -> bool {
+        panel_rect_shapes(harness).iter().any(|one| {
+            one.brush.is_none()
+                && one.rect.center().distance(button.center()) < 2.0
+                && (one.rect.size() - button.size()).length() < 6.0
+                && (one.fill != egui::Color32::TRANSPARENT
+                    || (one.stroke.width > 0.0 && one.stroke.color != egui::Color32::TRANSPARENT))
+        })
+    }
+
+    fn panel_words_ink(
+        harness: &Harness<'static>,
+        words: &str,
+        within: egui::Rect,
+    ) -> Option<egui::Color32> {
+        fn walk(shape: &egui::Shape, words: &str, within: egui::Rect) -> Option<egui::Color32> {
+            match shape {
+                egui::Shape::Vec(items) => items.iter().find_map(|item| walk(item, words, within)),
+                egui::Shape::Text(text)
+                    if text.galley.text() == words
+                        && within.contains(text.pos + text.galley.size() * 0.5) =>
+                {
+                    let section = text.galley.job.sections.first()?;
+                    Some(text.override_text_color.unwrap_or_else(|| {
+                        if section.format.color == egui::Color32::PLACEHOLDER {
+                            text.fallback_color
+                        } else {
+                            section.format.color
+                        }
+                    }))
+                }
+                _ => None,
+            }
+        }
+        harness
+            .output()
+            .shapes
+            .iter()
+            .find_map(|clipped| walk(&clipped.shape, words, within))
+    }
+
+    #[test]
+    fn check_now_in_panel_uses_main_button_in_every_theme() {
+        for scheme in prw_ui::themes::Scheme::ALL {
+            let mut panel = shown(|_| {});
+            prw_ui::theme::install(&panel.harness.ctx, scheme.palette);
+            panel.harness.run_steps(2);
+            let t = prw_ui::theme::tokens(&panel.harness.ctx);
+            let rect = panel
+                .harness
+                .get_by_role_and_label(Role::Button, "Check now")
+                .rect();
+            assert_eq!(
+                panel_button_fill(&panel.harness, rect),
+                Some(t.main_fill),
+                "{}",
+                scheme.name
+            );
+            assert_eq!(
+                panel_words_ink(&panel.harness, "Check now", rect),
+                Some(t.main_ink),
+                "{}",
+                scheme.name
+            );
+            panel
+                .harness
+                .get_by_role_and_label(Role::Button, "Check now")
+                .hover();
+            panel.harness.run_steps(2);
+            assert_eq!(
+                panel_button_fill(&panel.harness, rect),
+                Some(t.main_hover),
+                "{} hover",
+                scheme.name
+            );
+            let (prw, _) = Panelled::new(&[WORLD]);
+            let state = Rc::new(RefCell::new(PanelState::default()));
+            state.borrow_mut().poll(&prw, 0.0);
+            state.borrow_mut().poll(&prw, 0.0);
+            let shared = Rc::clone(&state);
+            let mut disabled = prw_ui::kit_harness::builder(scheme.palette, crate::common::setup)
+                .with_size(egui::vec2(300.0, 760.0))
+                .build_ui(move |ui| {
+                    let _ = PanelView::show(ui, &shared.borrow(), true);
+                });
+            disabled.run_steps(2);
+            let disabled_rect = disabled
+                .get_by_role_and_label(Role::Button, "Check now")
+                .rect();
+            assert_eq!(
+                panel_button_fill(&disabled, disabled_rect),
+                Some(t.raised),
+                "{} disabled",
+                scheme.name
+            );
+            assert_eq!(
+                panel_words_ink(&disabled, "Check now", disabled_rect),
+                Some(t.faint),
+                "{} disabled",
+                scheme.name
+            );
+        }
+    }
+
+    #[test]
+    fn quit_pr_watch_has_a_frame_and_plain_ink_at_rest() {
+        let mut panel = shown(|_| {});
+        panel.harness.run_steps(2);
+        let t = prw_ui::theme::tokens(&panel.harness.ctx);
+        let quit = panel
+            .harness
+            .get_by_role_and_label(Role::Button, "Quit PR Watch");
+        let rect = quit.rect();
+        assert!(
+            panel_button_has_frame(&panel.harness, rect),
+            "Quit PR Watch must have a framed box at rest"
+        );
+        assert_ne!(
+            panel_words_ink(&panel.harness, "Quit PR Watch", rect),
+            Some(t.muted),
+            "Quit PR Watch ink must not be muted"
+        );
+        quit.click();
+        panel.harness.run();
+        assert_eq!(*panel.outside.borrow(), [Outside::Quit]);
+    }
+
     #[test]
     fn default_pick_selects_first_non_zero_tile() {
         let mut world: serde_json::Value = serde_json::from_str(WORLD).unwrap();

@@ -14,7 +14,7 @@ use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
 use prw_window::whatsnew::WhatsNew;
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 type Reply<T> = Receiver<Result<T, String>>;
@@ -32,6 +32,8 @@ pub struct Panelled {
     worlds: Mutex<VecDeque<String>>,
     pub asked: Arc<Mutex<Asked>>,
     pub look: Option<Appearance>,
+    pub hold_check: bool,
+    held_checks: Mutex<Vec<Sender<Result<String, String>>>>,
 }
 
 impl Panelled {
@@ -46,6 +48,8 @@ impl Panelled {
             ),
             asked: Arc::clone(&asked),
             look: None,
+            hold_check: false,
+            held_checks: Mutex::new(Vec::new()),
         };
         (fake, asked)
     }
@@ -111,7 +115,11 @@ impl Prw for Panelled {
     }
 
     fn check_now(&self) -> Receiver<Result<String, String>> {
-        channel().1
+        let (send, recv) = channel();
+        if self.hold_check {
+            self.held_checks.lock().unwrap().push(send);
+        }
+        recv
     }
     fn my_prs(&self) -> Reply<MyPrs> {
         silent()

@@ -508,10 +508,14 @@ fn paint_chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
 }
 
 pub fn main_button(ui: &mut Ui, words: &str) -> Response {
-    solid_when_disabled(ui, |ui| paint_main_button(ui, words))
+    main_button_high(ui, words, theme::CONTROL_HIGH - theme::TIGHT_GAP * 2.0)
 }
 
-fn paint_main_button(ui: &mut Ui, words: &str) -> Response {
+pub fn main_button_high(ui: &mut Ui, words: &str, height: f32) -> Response {
+    solid_when_disabled(ui, |ui| paint_main_button(ui, words, height))
+}
+
+fn paint_main_button(ui: &mut Ui, words: &str, height: f32) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
     let disabled = disabled_look(t);
@@ -519,10 +523,7 @@ fn paint_main_button(ui: &mut Ui, words: &str) -> Response {
     let galley = ui
         .painter()
         .layout_no_wrap(words.to_owned(), theme::semibold(theme::BODY), ink);
-    let size = egui::vec2(
-        galley.size().x + theme::SMALL_GAP * 2.0,
-        theme::CONTROL_HIGH - theme::TIGHT_GAP * 2.0,
-    );
+    let size = egui::vec2(galley.size().x + theme::SMALL_GAP * 2.0, height);
     let sense = if enabled {
         Sense::click()
     } else {

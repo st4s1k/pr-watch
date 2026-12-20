@@ -94,12 +94,13 @@ impl PanelView {
                     return;
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let words = RichText::new("Check now")
-                        .color(t.green)
-                        .font(theme::semibold(theme::BODY));
-                    let check = controls::green_face(words, t)
-                        .min_size(egui::vec2(theme::NO_GAP, theme::HEAD_ROW));
-                    if ui.add_enabled(!checking, check).clicked() {
+                    if ui
+                        .add_enabled_ui(!checking, |ui| {
+                            widgets::main_button_high(ui, "Check now", theme::HEAD_ROW)
+                        })
+                        .inner
+                        .clicked()
+                    {
                         go = Some(PanelGo::CheckNow);
                     }
                     if let Some(interval_go) = Self::interval(ui, answer) {
@@ -604,7 +605,7 @@ impl PanelView {
                     go = Some(PanelGo::Power);
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if controls::word_button(ui, "Quit PR Watch", t.muted)
+                    if controls::box_button(ui, "Quit PR Watch")
                         .on_hover_cursor(CursorIcon::PointingHand)
                         .clicked()
                     {

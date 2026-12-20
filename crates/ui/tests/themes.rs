@@ -216,6 +216,22 @@ fn each_palettes_text_reads_on_its_ground() {
         check(
             &mut short,
             scheme.name,
+            "main_ink on main_fill",
+            p.main_ink,
+            p.main_fill,
+            4.5,
+        );
+        check(
+            &mut short,
+            scheme.name,
+            "main_ink on main_hover",
+            p.main_ink,
+            p.main_hover,
+            4.5,
+        );
+        check(
+            &mut short,
+            scheme.name,
             "ink_on(red) on red",
             theme::ink_on(p.red),
             p.red,
@@ -1022,20 +1038,6 @@ fn dark_themes_keep_exact_tokens() {
         assert_eq!(p.face, p.raised, "{}: face", scheme.name);
         assert_eq!(p.main_fill, p.green, "{}: main_fill", scheme.name);
         assert_eq!(p.main_ink, p.on_green, "{}: main_ink", scheme.name);
-        assert_eq!(p.check_fill, p.green_wash, "{}: check_fill", scheme.name);
-        assert_eq!(p.check_ink, p.green, "{}: check_ink", scheme.name);
-        assert_eq!(p.check_edge, p.green_edge, "{}: check_edge", scheme.name);
-        assert_eq!(
-            p.check_hover, p.chrome_hover,
-            "{}: check_hover",
-            scheme.name
-        );
-        assert_eq!(
-            p.check_hover_ink,
-            p.on_chrome_tone(Tone::Green),
-            "{}: check_hover_ink",
-            scheme.name
-        );
         assert_eq!(p.power_fill, p.red_wash, "{}: power_fill", scheme.name);
         assert_eq!(p.power_edge, p.red_edge, "{}: power_edge", scheme.name);
         assert_eq!(p.chip_fill, p.raised, "{}: chip_fill", scheme.name);
@@ -1074,9 +1076,6 @@ fn spring_matches_d2_values_and_shapes() {
     assert_eq!(spring.foot, theme::hex(0xebf2f2));
     assert_eq!(spring.card, theme::hex(0xf4f8fa));
     assert_eq!(spring.top_strip, theme::hex(0x6db33f));
-    assert_eq!(spring.check_fill, theme::hex(0xffffff));
-    assert_eq!(spring.check_ink, theme::hex(0x191e1e));
-    assert_eq!(spring.check_edge, theme::hex(0x191e1e));
     assert_eq!(
         spring.shapes,
         theme::Shapes {

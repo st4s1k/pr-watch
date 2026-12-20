@@ -154,11 +154,6 @@ pub struct Palette {
     pub main_fill: Color32,
     pub main_ink: Color32,
     pub main_hover: Color32,
-    pub check_fill: Color32,
-    pub check_ink: Color32,
-    pub check_edge: Color32,
-    pub check_hover: Color32,
-    pub check_hover_ink: Color32,
     pub power_fill: Color32,
     pub power_edge: Color32,
     pub chip_fill: Color32,
@@ -235,11 +230,6 @@ pub const SPRING_NIGHT: Palette = Palette {
     main_fill: Color32::from_rgb(0x86, 0xd6, 0x6a),
     main_ink: Color32::from_rgb(0x0d, 0x1a, 0x08),
     main_hover: Color32::from_rgb(0x9a, 0xdb, 0x84),
-    check_fill: Color32::from_rgb(0x28, 0x3d, 0x2a),
-    check_ink: Color32::from_rgb(0x86, 0xd6, 0x6a),
-    check_edge: Color32::from_rgb(0x3a, 0x5a, 0x3a),
-    check_hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
-    check_hover_ink: Color32::from_rgb(0x86, 0xd6, 0x6a),
     power_fill: Color32::from_rgb(0x3b, 0x1c, 0x1b),
     power_edge: Color32::from_rgb(0x8a, 0x4a, 0x47),
     chip_fill: Color32::from_rgb(0x2b, 0x32, 0x37),
@@ -326,7 +316,7 @@ impl Palette {
         ]
     }
 
-    fn named_controls(&self) -> [(&'static str, Color32); 21] {
+    fn named_controls(&self) -> [(&'static str, Color32); 16] {
         [
             ("brand", self.brand),
             ("brand_edge", self.brand_edge),
@@ -340,11 +330,6 @@ impl Palette {
             ("main_fill", self.main_fill),
             ("main_ink", self.main_ink),
             ("main_hover", self.main_hover),
-            ("check_fill", self.check_fill),
-            ("check_ink", self.check_ink),
-            ("check_edge", self.check_edge),
-            ("check_hover", self.check_hover),
-            ("check_hover_ink", self.check_hover_ink),
             ("power_fill", self.power_fill),
             ("power_edge", self.power_edge),
             ("chip_fill", self.chip_fill),
@@ -549,7 +534,7 @@ impl Palette {
         [on_chrome, on_chrome_muted, chrome_hover, chrome_active]
     }
 
-    const fn from_roles_controls(mut p: Palette, r: Roles, inverted_chrome: bool) -> Palette {
+    const fn from_roles_controls(mut p: Palette, r: Roles) -> Palette {
         p.brand = r.green;
         p.brand_edge = r.green;
         p.focus = r.green;
@@ -562,15 +547,6 @@ impl Palette {
         p.main_fill = r.green;
         p.main_ink = on_const(r.green);
         p.main_hover = mix(r.green, r.text, 20);
-        p.check_fill = p.green_wash;
-        p.check_ink = r.green;
-        p.check_edge = p.green_edge;
-        p.check_hover = p.chrome_hover;
-        p.check_hover_ink = if inverted_chrome {
-            hex(0xd4_ff_de)
-        } else {
-            r.green
-        };
         p.power_fill = p.red_wash;
         p.power_edge = p.red_edge;
         p.chip_fill = r.raised;
@@ -652,7 +628,7 @@ impl Palette {
         p.builds_mark = r.blue;
         p.prwatch_mark = r.teal;
         p.sessions_mark = r.orange;
-        Self::from_roles_controls(p, r, inverted_chrome)
+        Self::from_roles_controls(p, r)
     }
 
     pub const fn on_light(r: Roles, m: Marks) -> Palette {
@@ -693,9 +669,6 @@ impl Palette {
         p.focus = r.text;
         p.power_fill = p.red_wash;
         p.power_edge = p.red_edge;
-        p.check_fill = p.green_wash;
-        p.check_edge = p.green_edge;
-        p.check_hover = p.chrome_hover;
         p.card = p.head;
         p.pane_head = p.head;
         p
@@ -781,11 +754,6 @@ impl Palette {
         p.main_fill = p.text;
         p.main_ink = white;
         p.main_hover = hex(0x3b4545);
-        p.check_fill = white;
-        p.check_ink = p.text;
-        p.check_edge = p.text;
-        p.check_hover = p.code_bg;
-        p.check_hover_ink = p.text;
         p.power_fill = white;
         p.power_edge = p.red;
         p.knob = white;
@@ -927,7 +895,6 @@ pub const STATUS_GAP: f32 = 14.0;
 pub const ICON_BAR_GAP: f32 = 4.0;
 pub const STRIPE_LABEL_LEFT: f32 = 14.0;
 pub const STRIPE_LABEL_RIGHT: f32 = 10.0;
-pub const CHECK_NOW_TEXT: f32 = 12.5;
 pub const POWER_ICON: f32 = 14.0;
 pub const BADGE_TEXT: f32 = 11.0;
 pub const RADIUS: u8 = 3;

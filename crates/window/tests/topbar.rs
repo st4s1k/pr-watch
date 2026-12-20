@@ -575,6 +575,7 @@ fn hovering_the_chip_lights_it_and_shows_the_hand() {
 fn open_in(scheme: &Scheme, world: &str) -> Harness<'static, App> {
     prw_types::clock::fix("2026-11-23T12:00:00Z");
     let (mut prw, _) = Panelled::new(&[world]);
+    prw.hold_check = true;
     prw.look = Some(Appearance {
         mode: if scheme.dark { Mode::Dark } else { Mode::Light },
         dark: scheme.id.into(),
@@ -792,6 +793,100 @@ fn interval_arrow_uses_on_chrome_ink() {
         assert!(
             theme::contrast(t.on_chrome, t.chrome) >= 3.0,
             "{}: on_chrome on chrome",
+            scheme.name
+        );
+    }
+}
+
+fn words_ink_in(
+    harness: &Harness<'static, App>,
+    words: &str,
+    within: egui::Rect,
+) -> Option<egui::Color32> {
+    fn walk(shape: &egui::Shape, words: &str, within: egui::Rect) -> Option<egui::Color32> {
+        match shape {
+            egui::Shape::Vec(items) => items.iter().find_map(|item| walk(item, words, within)),
+            egui::Shape::Text(text)
+                if text.galley.text() == words
+                    && within.contains(text.pos + text.galley.size() * 0.5) =>
+            {
+                let section = text.galley.job.sections.first()?;
+                Some(text.override_text_color.unwrap_or_else(|| {
+                    if section.format.color == egui::Color32::PLACEHOLDER {
+                        text.fallback_color
+                    } else {
+                        section.format.color
+                    }
+                }))
+            }
+            _ => None,
+        }
+    }
+    harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| walk(&clipped.shape, words, within))
+}
+
+#[test]
+fn check_now_uses_main_button_in_top_bar_and_steps_popup_across_themes() {
+    for scheme in Scheme::ALL {
+        let mut harness = open_in(scheme, WORLD);
+        let t = theme::tokens(&harness.ctx);
+        let rect = button(&harness, "Check now", false).rect();
+        assert_eq!(
+            top_fill(&harness, rect),
+            Some(t.main_fill),
+            "{}",
+            scheme.name
+        );
+        assert_eq!(
+            words_ink_in(&harness, "Check now", rect),
+            Some(t.main_ink),
+            "{}",
+            scheme.name
+        );
+        button(&harness, "Check now", false).hover();
+        harness.run_steps(4);
+        assert_eq!(
+            top_fill(&harness, rect),
+            Some(t.main_hover),
+            "{}",
+            scheme.name
+        );
+
+        harness.get_by_label_contains("2 min ago").click();
+        harness.run_steps(4);
+        let popup_rect = button(&harness, "Check now", true).rect();
+        assert_eq!(
+            top_fill(&harness, popup_rect),
+            Some(t.main_fill),
+            "{} popup",
+            scheme.name
+        );
+        assert_eq!(
+            words_ink_in(&harness, "Check now", popup_rect),
+            Some(t.main_ink),
+            "{} popup",
+            scheme.name
+        );
+
+        harness.key_press(egui::Key::Escape);
+        harness.run_steps(2);
+        button(&harness, "Check now", false).click();
+        harness.run_steps(4);
+        let disabled_rect = button(&harness, "Check now", false).rect();
+        assert_eq!(
+            top_fill(&harness, disabled_rect),
+            Some(t.raised),
+            "{} disabled",
+            scheme.name
+        );
+        assert_eq!(
+            words_ink_in(&harness, "Check now", disabled_rect),
+            Some(t.faint),
+            "{} disabled",
             scheme.name
         );
     }

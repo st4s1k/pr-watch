@@ -210,8 +210,11 @@ impl TopBar<'_> {
 
     fn check_now(&mut self, ui: &mut Ui) -> Response {
         crate::profile_fn!();
-        let words = RichText::new("Check now").font(theme::semibold(theme::CHECK_NOW_TEXT));
-        let response = controls::green_chrome_button(ui, words, !self.app.is_checking());
+        let response = ui
+            .add_enabled_ui(!self.app.is_checking(), |ui| {
+                widgets::main_button_high(ui, "Check now", theme::STATUS)
+            })
+            .inner;
         if response.clicked() {
             self.app.act(Act::CheckNow);
         }
@@ -370,15 +373,10 @@ impl TopBar<'_> {
             .ctx()
             .data(|d| d.get_temp::<f32>(check_id))
             .unwrap_or_else(|| {
-                let w = prw_ui::parts::text_width(
-                    ui.ctx(),
-                    "Check now",
-                    theme::semibold(theme::CHECK_NOW_TEXT),
-                );
+                let w = prw_ui::splitrow::SplitRow::main_button_w(ui, "Check now");
                 ui.ctx().data_mut(|d| d.insert_temp(check_id, w));
                 w
             })
-            + btn_pad
             + gap;
         let icons_w = 4.0 * theme::ICON_BUTTON.x + 3.0 * gap + sep_w + theme::BAR_GAP;
         #[cfg(feature = "dev")]

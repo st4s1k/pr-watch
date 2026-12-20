@@ -55,27 +55,6 @@ pub fn green_face<'a>(atoms: impl egui::IntoAtoms<'a>, t: &Palette) -> egui::But
         .stroke(Stroke::new(theme::KIT_STROKE, t.green_edge))
 }
 
-pub fn green_chrome_button(ui: &mut Ui, words: RichText, enabled: bool) -> Response {
-    let t = theme::tokens(ui.ctx());
-    let face = button(words).min_size(vec2(theme::NO_GAP, theme::STATUS));
-    ui.scope(|ui| {
-        let v = ui.visuals_mut();
-        v.override_text_color = None;
-        v.widgets.inactive.weak_bg_fill = t.check_fill;
-        v.widgets.hovered.weak_bg_fill = t.check_hover;
-        v.widgets.active.weak_bg_fill = t.check_hover;
-        v.widgets.inactive.fg_stroke.color = t.check_ink;
-        v.widgets.noninteractive.fg_stroke.color = t.check_ink;
-        v.widgets.hovered.fg_stroke.color = t.check_hover_ink;
-        v.widgets.active.fg_stroke.color = t.check_hover_ink;
-        let edge = Stroke::new(theme::KIT_STROKE, t.check_edge);
-        v.widgets.inactive.bg_stroke = edge;
-        v.widgets.hovered.bg_stroke = edge;
-        ui.add_enabled(enabled, face)
-    })
-    .inner
-}
-
 pub fn hand_button<'a>(ui: &mut Ui, words: impl egui::IntoAtoms<'a>) -> Response {
     ui.add(button(words))
         .on_hover_cursor(CursorIcon::PointingHand)

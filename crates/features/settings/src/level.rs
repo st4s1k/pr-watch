@@ -98,7 +98,8 @@ fn applies(config: &Value, own: Option<&Value>, rule: &Value, repo: &str, login:
 
 impl Level {
     pub fn of(state_dir: &StateDir, repo: &str, author: &str) -> Level {
-        Self::resolve(state_dir, repo, author, Reading::Rules)
+        let config = ConfigFile::of(state_dir).read_or_empty();
+        Self::resolve(&config, repo, author, Reading::Rules)
     }
 
     pub fn of_pr(conn: &store::Db, state_dir: &StateDir, key: &str, author: &str) -> Level {
@@ -107,26 +108,26 @@ impl Level {
             Ok(Some(true)) => Reading::SwitchOn,
             _ => Reading::Rules,
         };
-        Self::resolve(state_dir, repo, author, reading)
+        let config = ConfigFile::of(state_dir).read_or_empty();
+        Self::resolve(&config, repo, author, reading)
     }
 
-    pub fn auto_source(state_dir: &StateDir, repo: &str, author: &str) -> (bool, RuleKind) {
-        if !Settings::of(state_dir).auto_review() {
+    pub fn auto_source(settings: &Settings, repo: &str, author: &str) -> (bool, RuleKind) {
+        if !settings.auto_review() {
             return (false, RuleKind::Everyone);
         }
-        let level = Self::resolve(state_dir, repo, author, Reading::SwitchAsks);
+        let level = Self::resolve(settings.raw(), repo, author, Reading::SwitchAsks);
         (matches!(level.level, "full" | "comments"), level.kind)
     }
 
-    pub fn mine_on(state_dir: &StateDir) -> bool {
-        Settings::of(state_dir).setting("auto_review")["mine"]["on"]
+    pub fn mine_on(settings: &Settings) -> bool {
+        settings.raw()["auto_review"]["mine"]["on"]
             .as_bool()
             .unwrap_or(true)
     }
 
-    pub fn private_source(state_dir: &StateDir, repo: &str) -> (bool, RuleKind) {
-        let settings = Settings::of(state_dir);
-        if !settings.auto_review() || !Self::mine_on(state_dir) {
+    pub fn private_source(settings: &Settings, repo: &str) -> (bool, RuleKind) {
+        if !settings.auto_review() || !Self::mine_on(settings) {
             return (false, RuleKind::Everyone);
         }
         let on = repo
@@ -135,16 +136,15 @@ impl Level {
         (on, RuleKind::Repo)
     }
 
-    fn resolve(state_dir: &StateDir, repo: &str, author: &str, reading: Reading) -> Level {
-        let config = ConfigFile::of(state_dir).read_or_empty();
+    fn resolve(config: &Value, repo: &str, author: &str, reading: Reading) -> Level {
         let (repo_key, login) = (repo.to_lowercase(), author.to_lowercase());
-        let repo_entry = repos::find(&config, &repo_key);
+        let repo_entry = repos::find(config, &repo_key);
         let mut rules: Vec<(u32, usize, &Value)> = config["rules"]
             .as_array()
             .into_iter()
             .flatten()
             .enumerate()
-            .filter(|(_, rule)| applies(&config, repo_entry, rule, &repo_key, &login))
+            .filter(|(_, rule)| applies(config, repo_entry, rule, &repo_key, &login))
             .map(|(at, rule)| (rank(rule), at, rule))
             .collect();
         rules.sort_by_key(|(rank, at, _)| (std::cmp::Reverse(*rank), std::cmp::Reverse(*at)));
@@ -164,7 +164,7 @@ impl Level {
             .iter()
             .map(|(_, _, rule)| *rule)
             .chain(own)
-            .chain(std::iter::once(&config))
+            .chain(std::iter::once(config))
             .collect();
         let (level, decider) = sources
             .iter()
@@ -213,7 +213,7 @@ impl Level {
             sources
                 .iter()
                 .find_map(|source| source[key].as_bool())
-                .unwrap_or_else(|| effective::on(&config, key, default))
+                .unwrap_or_else(|| effective::on(config, key, default))
         };
         Level {
             level,

@@ -64,7 +64,7 @@ impl PushWords<'_> {
         let adapters = self.app.adapters();
         let git = adapters.git_or().map_err(usage)?;
         let host = adapters.host_or().map_err(usage)?;
-        let private_review_on = PrAuto::of(ctx.conn, state_dir, &pr.to_string(), "", true).on;
+        let private_review_on = PrAuto::of(ctx.conn, &ctx.settings, &pr.to_string(), "", true).on;
         let staged = PushParts {
             git,
             host,

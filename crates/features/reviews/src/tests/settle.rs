@@ -566,6 +566,25 @@ mod paused {
         Loads::count(Load::PassStates)
     }
 
+    fn settings_reads_over(prs: usize) -> u64 {
+        let mut w = World::new(&format!("settings-reads-{prs}"));
+        open_mine(&mut w, prs);
+        let before = prw_core::configkept::ConfigKept::stats();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let close = Close::of(state_dir, sessions, programs);
+            let hung = crate::hung::Hung::of(state_dir, sessions, programs);
+            Act::discover(ctx, state_dir, &close, &hung, true).unwrap();
+        });
+        prw_core::configkept::ConfigKept::stats() - before
+    }
+
+    #[test]
+    fn a_round_reads_the_settings_file_the_same_times_whatever_the_number_of_prs() {
+        let few = settings_reads_over(3);
+        let many = settings_reads_over(30);
+        assert_eq!(many, few);
+    }
+
     #[test]
     fn a_round_lists_the_pass_states_once_whatever_the_number_of_prs() {
         let few = pass_state_lists_over(3);

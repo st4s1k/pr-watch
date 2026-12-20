@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check with many PRs to review is quicker
+
+- **Fixed** A check now reads your settings once to decide which PRs to review by themselves, instead of once for every PR.
+
 ### Settings rules use one number per row and always show a refused press
 - **Fixed** Rule tooltips, names and error lines in Settings, **Repos & rules**, now share one 1-based shown number per row.
 - **Fixed** A refused press after an outside settings change now always shows under the group's last row, even when that rule is gone.

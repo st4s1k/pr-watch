@@ -20,7 +20,7 @@ pub struct PrAutoSet<'a> {
 impl PrAutoSet<'_> {
     pub fn set(&self, ctx: &mut Ctx, state_dir: &StateDir, on: bool) -> Result<(), Failure> {
         let key = self.key;
-        let old = PrAuto::of(ctx.conn, state_dir, key, self.author, self.mine).on;
+        let old = PrAuto::of(ctx.conn, &ctx.settings, key, self.author, self.mine).on;
         keep::Keep::on(ctx.conn).put_switch(key, PrAuto::SWITCH, on)?;
         if old != on {
             let (old, new) = (Button::on_word(old), Button::on_word(on));

@@ -302,7 +302,7 @@ fn now_with_auto_turns_the_switch_on_and_asks_for_the_review_by_hand() {
     let said = pressed(&mut w, "now-auto");
     assert!(said.ok, "{}", said.message);
     w.ctx(|state_dir, _, _, ctx| {
-        assert!(PrAuto::of(ctx.conn, state_dir, KEY, "", false).on);
+        assert!(PrAuto::of(ctx.conn, &Settings::of(state_dir), KEY, "", false).on);
         let entry = Entry::get(ctx.conn, KEY).unwrap().unwrap();
         assert!(entry.asked.is_some());
     });

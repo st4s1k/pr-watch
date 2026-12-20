@@ -263,13 +263,13 @@ impl Act {
         })
     }
 
-    pub(crate) fn by_itself(ctx: &Ctx, state_dir: &StateDir, key: &str) -> bool {
+    pub(crate) fn by_itself(ctx: &Ctx, key: &str) -> bool {
         let author = ctx
             .picture(key)
             .map(|picture| picture.author)
             .unwrap_or_default();
         let mine = Start::queue_of(ctx, key) == start::MINE;
-        PrAuto::of(ctx.conn, state_dir, key, &author, mine).on
+        PrAuto::of(ctx.conn, &ctx.settings, key, &author, mine).on
     }
 
     pub(crate) fn drop_queued(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
@@ -303,7 +303,7 @@ impl Act {
                             .as_deref()
                             == Some(due.as_str())
                     }),
-                    None => asked || retry || Self::by_itself(ctx, state_dir, &key),
+                    None => asked || retry || Self::by_itself(ctx, &key),
                 };
             if !wanted {
                 Self::drop_queued(ctx, &key)?;
@@ -331,7 +331,7 @@ impl Act {
             if !in_review && !waiting && !marked {
                 continue;
             }
-            Self::queue_if_needed(ctx, state_dir, &rules, &key)?;
+            Self::queue_if_needed(ctx, &rules, &key)?;
         }
         Ok(())
     }
@@ -354,12 +354,7 @@ impl Act {
         )
     }
 
-    pub(crate) fn queue_if_needed(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        rules: &Rules,
-        key: &str,
-    ) -> Result<(), Failure> {
+    pub(crate) fn queue_if_needed(ctx: &mut Ctx, rules: &Rules, key: &str) -> Result<(), Failure> {
         let pass_state = ReviewPass::of(key).state(ctx)?;
         let first_look_holds = FirstLook::holds(ctx, key)?;
         let picture = ctx.picture(key)?;
@@ -368,7 +363,7 @@ impl Act {
         let told = picture.told();
         let news = told.names();
         let ended_head = ReviewPass::of(key).ended_head(ctx)?;
-        let by_itself = Self::by_itself(ctx, state_dir, key);
+        let by_itself = Self::by_itself(ctx, key);
         let too_big = rules.too_big(picture.size);
         let Some(read) = ReadAt::of(
             picture.head.clone(),

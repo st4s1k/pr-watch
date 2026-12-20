@@ -345,7 +345,7 @@ impl Card {
                 card.missing = Missing::of(&look.picture(&card.key)?);
             }
             card.auto_review =
-                PrAuto::of(conn, state_dir, &card.key, &card.pic.author, card.pic.mine);
+                PrAuto::of(conn, &settings, &card.key, &card.pic.author, card.pic.mine);
             card.pic.staged.hold_push = StagedFlags::held(settings.auto_push(), card.push.auto);
             let level =
                 prw_settings::level::Level::of_pr(conn, state_dir, &card.key, &card.pic.author);

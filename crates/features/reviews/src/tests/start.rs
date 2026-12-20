@@ -406,7 +406,7 @@ mod parts {
 
     fn pushed(w: &mut World) -> Option<String> {
         w.ctx(|state_dir, _, _, ctx| {
-            crate::act::Act::queue_if_needed(ctx, state_dir, &Rules::read(state_dir), KEY).unwrap();
+            crate::act::Act::queue_if_needed(ctx, &Rules::read(state_dir), KEY).unwrap();
             ReviewPass::of(KEY).state(ctx).unwrap()
         })
     }

@@ -115,7 +115,7 @@ impl<'a> PrSwitches<'a> {
             Self::gate("auto_fix", true, &settings),
             settings.auto_push(),
         );
-        let mine = Level::mine_on(state_dir);
+        let mine = Level::mine_on(&settings);
         let merge = settings.auto_merge();
         let method = settings.merge_method().word();
         let rebase = settings.auto_rebase();

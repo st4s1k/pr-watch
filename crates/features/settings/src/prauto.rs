@@ -1,5 +1,5 @@
+use prw_core::config::Settings;
 use prw_store::{keep, store};
-use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::level::{Level, RuleKind};
@@ -27,7 +27,7 @@ impl PrAuto {
 
     pub fn of(
         conn: &store::Db,
-        state_dir: &StateDir,
+        settings: &Settings,
         key: &str,
         author: &str,
         mine: bool,
@@ -40,9 +40,9 @@ impl PrAuto {
         }
         let repo = prw_types::prkey::PrKey::repo_of(key).unwrap_or(key);
         let (on, kind) = if mine {
-            Level::private_source(state_dir, repo)
+            Level::private_source(settings, repo)
         } else {
-            Level::auto_source(state_dir, repo, author)
+            Level::auto_source(settings, repo, author)
         };
         PrAuto {
             on,

@@ -1,3 +1,4 @@
+use prw_core::config::Settings;
 use prw_store::{keep, store};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -31,7 +32,13 @@ impl World {
     }
 
     fn shown(&self, mine: bool) -> (bool, &'static str) {
-        let auto = PrAuto::of(&self.conn, &self.state_dir, KEY, "lena", mine);
+        let auto = PrAuto::of(
+            &self.conn,
+            &Settings::of(&self.state_dir),
+            KEY,
+            "lena",
+            mine,
+        );
         (auto.on, auto.words())
     }
 

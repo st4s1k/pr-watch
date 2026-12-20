@@ -57,7 +57,7 @@ impl Rules {
     }
 
     pub(crate) fn mine_on(state_dir: &StateDir) -> bool {
-        Level::mine_on(state_dir)
+        Level::mine_on(&Settings::of(state_dir))
     }
 
     pub(crate) fn at_once(state_dir: &StateDir, queue: &str) -> usize {

@@ -439,7 +439,7 @@ impl<'a> Start<'a> {
             let by_hand =
                 resuming || Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
             let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind);
-            let by_itself = by_hand || short.is_some() || Act::by_itself(ctx, state_dir, key);
+            let by_itself = by_hand || short.is_some() || Act::by_itself(ctx, key);
             let pass =
                 StartRule::seen_pass(Self::seen(ctx, key, &picture, by_hand, short.is_some())?);
             Ok::<_, Error>((picture, by_hand, short, by_itself, pass))

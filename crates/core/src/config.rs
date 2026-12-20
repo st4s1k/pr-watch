@@ -419,6 +419,10 @@ impl Settings {
         self.0[key].clone()
     }
 
+    pub fn raw(&self) -> &serde_json::Value {
+        &self.0
+    }
+
     pub fn finishes_in_jira(&self) -> bool {
         self.0["tickets"]["finish_in_jira"]
             .as_bool()

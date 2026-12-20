@@ -24,7 +24,9 @@ impl<'a> Group<'a> {
     pub fn lines_typed(passes: &'a [Pass], now: i64, allowed: &[Cli]) -> Vec<ModelLine> {
         let since = now - DAYS * 86_400;
         let ends = Pass::slice_ends(passes);
-        let claude = allowed.contains(&Cli::Claude).then(|| Passes::of(passes));
+        let claude = allowed
+            .contains(&Cli::Claude)
+            .then(|| Passes::of_since(passes, since));
         let mut groups: Vec<Group> = Vec::new();
         for (idx, pass) in passes
             .iter()

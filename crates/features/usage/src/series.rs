@@ -142,6 +142,14 @@ impl Series {
             .then_some(Series(kept))
     }
 
+    fn keep_week(conn: &mut Db, start: i64, now: i64, used: f64) -> Result<(), Failure> {
+        let Some(Series(mut points)) = Series::read(conn)?.of_week(start, now) else {
+            return Ok(());
+        };
+        points.push((now, round3(used)));
+        WEEK.put(conn, &json!(points))
+    }
+
     pub fn keep(
         conn: &mut Db,
         state_dir: &StateDir,
@@ -159,12 +167,8 @@ impl Series {
             reset += Span::Week.length();
         }
         let start = reset - Span::Week.length();
-        let Some(Series(mut points)) = Series::read(conn)?.of_week(start, now) else {
-            return Ok(());
-        };
-        let used = Passes::of(passes).total(start) / per_point;
-        points.push((now, round3(used)));
-        WEEK.put(conn, &json!(points))
+        let used = Passes::of_since(passes, start).total(start) / per_point;
+        Self::keep_week(conn, start, now, used)
     }
 
     pub fn keep_all(
@@ -180,17 +184,20 @@ impl Series {
                 reset += Span::Week.length();
             }
             let start = reset - Span::Week.length();
-            let prwatch = Span::Week
-                .learned(conn)?
-                .map_or(0.0, |per_point| Passes::of(passes).total(start) / per_point);
+            let per_point = Span::Week.learned(conn)?;
+            let prwatch = per_point.map_or(0.0, |per_point| {
+                Passes::of_since(passes, start).total(start) / per_point
+            });
             let total = if last.week_reset <= now {
                 prwatch
             } else {
                 last.week
             };
             Self::keep_source(conn, SourceId::Claude, start, now, total, prwatch)?;
+            if per_point.is_some() {
+                Self::keep_week(conn, start, now, prwatch)?;
+            }
         }
-        Self::keep(conn, state_dir, now, passes)?;
         if Providers::new(state_dir).used_clis().contains(&Cli::Agy) {
             let pools = AgyPoolReading::cached(conn, state_dir, agy, now)?;
             for pool in pools {

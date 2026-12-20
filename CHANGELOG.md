@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch's share of your Claude plan counts each conversation once, with its helper agents
+
+- **Fixed** PR Watch's share of your Claude plan now counts each conversation once and includes its helper agents.
+  Shared conversations split their use across each session's own time slice in Usage and Activity.
+- **Fixed** Starting a session no longer scans every Claude project folder.
+  PR Watch looks up each log in its own folder first and skips Claude lookups for Antigravity.
+  The log cache drops its lock while parsing, removes old or deleted files, and clamps negative cache-write counts to zero.
+
 ### A ticket refresh running during an update no longer logs a save error
 
 - **Fixed** Updating PR Watch while a ticket refresh is in flight no longer logs a false

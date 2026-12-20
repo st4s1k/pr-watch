@@ -209,7 +209,7 @@ fn conversation_use_includes_nested_helpers_even_when_only_helper_is_fresh() {
     let passes = Passes::of(&[pass]);
     assert!((passes.total(since) - 600.0).abs() < 0.01);
 
-    let old_time = SystemTime::now() - Duration::from_secs(3600);
+    let old_time = SystemTime::UNIX_EPOCH + Duration::from_secs(u64::try_from(now - 3600).unwrap());
     let parent_file = fs::OpenOptions::new().write(true).open(&parent).unwrap();
     parent_file.set_modified(old_time).unwrap();
     assert!((passes.total(since) - 600.0).abs() < 0.01);
@@ -271,8 +271,18 @@ fn span_learn_counts_helpers_and_overwrites_stale_value_at_ten_percent_only() {
     Span::learn(&mut conn, &nine).unwrap();
     assert_eq!(Span::Week.learned(&conn).unwrap(), Some(5.0));
 
-    let ten = Reading { week: 10.0, ..nine };
+    let ten = Reading {
+        week: 10.0,
+        window: Some(15.0),
+        window_reset: Some(now + 3600),
+        ..nine
+    };
+    let listed_before = prw_core::cli::log::SessionLog::folders_listed();
     Span::learn(&mut conn, &ten).unwrap();
+    assert_eq!(
+        prw_core::cli::log::SessionLog::folders_listed() - listed_before,
+        1
+    );
     let learned = Span::Week.learned(&conn).unwrap().unwrap();
     assert!((learned - 60.0).abs() < 0.01, "got {learned}");
 }

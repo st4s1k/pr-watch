@@ -28,6 +28,7 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     let fake = FakeJira::start(&[(&format!("GET {PATH}"), PLAN)]);
     let address = format!("{}{PATH}", fake.url);
 
+    *w.now.borrow_mut() = "2026-11-04T09:00:00Z".into();
     let folder = w.folder("orders-201");
     let started = w.start(
         "a",

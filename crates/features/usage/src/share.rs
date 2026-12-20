@@ -1,10 +1,12 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use prw_core::cli::log::SessionLog;
 use prw_core::cli::Cli;
 
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::conversationid::ConversationId;
 use prw_types::failure::Failure;
 
 use crate::reading::Reading;
@@ -156,23 +158,58 @@ pub struct Passes(Vec<Entry>);
 
 impl Passes {
     pub fn of(passes: &[Pass]) -> Passes {
+        Self::of_since(passes, i64::MIN)
+    }
+
+    pub fn of_since(passes: &[Pass], since: i64) -> Passes {
         let ends = Pass::slice_ends(passes);
-        let logs = units::all_logs();
-        Passes(
-            passes
-                .iter()
-                .enumerate()
-                .filter(|(_, pass)| pass.cli == Cli::Claude && !pass.claude.is_empty())
-                .filter_map(|(idx, pass)| {
-                    let log = units::log_in(&logs, &pass.claude)?.clone();
-                    Some(Entry {
-                        pass: pass.clone(),
-                        conv: ConversationUse::claude(log),
-                        until: ends[idx],
-                    })
+        let mut own_found: Vec<Option<PathBuf>> = Vec::new();
+        let mut candidates: Vec<(usize, &Pass)> = Vec::new();
+        let mut missing_seen: HashSet<&str> = HashSet::new();
+        let mut missing_ids: Vec<ConversationId> = Vec::new();
+
+        for (idx, pass) in passes.iter().enumerate() {
+            if pass.cli != Cli::Claude || pass.claude.is_empty() {
+                continue;
+            }
+            let in_span =
+                pass.live || pass.began >= since || pass.ended.is_none_or(|ended| ended >= since);
+            if !in_span {
+                continue;
+            }
+            let Ok(conv_id) = pass.claude.parse::<ConversationId>() else {
+                continue;
+            };
+            let own = (!pass.folder.is_empty())
+                .then(|| Cli::Claude.folder_log(Path::new(&pass.folder), &conv_id))
+                .flatten();
+            if own.is_none() && missing_seen.insert(pass.claude.as_str()) {
+                missing_ids.push(conv_id);
+            }
+            candidates.push((idx, pass));
+            own_found.push(own);
+        }
+
+        let scanned = if missing_ids.is_empty() {
+            HashMap::new()
+        } else {
+            let refs: Vec<&ConversationId> = missing_ids.iter().collect();
+            SessionLog::claude_by_ids(&refs)
+        };
+
+        let entries = candidates
+            .into_iter()
+            .zip(own_found)
+            .filter_map(|((idx, pass), own)| {
+                let log = own.or_else(|| scanned.get(pass.claude.as_str()).cloned())?;
+                Some(Entry {
+                    pass: pass.clone(),
+                    conv: ConversationUse::claude(log),
+                    until: ends[idx],
                 })
-                .collect(),
-        )
+            })
+            .collect();
+        Passes(entries)
     }
 
     pub fn agy_units_since(passes: &[Pass], since: i64) -> f64 {

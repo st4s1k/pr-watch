@@ -115,7 +115,7 @@ impl<'a> Hold<'a> {
         source: SourceId,
         now: i64,
         kind: &str,
-        passes: &Passes,
+        passes: &[Pass],
     ) -> Result<Option<[Option<Period>; 2]>, Failure> {
         if source != SourceId::Claude {
             let Some(agy) = self.agy else {
@@ -143,13 +143,21 @@ impl<'a> Hold<'a> {
             });
             return Ok(Some([week, window]));
         }
-        let Current::Read(found) =
-            Current::now_in(lane, self.state_dir, self.link, now, passes, self.errors)?
+        let since = now - Span::Week.length();
+        let claude_passes = Passes::of_since(passes, since);
+        let Current::Read(found) = Current::now_in(
+            lane,
+            self.state_dir,
+            self.link,
+            now,
+            &claude_passes,
+            self.errors,
+        )?
         else {
             return Ok(None);
         };
-        let rows = passes.by_kind(now - Span::Week.length());
-        let (owed, one) = (owed_units(passes, &rows), average(&rows, kind));
+        let rows = claude_passes.by_kind(since);
+        let (owed, one) = (owed_units(&claude_passes, &rows), average(&rows, kind));
         let per_points = lane.read(|conn| {
             Ok::<_, Failure>([Span::Week.learned(conn)?, Span::Window.learned(conn)?])
         })??;
@@ -268,7 +276,7 @@ impl<'a> Hold<'a> {
         source: SourceId,
         kind: &str,
         now: i64,
-        passes: &Passes,
+        passes: &[Pass],
         dry_run: bool,
     ) -> Result<Option<Held>, Failure> {
         if kind == "mine" {
@@ -349,7 +357,7 @@ impl<'a> Hold<'a> {
         if kind == "mine" || (source == SourceId::Claude && !Reading::on(self.state_dir)) {
             return Ok(None);
         }
-        self.decide_for_in(lane, source, kind, now, &Passes::of(passes), true)
+        self.decide_for_in(lane, source, kind, now, passes, true)
     }
 
     pub fn check_for(
@@ -376,7 +384,7 @@ impl<'a> Hold<'a> {
             lane.write(move |conn| Held::del_wait(conn, source, &kind_s))??;
             return Ok(None);
         }
-        let answer = self.decide_for_in(lane, source, kind, now, &Passes::of(passes), false)?;
+        let answer = self.decide_for_in(lane, source, kind, now, passes, false)?;
         let held_c = answer.clone();
         let kind_s = kind.to_string();
         lane.write(move |conn| match &held_c {

@@ -31,8 +31,7 @@ pub struct Answer<'a> {
     link: &'a dyn Provider,
     agy: &'a dyn AgyUsage,
     now: i64,
-    passes: Passes,
-    agy_units: f64,
+    passes: &'a [Pass],
     errors: &'a dyn ErrorReporter,
 }
 
@@ -43,7 +42,7 @@ impl<'a> Answer<'a> {
         link: &'a dyn Provider,
         agy: &'a dyn AgyUsage,
         now: i64,
-        passes: &[Pass],
+        passes: &'a [Pass],
         errors: &'a dyn ErrorReporter,
     ) -> Answer<'a> {
         Answer {
@@ -52,8 +51,7 @@ impl<'a> Answer<'a> {
             link,
             agy,
             now,
-            passes: Passes::of(passes),
-            agy_units: Passes::agy_units_since(passes, now - Span::Week.length()),
+            passes,
             errors,
         }
     }
@@ -120,8 +118,14 @@ impl<'a> Answer<'a> {
         Some(limits::budget_at(budget, start, found.week_reset, self.now))
     }
 
-    fn head(&self, limits: &Limits, found: &Reading, per_point: [Option<f64>; 2]) -> String {
-        let (passes, now) = (&self.passes, self.now);
+    fn head(
+        &self,
+        passes: &Passes,
+        limits: &Limits,
+        found: &Reading,
+        per_point: [Option<f64>; 2],
+    ) -> String {
+        let now = self.now;
         let mut parts = Vec::new();
         if let (Some(week), Some(per_point), Some(start)) =
             (limits.week, per_point[0], Span::Week.start_of(found))
@@ -146,20 +150,14 @@ impl<'a> Answer<'a> {
 
     fn claude_section(
         &mut self,
+        passes: &Passes,
         base: &mut UsageAnswer,
         sources: &mut Vec<UsageSource>,
         limits: &Limits,
         rows: &[crate::share::KindRow],
     ) -> Result<(), Failure> {
         let (state_dir, now) = (self.state_dir, self.now);
-        match Current::now(
-            self.conn,
-            state_dir,
-            self.link,
-            now,
-            &self.passes,
-            self.errors,
-        )? {
+        match Current::now(self.conn, state_dir, self.link, now, passes, self.errors)? {
             Current::Off => {
                 base.read = false;
                 base.lines = UsageWords::off_lines(rows);
@@ -179,7 +177,7 @@ impl<'a> Answer<'a> {
                 let shares = Span::ALL.map(|span| {
                     let start = span.start_of(&found)?;
                     let per_point = per_point[usize::from(span == Span::Window)]?;
-                    Some(self.passes.total(start) / per_point)
+                    Some(passes.total(start) / per_point)
                 });
                 let lines = [
                     UsageWords::share_line(
@@ -192,15 +190,14 @@ impl<'a> Answer<'a> {
                         .map(|wait| UsageWords::waiting(wait, &found, now)),
                 ];
                 base.lines = lines.into_iter().flatten().collect();
-                let rows: Vec<UsageKind> = self
-                    .passes
+                let rows: Vec<UsageKind> = passes
                     .by_kind(Span::Week.start_of(&found).unwrap_or(0))
                     .into_iter()
                     .map(|(_, row)| UsageWords::kind_row_typed(&row, per_point[0]))
                     .collect();
                 base.kinds = rows;
                 base.limits = Self::view(limits, self.line_now(limits, &found));
-                base.head = self.head(limits, &found, per_point);
+                base.head = self.head(passes, limits, &found, per_point);
 
                 let snaps = Series::read_snaps(self.conn, SourceId::Claude)?;
                 let held_week = Held::source_week(self.conn, SourceId::Claude)?;
@@ -226,6 +223,36 @@ impl<'a> Answer<'a> {
         Ok(())
     }
 
+    fn agy_sources(
+        &self,
+        agy_groups: &[prw_core::cli::usagegroup::UsageGroup],
+        limits: &Limits,
+        sources: &mut Vec<UsageSource>,
+    ) -> Result<(), Failure> {
+        let now = self.now;
+        for pool in AgyPoolReading::from_groups(agy_groups, now) {
+            let snaps = Series::read_snaps(self.conn, pool.source)?;
+            let held_week = Held::source_week(self.conn, pool.source)?;
+            let pool_waits = Held::waits_line_for(self.conn, pool.source, now)?;
+            sources.push(SourceView::typed(&SourceInput {
+                id: pool.source,
+                plan: "",
+                week_used: pool.week,
+                week_reset: pool.week_reset,
+                window_used: pool.window,
+                window_reset: pool.window_reset,
+                read_at: pool.at,
+                prwatch_used: 0.0,
+                snaps: &snaps,
+                limits,
+                held_line: &pool_waits,
+                held_week,
+                now,
+            }));
+        }
+        Ok(())
+    }
+
     pub fn typed(mut self) -> Result<UsageAnswer, Failure> {
         let (state_dir, now) = (self.state_dir, self.now);
         let used = Providers::new(state_dir).used_clis();
@@ -239,12 +266,17 @@ impl<'a> Answer<'a> {
         };
         let agy_cant_read = agy_answer.as_ref().is_some_and(|answer| answer.cant_read);
         let agy_groups = agy_answer.map(|answer| answer.groups).unwrap_or_default();
+        let agy_units = if has_agy && !agy_cant_read {
+            Passes::agy_units_since(self.passes, now - Span::Week.length())
+        } else {
+            0.0
+        };
         let agy_line = if agy_cant_read {
             "Antigravity: can't read its usage".to_string()
-        } else if has_agy && self.agy_units > 0.0 {
+        } else if has_agy && agy_units > 0.0 {
             format!(
                 "Antigravity: {:.1} M units this week on this Mac",
-                self.agy_units / 1_000_000.0
+                agy_units / 1_000_000.0
             )
         } else {
             String::new()
@@ -293,38 +325,21 @@ impl<'a> Answer<'a> {
             sources: Vec::new(),
         };
         let mut sources = Vec::new();
-        let week_rows = self.passes.by_kind(now - Span::Week.length());
-        let rows: Vec<_> = week_rows.iter().map(|(_, row)| row.clone()).collect();
-        if !rows.is_empty() {
-            base.kinds = rows
-                .iter()
-                .map(|row| UsageWords::kind_row_typed(row, None))
-                .collect();
-        }
         if has_claude {
-            self.claude_section(&mut base, &mut sources, &limits, &rows)?;
+            let since = now - Span::Week.length();
+            let claude_passes = Passes::of_since(self.passes, since);
+            let week_rows = claude_passes.by_kind(since);
+            let rows: Vec<_> = week_rows.iter().map(|(_, row)| row.clone()).collect();
+            if !rows.is_empty() {
+                base.kinds = rows
+                    .iter()
+                    .map(|row| UsageWords::kind_row_typed(row, None))
+                    .collect();
+            }
+            self.claude_section(&claude_passes, &mut base, &mut sources, &limits, &rows)?;
         }
         if has_agy {
-            for pool in AgyPoolReading::from_groups(&agy_groups, now) {
-                let snaps = Series::read_snaps(self.conn, pool.source)?;
-                let held_week = Held::source_week(self.conn, pool.source)?;
-                let pool_waits = Held::waits_line_for(self.conn, pool.source, now)?;
-                sources.push(SourceView::typed(&SourceInput {
-                    id: pool.source,
-                    plan: "",
-                    week_used: pool.week,
-                    week_reset: pool.week_reset,
-                    window_used: pool.window,
-                    window_reset: pool.window_reset,
-                    read_at: pool.at,
-                    prwatch_used: 0.0,
-                    snaps: &snaps,
-                    limits: &limits,
-                    held_line: &pool_waits,
-                    held_week,
-                    now,
-                }));
-            }
+            self.agy_sources(&agy_groups, &limits, &mut sources)?;
         }
         base.sources = sources;
         Ok(base)

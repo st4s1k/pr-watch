@@ -8,7 +8,10 @@ use chrono::DateTime;
 use num_traits::ToPrimitive;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::Cli;
+use prw_types::clock;
 use serde_json::Value;
+
+use crate::share::Span;
 
 #[derive(Clone, Debug)]
 pub struct Reply {
@@ -43,7 +46,8 @@ struct Kept {
     replies: Vec<Reply>,
 }
 
-static READ: LazyLock<Mutex<HashMap<(u8, PathBuf), Kept>>> = LazyLock::new(Mutex::default);
+static READ: LazyLock<Mutex<HashMap<(&'static str, PathBuf), Kept>>> =
+    LazyLock::new(Mutex::default);
 
 pub struct ConversationUse {
     cli: Cli,
@@ -174,34 +178,65 @@ pub fn written(path: &Path) -> Option<i64> {
     i64::try_from(secs).ok()
 }
 
+fn is_recent(modified: SystemTime, now: i64) -> bool {
+    let cutoff = now - Span::Week.length();
+    modified
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .ok()
+        .and_then(|dur| i64::try_from(dur.as_secs()).ok())
+        .is_some_and(|at| at >= cutoff)
+}
+
+fn prune_read(cache: &mut HashMap<(&'static str, PathBuf), Kept>, now: i64) {
+    cache.retain(|(_, path), kept| is_recent(kept.mark.1, now) && path.exists());
+}
+
 pub fn replies(path: &Path) -> Vec<Reply> {
     replies_for(Cli::Claude, path)
 }
 
 pub fn replies_for(cli: Cli, path: &Path) -> Vec<Reply> {
+    replies_for_with(cli, path, |file| match cli {
+        Cli::Claude => read(file),
+        Cli::Agy => read_agy(file),
+    })
+}
+
+fn replies_for_with(cli: Cli, path: &Path, parse: impl FnOnce(&Path) -> Vec<Reply>) -> Vec<Reply> {
+    let key = (cli.word(), path.to_path_buf());
     let Some(now) = mark(path) else {
+        let mut cache = READ
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        cache.remove(&key);
         return Vec::new();
     };
-    let key = (u8::from(cli == Cli::Agy), path.to_path_buf());
-    let mut cache = READ
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(kept) = cache.get(&key) {
-        if kept.mark == now {
-            return kept.replies.clone();
+    let check_now = clock::now();
+    let fresh = is_recent(now.1, check_now);
+    {
+        let mut cache = READ
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        prune_read(&mut cache, check_now);
+        if let Some(kept) = cache.get(&key) {
+            if kept.mark == now {
+                return kept.replies.clone();
+            }
         }
     }
-    let found = match cli {
-        Cli::Claude => read(path),
-        Cli::Agy => read_agy(path),
-    };
-    cache.insert(
-        key,
-        Kept {
-            mark: now,
-            replies: found.clone(),
-        },
-    );
+    let found = parse(path);
+    if fresh {
+        let mut cache = READ
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        cache.insert(
+            key,
+            Kept {
+                mark: now,
+                replies: found.clone(),
+            },
+        );
+    }
     found
 }
 
@@ -274,7 +309,7 @@ fn units(usage: &Value) -> f64 {
     let written_1h = usage["cache_creation"]["ephemeral_1h_input_tokens"]
         .as_f64()
         .unwrap_or(0.0);
-    let written_5m = count("cache_creation_input_tokens") - written_1h;
+    let written_5m = (count("cache_creation_input_tokens") - written_1h).max(0.0);
     count("input_tokens")
         + 1.25 * written_5m
         + 2.0 * written_1h

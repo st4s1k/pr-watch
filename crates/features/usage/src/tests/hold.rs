@@ -431,4 +431,115 @@ mod pace_gate {
             .unwrap();
         assert_eq!(cal, None);
     }
+
+    #[test]
+    fn start_for_agy_or_claude_with_own_folder_lists_no_folders_and_missing_logs_list_once() {
+        use prw_core::cli::log::SessionLog;
+
+        let mut w = World::new("folder-budget", true);
+        Settings::put(&w.state_dir, &["notifications"], json!(false)).unwrap();
+        let mid = START + 3 * DAY;
+        let repo = w.dir.join("work-repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        let real = std::fs::canonicalize(&repo).unwrap();
+        let slug = real.to_string_lossy().replace('/', "-");
+        let project = w.dir.join("claude").join("projects").join(&slug);
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(
+            project.join("own-1.jsonl"),
+            format!(
+                "{}\n",
+                json!({
+                    "timestamp": prw_types::clock::stamp(mid - 60),
+                    "requestId": "req-own-1",
+                    "message": {
+                        "id": "msg-own-1",
+                        "model": "claude-opus-4",
+                        "usage": { "output_tokens": 10 }
+                    }
+                })
+            ),
+        )
+        .unwrap();
+
+        let own_pass = crate::share::Pass {
+            kind: "review".into(),
+            claude: "own-1".into(),
+            cli: prw_core::cli::Cli::Claude,
+            folder: repo.to_string_lossy().into_owned(),
+            began: mid - 120,
+            live: false,
+            ended: Some(mid - 60),
+        };
+        let agy = FakeAgy(vec![UsageGroup {
+            name: "Claude and GPT".into(),
+            description: String::new(),
+            buckets: vec![UsageBucket {
+                id: "c-7d".into(),
+                name: "Weekly".into(),
+                window: "7d".into(),
+                remaining_fraction: 0.80,
+                reset_time: prw_types::clock::stamp(RESET),
+            }],
+        }]);
+        let link = seed_claude(&mut w, 20.0, Some(20.0));
+        keep::Keep::on(&w.conn)
+            .note_put(
+                "usage-plan",
+                "last",
+                &json!({
+                    "week": 20.0,
+                    "week_reset": RESET,
+                    "window": 20.0,
+                    "window_reset": mid + 3600,
+                    "kind": "max",
+                    "at": mid - 60
+                })
+                .to_string(),
+            )
+            .unwrap();
+        let notifier = told(0);
+        let hold = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog).with_agy(&agy);
+
+        let before_agy = SessionLog::folders_listed();
+        let _ = hold
+            .check_for(
+                &mut w.conn,
+                SourceId::AgyClaude,
+                "review",
+                mid,
+                std::slice::from_ref(&own_pass),
+            )
+            .unwrap();
+        assert_eq!(SessionLog::folders_listed() - before_agy, 0);
+
+        let before_claude = SessionLog::folders_listed();
+        let _ = hold
+            .check_for(
+                &mut w.conn,
+                SourceId::Claude,
+                "review",
+                mid,
+                std::slice::from_ref(&own_pass),
+            )
+            .unwrap();
+        assert_eq!(SessionLog::folders_listed() - before_claude, 0);
+
+        let missing: Vec<crate::share::Pass> = (0..20)
+            .map(|i| crate::share::Pass {
+                kind: "review".into(),
+                claude: format!("missing-{i}"),
+                cli: prw_core::cli::Cli::Claude,
+                folder: repo.to_string_lossy().into_owned(),
+                began: mid - 120,
+                live: false,
+                ended: Some(mid - 60),
+            })
+            .collect();
+        let before_missing = SessionLog::folders_listed();
+        let _ = hold
+            .check_for(&mut w.conn, SourceId::Claude, "review", mid, &missing)
+            .unwrap();
+        assert!(SessionLog::folders_listed() - before_missing <= 1);
+    }
 }

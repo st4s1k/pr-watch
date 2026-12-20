@@ -75,12 +75,24 @@ pub fn drawn_with_boxes(board: Board, width: f32) -> Harness<'static, Board> {
     drawn_in(Harness::builder().allow_missing_glyphs(), board, width)
 }
 
+fn fixed_load() -> prw_ui::loadreading::Reading {
+    let none = prw_ui::loadreading::Texts {
+        ps: String::new(),
+        vm_stat: String::new(),
+        sysctl: String::new(),
+        df_main: String::new(),
+        df_builds: None,
+    };
+    prw_ui::loadreading::Reading::parse([2.0; 3], 8, 16.0, &none, |_| false)
+}
+
 fn drawn_in(builder: HarnessBuilder<Board>, board: Board, width: f32) -> Harness<'static, Board> {
     let mut h = builder
         .with_size(egui::vec2(width, 900.0))
         .with_pixels_per_point(2.0)
         .build_ui_state(
             |ui, b: &mut Board| {
+                prw_ui::loadmeter::fix(ui.ctx(), fixed_load);
                 b.logic(ui.ctx());
                 b.ui(ui);
             },

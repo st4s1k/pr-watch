@@ -232,6 +232,13 @@ fn report_tests(
     if new.is_empty() {
         return;
     }
+    let topic = format!("systems-{system}");
+    if w.topic_open(&topic) {
+        return w.say(&format!(
+            "  {system}: {} new, topic {topic} is open",
+            new.len()
+        ));
+    }
     if new.len() <= MOST_ITEM_TESTS {
         if let Some(title) = duplicate_tests(existing, system, &new) {
             return w.say(&format!("  {system}: skipped, already open ({title})"));
@@ -242,9 +249,6 @@ fn report_tests(
     }
     let list = w.list_path(system);
     let (topic, text, brief) = tests_topic(system, head, &w.now(), log, &list, broken, new.len());
-    if w.topic_open(&topic) {
-        return w.say(&format!("  {system}: topic {topic} is open already"));
-    }
     let (_, said) = w.open_topic(&topic, &text, &brief);
     w.say(&format!("  {system}: {said}"));
 }

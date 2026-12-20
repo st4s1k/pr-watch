@@ -620,6 +620,30 @@ fn more_than_ten_new_failed_tests_open_a_waiting_topic_with_the_list_and_no_item
     open.topics.insert("systems-windows".to_string());
     systems_day(&mut open, true);
     assert!(open.opened.is_empty() && open.added.is_empty());
+    assert!(
+        open.said.contains(&format!(
+            "  windows: {} new, topic systems-windows is open",
+            MOST_ITEM_TESTS + 1
+        )),
+        "{:?}",
+        open.said
+    );
+}
+
+#[test]
+fn an_open_system_topic_opens_no_bug_even_with_ten_or_fewer_new_tests() {
+    let mut w = broken_windows(2);
+    w.topics.insert("systems-windows".to_string());
+    systems_day(&mut w, true);
+    assert!(w.added.is_empty(), "{:?}", w.added);
+    assert!(w.opened.is_empty(), "{:?}", w.opened);
+    assert_eq!(w.lists["windows"], named(2));
+    assert!(
+        w.said
+            .contains(&"  windows: 2 new, topic systems-windows is open".to_string()),
+        "{:?}",
+        w.said
+    );
 }
 
 #[test]

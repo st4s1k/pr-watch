@@ -474,3 +474,67 @@ fn kept_answer_ends_with_the_next_check_and_respects_state_dir_and_interval() {
     crate::health::Health::clear_cache();
     let _ = fs::remove_dir_all(&base);
 }
+
+#[test]
+fn late_reads_states_past_24h_skips_end_states_and_unwatched_repos() {
+    use prw_core::table::{Limit, Mover, Owner, StateDef, TableDef};
+
+    let base = std::env::temp_dir().join(format!("prw-health-late-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+    let state_dir = StateDir::new(&base);
+    fs::write(
+        state_dir.config(),
+        r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+    )
+    .unwrap();
+
+    let t0 = 1_797_500_000;
+    let now = t0 + 26 * 3600;
+    clock::fix(&clock::stamp(now));
+
+    let conn = store::open(&state_dir.db()).unwrap();
+    conn.write(|tx| {
+        for (tbl, key, state) in [
+            ("pr", "orders#182", "behind_main"),
+            ("step", "PRJ-1", "build"),
+            ("pr", "orders#183", "merged"),
+            ("pr", "gone#99", "behind_main"),
+        ] {
+            tx.exec(
+                "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES (?1, ?2, ?3, 1, ?4, 'app', '')",
+                prw_store::store::params![tbl, key, state, t0],
+            )?;
+        }
+        Ok::<_, prw_store::store::SqlError>(())
+    })
+    .unwrap();
+
+    let step_table = TableDef {
+        name: "step",
+        states: vec![
+            StateDef::waits(
+                "build",
+                "Building",
+                Mover::check(Owner::App, "built", Limit::reread(60, "reread")),
+            ),
+            StateDef::over("done", "Done"),
+        ],
+        rows: Vec::new(),
+        expects: Vec::new(),
+        truth: Vec::new(),
+    };
+    let mut registry = prw_store::registry::Registry::default();
+    registry.add(prw_pr::pr::table());
+    registry.add(step_table);
+    let found = crate::flow::Flow {
+        state_dir: &state_dir,
+        registry: &registry,
+    }
+    .late();
+    let ids: Vec<&str> = found.iter().map(|p| p.id.as_str()).collect();
+    drop(conn);
+    let _ = fs::remove_dir_all(&base);
+
+    assert_eq!(ids, ["late:pr:orders#182", "late:step:PRJ-1"]);
+}

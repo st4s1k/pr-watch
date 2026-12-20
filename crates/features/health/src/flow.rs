@@ -1,7 +1,6 @@
 use prw_core::config::Settings;
-use std::collections::HashMap;
+use std::collections::HashSet;
 
-use prw_pr::engine::PR;
 use prw_pr::late::Late;
 use prw_sessions::judge::Judge;
 use prw_store::registry::Registry;
@@ -107,13 +106,11 @@ pub(crate) struct Flow<'a> {
 }
 
 impl Flow<'_> {
-    fn parked_words(conn: &store::Db, table: &str, key: &str) -> String {
-        match door::Kept::read(conn, table, key) {
-            Ok(Some(kept)) if kept.parked && kept.parked_at > 0 => {
-                format!(", parked {}", since_words(kept.parked_at))
-            }
-            Ok(Some(kept)) if kept.parked => ", parked".into(),
-            _ => String::new(),
+    fn parked_words(parked: bool, parked_at: i64) -> String {
+        match (parked, parked_at > 0) {
+            (true, true) => format!(", parked {}", since_words(parked_at)),
+            (true, false) => ", parked".into(),
+            (false, _) => String::new(),
         }
     }
 
@@ -134,61 +131,54 @@ impl Flow<'_> {
             return Vec::new();
         };
         let now = clock::now();
-        let moves = door::MoveRow::since(&conn, now - DAY).unwrap_or_default();
-        let last: HashMap<(&str, &str), _> = moves
-            .iter()
-            .filter(|one| !one.refused)
-            .map(|one| ((one.tbl.as_str(), one.key.as_str()), one))
-            .collect();
-        let kept = door::KeyState::list(&conn, registry, Some(PR)).unwrap_or_default();
-        let held = kept
-            .iter()
-            .filter(|one| Late::is_long_wait(&one.state))
-            .map(|one| {
-                (
-                    one.tbl.as_str(),
-                    one.key.as_str(),
-                    one.state.as_str(),
-                    one.since.as_str(),
-                )
-            });
+        let rows = door::StateRow::list(&conn).unwrap_or_default();
         let settings = Settings::of(state_dir);
+        let watched: HashSet<String> = settings
+            .watched()
+            .into_iter()
+            .map(|repo| repo.name.to_string())
+            .collect();
         let manual = settings.setting("check_interval").as_u64() == Some(0);
         let late = Late::of(&conn, settings.auto_fix());
-        let mut found: Vec<Problem> = last
-            .values()
-            .map(|one| {
-                (
-                    one.tbl.as_str(),
-                    one.key.as_str(),
-                    one.to.as_str(),
-                    one.at.as_str(),
-                )
-            })
-            .chain(held)
-            .filter_map(|(tbl, key, to, since)| {
-                let state = *registry.table(tbl)?.state(to)?;
-                let at = clock::parse(since)?;
-                let state = late.state(tbl, key, at, state, &settings, now).ok()??;
+        let mut found: Vec<Problem> = rows
+            .iter()
+            .filter_map(|row| {
+                if row
+                    .key
+                    .split_once('#')
+                    .is_some_and(|(repo, _)| !watched.contains(repo))
+                {
+                    return None;
+                }
+                let state = *registry.table(&row.tbl)?.state(&row.state)?;
+                if state.end {
+                    return None;
+                }
+                let state = late
+                    .state(&row.tbl, &row.key, row.since, state, &settings, now)
+                    .ok()??;
                 let limit = state
                     .minutes(&settings)
                     .map_or(String::new(), |minutes| format!(", limit {minutes} min"));
                 let problem = Problem::new(
-                    &format!("late:{tbl}:{key}"),
-                    format!("{tbl} {key} in {}", state.word),
+                    &format!("late:{}:{}", row.tbl, row.key),
+                    format!("{} {} in {}", row.tbl, row.key, state.word),
                 )
                 .since(
-                    at,
+                    row.since,
                     &format!(
                         "{}{limit}, owner {}{}{}",
-                        spent(uncounted::awake(at, now) / 60),
+                        spent(uncounted::awake(row.since, now) / 60),
                         state.owner.word(),
-                        Self::parked_words(&conn, tbl, key),
-                        Self::watched_words(&conn, key, now)
+                        Self::parked_words(row.parked, row.parked_at),
+                        Self::watched_words(&conn, &row.key, now)
                     ),
                 );
                 Some(
-                    match manual.then_some(MANUAL_FIX).or_else(|| state_fix(tbl, to)) {
+                    match manual
+                        .then_some(MANUAL_FIX)
+                        .or_else(|| state_fix(&row.tbl, &row.state))
+                    {
                         Some(fix) => problem.with_fix(fix),
                         None => problem,
                     },

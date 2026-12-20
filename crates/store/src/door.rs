@@ -36,6 +36,15 @@ pub enum Moved {
 
 pub const LEFT_BY_HAND: &str = "left-by-hand";
 
+pub struct StateRow {
+    pub tbl: String,
+    pub key: String,
+    pub state: String,
+    pub since: i64,
+    pub parked: bool,
+    pub parked_at: i64,
+}
+
 #[derive(Serialize)]
 pub struct KeyState {
     pub tbl: String,
@@ -288,6 +297,27 @@ fn add_move(
         ],
     )
     .map(|_| ())
+}
+
+impl StateRow {
+    pub fn list(conn: &impl AsRx) -> Result<Vec<StateRow>, Failure> {
+        conn.as_rx()
+            .query_map(
+                "SELECT tbl, key, state, since, parked, parked_at FROM states ORDER BY tbl, key",
+                [],
+                |row| {
+                    Ok(StateRow {
+                        tbl: row.get(0)?,
+                        key: row.get(1)?,
+                        state: row.get(2)?,
+                        since: row.get(3)?,
+                        parked: row.get::<_, i64>(4)? != 0,
+                        parked_at: row.get(5)?,
+                    })
+                },
+            )
+            .map_err(broken)
+    }
 }
 
 impl KeyState {

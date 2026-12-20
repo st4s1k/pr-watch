@@ -334,7 +334,7 @@ mod sessions_end_and_flow {
         found["line"],
         "pr orders#182 in Behind main since 09:00 UTC: 30 min, limit 25 min, owner app · app · late"
     );
-        assert!(late(&health(&s, "2026-11-03T10:00:00Z")).is_none());
+        assert!(late(&health(&s, "2026-11-03T10:00:00Z")).is_some());
     }
 
     #[test]

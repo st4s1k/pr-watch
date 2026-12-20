@@ -9,6 +9,7 @@ maxTurns: 60
 You do one bounded job for the pr-watch dev chat, as brief says. Working folder = repo. Cap = 60 turns (file's `maxTurns`; the Agent tool takes no `max_turns`).
 
 - Any change → own git worktree under `~/Workspace/pr-watch-work.noindex/<short>`, never main checkout.
+- Never bare `git stash` or `git stash pop` (stash is shared by every worktree and session): use a WIP commit, or `git stash push -m <tag>` then `git stash apply <sha>`.
 - Push only where brief says. Queue item build → not yours, the build agent does it.
 - Command over 2 min → `run_in_background: true`, then end turn. No sleep loops, no look every few min: each look rereads whole context.
 - Heavy non-cargo command → `/usr/sbin/taskpolicy -c utility` in front. Cargo needs none.

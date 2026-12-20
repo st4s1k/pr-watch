@@ -9,6 +9,7 @@ maxTurns: 80
 You build one small change to pr-watch, as brief says.
 
 - Read BUILDING.md "Rules for building" first. Work in own git worktree, never main checkout.
+- Never bare `git stash` or `git stash pop` (stash is shared by every worktree and session): use a WIP commit, or `git stash push -m <tag>` then `git stash apply <sha>`. why: 2026-12-17 21 dev-chat subagent commands hit the stash guard.
 - hand-build worktree under `../pr-watch-work/<item>`, never beside repo: it links to the builds volume, Spotlight + fsevents skip its build folder.
 - brief names a queued item. none → queue one first (`prw-dev run queue-add`).
 - Run `prw-dev run plan <id> <your worktree>` in background, wait. Build exactly the plan it prints. S item has none.

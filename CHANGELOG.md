@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Faster Jira ticket follow with many tickets
+
+- **Changed** Following Jira tickets takes less work with many tickets.
+
 ### A slow window alert names the pane that took the time
 
 - **Changed** When a window frame takes longer than 0.1 s because of drawing, its alert now says which pane took the most time and how long, so the slow pane can be fixed.

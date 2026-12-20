@@ -1,3 +1,5 @@
+#[cfg(test)]
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 
 use prw_store::claimed::story_in;
@@ -96,16 +98,49 @@ impl Owed {
 pub(crate) struct Round<'a> {
     pub(crate) read: &'a Value,
     pub(crate) rows: Vec<&'a Value>,
+    by_key: HashMap<&'a str, &'a Value>,
     pub(crate) prs: HashMap<String, Vec<Pr>>,
     pub(crate) delivered: HashSet<String>,
+    #[cfg(test)]
+    row_touches: Cell<usize>,
 }
 
-impl Round<'_> {
-    fn row(&self, key: &str) -> Option<&Value> {
-        self.rows.iter().copied().find(|row| row["key"] == key)
+impl<'a> Round<'a> {
+    pub(crate) fn new(
+        read: &'a Value,
+        rows: Vec<&'a Value>,
+        prs: HashMap<String, Vec<Pr>>,
+        delivered: HashSet<String>,
+    ) -> Self {
+        let mut by_key = HashMap::with_capacity(rows.len());
+        for &row in &rows {
+            if let Some(key) = row["key"].as_str() {
+                by_key.entry(key).or_insert(row);
+            }
+        }
+        Self {
+            read,
+            rows,
+            by_key,
+            prs,
+            delivered,
+            #[cfg(test)]
+            row_touches: Cell::new(0),
+        }
     }
 
-    fn todo(&self, key: &str) -> bool {
+    #[cfg(test)]
+    pub(crate) fn row_touches(&self) -> usize {
+        self.row_touches.get()
+    }
+
+    fn row(&self, key: &str) -> Option<&'a Value> {
+        #[cfg(test)]
+        self.row_touches.set(self.row_touches.get() + 1);
+        self.by_key.get(key).copied()
+    }
+
+    pub(crate) fn todo(&self, key: &str) -> bool {
         self.row(key)
             .is_some_and(|row| row["category"] == read::TODO)
     }
@@ -279,3 +314,7 @@ impl Round<'_> {
         out
     }
 }
+
+#[cfg(test)]
+#[path = "tests/standing.rs"]
+mod tests;

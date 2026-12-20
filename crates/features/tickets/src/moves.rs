@@ -231,12 +231,14 @@ impl Moves<'_> {
     ) -> Vec<String> {
         let MoveRead { read, now, shelf } = *input;
         self.forget_old(conn);
-        let round = Round {
+        let rows = read::all(read);
+        let delivered = LocalWork::delivered(self.state_dir, conn, &rows);
+        let round = Round::new(
             read,
-            rows: read::all(read),
-            prs: Pr::by_ticket_as_on(conn, shelf, false),
-            delivered: LocalWork::delivered(self.state_dir, conn, &read::all(read)),
-        };
+            rows,
+            Pr::by_ticket_as_on(conn, shelf, false),
+            delivered,
+        );
         let wanted = self.rows();
         let check = Check {
             board,
@@ -562,12 +564,9 @@ impl Moves<'_> {
 
     fn owes_one(&self, conn: &Db, key: &str) -> bool {
         let read = Read::kept(conn);
-        let round = Round {
-            rows: read::all(&read),
-            read: &read,
-            prs: Pr::by_ticket_as(conn, false),
-            delivered: LocalWork::delivered(self.state_dir, conn, &read::all(&read)),
-        };
+        let rows = read::all(&read);
+        let delivered = LocalWork::delivered(self.state_dir, conn, &rows);
+        let round = Round::new(&read, rows, Pr::by_ticket_as(conn, false), delivered);
         round
             .owed(self.state_dir, conn, key, Column::Merged, None)
             .len()
@@ -663,12 +662,9 @@ impl Moves<'_> {
         let slot = Slot { key: &issue, point };
         let handed = if carry {
             lane.read(|conn| {
-                let round = Round {
-                    rows: read::all(&read),
-                    read: &read,
-                    prs: Pr::by_ticket_as(conn, false),
-                    delivered: LocalWork::delivered(self.state_dir, conn, &read::all(&read)),
-                };
+                let rows = read::all(&read);
+                let delivered = LocalWork::delivered(self.state_dir, conn, &rows);
+                let round = Round::new(&read, rows, Pr::by_ticket_as(conn, false), delivered);
                 self.handed(conn, board, &round, &issue)
             })?
         } else {

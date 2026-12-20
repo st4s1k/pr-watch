@@ -578,12 +578,12 @@ fn pr_owed_count(name: &str, add: impl FnOnce(&mut Db)) -> usize {
     );
     add(&mut conn);
     let read = json!({"rows": [issue_row("PRJ-2", "To Do", "new", None)]});
-    let round = Round {
-        read: &read,
-        rows: read::all(&read),
-        prs: Pr::by_ticket_as(&conn, false),
-        delivered: Pr::merged_notes(&conn),
-    };
+    let round = Round::new(
+        &read,
+        read::all(&read),
+        Pr::by_ticket_as(&conn, false),
+        Pr::merged_notes(&conn),
+    );
     let count = round
         .owed(&state_dir, &conn, "PRJ-2", Column::PrOpened, None)
         .len();

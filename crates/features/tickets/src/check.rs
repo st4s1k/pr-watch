@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::Instant;
 
 use prw_core::jira::Fail;
@@ -45,7 +46,7 @@ use crate::wordswait::WordsWait;
 
 #[derive(Default)]
 pub struct Kept {
-    pub tickets: Value,
+    pub tickets: Arc<Value>,
     statuses: Value,
 }
 

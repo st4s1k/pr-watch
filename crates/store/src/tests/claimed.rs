@@ -287,3 +287,42 @@ fn the_stories_of_a_whole_read_come_in_one_look_and_match_each_single_look() {
         Some(tk("ORD-2"))
     );
 }
+
+#[test]
+fn a_kept_read_is_parsed_once_per_version_and_isolated_per_db() {
+    let first_db = conn();
+    let second_db = conn();
+    let first = json!({"rows": [{"key": "ORD-1"}], "family": []});
+    let second = json!({"rows": [{"key": "ORD-2"}], "family": []});
+
+    Claims(&first_db).keep_read(&first).expect("keep first");
+    Claims(&second_db).keep_read(&second).expect("keep second");
+
+    reset_read_parses();
+    let a = Claims(&first_db).read().expect("first read");
+    let b = Claims(&first_db).read().expect("cached first read");
+    assert!(Arc::ptr_eq(&a, &b));
+    assert_eq!(a["rows"][0]["key"], "ORD-1");
+    assert_eq!(read_parses(), 1);
+
+    let other = Claims(&second_db).read().expect("second db read");
+    assert_eq!(other["rows"][0]["key"], "ORD-2");
+    assert_eq!(read_parses(), 2);
+
+    let updated = json!({"rows": [{"key": "ORD-3"}], "family": []});
+    Claims(&first_db).keep_read(&updated).expect("keep updated");
+    let c = Claims(&first_db).read().expect("updated read");
+    assert_eq!(c["rows"][0]["key"], "ORD-3");
+    assert_eq!(read_parses(), 3);
+
+    let unversioned = conn();
+    keep::Keep::on(&unversioned)
+        .serve_put(READ, &first.to_string())
+        .expect("raw write");
+    reset_read_parses();
+    let u1 = Claims(&unversioned).read().expect("unversioned 1");
+    let u2 = Claims(&unversioned).read().expect("unversioned 2");
+    assert!(!Arc::ptr_eq(&u1, &u2));
+    assert_eq!(u1["rows"][0]["key"], "ORD-1");
+    assert_eq!(read_parses(), 2);
+}

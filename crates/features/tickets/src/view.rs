@@ -167,7 +167,7 @@ impl Tab {
         let signed = board.signed_in();
         let mut data = Read::kept(conn);
         if data["site"].as_str() != Some(site.as_str()) {
-            data = json!({});
+            data = Read::empty();
         }
         let flow = Settings::of(state_dir).setting("tickets");
         let flow = json!({"plan": flow["auto_plan"] == true, "build": flow["auto_build"] == true, "full": flow["auto_full"] == true});
@@ -254,7 +254,7 @@ impl Tab {
         }
         let mut data = Read::kept(conn);
         if data["site"].as_str() != Some(site.as_str()) {
-            data = json!({});
+            data = Read::empty();
         }
         let all = read::all(&data);
         let rows_list = data["rows"].as_array().cloned().unwrap_or_default();

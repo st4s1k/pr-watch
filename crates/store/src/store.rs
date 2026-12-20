@@ -7,6 +7,7 @@ use std::fs;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -18,8 +19,16 @@ pub use rusqlite::{
 use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
 
 static PROCESS_ROLE: OnceLock<Role> = OnceLock::new();
+static NEXT_DB_ID: AtomicU64 = AtomicU64::new(1);
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(crate) enum DbKey {
+    File(PathBuf),
+    Memory(u64),
+}
 
 pub struct Db {
+    id: u64,
     conn: Connection,
     locks: Cell<u64>,
     step_depth: Cell<usize>,
@@ -331,6 +340,13 @@ impl Db {
         self.conn.path()
     }
 
+    pub(crate) fn cache_key(&self) -> DbKey {
+        match self.conn.path() {
+            Some(path) if !path.is_empty() => DbKey::File(PathBuf::from(path)),
+            _ => DbKey::Memory(self.id),
+        }
+    }
+
     fn took_lock(&self) {
         self.locks.set(self.locks.get() + 1);
     }
@@ -359,6 +375,7 @@ impl Db {
 impl From<Connection> for Db {
     fn from(conn: Connection) -> Db {
         Db {
+            id: NEXT_DB_ID.fetch_add(1, Ordering::Relaxed),
             conn,
             locks: Cell::new(0),
             step_depth: Cell::new(0),

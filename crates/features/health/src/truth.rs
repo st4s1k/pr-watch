@@ -5,7 +5,6 @@ use prw_store::store::Db;
 use prw_store::{claimed, door, store};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use serde_json::Value;
 
 use crate::problem::Problem;
 
@@ -55,13 +54,7 @@ impl Said {
         key: &str,
         now: i64,
     ) -> Option<(&'static str, Said)> {
-        let read: Value = serde_json::from_str(
-            &keep::Keep::on(conn)
-                .serve_get(claimed::READ)
-                .ok()
-                .flatten()?,
-        )
-        .ok()?;
+        let read = claimed::Claims(conn).read()?;
         if now - clock::parse(read["at"].as_str()?)? > FRESH {
             return None;
         }

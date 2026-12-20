@@ -456,8 +456,8 @@ fn page_read_parses_tickets_read_once_across_many_tickets() {
     assert_eq!(groups["ok"], true);
     assert_eq!(
         crate::read::kept_parses(),
-        1,
-        "Tab::groups_of must parse tickets-read once"
+        0,
+        "Tab::groups_of must reuse the kept tickets-read parse"
     );
 
     let _ = fs::remove_dir_all(&dir);
@@ -510,4 +510,62 @@ fn by_story_matches_in_rows_for_every_teammate_wait_case() {
         grouped.get("PRJ-50").map(TeammateWait::text),
         Some("Waits on Alex Doe: PRJ-51, Open and 1 more".to_string())
     );
+}
+
+#[test]
+fn kept_tickets_read_is_parsed_once_across_tab_and_claims_reads() {
+    let (dir, mut conn, _reg) = world("shared-parse");
+    let board = signed_in_board();
+
+    let first = read_data(&[story_row("PRJ-1", true, "Open", "new")], &[]);
+    Read::keep(&mut conn, &first);
+
+    crate::read::reset_kept_parses();
+    let a1 = Tab::answer(&dir, &conn, &board);
+    let a2 = Tab::answer(&dir, &conn, &board);
+    let history = prw_store::claimed::Claims(&conn).read().expect("kept read");
+    assert_eq!(a1["count"], 1);
+    assert_eq!(a2["count"], 1);
+    assert_eq!(history["rows"][0]["key"], "PRJ-1");
+    assert_eq!(
+        crate::read::kept_parses(),
+        1,
+        "two Tab::answer calls and one Claims::read must parse tickets-read once"
+    );
+
+    let second = read_data(
+        &[
+            story_row("PRJ-1", true, "Open", "new"),
+            story_row("PRJ-2", true, "Open", "new"),
+        ],
+        &[],
+    );
+    Read::keep(&mut conn, &second);
+    let a3 = Tab::answer(&dir, &conn, &board);
+    assert_eq!(a3["count"], 2);
+    assert_eq!(
+        crate::read::kept_parses(),
+        2,
+        "a new keep_read must parse once more"
+    );
+
+    let (raw_dir, raw_conn, _raw_reg) = world("shared-parse-unversioned");
+    let raw = read_data(&[story_row("PRJ-9", true, "Open", "new")], &[]);
+    prw_store::keep::Keep::on(&raw_conn)
+        .serve_put(prw_store::claimed::READ, &raw.to_string())
+        .expect("write raw read");
+    crate::read::reset_kept_parses();
+    let r1 = Tab::answer(&raw_dir, &raw_conn, &board);
+    let after_first = crate::read::kept_parses();
+    let r2 = Tab::answer(&raw_dir, &raw_conn, &board);
+    assert_eq!(r1["count"], 1);
+    assert_eq!(r2["count"], 1);
+    assert!(after_first >= 1);
+    assert!(
+        crate::read::kept_parses() > after_first,
+        "a row without a version must parse on every read"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&raw_dir);
 }

@@ -31,8 +31,8 @@ impl Keys<'_> {
     }
 
     pub fn at_launch(&self, session: &Record) {
-        let read = Claims(self.conn).read().unwrap_or(Value::Null);
-        self.write(session, &read);
+        let read = Claims(self.conn).read();
+        self.write(session, read.as_deref().unwrap_or(&Value::Null));
     }
 
     pub fn renew(&self, data: &Value) {

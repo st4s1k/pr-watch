@@ -1,11 +1,15 @@
 use std::borrow::Cow;
+#[cfg(any(test, feature = "mocks"))]
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::keep::Keep;
-use crate::store::{AsRx, Db};
+use crate::store::{AsRx, Db, DbKey};
 use prw_core::log::OrLog;
 use prw_types::claim::Claim;
 use prw_types::failure::{usage, Failure};
@@ -13,7 +17,50 @@ use prw_types::ticketkey::TicketKey;
 
 pub const NOTE: &str = "ticket-claim";
 pub const READ: &str = "tickets-read";
+pub const READ_VERSION: &str = "tickets-read-version";
 pub const STORIES: &str = "tickets-stories";
+
+const MAX_CACHED_DBS: usize = 32;
+
+struct KeptRead {
+    version: String,
+    value: Arc<Value>,
+}
+
+static KEPT_READS: OnceLock<Mutex<HashMap<DbKey, KeptRead>>> = OnceLock::new();
+
+#[cfg(any(test, feature = "mocks"))]
+thread_local! {
+    static READ_PARSES: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(any(test, feature = "mocks"))]
+pub fn reset_read_parses() {
+    READ_PARSES.set(0);
+}
+
+#[cfg(any(test, feature = "mocks"))]
+pub fn read_parses() -> usize {
+    READ_PARSES.get()
+}
+
+fn parse_read(text: &str) -> Option<Value> {
+    #[cfg(any(test, feature = "mocks"))]
+    READ_PARSES.set(READ_PARSES.get() + 1);
+    serde_json::from_str(text).ok()
+}
+
+fn next_version() -> String {
+    static SEQ: AtomicU64 = AtomicU64::new(1);
+    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+    let mut bytes = [0u8; 8];
+    let salt = if getrandom::fill(&mut bytes).is_ok() {
+        u64::from_le_bytes(bytes)
+    } else {
+        u64::from(std::process::id())
+    };
+    format!("{seq:x}-{salt:016x}")
+}
 
 pub fn rows(read: &Value) -> impl Iterator<Item = &Value> {
     ["rows", "family"]
@@ -211,11 +258,43 @@ impl Claims<'_> {
 
     pub fn keep_read(&self, read: &Value) -> Result<(), Failure> {
         let index = Stories::of(read).encode()?;
-        Keep::on(self.0).serve_put_all(&[(STORIES, &index), (READ, &read.to_string())])
+        let text = read.to_string();
+        let version = next_version();
+        Keep::on(self.0).serve_put_all(&[
+            (STORIES, &index),
+            (READ, &text),
+            (READ_VERSION, &version),
+        ])
     }
 
-    pub fn read(&self) -> Option<Value> {
-        serde_json::from_str(&Keep::on(self.0).serve_get(READ).ok().flatten()?).ok()
+    pub fn read(&self) -> Option<Arc<Value>> {
+        let Some(version) = Keep::on(self.0).serve_get(READ_VERSION).ok().flatten() else {
+            let text = Keep::on(self.0).serve_get(READ).ok().flatten()?;
+            return parse_read(&text).map(Arc::new);
+        };
+        let key = self.0.cache_key();
+        let cache = KEPT_READS.get_or_init(|| Mutex::new(HashMap::new()));
+        let mut guard = cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(kept) = guard.get(&key) {
+            if kept.version == version {
+                return Some(Arc::clone(&kept.value));
+            }
+        }
+        let text = Keep::on(self.0).serve_get(READ).ok().flatten()?;
+        let value = Arc::new(parse_read(&text)?);
+        if guard.len() >= MAX_CACHED_DBS && !guard.contains_key(&key) {
+            guard.clear();
+        }
+        guard.insert(
+            key,
+            KeptRead {
+                version,
+                value: Arc::clone(&value),
+            },
+        );
+        Some(value)
     }
 
     fn place_of(&self, key: &TicketKey) -> Option<(Option<TicketKey>, Option<String>)> {

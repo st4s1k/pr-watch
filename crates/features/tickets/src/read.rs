@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::sync::{Arc, OnceLock};
 
 #[cfg(test)]
 use std::cell::Cell;
@@ -7,14 +8,12 @@ use prw_core::jira::ticket::{LinkSide, Sprint, Ticket};
 use prw_core::jira::Fail;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::{RoundMe, TicketBoard};
-use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::{clock, TicketKey};
 
 use crate::testing::Testing;
 use serde_json::{json, Value};
 
-pub const KEY: &str = prw_store::claimed::READ;
 pub const DONE: &str = "done";
 pub const TODO: &str = "new";
 pub const PROGRESS: &str = "indeterminate";
@@ -122,18 +121,13 @@ fn row(site: &str, ticket: &Ticket, me: Option<&prw_types::AccountId>) -> Value 
 }
 
 #[cfg(test)]
-thread_local! {
-    static KEPT_PARSES: Cell<usize> = const { Cell::new(0) };
-}
-
-#[cfg(test)]
 pub(crate) fn reset_kept_parses() {
-    KEPT_PARSES.set(0);
+    prw_store::claimed::reset_read_parses();
 }
 
 #[cfg(test)]
 pub(crate) fn kept_parses() -> usize {
-    KEPT_PARSES.get()
+    prw_store::claimed::read_parses()
 }
 
 #[cfg(test)]
@@ -275,17 +269,15 @@ impl Read {
             .collect()
     }
 
-    pub fn kept(conn: &Db) -> Value {
-        keep::Keep::on(conn)
-            .serve_get(KEY)
-            .ok()
-            .flatten()
-            .and_then(|text| {
-                #[cfg(test)]
-                KEPT_PARSES.set(KEPT_PARSES.get() + 1);
-                serde_json::from_str(&text).ok()
-            })
-            .unwrap_or_else(|| json!({}))
+    pub(crate) fn empty() -> Arc<Value> {
+        static EMPTY: OnceLock<Arc<Value>> = OnceLock::new();
+        Arc::clone(EMPTY.get_or_init(|| Arc::new(json!({}))))
+    }
+
+    pub fn kept(conn: &Db) -> Arc<Value> {
+        prw_store::claimed::Claims(conn)
+            .read()
+            .unwrap_or_else(Self::empty)
     }
 
     pub fn keep(conn: &mut Db, read: &Value) {

@@ -61,9 +61,9 @@ impl HistoryLink<'_> {
             match links.get(key)? {
                 None => {
                     let ticket = pr["ticket"].as_str().unwrap_or("");
-                    links.put(&Self::link(key, ticket, read.as_ref()))?;
+                    links.put(&Self::link(key, ticket, read.as_deref()))?;
                 }
-                Some(link) => Self::fill(&links, &link, read.as_ref())?,
+                Some(link) => Self::fill(&links, &link, read.as_deref())?,
             }
         }
         Ok(())
@@ -73,7 +73,7 @@ impl HistoryLink<'_> {
         let read = claimed::Claims(conn).read();
         let links = PrLinks(conn);
         let in_read: HashSet<&str> = read
-            .as_ref()
+            .as_deref()
             .into_iter()
             .flat_map(claimed::rows)
             .filter_map(|row| row["key"].as_str().filter(|k| !k.is_empty()))

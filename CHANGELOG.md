@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Parse the kept tickets read once per change
+
+- **Changed** The app now parses the kept Jira tickets read once after each update.
+  The tickets, history, cards, chat, sessions, and health views reuse that parsed tree.
+
 ### Side panes and Usage look alike, line up and mark external links
 
 - **Fixed** `Sessions` rows now show the cut state in hover notes, fit row height to lines, and keep buttons in fixed slots.

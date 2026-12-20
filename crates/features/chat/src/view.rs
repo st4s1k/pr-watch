@@ -48,7 +48,10 @@ impl<'a> View<'a> {
                 [(short, url.clone()), (repo.name.to_string(), url)]
             })
             .collect();
-        let projects = claimed::projects(&Claims(self.conn).read().unwrap_or_default());
+        let projects = Claims(self.conn)
+            .read()
+            .map(|read| claimed::projects(&read))
+            .unwrap_or_default();
         json!({"jira": self.board.site(), "repos": repos, "projects": projects})
     }
 

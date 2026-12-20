@@ -97,7 +97,7 @@ impl HistoryRoutes {
         Ok(prw_cards::historygroups::HistoryGroups::typed(
             &view,
             &links,
-            read.as_ref(),
+            read.as_deref(),
             open_keys,
             now,
         ))
@@ -147,7 +147,7 @@ impl HistoryRoutes {
         Ok(prw_cards::historygroups::HistoryGroups::typed(
             &found,
             &links,
-            read.as_ref(),
+            read.as_deref(),
             open_keys,
             now,
         ))

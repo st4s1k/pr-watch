@@ -1,15 +1,15 @@
-# Settings → General
+# Settings › General
 
-How long merged PRs and logs stay. Back to
+Appearance, checking, updates, and how long merged PRs and logs stay. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
-Open Settings with the gear in the top bar and pick **General**.
+Open Settings with the gear in the top bar and pick **General**. Checking interval, notifications, and working hours are documented in [Checking](../checking/README.md), update fields in [Updates](../updates/README.md), and clone-only update settings in [Advanced](../advanced/README.md).
 
 ![Settings, General](settings-general.png)
 
-### Theme
+### Appearance
 
-The look is in Settings › **Appearance**: **Mode**, **Dark theme** and **Light theme**. The menu-bar icon follows the
+At the top of **General**: **Mode**, **Dark theme**, and **Light theme**. The menu-bar icon follows the
 menu bar, never the theme.
 
 Kept by pr-watch, so the window and the menu-bar panel show the same theme, also after a restart. Not in

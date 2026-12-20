@@ -35,7 +35,7 @@ it. A search that finds nothing says so. Type `owner/name` in full and press **A
 
 Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?, auto_rebase?, environments?}`; `"auto_review": false` keeps
 it notify-only; `"environments": [{"name": "dev", "repo": "team-rocket/deploys", "file": "launch-api/dev.yaml", "pattern": "tag: *\"?([\\w.-]+)"}]` names where its merged PRs are deployed (a GitOps repo on the same host); `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Auto-rebase**, one switch in
-Settings › Automation; an `"on"` there from an earlier version is ignored and dropped at the next save). Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
+Settings › **My PRs**; an `"on"` there from an earlier version is ignored and dropped at the next save). Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
 guard pr-watch had before) is ignored and dropped at the next save. At least one repo is required.
 
 ### Reference repos
@@ -61,8 +61,8 @@ Key `reference_repos`, default `[]`.
 
 ### Team presets
 
-A team's repos with their switches, and optionally its hours, check interval, Jira team, groups and rules: a quick
-start for someone new on a team. It comes right after Reference repos. **Team presets** lists the presets you added, each with
+Under the **Groups & presets** sub-tab of **Repos & rules** (alongside **Groups**). A team's repos with their switches, and optionally its hours, check interval, Jira team, groups and rules: a quick
+start for someone new on a team. **Team presets** lists the presets you added, each with
 **Use**, **Edit**, **Duplicate** and **Delete**, plus **New preset** and **New from your config**. PR Watch ships no
 preset. **Use** saves at once. **Undo last save** puts it back.
 
@@ -103,8 +103,8 @@ names a repo or an author.
 
 **The switches are the defaults: the lowest rows of their kind.** They show as read-only tables that cannot be removed
 or moved. Each repo's row under Each repo lists **Repo**, **Review**, **Auto review** and **From**. The **Everyone**
-row lists **Review**, **Approval**, **Conflicts**, **Checks** and **From**. Change them in Settings › Automation,
-Reviews and Repos. Every rule you write wins over them:
+row lists **Review**, **Approval**, **Conflicts**, **Checks** and **From**. Change them in Settings › **Reviews**
+and **Repos**. Every rule you write wins over them:
 with platform's Auto review off, a rule on platform with Full review still reviews its PRs by themselves;
 with it on, a rule on platform with Not reviewed stops them. Built-in rows carry no amber warning when a rule above
 wins over them. While Automatic review is off, the repos' switches are greyed
@@ -142,7 +142,7 @@ under its own row, with the word to fix in red; a rule left blank is dropped at 
 ### Groups
 
 A name for a list of GitHub logins. A rule takes it as its author, and
-[Ask for reviewers](../automation/README.md#ask-for-reviewers) asks its logins. One line per group: its name, its
+[Ask for reviewers](../my-prs/README.md#ask-for-reviewers) asks its logins. One line per group: its name, its
 members, the repos it is asked for, **Default** on the default group, **Edit** and a red **Remove** (it drops the whole
 group). **Remove** asks first. **+ Add group** adds one. A group with no login, or a name with a comma or starting with
 @, says so under its own line.

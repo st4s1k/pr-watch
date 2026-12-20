@@ -1,12 +1,25 @@
-# Settings → Tickets
+# Settings › Tickets
 
-The Jira moves, testing statuses and how many sessions work at once. The ticket switches are in Automation.
-Also here: **Open groups up to**, **Remind after**, the skill of **Start in my session** and the tickets folder.
-**Your instructions** are in [Settings → AI provider](../ai-provider/README.md#your-instructions).
+Ticket automation switches, Jira moves, testing statuses, and how many sessions work at once (PR Watch Plus only).
+Also here: **Open groups up to**, **Remind after**, the skill of **Start in my session**, and the tickets folder.
+**Your instructions** are in [Settings › AI provider](../ai-provider/README.md#your-instructions).
 Back to [Configuration](../README.md) or the [README](../../../README.md).
-They are **Plan by itself**, **Build by itself**, Fully automatic and Finish in Jira ([Automation](../automation/README.md)).
-Their switches are in Settings › Automation. A ticket's card on **My tickets** has its own **Fully automatic**
-([Using PR Watch → My tickets](../../using/README.md)).
+
+Open Settings with the gear in the top bar and pick **Tickets**. A ticket's card on **My tickets** also has its own **Fully automatic** switch ([Using PR Watch › My tickets](../../using/README.md)).
+
+![Settings, Tickets](settings-tickets.png)
+
+### Ticket switches
+
+| Switch | Where | Key and default | What it does |
+| --- | --- | --- | --- |
+| **Plan by itself** | Top of Tickets | `tickets.auto_plan` (`false`) | Plans To Do tickets in an active sprint during working hours. Off waits for **Start**. |
+| **Build by itself** | Top of Tickets | `tickets.auto_build` (`false`) | Builds ready plans during working hours without waiting for **Build it**. |
+| **Fully automatic** | Top of Tickets | `tickets.auto_full` (`false`) | Turns on **Auto-fix**, **Auto-push**, and automatic Jira moves for tickets PR Watch starts. |
+| **Finish in Jira** | **Advanced** fold | `tickets.finish_in_jira` (`true`) | Posts and updates the story's Jira status comment and QA notes after PRs open and merge. |
+
+<details>
+<summary>How ticket sessions, PR status lines, Jira status comments, and questions work</summary>
 
 While **Build by itself** (`tickets.auto_build`) is on, each PR of a story PR Watch builds gets a fix session of its own, named
 by its ticket, repo, PR and job, like `ABC-121-api-199-fix` (a second one for the same PR adds `-2`). The PR's findings, teammates' comments and failing checks go there, never to the story's
@@ -34,13 +47,11 @@ Errors panel; both go once the note is there. It changes only its own lines. It 
 delete there comes back while it is still true. Off with Finish in Jira.
 
 A question only someone else can settle, such as the architect, goes to **Questions** at the top of My
-tickets ([The dashboard → My tickets](../../using/README.md)). Each row has a chat button to discuss it, and notes have **Dismiss**. Their answer goes
+tickets ([The dashboard › My tickets](../../using/README.md)). Each row has a chat button to discuss it, and notes have **Dismiss**. Their answer goes
 back with the link to where it was decided, and the session puts the decision, with that link, in its plan, the PR's
 description and the story's status comment. The story keeps each decision, and its PRs' private reviews read them.
 
-Open Settings with the gear in the top bar and pick **Tickets**.
-
-![Settings, Tickets](settings-tickets.png)
+</details>
 
 ### Jira moves
 

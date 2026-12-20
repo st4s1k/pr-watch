@@ -1,9 +1,9 @@
-# Settings → Updates
+# Settings › General: Updates
 
 How new releases of PR Watch come in. Back to [Configuration](../README.md) or the [README](../../../README.md).
 Updating by hand: [Install → Updating](../../install/README.md).
 
-Open Settings with the gear in the top bar and pick **Updates**.
+Open Settings with the gear in the top bar and pick **General**. **Install updates automatically** and **Check for updates** live in **General**. **Beta updates**, **Show What's new**, and **Look for updates every** sit in the **General › Advanced** fold.
 
 ![Settings, Updates](settings-updates.png)
 
@@ -35,7 +35,7 @@ Key `update_beta`, default `false`.
 
 ### Show What's new
 
-No screen reads this setting now: What's new opens only when you click the version in the status bar.
+Opens **What's new** after each update by default. You can also open it anytime by clicking the version in the status bar.
 
 Key `update_show_whats_new`, default `true`.
 

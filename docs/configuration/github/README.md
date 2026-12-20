@@ -1,9 +1,9 @@
-# Settings → GitHub
+# Settings › Accounts: GitHub
 
 Sign-in status for every GitHub host you watch, and a check that PR Watch reads each repo. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
-Open Settings with the gear in the top bar and pick **GitHub**.
+Open Settings with the gear in the top bar and pick **Accounts**.
 
 ![Settings, GitHub](settings-github.png)
 

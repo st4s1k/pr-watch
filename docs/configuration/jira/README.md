@@ -1,12 +1,12 @@
-# Settings → Jira
+# Settings › Accounts: Jira
 
-Your Jira site and login. My tickets, the ticket switches and a review that reads a PR's ticket need them. Back to
+Your Jira site and login (PR Watch Plus only). My tickets, the ticket switches and a review that reads a PR's ticket need them. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
 Reviews work without Jira, but cannot check a PR against its ticket. My tickets and the ticket switches need the site
 and the login.
 
-Open Settings with the gear in the top bar and pick **Jira**.
+Open Settings with the gear in the top bar and pick **Accounts**.
 
 ![Settings, Jira](settings-jira.png)
 

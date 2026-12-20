@@ -1,14 +1,22 @@
-# Settings → Reviews
+# Settings › Reviews
 
-What a review may do, its limits, and the model per kind; plan use is in the Usage window (**View › Show Usage**). The switches that start a review are in [Automation](../automation/README.md). Back to
+What a review may do, its switches, and its limits; plan use is in the Usage window (**View › Show Usage**). Back to
 [Configuration](../README.md) or the [README](../../../README.md). How reviews run:
 [Reviews with Claude Code](../../reviews/README.md).
 
 Open Settings with the gear in the top bar and pick **Reviews**. Rules in [Repos & rules](../repos-and-rules/README.md#rules)
-change What a review may do per repo or author, and the Automation switches Approve when clear,
-Suggest conflict fixes and Look into failing checks.
+change **What a review may do**, **Approve when clear**, **Suggest conflict fixes**, and **Look into failing checks** per repo or author.
 
 ![Settings, Reviews](settings-reviews.png)
+
+### Review switches
+
+| Switch | Where | Key and default | What it does |
+| --- | --- | --- | --- |
+| **Automatic review** | Top of Reviews | `auto_review.on` (`true`) | Reviews new PRs, pushes, and replies by itself. Off means only **Review now** runs a pass. |
+| **Approve when clear** | Top of Reviews | `auto_approve.on` (`false`) | For **Full review** PRs. On approves by itself when clear; off shows **Approve** on the card. |
+| **Suggest conflict fixes** | **Advanced** fold | `suggest_conflicts.on` (`true`) | Posts one comment on teammates' conflicting PRs with a suggested resolution. |
+| **Look into failing checks** | **Advanced** fold | `investigate_checks.on` (`true`) | Investigates failing required checks on teammates' PRs, and reruns or starts a check session on yours. |
 
 ### What a review may do
 
@@ -19,7 +27,7 @@ or a person. **Not reviewed**: no review by itself and no Review requested card;
 The list has these three choices.
 
 Key `review_level`, default `comments` (`full`, `comments` or `none`). Rule: Full review, Comments only or Not reviewed.
-Only when you ask (`ask`) is the Automatic review switch (in [Automation](../automation/README.md)) off here; a rule may answer it too.
+Only when you ask (`ask`) is the **Automatic review** switch off here; a rule may answer it too.
 
 ### Auto review up to (lines)
 
@@ -54,20 +62,13 @@ waits for its author). Off: always smallest first.
 
 Key `auto_review.max_wait`, default `900` (15 min), in seconds; `0` is Off. Rule: at least 1 min, or Off.
 
-### PR review workers · My PRs workers
+### PR review workers
 
-More workers, more reviews done in the same time: this many of each queue run side by side, 1 to 8. **PR reviews**
-are other people's PRs, **My PRs** the private reviews of yours; each queue has its own, so neither waits for the
-other. Each worker uses usage at the same time; a worker is one PR's whole review flow, not one session. A change applies
-at the next start: a review that runs is never stopped. Also with − and + on the Review queue's head. There every
-raise asks first ("Add another PR-review worker?") and says how many reviews would run at the same time. A pick in
-Settings raises without asking.
+Under the **Advanced** fold. More workers mean more reviews run side by side, from 1 to 8. Each worker uses usage at the same time and covers one PR's whole review flow. A change applies at the next start, and running reviews are never stopped. You can also adjust workers with **−** and **+** on the Review queue heading. **My PRs workers** lives in [My PRs › Advanced](../my-prs/README.md#my-prs-workers).
 
-Each pass works in its own job folder (`<state_dir>/jobs/<session>/`) and reads code with `pr-watch read code`. Passes do not touch your local repo folder and do not wait one at a time.
+Each pass works in its own job folder (`<state_dir>/jobs/<session>/`) and reads code with `pr-watch read code`. Passes do not touch your local repo folder.
 
 Key `auto_review.at_once.prs`, default `1` (empty: 1). Rule: a whole number from 1 to 8.
-
-Key `auto_review.at_once.mine`, default `1` (empty: 1). Rule: a whole number from 1 to 8.
 
 ### When every worker is busy
 
@@ -103,23 +104,6 @@ once.
 
 Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minutes, 0 or more.
 
-### Model per kind of session
+### Model per kind
 
-Each provider keeps its own model and effort for every kind of session. Each row lists only the models and efforts that the row's provider can run. The provider comes from [Settings → AI provider](../ai-provider/README.md#sessions-run-on), or from a provider rule for that kind.
-
-When you switch a kind to another provider, its saved values for the first provider stay. They return when you switch back.
-
-Every kind has a default model and effort on each provider. Full reviews, private first reviews, and ticket planning use a strong model at high effort. Rechecks, conflict passes, answering your session, local work, and chats use a mid-tier model at medium effort. Fixes use a mid-tier model: `sonnet` at high effort on Claude Code, and medium effort on Antigravity. Building a ticket uses high effort. Failing-check passes use high effort on Claude Code, and `gemini-4-neon` at medium effort on Antigravity. Description-only passes use a light model at low effort.
-
-- On Claude Code, defaults use `opus`, `sonnet`, and `haiku` at `high`, `medium`, or `low` effort.
-- On Antigravity, defaults use `gemini-4-neon`, `gemini-4-hydrogen`, and `gemini-pro-orchestrator-neon` (for building a ticket).
-- A recheck that turns into a full review keeps the recheck row's model and effort.
-- **Chat (default for new chats)** is what a chat takes at its first start. A pick in the chat's message box then wins for that chat.
-- **Fix** is for the sessions that fix your PRs.
-- Each session's model shows on its card and in Sessions. Activity shows a line per kind and model for the week.
-
-Key `auto_review.models.<provider>.<kind>` holds `{"model", "effort"}`. Providers are `claude` and `agy`. Kinds are `full`, `recheck`, `mine_first`, `mine_recheck`, `description`, `conflict`, `checks`, `channel`, `planning`, `building`, `local`, `chat`, and `fix`. Existing flat keys under `auto_review.models.<kind>` move to `auto_review.models.claude` once on save. An empty value falls back to that provider's default for the kind.
-
-Key `auto_review.model`, default `""`, older single-model key kept for compatibility.
-
-Key `auto_review.effort`, default `""`, older single-effort key kept for compatibility.
+Moved to [Settings › AI provider › Model per kind](../ai-provider/README.md#model-per-kind).

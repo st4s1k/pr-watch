@@ -66,7 +66,7 @@ have none, then never changes it. Off removes `prw-ticket-workflow`. More in
 
 ### Your instructions
 
-In the **Advanced** fold. Your own rules on top of PR Watch's own rules for planning and building one of your
+On top of **AI provider**. Your own rules on top of PR Watch's own rules for planning and building one of your
 tickets. Each row is an append of the plan and build step. A plain list: where it applies (**Every repo**, or one
 repo), its kind, what it is, **Edit** and **Remove**. Adding or editing an instruction saves when you press **Save** in the editor. **Remove** asks
 first. It cannot be undone, and a text instruction's file is deleted.
@@ -103,10 +103,29 @@ When a PR of yours merges or settles a fixed reviewer comment, PR Watch checks i
 
 ### Permission rules
 
-In the **Advanced** fold. Only for Claude in auto mode (it acts without asking you). Two rules name PR Watch's `pr-watch`
+In the **Skills & hooks** fold (alongside review skills, ticket-workflow skill, and waiting PRs). Only for Claude in auto mode (it acts without asking you). Two rules name PR Watch's `pr-watch`
 and `ticket-workflow` by their full paths. A command that starts with either path runs without a question, so Claude can install PR Watch or
 change its switches for you. The PR Watch window and the reviews do not need them.
 **Add them for me** puts both rules in `permissions.allow` in `~/.claude/settings.json`, after a backup of the file in
 PR Watch's state folder. The rules' lines are shown, so you can select and copy them. A second press adds nothing.
 
 Not in `config.json`: they go to Claude Code's own settings.
+
+### Model per kind
+
+Folded under **AI provider**, with one row for each of the 13 session kinds. Each provider keeps its own model and effort for every kind, and each row lists only the models and efforts that its provider can run.
+
+When you switch a kind to another provider, its saved values for the first provider stay and return when you switch back.
+
+<details>
+<summary>Default models, effort levels, and config keys</summary>
+
+- **Full reviews, private first reviews, and ticket planning** use a strong model at high effort.
+- **Rechecks, conflict passes, answering your session, local work, and chats** use a mid-tier model at medium effort.
+- **Fixes** use a mid-tier model: `sonnet` at high effort on Claude Code, and medium effort on Antigravity.
+- **Building a ticket** uses high effort. **Failing-check passes** use high effort on Claude Code, and `gemini-4-neon` at medium effort on Antigravity. **Description-only passes** use a light model at low effort.
+- On Claude Code, defaults use `opus`, `sonnet`, and `haiku` at `high`, `medium`, or `low` effort. On Antigravity, defaults use `gemini-4-neon`, `gemini-4-hydrogen`, and `gemini-pro-orchestrator-neon` (for building a ticket).
+- A recheck that turns into a full review keeps the recheck row's model and effort. **Chat (default for new chats)** sets what a new chat starts with before you pick a model in its message box.
+- Key `auto_review.models.<provider>.<kind>` holds `{"model", "effort"}` for providers `claude` and `agy`. The 13 kinds are `full`, `recheck`, `mine_first`, `mine_recheck`, `description`, `conflict`, `checks`, `channel`, `planning`, `building`, `local`, `chat`, and `fix`. An empty value falls back to that provider's default. Older keys `auto_review.model` and `auto_review.effort` stay for compatibility.
+
+</details>

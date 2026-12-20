@@ -34,8 +34,8 @@ repos.web.auto_review`, with who wrote it and the old → new value: ⚙ Setting
 ## Sessions
 
 **Sessions** is a button at the bottom of the left bar. It lists every session PR Watch started, live or ended.
-They are kept as long as the logs (7 days), live first.
-A row has its name, state and time, then what it does in grey, then its presses as words, such as **Stop** and **Export**.
+They are kept as long as the logs, set by [Keep logs for](../../configuration/general/README.md#keep-logs-for-days) (7 days unless you set it), live first.
+A row has its name, its presses as words (such as **Stop** and **Export**), state and time, then what it does in grey.
 A cut name or line shows whole on hover. The **Sessions** button counts the ones that run now (red with the rogue ones); the menu-bar panel's **Sessions** row shows no count.
 More than a page: **Newer**, **Page N of M** and **Older**.
 
@@ -95,6 +95,6 @@ It is read from the records in `pr-watch.db` and the session hosts.
 - The screen is drawn in the theme's own colours. Bold text is drawn as plain text, as the window's monospace face has no bold cut.
 - **Refresh Sessions**, the round arrow, reads the list again. A read that failed says why in amber and keeps the rows. **Newer**, **Page 2 of 3** and **Older** show only with more than one page.
 - A session you opened yourself has a row, no screen to open and no press.
-- A row's presses stand in a last line, as words. **Stop** (red) ends any open job PR Watch started and asks first, also when idle with work open. **End session** ends a session whose job is done, and asks nothing. Watch sessions only have **End session**. **Export** saves the session's history as one Markdown file, shown in Finder. **End it** (red) closes the window or process of a host no session owns, and asks first. A press goes once, and the list reads again when PR Watch answers. A press PR Watch refuses says why in the status bar.
+- A row's presses stand on its first line, right of the name, as words. **Stop** (red) ends any open job PR Watch started and asks first, also when idle with work open. **End session** ends a session whose job is done, and asks nothing. Watch sessions only have **End session**. **Export** saves the session's history as one Markdown file, shown in Finder. **End it** (red) closes the window or process of a host no session owns, and asks first. A press goes once, and the list reads again when PR Watch answers. A press PR Watch refuses says why in the status bar.
 - **Open terminal** is on a started ticket's card, on a ticket's row while your own session runs, and on a review that runs. It brings the Sessions panel forward and opens that session's screen, for watching only. A session's row has no **Open terminal**, as a click on its name opens the screen. To type into a session, run `ticket-workflow attach` in your own terminal.
 

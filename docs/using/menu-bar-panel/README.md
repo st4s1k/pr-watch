@@ -39,7 +39,7 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
   Each row opens the window there.
 - **Footer**: **Shut down** (or **Power on** while shut down) on the left and **Quit PR Watch** on the right. Both keep
   their in-place confirmation.
-- Shut down: only the status line, the menu, and the footer.
+- Shut down: the status line, the update row when a release waits, the menu, and the footer.
 
 ## Every state
 

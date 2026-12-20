@@ -20,7 +20,7 @@ Settings has 8 sections in PR Watch Plus (6 in base PR Watch, where **My PRs** a
 | [My PRs](my-prs/README.md) *(Plus)* | Switches for your PRs (**Private review**, **Auto-fix**, **Auto-push**, **Auto-rebase**, **Auto-merge**) and merge method; workers, replies and conflicts under **Advanced**. |
 | [Tickets](tickets/README.md) *(Plus)* | Everyday switches (**Plan by itself**, **Build by itself**, **Fully automatic**), folded **Jira moves**, **Open groups up to**; limits, skill and folder under **Advanced**. |
 | [AI provider](ai-provider/README.md) | Sign-ins, provider choice, usage fallback, provider rules and **Your instructions** on top; folded **Model per kind** (all 13 session kinds) and **Skills & hooks** underneath. |
-| **Shortcuts** | Every action of the window and its key. |
+| [Shortcuts](shortcuts/README.md) | Every action of the window and its key. |
 
 Usage is not a section: it is a window of its own, **View › Show Usage** ([Usage](usage/README.md)).
 

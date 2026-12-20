@@ -480,11 +480,27 @@ fn spring_picked_shape_and_chip_match_d2() {
                 _ => None,
             })
             .expect("badge rect");
-        if scheme.id == "spring" {
-            assert_eq!(badge_rect.fill, p.chip_fill);
+        assert_ne!(
+            badge_rect.fill, p.chip_fill,
+            "{}: amber badge must not use chip_fill",
+            scheme.name
+        );
+        assert_eq!(
+            badge_rect.fill,
+            p.amber_mark.gamma_multiply(0.14),
+            "{}: amber badge fill",
+            scheme.name
+        );
+        let expected_edge = if theme::is_dark(p) {
+            p.amber.gamma_multiply(0.65)
         } else {
-            assert_ne!(badge_rect.fill, p.chip_fill);
-        }
+            p.amber_mark
+        };
+        assert_eq!(
+            badge_rect.stroke.color, expected_edge,
+            "{}: amber badge edge",
+            scheme.name
+        );
     }
 }
 

@@ -163,6 +163,18 @@ struct BadgeColours {
     edge: Color32,
 }
 
+fn amber_badge_colours(t: &Palette) -> BadgeColours {
+    BadgeColours {
+        fill: t.amber_mark.gamma_multiply(0.14),
+        ink: t.amber,
+        edge: if theme::is_dark(t) {
+            t.amber.gamma_multiply(0.65)
+        } else {
+            t.amber_mark
+        },
+    }
+}
+
 fn badge_colours(t: &Palette, tone: Tone) -> BadgeColours {
     match tone {
         Tone::Red => BadgeColours {
@@ -175,7 +187,8 @@ fn badge_colours(t: &Palette, tone: Tone) -> BadgeColours {
             ink: t.muted,
             edge: t.raised_edge,
         },
-        Tone::Plain | Tone::Blue | Tone::Amber | Tone::Green | Tone::Violet | Tone::Teal => {
+        Tone::Amber => amber_badge_colours(t),
+        Tone::Plain | Tone::Blue | Tone::Green | Tone::Violet | Tone::Teal => {
             if t.shapes.chip_style == theme::ChipStyle::Solid {
                 return BadgeColours {
                     fill: t.chip_fill,
@@ -183,15 +196,7 @@ fn badge_colours(t: &Palette, tone: Tone) -> BadgeColours {
                     edge: t.chip_fill,
                 };
             }
-            BadgeColours {
-                fill: t.amber_mark.gamma_multiply(0.14),
-                ink: t.amber,
-                edge: if theme::is_dark(t) {
-                    t.amber.gamma_multiply(0.65)
-                } else {
-                    t.amber_mark
-                },
-            }
+            amber_badge_colours(t)
         }
     }
 }

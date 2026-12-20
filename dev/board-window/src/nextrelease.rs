@@ -5,6 +5,7 @@ use eframe::egui::{
     accesskit::Role, collapsing_header::CollapsingState, pos2, vec2, Align, Color32, CornerRadius,
     Frame, Id, Label, Layout, Margin, Rect, RichText, Sense, Stroke, Ui, UiBuilder, WidgetInfo,
 };
+use prw_ui::density::Density;
 use prw_ui::icons::Icon;
 use prw_ui::parts::pill_width;
 use prw_ui::splitrow::SplitRow;
@@ -229,18 +230,24 @@ impl NextReleaseStrip {
         ui.painter().rect_filled(sep, CornerRadius::ZERO, t.hair);
         ui.add_space(SMALL_GAP);
         let total = ui.available_width();
-        let col_w = ((total - COL_GAP) / 2.0).max(80.0);
-        ui.horizontal_top(|ui| {
-            ui.spacing_mut().item_spacing.x = COL_GAP;
-            ui.allocate_ui_with_layout(vec2(col_w, 0.0), Layout::top_down(Align::LEFT), |ui| {
-                ui.set_width(col_w);
-                Self::changes_column(ui, nr, t);
+        if Density::of_ui(ui).is_wide() {
+            let col_w = ((total - COL_GAP) / 2.0).max(80.0);
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = COL_GAP;
+                ui.allocate_ui_with_layout(vec2(col_w, 0.0), Layout::top_down(Align::LEFT), |ui| {
+                    ui.set_width(col_w);
+                    Self::changes_column(ui, nr, t);
+                });
+                ui.allocate_ui_with_layout(vec2(col_w, 0.0), Layout::top_down(Align::LEFT), |ui| {
+                    ui.set_width(col_w);
+                    Self::blockers_column(ui, nr, t);
+                });
             });
-            ui.allocate_ui_with_layout(vec2(col_w, 0.0), Layout::top_down(Align::LEFT), |ui| {
-                ui.set_width(col_w);
-                Self::blockers_column(ui, nr, t);
-            });
-        });
+        } else {
+            Self::changes_column(ui, nr, t);
+            ui.add_space(SMALL_GAP);
+            Self::blockers_column(ui, nr, t);
+        }
     }
 
     fn changes_column(ui: &mut Ui, nr: &NextRelease, t: &Palette) {

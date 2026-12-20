@@ -162,3 +162,29 @@ fn load_panel_without_builds_omits_builds_disk_and_amber_state() {
         });
     assert!(!has_amber_disks);
 }
+
+#[test]
+fn load_panel_footer_keeps_vertical_spacing_after_table() {
+    let panel = LoadPanel::without_builds(read_main_only);
+    let mut h = Harness::builder()
+        .allow_missing_glyphs()
+        .with_size(vec2(700.0, 900.0))
+        .build_ui(move |ui| {
+            let at = draw(ui, Some(on_ten(4.0)), true);
+            panel.show(&at);
+        });
+    h.get_by_label("\u{b7} 10 cores").click();
+    h.run_steps(2);
+    let by = Instant::now();
+    while h.query_by_label("Memory").is_none() {
+        assert!(by.elapsed() < Duration::from_secs(5), "Memory never showed");
+        std::thread::sleep(Duration::from_millis(10));
+        h.run_steps(1);
+    }
+    let memory = h.get_by_label("Memory").rect();
+    let disks = h.get_by_label("Disks").rect();
+    assert!(
+        disks.min.y - memory.max.y >= prw_ui::theme::ROW_GAP,
+        "footer spacing collapsed: memory {memory:?}, disks {disks:?}"
+    );
+}

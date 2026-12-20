@@ -87,135 +87,137 @@ impl FlightPart {
             worker.is_none(),
             &part_head,
             |ui, b| {
-                if worker.is_some() {
-                    return;
-                }
-                let held = b.snap.holds.lanes.contains_key(lane);
-                if held {
-                    Controls::action(
-                        ui,
-                        b,
-                        Icon::Play,
-                        "Resume runner",
-                        &owner,
-                        Kind::Plain,
-                        cmd(&["resume", lane]),
-                    );
-                } else if Controls::action(
-                    ui,
-                    b,
-                    Icon::Pause,
-                    "Pause runner",
-                    &owner,
-                    Kind::Plain,
-                    vec![],
-                ) {
-                    pausewhy::ask(
-                        ui.ctx(),
-                        pausewhy::Ask::new(
-                            "Why pause runner?",
-                            format!("Pause runner {owner}").trim(),
-                            cmd(&["pause", lane]),
-                        ),
-                    );
+                if worker.is_none() {
+                    Self::head_actions(ui, b, lane, &owner);
                 }
             },
-            |ui, b| {
-                let tok = theme::tokens(ui.ctx());
-                if let Some(words) = Snapshot::gate_wait(l) {
-                    quiet(ui, words, tok.muted);
-                }
-                if l.key == "tools" {
-                    let by = match &l.flight {
-                        Ok(InFlight::Item(f)) if matches!(f.by, Some(By::Hand)) => "by hand",
-                        _ => "by the tools runner",
-                    };
-                    quiet(
-                        ui,
-                        format!("From ~/.pr-watch-dev/queue/tools, built {by}"),
-                        tok.faint,
-                    );
-                }
-                let building = l.queue.rows.iter().find(|x| x.building);
-                if let (
-                    Ok(_),
-                    Ok(InFlight::Nothing | InFlight::Released { .. } | InFlight::Shipped { .. }),
-                    Some(x),
-                ) = (&l.runner, &l.flight, building)
-                {
-                    return Self::building_row(ui, l.key, x);
-                }
-                match (&l.runner, &l.flight) {
-                    (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), tok.red),
-                    (_, Ok(InFlight::Item(f))) => {
-                        let session = b.snap.runner_session(l.key).cloned();
-                        if let Some(name) = Self::item(ui, b, l, f, unit, session, f.priority) {
-                            b.press_stage(l.key, name, f);
-                        }
-                        if let Some(x) = building.filter(|x| Self::shows_building_row(x, &f.item)) {
-                            Self::building_row(ui, l.key, x);
-                        }
-                    }
-                    (_, Ok(InFlight::Released { version, at })) => {
-                        grid(ui, &format!("{} last release", l.key), 2, |ui| {
-                            row(ui, "Last release", |ui| {
-                                Self::lead_icon(ui, Icon::Release);
-                                ui.label(
-                                    RichText::new(version).font(semibold(BODY)).color(tok.text),
-                                );
-                                if let Some(when) = at {
-                                    ui.label(RichText::new(format!("at {when}")).color(tok.faint));
-                                }
-                            });
-                        });
-                    }
-                    (
-                        _,
-                        Ok(InFlight::Shipped {
-                            item,
-                            commit,
-                            at,
-                            release,
-                            parts,
-                        }),
-                    ) => {
-                        let web = b.web.clone();
-                        grid(ui, &format!("{} last shipped", l.key), 2, |ui| {
-                            row(ui, "Last shipped", |ui| {
-                                ui.horizontal_wrapped(|ui| {
-                                    Self::lead_icon(ui, Icon::Release);
-                                    let title =
-                                        RichText::new(item).font(semibold(BODY)).color(tok.text);
-                                    ui.add(Label::new(title).wrap());
-                                    Self::commit_link(ui, &web, commit, commit);
-                                    ui.label(RichText::new(format!("at {at}")).color(tok.faint));
-                                });
-                            });
-                        });
-                        quiet(ui, release, tok.faint);
-                        if let Some(p) = parts {
-                            let labels = Widths::text(ui.ctx(), "This build", regular(BODY));
-                            Self::parts_list(ui, b, p, &web, labels);
-                        }
-                        let left = parts.as_ref().is_some_and(|p| {
-                            p.list
-                                .iter()
-                                .any(|l| l.mark != crate::reader::parts::PartMark::Done)
-                        });
-                        if let Some(x) = FlightFacts::queue_row(l, item).filter(|_| left) {
-                            grid(ui, &format!("{} last shipped facts", l.key), 2, |ui| {
-                                Self::facts_row(ui, FlightFacts::of(x));
-                            });
-                            FlightFacts::takes(ui, x);
-                            FlightFacts::text(ui, b, l.title, x);
-                        }
-                    }
-                    (_, Ok(InFlight::Nothing)) => {
-                        quiet(ui, "Nothing builds or ships now.", tok.faint);
-                    }
-                }
-            },
+            |ui, b| Self::lane_body(ui, b, l, unit),
         );
+    }
+
+    fn head_actions(ui: &mut Ui, b: &mut Board, lane: &str, owner: &str) {
+        let held = b.snap.holds.lanes.contains_key(lane);
+        if held {
+            Controls::action(
+                ui,
+                b,
+                Icon::Play,
+                "Resume runner",
+                owner,
+                Kind::Plain,
+                cmd(&["resume", lane]),
+            );
+        } else if Controls::action(
+            ui,
+            b,
+            Icon::Pause,
+            "Pause runner",
+            owner,
+            Kind::Plain,
+            vec![],
+        ) {
+            pausewhy::ask(
+                ui.ctx(),
+                pausewhy::Ask::new(
+                    "Why pause runner?",
+                    format!("Pause runner {owner}").trim(),
+                    cmd(&["pause", lane]),
+                ),
+            );
+        }
+    }
+
+    fn lane_body(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
+        let tok = theme::tokens(ui.ctx());
+        if let Some(words) = Snapshot::gate_wait(l) {
+            quiet(ui, words, tok.muted);
+        }
+        if l.key == "tools" {
+            let by = match &l.flight {
+                Ok(InFlight::Item(f)) if matches!(f.by, Some(By::Hand)) => "by hand",
+                _ => "by the tools runner",
+            };
+            quiet(
+                ui,
+                format!("From ~/.pr-watch-dev/queue/tools, built {by}"),
+                tok.faint,
+            );
+        }
+        let building = l.queue.rows.iter().find(|x| x.building);
+        if let (
+            Ok(_),
+            Ok(InFlight::Nothing | InFlight::Released { .. } | InFlight::Shipped { .. }),
+            Some(x),
+        ) = (&l.runner, &l.flight, building)
+        {
+            return Self::building_row(ui, l.key, x);
+        }
+        match (&l.runner, &l.flight) {
+            (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), tok.red),
+            (_, Ok(InFlight::Item(f))) => {
+                let session = b.snap.runner_session(l.key).cloned();
+                if let Some(name) = Self::item(ui, b, l, f, unit, session, f.priority) {
+                    b.press_stage(l.key, name, f);
+                }
+                if let Some(x) = building.filter(|x| Self::shows_building_row(x, &f.item)) {
+                    Self::building_row(ui, l.key, x);
+                }
+            }
+            (_, Ok(InFlight::Released { version, at })) => {
+                grid(ui, &format!("{} last release", l.key), 2, |ui| {
+                    row(ui, "Last release", |ui| {
+                        Self::lead_icon(ui, Icon::Release);
+                        ui.label(RichText::new(version).font(semibold(BODY)).color(tok.text));
+                        if let Some(when) = at {
+                            ui.label(RichText::new(format!("at {when}")).color(tok.faint));
+                        }
+                    });
+                });
+            }
+            (
+                _,
+                Ok(InFlight::Shipped {
+                    item,
+                    commit,
+                    at,
+                    release,
+                    parts,
+                }),
+            ) => {
+                let web = b.web.clone();
+                grid(ui, &format!("{} last shipped", l.key), 2, |ui| {
+                    row(ui, "Last shipped", |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            Self::lead_icon(ui, Icon::Release);
+                            let title = RichText::new(item).font(semibold(BODY)).color(tok.text);
+                            ui.add(Label::new(title).wrap());
+                            Self::commit_link(ui, &web, commit, commit);
+                            ui.label(RichText::new(format!("at {at}")).color(tok.faint));
+                        });
+                    });
+                });
+                quiet(ui, release, tok.faint);
+                if let Some(p) = parts {
+                    let labels = Widths::text(ui.ctx(), "This build", regular(BODY));
+                    Self::parts_list(ui, b, p, &web, labels);
+                }
+                let left = parts.as_ref().is_some_and(|p| {
+                    p.list
+                        .iter()
+                        .any(|l| l.mark != crate::reader::parts::PartMark::Done)
+                });
+                if let Some(x) = FlightFacts::queue_row(l, item).filter(|_| left) {
+                    grid(ui, &format!("{} last shipped facts", l.key), 2, |ui| {
+                        Self::facts_row(ui, FlightFacts::of(x));
+                    });
+                    FlightFacts::takes(ui, x);
+                    FlightFacts::text(ui, b, l.title, x);
+                }
+            }
+            (_, Ok(InFlight::Nothing)) => {
+                quiet(ui, "Nothing builds or ships now.", tok.faint);
+            }
+        }
     }
 
     fn building_row(ui: &mut Ui, key: &str, x: &QueueRow) {
@@ -223,30 +225,14 @@ impl FlightPart {
         grid(ui, &format!("{key} building"), 2, |ui| {
             row(ui, "Building", |ui| {
                 let ran = x.ran.map(|ran| format!("for {ran}\u{a0}min"));
-                let gap = ui.spacing().item_spacing.x;
-                let room = ran
-                    .as_ref()
-                    .map_or(0.0, |w| Widths::text(ui.ctx(), w, regular(BODY)) + gap);
-                let line = egui::Layout::left_to_right(egui::Align::Center);
-                ui.allocate_ui_with_layout(
-                    egui::vec2(
-                        (ui.available_width() - room).max(0.0),
-                        ui.available_height(),
-                    ),
-                    line,
-                    |ui| {
-                        ui.label(RichText::new(&x.id).monospace().color(tok.faint));
-                        cut(
-                            ui,
-                            if x.part.is_empty() { &x.title } else { &x.part },
-                            regular(BODY),
-                            tok.text,
-                        );
-                    },
-                );
-                if let Some(ran) = ran {
-                    ui.label(RichText::new(ran).color(tok.faint));
-                }
+                let name = if x.part.is_empty() { &x.title } else { &x.part };
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(&x.id).monospace().color(tok.faint));
+                    ui.add(Label::new(RichText::new(name).color(tok.text)).wrap());
+                    if let Some(ran) = ran {
+                        ui.label(RichText::new(ran).color(tok.faint));
+                    }
+                });
             });
             Self::facts_row(ui, FlightFacts::of(x));
         });
@@ -342,7 +328,10 @@ impl FlightPart {
                     ui.label(RichText::new("Parts").color(tok.muted));
                 },
             );
-            ui.vertical(|ui| crate::partslist::parts(ui, b, p, web));
+            ui.vertical(|ui| {
+                ui.set_max_width(ui.available_width());
+                crate::partslist::parts(ui, b, p, web);
+            });
         });
     }
 
@@ -373,10 +362,11 @@ impl FlightPart {
                         hover = format!("{hover}\n{why}");
                     }
                     ui.vertical(|ui| {
-                        ui.horizontal(|ui| {
+                        ui.set_max_width(ui.available_width());
+                        ui.horizontal_wrapped(|ui| {
                             ui.add(
                                 egui::Label::new(RichText::new(words).color(tok.faint))
-                                    .truncate()
+                                    .wrap()
                                     .show_tooltip_when_elided(false),
                             )
                             .on_hover_text(&hover);
@@ -389,7 +379,7 @@ impl FlightPart {
                                 egui::Label::new(
                                     RichText::new(why).font(regular(SMALL)).color(tok.faint),
                                 )
-                                .truncate()
+                                .wrap()
                                 .show_tooltip_when_elided(false),
                             )
                             .on_hover_text(&hover);
@@ -397,20 +387,24 @@ impl FlightPart {
                     });
                 }
                 Err(why) => {
-                    ui.label(RichText::new("source unknown").color(tok.red))
+                    ui.add(Label::new(RichText::new("source unknown").color(tok.red)).wrap())
                         .on_hover_text(why);
                 }
             });
         }
         row(ui, "This build", |ui| {
-            let label =
-                ui.label(RichText::new(Self::this_build(f, shipped, unit)).color(tok.faint));
-            if let Some(hover) = shipped
-                .and_then(|r| r.estimate.as_ref())
-                .and_then(crate::reader::estimate::Estimate::hover)
-            {
-                label.on_hover_text(hover);
-            }
+            ui.horizontal_wrapped(|ui| {
+                let label = ui.add(
+                    Label::new(RichText::new(Self::this_build(f, shipped, unit)).color(tok.faint))
+                        .wrap(),
+                );
+                if let Some(hover) = shipped
+                    .and_then(|r| r.estimate.as_ref())
+                    .and_then(crate::reader::estimate::Estimate::hover)
+                {
+                    label.on_hover_text(hover);
+                }
+            });
         });
     }
 
@@ -468,90 +462,119 @@ impl FlightPart {
         if stages.is_empty() {
             return pressed;
         }
-        ui.columns(stages.len(), |c| {
-            for (s, ui) in stages.iter().zip(c.iter_mut()) {
-                let (mark, colour) = Self::mark(s, tok);
-                let opens = Want::of(f, s.name).is_some();
-                let hover = match s.name {
-                    StageName::Push if !opens => Some(PUSH_HOVER),
-                    StageName::Live => Some(LIVE_HOVER),
-                    _ => None,
-                };
-                let sessioned = matches!(s.name, StageName::Plan | StageName::Build)
-                    && (!s.session.is_empty()
-                        || (s.agy && !s.live.as_os_str().is_empty())
-                        || (steps && s.state == StageState::Running));
-                let linked = opens || sessioned;
-                let cell = ui.scope(|ui| {
-                    ui.horizontal(|ui| {
-                        match mark {
-                            Some(icon) => {
-                                ui.add(icon.image(16.0).tint(colour));
-                            }
-                            None => {
-                                crate::spin::Spin::spinner(ui, 13.0, colour);
-                            }
+        if prw_ui::density::Density::of_ui(ui).is_compact() {
+            for pair in stages.chunks(2) {
+                ui.columns(pair.len(), |c| {
+                    for (s, ui) in pair.iter().zip(c.iter_mut()) {
+                        if let Some(name) = Self::stage_cell(ui, b, f, s, key, steps) {
+                            pressed = Some(name);
                         }
-                        let name = RichText::new(s.name.word()).font(semibold(BODY)).color(
-                            if colour == tok.faint {
-                                tok.muted
-                            } else {
-                                tok.text
-                            },
-                        );
-                        if linked {
-                            let open = b.stage_open(key, s.name);
-                            let button = ui.add(
-                                prw_ui::controls::button(name)
-                                    .selected(open)
-                                    .frame_when_inactive(false)
-                                    .corner_radius(3.0)
-                                    .min_size(egui::vec2(0.0, 22.0)),
-                            );
-                            match s.name {
-                                StageName::Plan => button.clone().on_hover_text(PLAN_HOVER),
-                                StageName::Build => button.clone().on_hover_text(BUILD_HOVER),
-                                StageName::Push => button.clone().on_hover_text(PUSH_OPEN_HOVER),
-                                StageName::Release => button.clone().on_hover_text(RELEASE_HOVER),
-                                _ => button.clone(),
-                            };
-                            if button.clicked() {
-                                pressed = Some(s.name);
-                            }
-                        } else {
-                            ui.label(name);
-                        }
-                    });
-                    let value = format!("{} {}", s.value, s.unit);
-                    if !value.trim().is_empty() {
-                        ui.label(RichText::new(value.trim()).color(if s.stuck {
-                            tok.amber
-                        } else {
-                            tok.muted
-                        }));
                     }
-                    let (detail, silent) = match &f.step {
-                        Some(step)
-                            if s.name == StageName::Build
-                                && s.state == StageState::Running
-                                && !s.stuck =>
-                        {
-                            step.line()
-                        }
-                        _ => (s.detail.clone(), false),
-                    };
-                    let say = match s.state {
-                        StageState::Failed => tok.red,
-                        _ if s.stuck || silent => tok.amber,
-                        _ => tok.faint,
-                    };
-                    cut(ui, &detail, regular(SMALL), say);
                 });
-                if let Some(words) = hover {
-                    cell.response.on_hover_text(words);
-                }
             }
+        } else {
+            ui.columns(stages.len(), |c| {
+                for (s, ui) in stages.iter().zip(c.iter_mut()) {
+                    if let Some(name) = Self::stage_cell(ui, b, f, s, key, steps) {
+                        pressed = Some(name);
+                    }
+                }
+            });
+        }
+        pressed
+    }
+
+    fn stage_cell(
+        ui: &mut Ui,
+        b: &Board,
+        f: &Flight,
+        s: &Stage,
+        key: &str,
+        steps: bool,
+    ) -> Option<StageName> {
+        let tok = theme::tokens(ui.ctx());
+        let (mark, colour) = Self::mark(s, tok);
+        let opens = Want::of(f, s.name).is_some();
+        let hover = match s.name {
+            StageName::Push if !opens => Some(PUSH_HOVER),
+            StageName::Live => Some(LIVE_HOVER),
+            _ => None,
+        };
+        let sessioned = matches!(s.name, StageName::Plan | StageName::Build)
+            && (!s.session.is_empty()
+                || (s.agy && !s.live.as_os_str().is_empty())
+                || (steps && s.state == StageState::Running));
+        let linked = opens || sessioned;
+        let mut pressed = None;
+        let cell = ui.scope(|ui| {
+            ui.horizontal(|ui| {
+                match mark {
+                    Some(icon) => {
+                        ui.add(icon.image(16.0).tint(colour));
+                    }
+                    None => {
+                        crate::spin::Spin::spinner(ui, 13.0, colour);
+                    }
+                }
+                let name = RichText::new(s.name.word()).font(semibold(BODY)).color(
+                    if colour == tok.faint {
+                        tok.muted
+                    } else {
+                        tok.text
+                    },
+                );
+                if linked {
+                    let open = b.stage_open(key, s.name);
+                    let button = ui.add(
+                        prw_ui::controls::button(name)
+                            .selected(open)
+                            .frame_when_inactive(false)
+                            .corner_radius(3.0)
+                            .min_size(egui::vec2(0.0, 22.0)),
+                    );
+                    match s.name {
+                        StageName::Plan => button.clone().on_hover_text(PLAN_HOVER),
+                        StageName::Build => button.clone().on_hover_text(BUILD_HOVER),
+                        StageName::Push => button.clone().on_hover_text(PUSH_OPEN_HOVER),
+                        StageName::Release => button.clone().on_hover_text(RELEASE_HOVER),
+                        _ => button.clone(),
+                    };
+                    if button.clicked() {
+                        pressed = Some(s.name);
+                    }
+                } else {
+                    ui.label(name);
+                }
+            });
+            let value = format!("{} {}", s.value, s.unit);
+            if !value.trim().is_empty() {
+                ui.add(
+                    Label::new(RichText::new(value.trim()).color(if s.stuck {
+                        tok.amber
+                    } else {
+                        tok.muted
+                    }))
+                    .truncate(),
+                );
+            }
+            let (detail, silent) = match &f.step {
+                Some(step)
+                    if s.name == StageName::Build && s.state == StageState::Running && !s.stuck =>
+                {
+                    step.line()
+                }
+                _ => (s.detail.clone(), false),
+            };
+            let say = match s.state {
+                StageState::Failed => tok.red,
+                _ if s.stuck || silent => tok.amber,
+                _ => tok.faint,
+            };
+            cut(ui, &detail, regular(SMALL), say);
         });
+        if let Some(words) = hover {
+            cell.response.on_hover_text(words);
+        }
         pressed
     }
 

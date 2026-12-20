@@ -327,20 +327,21 @@ fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
     if slope {
         if let Some(end) = end_ms(&u.gate) {
             let gone = when_hm(end + SLOPE_MS, tz);
-            ui.label(RichText::new(format!("sloping back, gone at {gone}")).color(t.faint));
+            ui.add(
+                Label::new(RichText::new(format!("sloping back, gone at {gone}")).color(t.faint))
+                    .wrap(),
+            );
         }
         return;
     }
     ui.label(RichText::new("until").color(t.faint));
     let labels: Vec<&str> = UNTILS.iter().map(|(_, l)| *l).collect();
-    let picked = ui
-        .scope(|ui| {
-            if !active && refused.is_none() {
-                ui.visuals_mut().override_text_color = Some(t.faint);
-            }
-            Controls::dropdown(ui, "spend until", until_label(&until), &labels, &[])
-        })
-        .inner;
+    let prev_override = ui.visuals().override_text_color;
+    if !active && refused.is_none() {
+        ui.visuals_mut().override_text_color = Some(t.faint);
+    }
+    let picked = Controls::dropdown(ui, "spend until", until_label(&until), &labels, &[]);
+    ui.visuals_mut().override_text_color = prev_override;
     if let Some(label) = picked {
         let next_until = until_key(&label);
         b.picks.insert("spend until".into(), next_until.into());
@@ -388,21 +389,21 @@ fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
                 write_spend(ui, b, u, s, u.gate.spend, "time", Some(at));
             }
         }
-        ui.label(RichText::new(in_words(now, target_ms)).color(t.faint));
+        ui.add(Label::new(RichText::new(in_words(now, target_ms)).color(t.faint)).wrap());
         return;
     }
     if let Some(why) = refused {
-        ui.label(RichText::new(why).color(t.red));
+        ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
     } else if active {
         let (count, eta) = lane_eta_snap(&b.snap, u, &until, tz);
         let status = match eta {
             Some(at) => format!("{count} left, about {}", when_hm(at, tz)),
             None => format!("{count} left"),
         };
-        ui.label(RichText::new(status).color(t.faint));
+        ui.add(Label::new(RichText::new(status).color(t.faint)).wrap());
     }
     if let Some(why) = &s.bad {
-        ui.label(RichText::new(why).color(t.red));
+        ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
     }
 }
 
@@ -424,23 +425,25 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
                 .add(Label::new(RichText::new(s.label).color(t.muted)).sense(Sense::hover()))
                 .on_hover_text(s.hover);
             let row = ui
-                .horizontal(|ui| {
-                    fill(ui);
-                    if s.key == "spend" {
-                        spend_row(ui, b, u, tz, &s);
-                    } else {
-                        s.control(ui, b);
-                        ui.scope(|ui| {
-                            ui.spacing_mut().item_spacing.x = 4.0;
-                            ui.label(RichText::new(&s.note).color(t.faint));
+                .vertical(|ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        fill(ui);
+                        if s.key == "spend" {
+                            spend_row(ui, b, u, tz, &s);
+                        } else {
+                            s.control(ui, b);
+                            ui.add(Label::new(RichText::new(&s.note).color(t.faint)).wrap());
                             if let Some(then) = &s.then {
-                                ui.label(RichText::new(then).color(Tone::Green.colour(t)));
+                                ui.add(
+                                    Label::new(RichText::new(then).color(Tone::Green.colour(t)))
+                                        .wrap(),
+                                );
                             }
                             if let Some(why) = &s.bad {
-                                ui.label(RichText::new(why).color(t.red));
+                                ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
                             }
-                        });
-                    }
+                        }
+                    });
                 })
                 .response
                 .on_hover_text(s.hover);

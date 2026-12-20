@@ -5,20 +5,18 @@ use crate::run::cmd;
 use crate::settings::head_name;
 use crate::sources::Sources;
 use crate::tables::{head_cell, inset, Table, HEAD_HIGH};
-use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::accesskit::Role;
-use eframe::egui::{vec2, Align2, Label, RichText, Sense, Ui, WidgetInfo};
+use eframe::egui::{self, vec2, Align2, Label, RichText, Sense, Ui, WidgetInfo};
 use egui_extras::Column;
 use prw_ui::icons::Icon;
-use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
+use prw_ui::theme::{self, semibold, BODY, CONTROL_HIGH};
 
 pub(crate) const STEP_WIDE: f32 = 34.0;
 const ICON_GAP: f32 = 4.0;
 const ACTIONS_WIDE: f32 = CONTROL_HIGH * 3.0 + ICON_GAP * 2.0;
 pub(crate) const TABLE_GAP: f32 = 10.0;
 const FOOT_GAP: f32 = 4.0;
-const CHEVRON_WIDE: f32 = 20.0;
 const INFO_ICON: f32 = 14.0;
 
 pub(crate) struct Cols {
@@ -28,10 +26,6 @@ pub(crate) struct Cols {
 pub struct OrdersTable;
 
 impl OrdersTable {
-    fn labels() -> [&'static str; 6] {
-        Step::ALL.map(|step| step.label())
-    }
-
     fn not_in(steps: &[Step]) -> Vec<&'static str> {
         Step::ALL
             .iter()
@@ -77,8 +71,7 @@ impl OrdersTable {
         });
         if pinned.is_none() {
             ui.add_space(FOOT_GAP);
-            ui.horizontal_wrapped(|ui| {
-                ui.add_space(FOOT_GAP);
+            inset(ui, |ui| {
                 ui.add(
                     Label::new(
                         RichText::new(
@@ -95,7 +88,7 @@ impl OrdersTable {
     fn build_line(ui: &mut Ui, b: &mut Board, s: &Settings) {
         let t = theme::tokens(ui.ctx());
         let mirror = s.orders.mirror;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(STEP_WIDE, CONTROL_HIGH), Sense::hover());
             if mirror {
                 ui.painter().text(
@@ -114,19 +107,22 @@ impl OrdersTable {
                     if on { "on" } else { "off" },
                 ])
             });
-            ui.label("Mirror Plan");
+            ui.add(Label::new("Mirror Plan").wrap());
         });
         if mirror {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.add_space(STEP_WIDE);
-                ui.label(RichText::new("Builds follow the Plan order.").color(t.faint));
+                ui.add(
+                    Label::new(RichText::new("Builds follow the Plan order.").color(t.faint))
+                        .wrap(),
+                );
             });
         }
     }
 
     fn gate_fallback_line(ui: &mut Ui, b: &mut Board, s: &Settings) {
         let t = theme::tokens(ui.ctx());
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.add_space(STEP_WIDE);
             Controls::flip(
                 ui,
@@ -141,7 +137,7 @@ impl OrdersTable {
                     ])
                 },
             );
-            ui.label("Fall back on usage gate");
+            ui.add(Label::new("Fall back on usage gate").wrap());
             let info = ui
                 .add(
                     Icon::Info
@@ -157,13 +153,9 @@ impl OrdersTable {
     }
 
     pub(crate) fn widths(ui: &Ui) -> Cols {
-        let pad = ui.spacing().button_padding.x * 2.0 + CHEVRON_WIDE;
-        let text = |w: &str| Widths::text(ui.ctx(), w, regular(BODY)) + pad;
-        let source = Self::labels()
-            .iter()
-            .map(|w| text(w))
-            .fold(text("Source"), f32::max);
-        Cols { source }
+        Cols {
+            source: Sources::source_label_width(ui),
+        }
     }
 
     fn table(ui: &mut Ui, b: &mut Board, stage: &str, cols: &Cols, s: &Settings) {
@@ -172,97 +164,128 @@ impl OrdersTable {
         let steps = s.orders.of(stage);
         let id = |what: &str, i: usize| format!("{title} step {} {what}", i + 1);
         let left = Self::not_in(steps);
-        Table::striped(ui, ("order", stage))
-            .column(Column::exact(STEP_WIDE))
-            .column(Column::exact(cols.source))
-            .column(Column::exact(ACTIONS_WIDE))
-            .column(Column::remainder().clip(true))
-            .header(HEAD_HIGH, |mut h| {
-                h.col(|ui| {
-                    head_cell(ui);
-                    ui.label(RichText::new(title).font(semibold(BODY)).color(tok.muted));
-                });
-                for (i, n) in ["Source", "", ""].into_iter().enumerate() {
-                    h.col(|ui| head_name(ui, n, i < 1));
-                }
-            })
-            .body(|mut body| {
-                for (i, step) in steps.iter().enumerate() {
-                    let n = (i + 1).to_string();
-                    let on = s.on.is_on(*step);
-                    let ink = if on { tok.text } else { theme::off_ink(tok) };
-                    body.row(CONTROL_HIGH, |mut row| {
-                        row.col(|ui| {
-                            let number = if on { tok.faint } else { ink };
-                            ui.label(RichText::new(&n).color(number));
-                        });
-                        row.col(|ui| {
-                            ui.add_space(ui.spacing().button_padding.x);
-                            let said = ui.label(RichText::new(step.label()).color(ink));
-                            ui.ctx().accesskit_node_builder(said.id, |node| {
-                                node.set_role(Role::Cell);
-                                node.set_label(id("source", i));
-                                node.set_value(step.label());
-                                if !on {
-                                    node.set_description("off");
-                                }
+        let room = ui.available_width();
+        let max_source = (room - STEP_WIDE - ACTIONS_WIDE - 3.0 * theme::GAP.x).max(120.0);
+        let source_w = cols.source.min(max_source);
+        ui.scope(|ui| {
+            egui::ScrollArea::horizontal()
+                .id_salt(("order scroll", stage))
+                .max_width(room)
+                .show(ui, |ui| {
+                    ui.set_max_width(room);
+                    Table::striped(ui, ("order", stage))
+                        .column(Column::exact(STEP_WIDE))
+                        .column(Column::exact(source_w).clip(true))
+                        .column(Column::exact(ACTIONS_WIDE))
+                        .column(Column::remainder().clip(true))
+                        .header(HEAD_HIGH, |mut h| {
+                            h.col(|ui| {
+                                head_cell(ui);
+                                ui.label(
+                                    RichText::new(title).font(semibold(BODY)).color(tok.muted),
+                                );
                             });
+                            for (i, n) in ["Source", "", ""].into_iter().enumerate() {
+                                h.col(|ui| head_name(ui, n, i < 1));
+                            }
+                        })
+                        .body(|mut body| {
+                            for (i, step) in steps.iter().enumerate() {
+                                let n = (i + 1).to_string();
+                                let on = s.on.is_on(*step);
+                                let ink = if on { tok.text } else { theme::off_ink(tok) };
+                                body.row(CONTROL_HIGH, |mut row| {
+                                    row.col(|ui| {
+                                        let number = if on { tok.faint } else { ink };
+                                        ui.label(RichText::new(&n).color(number));
+                                    });
+                                    row.col(|ui| {
+                                        ui.add_space(ui.spacing().button_padding.x);
+                                        let said = ui.add(
+                                            Label::new(RichText::new(step.label()).color(ink))
+                                                .truncate(),
+                                        );
+                                        ui.ctx().accesskit_node_builder(said.id, |node| {
+                                            node.set_role(Role::Cell);
+                                            node.set_label(id("source", i));
+                                            node.set_value(step.label());
+                                            if !on {
+                                                node.set_description("off");
+                                            }
+                                        });
+                                    });
+                                    row.col(|ui| {
+                                        Self::step_actions(ui, b, stage, title, i, steps.len());
+                                    });
+                                    row.col(|_| {});
+                                });
+                            }
+                            if !left.is_empty() {
+                                body.row(CONTROL_HIGH, |mut row| {
+                                    Self::add_step_row(&mut row, b, stage, title, source_w, &left);
+                                });
+                            }
                         });
-                        row.col(|ui| {
-                            ui.spacing_mut().item_spacing.x = ICON_GAP;
-                            let o = format!("{title} {n}");
-                            let first = (i == 0).then_some("It is the first step.");
-                            let last = (i + 1 == steps.len()).then_some("It is the last step.");
-                            Controls::quiet_why(
-                                ui,
-                                b,
-                                Icon::Up,
-                                "Move up",
-                                &o,
-                                first,
-                                cmd(&["set-order", stage, "up", &n]),
-                            );
-                            Controls::quiet_why(
-                                ui,
-                                b,
-                                Icon::Down,
-                                "Move down",
-                                &o,
-                                last,
-                                cmd(&["set-order", stage, "down", &n]),
-                            );
-                            Controls::quiet(
-                                ui,
-                                b,
-                                Icon::Cross,
-                                "Remove step",
-                                &o,
-                                true,
-                                cmd(&["set-order", stage, "remove", &n]),
-                            );
-                        });
-                        row.col(|_| {});
-                    });
-                }
-                if left.is_empty() {
-                    return;
-                }
-                body.row(CONTROL_HIGH, |mut row| {
-                    row.col(|_| {});
-                    row.col(|ui| {
-                        let name = format!("{title} add step");
-                        if let Some(o) = sized(ui, cols.source, |ui| {
-                            Controls::dropdown(ui, &name, "Add step", &left, &[])
-                        }) {
-                            b.press(
-                                format!("{name}: {o}"),
-                                cmd(&["set-order", stage, "add", Self::word_of(&o)]),
-                            );
-                        }
-                    });
-                    row.col(|_| {});
-                    row.col(|_| {});
                 });
-            });
+        });
+    }
+
+    fn step_actions(ui: &mut Ui, b: &mut Board, stage: &str, title: &str, i: usize, len: usize) {
+        ui.spacing_mut().item_spacing.x = ICON_GAP;
+        let n = (i + 1).to_string();
+        let o = format!("{title} {n}");
+        let first = (i == 0).then_some("It is the first step.");
+        let last = (i + 1 == len).then_some("It is the last step.");
+        Controls::quiet_why(
+            ui,
+            b,
+            Icon::Up,
+            "Move up",
+            &o,
+            first,
+            cmd(&["set-order", stage, "up", &n]),
+        );
+        Controls::quiet_why(
+            ui,
+            b,
+            Icon::Down,
+            "Move down",
+            &o,
+            last,
+            cmd(&["set-order", stage, "down", &n]),
+        );
+        Controls::quiet(
+            ui,
+            b,
+            Icon::Cross,
+            "Remove step",
+            &o,
+            true,
+            cmd(&["set-order", stage, "remove", &n]),
+        );
+    }
+
+    fn add_step_row(
+        row: &mut egui_extras::TableRow<'_, '_>,
+        b: &mut Board,
+        stage: &str,
+        title: &str,
+        source_w: f32,
+        left: &[&str],
+    ) {
+        row.col(|_| {});
+        row.col(|ui| {
+            let name = format!("{title} add step");
+            if let Some(o) = sized(ui, source_w, |ui| {
+                Controls::dropdown(ui, &name, "Add step", left, &[])
+            }) {
+                b.press(
+                    format!("{name}: {o}"),
+                    cmd(&["set-order", stage, "add", Self::word_of(&o)]),
+                );
+            }
+        });
+        row.col(|_| {});
+        row.col(|_| {});
     }
 }

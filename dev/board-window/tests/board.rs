@@ -501,14 +501,23 @@ fn the_strip_between_two_rows_lights_the_row_above_it() {
         .take(30)
         .collect();
     let row = h.get_by_label_contains(&title).rect();
-    let strip = egui::pos2(row.center().x, row.center().y + 11.0 + 1.5);
-    h.hover_at(strip);
+    let row_zero_bottom = egui::pos2(row.center().x, row.center().y + 10.5);
+    h.hover_at(row_zero_bottom);
     settle(&mut h);
     settle(&mut h);
     assert_eq!(
         prw_dev::hovered_row(&h.ctx, "FEATURES QUEUE"),
         Some(0),
-        "the strip under the row does not light it"
+        "the bottom of row 0 does not light it"
+    );
+    let row_one_top = egui::pos2(row.center().x, row.center().y + 11.5);
+    h.hover_at(row_one_top);
+    settle(&mut h);
+    settle(&mut h);
+    assert_eq!(
+        prw_dev::hovered_row(&h.ctx, "FEATURES QUEUE"),
+        Some(1),
+        "the touching stripe below enters row 1"
     );
 }
 

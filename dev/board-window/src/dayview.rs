@@ -8,7 +8,7 @@ use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
 use crate::whole::Whole;
 use crate::Board;
-use eframe::egui::{self, Color32, RichText, Ui};
+use eframe::egui::{self, Color32, Label, RichText, Ui};
 use jiff::Timestamp;
 use prw_ui::daychart::{DayChart, DayClip, DayHour, DayOutcome, DayPlot, DayRoom};
 use prw_ui::theme::{self, semibold, Palette, Tone, BODY, SMALL};
@@ -181,10 +181,8 @@ impl DayView {
                 used: fh.used,
             })
         });
-        ui.horizontal_wrapped(|ui| {
-            UsageCard::chart_pick(ui, b, five.is_some());
-            UsageCard::mode_pick(ui, b, u);
-        });
+        ui.horizontal_wrapped(|ui| UsageCard::chart_pick(ui, b, five.is_some()));
+        ui.horizontal_wrapped(|ui| UsageCard::mode_pick(ui, b, u));
         let short = |day: &Value| {
             WeekChart::day_name(u, day)
                 .chars()
@@ -209,7 +207,7 @@ impl DayView {
             b.day = None;
         }
         if let Some(words) = Self::calendar_under(u, d) {
-            ui.label(RichText::new(words).color(tok.faint));
+            ui.add(Label::new(RichText::new(words).color(tok.faint)).wrap());
         }
         if d["today"].as_bool() == Some(true) {
             ui.add_space(4.0);
@@ -251,7 +249,7 @@ impl DayView {
             Some(_) => "At this week's pace, the week runs out within this day.",
             None => "At this week's pace, the week lasts past this day.",
         };
-        ui.label(RichText::new(words).color(t.faint));
+        ui.add(Label::new(RichText::new(words).color(t.faint)).wrap());
     }
 
     fn room(ui: &mut Ui, u: &Usage, d: &Value) {
@@ -344,11 +342,14 @@ impl DayView {
         let allowed = Snapshot::point(&d["allowed"][1]).map_or(0.0, |p| p[1]);
         let days = ((100.0 - from) / (to - from).max(1e-9)).round();
         let left = 100.0 - Snapshot::num(d, "base");
-        ui.label(
-            RichText::new(format!(
-                "The week allowed {allowed:.1}\u{a0}% that day: {left:.1}\u{a0}% left over {days:.0} days."
-            ))
-            .color(t.faint),
+        ui.add(
+            Label::new(
+                RichText::new(format!(
+                    "The week allowed {allowed:.1}\u{a0}% that day: {left:.1}\u{a0}% left over {days:.0} days."
+                ))
+                .color(t.faint),
+            )
+            .wrap(),
         );
     }
 

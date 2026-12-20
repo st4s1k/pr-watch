@@ -266,23 +266,25 @@ impl LoadPanel {
     fn table(ui: &mut Ui, rows: &[Row], t: &Palette) {
         let high = (ui.ctx().content_rect().height() - 160.0).max(160.0);
         let own = rows.len().to_f32().unwrap_or_default() * TableParts::ROW_HIGH;
-        TableParts::builder(ui, "load panel")
-            .sense(Sense::hover())
-            .striped(false)
-            .vscroll(true)
-            .min_scrolled_height(own.min(high))
-            .max_scroll_height(high)
-            .column(Column::remainder().clip(true))
-            .column(Column::exact(BAR_WIDTH))
-            .column(Column::exact(COUNT_WIDTH))
-            .column(Column::exact(CPU_WIDTH))
-            .body(|mut body| {
-                for r in rows {
-                    body.row(TableParts::ROW_HIGH, |mut row| {
-                        Self::draw_row(&mut row, r, t);
-                    });
-                }
-            });
+        ui.scope(|ui| {
+            TableParts::builder(ui, "load panel")
+                .sense(Sense::hover())
+                .striped(false)
+                .vscroll(true)
+                .min_scrolled_height(own.min(high))
+                .max_scroll_height(high)
+                .column(Column::remainder().clip(true))
+                .column(Column::exact(BAR_WIDTH))
+                .column(Column::exact(COUNT_WIDTH))
+                .column(Column::exact(CPU_WIDTH))
+                .body(|mut body| {
+                    for r in rows {
+                        body.row(TableParts::ROW_HIGH, |mut row| {
+                            Self::draw_row(&mut row, r, t);
+                        });
+                    }
+                });
+        });
     }
 
     fn draw_row(row: &mut egui_extras::TableRow<'_, '_>, r: &Row, t: &Palette) {

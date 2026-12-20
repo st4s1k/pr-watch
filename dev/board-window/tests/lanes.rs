@@ -246,7 +246,7 @@ fn the_stack_pins_lane_section_columns() {
 #[test]
 fn the_stack_pins_a_parked_table_too() {
     let mut h = board(world(true), 400.0);
-    scroll_past(&mut h, "TOOLS PARKED", 20.0 + 26.0 + 22.0 - 40.0);
+    scroll_past(&mut h, "TOOLS PARKED", 16.0);
     let lane = on_top(&h, "Tools", 60.0);
     let part = on_top(&h, "Parked", 120.0);
     assert!(lane.rect.center().y < part.rect.center().y);

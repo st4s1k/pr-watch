@@ -1,4 +1,4 @@
-use crate::cards::{section, Head, SIDE, TOP};
+use crate::cards::{section, Head, TOP};
 use crate::jobs::Jobs;
 use crate::lane::Lanes;
 use crate::notes;
@@ -77,8 +77,11 @@ impl DevCard {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 egui::Frame::new()
-                    .inner_margin(egui::Margin::symmetric(SIDE, TOP))
+                    .inner_margin(egui::Margin::symmetric(theme::PAD_MARGIN, TOP))
                     .show(ui, |ui| {
+                        let inner_w = ui.available_width();
+                        ui.set_width(inner_w);
+                        ui.set_max_width(inner_w);
                         ui.spacing_mut().item_spacing.y = theme::SMALL_GAP;
                         match self {
                             DevCard::BuildUsage => UsageCard::body(ui, board),
@@ -97,7 +100,7 @@ impl DevCard {
 fn activity_body(ui: &mut Ui, board: &mut Board) {
     let t = theme::tokens(ui.ctx());
     let full_x = ui.available_rect_before_wrap().x_range();
-    let bar = ui.horizontal(|ui| {
+    let bar = ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = theme::NO_GAP;
         let mut active_rect = None;
         for tab in ActivityTab::ALL {

@@ -14,7 +14,9 @@ use egui_extras::Column;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_ui::splitrow::SplitRow;
-use prw_ui::theme::{self, Tone, CONTROL_HIGH};
+use prw_ui::theme::{self, regular, Tone, BODY, CONTROL_HIGH};
+
+const NOTE_MIN: f32 = 90.0;
 
 type Base = (
     crate::session::Settings,
@@ -443,41 +445,69 @@ impl Sources {
         }
     }
 
+    pub(crate) fn source_label_width(ui: &Ui) -> f32 {
+        let pad = ui.spacing().button_padding.x * 2.0;
+        Step::ALL
+            .iter()
+            .map(|step| crate::widths::Widths::text(ui.ctx(), step.label(), regular(BODY)) + pad)
+            .fold(
+                crate::widths::Widths::text(ui.ctx(), "Source", regular(BODY)) + pad,
+                f32::max,
+            )
+    }
+
     fn switches(ui: &mut Ui, b: &mut Board, s: &Settings) {
         if let Some(why) = &s.on_unread {
             Self::red_note(ui, why);
         }
-        let cols = OrdersTable::widths(ui);
-        inset(ui, |ui| {
-            ui.spacing_mut().item_spacing = theme::GAP;
-            Table::striped(ui, "source switches")
-                .column(Column::exact(STEP_WIDE))
-                .column(Column::exact(cols.source))
-                .column(Column::remainder().clip(true))
-                .header(HEAD_HIGH, |mut h| {
-                    for (i, name) in ["", "Source", "Note"].into_iter().enumerate() {
-                        h.col(|ui| head_name(ui, name, i == 1));
-                    }
-                })
-                .body(|mut body| {
-                    for step in Step::ALL {
-                        body.row(CONTROL_HIGH, |mut row| {
-                            row.col(|ui| {
-                                Controls::flip(ui, b, step.label(), s.on.is_on(step), |on| {
-                                    cmd(&[
-                                        "source-switch",
-                                        step.word(),
-                                        if on { "on" } else { "off" },
-                                    ])
-                                });
+        let room = ui.available_width();
+        let inner = (room - 6.0).max(0.0);
+        let max_source = (inner - STEP_WIDE - NOTE_MIN - 2.0 * theme::GAP.x).max(120.0);
+        let source_w = Self::source_label_width(ui).min(max_source);
+        ui.scope(|ui| {
+            egui::ScrollArea::horizontal()
+                .id_salt("source switches scroll")
+                .max_width(room)
+                .show(ui, |ui| {
+                    ui.set_max_width(room);
+                    inset(ui, |ui| {
+                        ui.spacing_mut().item_spacing = theme::GAP;
+                        Table::striped(ui, "source switches")
+                            .column(Column::exact(STEP_WIDE))
+                            .column(Column::exact(source_w).clip(true))
+                            .column(Column::remainder().at_least(NOTE_MIN).clip(true))
+                            .header(HEAD_HIGH, |mut h| {
+                                for (i, name) in ["", "Source", "Note"].into_iter().enumerate() {
+                                    h.col(|ui| head_name(ui, name, i == 1));
+                                }
+                            })
+                            .body(|mut body| {
+                                for step in Step::ALL {
+                                    body.row(CONTROL_HIGH, |mut row| {
+                                        row.col(|ui| {
+                                            Controls::flip(
+                                                ui,
+                                                b,
+                                                step.label(),
+                                                s.on.is_on(step),
+                                                |on| {
+                                                    cmd(&[
+                                                        "source-switch",
+                                                        step.word(),
+                                                        if on { "on" } else { "off" },
+                                                    ])
+                                                },
+                                            );
+                                        });
+                                        row.col(|ui| {
+                                            ui.add_space(ui.spacing().button_padding.x);
+                                            ui.add(Label::new(step.label()).truncate());
+                                        });
+                                        row.col(|ui| Self::note_cell(ui, s, step));
+                                    });
+                                }
                             });
-                            row.col(|ui| {
-                                ui.add_space(ui.spacing().button_padding.x);
-                                ui.label(step.label());
-                            });
-                            row.col(|ui| Self::note_cell(ui, s, step));
-                        });
-                    }
+                    });
                 });
         });
         ui.add_space(TABLE_GAP);

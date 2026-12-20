@@ -361,9 +361,7 @@ fn needs_you_long_title_never_overlaps_discuss_and_shows_one_tooltip() {
             .expect("title text");
         assert!(
             title_rect.right() <= discuss.left() + 0.5,
-            "width {width}: title {:?} overlaps Discuss {:?}",
-            title_rect,
-            discuss
+            "width {width}: title {title_rect:?} overlaps Discuss {discuss:?}",
         );
         if (width - 320.0).abs() < 0.5 {
             h.hover_at(title_rect.center());

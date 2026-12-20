@@ -42,6 +42,11 @@ impl<'a> Cells<'a> {
         }
     }
 
+    pub(crate) fn center_pad(ui: &Ui, width: f32) -> f32 {
+        let left = ui.cursor().min.x;
+        ((left + ((ui.available_width() - width) / 2.0).max(0.0)).round() - left).max(0.0)
+    }
+
     fn size_pills(&self, ui: &mut Ui, words: &str, tagged: bool) {
         let ctx = ui.ctx().clone();
         let gap = ui.spacing().item_spacing.x;
@@ -53,11 +58,16 @@ impl<'a> Cells<'a> {
             0.0
         };
         let total = size.unwrap_or(0.0) + between + tag.unwrap_or(0.0);
-        ui.add_space(((ui.available_width() - total) / 2.0).max(0.0));
+        ui.add_space(Self::center_pad(ui, total));
         if size.is_some() {
             pill(ui, words, Self::pill_tone(words), false);
         }
         if tagged {
+            let next_x = ui.cursor().min.x;
+            let snap = (next_x.ceil() - next_x).max(0.0);
+            if snap > 0.0 {
+                ui.add_space(snap);
+            }
             PriorityPill(self.row.priority).show(ui);
         }
     }
@@ -149,7 +159,7 @@ impl<'a> Cells<'a> {
         }
     }
 
-    fn part_mark(&self, ui: &mut Ui, t: &Palette, number: &str) {
+    fn part_mark(&self, ui: &mut Ui, t: &Palette, number: &str, pad_right: bool) {
         let faded = self.faded;
         let (box_, _) = ui.allocate_exact_size(vec2(MARK_BOX, MARK_BOX), Sense::hover());
         match self.row.mark {
@@ -175,6 +185,9 @@ impl<'a> Cells<'a> {
         }
         ui.add_space(GAP.x - ui.spacing().item_spacing.x);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if pad_right {
+                ui.add_space(theme::SECTION_GAP);
+            }
             ui.label(RichText::new(number).color(Self::fade(self.time_ink(t), faded)));
         });
     }
@@ -244,16 +257,19 @@ impl<'a> Cells<'a> {
         }
     }
 
-    pub fn show(&self, ui: &mut Ui, col: usize, kind: Cell, words: &str) {
+    pub fn show(&self, ui: &mut Ui, col: usize, kind: Cell, words: &str, pad_right: bool) {
         let t = theme::tokens(ui.ctx());
         let (r, faded) = (self.row, self.faded);
         match kind {
             Cell::Number => {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if pad_right {
+                        ui.add_space(theme::SECTION_GAP);
+                    }
                     ui.label(RichText::new(words).color(Self::fade(t.faint, faded)));
                 });
             }
-            Cell::Mark => self.part_mark(ui, t, words),
+            Cell::Mark => self.part_mark(ui, t, words, pad_right),
             Cell::Commit if !r.url.is_empty() && !words.is_empty() => {
                 crate::controls::web_link(ui, words, &r.url);
             }
@@ -289,7 +305,7 @@ impl<'a> Cells<'a> {
             }
             Cell::Pill if !words.is_empty() => {
                 let width = pill_width(ui.ctx(), words);
-                ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
+                ui.add_space(Self::center_pad(ui, width));
                 pill(ui, words, Self::pill_tone(words), false);
             }
             Cell::Pill => {}
@@ -297,7 +313,7 @@ impl<'a> Cells<'a> {
             Cell::Letter => self.size_pills(ui, words, false),
             Cell::Priority => {
                 let width = pill_width(ui.ctx(), r.priority.label());
-                ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
+                ui.add_space(Self::center_pad(ui, width));
                 PriorityPill(r.priority).show(ui);
             }
             Cell::Fixed => {
@@ -307,7 +323,7 @@ impl<'a> Cells<'a> {
                     t.muted
                 };
                 let width = Widths::text(ui.ctx(), words, regular(BODY));
-                ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
+                ui.add_space(Self::center_pad(ui, width));
                 let res = ui
                     .add(Label::new(RichText::new(words).color(Self::fade(ink, faded))).truncate());
                 self.cell_hover(col, &res);
@@ -319,6 +335,9 @@ impl<'a> Cells<'a> {
                     t.muted
                 };
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if pad_right {
+                        ui.add_space(theme::SECTION_GAP);
+                    }
                     let res = ui.add(
                         Label::new(RichText::new(words).color(Self::fade(ink, faded))).truncate(),
                     );

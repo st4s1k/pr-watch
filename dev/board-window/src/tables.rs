@@ -46,14 +46,14 @@ pub enum Cell {
 }
 
 impl Cell {
-    fn is_centered(self) -> bool {
+    pub(crate) fn is_centered(self) -> bool {
         matches!(
             self,
             Cell::Priority | Cell::Size | Cell::Letter | Cell::Pill | Cell::Fixed
         )
     }
 
-    fn is_right(self) -> bool {
+    pub(crate) fn is_right(self) -> bool {
         matches!(self, Cell::Number | Cell::Mark | Cell::Cost)
     }
 }
@@ -255,139 +255,86 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let mut col_state = ColWidths::load(&ctx, t.key);
     let gap_x = ui.spacing().item_spacing.x;
     col_state.sync(&widths_calc, t.columns, ui_room, slot, gap_x);
+    let total_w = col_state.total(gap_x);
+    let needs_hscroll = total_w > ui_room + 0.5;
+    let table_w = total_w.max(ui_room);
     let sizes: Vec<Size> = col_state.cols.iter().map(|&w| Size::exact(w)).collect();
-    let top = ui.cursor().top();
+    let outer_top = ui.cursor().top();
     let was = hovered_row(&ctx, t.key);
     let mut now = None;
     let last = t.columns.len() - 1;
     let mut names = vec![];
-    let mut head_rects = Vec::with_capacity(t.columns.len());
-    let head_left = ui.cursor().left();
-    TableParts::row_strip(
-        ui,
-        (t.key, "head"),
-        HEAD_HIGH,
-        &sizes,
-        Some(tok.head),
-        |strip| {
-            for i in 0..t.columns.len() {
-                strip.cell(|ui| {
-                    head_rects.push(ui.max_rect());
-                    t.draw_head_cell(ui, b, i, armed, &mut names);
-                });
-            }
-        },
-    );
-    let head_rect = Rect::from_min_size(pos2(head_left, top), vec2(ui_room, HEAD_HIGH));
-    ui.painter().hline(
-        head_rect.x_range(),
-        head_rect.bottom() - 0.5,
-        Stroke::new(1.0, tok.hair),
-    );
-    let resized = t.draw_dividers(
-        ui,
-        &head_rects,
-        head_rect,
-        &widths_calc,
-        &mut col_state,
-        slot,
-    );
-    col_state.save(&ctx, t.key);
-    if resized {
-        ctx.request_repaint();
-    }
-    let rows: Vec<Row> = all.into_iter().skip(from).take(n).collect();
+    let rows = &all[from..from + n];
     let sense = DragRow::sense(b, &t);
     let title_col = t.columns.iter().position(|c| c.cell == Cell::Title);
-    let row_gap = ui.spacing().item_spacing.y;
-    for (i, r) in rows.iter().enumerate() {
-        faded |= paused(r);
-        let open = b
-            .opened
-            .as_ref()
-            .is_some_and(|(key, title)| key == t.key && *title == r.title);
-        let closed = if r.under.is_empty() {
-            ROW_HIGH
-        } else {
-            TWO_HIGH
-        };
-        RowMenu::new_row(&ctx);
-        let cells = Cells::new(r, faded);
-        let (_, row_rect) = ui.allocate_space(vec2(ui_room, closed));
-        let row_res = ui.interact(row_rect, Id::unique(("board-window-row", t.key, i)), sense);
-        let tint = if open || was == Some(i) {
-            Some(ui.visuals().widgets.hovered.bg_fill)
-        } else if i % 2 == 1 {
-            Some(ui.visuals().faint_bg_color)
-        } else {
-            None
-        };
-        ui.scope_builder(UiBuilder::new().max_rect(row_rect), |ui| {
-            TableParts::row_strip(ui, (t.key, "row", i), closed, &sizes, tint, |strip| {
-                for (c, cell) in r.cells.iter().enumerate() {
-                    let kind = t.columns[c].cell;
-                    let hovered_acts = was == Some(i) && RowMenu::has_action(t.actions, t.act, r);
-                    let acts =
-                        c == last && (r.cut.is_some() || r.discuss.is_some() || hovered_acts);
-                    let room = if c == last { slot } else { 0.0 };
+    let draw_body = |ui: &mut Ui| {
+        ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+        ui.set_width(table_w);
+        let top = ui.cursor().top();
+        let head_left = ui.cursor().left();
+        let mut head_rects = Vec::with_capacity(t.columns.len());
+        TableParts::row_strip(
+            ui,
+            (t.key, "head"),
+            HEAD_HIGH,
+            &sizes,
+            Some(tok.head),
+            |strip| {
+                for i in 0..t.columns.len() {
                     strip.cell(|ui| {
-                        RowMenu::tint(ui, r, c == 0);
-                        if room == 0.0 {
-                            cells.show(ui, c, kind, cell);
-                        } else {
-                            let line = Layout::left_to_right(Align::Center);
-                            let words = vec2((ui.available_width() - room).max(0.0), closed);
-                            ui.allocate_ui_with_layout(words, line, |ui| {
-                                cells.show(ui, c, kind, cell);
-                            });
-                            if acts {
-                                ui.with_layout(line, |ui| {
-                                    if let Some(cut) = &r.cut {
-                                        RowMenu::cut_actions(ui, b, r, cut);
-                                        if b.confirm_cut.as_deref() != Some(cut.id.as_str()) {
-                                            RowMenu::discuss_actions(ui, b, r);
-                                        }
-                                    } else {
-                                        RowMenu::discuss_actions(ui, b, r);
-                                        if hovered_acts {
-                                            RowMenu::actions(ui, b, t.actions, t.act, r);
-                                        }
-                                    }
-                                });
-                            }
-                        }
+                        head_rects.push(ui.max_rect());
+                        t.draw_head_cell(ui, b, i, armed, &mut names);
                     });
                 }
-            });
-        });
-        if jump == Some(from + i) {
-            row_res.scroll_to_me(Some(Align::Center));
+            },
+        );
+        let head_rect = Rect::from_min_size(pos2(head_left, top), vec2(table_w, HEAD_HIGH));
+        ui.painter().hline(
+            head_rect.x_range(),
+            head_rect.bottom() - 0.5,
+            Stroke::new(1.0, tok.hair),
+        );
+        let resized = t.draw_dividers(
+            ui,
+            &head_rects,
+            head_rect,
+            &widths_calc,
+            &mut col_state,
+            slot,
+        );
+        col_state.save(&ctx, t.key);
+        if resized {
+            ctx.request_repaint();
         }
-        let glow = lit(&ctx, &r.name);
-        if glow > 0.0 {
-            let fill = tok.blue.gamma_multiply(0.25 * glow);
-            ctx.layer_painter(row_res.layer_id)
-                .rect_filled(row_rect, 0.0, fill);
+        let ctx_row = RowDraw {
+            rows,
+            sizes: &sizes,
+            was,
+            slot,
+            last,
+            title_col,
+            table_w,
+            ui_room,
+            armed,
+            sense,
+            jump,
+            from,
+            tok,
+        };
+        for (i, r) in rows.iter().enumerate() {
+            faded |= paused(r);
+            if t.draw_row(ui, b, i, r, faded, &ctx_row) {
+                now = Some(i);
+            }
         }
-        RowMenu::menu(&row_res, b, &t, r);
-        DragRow::run(&row_res, b, &t, &rows, i);
-        let pitch = row_rect.with_max_y(row_rect.max.y + row_gap);
-        if row_res
-            .ctx
-            .pointer_hover_pos()
-            .is_some_and(|p| pitch.contains(p))
-        {
-            now = Some(i);
-        }
-        if row_res.clicked() && armed && !r.flags.fixed {
-            b.opened = (!open).then(|| (t.key.to_string(), r.title.clone()));
-        }
-        if open {
-            let title_text = title_col
-                .and_then(|c| r.cells.get(c))
-                .map_or(r.title.as_str(), String::as_str);
-            draw_drawer(ui, b, &cells, title_text, ui_room, tok);
-        }
+    };
+    if needs_hscroll {
+        egui::ScrollArea::horizontal()
+            .id_salt((t.key, "hscroll"))
+            .max_width(ui_room)
+            .show(ui, draw_body);
+    } else {
+        ui.scope(draw_body);
     }
     crate::pin::note_columns(&ctx, t.key, names);
 
@@ -406,7 +353,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         );
     }
     let area = Rect::from_min_max(
-        pos2(ui.min_rect().left(), top),
+        pos2(ui.min_rect().left(), outer_top),
         ui.min_rect().right_bottom(),
     );
     if let Some(first) = Wheel::scroll(ui, b, t.key, area, (from, n, total)) {
@@ -414,7 +361,132 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     }
 }
 
+struct RowDraw<'a> {
+    rows: &'a [Row],
+    sizes: &'a [Size],
+    was: Option<usize>,
+    slot: f32,
+    last: usize,
+    title_col: Option<usize>,
+    table_w: f32,
+    ui_room: f32,
+    armed: bool,
+    sense: Sense,
+    jump: Option<usize>,
+    from: usize,
+    tok: &'a theme::Palette,
+}
+
 impl Table<'_> {
+    fn draw_row(
+        &self,
+        ui: &mut Ui,
+        b: &mut Board,
+        i: usize,
+        r: &Row,
+        faded: bool,
+        d: &RowDraw<'_>,
+    ) -> bool {
+        let row_gap = ui.spacing().item_spacing.y;
+        let ctx = ui.ctx().clone();
+        let open = b
+            .opened
+            .as_ref()
+            .is_some_and(|(key, title)| key == self.key && *title == r.title);
+        let closed = if r.under.is_empty() {
+            ROW_HIGH
+        } else {
+            TWO_HIGH
+        };
+        RowMenu::new_row(&ctx);
+        let cells = Cells::new(r, faded);
+        let (_, row_rect) = ui.allocate_space(vec2(d.table_w, closed));
+        let row_res = ui.interact(
+            row_rect,
+            Id::unique(("board-window-row", self.key, i)),
+            d.sense,
+        );
+        let tint = if open || d.was == Some(i) {
+            Some(ui.visuals().widgets.hovered.bg_fill)
+        } else if i % 2 == 1 {
+            Some(ui.visuals().faint_bg_color)
+        } else {
+            None
+        };
+        ui.scope_builder(UiBuilder::new().max_rect(row_rect), |ui| {
+            TableParts::row_strip(ui, (self.key, "row", i), closed, d.sizes, tint, |strip| {
+                for (c, cell) in r.cells.iter().enumerate() {
+                    let kind = self.columns[c].cell;
+                    let hovered_acts =
+                        d.was == Some(i) && RowMenu::has_action(self.actions, self.act, r);
+                    let acts =
+                        c == d.last && (r.cut.is_some() || r.discuss.is_some() || hovered_acts);
+                    let room = if acts { d.slot } else { 0.0 };
+                    let pad_right = Self::pad_right_after(self.columns, c);
+                    strip.cell(|ui| {
+                        RowMenu::tint(ui, r, c == 0);
+                        if room == 0.0 {
+                            cells.show(ui, c, kind, cell, pad_right);
+                        } else {
+                            let line = Layout::left_to_right(Align::Center);
+                            let words = vec2((ui.available_width() - room).max(0.0), closed);
+                            ui.allocate_ui_with_layout(words, line, |ui| {
+                                cells.show(ui, c, kind, cell, pad_right);
+                            });
+                            ui.with_layout(line, |ui| {
+                                if let Some(cut) = &r.cut {
+                                    RowMenu::cut_actions(ui, b, r, cut);
+                                    if b.confirm_cut.as_deref() != Some(cut.id.as_str()) {
+                                        RowMenu::discuss_actions(ui, b, r);
+                                    }
+                                } else {
+                                    RowMenu::discuss_actions(ui, b, r);
+                                    if hovered_acts {
+                                        RowMenu::actions(ui, b, self.actions, self.act, r);
+                                    }
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+        });
+        if d.jump == Some(d.from + i) {
+            row_res.scroll_to_me(Some(Align::Center));
+        }
+        let glow = lit(&ctx, &r.name);
+        if glow > 0.0 {
+            let fill = d.tok.blue.gamma_multiply(0.25 * glow);
+            ctx.layer_painter(row_res.layer_id)
+                .rect_filled(row_rect, 0.0, fill);
+        }
+        RowMenu::menu(&row_res, b, self, r);
+        DragRow::run(&row_res, b, self, d.rows, i);
+        let pitch = row_rect.with_max_y(row_rect.max.y + row_gap);
+        let hovered = row_res
+            .ctx
+            .pointer_hover_pos()
+            .is_some_and(|p| pitch.contains(p));
+        if row_res.clicked() && d.armed && !r.flags.fixed {
+            b.opened = (!open).then(|| (self.key.to_string(), r.title.clone()));
+        }
+        if open {
+            let title_text = d
+                .title_col
+                .and_then(|c| r.cells.get(c))
+                .map_or(r.title.as_str(), String::as_str);
+            draw_drawer(ui, b, &cells, title_text, d.ui_room, d.tok);
+        }
+        hovered
+    }
+
+    pub(crate) fn pad_right_after(cols: &[Col<'_>], i: usize) -> bool {
+        cols[i].cell.is_right()
+            && cols
+                .get(i + 1)
+                .is_some_and(|n| !n.cell.is_right() && !n.cell.is_centered())
+    }
+
     fn draw_head_cell(
         &self,
         ui: &mut Ui,
@@ -426,8 +498,12 @@ impl Table<'_> {
         let ctx = ui.ctx().clone();
         let tok = theme::tokens(&ctx);
         let c = &self.columns[i];
+        let pad_right = Self::pad_right_after(self.columns, i);
         if c.cell == Cell::Number {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if pad_right {
+                    ui.add_space(theme::SECTION_GAP);
+                }
                 let head = prw_ui::controls::button(
                     RichText::new(c.name).font(regular(SMALL)).color(tok.faint),
                 )
@@ -444,6 +520,9 @@ impl Table<'_> {
             Layout::left_to_right(Align::Center)
         };
         ui.with_layout(side, |ui| {
+            if c.cell.is_right() && pad_right {
+                ui.add_space(theme::SECTION_GAP);
+            }
             let sorted_here = b
                 .sorts
                 .get(self.key)
@@ -461,7 +540,7 @@ impl Table<'_> {
                     } else {
                         0.0
                     };
-                ui.add_space(((ui.available_width() - own) / 2.0).max(0.0));
+                ui.add_space(Cells::center_pad(ui, own));
             }
             let name =
                 prw_ui::controls::button(RichText::new(c.name).font(regular(SMALL)).color(colour))
@@ -521,7 +600,10 @@ impl Table<'_> {
                 Stroke::new(stroke_w, colour),
             );
             if res.double_clicked() {
-                let target = widths_calc.auto_fit(&self.columns[i], i, i == last, slot);
+                let mut target = widths_calc.auto_fit(&self.columns[i], i, i == last, slot);
+                if Self::pad_right_after(self.columns, i) {
+                    target += theme::SECTION_GAP;
+                }
                 resized |= col_state.auto_fit(i, target, self.columns);
             } else if res.dragged() {
                 let delta = res.drag_delta().x;

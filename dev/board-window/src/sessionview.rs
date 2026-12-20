@@ -77,7 +77,7 @@ pub struct View {
     open: HashSet<usize>,
     said: Option<String>,
     ended: bool,
-    fresh: bool,
+    fresh: u8,
     rx: Receiver<Msg>,
 }
 
@@ -91,7 +91,7 @@ impl View {
             open: HashSet::new(),
             said: None,
             ended: false,
-            fresh: true,
+            fresh: 2,
             rx,
         }
     }
@@ -197,8 +197,8 @@ impl View {
         if moved != 0.0 {
             b.session_high = Some((high + moved).clamp(LEAST, most));
         }
-        if let Some(view) = b.session.as_mut().filter(|v| v.fresh) {
-            view.fresh = false;
+        if let Some(view) = b.session.as_mut().filter(|v| v.fresh > 0) {
+            view.fresh -= 1;
             let shown = egui::Rect::from_min_max(
                 egui::pos2(ui.max_rect().left(), top),
                 egui::pos2(ui.max_rect().right(), ui.min_rect().bottom()),

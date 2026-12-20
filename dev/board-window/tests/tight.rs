@@ -7,7 +7,6 @@ use egui_kittest::kittest::Queryable;
 use prw_dev::{drawn, Board};
 
 const ROW: f32 = 22.0;
-const GAP: f32 = 3.0;
 
 #[test]
 fn notifications_is_not_drawn_with_nothing_new_and_errors_moves_up() {
@@ -57,9 +56,9 @@ fn a_table_row_is_one_control_high_and_a_pill_is_smaller_than_its_row() {
     };
     let (first_row, second_row) = (named("App bugs"), named("Tests"));
     assert!(
-        (second_row.center().y - first_row.center().y - (ROW + GAP)).abs() <= 0.5,
+        (second_row.center().y - first_row.center().y - ROW).abs() <= 0.5,
         "a runner's row is not {ROW} high: {}",
-        second_row.center().y - first_row.center().y - GAP
+        second_row.center().y - first_row.center().y
     );
     let read = saved();
     let next = read["queues"]["queue"]["rows"].as_array().unwrap();
@@ -68,9 +67,9 @@ fn a_table_row_is_one_control_high_and_a_pill_is_smaller_than_its_row() {
         harness.get_by_label_contains(&first(&next[1])).rect(),
     );
     assert!(
-        (row_b.center().y - row_a.center().y - (ROW + GAP)).abs() <= 0.5,
+        (row_b.center().y - row_a.center().y - ROW).abs() <= 0.5,
         "a queue row is not {ROW} high: {}",
-        row_b.center().y - row_a.center().y - GAP
+        row_b.center().y - row_a.center().y
     );
     let marks: Vec<_> = harness.query_all_by_label("M").collect();
     assert!(!marks.is_empty(), "no size mark");
@@ -129,7 +128,7 @@ fn settings_step(width: f32) -> f32 {
 fn settings_is_one_row_for_each_runner_when_it_fits_and_two_when_it_does_not() {
     let wide = settings_step(WIDE);
     assert!(
-        (wide - (ROW + GAP)).abs() <= 0.5,
+        (wide - ROW).abs() <= 0.5,
         "on a wide card a runner's settings are not one {ROW} high row: {wide}"
     );
     let narrow = settings_step(470.0);

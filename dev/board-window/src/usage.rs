@@ -14,7 +14,7 @@ use crate::session::masters::Masters;
 use crate::sources::Sources;
 use crate::weekchart::WeekChart;
 use crate::Board;
-use eframe::egui::{RichText, Ui};
+use eframe::egui::{Label, RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_ui::theme::{self, Palette, Tone};
@@ -206,20 +206,16 @@ impl UsageCard {
             ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, u));
         } else if view == "5h" {
             if let Some(fh) = &five {
-                ui.horizontal_wrapped(|ui| {
-                    Self::chart_pick(ui, b, true);
-                    Self::mode_pick(ui, b, u);
-                });
+                ui.horizontal_wrapped(|ui| Self::chart_pick(ui, b, true));
+                ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, u));
                 fh.show(ui);
             }
         } else if view == "Day" {
             crate::dayview::DayView::day(ui, b, u);
         } else {
-            ui.horizontal_wrapped(|ui| {
-                Self::chart_pick(ui, b, has_5h);
-                Self::mode_pick(ui, b, u);
-                legend(ui, &WeekChart::legend(u, tok));
-            });
+            ui.horizontal_wrapped(|ui| Self::chart_pick(ui, b, has_5h));
+            ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, u));
+            ui.horizontal_wrapped(|ui| legend(ui, &WeekChart::legend(u, tok)));
             WeekChart::week(ui, b, u);
         }
         let mut rows = Vec::new();
@@ -433,7 +429,7 @@ impl UsageCard {
         crate::parts::grid(ui, "source rows", 2, |ui| {
             for r in rows {
                 crate::parts::row(ui, &r.name, |ui| {
-                    ui.label(RichText::new(&r.words).color(r.colour));
+                    ui.add(Label::new(RichText::new(&r.words).color(r.colour)).wrap());
                 });
             }
         });
@@ -643,7 +639,7 @@ impl UsageCard {
                 } else {
                     tone.colour(t)
                 };
-                ui.label(RichText::new(words).color(colour));
+                ui.add(Label::new(RichText::new(words).color(colour)).wrap());
             }
         });
         let line = if u.pool.is_some() {
@@ -652,7 +648,7 @@ impl UsageCard {
             Self::who_line(u)
         };
         if let Some(line) = line {
-            ui.label(RichText::new(line).color(t.faint));
+            ui.add(Label::new(RichText::new(line).color(t.faint)).wrap());
         }
     }
 }

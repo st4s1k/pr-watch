@@ -149,8 +149,10 @@ impl WeekChart {
         ui.visuals_mut().override_text_color = Some(t.faint);
         let card_left = ui.max_rect().left();
         let axis_width = Self::axis_width(ui, plot.tags.iter().map(|tag| tag.words.as_str()));
+        let plot_width = (ui.available_width() - axis_width - 8.0).max(1.0);
+        let label_marks = Self::label_marks(ui, &plot.day_marks, plot_width);
         let bottom = Self::inset_floor(ui, 0.0, plot.top, CHART_HIGH);
-        let frame = Self::frame(plot, t, &held, tag_at, axis_width);
+        let frame = Self::frame(plot, t, &held, tag_at, axis_width, label_marks);
         let shown = frame.default_y_bounds(bottom, plot.top).show(ui, |p| {
             Self::guides(p, plot, t);
             Self::limits(p, plot, t);
@@ -177,15 +179,43 @@ impl WeekChart {
         }
     }
 
+    fn label_marks(
+        ui: &Ui,
+        marks: &[(f64, &'static str)],
+        plot_width: f32,
+    ) -> Vec<(f64, &'static str)> {
+        let font = ui.style().text_styles[&egui::TextStyle::Body].clone();
+        let ink = theme::tokens(ui.ctx()).faint;
+        let width = f64::from(plot_width);
+        let mut kept = Vec::with_capacity(marks.len());
+        let mut last_right = f64::NEG_INFINITY;
+        for &(x, label) in marks {
+            let w = f64::from(
+                ui.painter()
+                    .layout_no_wrap(label.to_string(), font.clone(), ink)
+                    .size()
+                    .x,
+            );
+            let center = (x / 100.0) * width;
+            let left = center - w / 2.0;
+            if left >= last_right + 4.0 {
+                kept.push((x, label));
+                last_right = center + w / 2.0;
+            }
+        }
+        kept
+    }
+
     fn frame<'a>(
         plot: &WeekPlot,
         t: &theme::Palette,
         held: &'a Cell<Option<f64>>,
         tag_at: Vec<f64>,
         axis_width: f32,
+        label_marks: Vec<(f64, &'static str)>,
     ) -> Plot<'a> {
         let marks: Rc<[(f64, &'static str)]> = plot.day_marks.as_slice().into();
-        let x_marks = Rc::clone(&marks);
+        let x_marks: Rc<[(f64, &'static str)]> = label_marks.into();
         Plot::new(plot.id)
             .height(CHART_HIGH)
             .show_background(false)

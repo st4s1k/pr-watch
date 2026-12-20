@@ -11,7 +11,7 @@ use crate::session::chain::Chain;
 use crate::sources::Sources;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::Board;
-use eframe::egui::{self, FontId, RichText, Ui};
+use eframe::egui::{self, FontId, Label, RichText, Ui};
 use egui_extras::Column;
 use prw_ui::tables::TableParts;
 use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
@@ -60,12 +60,14 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                 let w = wide(ui, &pick.set, pick.by_size_step, pick.any_runs_on);
                 draw_runners(ui, b, &pick, w.as_ref());
                 by_size(ui, b, &pick.set, w.as_ref(), pick.one);
-                if let Some(why) = why {
-                    let t = theme::tokens(ui.ctx());
-                    ui.label(RichText::new(why).color(t.faint));
-                }
             });
         });
+    if let Some(why) = why {
+        inset(ui, |ui| {
+            let t = theme::tokens(ui.ctx());
+            ui.add(Label::new(RichText::new(why).color(t.faint)).wrap());
+        });
+    }
 }
 
 pub fn runners_body(ui: &mut Ui, b: &mut Board) {
@@ -78,12 +80,14 @@ pub fn runners_body(ui: &mut Ui, b: &mut Board) {
             inset(ui, |ui| {
                 let w = wide(ui, &pick.set, pick.by_size_step, pick.any_runs_on);
                 draw_runners(ui, b, &pick, w.as_ref());
-                if let Some(why) = why {
-                    let t = theme::tokens(ui.ctx());
-                    ui.label(RichText::new(why).color(t.faint));
-                }
             });
         });
+    if let Some(why) = why {
+        inset(ui, |ui| {
+            let t = theme::tokens(ui.ctx());
+            ui.add(Label::new(RichText::new(why).color(t.faint)).wrap());
+        });
+    }
 }
 
 pub fn by_size_body(ui: &mut Ui, b: &mut Board) {
@@ -103,7 +107,15 @@ fn draw_runners(ui: &mut Ui, b: &mut Board, pick: &LayoutPick, w: Option<&Wide>)
     if pick.one {
         one_row(ui, b, &pick.set, w, pick.any_runs_on, pick.any_workflows);
     } else {
-        two_rows(ui, b, &pick.set, w, pick.any_runs_on, pick.any_workflows);
+        two_rows(
+            ui,
+            b,
+            &pick.set,
+            w,
+            pick.any_runs_on,
+            pick.any_workflows,
+            pick.room,
+        );
     }
 }
 
@@ -466,7 +478,7 @@ pub(crate) fn head_name(ui: &mut Ui, name: &str, over_faces: bool) {
     if over_faces {
         ui.add_space(ui.spacing().button_padding.x);
     }
-    ui.label(RichText::new(name).color(t.faint));
+    ui.add(Label::new(RichText::new(name).color(t.faint)).truncate());
 }
 
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
@@ -546,35 +558,37 @@ fn by_size_table(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one
             )
         }
     };
-    TableParts::striped(ui, ("by size", "across"))
-        .column(Column::exact(first))
-        .column(Column::exact(cols[0]))
-        .column(Column::exact(cols[1]))
-        .column(Column::exact(cols[2]))
-        .column(Column::remainder().at_least(faces[3]).clip(true))
-        .header(HEAD_HIGH, |mut h| {
-            h.col(|ui| {
-                let t = theme::tokens(ui.ctx());
-                head_cell(ui);
-                ui.label(RichText::new("By size").font(semibold(BODY)).color(t.muted))
-                    .on_hover_text(BY_SIZE_HEADING);
-            });
-            for size in SIZES {
-                h.col(|ui| head_name(ui, size, true));
-            }
-        })
-        .body(|mut body| {
-            for (stage, name) in [("plan", "Plan"), ("build", "Build"), ("review", "Review")] {
-                body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
-                    row.col(|ui| {
-                        ui.label(row_name(ui, name));
-                    });
-                    for (i, size) in SIZES.into_iter().enumerate() {
-                        row.col(|ui| cell_picks(ui, b, s, step, stage, size, faces[i]));
-                    }
+    ui.scope(|ui| {
+        TableParts::striped(ui, ("by size", "across"))
+            .column(Column::exact(first))
+            .column(Column::exact(cols[0]))
+            .column(Column::exact(cols[1]))
+            .column(Column::exact(cols[2]))
+            .column(Column::remainder().at_least(faces[3]).clip(true))
+            .header(HEAD_HIGH, |mut h| {
+                h.col(|ui| {
+                    let t = theme::tokens(ui.ctx());
+                    head_cell(ui);
+                    ui.label(RichText::new("By size").font(semibold(BODY)).color(t.muted))
+                        .on_hover_text(BY_SIZE_HEADING);
                 });
-            }
-        });
+                for size in SIZES {
+                    h.col(|ui| head_name(ui, size, true));
+                }
+            })
+            .body(|mut body| {
+                for (stage, name) in [("plan", "Plan"), ("build", "Build"), ("review", "Review")] {
+                    body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
+                        row.col(|ui| {
+                            ui.label(row_name(ui, name));
+                        });
+                        for (i, size) in SIZES.into_iter().enumerate() {
+                            row.col(|ui| cell_picks(ui, b, s, step, stage, size, faces[i]));
+                        }
+                    });
+                }
+            });
+    });
 }
 
 fn cell_picks(
@@ -771,69 +785,73 @@ fn one_row(
         || vec![60.0; col_count],
         |w| one_cols(ui, w, any_runs_on, any_workflows),
     );
-    let mut t = TableParts::striped(ui, ("settings", true, any_runs_on, any_workflows));
-    for c in &cols[..cols.len() - 1] {
-        t = t.column(Column::exact(*c));
-    }
-    let mut heads = vec![
-        "Runner",
-        "Plan model",
-        "Plan effort",
-        "Build model",
-        "Build effort",
-        "Source",
-    ];
-    if any_runs_on {
-        heads.push("Runs on");
-    }
-    if any_workflows {
-        heads.push("Workflows");
-    }
-    t.column(Column::remainder().clip(true))
-        .header(HEAD_HIGH, |mut h| {
-            for (i, name) in heads.iter().enumerate() {
-                h.col(|ui| head_name(ui, name, i > 0));
-            }
-        })
-        .body(|mut body| {
-            for (key, lane) in RUNNERS {
-                body.row(CONTROL_HIGH, |mut row| {
-                    row.col(|ui| {
-                        ui.label(row_name(ui, lane));
-                    });
-                    for (part, what, wide) in [
-                        ("plan", "model", or_none(w, |w| w.plan_model)),
-                        ("plan", "effort", or_none(w, |w| w.plan_effort)),
-                        ("build", "model", or_none(w, |w| w.build_model)),
-                        ("build", "effort", or_none(w, |w| w.build_effort)),
-                    ] {
-                        row.col(|ui| sized(ui, wide, |ui| plan_pick(ui, b, s, key, part, what)));
-                    }
-                    row.col(|ui| {
-                        sized(ui, or_none(w, |w| w.source), |ui| {
-                            Sources::pick(ui, b, s, key);
-                        });
-                    });
-                    if any_runs_on {
+    ui.scope(|ui| {
+        let mut t = TableParts::striped(ui, ("settings", true, any_runs_on, any_workflows));
+        for c in &cols[..cols.len() - 1] {
+            t = t.column(Column::exact(*c));
+        }
+        let mut heads = vec![
+            "Runner",
+            "Plan model",
+            "Plan effort",
+            "Build model",
+            "Build effort",
+            "Source",
+        ];
+        if any_runs_on {
+            heads.push("Runs on");
+        }
+        if any_workflows {
+            heads.push("Workflows");
+        }
+        t.column(Column::remainder().clip(true))
+            .header(HEAD_HIGH, |mut h| {
+                for (i, name) in heads.iter().enumerate() {
+                    h.col(|ui| head_name(ui, name, i > 0));
+                }
+            })
+            .body(|mut body| {
+                for (key, lane) in RUNNERS {
+                    body.row(CONTROL_HIGH, |mut row| {
                         row.col(|ui| {
-                            if show_runs_on(s, key) {
-                                sized(ui, or_none(w, |w| w.runs_on), |ui| {
-                                    runs_on_pick(ui, b, s, key);
-                                });
-                            }
+                            ui.label(row_name(ui, lane));
                         });
-                    }
-                    if any_workflows {
+                        for (part, what, wide) in [
+                            ("plan", "model", or_none(w, |w| w.plan_model)),
+                            ("plan", "effort", or_none(w, |w| w.plan_effort)),
+                            ("build", "model", or_none(w, |w| w.build_model)),
+                            ("build", "effort", or_none(w, |w| w.build_effort)),
+                        ] {
+                            row.col(|ui| {
+                                sized(ui, wide, |ui| plan_pick(ui, b, s, key, part, what));
+                            });
+                        }
                         row.col(|ui| {
-                            if show_workflows(s, key) {
-                                ui.add_space(ui.spacing().button_padding.x);
-                                workflows_switch(ui, b, s, key);
-                            }
+                            sized(ui, or_none(w, |w| w.source), |ui| {
+                                Sources::pick(ui, b, s, key);
+                            });
                         });
-                    }
-                });
-            }
-        });
+                        if any_runs_on {
+                            row.col(|ui| {
+                                if show_runs_on(s, key) {
+                                    sized(ui, or_none(w, |w| w.runs_on), |ui| {
+                                        runs_on_pick(ui, b, s, key);
+                                    });
+                                }
+                            });
+                        }
+                        if any_workflows {
+                            row.col(|ui| {
+                                if show_workflows(s, key) {
+                                    ui.add_space(ui.spacing().button_padding.x);
+                                    workflows_switch(ui, b, s, key);
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+    });
 }
 
 fn two_rows(
@@ -843,9 +861,27 @@ fn two_rows(
     w: Option<&Wide>,
     any_runs_on: bool,
     any_workflows: bool,
+    room: f32,
 ) {
-    let [runner, plan, build] = w.map_or([60.0; 3], |w| two_cols(ui, w));
+    let [runner, full_plan, full_build] = w.map_or([60.0; 3], |w| two_cols(ui, w));
     let source_w = or_none(w, |w| w.source.max(w.sizes[2]));
+    let full_need = runner + full_plan + full_build + source_w + ui.spacing().item_spacing.x * 3.0;
+    let short_heads = full_need > room - INSET;
+    let (plan_head, build_head, plan, build) = if short_heads {
+        (
+            "Plan",
+            "Build",
+            w.map_or(60.0, |w| col(ui, stack(w, true), "Plan")),
+            w.map_or(60.0, |w| col(ui, stack(w, false), "Build")),
+        )
+    } else {
+        (
+            "Plan, model and effort",
+            "Build, model and effort",
+            full_plan,
+            full_build,
+        )
+    };
     let mut tail_parts = vec!["Source"];
     if any_runs_on {
         tail_parts.push("runs on");
@@ -854,65 +890,62 @@ fn two_rows(
         tail_parts.push("workflows");
     }
     let tail_head = tail_parts.join(", ");
-    TableParts::striped(ui, ("settings", false, any_runs_on, any_workflows))
-        .column(Column::exact(runner))
-        .column(Column::exact(plan))
-        .column(Column::exact(build))
-        .column(Column::remainder().clip(true))
-        .header(HEAD_HIGH, |mut h| {
-            for (i, name) in [
-                "Runner",
-                "Plan, model and effort",
-                "Build, model and effort",
-                tail_head.as_str(),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                h.col(|ui| head_name(ui, name, i > 0));
-            }
-        })
-        .body(|mut body| {
-            for (key, lane) in RUNNERS {
-                body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
-                    row.col(|ui| {
-                        ui.label(row_name(ui, lane));
-                    });
-                    for part in ["plan", "build"] {
+    ui.scope(|ui| {
+        TableParts::striped(ui, ("settings", false, any_runs_on, any_workflows))
+            .column(Column::exact(runner).clip(true))
+            .column(Column::exact(plan).clip(true))
+            .column(Column::exact(build).clip(true))
+            .column(Column::remainder().clip(true))
+            .header(HEAD_HIGH, |mut h| {
+                for (i, name) in ["Runner", plan_head, build_head, tail_head.as_str()]
+                    .into_iter()
+                    .enumerate()
+                {
+                    h.col(|ui| head_name(ui, name, i > 0));
+                }
+            })
+            .body(|mut body| {
+                for (key, lane) in RUNNERS {
+                    body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
+                        row.col(|ui| {
+                            ui.label(row_name(ui, lane));
+                        });
+                        for part in ["plan", "build"] {
+                            row.col(|ui| {
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 4.0;
+                                    sized(ui, or_none(w, |w| stack(w, part == "plan")), |ui| {
+                                        plan_pick(ui, b, s, key, part, "model");
+                                        plan_pick(ui, b, s, key, part, "effort");
+                                    });
+                                });
+                            });
+                        }
                         row.col(|ui| {
                             ui.vertical(|ui| {
                                 ui.spacing_mut().item_spacing.y = 4.0;
-                                sized(ui, or_none(w, |w| stack(w, part == "plan")), |ui| {
-                                    plan_pick(ui, b, s, key, part, "model");
-                                    plan_pick(ui, b, s, key, part, "effort");
+                                sized(ui, source_w, |ui| {
+                                    Sources::pick(ui, b, s, key);
                                 });
+                                if show_runs_on(s, key) {
+                                    sized(ui, or_none(w, |w| w.runs_on), |ui| {
+                                        runs_on_pick(ui, b, s, key);
+                                    });
+                                }
+                                if show_workflows(s, key) {
+                                    ui.horizontal(|ui| {
+                                        let t = theme::tokens(ui.ctx());
+                                        ui.add_space(ui.spacing().button_padding.x);
+                                        workflows_switch(ui, b, s, key);
+                                        ui.label(RichText::new("Workflows").color(t.text));
+                                    });
+                                }
                             });
-                        });
-                    }
-                    row.col(|ui| {
-                        ui.vertical(|ui| {
-                            ui.spacing_mut().item_spacing.y = 4.0;
-                            sized(ui, source_w, |ui| {
-                                Sources::pick(ui, b, s, key);
-                            });
-                            if show_runs_on(s, key) {
-                                sized(ui, or_none(w, |w| w.runs_on), |ui| {
-                                    runs_on_pick(ui, b, s, key);
-                                });
-                            }
-                            if show_workflows(s, key) {
-                                ui.horizontal(|ui| {
-                                    let t = theme::tokens(ui.ctx());
-                                    ui.add_space(ui.spacing().button_padding.x);
-                                    workflows_switch(ui, b, s, key);
-                                    ui.label(RichText::new("Workflows").color(t.text));
-                                });
-                            }
                         });
                     });
-                });
-            }
-        });
+                }
+            });
+    });
 }
 
 pub(crate) fn model_key(s: &Settings, label: &str) -> String {

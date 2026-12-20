@@ -62,6 +62,7 @@ impl TableParts {
     }
 
     pub fn builder<'a>(ui: &'a mut Ui, key: &str) -> TableBuilder<'a> {
+        ui.spacing_mut().item_spacing.y = theme::NO_GAP;
         TableBuilder::new(ui)
             .id_salt(key)
             .vscroll(false)
@@ -71,6 +72,7 @@ impl TableParts {
     }
 
     pub fn striped(ui: &mut Ui, key: impl egui::AsIdSalt) -> TableBuilder<'_> {
+        ui.spacing_mut().item_spacing.y = theme::NO_GAP;
         TableBuilder::new(ui)
             .id_salt(key)
             .vscroll(false)

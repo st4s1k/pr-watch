@@ -39,19 +39,19 @@ impl Controls {
         }
     }
 
-    pub fn action_w(ui: &Ui, words: &str) -> f32 {
+    pub(crate) fn action_w(ui: &Ui, words: &str) -> f32 {
         (SplitRow::button_w(ui, words, true) + (ICON_BOX - theme::ICON)).ceil()
     }
 
-    pub fn row_button_w(ui: &Ui, words: &str) -> f32 {
+    pub(crate) fn row_button_w(ui: &Ui, words: &str) -> f32 {
         Self::action_w(ui, words)
     }
 
-    pub fn quiet_w() -> f32 {
+    pub(crate) fn quiet_w() -> f32 {
         theme::CONTROL_HIGH
     }
 
-    pub fn dropdown_w(ui: &Ui, face: &str) -> f32 {
+    pub(crate) fn dropdown_w(ui: &Ui, face: &str) -> f32 {
         (SplitRow::button_w(ui, face, true) + theme::SMALL_GAP).ceil()
     }
 

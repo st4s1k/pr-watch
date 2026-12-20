@@ -14,14 +14,22 @@ use crate::settings::settings;
 use crate::snapshot::Snapshot;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::{Board, Error};
-use eframe::egui::{self, Align, Layout, RichText, Ui};
+use eframe::egui::{self, Align, Label, Layout, RichText, Ui};
 use egui_extras::Column;
 use jiff::tz::TimeZone;
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::tables::TableParts;
-use prw_ui::theme::{self, regular, Tone, BODY, CONTROL_HIGH};
+use prw_ui::theme::{self, regular, Tone, BODY, CONTROL_HIGH, SMALL_GAP};
+
+const BTNS_WIDE: f32 = 2.0 * CONTROL_HIGH + 4.0;
+const RUNNER_MIN: f32 = 96.0;
+const STATE_MIN: f32 = 70.0;
+const SHARE_MIN: f32 = 105.0;
+const INSET_X: f32 = 6.0;
+const OTHER_INDENT: f32 = 14.0;
+const BTNS_GAP: f32 = 4.0;
 
 pub const APP_FEATURES: &str = "App features";
 pub const APP_BUGS: &str = "App bugs";
@@ -311,19 +319,43 @@ fn now(ui: &mut Ui, b: &mut Board) {
                 .x
         })
         .fold(0.0, f32::max);
+    let runner_w = rows
+        .iter()
+        .map(|x| {
+            crate::widths::Widths::text(ui.ctx(), x.1, regular(BODY)) + theme::SECTION_GAP * 2.0
+        })
+        .fold(RUNNER_MIN, f32::max);
     let room = ui.available_width();
+    let col_gap = ui.spacing().item_spacing.x;
+    let state_w = if has_shares {
+        let state_want = rows
+            .iter()
+            .map(|x| crate::widths::Widths::text(ui.ctx(), &x.2 .0, regular(BODY)))
+            .chain(
+                ["State"]
+                    .into_iter()
+                    .map(|w| crate::widths::Widths::text(ui.ctx(), w, regular(BODY))),
+            )
+            .fold(STATE_MIN, f32::max)
+            + SMALL_GAP;
+        let max_for_share =
+            (room - INSET_X - BTNS_WIDE - runner_w - SHARE_MIN - col_gap * 3.0).max(STATE_MIN);
+        state_want.min(max_for_share)
+    } else {
+        STATE_MIN
+    };
     egui::ScrollArea::horizontal()
         .id_salt("now scroll")
         .show(ui, |ui| {
             ui.set_max_width(room);
             inset(ui, |ui| {
                 let mut table = TableParts::striped(ui, ("now", has_shares))
-                    .column(Column::exact(2.0 * CONTROL_HIGH + 4.0))
-                    .column(Column::auto().at_least(100.0));
+                    .column(Column::exact(BTNS_WIDE))
+                    .column(Column::exact(runner_w).clip(true));
                 if has_shares {
                     table = table
-                        .column(Column::auto().at_least(110.0))
-                        .column(Column::remainder().at_least(100.0).clip(true));
+                        .column(Column::exact(state_w).clip(true))
+                        .column(Column::remainder().at_least(SHARE_MIN).clip(true));
                 } else {
                     table = table.column(Column::remainder().clip(true));
                 }
@@ -337,28 +369,35 @@ fn now(ui: &mut Ui, b: &mut Board) {
                         for name in heads {
                             h.col(|ui| {
                                 head_cell(ui);
-                                ui.label(RichText::new(*name).color(t.faint));
+                                ui.add(Label::new(RichText::new(*name).color(t.faint)).truncate());
                             });
                         }
                     })
                     .body(|mut body| {
                         for (key, name, (words, tone, why), share, running, idle) in rows {
-                            body.row(CONTROL_HIGH, |mut row| {
+                            body.row(TableParts::ROW_HIGH, |mut row| {
                                 row.col(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                    ui.spacing_mut().item_spacing.x = BTNS_GAP;
                                     let owner = if key.is_empty() { "runner" } else { key };
                                     let lane = if key.is_empty() { "queue" } else { key };
                                     row_buttons(ui, b, owner, lane, why.as_deref(), running);
                                 });
                                 row.col(|ui| {
                                     dot(ui, tone.colour(t), true);
-                                    ui.label(RichText::new(name).color(t.text));
+                                    ui.add(
+                                        Label::new(RichText::new(name).color(t.text)).truncate(),
+                                    );
                                 });
                                 row.col(|ui| {
-                                    let label =
-                                        ui.label(RichText::new(&words).color(tone.colour(t)));
+                                    let label = ui.add(
+                                        Label::new(RichText::new(&words).color(tone.colour(t)))
+                                            .truncate()
+                                            .show_tooltip_when_elided(false),
+                                    );
                                     if let Some(tip) = idle {
                                         label.on_hover_text(tip);
+                                    } else {
+                                        label.on_hover_text(&words);
                                     }
                                 });
                                 if has_shares {
@@ -367,10 +406,10 @@ fn now(ui: &mut Ui, b: &mut Board) {
                             });
                         }
                         if has_shares {
-                            body.row(CONTROL_HIGH, |mut row| {
+                            body.row(TableParts::ROW_HIGH, |mut row| {
                                 row.col(|_| {});
                                 row.col(|ui| {
-                                    ui.add_space(14.0);
+                                    ui.add_space(OTHER_INDENT);
                                     ui.label(RichText::new("Other").color(t.muted));
                                 });
                                 row.col(|_| {});

@@ -1,6 +1,6 @@
-use crate::tables::{Cell, Col, Row};
+use crate::tables::{Cell, Col, Row, Table};
 use eframe::egui::{Context, FontId, Id};
-use prw_ui::theme::{regular, semibold, BODY, GAP, MARK_BOX, SMALL};
+use prw_ui::theme::{regular, semibold, BODY, GAP, MARK_BOX, SECTION_GAP, SMALL};
 
 pub const NUMBER: f32 = 28.0;
 pub const CAP: f32 = 200.0;
@@ -73,6 +73,11 @@ impl ColWidths {
         let want = target.max(min_for(cols[i].cell));
         self.drag(i, want - self.cols[i], cols)
     }
+
+    pub fn total(&self, gap: f32) -> f32 {
+        let gaps = u16::try_from(self.cols.len().saturating_sub(1)).map_or(0.0, f32::from) * gap;
+        self.cols.iter().sum::<f32>() + gaps
+    }
 }
 
 pub struct Widths<'a> {
@@ -139,17 +144,42 @@ impl<'a> Widths<'a> {
         cells.max(name) + SIDES
     }
 
+    fn min_width(&self, cols: &[Col], i: usize) -> f32 {
+        let base = match cols[i].cell {
+            Cell::Title => MIN_TITLE,
+            Cell::Pill | Cell::Letter | Cell::Priority => {
+                self.widest(i, &semibold(SMALL), PILL).max(MIN_COL)
+            }
+            Cell::Size => self.widest_size(i).max(MIN_COL),
+            _ => MIN_COL,
+        };
+        let pad = if Table::pad_right_after(cols, i) {
+            SECTION_GAP
+        } else {
+            0.0
+        };
+        base + pad
+    }
+
     pub fn fit_all(&self, cols: &[Col], room: f32, slot: f32) -> Vec<f32> {
+        let mins: Vec<f32> = (0..cols.len()).map(|i| self.min_width(cols, i)).collect();
         let mut w: Vec<f32> = cols
             .iter()
             .enumerate()
-            .map(|(i, c)| match c.cell {
-                Cell::Title => 0.0,
-                Cell::Number => NUMBER
-                    .max(self.widest(i, &regular(BODY), SIDES))
-                    .max(Self::text(self.ctx, c.name, regular(SMALL)) + SIDES),
-                Cell::Name | Cell::Quiet => self.fit(c, i).min(CAP),
-                _ => self.fit(c, i),
+            .map(|(i, c)| {
+                let base = match c.cell {
+                    Cell::Title => 0.0,
+                    Cell::Number => NUMBER
+                        .max(self.widest(i, &regular(BODY), SIDES))
+                        .max(Self::text(self.ctx, c.name, regular(SMALL)) + SIDES),
+                    Cell::Name | Cell::Quiet => self.fit(c, i).min(CAP),
+                    _ => self.fit(c, i),
+                };
+                if c.cell != Cell::Title && Table::pad_right_after(cols, i) {
+                    base + SECTION_GAP
+                } else {
+                    base
+                }
             })
             .collect();
         if let Some(l) = w
@@ -164,7 +194,7 @@ impl<'a> Widths<'a> {
             cols.iter()
                 .enumerate()
                 .filter(|(_, c)| c.cell != Cell::Title)
-                .map(|(i, _)| w[i].max(MIN_COL))
+                .map(|(i, _)| w[i].max(mins[i]))
                 .sum()
         };
         let title_want = if has_title { TITLE } else { 0.0 };
@@ -173,12 +203,12 @@ impl<'a> Widths<'a> {
             .filter(|&i| cols[i].cell != Cell::Title)
             .max_by(|&a, &b| w[a].total_cmp(&w[b]))
         {
-            w[i] = (w[i] + spare).max(40.0);
+            w[i] = (w[i] + spare).max(mins[i].max(40.0));
         }
         let min_title = if has_title { MIN_TITLE } else { 0.0 };
         let excess = used(&w) + gaps + min_title - room;
         if excess > 0.0 {
-            Self::shrink_to_fit(&mut w, cols, excess);
+            Self::shrink_to_fit(&mut w, cols, &mins, excess);
         }
         w
     }
@@ -187,12 +217,13 @@ impl<'a> Widths<'a> {
         if cols.is_empty() {
             return vec![];
         }
+        let mins: Vec<f32> = (0..cols.len()).map(|i| self.min_width(cols, i)).collect();
         let mut w = self.fit_all(cols, room, slot);
         let gaps = u16::try_from(cols.len().saturating_sub(1)).map_or(0.0, f32::from) * gap;
         let usable = (room - gaps).max(0.0);
         for (i, c) in cols.iter().enumerate() {
             if c.cell != Cell::Title {
-                w[i] = w[i].max(MIN_COL);
+                w[i] = w[i].max(mins[i]);
             }
         }
         let titles: Vec<usize> = cols
@@ -219,18 +250,28 @@ impl<'a> Widths<'a> {
                 .sum();
             let count = u16::try_from(titles.len()).map_or(1.0, f32::from);
             let each = ((usable - fixed) / count).max(MIN_TITLE);
-            for i in titles {
+            for &i in &titles {
                 w[i] = each;
             }
         }
         let sum: f32 = w.iter().sum();
         if sum > usable + 0.01 {
-            Self::shrink_to_fit(&mut w, cols, sum - usable);
-            let after: f32 = w.iter().sum();
-            if after > usable + 0.01 && after > 0.0 {
-                let scale = usable / after;
-                for x in &mut w {
-                    *x *= scale;
+            Self::shrink_to_fit(&mut w, cols, &mins, sum - usable);
+        }
+        let fits = w.iter().sum::<f32>() <= usable + 0.01;
+        for (i, x) in w.iter_mut().enumerate() {
+            *x = x.round().max(mins[i].ceil());
+        }
+        if fits {
+            let sum_after: f32 = w.iter().sum();
+            let diff = usable.round() - sum_after;
+            if let Some(idx) = titles.first().copied().or_else(|| {
+                (0..w.len())
+                    .filter(|&i| w[i] + diff >= mins[i].ceil())
+                    .max_by(|&a, &b| w[a].total_cmp(&w[b]))
+            }) {
+                if w[idx] + diff >= mins[idx].ceil() {
+                    w[idx] += diff;
                 }
             }
         }
@@ -267,38 +308,49 @@ impl<'a> Widths<'a> {
         if is_last && c.cell != Cell::Title {
             w += slot;
         }
-        w.max(min_for(c.cell))
+        w.max(min_for(c.cell)).round()
     }
 
-    fn shrink_to_fit(w: &mut [f32], cols: &[Col], mut excess: f32) {
+    fn shrink_to_fit(w: &mut [f32], cols: &[Col], mins: &[f32], mut excess: f32) {
         while excess > 0.5 {
             let top = cols
                 .iter()
                 .enumerate()
-                .filter(|(i, c)| c.cell != Cell::Title && w[*i] > MIN_COL)
+                .filter(|(i, c)| c.cell != Cell::Title && w[*i] > mins[*i] + 0.5)
                 .map(|(i, _)| w[i])
                 .fold(0.0_f32, f32::max);
-            if top <= MIN_COL {
+            if top <= 0.0 {
                 break;
             }
             let next = cols
                 .iter()
                 .enumerate()
                 .filter(|(i, c)| c.cell != Cell::Title && w[*i] < top - 0.5)
-                .map(|(i, _)| w[i])
-                .fold(MIN_COL, f32::max);
-            let at_top: Vec<usize> = cols
+                .map(|(i, _)| w[i].max(mins[i]))
+                .fold(0.0_f32, f32::max);
+            let at_top: Vec<(usize, f32)> = cols
                 .iter()
                 .enumerate()
-                .filter(|(i, c)| c.cell != Cell::Title && w[*i] >= top - 0.5)
-                .map(|(i, _)| i)
+                .filter(|(i, c)| {
+                    c.cell != Cell::Title && w[*i] >= top - 0.5 && w[*i] > mins[*i] + 0.5
+                })
+                .map(|(i, _)| (i, w[i] - mins[i]))
                 .collect();
-            let count = u16::try_from(at_top.len()).map_or(1.0, f32::from);
-            let drop = (top - next).min(excess / count);
-            for i in at_top {
-                w[i] = (w[i] - drop).max(MIN_COL);
+            if at_top.is_empty() {
+                break;
             }
-            excess -= drop * count;
+            let count = u16::try_from(at_top.len()).map_or(1.0, f32::from);
+            let step = (top - next).min(excess / count);
+            let mut reduced = 0.0;
+            for (i, room) in at_top {
+                let drop = step.min(room);
+                w[i] -= drop;
+                reduced += drop;
+            }
+            if reduced <= 0.01 {
+                break;
+            }
+            excess -= reduced;
         }
     }
 }

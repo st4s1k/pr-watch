@@ -6,9 +6,12 @@ use crate::reader::gateheld::GatePause;
 use crate::sessionview::{Target, View};
 use crate::side::Side;
 use crate::Board;
-use eframe::egui::{Label, RichText, TextWrapMode, Ui};
+use eframe::egui::{Label, RichText, Ui};
 use prw_ui::icons::Icon;
-use prw_ui::theme::{self, regular, semibold, Tone, BAR_GAP, BODY, CONTROL_HIGH, PAD, SMALL_GAP};
+use prw_ui::splitrow::SplitRow;
+use prw_ui::theme::{self, regular, semibold, Tone, BODY, SMALL_GAP};
+
+const LEFT_MIN: f32 = 120.0;
 
 pub struct DigsCard;
 
@@ -169,67 +172,42 @@ impl DigsCard {
     ) {
         let t = theme::tokens(ui.ctx());
         let draw_text = |ui: &mut Ui| {
-            ui.spacing_mut().item_spacing.x = BAR_GAP;
-            ui.add(
-                Label::new(RichText::new(&d.topic).font(semibold(BODY)).color(t.text))
-                    .wrap_mode(TextWrapMode::Extend),
-            );
+            ui.add(Label::new(RichText::new(&d.topic).font(semibold(BODY)).color(t.text)).wrap());
             for (word, tone) in words {
                 let colour = if *tone == Tone::Plain {
                     t.faint
                 } else {
                     tone.colour(t)
                 };
-                ui.add(
-                    Label::new(RichText::new(word).font(regular(BODY)).color(colour))
-                        .wrap_mode(TextWrapMode::Extend),
-                );
-            }
-        };
-        let mut draw_actions = |ui: &mut Ui, s: &crate::reader::sessions::RunnerSession| {
-            ui.spacing_mut().item_spacing.x = BAR_GAP;
-            if Controls::session(ui, b, &d.topic, None, true) {
-                b.open_session("digs", Target::of_runner(s));
-            }
-            if Controls::log(ui, b, &d.topic, false) {
-                b.log = true;
+                ui.add(Label::new(RichText::new(word).font(regular(BODY)).color(colour)).wrap());
             }
         };
         let Some(s) = live else {
-            ui.horizontal(draw_text);
+            ui.horizontal_wrapped(draw_text);
             return;
         };
-        let topic_w = ui
-            .painter()
-            .layout_no_wrap(d.topic.clone(), semibold(BODY), t.text)
-            .size()
-            .x;
-        let words_w: f32 = words
-            .iter()
-            .map(|(w, _)| {
-                ui.painter()
-                    .layout_no_wrap(w.clone(), regular(BODY), t.text)
-                    .size()
-                    .x
-                    + BAR_GAP
-            })
-            .sum();
-        let actions_w = prw_ui::parts::text_width(ui.ctx(), "Session", regular(BODY))
-            + prw_ui::parts::text_width(ui.ctx(), "Log", regular(BODY))
-            + CONTROL_HIGH
-            + CONTROL_HIGH
-            + PAD * 4.0
-            + BAR_GAP * 2.0;
-        if topic_w + words_w + actions_w <= ui.available_width() {
-            ui.horizontal(|ui| {
-                draw_text(ui);
-                draw_actions(ui, s);
-            });
-        } else {
-            ui.horizontal(draw_text);
-            ui.horizontal(|ui| {
-                draw_actions(ui, s);
-            });
-        }
+        let actions_w = SplitRow::sum_w(
+            ui,
+            &[
+                Controls::action_w(ui, "Session"),
+                Controls::action_w(ui, "Log"),
+            ],
+        );
+        SplitRow::wrap(actions_w, LEFT_MIN).show(
+            ui,
+            |ui| {
+                ui.horizontal_wrapped(draw_text);
+                ui.min_rect()
+            },
+            |ui| {
+                if Controls::session(ui, b, &d.topic, None, true) {
+                    b.open_session("digs", Target::of_runner(s));
+                }
+                if Controls::log(ui, b, &d.topic, false) {
+                    b.log = true;
+                }
+                ui.min_rect()
+            },
+        );
     }
 }

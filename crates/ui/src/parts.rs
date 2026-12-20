@@ -285,9 +285,11 @@ pub fn grid_least<R>(
 pub fn row(ui: &mut Ui, name: &str, value: impl FnOnce(&mut Ui)) {
     let t = theme::tokens(ui.ctx());
     ui.label(RichText::new(name).color(t.muted));
-    ui.horizontal(|ui| {
-        fill(ui);
-        value(ui);
+    ui.vertical(|ui| {
+        ui.horizontal_wrapped(|ui| {
+            fill(ui);
+            value(ui);
+        });
     });
     ui.end_row();
 }

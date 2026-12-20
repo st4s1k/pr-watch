@@ -11,11 +11,11 @@ use crate::run::cmd;
 use crate::spend::{end_ms, lane_eta_snap, read_key, sloping, spend_now, when_hm, SLOPE_MS};
 use crate::whole::Whole;
 use crate::Board;
-use eframe::egui::{Id, Label, RichText, Sense, Ui};
+use eframe::egui::{vec2, Align, Id, Label, Layout, RichText, Sense, Ui};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use prw_ui::gatecontrols::{GateControls, GateSpec, GateUnit};
-use prw_ui::theme::{self, Tone};
+use prw_ui::theme::{self, Tone, CONTROL_HIGH};
 use serde_json::{json, Map, Value};
 use std::borrow::Cow;
 
@@ -427,7 +427,20 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
     crate::parts::grid(ui, "gate rows", 2, |ui| {
         for s in specs {
             let label = ui
-                .add(Label::new(RichText::new(s.label).color(t.muted)).sense(Sense::hover()))
+                .with_layout(Layout::top_down(Align::Min), |ui| {
+                    ui.allocate_ui_with_layout(
+                        vec2(ui.spacing().interact_size.x, CONTROL_HIGH),
+                        Layout::left_to_right(Align::Center),
+                        |ui| {
+                            ui.add(
+                                Label::new(RichText::new(s.label).color(t.muted))
+                                    .sense(Sense::hover()),
+                            )
+                        },
+                    )
+                    .inner
+                })
+                .inner
                 .on_hover_text(s.hover);
             let row = ui
                 .vertical(|ui| {

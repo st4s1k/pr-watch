@@ -683,3 +683,62 @@ fn refused_empty_lane_clears_when_live_tick_reverts_active_spend() {
         said(&h)
     );
 }
+
+fn in_usage(h: &H) -> Vec<common::Text> {
+    let usage = card(h, "USAGE").frame;
+    common::texts_and_dots(h)
+        .0
+        .into_iter()
+        .filter(|x| usage.contains(x.rect.center()))
+        .collect()
+}
+
+#[test]
+fn the_spend_label_lines_up_with_its_field_under_the_amber_line() {
+    let h = running(
+        spend_read(4.0, "tools", None, None, 7),
+        &Recorder::new(),
+        WIDE,
+    );
+    assert_amber_line_under_controls(&h, "7 items left");
+    let words = in_usage(&h);
+    let centre = |w: &str| {
+        words
+            .iter()
+            .rfind(|t| t.words == w)
+            .unwrap_or_else(|| panic!("no text {w:?}"))
+            .rect
+            .center()
+            .y
+    };
+    let drift = (centre("Spend now") - centre("until")).abs();
+    assert!(drift <= 2.0, "label is {drift} px off its field");
+}
+
+#[test]
+fn a_gate_label_lines_up_with_its_field_over_a_red_line_that_wraps() {
+    let mut r = read_in("calendar");
+    let why = format!(
+        r#"state/gate.json: "points" is "x", not a number {}"#,
+        "and this reason runs on so long that it wraps under the control ".repeat(6)
+    );
+    common::usage(&mut r, |u| {
+        u.gate.bad.insert("points".into(), why.clone());
+    });
+    let h = running(r, &Recorder::new(), WIDE);
+    let words = in_usage(&h);
+    let label = words
+        .iter()
+        .find(|t| t.words.starts_with("Ahead at most"))
+        .expect("the row label");
+    let red = words
+        .iter()
+        .find(|t| t.words.starts_with("state/gate.json: \"points\""))
+        .expect("the red line");
+    assert!(
+        label.rect.center().y < red.rect.top() + 12.0,
+        "label {:?} is not above the red line {:?}",
+        label.rect,
+        red.rect
+    );
+}

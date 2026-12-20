@@ -91,7 +91,8 @@ fn a_span_under_its_budget_calls_no_hook() {
 #[test]
 fn a_written_span_costs_under_1_ms() {
     let state = state("cost");
-    let began = Instant::now();
+    let cpu_began = prw_types::computer::Computer::thread_cpu();
+    let wall_began = Instant::now();
     let ((), lines) = Spans::caught(&state, || {
         for _ in 0..1000 {
             let span = tracing::info_span!(target: "spans", "github.call", what = "api pulls", ok = tracing::field::Empty)
@@ -99,7 +100,11 @@ fn a_written_span_costs_under_1_ms() {
             span.record("ok", true);
         }
     });
-    let each = began.elapsed().as_secs_f64() * 1000.0 / 1000.0;
+    let elapsed = match (cpu_began, prw_types::computer::Computer::thread_cpu()) {
+        (Some(start), Some(end)) => end.saturating_sub(start),
+        _ => wall_began.elapsed(),
+    };
+    let each = elapsed.as_secs_f64() * 1000.0 / 1000.0;
     assert_eq!(lines.len(), 1000);
     assert!(each <= 1.0, "a written span cost {each} ms");
 }

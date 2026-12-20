@@ -62,6 +62,17 @@ impl Computer {
         }
     }
 
+    pub fn thread_cpu() -> Option<Duration> {
+        #[cfg(unix)]
+        {
+            thread_cpu_used()
+        }
+        #[cfg(not(unix))]
+        {
+            None
+        }
+    }
+
     pub fn child_cpu() -> Option<Duration> {
         #[cfg(unix)]
         {
@@ -132,6 +143,18 @@ fn cpu_used(who: libc::c_int) -> Option<Duration> {
         )
     };
     (got == 0).then(|| spent(usage.ru_utime) + spent(usage.ru_stime))
+}
+
+#[cfg(unix)]
+fn thread_cpu_used() -> Option<Duration> {
+    let mut time: libc::timespec = unsafe { std::mem::zeroed() };
+    let got = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &raw mut time) };
+    (got == 0).then(|| {
+        Duration::new(
+            u64::try_from(time.tv_sec).unwrap_or_default(),
+            u32::try_from(time.tv_nsec).unwrap_or_default(),
+        )
+    })
 }
 
 #[cfg(target_os = "macos")]

@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod activity;
+pub mod chat;
 pub mod did;
 pub mod errors;
 pub mod foldopens;
@@ -17,6 +18,7 @@ pub mod queue;
 pub mod recent;
 pub mod refusal;
 pub mod reviews;
+pub mod sessions;
 pub mod stages;
 pub mod ticketpress;
 pub mod tickets;

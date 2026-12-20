@@ -7,6 +7,7 @@ pub mod windowed;
 use eframe::egui;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
 use prw_answers::instructions::TicketDraftFile;
 use prw_answers::newticket::{
     AskPress, Draft as AnswerDraft, DraftPress, DraftRead, DraftSaid, NeededAnswer, NeededOpened,
@@ -469,6 +470,38 @@ impl Prw for Jira {
             Err(told.message())
         });
         receive
+    }
+
+    fn chat_read(&self, id: String, since: i64) -> Receiver<Result<ThreadAnswer, String>> {
+        let encoded = prw_answers::wire::PercentEncode::encode(&id);
+        let path = if since == 0 {
+            format!("/api/chat?id={encoded}")
+        } else {
+            format!("/api/chat?id={encoded}&since={since}")
+        };
+        watching::Watching::map_rx(self.tool_read(path), |told| {
+            watching::Watching::parse_thread_told(&told)
+        })
+    }
+
+    fn chat_press(&self, press: ChatPress) -> Receiver<Result<ChatPressOutcome, String>> {
+        let path = watching::Watching::chat_press_path(&press).to_string();
+        watching::Watching::map_rx(
+            self.tool_post(path, press.to_api_body()),
+            watching::Watching::parse_chat_outcome_told,
+        )
+    }
+
+    fn ticket_chats(&self, keys: Vec<String>) -> Receiver<Result<TicketChatsAnswer, String>> {
+        let joined = keys.join(",");
+        let path = format!(
+            "/api/ticketchat?keys={}",
+            prw_answers::wire::PercentEncode::encode(&joined)
+        );
+        watching::Watching::map_rx(
+            self.tool_read(path),
+            watching::Watching::parse_ticket_chats_told,
+        )
     }
 
     fn tool_read(&self, path: String) -> Receiver<Told> {

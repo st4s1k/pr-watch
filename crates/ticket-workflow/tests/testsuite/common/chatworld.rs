@@ -4,7 +4,7 @@ use testkit::FakeJira;
 
 use super::jiraworld::{base, issue, page, start, SEARCH};
 use super::server::Server;
-use super::ticketworld::{post, CHECKS};
+use super::ticketworld::CHECKS;
 use super::{tag_env, World};
 
 pub fn serve_at(w: &World, tag: &str, now: &str) -> Server {
@@ -19,19 +19,25 @@ pub fn serve_with(w: &World, tag: &str, now: &str, more: &[(&str, &str)]) -> Ser
     Server::start(&w.s, &env)
 }
 
-pub fn open(server: &Server, spec: &str, args: &Value) -> String {
-    let opened = post(
-        server,
-        "/api/chat/open",
-        &json!({"spec": spec, "args": args}),
-    );
+pub fn open(server: &Server, _spec: &str, args: &Value) -> String {
+    let opened = server
+        .chat_press(&prw_answers::chat::ChatPress::Open { args: args.clone() })
+        .json();
     assert_eq!(opened["ok"], true, "{opened}");
     opened["chat"]["id"].as_str().expect("an id").to_string()
 }
 
 pub fn open_started(server: &Server, spec: &str, args: &Value) -> String {
     let id = open(server, spec, args);
-    let started = post(server, "/api/chat/send", &json!({"id": id, "start": true}));
+    let started = server
+        .chat_press(&prw_answers::chat::ChatPress::Send {
+            id: id.clone(),
+            send: prw_answers::chat::ChatSend {
+                start: true,
+                ..Default::default()
+            },
+        })
+        .json();
     assert_eq!(started["ok"], true, "{started}");
     id
 }

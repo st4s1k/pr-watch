@@ -4,38 +4,23 @@ use crate::prw::{CardAction, Prw};
 use crate::reading::Reading as PollReading;
 use crate::sessionspane::SessionsGo;
 pub use prw_answers::mineparts::Watch;
-use prw_types::clock;
+pub use prw_answers::sessions::{
+    RunStyle, Screen, ScreenHue, ScreenRun, ScreenSize, SessionRow, SessionsAnswer,
+};
 use prw_ui::theme::{TermHue, Tone};
-use serde::Deserialize;
 use std::sync::mpsc::Receiver;
 
 pub const SESSIONS_EVERY: f64 = 5.0;
 
 pub const SCREEN_EVERY: f64 = 2.0;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct SessionRow {
-    pub id: String,
-    pub name: String,
-    pub facts: String,
-    pub detail: String,
-    pub tone: String,
-    pub state: String,
-    pub own: String,
-    #[serde(rename = "startedAt")]
-    pub started_at: Option<String>,
-    #[serde(rename = "endedAt")]
-    pub ended_at: Option<String>,
-    pub watchlog: Vec<String>,
-    pub repo: Option<String>,
-    pub pr: Option<prw_types::PrNumber>,
-    pub key: String,
-    pub presses: Vec<FoldPress>,
+pub trait SessionRowUi {
+    fn tone(&self) -> Tone;
+    fn action(&self, press: &FoldPress) -> CardAction;
 }
 
-impl SessionRow {
-    pub fn tone(&self) -> Tone {
+impl SessionRowUi for SessionRow {
+    fn tone(&self) -> Tone {
         match &*self.tone {
             "red" => Tone::Red,
             "grey" => Tone::Muted,
@@ -45,7 +30,7 @@ impl SessionRow {
         }
     }
 
-    pub fn action(&self, press: &FoldPress) -> CardAction {
+    fn action(&self, press: &FoldPress) -> CardAction {
         CardAction::Session {
             id: self.id.clone(),
             repo: self.repo.clone(),
@@ -54,169 +39,20 @@ impl SessionRow {
             word: press.word.clone(),
         }
     }
-
-    pub fn opens(&self) -> bool {
-        self.own.is_empty()
-    }
-
-    pub fn ran(&self, now: i64) -> String {
-        let at = |stamp: &Option<String>| stamp.as_deref().and_then(clock::parse);
-        let end = if self.state == "ended" {
-            at(&self.ended_at)
-        } else {
-            Some(now)
-        };
-        match (at(&self.started_at), end) {
-            (Some(start), Some(end)) => clock::span(end - start),
-            _ => String::new(),
-        }
-    }
-
-    fn does(&self) -> &str {
-        if self.opens() {
-            &self.detail
-        } else {
-            ""
-        }
-    }
-
-    pub fn under_name(&self) -> impl Iterator<Item = &str> {
-        [self.facts.as_str(), self.does()]
-            .into_iter()
-            .chain(self.watchlog.iter().map(String::as_str))
-            .filter(|line| !line.is_empty())
-    }
-
-    pub fn label(&self) -> String {
-        [self.name.as_str(), &self.facts, self.does()]
-            .into_iter()
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join(", ")
-    }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct SessionsAnswer {
-    pub rows: Vec<SessionRow>,
-    pub page: usize,
-    pub pages: usize,
-    pub total: usize,
-    pub live: usize,
-    pub rogue: usize,
+pub trait ScreenHueUi {
+    fn term_hue(self) -> TermHue;
 }
 
-impl SessionsAnswer {
-    pub fn parse(body: &str) -> Result<SessionsAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
-    pub fn live_words(&self) -> String {
-        format!(
-            "{} live session{}",
-            self.live,
-            if self.live == 1 { "" } else { "s" }
-        )
-    }
-
-    pub fn count_name(&self) -> String {
-        match self.rogue {
-            0 => format!("Sessions: {}", self.live_words()),
-            rogue => format!("Sessions: {}, {rogue} rogue", self.live_words()),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ScreenHue {
-    Text,
-    Ground,
-    Ansi(u8),
-    Rgb(u8, u8, u8),
-}
-
-impl From<ScreenHue> for TermHue {
-    fn from(hue: ScreenHue) -> TermHue {
-        match hue {
+impl ScreenHueUi for ScreenHue {
+    fn term_hue(self) -> TermHue {
+        match self {
             ScreenHue::Text => TermHue::Text,
             ScreenHue::Ground => TermHue::Ground,
             ScreenHue::Ansi(n) => TermHue::Ansi(n),
             ScreenHue::Rgb(r, g, b) => TermHue::Rgb(r, g, b),
         }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RunStyle {
-    pub italic: bool,
-    pub under: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-pub struct ScreenRun {
-    pub text: String,
-    pub fg: ScreenHue,
-    pub bg: ScreenHue,
-    #[serde(default)]
-    pub bold: bool,
-    #[serde(default)]
-    pub dim: bool,
-    #[serde(flatten)]
-    pub style: RunStyle,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Screen {
-    pub live: bool,
-    pub ended: String,
-    pub rows: Vec<Vec<ScreenRun>>,
-    pub history: usize,
-    #[serde(default)]
-    pub cursor: String,
-    #[serde(default)]
-    pub adds: bool,
-    #[serde(default)]
-    pub kept: usize,
-}
-
-impl Screen {
-    pub fn parse(body: &str) -> Result<Screen, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
-    fn follow(&mut self, old: Screen) -> usize {
-        if !self.adds {
-            return 0;
-        }
-        let mut rows = old.rows;
-        rows.truncate(old.history);
-        let above = rows.len() + self.history;
-        let dropped = above.saturating_sub(self.kept);
-        rows.append(&mut self.rows);
-        rows.drain(..dropped);
-        self.history = above - dropped;
-        self.rows = rows;
-        dropped
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-pub struct ScreenSize {
-    pub cols: u16,
-    pub rows: u16,
-}
-
-impl ScreenSize {
-    pub fn parse_was(body: &str) -> Result<ScreenSize, serde_json::Error> {
-        #[derive(Deserialize)]
-        struct Sized {
-            was: ScreenSize,
-        }
-        serde_json::from_str::<Sized>(body).map(|sized| sized.was)
     }
 }
 

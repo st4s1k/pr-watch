@@ -3347,8 +3347,8 @@ mod typed_calls {
         "crates/window/src/providerrules.rs",
         "crates/window/src/replies.rs",
     ];
-    const MAX_API_STRINGS: usize = 135;
-    const MAX_WINDOW_JSON_PARSES: usize = 11;
+    const MAX_API_STRINGS: usize = 72;
+    const MAX_WINDOW_JSON_PARSES: usize = 8;
 
     fn count_api_strings(text: &str) -> usize {
         let mut count = 0;

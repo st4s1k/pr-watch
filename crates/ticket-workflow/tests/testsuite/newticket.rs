@@ -5,7 +5,7 @@ use prw_core::session::Kind;
 use common::chatworld::{
     chat, get, jira_with_create, of_kind, open_started, serve_at, story, thread,
 };
-use common::ticketworld::{post, say, stage, world_of, T0};
+use common::ticketworld::{say, stage, world_of, T0};
 use common::World;
 use serde_json::{json, Value};
 use testkit::FakeJira;
@@ -88,35 +88,43 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
         jira.writes()
     );
 
-    let undone = post(
-        &server,
-        "/api/chat/undo",
-        &json!({"id": id, "n": changed[1]["n"]}),
-    );
+    let undone = server
+        .chat_press(&prw_answers::chat::ChatPress::Undo {
+            id: id.clone(),
+            n: changed[1]["n"].as_i64().unwrap(),
+        })
+        .json();
     assert_eq!(undone["ok"], true, "{undone}");
     let back = get(&server, &format!("/api/newticket/draft?chat={id}"));
     assert_eq!(back["body"], "");
     assert_eq!(back["summary"], "Add the retry flag");
-    let twice = post(
-        &server,
-        "/api/chat/undo",
-        &json!({"id": id, "n": changed[1]["n"]}),
-    );
+    let twice = server
+        .chat_press(&prw_answers::chat::ChatPress::Undo {
+            id: id.clone(),
+            n: changed[1]["n"].as_i64().unwrap(),
+        })
+        .json();
     assert_eq!(twice["ok"], false, "{twice}");
     let again = run(&["ticket-draft", &id, "body", BODY]);
     assert_eq!(again.code, 0, "{}", again.err);
     let draft = get(&server, &format!("/api/newticket/draft?chat={id}"));
     let last = thread_len(&server, &id);
     assert_eq!(
-        post(
-            &server,
-            "/api/chat/seen",
-            &json!({"id": id, "n": last + 50})
-        )["seen"],
+        server
+            .chat_press(&prw_answers::chat::ChatPress::Seen {
+                id: id.clone(),
+                n: last + 50,
+            })
+            .json()["seen"],
         last
     );
     assert_eq!(
-        post(&server, "/api/chat/seen", &json!({"id": id, "n": 1}))["seen"],
+        server
+            .chat_press(&prw_answers::chat::ChatPress::Seen {
+                id: id.clone(),
+                n: 1,
+            })
+            .json()["seen"],
         last
     );
 
@@ -232,13 +240,21 @@ fn a_chat_begun_by_a_ticket_that_is_needed_hears_the_ask_at_every_start() {
         "{first}"
     );
 
-    let stopped = post(&server, "/api/chat/stop", &json!({"id": chat_id}));
+    let stopped = server
+        .chat_press(&prw_answers::chat::ChatPress::Stop {
+            id: chat_id.clone(),
+        })
+        .json();
     assert_eq!(stopped["ok"], true, "{stopped}");
-    let sent = post(
-        &server,
-        "/api/chat/send",
-        &json!({"id": chat_id, "text": "go on"}),
-    );
+    let sent = server
+        .chat_press(&prw_answers::chat::ChatPress::Send {
+            id: chat_id,
+            send: prw_answers::chat::ChatSend {
+                text: "go on".into(),
+                ..Default::default()
+            },
+        })
+        .json();
     assert_eq!(sent["ok"], true, "{sent}");
     let again = common::ticketworld::prompt(&w, "nt", 2);
     assert!(again.contains("What: Add the audit line"), "{again}");
@@ -356,11 +372,15 @@ fn a_show_after_your_message_adds_a_row_with_a_button() {
         0
     );
     assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
-    let sent = post(
-        &server,
-        "/api/chat/send",
-        &json!({"id": id, "text": "looks good"}),
-    );
+    let sent = server
+        .chat_press(&prw_answers::chat::ChatPress::Send {
+            id: id.clone(),
+            send: prw_answers::chat::ChatSend {
+                text: "looks good".into(),
+                ..Default::default()
+            },
+        })
+        .json();
     assert_eq!(sent["ok"], true, "{sent}");
     assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
     assert_eq!(of_kind(&server, &id, "draft").len(), 2);
@@ -608,7 +628,9 @@ fn create_with_no_live_session_still_creates() {
     let server = serve_at(&w, "nt", T0);
     let (id, session) = started_chat(&w, &server);
     titled_draft(&w, &id, session);
-    let stopped = post(&server, "/api/chat/stop", &json!({"id": id}));
+    let stopped = server
+        .chat_press(&prw_answers::chat::ChatPress::Stop { id: id.clone() })
+        .json();
     assert_eq!(stopped["ok"], true, "{stopped}");
 
     let made = server

@@ -32,6 +32,7 @@ use crate::updateline::{InstallDone, UpdateLine};
 use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
 use crate::whatsnew::WhatsNew;
+use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
 use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
 pub use prw_answers::newticket::AskPress;
 use prw_answers::newticket::{DraftPress, DraftRead, DraftSaid, NeededAnswer, NeededOpened};
@@ -699,6 +700,18 @@ pub trait Prw {
     }
 
     fn ticket_build(&self, _key: String) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn chat_read(&self, _id: String, _since: i64) -> Receiver<Result<ThreadAnswer, String>> {
+        never()
+    }
+
+    fn chat_press(&self, _press: ChatPress) -> Receiver<Result<ChatPressOutcome, String>> {
+        never()
+    }
+
+    fn ticket_chats(&self, _keys: Vec<String>) -> Receiver<Result<TicketChatsAnswer, String>> {
         never()
     }
 

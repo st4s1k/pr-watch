@@ -1,6 +1,7 @@
-use crate::chat::{Attached, Form, Message, Source};
+use crate::chat::{Attached, AttachedUi, Form, Message, Source};
 use crate::chatactivity::ActivityView;
 use crate::chatcopy::ChatCopy;
+use crate::chatround::RoundCardShow;
 use crate::chatsurface::ChatSurface;
 use crate::chattext::{ChatText, ChatView};
 use eframe::egui::text_selection::LabelSelectionState;

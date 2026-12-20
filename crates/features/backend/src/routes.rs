@@ -8,15 +8,12 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::accountspress::AccountRoutes;
-use crate::chatroutes::ChatRoutes;
-use crate::exportpress::ExportPress;
 use crate::installpress::InstallPress;
 use crate::keepwrites::ServePut;
 use crate::keyspress::KeyRoutes;
 use crate::parts::BackendParts;
 use crate::repospress::RepoRoutes;
 use crate::runtime::AppRuntime;
-use crate::sessions::SessionRoutes;
 use crate::settingspress::SettingsPress;
 use crate::toolspress::ToolRoutes;
 use crate::updatepress::UpdatePress;
@@ -152,10 +149,6 @@ impl Backend {
             "/api/settings/ai-provider" => ToolRoutes::claude(state_dir),
             "/api/settings/ai-provider/how" => ToolRoutes::how(state_dir, ask),
             "/api/settings/undo" => ToolRoutes::undo(state_dir, parts),
-            "/api/chat" => ChatRoutes::read(state_dir, parts, ask),
-            "/api/ticketchat" => ChatRoutes::ticket_chats(state_dir, parts, ask),
-            "/api/sessions" => SessionRoutes::list(state_dir, parts, ask),
-            "/api/sessions/screen" => SessionRoutes::screen(state_dir, parts, ask),
             "/api/config" => SettingsPress::config(state_dir, parts),
             "/api/config/undo" => SettingsPress::undo_preview(state_dir, parts),
             "/api/presets" => SettingsPress::presets_list(state_dir),
@@ -193,20 +186,7 @@ impl Backend {
             "/api/settings/jira/login" => {
                 Some(|rt, req| AccountRoutes::jira_login(&*rt.parts, req))
             }
-            "/api/chat/open" => Some(ChatRoutes::open),
-            "/api/chat/send" => Some(ChatRoutes::send),
-            "/api/chat/stop" => Some(ChatRoutes::stop),
-            "/api/chat/model" => Some(|rt, req| ChatRoutes::model(rt, req)),
-            "/api/chat/close" => Some(ChatRoutes::close),
-            "/api/chat/clear" => Some(ChatRoutes::clear),
-            "/api/chat/undo" => Some(|rt, req| ChatRoutes::undo(rt, req)),
-            "/api/chat/seen" => Some(|rt, req| ChatRoutes::seen(rt, req)),
-            "/api/chat/widget" => Some(|rt, req| ChatRoutes::widget(rt, req)),
-            "/api/chat/widget/close" => Some(|rt, req| ChatRoutes::widget_close(rt, req)),
             "/api/repos/add" => Some(|rt, req| RepoRoutes::add(&rt.state_dir, req)),
-            "/api/sessions/size" => Some(|rt, req| SessionRoutes::size(&*rt.parts, req)),
-            "/api/sessions/keys" => Some(|rt, req| SessionRoutes::keys(&*rt.parts, req)),
-            "/api/terminal/export" => Some(|rt, req| ExportPress::export(&rt.state_dir, req)),
             "/api/config" => Some(|rt, req| SettingsPress::save(&rt.state_dir, &*rt.parts, req)),
             "/api/config/rollback" => {
                 Some(|rt, req| SettingsPress::rollback(&rt.state_dir, &*rt.parts, req))

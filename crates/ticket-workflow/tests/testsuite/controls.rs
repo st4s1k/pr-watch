@@ -76,6 +76,16 @@ fn prw_serve_answers_every_listed_control() {
         "/api/activity/learned/promote",
         "/api/activity/learned/undo",
         "/api/approve",
+        "/api/chat/clear",
+        "/api/chat/close",
+        "/api/chat/model",
+        "/api/chat/open",
+        "/api/chat/seen",
+        "/api/chat/send",
+        "/api/chat/stop",
+        "/api/chat/undo",
+        "/api/chat/widget",
+        "/api/chat/widget/close",
         "/api/errors/acknowledge",
         "/api/merged/branch",
         "/api/merged/branches",
@@ -88,8 +98,11 @@ fn prw_serve_answers_every_listed_control() {
         "/api/newticket/needed/open",
         "/api/newticket/unlink",
         "/api/newticket/update",
+        "/api/sessions/keys",
+        "/api/sessions/size",
         "/api/teamcomments/mark",
         "/api/teamcomments/post",
+        "/api/terminal/export",
         "/api/tickets/answer",
         "/api/tickets/auto",
         "/api/tickets/build",
@@ -379,7 +392,7 @@ mod controls_own {
     use common::ghworld::{mine, open_prs};
     use common::gitworld::{remote, BRANCH};
     use common::server::Server;
-    use common::ticketworld::{check, post, say, setup, ticket, world_of, T0};
+    use common::ticketworld::{check, say, setup, ticket, world_of, T0};
     use common::{wait, World, PRW};
     use serde_json::{json, Value};
     use testkit::Sandbox;
@@ -486,7 +499,9 @@ mod controls_own {
         let session = session_id(Kind::Chat, &id, "", "");
         assert!(wait(|| w.session(session).is_some()), "its own session");
 
-        let stopped = post(&server, "/api/chat/stop", &json!({"id": id}));
+        let stopped = server
+            .chat_press(&prw_answers::chat::ChatPress::Stop { id: id.clone() })
+            .json();
         assert_eq!(stopped["ok"], true, "{stopped}");
         assert_eq!(stopped["chat"]["state"], "stopped");
         assert_eq!(w.state_of(session), "ended");
@@ -502,17 +517,23 @@ mod controls_own {
             "{kept}"
         );
 
-        let closed = post(&server, "/api/chat/close", &json!({"id": id}));
+        let closed = server
+            .chat_press(&prw_answers::chat::ChatPress::Close { id: id.clone() })
+            .json();
         assert_eq!(closed["ok"], true, "{closed}");
         assert_eq!(closed["chat"]["state"], "ended");
         assert_ne!(
             *chat(&server, &id)["messages"].as_array().unwrap(),
             Vec::<Value>::new()
         );
-        let again = post(&server, "/api/chat/close", &json!({"id": id}));
+        let again = server
+            .chat_press(&prw_answers::chat::ChatPress::Close { id })
+            .json();
         assert_eq!(again["ok"], true, "closing twice is fine");
 
-        let nobody = server.api("POST", "/api/chat/stop", &json!({"id": "ffffffff"}));
+        let nobody = server.chat_press(&prw_answers::chat::ChatPress::Stop {
+            id: "ffffffff".into(),
+        });
         assert_eq!(nobody.json()["ok"], false, "{}", nobody.body);
         server.stop();
     }

@@ -128,6 +128,37 @@ impl ChatInput {
         }
     }
 
+    pub fn send_data(&self) -> prw_answers::chat::ChatSend {
+        let texts = self
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Text { name, text, .. } => Some(prw_answers::chat::ChatTextAttach {
+                    name: name.clone(),
+                    text: text.clone(),
+                }),
+                Row::File { .. } => None,
+            })
+            .collect();
+        let files = self
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::File { name, bytes, .. } => Some(prw_answers::chat::ChatFileAttach {
+                    name: name.clone(),
+                    b64: STANDARD.encode(bytes),
+                }),
+                Row::Text { .. } => None,
+            })
+            .collect();
+        prw_answers::chat::ChatSend {
+            text: self.text.trim().to_string(),
+            texts,
+            files,
+            start: false,
+        }
+    }
+
     pub fn body(&self) -> Value {
         let texts: Vec<Value> = self
             .rows

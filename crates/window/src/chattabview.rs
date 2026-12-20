@@ -1,4 +1,4 @@
-use crate::chat::{Message, Thread};
+use crate::chat::{AttachedUi, Message, Thread};
 use crate::chatactivity::ActivityView;
 use crate::chatbox::{BoxGo, ChatBox};
 use crate::chatchips::Chips;

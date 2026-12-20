@@ -9,17 +9,20 @@ use prw_action::action::{
     Told as FixTold,
 };
 use prw_answers::actions::{MinePress, StagesTarget, SwitchKind, SwitchPress};
+use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
 use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
 use prw_answers::newticket::{
     AskPress, DraftPress, DraftRead, DraftSaid, NeededAnswer, NeededOpened,
 };
 use prw_answers::queue::{QueueOutcome, QueuePress};
 use prw_answers::refusal::Refusal;
+use prw_answers::sessions::ExportTarget;
 use prw_answers::tickets::StatusesAnswer;
 use prw_answers::whatsnew::WhatsNewAsk;
 use prw_backend::action::Buttons;
 use prw_backend::cards::CardRoutes;
 use prw_backend::chatroutes::ChatRoutes;
+use prw_backend::exportpress::ExportPress;
 use prw_backend::fixpress::FixPress;
 use prw_backend::historyroutes::HistoryRoutes;
 use prw_backend::instructroutes::InstructRoutes;
@@ -28,6 +31,7 @@ use prw_backend::mergepress::MergePress;
 use prw_backend::reports::Reports;
 use prw_backend::reviewpress::ReviewPress;
 use prw_backend::runs::RunPicker;
+use prw_backend::sessions::SessionRoutes;
 use prw_backend::tickets::TicketRoutes;
 use prw_backend::updatepress::UpdatePress;
 use prw_backend::usagepress::UsagePress;
@@ -478,9 +482,14 @@ impl BackendPrw {
         word: &str,
     ) -> Result<String, Refusal> {
         if word == Page::EXPORT {
-            let (status, raw) = Backend::post(rt, "/api/terminal/export", &json!({"session": id}));
-            return Self::accepted(status, &raw)
-                .ok_or_else(|| Refusal::bad_input(Self::why(status, &raw)));
+            return ExportPress::export_typed(
+                &rt.state_dir,
+                &ExportTarget {
+                    session: id.to_string(),
+                    ..ExportTarget::default()
+                },
+            )
+            .map(|done| done.message);
         }
         if word == "ticket-stop" {
             let ticket = key.split('@').next().unwrap_or(key);
@@ -979,17 +988,15 @@ impl Prw for BackendPrw {
     }
 
     fn sessions(&self, page: usize) -> Receiver<Result<SessionsAnswer, String>> {
-        let path = format!("/api/sessions?page={page}");
-        self.read(path, "Sessions", SessionsAnswer::parse)
+        self.on_thread(move |rt| {
+            SessionRoutes::list_typed(&rt.state_dir, &*rt.parts, page).map_err(|r| r.words)
+        })
     }
 
     fn session_screen(&self, id: String, since: String) -> Receiver<Result<Screen, String>> {
-        let path = format!(
-            "/api/sessions/screen?id={}&since={}",
-            Query::encoded(&id),
-            Query::encoded(&since)
-        );
-        self.read(path, "session screen", Screen::parse)
+        self.on_thread(move |rt| {
+            SessionRoutes::screen_typed(&rt.state_dir, &*rt.parts, &id, &since).map_err(|r| r.words)
+        })
     }
 
     fn session_size(
@@ -998,20 +1005,48 @@ impl Prw for BackendPrw {
         cols: u16,
         rows: u16,
     ) -> Receiver<Result<ScreenSize, String>> {
-        let body = json!({"id": id, "cols": cols, "rows": rows});
         self.on_thread(move |rt| {
-            let (status, raw) = Backend::post(rt, "/api/sessions/size", &body);
-            if status == 200 {
-                ScreenSize::parse_was(&raw.to_string())
-                    .map_err(|err| format!("could not read the session size answer: {err}"))
-            } else {
-                Err(Self::why(status, &raw))
-            }
+            SessionRoutes::size_typed(&*rt.parts, &id, cols, rows).map_err(|r| r.words)
         })
     }
 
     fn session_keys(&self, id: String, keys: String) -> Receiver<Result<String, String>> {
-        self.post("/api/sessions/keys", json!({"id": id, "keys": keys}))
+        self.on_thread(move |rt| {
+            SessionRoutes::keys_typed(&*rt.parts, &id, &keys)
+                .map(|()| String::new())
+                .map_err(|r| r.words)
+        })
+    }
+
+    fn chat_read(&self, id: String, since: i64) -> Receiver<Result<ThreadAnswer, String>> {
+        self.on_thread(move |rt| {
+            #[cfg(feature = "dev")]
+            if let Some(dev) = crate::devchat::DevChatApi::for_tools(&rt.state_dir) {
+                if let Some(res) = dev.read_chat(&id, since) {
+                    return res.map_err(|r| r.words);
+                }
+            }
+            ChatRoutes::read_typed(&rt.state_dir, &*rt.parts, &id, since).map_err(|r| r.words)
+        })
+    }
+
+    fn chat_press(&self, press: ChatPress) -> Receiver<Result<ChatPressOutcome, String>> {
+        self.on_thread(move |rt| {
+            #[cfg(feature = "dev")]
+            if let Some(dev) = crate::devchat::DevChatApi::for_tools(&rt.state_dir) {
+                if let Some(res) = dev.handle_press(&press) {
+                    return res.map_err(|r| r.words);
+                }
+            }
+            ChatRoutes::press_typed(rt, &press).map_err(|r| r.words)
+        })
+    }
+
+    fn ticket_chats(&self, keys: Vec<String>) -> Receiver<Result<TicketChatsAnswer, String>> {
+        self.on_thread(move |rt| {
+            let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
+            ChatRoutes::ticket_chats_typed(&rt.state_dir, &*rt.parts, &refs).map_err(|r| r.words)
+        })
     }
 
     fn stages(&self, key: String) -> Receiver<Result<StagesAnswer, String>> {
@@ -1174,12 +1209,6 @@ impl Prw for BackendPrw {
 
     fn tool_read(&self, path: String) -> Receiver<Told> {
         self.on_thread(move |rt| {
-            #[cfg(feature = "dev")]
-            if let Some(dev) = crate::devchat::DevChatApi::for_tools(&rt.state_dir) {
-                if let Some(told) = dev.handle_read(&path) {
-                    return told;
-                }
-            }
             let (status, body) = Backend::get(rt, &path);
             Self::told(status, body)
         })
@@ -1187,12 +1216,6 @@ impl Prw for BackendPrw {
 
     fn tool_post(&self, path: String, body: Value) -> Receiver<Told> {
         self.on_thread(move |rt| {
-            #[cfg(feature = "dev")]
-            if let Some(dev) = crate::devchat::DevChatApi::for_tools(&rt.state_dir) {
-                if let Some(told) = dev.handle_post(&path, &body) {
-                    return told;
-                }
-            }
             let (status, reply) = Backend::post(rt, &path, &body);
             Self::told(status, reply)
         })

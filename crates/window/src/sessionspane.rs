@@ -5,7 +5,7 @@ use crate::panehead::PaneHead;
 use crate::pending::Pending;
 use crate::prw::CardAction;
 use crate::sessionrow::SessionRowView;
-use crate::sessions::{SessionRow, SessionsAnswer, SessionsState};
+use crate::sessions::{SessionRow, SessionRowUi, SessionsAnswer, SessionsState};
 use eframe::egui::{Frame, IdSalt, Margin, RichText, Ui};
 use prw_types::clock;
 use prw_ui::theme;

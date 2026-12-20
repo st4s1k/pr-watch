@@ -329,6 +329,7 @@ fn a_working_session_shows_its_words_and_time_with_stop_and_end_chat_session_ask
 
 fn answer_held(harness: &mut Harness<'static, App>, seen: &Arc<Mutex<Seen>>, told: Told) {
     seen.lock().unwrap().held_tools[0].send(told).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(5));
     harness.run_steps(8);
 }
 

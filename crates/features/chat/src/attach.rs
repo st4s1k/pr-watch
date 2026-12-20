@@ -1,3 +1,4 @@
+use prw_answers::chat::ChatSend;
 use prw_types::statedir::StateDir;
 use std::path::Path;
 
@@ -7,53 +8,93 @@ use serde_json::{json, Value};
 
 pub const MAX_FILE: usize = 8 << 20;
 
-pub struct Offered<'a> {
-    texts: &'a [Value],
-    files: &'a [Value],
+enum OfferedKind<'a> {
+    Values {
+        texts: &'a [Value],
+        files: &'a [Value],
+    },
+    Send(&'a ChatSend),
 }
+
+pub struct Offered<'a>(OfferedKind<'a>);
 
 impl<'a> Offered<'a> {
     pub fn of(request: &'a Value) -> Self {
         let list = |name: &str| request[name].as_array().map_or(&[][..], Vec::as_slice);
-        Offered {
+        Offered(OfferedKind::Values {
             texts: list("texts"),
             files: list("files"),
-        }
+        })
+    }
+
+    pub fn of_send(send: &'a ChatSend) -> Self {
+        Offered(OfferedKind::Send(send))
     }
 
     pub fn is_empty(&self) -> bool {
-        self.texts.is_empty() && self.files.is_empty()
+        match self.0 {
+            OfferedKind::Values { texts, files } => texts.is_empty() && files.is_empty(),
+            OfferedKind::Send(send) => send.texts.is_empty() && send.files.is_empty(),
+        }
     }
 
     pub fn keep(&self, state_dir: &StateDir, chat: &str, n: i64) -> Vec<Value> {
         let attach = state_dir.chat_folder(chat).join("attach");
         let mut kept = Vec::new();
-        let mut add = |name: String, data: &[u8], as_name: &str| {
-            if let Some(path) = Self::write(&attach, n, as_name, data) {
-                kept.push(json!({"name": name, "path": path}));
+        match self.0 {
+            OfferedKind::Values { texts, files } => {
+                for one in texts {
+                    Self::keep_text(
+                        &mut kept,
+                        &attach,
+                        n,
+                        one["name"].as_str().unwrap_or(""),
+                        one["text"].as_str().unwrap_or(""),
+                    );
+                }
+                for one in files {
+                    Self::keep_file(
+                        &mut kept,
+                        &attach,
+                        n,
+                        one["name"].as_str().unwrap_or(""),
+                        one["b64"].as_str().unwrap_or(""),
+                    );
+                }
             }
-        };
-        for one in self.texts {
-            let text = one["text"].as_str().unwrap_or("");
-            if !text.is_empty() {
-                add(
-                    Self::name_of(one, "pasted text"),
-                    text.as_bytes(),
-                    "text.txt",
-                );
+            OfferedKind::Send(send) => {
+                for one in &send.texts {
+                    Self::keep_text(&mut kept, &attach, n, &one.name, &one.text);
+                }
+                for one in &send.files {
+                    Self::keep_file(&mut kept, &attach, n, &one.name, &one.b64);
+                }
             }
-        }
-        for one in self.files {
-            let Ok(data) = STANDARD.decode(one["b64"].as_str().unwrap_or("")) else {
-                continue;
-            };
-            if data.is_empty() || data.len() > MAX_FILE {
-                continue;
-            }
-            let name = Self::name_of(one, "file");
-            add(name.clone(), &data, &name);
         }
         kept
+    }
+
+    fn keep_text(kept: &mut Vec<Value>, attach: &Path, n: i64, raw_name: &str, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        let name = Self::name_of(raw_name, "pasted text");
+        if let Some(path) = Self::write(attach, n, "text.txt", text.as_bytes()) {
+            kept.push(json!({"name": name, "path": path}));
+        }
+    }
+
+    fn keep_file(kept: &mut Vec<Value>, attach: &Path, n: i64, raw_name: &str, b64: &str) {
+        let Ok(data) = STANDARD.decode(b64) else {
+            return;
+        };
+        if data.is_empty() || data.len() > MAX_FILE {
+            return;
+        }
+        let name = Self::name_of(raw_name, "file");
+        if let Some(path) = Self::write(attach, n, &name, &data) {
+            kept.push(json!({"name": name, "path": path}));
+        }
     }
 
     pub fn told(text: &str, kept: &[Value]) -> String {
@@ -88,8 +129,8 @@ impl<'a> Offered<'a> {
         Some(path.to_string_lossy().into_owned())
     }
 
-    fn name_of(one: &Value, none: &str) -> String {
-        let name = one["name"].as_str().unwrap_or("").trim();
+    fn name_of(raw_name: &str, none: &str) -> String {
+        let name = raw_name.trim();
         let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
         if base.is_empty() { none } else { base }.to_string()
     }

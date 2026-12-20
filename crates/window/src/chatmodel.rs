@@ -1,71 +1,8 @@
-use crate::myprs::null_default;
 use eframe::egui::{Popup, RichText, Ui};
+pub use prw_answers::chat::{ChatModel, Offer};
 use prw_ui::controls;
 use prw_ui::theme;
 use prw_ui::widgets;
-use serde::Deserialize;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Offer {
-    #[serde(deserialize_with = "null_default")]
-    pub id: String,
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    #[serde(deserialize_with = "null_default")]
-    pub efforts: Vec<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ChatModel {
-    #[serde(deserialize_with = "null_default")]
-    pub id: String,
-    #[serde(deserialize_with = "null_default")]
-    pub effort: String,
-    #[serde(deserialize_with = "null_default")]
-    pub face: String,
-    #[serde(deserialize_with = "null_default")]
-    pub models: Vec<Offer>,
-    #[serde(deserialize_with = "null_default")]
-    pub restart: bool,
-}
-
-impl ChatModel {
-    fn picked(&self) -> Option<&Offer> {
-        self.models.iter().find(|one| one.id == self.id)
-    }
-
-    fn efforts(&self) -> Vec<&str> {
-        if let Some(offer) = self.picked() {
-            return offer.efforts.iter().map(String::as_str).collect();
-        }
-        let mut all: Vec<&str> = Vec::new();
-        for effort in self.models.iter().flat_map(|one| &one.efforts) {
-            if all.iter().all(|seen| *seen != effort.as_str()) {
-                all.push(effort);
-            }
-        }
-        all
-    }
-
-    pub fn take(&mut self, id: &str, effort: &str) {
-        self.id = id.to_string();
-        self.effort = effort.to_string();
-        let name = self.picked().map_or("Default", |offer| offer.name.as_str());
-        let effort = if effort.is_empty() { "default" } else { effort };
-        self.face = format!("{name} \u{b7} {effort}");
-    }
-
-    fn with_model(&self, offer: &Offer) -> (String, String) {
-        let effort = if offer.efforts.contains(&self.effort) {
-            self.effort.clone()
-        } else {
-            offer.efforts.first().cloned().unwrap_or_default()
-        };
-        (offer.id.clone(), effort)
-    }
-}
 
 pub struct ChatModelPicker<'a> {
     pub model: &'a ChatModel,

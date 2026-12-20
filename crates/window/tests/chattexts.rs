@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use prw_core::jira::adf::to_adf;
 use prw_window::adfmark::AdfMark;
 use prw_window::chatcopy::{ChatCopy, GalleyKind, RecordedGalley, RecordedSpan, TableCell};
-use prw_window::chatlinks::ChatLinks;
+use prw_window::chatlinks::{ChatLinks, ChatLinksUi};
 use prw_window::chattext::{Block, ChatText, Span};
 use prw_window::heard::Heard;
 use serde_json::json;

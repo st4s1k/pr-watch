@@ -2,7 +2,10 @@ use prw_adapters::notify::HostNotifier;
 use prw_adapters::programs::HostPrograms;
 use prw_adapters::provider::HostProvider;
 use prw_adapters::session::sessionhost::SessionHost;
+use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer};
+use prw_answers::refusal::Refusal;
 use prw_chat::api::Api;
+use prw_chat::apityped::TypedApi;
 use prw_chat::session::ChatSession;
 use prw_chat::undo::Undo;
 use prw_chat::view::View;
@@ -25,7 +28,6 @@ use prw_store::store::{self, Db};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use prw_types::SessionId;
-use prw_window::prw::Told;
 use prw_window::prw_dev::cmds::devhome::DevHome;
 use prw_window::prw_dev::cmds::tools_folder;
 use prw_window::prw_dev::devchat::{DevChat, TITLE};
@@ -191,15 +193,6 @@ impl DevChatApi {
         &self.dev_state_dir
     }
 
-    fn query(path: &str, key: &str) -> String {
-        path.split_once('?')
-            .map_or("", |(_, rest)| rest)
-            .split('&')
-            .filter_map(|pair| pair.split_once('='))
-            .find(|(name, _)| *name == key)
-            .map_or_else(String::new, |(_, value)| value.to_string())
-    }
-
     pub fn pick_provider_with_room(
         &self,
         claude_has_room: bool,
@@ -277,15 +270,20 @@ impl DevChatApi {
         (active, model, effort)
     }
 
-    fn normalized_open_body(&self, body: &Value) -> Value {
-        let mut out = body.clone();
-        if out["args"].is_object() && out["args"]["folder"].as_str().is_none_or(str::is_empty) {
-            out["args"]["folder"] = json!(self.checkout);
+    fn normalized_open_args(&self, args: &Value) -> Value {
+        let mut out = args.clone();
+        if out.is_object() && out["folder"].as_str().is_none_or(str::is_empty) {
+            out["folder"] = json!(self.checkout);
         }
         out
     }
 
-    fn route_post(&self, conn: &mut Db, path: &str, body: &Value, active: Cli) -> (u16, Value) {
+    fn route_press(
+        &self,
+        conn: &mut Db,
+        press: &ChatPress,
+        active: Cli,
+    ) -> Result<ChatPressOutcome, Refusal> {
         self.configure_program();
         let first = DevChat::first_words_for(&self.checkout, &self.dev_home, active);
         let mut api = Api::new(
@@ -301,105 +299,92 @@ impl DevChatApi {
         if let Some(provider) = &self.chips {
             api = api.with_chips(Arc::clone(provider), Arc::new(HostNotifier));
         }
-        match path {
-            "/api/chat/open" => api.open(&self.normalized_open_body(body), ""),
-            "/api/chat/send" => api.send_and_type(body),
-            "/api/chat/stop" => api.stop(body).answered(|record| self.finish_later(record)),
-            "/api/chat/model" => api.model(body),
-            "/api/chat/close" => api.close(body).answered(|record| self.finish_later(record)),
-            "/api/chat/seen" => api.seen(body),
-            "/api/chat/widget" => api.widget_action(body),
-            "/api/chat/widget/close" => api.widget_close(body),
-            "/api/chat/undo" => api.undo(body, |_, _, _| Err(Undo::Gone)),
-            "/api/chat/clear" => {
-                let closed = api.close(body).answered(|record| self.finish_later(record));
-                if closed.0 >= 300 {
-                    return closed;
-                }
-                let opened = api.open(&json!({"args": DevChat::args(&self.checkout)}), "");
-                (
-                    opened.0,
-                    json!({"ok": opened.0 < 300, "chat": opened.1["chat"]}),
-                )
+        let mut typed = TypedApi(&mut api);
+        match press {
+            ChatPress::Open { args } => typed.open_typed(&self.normalized_open_args(args), ""),
+            ChatPress::Send { id, send } => typed.send_and_type_typed(id, send),
+            ChatPress::Stop { id } => typed
+                .stop_typed(id)
+                .answered(|record| self.finish_later(record)),
+            ChatPress::Model { id, model, effort } => typed.model_typed(id, model, effort),
+            ChatPress::Close { id } => typed
+                .close_typed(id)
+                .answered(|record| self.finish_later(record)),
+            ChatPress::Seen { id, n } => typed.seen_typed(id, *n),
+            ChatPress::Widget { id, action } => typed.widget_action_typed(id, action),
+            ChatPress::WidgetClose { id, n } => typed.widget_close_typed(id, *n),
+            ChatPress::Undo { id, n } => typed.undo_typed(id, *n, |_, _, _| Err(Undo::Gone)),
+            ChatPress::Clear { id } => {
+                typed
+                    .close_typed(id)
+                    .answered(|record| self.finish_later(record))?;
+                typed.open_typed(&DevChat::args(&self.checkout), "")
             }
-            other => (
-                404,
-                json!({"ok": false, "message": format!("The dev chat has no {other}.")}),
-            ),
         }
     }
 
-    pub fn handle_read(&self, path: &str) -> Option<Told> {
-        let route = path.split('?').next().unwrap_or(path);
-        if route != "/api/chat" {
-            return None;
-        }
-        let id = Self::query(path, "id");
+    pub fn read_chat(&self, id: &str, since: i64) -> Option<Result<ThreadAnswer, Refusal>> {
         if id.is_empty() {
             return None;
         }
         let conn = store::open(&self.dev_state_dir.db()).ok()?;
-        Chat::get(&conn, &id)?;
+        Chat::get(&conn, id)?;
         let (active, model, effort) = self.pick_provider_with_room(
             DevChat::claude_has_room_now(&self.dev_home),
             DevChat::agy_has_room_now(&self.dev_home),
         );
         self.sync_settings(active, &model, &effort);
-        let since = Self::query(path, "since").parse().unwrap_or(0);
         let adapters = Adapters::new(&self.dev_state_dir);
         let (status, body) =
-            View::of(&self.dev_state_dir, &conn, adapters.board()).read(&id, since, clock::now());
-        Some(Told {
-            ok: status < 300,
-            body,
-        })
+            View::of(&self.dev_state_dir, &conn, adapters.board()).read(id, since, clock::now());
+        if status >= 400 {
+            return Some(Err(Refusal::from_reply(status, &body)));
+        }
+        Some(serde_json::from_value(body).map_err(|why| Refusal::failed(why.to_string())))
     }
 
-    pub fn handle_post(&self, path: &str, body: &Value) -> Option<Told> {
-        let is_open = path == "/api/chat/open";
-        if is_open {
-            if body["args"]["name"].as_str() != Some(TITLE) {
-                return None;
-            }
-        } else if !matches!(
-            path,
-            "/api/chat/send"
-                | "/api/chat/stop"
-                | "/api/chat/model"
-                | "/api/chat/close"
-                | "/api/chat/clear"
-                | "/api/chat/seen"
-                | "/api/chat/widget"
-                | "/api/chat/widget/close"
-                | "/api/chat/undo"
-        ) {
-            return None;
-        }
+    pub fn handle_press(&self, press: &ChatPress) -> Option<Result<ChatPressOutcome, Refusal>> {
         let mut conn = store::open(&self.dev_state_dir.db()).ok()?;
-        let chat_id = if is_open {
-            let norm = self.normalized_open_body(body);
-            Chat::find_open(&conn, &norm["args"]).map(|chat| chat.id)
-        } else {
-            let id = body["id"].as_str().filter(|id| !id.is_empty())?;
-            Chat::get(&conn, id)?;
-            Some(id.to_string())
+        let chat_id = match press {
+            ChatPress::Open { args } => {
+                if args["name"].as_str() != Some(TITLE) {
+                    return None;
+                }
+                let norm = self.normalized_open_args(args);
+                Chat::find_open(&conn, &norm).map(|chat| chat.id)
+            }
+            ChatPress::Send { .. }
+            | ChatPress::Stop { .. }
+            | ChatPress::Model { .. }
+            | ChatPress::Close { .. }
+            | ChatPress::Clear { .. }
+            | ChatPress::Undo { .. }
+            | ChatPress::Seen { .. }
+            | ChatPress::Widget { .. }
+            | ChatPress::WidgetClose { .. } => {
+                let id = press.chat_id().filter(|id| !id.is_empty())?;
+                Chat::get(&conn, id)?;
+                Some(id.to_string())
+            }
         };
         let claude_room = DevChat::claude_has_room_now(&self.dev_home);
         let agy_room = DevChat::agy_has_room_now(&self.dev_home);
-        let active = if matches!(
-            path,
-            "/api/chat/open" | "/api/chat/send" | "/api/chat/clear"
-        ) {
-            self.prepare_for(&mut conn, chat_id.as_deref(), claude_room, agy_room)
-                .0
-        } else {
-            self.pick_provider_with_room(claude_room, agy_room).0
+        let active = match press {
+            ChatPress::Open { .. } | ChatPress::Send { .. } | ChatPress::Clear { .. } => {
+                self.prepare_for(&mut conn, chat_id.as_deref(), claude_room, agy_room)
+                    .0
+            }
+            ChatPress::Stop { .. }
+            | ChatPress::Model { .. }
+            | ChatPress::Close { .. }
+            | ChatPress::Undo { .. }
+            | ChatPress::Seen { .. }
+            | ChatPress::Widget { .. }
+            | ChatPress::WidgetClose { .. } => {
+                self.pick_provider_with_room(claude_room, agy_room).0
+            }
         };
-        let (status, reply) = self.route_post(&mut conn, path, body, active);
-        Some(Told {
-            ok: status < 300,
-            body: reply,
-        })
+        Some(self.route_press(&mut conn, press, active))
     }
 }
 

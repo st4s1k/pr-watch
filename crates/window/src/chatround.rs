@@ -1,45 +1,34 @@
 use crate::chatmessage::{MessageGo, BUBBLE_SHARE};
 use eframe::egui::{CornerRadius, Frame, Id, Margin, RichText, Stroke, TextEdit, Ui};
+pub use prw_answers::chat::{RoundCard, RoundItem};
 use prw_types::clock;
 use prw_ui::controls;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
-use serde::Deserialize;
 use serde_json::{json, Value};
 
 const RULE: f32 = 3.0;
 const SEND_ROOM: f32 = 64.0;
 const ANOTHER: &str = "Or type another answer\u{2026}";
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RoundItem {
-    pub n: usize,
-    pub text: String,
-    pub recommended: String,
-    pub why: String,
-    pub said: String,
-    pub accepted: bool,
+pub trait RoundCardShow {
+    fn show(&self, ui: &mut Ui, key: &str) -> Option<MessageGo>;
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RoundCard {
-    pub items: Vec<RoundItem>,
-    pub open: bool,
-    pub at: String,
-}
-
-impl RoundCard {
-    pub fn drawn(&self) -> bool {
-        self.items.iter().any(|item| !item.recommended.is_empty())
+impl RoundCardShow for RoundCard {
+    fn show(&self, ui: &mut Ui, key: &str) -> Option<MessageGo> {
+        RoundView(self).show(ui, key)
     }
+}
 
-    pub fn show(&self, ui: &mut Ui, key: &str) -> Option<MessageGo> {
+struct RoundView<'a>(&'a RoundCard);
+
+impl RoundView<'_> {
+    fn show(&self, ui: &mut Ui, key: &str) -> Option<MessageGo> {
         let t = theme::tokens(ui.ctx());
         let wide = (ui.available_width() - theme::SMALL_GAP * 2.0).max(0.0) * BUBBLE_SHARE;
-        let (fill, edge) = if self.open {
+        let (fill, edge) = if self.0.open {
             (t.raised, t.amber)
         } else {
             (t.bg, t.edge)
@@ -54,7 +43,7 @@ impl RoundCard {
             ))
             .show(ui, |ui| {
                 ui.set_width(wide);
-                if self.open {
+                if self.0.open {
                     self.asking(ui, t, key)
                 } else {
                     self.settled(ui, t);
@@ -65,7 +54,7 @@ impl RoundCard {
     }
 
     fn head(&self, key: &str, left: usize) -> String {
-        let all = self.items.len();
+        let all = self.0.items.len();
         if left < all {
             format!("{key} asks \u{b7} {left} of {all} left")
         } else if all == 1 {
@@ -77,15 +66,16 @@ impl RoundCard {
 
     fn asking(&self, ui: &mut Ui, t: &Palette, key: &str) -> Option<MessageGo> {
         let open: Vec<&RoundItem> = self
+            .0
             .items
             .iter()
             .filter(|one| one.said.is_empty())
             .collect();
-        let untouched = open.len() == self.items.len();
-        let single = self.items.len() == 1;
+        let untouched = open.len() == self.0.items.len();
+        let single = self.0.items.len() == 1;
         let mut go = None;
         ui.label(RichText::new(self.head(key, open.len())).color(t.amber));
-        for (at, item) in self.items.iter().enumerate() {
+        for (at, item) in self.0.items.iter().enumerate() {
             if at > 0 {
                 ui.separator();
             }
@@ -225,8 +215,8 @@ impl RoundCard {
     }
 
     fn settled(&self, ui: &mut Ui, t: &Palette) {
-        let accepted = self.items.iter().filter(|one| one.accepted).count();
-        let time = clock::parse(&self.at).map_or_else(String::new, clock::local_time);
+        let accepted = self.0.items.iter().filter(|one| one.accepted).count();
+        let time = clock::parse(&self.0.at).map_or_else(String::new, clock::local_time);
         let time_w = if time.is_empty() {
             0.0
         } else {
@@ -239,7 +229,7 @@ impl RoundCard {
                 ui.label(
                     RichText::new(format!(
                         "Answered \u{b7} {accepted} of {} accepted",
-                        self.items.len()
+                        self.0.items.len()
                     ))
                     .font(theme::semibold(theme::BODY))
                     .color(t.text),
@@ -251,7 +241,7 @@ impl RoundCard {
                 }
             },
         );
-        for item in &self.items {
+        for item in &self.0.items {
             let said = item
                 .said
                 .split_once(": ")

@@ -1,6 +1,6 @@
 use crate::inplace::InPlace;
 use crate::pending::Pending;
-use crate::sessions::SessionRow;
+use crate::sessions::{SessionRow, SessionRowUi};
 use eframe::egui::{
     Align, CursorIcon, Layout, Pos2, Rect, Response, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
 };

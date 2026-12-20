@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 use super::watching::{Watching, CHAT_DRAFT_WORLD, DID_RUNS_WORLD, DRAFT_WORLD, STATUSES_WORLD};
+use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
 use prw_answers::did::DidPanelWire;
 use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
 use prw_answers::newticket::{
@@ -524,6 +525,36 @@ impl Prw for Fixed {
             let _ = send.send(Ok("Saved.".into()));
         }
         receive
+    }
+
+    fn chat_read(&self, id: String, since: i64) -> Receiver<Result<ThreadAnswer, String>> {
+        let encoded = prw_answers::wire::PercentEncode::encode(&id);
+        let path = if since == 0 {
+            format!("/api/chat?id={encoded}")
+        } else {
+            format!("/api/chat?id={encoded}&since={since}")
+        };
+        Watching::map_rx(self.tool_read(path), |told| {
+            Watching::parse_thread_told(&told)
+        })
+    }
+
+    fn chat_press(&self, press: ChatPress) -> Receiver<Result<ChatPressOutcome, String>> {
+        let path = Watching::chat_press_path(&press).to_string();
+        let body = press.to_api_body();
+        Watching::map_rx(
+            self.tool_post(path, body),
+            Watching::parse_chat_outcome_told,
+        )
+    }
+
+    fn ticket_chats(&self, keys: Vec<String>) -> Receiver<Result<TicketChatsAnswer, String>> {
+        let joined = keys.join(",");
+        let path = format!(
+            "/api/ticketchat?keys={}",
+            prw_answers::wire::PercentEncode::encode(&joined)
+        );
+        Watching::map_rx(self.tool_read(path), Watching::parse_ticket_chats_told)
     }
 
     fn tool_read(&self, path: String) -> Receiver<Told> {

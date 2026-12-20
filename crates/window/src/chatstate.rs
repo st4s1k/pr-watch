@@ -1,4 +1,4 @@
-use crate::chat::{Attached, ChatRecord, Fields, Message, Thread};
+use crate::chat::{Attached, Fields, Message, Thread};
 use crate::chatinput::{ChatInput, SlashCommand};
 use crate::chatlook::ChatLook;
 use crate::chatpane::ChatGo;
@@ -7,9 +7,9 @@ use crate::chattext::ChatText;
 use crate::desk::Desk;
 use crate::draftstate::DraftState;
 use crate::picturedialog::PictureDialog;
-use crate::prw::{Prw, ReadFileError, Told};
-use crate::query::Query;
+use crate::prw::{Prw, ReadFileError};
 use crate::reading::Reading;
+use prw_answers::chat::{ChatPress, ChatPressOutcome, ChatSend, ThreadAnswer, WidgetAction};
 use prw_answers::newticket::{AskPress, NeededHow, NeededOpened};
 use prw_ui::surface::Held;
 use prw_ui::tabs::TabMark;
@@ -22,7 +22,6 @@ use std::sync::Arc;
 const READ_EVERY: f64 = 3.0;
 const SENDING: &str = "Sending\u{2026}";
 
-type Answer = Receiver<Told>;
 type PendingRead = (String, bool, Receiver<Result<Vec<u8>, ReadFileError>>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -104,12 +103,20 @@ impl ChatUse {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ChatAct {
+    Stop,
+    Model,
+    Undo,
+    Mark,
+}
+
 #[derive(Clone)]
 enum Doing {
     Open,
     Send,
     Say,
-    Act(&'static str),
+    Act(ChatAct),
     Card,
     Needed(String),
     Seen,
@@ -124,7 +131,7 @@ struct Pressing {
 }
 
 enum PressingAnswer {
-    Told(Answer),
+    Chat(Receiver<Result<ChatPressOutcome, String>>),
     Unit(Receiver<Result<String, String>>),
     Needed(Receiver<Result<Option<NeededOpened>, String>>),
 }
@@ -218,7 +225,7 @@ pub struct ChatState {
     pub focus: bool,
     picking: Option<Receiver<Vec<PathBuf>>>,
     reading_files: Vec<PendingRead>,
-    reading: Option<Answer>,
+    reading: Option<Receiver<Result<ThreadAnswer, String>>>,
     flags: PollFlags,
     next: f64,
     pressing: Vec<Pressing>,
@@ -286,11 +293,11 @@ impl ChatState {
     }
 
     pub fn is_stopping(&self) -> bool {
-        self.acts("/api/chat/stop")
+        self.acts(ChatAct::Stop)
     }
 
     pub fn is_picking(&self) -> bool {
-        self.acts("/api/chat/model")
+        self.acts(ChatAct::Model)
     }
 
     fn pick_model(&mut self, prw: &dyn Prw, model: &str, effort: &str) {
@@ -300,20 +307,21 @@ impl ChatState {
         if let Some(thread) = self.thread.as_mut() {
             Arc::make_mut(thread).model.take(model, effort);
         }
-        self.act(
-            prw,
-            "/api/chat/model",
-            &json!({"model": model, "effort": effort}),
-        );
+        let (model, effort) = (model.to_string(), effort.to_string());
+        self.act(prw, ChatAct::Model, |id| ChatPress::Model {
+            id,
+            model,
+            effort,
+        });
     }
 
-    fn acts(&self, path: &str) -> bool {
+    fn acts(&self, kind: ChatAct) -> bool {
         self.pressing
             .iter()
-            .any(|pressing| matches!(pressing.doing, Doing::Act(at) if at == path))
+            .any(|pressing| matches!(pressing.doing, Doing::Act(at) if at == kind))
     }
 
-    pub fn record(&self) -> Option<&ChatRecord> {
+    pub fn record(&self) -> Option<&crate::chat::ChatRecord> {
         self.thread.as_ref().map(|thread| &thread.chat)
     }
 
@@ -330,12 +338,14 @@ impl ChatState {
     }
 
     pub fn opening(prw: &dyn Prw, using: ChatUse) -> ChatState {
-        let answer = prw.tool_post("/api/chat/open".into(), json!({"args": using.args}));
+        let answer = prw.chat_press(ChatPress::Open {
+            args: using.args.clone(),
+        });
         ChatState {
             using: Some(using),
             pressing: vec![Pressing {
                 doing: Doing::Open,
-                answer: PressingAnswer::Told(answer),
+                answer: PressingAnswer::Chat(answer),
             }],
             ..ChatState::default()
         }
@@ -349,7 +359,7 @@ impl ChatState {
 
     pub fn clear(&mut self, prw: &dyn Prw) {
         if !self.is_clearing() {
-            self.post(prw, "/api/chat/clear", Doing::Clear, &json!({}));
+            self.post(prw, Doing::Clear, |id| ChatPress::Clear { id });
         }
     }
 
@@ -411,21 +421,16 @@ impl ChatState {
         if self.reading.is_some() {
             self.flags.again = true;
         } else {
-            let path = format!("/api/chat?id={}", Query::encoded(id));
-            self.reading = Some(prw.tool_read(path));
+            self.reading = Some(prw.chat_read(id.clone(), 0));
         }
     }
 
-    fn post(&mut self, prw: &dyn Prw, path: &str, doing: Doing, extra: &Value) {
+    fn post(&mut self, prw: &dyn Prw, doing: Doing, build: impl FnOnce(String) -> ChatPress) {
         let Some(id) = &self.id else { return };
-        let mut body = json!({"id": id});
-        if let (Some(body), Some(extra)) = (body.as_object_mut(), extra.as_object()) {
-            body.extend(extra.clone());
-        }
-        let answer = prw.tool_post(path.into(), body);
+        let answer = prw.chat_press(build(id.clone()));
         self.pressing.push(Pressing {
             doing,
-            answer: PressingAnswer::Told(answer),
+            answer: PressingAnswer::Chat(answer),
         });
     }
 
@@ -435,7 +440,7 @@ impl ChatState {
             Some(ChatGo::Send) => self.send(prw),
             Some(ChatGo::Say(text)) => self.say(prw, &text),
             Some(ChatGo::Again) => self.start_again(prw),
-            Some(ChatGo::Stop) => self.act(prw, "/api/chat/stop", &serde_json::json!({})),
+            Some(ChatGo::Stop) => self.act(prw, ChatAct::Stop, |id| ChatPress::Stop { id }),
             Some(ChatGo::Undo(n)) => self.undo(prw, n),
             Some(ChatGo::Card(n, label)) => self.card(prw, n, &label),
             Some(ChatGo::Widget(n, id)) => return self.widget(prw, n, &id),
@@ -445,7 +450,7 @@ impl ChatState {
                 if !self.is_acting() {
                     let marks = marks.as_array().cloned().unwrap_or_default();
                     self.pressing.push(Pressing {
-                        doing: Doing::Card,
+                        doing: Doing::Act(ChatAct::Mark),
                         answer: PressingAnswer::Unit(prw.ticket_mark(key, marks)),
                     });
                 }
@@ -465,13 +470,13 @@ impl ChatState {
         if let Some(command) = self.input.slash_command() {
             self.input.clear();
             match command {
-                SlashCommand::Exit => self.act(prw, "/api/chat/stop", &json!({})),
+                SlashCommand::Exit => self.act(prw, ChatAct::Stop, |id| ChatPress::Stop { id }),
                 SlashCommand::Clear => self.clear(prw),
             }
             return;
         }
-        let body = self.input.body();
-        self.post(prw, "/api/chat/send", Doing::Send, &body);
+        let send = self.input.send_data();
+        self.post(prw, Doing::Send, |id| ChatPress::Send { id, send });
         self.sending = Some(Sending::of(std::mem::take(&mut self.input)));
         self.scroll = ChatScroll {
             at_end: true,
@@ -483,7 +488,11 @@ impl ChatState {
         if self.id.is_none() || self.is_sending() {
             return;
         }
-        self.post(prw, "/api/chat/send", Doing::Say, &json!({"text": text}));
+        let send = ChatSend {
+            text: text.to_string(),
+            ..ChatSend::default()
+        };
+        self.post(prw, Doing::Say, |id| ChatPress::Send { id, send });
         self.sending = Some(Sending::say(text));
         self.scroll = ChatScroll {
             at_end: true,
@@ -493,18 +502,22 @@ impl ChatState {
 
     pub fn start_again(&mut self, prw: &dyn Prw) {
         if !self.is_sending() {
-            self.post(prw, "/api/chat/send", Doing::Say, &json!({"start": true}));
+            let send = ChatSend {
+                start: true,
+                ..ChatSend::default()
+            };
+            self.post(prw, Doing::Say, |id| ChatPress::Send { id, send });
         }
     }
 
-    pub fn act(&mut self, prw: &dyn Prw, path: &'static str, extra: &Value) {
+    fn act(&mut self, prw: &dyn Prw, kind: ChatAct, build: impl FnOnce(String) -> ChatPress) {
         if !self.is_acting() {
-            self.post(prw, path, Doing::Act(path), extra);
+            self.post(prw, Doing::Act(kind), build);
         }
     }
 
     pub fn undo(&mut self, prw: &dyn Prw, n: i64) {
-        self.act(prw, "/api/chat/undo", &json!({"n": n}));
+        self.act(prw, ChatAct::Undo, |id| ChatPress::Undo { id, n });
     }
 
     pub fn card(&mut self, prw: &dyn Prw, n: i64, label: &str) {
@@ -587,9 +600,15 @@ impl ChatState {
                 if let Some(shown) = self.surfaces.get_mut(&n) {
                     shown.sending = Some(id.to_owned());
                 }
-                let body = json!({"n": n, "label": label, "key": id,
-                    "action": {"name": name, "sourceComponentId": source, "context": context}});
-                self.post(prw, "/api/chat/widget", Doing::Widget(n), &body);
+                let action = WidgetAction {
+                    n,
+                    label,
+                    key: id.to_string(),
+                    name,
+                    source_component_id: source,
+                    context,
+                };
+                self.post(prw, Doing::Widget(n), |id| ChatPress::Widget { id, action });
                 None
             }
         }
@@ -603,12 +622,7 @@ impl ChatState {
 
     pub fn close_widget(&mut self, prw: &dyn Prw, n: i64) {
         if self.closing.insert(n) {
-            self.post(
-                prw,
-                "/api/chat/widget/close",
-                Doing::Close(n),
-                &json!({"n": n}),
-            );
+            self.post(prw, Doing::Close(n), |id| ChatPress::WidgetClose { id, n });
         }
     }
 
@@ -617,7 +631,7 @@ impl ChatState {
             return;
         }
         self.told = n;
-        self.post(prw, "/api/chat/seen", Doing::Seen, &json!({"n": n}));
+        self.post(prw, Doing::Seen, |id| ChatPress::Seen { id, n });
     }
 
     pub fn scrolled(&mut self, at_end: bool) {
@@ -745,38 +759,36 @@ impl ChatState {
         self.flags.viewed = look == ChatLook::Viewed;
         let mut event = None;
         if let Some(receiver) = &self.reading {
-            if let Some(outcome) = Reading::<Told>::recv_raw(receiver) {
-                let told = outcome
-                    .unwrap_or_else(|| Told::failed("Reading the chat ended without an answer"));
+            if let Some(outcome) = Reading::<Result<ThreadAnswer, String>>::recv_raw(receiver) {
+                let result = outcome
+                    .unwrap_or_else(|| Err("Reading the chat ended without an answer".into()));
                 self.reading = None;
                 self.next = now + self.every;
-                match Some(&told)
-                    .filter(|told| told.ok)
-                    .map(|told| Thread::parse(&told.body))
-                {
-                    Some(Ok(thread)) => {
+                match result {
+                    Ok(answer) => {
                         self.failed = None;
-                        self.loaded(thread);
+                        self.loaded(Thread::from(answer));
                     }
-                    Some(Err(why)) => self.failed = Some(format!("could not read the chat: {why}")),
-                    None => self.failed = Some(told.message()),
+                    Err(why) => self.failed = Some(why),
                 }
             }
         }
         for pressing in std::mem::take(&mut self.pressing) {
             let doing = pressing.doing;
             match pressing.answer {
-                PressingAnswer::Told(rx) => match Reading::<Told>::recv_raw(&rx) {
-                    Some(Some(told)) => event = self.answered(prw, doing, &told).or(event),
-                    None => self.pressing.push(Pressing {
-                        doing,
-                        answer: PressingAnswer::Told(rx),
-                    }),
-                    Some(None) => {
-                        let told = Told::failed("prw did not answer");
-                        event = self.answered(prw, doing, &told).or(event);
+                PressingAnswer::Chat(rx) => {
+                    match Reading::<Result<ChatPressOutcome, String>>::recv_raw(&rx) {
+                        Some(outcome) => {
+                            let result =
+                                outcome.unwrap_or_else(|| Err("prw did not answer".into()));
+                            event = self.answered(prw, doing, &result).or(event);
+                        }
+                        None => self.pressing.push(Pressing {
+                            doing,
+                            answer: PressingAnswer::Chat(rx),
+                        }),
                     }
-                },
+                }
                 PressingAnswer::Unit(rx) => {
                     match Reading::<Result<String, String>>::recv_raw(&rx) {
                         Some(outcome) => {
@@ -835,14 +847,14 @@ impl ChatState {
         [chat, draft].into_iter().flatten().reduce(f64::min)
     }
 
-    fn sent(&mut self, told: &Told) {
-        if !told.ok {
+    fn sent(&mut self, result: Result<&ChatPressOutcome, &str>) {
+        let Ok(outcome) = result else {
             if let Some(sending) = self.sending.take() {
                 self.input.put_back(sending.held);
             }
             return;
-        }
-        let stored = told.body["messages"][0]["n"].as_i64();
+        };
+        let stored = outcome.stored_n;
         match self.sending.as_mut().filter(|_| stored.is_some()) {
             Some(sending) => {
                 sending.stored = stored;
@@ -870,80 +882,81 @@ impl ChatState {
         }
     }
 
-    fn answered(&mut self, prw: &dyn Prw, doing: Doing, told: &Told) -> Option<ChatEvent> {
-        let refusal = |told: &Told| {
-            if told.ok {
-                String::new()
-            } else {
-                told.message()
-            }
+    fn answered(
+        &mut self,
+        prw: &dyn Prw,
+        doing: Doing,
+        result: &Result<ChatPressOutcome, String>,
+    ) -> Option<ChatEvent> {
+        let refusal = |res: &Result<ChatPressOutcome, String>| {
+            res.as_ref().err().cloned().unwrap_or_default()
         };
         match doing {
             Doing::Open => {
-                match told.body["chat"]["id"].as_str().filter(|_| told.ok) {
+                match result.as_ref().ok().and_then(|o| o.chat_id.as_deref()) {
                     Some(id) => {
                         self.id = Some(id.to_string());
                         self.read(prw);
                     }
-                    None => self.note = refusal(told),
+                    None => self.note = refusal(result),
                 }
                 None
             }
             Doing::Send | Doing::Say => {
-                self.sent(told);
-                if told.ok {
+                self.sent(result.as_ref().map_err(String::as_str));
+                if result.is_ok() {
                     self.scroll.at_end = true;
                     self.since = Some(-1);
                     self.note.clear();
                     self.read(prw);
                 } else {
-                    self.note = refusal(told);
+                    self.note = refusal(result);
                 }
                 None
             }
-            Doing::Act(path) => {
-                self.note = refusal(told);
+            Doing::Act(kind) => {
+                self.note = refusal(result);
                 self.read(prw);
-                if path == "/api/chat/undo" {
+                if kind == ChatAct::Undo {
                     self.draft.refresh();
                 }
                 None
             }
             Doing::Clear => {
-                match told.body["chat"]["id"].as_str().filter(|_| told.ok) {
+                match result.as_ref().ok().and_then(|o| o.chat_id.as_deref()) {
                     Some(id) => self.cleared(prw, id),
-                    None => self.note = refusal(told),
+                    None => self.note = refusal(result),
                 }
                 None
             }
             Doing::Card => {
-                self.note = refusal(told);
+                self.note = refusal(result);
                 self.read(prw);
                 None
             }
             Doing::Needed(ask) => {
-                self.note = refusal(told);
+                self.note = refusal(result);
                 self.read(prw);
-                told.ok.then_some(ChatEvent::Needed(ask))
+                result.is_ok().then_some(ChatEvent::Needed(ask))
             }
             Doing::Widget(n) => {
                 if let Some(shown) = self.surfaces.get_mut(&n) {
                     shown.sending = None;
                 }
-                self.note = refusal(told);
+                self.note = refusal(result);
                 self.read(prw);
                 None
             }
             Doing::Close(n) => {
-                if !told.ok {
+                if result.is_err() {
                     self.closing.remove(&n);
                 }
-                self.note = refusal(told);
+                self.note = refusal(result);
                 self.read(prw);
                 None
             }
             Doing::Seen => {
-                if told.ok {
+                if result.is_ok() {
                     if let Some(thread) = self.thread.as_mut() {
                         Arc::make_mut(thread).marks.unread = false;
                     }

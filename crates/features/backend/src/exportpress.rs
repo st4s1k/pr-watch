@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use prw_activity::sessionlog::SessionLog;
+use prw_answers::refusal::Refusal;
+use prw_answers::sessions::{ExportTarget, Exported};
 use prw_core::cli::log::SessionLog as CliLog;
 use prw_core::config::Settings;
 use prw_core::open::Target;
@@ -9,29 +11,27 @@ use prw_store::store::Store;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
 
-use crate::asked::{refuse, said, Asked, Refused};
+use crate::asked::Asked;
 
 pub struct ExportPress;
 
 impl ExportPress {
-    pub fn export(state_dir: &StateDir, request: &Value) -> (u16, Value) {
-        match Export::of(state_dir, request).write(clock::now()) {
-            Ok(file) => {
-                let name = file
-                    .file_name()
-                    .map(|name| name.to_string_lossy().into_owned());
-                let shown = if Target(&file).reveal().is_ok() {
-                    ", shown".to_string()
-                } else {
-                    format!(" in {}", file.parent().unwrap_or(&file).display())
-                };
-                let message = format!("Saved {}{shown}", name.unwrap_or_default());
-                (200, json!({"ok": true, "path": file, "message": message}))
-            }
-            Err((code, message)) => said(code, &message),
-        }
+    pub fn export_typed(state_dir: &StateDir, target: &ExportTarget) -> Result<Exported, Refusal> {
+        let file = Export::of(state_dir, target).write(clock::now())?;
+        let name = file
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned());
+        let shown = if Target(&file).reveal().is_ok() {
+            ", shown".to_string()
+        } else {
+            format!(" in {}", file.parent().unwrap_or(&file).display())
+        };
+        let message = format!("Saved {}{shown}", name.unwrap_or_default());
+        Ok(Exported {
+            path: file,
+            message,
+        })
     }
 }
 
@@ -45,12 +45,12 @@ fn place(session: &Record) -> String {
 
 struct Export<'a> {
     state_dir: &'a StateDir,
-    request: &'a Value,
+    target: &'a ExportTarget,
 }
 
 impl<'a> Export<'a> {
-    fn of(state_dir: &'a StateDir, request: &'a Value) -> Self {
-        Self { state_dir, request }
+    fn of(state_dir: &'a StateDir, target: &'a ExportTarget) -> Self {
+        Self { state_dir, target }
     }
 
     fn facts_of(&self, session: &Record, now: i64) -> (String, Vec<(&'static str, String)>) {
@@ -84,22 +84,20 @@ impl<'a> Export<'a> {
         (title, facts)
     }
 
-    fn write(&self, now: i64) -> Result<PathBuf, Refused> {
-        let conn = Store::open_read(&self.state_dir.db()).map_err(|why| refuse(500, &why))?;
-        let session = Asked::of(self.request).pick(&conn)?;
+    fn write(&self, now: i64) -> Result<PathBuf, Refusal> {
+        let conn = Store::open_read(&self.state_dir.db())
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        let session = Asked::pick(&conn, self.target)?;
         let log = session
             .conversation
             .as_ref()
             .and_then(|id| CliLog::of(session.cli, Path::new(&session.folder), id))
             .ok_or_else(|| {
-                refuse(
-                    404,
-                    &format!(
-                        "{}: nothing to export: {} no longer has its session",
-                        place(&session),
-                        session.cli.name()
-                    ),
-                )
+                Refusal::not_found(format!(
+                    "{}: nothing to export: {} no longer has its session",
+                    place(&session),
+                    session.cli.name()
+                ))
             })?;
         let (title, facts) = self.facts_of(&session, now);
         SessionLog {
@@ -110,6 +108,6 @@ impl<'a> Export<'a> {
             facts: &facts,
         }
         .export(self.state_dir, now)
-        .map_err(|why| refuse(500, &format!("The export failed: {why}")))
+        .map_err(|why| Refusal::failed(format!("The export failed: {why}")))
     }
 }

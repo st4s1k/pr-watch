@@ -1,4 +1,5 @@
 use super::DevChatApi;
+use prw_answers::chat::{ChatPress, ChatSend};
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_sessions::record::Record;
@@ -38,22 +39,24 @@ fn routes_dev_chat_endpoints_against_dev_db_and_passes_regular_chats_through() {
     let api = DevChatApi::with_paths(app_state.clone(), dev_home.clone(), checkout.clone());
 
     assert!(api
-        .handle_post("/api/chat/open", &json!({"args": {}}))
+        .handle_press(&ChatPress::Open { args: json!({}) })
+        .is_none());
+    assert!(api.read_chat("regular-chat", 0).is_none());
+    assert!(api
+        .handle_press(&ChatPress::Send {
+            id: "regular-chat".into(),
+            send: ChatSend {
+                text: "hello".into(),
+                ..ChatSend::default()
+            },
+        })
         .is_none());
     assert!(api
-        .handle_read("/api/chat?id=regular-chat&since=0")
-        .is_none());
-    assert!(api
-        .handle_post(
-            "/api/chat/send",
-            &json!({"id": "regular-chat", "text": "hello"})
-        )
-        .is_none());
-    assert!(api
-        .handle_post(
-            "/api/chat/model",
-            &json!({"id": "regular-chat", "model": "sonnet", "effort": "high"})
-        )
+        .handle_press(&ChatPress::Model {
+            id: "regular-chat".into(),
+            model: "sonnet".into(),
+            effort: "high".into(),
+        })
         .is_none());
 
     let mut conn = store::open(&api.dev_state_dir().db()).unwrap();
@@ -66,39 +69,50 @@ fn routes_dev_chat_endpoints_against_dev_db_and_passes_regular_chats_through() {
     drop(conn);
 
     let read = api
-        .handle_read(&format!("/api/chat?id={}&since=0", chat.id))
-        .expect("dev chat read should be handled");
-    assert!(read.ok, "{:?}", read.body);
-    assert_eq!(read.body["chat"]["id"], chat.id);
+        .read_chat(&chat.id, 0)
+        .expect("dev chat read should be handled")
+        .expect("dev chat read ok");
+    assert_eq!(read.chat.id, chat.id);
 
     let seen = api
-        .handle_post("/api/chat/seen", &json!({"id": chat.id, "n": 0}))
+        .handle_press(&ChatPress::Seen {
+            id: chat.id.clone(),
+            n: 0,
+        })
         .expect("seen should be handled");
-    assert!(seen.ok, "{:?}", seen.body);
+    assert!(seen.is_ok(), "{seen:?}");
 
     let stop = api
-        .handle_post("/api/chat/stop", &json!({"id": chat.id}))
+        .handle_press(&ChatPress::Stop {
+            id: chat.id.clone(),
+        })
         .expect("stop should be handled");
-    assert!(stop.ok, "{:?}", stop.body);
+    assert!(stop.is_ok(), "{stop:?}");
 
     let cleared = api
-        .handle_post("/api/chat/clear", &json!({"id": chat.id}))
+        .handle_press(&ChatPress::Clear {
+            id: chat.id.clone(),
+        })
         .expect("clear should be handled");
     let _ = cleared;
 
     let close = api
-        .handle_post("/api/chat/close", &json!({"id": chat.id}))
+        .handle_press(&ChatPress::Close {
+            id: chat.id.clone(),
+        })
         .expect("close should be handled");
     assert!(
-        close.ok || close.body["message"].is_string(),
-        "{:?}",
-        close.body
+        close.is_ok() || close.as_ref().is_err_and(|r| !r.words.is_empty()),
+        "{close:?}"
     );
 
     let undo = api
-        .handle_post("/api/chat/undo", &json!({"id": chat.id, "n": 1}))
+        .handle_press(&ChatPress::Undo {
+            id: chat.id.clone(),
+            n: 1,
+        })
         .expect("undo should be handled");
-    assert!(!undo.ok);
+    assert!(undo.is_err());
 
     assert!(!app_state.db().exists());
     let _ = fs::remove_dir_all(&root);
@@ -236,9 +250,15 @@ fn dev_chat_send_points_use_program_at_bundle_bin_prw() {
     drop(conn);
 
     let reply = api
-        .handle_post("/api/chat/send", &json!({"id": chat.id, "text": "hello"}))
+        .handle_press(&ChatPress::Send {
+            id: chat.id.clone(),
+            send: ChatSend {
+                text: "hello".into(),
+                ..ChatSend::default()
+            },
+        })
         .expect("send should be handled");
-    assert!(!reply.ok);
+    assert!(reply.is_err());
     assert_eq!(
         prw_core::session::start::program().unwrap(),
         fs::canonicalize(&bundle_prw).unwrap()
@@ -247,7 +267,7 @@ fn dev_chat_send_points_use_program_at_bundle_bin_prw() {
         marker.exists(),
         "expected host_exe to run {}, got {:?}",
         host.display(),
-        reply.body
+        reply
     );
 
     let _ = fs::remove_dir_all(&root);
@@ -296,7 +316,7 @@ fn dev_chat_plain_read_follows_the_week_filling_between_sends() {
         json!({"week": 100.0, "week_reset": "2999-01-01T00:00:00Z"}).to_string(),
     )
     .unwrap();
-    api.handle_read(&format!("/api/chat?id={}", chat.id));
+    let _ = api.read_chat(&chat.id, 0);
 
     assert_eq!(
         Settings::of(api.dev_state_dir()).setting("sessions")["cli"],
@@ -372,10 +392,12 @@ fn dev_chat_open_and_clear_ask_chips_with_first_words() {
         .with_provider(provider);
 
     let opened = api
-        .handle_post("/api/chat/open", &json!({"args": {"name": "pr-watch-dev"}}))
-        .expect("dev chat open handled");
-    assert!(opened.ok, "{:?}", opened.body);
-    let first_id = opened.body["chat"]["id"].as_str().unwrap().to_string();
+        .handle_press(&ChatPress::Open {
+            args: json!({"name": "pr-watch-dev"}),
+        })
+        .expect("dev chat open handled")
+        .expect("dev chat open ok");
+    let first_id = opened.chat_id.expect("dev chat open id");
 
     let mut found = None;
     for _ in 0..500 {
@@ -391,10 +413,12 @@ fn dev_chat_open_and_clear_ask_chips_with_first_words() {
     assert_eq!(msgs[0]["fields"]["surfaceId"], "chips");
 
     let cleared = api
-        .handle_post("/api/chat/clear", &json!({"id": first_id}))
-        .expect("dev chat clear handled");
-    assert!(cleared.ok, "{:?}", cleared.body);
-    let second_id = cleared.body["chat"]["id"].as_str().unwrap().to_string();
+        .handle_press(&ChatPress::Clear {
+            id: first_id.clone(),
+        })
+        .expect("dev chat clear handled")
+        .expect("dev chat clear ok");
+    let second_id = cleared.chat_id.expect("dev chat clear id");
     assert_ne!(second_id, first_id);
 
     let mut found = None;
@@ -444,19 +468,20 @@ fn dev_chat_model_route_updates_pick_and_handle_read_preserves_it() {
     drop(conn);
 
     let switched = api
-        .handle_post(
-            "/api/chat/model",
-            &json!({"id": chat.id, "model": "sonnet", "effort": "high"}),
-        )
+        .handle_press(&ChatPress::Model {
+            id: chat.id.clone(),
+            model: "sonnet".into(),
+            effort: "high".into(),
+        })
         .expect("dev chat model should be handled");
-    assert!(switched.ok, "{:?}", switched.body);
+    assert!(switched.is_ok(), "{switched:?}");
 
     let read = api
-        .handle_read(&format!("/api/chat?id={}&since=0", chat.id))
-        .expect("dev chat read should be handled");
-    assert!(read.ok, "{:?}", read.body);
-    assert_eq!(read.body["model"]["id"], "sonnet");
-    assert_eq!(read.body["model"]["effort"], "high");
+        .read_chat(&chat.id, 0)
+        .expect("dev chat read should be handled")
+        .expect("dev chat read ok");
+    assert_eq!(read.model.id, "sonnet");
+    assert_eq!(read.model.effort, "high");
 
     let _ = fs::remove_dir_all(&root);
 }
@@ -515,19 +540,18 @@ fn chat_with_host(api: &DevChatApi, checkout: &std::path::Path) -> Chat {
     chat
 }
 
-fn presses_while_host_stays_up(path: &str, ends: usize) {
-    let (root, app_state, dev_home, checkout) =
-        temp_world(&format!("end{}", path.replace('/', "-")));
+fn presses_while_host_stays_up(name: &str, make: fn(String) -> ChatPress, ends: usize) {
+    let (root, app_state, dev_home, checkout) = temp_world(&format!("end-{name}"));
     let held = held_host(ends);
     let api = DevChatApi::with_paths(app_state, dev_home, checkout.clone())
         .with_hosts(std::sync::Arc::clone(&held.sessions), quiet_programs());
     let chat = chat_with_host(&api, &checkout);
 
-    let told = api
-        .handle_post(path, &json!({"id": chat.id}))
+    let outcome = api
+        .handle_press(&make(chat.id))
         .expect("the press is handled");
 
-    assert!(told.ok, "{:?}", told.body);
+    assert!(outcome.is_ok(), "{outcome:?}");
     assert!(
         held.ended.try_recv().is_err(),
         "the press answered before the host went"
@@ -543,17 +567,17 @@ fn presses_while_host_stays_up(path: &str, ends: usize) {
 
 #[test]
 fn closing_the_dev_chat_ends_its_host_after_the_press_answered() {
-    presses_while_host_stays_up("/api/chat/close", 1);
+    presses_while_host_stays_up("close", |id| ChatPress::Close { id }, 1);
 }
 
 #[test]
 fn stopping_the_dev_chat_ends_its_host_after_the_press_answered() {
-    presses_while_host_stays_up("/api/chat/stop", 1);
+    presses_while_host_stays_up("stop", |id| ChatPress::Stop { id }, 1);
 }
 
 #[test]
 fn clearing_the_dev_chat_ends_the_old_host_after_the_press_answered_and_opens_a_new_chat() {
-    presses_while_host_stays_up("/api/chat/clear", 1);
+    presses_while_host_stays_up("clear", |id| ChatPress::Clear { id }, 1);
 }
 
 fn quiet_programs() -> std::sync::Arc<dyn prw_core::programs::Programs> {

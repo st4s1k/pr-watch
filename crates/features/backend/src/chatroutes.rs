@@ -1,13 +1,16 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use prw_answers::chat::{
+    ChatPress, ChatPressOutcome, ChatSend, ThreadAnswer, TicketChatsAnswer, WidgetAction,
+};
 use prw_answers::newticket::{
     Draft, DraftPress, DraftRead, DraftReply, DraftSaid, DraftWritten, NeededAnswer, NeededHow,
     NeededOpened,
 };
 use prw_answers::refusal::Refusal;
 use prw_chat::api::Api;
+use prw_chat::apityped::TypedApi;
 use prw_chat::chips::{Chips, PreparedChips};
 use prw_chat::session::{ChatSession, PreparedTyping, Typing};
 use prw_chat::view::View;
@@ -27,7 +30,9 @@ use serde_json::{json, Value};
 
 use crate::cardsources::CardSources;
 use crate::chatundo::ChatUndo;
-use crate::chatwrites::{ChatOpened, ChatWrite, ChipsClaimed, ChipsKept, Plain};
+use crate::chatwrites::{
+    ChatOpened, ChatPlain, ChatTypedWrite, ChatWrite, ChipsClaimed, ChipsKept, Plain,
+};
 use crate::inflight::FlightGuard;
 use crate::lane::RuntimeLane;
 use crate::parts::BackendParts;
@@ -39,21 +44,19 @@ const PRESS_WAIT: Duration = Duration::from_secs(30);
 pub struct ChatRoutes;
 
 impl ChatRoutes {
-    pub fn read(
+    pub fn read_typed(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let since = ask
-            .get("since")
-            .and_then(|since| since.parse().ok())
-            .unwrap_or(0);
-        let id = ask.get("id").map_or("", String::as_str);
-        let Ok(conn) = Store::open_read(&state_dir.db()) else {
-            return (500, json!({"ok": false, "message": "the read broke"}));
-        };
+        id: &str,
+        since: i64,
+    ) -> Result<ThreadAnswer, Refusal> {
+        let conn =
+            Store::open_read(&state_dir.db()).map_err(|_| Refusal::failed("the read broke"))?;
         let view = View::of(state_dir, &conn, parts.board());
         let (code, mut body) = view.read(id, since, clock::now());
+        if code >= 400 {
+            return Err(Refusal::from_reply(code, &body));
+        }
         let carded = Chat::get(&conn, id)
             .filter(|chat| chat.args["key"].is_string() || chat.args["pr"].is_string());
         if let Some(chat) = carded {
@@ -64,7 +67,48 @@ impl ChatRoutes {
                 }
             }
         }
-        (code, body)
+        serde_json::from_value(body).map_err(|why| Refusal::failed(why.to_string()))
+    }
+
+    pub fn ticket_chats_typed(
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        keys: &[&str],
+    ) -> Result<TicketChatsAnswer, Refusal> {
+        let conn =
+            Store::open_read(&state_dir.db()).map_err(|_| Refusal::failed("the read broke"))?;
+        let value = View::of(state_dir, &conn, parts.board()).ticket_chats(keys);
+        serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
+    }
+
+    pub fn press_typed(
+        runtime: &Arc<AppRuntime>,
+        press: &ChatPress,
+    ) -> Result<ChatPressOutcome, Refusal> {
+        match press {
+            ChatPress::Open { args } => Self::open_typed(runtime, args),
+            ChatPress::Send { id, send } => Self::send_typed(runtime, id, send),
+            ChatPress::Stop { id } => Self::stop_typed(runtime, id),
+            ChatPress::Model { id, model, effort } => Self::model_typed(runtime, id, model, effort),
+            ChatPress::Close { id } => Self::close_typed(runtime, id),
+            ChatPress::Clear { id } => Self::clear_typed(runtime, id),
+            ChatPress::Undo { id, n } => Self::undo_typed(runtime, id, *n),
+            ChatPress::Seen { id, n } => Self::plain_typed(
+                runtime,
+                ChatPlain::Seen {
+                    id: id.clone(),
+                    n: *n,
+                },
+            ),
+            ChatPress::Widget { id, action } => Self::widget_typed(runtime, id, action),
+            ChatPress::WidgetClose { id, n } => Self::plain_typed(
+                runtime,
+                ChatPlain::WidgetClose {
+                    id: id.clone(),
+                    n: *n,
+                },
+            ),
+        }
     }
 
     fn failed(why: &dyn std::fmt::Display) -> (u16, Value) {
@@ -86,24 +130,27 @@ impl ChatRoutes {
         })
     }
 
-    fn text<'a>(request: &'a Value, field: &str) -> &'a str {
-        request[field].as_str().unwrap_or("")
+    fn flight_typed(runtime: &AppRuntime, what: &str, id: &str) -> Result<FlightGuard, Refusal> {
+        let key = format!("{what}:{id}");
+        let held = if what == "chat" {
+            runtime.inflight.wait_enter(&key, PRESS_WAIT)
+        } else {
+            runtime.inflight.try_enter(&key)
+        };
+        held.ok_or_else(|| Refusal::conflict("That is being worked on. Try again in a moment."))
     }
 
-    pub fn open(runtime: &Arc<AppRuntime>, request: &Value) -> (u16, Value) {
-        let opened = runtime.write_blocking(ChatOpened {
-            body: request.clone(),
-            registry: Arc::clone(&runtime.registry),
-        });
-        match opened {
-            Ok((answer, need_chips)) => {
-                if let Some(id) = need_chips {
-                    Self::ask_chips(runtime, id, true);
-                }
-                answer
-            }
-            Err(why) => Self::failed(&why),
+    fn open_typed(runtime: &Arc<AppRuntime>, args: &Value) -> Result<ChatPressOutcome, Refusal> {
+        let (outcome, need_chips) = runtime
+            .write_blocking(ChatOpened {
+                args: args.clone(),
+                registry: Arc::clone(&runtime.registry),
+            })
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        if let Some(id) = need_chips {
+            Self::ask_chips(runtime, id, true);
         }
+        outcome
     }
 
     fn ask_chips(runtime: &Arc<AppRuntime>, id: String, with_card: bool) {
@@ -224,27 +271,28 @@ impl ChatRoutes {
         )
     }
 
-    pub fn send(runtime: &Arc<AppRuntime>, request: &Value) -> (u16, Value) {
-        let id = Self::text(request, "id").to_string();
-        let flight = match Self::flight(runtime, "chat", &id) {
-            Ok(flight) => flight,
-            Err(busy) => return busy,
-        };
-        let card = Self::card_text(runtime, &id);
-        let (answer, typing) = Self::api(runtime, &card).send(request);
-        if answer.0 == 200 {
-            Self::reply_answers(runtime, &id, request);
+    fn send_typed(
+        runtime: &Arc<AppRuntime>,
+        id: &str,
+        send: &ChatSend,
+    ) -> Result<ChatPressOutcome, Refusal> {
+        let flight = Self::flight_typed(runtime, "chat", id)?;
+        let card = Self::card_text(runtime, id);
+        let mut api = Self::api(runtime, &card);
+        let (outcome, typing) = TypedApi(&mut api).send_typed(id, send);
+        if outcome.is_ok() {
+            Self::reply_answers(runtime, id, &send.text);
         }
         drop(flight);
         if let Some(typing) = typing {
-            Self::type_after(runtime, id, card, typing);
+            Self::type_after(runtime, id.to_string(), card, typing);
         }
         runtime.nudge();
-        answer
+        outcome
     }
 
-    fn reply_answers(runtime: &AppRuntime, id: &str, body: &Value) {
-        let text = Self::text(body, "text").trim();
+    fn reply_answers(runtime: &AppRuntime, id: &str, raw_text: &str) {
+        let text = raw_text.trim();
         let lane = RuntimeLane(runtime);
         let replies = !text.is_empty() && !text.starts_with('/');
         let ticketed = lane
@@ -302,16 +350,23 @@ impl ChatRoutes {
         rt.nudge();
     }
 
-    pub fn widget(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let id = Self::text(request, "id");
-        let _flight = match Self::flight(runtime, "chat", id) {
-            Ok(flight) => flight,
-            Err(busy) => return busy,
-        };
+    fn widget_typed(
+        runtime: &AppRuntime,
+        id: &str,
+        action: &WidgetAction,
+    ) -> Result<ChatPressOutcome, Refusal> {
+        let _flight = Self::flight_typed(runtime, "chat", id)?;
         let card = Self::card_text(runtime, id);
-        let answer = Self::api(runtime, &card).widget_action(request);
+        let mut api = Self::api(runtime, &card);
+        let outcome = TypedApi(&mut api).widget_action_typed(id, action);
         runtime.nudge();
-        answer
+        outcome
+    }
+
+    fn plain_typed(runtime: &AppRuntime, write: ChatPlain) -> Result<ChatPressOutcome, Refusal> {
+        runtime
+            .write_blocking(ChatTypedWrite(write))
+            .map_err(|why| Refusal::failed(why.to_string()))?
     }
 
     fn plain(runtime: &AppRuntime, plain: Plain, request: &Value) -> (u16, Value) {
@@ -324,10 +379,6 @@ impl ChatRoutes {
             .unwrap_or_else(|why| Self::failed(&why))
     }
 
-    pub fn widget_close(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        Self::plain(runtime, Plain::WidgetClose, request)
-    }
-
     fn finish(runtime: &AppRuntime, record: Record) {
         let state_dir = runtime.state_dir.clone();
         let parts = Arc::clone(&runtime.parts);
@@ -336,95 +387,68 @@ impl ChatRoutes {
         });
     }
 
-    pub fn stop(runtime: &Arc<AppRuntime>, request: &Value) -> (u16, Value) {
-        let _flight = match Self::flight(runtime, "chat", Self::text(request, "id")) {
-            Ok(flight) => flight,
-            Err(busy) => return busy,
-        };
-        let answer = Self::api(runtime, "")
-            .stop(request)
+    fn stop_typed(runtime: &Arc<AppRuntime>, id: &str) -> Result<ChatPressOutcome, Refusal> {
+        let _flight = Self::flight_typed(runtime, "chat", id)?;
+        let mut api = Self::api(runtime, "");
+        let outcome = TypedApi(&mut api)
+            .stop_typed(id)
             .answered(|record| Self::finish(runtime, record));
         runtime.nudge();
-        answer
+        outcome
     }
 
-    pub fn model(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let id = Self::text(request, "id");
-        let _flight = match Self::flight(runtime, "chat", id) {
-            Ok(flight) => flight,
-            Err(busy) => return busy,
-        };
+    fn model_typed(
+        runtime: &Arc<AppRuntime>,
+        id: &str,
+        model: &str,
+        effort: &str,
+    ) -> Result<ChatPressOutcome, Refusal> {
+        let _flight = Self::flight_typed(runtime, "chat", id)?;
         let card = Self::card_text_when(runtime, id, true);
-        let answer = Self::api(runtime, &card).model(request);
+        let mut api = Self::api(runtime, &card);
+        let outcome = TypedApi(&mut api).model_typed(id, model, effort);
         runtime.nudge();
-        answer
+        outcome
     }
 
-    pub fn close(runtime: &Arc<AppRuntime>, request: &Value) -> (u16, Value) {
-        let _flight = match Self::flight(runtime, "chat", Self::text(request, "id")) {
-            Ok(flight) => flight,
-            Err(busy) => return busy,
-        };
-        let answer = Self::api(runtime, "")
-            .close(request)
+    fn close_typed(runtime: &Arc<AppRuntime>, id: &str) -> Result<ChatPressOutcome, Refusal> {
+        let _flight = Self::flight_typed(runtime, "chat", id)?;
+        let mut api = Self::api(runtime, "");
+        let outcome = TypedApi(&mut api)
+            .close_typed(id)
             .answered(|record| Self::finish(runtime, record));
         runtime.nudge();
-        answer
+        outcome
     }
 
-    pub fn clear(runtime: &Arc<AppRuntime>, request: &Value) -> (u16, Value) {
-        let flight = match Self::flight(runtime, "chat", Self::text(request, "id")) {
-            Ok(flight) => flight,
-            Err(busy) => return busy,
-        };
-        let answer = Self::api(runtime, "")
-            .clear(request)
+    fn clear_typed(runtime: &Arc<AppRuntime>, id: &str) -> Result<ChatPressOutcome, Refusal> {
+        let flight = Self::flight_typed(runtime, "chat", id)?;
+        let mut api = Self::api(runtime, "");
+        let outcome = TypedApi(&mut api)
+            .clear_typed(id)
             .answered(|record| Self::finish(runtime, record));
         drop(flight);
-        let clean = answer.1["chat"]["id"].as_str().map(str::to_string);
+        let clean = outcome.as_ref().ok().and_then(|out| out.chat_id.clone());
         let need_chips =
             clean.and_then(|id| runtime.write_blocking(ChipsClaimed { id }).ok().flatten());
         if let Some(id) = need_chips {
             Self::ask_chips(runtime, id, false);
         }
         runtime.nudge();
-        answer
+        outcome
     }
 
-    pub fn undo(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let _flight = match Self::flight(runtime, "chat", Self::text(request, "id")) {
-            Ok(flight) => flight,
-            Err(busy) => return busy,
-        };
-        let answer = Self::api(runtime, "").undo(request, |_, chat, token| {
-            ChatUndo::run(runtime, chat, token)
-        });
+    fn undo_typed(
+        runtime: &Arc<AppRuntime>,
+        id: &str,
+        n: i64,
+    ) -> Result<ChatPressOutcome, Refusal> {
+        let _flight = Self::flight_typed(runtime, "chat", id)?;
+        let mut api = Self::api(runtime, "");
+        let outcome = TypedApi(&mut api)
+            .undo_typed(id, n, |_, chat, token| ChatUndo::run(runtime, chat, token));
         runtime.nudge();
-        answer
-    }
-
-    pub fn seen(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        Self::plain(runtime, Plain::Seen, request)
-    }
-
-    pub fn ticket_chats(
-        state_dir: &StateDir,
-        parts: &dyn BackendParts,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let Ok(conn) = Store::open_read(&state_dir.db()) else {
-            return (500, json!({"ok": false, "message": "the read broke"}));
-        };
-        let keys = ask.get("keys").cloned().unwrap_or_default();
-        let wanted: Vec<&str> = keys
-            .split(',')
-            .map(str::trim)
-            .filter(|key| !key.is_empty())
-            .collect();
-        (
-            200,
-            View::of(state_dir, &conn, parts.board()).ticket_chats(&wanted),
-        )
+        outcome
     }
 
     pub fn draft_typed(

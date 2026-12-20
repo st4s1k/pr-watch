@@ -1,6 +1,6 @@
 use crate::prw::Prw;
 use crate::sessionkeys::SessionKeys;
-use crate::sessions::{Input, ScreenRun, ScreenSize, ScreenView, SCREEN_EVERY};
+use crate::sessions::{Input, ScreenHueUi, ScreenRun, ScreenSize, ScreenView, SCREEN_EVERY};
 use eframe::egui::{
     self,
     containers::Sides,
@@ -333,7 +333,7 @@ impl ScreenDialog {
         if dim {
             return TextFormat::simple(font.clone(), t.muted);
         }
-        let ink = t.term_ink(run.fg.into());
+        let ink = t.term_ink(run.fg.term_hue());
         let ink = if run.dim {
             ink.gamma_multiply(theme::TERM_DIM)
         } else {
@@ -342,7 +342,9 @@ impl ScreenDialog {
         TextFormat {
             font_id: font.clone(),
             color: ink,
-            background: t.term_fill(run.bg.into()).unwrap_or(Color32::TRANSPARENT),
+            background: t
+                .term_fill(run.bg.term_hue())
+                .unwrap_or(Color32::TRANSPARENT),
             italics: run.style.italic,
             underline: if run.style.under {
                 Stroke::new(theme::KIT_STROKE, ink)

@@ -22,6 +22,7 @@ use serde_json::{json, Value};
 use super::ChatRoutes;
 use crate::runtime::tests::{a_second_write_comes_back_at_once, Gate, Jobs, Lean, TestParts};
 use crate::sessions::SessionRoutes;
+use prw_answers::chat::{ChatPress, ChatSend, WidgetAction};
 
 type Route = fn(&Arc<crate::runtime::AppRuntime>, &str) -> (u16, Value);
 
@@ -179,9 +180,23 @@ fn waiting_board(hold: &Arc<dyn Fn() + Send + Sync>) -> MockTicketBoard {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn chat_and_draft_calls_do_not_block_writer() {
     let cases: [(&str, Route); 2] = [
-        ("close", |rt, id| ChatRoutes::close(rt, &json!({"id": id}))),
+        ("close", |rt, id| {
+            prw_answers::refusal::Refusal::json_result(
+                ChatRoutes::press_typed(rt, &ChatPress::Close { id: id.into() }).map(|o| o.raw),
+            )
+        }),
         ("model", |rt, id| {
-            ChatRoutes::model(rt, &json!({"id": id, "model": "", "effort": "high"}))
+            prw_answers::refusal::Refusal::json_result(
+                ChatRoutes::press_typed(
+                    rt,
+                    &ChatPress::Model {
+                        id: id.into(),
+                        model: String::new(),
+                        effort: "high".into(),
+                    },
+                )
+                .map(|o| o.raw),
+            )
         }),
     ];
     for (name, route) in cases {
@@ -212,7 +227,21 @@ async fn a_send_that_starts_the_session_does_not_block_writer() {
     let id = chat_in(&lean, "").await;
 
     let (free, answer) = call(&lean, &gate, move |rt| {
-        ChatRoutes::send(rt, &json!({"id": id, "text": "", "start": true}))
+        prw_answers::refusal::Refusal::json_result(
+            ChatRoutes::press_typed(
+                rt,
+                &ChatPress::Send {
+                    id,
+                    send: ChatSend {
+                        text: String::new(),
+                        texts: Vec::new(),
+                        files: Vec::new(),
+                        start: true,
+                    },
+                },
+            )
+            .map(|o| o.raw),
+        )
     })
     .await;
 
@@ -246,10 +275,22 @@ async fn a_widget_press_does_not_block_writer_while_the_session_is_told() {
         .unwrap();
 
     let (free, answer) = call(&lean, &gate, move |rt| {
-        ChatRoutes::widget(
-            rt,
-            &json!({"id": id, "n": n, "label": "Create it", "key": "create",
-                "action": {"name": "create", "sourceComponentId": "create", "context": {"key": "PRJ-1"}}}),
+        prw_answers::refusal::Refusal::json_result(
+            ChatRoutes::press_typed(
+                rt,
+                &ChatPress::Widget {
+                    id,
+                    action: WidgetAction {
+                        n,
+                        label: "Create it".into(),
+                        key: "create".into(),
+                        name: "create".into(),
+                        source_component_id: "create".into(),
+                        context: json!({"key": "PRJ-1"}),
+                    },
+                },
+            )
+            .map(|o| o.raw),
         )
     })
     .await;
@@ -295,7 +336,9 @@ async fn an_undo_of_a_pr_edit_does_not_block_writer_while_github_answers() {
         .unwrap();
 
     let (free, answer) = call(&lean, &gate, move |rt| {
-        ChatRoutes::undo(rt, &json!({"id": id, "n": n}))
+        prw_answers::refusal::Refusal::json_result(
+            ChatRoutes::press_typed(rt, &ChatPress::Undo { id, n }).map(|o| o.raw),
+        )
     })
     .await;
 
@@ -324,7 +367,11 @@ async fn the_chips_ask_does_not_hold_writer_while_the_usage_read_runs() {
     .unwrap();
 
     let rt = Arc::clone(&lean.runtime);
-    let opened = tokio::task::spawn_blocking(move || ChatRoutes::open(&rt, &json!({"args": {}})));
+    let opened = tokio::task::spawn_blocking(move || {
+        prw_answers::refusal::Refusal::json_result(
+            ChatRoutes::press_typed(&rt, &ChatPress::Open { args: json!({}) }).map(|o| o.raw),
+        )
+    });
     gate.wait_inside();
     let free = a_second_write_comes_back_at_once(&lean.runtime).await;
     gate.let_go();

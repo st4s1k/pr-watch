@@ -1,36 +1,17 @@
-use crate::myprs::null_default;
-use crate::prw::{Prw, Told};
-use crate::query::Query;
+use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::rowactions::RowAction;
-use serde::Deserialize;
+pub use prw_answers::chat::{TicketChat, TicketChatsAnswer};
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
 
 const AGAIN: f64 = 30.0;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct TicketChat {
-    #[serde(deserialize_with = "null_default")]
-    pub id: String,
-    #[serde(deserialize_with = "null_default")]
-    pub on: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub line: String,
-    #[serde(deserialize_with = "null_default")]
-    pub waits: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub unread: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub last: i64,
-}
-
 #[derive(Default)]
 pub struct TicketChats {
     chats: BTreeMap<String, TicketChat>,
     looked: BTreeMap<String, i64>,
-    reading: Option<Receiver<Told>>,
+    reading: Option<Receiver<Result<TicketChatsAnswer, String>>>,
     read_for: String,
     read_at: Option<f64>,
 }
@@ -68,10 +49,14 @@ impl TicketChats {
 
     pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool, asked: &str) {
         if let Some(receiver) = &self.reading {
-            if let Some(outcome) = Reading::<Told>::recv_raw(receiver) {
-                let told = outcome.unwrap_or_else(|| Told::failed(""));
+            if let Some(outcome) = Reading::<Result<TicketChatsAnswer, String>>::recv_raw(receiver)
+            {
                 self.reading = None;
-                self.took(&told);
+                if let Some(Ok(answer)) = outcome {
+                    if answer.ok {
+                        self.chats = answer.chats;
+                    }
+                }
             }
         }
         if !shown {
@@ -81,17 +66,12 @@ impl TicketChats {
         if !asked.is_empty() && self.reading.is_none() && due {
             self.read_for = asked.to_string();
             self.read_at = Some(now);
-            let path = format!("/api/ticketchat?keys={}", Query::encoded(asked));
-            self.reading = Some(prw.tool_read(path));
-        }
-    }
-
-    fn took(&mut self, told: &Told) {
-        if !told.ok {
-            return;
-        }
-        if let Ok(chats) = told.read::<BTreeMap<String, TicketChat>>("chats") {
-            self.chats = chats;
+            let keys = asked
+                .split(',')
+                .filter(|key| !key.is_empty())
+                .map(str::to_string)
+                .collect();
+            self.reading = Some(prw.ticket_chats(keys));
         }
     }
 }

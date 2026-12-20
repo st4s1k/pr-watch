@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 use eframe::egui;
 use egui_kittest::Harness;
+use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
 use prw_answers::did::DidPanelWire;
 use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
 use prw_answers::newticket::{
@@ -567,6 +568,67 @@ impl Watching {
         };
         Self::answered(answer)
     }
+
+    pub(crate) fn chat_press_path(press: &ChatPress) -> &'static str {
+        match press {
+            ChatPress::Open { .. } => "/api/chat/open",
+            ChatPress::Send { .. } => "/api/chat/send",
+            ChatPress::Stop { .. } => "/api/chat/stop",
+            ChatPress::Model { .. } => "/api/chat/model",
+            ChatPress::Close { .. } => "/api/chat/close",
+            ChatPress::Clear { .. } => "/api/chat/clear",
+            ChatPress::Undo { .. } => "/api/chat/undo",
+            ChatPress::Seen { .. } => "/api/chat/seen",
+            ChatPress::Widget { .. } => "/api/chat/widget",
+            ChatPress::WidgetClose { .. } => "/api/chat/widget/close",
+        }
+    }
+
+    pub(crate) fn map_rx<T: Send + 'static>(
+        rx: Receiver<Told>,
+        f: impl FnOnce(Told) -> Answer<T> + Send + 'static,
+    ) -> Receiver<Answer<T>> {
+        match rx.try_recv() {
+            Ok(told) => Self::answered(f(told)),
+            Err(mpsc::TryRecvError::Disconnected) => Self::answered(Err("no answer".into())),
+            Err(mpsc::TryRecvError::Empty) => {
+                let (send, receive) = mpsc::channel();
+                std::thread::spawn(move || {
+                    let mapped = match rx.recv() {
+                        Ok(told) => f(told),
+                        Err(_) => Err("no answer".into()),
+                    };
+                    let _ = send.send(mapped);
+                });
+                receive
+            }
+        }
+    }
+
+    pub(crate) fn parse_thread_told(told: &Told) -> Answer<ThreadAnswer> {
+        if told.ok {
+            ThreadAnswer::parse_value(&told.body)
+                .map_err(|err| format!("could not read the chat: {err}"))
+        } else {
+            Err(told.message())
+        }
+    }
+
+    pub(crate) fn parse_chat_outcome_told(told: Told) -> Answer<ChatPressOutcome> {
+        if told.ok {
+            Ok(ChatPressOutcome::from_reply(told.body))
+        } else {
+            Err(told.message())
+        }
+    }
+
+    pub(crate) fn parse_ticket_chats_told(told: Told) -> Answer<TicketChatsAnswer> {
+        if told.ok {
+            serde_json::from_value::<TicketChatsAnswer>(told.body).map_err(|err| err.to_string())
+        } else {
+            Err(told.message())
+        }
+    }
 }
 
 impl Prw for Watching {
@@ -1085,6 +1147,34 @@ impl Prw for Watching {
         } else {
             Err(told.message())
         })
+    }
+
+    fn chat_read(&self, id: String, since: i64) -> Receiver<Answer<ThreadAnswer>> {
+        let encoded = prw_answers::wire::PercentEncode::encode(&id);
+        let path = if since == 0 {
+            format!("/api/chat?id={encoded}")
+        } else {
+            format!("/api/chat?id={encoded}&since={since}")
+        };
+        let rx = self.tool_read(path);
+        Self::map_rx(rx, |told| Self::parse_thread_told(&told))
+    }
+
+    fn chat_press(&self, press: ChatPress) -> Receiver<Answer<ChatPressOutcome>> {
+        let path = Self::chat_press_path(&press).to_string();
+        let body = press.to_api_body();
+        let rx = self.tool_post(path, body);
+        Self::map_rx(rx, Self::parse_chat_outcome_told)
+    }
+
+    fn ticket_chats(&self, keys: Vec<String>) -> Receiver<Answer<TicketChatsAnswer>> {
+        let joined = keys.join(",");
+        let path = format!(
+            "/api/ticketchat?keys={}",
+            prw_answers::wire::PercentEncode::encode(&joined)
+        );
+        let rx = self.tool_read(path);
+        Self::map_rx(rx, Self::parse_ticket_chats_told)
     }
 
     fn tool_read(&self, path: String) -> Receiver<Told> {

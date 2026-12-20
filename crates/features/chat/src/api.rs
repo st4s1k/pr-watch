@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use prw_core::cli::models::Models;
+use prw_answers::chat::{ChatFileAttach, ChatPressOutcome, ChatSend, ChatTextAttach, WidgetAction};
+use prw_answers::refusal::Refusal;
 use prw_core::cli::provider::Provider;
-use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -13,13 +13,10 @@ use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use crate::attach::Offered;
-use crate::chips::Chips;
+use crate::apityped::{PlainApi, TypedApi};
 use crate::origin::Origin;
 use crate::session::{ChatSession, Typing};
-use crate::spec::Spec;
 use crate::undo::Undo;
-use crate::widget::{Press, Widget};
 use crate::Error;
 
 type Answer = (u16, Value);
@@ -31,6 +28,10 @@ pub struct Closed {
 }
 
 impl Closed {
+    pub(crate) fn from_typed(answer: Answer, ended: Option<Record>) -> Self {
+        Self { answer, ended }
+    }
+
     pub fn answered(self, finish: impl FnOnce(Record)) -> Answer {
         if let Some(record) = self.ended {
             finish(record);
@@ -40,14 +41,14 @@ impl Closed {
 }
 
 pub struct Api<'a, L: Lane = Direct<'a>> {
-    state_dir: &'a StateDir,
+    pub(crate) state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
     claude: &'a dyn Provider,
     notifier: &'a dyn Notifier,
-    lane: L,
-    now: i64,
-    card: &'a str,
+    pub(crate) lane: L,
+    pub(crate) now: i64,
+    pub(crate) card: &'a str,
     chips: Option<(Arc<dyn Provider>, Arc<dyn Notifier>)>,
 }
 
@@ -70,45 +71,6 @@ impl<'a> Api<'a> {
             notifier,
             now,
         )
-    }
-
-    pub fn open_plain(conn: &mut Db, request: &Value, now: i64) -> Answer {
-        let args = match Self::args_of(request) {
-            Ok(args) => args,
-            Err(refused) => return refused,
-        };
-        match Self::opened(conn, &args, "", now) {
-            Ok((_, chat)) => (200, json!({"ok": true, "chat": Spec::public(&chat)})),
-            Err(why) => Self::answer(500, &why.to_string()),
-        }
-    }
-
-    pub fn widget_close_plain(conn: &mut Db, request: &Value, now: i64) -> Answer {
-        let chat = match Self::chat_in(conn, request) {
-            Ok(chat) => chat,
-            Err(missing) => return missing,
-        };
-        let Some(n) = request["n"].as_i64() else {
-            return Self::answer(400, "send {\"id\", \"n\"}");
-        };
-        match Widget::new(conn, &chat, now).close(n) {
-            Ok(()) => (200, json!({"ok": true})),
-            Err(why) => Self::answer(409, why.line.trim_end()),
-        }
-    }
-
-    pub fn seen_plain(conn: &mut Db, request: &Value) -> Answer {
-        let chat = match Self::chat_in(conn, request) {
-            Ok(chat) => chat,
-            Err(missing) => return missing,
-        };
-        match request["n"].as_i64().filter(|n| *n >= 0) {
-            Some(n) => match Chat::see(conn, &chat.id, n) {
-                Ok(seen) => (200, json!({"ok": true, "seen": seen})),
-                Err(why) => Self::answer(500, &why.to_string()),
-            },
-            None => Self::answer(400, "send {\"id\", \"n\"}"),
-        }
     }
 }
 
@@ -148,7 +110,7 @@ impl<'a, L: Lane> Api<'a, L> {
         }
     }
 
-    fn session<'s>(&'s self, chat: &'s Chat) -> ChatSession<'s> {
+    pub(crate) fn session<'s>(&'s self, chat: &'s Chat) -> ChatSession<'s> {
         ChatSession::of(
             self.state_dir,
             self.sessions,
@@ -160,32 +122,17 @@ impl<'a, L: Lane> Api<'a, L> {
         .with_card(self.card)
     }
 
-    fn look<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, Answer> {
-        self.lane
-            .read(job)
-            .map_err(|why| Self::answer(500, &why.to_string()))
-    }
-
-    fn change<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> Result<T, Answer> {
-        self.lane
-            .write(job)
-            .map_err(|why| Self::answer(500, &why.to_string()))
-    }
-
-    fn ask_chips(&self, chat: &Chat, card: &str) {
+    pub(crate) fn ask_chips(&self, chat: &Chat, card: &str) {
         let Some((provider, notifier)) = &self.chips else {
             return;
         };
         let claimed = chat.clone();
         if self
             .lane
-            .write(move |conn| Chips::claim(conn, &claimed))
+            .write(move |conn| crate::chips::Chips::claim(conn, &claimed))
             .unwrap_or(false)
         {
-            Chips::spawn(
+            crate::chips::Chips::spawn(
                 self.state_dir.clone(),
                 chat.id.clone(),
                 card.to_string(),
@@ -196,6 +143,21 @@ impl<'a, L: Lane> Api<'a, L> {
         }
     }
 
+    pub(crate) fn look_typed<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, Refusal> {
+        self.lane
+            .read(job)
+            .map_err(|why| Refusal::failed(why.to_string()))
+    }
+
+    pub(crate) fn change_typed<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, Refusal> {
+        self.lane
+            .write(job)
+            .map_err(|why| Refusal::failed(why.to_string()))
+    }
+
     fn answer(status: u16, message: &str) -> Answer {
         (status, json!({"ok": false, "message": message}))
     }
@@ -204,27 +166,18 @@ impl<'a, L: Lane> Api<'a, L> {
         Self::answer(404, "That chat is not there.")
     }
 
-    fn chat_in(conn: &Db, request: &Value) -> Result<Chat, Answer> {
-        Chat::get(conn, request["id"].as_str().unwrap_or("")).ok_or_else(Self::not_there)
-    }
-
     fn chat_of(&self, request: &Value) -> Result<Chat, Answer> {
-        self.look(|conn| Chat::get(conn, request["id"].as_str().unwrap_or("")))?
+        self.look_typed(|conn| Chat::get(conn, request["id"].as_str().unwrap_or("")))
+            .map_err(|refused| PlainApi::outcome_answer(Err::<ChatPressOutcome, Refusal>(refused)))?
             .ok_or_else(Self::not_there)
     }
 
-    fn args_of(request: &Value) -> Result<Value, Answer> {
-        let args = request["args"].clone();
-        if args.is_object() {
-            return Ok(args);
-        }
-        Err(Self::answer(
-            400,
-            "A chat opens with its args: an object, empty for a clean chat.",
-        ))
-    }
-
-    fn opened(conn: &mut Db, args: &Value, extra: &str, now: i64) -> Result<(bool, Chat), Error> {
+    pub(crate) fn opened(
+        conn: &mut Db,
+        args: &Value,
+        extra: &str,
+        now: i64,
+    ) -> Result<(bool, Chat), Error> {
         let known = Chat::find_open(conn, args).is_some();
         let chat = Chat::open_record(conn, args, now)?;
         if !extra.is_empty() {
@@ -234,196 +187,116 @@ impl<'a, L: Lane> Api<'a, L> {
     }
 
     pub fn open(&mut self, request: &Value, extra: &str) -> Answer {
-        let args = match Self::args_of(request) {
-            Ok(args) => args,
-            Err(refused) => return refused,
-        };
-        let (now, kept) = (self.now, extra.to_string());
-        let (known, chat) = match self.change(move |conn| Self::opened(conn, &args, &kept, now)) {
-            Ok(Ok(opened)) => opened,
-            Ok(Err(why)) => return Self::answer(500, &why.to_string()),
-            Err(refused) => return refused,
-        };
-        if !extra.is_empty() && (!known || self.stopped_and_down(&chat)) {
-            self.session(&chat)
-                .start(&self.lane, now)
-                .or_log("start chat session");
-        }
-        let chat = self
-            .look(|conn| Chat::get(conn, &chat.id))
-            .ok()
-            .flatten()
-            .unwrap_or(chat);
-        if extra.is_empty() {
-            self.ask_chips(&chat, self.card);
-        }
-        (200, json!({"ok": true, "chat": Spec::public(&chat)}))
+        PlainApi::outcome_answer(TypedApi(self).open_typed(&request["args"], extra))
     }
 
-    fn stopped_and_down(&self, chat: &Chat) -> bool {
+    pub(crate) fn stopped_and_down(&self, chat: &Chat) -> bool {
         chat.state == "stopped"
             && self
-                .look(|conn| ChatSession::live(conn, chat).is_none())
+                .look_typed(|conn| ChatSession::live(conn, chat).is_none())
                 .unwrap_or(false)
     }
 
-    pub fn send(&mut self, request: &Value) -> (Answer, Option<Typing>) {
-        let chat = match self.chat_of(request) {
-            Ok(chat) => chat,
-            Err(missing) => return (missing, None),
+    fn send_of(request: &Value) -> ChatSend {
+        let map_attach = |field: &str, text_key: &str| -> Vec<(String, String)> {
+            request[field]
+                .as_array()
+                .map(|items| {
+                    items
+                        .iter()
+                        .map(|one| {
+                            (
+                                one["name"].as_str().unwrap_or("").to_string(),
+                                one[text_key].as_str().unwrap_or("").to_string(),
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
         };
-        let text = request["text"].as_str().unwrap_or("");
-        let offered = Offered::of(request);
-        let again = request["start"] == true;
-        if text.trim().is_empty() && offered.is_empty() && !again {
-            return (Self::answer(400, "There is nothing to send."), None);
-        }
-        let now = self.now;
-        if text.trim() == "/exit" && offered.is_empty() && !again {
-            let stopped = self.change({
-                let chat = chat.clone();
-                move |conn| ChatSession::stop(conn, &chat, now)
-            });
-            return (self.sent_after(chat, stopped, &[]), None);
-        }
-        if text.trim().is_empty() && offered.is_empty() {
-            let ensured = self.session(&chat).ensure(&self.lane, now).map(|_| ());
-            return (self.sent_after(chat, Ok(ensured), &[]), None);
-        }
-        let (state_dir, id, said, body) = (
-            self.state_dir.clone(),
-            chat.id.clone(),
-            text.to_string(),
-            request.clone(),
-        );
-        let stored = self.change(move |conn| {
-            ChatSession::store(conn, &state_dir, &id, &said, &Offered::of(&body), now)
-        });
-        match stored {
-            Ok(Ok((stored, typing))) => (self.sent(chat, &stored), Some(typing)),
-            Ok(Err(why)) => (Self::answer(409, &why.to_string()), None),
-            Err(refused) => (refused, None),
+        ChatSend {
+            text: request["text"].as_str().unwrap_or("").to_string(),
+            texts: map_attach("texts", "text")
+                .into_iter()
+                .map(|(name, text)| ChatTextAttach { name, text })
+                .collect(),
+            files: map_attach("files", "b64")
+                .into_iter()
+                .map(|(name, b64)| ChatFileAttach { name, b64 })
+                .collect(),
+            start: request["start"] == true,
         }
     }
 
-    fn sent_after(
-        &self,
-        chat: Chat,
-        done: Result<Result<(), Error>, Answer>,
-        said: &[Value],
-    ) -> Answer {
-        match done {
-            Ok(Ok(())) => self.sent(chat, said),
-            Ok(Err(why)) => Self::answer(409, &why.to_string()),
-            Err(refused) => refused,
-        }
+    pub fn send(&mut self, request: &Value) -> (Answer, Option<Typing>) {
+        let id = request["id"].as_str().unwrap_or("");
+        let (outcome, typing) = TypedApi(self).send_typed(id, &Self::send_of(request));
+        (PlainApi::outcome_answer(outcome), typing)
     }
 
     pub fn send_and_type(&mut self, request: &Value) -> Answer {
-        let (answer, typing) = self.send(request);
-        let Some(typing) = typing else {
-            return answer;
-        };
+        let id = request["id"].as_str().unwrap_or("");
+        PlainApi::outcome_answer(TypedApi(self).send_and_type_typed(id, &Self::send_of(request)))
+    }
+
+    fn typed_on(
+        &mut self,
+        request: &Value,
+        usage: &'static str,
+        run: impl FnOnce(&mut TypedApi<'a, '_, L>, &str) -> Option<Result<ChatPressOutcome, Refusal>>,
+    ) -> Answer {
         let chat = match self.chat_of(request) {
             Ok(chat) => chat,
             Err(missing) => return missing,
         };
-        match self
-            .session(&chat)
-            .type_after(&self.lane, &typing, self.now)
-        {
-            Ok(()) => {
-                let added = self
-                    .look(|conn| Chat::messages(conn, &chat.id, typing.n - 1))
-                    .unwrap_or_default();
-                self.sent(chat, &added)
-            }
-            Err(why) => Self::answer(409, &why.to_string()),
+        let mut typed = TypedApi(self);
+        match run(&mut typed, &chat.id) {
+            Some(outcome) => PlainApi::outcome_answer(outcome),
+            None => Self::answer(400, usage),
         }
-    }
-
-    fn sent(&self, chat: Chat, messages: &[Value]) -> Answer {
-        let chat = self
-            .look(|conn| Chat::get(conn, &chat.id))
-            .ok()
-            .flatten()
-            .unwrap_or(chat);
-        (
-            200,
-            json!({"ok": true, "messages": messages, "chat": Spec::public(&chat)}),
-        )
     }
 
     pub fn seen(&mut self, request: &Value) -> Answer {
-        let body = request.clone();
-        self.change(move |conn| Api::<Direct>::seen_plain(conn, &body))
-            .unwrap_or_else(|refused| refused)
+        self.typed_on(request, "send {\"id\", \"n\"}", |api, id| {
+            request["n"]
+                .as_i64()
+                .filter(|n| *n >= 0)
+                .map(|n| api.seen_typed(id, n))
+        })
     }
 
     pub fn widget_close(&mut self, request: &Value) -> Answer {
-        let (body, now) = (request.clone(), self.now);
-        self.change(move |conn| Api::<Direct>::widget_close_plain(conn, &body, now))
-            .unwrap_or_else(|refused| refused)
+        self.typed_on(request, "send {\"id\", \"n\"}", |api, id| {
+            request["n"].as_i64().map(|n| api.widget_close_typed(id, n))
+        })
     }
 
     pub fn widget_action(&mut self, request: &Value) -> Answer {
-        let chat = match self.chat_of(request) {
-            Ok(chat) => chat,
-            Err(missing) => return missing,
-        };
         let action = &request["action"];
-        let (Some(n), Some(name), Some(source)) = (
-            request["n"].as_i64(),
-            action["name"].as_str(),
-            action["sourceComponentId"].as_str(),
-        ) else {
-            return Self::answer(
-                400,
-                "send {\"id\", \"n\", \"label\", \"key\", \"action\": {\"name\", \"sourceComponentId\", \"context\"}}",
-            );
-        };
-        let press = Press {
-            n,
-            label: request["label"].as_str().unwrap_or(name),
-            name,
-            source,
-            key: request["key"].as_str().unwrap_or(source),
-            context: action["context"].clone(),
-        };
-        match Widget::act(&self.lane, &self.session(&chat), &chat, self.now, press) {
-            Ok(added) => (200, json!({"ok": true, "messages": added})),
-            Err(why) => Self::answer(409, why.line.trim_end()),
-        }
+        self.typed_on(
+            request,
+            "send {\"id\", \"n\", \"label\", \"key\", \"action\": {\"name\", \"sourceComponentId\", \"context\"}}",
+            |api, id| {
+                let (n, name, source) = (
+                    request["n"].as_i64()?,
+                    action["name"].as_str()?,
+                    action["sourceComponentId"].as_str()?,
+                );
+                let press = WidgetAction {
+                    n,
+                    label: request["label"].as_str().unwrap_or(name).to_string(),
+                    key: request["key"].as_str().unwrap_or(source).to_string(),
+                    name: name.to_string(),
+                    source_component_id: source.to_string(),
+                    context: action["context"].clone(),
+                };
+                Some(api.widget_action_typed(id, &press))
+            },
+        )
     }
 
-    fn end(&mut self, request: &Value, closes: bool) -> Closed {
-        let chat = match self.chat_of(request) {
-            Ok(chat) => chat,
-            Err(missing) => return Self::closed(missing, None),
-        };
-        let (now, kept) = (self.now, chat.clone());
-        let done = self.change(move |conn| {
-            if closes {
-                ChatSession::close(conn, &kept, now)
-            } else {
-                ChatSession::stop(conn, &kept, now)
-            }
-        });
-        let answer = match done {
-            Ok(Ok(())) => self.chat_answer(chat.clone()),
-            Ok(Err(why)) => Self::answer(409, &why.to_string()),
-            Err(refused) => refused,
-        };
-        let ended = self.ended_of(&chat.id);
-        Self::closed(answer, ended)
-    }
-
-    fn closed(answer: Answer, ended: Option<Record>) -> Closed {
-        Closed { answer, ended }
-    }
-
-    fn ended_of(&self, id: &str) -> Option<Record> {
-        self.look(|conn| {
+    pub(crate) fn ended_of(&self, id: &str) -> Option<Record> {
+        self.look_typed(|conn| {
             let chat = Chat::get(conn, id)?;
             self.session(&chat).unfinished(conn)
         })
@@ -431,75 +304,34 @@ impl<'a, L: Lane> Api<'a, L> {
         .flatten()
     }
 
-    fn chat_answer(&self, chat: Chat) -> Answer {
-        let chat = self
-            .look(|conn| Chat::get(conn, &chat.id))
-            .ok()
-            .flatten()
-            .unwrap_or(chat);
-        (200, json!({"ok": true, "chat": Spec::public(&chat)}))
-    }
-
     pub fn stop(&mut self, request: &Value) -> Closed {
-        self.end(request, false)
+        TypedApi(self)
+            .stop_typed(request["id"].as_str().unwrap_or(""))
+            .into_closed()
     }
 
     pub fn model(&mut self, request: &Value) -> Answer {
-        let chat = match self.chat_of(request) {
-            Ok(chat) => chat,
-            Err(missing) => return missing,
-        };
-        let (Some(model), Some(effort)) = (request["model"].as_str(), request["effort"].as_str())
-        else {
-            return Self::answer(400, "send {\"id\", \"model\", \"effort\"}");
-        };
-        let chosen = self.look(|conn| {
-            let (cli, _) = ChatSession::model(self.state_dir, conn, &chat);
-            let (kept_model, kept_effort) = Models::of(cli, self.state_dir).kept(model, effort);
-            let refused = [(model, kept_model), (effort, kept_effort)]
-                .into_iter()
-                .find(|(asked, kept)| !asked.is_empty() && kept.is_empty());
-            refused.map(|(asked, _)| format!("{asked} does not run on {}", cli.name()))
-        });
-        match chosen {
-            Err(broke) => return broke,
-            Ok(Some(refused)) => return Self::answer(409, &refused),
-            Ok(None) => {}
-        }
-        match self
-            .session(&chat)
-            .choose(&self.lane, model, effort, self.now)
-        {
-            Ok(()) => self.chat_answer(chat),
-            Err(why) => Self::answer(409, &why.to_string()),
-        }
+        self.typed_on(
+            request,
+            "send {\"id\", \"model\", \"effort\"}",
+            |api, id| {
+                let model = request["model"].as_str()?;
+                let effort = request["effort"].as_str()?;
+                Some(api.model_typed(id, model, effort))
+            },
+        )
     }
 
     pub fn close(&mut self, request: &Value) -> Closed {
-        self.end(request, true)
+        TypedApi(self)
+            .close_typed(request["id"].as_str().unwrap_or(""))
+            .into_closed()
     }
 
     pub fn clear(&mut self, request: &Value) -> Closed {
-        let chat = match self.chat_of(request) {
-            Ok(chat) => chat,
-            Err(missing) => return Self::closed(missing, None),
-        };
-        let (now, kept) = (self.now, chat.clone());
-        let closed = self.change(move |conn| ChatSession::close(conn, &kept, now));
-        let answer = match closed {
-            Ok(Err(why)) => Self::answer(409, &why.to_string()),
-            Err(refused) => refused,
-            Ok(Ok(())) => match self.change(move |conn| Chat::open_record(conn, &json!({}), now)) {
-                Ok(Ok(clean)) => {
-                    self.ask_chips(&clean, "");
-                    (200, json!({"ok": true, "chat": Spec::public(&clean)}))
-                }
-                Ok(Err(why)) => Self::answer(500, &why.to_string()),
-                Err(refused) => refused,
-            },
-        };
-        let ended = self.ended_of(&chat.id);
-        Self::closed(answer, ended)
+        TypedApi(self)
+            .clear_typed(request["id"].as_str().unwrap_or(""))
+            .into_closed()
     }
 
     pub fn undo(
@@ -507,39 +339,9 @@ impl<'a, L: Lane> Api<'a, L> {
         request: &Value,
         undoer: impl FnOnce(&L, &Chat, &str) -> Result<String, Undo>,
     ) -> Answer {
-        let chat = match self.chat_of(request) {
-            Ok(chat) => chat,
-            Err(missing) => return missing,
-        };
-        let Some(n) = request["n"].as_i64() else {
-            return Self::answer(400, "send {\"id\", \"n\"}");
-        };
-        let id = chat.id.clone();
-        let claimed = match self.change(move |conn| Chat::claim_undo(conn, &id, n)) {
-            Ok(Some(token)) => token,
-            Ok(None) => {
-                return Self::answer(409, "That change cannot be undone, or was undone already.")
-            }
-            Err(refused) => return refused,
-        };
-        let (id, now) = (chat.id.clone(), self.now);
-        match undoer(&self.lane, &chat, &claimed) {
-            Ok(said) => {
-                let line = format!("Undone: {said}");
-                self.lane
-                    .write(move |conn| Chat::status(conn, &id, &line, now))
-                    .or_log("chat undone line");
-                (200, json!({"ok": true, "message": said}))
-            }
-            Err(why) => {
-                if matches!(why, Undo::Refused(_)) {
-                    self.lane
-                        .write(move |conn| Chat::mark(conn, &id, n, "undone", json!(false)))
-                        .or_log("chat undone mark");
-                }
-                Self::answer(409, &why.to_string())
-            }
-        }
+        self.typed_on(request, "send {\"id\", \"n\"}", |api, id| {
+            request["n"].as_i64().map(|n| api.undo_typed(id, n, undoer))
+        })
     }
 }
 

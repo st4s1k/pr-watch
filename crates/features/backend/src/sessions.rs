@@ -1,7 +1,8 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use prw_answers::refusal::Refusal;
+use prw_answers::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_chat::chatsweep::Sweep;
 use prw_core::log::{self, OrLog};
 use prw_core::session::ClientError;
@@ -34,94 +35,81 @@ impl SessionRoutes {
         (code, json!({"ok": false, "message": message}))
     }
 
-    pub fn list(
+    pub fn list_typed(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let page = ask
-            .get("page")
-            .and_then(|page| page.parse().ok())
-            .unwrap_or(1);
-        let read = Store::open_read(&state_dir.db())
+        page: usize,
+    ) -> Result<SessionsAnswer, Refusal> {
+        let sheet = Store::open_read(&state_dir.db())
             .map_err(Read::from)
             .and_then(|conn| {
                 Page::sheet(state_dir, parts.sessions(), &conn, page).map_err(Read::from)
-            });
-        match read {
-            Ok(sheet) => (200, sheet),
-            Err(why) => Self::failed(500, &why.to_string()),
-        }
+            })
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        serde_json::from_value(sheet).map_err(|why| Refusal::failed(why.to_string()))
     }
 
-    pub fn screen(
+    pub fn screen_typed(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let id = ask.get("id").cloned().unwrap_or_default();
-        let since = ask.get("since").cloned().unwrap_or_default();
-        match Watched::read(state_dir, parts.sessions(), &id, &since) {
-            Some(watched) => (200, watched.answer()),
-            None => Self::failed(404, "No screen for this session."),
-        }
+        id: &str,
+        since: &str,
+    ) -> Result<Screen, Refusal> {
+        let Some(watched) = Watched::read(state_dir, parts.sessions(), id, since) else {
+            return Err(Refusal::not_found("No screen for this session."));
+        };
+        serde_json::from_value(watched.answer()).map_err(|why| Refusal::failed(why.to_string()))
     }
 
-    pub fn size(parts: &dyn BackendParts, ask: &Value) -> (u16, Value) {
-        let id = ask["id"].as_str().unwrap_or_default().to_string();
-        let part = |name: &str| ask[name].as_u64().and_then(|n| u16::try_from(n).ok());
-        let (Some(cols), Some(rows)) = (part("cols"), part("rows")) else {
-            return Self::failed(400, "The size needs cols and rows.");
-        };
-        let sized = Watched::fits(&id)
+    pub fn size_typed(
+        parts: &dyn BackendParts,
+        id: &str,
+        cols: u16,
+        rows: u16,
+    ) -> Result<ScreenSize, Refusal> {
+        let sized = Watched::fits(id)
             .then(|| id.parse().ok())
             .flatten()
             .map(|sid| parts.sessions().resize(&sid, cols, rows));
         match sized {
-            Some(Ok((cols, rows))) => (
-                200,
-                json!({"ok": true, "was": {"cols": cols, "rows": rows}}),
-            ),
+            Some(Ok((cols, rows))) => Ok(ScreenSize { cols, rows }),
             Some(Err(why)) => {
                 log::action(&format!("app: session {id} not sized: {why}"));
                 match why {
-                    ClientError::NotRunning(_) => Self::failed(404, "No such session is running."),
+                    ClientError::NotRunning(_) => {
+                        Err(Refusal::not_found("No such session is running."))
+                    }
                     ClientError::Session { .. }
                     | ClientError::BadAnswer { .. }
                     | ClientError::NotAHost(_)
                     | ClientError::Older(_)
                     | ClientError::NoAnswer(_)
-                    | ClientError::NotTakingInput(_) => Self::failed(409, &why.to_string()),
+                    | ClientError::NotTakingInput(_) => Err(Refusal::conflict(why.to_string())),
                 }
             }
             None => {
                 log::action(&format!(
                     "app: session {id:?} not sized: no session has that name"
                 ));
-                Self::failed(404, "No such session is running.")
+                Err(Refusal::not_found("No such session is running."))
             }
         }
     }
 
-    pub fn keys(parts: &dyn BackendParts, ask: &Value) -> (u16, Value) {
-        let id = ask["id"].as_str().unwrap_or_default().to_string();
-        let Some(keys) = ask["keys"]
-            .as_str()
-            .filter(|keys| !keys.is_empty() && keys.len() <= MOST_KEYS)
-            .map(str::to_string)
-        else {
-            return Self::failed(400, "keys: the keys typed, as text.");
-        };
-        let typed = Watched::fits(&id)
+    pub fn keys_typed(parts: &dyn BackendParts, id: &str, keys: &str) -> Result<(), Refusal> {
+        if keys.is_empty() || keys.len() > MOST_KEYS {
+            return Err(Refusal::bad_input("keys: the keys typed, as text."));
+        }
+        let typed = Watched::fits(id)
             .then(|| id.parse().ok())
             .flatten()
             .map(|sid| parts.sessions().press(&sid, keys.as_bytes()));
         match typed {
-            Some(Ok(())) => (200, json!({"ok": true})),
+            Some(Ok(())) => Ok(()),
             Some(Err(ClientError::NotRunning(_))) | None => {
-                Self::failed(404, "No such session is running.")
+                Err(Refusal::not_found("No such session is running."))
             }
-            Some(Err(why)) => Self::failed(409, &why.to_string()),
+            Some(Err(why)) => Err(Refusal::conflict(why.to_string())),
         }
     }
 

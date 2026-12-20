@@ -9,9 +9,7 @@ mod chats {
         story, thread,
     };
     use common::ghworld::{again, api, pr_list};
-    use common::ticketworld::{
-        check, check_with, post, say, setup, setup_with, ticket, world_of, T0,
-    };
+    use common::ticketworld::{check, check_with, say, setup, setup_with, ticket, world_of, T0};
     use common::{wait, World};
     use serde_json::{json, Value};
 
@@ -97,7 +95,17 @@ mod chats {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve_at(&w, "tm", T0);
         let id = open(&server, "Chat", &json!({"key": "PRJ-2121"}));
-        let send = |text: &str| post(&server, "/api/chat/send", &json!({"id": id, "text": text}));
+        let send = |text: &str| {
+            server
+                .chat_press(&prw_answers::chat::ChatPress::Send {
+                    id: id.clone(),
+                    send: prw_answers::chat::ChatSend {
+                        text: text.into(),
+                        ..Default::default()
+                    },
+                })
+                .json()
+        };
         assert_eq!(send("move this ticket")["ok"], true);
         let first = common::ticketworld::prompt(&w, "tm", 0);
         assert!(first.contains("The chat so far"), "{first}");
@@ -163,11 +171,15 @@ mod chats {
         let (server, id) = with_a_live_session(&w, "held");
         let frozen = Frozen::host(&w, session_id(Kind::Chat, "PRJ-2121", "", ""));
 
-        let sent = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "held words"}),
-        );
+        let sent = server
+            .chat_press(&prw_answers::chat::ChatPress::Send {
+                id: id.clone(),
+                send: prw_answers::chat::ChatSend {
+                    text: "held words".into(),
+                    ..Default::default()
+                },
+            })
+            .json();
         assert_eq!(sent["ok"], true, "{sent}");
         assert!(thread(&server, &id)
             .iter()
@@ -193,7 +205,15 @@ mod chats {
         let frozen = Frozen::host(&w, session_id(Kind::Chat, "PRJ-2121", "", ""));
 
         for (id, text) in [(&silent, "lost words"), (&next, "next words")] {
-            let sent = post(&server, "/api/chat/send", &json!({"id": id, "text": text}));
+            let sent = server
+                .chat_press(&prw_answers::chat::ChatPress::Send {
+                    id: id.clone(),
+                    send: prw_answers::chat::ChatSend {
+                        text: text.into(),
+                        ..Default::default()
+                    },
+                })
+                .json();
             assert_eq!(sent["ok"], true, "{sent}");
         }
 
@@ -213,11 +233,15 @@ mod chats {
         parent_of_host.stop();
         let server = serve_at(&w, "stops", T0);
         let frozen = Frozen::host(&w, session_id(Kind::Chat, "PRJ-2121", "", ""));
-        let sent = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "last words"}),
-        );
+        let sent = server
+            .chat_press(&prw_answers::chat::ChatPress::Send {
+                id: id.clone(),
+                send: prw_answers::chat::ChatSend {
+                    text: "last words".into(),
+                    ..Default::default()
+                },
+            })
+            .json();
         assert_eq!(sent["ok"], true, "{sent}");
 
         let quit = w.s.prw(&["quit"]);
@@ -242,11 +266,15 @@ mod chats {
         assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
         assert!(w.session(session).is_none(), "opening starts nothing");
 
-        let sent = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "hello"}),
-        );
+        let sent = server
+            .chat_press(&prw_answers::chat::ChatPress::Send {
+                id: id.clone(),
+                send: prw_answers::chat::ChatSend {
+                    text: "hello".into(),
+                    ..Default::default()
+                },
+            })
+            .json();
         assert_eq!(sent["ok"], true, "{sent}");
         starts(&server, &id);
         assert!(w.session(session).is_some(), "its own session");
@@ -259,11 +287,15 @@ mod chats {
             .as_str()
             .unwrap()
             .contains("Your next message starts it again")));
-        let again = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "again"}),
-        );
+        let again = server
+            .chat_press(&prw_answers::chat::ChatPress::Send {
+                id: id.clone(),
+                send: prw_answers::chat::ChatSend {
+                    text: "again".into(),
+                    ..Default::default()
+                },
+            })
+            .json();
         assert_eq!(again["ok"], true, "{again}");
         starts(&server, &id);
         server.stop();
@@ -274,7 +306,15 @@ mod chats {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve_at(&w, "own", T0);
         let send = |id: &str, text: &str| {
-            let sent = post(&server, "/api/chat/send", &json!({"id": id, "text": text}));
+            let sent = server
+                .chat_press(&prw_answers::chat::ChatPress::Send {
+                    id: id.to_string(),
+                    send: prw_answers::chat::ChatSend {
+                        text: text.into(),
+                        ..Default::default()
+                    },
+                })
+                .json();
             assert_eq!(sent["ok"], true, "{sent}");
             starts(&server, id);
         };
@@ -284,7 +324,9 @@ mod chats {
         assert!(w.session(old).is_some());
         w.launched("own");
 
-        let closed = post(&server, "/api/chat/close", &json!({"id": first}));
+        let closed = server
+            .chat_press(&prw_answers::chat::ChatPress::Close { id: first.clone() })
+            .json();
         assert_eq!(closed["ok"], true, "{closed}");
         assert_eq!(w.state_of(old), "ended");
 
@@ -333,27 +375,37 @@ mod chats {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve_at(&w, "ended-resume", T0);
         let id = open(&server, "Chat", &json!({"key": "PRJ-2121"}));
-        let sent = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "first words"}),
-        );
+        let sent = server
+            .chat_press(&prw_answers::chat::ChatPress::Send {
+                id: id.clone(),
+                send: prw_answers::chat::ChatSend {
+                    text: "first words".into(),
+                    ..Default::default()
+                },
+            })
+            .json();
         assert_eq!(sent["ok"], true, "{sent}");
         starts(&server, &id);
         let session = session_id(Kind::Chat, "PRJ-2121", "", "");
         assert!(w.session(session).is_some());
         w.launched("ended-resume");
 
-        let closed = post(&server, "/api/chat/close", &json!({"id": id}));
+        let closed = server
+            .chat_press(&prw_answers::chat::ChatPress::Close { id: id.clone() })
+            .json();
         assert_eq!(closed["ok"], true, "{closed}");
         assert_eq!(chat(&server, &id)["chat"]["state"], "ended");
         assert_eq!(w.state_of(session), "ended");
 
-        let resumed = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "continue after end"}),
-        );
+        let resumed = server
+            .chat_press(&prw_answers::chat::ChatPress::Send {
+                id: id.clone(),
+                send: prw_answers::chat::ChatSend {
+                    text: "continue after end".into(),
+                    ..Default::default()
+                },
+            })
+            .json();
         assert_eq!(resumed["ok"], true, "{resumed}");
         starts(&server, &id);
         let launches = w.launches("ended-resume", 2);
@@ -383,7 +435,9 @@ mod chats {
         let id = open_started(&server, "Chat", &json!({"key": "PRJ-2121"}));
         let session = session_id(Kind::Chat, "PRJ-2121", "", "");
 
-        let closed = post(&server, "/api/chat/close", &json!({"id": id}));
+        let closed = server
+            .chat_press(&prw_answers::chat::ChatPress::Close { id: id.clone() })
+            .json();
         assert_eq!(closed["ok"], true, "{closed}");
         assert_eq!(chat(&server, &id)["chat"]["state"], "ended");
         assert_eq!(w.state_of(session), "ended");
@@ -578,11 +632,15 @@ mod chats {
         .enumerate()
         {
             let id = open(&server, "Chat", &args);
-            let sent = post(
-                &server,
-                "/api/chat/send",
-                &json!({"id": id, "text": "why is it stuck?"}),
-            );
+            let sent = server
+                .chat_press(&prw_answers::chat::ChatPress::Send {
+                    id: id.clone(),
+                    send: prw_answers::chat::ChatSend {
+                        text: "why is it stuck?".into(),
+                        ..Default::default()
+                    },
+                })
+                .json();
             assert_eq!(sent["ok"], true, "{target}: {sent}");
             let first = common::ticketworld::prompt(&w, "card", start);
             let card = w.run(&[], "", &["read", "card", target]);
@@ -870,11 +928,15 @@ mod chats {
         );
         assert_eq!(asked.code, 0, "{}", asked.err);
 
-        let sent = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "The void flag"}),
-        );
+        let sent = server
+            .chat_press(&prw_answers::chat::ChatPress::Send {
+                id: id.clone(),
+                send: prw_answers::chat::ChatSend {
+                    text: "The void flag".into(),
+                    ..Default::default()
+                },
+            })
+            .json();
         assert_eq!(sent["ok"], true, "{sent}");
         assert!(wait(|| log_lines(&w, "own", "The void flag") >= 1));
 
@@ -977,7 +1039,7 @@ mod chat_ask_back {
     use prw_core::session::Kind;
 
     use common::chatworld::{open_started, serve_at, thread};
-    use common::ticketworld::{check, post, say, setup, ticket, T0};
+    use common::ticketworld::{check, say, setup, ticket, T0};
     use common::{wait, World};
     use serde_json::json;
 
@@ -1042,11 +1104,15 @@ mod chat_ask_back {
         );
         assert_eq!(again.code, 0, "still open: {}", again.err);
         assert_eq!(w.event("askback", story_id(), "stop", "{}").code, 0);
-        let answer = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "The second one"}),
-        );
+        let answer = server
+            .chat_press(&prw_answers::chat::ChatPress::Send {
+                id: id.clone(),
+                send: prw_answers::chat::ChatSend {
+                    text: "The second one".into(),
+                    ..Default::default()
+                },
+            })
+            .json();
         assert_eq!(answer["ok"], true, "{answer}");
         assert!(wait(|| !sent(&w, "askback", "The second one").is_empty()));
         let prompts = sent(&w, "askback", "The second one");
@@ -1068,7 +1134,7 @@ mod chat_widgets {
     use prw_core::session::Kind;
 
     use common::chatworld::{of_kind, open_started, serve_at};
-    use common::ticketworld::{check, jira_with, post, say, setup, ticket, world_of, T0};
+    use common::ticketworld::{check, jira_with, say, setup, ticket, world_of, T0};
     use common::{wait, World};
     use serde_json::{json, Value};
 
@@ -1096,11 +1162,20 @@ mod chat_widgets {
         assert!(kept.out.starts_with("kept surface draft #"), "{}", kept.out);
         let shown = of_kind(&server, &id, "surface");
         assert_eq!(shown.len(), 1, "{shown:?}");
-        let press = json!({"id": id, "n": shown[0]["n"], "label": "Create it",
-            "action": {"name": "create", "sourceComponentId": "root", "context": {"key": "PRJ-2141"}}});
+        let press = prw_answers::chat::ChatPress::Widget {
+            id: id.clone(),
+            action: prw_answers::chat::WidgetAction {
+                n: shown[0]["n"].as_i64().unwrap(),
+                label: "Create it".into(),
+                key: String::new(),
+                name: "create".into(),
+                source_component_id: "root".into(),
+                context: json!({"key": "PRJ-2141"}),
+            },
+        };
 
-        let first = post(&server, "/api/chat/widget", &press);
-        let second = post(&server, "/api/chat/widget", &press);
+        let first = server.chat_press(&press).json();
+        let second = server.chat_press(&press).json();
 
         assert_eq!(first["ok"], true, "{first}");
         assert_eq!(second["ok"], true, "{second}");
@@ -1175,11 +1250,20 @@ mod chat_widgets {
                 .count()
         };
         assert_eq!(posts(&jira), 0, "nothing posted before the press");
-        let n = of_kind(&server, &id, "surface")[0]["n"].clone();
-        let press = json!({"id": id, "n": n, "label": "Post it",
-            "action": {"name": "post-jira-comment", "sourceComponentId": "post", "context": context}});
+        let n = of_kind(&server, &id, "surface")[0]["n"].as_i64().unwrap();
+        let press = prw_answers::chat::ChatPress::Widget {
+            id: id.clone(),
+            action: prw_answers::chat::WidgetAction {
+                n,
+                label: "Post it".into(),
+                key: String::new(),
+                name: "post-jira-comment".into(),
+                source_component_id: "post".into(),
+                context,
+            },
+        };
         for _ in 0..2 {
-            assert_eq!(post(&server, "/api/chat/widget", &press)["ok"], true);
+            assert_eq!(server.chat_press(&press).json()["ok"], true);
         }
         let needle = r#""name":"post-jira-comment""#;
         assert!(
@@ -1249,7 +1333,7 @@ mod chat_questions {
     use prw_core::session::Kind;
 
     use common::chatworld::{chat, open, open_started, serve_at};
-    use common::ticketworld::{post, prompt, say, setup, ticket, T0};
+    use common::ticketworld::{prompt, say, setup, ticket, T0};
     use serde_json::json;
 
     #[test]
@@ -1290,11 +1374,15 @@ mod chat_questions {
             "Chat",
             &json!({"key": "PRJ-2121", "question": "q1"}),
         );
-        let sent = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "what do we pick?"}),
-        );
+        let sent = server
+            .chat_press(&prw_answers::chat::ChatPress::Send {
+                id: id.clone(),
+                send: prw_answers::chat::ChatSend {
+                    text: "what do we pick?".into(),
+                    ..Default::default()
+                },
+            })
+            .json();
         assert_eq!(sent["ok"], true, "{sent}");
         let first = prompt(&w, "t", 1);
         let question = "Question PRJ-2121/q1 for the architect: Nullable flag";

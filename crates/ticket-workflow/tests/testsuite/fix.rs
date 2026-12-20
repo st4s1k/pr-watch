@@ -941,11 +941,10 @@ pub(crate) mod pr_fix {
         assert_eq!(sent(r#""reviewers":["alice"]"#), 1);
 
         let undo = |line: &Value| {
-            let pressed = server.api(
-                "POST",
-                "/api/chat/undo",
-                &json!({"id": chat, "n": line["n"]}),
-            );
+            let pressed = server.chat_press(&prw_answers::chat::ChatPress::Undo {
+                id: chat.clone(),
+                n: line["n"].as_i64().unwrap(),
+            });
             assert_eq!(pressed.json()["ok"], true, "{}", pressed.body);
         };
         now(
@@ -1020,8 +1019,10 @@ pub(crate) mod pr_fix {
                 .join("\n")
         };
         let undo = |n: &Value| {
-            let ask = json!({"id": chat, "n": n});
-            server.api("POST", "/api/chat/undo", &ask)
+            server.chat_press(&prw_answers::chat::ChatPress::Undo {
+                id: chat.clone(),
+                n: n.as_i64().unwrap(),
+            })
         };
 
         let say = |words: &[&str]| common::ticketworld::say(&w, (session, "chat"), words);

@@ -129,3 +129,79 @@ fn a_round_without_recommended_is_a_plain_bubble() {
     });
     assert!(!chat.shows("Reply in chat"));
 }
+
+struct PendingMarkPrw {
+    marks: Mutex<Vec<String>>,
+    presses: Mutex<Vec<String>>,
+    held_units: Mutex<Vec<std::sync::mpsc::Sender<Result<String, String>>>>,
+    held_chats:
+        Mutex<Vec<std::sync::mpsc::Sender<Result<prw_answers::chat::ChatPressOutcome, String>>>>,
+}
+
+impl Default for PendingMarkPrw {
+    fn default() -> Self {
+        Self {
+            marks: Mutex::new(Vec::new()),
+            presses: Mutex::new(Vec::new()),
+            held_units: Mutex::new(Vec::new()),
+            held_chats: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl prw_window::prw::Prw for PendingMarkPrw {
+    fn chat_press(
+        &self,
+        press: prw_answers::chat::ChatPress,
+    ) -> std::sync::mpsc::Receiver<Result<prw_answers::chat::ChatPressOutcome, String>> {
+        self.presses.lock().unwrap().push(format!("{press:?}"));
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.held_chats.lock().unwrap().push(tx);
+        rx
+    }
+
+    fn ticket_mark(
+        &self,
+        key: String,
+        _marks: Vec<Value>,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        self.marks.lock().unwrap().push(key);
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.held_units.lock().unwrap().push(tx);
+        rx
+    }
+}
+
+#[test]
+fn round_mark_blocks_concurrent_round_and_stop_until_settled() {
+    let prw = PendingMarkPrw::default();
+    let mut state = prw_window::chatstate::ChatState::opening(&prw, ChatUse::clean());
+    state.id = Some("chat-1".into());
+    prw.presses.lock().unwrap().clear();
+
+    state.go(
+        &prw,
+        &prw_window::desk::NoDesk,
+        Some(prw_window::chatpane::ChatGo::Round(
+            "API-1".into(),
+            json!([{"n": 0, "accept": true}]),
+        )),
+    );
+    assert_eq!(prw.marks.lock().unwrap().len(), 1);
+
+    state.go(
+        &prw,
+        &prw_window::desk::NoDesk,
+        Some(prw_window::chatpane::ChatGo::Round(
+            "API-1".into(),
+            json!([{"n": 1, "accept": true}]),
+        )),
+    );
+    state.go(
+        &prw,
+        &prw_window::desk::NoDesk,
+        Some(prw_window::chatpane::ChatGo::Stop),
+    );
+    assert_eq!(prw.marks.lock().unwrap().len(), 1);
+    assert!(prw.presses.lock().unwrap().is_empty());
+}

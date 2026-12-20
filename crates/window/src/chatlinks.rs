@@ -1,21 +1,25 @@
 use crate::chattext::{Block, Span};
-use crate::myprs::null_default;
-use serde::Deserialize;
-use std::collections::BTreeMap;
+pub use prw_answers::chat::ChatLinks;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ChatLinks {
-    #[serde(deserialize_with = "null_default")]
-    pub jira: String,
-    #[serde(deserialize_with = "null_default")]
-    pub repos: BTreeMap<String, String>,
-    #[serde(deserialize_with = "null_default")]
-    pub projects: Vec<String>,
+pub trait ChatLinksUi {
+    fn blocks(&self, blocks: &mut [Block]);
+    fn spans(&self, spans: Vec<Span>) -> Vec<Span>;
 }
 
-impl ChatLinks {
-    pub fn blocks(&self, blocks: &mut [Block]) {
+impl ChatLinksUi for ChatLinks {
+    fn blocks(&self, blocks: &mut [Block]) {
+        Linker(self).blocks(blocks);
+    }
+
+    fn spans(&self, spans: Vec<Span>) -> Vec<Span> {
+        Linker(self).spans(spans)
+    }
+}
+
+struct Linker<'a>(&'a ChatLinks);
+
+impl Linker<'_> {
+    fn blocks(&self, blocks: &mut [Block]) {
         for block in blocks {
             match block {
                 Block::Heading(_, line) => self.line(line),
@@ -44,7 +48,7 @@ impl ChatLinks {
         *line = self.spans(std::mem::take(line));
     }
 
-    pub fn spans(&self, spans: Vec<Span>) -> Vec<Span> {
+    fn spans(&self, spans: Vec<Span>) -> Vec<Span> {
         let mut out = Vec::with_capacity(spans.len());
         for span in spans {
             if span.code || span.link.is_some() {
@@ -135,7 +139,7 @@ impl ChatLinks {
     }
 
     fn key(&self, rest: &str) -> Option<(usize, String)> {
-        if self.jira.is_empty() || !rest.starts_with(|c: char| c.is_ascii_uppercase()) {
+        if self.0.jira.is_empty() || !rest.starts_with(|c: char| c.is_ascii_uppercase()) {
             return None;
         }
         let (project, after) = rest.split_once('-')?;
@@ -143,15 +147,18 @@ impl ChatLinks {
             && project
                 .chars()
                 .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
-        let known = named && self.projects.iter().any(|one| one == project);
+        let known = named && self.0.projects.iter().any(|one| one == project);
         let number = Self::digits(after).filter(|_| known)?;
         let length = project.len() + 1 + number.len();
-        Some((length, format!("{}/browse/{}", self.jira, &rest[..length])))
+        Some((
+            length,
+            format!("{}/browse/{}", self.0.jira, &rest[..length]),
+        ))
     }
 
     fn pull(&self, rest: &str) -> Option<(usize, String)> {
         let (name, after) = rest.split_once('#')?;
-        let url = self.repos.get(name)?;
+        let url = self.0.repos.get(name)?;
         let number = Self::digits(after)?;
         Some((
             name.len() + 1 + number.len(),

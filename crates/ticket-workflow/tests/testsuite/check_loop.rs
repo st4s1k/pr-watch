@@ -1382,8 +1382,13 @@ mod sessions {
         );
         let (args, log) = (w.log("page-args"), w.log("page"));
         let server = Server::start(&w.s, &common::tag_env(&args, &log));
-        let ask = json!({"repo": "orders", "pr": 121, "session": id});
-        let exported = server.api("POST", "/api/terminal/export", &ask);
+        let ask = prw_answers::sessions::ExportTarget {
+            repo: "orders".into(),
+            pr: Some(121),
+            session: id.clone(),
+            ..Default::default()
+        };
+        let exported = server.terminal_export(&ask);
         assert_eq!(exported.code, 200, "{}", exported.body);
         let said = exported.json();
         assert!(
@@ -1438,7 +1443,7 @@ mod sessions {
             "{shown:?}"
         );
         std::fs::remove_dir_all(w.s.home().join(".claude/projects")).unwrap();
-        let none = server.api("POST", "/api/terminal/export", &ask);
+        let none = server.terminal_export(&ask);
         assert_eq!(none.code, 404, "{}", none.body);
         assert!(none.body.contains("nothing to export"), "{}", none.body);
     }
@@ -1474,19 +1479,39 @@ mod sessions {
     #[test]
     fn a_message_keeps_the_files_sent_with_it_where_the_session_can_read_them() {
         use common::chatworld::{open_started, serve_at};
-        use common::ticketworld::{post, setup, ticket, T0};
+        use common::ticketworld::{setup, ticket, T0};
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
         let server = serve_at(&w, "att", T0);
         let id = open_started(&server, "Chat", &json!({"about": "a retry flag"}));
-        let files = json!([{"name": "run.log", "b64": "aGVsbG8gbG9n"},
-        {"name": "server.log", "b64": "c3RhcnQKVE9LRU49Wng4MVFwTG05MkFiCmVuZA=="},
-        {"name": "shot.png", "b64": "iVBORw0KGgpUT0tFTj1aeDgxUXBMbTkyQWI="}]);
-        let texts = json!([{"name": "Jira comments", "text": "long text"}]);
-        let sent = post(
-            &server,
-            "/api/chat/send",
-            &json!({"id": id, "text": "see the log", "files": files, "texts": texts}),
-        );
+        let files = vec![
+            prw_answers::chat::ChatFileAttach {
+                name: "run.log".into(),
+                b64: "aGVsbG8gbG9n".into(),
+            },
+            prw_answers::chat::ChatFileAttach {
+                name: "server.log".into(),
+                b64: "c3RhcnQKVE9LRU49Wng4MVFwTG05MkFiCmVuZA==".into(),
+            },
+            prw_answers::chat::ChatFileAttach {
+                name: "shot.png".into(),
+                b64: "iVBORw0KGgpUT0tFTj1aeDgxUXBMbTkyQWI=".into(),
+            },
+        ];
+        let texts = vec![prw_answers::chat::ChatTextAttach {
+            name: "Jira comments".into(),
+            text: "long text".into(),
+        }];
+        let sent = server
+            .chat_press(&prw_answers::chat::ChatPress::Send {
+                id: id.clone(),
+                send: prw_answers::chat::ChatSend {
+                    text: "see the log".into(),
+                    texts,
+                    files,
+                    start: false,
+                },
+            })
+            .json();
         assert_eq!(sent["ok"], true, "{sent}");
         let mine = sent["messages"]
             .as_array()

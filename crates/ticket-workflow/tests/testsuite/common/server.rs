@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use prw_action::action::{Button, TicketButton, TicketWord};
 use prw_answers::actions::{Pressed, ReviewRefusal, SwitchPress, WaitSet};
+use prw_answers::chat::ChatPress;
 use prw_answers::errors::Reveal;
 use prw_answers::instructions::{
     InstructionAdd, InstructionEdit, InstructionOutcome, InstructionRefusal,
@@ -13,13 +14,16 @@ use prw_answers::merged::MergedPress;
 use prw_answers::newticket::{DraftPress, NeededHow};
 use prw_answers::queue::{QueueOutcome, QueuePress};
 use prw_answers::refusal::Refusal;
+use prw_answers::sessions::ExportTarget;
 use prw_backend::action::Buttons;
 use prw_backend::cards::CardRoutes;
 use prw_backend::chatroutes::ChatRoutes;
+use prw_backend::exportpress::ExportPress;
 use prw_backend::fixpress::FixPress;
 use prw_backend::instructroutes::InstructRoutes;
 use prw_backend::mergepress::MergePress;
 use prw_backend::reviewpress::ReviewPress;
+use prw_backend::sessions::SessionRoutes;
 use prw_backend::tickets::TicketRoutes;
 use prw_backend::{AppRuntime, Backend, BackendParts, Checker};
 use prw_cli::adapters::Adapters;
@@ -622,6 +626,56 @@ impl Server {
 
     pub fn needed_dismiss(&self, id: &str) -> Reply {
         Self::reply_msg(ChatRoutes::needed_dismiss_typed(&self.runtime, id).map(|()| String::new()))
+    }
+
+    pub fn chat_press(&self, press: &ChatPress) -> Reply {
+        match ChatRoutes::press_typed(&self.runtime, press) {
+            Ok(outcome) => Reply {
+                code: 200,
+                head: String::new(),
+                body: outcome.raw.to_string(),
+            },
+            Err(refusal) => Self::reply_msg(Err(refusal)),
+        }
+    }
+
+    pub fn session_size(&self, id: &str, cols: Option<u16>, rows: Option<u16>) -> Reply {
+        match (cols, rows) {
+            (Some(cols), Some(rows)) => {
+                match SessionRoutes::size_typed(&*self.runtime.parts, id, cols, rows) {
+                    Ok(was) => Reply {
+                        code: 200,
+                        head: String::new(),
+                        body: json!({"ok": true, "was": {"cols": was.cols, "rows": was.rows}})
+                            .to_string(),
+                    },
+                    Err(refusal) => Self::reply_msg(Err(refusal)),
+                }
+            }
+            _ => Self::reply_msg(Err(Refusal::bad_input("The size needs cols and rows."))),
+        }
+    }
+
+    pub fn session_keys(&self, id: &str, keys: &str) -> Reply {
+        match SessionRoutes::keys_typed(&*self.runtime.parts, id, keys) {
+            Ok(()) => Reply {
+                code: 200,
+                head: String::new(),
+                body: json!({"ok": true}).to_string(),
+            },
+            Err(refusal) => Self::reply_msg(Err(refusal)),
+        }
+    }
+
+    pub fn terminal_export(&self, target: &ExportTarget) -> Reply {
+        match ExportPress::export_typed(&self.runtime.state_dir, target) {
+            Ok(done) => Reply {
+                code: 200,
+                head: String::new(),
+                body: json!({"ok": true, "path": done.path, "message": done.message}).to_string(),
+            },
+            Err(refusal) => Self::reply_msg(Err(refusal)),
+        }
     }
 }
 

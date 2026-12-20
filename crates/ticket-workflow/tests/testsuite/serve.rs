@@ -2847,22 +2847,10 @@ mod json_answers {
     use testkit::Sandbox;
 
     const POSTS: &[&str] = &[
-        "/api/chat/clear",
-        "/api/chat/close",
-        "/api/chat/open",
-        "/api/chat/seen",
-        "/api/chat/send",
-        "/api/chat/model",
-        "/api/chat/stop",
-        "/api/chat/undo",
-        "/api/chat/widget",
-        "/api/chat/widget/close",
         "/api/config",
         "/api/config/rollback",
         "/api/keys",
         "/api/repos/add",
-        "/api/sessions/keys",
-        "/api/sessions/size",
         "/api/settings/ai-provider/reveal",
         "/api/settings/ai-provider/rules",
         "/api/settings/ai-provider/switch",
@@ -2873,7 +2861,6 @@ mod json_answers {
         "/api/settings/set",
         "/api/settings/sign-in/cancel",
         "/api/settings/sign-in/code",
-        "/api/terminal/export",
         "/api/ui",
         "/api/update/check",
     ];
@@ -2992,6 +2979,7 @@ mod json_answers {
         );
         let moved = [
             "/api/activity",
+            "/api/chat",
             "/api/check-steps",
             "/api/did",
             "/api/errors",
@@ -3009,9 +2997,12 @@ mod json_answers {
             "/api/recent",
             "/api/reviews",
             "/api/runs",
+            "/api/sessions",
+            "/api/sessions/screen",
             "/api/stages",
             "/api/status",
             "/api/summary",
+            "/api/ticketchat",
             "/api/tickets",
             "/api/tickets/comments",
             "/api/tickets/draft",
@@ -3629,6 +3620,95 @@ mod json_answers {
                 ChatRoutes::needed_open_typed(rt, "missing", NeededHow::Open).unwrap_err();
             assert_eq!(bad_needed.kind, RefusalKind::NotFound);
             assert_ne!(bad_needed.words, "");
+        });
+    }
+
+    #[test]
+    fn part4_typed_answers_equal_recorded_window_structs() {
+        with_recorded_world(|_, server| {
+            let rt = &server.runtime;
+            assert_eq!(
+                prw_backend::sessions::SessionRoutes::list_typed(&rt.state_dir, &*rt.parts, 1)
+                    .unwrap(),
+                prw_answers::sessions::SessionsAnswer::parse(&server.get("/api/sessions").body)
+                    .unwrap()
+            );
+            assert_eq!(
+                prw_backend::chatroutes::ChatRoutes::ticket_chats_typed(
+                    &rt.state_dir,
+                    &*rt.parts,
+                    &["ORD-1"],
+                )
+                .unwrap(),
+                prw_answers::chat::TicketChatsAnswer::parse(
+                    &server.get("/api/ticketchat?keys=ORD-1").body
+                )
+                .unwrap()
+            );
+            let opened = prw_backend::chatroutes::ChatRoutes::press_typed(
+                rt,
+                &prw_answers::chat::ChatPress::Open {
+                    args: json!({"key": "ORD-1"}),
+                },
+            )
+            .unwrap();
+            let chat_id = opened.chat_id.unwrap();
+            assert_eq!(
+                prw_backend::chatroutes::ChatRoutes::read_typed(
+                    &rt.state_dir,
+                    &*rt.parts,
+                    &chat_id,
+                    0,
+                )
+                .unwrap(),
+                prw_answers::chat::ThreadAnswer::parse(
+                    &server.get(&format!("/api/chat?id={chat_id}&since=0")).body
+                )
+                .unwrap()
+            );
+        });
+    }
+
+    #[test]
+    fn part4_refusals_keep_their_words() {
+        use prw_answers::refusal::RefusalKind;
+        use prw_answers::sessions::ExportTarget;
+        use prw_backend::chatroutes::ChatRoutes;
+        use prw_backend::exportpress::ExportPress;
+        use prw_backend::sessions::SessionRoutes;
+
+        with_recorded_world(|_, server| {
+            let rt = &server.runtime;
+            let miss_chat = ChatRoutes::read_typed(&rt.state_dir, &*rt.parts, "c1", 0).unwrap_err();
+            assert_eq!(miss_chat.kind, RefusalKind::NotFound);
+            assert_eq!(miss_chat.words, "That chat is not there.");
+
+            let miss_screen =
+                SessionRoutes::screen_typed(&rt.state_dir, &*rt.parts, "s1", "").unwrap_err();
+            assert_eq!(miss_screen.kind, RefusalKind::NotFound);
+            assert_eq!(miss_screen.words, "No screen for this session.");
+
+            let bad_keys = SessionRoutes::keys_typed(&*rt.parts, "s1", "").unwrap_err();
+            assert_eq!(bad_keys.kind, RefusalKind::BadInput);
+            assert_eq!(bad_keys.words, "keys: the keys typed, as text.");
+
+            let miss_size = SessionRoutes::size_typed(&*rt.parts, "nobody", 80, 24).unwrap_err();
+            assert_eq!(miss_size.kind, RefusalKind::NotFound);
+            assert_eq!(miss_size.words, "No such session is running.");
+
+            let miss_export = ExportPress::export_typed(
+                &rt.state_dir,
+                &ExportTarget {
+                    session: "nobody".into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap_err();
+            assert_eq!(miss_export.kind, RefusalKind::NotFound);
+            assert_eq!(
+                miss_export.words,
+                "nothing to reopen: no session was started for it"
+            );
         });
     }
 }

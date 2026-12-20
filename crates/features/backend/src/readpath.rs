@@ -23,6 +23,7 @@ use crate::reports::Reports;
 use crate::routes::Backend;
 use crate::runs::RunPicker;
 use crate::runtime::AppRuntime;
+use crate::sessions::SessionRoutes;
 use crate::tickets::TicketRoutes;
 use crate::updatepress::UpdatePress;
 use crate::usagepress::UsagePress;
@@ -382,6 +383,83 @@ impl ReadPath {
         })
     }
 
+    fn dispatch_part4(
+        address: ReadAddress,
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        ask: &HashMap<String, String>,
+    ) -> Option<(u16, Value)> {
+        let get = |name: &str| ask.get(name).map_or("", String::as_str);
+        Some(match address {
+            ReadAddress::Chat => {
+                let since = get("since").parse().unwrap_or(0);
+                Refusal::json_result(ChatRoutes::read_typed(state_dir, parts, get("id"), since))
+            }
+            ReadAddress::TicketChat => {
+                let wanted: Vec<&str> = get("keys")
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|key| !key.is_empty())
+                    .collect();
+                Refusal::json_result(ChatRoutes::ticket_chats_typed(state_dir, parts, &wanted))
+            }
+            ReadAddress::Sessions => {
+                let page = get("page").parse().unwrap_or(1);
+                Refusal::json_result(SessionRoutes::list_typed(state_dir, parts, page))
+            }
+            ReadAddress::SessionsScreen => {
+                match SessionRoutes::screen_typed(state_dir, parts, get("id"), get("since")) {
+                    Ok(screen) => Refusal::json_ok(&screen),
+                    Err(refusal) => refusal.status_and_json(),
+                }
+            }
+            ReadAddress::Status
+            | ReadAddress::Summary
+            | ReadAddress::CheckSteps
+            | ReadAddress::MyPrs
+            | ReadAddress::Reviews
+            | ReadAddress::Queue
+            | ReadAddress::Panel
+            | ReadAddress::Merged
+            | ReadAddress::Recent
+            | ReadAddress::Map
+            | ReadAddress::MapReview
+            | ReadAddress::Stages
+            | ReadAddress::Runs
+            | ReadAddress::Did
+            | ReadAddress::History
+            | ReadAddress::Usage
+            | ReadAddress::Errors
+            | ReadAddress::Health
+            | ReadAddress::Activity
+            | ReadAddress::Logs
+            | ReadAddress::WhatsNew
+            | ReadAddress::Tickets
+            | ReadAddress::TicketsGroups
+            | ReadAddress::TicketsComments
+            | ReadAddress::TicketsInstructions
+            | ReadAddress::TicketsJiraMoves
+            | ReadAddress::NewTicketNeeded
+            | ReadAddress::NewTicketDraft
+            | ReadAddress::TicketsDraft
+            | ReadAddress::Config
+            | ReadAddress::Presets
+            | ReadAddress::Refs
+            | ReadAddress::ConfigUndo
+            | ReadAddress::Settings
+            | ReadAddress::SettingsFields
+            | ReadAddress::SettingsRepos
+            | ReadAddress::SettingsAiProvider
+            | ReadAddress::SettingsAiProviderHow
+            | ReadAddress::SettingsUndo
+            | ReadAddress::Keys
+            | ReadAddress::Ui
+            | ReadAddress::ReposSeen
+            | ReadAddress::Welcome
+            | ReadAddress::UpdateLine => return None,
+        })
+    }
+
     fn dispatch_address(
         address: ReadAddress,
         state_dir: &StateDir,
@@ -395,6 +473,9 @@ impl ReadPath {
             return reply;
         }
         if let Some(reply) = Self::dispatch_part3(address, state_dir, parts, runtime, ask) {
+            return reply;
+        }
+        if let Some(reply) = Self::dispatch_part4(address, state_dir, parts, ask) {
             return reply;
         }
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
@@ -443,15 +524,15 @@ impl ReadPath {
             | ReadAddress::TicketsJiraMoves
             | ReadAddress::NewTicketNeeded
             | ReadAddress::NewTicketDraft
-            | ReadAddress::TicketsDraft => unreachable!(),
-            ReadAddress::Sessions
-            | ReadAddress::Config
+            | ReadAddress::TicketsDraft
+            | ReadAddress::Chat
+            | ReadAddress::TicketChat
+            | ReadAddress::Sessions
+            | ReadAddress::SessionsScreen => unreachable!(),
+            ReadAddress::Config
             | ReadAddress::Presets
             | ReadAddress::Refs
             | ReadAddress::ConfigUndo
-            | ReadAddress::Chat
-            | ReadAddress::TicketChat
-            | ReadAddress::SessionsScreen
             | ReadAddress::Settings
             | ReadAddress::SettingsFields
             | ReadAddress::SettingsRepos

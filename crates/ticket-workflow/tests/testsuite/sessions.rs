@@ -1666,8 +1666,13 @@ pub(crate) mod session_page {
         assert!(wait(|| one(&server, "rogue1").is_none()), "ended");
 
         w.plant_turns(the_id());
-        let export = json!({"repo": "orders", "pr": 121, "session": the_id()});
-        let exported = server.api("POST", "/api/terminal/export", &export);
+        let export = prw_answers::sessions::ExportTarget {
+            repo: "orders".into(),
+            pr: Some(121),
+            session: the_id().to_string(),
+            ..Default::default()
+        };
+        let exported = server.terminal_export(&export);
         assert_eq!(exported.code, 200, "{}", exported.body);
         let text = std::fs::read_to_string(exported.json()["path"].as_str().unwrap()).unwrap();
         assert!(
@@ -1935,13 +1940,7 @@ mod session_screen {
         let _cleanup = Cleanup(&s);
         let server = Server::start(&s, &[]);
         runs_with(&server, ID, "ready");
-        let size = |cols: u16, rows: u16| {
-            server.api(
-                "POST",
-                "/api/sessions/size",
-                &json!({"id": ID, "cols": cols, "rows": rows}),
-            )
-        };
+        let size = |cols: u16, rows: u16| server.session_size(ID, Some(cols), Some(rows));
         let sized = size(120, 40);
         assert_eq!(sized.code, 200, "{}", sized.body);
         assert_eq!(
@@ -1963,19 +1962,11 @@ mod session_screen {
         let _cleanup = Cleanup(&s);
         let server = Server::start(&s, &[]);
         runs_with(&server, ID, "ready");
-        let typed = server.api(
-            "POST",
-            "/api/sessions/keys",
-            &json!({"id": ID, "keys": "typed\t\u{1b}\r"}),
-        );
+        let typed = server.session_keys(ID, "typed\t\u{1b}\r");
         assert_eq!(typed.code, 200, "{}", typed.body);
         assert_eq!(typed.json(), json!({"ok": true}));
         runs_with(&server, ID, "got: typed");
-        let nobody = server.api(
-            "POST",
-            "/api/sessions/keys",
-            &json!({"id": "nobody", "keys": "x"}),
-        );
+        let nobody = server.session_keys("nobody", "x");
         assert_eq!(nobody.code, 404, "{}", nobody.body);
     }
 
@@ -1983,11 +1974,7 @@ mod session_screen {
     fn a_session_nothing_knows_cannot_be_sized() {
         let s = Sandbox::new(env!("CARGO_BIN_EXE_ticket-workflow"));
         let server = Server::start(&s, &[]);
-        let sized = server.api(
-            "POST",
-            "/api/sessions/size",
-            &json!({"id": "nobody", "cols": 100, "rows": 30}),
-        );
+        let sized = server.session_size("nobody", Some(100), Some(30));
         assert_eq!(sized.code, 404, "{}", sized.body);
         assert_eq!(sized.json()["ok"], false);
         let log = s.state().join("logs").join("actions.log");
@@ -3278,7 +3265,6 @@ mod session_row {
     use common::server::Server;
     use common::World;
     use prw_core::session::Kind;
-    use serde_json::json;
 
     const CONFIG: &str =
         r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
@@ -3326,8 +3312,14 @@ mod session_row {
         w.plant_turns(review_id());
         let (args, log) = (w.log("row-args"), w.log("row"));
         let server = Server::start(&w.s, &common::tag_env(&args, &log));
-        let ask = |session: &str| json!({"repo": "orders", "pr": 121, "session": session});
-        let export = |session: &str| server.api("POST", "/api/terminal/export", &ask(session));
+        let export = |session: &str| {
+            server.terminal_export(&prw_answers::sessions::ExportTarget {
+                repo: "orders".into(),
+                pr: Some(121),
+                session: session.to_string(),
+                ..Default::default()
+            })
+        };
 
         let exported = export(review_id());
         assert_eq!(exported.code, 200, "{}", exported.body);

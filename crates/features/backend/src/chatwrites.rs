@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use prw_chat::api::Api;
+use prw_answers::chat::ChatPressOutcome;
+use prw_answers::refusal::Refusal;
+use prw_chat::apityped::PlainApi;
 use prw_chat::chips::Chips;
 use prw_newticket::api::NewTicketApi;
 use prw_store::chat::Chat;
@@ -12,18 +14,20 @@ use prw_types::clock;
 use serde_json::Value;
 
 pub(crate) struct ChatOpened {
-    pub body: Value,
+    pub args: Value,
     pub registry: Arc<Registry>,
 }
 
 impl DbChange for ChatOpened {
-    type Answer = ((u16, Value), Option<String>);
+    type Answer = (Result<ChatPressOutcome, Refusal>, Option<String>);
 
     fn apply(self, db: &mut Db) -> Self::Answer {
         let now = clock::now();
-        let opened = Api::open_plain(db, &self.body, now);
-        let chat = opened.1["chat"]["id"]
-            .as_str()
+        let opened = PlainApi::open_typed(db, &self.args, now);
+        let chat = opened
+            .as_ref()
+            .ok()
+            .and_then(|out| out.chat_id.as_deref())
             .and_then(|id| Chat::get(db, id));
         if let Some((id, key)) = chat
             .as_ref()
@@ -71,9 +75,26 @@ impl DbChange for ChipsKept {
     }
 }
 
+pub(crate) enum ChatPlain {
+    WidgetClose { id: String, n: i64 },
+    Seen { id: String, n: i64 },
+}
+
+pub(crate) struct ChatTypedWrite(pub ChatPlain);
+
+impl DbChange for ChatTypedWrite {
+    type Answer = Result<ChatPressOutcome, Refusal>;
+
+    fn apply(self, db: &mut Db) -> Self::Answer {
+        let now = clock::now();
+        match self.0 {
+            ChatPlain::WidgetClose { id, n } => PlainApi::widget_close_typed(db, &id, n, now),
+            ChatPlain::Seen { id, n } => PlainApi::seen_typed(db, &id, n),
+        }
+    }
+}
+
 pub(crate) enum Plain {
-    WidgetClose,
-    Seen,
     Unlink,
     Title,
     Discard,
@@ -91,8 +112,6 @@ impl DbChange for ChatWrite {
     fn apply(self, db: &mut Db) -> Self::Answer {
         let (body, now) = (&self.body, clock::now());
         match self.plain {
-            Plain::WidgetClose => Api::widget_close_plain(db, body, now),
-            Plain::Seen => Api::seen_plain(db, body),
             Plain::Unlink => NewTicketApi::unlink(db, body),
             Plain::Title => NewTicketApi::title(db, body, now),
             Plain::Discard => NewTicketApi::discard(db, body, now),

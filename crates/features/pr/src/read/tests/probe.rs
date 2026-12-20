@@ -552,6 +552,7 @@ impl Sandbox {
             settings: prw_core::config::Settings::of(&self.state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
+            pictures: crate::pictureshelf::PictureShelf::new(),
         }
     }
 

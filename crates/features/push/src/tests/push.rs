@@ -135,6 +135,7 @@ fn a_push_whose_outcome_is_not_kept_writes_nothing_to_readonly_db() {
             merge: false,
             rebase: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     Push::keep_outcome(&ctx, KEY, "pushed", "", "bbbb222".into());
     assert_eq!(PushOutcome::of(&readonly, KEY), None);
@@ -215,6 +216,7 @@ fn a_pr_that_leaves_pushing_mid_push_still_cleans_up_after_push() {
                 rebase: false,
                 merge: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         PullRequest::load(&ctx, KEY)
             .unwrap()

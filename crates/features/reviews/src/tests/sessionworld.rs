@@ -234,6 +234,7 @@ impl World {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         act(&state_dir, &self.sessions, &self.programs, &mut ctx)
     }

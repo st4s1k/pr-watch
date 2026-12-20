@@ -168,7 +168,7 @@ impl<'a> Rebases<'a> {
                 )));
             }
             let kept = pr.into_kept();
-            let picture = ctx.picture(key)?;
+            let picture = ctx.fresh_picture(key)?;
             let built_on = Rebase::base_of(ctx, &picture)?;
             let waits = Self::waits_on(ctx, &picture, built_on.as_ref(), by)?;
             Ok((kept, picture, built_on, waits))

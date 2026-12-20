@@ -79,6 +79,7 @@ fn read_with(
             merge: false,
             rebase: false,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let pr = PullRequest::load(&ctx, KEY).unwrap();
     let found = read(&pr, &ctx).unwrap();

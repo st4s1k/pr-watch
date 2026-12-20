@@ -129,6 +129,7 @@ fn a_text_read_before_the_pr_has_a_head_reads_back() {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     TextPass::begin(&mut ctx, "orders#7", false).unwrap();
     TextPass::finish(&mut ctx, "orders#7").unwrap();

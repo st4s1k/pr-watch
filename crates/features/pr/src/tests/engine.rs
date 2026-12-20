@@ -98,6 +98,7 @@ fn merge_facts_sets_rebase_lifts_from_switches_hours_and_last_move() {
                 merge: false,
                 rebase: auto_rebase,
             },
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let lifts = ctx.picture(key).unwrap().merge_flags.rebase_lifts;
         drop(conn);
@@ -190,6 +191,7 @@ fn picture_of_mine(tag: &str, cfg: &serde_json::Value, own: Option<bool>) -> Pic
             merge: false,
             rebase: true,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let pic = ctx.picture(key).unwrap();
     drop(conn);
@@ -325,6 +327,7 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
                 merge: true,
                 rebase: false,
             },
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let picture = ctx.picture(key).unwrap();
         drop(conn);
@@ -398,6 +401,7 @@ fn catching_up_moves_a_stale_now_by_the_time_spent() {
             merge: false,
             rebase: false,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let began = clock::begin();
     std::thread::sleep(std::time::Duration::from_millis(1000));
@@ -444,6 +448,7 @@ fn private_head_owner_reads_writes_and_clears() {
             merge: false,
             rebase: false,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let pic = ctx.picture(key).unwrap();
     assert_eq!(
@@ -509,6 +514,7 @@ fn fact_of_mine(tag: &str, stored: &[Picture], notes: &[(&str, &str, &str)]) -> 
             merge: true,
             rebase: true,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let fact = Fact::first(&ctx.picture(&stored[0].key).unwrap());
     drop(conn);

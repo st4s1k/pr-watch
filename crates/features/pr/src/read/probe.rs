@@ -10,8 +10,8 @@ use prw_types::{GitLogin, TicketKey};
 use serde::{Deserialize, Serialize};
 
 use crate::compare::KeptCompare;
-use crate::engine::PR;
 use crate::picture::Picture;
+use crate::pictureshelf::PictureShelf;
 
 pub const REPO_PROBE: &str = "repo-probe";
 pub const PR_SIGN: &str = "pr-sign";
@@ -79,6 +79,7 @@ pub struct ProbeCache;
 impl ProbeCache {
     pub fn load(
         conn: &Db,
+        shelf: &PictureShelf,
         repos: &[settings::Repo],
         open: &[String],
         again: &[String],
@@ -105,10 +106,26 @@ impl ProbeCache {
         }
         let mut kept_compares = HashMap::new();
         for key in open {
-            Self::load_pr(&keep, &mut caches, &mut kept_compares, key, true);
+            Self::load_pr(
+                conn,
+                &keep,
+                shelf,
+                &mut caches,
+                &mut kept_compares,
+                key,
+                true,
+            );
         }
         for key in again {
-            Self::load_pr(&keep, &mut caches, &mut kept_compares, key, false);
+            Self::load_pr(
+                conn,
+                &keep,
+                shelf,
+                &mut caches,
+                &mut kept_compares,
+                key,
+                false,
+            );
         }
         LoadedProbeCache {
             caches,
@@ -117,7 +134,9 @@ impl ProbeCache {
     }
 
     fn load_pr(
+        conn: &Db,
         keep: &Keep<'_, Db>,
+        shelf: &PictureShelf,
         caches: &mut HashMap<String, RepoProbeCache>,
         kept_compares: &mut HashMap<String, KeptCompare>,
         key: &str,
@@ -126,10 +145,7 @@ impl ProbeCache {
         let Ok(parsed) = key.parse::<PrKey>() else {
             return;
         };
-        let Some(facts) = keep.picture(PR, key).ok().flatten() else {
-            return;
-        };
-        let Ok(picture) = serde_json::from_str::<Picture>(&facts) else {
+        let Some(picture) = shelf.kept(conn, key) else {
             return;
         };
         if keep_compare {
@@ -149,7 +165,10 @@ impl ProbeCache {
         if let Some(sign) = keep.note_get(PR_SIGN, key).ok().flatten() {
             cache.signs.insert(number, sign);
         }
-        cache.pictures.entry(number).or_insert(picture);
+        cache
+            .pictures
+            .entry(number)
+            .or_insert_with(|| (*picture).clone());
     }
 
     pub fn mark_force_full(conn: &Db, repo: &str) {

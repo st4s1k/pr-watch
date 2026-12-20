@@ -50,6 +50,7 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
         let pr = PullRequest::load(&ctx, key).unwrap();
@@ -139,6 +140,7 @@ fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatch
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         if merged {
             PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
@@ -250,6 +252,7 @@ fn status_json_uses_login_cache_without_calling_github_again() {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     PullRequest::first_seen(&mut ctx, "orders#1", PrEvent::SeenDraft, Pr::Draft).unwrap();
     let pr = PullRequest::load(&ctx, "orders#1").unwrap();
@@ -308,6 +311,7 @@ fn status_json_does_not_refresh_expired_or_untimestamped_login_cache() {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     PullRequest::first_seen(&mut ctx, "orders#1", PrEvent::SeenDraft, Pr::Draft).unwrap();
     let pr = PullRequest::load(&ctx, "orders#1").unwrap();
@@ -397,6 +401,7 @@ fn teammate_line(findings: u32) -> serde_json::Value {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
     let pr = PullRequest::load(&ctx, key).unwrap();
@@ -470,6 +475,7 @@ fn dropped_after(level: &str, reviews: Vec<Review>) -> serde_json::Value {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
     let pr = PullRequest::load(&ctx, key).unwrap();
@@ -684,6 +690,7 @@ fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
         let pr = PullRequest::load(&ctx, key).unwrap();
@@ -920,6 +927,7 @@ fn a_repo_with_open_prs_and_no_note_reads_by_its_cards() {
         settings: prw_core::config::Settings::of(&quiet.state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
     let pr = PullRequest::load(&ctx, key).unwrap();

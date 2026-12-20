@@ -48,6 +48,7 @@ fn first_prompt_names_the_story_work_folder_with_decisions() {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     let picture = Picture {
         ticket: Some(key.clone()),
@@ -108,6 +109,7 @@ fn work_comment_later_and_merged_wrap_outside_text_and_keep_ids_outside() {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     let thread = Thread {
         id: "t-1".into(),

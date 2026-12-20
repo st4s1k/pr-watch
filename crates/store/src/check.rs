@@ -75,6 +75,7 @@ pub struct Round<'a> {
     pub main_shas: &'a HashMap<String, CommitSha>,
     pub jira_me: Option<&'a RoundMe>,
     pub jira_updated: Option<&'a RoundUpdated>,
+    pub pictures: &'a dyn Any,
     pub found: &'a mut dyn Any,
 }
 
@@ -82,6 +83,11 @@ impl<'a> Round<'a> {
     pub fn no_shas() -> &'static HashMap<String, CommitSha> {
         static EMPTY: OnceLock<HashMap<String, CommitSha>> = OnceLock::new();
         EMPTY.get_or_init(HashMap::new)
+    }
+
+    pub fn no_pictures() -> &'static dyn Any {
+        static EMPTY: () = ();
+        &EMPTY
     }
 
     pub fn run(&mut self, place: Place) {

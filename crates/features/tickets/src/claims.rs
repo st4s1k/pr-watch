@@ -262,6 +262,7 @@ impl Claims<'_> {
             settings: prw_core::config::Settings::of(state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
             if pr.open() {
@@ -505,6 +506,7 @@ impl Handing {
             settings: prw_core::config::Settings::of(state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         for pr in &open_prs {
             pr.back_to_fixing(&mut ctx, &ClaimMessage::claimed_why(key));

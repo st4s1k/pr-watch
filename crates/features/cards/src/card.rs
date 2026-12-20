@@ -338,6 +338,20 @@ impl Card {
     }
 
     pub fn all_in(conn: &Db, reg: &Registry, state_dir: &StateDir) -> Result<Vec<Card>, Failure> {
+        Self::all_in_with(
+            conn,
+            reg,
+            state_dir,
+            &prw_pr::pictureshelf::PictureShelf::new(),
+        )
+    }
+
+    pub fn all_in_with(
+        conn: &Db,
+        reg: &Registry,
+        state_dir: &StateDir,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Result<Vec<Card>, Failure> {
         #[cfg(any(test, feature = "mocks"))]
         ALL_IN_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut cards = Self::all(conn, reg)?;
@@ -349,7 +363,8 @@ impl Card {
             .collect();
         cards.retain(|card| watched.contains(&card.repo));
         let auto_fix = settings.auto_fix();
-        let look = Look::new(conn, reg, state_dir, &settings, clock::now());
+        let look =
+            Look::new(conn, reg, state_dir, &settings, clock::now()).with_pictures(shelf.clone());
         for card in &mut cards {
             if card.pic.mine && card.state != Pr::Merged {
                 card.missing = Missing::of(&look.picture(&card.key)?);

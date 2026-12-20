@@ -382,6 +382,7 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
             merge: true,
             rebase: false,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let moved_sha: prw_types::CommitSha = "bbbb222".parse().unwrap();
     Picture::moved(&mut ctx, key, &moved_sha, true).unwrap();

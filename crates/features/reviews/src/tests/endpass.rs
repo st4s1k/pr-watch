@@ -361,6 +361,7 @@ impl World {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         act(&end, &mut ctx)
     }
@@ -731,6 +732,7 @@ fn resume_finishes_stuck_end_pass_without_me_in_config() {
             merge: false,
             rebase: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     end.resume(&mut ctx);
     assert_eq!(w.reviewed(), Some("a000301".into()));
@@ -1054,6 +1056,7 @@ fn login_resolution_follows_account_presence() {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         end.resume(&mut ctx);
     }

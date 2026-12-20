@@ -48,6 +48,7 @@ fn a_word_for_an_item_another_pr_names_too_moves_only_this_prs() {
             merge: false,
             rebase: false,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     PrItem::close_all(&mut ctx, merged).unwrap();
     let state = |ctx: &Ctx, pr, item| PrItem::of(pr, item).machine(ctx.conn).unwrap().state();

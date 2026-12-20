@@ -5,7 +5,7 @@ use prw_store::pass::Pass;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_store::{door, keep};
-use prw_types::failure::{usage, Failure};
+use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
@@ -18,6 +18,7 @@ use crate::fact::{Fact, BEFORE_FACT, CALLED_FOR};
 use crate::items::{ItemRow, DETAIL};
 use crate::jobs::Job;
 use crate::picture::{Mark, Picture, StagedFlags};
+use crate::pictureshelf::PictureShelf;
 use crate::pr::Pr;
 use crate::refusal::Refusal;
 use crate::waits::Held;
@@ -47,6 +48,7 @@ pub struct Look<'a> {
     pub settings: Settings,
     pub auto_work: AutoWork,
     pub auto_branch: AutoBranch,
+    pub pictures: PictureShelf,
 }
 
 impl Reads for Look<'_> {
@@ -75,17 +77,31 @@ impl<'a> Look<'a> {
             settings: settings.clone(),
             auto_work: AutoWork::of(settings),
             auto_branch: AutoBranch::of(settings),
+            pictures: PictureShelf::new(),
         }
     }
 
-    pub fn picture(&self, key: &str) -> Result<Picture, Failure> {
-        self.conn.read(|_| self.build(key))
+    pub fn with_pictures(mut self, pictures: PictureShelf) -> Self {
+        self.pictures = pictures;
+        self
     }
 
-    fn build(&self, key: &str) -> Result<Picture, Failure> {
-        let mut picture = match keep::Keep::on(self.conn).picture(PR, key)? {
-            Some(facts) => serde_json::from_str(&facts)
-                .map_err(|why| usage(format!("the picture of {key} is not readable: {why}")))?,
+    pub fn picture(&self, key: &str) -> Result<Picture, Failure> {
+        self.conn.read(|_| self.build(key, false))
+    }
+
+    pub fn fresh_picture(&self, key: &str) -> Result<Picture, Failure> {
+        self.conn.read(|_| self.build(key, true))
+    }
+
+    fn build(&self, key: &str, fresh: bool) -> Result<Picture, Failure> {
+        let stored = if fresh {
+            self.pictures.fresh(self.conn, key)?
+        } else {
+            self.pictures.get(self.conn, key)?
+        };
+        let mut picture = match stored {
+            Some(facts) => (*facts).clone(),
             None => Picture {
                 key: key.into(),
                 mine: true,

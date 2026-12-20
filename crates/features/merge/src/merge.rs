@@ -103,7 +103,7 @@ impl<'a> Merge<'a> {
         }
         .confirmed();
         let method = settings.merge_method();
-        let picture = ctx.picture(key)?;
+        let picture = ctx.fresh_picture(key)?;
         let ready = if picture.merge_flags.hold || !picture.ready_to_merge() {
             MergeReadiness::Hold
         } else {

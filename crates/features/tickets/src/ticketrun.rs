@@ -426,6 +426,7 @@ impl TicketRun<'_> {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         let by_ticket = Pr::by_ticket(ctx.conn);
         let Some(prs) = by_ticket.get(key) else {

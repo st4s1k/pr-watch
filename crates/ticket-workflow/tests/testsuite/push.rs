@@ -1864,6 +1864,7 @@ mod push_moved_mergeable {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         let new_head = "bbbb222".parse().unwrap();
         Picture::moved(&mut ctx, KEY, &new_head, level).unwrap();

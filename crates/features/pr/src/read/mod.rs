@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use crate::check::{Call, JiraStep, RepoRead, Report};
 use crate::compare::KeptCompare;
-use crate::engine::{Answer, Ctx, PR};
+use crate::engine::{Answer, Ctx};
 use crate::opening::Opening;
 use crate::picture::Picture;
 use crate::readers::Readers;
@@ -317,7 +317,7 @@ impl Repos {
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
         let merged: Vec<Vec<prw_types::PrNumber>> =
             repos.iter().map(|repo| numbers_of(&again, repo)).collect();
-        let loaded = ProbeCache::load(ctx.conn, repos, &open, &again);
+        let loaded = ProbeCache::load(ctx.conn, &ctx.pictures, repos, &open, &again);
         let BatchOut {
             reads,
             gone_servers,
@@ -526,8 +526,8 @@ impl Repos {
             .found
             .iter()
             .filter_map(|picture| {
-                let facts = keep::Keep::on(ctx.conn).picture(PR, &picture.key).ok()??;
-                Some((picture.key.clone(), serde_json::from_str(&facts).ok()?))
+                let kept = ctx.pictures.kept(ctx.conn, &picture.key)?;
+                Some((picture.key.clone(), (*kept).clone()))
             })
             .collect();
         self.keep_unread(ctx.now);

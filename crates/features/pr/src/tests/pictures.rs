@@ -121,6 +121,7 @@ mod your_call_rebase {
                 merge: false,
                 rebase: prw_core::config::Settings::of(state_dir).auto_rebase(),
             },
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         Pictures::of(&[pic(behind_main)]).apply(&mut ctx).unwrap();
         door::Kept::read(ctx.conn, PR, KEY).unwrap().unwrap().state
@@ -335,6 +336,7 @@ fn state_after_made_draft(name: &str, mine: bool, held: bool) -> String {
             merge: false,
             rebase: false,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let mut apply = |draft: bool| {
         let pic = Picture {
@@ -393,6 +395,7 @@ fn an_open_pr_made_draft_moves_to_draft() {
             merge: false,
             rebase: false,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let pic = Picture {
         key: your_call_rebase::KEY.into(),
@@ -435,6 +438,7 @@ fn a_moved_pr_stays_until_asked_again() {
                 merge: false,
                 rebase: false,
             },
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let pic = Picture {
             key: your_call_rebase::KEY.into(),
@@ -474,6 +478,7 @@ fn a_moved_pr_stays_until_asked_again() {
                 merge: false,
                 rebase: false,
             },
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         PullRequest::load(&ctx, your_call_rebase::KEY)
             .unwrap()
@@ -521,6 +526,7 @@ fn moved_before_the_note(name: &str, asks: &[bool]) -> Vec<String> {
             merge: false,
             rebase: false,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let apply = |ctx: &mut Ctx, requested: bool| {
         let pic = Picture {
@@ -588,6 +594,7 @@ fn first_read(name: &str, draft: bool, marked: bool) -> (String, bool) {
             merge: false,
             rebase: false,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let mut pic = Picture {
         key: your_call_rebase::KEY.into(),
@@ -630,6 +637,7 @@ fn a_ready_pr_of_ours_is_first_seen_as_ready_to_merge() {
             merge: false,
             rebase: false,
         },
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let pic = crate::picture::tests::approved(Picture {
         key: your_call_rebase::KEY.into(),
@@ -692,6 +700,7 @@ fn legacy_waits_for_github_rows_migrate_cleanly_on_next_check() {
                 merge: false,
                 rebase: false,
             },
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let pic = Picture {
             key: your_call_rebase::KEY.into(),

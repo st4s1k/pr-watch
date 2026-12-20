@@ -35,6 +35,9 @@ pub mod lookpress;
 pub mod maproutes;
 pub mod mergepress;
 pub mod parts;
+#[cfg(test)]
+#[path = "tests/pictureshelf.rs"]
+mod pictureshelf;
 mod presslane;
 mod prhold;
 pub mod prjobs;

@@ -36,6 +36,7 @@ fn background(conn: &mut store::Db, reg: &Registry, dir: &std::path::Path) -> Va
             merge: false,
             rebase: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     let w = crate::sessionworld::World::new("view");
     View::write(

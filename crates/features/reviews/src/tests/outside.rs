@@ -43,6 +43,7 @@ fn text_pass_start_lines_wraps_title_and_description() {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     let text = TextPass::start_lines(&ctx, "orders#7", &[]).unwrap();
     assert!(Outside::contains_only_wrapped(&text, INJECT), "{text}");

@@ -141,6 +141,7 @@ fn known_gone_server_gets_exactly_one_call_and_healthy_repos_are_read() {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: AutoWork::default(),
         auto_branch: AutoBranch::default(),
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let mut read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
@@ -217,6 +218,7 @@ fn dead_probe_blocked_on_channel_lets_healthy_repos_finish_first() {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: AutoWork::default(),
         auto_branch: AutoBranch::default(),
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
@@ -254,6 +256,7 @@ fn server_that_answers_again_reads_its_repos_in_this_round_and_clears_note() {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: AutoWork::default(),
         auto_branch: AutoBranch::default(),
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
@@ -310,6 +313,7 @@ fn fresh_drop_stops_unstarted_repos_after_probe_says_gone() {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: AutoWork::default(),
         auto_branch: AutoBranch::default(),
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
@@ -363,6 +367,7 @@ fn one_connect_failure_with_another_repo_read_on_same_server_is_not_gone() {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: AutoWork::default(),
         auto_branch: AutoBranch::default(),
+        pictures: crate::pictureshelf::PictureShelf::new(),
     };
     let read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();

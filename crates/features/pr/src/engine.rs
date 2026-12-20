@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 use crate::autofix::{FixOwner, TAKEN};
 use crate::look::{Look, Reads};
 use crate::picture::Picture;
+use crate::pictureshelf::PictureShelf;
 use crate::pr::Pr;
 use crate::rules::engine::{EngineRule, MergedCandidate};
 
@@ -205,6 +206,7 @@ pub struct Ctx<'a> {
     pub settings: Settings,
     pub auto_work: AutoWork,
     pub auto_branch: AutoBranch,
+    pub pictures: PictureShelf,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -287,10 +289,12 @@ impl<'a> Ctx<'a> {
             settings: settings.clone(),
             auto_work: AutoWork::of(settings),
             auto_branch: AutoBranch::of(settings),
+            pictures: PictureShelf::new(),
         }
     }
 
     pub fn of(round: &'a mut Round) -> Ctx<'a> {
+        let pictures = PictureShelf::from_round(round);
         Ctx {
             conn: round.conn,
             state_dir: round.state_dir,
@@ -299,6 +303,7 @@ impl<'a> Ctx<'a> {
             settings: round.settings.clone(),
             auto_work: round.auto_work,
             auto_branch: round.auto_branch,
+            pictures,
         }
     }
 
@@ -321,6 +326,7 @@ impl<'a> Ctx<'a> {
             main_shas: Round::no_shas(),
             jira_me: None,
             jira_updated: None,
+            pictures: &self.pictures,
             found,
         }
     }
@@ -355,6 +361,14 @@ impl Ctx<'_> {
     }
 
     pub fn picture(&self, key: &str) -> Result<Picture, Failure> {
+        self.look().picture(key)
+    }
+
+    pub fn fresh_picture(&self, key: &str) -> Result<Picture, Failure> {
+        self.look().fresh_picture(key)
+    }
+
+    fn look(&self) -> Look<'_> {
         Look {
             conn: self.conn,
             state_dir: self.state_dir,
@@ -363,8 +377,8 @@ impl Ctx<'_> {
             settings: self.settings.clone(),
             auto_work: self.auto_work,
             auto_branch: self.auto_branch,
+            pictures: self.pictures.clone(),
         }
-        .picture(key)
     }
 
     pub fn fix_took(&self, key: &str, since: i64) -> bool {
@@ -416,6 +430,8 @@ impl Ctx<'_> {
                     if let Some(number) = old.and_then(|number| number.parse().ok()) {
                         let new = PrKey::new(repo.name.clone(), number).to_string();
                         Fold::run(self.conn, &row.key, &new)?;
+                        self.pictures.forget(&row.key);
+                        self.pictures.forget(&new);
                     }
                 }
             }

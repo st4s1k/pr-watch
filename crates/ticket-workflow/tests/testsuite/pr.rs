@@ -1384,6 +1384,7 @@ fn last_read_status_json_parses() {
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
         let pr = PullRequest::load(&ctx, key).unwrap();

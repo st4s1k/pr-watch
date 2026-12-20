@@ -110,7 +110,7 @@ impl<'a> Checks<'a> {
             if PullRequest::read(ctx, &key)?.is_none_or(|pr| pr.kept().parked) {
                 continue;
             }
-            let picture = ctx.picture(&key)?;
+            let picture = ctx.fresh_picture(&key)?;
             if !ChecksRule::red(&picture)
                 || !picture.check_flags.rerun_due
                 || picture.check_flags.main_red

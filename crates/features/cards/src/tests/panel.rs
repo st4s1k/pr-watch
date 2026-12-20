@@ -500,6 +500,7 @@ fn the_counts_agree() {
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
         let loaded = PullRequest::load(&ctx, key).unwrap();

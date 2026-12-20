@@ -105,6 +105,7 @@ fn all_in_drops_cards_of_unwatched_repos() {
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         prw_pr::request::PullRequest::first_seen(
             &mut ctx,

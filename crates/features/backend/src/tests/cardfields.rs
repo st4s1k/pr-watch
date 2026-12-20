@@ -52,6 +52,7 @@ fn state() -> Value {
         settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     for (key, mine, author, to) in [
         ("orders#1", true, "me", Pr::InReview),

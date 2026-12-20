@@ -1193,6 +1193,7 @@ fn stop_from_each_stoppable_state_leads_to_stopped() {
                 merge: false,
                 rebase: false,
             },
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let card = crate::request::PullRequest::read(&ctx, "acme-orders#901")
             .unwrap()
@@ -1231,6 +1232,7 @@ fn stop_from_any_other_state_is_refused() {
                 merge: false,
                 rebase: false,
             },
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let card = crate::request::PullRequest::read(&ctx, "acme-orders#901")
             .unwrap()
@@ -1264,6 +1266,7 @@ fn resume_leads_back_to_the_state_it_left() {
                 merge: false,
                 rebase: false,
             },
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let card = crate::request::PullRequest::read(&ctx, "acme-orders#901")
             .unwrap()

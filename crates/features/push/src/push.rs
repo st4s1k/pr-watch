@@ -181,7 +181,7 @@ impl<'a> Push<'a> {
                 return Ok::<_, Failure>(None);
             };
             let pr_state = PullRequest::read(ctx, key)?.map(|pr| pr.state());
-            let picture = ctx.picture(key)?;
+            let picture = ctx.fresh_picture(key)?;
             let ids = Self::staged_ids(ctx, key)?;
             let message = Reword(key).kept(ctx)?;
             Ok(Some((staged, picture, ids, message, pr_state)))

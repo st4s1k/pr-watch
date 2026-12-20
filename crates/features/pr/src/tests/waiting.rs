@@ -64,6 +64,7 @@ fn a_not_changed_reply_with_no_push_due_says_it_posts_at_the_next_check() {
                 merge: false,
                 rebase: false,
             },
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         PullRequest::first_seen(&mut ctx, KEY, PrEvent::SeenDraft, Pr::Draft).unwrap();
         let pr = PullRequest::load(&ctx, KEY).unwrap();

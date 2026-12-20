@@ -85,6 +85,7 @@ impl World {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         let settings = Settings::of(&state_dir);
         Reread::each(&mut ctx, &settings, tbl, key).unwrap();

@@ -43,6 +43,7 @@ impl<'a> Pictures<'a> {
             let facts = serde_json::to_string(picture)
                 .map_err(|why| prw_types::failure::usage(why.to_string()))?;
             keep::Keep::on(ctx.conn).put_picture(PR, &picture.key, ctx.now, &facts)?;
+            ctx.pictures.replace(&picture.key, picture.clone());
             if picture.mine && picture.merged {
                 if let Some(ref ticket) = picture.ticket {
                     keep::Keep::on(ctx.conn).note_put(

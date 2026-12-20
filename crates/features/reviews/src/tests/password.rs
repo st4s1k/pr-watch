@@ -114,6 +114,7 @@ impl World {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         PassWord::of(parts, None, Some("no git"), &args).run(&mut ctx, Ok(said))
     }

@@ -27,6 +27,7 @@ fn lines_of(name: &str, table: &Value) -> Vec<String> {
             merge: false,
             rebase: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     Criteria::keep_table(&mut ctx, PR_KEY, table).unwrap();
     let lines = Criteria::start_lines(&ctx, PR_KEY, "ORD-5", false);

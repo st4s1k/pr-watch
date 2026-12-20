@@ -38,6 +38,9 @@ impl Ask<'_> {
             settings.ask_reviewers(),
             settings.ask_again() && settings.working_at(ctx.now),
         );
+        if !first_on && !again_on {
+            return Ok(());
+        }
         let mut keys = PullRequest::free_keys(ctx)?;
         keys.sort();
         for key in keys {
@@ -153,8 +156,20 @@ impl Ask<'_> {
                 .map_err(ShellError::into_failure)?;
                 return Ok(());
             }
-            FirstOutcome::Group { group, logins } => return self.group(ctx, &group, logins),
-            FirstOutcome::Rotate { since } => since,
+            FirstOutcome::Group { group, logins } => {
+                let fresh = ctx.fresh_picture(key)?;
+                if fresh.flags.draft || !fresh.requested.is_empty() {
+                    return Ok(());
+                }
+                return self.group(ctx, &group, logins);
+            }
+            FirstOutcome::Rotate { since } => {
+                let fresh = ctx.fresh_picture(key)?;
+                if fresh.flags.draft || !fresh.requested.is_empty() {
+                    return Ok(());
+                }
+                since
+            }
         };
         let names = match self.reviewers(&since) {
             Ok(names) => names,
@@ -229,6 +244,13 @@ impl Ask<'_> {
             .unwrap_or_default();
         let PendingAsk { mut asked, due } =
             AskRule::decide_again(&self.read, self.repo.me.as_ref(), kept.as_deref(), &same);
+        if due.is_empty() {
+            return Ok(());
+        }
+        let fresh = ctx.fresh_picture(key)?;
+        if fresh.flags.draft || fresh.head != self.read.value.head {
+            return Ok(());
+        }
         for login in due {
             match self.request(&login) {
                 Ok(true) => log::action(&format!(

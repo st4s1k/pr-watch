@@ -26,6 +26,7 @@ fn the_steps_of_a_place_run_in_the_order_they_registered_and_no_other_place_runs
         main_shas: Round::no_shas(),
         jira_me: None,
         jira_updated: None,
+        pictures: Round::no_pictures(),
         found: &mut (),
     };
     round.run(Place::After);
@@ -65,6 +66,7 @@ fn a_repo_this_check_could_not_read_is_not_read_well() {
         main_shas: Round::no_shas(),
         jira_me: None,
         jira_updated: None,
+        pictures: Round::no_pictures(),
         found: &mut (),
     };
     let names: Vec<&str> = round
@@ -93,6 +95,7 @@ fn round_offline_reads_the_network_flag_not_the_words() {
             main_shas: Round::no_shas(),
             jira_me: None,
             jira_updated: None,
+            pictures: Round::no_pictures(),
             found: &mut (),
         };
         round.offline()

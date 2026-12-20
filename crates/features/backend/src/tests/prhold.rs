@@ -96,6 +96,7 @@ fn setup_stopped(name: &str, left: Pr) -> (std::path::PathBuf, store::Db, Regist
             merge: false,
             rebase: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     PullRequest::read(&ctx, KEY)
         .unwrap()
@@ -131,6 +132,7 @@ fn resume_calls_the_left_states_start_once() {
                 merge: false,
                 rebase: false,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
         let starters = FakeStarters::ok("started");
         let (ok, msg) = PrHold::resume_with(&prw_pr::lane::DirectCtx::on(&mut ctx), KEY, &starters);
@@ -162,6 +164,7 @@ fn a_failed_start_leaves_it_stopped_and_says_why() {
             merge: false,
             rebase: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     let starters = FakeStarters::err("the branch is gone");
     let (ok, msg) = PrHold::resume_with(&prw_pr::lane::DirectCtx::on(&mut ctx), KEY, &starters);
@@ -259,6 +262,7 @@ fn stop_closes_only_the_session_of_the_state_it_left() {
             merge: false,
             rebase: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     let pr: PrKey = KEY.parse().unwrap();
     let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);
@@ -380,6 +384,7 @@ fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
             merge: false,
             rebase: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     let pr: PrKey = KEY.parse().unwrap();
     let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);
@@ -514,6 +519,7 @@ fn stop_from_reworking_moves_its_ticket_to_stopped() {
             merge: false,
             rebase: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     let pr: PrKey = KEY.parse().unwrap();
     let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);
@@ -640,6 +646,7 @@ fn stop_from_reworking_still_stops_pr_when_ticket_is_in_pr_step() {
             merge: false,
             rebase: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     };
     let pr: PrKey = KEY.parse().unwrap();
     let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);

@@ -128,6 +128,7 @@ impl World {
                 rebase: false,
                 merge: true,
             },
+            pictures: prw_pr::pictureshelf::PictureShelf::new(),
         }
     }
 

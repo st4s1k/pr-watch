@@ -141,6 +141,7 @@ fn make_ctx<'a>(state_dir: &'a StateDir, conn: &'a mut store::Db, reg: &'a Regis
             rebase: true,
             merge: false,
         },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
     }
 }
 

@@ -624,7 +624,9 @@ impl Picture {
             .picture_at(PR, key)?
             .unwrap_or(ctx.now);
         let kept = serde_json::to_string(&picture).unwrap_or(facts);
-        keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)
+        keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)?;
+        ctx.pictures.replace(key, picture);
+        Ok(())
     }
 
     pub fn moved(ctx: &mut Ctx, key: &str, head: &CommitSha, level: bool) -> Result<(), Failure> {
@@ -697,6 +699,24 @@ impl Picture {
         now: i64,
         drafted: bool,
     ) -> Result<(), Failure> {
+        Self::opened_on(
+            conn,
+            &crate::pictureshelf::PictureShelf::new(),
+            key,
+            ticket,
+            now,
+            drafted,
+        )
+    }
+
+    pub fn opened_on(
+        conn: &mut Db,
+        shelf: &crate::pictureshelf::PictureShelf,
+        key: &str,
+        ticket: &TicketKey,
+        now: i64,
+        drafted: bool,
+    ) -> Result<(), Failure> {
         let unseen = keep::Keep::on(conn).picture(PR, key)?.is_none();
         if drafted || unseen {
             keep::Keep::on(conn).note_put(APP_DRAFT, key, "1")?;
@@ -715,7 +735,9 @@ impl Picture {
             ..Picture::default()
         };
         let kept = serde_json::to_string(&picture).map_err(|why| refused(why.to_string()))?;
-        keep::Keep::on(conn).put_picture(PR, key, now, &kept)
+        keep::Keep::on(conn).put_picture(PR, key, now, &kept)?;
+        shelf.replace(key, picture);
+        Ok(())
     }
 
     pub fn label(&self, thread_id: &str) -> String {

@@ -122,3 +122,55 @@ fn a_merge_during_a_github_pause_waits_without_counting_a_refusal() {
     assert_eq!(world.state(KEY), Pr::Merging);
     assert!(Refusal::of(&world.conn, KEY).unwrap().is_none());
 }
+
+#[test]
+fn picture_moved_in_push_is_seen_by_merge_in_the_same_round() {
+    let mut world = World::new("moved-same-round");
+    world.pr(KEY, Pr::Merging, approved("a000167"));
+    let new_head: prw_types::CommitSha = "b000167".parse().unwrap();
+
+    let mut ctx = world.ctx(NOON);
+    let _ = ctx.picture(KEY).unwrap();
+    let mut found = Vec::new();
+    let mut round = ctx.round(&[], &[], &mut found);
+    {
+        let mut push_ctx = prw_pr::engine::Ctx::of(&mut round);
+        Picture::moved(&mut push_ctx, KEY, &new_head, false).unwrap();
+    }
+    let merge_ctx = prw_pr::engine::Ctx::of(&mut round);
+    let seen = merge_ctx.picture(KEY).unwrap();
+    assert_eq!(seen.head.as_ref(), Some(&new_head));
+}
+
+#[test]
+fn picture_written_by_another_connection_mid_round_is_seen_by_merge() {
+    let mut world = World::new("fresh-mid-round");
+    world.pr(KEY, Pr::Merging, approved("a000167"));
+    let second = prw_store::store::open(&world.state_dir.db()).unwrap();
+    let mut host = host();
+    host.expect_merge()
+        .withf(|_, _, _, head| head.as_str() == "b000167")
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    host.expect_fold_notes_after_merge()
+        .times(1)
+        .returning(|_, _| Ok(()));
+
+    let mut ctx = world.ctx(NOON);
+    let _ = ctx.picture(KEY).unwrap();
+
+    let mut updated = approved("b000167");
+    updated.key = KEY.into();
+    updated.mine = true;
+    prw_store::keep::Keep::on(&second)
+        .put_picture(
+            prw_pr::engine::PR,
+            KEY,
+            NOON + 1,
+            &serde_json::to_string(&updated).unwrap(),
+        )
+        .unwrap();
+
+    Merge::of(&host).run(&mut ctx, &[]).unwrap();
+    assert_eq!(world.state(KEY), Pr::Merged);
+}

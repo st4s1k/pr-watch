@@ -157,7 +157,7 @@ impl<'a> Stage<'a> {
             git_staged: git.staged(folder).map_err(|why| refused(said(why)))?,
             reword_kept: Reword(key).kept(ctx)?.is_some(),
         };
-        let origin = ctx.picture(key)?;
+        let origin = ctx.fresh_picture(key)?;
         let moved = origin.head.as_ref().is_some_and(|head| *head != local);
         let relation = if !moved {
             OriginRelation::SameHead

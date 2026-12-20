@@ -182,6 +182,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let mut read1 = Repos::read_with_clock(
             &mut ctx,
@@ -253,6 +254,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let mut read = Repos::read_with_clock(
             &mut ctx,
@@ -332,6 +334,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let mut read1 = Repos::read_with_clock(
             &mut ctx,
@@ -388,6 +391,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let mut read2 = Repos::read_with_clock(
             &mut ctx,
@@ -441,6 +445,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         let mut read3 = Repos::read_with_clock(
             &mut ctx,
@@ -502,6 +507,7 @@ fn three_repos_on_dead_host_make_one_failed_call_for_the_host() {
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap()
     };
@@ -552,6 +558,7 @@ fn slow_repo_is_excluded_from_branches_even_on_late_answer() {
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         Repos::read_with_clock(
             &mut ctx,
@@ -604,6 +611,7 @@ fn cached_teams_and_many_known_prs_on_dead_host_end_the_check_in_one_limit() {
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         for number in 1..=60 {
             let key = format!("a#{number}");
@@ -652,6 +660,7 @@ fn cached_teams_and_many_known_prs_on_dead_host_end_the_check_in_one_limit() {
             settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
+            pictures: crate::pictureshelf::PictureShelf::new(),
         };
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap()
     };

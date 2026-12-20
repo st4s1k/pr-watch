@@ -158,12 +158,11 @@ impl TerminalPane<'_> {
 
     fn empty(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
-        let size = ui.available_size();
         Frame::new()
             .fill(t.code_bg)
             .inner_margin(Margin::same(theme::KIT_CARD_PAD))
             .show(ui, |ui| {
-                ui.set_min_size(size - Vec2::splat(2.0 * f32::from(theme::KIT_CARD_PAD)));
+                ui.set_min_size(ui.available_size());
                 let text = self.state.error.as_deref().unwrap_or("No terminal open");
                 let colour = if self.state.error.is_some() {
                     t.red

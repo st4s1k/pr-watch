@@ -39,6 +39,7 @@ pub struct List<'a> {
 struct Picks<'a> {
     selected: &'a mut Option<String>,
     show: &'a mut Option<Show>,
+    repo_filter: Option<&'a str>,
 }
 
 impl Picks<'_> {
@@ -112,6 +113,7 @@ impl List<'_> {
         let State {
             my_prs,
             read_failed,
+            repo_filter,
             selected,
             folds,
             merged,
@@ -120,7 +122,11 @@ impl List<'_> {
             show,
             ..
         } = &mut *self.state;
-        let mut picks = Picks { selected, show };
+        let mut picks = Picks {
+            selected,
+            show,
+            repo_filter: repo_filter.as_deref(),
+        };
 
         LongList::area().auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = theme::NO_GAP;
@@ -352,10 +358,18 @@ impl List<'_> {
             });
     }
 
+    fn matches_repo(card: &Card, repo_filter: Option<&str>) -> bool {
+        repo_filter.is_none_or(|repo| card.repo == repo)
+    }
+
     fn band(ui: &mut Ui, band: &Band, picks: &mut Picks, folds: &mut Folds, pending: &Pending) {
         let num_w = Self::number_width(ui, band);
         if band.groups.is_empty() {
-            let cards: Vec<&Card> = band.cards.iter().collect();
+            let cards: Vec<&Card> = band
+                .cards
+                .iter()
+                .filter(|card| Self::matches_repo(card, picks.repo_filter))
+                .collect();
             let list = LongList::new(("my_prs", ""), "My PRs", "PR");
             Self::card_rows(ui, list, &cards, num_w, picks, pending, 0);
             return;
@@ -381,11 +395,22 @@ impl List<'_> {
         folds: &mut Folds,
         pending: &Pending,
     ) {
+        let repo_filter = picks.repo_filter;
         let cards: Vec<&Card> = group
             .cards
             .iter()
             .filter_map(|key| band.card(key))
+            .filter(|card| Self::matches_repo(card, repo_filter))
             .collect();
+        let has_sub_cards = group.subs.iter().any(|sub| {
+            sub.cards
+                .iter()
+                .filter_map(|key| band.card(key))
+                .any(|card| Self::matches_repo(card, repo_filter))
+        });
+        if repo_filter.is_some() && cards.is_empty() && !has_sub_cards {
+            return;
+        }
         let list = LongList::new(("my_prs", &group.key), &group.title, "PR");
         if !group.fold {
             Self::card_rows(ui, list, &cards, num_w, picks, pending, 0);
@@ -408,24 +433,31 @@ impl List<'_> {
         if open {
             let mut kids = Self::card_rows(ui, list, &cards, num_w, picks, pending, 1);
             for sub in &group.subs {
+                let sub_cards: Vec<&Card> = sub
+                    .cards
+                    .iter()
+                    .filter_map(|key| band.card(key))
+                    .filter(|card| Self::matches_repo(card, repo_filter))
+                    .collect();
+                if repo_filter.is_some() && sub_cards.is_empty() {
+                    continue;
+                }
                 let skey = Folds::group(&sub.key);
                 let was = folds.open(&skey, true);
                 let mut shown = was;
                 let line = Self::sub_line(ui, sub, picks, &mut shown);
                 let mut inner = Vec::new();
                 if shown {
-                    let cards: Vec<&Card> =
-                        sub.cards.iter().filter_map(|key| band.card(key)).collect();
                     let title = if sub.title.is_empty() {
                         &sub.key
                     } else {
                         &sub.title
                     };
                     let list = LongList::new(("my_prs", &sub.key), title, "PR");
-                    inner = Self::card_rows(ui, list, &cards, num_w, picks, pending, 2);
+                    inner = Self::card_rows(ui, list, &sub_cards, num_w, picks, pending, 2);
                 }
                 Branch::from_head(line.left(), line.center().y, 1, &inner).paint(ui);
-                kids.push(Kid::sub(line, 1, !sub.cards.is_empty()));
+                kids.push(Kid::sub(line, 1, !sub_cards.is_empty()));
                 if shown != was {
                     folds.keep(&skey, shown);
                 }

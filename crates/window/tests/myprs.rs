@@ -1516,6 +1516,45 @@ fn a_repos_auto_review_switch_sends_its_action_and_does_not_pick_the_repo() {
 }
 
 #[test]
+fn a_picked_repo_leaves_only_its_own_prs_in_my_prs() {
+    let (prw, _, _) = FakePrw::with(vec![], Ok(world()));
+    let mut harness = harness_with_repos_open("repo-pick-list.json", prw);
+    assert!(
+        harness.query_by_label("Retry upload on timeout").is_some(),
+        "api's PR shows under All repos"
+    );
+
+    harness.state_mut().state.repo_filter = Some("web".into());
+    harness.run_steps(4);
+
+    assert!(
+        harness
+            .query_by_label("Fix the header on small screens")
+            .is_some(),
+        "web's PR shows when web is picked"
+    );
+    assert!(
+        harness.query_by_label("Retry upload on timeout").is_none(),
+        "api's PR leaves My PRs when web is picked"
+    );
+}
+
+#[test]
+fn a_picked_repo_that_is_no_longer_watched_falls_back_to_all_repos() {
+    let (prw, _, _, _) = FakePrw::recording(vec![], Ok(watched_world()));
+    let mut harness = harness_with_repos_open("repo-pick-gone.json", prw);
+    harness.state_mut().state.repo_filter = Some("billing".into());
+    harness.state_mut().read_my_prs();
+    harness.run_steps(6);
+
+    assert_eq!(
+        harness.state().state.repo_filter,
+        None,
+        "a repo no row shows any more is not kept as the pick"
+    );
+}
+
+#[test]
 fn repos_master_switch_disables_repo_switches_and_long_name_clears_controls() {
     let long_name = "extremely-long-repository-name-that-must-truncate-with-ellipsis";
     let body_on = prw_window::myprs::MyPrs::parse(

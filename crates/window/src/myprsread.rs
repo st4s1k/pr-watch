@@ -125,22 +125,28 @@ impl MyPrsRead {
             self.reading = None;
             state.read_at = Some(now);
             let mut close_tickets = false;
-            let landed = match result {
-                Ok(data) => {
-                    let signed_in = cfg!(feature = "plus") && data.jira_signed_in;
-                    state.settings.file_changed(&data.config_stamp, prw);
-                    state.my_prs = Some(data);
-                    state.read_failed = None;
-                    state.set_jira_signed_in(signed_in);
-                    close_tickets = !signed_in;
-                    state.settings.keys.read_unloaded(prw);
-                    true
-                }
-                Err(why) => {
-                    state.read_failed = Some(why);
-                    false
-                }
-            };
+            let landed =
+                match result {
+                    Ok(data) => {
+                        let signed_in = cfg!(feature = "plus") && data.jira_signed_in;
+                        state.settings.file_changed(&data.config_stamp, prw);
+                        if state.repo_filter.as_deref().is_some_and(|picked| {
+                            !data.watched.iter().any(|repo| repo.name == picked)
+                        }) {
+                            state.repo_filter = None;
+                        }
+                        state.my_prs = Some(data);
+                        state.read_failed = None;
+                        state.set_jira_signed_in(signed_in);
+                        close_tickets = !signed_in;
+                        state.settings.keys.read_unloaded(prw);
+                        true
+                    }
+                    Err(why) => {
+                        state.read_failed = Some(why);
+                        false
+                    }
+                };
             if self.again {
                 self.ask(prw, state, frame);
             } else if landed {

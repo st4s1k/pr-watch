@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A picked repo narrows My PRs again
+
+- **Fixed** Picking a repo in the Repos list now narrows My PRs along with the merged list and Recent.
+- **Fixed** When the picked repo is removed or renamed in Settings, the next read resets the pick to All repos.
+
 ### Health shows what is true now
 
 - **Fixed** Health now updates by itself after each check ends while the Errors panel is open.

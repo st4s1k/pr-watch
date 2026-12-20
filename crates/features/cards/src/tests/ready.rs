@@ -373,6 +373,12 @@ impl StagedRow {
             serde_json::json!(global),
         )
         .unwrap();
+        prw_core::config::Settings::put(
+            &state_dir,
+            &["repos"],
+            serde_json::json!([{"name": "orders", "repo": "acme/orders"}]),
+        )
+        .unwrap();
         let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
         let mut reg = prw_store::registry::Registry::default();
         prw_pr::register(&mut reg);

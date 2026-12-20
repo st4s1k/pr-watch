@@ -399,11 +399,12 @@ impl<'a> Status<'a> {
         let deploys = Deploys::of(self.conn);
         let logins: RefCell<BTreeMap<String, String>> = RefCell::new(BTreeMap::new());
         let merged_prs = merged::list(&cards, now, settings.merged_keep(), |card| {
-            let repo = watched.iter().find(|repo| repo.name.as_str() == card.repo);
-            let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
-                (host_of(&repo.host), repo.repo.as_str())
-            });
-            let me = repo.and_then(|repo| repo.me.as_ref()).map_or_else(
+            let repo = watched
+                .iter()
+                .find(|repo| repo.name.as_str() == card.repo)?;
+            let host = host_of(&repo.host);
+            let name = repo.repo.as_str();
+            let me = repo.me.as_ref().map_or_else(
                 || {
                     logins
                         .borrow_mut()
@@ -413,7 +414,7 @@ impl<'a> Status<'a> {
                 },
                 ToString::to_string,
             );
-            merged::Place {
+            Some(merged::Place {
                 url: format!("https://{host}/{name}/pull/{}", card.number),
                 me,
                 deploys: if card.pic.mine {
@@ -421,7 +422,7 @@ impl<'a> Status<'a> {
                 } else {
                     Value::Null
                 },
-            }
+            })
         });
         let github = github::block(&repos, tried);
         let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
@@ -460,14 +461,18 @@ impl<'a> Status<'a> {
         let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
         let cards = Card::all_in(self.conn, self.reg, self.state_dir)?
             .iter()
-            .map(|card| -> Result<Value, Failure> {
-                let repo = watched.iter().find(|repo| repo.name.as_str() == card.repo);
-                let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
-                    (host_of(&repo.host), repo.repo.as_str())
-                });
+            .filter_map(|card| -> Option<Result<Value, Failure>> {
+                let repo = watched
+                    .iter()
+                    .find(|repo| repo.name.as_str() == card.repo)?;
+                let (host, name) = (host_of(&repo.host), repo.repo.as_str());
                 let mut one = if card.pic.mine {
+                    let steps = match Shown::steps(self.conn, self.reg, card.pic.ticket.as_ref()) {
+                        Ok(steps) => steps,
+                        Err(err) => return Some(Err(err)),
+                    };
                     Shown::new(card, host, name).mine(
-                        &Shown::steps(self.conn, self.reg, card.pic.ticket.as_ref())?,
+                        &steps,
                         auto_merge,
                         card.private_review_coming(),
                     )
@@ -475,7 +480,7 @@ impl<'a> Status<'a> {
                     Shown::new(card, host, name).theirs()
                 };
                 one["key"] = json!(card.key);
-                Ok(one)
+                Some(Ok(one))
             })
             .collect::<Result<Vec<_>, _>>()?;
         Ok(json!({"version": 1, "cards": cards}))

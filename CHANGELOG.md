@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### History follows the GitHub account you use, and a repo you no longer watch leaves the counts
+- **Fixed** History now follows the GitHub account signed in on each host. Switching accounts shows only that account's PRs and reads its history.
+- **Fixed** Taking a repo off your watched list now removes it from summary counts and the Merged list at once.
+
 ### A session at its limit closes only after the one that goes on for it runs
 
 - **Fixed** A session at its usage limit now stays open when the other CLI fails to start. Its work and folder remain

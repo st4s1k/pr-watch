@@ -64,14 +64,19 @@ impl HistoryRoutes {
             .unwrap_or(0);
         let hosts = Settings::of(state_dir).hosts();
         let kept = prw_cards::historyfind::HistoryFind::kept(&conn);
-        let (found, changed) = match parts.host_or() {
+        let (found, view, changed) = match parts.host_or() {
             Ok(account) => {
-                prw_cards::historyfind::HistoryFind::fetch_delta(kept, account, &hosts, round, now)
+                let (found, changed) = prw_cards::historyfind::HistoryFind::fetch_delta(
+                    kept, account, &hosts, round, now,
+                );
+                let view = prw_cards::historyfind::HistoryFind::view(&found, account, &hosts, now);
+                (found, view, changed)
             }
-            Err(_) => (kept, false),
+            Err(_) => (kept.clone(), kept, false),
         };
         let saved = HistorySaved {
-            found: found.clone(),
+            found,
+            view: view.clone(),
             changed,
         };
         rt.write_blocking(saved)
@@ -90,7 +95,7 @@ impl HistoryRoutes {
         let links = prw_cards::prlinks::PrLinks(&conn).all()?;
         let read = prw_store::claimed::Claims(&conn).read();
         Ok(prw_cards::historygroups::HistoryGroups::typed(
-            &found,
+            &view,
             &links,
             read.as_ref(),
             open_keys,
@@ -123,15 +128,15 @@ impl HistoryRoutes {
             .unwrap_or(0);
         let hosts = Settings::of(state_dir).hosts();
         let found = match parts.host_or() {
-            Ok(account) if open => prw_cards::historyfind::HistoryFind {
+            Ok(account) => prw_cards::historyfind::HistoryFind {
                 conn,
                 account,
                 hosts: &hosts,
                 round,
                 now,
             }
-            .run(true)?,
-            _ => prw_cards::historyfind::HistoryFind::kept(conn),
+            .run(open)?,
+            Err(_) => prw_cards::historyfind::HistoryFind::kept(conn),
         };
         if open {
             let board = parts.board().signed_in().then(|| parts.board());

@@ -379,6 +379,8 @@ async fn history_network_fetch_does_not_hold_db_writer_lock() {
     let release_rx = std::sync::Mutex::new(release_rx);
 
     let mut host = prw_core::githost::MockGitHost::new();
+    host.expect_login()
+        .returning(|_| Ok("ann".parse().unwrap()));
     host.expect_my_ended().returning(move |_host, _since| {
         let _ = entered_tx.send(());
         let _ = release_rx.lock().unwrap().recv();

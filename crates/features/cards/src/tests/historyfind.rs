@@ -13,6 +13,19 @@ fn hosts(list: &[&str]) -> Vec<String> {
     list.iter().map(|h| (*h).to_string()).collect()
 }
 
+fn mock_host() -> MockGitHost {
+    MockGitHost::new()
+}
+
+fn host_as(login: &str) -> MockGitHost {
+    let login = login.to_string();
+    let mut account = mock_host();
+    account
+        .expect_login()
+        .returning(move |_| Ok(login.parse().unwrap()));
+    account
+}
+
 fn node(
     repo: &str,
     n: u64,
@@ -37,7 +50,7 @@ fn node(
 #[test]
 fn no_search_while_history_is_closed() {
     let conn = store::open(Path::new(":memory:")).unwrap();
-    let mut account = MockGitHost::new();
+    let mut account = host_as("ann");
     account.expect_my_ended().times(0);
 
     let found = HistoryFind {
@@ -56,7 +69,7 @@ fn no_search_while_history_is_closed() {
 #[test]
 fn one_search_per_host_per_round() {
     let conn = store::open(Path::new(":memory:")).unwrap();
-    let mut account = MockGitHost::new();
+    let mut account = host_as("ann");
     account
         .expect_my_ended()
         .withf(|host, since| host == "github.com" && since.is_none())
@@ -108,7 +121,7 @@ fn after_the_first_search_only_those_closed_since_a_day_before_it() {
     let t1 = clock::parse("2026-11-16T12:00:00Z").unwrap();
     let t2 = clock::parse("2026-11-16T12:05:00Z").unwrap();
 
-    let mut account = MockGitHost::new();
+    let mut account = host_as("ann");
     account
         .expect_my_ended()
         .withf(|_, since| since.is_none())
@@ -174,7 +187,7 @@ fn a_close_github_lists_late_is_found_by_the_next_search() {
     let t1 = clock::parse("2026-11-16T12:00:00Z").unwrap();
     let closed = "2026-11-16T11:59:50Z";
 
-    let mut account = MockGitHost::new();
+    let mut account = host_as("ann");
     account
         .expect_my_ended()
         .times(1)
@@ -213,7 +226,7 @@ fn a_close_github_lists_late_is_found_by_the_next_search() {
 fn a_found_pr_carries_the_ticket_its_branch_names_first() {
     let conn = store::open(Path::new(":memory:")).unwrap();
     let closed = "2026-11-16T10:00:00Z";
-    let mut account = MockGitHost::new();
+    let mut account = host_as("ann");
     account.expect_my_ended().times(1).returning(move |_, _| {
         Ok(vec![
             node(
@@ -259,4 +272,177 @@ fn a_found_pr_carries_the_ticket_its_branch_names_first() {
     assert_eq!(ticket("acme/harbor#1"), Some(json!("PRJ-2")));
     assert_eq!(ticket("acme/harbor#2"), Some(json!("PRJ-3")));
     assert_eq!(ticket("acme/harbor#3"), Some(json!("")));
+}
+
+#[test]
+fn switching_account_on_a_host_reads_the_new_account_and_hides_the_old() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let host = "ghe.history-switch.test";
+    let hosts = hosts(&[host]);
+    let t1 = clock::parse("2026-11-16T12:00:00Z").unwrap();
+    let t2 = clock::parse("2026-11-16T12:05:00Z").unwrap();
+    let t3 = clock::parse("2026-11-16T12:10:00Z").unwrap();
+
+    prw_core::login::LoginCache::put(host, "ann".parse().unwrap(), t1);
+    let mut ann_host = mock_host();
+    ann_host
+        .expect_my_ended()
+        .withf(move |h, since| h == host && since.is_none())
+        .times(1)
+        .returning(|_, _| {
+            Ok(vec![
+                node(
+                    "acme/orders",
+                    1,
+                    "Ann 1",
+                    "2026-11-16T10:00:00Z",
+                    "2026-11-16T10:00:00Z",
+                    "main",
+                    "",
+                ),
+                node(
+                    "acme/orders",
+                    2,
+                    "Ann 2",
+                    "2026-11-16T11:00:00Z",
+                    "",
+                    "main",
+                    "",
+                ),
+            ])
+        });
+
+    let first = HistoryFind {
+        conn: &conn,
+        account: &ann_host,
+        hosts: &hosts,
+        round: t1,
+        now: t1,
+    }
+    .run(true)
+    .unwrap();
+    assert_eq!(first["prs"].as_array().map(Vec::len), Some(2));
+
+    prw_core::login::LoginCache::put(host, "ben".parse().unwrap(), t2);
+    let mut ben_host = mock_host();
+    ben_host
+        .expect_my_ended()
+        .withf(move |h, since| h == host && since.is_none())
+        .times(1)
+        .returning(|_, _| {
+            Ok(vec![node(
+                "acme/billing",
+                9,
+                "Ben 9",
+                "2026-11-16T09:00:00Z",
+                "2026-11-16T09:00:00Z",
+                "main",
+                "",
+            )])
+        });
+
+    let second = HistoryFind {
+        conn: &conn,
+        account: &ben_host,
+        hosts: &hosts,
+        round: t2,
+        now: t2,
+    }
+    .run(true)
+    .unwrap();
+    let second_keys: Vec<&str> = second["prs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|p| p["key"].as_str())
+        .collect();
+    assert_eq!(second_keys, vec!["acme/billing#9"]);
+
+    let mut closed_host = mock_host();
+    closed_host.expect_my_ended().times(0);
+    let closed = HistoryFind {
+        conn: &conn,
+        account: &closed_host,
+        hosts: &hosts,
+        round: t2,
+        now: t2,
+    }
+    .run(false)
+    .unwrap();
+    let closed_keys: Vec<&str> = closed["prs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|p| p["key"].as_str())
+        .collect();
+    assert_eq!(closed_keys, vec!["acme/billing#9"]);
+
+    prw_core::login::LoginCache::put(host, "ann".parse().unwrap(), t3);
+    let mut ann_back = mock_host();
+    ann_back
+        .expect_my_ended()
+        .withf(move |h, since| h == host && since.is_some())
+        .times(1)
+        .returning(|_, _| Ok(vec![]));
+
+    let third = HistoryFind {
+        conn: &conn,
+        account: &ann_back,
+        hosts: &hosts,
+        round: t3,
+        now: t3,
+    }
+    .run(true)
+    .unwrap();
+    let third_keys: Vec<&str> = third["prs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|p| p["key"].as_str())
+        .collect();
+    assert_eq!(third_keys, vec!["acme/orders#2", "acme/orders#1"]);
+}
+
+#[test]
+fn old_history_note_without_account_is_cleared_by_migration() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let host = "ghe.history-mig.test";
+    let t1 = clock::parse("2026-11-16T12:00:00Z").unwrap();
+    let old = json!({
+        "at": { host: "2026-11-16T12:00:00Z" },
+        "prs": [{
+            "key": "acme/orders#1",
+            "host": host,
+            "title": "Old",
+            "state": "merged",
+            "day": "2026-11-16T10:00:00Z",
+            "url": "https://github.com/acme/orders/pull/1",
+            "ticket": ""
+        }]
+    });
+    prw_store::keep::Keep::on(&conn)
+        .serve_put(super::FOUND_KEY, &old.to_string())
+        .unwrap();
+    conn.write(|tx| tx.exec("DELETE FROM serve WHERE name = 'history-found'", []))
+        .unwrap();
+
+    assert_eq!(HistoryFind::kept(&conn), json!({"at": {}, "prs": []}));
+
+    prw_core::login::LoginCache::put(host, "ann".parse().unwrap(), t1);
+    let mut account = mock_host();
+    account
+        .expect_my_ended()
+        .withf(move |h, since| h == host && since.is_none())
+        .times(1)
+        .returning(|_, _| Ok(vec![]));
+
+    HistoryFind {
+        conn: &conn,
+        account: &account,
+        hosts: &hosts(&[host]),
+        round: t1,
+        now: t1,
+    }
+    .run(true)
+    .unwrap();
 }

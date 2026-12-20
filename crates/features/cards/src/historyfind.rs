@@ -45,14 +45,50 @@ impl HistoryFind<'_> {
     pub fn run(&self, open: bool) -> Result<Value, Failure> {
         let kept = Self::kept(self.conn);
         if !open {
-            return Ok(kept);
+            return Ok(Self::view(&kept, self.account, self.hosts, self.now));
         }
         let (found, changed) =
             Self::fetch_delta(kept, self.account, self.hosts, self.round, self.now);
         if changed {
             Self::save(self.conn, &found)?;
         }
-        Ok(found)
+        Ok(Self::view(&found, self.account, self.hosts, self.now))
+    }
+
+    pub fn view(found: &Value, account: &dyn GitHost, hosts: &[String], now: i64) -> Value {
+        let mut current: Vec<(&str, String)> = Vec::new();
+        for host in hosts {
+            if let Ok(login) = prw_core::login::LoginCache::resolve(host, account, now) {
+                current.push((host.as_str(), login.to_string()));
+            }
+        }
+        let mut at = serde_json::Map::new();
+        if let Some(map) = found["at"].as_object() {
+            for (host, login) in &current {
+                let key = format!("{host}/{login}");
+                if let Some(value) = map.get(&key) {
+                    at.insert(key, value.clone());
+                }
+            }
+        }
+        let prs: Vec<Value> = found["prs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|item| {
+                let Some(host) = item["host"].as_str() else {
+                    return false;
+                };
+                let Some(login) = item["login"].as_str() else {
+                    return false;
+                };
+                current
+                    .iter()
+                    .any(|(h, l)| *h == host && l.as_str() == login)
+            })
+            .cloned()
+            .collect();
+        json!({"at": at, "prs": prs})
     }
 
     pub fn fetch_delta(
@@ -64,7 +100,11 @@ impl HistoryFind<'_> {
     ) -> (Value, bool) {
         let mut changed = false;
         for host in hosts {
-            let last = found["at"][host].as_str().and_then(clock::parse);
+            let Ok(login) = prw_core::login::LoginCache::resolve(host, account, now) else {
+                continue;
+            };
+            let at_key = format!("{host}/{login}");
+            let last = found["at"][&at_key].as_str().and_then(clock::parse);
             if last.is_some_and(|last| round <= last) {
                 continue;
             }
@@ -72,8 +112,8 @@ impl HistoryFind<'_> {
             let Ok(ended) = account.my_ended(host, since) else {
                 continue;
             };
-            Self::merge_lines(&mut found["prs"], host, &ended);
-            found["at"][host] = json!(clock::stamp(now));
+            Self::merge_lines(&mut found["prs"], host, login.as_str(), &ended);
+            found["at"][&at_key] = json!(clock::stamp(now));
             changed = true;
         }
         if changed {
@@ -97,7 +137,7 @@ impl HistoryFind<'_> {
         keep::Keep::on(conn).serve_put(FOUND_KEY, &found.to_string())
     }
 
-    fn merge_lines(prs: &mut Value, host: &str, ended: &[EndedPr]) {
+    fn merge_lines(prs: &mut Value, host: &str, login: &str, ended: &[EndedPr]) {
         let Some(list) = prs.as_array_mut() else {
             return;
         };
@@ -117,13 +157,16 @@ impl HistoryFind<'_> {
             let entry = json!({
                 "key": key,
                 "host": host,
+                "login": login,
                 "title": pr.title,
                 "state": state,
                 "day": day,
                 "url": pr.url,
                 "ticket": ticket,
             });
-            match list.iter().position(|item| item["key"] == key.as_str()) {
+            match list.iter().position(|item| {
+                item["key"] == key.as_str() && item["host"] == host && item["login"] == login
+            }) {
                 Some(at) => list[at] = entry,
                 None => list.push(entry),
             }

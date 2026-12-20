@@ -71,3 +71,54 @@ fn a_decided_blocking_question_does_not_wait_for_a_decision() {
         vec!["lead"]
     );
 }
+
+#[test]
+fn all_in_drops_cards_of_unwatched_repos() {
+    let dir = std::env::temp_dir().join(format!("prw-card-watched-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
+    std::fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = prw_store::registry::Registry::default();
+    prw_pr::register(&mut reg);
+    let now = prw_types::clock::parse("2026-12-06T12:00:00Z").unwrap();
+
+    for key in ["orders#1", "billing#2"] {
+        let pic = prw_pr::picture::Picture {
+            key: key.into(),
+            ..prw_pr::picture::Picture::default()
+        };
+        keep::Keep::on(&conn)
+            .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
+            .unwrap();
+        let mut ctx = prw_pr::engine::Ctx {
+            conn: &mut conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now,
+            settings: prw_core::config::Settings::of(&state_dir),
+            auto_work: prw_store::check::AutoWork::default(),
+            auto_branch: prw_store::check::AutoBranch::default(),
+        };
+        prw_pr::request::PullRequest::first_seen(
+            &mut ctx,
+            key,
+            prw_pr::event::PrEvent::SeenDraft,
+            prw_pr::pr::Pr::Draft,
+        )
+        .unwrap();
+    }
+
+    let cards = Card::all_in(&conn, &reg, &state_dir).unwrap();
+    let keys: Vec<&str> = cards.iter().map(|c| c.key.as_str()).collect();
+    assert_eq!(keys, vec!["orders#1"]);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}

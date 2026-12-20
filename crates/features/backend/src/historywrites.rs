@@ -7,6 +7,7 @@ use serde_json::Value;
 
 pub(crate) struct HistorySaved {
     pub found: Value,
+    pub view: Value,
     pub changed: bool,
 }
 
@@ -17,7 +18,7 @@ impl DbChange for HistorySaved {
         if self.changed {
             HistoryFind::save(db, &self.found)?;
         }
-        HistoryLink::sync_local(db, &self.found)
+        HistoryLink::sync_local(db, &self.view)
     }
 }
 

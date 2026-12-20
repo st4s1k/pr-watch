@@ -71,15 +71,15 @@ pub(crate) fn shown(cards: &[Card], now: i64, keep: i64) -> Vec<&Card> {
     merged
 }
 
-pub fn list(cards: &[Card], now: i64, keep: i64, place: impl Fn(&Card) -> Place) -> Value {
+pub fn list(cards: &[Card], now: i64, keep: i64, place: impl Fn(&Card) -> Option<Place>) -> Value {
     let used = open_on(cards);
     let merged = shown(cards, now, keep);
     let (mine, others): (Vec<&Card>, Vec<&Card>) = merged.into_iter().partition(|c| c.pic.mine);
     let shown = |list: Vec<&Card>| -> Vec<Value> {
         list.iter()
-            .map(|card| {
+            .filter_map(|card| {
                 let on = used.get(&(card.repo.as_str(), card.pic.branch.as_str()));
-                place(card).row(card, on.map_or(&[][..], Vec::as_slice))
+                Some(place(card)?.row(card, on.map_or(&[][..], Vec::as_slice)))
             })
             .collect()
     };

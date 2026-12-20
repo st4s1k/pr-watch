@@ -80,6 +80,115 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
 }
 
 #[test]
+fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatched() {
+    let dir = std::env::temp_dir().join(format!("prw-cards-unwatched-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
+    let both = json!({"repos": [
+        {"repo": "acme/orders", "name": "orders", "me": "ann"},
+        {"repo": "acme/billing", "name": "billing", "me": "ann"}
+    ]});
+    let only_orders = json!({"repos": [
+        {"repo": "acme/orders", "name": "orders", "me": "ann"}
+    ]});
+    std::fs::write(state_dir.config(), both.to_string()).unwrap();
+
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+
+    for (key, mine, merged) in [
+        ("orders#1", false, false),
+        ("orders#2", true, true),
+        ("billing#1", false, false),
+        ("billing#2", true, true),
+    ] {
+        let mut pic = Picture {
+            key: key.into(),
+            mine,
+            merged,
+            merged_by: if merged { "ann".into() } else { String::new() },
+            ..Picture::default()
+        };
+        if !merged {
+            pic.head = Some("abc1234".parse().unwrap());
+            pic.reviews.push(Review {
+                by: "ann".into(),
+                state: "COMMENTED".into(),
+                head: None,
+                mine: true,
+                by_a_person: false,
+                url: String::new(),
+                at: String::new(),
+                lock: None,
+            });
+            keep::Keep::on(&conn)
+                .note_put("review-offered", key, "abc1234")
+                .unwrap();
+        }
+        keep::Keep::on(&conn)
+            .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
+            .unwrap();
+        let mut ctx = Ctx {
+            conn: &mut conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now,
+            settings: prw_core::config::Settings::of(&state_dir),
+            auto_work: prw_store::check::AutoWork::default(),
+            auto_branch: prw_store::check::AutoBranch::default(),
+        };
+        if merged {
+            PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
+            let pr = PullRequest::load(&ctx, key).unwrap();
+            pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+            let pr = PullRequest::load(&ctx, key).unwrap();
+            pr.enter(&mut ctx, Pr::Merged, Who::Check, "merged")
+                .unwrap();
+        } else {
+            PullRequest::first_seen(&mut ctx, key, PrEvent::SeenOpen, Pr::InReview).unwrap();
+        }
+    }
+
+    std::fs::write(state_dir.config(), only_orders.to_string()).unwrap();
+    let status = Status::of(&state_dir, &conn, &reg);
+    let summary = status.summary().unwrap();
+    assert_eq!(summary["yourTurn"], json!(1), "{summary}");
+
+    let out = status.json(now, None, &|_| Vec::new()).unwrap();
+    let merged_mine = out["merged"]["mine"].as_array().unwrap();
+    assert_eq!(merged_mine.len(), 1, "{merged_mine:?}");
+    assert_eq!(merged_mine[0]["repo"], json!("orders"));
+    assert_eq!(
+        merged_mine[0]["url"],
+        json!("https://github.com/acme/orders/pull/2")
+    );
+    let panel = crate::panel::Panel::of(&out, now);
+    assert_eq!(panel["yourTurn"], json!(1), "{panel}");
+
+    std::fs::write(state_dir.config(), both.to_string()).unwrap();
+    let summary_both = status.summary().unwrap();
+    assert_eq!(summary_both["yourTurn"], json!(2), "{summary_both}");
+
+    let out_both = status.json(now, None, &|_| Vec::new()).unwrap();
+    let merged_both = out_both["merged"]["mine"].as_array().unwrap();
+    assert_eq!(merged_both.len(), 2, "{merged_both:?}");
+    let billing = merged_both
+        .iter()
+        .find(|one| one["repo"] == "billing")
+        .unwrap();
+    assert_eq!(
+        billing["url"],
+        json!("https://github.com/acme/billing/pull/2")
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_pr_with_no_head_yet_shows_an_empty_head() {
     let card = card(Pr::YourCall, "", Picture::default());
     let facts = Shown::new(&card, "github.com", "acme/orders").facts();

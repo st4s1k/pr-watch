@@ -368,7 +368,7 @@ fn the_app_s_open_adds_the_index_on_the_session_key_and_keeps_the_rows() {
 #[test]
 fn the_app_s_open_clears_none_sprints_in_pr_links_and_keeps_others() {
     let folder = Folder::new("pr-links-clear-none");
-    make_older(&folder, super::SCHEMA - 1);
+    make_older(&folder, 26);
     rusqlite::Connection::open(folder.db())
         .unwrap()
         .execute_batch(

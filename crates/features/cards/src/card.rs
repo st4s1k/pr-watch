@@ -331,6 +331,12 @@ impl Card {
     pub fn all_in(conn: &Db, reg: &Registry, state_dir: &StateDir) -> Result<Vec<Card>, Failure> {
         let mut cards = Self::all(conn, reg)?;
         let settings = Settings::of(state_dir);
+        let watched: std::collections::HashSet<String> = settings
+            .watched()
+            .into_iter()
+            .map(|repo| repo.name.to_string())
+            .collect();
+        cards.retain(|card| watched.contains(&card.repo));
         let auto_fix = settings.auto_fix();
         let look = Look::new(conn, reg, state_dir, &settings, clock::now());
         for card in &mut cards {

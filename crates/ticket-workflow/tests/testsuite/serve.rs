@@ -2973,9 +2973,11 @@ mod json_answers {
             .serve_put(
                 prw_cards::historyfind::FOUND_KEY,
                 &json!({
-                    "at": {"acme/orders": 1_793_790_000},
+                    "at": {"github.com/me": "2026-11-04T11:00:00Z"},
                     "prs": [{
                         "key": "orders#199",
+                        "host": "github.com",
+                        "login": "me",
                         "title": "Earlier merged fix",
                         "state": "MERGED",
                         "day": "2026-11-01T10:00:00Z",

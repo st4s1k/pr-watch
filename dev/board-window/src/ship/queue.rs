@@ -4,7 +4,12 @@ pub struct QueuedFailures {
     pub skipped: Vec<String>,
 }
 
-pub trait ShipQueue {
+pub trait Topics {
+    fn write_topic(&self, name: &str, text: &str) -> bool;
+    fn append_topic(&self, name: &str, text: &str) -> bool;
+}
+
+pub trait ShipQueue: Topics {
     fn queue_parked(&self, names: &[String], why: &str, build: &str) -> Option<(String, String)>;
     fn mark_parked(&self, slug: &str, sha: &str);
     fn queued_as(&self, folder: &str, title: &str) -> bool;
@@ -21,5 +26,4 @@ pub trait ShipQueue {
     fn queued_text(&self, _folder: &str, _id: &str) -> Option<(String, String)> {
         None
     }
-    fn write_topic(&self, name: &str, text: &str) -> bool;
 }

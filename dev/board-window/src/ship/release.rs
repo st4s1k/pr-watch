@@ -12,7 +12,10 @@ use super::suite::{Outcome, Suite};
 use super::world::Real;
 use crate::diskfull::DiskFull;
 use crate::progress::lines::Lines;
+use crate::testsjob::item::Item;
 use crate::Error;
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -177,7 +180,7 @@ impl ReleaseCut {
             match git.release_state(&latest) {
                 ReleaseState::Published => {}
                 ReleaseState::Unpublished => {
-                    return Self::resume_draft(git, queue, release, &latest);
+                    return Self::resume_draft(clock, git, queue, release, &latest);
                 }
                 ReleaseState::Unknown(why) => {
                     return release
@@ -218,7 +221,7 @@ impl ReleaseCut {
                 }
             }
         };
-        Self::finish_cut(git, queue, release, &passed, &next, &kind);
+        Self::finish_cut(clock, git, queue, release, &passed, &next, &kind);
     }
 
     fn spend(release: &dyn ShipRelease, kind: &str) {
@@ -227,7 +230,40 @@ impl ReleaseCut {
         }
     }
 
+    fn scan_stop_topic(
+        clock: &dyn Clock,
+        queue: &dyn ShipQueue,
+        version: &str,
+        said: &str,
+        log: &str,
+    ) {
+        let name = Item::name_of("release-scan-stop", version);
+        let when = Timestamp::from_second(clock.seconds())
+            .unwrap_or_default()
+            .to_zoned(TimeZone::system())
+            .strftime("%Y-%m-%d %H:%M")
+            .to_string();
+        let body = format!(
+            "# Release {version} stopped by the file scan\n\n\
+             State: open, high ({version} release scan stop). Opened: {when}.\n\n\
+             Release {version} stopped during the file scan.\n\
+             Scan: {said}\n\
+             Log: {log}\n\n\
+             Two ways on:\n\
+             - False find: prove it in the built file, ask the maintainer for a typed yes before any change to the scan, then run `prw-dev run release again`.\n\
+             - Real find: remove it from the source, then cut again.\n\n\
+             The release pause stays until a cut passes (`lift_scan_pause`).\n"
+        );
+        if !queue.write_topic(&name, &body) {
+            queue.append_topic(
+                &name,
+                &format!("\nStopped again ({when}): {said}, log {log}\n"),
+            );
+        }
+    }
+
     fn resume_draft(
+        clock: &dyn Clock,
         git: &dyn Git,
         queue: &dyn ShipQueue,
         release: &dyn ShipRelease,
@@ -244,6 +280,7 @@ impl ReleaseCut {
             CutEnd::ScanStopped(said) => {
                 let log = release.keep_failed(version);
                 release.scan_pause(&said);
+                Self::scan_stop_topic(clock, queue, version, &said, &log);
                 release.say(&format!(
                     "  release {version} stopped by the scan of its files: {said} (see {log})"
                 ));
@@ -256,6 +293,7 @@ impl ReleaseCut {
     }
 
     fn finish_cut(
+        clock: &dyn Clock,
         git: &dyn Git,
         queue: &dyn ShipQueue,
         release: &dyn ShipRelease,
@@ -283,6 +321,7 @@ impl ReleaseCut {
                 CutEnd::ScanStopped(said) => {
                     let log = release.keep_failed(next);
                     release.scan_pause(&said);
+                    Self::scan_stop_topic(clock, queue, next, &said, &log);
                     return release.say(&format!(
                         "  release {next} stopped by the scan of its files: {said} (see {log})"
                     ));

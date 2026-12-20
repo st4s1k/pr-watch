@@ -4,6 +4,7 @@ use num_traits::ToPrimitive;
 use prw_dev::ship::git::CutEnd;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{MacWait, POLL};
+use prw_dev::ship::queue::Topics;
 use prw_dev::ship::release::{ReleaseCut, RECUTS};
 use prw_dev::ship::suite::Suite;
 use prw_dev::ship::world::Real;
@@ -2038,4 +2039,89 @@ fn symbols_not_copied_on_failed_cut() {
     shipkit::release_cut(&mut w);
 
     assert!(!dev_home.join("symbols").exists());
+}
+
+#[test]
+fn scan_stop_in_finish_cut_opens_a_topic() {
+    let mut w = kit();
+    w.heads = vec!["main0".into()];
+    w.cuts = vec![CutEnd::ScanStopped("STOP: secret in DMG".into())];
+    shipkit::release_cut(&mut w);
+
+    assert_eq!(w.release_pause, Some(("STOP: secret in DMG".into(), true)));
+    assert_eq!(w.topics.len(), 1);
+    let (name, body) = &w.topics[0];
+    assert!(name.contains("v1-3-0"), "name: {name}");
+    assert!(body.starts_with("# "), "body: {body}");
+    assert!(body.contains("State: open"), "body: {body}");
+    assert!(body.contains("STOP: secret in DMG"), "body: {body}");
+    assert!(
+        body.contains("/t/sessions/release-v1.3.0-failed-1146.log"),
+        "body: {body}"
+    );
+    assert!(body.contains("False find"), "body: {body}");
+    assert!(body.contains("Real find"), "body: {body}");
+}
+
+#[test]
+fn passed_cut_opens_no_scan_stop_topic() {
+    let mut w = kit();
+    w.heads = vec!["main0".into()];
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.topics, Vec::new());
+}
+
+#[test]
+fn scan_stop_in_resume_draft_opens_a_topic() {
+    let mut w = kit();
+    w.tag = "v1.2.0".into();
+    w.draft_tags = vec!["v1.2.0".into()];
+    w.resumes = vec![CutEnd::ScanStopped("STOP: secret in draft".into())];
+    shipkit::release_cut(&mut w);
+
+    assert_eq!(
+        w.release_pause,
+        Some(("STOP: secret in draft".into(), true))
+    );
+    assert_eq!(w.topics.len(), 1);
+    let (name, body) = &w.topics[0];
+    assert!(name.contains("v1-2-0"), "name: {name}");
+    assert!(body.starts_with("# "), "body: {body}");
+    assert!(body.contains("v1.2.0"), "body: {body}");
+    assert!(body.contains("STOP: secret in draft"), "body: {body}");
+    assert!(
+        body.contains("/t/sessions/release-v1.2.0-failed-1146.log"),
+        "body: {body}"
+    );
+}
+
+#[test]
+fn second_scan_stop_of_same_version_appends_to_the_same_topic() {
+    let mut w = kit();
+    w.heads = vec!["main0".into(), "main0".into()];
+    w.cuts = vec![
+        CutEnd::ScanStopped("STOP: first find".into()),
+        CutEnd::ScanStopped("STOP: second find".into()),
+    ];
+    shipkit::release_cut(&mut w);
+    shipkit::release_cut(&mut w);
+
+    assert_eq!(w.topics.len(), 1);
+    let (_, body) = &w.topics[0];
+    assert!(body.contains("STOP: first find"), "body: {body}");
+    assert!(body.contains("STOP: second find"), "body: {body}");
+    assert!(body.contains("Stopped again"), "body: {body}");
+    assert!(
+        body.contains("/t/sessions/release-v1.3.0-failed-1146.log"),
+        "body: {body}"
+    );
+}
+
+#[test]
+fn failed_cut_opens_no_scan_stop_topic() {
+    let mut w = kit();
+    w.heads = vec!["main0".into()];
+    w.cuts = vec![CutEnd::Failed];
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.topics, Vec::new());
 }

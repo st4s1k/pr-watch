@@ -1082,7 +1082,9 @@ impl ShipQueue for Real {
             .find(|item| item.id == id)?;
         Some((item.title.clone(), text_of(&item, &self.q.pairs.md(&item))))
     }
+}
 
+impl super::queue::Topics for Real {
     fn write_topic(&self, name: &str, text: &str) -> bool {
         let file = DevHome::of(&self.q.tools)
             .join("topics")
@@ -1093,6 +1095,16 @@ impl ShipQueue for Real {
             .create_new(true)
             .open(file);
         made.and_then(|mut file| file.write_all(text.as_bytes()))
+            .is_ok()
+    }
+
+    fn append_topic(&self, name: &str, text: &str) -> bool {
+        let file = DevHome::of(&self.q.tools)
+            .join("topics")
+            .join(format!("{name}.md"));
+        let opened = fs::OpenOptions::new().append(true).open(file);
+        opened
+            .and_then(|mut file| file.write_all(text.as_bytes()))
             .is_ok()
     }
 }

@@ -702,6 +702,9 @@ impl ShipQueue for Roles {
     fn queued_text(&self, _folder: &str, id: &str) -> Option<(String, String)> {
         self.borrow().queued_items.get(id).cloned()
     }
+}
+
+impl prw_dev::ship::queue::Topics for Roles {
     fn write_topic(&self, name: &str, text: &str) -> bool {
         let mut w = self.borrow_mut();
         let new = !w.topics.iter().any(|(n, _)| n == name);
@@ -709,6 +712,15 @@ impl ShipQueue for Roles {
             w.topics.push((name.into(), text.into()));
         }
         new
+    }
+    fn append_topic(&self, name: &str, text: &str) -> bool {
+        let mut w = self.borrow_mut();
+        if let Some((_, body)) = w.topics.iter_mut().find(|(n, _)| n == name) {
+            body.push_str(text);
+            true
+        } else {
+            false
+        }
     }
 }
 

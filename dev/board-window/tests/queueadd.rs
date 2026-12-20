@@ -657,6 +657,56 @@ fn an_item_names_the_decisions_line_it_carries_out() {
 }
 
 #[test]
+fn a_bug_item_with_a_false_follows_line_is_refused() {
+    let w = ready("add-bug-follows-bad");
+    let _ = decided(&w);
+    let bad = add(
+        &w,
+        &item(
+            "Bug with false follows.",
+            "S",
+            "bug",
+            "Follows: DECISIONS \"No such rule\"\n",
+        ),
+        &[],
+    );
+    assert_eq!(bad.0, 1, "{}", bad.2);
+    assert!(bad.2.contains("Not found: \"No such rule\""), "{}", bad.2);
+    assert!(
+        !w.q.pairs
+            .root
+            .join("bugs/bug-with-false-follows.json")
+            .exists(),
+        "refused bug item was queued"
+    );
+}
+
+#[test]
+fn a_bug_item_with_no_follows_line_is_queued() {
+    let w = ready("add-bug-follows-none");
+    let _ = decided(&w);
+    let ok = add(&w, &item("Bug without follows.", "S", "bug", ""), &[]);
+    assert_eq!(ok.0, 0, "{}", ok.2);
+}
+
+#[test]
+fn a_bug_item_with_a_real_follows_line_is_queued() {
+    let w = ready("add-bug-follows-good");
+    let _ = decided(&w);
+    let ok = add(
+        &w,
+        &item(
+            "Bug with real follows.",
+            "S",
+            "bug",
+            "Follows: DECISIONS \"Rule one\"\n",
+        ),
+        &[],
+    );
+    assert_eq!(ok.0, 0, "{}", ok.2);
+}
+
+#[test]
 fn a_confirmed_time_later_than_the_clock_is_refused() {
     use prw_dev::queue::checks::Checks;
     let text = |t: &str| {

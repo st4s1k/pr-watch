@@ -166,21 +166,8 @@ fn add_checked(q: &Queue, args: &[String], strings: &Strings, need_files: bool) 
     if !force && Checks::unconfirmed(&text) {
         return told.fail(1, "not queued: a visible or behavioural item needs the maintainer's yes first: show a mockup or three lines of what they will see, then add a line Confirmed: \"<their words>\" (memory: queuing; --force for a fix with no choice in it)");
     }
-    let follows = Checks::follows_of(&text);
-    if !force && Checks::needs_follows(&text) {
-        let decisions =
-            std::fs::read_to_string(q.branch.repo.join("DECISIONS.md")).unwrap_or_default();
-        if !follows
-            .as_ref()
-            .is_some_and(|f| match f.split_whitespace().next() {
-                Some(sha) if Checks::is_sha(sha.trim_end_matches([',', '.', ';', ':'])) => q
-                    .branch
-                    .touched_decisions(sha.trim_end_matches([',', '.', ';', ':'])),
-                _ => Checks::decisions_has_title(&decisions, f),
-            })
-        {
-            return told.fail(1, "not queued: name the decision this item carries out (its title in DECISIONS.md, then its decisions/<name>.md file); a new rule gets its file and line first. Add a line Follows: DECISIONS <commit or quoted entry title> (--force for a fix with no choice in it)");
-        }
+    if let Some(why) = check_follows(q, &text, force) {
+        return told.fail(1, &why);
     }
     if let Some(line) = unread_needs(&text) {
         return told.fail(1, &format!("not queued: a need is read only as Needs: item <id> done (Needs: item <id>#<N> done for a part); a free wait is Waits: <words>. Not read: {line}"));
@@ -313,4 +300,28 @@ pub fn add_job_with_id(q: &Queue, text: &str, lane: &str, force: bool) -> AddedJ
 pub fn add_job(q: &Queue, text: &str, lane: &str, force: bool) -> (bool, String) {
     let added = add_job_with_id(q, text, lane, force);
     (added.ok, added.said)
+}
+
+fn check_follows(q: &Queue, text: &str, force: bool) -> Option<String> {
+    let follows = Checks::follows_of(text);
+    if force || (!Checks::needs_follows(text) && follows.is_none()) {
+        return None;
+    }
+    let decisions = std::fs::read_to_string(q.branch.repo.join("DECISIONS.md")).unwrap_or_default();
+    let valid = follows
+        .as_ref()
+        .is_some_and(|f| match f.split_whitespace().next() {
+            Some(sha) if Checks::is_sha(sha.trim_end_matches([',', '.', ';', ':'])) => q
+                .branch
+                .touched_decisions(sha.trim_end_matches([',', '.', ';', ':'])),
+            _ => Checks::decisions_has_title(&decisions, f),
+        });
+    if valid {
+        return None;
+    }
+    let mut msg = "not queued: name the decision this item carries out (its title in DECISIONS.md, then its decisions/<name>.md file); a new rule gets its file and line first. Add a line Follows: DECISIONS <commit or quoted entry title> (--force for a fix with no choice in it)".to_string();
+    if let Some(line) = follows {
+        let _ = write!(msg, " Not found: {line}");
+    }
+    Some(msg)
 }

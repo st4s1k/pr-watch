@@ -466,6 +466,11 @@ fn the_real_world_reads_head_seen_and_changed_on_a_real_git() {
 #[test]
 fn a_job_s_item_is_queued_with_force_in_its_lane_and_the_add_s_first_line_comes_back() {
     let w = ready("systemsday-add");
+    fs::write(
+        w.clone.join("DECISIONS.md"),
+        "- **[The Refactor lane makes the code better and changes no behaviour (2026-11-08).](decisions/the-refactor-lane-makes-the-code-better-and.md)** — 2026-11-08\n",
+    )
+    .unwrap();
     let (_, _, text) = fix_item("windows", HEAD, LOG, "2026-10-30 04:12", "");
     let (ok, said) = add_job(&w.q, &text, "bugs", true);
     assert!(ok && said.starts_with("bugs place 1 of 1"), "{said}");

@@ -13,7 +13,6 @@ use prw_usage::agy::{RealAgyUsage, SourceId};
 use prw_usage::answer::Answer;
 use prw_usage::hold::Hold;
 use prw_usage::Pass;
-use serde_json::Value;
 
 use crate::record::Record;
 
@@ -38,17 +37,6 @@ impl SessionUsage {
             &prw_errors::ErrorLog,
         )
         .typed()?)
-    }
-
-    pub fn answer_at(
-        state_dir: &StateDir,
-        claude: &dyn Provider,
-        now: i64,
-    ) -> Result<Value, Error> {
-        Ok(
-            serde_json::to_value(Self::answer_typed(state_dir, claude, now)?)
-                .unwrap_or(Value::Null),
-        )
     }
 
     pub fn passes(conn: &Db) -> Result<Vec<Pass>, Failure> {

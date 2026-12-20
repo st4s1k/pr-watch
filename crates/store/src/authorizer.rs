@@ -68,10 +68,6 @@ impl Authorizer {
             .map(|(_, class)| *class)
     }
 
-    pub fn class_of(table: &str) -> Option<TableClass> {
-        Self::class_of_with(TABLE_CLASSES, table)
-    }
-
     pub fn may_write(role: Role, class: TableClass) -> bool {
         match role {
             Role::App => true,

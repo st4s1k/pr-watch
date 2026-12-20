@@ -182,14 +182,4 @@ impl<'a> Undo<'a> {
         result.message = Some(said.into());
         result
     }
-
-    pub fn rollback(
-        &self,
-        request: &Value,
-        git: Option<&dyn Git>,
-        account: Result<&dyn GitHost, &str>,
-    ) -> Value {
-        serde_json::to_value(self.rollback_typed(request["mark"].as_str(), git, account))
-            .unwrap_or(Value::Null)
-    }
 }

@@ -258,14 +258,12 @@ fn undo_clears_and_blocks_pending_promote() {
     .unwrap();
     LearnedRules::undo(&sb.conn, &sb.state_dir, &rev.rev_id, 1_700_000_200).unwrap();
 
-    let rows = LearnedRules::activity_rows_on(&sb.conn, &[]);
+    let rows = LearnedRules::activity_rows_on_typed(&sb.conn, &[]);
     let undone_row = rows
         .iter()
-        .find(|row| {
-            row["undone"] == true && row["text"].as_str().is_some_and(|t| t.contains("Rule two"))
-        })
+        .find(|row| row.undone && row.text.contains("Rule two"))
         .unwrap();
-    assert!(undone_row["promote_id"].is_null(), "{undone_row}");
+    assert!(undone_row.promote_id.is_none(), "{undone_row:?}");
 
     let err =
         LearnedRules::resolve_promote(&sb.conn, &sb.state_dir, &rev.rev_id, true, 1_700_000_300);

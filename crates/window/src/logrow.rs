@@ -1,12 +1,11 @@
 use eframe::egui::{
     CursorIcon, Frame, Margin, Pos2, Rect, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo,
 };
+use prw_answers::logs::LogLine;
 use prw_types::clock;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
 use std::borrow::Cow;
-
-const JUST_NOW: i64 = 10;
 
 pub struct LogRow<'a> {
     pub icon: Icon,
@@ -23,18 +22,9 @@ impl<'a> LogRow<'a> {
         theme::PAD + theme::ICON_BOX + theme::SMALL_GAP
     }
 
-    pub fn ago(secs: i64, now: i64) -> String {
-        let age = now - secs;
-        if age < JUST_NOW {
-            "just now".into()
-        } else {
-            format!("{} ago", clock::span(age))
-        }
-    }
-
     pub fn when_ago(at: &str, now: i64) -> String {
         match clock::parse(at) {
-            Some(secs) => format!("{} · {}", clock::when(secs, now), Self::ago(secs, now)),
+            Some(secs) => format!("{} · {}", clock::when(secs, now), LogLine::ago(secs, now)),
             None => at.to_string(),
         }
     }

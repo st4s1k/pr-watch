@@ -12,8 +12,4 @@ impl LoginStatus {
             LoginStatus::SignedOut(why) => Some(why),
         }
     }
-
-    pub fn is_answer(&self) -> bool {
-        !matches!(self, LoginStatus::NoAnswer(_))
-    }
 }

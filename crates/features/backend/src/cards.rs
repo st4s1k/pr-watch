@@ -285,10 +285,6 @@ impl CardRoutes {
         Ok(answer)
     }
 
-    pub fn state_on(runtime: &AppRuntime, conn: &Db) -> Result<Value, Read> {
-        Ok(Self::state_on_with_update(runtime, conn)?.0)
-    }
-
     pub fn state_on_with_update(
         runtime: &AppRuntime,
         conn: &Db,

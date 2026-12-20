@@ -489,16 +489,8 @@ impl Instructions<'_> {
             .unwrap_or_default()
     }
 
-    pub fn mine_shown(&self) -> Value {
-        serde_json::to_value(InstructionsTyped(self).mine_shown()).unwrap_or(Value::Null)
-    }
-
     pub fn choose_mine_typed(&self, skill: &str) -> Result<(), InstructionsError> {
         InstructionsTyped(self).choose_mine(skill)
-    }
-
-    pub fn choose_mine(&self, asked: &Value) -> Result<(), InstructionsError> {
-        self.choose_mine_typed(asked["skill"].as_str().unwrap_or(""))
     }
 
     pub fn mine_usable(&self) -> Result<String, InstructionsError> {

@@ -78,10 +78,6 @@ impl PictureShelf {
         self.state.borrow().parses
     }
 
-    pub fn reset_parses(&self) {
-        self.state.borrow_mut().parses = 0;
-    }
-
     pub fn total_parses() -> usize {
         TOTAL_PARSES.get()
     }

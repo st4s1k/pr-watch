@@ -1,7 +1,6 @@
 use std::borrow::Cow;
 use std::time::Duration;
 
-use prw_types::clock;
 use serde::{Deserialize, Serialize, Serializer};
 
 use crate::wire::NullDefault;
@@ -499,15 +498,6 @@ impl PanelAnswer {
             .iter()
             .find(|preset| preset.text == words)
             .map(|preset| preset.seconds)
-    }
-
-    pub fn span_words(at: i64, now: i64) -> String {
-        let age = now - at;
-        if age < 10 {
-            "just now".into()
-        } else {
-            format!("{} ago", clock::span(age))
-        }
     }
 }
 

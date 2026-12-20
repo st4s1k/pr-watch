@@ -43,10 +43,6 @@ impl<'a> FixOwner<'a> {
         keep::Keep::on(conn).note_del(TAKEN, key)
     }
 
-    pub fn set_held_by(conn: &Db, key: &str, name: &str) -> Result<(), Failure> {
-        keep::Keep::on(conn).note_put(HELD_BY, key, name)
-    }
-
     pub fn clear_held_by(conn: &Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(HELD_BY, key)
     }

@@ -106,18 +106,15 @@ fn the_pick_of_start_in_my_session_lists_none_first_and_a_skill_that_is_gone_say
         json!({"skill": "old-skill"}).to_string(),
     )
     .unwrap();
-    let shown = instructions.mine_shown();
+    let shown = InstructionsTyped(&instructions).mine_shown();
     std::fs::remove_dir_all(&path).unwrap();
-    assert_eq!(shown["choices"][0], json!(["", "None"]));
+    assert_eq!(shown.choices[0], ["", "None"]);
     assert_eq!(
-        shown["choices"].as_array().unwrap().last().unwrap(),
-        &json!(["old-skill", "old-skill · gone"])
+        shown.choices.last().unwrap(),
+        &["old-skill".to_string(), "old-skill · gone".to_string()]
     );
-    assert!(shown["gone"].as_str().is_some_and(|why| !why.is_empty()));
-    assert!(shown["said"]
-        .as_str()
-        .unwrap()
-        .starts_with(|c: char| c.is_uppercase()));
+    assert_ne!(shown.gone, "");
+    assert!(shown.said.starts_with(|c: char| c.is_uppercase()));
 }
 
 #[test]

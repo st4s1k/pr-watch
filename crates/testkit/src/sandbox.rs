@@ -218,10 +218,6 @@ impl Sandbox {
             .unwrap_or_else(|why| panic!("tidied-repos.json: {why}"));
     }
 
-    pub fn unswept(&self) {
-        let _ = fs::remove_file(self.state().join("tidied-repos.json"));
-    }
-
     pub fn first_look(&self) {
         let _ = fs::remove_file(self.state().join("looked-repos.json"));
     }

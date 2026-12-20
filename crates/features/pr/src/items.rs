@@ -139,10 +139,6 @@ impl<'a> PrItem<'a> {
         keep::Keep::on(conn).note_put(SAID, &key_of(self.pr, self.item), text)
     }
 
-    pub fn clear_said(&self, conn: &Db) -> Result<(), Failure> {
-        keep::Keep::on(conn).note_del(SAID, &key_of(self.pr, self.item))
-    }
-
     pub fn detail(&self, conn: &Db) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(DETAIL, &key_of(self.pr, self.item))
     }

@@ -1,6 +1,6 @@
-use crate::logrow::LogRow;
 use crate::myprs::Watched;
 use eframe::egui::{CursorIcon, OpenUrl, Pos2, Role, Sense, Stroke, Ui, WidgetInfo};
+use prw_answers::logs::LogLine;
 pub use prw_answers::mineparts::{FailingCheck, MainCi, MainCiState, RunningCheck};
 use prw_types::clock;
 use prw_ui::theme;
@@ -155,7 +155,7 @@ fn join_names<'a>(names: impl Iterator<Item = &'a str>) -> String {
 fn red_hover(branch: &str, ci: &MainCi, now: i64) -> String {
     let names = join_names(ci.failing.iter().map(|check| check.name.as_str()));
     let since = non_empty(&ci.red_since)
-        .map(|at| clock::parse(at).map_or_else(|| at.to_string(), |secs| LogRow::ago(secs, now)));
+        .map(|at| clock::parse(at).map_or_else(|| at.to_string(), |secs| LogLine::ago(secs, now)));
     match (names.is_empty(), since) {
         (false, Some(when)) => format!("{branch} failed: {names} · since {when}"),
         (false, None) => format!("{branch} failed: {names}"),

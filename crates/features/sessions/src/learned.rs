@@ -760,13 +760,6 @@ impl LearnedRules {
             })
             .collect()
     }
-
-    pub fn activity_rows_on(conn: &Db, repos: &[Repo]) -> Vec<Value> {
-        Self::activity_rows_on_typed(conn, repos)
-            .into_iter()
-            .map(|row| serde_json::to_value(row).unwrap_or(Value::Null))
-            .collect()
-    }
 }
 
 #[cfg(test)]

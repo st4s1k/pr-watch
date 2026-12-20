@@ -1,4 +1,4 @@
-use crate::logrow::LogRow;
+use prw_answers::logs::LogLine;
 pub use prw_answers::panel::{
     Badge, BannerButton, IconLook, PanelAfterHours, PanelAnswer, PanelBack, PanelBanner,
     PanelCheck, PanelChip, PanelCliSource, PanelErrors, PanelHours, PanelLine, PanelPauseNote,
@@ -31,6 +31,6 @@ pub trait PanelChipUi {
 impl PanelChipUi for PanelChip {
     fn words(&self, now: i64) -> String {
         self.at
-            .map_or_else(|| self.text.clone(), |at| LogRow::ago(at, now))
+            .map_or_else(|| self.text.clone(), |at| LogLine::ago(at, now))
     }
 }

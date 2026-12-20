@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Deleted unused helper functions
+
+- **Changed** Nothing changes for you. Removed 20 unused helper functions and constants across the workspace.
+
 ### The Terminal opens in each PR's own folder
 
 - **Fixed** "New in folder" now lists the folder of each PR that PR Watch has checked out, then your repo folders from Settings, then Home. The + button opens the selected PR's own folder.

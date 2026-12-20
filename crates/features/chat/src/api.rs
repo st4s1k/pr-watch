@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use prw_answers::chat::{ChatFileAttach, ChatPressOutcome, ChatSend, ChatTextAttach, WidgetAction};
+use prw_answers::chat::{ChatFileAttach, ChatPressOutcome, ChatSend, ChatTextAttach};
 use prw_answers::refusal::Refusal;
 use prw_core::cli::provider::Provider;
 use prw_core::notifier::Notifier;
@@ -234,11 +234,6 @@ impl<'a, L: Lane> Api<'a, L> {
         (PlainApi::outcome_answer(outcome), typing)
     }
 
-    pub fn send_and_type(&mut self, request: &Value) -> Answer {
-        let id = request["id"].as_str().unwrap_or("");
-        PlainApi::outcome_answer(TypedApi(self).send_and_type_typed(id, &Self::send_of(request)))
-    }
-
     fn typed_on(
         &mut self,
         request: &Value,
@@ -263,36 +258,6 @@ impl<'a, L: Lane> Api<'a, L> {
                 .filter(|n| *n >= 0)
                 .map(|n| api.seen_typed(id, n))
         })
-    }
-
-    pub fn widget_close(&mut self, request: &Value) -> Answer {
-        self.typed_on(request, "send {\"id\", \"n\"}", |api, id| {
-            request["n"].as_i64().map(|n| api.widget_close_typed(id, n))
-        })
-    }
-
-    pub fn widget_action(&mut self, request: &Value) -> Answer {
-        let action = &request["action"];
-        self.typed_on(
-            request,
-            "send {\"id\", \"n\", \"label\", \"key\", \"action\": {\"name\", \"sourceComponentId\", \"context\"}}",
-            |api, id| {
-                let (n, name, source) = (
-                    request["n"].as_i64()?,
-                    action["name"].as_str()?,
-                    action["sourceComponentId"].as_str()?,
-                );
-                let press = WidgetAction {
-                    n,
-                    label: request["label"].as_str().unwrap_or(name).to_string(),
-                    key: request["key"].as_str().unwrap_or(source).to_string(),
-                    name: name.to_string(),
-                    source_component_id: source.to_string(),
-                    context: action["context"].clone(),
-                };
-                Some(api.widget_action_typed(id, &press))
-            },
-        )
     }
 
     pub(crate) fn ended_of(&self, id: &str) -> Option<Record> {

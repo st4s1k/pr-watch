@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Reference repo reads fetch the latest main themselves
+
+- **Fixed** Reading a git reference repo with `read refs` now fetches its default branch when the last fetch is older than 30 seconds. The sync also follows a renamed default branch on the next fetch.
+
 ### Saving a rule or removing a group keeps other unsaved Settings edits
 
 - **Fixed** Saving rule 1 no longer drops what you typed into rules 10 to 19, removing a group keeps the new group you are typing, and removing one instruction keeps the editor of another open.

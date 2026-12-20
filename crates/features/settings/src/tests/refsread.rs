@@ -1,5 +1,7 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use mockall::predicate::eq;
 use prw_action::action::Refs;
@@ -8,6 +10,46 @@ use serde_json::json;
 
 use super::RefRead;
 use crate::refworld::RefWorld;
+
+fn repo_git() -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git
+}
+
+fn non_git() -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_prefix()
+        .returning(|_| Err(Failed::Said("not a git repository".into())));
+    git
+}
+
+fn stale_fetch_git(dir: PathBuf) -> MockGit {
+    let fetched = Arc::new(AtomicBool::new(false));
+    let (set, read) = (Arc::clone(&fetched), Arc::clone(&fetched));
+    let mut git = repo_git();
+    git.expect_origin_symrefs()
+        .times(1)
+        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n22222223333333\trefs/heads/main\n".into()));
+    git.expect_fetch_ref()
+        .with(eq(dir), eq("main"))
+        .times(1)
+        .returning(move |_, _| {
+            set.store(true, Ordering::SeqCst);
+            Ok(())
+        });
+    git.expect_resolve().returning(move |_, _| {
+        if read.load(Ordering::SeqCst) {
+            "22222223333333".parse().ok()
+        } else {
+            "11111112222222".parse().ok()
+        }
+    });
+    git.expect_remote_url()
+        .returning(|_| Some("git@github.com:acme/orders-lib.git".into()));
+    git.expect_has_commit().returning(|_, _| true);
+    git
+}
 
 fn git_world(name: &str) -> (RefWorld, String) {
     let world = RefWorld::new(name);
@@ -58,8 +100,7 @@ fn another_host_or_no_remote_has_no_address() {
 fn show_reads_the_file_at_the_read_commit() {
     let (world, folder) = git_world("read-show");
     let dir = Path::new(&folder).to_path_buf();
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_has_commit().returning(|_, _| true);
     git.expect_show()
         .with(eq(dir), eq("11111112222222"), eq("docs/guide.md"))
@@ -81,8 +122,7 @@ fn show_reads_the_file_at_the_read_commit() {
 fn ls_marks_a_folder_with_a_slash_and_lists_under_a_folder() {
     let (world, folder) = git_world("read-ls");
     let dir = Path::new(&folder).to_path_buf();
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_has_commit().returning(|_, _| true);
     git.expect_ls_tree()
         .with(eq(dir.clone()), eq("11111112222222"))
@@ -120,8 +160,7 @@ fn ls_marks_a_folder_with_a_slash_and_lists_under_a_folder() {
 fn diff_asks_for_the_named_paths_between_the_two_commits() {
     let (world, folder) = git_world("read-diff");
     let dir = Path::new(&folder).to_path_buf();
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_has_commit().returning(|_, _| true);
     git.expect_diff_paths()
         .with(
@@ -148,8 +187,7 @@ fn diff_asks_for_the_named_paths_between_the_two_commits() {
 #[test]
 fn a_diff_from_a_commit_that_is_gone_shows_the_files_whole() {
     let (world, _folder) = git_world("read-diff-gone");
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_has_commit()
         .returning(|_, sha| sha.as_str() == "11111112222222");
     git.expect_show().returning(|_, _, path| match path {
@@ -173,8 +211,7 @@ fn a_diff_from_a_commit_that_is_gone_shows_the_files_whole() {
 #[test]
 fn grep_puts_the_repos_name_for_the_commit_and_no_match_is_exit_1() {
     let (world, _folder) = git_world("read-grep");
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_has_commit().returning(|_, _| true);
     git.expect_grep_at().returning(|_, words, _, _| {
         if words.iter().any(|word| word == "hit") {
@@ -217,9 +254,7 @@ fn grep_of_a_docs_folder_asks_for_no_index_the_folder_and_no_hidden_files() {
     let dir = Path::new(&folder).to_path_buf();
     world.configure(&[&folder]);
 
-    let mut git = MockGit::new();
-    git.expect_prefix()
-        .returning(|_| Err(Failed::Said("not a git repository".into())));
+    let mut git = non_git();
     git.expect_grep_at()
         .with(
             eq(dir),
@@ -318,8 +353,7 @@ fn a_docs_folder_is_read_from_disk_for_ls_show_diff_and_permalink() {
 #[test]
 fn permalink_links_a_file_as_blob_and_a_folder_as_tree_with_its_lines() {
     let (world, _folder) = git_world("read-permalink");
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_has_commit().returning(|_, _| true);
     git.expect_remote_url()
         .returning(|_| Some("git@github.com:acme/platform.git".into()));
@@ -361,8 +395,7 @@ fn permalink_links_a_file_as_blob_and_a_folder_as_tree_with_its_lines() {
 #[test]
 fn a_permalink_with_no_github_origin_or_with_bad_lines_is_refused() {
     let (world, _folder) = git_world("read-permalink-bad");
-    let mut no_origin = MockGit::new();
-    no_origin.expect_prefix().returning(|_| Ok(String::new()));
+    let mut no_origin = repo_git();
     no_origin.expect_has_commit().returning(|_, _| true);
     no_origin.expect_remote_url().returning(|_| None);
 
@@ -379,8 +412,7 @@ fn a_permalink_with_no_github_origin_or_with_bad_lines_is_refused() {
     assert_eq!(err.0, 1);
     assert!(err.1.contains("is not a GitHub URL"), "{}", err.1);
 
-    let mut with_origin = MockGit::new();
-    with_origin.expect_prefix().returning(|_| Ok(String::new()));
+    let mut with_origin = repo_git();
     with_origin.expect_has_commit().returning(|_, _| true);
     with_origin
         .expect_remote_url()
@@ -434,38 +466,12 @@ fn orders_world(name: &str, fetched_at: &str) -> (RefWorld, String) {
 
 #[test]
 fn stale_show_fetches_latest_main() {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
-
     let _reset = ClockReset;
     prw_types::clock::fix("2026-12-18T12:00:31Z");
     let (world, folder) = orders_world("stale-show", "2026-12-18T12:00:00Z");
     let dir = Path::new(&folder).to_path_buf();
-    let fetched = Arc::new(AtomicBool::new(false));
-    let (set, read) = (Arc::clone(&fetched), Arc::clone(&fetched));
 
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
-    git.expect_origin_symrefs()
-        .times(1)
-        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n22222223333333\trefs/heads/main\n".into()));
-    git.expect_fetch_ref()
-        .with(eq(dir.clone()), eq("main"))
-        .times(1)
-        .returning(move |_, _| {
-            set.store(true, Ordering::SeqCst);
-            Ok(())
-        });
-    git.expect_resolve().returning(move |_, _| {
-        if read.load(Ordering::SeqCst) {
-            "22222223333333".parse().ok()
-        } else {
-            "11111112222222".parse().ok()
-        }
-    });
-    git.expect_remote_url()
-        .returning(|_| Some("git@github.com:acme/orders-lib.git".into()));
-    git.expect_has_commit().returning(|_, _| true);
+    let mut git = stale_fetch_git(dir.clone());
     git.expect_show()
         .with(eq(dir), eq("22222223333333"), eq("docs/guide.md"))
         .returning(|_, _, _| Ok("new content\n".into()));
@@ -489,8 +495,7 @@ fn fresh_show_skips_fetch() {
     let (world, folder) = orders_world("fresh-show", "2026-12-18T12:00:00Z");
     let dir = Path::new(&folder).to_path_buf();
 
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_origin_symrefs().times(0);
     git.expect_fetch_ref().times(0);
     git.expect_has_commit().returning(|_, _| true);
@@ -517,8 +522,7 @@ fn failed_fetch_reads_last_commit_and_notes_error() {
     let (world, folder) = orders_world("failed-fetch", "2026-12-18T12:00:00Z");
     let dir = Path::new(&folder).to_path_buf();
 
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_origin_symrefs()
         .times(1)
         .returning(|_| Err(Failed::Said("offline".into())));
@@ -555,38 +559,12 @@ fn failed_fetch_reads_last_commit_and_notes_error() {
 
 #[test]
 fn auto_fetch_updates_refs_json_for_changed() {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
-
     let _reset = ClockReset;
     prw_types::clock::fix("2026-12-18T12:00:35Z");
     let (world, folder) = orders_world("auto-fetch-changed", "2026-12-18T12:00:00Z");
     let dir = Path::new(&folder).to_path_buf();
-    let fetched = Arc::new(AtomicBool::new(false));
-    let (set, read) = (Arc::clone(&fetched), Arc::clone(&fetched));
 
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
-    git.expect_origin_symrefs()
-        .times(1)
-        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n22222223333333\trefs/heads/main\n".into()));
-    git.expect_fetch_ref()
-        .with(eq(dir.clone()), eq("main"))
-        .times(1)
-        .returning(move |_, _| {
-            set.store(true, Ordering::SeqCst);
-            Ok(())
-        });
-    git.expect_resolve().returning(move |_, _| {
-        if read.load(Ordering::SeqCst) {
-            "22222223333333".parse().ok()
-        } else {
-            "11111112222222".parse().ok()
-        }
-    });
-    git.expect_remote_url()
-        .returning(|_| Some("git@github.com:acme/orders-lib.git".into()));
-    git.expect_has_commit().returning(|_, _| true);
+    let mut git = stale_fetch_git(dir.clone());
     git.expect_show()
         .with(eq(dir.clone()), eq("22222223333333"), eq("docs/guide.md"))
         .returning(|_, _, _| Ok("new content\n".into()));
@@ -619,9 +597,6 @@ fn auto_fetch_updates_refs_json_for_changed() {
 
 #[test]
 fn all_read_commands_fetch_once_when_stale() {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
-
     let _reset = ClockReset;
     let commands: [(&str, Refs<'_>); 4] = [
         (
@@ -654,31 +629,8 @@ fn all_read_commands_fetch_once_when_stale() {
         prw_types::clock::fix("2026-12-18T12:00:35Z");
         let (world, folder) = orders_world(&format!("stale-{label}"), "2026-12-18T12:00:00Z");
         let dir = Path::new(&folder).to_path_buf();
-        let fetched = Arc::new(AtomicBool::new(false));
-        let (set, read) = (Arc::clone(&fetched), Arc::clone(&fetched));
 
-        let mut git = MockGit::new();
-        git.expect_prefix().returning(|_| Ok(String::new()));
-        git.expect_origin_symrefs().times(1).returning(|_| {
-            Ok("ref: refs/heads/main\tHEAD\n22222223333333\trefs/heads/main\n".into())
-        });
-        git.expect_fetch_ref()
-            .with(eq(dir), eq("main"))
-            .times(1)
-            .returning(move |_, _| {
-                set.store(true, Ordering::SeqCst);
-                Ok(())
-            });
-        git.expect_resolve().returning(move |_, _| {
-            if read.load(Ordering::SeqCst) {
-                "22222223333333".parse().ok()
-            } else {
-                "11111112222222".parse().ok()
-            }
-        });
-        git.expect_remote_url()
-            .returning(|_| Some("git@github.com:acme/orders-lib.git".into()));
-        git.expect_has_commit().returning(|_, _| true);
+        let mut git = stale_fetch_git(dir);
         git.expect_ls_tree()
             .returning(|_, _| Ok(vec![("README.md".into(), false)]));
         git.expect_grep_at()
@@ -716,9 +668,7 @@ fn docs_and_confluence_reads_never_fetch() {
         .save_text("4242", "hello page\n")
         .unwrap();
 
-    let mut git = MockGit::new();
-    git.expect_prefix()
-        .returning(|_| Err(Failed::Said("not a git repository".into())));
+    let mut git = non_git();
     git.expect_origin_symrefs().times(0);
     git.expect_fetch_ref().times(0);
 

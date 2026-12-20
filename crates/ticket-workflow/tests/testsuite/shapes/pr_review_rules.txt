@@ -12,7 +12,7 @@ a defect the PR makes reachable is not existing, even off the diff | Findings th
 no ask about the description | - | references/checklist.md | No ask about the description, empty or not | github
 the lock is up before the diff is read | - | references/checklist.md | The lock is up before the diff is read | github
 ticket read, or its absence stated | - | references/checklist.md | Ticket read, or its absence stated | github
-reference repos fetched at the start, read only through refs | Reviews read the reference repos at their latest main | references/checklist.md | Reference repos fetched at the start | github
+reference repos read only through refs, fetched when stale | Reviews read the reference repos at their latest main | references/checklist.md | Reference repos read only through `pr-watch read refs` (each read fetches when stale) | github
 findings posted as found, no Workflow | - | references/checklist.md | Findings posted as they are found, not held for verification | github
 every finding survives a disprove pass and a prior-decision search | - | references/checklist.md | Every finding survived a disprove pass and a prior-decision search | github
 one problem per comment, short, plain, with a fix snippet and an anchor | - | references/checklist.md | One problem per comment, under ~100 words | github

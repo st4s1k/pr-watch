@@ -166,22 +166,23 @@ impl<'a> RefSync<'a> {
                     .or_else(|| tips.get(&name.to_ascii_lowercase()));
                 if let Some(remote_sha) = known {
                     if let Ok(branch) = self.default_branch(None) {
-                        let web = url.as_deref().and_then(RefRead::github_web_url);
                         let tip = if self.tip(&branch).ok().as_deref() == Some(remote_sha.as_str())
                         {
-                            remote_sha.clone()
+                            Some(remote_sha.clone())
+                        } else if git.fetch_ref(dir, &branch).is_ok() {
+                            Some(self.tip(&branch)?)
                         } else {
-                            git.fetch_ref(dir, &branch).map_err(|why| {
-                                Error::Refused(format!("fetch failed: {}", said(why)))
-                            })?;
-                            self.tip(&branch)?
+                            None
                         };
-                        return Ok(FetchOutcome::Updated(Fetched {
-                            sha: tip,
-                            branch,
-                            web,
-                            remote_url: url,
-                        }));
+                        if let Some(sha) = tip {
+                            let web = url.as_deref().and_then(RefRead::github_web_url);
+                            return Ok(FetchOutcome::Updated(Fetched {
+                                sha,
+                                branch,
+                                web,
+                                remote_url: url,
+                            }));
+                        }
                     }
                 }
             }

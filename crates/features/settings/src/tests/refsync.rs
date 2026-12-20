@@ -9,13 +9,18 @@ use super::{label, RefSync};
 use crate::refdocs::RefDocs;
 use crate::refworld::RefWorld;
 
+fn repo_git() -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git
+}
+
 #[test]
 fn a_fetch_records_the_tip_the_branch_and_the_web_address() {
     let world = RefWorld::new("sync-fetch");
     let folder = world.folder("platform");
     let dir = Path::new(&folder).to_path_buf();
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_origin_symrefs()
         .returning(|_| Ok("ref: refs/heads/main\tHEAD\naaa\trefs/heads/main\n".into()));
     git.expect_fetch_ref()
@@ -41,8 +46,7 @@ fn origin_with_no_head_fetches_master_when_it_has_no_main() {
     let world = RefWorld::new("sync-master");
     let folder = world.folder("legacy");
     let dir = Path::new(&folder).to_path_buf();
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_origin_symrefs()
         .returning(|_| Ok("bbbbbbb\trefs/heads/master\n".into()));
     git.expect_fetch_ref()
@@ -63,8 +67,7 @@ fn origin_with_no_head_fetches_master_when_it_has_no_main() {
 fn a_failed_fetch_keeps_the_last_good_commit_and_says_why() {
     let world = RefWorld::new("sync-fail-keep");
     let folder = world.folder("platform");
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_origin_symrefs()
         .returning(|_| Err(Failed::Said("host unreachable".into())));
     git.expect_fetch_ref().times(0);
@@ -87,8 +90,7 @@ fn a_failed_fetch_keeps_the_last_good_commit_and_says_why() {
 fn a_failed_first_fetch_reads_the_tip_the_folder_has() {
     let world = RefWorld::new("sync-first-fail");
     let folder = world.folder("platform");
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_origin_symrefs()
         .returning(|_| Err(Failed::Said("offline".into())));
     git.expect_default_branch().returning(|_| "main".into());
@@ -144,8 +146,7 @@ fn known_tip_skips_ls_remote_and_fetch_when_local_matches() {
         "11111112222222".to_string(),
     );
 
-    let mut matching = MockGit::new();
-    matching.expect_prefix().returning(|_| Ok(String::new()));
+    let mut matching = repo_git();
     matching
         .expect_remote_url()
         .returning(|_| Some("git@github.com:acme/platform.git".into()));
@@ -168,8 +169,7 @@ fn known_tip_skips_ls_remote_and_fetch_when_local_matches() {
     assert_eq!(record["branch"], json!("main"));
     assert_eq!(record["error"], Value::Null);
 
-    let mut moved = MockGit::new();
-    moved.expect_prefix().returning(|_| Ok(String::new()));
+    let mut moved = repo_git();
     moved
         .expect_remote_url()
         .returning(|_| Some("git@github.com:acme/platform.git".into()));
@@ -208,8 +208,7 @@ fn known_tip_skips_ls_remote_and_fetch_when_local_matches() {
         .sync_one("platform", &Value::Null);
     assert_eq!(moved_record["sha"], json!("22222223333333"));
 
-    let mut unwatched = MockGit::new();
-    unwatched.expect_prefix().returning(|_| Ok(String::new()));
+    let mut unwatched = repo_git();
     unwatched
         .expect_remote_url()
         .returning(|_| Some("git@github.com:acme/other.git".into()));
@@ -247,8 +246,7 @@ fn known_tip_falls_through_to_origin_symrefs_when_local_branch_missing() {
     let fetched_set = Arc::clone(&fetched);
     let fetched_read = Arc::clone(&fetched);
 
-    let mut git = MockGit::new();
-    git.expect_prefix().returning(|_| Ok(String::new()));
+    let mut git = repo_git();
     git.expect_remote_url()
         .returning(|_| Some("git@github.com:acme/platform.git".into()));
     git.expect_default_branch().returning(|_| "main".into());
@@ -276,4 +274,57 @@ fn known_tip_falls_through_to_origin_symrefs_when_local_branch_missing() {
     assert_eq!(record["sha"], json!("44444445555555"));
     assert_eq!(record["branch"], json!("main"));
     assert_eq!(record["error"], Value::Null);
+}
+
+#[test]
+fn a_watched_repo_whose_default_branch_was_renamed_follows_the_new_one() {
+    use std::collections::HashMap;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let world = RefWorld::new("sync-known-tip-renamed");
+    let folder = world.folder("platform");
+    let mut tips = HashMap::new();
+    tips.insert(
+        "https://github.com/acme/platform".to_string(),
+        "66666667777777".to_string(),
+    );
+    let fetched_main = Arc::new(AtomicBool::new(false));
+    let (set, read) = (Arc::clone(&fetched_main), Arc::clone(&fetched_main));
+
+    let mut git = repo_git();
+    git.expect_remote_url()
+        .returning(|_| Some("git@github.com:acme/platform.git".into()));
+    git.expect_default_branch().returning(|_| "master".into());
+    git.expect_origin_symrefs()
+        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n66666667777777\trefs/heads/main\n".into()));
+    git.expect_fetch_ref().returning(move |_, branch| {
+        if branch == "main" {
+            set.store(true, Ordering::SeqCst);
+            Ok(())
+        } else {
+            Err(Failed::Said(format!(
+                "fatal: couldn't find remote ref {branch}"
+            )))
+        }
+    });
+    git.expect_resolve().returning(move |_, name| match name {
+        "refs/remotes/origin/master" | "refs/remotes/origin/master^{commit}" => {
+            "55555556666666".parse().ok()
+        }
+        "refs/remotes/origin/main" | "refs/remotes/origin/main^{commit}"
+            if read.load(Ordering::SeqCst) =>
+        {
+            "66666667777777".parse().ok()
+        }
+        _ => None,
+    });
+
+    let record = RefSync::of(&folder, Some(&git))
+        .with_known_tips(&tips)
+        .sync_one("platform", &Value::Null);
+    assert_eq!(
+        (&record["branch"], &record["sha"], &record["error"]),
+        (&json!("main"), &json!("66666667777777"), &Value::Null)
+    );
 }

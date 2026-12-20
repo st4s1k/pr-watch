@@ -22,6 +22,7 @@ pub struct FiveHourPlot<'a> {
     pub reset_hm: &'a str,
     pub ticks: &'a [String; 6],
     pub used_pts: &'a [[f64; 2]],
+    pub builds_pts: &'a [[f64; 2]],
     pub prwatch_pts: &'a [[f64; 2]],
     pub has_split: bool,
     pub summary: &'a str,
@@ -65,6 +66,9 @@ impl FiveHourChart {
             Swatch::dashed("5h pace", t.muted),
         ];
         if plot.has_split {
+            if !plot.builds_pts.is_empty() {
+                marks.push(Swatch::band("Builds", t.builds));
+            }
             marks.extend([
                 Swatch::band("PR Watch", t.prwatch),
                 Swatch::band("Your sessions", t.sessions),
@@ -135,11 +139,22 @@ impl FiveHourChart {
                 let line =
                     |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
                 if plot.has_split {
-                    if !plot.used_pts.is_empty() {
-                        Area::under(p, plot.used_pts, 0.0, t.sessions, 0.5);
-                    }
-                    if !plot.prwatch_pts.is_empty() {
-                        Area::under(p, plot.prwatch_pts, 0.0, t.prwatch, 0.75);
+                    if !plot.builds_pts.is_empty() {
+                        for (band, colour) in [
+                            (plot.used_pts, t.sessions),
+                            (plot.prwatch_pts, t.prwatch),
+                            (plot.builds_pts, t.builds),
+                        ] {
+                            Area::under(p, band, 0.0, colour, 0.85);
+                            p.line(line(band.to_vec()).color(t.bg).width(1.0));
+                        }
+                    } else {
+                        if !plot.used_pts.is_empty() {
+                            Area::under(p, plot.used_pts, 0.0, t.sessions, 0.5);
+                        }
+                        if !plot.prwatch_pts.is_empty() {
+                            Area::under(p, plot.prwatch_pts, 0.0, t.prwatch, 0.75);
+                        }
                     }
                 }
                 p.hline(
@@ -180,6 +195,19 @@ impl FiveHourChart {
                         .allow_hover(false),
                     );
                 }
+                if !plot.reset_hm.is_empty() {
+                    p.text(
+                        Text::new(
+                            "",
+                            PlotPoint::new(0.15, 92.0),
+                            RichText::new(format!("Resets {}", plot.reset_hm))
+                                .font(regular(SMALL))
+                                .color(t.faint),
+                        )
+                        .anchor(Align2::LEFT_CENTER)
+                        .allow_hover(false),
+                    );
+                }
                 let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
                 if let Some(at) = at.filter(|at| (0.0..=5.0).contains(&at.x)) {
                     p.vline(VLine::new("", at.x).color(t.faint).width(1.0));
@@ -199,15 +227,20 @@ impl FiveHourChart {
         shown.response
     }
 
+    fn clock_at(start_hm: &str, x: f64) -> Option<String> {
+        let (h, m) = start_hm.split_once(':')?;
+        let base = h.parse::<usize>().ok()? * 60 + m.parse::<usize>().ok()?;
+        let mins = (base + Whole::count((x * 60.0).round())) % (24 * 60);
+        Some(format!("{:02}:{:02}", mins / 60, mins % 60))
+    }
+
     fn hover(ui: &mut Ui, plot: &FiveHourPlot<'_>, x: f64) {
         let t = theme::tokens(ui.ctx());
         let pace = (x / 5.0 * 100.0).clamp(0.0, 100.0);
         let hour_idx = Whole::count(x.floor()).min(5);
-        ui.label(
-            RichText::new(format!("{} (+{x:.1} h)", plot.ticks[hour_idx]))
-                .font(semibold(SMALL))
-                .color(t.text),
-        );
+        let heading = Self::clock_at(&plot.ticks[0], x)
+            .unwrap_or_else(|| format!("{} (+{x:.1} h)", plot.ticks[hour_idx]));
+        ui.label(RichText::new(heading).font(semibold(SMALL)).color(t.text));
         egui::Grid::new(("five hour hover", plot.start_ms))
             .num_columns(2)
             .spacing(theme::GAP)

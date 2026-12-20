@@ -850,6 +850,7 @@ impl Part for FiveHourChartPart {
             reset_hm: "14:00",
             ticks: &ticks,
             used_pts: &used_pts,
+            builds_pts: &[],
             prwatch_pts: &prw_pts,
             has_split: true,
             summary: "48 % of 5h window used · Resets 14:00",

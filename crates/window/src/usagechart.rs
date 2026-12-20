@@ -445,6 +445,7 @@ impl SourceChartView<'_> {
             reset_hm: &fh.reset_hm,
             ticks: &ticks,
             used_pts: &fh.used_pts,
+            builds_pts: &[],
             prwatch_pts: &fh.prwatch_pts,
             has_split: fh.has_split,
             summary: &fh.summary,

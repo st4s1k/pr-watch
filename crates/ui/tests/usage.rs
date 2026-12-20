@@ -415,6 +415,7 @@ fn chart_pick_day_chart_five_hour_chart_and_gate_controls_render_collision_free_
                     reset_hm: "14:00",
                     ticks: &ticks,
                     used_pts: &[[0.0, 0.0], [2.5, 44.0]],
+                    builds_pts: &[],
                     prwatch_pts: &[[0.0, 0.0], [2.5, 16.0]],
                     has_split: true,
                     summary: "44 % of 5h window used · 6 % under 5h pace · Resets 14:00",
@@ -907,5 +908,63 @@ fn day_chart_heading_whole_hour_ticks_strip_and_hover_keep_real_minutes() {
     assert!(
         h.query_by_label("00:06 to 01:06").is_some(),
         "hover tip on hour 0 shows real minute span 00:06 to 01:06"
+    );
+}
+
+#[test]
+fn five_hour_chart_shows_resets_real_clock_hover_and_optional_builds() {
+    use prw_ui::fivehourchart::{FiveHourChart, FiveHourPlot};
+
+    let ticks = [
+        "09:00".into(),
+        "10:00".into(),
+        "11:00".into(),
+        "12:00".into(),
+        "13:00".into(),
+        "14:00".into(),
+    ];
+    let rect = Rc::new(Cell::new(Rect::NOTHING));
+    let rect_out = Rc::clone(&rect);
+    let ticks_c = ticks.clone();
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(640.0, 360.0))
+        .build_ui(move |ui| {
+            ui.ctx()
+                .global_style_mut(|s| s.interaction.tooltip_delay = 0.0);
+            let plot = FiveHourPlot {
+                id: "5h-resets-hover",
+                start_ms: 0,
+                now_h: 2.5,
+                used: 44.0,
+                pace_now: 50.0,
+                reset_hm: "14:00",
+                ticks: &ticks_c,
+                used_pts: &[[0.0, 0.0], [2.5, 44.0]],
+                builds_pts: &[[0.0, 0.0], [2.5, 12.0]],
+                prwatch_pts: &[[0.0, 0.0], [2.5, 22.0]],
+                has_split: true,
+                summary: "44 % of 5h window used · Resets 14:00",
+            };
+            rect_out.set(FiveHourChart::show(ui, &plot).rect);
+        });
+    h.run_steps(2);
+    assert!(
+        h.output().shapes.iter().any(|c| matches!(
+            &c.shape,
+            Shape::Text(text) if text.galley.text() == "Resets 14:00"
+        )),
+        "5h plot must paint Resets 14:00"
+    );
+    assert!(
+        h.query_by_label("Builds").is_some(),
+        "Builds swatch shown when builds_pts non-empty"
+    );
+    let r = rect.get();
+    let x_2_5 = r.min.x + r.width() * (2.5 / 5.25);
+    h.hover_at(egui::pos2(x_2_5, r.center().y));
+    h.run_steps(2);
+    assert!(
+        h.query_by_label_contains("11:").is_some(),
+        "hover around x = 2.5 h must show real clock time around 11:30"
     );
 }

@@ -1,26 +1,19 @@
-use crate::area::Area;
 use crate::clock::Clock;
 use crate::curve::WEEK_MS;
 use crate::gate::{pace_ms, At};
 use crate::paths::Paths;
 use crate::reader::usage::Usage;
-use crate::usage::{legend, Swatch};
 use crate::whole::Whole;
-use eframe::egui::{self, Align2, RichText, Ui};
-use egui_plot::{
-    AxisHints, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoint, PlotPoints, Points,
-    Text, VLine,
-};
+use eframe::egui::{RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
-use prw_ui::theme::{self, regular, semibold, Palette, Tone, BODY, SMALL};
+use prw_ui::fivehourchart::{FiveHourChart, FiveHourPlot};
+use prw_ui::theme::{self, semibold, Tone, BODY};
 
 const FIVE_HOURS_MS: i64 = 5 * 3600 * 1000;
 const HOUR_MS: i64 = 3600 * 1000;
 const DAY_MS: i64 = 24 * 3600 * 1000;
-const CHART_HIGH: f32 = 230.0;
-const Y_LABEL_FULL: f32 = 14.0;
 const EPS: f64 = 1e-9;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -219,13 +212,7 @@ impl FiveHour {
     }
 
     pub fn pace_tone(&self) -> Tone {
-        if self.used >= 100.0 {
-            Tone::Red
-        } else if self.used > self.pace_now {
-            Tone::Amber
-        } else {
-            Tone::Green
-        }
+        FiveHourChart::pace_tone(self.used, self.pace_now)
     }
 
     pub fn summary(&self) -> String {
@@ -271,21 +258,6 @@ impl FiveHour {
         })
     }
 
-    pub fn legend(&self, t: &Palette) -> Vec<Swatch> {
-        let mut marks = vec![
-            Swatch::line("5h used", self.pace_tone().colour(t)),
-            Swatch::dashed("5h pace", t.muted),
-        ];
-        if self.has_split {
-            marks.extend([
-                Swatch::band("Builds", t.builds),
-                Swatch::band("PR Watch", t.prwatch),
-                Swatch::band("Your sessions", t.sessions),
-            ]);
-        }
-        marks
-    }
-
     pub fn day_summary(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let used = whole_non_neg(self.used);
@@ -308,173 +280,24 @@ impl FiveHour {
     }
 
     pub fn show(&self, ui: &mut Ui) {
-        let t = theme::tokens(ui.ctx());
-        ui.horizontal_wrapped(|ui| legend(ui, &self.legend(t)));
-        let tone_colour = self.pace_tone().colour(t);
-        let ticks = self.ticks.clone();
-        ui.visuals_mut().override_text_color = Some(t.faint);
-        let shown = Plot::new("five hour chart")
-            .id(egui::Id::unique(("five hour chart", self.start_ms)))
-            .height(CHART_HIGH)
-            .show_background(false)
-            .allow_drag(false)
-            .allow_zoom(false)
-            .allow_scroll(false)
-            .allow_boxed_zoom(false)
-            .allow_double_click_reset(false)
-            .show_crosshair(false)
-            .grid_color(t.edge)
-            .default_x_bounds(0.0, 5.0)
-            .default_y_bounds(0.0, 104.0)
-            .reset()
-            .x_grid_spacer(|_| {
-                (0..=5)
-                    .map(|h| GridMark {
-                        value: f64::from(h),
-                        step_size: 1.0,
-                    })
-                    .collect()
-            })
-            .y_grid_spacer(|_| {
-                [0.0, 25.0, 50.0, 75.0, 100.0]
-                    .into_iter()
-                    .map(|value| GridMark {
-                        value,
-                        step_size: 25.0,
-                    })
-                    .collect()
-            })
-            .x_axis_formatter(move |m, _| {
-                let h = m.value.round();
-                if (m.value - h).abs() < 1e-6 && (0.0..=5.0).contains(&h) {
-                    ticks[Whole::count(h).min(5)].clone()
-                } else {
-                    String::new()
-                }
-            })
-            .custom_y_axes(vec![AxisHints::new_y()
-                .min_thickness(36.0)
-                .label_spacing(0.0..=Y_LABEL_FULL)
-                .formatter(|m, _| {
-                    let v = m.value.round();
-                    if (m.value - v).abs() < 1e-6 && [0.0, 25.0, 50.0, 75.0, 100.0].contains(&v) {
-                        format!("{v:.0} %")
-                    } else {
-                        String::new()
-                    }
-                })])
-            .show(ui, |p| {
-                let line = |pts: Vec<At>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
-                if self.has_split {
-                    for (band, colour) in [
-                        (&self.used_pts, t.sessions),
-                        (&self.prwatch_pts, t.prwatch),
-                        (&self.builds_pts, t.builds),
-                    ] {
-                        Area::under(p, band, 0.0, colour, 0.85);
-                        p.line(line(band.clone()).color(t.bg).width(1.0));
-                    }
-                }
-                p.hline(
-                    HLine::new("", 100.0)
-                        .color(t.red.gamma_multiply(0.8))
-                        .width(1.0)
-                        .style(LineStyle::Dashed { length: 4.0 }),
-                );
-                p.line(
-                    line(vec![[0.0, 0.0], [5.0, 100.0]])
-                        .color(t.muted)
-                        .width(1.5)
-                        .style(LineStyle::Dashed { length: 6.0 }),
-                );
-                p.line(line(self.used_pts.clone()).color(tone_colour).width(2.0));
-                if let Some(last) = self.used_pts.last().copied() {
-                    p.points(
-                        Points::new("", vec![last])
-                            .shape(MarkerShape::Circle)
-                            .radius(4.0)
-                            .filled(true)
-                            .color(tone_colour),
-                    );
-                    let (label_x, anchor) = if last[0] > 4.3 {
-                        (last[0] - 0.1, Align2::RIGHT_BOTTOM)
-                    } else {
-                        (last[0] + 0.1, Align2::LEFT_BOTTOM)
-                    };
-                    p.text(
-                        Text::new(
-                            "",
-                            PlotPoint::new(label_x, (last[1] + 2.0).min(98.0)),
-                            RichText::new(format!("{:.0} %", whole_non_neg(self.used)))
-                                .font(semibold(SMALL))
-                                .color(tone_colour),
-                        )
-                        .anchor(anchor)
-                        .allow_hover(false),
-                    );
-                }
-                p.text(
-                    Text::new(
-                        "",
-                        PlotPoint::new(0.15, 92.0),
-                        RichText::new(format!("Resets {}", self.reset_hm))
-                            .font(regular(SMALL))
-                            .color(t.faint),
-                    )
-                    .anchor(Align2::LEFT_CENTER)
-                    .allow_hover(false),
-                );
-                let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
-                if let Some(at) = at.filter(|at| (0.0..=5.0).contains(&at.x)) {
-                    p.vline(VLine::new("", at.x).color(t.faint).width(1.0));
-                }
-                at
-            });
-        ui.visuals_mut().override_text_color = None;
-        let rect = shown.response.rect;
+        let id = format!("five-hour-chart-{}", self.start_ms);
+        let summary = self.summary();
+        let plot = FiveHourPlot {
+            id: &id,
+            start_ms: self.start_ms,
+            now_h: self.now_h,
+            used: self.used,
+            pace_now: self.pace_now,
+            reset_hm: &self.reset_hm,
+            ticks: &self.ticks,
+            used_pts: &self.used_pts,
+            builds_pts: &self.builds_pts,
+            prwatch_pts: &self.prwatch_pts,
+            has_split: self.has_split,
+            summary: &summary,
+        };
+        let response = FiveHourChart::show(ui, &plot);
+        let rect = response.rect;
         crate::parts::record(ui, "FIVE HOUR CHART", rect, rect);
-        if let Some(at) = shown.inner.filter(|at| (0.0..=5.0).contains(&at.x)) {
-            shown
-                .response
-                .on_hover_ui_at_pointer(|ui| self.hover(ui, at.x));
-        }
-        ui.label(RichText::new(self.summary()).color(t.muted));
-    }
-
-    fn hover(&self, ui: &mut Ui, x: f64) {
-        let t = theme::tokens(ui.ctx());
-        let ms = self.start_ms + Whole::of(x * HOUR_MS.to_f64().unwrap_or(0.0));
-        let pace = (x / 5.0 * 100.0).clamp(0.0, 100.0);
-        ui.label(
-            RichText::new(hm(ms, &TimeZone::system()))
-                .font(semibold(SMALL))
-                .color(t.text),
-        );
-        egui::Grid::new("five hour hover")
-            .num_columns(2)
-            .spacing(theme::GAP)
-            .show(ui, |ui| {
-                ui.label(RichText::new("5h pace").font(regular(SMALL)).color(t.muted));
-                ui.label(
-                    RichText::new(format!("{pace:.0} %"))
-                        .font(semibold(SMALL))
-                        .color(t.text),
-                );
-                ui.end_row();
-                if x <= self.now_h + EPS {
-                    let used = Paths(&self.used_pts).height_at(x);
-                    ui.label(
-                        RichText::new("5h used")
-                            .font(regular(SMALL))
-                            .color(self.pace_tone().colour(t)),
-                    );
-                    ui.label(
-                        RichText::new(format!("{used:.0} %"))
-                            .font(semibold(SMALL))
-                            .color(t.text),
-                    );
-                    ui.end_row();
-                }
-            });
     }
 }

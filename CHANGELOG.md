@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed Jira refusing status comment updates with HTTP 400
+
+- **Fixed** Status comment updates in Jira no longer fail with `HTTP 400: INVALID_INPUT` on pull
+  request titles starting with `- `. Inline comment text now parses as inline nodes only.
+
 ### Narrow windows keep text clear and let open side panes fill the space
 
 - **Fixed** Detail steps now stack one per line on narrow panes, so step names and status text no longer overlap.

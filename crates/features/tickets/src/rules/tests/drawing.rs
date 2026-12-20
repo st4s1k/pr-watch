@@ -859,6 +859,36 @@ fn a_teammates_pull_gets_its_state_and_no_row() {
     )]);
 }
 
+#[test]
+fn a_pull_title_starting_with_a_block_marker_stays_valid_paragraph_text() {
+    let mut pr = pull("shop", 9, "ABC-12", PullState::Open, true);
+    pr.title = "ABC-12 - Adds the price".into();
+    let facts = lone(mine("In Progress", false), vec![pr]);
+    let known = known();
+    let input = nodes(&doc("", "Nothing.", "Nothing."));
+    let drawn = Drawing {
+        facts: &facts,
+        before: None,
+        known: &known,
+        make: false,
+    }
+    .of(&input)
+    .expect("row added");
+    let table = drawn
+        .iter()
+        .find(|node| node["type"] == "table")
+        .expect("table");
+    let what_cell = &table["content"][1]["content"][1];
+    let para = &what_cell["content"][0];
+    assert_eq!(para["type"], "paragraph");
+    let children = para["content"].as_array().expect("paragraph content");
+    assert!(
+        children.iter().all(|node| node["type"] == "text"),
+        "paragraph holds non-inline nodes: {para}"
+    );
+    assert_eq!(adf::plain(para).trim(), "- Adds the price");
+}
+
 fn headings() -> impl Strategy<Value = &'static str> {
     prop::sample::select(vec![
         "Summary",

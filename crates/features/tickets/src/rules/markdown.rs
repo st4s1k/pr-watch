@@ -5,10 +5,7 @@ pub struct Markdown;
 
 impl Markdown {
     pub fn inline(text: &str) -> Vec<Value> {
-        adf::to_adf(text)["content"][0]["content"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default()
+        adf::inline_nodes(text)
     }
 
     pub fn paragraph(text: &str) -> Value {

@@ -326,6 +326,10 @@ impl Markdown<'_> {
     }
 }
 
+pub fn inline_nodes(text: &str) -> Vec<Value> {
+    inline(text, &[])
+}
+
 pub fn to_adf(text: &str) -> Value {
     Markdown {
         lines: text.trim_matches('\n').split('\n').collect(),

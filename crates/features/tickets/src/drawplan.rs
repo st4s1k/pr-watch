@@ -7,4 +7,5 @@ pub(crate) struct Plan {
     pub named: Vec<String>,
     pub drawn: Option<Vec<Value>>,
     pub whys: Vec<String>,
+    pub qa_empty: bool,
 }

@@ -50,6 +50,14 @@ impl FinishLate<'_> {
         what
     }
 
+    pub(crate) fn limit(reg: &Registry, state_dir: &StateDir) -> i64 {
+        let minutes = reg
+            .table(TABLE)
+            .and_then(|step| step.state("finishing"))
+            .and_then(|finishing| finishing.minutes(&Settings::of(state_dir)));
+        i64::from(minutes.unwrap_or(0)) * 60
+    }
+
     pub(crate) fn run(&self, reg: &Registry, conn: &mut Db) -> Vec<String> {
         let Self {
             state_dir,
@@ -65,7 +73,7 @@ impl FinishLate<'_> {
             return lines;
         }
         let settings = Settings::of(state_dir);
-        let limit = i64::from(finishing.minutes(&settings).unwrap_or(0)) * 60;
+        let limit = Self::limit(reg, state_dir);
         for one in door::KeyState::list(conn, reg, None).unwrap_or_default() {
             let Some(since) = clock::parse(&one.since)
                 .filter(|_| one.tbl == "step" && one.state == "finishing" && !one.parked)

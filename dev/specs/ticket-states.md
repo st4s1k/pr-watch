@@ -153,7 +153,7 @@ from the record and never writes twice.
 | 22 | Merge | CODE | a person's approval of the current commit, and the checks |
 | 23 | Every Jira move and assign | CODE | T1, T2, T11, T12, T13 |
 | 24 | Anything for QA, and its steps | AI | judging what a tester can see |
-| 25 | Post the status comment and the QA note | CODE | the post and the facts: every check, by code. The session's words come with the command that changes them (`step done`, `settled fixed`, `jira transition`, each with `--words`), put into that comment by code |
+| 25 | Post the status comment and the QA note | CODE | the post and the facts: every check, by code. The session's words come with the command that changes them (`step done`, `settled fixed`, `jira transition`, each with `--words`), put into that comment by code. Words still owed when a story ends are a wait: its session, resumed once, then you. Past the time Finishing has, one error |
 | 26 | Your answer on the card: what it asks for | AI | reading your words; any post or move it asks for goes through code |
 | 27 | Start an ended session again, once | CODE | the start's record |
 | 28 | Amber and the Errors record | CODE | each state's "since" and its limit |

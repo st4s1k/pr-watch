@@ -7,7 +7,7 @@ use prw_types::statedir::StateDir;
 
 use crate::mover::Qa;
 use crate::points::{self, Story as StoryRows};
-use crate::prs::Pr;
+use crate::prs::{Pr, TicketPrs};
 use crate::read::{self, Read};
 use crate::rules::wordsowed::{QaSeen, WordsOwed};
 use crate::ticket::Ticket;
@@ -48,7 +48,12 @@ impl DoneWords<'_> {
         let story = StoryRows::around(&rows, key, &prs);
         let finishes = Ticket::finishes(self.state_dir);
         let last_merge = !story.has_subtasks() || story.open().is_none();
-        let asked = at == "finishing"
+        let applies = match at {
+            "finishing" | "moving_jira" | "your_call" | "done" => true,
+            "over" => TicketPrs::read(conn).delivered_in_round(conn, key),
+            _ => false,
+        };
+        let asked = applies
             && *given == Given::Missing
             && finishes
             && last_merge
@@ -60,8 +65,7 @@ impl DoneWords<'_> {
             qa: asked.then(|| self.seen(story.key())).flatten(),
             given,
         }
-        .at_done()
-        .map_err(Error::Refused)?;
+        .at_done()?;
         Ok(Asked {
             story: story.key().to_string(),
             last_merge,

@@ -15,8 +15,13 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::StoryFollow;
+use crate::followed::Followed;
 use crate::keptlines::KeptLines;
 use crate::read::Read;
+use crate::wordswait::WordsWait;
+
+const T0: i64 = 1_000_000;
+const LIMIT: i64 = 7200;
 
 static RUN: AtomicU32 = AtomicU32::new(0);
 
@@ -106,7 +111,29 @@ fn merged_story(conn: &mut Db, key: &str, number: u64) -> Value {
 }
 
 fn follow(state_dir: &StateDir, conn: &Db, board: &MockTicketBoard, data: &Value) -> Vec<String> {
-    StoryFollow { state_dir }.follow(conn, board, data, Some(&repos()))
+    followed(state_dir, conn, board, data, T0).lines
+}
+
+fn followed(
+    state_dir: &StateDir,
+    conn: &Db,
+    board: &MockTicketBoard,
+    data: &Value,
+    now: i64,
+) -> Followed {
+    story_follow(state_dir, now).follow(conn, board, data, Some(&repos()))
+}
+
+fn story_follow(state_dir: &StateDir, now: i64) -> StoryFollow<'_> {
+    StoryFollow {
+        state_dir,
+        now,
+        limit: LIMIT,
+    }
+}
+
+fn quiet() -> MockTicketBoard {
+    MockTicketBoard::new()
 }
 
 fn board_with(comment: Comment, writes: usize) -> MockTicketBoard {
@@ -133,7 +160,7 @@ fn a_story_is_edited_quietly_once_and_then_costs_no_call_until_it_changes() {
     assert_eq!(kept.updated, "t1");
     assert_eq!(kept.facts.pulls.len(), 1);
     assert_eq!(
-        follow(&state_dir, &conn, &MockTicketBoard::new(), &data),
+        follow(&state_dir, &conn, &quiet(), &data),
         Vec::<String>::new()
     );
 }
@@ -223,7 +250,7 @@ fn another_ones_status_comment_is_left_and_no_comment_of_yours_keeps_a_note_and_
     );
     assert!(KeptLines::read(&conn, "ABC-12").is_some());
     assert_eq!(
-        follow(&state_dir, &conn, &MockTicketBoard::new(), &data),
+        follow(&state_dir, &conn, &quiet(), &data),
         Vec::<String>::new()
     );
 }
@@ -235,10 +262,9 @@ fn a_story_with_an_open_pull_of_a_repo_not_read_this_round_is_not_drawn() {
     let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
     let board = MockTicketBoard::new();
     for read_repos in [None, Some(HashMap::new())] {
-        let said = StoryFollow {
-            state_dir: &state_dir,
-        }
-        .follow(&conn, &board, &data, read_repos.as_ref());
+        let said = story_follow(&state_dir, T0)
+            .follow(&conn, &board, &data, read_repos.as_ref())
+            .lines;
         assert_eq!(said, Vec::<String>::new());
     }
     assert!(KeptLines::read(&conn, "ABC-12").is_none());
@@ -249,7 +275,7 @@ fn with_finish_in_jira_off_nothing_is_drawn() {
     let (state_dir, mut conn) = world(false);
     let data = merged_story(&mut conn, "ABC-12", 7);
     assert_eq!(
-        follow(&state_dir, &conn, &MockTicketBoard::new(), &data),
+        follow(&state_dir, &conn, &quiet(), &data),
         Vec::<String>::new()
     );
 }
@@ -260,7 +286,7 @@ fn a_busy_comment_lock_means_no_call_and_no_note() {
     let data = merged_story(&mut conn, "ABC-12", 7);
     let held = prw_core::filelock::FileLock::wait(&state_dir.comment_lock()).unwrap();
     assert_eq!(
-        follow(&state_dir, &conn, &MockTicketBoard::new(), &data),
+        follow(&state_dir, &conn, &quiet(), &data),
         Vec::<String>::new()
     );
     assert!(KeptLines::read(&conn, "ABC-12").is_none());
@@ -378,7 +404,7 @@ fn with_finish_in_jira_off_a_merged_subtasks_lines_stay() {
         ],
     );
     assert_eq!(
-        follow(&state_dir, &conn, &MockTicketBoard::new(), &data),
+        follow(&state_dir, &conn, &quiet(), &data),
         Vec::<String>::new()
     );
 }
@@ -480,7 +506,7 @@ fn a_ready_pull_with_no_comment_is_posted_once() {
         ["ABC-12: its status comment was posted"]
     );
     assert_eq!(
-        follow(&state_dir, &conn, &MockTicketBoard::new(), &data),
+        follow(&state_dir, &conn, &quiet(), &data),
         Vec::<String>::new()
     );
 }
@@ -631,10 +657,9 @@ fn two_repos_ready_in_one_check_are_one_comment_with_two_rows() {
         ("shop".to_string(), Vec::new()),
         ("till".to_string(), Vec::new()),
     ]);
-    let said = StoryFollow {
-        state_dir: &state_dir,
-    }
-    .follow(&conn, &board, &data, Some(&both));
+    let said = story_follow(&state_dir, T0)
+        .follow(&conn, &board, &data, Some(&both))
+        .lines;
     assert_eq!(said, ["ABC-30: its status comment was posted"]);
 }
 
@@ -729,7 +754,7 @@ fn waiting_words_go_up_at_the_next_check_and_a_failure_stays_one_error() {
     assert_eq!(open_errors(&conn), Vec::<String>::new());
     assert!(!words_wait(&conn));
     assert_eq!(
-        follow(&state_dir, &conn, &MockTicketBoard::new(), &data),
+        follow(&state_dir, &conn, &quiet(), &data),
         Vec::<String>::new()
     );
 }
@@ -753,4 +778,448 @@ fn words_with_no_comment_to_go_into_cost_no_call_until_the_story_changes() {
     let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t2")]);
     follow(&state_dir, &conn, &none(2), &data);
     assert!(words_wait(&conn));
+}
+
+fn with_qa(note: &str) -> Comment {
+    let markdown = format!("#### Status\n\n#### Waiting on\nNothing.\n\n#### For QA\n{note}");
+    Comment::from_rest(
+        &json!({"id": "5", "created": "2026-11-16T09:00:00.000+0000",
+        "author": {"accountId": "me-id", "displayName": "Me"}, "body": adf::to_adf(&markdown)}),
+    )
+}
+
+fn board_of(comment: Comment) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_comments()
+        .returning(move |_| Ok(vec![comment.clone()]));
+    board
+        .expect_edit_comment_quietly()
+        .returning(|_, _, _| Ok(Comment::default()));
+    board
+}
+
+fn just_ended() -> (StateDir, Db, Value) {
+    let (state_dir, mut conn) = world(true);
+    let open = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
+    let board = board_of(with_qa("No: not yet"));
+    let first = followed(&state_dir, &conn, &board, &open, T0);
+    assert_eq!(first.resume, Vec::<String>::new(), "its work goes on");
+    assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
+    let data = merged_story(&mut conn, "ABC-12", 7);
+    (state_dir, conn, data)
+}
+
+fn resumed(state_dir: &StateDir, conn: &mut Db, now: i64) {
+    let sessions = prw_core::sessions::MockSessions::new();
+    let programs = prw_core::programs::MockPrograms::new();
+    let claude = prw_core::cli::provider::MockProvider::new();
+    let notifier = prw_core::notifier::MockNotifier::new();
+    let run = crate::ticketrun::TicketRun {
+        state_dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    WordsWait::resume(&run, conn, "ABC-12", now);
+}
+
+#[test]
+fn words_owed_with_no_session_resume_once_then_name_you() {
+    let (state_dir, mut conn, data) = just_ended();
+    let board = board_of(with_qa("No: not yet"));
+    assert_eq!(
+        followed(&state_dir, &conn, &board, &data, T0 + 60).resume,
+        ["ABC-12"]
+    );
+    let (say, yours) = WordsWait::on_card(&conn, "ABC-12").unwrap();
+    assert!(say.starts_with("For QA is not written") && !yours, "{say}");
+    resumed(&state_dir, &mut conn, T0 + 60);
+    let next = followed(&state_dir, &conn, &board, &data, T0 + 120);
+    assert_eq!(next.resume, Vec::<String>::new(), "once");
+    let (say, yours) = WordsWait::on_card(&conn, "ABC-12").unwrap();
+    assert!(say.contains("ticket's chat") && yours, "{say}");
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+}
+
+#[test]
+fn past_the_limit_is_one_errors_record_not_two() {
+    let (state_dir, mut conn, data) = just_ended();
+    let board = board_of(with_qa("No: not yet"));
+    followed(&state_dir, &conn, &board, &data, T0 + 60);
+    resumed(&state_dir, &mut conn, T0 + 60);
+    let at = |now| followed(&state_dir, &conn, &board, &data, now).lines;
+    assert_eq!(at(T0 + 59 + LIMIT), Vec::<String>::new());
+    assert_eq!(
+        at(T0 + 60 + LIMIT),
+        ["ABC-12: For QA is not written, and no session is left to write it"]
+    );
+    assert_eq!(at(T0 + 120 + LIMIT), Vec::<String>::new());
+    assert_eq!(open_errors(&conn), ["story-words:ABC-12"]);
+    let count = Record::list(&conn, false).unwrap()[0].count;
+    assert_eq!(count, 1);
+}
+
+#[test]
+fn written_words_clear_the_wait_and_the_record() {
+    let (state_dir, mut conn, data) = just_ended();
+    let board = board_of(with_qa("No: not yet"));
+    followed(&state_dir, &conn, &board, &data, T0 + 60);
+    resumed(&state_dir, &mut conn, T0 + 60);
+    followed(&state_dir, &conn, &board, &data, T0 + 60 + LIMIT);
+    assert_eq!(open_errors(&conn), ["story-words:ABC-12"]);
+    let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t2")]);
+    let written = board_of(with_qa("Yes: open the cart."));
+    followed(&state_dir, &conn, &written, &data, T0 + 120 + LIMIT);
+    assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+}
+
+#[test]
+fn the_wait_goes_when_the_switch_is_off_or_the_story_is_done() {
+    for (finish, category) in [(false, "indeterminate"), (true, "done")] {
+        let (state_dir, mut conn, data) = just_ended();
+        let board = board_of(with_qa("No: not yet"));
+        followed(&state_dir, &conn, &board, &data, T0 + 60);
+        resumed(&state_dir, &mut conn, T0 + 60);
+        followed(&state_dir, &conn, &board, &data, T0 + 60 + LIMIT);
+        assert_eq!(open_errors(&conn), ["story-words:ABC-12"]);
+        let data = read(&mut conn, &[lone("ABC-12", true, category, "t2")]);
+        fs::write(
+            state_dir.config(),
+            json!({"repos": [{"repo": "acme/shop", "name": "shop"}],
+                "tickets": {"finish_in_jira": finish}})
+            .to_string(),
+        )
+        .unwrap();
+        followed(&state_dir, &conn, &board, &data, T0 + 120 + LIMIT);
+        assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
+        assert_eq!(open_errors(&conn), Vec::<String>::new());
+    }
+}
+
+#[test]
+fn a_story_that_ended_before_the_first_look_resumes_nobody() {
+    let (state_dir, mut conn) = world(true);
+    let data = merged_story(&mut conn, "ABC-12", 7);
+    let board = board_of(with_qa("No: not yet"));
+    for now in [T0, T0 + 60, T0 + LIMIT] {
+        let said = followed(&state_dir, &conn, &board, &data, now);
+        assert_eq!(said.resume, Vec::<String>::new());
+    }
+    assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
+}
+
+#[test]
+fn words_that_wait_to_go_up_are_not_owed_again() {
+    let (state_dir, conn, data) = just_ended();
+    waiting_words(&conn);
+    let mut board = board_of(with_qa("No: not yet"));
+    board.expect_edit_comment().returning(|_, _, _| {
+        Err(Fail::Failed {
+            status: Some(500),
+            line: "Jira is down".into(),
+        })
+    });
+    let said = followed(&state_dir, &conn, &board, &data, T0 + 60);
+    assert_eq!(said.resume, Vec::<String>::new());
+    assert!(words_wait(&conn));
+}
+
+#[test]
+fn uploading_waiting_for_qa_words_clears_qa_empty_and_the_wait_in_the_same_check() {
+    let upload_board = || {
+        let mut board = MockTicketBoard::new();
+        let comment = with_qa("No: not yet");
+        board
+            .expect_comments()
+            .returning(move |_| Ok(vec![comment.clone()]));
+        board.expect_site().return_const("https://j.test");
+        board
+            .expect_edit_comment()
+            .times(1)
+            .returning(|_, _, _| Ok(Comment::default()));
+        board
+    };
+
+    let (state_dir, conn, data) = just_ended();
+    followed(
+        &state_dir,
+        &conn,
+        &board_of(with_qa("No: not yet")),
+        &data,
+        T0 + 60,
+    );
+    waiting_words(&conn);
+    let said = followed(&state_dir, &conn, &upload_board(), &data, T0 + 120);
+    assert_eq!(
+        said.lines,
+        ["ABC-12: its words went into the status comment"]
+    );
+    assert_eq!(said.resume, Vec::<String>::new());
+    assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
+    assert!(!KeptLines::read(&conn, "ABC-12").unwrap().qa_empty);
+
+    let (state_dir, mut conn, data) = just_ended();
+    followed(
+        &state_dir,
+        &conn,
+        &board_of(with_qa("No: not yet")),
+        &data,
+        T0 + 60,
+    );
+    resumed(&state_dir, &mut conn, T0 + 60);
+    waiting_words(&conn);
+    let said = followed(&state_dir, &conn, &upload_board(), &data, T0 + 60 + LIMIT);
+    assert_eq!(
+        said.lines,
+        ["ABC-12: its words went into the status comment"]
+    );
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+    assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
+}
+
+fn move_to_finishing(conn: &mut Db, key: &str) -> prw_store::registry::Registry {
+    let mut reg = prw_store::registry::Registry::default();
+    crate::register(&mut reg);
+    for (event, by) in [
+        ("plan", "session:p"),
+        ("written", "session:p"),
+        ("build_it", "you"),
+        ("test", "session:b"),
+        ("pr_opened", "session:b"),
+        ("merged", "check"),
+    ] {
+        prw_store::door::Call {
+            tbl: crate::flow::TABLE,
+            key,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(conn, &reg, T0)
+        .unwrap();
+    }
+    reg
+}
+
+fn live_build_session(conn: &mut Db, key: &str) {
+    let id: prw_types::SessionId = format!("{key}-shop-build").parse().unwrap();
+    let record = prw_sessions::record::Record {
+        kind: prw_core::session::Kind::Build,
+        key: prw_sessions::SessionKey::parse(key),
+        host: Some(id.clone()),
+        ..prw_sessions::record::Record::new(id)
+    };
+    prw_sessions::record::Record::claim(conn, &record, false).unwrap();
+}
+
+#[test]
+fn a_dead_session_in_finishing_is_resumed_not_treated_as_live() {
+    let (state_dir, mut conn) = world(true);
+    let open = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
+    followed(
+        &state_dir,
+        &conn,
+        &board_of(with_qa("No: not yet")),
+        &open,
+        T0,
+    );
+    move_to_finishing(&mut conn, "ABC-12");
+    let data = merged_story(&mut conn, "ABC-12", 7);
+
+    let board = board_of(with_qa("No: not yet"));
+    assert_eq!(
+        followed(&state_dir, &conn, &board, &data, T0 + 60).resume,
+        ["ABC-12"]
+    );
+    resumed(&state_dir, &mut conn, T0 + 60);
+    assert_eq!(
+        WordsWait::on_card(&conn, "ABC-12").map(|(_, yours)| yours),
+        Some(true)
+    );
+
+    live_build_session(&mut conn, "ABC-12");
+    assert_eq!(
+        followed(&state_dir, &conn, &board, &data, T0 + 120).resume,
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        WordsWait::on_card(&conn, "ABC-12").map(|(_, yours)| yours),
+        Some(false)
+    );
+}
+
+#[test]
+fn step_done_with_none_suppresses_words_wait_and_resumes_nothing() {
+    let (state_dir, mut conn, data) = just_ended();
+    let reg = move_to_finishing(&mut conn, "ABC-12");
+    let parts = crate::runparts::RunParts::new();
+    let run = parts.run(&state_dir, None);
+    crate::words::Words {
+        session: "",
+        key: "ABC-12",
+    }
+    .step(&reg, &mut conn, &run, "done", Some("none"), T0 + 30)
+    .unwrap();
+    assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
+    let board = board_of(with_qa("No: not yet"));
+    assert_eq!(
+        followed(&state_dir, &conn, &board, &data, T0 + 60).resume,
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        followed(&state_dir, &conn, &board, &data, T0 + 60 + LIMIT).resume,
+        Vec::<String>::new()
+    );
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+
+    let (state_dir, mut conn) = world(true);
+    let reg = move_to_finishing(&mut conn, "ABC-12");
+    let open = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
+    let board = board_of(with_qa("No: not yet"));
+    followed(&state_dir, &conn, &board, &open, T0);
+    let parts = crate::runparts::RunParts::new();
+    let run = parts.run(&state_dir, None);
+    crate::words::Words {
+        session: "",
+        key: "ABC-12",
+    }
+    .step(&reg, &mut conn, &run, "done", Some("none"), T0 + 30)
+    .unwrap();
+    let merged = merged_story(&mut conn, "ABC-12", 7);
+    assert_eq!(
+        followed(&state_dir, &conn, &board, &merged, T0 + 60).resume,
+        Vec::<String>::new()
+    );
+    assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
+
+    let reopened = read(
+        &mut conn,
+        &[
+            lone("ABC-12", true, "indeterminate", "t2"),
+            json!({"key": "ABC-13", "title": "Sub", "url": "https://j.test/browse/ABC-13",
+                "status": "In Progress", "category": "indeterminate", "subtask": true,
+                "mine": true, "assignee": "Me", "updated": "t2",
+                "parent": {"key": "ABC-12", "title": "Story"}}),
+        ],
+    );
+    followed(&state_dir, &conn, &board, &reopened, T0 + 120);
+    pull(&conn, 8, "ABC-13", true);
+    let ended_again = read(
+        &mut conn,
+        &[
+            lone("ABC-12", true, "indeterminate", "t3"),
+            json!({"key": "ABC-13", "title": "Sub", "url": "https://j.test/browse/ABC-13",
+                "status": "Closed", "category": "done", "subtask": true,
+                "mine": true, "assignee": "Me", "updated": "t3",
+                "parent": {"key": "ABC-12", "title": "Story"}}),
+        ],
+    );
+    assert_eq!(
+        followed(&state_dir, &conn, &board, &ended_again, T0 + 180).resume,
+        ["ABC-12"]
+    );
+}
+
+#[test]
+fn direct_for_qa_upload_suppresses_words_wait_when_story_row_is_absent_or_unchanged() {
+    let give_for_qa = |state_dir: &StateDir, conn: &Db, story: &str| {
+        let file = state_dir.join("qa.md");
+        fs::write(&file, "Yes: open the cart.").unwrap();
+        let file_str = file.to_string_lossy().into_owned();
+        let prw_jira::Given::Said(words) =
+            prw_jira::Given::read(Some(&file_str), Some("For QA"), None).unwrap()
+        else {
+            panic!("expected words");
+        };
+        let mut board = quiet();
+        board.expect_site().return_const("https://j.test");
+        board.expect_me().returning(|| {
+            Ok(prw_core::jira::ticket::Person {
+                account_id: "me-id".parse().ok(),
+                ..prw_core::jira::ticket::Person::default()
+            })
+        });
+        let comment = with_qa("No: not yet");
+        board
+            .expect_comments()
+            .returning(move |_| Ok(vec![comment.clone()]));
+        board
+            .expect_edit_comment()
+            .times(1)
+            .returning(|_, _, _| Ok(Comment::default()));
+        let key: prw_types::TicketKey = story.parse().unwrap();
+        prw_jira::WordsUp {
+            board: &board,
+            conn,
+            state_dir,
+        }
+        .give(&key, &words)
+        .unwrap();
+    };
+
+    let (state_dir, conn, data) = just_ended();
+    followed(
+        &state_dir,
+        &conn,
+        &board_of(with_qa("No: not yet")),
+        &data,
+        T0 + 60,
+    );
+    assert!(WordsWait::on_card(&conn, "ABC-12").is_some());
+    give_for_qa(&state_dir, &conn, "ABC-12");
+    assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
+    let next = followed(&state_dir, &conn, &quiet(), &data, T0 + 120);
+    assert_eq!(next.resume, Vec::<String>::new());
+    let late = followed(&state_dir, &conn, &quiet(), &data, T0 + 60 + LIMIT);
+    assert_eq!(late.lines, Vec::<String>::new());
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+
+    let (state_dir, mut conn) = world(true);
+    let open = read(
+        &mut conn,
+        &[
+            lone("ABC-30", true, "indeterminate", "t1"),
+            subtask("ABC-31", true, "indeterminate", "t1"),
+        ],
+    );
+    followed(
+        &state_dir,
+        &conn,
+        &board_of(with_qa("No: not yet")),
+        &open,
+        T0,
+    );
+    pull(&conn, 7, "ABC-31", true);
+    let ended = read(
+        &mut conn,
+        &[
+            lone("ABC-30", true, "indeterminate", "t1"),
+            subtask("ABC-31", true, "done", "t2"),
+        ],
+    );
+    assert_eq!(
+        followed(
+            &state_dir,
+            &conn,
+            &board_of(with_qa("No: not yet")),
+            &ended,
+            T0 + 60
+        )
+        .resume,
+        ["ABC-30"]
+    );
+    give_for_qa(&state_dir, &conn, "ABC-30");
+    assert_eq!(WordsWait::on_card(&conn, "ABC-30"), None);
+    let unchanged = followed(&state_dir, &conn, &quiet(), &ended, T0 + 120);
+    assert_eq!(unchanged.resume, Vec::<String>::new());
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
 }

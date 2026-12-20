@@ -1270,6 +1270,33 @@ mod tickets_finish {
         );
     }
 
+    #[test]
+    fn a_story_that_ended_with_no_qa_note_resumes_its_session_once() {
+        let jira = jira_with(&[]);
+        let w = world(&jira);
+        let id = at_pr(&w);
+        github(&w, &[(167, "PRJ-2", "merged")]);
+        check_with(&w, "2026-11-02T09:02:00Z", "back");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "finishing");
+        let done = say(
+            &w,
+            (&id, "back"),
+            &["step", "PRJ-2", "done", "--words", "none"],
+        );
+        assert_eq!(done.code, 0, "{}", done.err);
+        end(&w, &id);
+        check_with(&w, "2026-11-02T09:50:00Z", "owed");
+        assert!(common::wait(|| !sent(&w, "owed", "QA note").is_empty()));
+        assert_ne!(
+            w.state_of(&id),
+            "ended",
+            "the check that resumed it does not end it"
+        );
+        check_with(&w, "2026-11-02T09:51:00Z", "owed");
+        assert_ne!(w.state_of(&id), "ended", "nor the next one");
+        assert_eq!(sent(&w, "owed", "QA note").len(), 1, "told once");
+    }
+
     fn heard_local(w: &World) -> usize {
         w.sessions()
             .iter()

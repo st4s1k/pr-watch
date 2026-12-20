@@ -23,6 +23,7 @@ use crate::columns::Columns;
 use crate::ended::Ended;
 use crate::finishlate::FinishLate;
 use crate::flow;
+use crate::followed::Followed;
 use crate::mergeafters::MergeAfters;
 use crate::moves::Moves;
 use crate::newcomments::NewComments;
@@ -40,6 +41,7 @@ use crate::strays::Strays;
 use crate::testing::Testing;
 use crate::ticketrun::TicketRun;
 use crate::triage::Triage;
+use crate::wordswait::WordsWait;
 
 #[derive(Default)]
 pub struct Kept {
@@ -236,8 +238,8 @@ impl Check<'_> {
             branches,
         }
         .look_with(conn, &data, branches_prefetched);
-        lines.extend(Self::stories(run, conn, board, &data, branches_prefetched));
         lines.extend(flow::Flow { run, reg, now }.follow(conn, &data));
+        lines.extend(self.stories(reg, conn, board, &data, branches_prefetched));
         Others::close_done(state_dir, conn, &data);
         let claims = run.claims();
         lines.extend(Moves { state_dir }.follow(reg, conn, board, &claims, &data, now));
@@ -293,16 +295,24 @@ impl Check<'_> {
     }
 
     fn stories(
-        run: &TicketRun<'_>,
-        conn: &Db,
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
         board: &dyn TicketBoard,
         data: &Value,
         branches: Option<&PrefetchedBranches<'_>>,
     ) -> Vec<String> {
-        StoryFollow {
+        let Self { run, now, .. } = *self;
+        let Followed { mut lines, resume } = StoryFollow {
             state_dir: run.state_dir,
+            now,
+            limit: FinishLate::limit(reg, run.state_dir),
         }
-        .follow(conn, board, data, branches.map(|one| one.by_repo))
+        .follow(conn, board, data, branches.map(|one| one.by_repo));
+        for story in resume {
+            lines.extend(WordsWait::resume(run, conn, &story, now));
+        }
+        lines
     }
 
     fn handover_limited(conn: &mut Db, launcher: &Launcher, now: i64) -> Vec<String> {

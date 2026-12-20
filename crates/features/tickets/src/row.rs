@@ -48,6 +48,7 @@ pub(crate) struct Kept<'a> {
     pub family: Family<'a>,
     pub stand: Option<String>,
     pub teammate: Option<&'a TeammateWait>,
+    pub words: Option<&'a Value>,
     pub menu: &'a MenuFacts,
 }
 
@@ -155,6 +156,59 @@ impl Row {
             "href": format!("#my-prs/{}/{}", open.repo, open.number)}))
     }
 
+    fn now_line(
+        row: &Value,
+        key: &str,
+        theirs: bool,
+        stage_state: Option<&str>,
+        card: &Value,
+        kept: &Kept,
+    ) -> Value {
+        let ended = Ended {
+            state_dir: kept.state_dir,
+        };
+        if let Some(wait) = kept.teammate.filter(|_| theirs) {
+            json!({"kind": "waits", "tone": "", "label": "", "text": wait.text(), "href": wait.url})
+        } else if theirs {
+            let whose = row["assignee"]
+                .as_str()
+                .filter(|name| !name.is_empty())
+                .or(kept.sorted)
+                .unwrap_or(NOBODY);
+            json!({"kind": "theirs", "tone": "", "text": whose, "title": "Not yours: PR Watch leaves it alone"})
+        } else if let Some(line) = ended.line(kept.conn, kept.all_prs, key) {
+            line
+        } else if let Some(line) = Card::asking(card, key) {
+            line
+        } else if let Some(line) = kept.words.filter(|_| !read::done(row) && !kept.nested) {
+            line.clone()
+        } else if !read::done(row) && prs::shown(kept.prs).is_some() {
+            Stage::pr_line(kept.conn, kept.prs, stage_state)
+                .or_else(|| Self::on_my_prs(kept.prs))
+                .unwrap_or(Value::Null)
+        } else if let Some(wait) = kept.teammate.filter(|_| stage_state.is_none()) {
+            json!({"kind": "waits", "tone": "", "label": "", "text": wait.text(), "href": wait.url})
+        } else if !read::done(row)
+            && stage_state.is_none()
+            && kept.prs.is_empty()
+            && (Button {
+                conn: kept.conn,
+                key,
+            })
+            .no_session()
+        {
+            OnTicket {
+                prs: kept.all_prs,
+                key,
+            }
+            .line(kept.conn)
+            .or_else(|| kept.plan_line())
+            .unwrap_or(Value::Null)
+        } else {
+            Value::Null
+        }
+    }
+
     pub(crate) fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         let hover = [
             kept.parent_key
@@ -180,53 +234,13 @@ impl Row {
         let stage_state = stage_line
             .as_ref()
             .and_then(|one| one["state"].as_str().map(String::from));
-        let ended = Ended {
-            state_dir: kept.state_dir,
-        };
         let card = Card {
             state_dir: kept.state_dir,
             family: &kept.family,
             prs: kept.all_prs,
         }
         .of(kept.conn, kept.teammate);
-        let now = if let Some(wait) = kept.teammate.filter(|_| theirs) {
-            json!({"kind": "waits", "tone": "", "label": "", "text": wait.text(), "href": wait.url})
-        } else if theirs {
-            let whose = row["assignee"]
-                .as_str()
-                .filter(|name| !name.is_empty())
-                .or(kept.sorted)
-                .unwrap_or(NOBODY);
-            json!({"kind": "theirs", "tone": "", "text": whose, "title": "Not yours: PR Watch leaves it alone"})
-        } else if let Some(line) = ended.line(kept.conn, kept.all_prs, key) {
-            line
-        } else if let Some(line) = Card::asking(&card, key) {
-            line
-        } else if !read::done(row) && prs::shown(kept.prs).is_some() {
-            Stage::pr_line(kept.conn, kept.prs, stage_state.as_deref())
-                .or_else(|| Self::on_my_prs(kept.prs))
-                .unwrap_or(Value::Null)
-        } else if let Some(wait) = kept.teammate.filter(|_| stage_state.is_none()) {
-            json!({"kind": "waits", "tone": "", "label": "", "text": wait.text(), "href": wait.url})
-        } else if !read::done(row)
-            && stage_state.is_none()
-            && kept.prs.is_empty()
-            && (Button {
-                conn: kept.conn,
-                key,
-            })
-            .no_session()
-        {
-            OnTicket {
-                prs: kept.all_prs,
-                key,
-            }
-            .line(kept.conn)
-            .or_else(|| kept.plan_line())
-            .unwrap_or(Value::Null)
-        } else {
-            Value::Null
-        };
+        let now = Self::now_line(row, key, theirs, stage_state.as_deref(), &card, kept);
         let mut drawn = json!({
             "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
             "tone": Self::tone(row), "points": Self::points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,

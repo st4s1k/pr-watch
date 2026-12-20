@@ -17,6 +17,7 @@ use crate::step::Step;
 use crate::steps::Steps;
 use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
+use crate::wordswait::WordsWait;
 
 const YOU: &str = "You:";
 const NOT_YOU: &str = "Nothing for you now:";
@@ -147,6 +148,8 @@ impl OwnerLine<'_> {
                 ),
                 false,
             )
+        } else if let Some(owed) = WordsWait::on_card(conn, key) {
+            owed
         } else if step == Some("done") {
             return json!({"say": "the delivery is done.", "owner": NOT_YOU, "tone": ""});
         } else if step == Some("stopped") {

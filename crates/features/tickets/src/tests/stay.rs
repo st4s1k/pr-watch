@@ -231,3 +231,56 @@ fn a_session_that_owes_its_delivery_runs_on_after_the_stay_open_time_until_it_sa
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn a_session_resumed_for_the_qa_note_stays_until_its_time_is_up() {
+    let (path, dir, mut conn, reg) = world("owed-words", true);
+    Call {
+        tbl: TABLE,
+        key: KEY,
+        event: "delivered",
+        by: "session:b",
+        version: None,
+        why: Some("done"),
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, MERGED_AT)
+    .unwrap();
+    let owe = |conn: &Db, late: bool| {
+        keep::Keep::on(conn)
+            .note_put(
+                "story-lines",
+                "PRJ-9 owed",
+                &json!({"what": "For QA", "ticket": KEY, "since": MERGED_AT, "resumed": true, "late": late})
+                    .to_string(),
+            )
+            .unwrap();
+    };
+    let row = json!({"key": KEY, "mine": true});
+    let run = |conn: &mut Db, ends: usize| {
+        let mut sessions = MockSessions::new();
+        sessions.expect_end().times(ends).returning(|_| Ok(()));
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+        let mut programs = MockPrograms::new();
+        programs.expect_find().returning(|_| None);
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        Stay {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            now: MERGED_AT + 41 * 60,
+        }
+        .run(conn, &[&row])
+        .len()
+    };
+    owe(&conn, false);
+    assert_eq!(run(&mut conn, 0), 0, "it writes the note");
+    owe(&conn, true);
+    assert_eq!(run(&mut conn, 1), 1, "its time is up");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

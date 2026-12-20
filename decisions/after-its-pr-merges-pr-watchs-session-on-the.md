@@ -66,3 +66,8 @@ Summary, Differs from the ticket and Not changed, and `ticket-workflow jira comm
 Then (2026-12-20): part 3 of that item is on main. For QA goes with the word that ends the work: `ticket-workflow step <KEY>
 done --words <file>` at the story's last merge, refused without it while For QA says "No: not yet". `--words none` says there
 is nothing to write. `ticket-workflow jira qa` stays, to change the note later.
+
+Then (2026-12-20): part 4 of that item is on main. A story that ends while PR Watch watches it, with For QA still empty, is a
+wait that names who moves next: its session, which PR Watch resumes once and keeps open for the time Finishing has, then
+you. Past that time it is one error, and both go once the note is there. A story that had ended before PR Watch's first look resumes
+nobody. The question at the Jira move stays.

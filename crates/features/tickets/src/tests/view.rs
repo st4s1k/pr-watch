@@ -951,3 +951,131 @@ fn a_refused_note_shows_nothing_while_plan_by_itself_is_off() {
     let now = &lines_of(&answer)["PRJ-40"]["now"];
     assert!(now.is_null(), "{now}");
 }
+
+#[test]
+fn words_owed_shows_on_row_now_and_enters_waiting_for_story_and_lone_tickets() {
+    let dir_path = std::env::temp_dir().join(format!("prw-view-words-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir_path);
+    std::fs::create_dir_all(&dir_path).unwrap();
+    let dir = StateDir::new(&dir_path);
+    std::fs::write(
+        dir.config(),
+        json!({"repos": [{"repo": "acme/shop", "name": "shop"}]}).to_string(),
+    )
+    .unwrap();
+    let mut conn = prw_store::store::open(&dir.db()).unwrap();
+    let mut reg = prw_store::registry::Registry::default();
+    crate::register(&mut reg);
+    let sprint = json!({"id": 1, "name": "Sprint 1", "state": "active"});
+    let rows = [
+        json!({"key": "ABC-12", "title": "The story", "url": "https://jira.example/browse/ABC-12",
+            "status": "In Progress", "category": "indeterminate", "mine": true, "subtask": false,
+            "sprint": sprint}),
+        json!({"key": "ABC-13", "title": "Subtask", "url": "https://jira.example/browse/ABC-13",
+            "status": "Closed", "category": "done", "mine": true, "subtask": true,
+            "parent": {"key": "ABC-12", "title": "The story"}, "sprint": sprint}),
+        json!({"key": "ABC-20", "title": "Lone no work", "url": "https://jira.example/browse/ABC-20",
+            "status": "In Progress", "category": "indeterminate", "mine": true, "subtask": false,
+            "sprint": sprint}),
+        json!({"key": "ABC-30", "title": "Lone with work", "url": "https://jira.example/browse/ABC-30",
+            "status": "In Progress", "category": "indeterminate", "mine": true, "subtask": false,
+            "sprint": sprint}),
+    ];
+    Read::keep(
+        &mut conn,
+        &json!({"site": "https://jira.example", "at": "2026-12-10T10:00:00Z", "me": "Me",
+            "rows": rows, "sprints": true}),
+    );
+
+    crate::work::Work {
+        repo: "shop".into(),
+        folder: "/work/shop".into(),
+        branch: String::new(),
+    }
+    .keep(&mut conn, "ABC-30")
+    .unwrap();
+    let pic = prw_pr::picture::Picture {
+        key: "shop#7".into(),
+        mine: true,
+        ticket: "ABC-30".parse().ok(),
+        merged: true,
+        closed: true,
+        ..prw_pr::picture::Picture::default()
+    };
+    prw_store::keep::Keep::on(&conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            "shop#7",
+            1_000_000,
+            &serde_json::to_string(&pic).unwrap(),
+        )
+        .unwrap();
+    for (event, by) in [
+        ("plan", "session:t"),
+        ("written", "session:t"),
+        ("build_it", "you"),
+        ("test", "session:t"),
+        ("pr_opened", "session:t"),
+        ("merged", "check"),
+        ("delivered", "check"),
+        ("in_jira", "check"),
+    ] {
+        prw_store::door::Call {
+            tbl: crate::flow::TABLE,
+            key: "ABC-30",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000_000)
+        .unwrap();
+    }
+
+    let put_owed = |story: &str, ticket: &str, resumed: bool| {
+        prw_store::keep::Keep::on(&conn)
+            .note_put(
+                prw_jira::STORY_LINES,
+                &format!("{story} owed"),
+                &json!({"what": "For QA", "ticket": ticket, "since": 1, "resumed": resumed, "late": false})
+                    .to_string(),
+            )
+            .unwrap();
+    };
+
+    put_owed("ABC-12", "ABC-13", false);
+    let answer = Tab::answer(&dir, &conn, &signed_in());
+    assert_eq!(answer["waiting"], 0);
+    let lines = lines_of(&answer);
+    assert_eq!(lines["ABC-12"]["now"]["tone"], "run");
+    assert_eq!(lines["ABC-12"]["now"]["label"], "Nothing for you now:");
+    assert_eq!(
+        lines["ABC-12"]["now"]["text"],
+        "For QA is not written: its session writes it."
+    );
+    assert!(lines["ABC-13"]["now"].is_null(), "{}", lines["ABC-13"]);
+
+    put_owed("ABC-12", "ABC-13", true);
+    put_owed("ABC-20", "ABC-20", true);
+    put_owed("ABC-30", "ABC-30", true);
+    let answer = Tab::answer(&dir, &conn, &signed_in());
+    assert_eq!(answer["waiting"], 3);
+    assert_eq!(answer["groups"][0]["id"], "waiting");
+    let mut waiting_keys = keys_of(&answer["groups"][0]);
+    waiting_keys.sort_unstable();
+    assert_eq!(waiting_keys, ["ABC-12", "ABC-20", "ABC-30"]);
+    let lines = lines_of(&answer);
+    for key in ["ABC-12", "ABC-20", "ABC-30"] {
+        assert_eq!(lines[key]["now"]["tone"], "you", "{key}");
+        assert_eq!(lines[key]["now"]["label"], "You:", "{key}");
+        assert_eq!(
+            lines[key]["now"]["text"], "For QA is not written: write it in the ticket's chat.",
+            "{key}"
+        );
+    }
+    assert!(lines["ABC-20"]["card"].is_null());
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir_path);
+}

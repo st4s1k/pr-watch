@@ -575,3 +575,66 @@ fn words_with_another_step_or_before_the_last_merge_are_refused() {
     .unwrap_err();
     assert!(refused.to_string().contains("goes with"), "{refused}");
 }
+
+#[test]
+fn step_done_asks_for_qa_and_accepts_words_at_moving_jira_your_call_done_and_merged_over() {
+    for (name, events, merged) in [
+        ("moving-jira", vec![("delivered", "session:S-build")], false),
+        (
+            "your-call",
+            vec![("delivered", "session:S-build"), ("no_way", "check")],
+            false,
+        ),
+        (
+            "done",
+            vec![("delivered", "session:S-build"), ("in_jira", "check")],
+            false,
+        ),
+        ("over", vec![("late", "check")], true),
+    ] {
+        let mut world = Ending::at(name);
+        if merged {
+            prw_store::keep::Keep::on(&world.conn)
+                .note_put(prw_pr::pictures::MERGED_NOTE, "ABC-12", "shop#7")
+                .unwrap();
+        }
+        for (event, by) in events {
+            world.send(event, by);
+        }
+        let refused = world.done(&noted("No: not yet", 0), None).unwrap_err();
+        assert!(
+            refused
+                .to_string()
+                .contains("step ABC-12 done --words <file>"),
+            "{name}: {refused}"
+        );
+        let file = world.file("Yes: open the cart.");
+        let said = world
+            .done(&noted("No: not yet", 1), Some(&file))
+            .unwrap_or_else(|why| panic!("{name}: {why}"));
+        assert!(
+            said.contains("status comment: https://j.test/browse/ABC-12?focusedCommentId=5"),
+            "{name}: {said}"
+        );
+        assert!(!world.kept(), "{name}");
+    }
+
+    let mut world = Ending::at("your-call-written");
+    world.send("delivered", "session:S-build");
+    world.send("no_way", "check");
+    assert_eq!(
+        world.done(&noted("Yes: open the cart.", 0), None).unwrap(),
+        "ABC-12: step done"
+    );
+}
+
+#[test]
+fn step_done_at_unmerged_over_still_refuses_as_unmerged_not_missing_words() {
+    let mut world = Ending::at("over-unmerged");
+    world.send("late", "check");
+    let refused = world.done(&noted("No: not yet", 0), None).unwrap_err();
+    assert!(
+        refused.to_string().contains("no PR of it merged"),
+        "{refused}"
+    );
+}

@@ -155,7 +155,9 @@ impl Words<'_> {
                 })?;
         let ticket = Ticket::of(conn, key);
         let at = ticket.kept_state().map(String::from);
-        if at.as_deref() == Some(target) || (word == "done" && at.as_deref() == Some("done")) {
+        if at.as_deref() == Some(target)
+            || (word == "done" && matches!(at.as_deref(), Some("your_call" | "done")))
+        {
             return Ok(format!("{key}: step {word}"));
         }
         let event = if word == "done" && at.as_deref() == Some("over") {

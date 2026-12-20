@@ -18,6 +18,7 @@ use crate::read::{self, Read};
 use crate::rules::drawing::Drawing;
 use crate::rules::firstcomment::FirstComment;
 use crate::rules::storyfacts::StoryFacts;
+use crate::rules::wordsowed::WordsOwed;
 use crate::ticket::Ticket;
 
 pub struct StoryDrawing<'a> {
@@ -132,6 +133,7 @@ impl StoryDrawing<'_> {
             named,
             drawn,
             whys,
+            qa_empty: WordsOwed::qa_empty(nodes),
         })
     }
 

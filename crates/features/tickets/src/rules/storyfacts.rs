@@ -18,6 +18,10 @@ impl StoryFacts {
         self.parts.len() == 1 && self.parts[0].key == self.key
     }
 
+    pub fn all_over(&self) -> bool {
+        !self.parts.is_empty() && self.parts.iter().all(|part| part.over)
+    }
+
     pub fn part(&self, key: &str) -> Option<&Part> {
         self.parts.iter().find(|part| part.key == key)
     }

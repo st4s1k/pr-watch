@@ -24,6 +24,7 @@ use crate::storystart::StoryStart;
 use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
 use crate::triage::Triage;
+use crate::wordswait::WordsWait;
 
 #[cfg(test)]
 use crate::prs::Pr;
@@ -78,6 +79,7 @@ impl Page<'_> {
         let sorted = Triage::words(conn, &prs, self.data);
         let families = family::all(rows);
         let teammates = TeammateWait::by_story(rows);
+        let words = WordsWait::lines(conn);
         let mut lines: HashMap<String, Value> = rows
             .iter()
             .map(|row| {
@@ -105,6 +107,7 @@ impl Page<'_> {
                     family,
                     stand: family.pr_line(conn, prs.own()),
                     teammate: teammates.get(&key),
+                    words: words.get(&key),
                     menu: &menu,
                 };
                 let said = Moves::line(conn, &key, self.steps.get(&key).and_then(Ticket::step));

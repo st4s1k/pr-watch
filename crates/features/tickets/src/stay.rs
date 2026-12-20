@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::prs::Pr;
 use crate::ticket::Ticket;
+use crate::wordswait::WordsWait;
 
 pub struct Stay<'a> {
     pub state_dir: &'a StateDir,
@@ -33,13 +34,14 @@ impl Stay<'_> {
             Settings::of(state_dir).stay_open_minutes(),
         );
         let all = Pr::by_ticket(conn);
+        let held = WordsWait::held(conn);
         let mut lines = Vec::new();
         for (key, ticket) in Ticket::with_steps(conn, rows) {
             let ended = all
                 .get(&key)
                 .and_then(|found| Pr::merged_at(conn, found))
                 .is_some_and(|merged| stayed(merged, stay, now));
-            if !settled(ticket.id(), finish_on) || !ended {
+            if !settled(ticket.id(), finish_on) || !ended || held.contains(&key) {
                 continue;
             }
             for session in Ticket::of(conn, &key).sessions(conn) {

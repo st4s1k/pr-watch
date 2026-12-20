@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check with many PRs reads the settings once for the cards
+
+- **Fixed** Building the cards no longer reads the settings file again for each card.
+  A check with many PRs reads it once for all of them, so it runs faster.
+
 ### A Dock click opens a hidden window
 
 - **Fixed** A click on the Dock icon opens the window again while it is hidden, and a quit asked then quits.

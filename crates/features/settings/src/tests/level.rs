@@ -74,3 +74,16 @@ fn a_pr_switched_off_keeps_the_level_its_rules_give() {
     world.switch(false);
     assert_eq!(world.level(), "none");
 }
+
+#[test]
+fn a_pr_takes_its_level_from_the_settings_it_is_given_not_from_the_file() {
+    let world = World::new("held", &config(Some("full")));
+    world.switch(true);
+    let held = prw_core::config::Settings::of(&world.state_dir);
+    fs::write(world.state_dir.config(), config(Some("ask")).to_string()).unwrap();
+    assert_eq!(
+        Level::of_pr_in(&world.conn, &held, KEY, "lena").level,
+        "full"
+    );
+    assert_eq!(world.level(), "ask");
+}

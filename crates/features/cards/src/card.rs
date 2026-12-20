@@ -381,7 +381,7 @@ impl Card {
                 PrAuto::of(conn, &settings, &card.key, &card.pic.author, card.pic.mine);
             card.pic.staged.hold_push = StagedFlags::held(settings.auto_push(), card.push.auto);
             let level =
-                prw_settings::level::Level::of_pr(conn, state_dir, &card.key, &card.pic.author);
+                prw_settings::level::Level::of_pr_in(conn, &settings, &card.key, &card.pic.author);
             card.level = level.pass();
             card.level_why = level.why;
             card.asking.set_groups(&settings, &card.repo);

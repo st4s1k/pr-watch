@@ -104,12 +104,20 @@ impl Level {
 
     pub fn of_pr(conn: &store::Db, state_dir: &StateDir, key: &str, author: &str) -> Level {
         let repo = PrKey::repo_of(key).unwrap_or(key);
-        let reading = match keep::Keep::on(conn).switch(key, keep::AUTO_REVIEW) {
+        let config = ConfigFile::of(state_dir).read_or_empty();
+        Self::resolve(&config, repo, author, Self::reading_of(conn, key))
+    }
+
+    pub fn of_pr_in(conn: &store::Db, settings: &Settings, key: &str, author: &str) -> Level {
+        let repo = PrKey::repo_of(key).unwrap_or(key);
+        Self::resolve(settings.raw(), repo, author, Self::reading_of(conn, key))
+    }
+
+    fn reading_of(conn: &store::Db, key: &str) -> Reading {
+        match keep::Keep::on(conn).switch(key, keep::AUTO_REVIEW) {
             Ok(Some(true)) => Reading::SwitchOn,
             _ => Reading::Rules,
-        };
-        let config = ConfigFile::of(state_dir).read_or_empty();
-        Self::resolve(&config, repo, author, reading)
+        }
     }
 
     pub fn auto_source(settings: &Settings, repo: &str, author: &str) -> (bool, RuleKind) {

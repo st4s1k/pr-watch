@@ -338,7 +338,9 @@ impl Search {
         steps: Steps,
     ) -> Option<Found> {
         let t = theme::tokens(ui.ctx());
-        ui.set_width(theme::SEARCH_WIDTH);
+        let max_w = (ui.ctx().content_rect().width() - theme::MODAL_EDGE * 2.0)
+            .max(theme::MIN_DIALOG_WIDTH);
+        ui.set_width(theme::SEARCH_WIDTH.min(max_w));
         let field = ui.add(
             TextEdit::singleline(&mut self.query)
                 .hint_text(self.scope.hint(sources.jira_signed_in))

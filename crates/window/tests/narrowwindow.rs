@@ -11,6 +11,7 @@ use prw_window::app::App;
 use prw_window::keys::Act;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
+use prw_window::search::{Scope, Search};
 use prw_window::settings::Section;
 
 const NARROW_WIDTHS: [f32; 2] = [480.0, 520.0];
@@ -143,6 +144,32 @@ fn settings_shortcuts_have_no_overlap_and_reset_fits_at_480_and_520_window() {
         assert!(
             reset.width() + 0.5 >= full_w,
             "Reset link {reset:?} narrower than text width {full_w}"
+        );
+    }
+}
+
+#[test]
+fn search_palette_fits_within_margins_at_480_and_520_window() {
+    for width in NARROW_WIDTHS {
+        let (prw, _) = Watching::new();
+        let mut harness = window_sized(
+            &format!("narrow-search-{width}.json"),
+            prw,
+            vec2(width, HEIGHT),
+        );
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().state.search = Some(Search::new(Scope::All));
+        harness.run_steps(6);
+
+        assert_clean(&harness, width);
+
+        let input = harness.get_by_role(Role::TextInput).rect();
+        assert!(
+            input.left() >= theme::MODAL_EDGE - 1.0
+                && input.right() <= width - theme::MODAL_EDGE + 1.0,
+            "Search input {input:?} outside margins [{}, {}] at {width}",
+            theme::MODAL_EDGE,
+            width - theme::MODAL_EDGE
         );
     }
 }

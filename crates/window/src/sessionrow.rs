@@ -47,22 +47,39 @@ pub struct Slots {
     ran_w: f32,
 }
 
+#[derive(PartialEq, Eq)]
+struct PressLabel<'a> {
+    words: &'a str,
+    word: &'a str,
+}
+
 impl Slots {
     pub fn of(ui: &Ui, rows: &[SessionRow], now: i64) -> Self {
         let mut items = Vec::new();
+        let mut seen: Vec<PressLabel<'_>> = Vec::new();
         for kind in PressKind::ORDER {
-            let width = rows
+            seen.clear();
+            let mut width = 0.0_f32;
+            for press in rows
                 .iter()
                 .flat_map(|row| row.presses.iter())
                 .filter(|press| PressKind::of(&press.word) == Some(kind))
-                .map(|press| {
-                    SplitRow::link_w(ui, &press.words, false).max(SplitRow::link_w(
-                        ui,
-                        CardAction::pressing(&press.word),
-                        false,
-                    ))
-                })
-                .fold(0.0_f32, f32::max);
+            {
+                let label = PressLabel {
+                    words: &press.words,
+                    word: &press.word,
+                };
+                if seen.contains(&label) {
+                    continue;
+                }
+                seen.push(label);
+                let press_w = SplitRow::link_w(ui, &press.words, false).max(SplitRow::link_w(
+                    ui,
+                    CardAction::pressing(&press.word),
+                    false,
+                ));
+                width = width.max(press_w);
+            }
             if width > 0.0 {
                 items.push(Slot { kind, width });
             }
@@ -70,13 +87,14 @@ impl Slots {
         let t = theme::tokens(ui.ctx());
         let ran_w = rows
             .iter()
-            .map(|row| {
+            .map(|row| row.ran(now))
+            .max_by_key(String::len)
+            .map_or(0.0, |text| {
                 ui.painter()
-                    .layout_no_wrap(row.ran(now), theme::regular(theme::SMALL), t.muted)
+                    .layout_no_wrap(text, theme::regular(theme::SMALL), t.muted)
                     .size()
                     .x
-            })
-            .fold(0.0_f32, f32::max);
+            });
         Self { items, ran_w }
     }
 

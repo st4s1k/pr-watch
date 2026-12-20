@@ -2,7 +2,9 @@ use crate::ask::Ask;
 use crate::myprs::FoldPress;
 use crate::prw::{CardAction, Prw};
 use crate::reading::Reading as PollReading;
+use crate::sessionrow::Slots;
 use crate::sessionspane::SessionsGo;
+use eframe::egui::Ui;
 pub use prw_answers::mineparts::Watch;
 pub use prw_answers::sessions::{
     RunStyle, Screen, ScreenHue, ScreenRun, ScreenSize, SessionRow, SessionsAnswer,
@@ -236,11 +238,18 @@ impl ScreenView {
     }
 }
 
+struct CachedSlots {
+    now: i64,
+    scale: u32,
+    slots: Slots,
+}
+
 pub struct SessionsState {
     pub page: usize,
     pub screen: Option<ScreenView>,
     reading: PollReading<SessionsAnswer>,
     next: f64,
+    slots: Option<CachedSlots>,
 }
 
 impl Default for SessionsState {
@@ -250,6 +259,7 @@ impl Default for SessionsState {
             screen: None,
             reading: PollReading::default(),
             next: 0.0,
+            slots: None,
         }
     }
 }
@@ -265,6 +275,21 @@ impl SessionsState {
 
     pub fn set_answer(&mut self, answer: Option<SessionsAnswer>) {
         self.reading.set_answer(answer);
+        self.slots = None;
+    }
+
+    pub fn slots_for(&mut self, ui: &Ui, now: i64) -> Option<(&SessionsAnswer, &Slots)> {
+        let answer = self.reading.answer()?;
+        let scale = ui.ctx().pixels_per_point().to_bits();
+        let fresh = self
+            .slots
+            .as_ref()
+            .is_some_and(|cached| cached.now == now && cached.scale == scale);
+        if !fresh {
+            let slots = Slots::of(ui, &answer.rows, now);
+            self.slots = Some(CachedSlots { now, scale, slots });
+        }
+        Some((answer, &self.slots.as_ref()?.slots))
     }
 
     pub fn is_listing(&self) -> bool {
@@ -310,6 +335,7 @@ impl SessionsState {
             if !again {
                 self.page = answer.page.max(1);
             }
+            self.slots = None;
             true
         } else {
             false

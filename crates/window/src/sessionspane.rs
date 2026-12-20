@@ -82,7 +82,8 @@ impl SessionsPane<'_> {
 
     fn body(&mut self, ui: &mut Ui, go: &mut Option<SessionsGo>) {
         let t = theme::tokens(ui.ctx());
-        let Some(answer) = self.state.answer() else {
+        let now = clock::now();
+        let Some((answer, slots)) = self.state.slots_for(ui, now) else {
             if self.state.failed().is_none() {
                 ui.add_space(theme::KIT_SECTION_GAP);
                 ui.vertical_centered(|ui| {
@@ -98,14 +99,12 @@ impl SessionsPane<'_> {
             });
             return;
         }
-        let now = clock::now();
-        let slots = Slots::of(ui, &answer.rows, now);
         LongList::new("sessions", "Sessions", "session").show(
             ui,
             answer.rows.len(),
             |at| IdSalt::new(&answer.rows[at].id),
             |ui, at| {
-                if let Some(open) = Self::row(ui, &answer.rows[at], now, self.pending, &slots) {
+                if let Some(open) = Self::row(ui, &answer.rows[at], now, self.pending, slots) {
                     *go = Some(open);
                 }
             },

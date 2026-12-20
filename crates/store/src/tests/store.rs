@@ -515,3 +515,85 @@ fn a_read_step_that_errors_or_panics_leaves_autocommit() {
     assert!(db.raw().is_autocommit());
     Keep::on(&db).serve_put("after-panic", "ok").unwrap();
 }
+
+fn count_select_prepares(db: &mut Db) -> std::sync::Arc<std::sync::atomic::AtomicUsize> {
+    use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    let count = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&count);
+    db.raw_mut()
+        .authorizer(Some(move |ctx: AuthContext<'_>| {
+            if matches!(ctx.action, AuthAction::Select) {
+                seen.fetch_add(1, Ordering::Relaxed);
+            }
+            Authorization::Allow
+        }))
+        .unwrap();
+    count
+}
+
+#[test]
+fn single_row_reads_prepare_each_sql_once() {
+    use std::path::Path;
+    use std::sync::atomic::Ordering;
+
+    let mut db = open(Path::new(":memory:")).unwrap();
+    let prepares = count_select_prepares(&mut db);
+    let rx = db.rx();
+
+    for _ in 0..5 {
+        let _: i64 = rx
+            .query_row("SELECT COUNT(*) FROM memory", [], |row| row.get(0))
+            .unwrap();
+    }
+    assert_eq!(prepares.load(Ordering::Relaxed), 1);
+
+    for _ in 0..5 {
+        let _: Option<String> = rx
+            .query_opt("SELECT value FROM memory WHERE key = ?1", ["k"], |row| {
+                row.get(0)
+            })
+            .unwrap();
+    }
+    assert_eq!(prepares.load(Ordering::Relaxed), 2);
+
+    db.write::<_, SqlError>(|tx| {
+        for _ in 0..5 {
+            let _: i64 = tx.query_row("SELECT COUNT(*) FROM names", [], |row| row.get(0))?;
+        }
+        for _ in 0..5 {
+            let _: Option<String> =
+                tx.query_opt("SELECT name FROM names WHERE login = ?1", ["u"], |row| {
+                    row.get(0)
+                })?;
+        }
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(prepares.load(Ordering::Relaxed), 4);
+}
+
+#[test]
+fn prepared_statement_cache_holds_more_than_twenty_distinct_queries_across_rounds() {
+    use std::path::Path;
+    use std::sync::atomic::Ordering;
+
+    let mut db = open(Path::new(":memory:")).unwrap();
+    let prepares = count_select_prepares(&mut db);
+    let rx = db.rx();
+    let queries: Vec<String> = (0..32)
+        .map(|i| format!("SELECT COUNT(*) FROM memory WHERE key = ?1 AND {i} = {i}"))
+        .collect();
+
+    for sql in &queries {
+        let _: i64 = rx.query_row(sql, ["k"], |row| row.get(0)).unwrap();
+    }
+    assert_eq!(prepares.load(Ordering::Relaxed), 32);
+
+    for sql in &queries {
+        let _: i64 = rx.query_row(sql, ["k"], |row| row.get(0)).unwrap();
+    }
+    assert_eq!(prepares.load(Ordering::Relaxed), 32);
+}

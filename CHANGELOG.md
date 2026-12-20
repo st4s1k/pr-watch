@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Quicker reads from the local store
+
+- **Changed** Reading a PR's facts from the local store is quicker.
+
 ### Settings shows the right sections, aligned columns, blue links and clear hints
 
 - **Fixed** Rules and Effective settings now name `Settings › Reviews` instead of the removed Automation section.

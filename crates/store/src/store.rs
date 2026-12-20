@@ -134,7 +134,7 @@ impl Rx<'_> {
         params: P,
         f: F,
     ) -> SqlResult<T> {
-        self.locked().query_row(sql, params, f)
+        self.locked().prepare_cached(sql)?.query_row(params, f)
     }
 
     pub fn query_opt<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
@@ -143,7 +143,7 @@ impl Rx<'_> {
         params: P,
         f: F,
     ) -> SqlResult<Option<T>> {
-        self.locked().query_row(sql, params, f).optional()
+        self.query_row(sql, params, f).optional()
     }
 
     pub fn query_map<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
@@ -199,7 +199,7 @@ impl Tx<'_> {
         params: P,
         f: F,
     ) -> SqlResult<T> {
-        self.inner.query_row(sql, params, f)
+        self.inner.prepare_cached(sql)?.query_row(params, f)
     }
 
     pub fn query_opt<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
@@ -208,7 +208,7 @@ impl Tx<'_> {
         params: P,
         f: F,
     ) -> SqlResult<Option<T>> {
-        self.inner.query_row(sql, params, f).optional()
+        self.query_row(sql, params, f).optional()
     }
 
     pub fn query_map<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
@@ -370,8 +370,11 @@ impl Db {
     }
 }
 
+const STATEMENT_CACHE_CAPACITY: usize = 64;
+
 impl From<Connection> for Db {
     fn from(conn: Connection) -> Db {
+        conn.set_prepared_statement_cache_capacity(STATEMENT_CACHE_CAPACITY);
         Db {
             id: NEXT_DB_ID.fetch_add(1, Ordering::Relaxed),
             conn,

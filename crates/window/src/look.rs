@@ -4,6 +4,7 @@ use crate::chatpane::{ChatGo, ChatPane};
 use crate::detail::Detail;
 use crate::draftpane::DraftPane;
 use crate::errorspane::ErrorsPane;
+use crate::frames::Step;
 use crate::list::List;
 use crate::logspane::LogsPane;
 use crate::mainview::MainView;
@@ -24,6 +25,7 @@ use crate::uikit::UiKit;
 use crate::usagepane::UsagePane;
 use crate::welcome::WelcomePane;
 use eframe::egui::{self, containers::Sides, Frame, Margin, Rect, RichText, Stroke, Ui};
+use prw_types::clock;
 use prw_ui::theme;
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -183,6 +185,18 @@ impl Look<'_> {
     }
 
     pub fn draw(&mut self, ui: &mut Ui, pane: Pane) {
+        let began = clock::begin();
+        self.paint(ui, pane);
+        let took = began.elapsed();
+        if self.asked.slowest.is_none_or(|slowest| took > slowest.took) {
+            self.asked.slowest = Some(Step {
+                name: pane.title(),
+                took,
+            });
+        }
+    }
+
+    fn paint(&mut self, ui: &mut Ui, pane: Pane) {
         self.track_focus(ui, pane);
         match pane {
             Pane::Sidebar => (Sidebar { state: self.state }).ui(ui),

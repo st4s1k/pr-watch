@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A slow window alert names the pane that took the time
+
+- **Changed** When a window frame takes longer than 0.1 s because of drawing, its alert now says which pane took the most time and how long, so the slow pane can be fixed.
+
 ### Clear in a chat asks before it wipes the thread
 
 - **Fixed** Pressing the Clear button in a chat now asks before it wipes the thread. Cancel keeps the thread, and typed `/clear` still clears at once.

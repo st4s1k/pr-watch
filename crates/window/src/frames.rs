@@ -20,6 +20,7 @@ pub struct Frames {
     lapped: Option<Instant>,
     logic: Duration,
     slowest: Option<Step>,
+    pane: Option<Step>,
 }
 
 impl Frames {
@@ -44,6 +45,12 @@ impl Frames {
         }
     }
 
+    pub fn pane(&mut self, step: Step) {
+        if self.pane.is_none_or(|slowest| step.took > slowest.took) {
+            self.pane = Some(step);
+        }
+    }
+
     pub fn pause(&mut self) {
         self.logic = self.stop();
     }
@@ -51,10 +58,10 @@ impl Frames {
     pub fn end(&mut self) {
         let ui = self.stop();
         let frame = std::mem::take(self);
-        Self::after(frame.logic, ui, frame.slowest);
+        Self::after(frame.logic, ui, frame.slowest, frame.pane);
     }
 
-    pub fn after(logic: Duration, ui: Duration, slowest: Option<Step>) {
+    pub fn after(logic: Duration, ui: Duration, slowest: Option<Step>, pane: Option<Step>) {
         let took = logic + ui;
         if took < SLOW {
             return;
@@ -62,6 +69,7 @@ impl Frames {
         let ms = Self::ms(took);
         let over = Budget::ms_of(SPAN).is_some_and(|budget| ms > budget);
         let named = slowest.filter(|_| over);
+        let drawn = pane.filter(|_| named.is_some_and(|step| step.name == "draw_frame"));
         tracing::info!(
             target: "spans",
             span = SPAN,
@@ -70,6 +78,8 @@ impl Frames {
             ui_ms = Self::ms(ui),
             step = named.map(|step| step.name),
             step_ms = named.map(|step| Self::ms(step.took)),
+            pane = drawn.map(|step| step.name),
+            pane_ms = drawn.map(|step| Self::ms(step.took)),
             v = Started::version(),
         );
     }

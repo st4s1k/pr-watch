@@ -63,10 +63,15 @@ impl Report {
             "warning",
             &format!("{} took longer than {}", over.words, over.limit),
         );
+        let pane = over
+            .pane
+            .as_ref()
+            .map(|(name, ms)| format!("; of it the {name} pane, {ms:.0} ms"))
+            .unwrap_or_default();
         let step = over
             .step
             .as_ref()
-            .map(|(name, ms)| format!(" Slowest step: {name}, {ms:.0} ms."))
+            .map(|(name, ms)| format!(" Slowest step: {name}, {ms:.0} ms{pane}."))
             .unwrap_or_default();
         report.detail = Some(format!("It took {:.0} ms.{step}", over.ms));
         report.reporter = "PR Watch".into();

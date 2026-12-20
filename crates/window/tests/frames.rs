@@ -3,7 +3,7 @@ use std::time::Duration;
 use prw_core::spans::Spans;
 use prw_core::started::Started;
 use prw_types::statedir::StateDir;
-use prw_window::frames::Frames;
+use prw_window::frames::{Frames, Step};
 
 #[test]
 fn a_slow_frame_writes_one_line() {
@@ -11,8 +11,13 @@ fn a_slow_frame_writes_one_line() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
-        Frames::after(Duration::from_millis(15), Duration::ZERO, None);
-        Frames::after(Duration::from_millis(3), Duration::from_millis(20), None);
+        Frames::after(Duration::from_millis(15), Duration::ZERO, None, None);
+        Frames::after(
+            Duration::from_millis(3),
+            Duration::from_millis(20),
+            None,
+            None,
+        );
     });
     assert_eq!(lines.len(), 1, "only the frame of 16 ms or more is written");
     assert_eq!(lines[0]["span"], "window.frame");
@@ -77,7 +82,82 @@ fn a_slow_frame_carries_the_version_that_was_running_at_the_start() {
     Started::keep(first_then_second);
     let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
         Started::keep(first_then_second);
-        Frames::after(Duration::from_millis(3), Duration::from_millis(20), None);
+        Frames::after(
+            Duration::from_millis(3),
+            Duration::from_millis(20),
+            None,
+            None,
+        );
     });
     assert_eq!(lines[0]["v"], "v1.442.1", "{lines:?}");
+}
+
+fn step(name: &'static str, ms: u64) -> Step {
+    Step {
+        name,
+        took: Duration::from_millis(ms),
+    }
+}
+
+fn written(
+    logic: u64,
+    ui: u64,
+    slowest: Option<Step>,
+    pane: Option<Step>,
+) -> serde_json::Map<String, serde_json::Value> {
+    let dir = std::env::temp_dir().join(format!(
+        "prw-frames-pane-{}-{logic}-{ui}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
+        Frames::after(
+            Duration::from_millis(logic),
+            Duration::from_millis(ui),
+            slowest,
+            pane,
+        );
+    });
+    lines[0].clone()
+}
+
+#[test]
+fn an_over_budget_frame_slow_in_draw_frame_names_its_slowest_pane() {
+    let line = written(
+        10,
+        100,
+        Some(step("draw_frame", 78)),
+        Some(step("Sessions", 70)),
+    );
+    assert_eq!(line["pane"], "Sessions", "{line:?}");
+    assert_eq!(line["pane_ms"], 70.0, "{line:?}");
+}
+
+#[test]
+fn a_frame_slow_in_another_step_names_no_pane() {
+    let line = written(
+        10,
+        100,
+        Some(step("poll_errors", 78)),
+        Some(step("Sessions", 70)),
+    );
+    assert!(
+        line.get("pane").is_none_or(|pane| pane.is_null()),
+        "{line:?}"
+    );
+}
+
+#[test]
+fn a_frame_within_budget_names_no_pane() {
+    let line = written(
+        3,
+        20,
+        Some(step("draw_frame", 18)),
+        Some(step("Sessions", 17)),
+    );
+    assert!(
+        line.get("pane").is_none_or(|pane| pane.is_null()),
+        "{line:?}"
+    );
 }

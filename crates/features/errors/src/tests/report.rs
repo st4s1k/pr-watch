@@ -70,6 +70,7 @@ fn an_over_budget_span_keeps_one_quiet_slow_row() {
         limit: "10 s",
         ms,
         step: None,
+        pane: None,
     };
     let keep = |conn: &mut Db, ms, at| {
         let report = Report::slow(&over(ms));
@@ -96,6 +97,7 @@ fn a_slow_frame_names_its_slowest_step_in_the_detail() {
         limit: "0.1 s",
         ms: 312.4,
         step: Some(("dev_panes".into(), 307.0)),
+        pane: None,
     };
     assert_eq!(
         Report::slow(&over).detail.as_deref(),
@@ -162,4 +164,19 @@ fn explicit_key_keeps_two_weekly_guard_records_separate() {
         .query_row("SELECT COUNT(*) FROM errors", [], |row| row.get(0))
         .unwrap();
     assert_eq!(rows, 2);
+}
+
+#[test]
+fn a_slow_frame_names_its_slowest_pane_in_the_detail() {
+    let over = Over {
+        words: "A window frame",
+        limit: "0.1 s",
+        ms: 103.0,
+        step: Some(("draw_frame".into(), 78.0)),
+        pane: Some(("Sessions".into(), 70.0)),
+    };
+    assert_eq!(
+        Report::slow(&over).detail.as_deref(),
+        Some("It took 103 ms. Slowest step: draw_frame, 78 ms; of it the Sessions pane, 70 ms.")
+    );
 }

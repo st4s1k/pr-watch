@@ -831,6 +831,9 @@ impl App {
             }
             asked
         });
+        if let Some(step) = asked.slowest.take() {
+            self.timing.pane(step);
+        }
         let action = asked.action.take();
         let card_action = asked.card_action.take();
         self.timed("record_draw_lag", |app| {

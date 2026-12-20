@@ -6,6 +6,7 @@ use crate::chattabs::ChatOut;
 use crate::did::DidView;
 use crate::errors::ErrorsAsk;
 use crate::folds::Folds;
+use crate::frames::Step;
 use crate::keys::Act;
 use crate::list::ListAction;
 use crate::logspane::LogsGo;
@@ -33,6 +34,7 @@ pub struct Asked {
     pub card_action: Option<CardAction>,
     pub settings_asks: Vec<SettingsAsk>,
     pub go: Option<Go>,
+    pub slowest: Option<Step>,
     pub tickets_read: Option<TicketsRead>,
     pub errors_ask: Option<ErrorsAsk>,
     pub activity_go: Option<ActivityGo>,

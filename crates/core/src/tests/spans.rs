@@ -155,3 +155,34 @@ fn uncovered_ms_subtracts_merged_overlapping_children() {
     );
     assert!((full - 0.0).abs() < 1e-6, "{full}");
 }
+
+fn pane_hook(state: &StateDir, over: &Over) {
+    let pane = over.pane.as_ref().map(|(name, ms)| format!("{name} {ms}"));
+    Logs::new(state).line("hooked", &pane.unwrap_or_else(|| "none".into()));
+}
+
+fn hooked_pane(name: &str, fields: impl FnOnce()) -> String {
+    let state = state(name);
+    let layer = Spans::new(&state)
+        .with_budgets(TEST_BUDGETS)
+        .with_hook(pane_hook)
+        .layer();
+    tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), fields);
+    std::fs::read_to_string(state.log("hooked")).unwrap()
+}
+
+#[test]
+fn an_over_budget_span_hands_its_pane_to_the_hook() {
+    let text = hooked_pane("pane", || {
+        tracing::info!(target: "spans", span = "slow.thing", ms = 5.0, pane = "Sessions", pane_ms = 4.0);
+    });
+    assert!(text.trim_end().ends_with("Sessions 4"), "{text}");
+}
+
+#[test]
+fn an_over_budget_span_without_a_pane_hands_none() {
+    let text = hooked_pane("nopane", || {
+        tracing::info!(target: "spans", span = "slow.thing", ms = 5.0);
+    });
+    assert!(text.trim_end().ends_with("none"), "{text}");
+}

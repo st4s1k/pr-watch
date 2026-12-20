@@ -65,6 +65,7 @@ pub struct Over {
     pub limit: &'static str,
     pub ms: f64,
     pub step: Option<(String, f64)>,
+    pub pane: Option<(String, f64)>,
 }
 
 impl Budget {
@@ -74,6 +75,7 @@ impl Budget {
             limit: self.limit,
             ms,
             step: None,
+            pane: None,
         })
     }
 }

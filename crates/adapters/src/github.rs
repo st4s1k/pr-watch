@@ -25,6 +25,7 @@ use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
 
 mod account;
+mod answer;
 mod api;
 pub use api::CONNECT_LIMIT;
 mod call;
@@ -35,6 +36,7 @@ mod fields;
 mod linelist;
 mod mainruns;
 mod openlist;
+mod pause;
 mod postedanswer;
 mod pr;
 mod pranswer;

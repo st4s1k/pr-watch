@@ -101,3 +101,24 @@ fn a_pause_saved_through_a_second_db_mid_step_stops_a_merge() {
         },
     );
 }
+
+#[test]
+fn a_merge_during_a_github_pause_waits_without_counting_a_refusal() {
+    let mut world = World::new("merge-paused");
+    world.pr(KEY, Pr::Merging, approved("a000167"));
+    let mut host = host();
+    host.expect_merge().times(1).returning(|_, _, _, _| {
+        Wrote::Unreached(prw_core::githost::Why(
+            "GitHub asks for a pause until 2026-12-17T14:41:00Z".into(),
+        ))
+    });
+    let Err(err) = Merge::of(&host).one(&mut world.ctx(NOON), KEY, &[]) else {
+        panic!("paused merge waits");
+    };
+    assert_eq!(
+        err.to_string(),
+        "not merged, GitHub did not answer: GitHub asks for a pause until 2026-12-17T14:41:00Z"
+    );
+    assert_eq!(world.state(KEY), Pr::Merging);
+    assert!(Refusal::of(&world.conn, KEY).unwrap().is_none());
+}

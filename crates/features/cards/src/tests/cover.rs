@@ -136,3 +136,48 @@ fn one_slow_repo_of_three_gives_no_cover_and_all_slow_says_github_is_slow() {
         )
     );
 }
+
+#[test]
+fn rate_and_pause_covers_show_when_checks_go_on() {
+    let until = "2026-11-02T11:41:00Z";
+    let until_at = clock::parse(until).unwrap();
+    let expected = clock::when(until_at, now());
+
+    let rate = json!({
+        "loading": false,
+        "repos": [{"name": "orders", "error": "GitHub's rate limit is used up until 2026-11-02T11:41:00Z"}],
+        "github": {"kind": "rate", "hosts": ["github.com"], "until": until},
+        "watcher": {"checking": false, "interval": 60},
+    });
+    assert_eq!(
+        Cover::of(&rate, now()).unwrap()["line"],
+        format!("GitHub's rate limit used up · goes on at {expected}")
+    );
+
+    let rate_no_time = json!({
+        "loading": false,
+        "repos": [{"name": "orders", "error": "API rate limit exceeded"}],
+        "github": {"kind": "rate", "hosts": ["github.com"]},
+        "watcher": {"checking": false, "interval": 60},
+    });
+    assert_eq!(
+        Cover::of(&rate_no_time, now()).unwrap()["line"],
+        "GitHub's rate limit used up · goes on once it resets"
+    );
+
+    let pause = json!({
+        "loading": false,
+        "repos": [{"name": "orders", "error": "GitHub asks for a pause until 2026-11-02T11:41:00Z"}],
+        "github": {"kind": "pause", "hosts": ["github.com"], "until": until},
+        "watcher": {"checking": false, "interval": 60},
+    });
+    let pause_line = Cover::of(&pause, now()).unwrap()["line"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        pause_line,
+        format!("GitHub asks for a pause · goes on at {expected}")
+    );
+    assert!(!pause_line.contains("used up"));
+}

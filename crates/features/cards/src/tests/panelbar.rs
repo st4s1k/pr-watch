@@ -120,6 +120,43 @@ fn github_that_cannot_be_reached_is_amber_and_a_login_that_is_gone_is_red() {
 }
 
 #[test]
+fn rate_and_pause_banners_show_when_checks_go_on_in_amber() {
+    let mut rate = quiet();
+    rate["github"] = json!({
+        "kind": "rate", "every": false, "repos": ["orders"], "detail": "",
+        "until": "2026-11-23T14:41:00Z", "asOf": "2026-11-23T11:58:00Z"
+    });
+    let banner = bar(&rate)["banner"].clone();
+    assert_eq!(
+        banner["text"],
+        "GitHub's rate limit used up for orders · checks go on at 14:41 · cards as of 11:58"
+    );
+    assert_eq!(banner["tone"], "amber");
+
+    let mut rate_no_time = quiet();
+    rate_no_time["github"] = json!({
+        "kind": "rate", "every": false, "repos": ["orders"], "detail": "", "asOf": null
+    });
+    assert_eq!(
+        bar(&rate_no_time)["banner"]["text"],
+        "GitHub's rate limit used up for orders · the checks go on once it resets"
+    );
+
+    let mut pause = quiet();
+    pause["github"] = json!({
+        "kind": "pause", "every": false, "repos": ["orders"], "detail": "",
+        "until": "2026-11-23T14:41:00Z", "asOf": "2026-11-23T11:58:00Z"
+    });
+    let banner = bar(&pause)["banner"].clone();
+    assert_eq!(
+        banner["text"],
+        "GitHub asks for a pause for orders · checks go on at 14:41 · cards as of 11:58"
+    );
+    assert!(!banner["text"].as_str().unwrap().contains("used up"));
+    assert_eq!(banner["tone"], "amber");
+}
+
+#[test]
 fn the_check_says_its_last_round_its_steps_and_when_the_next_is() {
     let mut done = quiet();
     done["watcher"]["steps"] = round(

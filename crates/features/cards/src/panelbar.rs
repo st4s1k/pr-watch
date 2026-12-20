@@ -137,16 +137,27 @@ impl<'a> PanelBar<'a> {
             "auth" => format!("GitHub is not signed in for {list_of}"),
             "down" => format!("GitHub down for {list_of}"),
             "slow" => format!("GitHub is slow for {list_of}"),
-            "rate" => format!(
-                "GitHub's rate limit used up for {list_of} · the checks go on once it resets"
-            ),
+            "rate" => match at(&github["until"]) {
+                Some(when) => {
+                    format!("GitHub's rate limit used up for {list_of} · checks go on at {when}")
+                }
+                None => format!(
+                    "GitHub's rate limit used up for {list_of} · the checks go on once it resets"
+                ),
+            },
+            "pause" => match at(&github["until"]) {
+                Some(when) => {
+                    format!("GitHub asks for a pause for {list_of} · checks go on at {when}")
+                }
+                None => format!("GitHub asks for a pause for {list_of}"),
+            },
             "repo" => format!("{list_of}: repo not found or no access"),
             _ => format!("GitHub error in {list_of}"),
         };
         if let Some(when) = at(&github["asOf"]) {
             let _ = write!(said, " · cards as of {when}");
         }
-        let amber = matches!(kind, "down" | "offline" | "rate" | "slow");
+        let amber = matches!(kind, "down" | "offline" | "rate" | "pause" | "slow");
         PanelBanner {
             text: said,
             detail: text(&github["detail"]).to_string(),

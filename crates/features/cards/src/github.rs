@@ -3,12 +3,13 @@ use prw_store::store::Db;
 use prw_types::clock;
 use serde_json::{json, Value};
 
-const KINDS: [(&str, &[&str]); 5] = [
+const KINDS: [(&str, &[&str]); 6] = [
     ("slow", &["took over"]),
     (
         "auth",
         &["401", "bad credentials", "not logged in", "not signed in"],
     ),
+    ("pause", &["asks for a pause"]),
     ("rate", &["rate limit"]),
     ("repo", &["404", "not found", "no access"]),
     (
@@ -107,10 +108,22 @@ pub fn block(repos: &[Value], tried: Option<i64>) -> Value {
     hosts.sort_unstable();
     hosts.dedup();
     let as_of = broken.iter().filter_map(|repo| repo["asOf"].as_str()).min();
+    let until = broken
+        .iter()
+        .filter_map(|repo| repo["error"].as_str().and_then(until_in))
+        .max()
+        .map(clock::stamp);
     json!({
         "repos": broken.iter().map(|repo| &repo["name"]).collect::<Vec<_>>(), "kind": kind, "hosts": hosts,
-        "asOf": as_of, "triedAt": tried.map(clock::stamp),
+        "asOf": as_of, "until": until, "triedAt": tried.map(clock::stamp),
     })
+}
+
+fn until_in(error: &str) -> Option<i64> {
+    error
+        .rsplit_once("until ")
+        .and_then(|(_, rest)| rest.split_whitespace().next())
+        .and_then(clock::parse)
 }
 
 pub(crate) fn last_read_json(last_read: &Value, now: i64) -> Value {

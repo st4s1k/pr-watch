@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### At GitHub's limit the app waits for the time GitHub names
+
+- **Fixed** PR Watch no longer asks GitHub again at every check once GitHub reaches its limit. It waits for the time
+  GitHub names and shows that time. A pause GitHub asks for is no longer called "used up".
+
 ### History follows the GitHub account you use, and a repo you no longer watch leaves the counts
 - **Fixed** History now follows the GitHub account signed in on each host. Switching accounts shows only that account's PRs and reads its history.
 - **Fixed** Taking a repo off your watched list now removes it from summary counts and the Merged list at once.

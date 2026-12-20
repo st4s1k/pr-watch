@@ -861,3 +861,396 @@ fn the_token_goes_to_the_own_origin_only() {
     ));
     assert!(!goes("ghe.example.com", "https://uploads.github.com/x"));
 }
+
+fn mock_now() -> (
+    std::sync::Arc<std::sync::atomic::AtomicU64>,
+    impl Fn() -> std::time::Instant + Send + Sync + 'static,
+) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Arc;
+    let base = std::time::Instant::now();
+    let offset = Arc::new(AtomicU64::new(0));
+    let clock = Arc::clone(&offset);
+    (offset, move || {
+        base + Duration::from_secs(clock.load(Ordering::Relaxed))
+    })
+}
+
+#[test]
+fn primary_rate_limit_pauses_until_reset_then_asks_again() {
+    use std::sync::atomic::Ordering;
+
+    prw_types::clock::fix("2026-12-17T14:21:00Z");
+    let reset = prw_types::clock::parse("2026-12-17T14:41:00Z").unwrap();
+    let s = testkit::Sandbox::answering(&json!([{
+        "call": "GET user",
+        "status": 403,
+        "headers": {
+            "x-ratelimit-remaining": "0",
+            "x-ratelimit-reset": reset.to_string(),
+            "date": "Thu, 17 Dec 2026 14:21:00 GMT"
+        },
+        "body": {"message": "API rate limit exceeded"}
+    }]));
+    let (offset, now_fn) = mock_now();
+    let api = Api::new().expect("the client").with_now(now_fn);
+
+    let first = api.read("github.com", "user", LIMIT).expect_err("limited");
+    assert_eq!(
+        first.to_string(),
+        "GitHub's rate limit is used up until 2026-12-17T14:41:00Z"
+    );
+    assert_eq!(first.reach(), prw_core::reach::Reach::Turned);
+    assert!(!first.is_network());
+
+    for _ in 0..10 {
+        let err = api.read("github.com", "user", LIMIT).expect_err("paused");
+        assert_eq!(
+            err.to_string(),
+            "GitHub's rate limit is used up until 2026-12-17T14:41:00Z"
+        );
+        assert_eq!(err.reach(), prw_core::reach::Reach::Turned);
+    }
+    assert_eq!(s.github_seen().len(), 1);
+
+    offset.store(1201, Ordering::Relaxed);
+    let _ = api.read("github.com", "user", LIMIT);
+    assert_eq!(s.github_seen().len(), 2);
+}
+
+#[test]
+fn graphql_and_rest_primary_limits_are_independent() {
+    prw_types::clock::fix("2026-12-17T14:21:00Z");
+    let reset = prw_types::clock::parse("2026-12-17T14:41:00Z").unwrap();
+    let s = testkit::Sandbox::answering(&json!([
+        {
+            "call": "POST graphql",
+            "headers": {
+                "x-ratelimit-remaining": "0",
+                "x-ratelimit-reset": reset.to_string(),
+                "x-ratelimit-resource": "graphql",
+                "date": "Thu, 17 Dec 2026 14:21:00 GMT"
+            },
+            "body": {"errors": [{"message": "API rate limit exceeded"}]}
+        },
+        {
+            "call": "GET user",
+            "body": {"login": "me"}
+        }
+    ]));
+    let (_offset, now_fn) = mock_now();
+    let api = Api::new().expect("the client").with_now(now_fn);
+
+    let err = api
+        .graphql("github.com", "{ viewer { login } }", &json!({}), LIMIT)
+        .expect_err("graphql limited");
+    assert!(err.to_string().contains("used up until"), "{err}");
+    let err2 = api
+        .graphql("github.com", "{ viewer { login } }", &json!({}), LIMIT)
+        .expect_err("graphql paused");
+    assert!(err2.to_string().contains("used up until"), "{err2}");
+    let rest = api
+        .read("github.com", "user", LIMIT)
+        .expect("rest still works");
+    assert!(rest.contains("\"login\":\"me\""));
+    assert_eq!(
+        s.github_seen()
+            .iter()
+            .filter(|line| line.starts_with("POST graphql"))
+            .count(),
+        1
+    );
+    assert_eq!(
+        s.github_seen()
+            .iter()
+            .filter(|line| line.starts_with("GET user"))
+            .count(),
+        1
+    );
+
+    let s2 = testkit::Sandbox::answering(&json!([
+        {
+            "call": "GET user",
+            "status": 403,
+            "headers": {
+                "x-ratelimit-remaining": "0",
+                "x-ratelimit-reset": reset.to_string(),
+                "x-ratelimit-resource": "core",
+                "date": "Thu, 17 Dec 2026 14:21:00 GMT"
+            },
+            "body": {"message": "API rate limit exceeded"}
+        },
+        {
+            "call": "POST graphql",
+            "body": {"data": {"viewer": {"login": "me"}}}
+        }
+    ]));
+    let (_offset2, now_fn2) = mock_now();
+    let api2 = Api::new().expect("the client").with_now(now_fn2);
+    assert!(api2.read("github.com", "user", LIMIT).is_err());
+    assert!(api2.read("github.com", "user", LIMIT).is_err());
+    let gql = api2
+        .graphql("github.com", "{ viewer { login } }", &json!({}), LIMIT)
+        .expect("graphql still works");
+    assert!(gql.contains("\"login\":\"me\""));
+    assert_eq!(
+        s2.github_seen()
+            .iter()
+            .filter(|line| line.starts_with("GET user"))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn secondary_rate_limit_pauses_both_resources_from_retry_after_or_body() {
+    use std::sync::atomic::Ordering;
+
+    prw_types::clock::fix("2026-12-17T14:21:00Z");
+    let s = testkit::Sandbox::answering(&json!([{
+        "call": "GET user",
+        "status": 403,
+        "headers": {"retry-after": "90"},
+        "body": {"message": "You have exceeded a secondary rate limit"}
+    }]));
+    let (offset, now_fn) = mock_now();
+    let api = Api::new().expect("the client").with_now(now_fn);
+
+    let err = api
+        .read("github.com", "user", LIMIT)
+        .expect_err("secondary");
+    assert_eq!(
+        err.to_string(),
+        "GitHub asks for a pause until 2026-12-17T14:22:30Z"
+    );
+    assert_eq!(err.reach(), prw_core::reach::Reach::Turned);
+
+    let gql = api
+        .graphql("github.com", "{ viewer { login } }", &json!({}), LIMIT)
+        .expect_err("graphql paused too");
+    assert_eq!(
+        gql.to_string(),
+        "GitHub asks for a pause until 2026-12-17T14:22:30Z"
+    );
+    assert_eq!(s.github_seen().len(), 1);
+
+    offset.store(91, Ordering::Relaxed);
+    let _ = api.read("github.com", "user", LIMIT);
+    assert_eq!(s.github_seen().len(), 2);
+
+    let s2 = testkit::Sandbox::answering(&json!([{
+        "call": "GET user",
+        "status": 403,
+        "body": {"message": "You have exceeded a secondary rate limit"}
+    }]));
+    let (offset2, now_fn2) = mock_now();
+    let api2 = Api::new().expect("the client").with_now(now_fn2);
+    let err2 = api2
+        .read("github.com", "user", LIMIT)
+        .expect_err("body secondary");
+    assert_eq!(
+        err2.to_string(),
+        "GitHub asks for a pause until 2026-12-17T14:22:00Z"
+    );
+    offset2.store(59, Ordering::Relaxed);
+    assert!(api2
+        .graphql("github.com", "{ viewer { login } }", &json!({}), LIMIT)
+        .is_err());
+    assert_eq!(s2.github_seen().len(), 1);
+    offset2.store(61, Ordering::Relaxed);
+    let _ = api2.read("github.com", "user", LIMIT);
+    assert_eq!(s2.github_seen().len(), 2);
+}
+
+#[test]
+fn skewed_mac_clock_uses_date_header_delta_and_falls_back_when_missing() {
+    use std::sync::atomic::Ordering;
+
+    prw_types::clock::fix("2026-12-17T16:21:00Z");
+    let reset = prw_types::clock::parse("2026-12-17T14:41:00Z").unwrap();
+    let s = testkit::Sandbox::answering(&json!([{
+        "call": "GET user",
+        "status": 403,
+        "headers": {
+            "x-ratelimit-remaining": "0",
+            "x-ratelimit-reset": reset.to_string(),
+            "date": "Thu, 17 Dec 2026 14:21:00 GMT"
+        },
+        "body": {"message": "API rate limit exceeded"}
+    }]));
+    let (offset, now_fn) = mock_now();
+    let api = Api::new().expect("the client").with_now(now_fn);
+
+    let err = api.read("github.com", "user", LIMIT).expect_err("limited");
+    assert_eq!(
+        err.to_string(),
+        "GitHub's rate limit is used up until 2026-12-17T16:41:00Z"
+    );
+    offset.store(19 * 60, Ordering::Relaxed);
+    assert!(api.read("github.com", "user", LIMIT).is_err());
+    assert_eq!(s.github_seen().len(), 1);
+    offset.store(21 * 60, Ordering::Relaxed);
+    let _ = api.read("github.com", "user", LIMIT);
+    assert_eq!(s.github_seen().len(), 2);
+
+    let mac_reset = prw_types::clock::parse("2026-12-17T16:41:00Z").unwrap();
+    let s2 = testkit::Sandbox::answering(&json!([{
+        "call": "GET user",
+        "status": 403,
+        "headers": {
+            "x-ratelimit-remaining": "0",
+            "x-ratelimit-reset": mac_reset.to_string()
+        },
+        "body": {"message": "API rate limit exceeded"}
+    }]));
+    let (offset2, now_fn2) = mock_now();
+    let api2 = Api::new().expect("the client").with_now(now_fn2);
+    let err2 = api2.read("github.com", "user", LIMIT).expect_err("limited");
+    assert_eq!(
+        err2.to_string(),
+        "GitHub's rate limit is used up until 2026-12-17T16:41:00Z"
+    );
+    offset2.store(19 * 60, Ordering::Relaxed);
+    assert!(api2.read("github.com", "user", LIMIT).is_err());
+    assert_eq!(s2.github_seen().len(), 1);
+}
+
+#[test]
+fn wait_is_capped_at_one_hour_and_floored_at_sixty_seconds() {
+    use std::sync::atomic::Ordering;
+
+    prw_types::clock::fix("2026-12-17T14:00:00Z");
+    let five_hours = prw_types::clock::parse("2026-12-17T19:00:00Z").unwrap();
+    let s = testkit::Sandbox::answering(&json!([{
+        "call": "GET user",
+        "status": 403,
+        "headers": {
+            "x-ratelimit-remaining": "0",
+            "x-ratelimit-reset": five_hours.to_string(),
+            "date": "Thu, 17 Dec 2026 14:00:00 GMT"
+        },
+        "body": {"message": "API rate limit exceeded"}
+    }]));
+    let (offset, now_fn) = mock_now();
+    let api = Api::new().expect("the client").with_now(now_fn);
+    let err = api.read("github.com", "user", LIMIT).expect_err("capped");
+    assert_eq!(
+        err.to_string(),
+        "GitHub's rate limit is used up until 2026-12-17T15:00:00Z"
+    );
+    offset.store(3599, Ordering::Relaxed);
+    assert!(api.read("github.com", "user", LIMIT).is_err());
+    assert_eq!(s.github_seen().len(), 1);
+    offset.store(3601, Ordering::Relaxed);
+    let _ = api.read("github.com", "user", LIMIT);
+    assert_eq!(s.github_seen().len(), 2);
+
+    let past = prw_types::clock::parse("2026-12-17T13:55:00Z").unwrap();
+    let s2 = testkit::Sandbox::answering(&json!([{
+        "call": "GET user",
+        "status": 403,
+        "headers": {
+            "x-ratelimit-remaining": "0",
+            "x-ratelimit-reset": past.to_string(),
+            "date": "Thu, 17 Dec 2026 14:00:00 GMT"
+        },
+        "body": {"message": "API rate limit exceeded"}
+    }]));
+    let (offset2, now_fn2) = mock_now();
+    let api2 = Api::new().expect("the client").with_now(now_fn2);
+    let err2 = api2
+        .read("github.com", "user", LIMIT)
+        .expect_err("past reset");
+    assert_eq!(
+        err2.to_string(),
+        "GitHub's rate limit is used up until 2026-12-17T14:01:00Z"
+    );
+    offset2.store(59, Ordering::Relaxed);
+    assert!(api2.read("github.com", "user", LIMIT).is_err());
+    assert_eq!(s2.github_seen().len(), 1);
+    offset2.store(61, Ordering::Relaxed);
+    let _ = api2.read("github.com", "user", LIMIT);
+    assert_eq!(s2.github_seen().len(), 2);
+
+    let s3 = testkit::Sandbox::answering(&json!([{
+        "call": "GET user",
+        "status": 429,
+        "headers": {"retry-after": "0"},
+        "body": {"message": "slow down"}
+    }]));
+    let (offset3, now_fn3) = mock_now();
+    let api3 = Api::new().expect("the client").with_now(now_fn3);
+    let err3 = api3.read("github.com", "user", LIMIT).expect_err("retry 0");
+    assert_eq!(
+        err3.to_string(),
+        "GitHub asks for a pause until 2026-12-17T14:01:00Z"
+    );
+    offset3.store(59, Ordering::Relaxed);
+    assert!(api3.read("github.com", "user", LIMIT).is_err());
+    assert_eq!(s3.github_seen().len(), 1);
+}
+
+#[test]
+fn pause_is_per_host_and_explicit_token_bypasses_it() {
+    prw_types::clock::fix("2026-12-17T14:21:00Z");
+    let s = testkit::Sandbox::answering(&json!([
+        {
+            "call": "GET user",
+            "has": ["authorization: Bearer new-token"],
+            "status": 403,
+            "headers": {"retry-after": "120"},
+            "body": {"message": "limited on new token"}
+        },
+        {
+            "call": "GET user",
+            "status": 403,
+            "headers": {"retry-after": "120"},
+            "body": {"message": "limited"}
+        },
+        {
+            "call": "GET rate_limit",
+            "body": {"resources": {}}
+        }
+    ]));
+    let (_offset, now_fn) = mock_now();
+    let api = Api::new().expect("the client").with_now(now_fn);
+
+    let explicit = api
+        .fetch(
+            "github.com",
+            Some("new-token"),
+            &super::Call::get("user", LIMIT),
+        )
+        .expect("explicit token reaches server and sets no pause");
+    assert_eq!(explicit.status, 403);
+    assert!(api.read("github.com", "rate_limit", LIMIT).is_ok());
+
+    assert!(api.read("github.com", "user", LIMIT).is_err());
+    assert!(api.read("github.com", "rate_limit", LIMIT).is_err());
+    assert!(api.read("ghe.example.com", "rate_limit", LIMIT).is_ok());
+
+    let during_pause = api
+        .fetch(
+            "github.com",
+            Some("new-token"),
+            &super::Call::get("user", LIMIT),
+        )
+        .expect("explicit token bypasses pause");
+    assert_eq!(during_pause.status, 403);
+    assert_eq!(s.github_seen().len(), 5);
+}
+
+#[test]
+fn permission_403_with_remaining_quota_sets_no_pause() {
+    let s = testkit::Sandbox::answering(&json!([{
+        "call": "GET repos/acme/secret",
+        "status": 403,
+        "headers": {"x-ratelimit-remaining": "5"},
+        "body": {"message": "Resource not accessible by integration"}
+    }]));
+    let api = Api::new().expect("the client");
+
+    assert!(api.read("github.com", "repos/acme/secret", LIMIT).is_err());
+    assert!(api.read("github.com", "repos/acme/secret", LIMIT).is_err());
+    assert_eq!(s.github_seen().len(), 2);
+}

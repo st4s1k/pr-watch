@@ -4,7 +4,8 @@ use prw_core::process::STOPPED;
 use prw_store::keep::{self, ReadFailing};
 use prw_store::store;
 
-use super::Failing;
+use super::{block, Failing};
+use serde_json::json;
 
 #[test]
 fn failing_kind_uses_stored_network_flag_across_failure_table() {
@@ -78,4 +79,49 @@ fn failing_of_old_row_without_kind_falls_back_to_stored_text() {
     assert_eq!(Failing::of(&conn, "offline-old").unwrap().kind, "offline");
     assert_eq!(Failing::of(&conn, "repo-old").unwrap().kind, "repo");
     assert_eq!(Failing::of(&conn, "stopped-old").unwrap().kind, "error");
+}
+
+#[test]
+fn failing_and_block_recognize_pause_kind_and_latest_until_stamp() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    keep::Keep::on(&conn)
+        .put_read_failing(
+            "orders",
+            &ReadFailing {
+                since: 1_800_000_000,
+                logged: 1_800_000_000,
+                network: false,
+                why: "GitHub asks for a pause until 2026-12-17T14:41:00Z".into(),
+            },
+        )
+        .unwrap();
+    assert_eq!(Failing::of(&conn, "orders").unwrap().kind, "pause");
+
+    let repos = vec![
+        json!({
+            "name": "orders",
+            "host": "github.com",
+            "error": "GitHub's rate limit is used up until 2026-12-17T14:41:00Z",
+            "errorKind": "rate",
+            "asOf": "2026-12-17T14:02:00Z",
+        }),
+        json!({
+            "name": "web",
+            "host": "github.com",
+            "error": "GitHub's rate limit is used up until 2026-12-17T14:45:00Z",
+            "errorKind": "rate",
+            "asOf": "2026-12-17T14:03:00Z",
+        }),
+    ];
+    let got = block(&repos, None);
+    assert_eq!(got["kind"], "rate");
+    assert_eq!(got["until"], "2026-12-17T14:45:00Z");
+
+    let no_stamp = vec![json!({
+        "name": "orders",
+        "host": "github.com",
+        "error": "API rate limit exceeded (HTTP 403)",
+        "errorKind": "rate",
+    })];
+    assert!(block(&no_stamp, None)["until"].is_null());
 }

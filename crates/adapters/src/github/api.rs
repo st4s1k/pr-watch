@@ -6,14 +6,15 @@ use reqwest::blocking::Client;
 use reqwest::header::HeaderMap;
 use serde_json::{json, Value};
 
+pub(super) use super::answer::Answer;
 use super::call::Call;
+use super::pause::{Pause, Resource};
 use crate::keychain::Keychain;
 use prw_core::process::{self, Failed};
 use prw_core::reach::Reach;
-use prw_core::HostError;
+use prw_types::clock;
 use prw_types::statedir::StateDir;
 
-const REASON: usize = 300;
 const PAGES: usize = 100;
 const UPLOADS: &str = "https://uploads.github.com";
 pub const CONNECT_LIMIT: Duration = Duration::from_secs(4);
@@ -26,86 +27,17 @@ const RETRY_WAITS: [Duration; 3] = [
 pub(super) struct Api {
     client: Client,
     sleep: Arc<dyn Fn(Duration) + Send + Sync>,
+    now: Arc<dyn Fn() -> Instant + Send + Sync>,
     away: Mutex<HashSet<String>>,
+    pause: Pause,
     state_dir: Option<StateDir>,
 }
 
 struct SendErr {
     status: Option<u16>,
     why: &'static str,
+    left: Option<u64>,
     failed: Failed,
-}
-
-pub(super) struct Answer {
-    pub status: u16,
-    pub headers: HeaderMap,
-    pub body: String,
-}
-
-impl Answer {
-    pub fn etag(&self) -> Option<String> {
-        self.headers.get("etag")?.to_str().ok().map(String::from)
-    }
-
-    pub fn next_link(&self) -> Option<String> {
-        let mut rest = self.headers.get("link")?.to_str().ok()?;
-        while !rest.is_empty() {
-            let trimmed = rest.trim_start();
-            let Some(after_open) = trimmed.strip_prefix('<') else {
-                let (_, tail) = split_link_params(trimmed);
-                rest = tail;
-                continue;
-            };
-            let (target, after_close) = after_open.split_once('>')?;
-            let (params, tail) = split_link_params(after_close);
-            let is_next = params.split(';').skip(1).any(|param| {
-                let trimmed = param.trim();
-                trimmed.eq_ignore_ascii_case("rel=\"next\"")
-                    || trimmed.eq_ignore_ascii_case("rel=next")
-            });
-            if is_next && !target.trim().is_empty() {
-                return Some(target.trim().to_string());
-            }
-            rest = tail;
-        }
-        None
-    }
-
-    pub fn scopes(&self) -> Option<Vec<String>> {
-        let line = self.headers.get("x-oauth-scopes")?.to_str().ok()?;
-        Some(
-            line.split(',')
-                .map(|scope| scope.trim().to_string())
-                .filter(|scope| !scope.is_empty())
-                .collect(),
-        )
-    }
-
-    pub fn ok(self) -> Result<Answer, Failed> {
-        match self.status {
-            304 => Err(Failed::Said(HostError::status_line("Not Modified", 304))),
-            400.. => {
-                let said = serde_json::from_str::<Value>(&self.body)
-                    .ok()
-                    .and_then(|body| body["message"].as_str().map(String::from))
-                    .unwrap_or_else(|| self.body.trim().chars().take(REASON).collect());
-                let low = said.to_lowercase();
-                let turned = matches!(self.status, 401 | 429 | 500..=599)
-                    || low.contains("rate limit")
-                    || low.contains("try again");
-                let line = HostError::status_line(&said, self.status);
-                if turned {
-                    Err(Failed::Reach {
-                        reach: Reach::Turned,
-                        why: line,
-                    })
-                } else {
-                    Err(Failed::Said(line))
-                }
-            }
-            _ => Ok(self),
-        }
-    }
 }
 
 impl Api {
@@ -136,7 +68,9 @@ impl Api {
         Ok(Api {
             client,
             sleep: Arc::new(|wait| std::thread::sleep(prw_types::clock::real(wait.as_secs_f64()))),
+            now: Arc::new(Instant::now),
             away: Mutex::default(),
+            pause: Pause::default(),
             state_dir: None,
         })
     }
@@ -144,6 +78,12 @@ impl Api {
     #[cfg(test)]
     pub(super) fn with_sleep(mut self, sleep: impl Fn(Duration) + Send + Sync + 'static) -> Self {
         self.sleep = Arc::new(sleep);
+        self
+    }
+
+    #[cfg(test)]
+    pub(super) fn with_now(mut self, now: impl Fn() -> Instant + Send + Sync + 'static) -> Self {
+        self.now = Arc::new(now);
         self
     }
 
@@ -191,7 +131,7 @@ impl Api {
     }
 
     pub fn get(&self, host: &str, path: &str, limit: Duration) -> Result<Answer, Failed> {
-        self.fetch(host, self.token(host).as_deref(), &Call::get(path, limit))
+        self.fetch_saved(host, &Call::get(path, limit))
     }
 
     pub fn read(&self, host: &str, path: &str, limit: Duration) -> Result<String, Failed> {
@@ -210,7 +150,7 @@ impl Api {
             .fold(Call::get(path, limit), |call, (name, value)| {
                 call.header(name, *value)
             });
-        self.fetch(host, self.token(host).as_deref(), &call)?.ok()
+        self.fetch_saved(host, &call)?.ok()
     }
 
     pub fn write(
@@ -222,11 +162,7 @@ impl Api {
         limit: Duration,
     ) -> Result<String, Failed> {
         Ok(self
-            .fetch(
-                host,
-                self.token(host).as_deref(),
-                &Call::write(method, path, json, limit),
-            )?
+            .fetch_saved(host, &Call::write(method, path, json, limit))?
             .ok()?
             .body)
     }
@@ -251,10 +187,11 @@ impl Api {
             what = what.as_str(),
             status = tracing::field::Empty,
             ok = tracing::field::Empty,
-            why = tracing::field::Empty
+            why = tracing::field::Empty,
+            left = tracing::field::Empty
         )
         .entered();
-        match self.send_bytes(host, self.token(host).as_deref(), &call, limit) {
+        match self.send_bytes(host, self.token(host).as_deref(), &call, limit, true) {
             Ok((status, bytes)) => {
                 Self::record_span(&span, Some(status), true, None);
                 Ok(bytes)
@@ -262,6 +199,9 @@ impl Api {
             Err(err) => {
                 let good = err.status == Some(304);
                 let why = if good { None } else { Some(err.why) };
+                if let Some(left) = err.left {
+                    span.record("left", left);
+                }
                 Self::record_span(&span, err.status, good, why);
                 Err(err.failed)
             }
@@ -272,9 +212,7 @@ impl Api {
         let mut all = Vec::new();
         let mut url = Self::url(host, path);
         for _ in 0..PAGES {
-            let answer = self
-                .fetch(host, self.token(host).as_deref(), &Call::get(&url, limit))?
-                .ok()?;
+            let answer = self.fetch_saved(host, &Call::get(&url, limit))?.ok()?;
             let next = answer.next_link();
             let page: Vec<Value> = serde_json::from_str(&answer.body)
                 .map_err(|why| Failed::Said(format!("GitHub's page is no JSON array: {why}")))?;
@@ -328,14 +266,18 @@ impl Api {
             status = tracing::field::Empty,
             ok = tracing::field::Empty,
             why = tracing::field::Empty,
-            tries = tracing::field::Empty
+            tries = tracing::field::Empty,
+            left = tracing::field::Empty
         )
         .entered();
-        let (result, tries) = self.send_with_retry(host, token, call, limit);
+        let (result, tries) = self.send_with_retry(host, token, call, limit, true);
         span.record("tries", tries);
         let answer = match result {
             Ok(answer) => answer,
             Err(err) => {
+                if let Some(left) = err.left {
+                    span.record("left", left);
+                }
                 Self::record_span(&span, err.status, false, Some(err.why));
                 return Err(err.failed);
             }
@@ -344,14 +286,24 @@ impl Api {
         if let Some(messages) = Self::graphql_errors(&answer.body) {
             if Self::is_good_status(status) {
                 Self::record_span(&span, Some(status), false, Some("graphql"));
-                let line = format!("GraphQL: {messages}");
                 if messages.to_lowercase().contains("rate limit") {
+                    let why = self
+                        .pause
+                        .record(
+                            Self::named(host),
+                            Resource::Graphql,
+                            &answer.headers,
+                            &messages,
+                            (self.now)(),
+                            clock::now(),
+                        )
+                        .unwrap_or_else(|| format!("GraphQL: {messages}"));
                     return Err(Failed::Reach {
                         reach: Reach::Turned,
-                        why: line,
+                        why,
                     });
                 }
-                return Err(Failed::Said(line));
+                return Err(Failed::Said(format!("GraphQL: {messages}")));
             }
         }
         let good = Self::is_good_status(status);
@@ -371,6 +323,20 @@ impl Api {
     }
 
     pub fn fetch(&self, host: &str, token: Option<&str>, call: &Call) -> Result<Answer, Failed> {
+        self.fetch_inner(host, token, call, false)
+    }
+
+    fn fetch_saved(&self, host: &str, call: &Call) -> Result<Answer, Failed> {
+        self.fetch_inner(host, self.token(host).as_deref(), call, true)
+    }
+
+    fn fetch_inner(
+        &self,
+        host: &str,
+        token: Option<&str>,
+        call: &Call,
+        use_pause: bool,
+    ) -> Result<Answer, Failed> {
         let limit = Self::limit(call);
         let what = format!("{} {}", call.method, endpoint(&call.path));
         let span = tracing::info_span!(
@@ -380,10 +346,11 @@ impl Api {
             status = tracing::field::Empty,
             ok = tracing::field::Empty,
             why = tracing::field::Empty,
-            tries = tracing::field::Empty
+            tries = tracing::field::Empty,
+            left = tracing::field::Empty
         )
         .entered();
-        let (result, tries) = self.send_with_retry(host, token, call, limit);
+        let (result, tries) = self.send_with_retry(host, token, call, limit, use_pause);
         span.record("tries", tries);
         match result {
             Ok(answer) => {
@@ -392,6 +359,9 @@ impl Api {
                 Ok(answer)
             }
             Err(err) => {
+                if let Some(left) = err.left {
+                    span.record("left", left);
+                }
                 Self::record_span(&span, err.status, false, Some(err.why));
                 Err(err.failed)
             }
@@ -406,6 +376,59 @@ impl Api {
         }
     }
 
+    fn resource(host: &str, path: &str) -> Resource {
+        if path == Self::graphql_url(host) {
+            Resource::Graphql
+        } else {
+            Resource::Rest
+        }
+    }
+
+    fn paused_err(&self, host: &str, resource: Resource) -> Option<SendErr> {
+        let paused = self
+            .pause
+            .check(Self::named(host), resource, (self.now)())?;
+        Some(SendErr {
+            status: None,
+            why: "paused",
+            left: Some(paused.left),
+            failed: Failed::Reach {
+                reach: Reach::Turned,
+                why: paused.why,
+            },
+        })
+    }
+
+    fn record_pause(
+        &self,
+        host: &str,
+        resource: Resource,
+        status: u16,
+        headers: &HeaderMap,
+        body: &str,
+    ) -> Option<SendErr> {
+        if !matches!(status, 403 | 429) {
+            return None;
+        }
+        let why = self.pause.record(
+            Self::named(host),
+            resource,
+            headers,
+            body,
+            (self.now)(),
+            clock::now(),
+        )?;
+        Some(SendErr {
+            status: Some(status),
+            why: "http",
+            left: None,
+            failed: Failed::Reach {
+                reach: Reach::Turned,
+                why,
+            },
+        })
+    }
+
     fn away(&self) -> MutexGuard<'_, HashSet<String>> {
         self.away.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -416,13 +439,20 @@ impl Api {
         token: Option<&str>,
         call: &Call,
         limit: Duration,
+        use_pause: bool,
     ) -> (Result<Answer, SendErr>, u64) {
+        let resource = Self::resource(host, &call.path);
+        if use_pause {
+            if let Some(err) = self.paused_err(host, resource) {
+                return (Err(err), 1);
+            }
+        }
         let began = Instant::now();
         let mut tries = 0u64;
         loop {
             tries += 1;
             let left = limit.saturating_sub(began.elapsed());
-            match self.send(host, token, call, left) {
+            match self.send(host, token, call, left, use_pause, resource) {
                 Ok(answer) => {
                     self.away().remove(Self::named(host));
                     return (Ok(answer), tries);
@@ -488,6 +518,7 @@ impl Api {
             return Err(SendErr {
                 status: None,
                 why: "halted",
+                left: None,
                 failed: Failed::Halted(format!("GitHub {}", process::STOPPED)),
             });
         }
@@ -496,6 +527,7 @@ impl Api {
             reqwest::Method::from_bytes(call.method.as_bytes()).map_err(|why| SendErr {
                 status: None,
                 why: "http",
+                left: None,
                 failed: Failed::Said(format!("not an HTTP method: {why}")),
             })?;
         let mut request = self
@@ -528,6 +560,8 @@ impl Api {
         token: Option<&str>,
         call: &Call,
         limit: Duration,
+        use_pause: bool,
+        resource: Resource,
     ) -> Result<Answer, SendErr> {
         let reply = self
             .build_request(host, token, call, limit)?
@@ -535,6 +569,7 @@ impl Api {
             .map_err(|why| SendErr {
                 status: None,
                 why: Self::reqwest_why(&why),
+                left: None,
                 failed: Self::failed(host, &why),
             })?;
         let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
@@ -545,8 +580,14 @@ impl Api {
             } else {
                 "closed"
             },
+            left: None,
             failed: Self::failed(host, &why),
         })?;
+        if use_pause {
+            if let Some(err) = self.record_pause(host, resource, status, &headers, &body) {
+                return Err(err);
+            }
+        }
         Ok(Answer {
             status,
             headers,
@@ -560,13 +601,21 @@ impl Api {
         token: Option<&str>,
         call: &Call,
         limit: Duration,
+        use_pause: bool,
     ) -> Result<(u16, Vec<u8>), SendErr> {
+        let resource = Self::resource(host, &call.path);
+        if use_pause {
+            if let Some(err) = self.paused_err(host, resource) {
+                return Err(err);
+            }
+        }
         let reply = self
             .build_request(host, token, call, limit)?
             .send()
             .map_err(|why| SendErr {
                 status: None,
                 why: Self::reqwest_why(&why),
+                left: None,
                 failed: Self::failed(host, &why),
             })?;
         let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
@@ -578,6 +627,7 @@ impl Api {
                 } else {
                     "closed"
                 },
+                left: None,
                 failed: Self::failed(host, &why),
             })?;
             let answer = Answer {
@@ -585,12 +635,20 @@ impl Api {
                 headers,
                 body: String::from_utf8_lossy(&bytes).into_owned(),
             };
+            if use_pause {
+                if let Some(err) =
+                    self.record_pause(host, resource, status, &answer.headers, &answer.body)
+                {
+                    return Err(err);
+                }
+            }
             return answer
                 .ok()
                 .map(|_| (status, Vec::new()))
                 .map_err(|failed| SendErr {
                     status: Some(status),
                     why: "http",
+                    left: None,
                     failed,
                 });
         }
@@ -604,6 +662,7 @@ impl Api {
                 } else {
                     "closed"
                 },
+                left: None,
                 failed: Self::failed(host, &why),
             })?;
         Ok((status, bytes))
@@ -640,23 +699,6 @@ impl Api {
             }
         }
     }
-}
-
-fn split_link_params(after_close: &str) -> (&str, &str) {
-    let mut in_quotes = false;
-    let mut escaped = false;
-    for (idx, ch) in after_close.char_indices() {
-        if escaped {
-            escaped = false;
-        } else if ch == '\\' && in_quotes {
-            escaped = true;
-        } else if ch == '"' {
-            in_quotes = !in_quotes;
-        } else if ch == ',' && !in_quotes {
-            return (&after_close[..idx], &after_close[idx + 1..]);
-        }
-    }
-    (after_close, "")
 }
 
 fn endpoint(path: &str) -> &str {

@@ -46,8 +46,9 @@ const OFFLINE: [&str; 11] = [
     "tls handshake",
 ];
 
-const TURNED: [&str; 10] = [
+const TURNED: [&str; 11] = [
     "rate limit",
+    "asks for a pause",
     "try again",
     "http 429",
     "http 50",

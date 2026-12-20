@@ -87,10 +87,11 @@ fn quiet_for(secs: f64) {
 
 #[test]
 fn the_check_loop_runs_by_its_rules_and_reports_what_changed() {
-    let worlds: [fn(); 5] = [
+    let worlds: [fn(); 6] = [
         interval_events_steps_and_the_daily_step,
         manual_and_check_now,
         github_unreachable,
+        github_rate_limited,
         claude_unreachable,
         shut_down_and_power_on,
     ];
@@ -323,6 +324,63 @@ fn github_unreachable() {
         .iter()
         .any(|line| line.ends_with("GitHub answers again"))));
     assert!(act(&server, "status")["status"]["watcher"]["paused"].is_null());
+    server.stop();
+}
+
+fn github_rate_limited() {
+    let s = Sandbox::new(PRW);
+    s.config(&config(r#", "check_interval": 60"#));
+    s.world(&world(&[], 0));
+    let server = serve(&s, INSIDE);
+    assert!(wait(|| checks(&s) >= 1), "{:?}", log(&s, "actions"));
+
+    let reset = prw_types::clock::parse("2026-11-02T10:20:00Z").unwrap();
+    s.world(
+        &json!({"answers": [
+            user("me"),
+            {
+                "call": "POST graphql",
+                "headers": {
+                    "x-ratelimit-remaining": "0",
+                    "x-ratelimit-reset": reset.to_string(),
+                    "x-ratelimit-resource": "graphql",
+                    "date": "Mon, 02 Nov 2026 10:00:00 GMT"
+                },
+                "body": {"errors": [{"message": "API rate limit exceeded"}]}
+            }
+        ]})
+        .to_string(),
+    );
+    let before_limit = checks(&s);
+    assert!(
+        wait(|| checks(&s) > before_limit),
+        "{:?}",
+        log(&s, "actions")
+    );
+    let graphql_after_first = s
+        .github_seen()
+        .iter()
+        .filter(|line| line.starts_with("POST graphql"))
+        .count();
+    let after_first = checks(&s);
+    assert!(
+        wait(|| checks(&s) >= after_first + 2),
+        "{:?}",
+        log(&s, "actions")
+    );
+    let graphql_after_more = s
+        .github_seen()
+        .iter()
+        .filter(|line| line.starts_with("POST graphql"))
+        .count();
+    assert_eq!(
+        graphql_after_more, graphql_after_first,
+        "checks during the rate limit pause make no further graphql calls"
+    );
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    assert_eq!(status["github"]["kind"], "rate");
+    assert_eq!(status["github"]["until"], "2026-11-02T10:20:00Z");
+    assert_eq!(status["myPrs"].as_array().unwrap().len(), 1);
     server.stop();
 }
 

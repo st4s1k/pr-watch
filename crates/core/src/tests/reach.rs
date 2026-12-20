@@ -39,6 +39,7 @@ fn a_call_that_never_left_this_mac_is_offline() {
 fn a_host_that_turns_the_call_away_is_no_refusal() {
     for words in [
         "API rate limit exceeded",
+        "GitHub asks for a pause until 2026-12-17T14:41:00Z",
         "HTTP 502: Bad Gateway",
         "HTTP 504: Gateway Timeout",
         "HTTP 401: Bad credentials",

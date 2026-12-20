@@ -50,12 +50,20 @@ impl Cover {
         } else {
             "slow"
         };
+        let until = clock::parse(text(&github["until"])).map(|at| clock::when(at, now));
         let line = match kind {
             "offline" => format!("Can't reach {hosts} · VPN or network?"),
             "auth" => format!("GitHub is not signed in for {hosts}"),
             "down" => format!("{hosts} is down"),
             "slow" => "GitHub is slow".to_string(),
-            "rate" => "GitHub's rate limit used up · goes on once it resets".to_string(),
+            "rate" => match until {
+                Some(when) => format!("GitHub's rate limit used up · goes on at {when}"),
+                None => "GitHub's rate limit used up · goes on once it resets".to_string(),
+            },
+            "pause" => match until {
+                Some(when) => format!("GitHub asks for a pause · goes on at {when}"),
+                None => "GitHub asks for a pause".to_string(),
+            },
             "repo" => "Repo not found or no access".to_string(),
             _ => "The check could not read GitHub".to_string(),
         };

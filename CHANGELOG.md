@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Health shows what is true now
+
+- **Fixed** Health now updates by itself after each check ends while the Errors panel is open.
+  Previously, a red row stayed until you pressed **Check again** or restarted the app, and the checked time froze.
+- **Fixed** Health now keeps showing a stuck pull request or step after 24 hours, until it moves.
+  It skips keys from repos you no longer watch.
+- **Fixed** Mac sleep no longer counts toward stopped checks, waiting sessions, or missed moves in Health.
+- **Fixed** Offline GitHub logins and timed-out repos now show amber **not reached** rows instead of green or red rows.
+- **Fixed** Health no longer shows a red sign-in row when background reviews are turned off.
+
 ### App start keeps the waiting-PRs hook that `session-start --install` put in
 
 - **Fixed** Running `prw session-start --install` now saves the `session_list` setting as on.

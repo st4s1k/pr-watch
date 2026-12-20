@@ -129,7 +129,7 @@ impl HealthState {
                 if !health.when.is_empty() {
                     match (&mut self.said, newer) {
                         (Said::Checked { at, .. }, false) => {
-                            *at = health.when.clone();
+                            at.clone_from(&health.when);
                         }
                         (Said::Failed(_), false) => {}
                         _ => {

@@ -53,13 +53,10 @@ An Error or a Critical one is also a macOS notification:
 
 ## Health
 
-On top: one line per part, green, amber or red, with the fix under a problem. **Check again** runs it now; it
-also runs when the page first opens. Pressed, it reads **Checking…** while it runs and the lines dim; then a line next to
-the heading says what came of it: **Checked 15:12 · nothing changed**, or **1 changed: Skills** in amber, its line lit
-for a few seconds (a part changed when its colour did, or it came or went), or **Check failed** in red, the lines kept.
+On top: one line per part, green, amber or red, with the fix under a problem. **Check again** runs it now. While the panel is open, Health also looks again after each check ends. Pressed, it reads **Checking…** while it runs and the lines dim; then a line next to the heading says what came of it: **Checked 15:12 · nothing changed**, or **1 changed: Skills** in amber, its line lit for a few seconds (a part changed when its colour did, or it came or went), or **Check failed** in red, the lines kept.
 
-- **Each repo**: it reads, or it is red.
-- **GitHub login on each host**: signed in as you, or red; **cannot reach github.com** while the network is out.
+- **Each repo**: it reads, or it is red; amber **not reached** when the network or VPN is out.
+- **GitHub login on each host**: signed in as you, or red; amber **not reached** while the network is out.
 - **Background reviews**, while on: whether one can start, and which one runs. Turns amber from a week before Claude Code's sign-in ends, with a button to sign in again. Also amber when a program gave no answer to its sign-in check: **no answer since** the time, and why. PR Watch keeps what it knew and looks again at the next check; **Check again** looks now. Never red, with no sign-in button.
 - **State folder**: can it be written, also on a full disk.
 - **Config**: `config.json` checked as ⚙ Settings checks it.
@@ -72,7 +69,7 @@ The menu-bar panel's **Errors** row opens the window's **Errors**: see [The menu
 **Errors**, a button at the bottom of the left bar, opens the **Errors** panel. One app process reads Errors and Health in-process as the panel opens, and again every 10 seconds.
 
 - The button's badge shows how many errors are open. Its colour is that of the worst one. It is red for an error or critical, and amber for a warning.
-- **Health** stands on top, one line for each part. **Check again** runs it now and checks GitHub via your API token. A line says what came of it, such as *"Checked 14:41 · 1 changed: Skills"*, and the part that changed since the last check stays lit for four seconds. PR Watch says which parts changed. A failed check says why and keeps the lines.
+- **Health** stands on top, one line for each part. It looks again after each check ends while the panel is open. **Check again** runs it now and checks GitHub via your API token. A line says what came of it, such as *"Checked 14:41 · 1 changed: Skills"*, and the part that changed since the last check stays lit for four seconds. PR Watch says which parts changed. A failed check says why and keeps the lines. GitHub logins and repos turn amber with **not reached** when the network drops.
 - **Severity** and **Source** filter the list. **Acknowledge all** reads **Acknowledge shown** under a filter, and never takes the rows the filter hides.
 - Each open error shows how bad it is, where it is from, how often and when, its fix and its link. **Copy details**, **Acknowledge** and **Details** are on its row.
 - Acknowledged errors, and errors that work again, fold under **Resolved (N)**.

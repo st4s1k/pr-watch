@@ -98,6 +98,10 @@ impl<'a> Providers<'a> {
             .unwrap_or(true)
     }
 
+    pub fn background_wanted(&self) -> bool {
+        self.wanted() && Settings::of(self.state).setting("auto_review")["background"] != false
+    }
+
     pub fn clear_cache() {
         WAITING.store(false, Ordering::SeqCst);
         Self::book().clear();

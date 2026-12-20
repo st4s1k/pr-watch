@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::process::Failed;
@@ -16,13 +18,30 @@ fn said(failure: Failed) -> String {
 
 const FIX: &str = "Paste a token in Settings › GitHub.";
 
+#[derive(Default)]
+pub(crate) struct RemoteLook {
+    pub(crate) problems: Vec<Problem>,
+    pub(crate) unreached: HashSet<String>,
+}
+
+enum RepoOutcome {
+    Ok,
+    Unreached(String),
+    Problem(Problem),
+}
+
 pub(crate) struct Remote<'a> {
     pub(crate) state_dir: &'a StateDir,
     pub(crate) account: &'a dyn GitHost,
 }
 
 impl Remote<'_> {
+    #[cfg(test)]
     pub(crate) fn problems(&self) -> Vec<Problem> {
+        self.look().problems
+    }
+
+    pub(crate) fn look(&self) -> RemoteLook {
         let account = self.account;
         let repos = Settings::of(self.state_dir).watched();
         let mut hosts: Vec<&str> = repos
@@ -35,6 +54,7 @@ impl Remote<'_> {
         hosts.sort_unstable();
         hosts.dedup();
         let mut found = Vec::new();
+        let mut unreached = HashSet::new();
         let mut out = Vec::new();
         for host in hosts {
             match account.quick_login(host) {
@@ -43,7 +63,12 @@ impl Remote<'_> {
                     Problem::new(&format!("login:{host}"), format!("Not signed in on {host}"))
                         .with_fix(FIX),
                 ),
-                Err(why) if why.is_network() => {}
+                Err(why) if why.is_network() => {
+                    unreached.insert(format!("login:{host}"));
+                    for repo in repos.iter().filter(|repo| repo.host_or_default() == host) {
+                        unreached.insert(format!("repo:{}", repo.name));
+                    }
+                }
                 Err(why) => found.push(
                     Problem::new(
                         &format!("login:{host}"),
@@ -57,35 +82,42 @@ impl Remote<'_> {
             .iter()
             .filter(|repo| out.contains(&repo.host_or_default()))
             .collect();
-        let misses: Vec<Option<Problem>> = std::thread::scope(|scope| {
+        let outcomes: Vec<RepoOutcome> = std::thread::scope(|scope| {
             let looks: Vec<_> = readable
                 .iter()
                 .map(|repo| {
                     scope.spawn(move || {
-                        account
-                            .quick_repo(repo.host_or_default(), &repo.repo)
-                            .err()
-                            .map(|why| {
-                                Problem::new(
-                                    &format!("repo:{}", repo.name),
-                                    format!(
-                                        "{}: cannot read {} ({})",
-                                        repo.name,
-                                        repo.repo,
-                                        said(why)
-                                    ),
-                                )
-                            })
+                        match account.quick_repo(repo.host_or_default(), &repo.repo) {
+                            Ok(()) => RepoOutcome::Ok,
+                            Err(why) if why.is_network() => {
+                                RepoOutcome::Unreached(format!("repo:{}", repo.name))
+                            }
+                            Err(why) => RepoOutcome::Problem(Problem::new(
+                                &format!("repo:{}", repo.name),
+                                format!("{}: cannot read {} ({})", repo.name, repo.repo, said(why)),
+                            )),
+                        }
                     })
                 })
                 .collect();
             looks
                 .into_iter()
-                .map(|look| look.join().ok().flatten())
+                .filter_map(|look| look.join().ok())
                 .collect()
         });
-        found.extend(misses.into_iter().flatten());
-        found
+        for outcome in outcomes {
+            match outcome {
+                RepoOutcome::Ok => {}
+                RepoOutcome::Unreached(id) => {
+                    unreached.insert(id);
+                }
+                RepoOutcome::Problem(problem) => found.push(problem),
+            }
+        }
+        RemoteLook {
+            problems: found,
+            unreached,
+        }
     }
 }
 

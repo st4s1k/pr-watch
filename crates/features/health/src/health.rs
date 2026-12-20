@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::changed::Changed;
 use crate::flow::Flow;
-use crate::github::Remote;
+use crate::github::{Remote, RemoteLook};
 use crate::lines::Line;
 use crate::local::Local;
 use crate::missed::Missed;
@@ -217,10 +217,13 @@ impl Health {
                 listed: Vec::new(),
             };
         }
-        let (mut problems, local) = std::thread::scope(|scope| {
+        let (mut remote_look, local) = std::thread::scope(|scope| {
             let remote = scope.spawn(move || match account {
-                Ok(account) => Remote { state_dir, account }.problems(),
-                Err(why) => vec![Problem::new("github", why.to_string())],
+                Ok(account) => Remote { state_dir, account }.look(),
+                Err(why) => RemoteLook {
+                    problems: vec![Problem::new("github", why.to_string())],
+                    ..RemoteLook::default()
+                },
             });
             let mut local: Vec<Problem> = here.folder().into_iter().collect();
             local.extend(here.last_check());
@@ -254,10 +257,15 @@ impl Health {
             local.extend(Problem::refused(state_dir));
             (remote.join().unwrap_or_default(), local)
         });
-        problems.extend(local);
-        let listed = Line::listed(state_dir, &problems, update_warning);
+        remote_look.problems.extend(local);
+        let listed = Line::listed(
+            state_dir,
+            &remote_look.problems,
+            &remote_look.unreached,
+            update_warning,
+        );
         Health {
-            problems,
+            problems: remote_look.problems,
             at,
             listed,
         }

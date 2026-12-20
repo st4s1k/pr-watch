@@ -457,6 +457,7 @@ fn kept_answer_ends_with_the_next_check_and_respects_state_dir_and_interval() {
     assert_eq!(calls.load(Ordering::SeqCst), 4);
 
     clock::fix(&clock::stamp(t0 + 60 + 40 * 60));
+    prw_types::uncounted::reset();
     let past_interval = crate::health::Health::answer_typed(
         &dir_a,
         &reg,
@@ -637,4 +638,40 @@ fn sleep_does_not_count_for_stopped_checks_waits_or_missed() {
     assert!(stopped_after_sleep.is_none());
     assert!(waits_after_sleep.is_empty());
     assert!(missed_after_sleep.is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn background_reviews_off_hides_signed_out_row() {
+    let now = 1_797_500_000;
+    let logged_out = r#"{"loggedIn":false}"#;
+    let off = check_with_fake_claude(
+        "bg-off",
+        r#"{"auto_review": {"on": true, "background": false}}"#,
+        logged_out,
+        now,
+    );
+    let off_rows: Vec<&serde_json::Value> = off["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["id"].as_str().unwrap_or("").starts_with("background"))
+        .collect();
+    assert!(off_rows.is_empty(), "{off_rows:?}");
+    assert_eq!(off["green"], true);
+
+    let on = check_with_fake_claude(
+        "bg-on",
+        r#"{"auto_review": {"on": true, "background": true}}"#,
+        logged_out,
+        now,
+    );
+    let on_row = on["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "background")
+        .unwrap();
+    assert_eq!(on_row["level"], "red");
+    assert_eq!(on["green"], false);
 }

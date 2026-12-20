@@ -215,7 +215,7 @@ impl Local<'_> {
 
     pub(crate) fn claude(&self) -> Vec<Problem> {
         let net = Providers::new(self.state_dir);
-        if !net.wanted() {
+        if !net.background_wanted() {
             return Vec::new();
         }
         net.used_clis()

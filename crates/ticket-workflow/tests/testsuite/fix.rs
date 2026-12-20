@@ -2774,10 +2774,10 @@ mod late_fix_lines {
                 let key = format!("{}-{}", table.name, state.id);
                 db.write(|tx| {
                     tx.exec(
-                "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version, refused)
-                 VALUES (?1, ?2, 'x', '', ?3, 'app', ?4, 'x', 1, 0)",
-                prw_store::store::params![table.name, key, state.id, at],
-            )
+                        "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+                 VALUES (?1, ?2, ?3, 1, ?4, 'app', 'x')",
+                        prw_store::store::params![table.name, key, state.id, at],
+                    )
                 })
                 .unwrap();
                 rows.push(format!("{}:{key}", table.name));

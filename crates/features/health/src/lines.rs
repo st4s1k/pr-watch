@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use prw_core::cli::loginends::LoginEnds;
 use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
@@ -8,6 +10,7 @@ use crate::local::Local;
 use crate::problem::Problem;
 
 const NO_ANSWER_FIX: &str = "PR Watch looks again at its next check. Check again looks now.";
+const NOT_REACHED_FIX: &str = "Check your network or VPN, then press Check again.";
 
 pub struct Line {
     pub id: String,
@@ -30,9 +33,18 @@ impl Line {
         }
     }
 
+    fn with_unreached(mut self, unreached: &HashSet<String>) -> Line {
+        if unreached.contains(&self.id) {
+            self.warning = Some("not reached".into());
+            self.fix = NOT_REACHED_FIX.into();
+        }
+        self
+    }
+
     pub(crate) fn listed(
         state_dir: &StateDir,
         problems: &[Problem],
+        unreached: &HashSet<String>,
         update_warning: impl FnOnce(&StateDir) -> Option<String>,
     ) -> Vec<Line> {
         let found = |id: &str| problems.iter().any(|p| p.id == id);
@@ -54,19 +66,25 @@ impl Line {
             hosts.sort_unstable();
             hosts.dedup();
             for host in &hosts {
-                lines.push(Line::new(
-                    &format!("login:{host}"),
-                    &format!("GitHub login on {host}"),
-                    crate::health::fix_of("login"),
-                ));
+                lines.push(
+                    Line::new(
+                        &format!("login:{host}"),
+                        &format!("GitHub login on {host}"),
+                        crate::health::fix_of("login"),
+                    )
+                    .with_unreached(unreached),
+                );
             }
             for repo in &repos {
                 if !found(&format!("login:{}", repo.host_or_default())) {
-                    lines.push(Line::new(
-                        &format!("repo:{}", repo.name),
-                        &format!("Repo {}", repo.name),
-                        crate::health::fix_of("repo"),
-                    ));
+                    lines.push(
+                        Line::new(
+                            &format!("repo:{}", repo.name),
+                            &format!("Repo {}", repo.name),
+                            crate::health::fix_of("repo"),
+                        )
+                        .with_unreached(unreached),
+                    );
                 }
             }
         }
@@ -77,7 +95,7 @@ impl Line {
         ));
         let net = Providers::new(state_dir);
         let now = clock::now();
-        if net.wanted() && settings.setting("auto_review")["background"] != false {
+        if net.background_wanted() {
             for cli in net.used_clis() {
                 let sign_in_fix = format!("Run {} in a terminal.", cli.sign_in_command_text());
                 let mut line = Line::new(

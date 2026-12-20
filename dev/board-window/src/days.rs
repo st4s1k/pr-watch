@@ -1,5 +1,5 @@
 use crate::clock::Clock;
-use crate::curve::{cal_at, HOUR, WEEK_MS};
+use crate::curve::{cal_at, HOUR};
 use crate::daywho::{allowed_day, day_who};
 use crate::gate::At;
 use crate::keepsteps::{keep_steps, steps_in};
@@ -12,7 +12,6 @@ use crate::spend::Lift;
 use crate::whole::Whole;
 use crate::zigzag::{week_path_with, Zig};
 use jiff::tz::TimeZone;
-use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use serde_json::{json, Value};
 
@@ -26,34 +25,22 @@ struct DayAt {
     start: i64,
 }
 
-fn first_hour(start: i64, tz: &TimeZone) -> Option<(i64, f64)> {
-    let at = Timestamp::from_millisecond(start)
-        .ok()?
-        .to_zoned(tz.clone());
-    let past = (i64::from(at.minute()) * 60 + i64::from(at.second())) * 1000
-        + i64::from(at.subsec_nanosecond() / 1_000_000);
-    let first = start - past + if past >= HOUR_MS / 2 { HOUR_MS } else { 0 };
-    Some((first, (first - start).to_f64()? / WEEK_MS * 100.0))
-}
-
-fn day_at(start: i64, d: i64, tz: &TimeZone) -> Option<DayAt> {
-    let (first, off) = first_hour(start, tz)?;
+fn day_at(start: i64, d: i64) -> Option<DayAt> {
     Some(DayAt {
-        from: off + d.to_f64()? * DAY,
-        to: off + (d + 1).to_f64()? * DAY,
-        start: first + d * 24 * HOUR_MS,
+        from: d.to_f64()? * DAY,
+        to: (d + 1).to_f64()? * DAY,
+        start: start + d * 24 * HOUR_MS,
     })
 }
 
-fn day_number(start: i64, x: f64, tz: &TimeZone) -> Option<i64> {
-    let (_, off) = first_hour(start, tz)?;
-    Some(Whole::of(((x - off) / DAY).floor()).clamp(0, 6))
+fn day_number(x: f64) -> i64 {
+    Whole::of((x / DAY).floor()).clamp(0, 6)
 }
 
-fn days_offered(start: i64, now_x: f64, first: f64, tz: &TimeZone) -> Vec<DayAt> {
-    let n = day_number(start, now_x, tz).unwrap_or(-1);
+fn days_offered(start: i64, now_x: f64, first: f64) -> Vec<DayAt> {
+    let n = day_number(now_x);
     (0..=n)
-        .filter_map(|d| day_at(start, d, tz))
+        .filter_map(|d| day_at(start, d))
         .filter(|d| d.to > first)
         .collect()
 }
@@ -67,7 +54,6 @@ struct Week<'a> {
     room: &'a Value,
     keep: Option<Vec<crate::keepsteps::Step>>,
     limits: Value,
-    tz: &'a TimeZone,
 }
 
 fn lower(by: f64) -> impl Fn(&At) -> At {
@@ -97,9 +83,9 @@ pub fn calendar_up(s_from: f64, a: f64, to: f64, base: f64) -> Value {
 
 fn day_of(w: &Week, pick: i64) -> Option<Value> {
     let now = *w.pts.last()?;
-    let current = day_at(w.start, day_number(w.start, now[0], w.tz)?, w.tz)?;
+    let current = day_at(w.start, day_number(now[0]))?;
     let past = if pick < current.start {
-        days_offered(w.start, now[0], w.pts.first()?[0], w.tz)
+        days_offered(w.start, now[0], w.pts.first()?[0])
             .into_iter()
             .find(|d| d.start == pick)
     } else {
@@ -188,7 +174,7 @@ pub fn days(u: &Usage, room: &Value, lift: Option<&Lift>, tz: &TimeZone) -> Valu
     let (last, first) = (last[0], first[0]);
     let zig = week_path_with(u, lift);
     let over = pts.last().is_some_and(|p| p[1] >= 100.0) || zig.as_ref().is_some_and(|z| z.waits);
-    let offered = days_offered(start, last, first, tz);
+    let offered = days_offered(start, last, first);
     let week = Week {
         s,
         pts,
@@ -198,7 +184,6 @@ pub fn days(u: &Usage, room: &Value, lift: Option<&Lift>, tz: &TimeZone) -> Valu
         room,
         keep: keep_steps(u, tz),
         limits: Limits::limits(u, room, lift, tz),
-        tz,
     };
     Value::Array(
         offered

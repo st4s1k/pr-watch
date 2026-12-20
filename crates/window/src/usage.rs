@@ -302,6 +302,11 @@ pub struct DaySeries {
     pub start: i64,
     pub end: i64,
     pub start_hour: u8,
+    pub start_min: u8,
+    #[serde(deserialize_with = "null_default")]
+    pub end_day: String,
+    pub end_hour: u8,
+    pub end_min: u8,
     #[serde(deserialize_with = "null_default")]
     pub label: String,
     #[serde(deserialize_with = "null_default")]

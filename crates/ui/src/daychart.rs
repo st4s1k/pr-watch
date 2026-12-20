@@ -6,10 +6,10 @@ use crate::theme::{self, regular, semibold, Palette, BODY, SMALL};
 use crate::usage::{legend, swatch, Swatch};
 use crate::weekchart::WeekChart;
 use crate::whole::Whole;
-use egui::{self, Align, Align2, Color32, Layout, Response, RichText, Ui};
+use egui::{self, Align, Color32, Layout, Pos2, Rect, Response, RichText, Stroke, Ui};
 use egui_plot::{
     AxisHints, Bar, BarChart, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoint,
-    PlotPoints, Points, Text, VLine,
+    PlotPoints, Points, VLine,
 };
 use num_traits::ToPrimitive;
 
@@ -60,6 +60,10 @@ pub struct DayPlot<'a> {
     pub prev: Option<&'a str>,
     pub next: Option<&'a str>,
     pub start_hour: usize,
+    pub start_min: usize,
+    pub end_day: &'a str,
+    pub end_hour: usize,
+    pub end_min: usize,
     pub from: f64,
     pub to: f64,
     pub base: f64,
@@ -91,6 +95,8 @@ pub struct DayOutcome {
     pub response: Response,
     pub hover: Option<PlotPoint>,
     pub y_max: f64,
+    pub y_floor_px: f32,
+    pub y_strip_px: Option<f32>,
     pub prev_clicked: bool,
     pub next_clicked: bool,
     pub back_clicked: bool,
@@ -107,8 +113,31 @@ impl DayChart {
         }
     }
 
-    fn hour_label(start_hour: usize, offset: usize) -> String {
-        format!("{:02}", (start_hour + offset) % 24)
+    fn heading(plot: &DayPlot<'_>) -> String {
+        if plot.end_day.is_empty() {
+            plot.title.to_string()
+        } else {
+            format!(
+                "{}, {:02}:{:02} to {} {:02}:{:02}",
+                plot.title,
+                plot.start_hour % 24,
+                plot.start_min % 60,
+                plot.end_day,
+                plot.end_hour % 24,
+                plot.end_min % 60
+            )
+        }
+    }
+
+    fn span_hours(plot: &DayPlot<'_>, hours_count: usize) -> f64 {
+        if plot.end_day.is_empty() {
+            return hours_count.to_f64().unwrap_or(24.0);
+        }
+        let s = (plot.start_hour % 24) * 60 + (plot.start_min % 60);
+        let e = (plot.end_hour % 24) * 60 + (plot.end_min % 60);
+        let diff = (e + 1440 - s) % 1440;
+        let mins = if diff == 0 { 1440 } else { diff };
+        mins.to_f64().unwrap_or(1440.0) / 60.0
     }
 
     pub fn show(ui: &mut Ui, plot: &DayPlot<'_>) -> DayOutcome {
@@ -116,6 +145,7 @@ impl DayChart {
         let mut prev_clicked = false;
         let mut next_clicked = false;
         let mut back_clicked = false;
+        let heading = Self::heading(plot);
 
         let mut back_on_own_row = false;
         ui.horizontal_wrapped(|ui| {
@@ -124,7 +154,7 @@ impl DayChart {
                     prev_clicked = true;
                 }
             }
-            ui.label(RichText::new(plot.title).font(semibold(BODY)).color(t.text));
+            ui.label(RichText::new(&heading).font(semibold(BODY)).color(t.text));
             if let Some(next) = plot.next {
                 if controls::walk(ui, Icon::Right.image(theme::SPINNER_SMALL), next, false) {
                     next_clicked = true;
@@ -159,9 +189,24 @@ impl DayChart {
         } else {
             plot.hours.len().clamp(1, 24)
         };
-        let hour_x = (to - from) / hours_count.to_f64().unwrap_or(24.0);
+        let span_hours = Self::span_hours(plot, hours_count);
+        let hour_x = (to - from) / span_hours;
         let floor = plot.floor;
-        let high = plot.high.max(floor + 1.0);
+        let high = plot
+            .high
+            .max(floor + 1.0)
+            .max(
+                plot.calendar
+                    .iter()
+                    .map(|p| p[1])
+                    .fold(f64::NEG_INFINITY, f64::max),
+            )
+            .max(
+                plot.allowed
+                    .iter()
+                    .map(|p| p[1])
+                    .fold(f64::NEG_INFINITY, f64::max),
+            );
         let has_builds = !plot.builds.is_empty();
         let zig_runs = DayScale::runs(plot.zig, floor, high);
         let extra_runs = DayScale::runs(plot.extra, floor, high);
@@ -216,12 +261,41 @@ impl DayChart {
         let top = DayScale::hundred(plot.base, high);
         let tall = high - floor;
         let strip = tall * STRIP;
-        let foot = WeekChart::inset_floor(ui, floor - strip - tall * 0.04, high * 1.04, CHART_HIGH);
+        let strip_top = floor - tall * 0.09;
+        let foot = WeekChart::inset_floor(ui, strip_top - strip, high * 1.04, CHART_HIGH);
         let marks = DayScale::y_marks(plot.base, floor, high);
         let labels = marks.clone();
-        let start_h = plot.start_hour;
+        let start_h = plot.start_hour % 24;
+        let start_m = plot.start_min % 60;
+        let first_whole_off = if start_m == 0 {
+            0.0
+        } else {
+            (60 - start_m).to_f64().unwrap_or_default() / 60.0
+        };
+        let first_whole_h = if start_m == 0 {
+            start_h
+        } else {
+            (start_h + 1) % 24
+        };
+        let mut x_ticks = Vec::new();
+        for k in 0..=25usize {
+            let x = from + (first_whole_off + k.to_f64().unwrap_or_default()) * hour_x;
+            if x > to + 1e-6 {
+                break;
+            }
+            x_ticks.push((x, (first_whole_h + k) % 24));
+        }
+        let x_tick_labels = x_ticks.clone();
         let pause_runs = DayScale::runs(plot.pause, floor, high);
         let go_on_runs = DayScale::runs(plot.go_on, floor, high);
+        let active_5h_row = plot.active_5h.map(|_| {
+            let row_h = ui.text_style_height(&egui::TextStyle::Small) + 6.0;
+            ui.allocate_exact_size(
+                egui::vec2(ui.available_width().max(1.0), row_h),
+                egui::Sense::hover(),
+            )
+            .0
+        });
         let prev_text = ui.visuals().override_text_color;
         ui.visuals_mut().override_text_color = Some(t.faint);
         let shown = Plot::new(plot.id)
@@ -239,10 +313,11 @@ impl DayChart {
             .default_y_bounds(foot, high * 1.04)
             .reset()
             .x_grid_spacer(move |_| {
-                (0..=hours_count)
-                    .map(|h| GridMark {
-                        value: from + h.to_f64().unwrap_or_default() * hour_x,
-                        step_size: if (start_h + h).is_multiple_of(3) {
+                x_ticks
+                    .iter()
+                    .map(|&(value, hh)| GridMark {
+                        value,
+                        step_size: if hh.is_multiple_of(3) {
                             3.0 * hour_x
                         } else {
                             hour_x
@@ -261,14 +336,12 @@ impl DayChart {
                     .collect()
             })
             .x_axis_formatter(move |m, _| {
-                let h = ((m.value - from) / hour_x).round();
-                let on = (m.value - (from + h * hour_x)).abs() < 1e-6;
-                let off = Whole::count(h);
-                if on && off < hours_count && (start_h + off).is_multiple_of(3) {
-                    Self::hour_label(start_h, off)
-                } else {
-                    String::new()
-                }
+                x_tick_labels
+                    .iter()
+                    .find(|(value, _)| (m.value - value).abs() < 1e-6)
+                    .filter(|(value, hh)| hh.is_multiple_of(3) && *value < to - 1e-6)
+                    .map(|(_, hh)| format!("{hh:02}"))
+                    .unwrap_or_default()
             })
             .custom_y_axes(vec![AxisHints::new_y()
                 .min_thickness(36.0)
@@ -308,6 +381,14 @@ impl DayChart {
                         Area::under(p, plot.used, floor, t.sessions, 0.35);
                     }
                     Area::under(p, plot.prwatch, floor, t.prwatch, 0.55);
+                }
+                if !plot.hours.is_empty() {
+                    p.hline(
+                        HLine::new("", strip_top)
+                            .color(t.edge)
+                            .width(1.0)
+                            .allow_hover(false),
+                    );
                 }
                 Self::bars(p, t, plot.hours, from, hour_x, foot, strip, has_builds);
                 for (path, colour, dashed) in [
@@ -393,17 +474,6 @@ impl DayChart {
                     if clip.right_in {
                         p.vline(border(clip.x1));
                     }
-                    p.text(
-                        Text::new(
-                            "",
-                            PlotPoint::new(clip.x0.midpoint(clip.x1), high * 1.01),
-                            RichText::new(format!("Active 5h · {:.0} %", clip.used.round()))
-                                .font(semibold(SMALL))
-                                .color(t.violet),
-                        )
-                        .anchor(Align2::CENTER_TOP)
-                        .allow_hover(false),
-                    );
                 }
                 let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
                 if let Some(at) = at.filter(|at| (from..=to).contains(&at.x)) {
@@ -412,15 +482,89 @@ impl DayChart {
                 at
             });
         ui.visuals_mut().override_text_color = prev_text;
+        let plot_left = shown
+            .transform
+            .position_from_point(&PlotPoint::new(from, floor))
+            .x;
+        let plot_right = shown
+            .transform
+            .position_from_point(&PlotPoint::new(to, floor))
+            .x;
+        let y_floor_px = shown
+            .transform
+            .position_from_point(&PlotPoint::new(from, floor))
+            .y;
+        let y_strip_px = if plot.hours.is_empty() {
+            None
+        } else {
+            let y = shown
+                .transform
+                .position_from_point(&PlotPoint::new(from, strip_top))
+                .y;
+            let text_size = ui.fonts_mut(|f| {
+                f.layout_no_wrap("Each hour".into(), regular(SMALL), t.faint)
+                    .size()
+            });
+            let rect = Rect::from_min_size(Pos2::new(plot_left + 4.0, y + 2.0), text_size);
+            ui.new_child(egui::UiBuilder::new().max_rect(rect)).add(
+                egui::Label::new(
+                    RichText::new("Each hour")
+                        .font(regular(SMALL))
+                        .color(t.faint),
+                )
+                .selectable(false),
+            );
+            Some(y)
+        };
+        if let (Some(clip), Some(row_rect)) = (plot.active_5h, active_5h_row) {
+            let x0 = shown
+                .transform
+                .position_from_point(&PlotPoint::new(clip.x0, floor))
+                .x
+                .clamp(plot_left, plot_right);
+            let x1 = shown
+                .transform
+                .position_from_point(&PlotPoint::new(clip.x1, floor))
+                .x
+                .clamp(plot_left, plot_right);
+            let bracket_y = row_rect.bottom() - 3.0;
+            let stroke = Stroke::new(1.5, t.violet);
+            ui.painter()
+                .line_segment([Pos2::new(x0, bracket_y), Pos2::new(x1, bracket_y)], stroke);
+            if clip.left_in {
+                ui.painter().line_segment(
+                    [Pos2::new(x0, bracket_y), Pos2::new(x0, row_rect.bottom())],
+                    stroke,
+                );
+            }
+            if clip.right_in {
+                ui.painter().line_segment(
+                    [Pos2::new(x1, bracket_y), Pos2::new(x1, row_rect.bottom())],
+                    stroke,
+                );
+            }
+            let words = format!("Active 5h · {:.0} %", clip.used.round());
+            let size = ui.fonts_mut(|f| {
+                f.layout_no_wrap(words.clone(), semibold(SMALL), t.violet)
+                    .size()
+            });
+            let max_x = (plot_right - size.x).max(plot_left);
+            let x = (x0.midpoint(x1) - size.x / 2.0).clamp(plot_left, max_x);
+            let label_rect = Rect::from_min_size(Pos2::new(x, row_rect.top()), size);
+            ui.new_child(egui::UiBuilder::new().max_rect(label_rect))
+                .add(
+                    egui::Label::new(RichText::new(words).font(semibold(SMALL)).color(t.violet))
+                        .selectable(false),
+                );
+        }
         let hover = shown.inner.filter(|at| (from..=to).contains(&at.x));
         if let Some(at) = hover {
             let h =
                 Whole::count(((at.x - from) / hour_x).floor()).min(hours_count.saturating_sub(1));
             if let Some(row) = plot.hours.get(h) {
-                shown
-                    .response
-                    .clone()
-                    .on_hover_ui_at_pointer(|ui| Self::hover_tip(ui, start_h, row, has_builds));
+                shown.response.clone().on_hover_ui_at_pointer(|ui| {
+                    Self::hover_tip(ui, start_h, start_m, row, has_builds)
+                });
             }
         }
         if let Some(totals) = plot.totals {
@@ -434,6 +578,8 @@ impl DayChart {
             response: shown.response,
             hover,
             y_max: shown.transform.bounds().max()[1],
+            y_floor_px,
+            y_strip_px,
             prev_clicked,
             next_clicked,
             back_clicked,
@@ -538,13 +684,21 @@ impl DayChart {
         }
     }
 
-    fn hover_tip(ui: &mut Ui, start_hour: usize, row: &DayHour, has_builds: bool) {
+    fn hover_tip(
+        ui: &mut Ui,
+        start_hour: usize,
+        start_min: usize,
+        row: &DayHour,
+        has_builds: bool,
+    ) {
         let t = theme::tokens(ui.ctx());
         ui.label(
             RichText::new(format!(
-                "{}:00 to {}:00",
-                Self::hour_label(start_hour, row.hour),
-                Self::hour_label(start_hour, row.hour + 1)
+                "{:02}:{:02} to {:02}:{:02}",
+                (start_hour + row.hour) % 24,
+                start_min,
+                (start_hour + row.hour + 1) % 24,
+                start_min
             ))
             .font(semibold(SMALL))
             .color(t.text),

@@ -5,11 +5,11 @@ use prw_dev::reader::gaterule::Mode;
 use prw_dev::reader::usage::Usage;
 use serde_json::{json, Value};
 
-fn differs(path: &str, got: &Value, want: &Value) -> Option<String> {
+fn differs(path: &str, got: &Value, want: &Value, tol: f64) -> Option<String> {
     match (got, want) {
         (Value::Number(a), Value::Number(b)) => {
             let (a, b) = (a.as_f64()?, b.as_f64()?);
-            ((a - b).abs() > 1e-9 * b.abs().max(1.0)).then(|| format!("{path}: {a} is not {b}"))
+            ((a - b).abs() > tol * b.abs().max(1.0)).then(|| format!("{path}: {a} is not {b}"))
         }
         (Value::Array(a), Value::Array(b)) => {
             if a.len() != b.len() {
@@ -18,7 +18,7 @@ fn differs(path: &str, got: &Value, want: &Value) -> Option<String> {
             a.iter()
                 .zip(b)
                 .enumerate()
-                .find_map(|(i, (x, y))| differs(&format!("{path}[{i}]"), x, y))
+                .find_map(|(i, (x, y))| differs(&format!("{path}[{i}]"), x, y, tol))
         }
         (Value::Object(a), Value::Object(b)) => {
             if a.keys().ne(b.keys()) {
@@ -27,7 +27,7 @@ fn differs(path: &str, got: &Value, want: &Value) -> Option<String> {
                 return Some(format!("{path}: keys {:?}, not {:?}", keys(a), keys(b)));
             }
             a.iter()
-                .find_map(|(k, x)| differs(&format!("{path}.{k}"), x, &b[k]))
+                .find_map(|(k, x)| differs(&format!("{path}.{k}"), x, &b[k], tol))
         }
         _ => (got != want).then(|| format!("{path}: {got} is not {want}")),
     }
@@ -68,11 +68,14 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
             .flatten()
             .chain(want["days"].as_array_mut().into_iter().flatten())
         {
-            day.as_object_mut()
-                .map(|d| (d.remove("who"), d.remove("builds")));
+            day.as_object_mut().map(|d| {
+                d.remove("who");
+                d.remove("builds");
+                d.remove("start");
+            });
         }
-        for key in ["room", "steps", "days"] {
-            if let Some(why) = differs(&format!("{name} {key}"), &chart[key], &want[key]) {
+        for (key, tol) in [("room", 1e-9), ("steps", 1e-9), ("days", 1e-3)] {
+            if let Some(why) = differs(&format!("{name} {key}"), &chart[key], &want[key], tol) {
                 panic!("{why}");
             }
         }

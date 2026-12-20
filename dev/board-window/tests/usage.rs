@@ -69,7 +69,7 @@ fn day_opens_the_day_that_holds_now_and_steps_to_the_one_before() {
     h.get_by_label("Day").click();
     settle(&mut h);
     assert!(
-        shows(&h, "Sat 31 Oct, 07:00 to 07:00"),
+        shows(&h, "Sat 31 Oct, 07:00 to Sun 07:00"),
         "the Day view does not open on the day that holds now (Sat 16:08 is in Saturday's day)"
     );
     assert!(
@@ -88,7 +88,7 @@ fn day_opens_the_day_that_holds_now_and_steps_to_the_one_before() {
     h.get_by_label("Fri").click();
     settle(&mut h);
     assert!(
-        shows(&h, "Fri 30 Oct, 07:00 to 07:00"),
+        shows(&h, "Fri 30 Oct, 07:00 to Sat 07:00"),
         "Fri does not step to Friday"
     );
     assert_eq!(h.state().day, Some(days()[4].0));
@@ -155,7 +155,7 @@ fn a_day_on_the_week_chart_shows_who_used_it_and_opens_on_a_click() {
         "the click does not open Tuesday"
     );
     assert!(
-        shows(&h, "Tue 27 Oct, 07:00 to 07:00"),
+        shows(&h, "Tue 27 Oct, 07:00 to Wed 07:00"),
         "no Day view of Tuesday after the click"
     );
 }

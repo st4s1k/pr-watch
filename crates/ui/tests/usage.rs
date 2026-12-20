@@ -362,6 +362,10 @@ fn chart_pick_day_chart_five_hour_chart_and_gate_controls_render_collision_free_
                     prev: Some("Tue"),
                     next: Some("Thu"),
                     start_hour: 0,
+                    start_min: 0,
+                    end_day: "Thu",
+                    end_hour: 0,
+                    end_min: 0,
                     from: 28.5,
                     to: 42.8,
                     base: 0.0,
@@ -485,6 +489,10 @@ fn partial_day_renders_only_its_hours_starting_from_start_hour() {
                 prev: None,
                 next: Some("Wed"),
                 start_hour: 9,
+                start_min: 0,
+                end_day: "Wed",
+                end_hour: 0,
+                end_min: 0,
                 from: 0.0,
                 to: 8.928,
                 base: 0.0,
@@ -562,6 +570,10 @@ fn day_chart_builds_band_legend_and_hover_are_optional() {
                     prev: None,
                     next: None,
                     start_hour: 7,
+                    start_min: 0,
+                    end_day: "Tue",
+                    end_hour: 7,
+                    end_min: 0,
                     from: 0.0,
                     to: 14.2857,
                     base: 0.0,
@@ -639,6 +651,10 @@ fn day_chart_builds_stop_extra_cross_and_room_follow_inputs() {
                     prev: None,
                     next: None,
                     start_hour: 7,
+                    start_min: 0,
+                    end_day: "Tue",
+                    end_hour: 7,
+                    end_min: 0,
                     from: 0.0,
                     to: 14.2857,
                     base: 0.0,
@@ -682,4 +698,214 @@ fn day_chart_builds_stop_extra_cross_and_room_follow_inputs() {
     assert_eq!(run_case(true, 5.0), (true, true));
     assert_eq!(run_case(true, 25.0), (false, true));
     assert_eq!(run_case(false, 5.0), (false, false));
+}
+
+#[test]
+fn day_chart_scales_to_calendar_and_allowed_on_fresh_week() {
+    use prw_ui::daychart::{DayChart, DayPlot};
+
+    let y_max = Rc::new(Cell::new(0.0_f64));
+    let y_max_out = Rc::clone(&y_max);
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(640.0, 400.0))
+        .build_ui(move |ui| {
+            let day = DayPlot {
+                id: "day-fresh-week-scale",
+                title: "Sun 20 Dec",
+                prev: None,
+                next: None,
+                start_hour: 0,
+                start_min: 6,
+                end_day: "Mon",
+                end_hour: 0,
+                end_min: 6,
+                from: 0.0,
+                to: 14.2857,
+                base: 0.0,
+                floor: 0.0,
+                high: 1.0,
+                week_colour: SPRING_NIGHT.green,
+                used: &[[0.0, 0.0], [0.6, 1.0]],
+                builds: &[],
+                prwatch: &[],
+                calendar: &[[0.0, 0.0], [14.2857, 14.2857]],
+                allowed: &[[0.0, 0.0], [14.2857, 14.2857]],
+                pause: &[],
+                go_on: &[],
+                steps: &[],
+                zig: &[],
+                extra: &[],
+                extra_label: None,
+                cross: None,
+                room: None,
+                hours: &[],
+                totals: None,
+                active_5h: None,
+                lit_line: None,
+                show_gate_legend: false,
+                note: "",
+            };
+            let out = DayChart::show(ui, &day);
+            y_max_out.set(out.y_max);
+        });
+    h.run_steps(2);
+    assert!(
+        y_max.get() >= 14.2857,
+        "fresh week top must include Calendar and Allowed: {}",
+        y_max.get()
+    );
+}
+
+#[test]
+fn day_chart_active_5h_label_sits_above_plot_and_clamps_inside_width() {
+    use prw_ui::daychart::{DayChart, DayClip, DayPlot};
+
+    let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+    let plot_rect_out = Rc::clone(&plot_rect);
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(640.0, 400.0))
+        .build_ui(move |ui| {
+            let day = DayPlot {
+                id: "day-5h-above",
+                title: "Sun 20 Dec",
+                prev: None,
+                next: None,
+                start_hour: 0,
+                start_min: 6,
+                end_day: "Mon",
+                end_hour: 0,
+                end_min: 6,
+                from: 0.0,
+                to: 14.2857,
+                base: 0.0,
+                floor: 0.0,
+                high: 10.0,
+                week_colour: SPRING_NIGHT.green,
+                used: &[[0.0, 0.0], [1.0, 10.0]],
+                builds: &[],
+                prwatch: &[],
+                calendar: &[[0.0, 0.0], [14.2857, 14.2857]],
+                allowed: &[[0.0, 0.0], [14.2857, 14.2857]],
+                pause: &[],
+                go_on: &[],
+                steps: &[],
+                zig: &[],
+                extra: &[],
+                extra_label: None,
+                cross: None,
+                room: None,
+                hours: &[],
+                totals: None,
+                active_5h: Some(DayClip {
+                    x0: 0.0,
+                    x1: 1.5,
+                    left_in: true,
+                    right_in: true,
+                    used: 18.0,
+                }),
+                lit_line: None,
+                show_gate_legend: false,
+                note: "",
+            };
+            let out = DayChart::show(ui, &day);
+            plot_rect_out.set(out.response.rect);
+        });
+    h.run_steps(2);
+    let label = h.get_by_label("Active 5h · 18 %").rect();
+    let plot = plot_rect.get();
+    assert!(
+        label.max.y <= plot.min.y + 0.5,
+        "Active 5h label {label:?} must sit above plot {plot:?}"
+    );
+    assert!(
+        label.min.x >= plot.min.x - 1.0 && label.max.x <= plot.max.x + 1.0,
+        "Active 5h label {label:?} must stay inside plot width {plot:?}"
+    );
+}
+
+#[test]
+fn day_chart_heading_whole_hour_ticks_strip_and_hover_keep_real_minutes() {
+    use prw_ui::daychart::{DayChart, DayHour, DayPlot};
+
+    let strip_gap = Rc::new(Cell::new(0.0_f32));
+    let strip_gap_out = Rc::clone(&strip_gap);
+    let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+    let plot_rect_out = Rc::clone(&plot_rect);
+    let hours: Vec<DayHour> = (0..24)
+        .map(|hour| DayHour {
+            hour,
+            total: 1.0,
+            builds: 0.0,
+            prwatch: 0.4,
+            sessions: 0.6,
+        })
+        .collect();
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(640.0, 400.0))
+        .build_ui(move |ui| {
+            ui.ctx()
+                .global_style_mut(|s| s.interaction.tooltip_delay = 0.0);
+            let day = DayPlot {
+                id: "day-mid-hour-reset",
+                title: "Sun 20 Dec",
+                prev: None,
+                next: None,
+                start_hour: 0,
+                start_min: 6,
+                end_day: "Mon",
+                end_hour: 0,
+                end_min: 6,
+                from: 0.0,
+                to: 14.2857,
+                base: 0.0,
+                floor: 0.0,
+                high: 10.0,
+                week_colour: SPRING_NIGHT.green,
+                used: &[[0.0, 0.0], [1.0, 2.0]],
+                builds: &[],
+                prwatch: &[[0.0, 0.0], [1.0, 1.0]],
+                calendar: &[[0.0, 0.0], [14.2857, 14.2857]],
+                allowed: &[[0.0, 0.0], [14.2857, 14.2857]],
+                pause: &[],
+                go_on: &[],
+                steps: &[],
+                zig: &[],
+                extra: &[],
+                extra_label: None,
+                cross: None,
+                room: None,
+                hours: &hours,
+                totals: None,
+                active_5h: None,
+                lit_line: None,
+                show_gate_legend: false,
+                note: "",
+            };
+            let out = DayChart::show(ui, &day);
+            plot_rect_out.set(out.response.rect);
+            if let Some(y_strip) = out.y_strip_px {
+                strip_gap_out.set(y_strip - out.y_floor_px);
+            }
+        });
+    h.run_steps(2);
+    assert!(
+        h.query_by_label("Sun 20 Dec, 00:06 to Mon 00:06").is_some(),
+        "heading shows exact start and end minutes"
+    );
+    assert!(
+        h.query_by_label("Each hour").is_some(),
+        "Each hour label shown when hours non-empty"
+    );
+    assert!(
+        strip_gap.get() >= 4.0,
+        "strip top must be >= 4 px below 0 % gridline, got {}",
+        strip_gap.get()
+    );
+    let r = plot_rect.get();
+    h.hover_at(egui::pos2(r.min.x + 8.0, r.center().y));
+    h.run_steps(2);
+    assert!(
+        h.query_by_label("00:06 to 01:06").is_some(),
+        "hover tip on hour 0 shows real minute span 00:06 to 01:06"
+    );
 }

@@ -8,6 +8,9 @@ use crate::series::Snap;
 use crate::words::UsageWords;
 
 const WEEK_SECS: f64 = 7.0 * 86_400.0;
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
 
 pub struct DayBuilder;
 
@@ -15,6 +18,10 @@ struct DaySpan {
     start: i64,
     end: i64,
     start_hour: u8,
+    start_min: u8,
+    end_day: String,
+    end_hour: u8,
+    end_min: u8,
     from_x: f64,
     to_x: f64,
     today: bool,
@@ -76,14 +83,28 @@ impl DayBuilder {
             if end <= week_start || start >= week_end {
                 continue;
             }
-            let start_hour = u8::try_from((start + offset).rem_euclid(DAY) / 3600).unwrap_or(0);
+            let start_rem = (start + offset).rem_euclid(DAY);
+            let start_hour = u8::try_from(start_rem / 3600).unwrap_or(0);
+            let start_min = u8::try_from((start_rem % 3600) / 60).unwrap_or(0);
+            let end_local = end + offset;
+            let end_rem = end_local.rem_euclid(DAY);
+            let end_day = UsageWords::weekday(end_local.div_euclid(DAY)).to_string();
+            let end_hour = u8::try_from(end_rem / 3600).unwrap_or(0);
+            let end_min = u8::try_from((end_rem % 3600) / 60).unwrap_or(0);
             let civil = clock::Civil::of_days(day_idx);
             let short = UsageWords::weekday(day_idx);
-            let label = format!("{short} {}", civil.day);
+            let month = MONTHS[usize::try_from(civil.month.saturating_sub(1))
+                .unwrap_or(0)
+                .min(11)];
+            let label = format!("{short} {} {month}", civil.day);
             out.push(DaySpan {
                 start,
                 end,
                 start_hour,
+                start_min,
+                end_day,
+                end_hour,
+                end_min,
                 from_x: Self::x_of(week_start, start),
                 to_x: Self::x_of(week_start, end),
                 today: day_idx == now_day,
@@ -213,9 +234,7 @@ impl DayBuilder {
                 };
                 let mut high = used
                     .iter()
-                    .chain(calendar.iter())
                     .chain(pause.iter())
-                    .chain(allowed.iter())
                     .map(|p| p[1])
                     .fold(base + 5.0, f64::max)
                     .min(100.0);
@@ -243,6 +262,10 @@ impl DayBuilder {
                     "start": span.start,
                     "end": span.end,
                     "startHour": span.start_hour,
+                    "startMin": span.start_min,
+                    "endDay": span.end_day,
+                    "endHour": span.end_hour,
+                    "endMin": span.end_min,
                     "label": span.label,
                     "short": span.short,
                     "today": span.today,

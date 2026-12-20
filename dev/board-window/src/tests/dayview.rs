@@ -66,7 +66,54 @@ fn day_view_and_week_chart_follow_the_charts_timezone() {
             });
     h.run_ok();
     assert!(
-        h.query_by_label("Mon 26 Oct, 07:00 to 07:00").is_some(),
+        h.query_by_label("Mon 26 Oct, 07:00 to Tue 07:00").is_some(),
         "DayView did not use chart timezone"
+    );
+}
+
+#[test]
+fn mid_hour_reset_keeps_exact_bounds_heading_and_pace_without_clock() {
+    use egui_kittest::kittest::Queryable;
+    use jiff::tz::TimeZone;
+    use serde_json::json;
+
+    let tz = TimeZone::get("UTC").expect("utc");
+    let u = Usage {
+        series: Ok(Some(crate::reader::series::WeekSeries {
+            start: "2026-12-20T00:06:00+00:00".into(),
+            points: vec![[0.0, 0.0], [0.5, 1.0]],
+            builds: vec![[0.0, 0.0], [0.5, 0.4]],
+            prwatch: vec![[0.0, 0.0], [0.5, 0.2]],
+            ..Default::default()
+        })),
+        ..Usage::default()
+    };
+    let chart = crate::chart::Chart::of(&json!({}), &u, &tz);
+    let day0 = &chart["days"][0];
+    let from = Snapshot::num(day0, "from");
+    let to = Snapshot::num(day0, "to");
+    assert!(
+        from.abs() < 1e-9 && (to - 100.0 / 7.0).abs() < 1e-6,
+        "day 0 bounds should be exact 24h from reset: {from}..{to}"
+    );
+    let u = Usage { chart, ..u };
+    let mut b = Board::new(json!({ "usage": u }));
+    b.picks.insert("chart".into(), "Day".into());
+    let mut h =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
+            .with_size(egui::vec2(900.0, 600.0))
+            .build_ui(move |ui| {
+                let usage = b.snap.usage.as_ref().clone();
+                DayView::day(ui, &mut b, &usage);
+            });
+    h.run_ok();
+    assert!(
+        h.query_by_label("Sun 20 Dec, 00:06 to Mon 00:06").is_some(),
+        "heading should show exact reset minute"
+    );
+    assert!(
+        h.query_by_label("At this week's pace, the week lasts past this day.")
+            .is_some(),
+        "pace line should have no clock"
     );
 }

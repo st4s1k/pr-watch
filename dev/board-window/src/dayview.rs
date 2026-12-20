@@ -29,18 +29,25 @@ impl DayView {
         Whole::of(Snapshot::num(d, "start"))
     }
 
-    fn start_hour(u: &Usage, d: &Value) -> usize {
+    fn clock_bounds(u: &Usage, d: &Value) -> (usize, usize, String, usize, usize) {
         let ms = Self::start(d);
         if ms <= 0 {
-            return 7;
+            return (7, 0, String::new(), 7, 0);
         }
-        Timestamp::from_millisecond(ms).map_or(7, |t| {
-            usize::try_from(t.to_zoned(WeekChart::zone(u)).hour()).unwrap_or(7)
-        })
-    }
-
-    fn hour(u: &Usage, d: &Value, n: usize) -> String {
-        format!("{:02}", (Self::start_hour(u, d) + n) % 24)
+        let tz = WeekChart::zone(u);
+        let Ok(t0) = Timestamp::from_millisecond(ms) else {
+            return (7, 0, String::new(), 7, 0);
+        };
+        let z0 = t0.to_zoned(tz.clone());
+        let sh = usize::try_from(z0.hour()).unwrap_or(7);
+        let sm = usize::try_from(z0.minute()).unwrap_or(0);
+        let z1 = Timestamp::from_millisecond(ms + 24 * 3600 * 1000)
+            .unwrap_or(t0)
+            .to_zoned(tz);
+        let eh = usize::try_from(z1.hour()).unwrap_or(sh);
+        let em = usize::try_from(z1.minute()).unwrap_or(sm);
+        let end_day = z1.strftime("%a").to_string();
+        (sh, sm, end_day, eh, em)
     }
 
     fn draw_chart(
@@ -53,8 +60,8 @@ impl DayView {
     ) -> DayOutcome {
         let tok = theme::tokens(ui.ctx());
         let id = format!("day-chart-{}", Self::start(d));
-        let first = Self::hour(u, d, 0);
-        let title = format!("{}, {first}:00 to {first}:00", WeekChart::day_name(u, d));
+        let (start_hour, start_min, end_day, end_hour, end_min) = Self::clock_bounds(u, d);
+        let title = WeekChart::day_name(u, d);
         let today = d["today"].as_bool() == Some(true);
         let has_who = d["who"].is_object();
         let used = Snapshot::points(&d["used"]);
@@ -108,7 +115,11 @@ impl DayView {
             title: &title,
             prev,
             next,
-            start_hour: Self::start_hour(u, d),
+            start_hour,
+            start_min,
+            end_day: &end_day,
+            end_hour,
+            end_min,
             from: Snapshot::num(d, "from"),
             to: Snapshot::num(d, "to"),
             base: Snapshot::num(d, "base"),
@@ -202,7 +213,7 @@ impl DayView {
         }
         if d["today"].as_bool() == Some(true) {
             ui.add_space(4.0);
-            Self::pace(ui, u, d);
+            Self::pace(ui, d);
             Self::room(ui, u, d);
         }
         if let Some(fh) = five.as_ref().filter(|_| clip.is_some()) {
@@ -234,12 +245,11 @@ impl DayView {
         Some(format!("The calendar is under this day's start {until}."))
     }
 
-    fn pace(ui: &mut Ui, u: &Usage, d: &Value) {
+    fn pace(ui: &mut Ui, d: &Value) {
         let t = theme::tokens(ui.ctx());
-        let end = format!("{}:00", Self::hour(u, d, 0));
         let words = match Snapshot::point(&d["cross"]) {
-            Some(_) => "At this week's pace, the week runs out within this day.".to_string(),
-            None => format!("At this week's pace, the week lasts past {end}, this day's end."),
+            Some(_) => "At this week's pace, the week runs out within this day.",
+            None => "At this week's pace, the week lasts past this day.",
         };
         ui.label(RichText::new(words).color(t.faint));
     }

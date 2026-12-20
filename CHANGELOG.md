@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Usage Day chart shows the whole day cleanly
+
+- **Fixed** The Usage Day chart now keeps the Calendar and The week allows lines whole on a fresh week's first day.
+- **Fixed** The Active 5h label sits in its own row above the plot with a bracket instead of overlapping the plotted line.
+- **Fixed** The Day heading shows the real start and end clock minutes, and the hour strip shows an Each hour separator below the 0 % line.
+
 ### One failed question to Antigravity no longer empties its usage numbers
 
 - **Fixed** When Antigravity does not answer a usage question, the meters and limits stay as of the last good answer for up to an hour. After that, or when the first question fails, the Usage tab says it can't read them instead of showing 0 %.

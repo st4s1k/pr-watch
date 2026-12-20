@@ -20,7 +20,7 @@ fn day_nav_wraps_and_day_chart_fits_without_clipping() {
         usage.max.x
     );
     let date = h
-        .query_all_by_label_contains("07:00 to 07:00")
+        .query_all_by_label_contains("07:00 to")
         .next()
         .expect("day date label")
         .rect();
@@ -40,7 +40,7 @@ fn day_date_never_runs_under_back_to_the_week() {
         settle(&mut h);
         let usage = card(&h, "USAGE").frame;
         let date = h
-            .query_all_by_label_contains("07:00 to 07:00")
+            .query_all_by_label_contains("07:00 to")
             .next()
             .expect("day date label")
             .rect();

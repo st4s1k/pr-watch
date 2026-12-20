@@ -172,8 +172,17 @@ impl<'a> SectionView<'a> {
             Kind::Tool(_) => ("tool", vec![]),
             Kind::Look | Kind::Action(_) | Kind::Model | Kind::Effort => ("", vec![]),
         };
+        let default_hint = if matches!(part.kind, Kind::Number)
+            && default.is_null()
+            && crate::fields::field(part.key)
+                .is_some_and(|f| matches!(f.test, crate::fields::Test::Number { off: true, .. }))
+        {
+            "no limit".to_string()
+        } else {
+            text_of(default)
+        };
         json!({
-            "key": part.key, "label": part.label, "kind": kind, "value": value, "default": text_of(default),
+            "key": part.key, "label": part.label, "kind": kind, "value": value, "default": default_hint,
             "live": live, "choices": choices,
         })
     }

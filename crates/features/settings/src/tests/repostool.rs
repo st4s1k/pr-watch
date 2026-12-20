@@ -813,3 +813,34 @@ fn a_group_saved_from_a_page_read_before_another_save_keeps_that_save() {
     assert_eq!(now["groups"], json!({"team": ["ann"]}), "{now}");
     assert_eq!(now["jira_team"], json!("platform"), "{now}");
 }
+
+#[test]
+fn rules_sources_name_settings_reviews_and_never_automation() {
+    let config = json!({
+        "repos": [{"repo": "acme/api", "name": "api"}],
+        "rules": [{"repo": "api", "review_level": "full"}]
+    });
+    let table = crate::effective::table(&config);
+    assert_eq!(
+        table["rules"][0]["defaults"]["auto_approve"]["from"],
+        json!("Settings › Reviews")
+    );
+    assert!(
+        !table.to_string().contains("Automation"),
+        "effective::table must not name Automation: {table}"
+    );
+    let state_dir = world("rules-sources", &config);
+    let view = ReposTool::of(&state_dir, None, Err("no gh")).answer();
+    let fixed = &view["rules"]["fixed"];
+    assert_eq!(
+        fixed["everyone"]["source"],
+        json!("Automatic review switch · Settings › Reviews")
+    );
+    assert!(
+        !fixed.to_string().contains("Automation"),
+        "rulesview fixed must not name Automation: {fixed}"
+    );
+    let refused = crate::effective::refused(1, 0);
+    assert!(refused.contains("Settings › Reviews"), "{refused}");
+    assert!(!refused.contains("Automation"), "{refused}");
+}

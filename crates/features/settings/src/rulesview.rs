@@ -228,7 +228,7 @@ fn fixed(config: &Value) -> Value {
         .map(|(key, word, yes, no)| json!({"word": word, "value": if all[key] == json!(true) { yes } else { no }}))
         .collect();
     json!({"repos": repos, "everyone": {"verb": words(&level), "level": named(&level), "switches": switches,
-        "source": "Automatic review switch · Settings › Automation"}})
+        "source": "Automatic review switch · Settings › Reviews"}})
 }
 
 #[derive(Clone, Copy)]

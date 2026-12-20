@@ -305,6 +305,14 @@ impl FieldsSection<'_> {
         }
     }
 
+    fn info_mark(ui: &mut Ui, more: &str) {
+        if !more.is_empty() {
+            let t = theme::tokens(ui.ctx());
+            ui.add(Label::new(RichText::new("(i)").small().color(t.muted)).sense(Sense::hover()))
+                .on_hover_text(more);
+        }
+    }
+
     fn name_with_info(ui: &mut Ui, name: &str, more: &str) -> egui::Response {
         let t = theme::tokens(ui.ctx());
         let label = ui.label(
@@ -312,11 +320,15 @@ impl FieldsSection<'_> {
                 .font(theme::semibold(theme::BODY))
                 .color(t.text),
         );
-        if !more.is_empty() {
-            ui.add(Label::new(RichText::new("(i)").small().color(t.muted)).sense(Sense::hover()))
-                .on_hover_text(more);
-        }
+        Self::info_mark(ui, more);
         label
+    }
+
+    fn help_with_info(ui: &mut Ui, help: &str, more: &str) {
+        ui.horizontal_wrapped(|ui| {
+            Self::help(ui, help);
+            Self::info_mark(ui, more);
+        });
     }
 
     fn setting(&mut self, ui: &mut Ui, setting: &FieldSetting, asks: &mut Vec<SettingsAsk>) {
@@ -324,13 +336,26 @@ impl FieldsSection<'_> {
         let t = theme::tokens(ui.ctx());
         let tools = setting.parts.iter().any(|part| part.kind.is_tool());
         if tools {
-            let label = ui
-                .horizontal(|ui| Self::name_with_info(ui, &setting.name, &setting.more))
-                .inner;
-            Self::help(ui, &setting.help);
+            let hide_heading = self.key == "repos"
+                && self.settings.find.trim().is_empty()
+                && self.settings.repos_tab == ReposTab::Repos
+                && setting
+                    .parts
+                    .iter()
+                    .any(|part| part.kind == FieldKind::Repos);
+            let label_id = if hide_heading {
+                Self::help_with_info(ui, &setting.help, &setting.more);
+                ui.scope_id()
+            } else {
+                let label = ui
+                    .horizontal(|ui| Self::name_with_info(ui, &setting.name, &setting.more))
+                    .inner;
+                Self::help(ui, &setting.help);
+                label.id
+            };
             ui.add_space(theme::ROW_GAP);
             if setting.parts.iter().any(|part| !part.kind.is_tool()) {
-                self.table(ui, setting, label.id, asks);
+                self.table(ui, setting, label_id, asks);
                 for part in setting.parts.iter().filter(|part| !part.kind.is_tool()) {
                     self.settings.status(ui, &part.key);
                 }

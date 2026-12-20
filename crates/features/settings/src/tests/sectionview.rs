@@ -698,3 +698,17 @@ fn the_answer_carries_the_stamp_of_the_file_it_was_read_from() {
         json!(crate::file::ConfigFile::of(&state_dir).stamp())
     );
 }
+
+#[test]
+fn empty_limit_numbers_show_no_limit_hint_and_jira_site_says_address_once() {
+    let all = answer("limits-and-jira", &json!({}));
+    let per_day = &setting(&all, "reviews", "Auto reviews per day")["parts"][0];
+    let max_lines = &setting(&all, "reviews", "Auto review up to (lines)")["parts"][0];
+    assert_eq!(per_day["default"], json!("no limit"));
+    assert_eq!(max_lines["default"], json!("no limit"));
+    let site = crate::table::SETTINGS
+        .iter()
+        .find(|s| s.name == "Site")
+        .expect("Site setting in table");
+    assert_eq!(site.help, "Your Jira address.");
+}

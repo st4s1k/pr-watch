@@ -601,7 +601,13 @@ pub fn sized<R>(ui: &mut Ui, wide: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
 }
 
 pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
-    let mut text = RichText::new(words).font(regular(BODY));
+    let t = theme::tokens(ui.ctx());
+    let colour = if ui.is_enabled() {
+        theme::Tone::Blue.colour(t)
+    } else {
+        t.faint
+    };
+    let mut text = RichText::new(words).font(regular(BODY)).color(colour);
     if theme::forced_hover(ui.ctx()) {
         text = text.underline();
     }

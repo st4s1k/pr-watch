@@ -705,3 +705,35 @@ fn picking_a_provider_writes_the_setting_before_rereading_welcome() {
         ]
     );
 }
+
+#[test]
+fn welcome_token_step_keeps_stacked_label_and_main_fill_save() {
+    fn has_fill(shape: &egui::Shape, at: egui::Rect, colour: egui::Color32) -> bool {
+        match shape {
+            egui::Shape::Rect(r) => r.fill == colour && r.rect.intersects(at),
+            egui::Shape::Vec(list) => list.iter().any(|s| has_fill(s, at, colour)),
+            _ => false,
+        }
+    }
+    let body = r#"{"rows": [
+        {"key": "login", "title": "GitHub: not signed in", "say": "Paste a token.",
+         "button": "", "link": "", "after": "",
+         "token": "github.com", "tokenPage": "https://github.com/settings/tokens/new"}
+    ]}"#;
+    let (h, _) = harness("welcome-token-main.json", vec![Ok(welcome(body))]);
+    let label = h.get_by_role_and_label(Role::Label, "Token").rect();
+    let field = h.get_by_role_and_label(Role::PasswordInput, "Token").rect();
+    assert!(
+        field.top() >= label.bottom(),
+        "welcome Token field ({field:?}) stays stacked under label ({label:?})"
+    );
+    let save = h.get_by_role_and_label(Role::Button, "Save").rect();
+    let main_fill = prw_ui::theme::tokens(&h.ctx).main_fill;
+    assert!(
+        h.output()
+            .shapes
+            .iter()
+            .any(|c| has_fill(&c.shape, save, main_fill)),
+        "welcome Save must keep main_fill"
+    );
+}

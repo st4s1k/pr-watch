@@ -390,7 +390,7 @@ pub static SETTINGS: &[Setting] = &[
         false,
         "jira_site",
         Kind::Text,
-        "Your Jira address, e.g. https://acme.atlassian.net.",
+        "Your Jira address.",
         "My tickets, ticket switches and ticket-aware reviews need it with your login."
     ),
     one!(

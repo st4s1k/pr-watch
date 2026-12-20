@@ -665,6 +665,45 @@ fn column_heads_are_semibold_and_differ_from_default_value_labels() {
     assert_eq!(default_color, muted);
 }
 
+#[test]
+fn new_rule_checks_default_picker_fits_inside_its_column() {
+    fn has_default(shape: &Shape) -> bool {
+        match shape {
+            Shape::Text(t) => t.galley.text() == "default",
+            Shape::Vec(list) => list.iter().any(has_default),
+            _ => false,
+        }
+    }
+    let mut h = open_default("rules-checks-col.json");
+    to_rules(&mut h);
+    h.get_by_label("+ Add rule").scroll_to_me();
+    h.run_steps(4);
+    h.get_by_label("+ Add rule").click();
+    h.run_steps(6);
+
+    for (head_label, combo_label) in [
+        ("Approval", "approval of the new rule"),
+        ("Conflicts", "conflicts of the new rule"),
+        ("Checks", "checks of the new rule"),
+    ] {
+        let combo = h.get_by_role_and_label(Role::ComboBox, combo_label).rect();
+        let clip_right = h
+            .output()
+            .shapes
+            .iter()
+            .find_map(|c| {
+                (has_default(&c.shape) && c.clip_rect.intersects(combo))
+                    .then_some(c.clip_rect.right())
+            })
+            .unwrap_or_else(|| panic!("no clip rect for {head_label} default picker"));
+        assert!(
+            combo.right() <= clip_right + 0.5,
+            "{head_label} picker right {} exceeds column clip right {clip_right}",
+            combo.right()
+        );
+    }
+}
+
 fn save_picture(dir: &PathBuf, name: &str, dark: bool) {
     let answers = (0..20)
         .map(|_| Told {

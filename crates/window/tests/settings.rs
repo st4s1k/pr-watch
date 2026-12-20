@@ -1471,3 +1471,174 @@ fn sign_in_no_answer_pictures() {
             .unwrap();
     }
 }
+
+fn has_filled_rect(
+    shapes: &[egui::epaint::ClippedShape],
+    at: egui::Rect,
+    colour: egui::Color32,
+) -> bool {
+    fn walk(shape: &egui::Shape, at: egui::Rect, colour: egui::Color32) -> bool {
+        match shape {
+            egui::Shape::Rect(r) => r.fill == colour && r.rect.intersects(at),
+            egui::Shape::Vec(list) => list.iter().any(|s| walk(s, at, colour)),
+            _ => false,
+        }
+    }
+    shapes.iter().any(|c| walk(&c.shape, at, colour))
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn accounts_save_buttons_are_box_buttons_and_github_matches_jira_columns() {
+    let mut acc = signed_out();
+    acc.github.hosts.push(GithubHost {
+        host: "ghe.acme.test".into(),
+        token_page: "https://ghe.acme.test/settings/tokens/new".into(),
+        token_place: TokenPlace::None,
+        signed_in: String::new(),
+        answered: true,
+        why: String::new(),
+    });
+    let prw = Fake::new(acc);
+    let mut h = harness("accounts-layout.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(4);
+
+    h.get_by_label("Your Jira address.");
+    assert!(h
+        .query_by_label("Your Jira address, e.g. https://acme.atlassian.net.")
+        .is_none());
+
+    assert_eq!(h.query_all_by_label("GitHub").count(), 1);
+    let saves: Vec<egui::Rect> = h
+        .get_all_by_role_and_label(egui::Role::Button, "Save")
+        .map(|n| n.rect())
+        .collect();
+    assert_eq!(saves.len(), 3);
+    let main_fill = prw_ui::theme::tokens(&h.ctx).main_fill;
+    for rect in &saves {
+        assert!(
+            !has_filled_rect(&h.output().shapes, *rect, main_fill),
+            "Accounts Save at {rect:?} must not use main_fill"
+        );
+    }
+
+    let token_labels: Vec<egui::Rect> = h
+        .get_all_by_role_and_label(egui::Role::Label, "Token")
+        .map(|n| n.rect())
+        .collect();
+    assert_eq!(token_labels.len(), 2);
+    let work_email_label = h
+        .get_by_role_and_label(egui::Role::Label, "Work email")
+        .rect();
+    for rect in &token_labels {
+        assert!(
+            (rect.left() - work_email_label.left()).abs() <= 1.0,
+            "Token label left {} vs Work email left {}",
+            rect.left(),
+            work_email_label.left()
+        );
+    }
+    let token_fields: Vec<egui::Rect> = h
+        .get_all_by_role_and_label(egui::Role::PasswordInput, "Token")
+        .map(|n| n.rect())
+        .collect();
+    let api_token_field = h
+        .get_by_role_and_label(egui::Role::PasswordInput, "API token")
+        .rect();
+    for rect in &token_fields {
+        assert!(
+            (rect.left() - api_token_field.left()).abs() <= 1.0,
+            "Token field left {} vs API token field left {}",
+            rect.left(),
+            api_token_field.left()
+        );
+    }
+
+    let prw_narrow = Fake::new(signed_out());
+    let layout = fresh("accounts-narrow-520.json");
+    let mut narrow =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(520.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw_narrow)));
+    narrow.run_steps(3);
+    narrow.get_by_label("Settings").click();
+    narrow.run_steps(4);
+    narrow
+        .get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    narrow.run_steps(4);
+    let label_r = narrow
+        .get_by_role_and_label(egui::Role::Label, "Token")
+        .rect();
+    let field_r = narrow
+        .get_by_role_and_label(egui::Role::PasswordInput, "Token")
+        .rect();
+    assert!(
+        !label_r.intersects(field_r),
+        "520 px Token label {label_r:?} must not overlap field {field_r:?}"
+    );
+}
+
+#[test]
+fn reviews_empty_limit_fields_show_no_limit_hint() {
+    let prw = Fake::new(world());
+    let sets = Arc::clone(&prw.sets);
+    let mut h = harness("reviews-limit-hint.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Reviews")
+        .click();
+    h.run_steps(4);
+    let field = h.get_by_role_and_label(egui::Role::TextInput, "Auto reviews per day");
+    field.scroll_to_me();
+    h.run_steps(4);
+    let count_hints = |h: &Harness<'static, App>| {
+        fn walk(shape: &egui::Shape, count: &mut usize) {
+            match shape {
+                egui::Shape::Text(t) if t.galley.text() == "no limit" => *count += 1,
+                egui::Shape::Vec(list) => list.iter().for_each(|s| walk(s, count)),
+                _ => {}
+            }
+        }
+        let mut count = 0;
+        for clipped in &h.output().shapes {
+            walk(&clipped.shape, &mut count);
+        }
+        count
+    };
+    assert_eq!(count_hints(&h), 1);
+
+    let field = h.get_by_role_and_label(egui::Role::TextInput, "Auto reviews per day");
+    field.click();
+    field.type_text("5");
+    h.run_steps(2);
+    h.key_press(Key::Enter);
+    h.run_steps(4);
+    assert_eq!(
+        *sets.lock().unwrap(),
+        vec![("auto_review.max_per_day".to_string(), "5".to_string())]
+    );
+
+    let lines = h.get_by_role_and_label(egui::Role::TextInput, "Auto review up to (lines)");
+    lines.click();
+    h.run_steps(2);
+    h.key_press(Key::End);
+    for _ in 0..4 {
+        h.key_press(Key::Backspace);
+    }
+    h.run_steps(2);
+    assert_eq!(count_hints(&h), 2);
+    h.key_press(Key::Enter);
+    h.run_steps(4);
+    assert_eq!(
+        *sets.lock().unwrap(),
+        vec![
+            ("auto_review.max_per_day".to_string(), "5".to_string()),
+            ("auto_review.max_lines".to_string(), String::new()),
+        ]
+    );
+}

@@ -266,6 +266,8 @@ pub(crate) fn solid_when_disabled<R>(ui: &mut Ui, draw: impl FnOnce(&mut Ui) -> 
     drawn
 }
 
+pub const SWITCH_WIDTH: f32 = 28.0;
+
 pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     switch_with(ui, on, label, false)
 }
@@ -286,7 +288,7 @@ fn paint_switch(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Res
     } else {
         Sense::hover()
     };
-    let (rect, mut response) = ui.allocate_exact_size(egui::vec2(28.0, 16.0), sense);
+    let (rect, mut response) = ui.allocate_exact_size(egui::vec2(SWITCH_WIDTH, 16.0), sense);
     if enabled && response.clicked() {
         *on = !*on;
         response.mark_changed();

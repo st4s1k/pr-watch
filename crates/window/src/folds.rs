@@ -67,6 +67,10 @@ impl Folds {
         Fold::of(["claude how ", which, "", ""])
     }
 
+    pub fn never() -> Fold<'static> {
+        Fold::of(["claude never", "", "", ""])
+    }
+
     pub fn repo(repo: &str) -> Fold<'_> {
         Fold::of(["repo details ", repo, "", ""])
     }

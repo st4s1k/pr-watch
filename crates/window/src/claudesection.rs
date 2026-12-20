@@ -146,7 +146,6 @@ impl ClaudeSection<'_> {
             return;
         };
         let listed = &answer.instructions;
-        let t = theme::tokens(ui.ctx());
         let editing = self.state.editor.as_ref().and_then(|e| e.id);
         for item in &listed.items {
             if editing == Some(item.id) {
@@ -192,8 +191,23 @@ impl ClaudeSection<'_> {
             }
         });
         ui.add_space(theme::ROW_GAP);
-        ui.label(RichText::new("What these may never do").color(t.muted))
-            .on_hover_text(NEVER);
+        let fold = Folds::never();
+        let was = self.folds.open(&fold, false);
+        let mut open = was;
+        widgets::fold_header(
+            ui,
+            "What these may never do",
+            "",
+            FoldNote::default(),
+            None,
+            &mut open,
+        );
+        if open != was {
+            self.folds.keep(&fold, open);
+        }
+        if open {
+            toolparts::muted(ui, NEVER);
+        }
         toolparts::said(
             ui,
             self.state
@@ -309,13 +323,13 @@ impl ClaudeSection<'_> {
                 label.on_hover_text("No longer watched: it applies to no start.");
             }
             toolparts::muted(ui, &item.words.kind);
-            let shown = if item.gone.is_empty() {
-                ui.label(RichText::new(&item.words.shown).color(t.text))
+            if item.gone.is_empty() {
+                ui.label(RichText::new(&item.words.shown).color(t.text));
             } else {
                 ui.label(RichText::new(&item.words.shown).color(t.red))
-                    .on_hover_text(&item.gone)
-            };
-            drop(shown);
+                    .on_hover_text(&item.gone);
+                toolparts::muted(ui, "file gone");
+            }
             if widgets::link(ui, "Edit", false).clicked() {
                 self.state.editor = Some(Editor {
                     id: Some(item.id),

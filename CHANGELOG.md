@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings shows the right sections, aligned columns, blue links and clear hints
+
+- **Fixed** Rules and Effective settings now name `Settings › Reviews` instead of the removed Automation section.
+- **Fixed** In Settings, the Repos tab hides its duplicate `Repos` heading and centres `Auto review` over its switches.
+  The `Checks` picker now fits inside its column.
+- **Fixed** Web links now draw in link blue in every theme. Gone instruction files show `file gone`, and empty review
+  limit fields show `no limit`.
+- **Fixed** In Accounts, GitHub now has a heading and two-column rows like Jira, and `Save` uses box buttons. Jira
+  `Site` says its address once, and `What these may never do` is now a fold.
+
 ### A ticket's story is looked up once per change
 
 - **Changed** The app now builds the map from each ticket to its story once after each Jira read, not once per ticket, so a big read takes less processor time on every round.

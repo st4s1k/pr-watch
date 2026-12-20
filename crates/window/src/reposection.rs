@@ -34,16 +34,43 @@ impl ReposSection<'_> {
         }
     }
 
+    fn details_width(ui: &Ui) -> f32 {
+        ui.painter()
+            .layout_no_wrap(
+                "Hide details".into(),
+                theme::regular(theme::BODY),
+                theme::tokens(ui.ctx()).text,
+            )
+            .size()
+            .x
+    }
+
     pub fn repos(&mut self, ui: &mut Ui, adding: &str, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.view() else {
             self.unread(ui);
             return;
         };
         let t = theme::tokens(ui.ctx());
+        let details_w = Self::details_width(ui);
+        let head_w = ui
+            .painter()
+            .layout_no_wrap(
+                "Auto review".into(),
+                egui::TextStyle::Small.resolve(ui.style()),
+                t.muted,
+            )
+            .size()
+            .x;
+        let head_pad = (details_w
+            + ui.spacing().item_spacing.x
+            + theme::SECTION_GAP
+            + widgets::SWITCH_WIDTH / 2.0
+            - head_w / 2.0)
+            .max(0.0);
         ui.horizontal(|ui| {
             toolparts::muted(ui, format!("{} watched", view.repos.len()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.add_space(theme::REPO_DETAILS_COL);
+                ui.add_space(head_pad);
                 ui.label(RichText::new("Auto review").small().color(t.muted));
             });
         });
@@ -83,9 +110,17 @@ impl ReposSection<'_> {
             ui.label(RichText::new(&repo.repo).color(t.muted));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let words = if open { "Hide details" } else { "Details" };
-                if widgets::link(ui, words, false).clicked() {
-                    self.folds.keep(&fold, !open);
-                }
+                let details_w = Self::details_width(ui);
+                ui.allocate_ui_with_layout(
+                    egui::vec2(details_w, theme::ROW),
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    |ui| {
+                        ui.set_min_width(details_w);
+                        if widgets::link(ui, words, false).clicked() {
+                            self.folds.keep(&fold, !open);
+                        }
+                    },
+                );
                 ui.add_space(theme::SECTION_GAP);
                 let mut on = repo.on;
                 let hover = if view.review_off {

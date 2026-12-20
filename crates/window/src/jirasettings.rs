@@ -6,7 +6,6 @@ use eframe::egui::{RichText, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette};
-use prw_ui::widgets;
 use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,7 +109,7 @@ impl JiraSection<'_> {
             "Site",
             &jira.site,
             "https://acme.atlassian.net",
-            "Your Jira address, e.g. https://acme.atlassian.net.",
+            "Your Jira address.",
         ) {
             asks.push(set);
         }
@@ -259,7 +258,7 @@ impl JiraSection<'_> {
                 });
             }
             if ui
-                .add_enabled_ui(!busy, |ui| widgets::main_button(ui, "Save"))
+                .add_enabled_ui(!busy, |ui| controls::box_button(ui, "Save"))
                 .inner
                 .clicked()
             {

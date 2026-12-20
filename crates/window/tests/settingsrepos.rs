@@ -1000,3 +1000,67 @@ fn removing_another_group_keeps_an_open_editor_and_the_saved_group_closes_its_ow
     assert!(state.group.is_none());
     assert_eq!(state.dropping.as_deref(), Some("other"));
 }
+
+#[test]
+fn repos_tab_auto_review_head_centres_over_switches_at_1280_and_520() {
+    for width in [1280.0_f32, 520.0_f32] {
+        let (prw, _) = Watching::new();
+        let layout = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("repos-head-align-{width}.json"));
+        let _ = std::fs::remove_file(&layout);
+        let mut h =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(eframe::egui::vec2(width, 800.0))
+                .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+        h.run_steps(3);
+        h.state_mut().close_pane(Pane::List);
+        h.state_mut().close_pane(Pane::Detail);
+        h.state_mut().state.settings.section = Section::ReposRules;
+        h.state_mut().state.settings.repos_tab = ReposTab::Repos;
+        h.state_mut().focus_pane(Pane::Settings);
+        h.run_steps(8);
+
+        let head = h.get_by_label("Auto review").rect();
+        let switch = h
+            .get_by_role_and_label(Role::CheckBox, "Auto review acme/api")
+            .rect();
+        let diff = (head.center().x - switch.center().x).abs();
+        assert!(
+            diff <= 1.0,
+            "width {width}: Auto review head centre {} vs switch centre {} (diff {diff})",
+            head.center().x,
+            switch.center().x
+        );
+    }
+}
+
+#[test]
+fn repos_tab_hides_repos_heading_and_keeps_info_mark_while_rules_and_search_keep_headings() {
+    let (prw, _) = Watching::new();
+    let mut h = repos_window("repos-no-heading.json", prw);
+    assert_eq!(
+        h.query_all_by_role_and_label(Role::Label, "Repos").count(),
+        0,
+        "Repos tab hides the Repos heading label"
+    );
+    assert!(has(
+        &h,
+        "Watched repos and their automatic review switches."
+    ));
+    assert!(has(&h, "(i)"));
+
+    h.state_mut().state.settings.repos_tab = ReposTab::Rules;
+    h.run_steps(4);
+    assert!(
+        h.query_all_by_role_and_label(Role::Label, "Rules").count() >= 1,
+        "Rules tab keeps its Rules heading label"
+    );
+
+    h.state_mut().state.settings.repos_tab = ReposTab::Repos;
+    h.state_mut().state.settings.find = "repos".into();
+    h.run_steps(4);
+    assert!(
+        h.query_all_by_role_and_label(Role::Label, "Repos").count() >= 1,
+        "search hit list shows the Repos heading label"
+    );
+}

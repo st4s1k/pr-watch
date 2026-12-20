@@ -1032,19 +1032,23 @@ impl Settings<'_> {
             });
     }
 
-    fn accounts_page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
+    fn account_head(ui: &mut Ui, name: &str) {
         let t = theme::tokens(ui.ctx());
+        ui.label(
+            RichText::new(name)
+                .font(theme::semibold(theme::BODY))
+                .color(t.text),
+        );
+        ui.add_space(theme::ROW_GAP);
+    }
+
+    fn accounts_page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         self.github(ui, asks);
         if cfg!(feature = "plus") {
             ui.add_space(theme::KIT_SECTION_GAP);
             ui.separator();
             ui.add_space(theme::ROW_GAP);
-            ui.label(
-                RichText::new("Jira")
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.text),
-            );
-            ui.add_space(theme::ROW_GAP);
+            Self::account_head(ui, "Jira");
             JiraSection {
                 settings: self.state,
             }
@@ -1107,6 +1111,7 @@ impl Settings<'_> {
         let Some(hosts) = self.state.accounts.as_ref().map(|a| a.github.hosts.clone()) else {
             return;
         };
+        Self::account_head(ui, "GitHub");
 
         for (index, row) in hosts.iter().enumerate() {
             if index > 0 {
@@ -1135,6 +1140,7 @@ impl Settings<'_> {
                 host,
                 page: &row.token_page,
                 place: row.token_place,
+                main: false,
                 tokens: &mut self.state.github_tokens,
             })
             .ui(ui)

@@ -310,7 +310,7 @@
     "fixed": {
       "everyone": {
         "level": "Comments only",
-        "source": "Automatic review switch · Settings › Automation",
+        "source": "Automatic review switch · Settings › Reviews",
         "switches": [
           {
             "value": "manual",

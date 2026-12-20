@@ -69,6 +69,7 @@ pub struct TokenRow<'a> {
     pub host: &'a str,
     pub page: &'a str,
     pub place: TokenPlace,
+    pub main: bool,
     pub tokens: &'a mut GithubTokens,
 }
 
@@ -76,22 +77,37 @@ impl TokenRow<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<(String, String)> {
         let t = theme::tokens(ui.ctx());
         let busy = self.tokens.is_saving(self.host);
-        let label = ui.label(
-            RichText::new("Token")
-                .font(theme::semibold(theme::BODY))
-                .color(t.text),
-        );
-        ui.add_space(theme::ROW_GAP);
-        let field = ui
-            .add_enabled(
+        let changed = if self.main {
+            let label = ui.label(
+                RichText::new("Token")
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+            );
+            ui.add_space(theme::ROW_GAP);
+            ui.add_enabled(
                 !busy,
                 TextEdit::singleline(self.tokens.draft(self.host))
                     .password(true)
                     .hint_text("Paste a token")
                     .desired_width(theme::KIT_PREVIEW_MIN),
             )
-            .labelled_by(label.id);
-        if field.changed() {
+            .labelled_by(label.id)
+            .changed()
+        } else {
+            let help = format!("Personal access token for {}.", self.host);
+            Settings::field_row(ui, "Token", &help, |ui, label_id| {
+                ui.add_enabled(
+                    !busy,
+                    TextEdit::singleline(self.tokens.draft(self.host))
+                        .password(true)
+                        .hint_text("Paste a token")
+                        .desired_width(theme::KIT_PREVIEW_MIN),
+                )
+                .labelled_by(label_id)
+                .changed()
+            })
+        };
+        if changed {
             self.tokens.results.remove(self.host);
         }
         if let Some(note) = self.place.note() {
@@ -101,11 +117,16 @@ impl TokenRow<'_> {
         ui.add_space(theme::ROW_GAP);
         let mut pressed = None;
         ui.horizontal_wrapped(|ui| {
-            if ui
-                .add_enabled_ui(!busy, |ui| widgets::main_button(ui, "Save"))
-                .inner
-                .clicked()
-            {
+            let save = ui
+                .add_enabled_ui(!busy, |ui| {
+                    if self.main {
+                        widgets::main_button(ui, "Save")
+                    } else {
+                        controls::box_button(ui, "Save")
+                    }
+                })
+                .inner;
+            if save.clicked() {
                 pressed = Some((self.host.to_string(), self.tokens.draft(self.host).clone()));
             }
             if !self.page.is_empty() {

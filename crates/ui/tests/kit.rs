@@ -691,3 +691,52 @@ fn scroll_bar_part_paints_a_visible_bar() {
         );
     }
 }
+
+fn text_colour(shapes: &[egui::epaint::ClippedShape], words: &str) -> Option<egui::Color32> {
+    fn find(shape: &egui::Shape, words: &str) -> Option<egui::Color32> {
+        match shape {
+            egui::Shape::Text(text) if text.galley.text() == words => {
+                let section = text.galley.job.sections.first()?;
+                Some(if section.format.color == egui::Color32::PLACEHOLDER {
+                    text.override_text_color
+                        .unwrap_or(egui::Color32::PLACEHOLDER)
+                } else {
+                    section.format.color
+                })
+            }
+            egui::Shape::Vec(list) => list.iter().find_map(|s| find(s, words)),
+            _ => None,
+        }
+    }
+    shapes
+        .iter()
+        .find_map(|clipped| find(&clipped.shape, words))
+}
+
+#[test]
+fn web_link_paints_in_link_blue_in_light_and_dark_themes() {
+    for (palette, name) in [(&SPRING_NIGHT, "dark"), (&prw_ui::themes::LIGHT, "light")] {
+        let ctx = Context::default();
+        set_up(&ctx);
+        theme::install(&ctx, palette);
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                vec2(320.0, 100.0),
+            )),
+            ..Default::default()
+        };
+        let mut shapes = Vec::new();
+        for _ in 0..2 {
+            let mut output = ctx.run_ui(input.clone(), |ui| {
+                egui::Area::new(egui::Id::unique(("web-link-blue", name))).show(ui.ctx(), |ui| {
+                    prw_ui::controls::web_link(ui, "Create a token ↗", "https://example.invalid");
+                });
+            });
+            shapes = output.shapes;
+            output.textures_delta.clear();
+        }
+        let colour = text_colour(&shapes, "Create a token ↗").expect("web_link text shape");
+        assert_eq!(colour, palette.blue, "web_link must be link blue in {name}");
+    }
+}

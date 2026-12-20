@@ -556,13 +556,7 @@ fn findings(world: &World, index: usize, grid: &Grid, every: &[String]) -> Vec<V
         .collect()
 }
 
-fn settings_place(key: &str) -> &'static str {
-    if key == "review_level" {
-        "Settings › Reviews"
-    } else {
-        "Settings › Automation"
-    }
-}
+const SETTINGS_PLACE: &str = "Settings › Reviews";
 
 fn defaults(world: &World, index: usize, grid: &Grid) -> Value {
     let own = valid(&world.config["rules"][index]);
@@ -574,7 +568,7 @@ fn defaults(world: &World, index: usize, grid: &Grid) -> Value {
                 let below = setters(&layers[..place], key).pop();
                 if let Some(below) = below {
                     let from = if below.src == Src::Global {
-                        settings_place(key).to_string()
+                        SETTINGS_PLACE.to_string()
                     } else {
                         format!("\"{}\"", world.said(below))
                     };
@@ -589,7 +583,7 @@ fn defaults(world: &World, index: usize, grid: &Grid) -> Value {
         }
         if values.is_empty() {
             values.push(global_values(world.config)[*key].clone());
-            sources.push(settings_place(key).into());
+            sources.push(SETTINGS_PLACE.into());
         }
         found.insert(key.to_string(), json!({"value": if values.len() == 1 { values[0].clone() } else { Value::Null }, "from": if sources.len() == 1 { json!(sources[0]) } else { Value::Null }}));
     }
@@ -726,7 +720,8 @@ pub fn refused(rank: i64, to: i64) -> String {
     if rank == to {
         String::new()
     } else if to == 0 {
-        "Everyone holds only the built-in rule: the Automatic review switch in Settings › Automation and Settings › Reviews.".into()
+        "Everyone holds only the built-in rule: the Automatic review switch in Settings › Reviews."
+            .into()
     } else if [rank, to] == [2, 3]
         || [rank, to] == [3, 2]
         || [rank, to] == [4, 5]

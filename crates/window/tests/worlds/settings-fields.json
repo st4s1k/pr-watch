@@ -551,7 +551,7 @@
         "parts": [
           {
             "choices": [],
-            "default": "",
+            "default": "no limit",
             "key": "auto_review.max_lines",
             "kind": "number",
             "label": "",
@@ -570,7 +570,7 @@
         "parts": [
           {
             "choices": [],
-            "default": "",
+            "default": "no limit",
             "key": "auto_review.max_per_day",
             "kind": "number",
             "label": "",

@@ -185,6 +185,7 @@ impl WelcomePane<'_> {
                 host: &row.token,
                 page: &row.token_page,
                 place: TokenPlace::None,
+                main: true,
                 tokens,
             }
             .ui(ui)

@@ -197,6 +197,7 @@ fn your_instructions_list_where_what_and_a_gone_one_in_red_with_its_reason() {
     let harness = settings_window("tools-instructions.json", Section::Claude, prw);
     harness.get_by_label("Be brief and kind.");
     harness.get_by_label("~/Notes/coding-rules.md");
+    assert_eq!(harness.get_all_by_label("file gone").count(), 1);
     assert_eq!(harness.get_all_by_label("Edit").count(), 2);
     assert!(has(&harness, "Add a file"));
     assert!(has(&harness, "Add a skill"));

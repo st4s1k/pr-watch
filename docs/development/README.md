@@ -75,14 +75,12 @@ releases are in `changelog/<date>.md`.
 
 1. It runs the tests (`cargo nextest run` and `cargo test --doc` at the repo's root, or the command in `RELEASE_TESTS`).
 2. It checks that the upstream branch did not move meanwhile.
-3. It moves the `## Unreleased` section to `changelog/v1.2.0.md` as `## v1.2.0 · <date>`. It commits that as
-   "Release v1.2.0", and tags that commit `v1.2.0`.
-4. It builds PR Watch, PR Watch Plus, and PR Watch (Dev) from it, each as a DMG and a zip, plus `pr-watch` and `ticket-workflow`. Then it pushes the
-   commit and the tag. The build checks each DMG opens (`hdiutil verify`); a broken one stops it.
+3. It moves `## Unreleased` to `changelog/v1.2.0.md` as `## v1.2.0 · <date>`. It builds PR Watch, PR Watch Plus, and PR Watch (Dev), each as a DMG and a zip, plus `pr-watch` and `ticket-workflow`.
+4. It verifies each DMG opens with `hdiutil verify`. Then it commits the changelog files as "Release v1.2.0", tags that commit `v1.2.0`, and pushes both.
 5. It creates the GitHub release with `prw-dev run github-release` (using the Keychain token) and that section as its
    notes, as a draft until the DMGs, the zips, `pr-watch`, `ticket-workflow` and their `.sha256` are attached, then publishes it.
 
-If the build or the push fails, it takes the commit and the tag back: nothing is released; run it again.
+If the build or the push fails, it cleans up uncommitted changes and takes back any unpushed commit or tag. Nothing is released, so run it again.
 
 **Options:**
 

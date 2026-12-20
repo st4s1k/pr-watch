@@ -519,10 +519,21 @@ fn resolve_blockers(
 }
 
 fn newest_tag(kept: &mut Kept, repo: &Path) -> String {
-    let tags =
-        kept_git(kept, repo, MAIN, &["tag", "--sort=-v:refname"], "git tag").unwrap_or_else(|_| {
-            git(repo, &["tag", "--sort=-v:refname"], "git tag").unwrap_or_default()
-        });
+    let tags = kept_git(
+        kept,
+        repo,
+        MAIN,
+        &["tag", "--merged", "origin/main", "--sort=-v:refname"],
+        "git tag",
+    )
+    .or_else(|_| {
+        git(
+            repo,
+            &["tag", "--merged", "HEAD", "--sort=-v:refname"],
+            "git tag",
+        )
+    })
+    .unwrap_or_default();
     tags.lines()
         .find(|t| super::shipping::RELEASE.is_match(t))
         .unwrap_or("")
@@ -592,10 +603,8 @@ pub fn read_next(kept: &mut Kept, inputs: &NextInputs<'_>) -> NextRelease {
     let empty: HashSet<String> = HashSet::new();
     let cutting = releasing(inputs.procs, &empty, false, &empty);
     let cutting_minutes = cutting.as_ref().map(|r| r.minutes);
-    if next_tag.is_empty() {
-        if let Some(rel) = &cutting {
-            next_tag.clone_from(&rel.version);
-        }
+    if let Some(rel) = &cutting {
+        next_tag.clone_from(&rel.version);
     }
     let (failed_log, scan_stopped) = if cutting_minutes.is_some() {
         (None, None)

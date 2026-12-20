@@ -741,3 +741,67 @@ fn next_release_scan_stopped_sets_publish_step_held_with_reason_and_log() {
     );
     assert_eq!(got.steps(), [Seg::Done, Seg::Done, Seg::Done, Seg::Held]);
 }
+
+#[test]
+fn unpushed_local_tag_does_not_bump_newest_release_newest_tag_or_read_next() {
+    let t = Tools::new("unpushed-local-tag");
+    commit_files(&t, "Release v1.429.0", &[("a.txt", "a")]);
+    tag_head(&t, "v1.429.0");
+    commit_files(
+        &t,
+        "Add change",
+        &[(
+            "CHANGELOG.md",
+            "# Changelog\n\n## Unreleased\n\n### One fix\n\n- **Fixed** Done.\n",
+        )],
+    );
+    push(&t);
+
+    commit_files(&t, "Release v1.430.0", &[("b.txt", "b")]);
+    tag_head(&t, "v1.430.0");
+
+    let repo = t.path().parent().unwrap();
+    assert_eq!(prw_dev::reader::testsjob::newest_release(repo), "v1.429.0");
+    let got = releases::read_next(
+        &mut Kept::default(),
+        &NextInputs {
+            tools: t.path(),
+            log: &[],
+            procs: &[],
+            queues: &[],
+            parked: &[],
+            now: at("2026-12-20 12:00"),
+        },
+    );
+    assert_eq!(got.latest_tag, "v1.429.0");
+    assert_eq!(got.next_tag, "v1.429.1");
+}
+
+#[test]
+fn next_release_cutting_keeps_cutting_version_over_bumped_changelog() {
+    let t = Tools::new("cutting-keeps-version");
+    commit_files(&t, "Release v1.429.0", &[("a.txt", "a")]);
+    tag_head(&t, "v1.429.0");
+    commit_files(
+        &t,
+        "Add feature",
+        &[(
+            "CHANGELOG.md",
+            "# Changelog\n\n## Unreleased\n\n### New feature\n\n- **Added** Something.\n",
+        )],
+    );
+    push(&t);
+    let procs = ps_lines("200 1 04:15 bash bin/release.sh v1.429.1\n");
+    let got = releases::read_next(
+        &mut Kept::default(),
+        &NextInputs {
+            tools: t.path(),
+            log: &[],
+            procs: &procs,
+            queues: &[],
+            parked: &[],
+            now: at("2026-12-20 12:00"),
+        },
+    );
+    assert_eq!(got.next_tag, "v1.429.1");
+}

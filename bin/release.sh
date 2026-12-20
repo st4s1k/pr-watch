@@ -13,12 +13,12 @@
 # (fetched first, with the release tags); the version is vX.Y.Z and newer than every release tag; CHANGELOG.md
 # starts with a "## Unreleased" section that says something; the Keychain has a working GitHub token for the remote's
 # host; the tests pass (cargo nextest at the root, or the command in RELEASE_TESTS); the upstream branch did not move
-# meanwhile. Then that heading becomes "## vX.Y.Z · <today>" (its ### changes stay) in a commit "Release vX.Y.Z", the
-# tag vX.Y.Z goes on that commit, the desktop app is built from it (bin/build-app.sh: the DMG and its .sha256), the
-# commit and the tag are pushed together, `prw-dev run github-release create` makes the release with that section as
-# its notes, a draft until `prw-dev run github-release upload` has attached the DMG and its .sha256 (no app sees a
-# release without them), and then publishes it. So a release always has its DMG, also where GitHub Actions has no macOS
-# runner
+# meanwhile. Then that heading becomes "## vX.Y.Z · <today>" (its ### changes stay), the desktop app is built from
+# this copy (bin/build-app.sh: the DMG and its .sha256), those changelog files are committed as "Release vX.Y.Z" and
+# tagged vX.Y.Z, the commit and the tag are pushed together, `prw-dev run github-release create` makes the release with
+# that section as its notes, a draft until `prw-dev run github-release upload` has attached the DMG and its .sha256 (no
+# app sees a release without them), and then publishes it. So a release always has its DMG, also where GitHub Actions
+# has no macOS runner
 # (with the repo variable RELEASE_BUILDS set to on, .github/workflows/release-dmg.yml replaces it with its own build,
 # signed when it can, and also builds and attaches Windows and Linux files on the pushed tag). A build or a push that
 # fails takes the commit and the tag back here: nothing is released, run it again. A DMG that does not build, attach
@@ -71,13 +71,22 @@ prw_dev() {   # the dev CLI that talks to the GitHub REST API with the Keychain 
   fi
   fail "prw-dev is not built: run cargo build --release --manifest-path dev/board-window/Cargo.toml"
 }
-newest_tag() {   # the newest vX.Y.Z tag here, none when there is none
-  git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | awk -F'[v.]' '{ printf "%06d%06d%06d %s\n", $2, $3, $4, $0 }' | sort | tail -n 1 | cut -d' ' -f2
+remote_tags() {   # the v* tags on $remote
+  (git ls-remote --tags --refs "$remote" 'refs/tags/v*' 2>/dev/null || true) \
+    | awk '{ sub(/^refs\/tags\//, "", $2); print $2 }'
+}
+newest_tag() {   # the newest vX.Y.Z tag on $upstream or $remote, none when there is none
+  { git tag --merged "$upstream" -l 'v*' 2>/dev/null || true; remote_tags; } \
+    | awk -F'[v.]' '/^v[0-9]+\.[0-9]+\.[0-9]+$/ { printf "%06d%06d%06d %s\n", $2, $3, $4, $0 }' \
+    | sort -u | tail -n 1 | cut -d' ' -f2
 }
 version_key() { echo "${1#v}" | awk -F. '{ printf "%06d%06d%06d", $1, $2, $3 }'; }
-check_version() {   # why $VERSION cannot be the next release: not vX.Y.Z, a tag already, not newer than every release tag
+check_version() {   # why $VERSION cannot be the next release: not vX.Y.Z, on $upstream or $remote, not newer than every release tag
   [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "${VERSION:-no version}: a release is named like v1.2.0"
-  git rev-parse -q --verify "refs/tags/$VERSION" > /dev/null && fail "$VERSION exists already"
+  if git ls-remote --exit-code --tags "$remote" "refs/tags/$VERSION" > /dev/null 2>&1 \
+    || git tag --merged "$upstream" -l "$VERSION" 2>/dev/null | grep -qxF "$VERSION"; then
+    fail "$VERSION exists already"
+  fi
   local newest; newest=$(newest_tag)
   [ -z "$newest" ] || [[ "$(version_key "$VERSION")" > "$(version_key "$newest")" ]] \
     || fail "$VERSION is not newer than $newest, the newest release"
@@ -160,8 +169,22 @@ level() {   # fetches the upstream branch and the release tags; true when this c
 level || { [ $AT_HEAD = 1 ] && git merge-base --is-ancestor HEAD "$upstream"; } \
   || fail "this copy is not level with $upstream: a release is cut from what is pushed (push, or git pull --ff-only)"
 
+NOTES=""; DIST=""; BASE=""; PUSHED=0; TAGGED=0
+cleanup() {
+  [ -z "$NOTES" ] || rm -f "$NOTES"
+  [ -z "$DIST" ] || rm -rf "$DIST"
+  if [ -n "$BASE" ] && [ "$PUSHED" = 0 ]; then
+    git merge --abort > /dev/null 2>&1 || true
+    [ "$TAGGED" = 0 ] || git tag -d "$VERSION" > /dev/null 2>&1 || true
+    git reset --quiet --hard "$BASE" > /dev/null 2>&1 || true
+    rm -f "changelog/$VERSION.md"
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 NOTES=$(mktemp "${TMPDIR:-/tmp}/pr-watch-release.XXXXXX")
-trap 'rm -f "$NOTES"' EXIT
 check_version
 unreleased > "$NOTES"                                      # the version and the changelog section
 say "$VERSION: new, and CHANGELOG.md has its section"
@@ -184,7 +207,6 @@ if [ $DMG = 1 ]; then
     || fail "no cargo to build the desktop app's binaries: install Rust from https://rustup.rs (or --no-dmg)"
 fi
 DIST=$(mktemp -d "${TMPDIR:-/tmp}/pr-watch-dist.XXXXXX")
-trap 'rm -f "$NOTES"; rm -rf "$DIST"' EXIT
 build() {    # all three editions of this copy as it is now, into $DIST: prints the base app DMG's path
   bin/build-app.sh --version "$VERSION" --out "$DIST" > "$DIST/build.log" 2>&1 || {
     tail -5 "$DIST/build.log" >&2
@@ -245,14 +267,13 @@ fi
 BASE=$(git rev-parse HEAD)
 unreleased > "$NOTES"
 cut_section
-git add -- CHANGELOG.md "changelog/$VERSION.md"
-git commit --quiet -m "Release $VERSION"
-git tag -a "$VERSION" -m "Release $VERSION"
 take_back() {
   local code=${3:-1}
   git merge --abort >/dev/null 2>&1 || true
-  git tag -d "$VERSION" >/dev/null
+  [ "$TAGGED" = 0 ] || git tag -d "$VERSION" >/dev/null 2>&1 || true
   git reset --quiet --hard "$BASE"
+  rm -f "changelog/$VERSION.md"
+  BASE=""
   echo "✗ $1, so nothing is released; the commit and the tag $VERSION are taken back here.
 $2" >&2
   exit "$code"
@@ -290,8 +311,14 @@ if [ $DMG = 1 ]; then
     say "the built files are clean: $said"
   fi
 fi
+git add -- CHANGELOG.md "changelog/$VERSION.md"
+git commit --quiet -m "Release $VERSION"
+git tag -d "$VERSION" >/dev/null 2>&1 || true
+TAGGED=1
+git tag -a "$VERSION" -m "Release $VERSION"
 push_release \
   || take_back "the push failed" "If $upstream moved meanwhile: git pull --ff-only, then run it again"
+PUSHED=1
 say "pushed $VERSION to $upstream"
 create=(--title "$VERSION" --notes-file "$NOTES")
 [ $DMG = 0 ] || create+=(--draft)                  # published once its DMG is attached

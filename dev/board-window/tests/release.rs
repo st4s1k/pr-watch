@@ -716,6 +716,139 @@ fn release_sh_exits_3_on_scan_stop_and_1_on_build_failure() {
     assert_eq!(queueworld::git(&clone, &["tag", "-l", "v1.0.1"]), "");
 }
 
+#[test]
+fn release_sh_ignores_unpushed_local_tag_and_cleans_up_when_killed_during_build() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let queueworld::World {
+        tmp,
+        origin,
+        clone,
+        q: _q,
+    } = queueworld::world("release-sh-kill");
+    let script_src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bin/release.sh");
+    fs::create_dir_all(clone.join("bin")).unwrap();
+    fs::copy(&script_src, clone.join("bin/release.sh")).unwrap();
+    fs::set_permissions(
+        clone.join("bin/release.sh"),
+        fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    let build_app = "#!/bin/sh\n\
+        if [ -n \"${SIGNAL_FILE:-}\" ]; then\n\
+          echo $$ > \"$SIGNAL_FILE\"\n\
+          sleep 30 &\n\
+          wait $!\n\
+          exit 1\n\
+        fi\n\
+        v=\"\" out=\"\"\n\
+        while [ $# -gt 0 ]; do case \"$1\" in --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
+        for f in PR-Watch-$v.dmg PR-Watch-$v.dmg.sha256 PR-Watch-$v.zip PR-Watch-$v.zip.sha256 \
+                 PR-Watch-Plus-$v.dmg PR-Watch-Plus-$v.dmg.sha256 PR-Watch-Plus-$v.zip PR-Watch-Plus-$v.zip.sha256 \
+                 pr-watch-$v pr-watch-$v.sha256 ticket-workflow-$v ticket-workflow-$v.sha256 \
+                 PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do\n\
+          echo built > \"$out/$f\"\n\
+        done\n";
+    fs::write(clone.join("bin/build-app.sh"), build_app).unwrap();
+    fs::set_permissions(
+        clone.join("bin/build-app.sh"),
+        fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    fs::write(
+        clone.join("CHANGELOG.md"),
+        "# Changelog\n\n## Unreleased\n\n### One fix\n\n- **Fixed** A thing.\n",
+    )
+    .unwrap();
+    queueworld::git(&clone, &["add", "-A"]);
+    queueworld::git(&clone, &["commit", "-q", "-m", "setup release"]);
+    queueworld::git(&clone, &["tag", "-a", "v1.0.0", "-m", "v1.0.0"]);
+    queueworld::git(&clone, &["push", "-q", "origin", "main", "v1.0.0"]);
+    let base = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+
+    let stub = tmp.join("stub");
+    fs::create_dir_all(&stub).unwrap();
+    let prw_dev = stub.join("prw-dev");
+    fs::write(&prw_dev, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&prw_dev, fs::Permissions::from_mode(0o755)).unwrap();
+    let cargo = stub.join("cargo");
+    fs::write(&cargo, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let signal_file = tmp.join("build.pid");
+    let mut child = Command::new("bash")
+        .arg("bin/release.sh")
+        .arg("v1.0.1")
+        .current_dir(&clone)
+        .env("PRW_DEV", &prw_dev)
+        .env("CARGO", &cargo)
+        .env("RELEASE_TESTS", "true")
+        .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
+        .env("RELEASE_SCAN", tmp.join("no-scan"))
+        .env("SIGNAL_FILE", &signal_file)
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@example.com")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@example.com")
+        .spawn()
+        .unwrap();
+
+    let mut build_pid = String::new();
+    for _ in 0..250 {
+        if let Ok(text) = fs::read_to_string(&signal_file) {
+            let trimmed = text.trim();
+            if !trimmed.is_empty() {
+                build_pid = trimmed.to_string();
+                break;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(!build_pid.is_empty(), "build-app stub never started");
+
+    let child_pid = child.id().to_string();
+    let _ = Command::new("kill")
+        .args(["-TERM", &child_pid, &build_pid])
+        .status();
+    let killed = child.wait().unwrap();
+    assert!(!killed.success(), "killed release should fail");
+    assert_eq!(queueworld::git(&clone, &["rev-parse", "HEAD"]), base);
+    assert_eq!(queueworld::git(&clone, &["tag", "-l", "v1.0.1"]), "");
+    assert!(!clone.join("changelog/v1.0.1.md").exists());
+    assert_eq!(queueworld::git(&clone, &["status", "--porcelain"]), "");
+
+    fs::write(clone.join("stale.txt"), "stale\n").unwrap();
+    queueworld::git(&clone, &["add", "stale.txt"]);
+    queueworld::git(&clone, &["commit", "-q", "-m", "stale unpushed"]);
+    queueworld::git(&clone, &["tag", "-a", "v1.0.1", "-m", "stale"]);
+    queueworld::git(&clone, &["reset", "-q", "--hard", &base]);
+
+    let ok = Command::new("bash")
+        .arg("bin/release.sh")
+        .arg("v1.0.1")
+        .current_dir(&clone)
+        .env("PRW_DEV", &prw_dev)
+        .env("CARGO", &cargo)
+        .env("RELEASE_TESTS", "true")
+        .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
+        .env("RELEASE_SCAN", tmp.join("no-scan"))
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@example.com")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@example.com")
+        .output()
+        .unwrap();
+    assert!(
+        ok.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&ok.stdout),
+        String::from_utf8_lossy(&ok.stderr)
+    );
+    assert_ne!(queueworld::git(&clone, &["rev-parse", "HEAD"]), base);
+    assert_eq!(queueworld::git(&origin, &["tag", "-l", "v1.0.1"]), "v1.0.1");
+}
+
 fn told(w: &Kit) -> Vec<&str> {
     w.said
         .iter()

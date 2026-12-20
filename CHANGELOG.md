@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Simplified BundleMask::from_config
+
+- **Changed** Nothing changes for you. `BundleMask::from_config` now delegates each config section to a helper builder. Its cognitive complexity drops from 31 to 1.
+
 ### Sleep never counts as work time, also after a restart and on Windows
 
 - **Fixed** Sleep time no longer counts as work time after an app restart or on Windows. Sessions, review passes, waiters, and fix nudges stay alive across an overnight sleep.

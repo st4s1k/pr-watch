@@ -75,6 +75,10 @@ fn a_check_on_cargo() {
         Some("Checking · cargo")
     );
     assert_eq!(
+        LaneHead::step(&runner([Done, Running, Waits, Waits], "train")).as_deref(),
+        Some("Queued to ship")
+    );
+    assert_eq!(
         LaneHead::step(&runner([Done, Running, Waits, Waits], "")).as_deref(),
         Some("Checking"),
         "between steps"

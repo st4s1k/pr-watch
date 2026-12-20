@@ -170,7 +170,7 @@ fn step_of_and_step_words_name_train_wait_and_linux_ci() {
     assert_eq!(ship.check, StageState::Running);
     assert_eq!(ship.step, "train");
     let stage = stages::check(&ship, "13:10", "", false).expect("check stage train");
-    assert_eq!(stage.detail, "waits for the merge train · since 13:10");
+    assert_eq!(stage.detail, "queued to ship · since 13:10");
 
     let ci_lines: Vec<String> = [
         "2026-12-04 13:10  start: Repos and rules shows each rule group".to_string(),

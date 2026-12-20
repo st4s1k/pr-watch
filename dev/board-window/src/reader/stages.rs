@@ -297,7 +297,7 @@ fn step_words(step: &str) -> &str {
         "scripts" => "scripts being parsed",
         "cargo" => "cargo runs",
         "lock" => "waits for the cargo lock",
-        "train" => "waits for the merge train",
+        "train" => "queued to ship",
         "linux ci" => "Linux CI runs",
         "tests" => "the changed files' tests run",
         full if full.starts_with("disk full") => full,

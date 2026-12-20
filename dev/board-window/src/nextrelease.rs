@@ -7,6 +7,7 @@ use eframe::egui::{
 };
 use prw_ui::icons::Icon;
 use prw_ui::parts::pill_width;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme::{
     self, regular, semibold, Palette, Tone, BODY, KIT_CARD_PAD, ROW, ROW_GAP, ROW_MARGIN,
@@ -20,6 +21,7 @@ const COL_GAP: f32 = 16.0;
 const CHEVRON_SIZE: f32 = 12.0;
 const TAG_SIZE: f32 = 14.0;
 const PIVOT: f32 = 0.5;
+const TITLE_MIN: f32 = 140.0;
 
 pub struct NextReleaseStrip;
 
@@ -114,69 +116,110 @@ impl NextReleaseStrip {
         openness: f32,
         t: &Palette,
     ) -> bool {
-        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
-        let mut row = ui.interact(rect, Id::unique(("header", FOLD)), Sense::click());
+        let markers = Self::markers(nr, segs, t);
+        let dot_w = SplitRow::text_w(ui, "·", regular(BODY));
+        let mut marker_parts = Vec::new();
+        for (i, (label, _, bold)) in markers.iter().enumerate() {
+            if i > 0 {
+                marker_parts.push(dot_w);
+            }
+            let font = if *bold { semibold(BODY) } else { regular(BODY) };
+            marker_parts.push(SplitRow::text_w(ui, label, font));
+        }
+        let right_w = ui
+            .scope(|ui| {
+                ui.spacing_mut().item_spacing.x = SMALL_GAP;
+                SplitRow::sum_w(ui, &marker_parts)
+            })
+            .inner;
+        let left_min = CHEVRON_SIZE
+            + SMALL_GAP
+            + TAG_SIZE
+            + SMALL_GAP
+            + SplitRow::text_w(ui, "Next release", semibold(BODY)).min(TITLE_MIN);
+        let (status_text, status_colour) = Self::header_status(nr, t);
+        let top_left = ui.cursor().min;
+        let avail = ui.available_width();
+        let (line1_rect, right_rect) = SplitRow::wrap(right_w, left_min)
+            .min_height(ROW)
+            .gap(SMALL_GAP)
+            .show(
+                ui,
+                |ui| {
+                    let (rect, _) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
+                    let mut inner = ui.new_child(
+                        UiBuilder::new()
+                            .max_rect(rect)
+                            .layout(Layout::left_to_right(Align::Center)),
+                    );
+                    inner.spacing_mut().item_spacing.x = SMALL_GAP;
+                    let chevron_rect = Self::icon_rect(&mut inner, CHEVRON_SIZE);
+                    Icon::Right
+                        .image(CHEVRON_SIZE)
+                        .tint(t.faint)
+                        .rotate(openness * FRAC_PI_2, vec2(PIVOT, PIVOT))
+                        .paint_at(&inner, chevron_rect);
+                    inner.add(Icon::Release.image(TAG_SIZE).tint(t.muted));
+                    inner.add(
+                        Label::new(
+                            RichText::new("Next release")
+                                .font(semibold(BODY))
+                                .color(t.text),
+                        )
+                        .truncate(),
+                    );
+                    if !nr.next_tag.is_empty() {
+                        inner.add(
+                            Label::new(
+                                RichText::new(&nr.next_tag)
+                                    .font(semibold(BODY))
+                                    .color(t.text),
+                            )
+                            .truncate(),
+                        );
+                    }
+                    inner.add(
+                        Label::new(RichText::new("·").font(regular(BODY)).color(t.faint)).extend(),
+                    );
+                    inner.add(
+                        Label::new(
+                            RichText::new(&status_text)
+                                .font(regular(BODY))
+                                .color(status_colour),
+                        )
+                        .truncate(),
+                    );
+                    rect
+                },
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = SMALL_GAP;
+                    for (i, (label, colour, bold)) in markers.into_iter().enumerate() {
+                        if i > 0 {
+                            ui.add(
+                                Label::new(RichText::new("·").font(regular(BODY)).color(t.faint))
+                                    .extend(),
+                            );
+                        }
+                        let font = if bold { semibold(BODY) } else { regular(BODY) };
+                        ui.add(Label::new(RichText::new(label).font(font).color(colour)).extend());
+                    }
+                    ui.min_rect()
+                },
+            );
+        let bottom = if right_rect.is_positive() {
+            line1_rect.bottom().max(right_rect.bottom())
+        } else {
+            line1_rect.bottom()
+        };
+        let hit_rect = Rect::from_min_max(top_left, pos2(top_left.x + avail, bottom));
+        let mut row = ui.interact(hit_rect, Id::unique(("header", FOLD)), Sense::click());
         row.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Next release"));
         if nr.cutting_minutes.is_none() {
             if let Some(said) = &nr.scan_stopped {
                 row = row.on_hover_text(said);
             }
         }
-        let mut inner = ui.new_child(
-            UiBuilder::new()
-                .max_rect(rect)
-                .layout(Layout::left_to_right(Align::Center)),
-        );
-        inner.spacing_mut().item_spacing.x = SMALL_GAP;
-        let chevron_colour = if row.hovered() { t.text } else { t.faint };
-        let chevron_rect = Self::icon_rect(&mut inner, CHEVRON_SIZE);
-        Icon::Right
-            .image(CHEVRON_SIZE)
-            .tint(chevron_colour)
-            .rotate(openness * FRAC_PI_2, vec2(PIVOT, PIVOT))
-            .paint_at(&inner, chevron_rect);
-        inner.add(Icon::Release.image(TAG_SIZE).tint(t.muted));
-        inner.add(
-            Label::new(
-                RichText::new("Next release")
-                    .font(semibold(BODY))
-                    .color(t.text),
-            )
-            .extend(),
-        );
-        if !nr.next_tag.is_empty() {
-            inner.add(
-                Label::new(
-                    RichText::new(&nr.next_tag)
-                        .font(semibold(BODY))
-                        .color(t.text),
-                )
-                .extend(),
-            );
-        }
-        inner.add(Label::new(RichText::new("·").font(regular(BODY)).color(t.faint)).extend());
-        let (status_text, status_colour) = Self::header_status(nr, t);
-        inner.add(
-            Label::new(
-                RichText::new(status_text)
-                    .font(regular(BODY))
-                    .color(status_colour),
-            )
-            .extend(),
-        );
-        inner.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = SMALL_GAP;
-            let markers = Self::markers(nr, segs, t);
-            for (i, (label, colour, bold)) in markers.into_iter().rev().enumerate() {
-                if i > 0 {
-                    ui.add(
-                        Label::new(RichText::new("·").font(regular(BODY)).color(t.faint)).extend(),
-                    );
-                }
-                let font = if bold { semibold(BODY) } else { regular(BODY) };
-                ui.add(Label::new(RichText::new(label).font(font).color(colour)).extend());
-            }
-        });
         row.clicked()
     }
 
@@ -337,36 +380,32 @@ impl NextReleaseStrip {
     }
 
     fn blocker_row(ui: &mut Ui, blocker: &Blocker, t: &Palette) {
-        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
         let word = blocker.state.word();
-        let pill_w = pill_width(ui.ctx(), word) + 8.0;
-        let left_w = (rect.width() - pill_w).max(40.0);
-        let left_rect = Rect::from_min_size(rect.min, vec2(left_w, rect.height()));
-        let mut left = ui.new_child(
-            UiBuilder::new()
-                .max_rect(left_rect)
-                .layout(Layout::left_to_right(Align::Center)),
-        );
-        left.spacing_mut().item_spacing.x = SMALL_GAP;
-        left.add(
-            Label::new(
-                RichText::new("●")
-                    .font(regular(BODY))
-                    .color(Tone::Amber.colour(t)),
-            )
-            .extend(),
-        );
-        let (res, elided) = cut(&mut left, &blocker.title, regular(BODY), t.text);
-        if elided {
-            res.on_hover_text(&blocker.title);
-        }
-        let right_rect = Rect::from_min_max(pos2(left_rect.right(), rect.top()), rect.max);
-        let mut right = ui.new_child(
-            UiBuilder::new()
-                .max_rect(right_rect)
-                .layout(Layout::right_to_left(Align::Center)),
-        );
-        pill(&mut right, word, Self::blocker_tone(blocker.state), false);
+        let pill_w = pill_width(ui.ctx(), word);
+        SplitRow::single(pill_w)
+            .min_height(ROW)
+            .gap(SMALL_GAP)
+            .show(
+                ui,
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = SMALL_GAP;
+                    ui.add(
+                        Label::new(
+                            RichText::new("●")
+                                .font(regular(BODY))
+                                .color(Tone::Amber.colour(t)),
+                        )
+                        .extend(),
+                    );
+                    let (res, elided) = cut(ui, &blocker.title, regular(BODY), t.text);
+                    if elided {
+                        res.on_hover_text(&blocker.title);
+                    }
+                },
+                |ui| {
+                    pill(ui, word, Self::blocker_tone(blocker.state), false);
+                },
+            );
     }
 
     fn blocker_tone(state: BlockerState) -> Tone {

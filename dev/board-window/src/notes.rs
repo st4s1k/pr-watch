@@ -14,8 +14,9 @@ use crate::run::cmd;
 use crate::tables::{col, table, Cell, Col, Row, Table};
 use crate::whatsnew::head;
 use crate::{Board, Error};
-use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextStyle, Ui};
+use eframe::egui::{vec2, Align, Label, RichText, Sense, Ui};
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Tone, CONTROL_HIGH};
 use std::path::{Path, PathBuf};
 
@@ -248,7 +249,6 @@ fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
 
 fn notifications_rows(ui: &mut Ui, b: &mut Board, all: Vec<Note>) {
     let t = theme::tokens(ui.ctx());
-    let lift = (CONTROL_HIGH - ui.text_style_height(&TextStyle::Body)) / 2.0;
     for Note {
         key,
         words,
@@ -257,28 +257,33 @@ fn notifications_rows(ui: &mut Ui, b: &mut Board, all: Vec<Note>) {
         links,
     } in all
     {
-        ui.horizontal_top(|ui| {
-            ui.allocate_ui_with_layout(
-                vec2(8.0, CONTROL_HIGH),
-                Layout::left_to_right(Align::Center),
+        SplitRow::single(Controls::quiet_w())
+            .align(Align::Min)
+            .min_height(CONTROL_HIGH)
+            .show(
+                ui,
                 |ui| {
-                    dot(ui, tone.colour(t), true);
+                    ui.allocate_ui_with_layout(
+                        vec2(theme::SECTION_GAP, CONTROL_HIGH),
+                        eframe::egui::Layout::left_to_right(Align::Center),
+                        |ui| {
+                            dot(ui, tone.colour(t), true);
+                        },
+                    );
+                    ui.vertical(|ui| {
+                        ui.add(Label::new(RichText::new(&words).color(t.text)).wrap());
+                        titles(ui, &key, &lines);
+                        for link in &links {
+                            web_link(ui, &link.label, &link.url);
+                        }
+                    });
+                },
+                |ui| {
+                    if Controls::quiet(ui, b, Icon::Cross, "Dismiss", &words, true, vec![]) {
+                        b.mark_seen([key.clone()]);
+                    }
                 },
             );
-            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                if Controls::quiet(ui, b, Icon::Cross, "Dismiss", &words, true, vec![]) {
-                    b.mark_seen([key.clone()]);
-                }
-                ui.vertical(|ui| {
-                    ui.add_space(lift);
-                    ui.add(Label::new(RichText::new(&words).color(t.text)).wrap());
-                    titles(ui, &key, &lines);
-                    for link in &links {
-                        web_link(ui, &link.label, &link.url);
-                    }
-                });
-            });
-        });
     }
 }
 
@@ -289,8 +294,11 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
     }
     let open = !b.folded.contains("NOTIFICATIONS");
     let seen: Vec<String> = all.iter().map(|n| n.key.clone()).collect();
-    let head =
+    let mut head =
         Head::new("NOTIFICATIONS", "Notifications").facts(vec![fact(all.len(), "new", Tone::Blue)]);
+    if open {
+        head = head.actions_width(Controls::action_w(ui, "Mark all seen"));
+    }
     section(
         ui,
         b,
@@ -502,7 +510,16 @@ pub fn alerts_body(ui: &mut Ui, b: &mut Board) {
         .map(Errors::finished)
         .unwrap_or_default();
     let errors_open = !b.folded.contains("ALERTS ERRORS");
-    let errors_head = Head::new("ALERTS ERRORS", "Errors").facts(facts(&found));
+    let mut errors_head = Head::new("ALERTS ERRORS", "Errors").facts(facts(&found));
+    if errors_open {
+        errors_head = errors_head.actions_width(SplitRow::sum_w(
+            ui,
+            &[
+                Controls::action_w(ui, "Clear done"),
+                Controls::action_w(ui, "Check now"),
+            ],
+        ));
+    }
     section(
         ui,
         b,
@@ -510,8 +527,8 @@ pub fn alerts_body(ui: &mut Ui, b: &mut Board) {
         &errors_head,
         |ui, b| {
             if errors_open {
-                errors_check_action(ui, b, &found);
                 errors_clear_action(ui, b, &done);
+                errors_check_action(ui, b, &found);
             }
         },
         |ui, b| errors_rows(ui, b, &found, &done),
@@ -524,6 +541,9 @@ pub fn alerts_body(ui: &mut Ui, b: &mut Board) {
     let mut notes_head = Head::new("ALERTS NOTIFICATIONS", "Notifications");
     if !empty {
         notes_head = notes_head.facts(vec![fact(all.len(), "new", Tone::Blue)]);
+    }
+    if notes_open && !empty {
+        notes_head = notes_head.actions_width(Controls::action_w(ui, "Mark all seen"));
     }
     section(
         ui,
@@ -559,8 +579,17 @@ pub fn alerts_body(ui: &mut Ui, b: &mut Board) {
 
 pub fn errors(ui: &mut Ui, b: &mut Board) {
     let found = std::sync::Arc::clone(&b.snap.errors);
-    let head = Head::new("ERRORS", "Errors").facts(facts(&found));
     let open = !b.folded.contains("ERRORS");
+    let mut head = Head::new("ERRORS", "Errors").facts(facts(&found));
+    if open {
+        head = head.actions_width(SplitRow::sum_w(
+            ui,
+            &[
+                Controls::action_w(ui, "Clear done"),
+                Controls::action_w(ui, "Check now"),
+            ],
+        ));
+    }
     let done = found
         .as_ref()
         .as_ref()
@@ -573,8 +602,8 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
         &head,
         |ui, b| {
             if open {
-                errors_check_action(ui, b, &found);
                 errors_clear_action(ui, b, &done);
+                errors_check_action(ui, b, &found);
             }
         },
         |ui, b| errors_rows(ui, b, &found, &done),

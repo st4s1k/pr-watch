@@ -4,6 +4,7 @@ use crate::queue::pictures;
 use crate::Board;
 use eframe::egui::{self, Ui};
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use std::path::{Path, PathBuf};
 
 pub const LABEL: &str = "Discuss";
@@ -68,17 +69,24 @@ impl Discuss {
         }
     }
 
+    pub fn buttons_w(ui: &Ui, has_pic: bool) -> f32 {
+        if has_pic {
+            SplitRow::sum_w(
+                ui,
+                &[
+                    Controls::row_button_w(ui, OPEN_PICTURE),
+                    Controls::row_button_w(ui, LABEL),
+                ],
+            )
+        } else {
+            Controls::row_button_w(ui, LABEL)
+        }
+    }
+
     pub fn buttons(ui: &mut Ui, b: &mut Board, discuss: &Discuss, picture_url: Option<&str>) {
         if let Some(url) = picture_url {
             Self::open_picture(ui, b, &discuss.title, url);
         }
         Self::discuss_button(ui, b, discuss);
-    }
-
-    pub fn buttons_rtl(ui: &mut Ui, b: &mut Board, discuss: &Discuss, picture_url: Option<&str>) {
-        Self::discuss_button(ui, b, discuss);
-        if let Some(url) = picture_url {
-            Self::open_picture(ui, b, &discuss.title, url);
-        }
     }
 }

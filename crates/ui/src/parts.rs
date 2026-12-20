@@ -70,9 +70,15 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
 
 const PILL_SIDES: f32 = 12.0;
 const PILL_PAD_Y: f32 = 4.0;
+const PILL_SPIN_GAP: f32 = 5.0;
 
 pub fn pill_width(ctx: &Context, words: &str) -> f32 {
-    text_width(ctx, words, semibold(SMALL)) + PILL_SIDES
+    pill_width_busy(ctx, words, false)
+}
+
+pub fn pill_width_busy(ctx: &Context, words: &str, busy: bool) -> f32 {
+    let spin = if busy { SPINNER + PILL_SPIN_GAP } else { 0.0 };
+    text_width(ctx, words, semibold(SMALL)) + spin + PILL_SIDES
 }
 
 pub fn pill(ui: &mut Ui, words: &str, tone: Tone, busy: bool) -> Response {
@@ -93,7 +99,7 @@ pub fn pill_within(
 ) -> Response {
     let t = theme::tokens(ui.ctx());
     let colour = tone.colour(t);
-    let spin = if busy { SPINNER + 5.0 } else { 0.0 };
+    let spin = if busy { SPINNER + PILL_SPIN_GAP } else { 0.0 };
     let mut job = LayoutJob::simple_singleline(words.to_string(), semibold(SMALL), colour);
     job.wrap = TextWrapping {
         max_width: (room - spin - PILL_SIDES).max(0.0),

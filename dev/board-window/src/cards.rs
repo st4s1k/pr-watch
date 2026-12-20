@@ -8,7 +8,8 @@ use eframe::egui::{
 };
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
-use prw_ui::parts::{pill_width, text_width};
+use prw_ui::parts::{pill_width_busy, text_width};
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, regular, semibold, Palette, Tone, BODY};
 use std::f32::consts::FRAC_PI_2;
 
@@ -19,6 +20,11 @@ const GAP: f32 = 4.0;
 const PART_GAP: f32 = 5.0;
 const BOX_GAP: f32 = 6.0;
 const BOX_SIDE: i8 = 6;
+const TITLE_MIN_CAP: f32 = 140.0;
+const PILL_MIN_CAP: f32 = 120.0;
+const CHEVRON_SIZE: f32 = 12.0;
+const CHEVRON_PAD: f32 = 4.0;
+const PILL_CAP_SHARE: f32 = 0.6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BoxStyle {
@@ -110,6 +116,7 @@ pub struct Head<'a> {
     pub nested: bool,
     pub pinned: bool,
     pub boxed: bool,
+    pub right_width: f32,
 }
 
 impl<'a> Head<'a> {
@@ -130,7 +137,14 @@ impl<'a> Head<'a> {
             nested: false,
             pinned: false,
             boxed: false,
+            right_width: 0.0,
         }
+    }
+
+    #[must_use]
+    pub fn actions_width(mut self, width: f32) -> Self {
+        self.right_width = width.max(0.0);
+        self
     }
 
     #[must_use]
@@ -298,103 +312,152 @@ pub(crate) fn header(
     state.set_open(open);
     let openness = state.openness(ui.ctx());
     state.store(ui.ctx());
-    let (high, size, font) = (TITLE_HIGH, 12.0, semibold(BODY));
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), high), Sense::hover());
-    let row = ui.interact(
-        rect,
-        Id::unique(("header", head.key, head.pinned)),
-        Sense::click(),
-    );
-    let mut flip = row.clicked();
-    let mut inner = ui.new_child(
-        UiBuilder::new()
-            .max_rect(rect)
-            .layout(Layout::left_to_right(Align::Center)),
-    );
-    inner.spacing_mut().item_spacing.x = GAP;
-    let mark = chevron_at(&mut inner, openness, size, head.name.unwrap_or(head.title));
-    flip |= mark.clicked();
-    let colour = head.title_colour.unwrap_or(if level == Level::Part {
-        t.muted
-    } else {
-        t.text
-    });
-    if let Some(icon) = head.icon {
-        inner.add(icon.image(16.0).tint(colour));
+    let font = semibold(BODY);
+    let mut left_min = CHEVRON_SIZE + CHEVRON_PAD + GAP;
+    if head.icon.is_some() {
+        left_min += theme::ICON_BOX + GAP;
     }
-    let title = inner.add(
-        Label::new(RichText::new(head.title).font(font).color(colour))
-            .sense(Sense::click())
-            .extend(),
-    );
-    flip |= title.clicked();
-    if let Some(after) = head.after {
-        after(&mut inner);
+    left_min += text_width(ui.ctx(), head.title, font.clone()).min(TITLE_MIN_CAP);
+    if let Some((words, _, busy)) = &head.pill {
+        let shortest = head.pill_short.as_deref().unwrap_or(words);
+        left_min += pill_width_busy(ui.ctx(), shortest, *busy).min(PILL_MIN_CAP) + GAP;
     }
-    let left = TitleLeft {
-        head,
-        start: inner.cursor().min.x,
-        cap: inner.available_width() * 0.6,
-    };
-    inner.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        actions(ui, b);
-        ui.add_space(6.0);
-        let end = ui.cursor().max.x;
-        let spacing = ui.spacing().item_spacing.x;
-        let widths: Vec<f32> = head
-            .facts
-            .iter()
-            .map(|f| fact_width(ui.ctx(), f, spacing))
-            .collect();
-        let zero: Vec<bool> = head.facts.iter().map(|f| f.value == "0").collect();
-        let words = left.options();
-        let used: Vec<f32> = words.iter().map(|w| left.used(ui, rect, end, *w)).collect();
-        let (chosen, fits) =
-            fit_title(&used, &widths, &zero, 4.0 + spacing, end - left.start - 6.0);
-        let mut drawn = ui.new_child(
-            UiBuilder::new()
-                .max_rect(Rect::from_min_max(
-                    egui::pos2(left.start, rect.top()),
-                    egui::pos2(end, rect.bottom()),
-                ))
-                .layout(Layout::left_to_right(Align::Center)),
-        );
-        if let Some(res) = left.show(&mut drawn, words[chosen]) {
-            if chosen > 0 {
-                res.on_hover_text(left.full());
-            } else if !head.pill_tip.is_empty() {
-                res.on_hover_text(&head.pill_tip);
-            }
-        }
-        let after = drawn.cursor().min.x;
-        let room = (end - after - 6.0).max(0.0);
-        let facts_rect = Rect::from_min_max(
-            egui::pos2(after + 6.0, rect.top()),
-            egui::pos2(after + 6.0 + room, rect.bottom()),
-        );
-        let mut row = ui.new_child(
-            UiBuilder::new()
-                .max_rect(facts_rect)
-                .layout(Layout::left_to_right(Align::Center)),
-        );
-        row.set_clip_rect(facts_rect.intersect(ui.clip_rect()));
-        if head.boxed {
-            if let Some((words, tone, busy)) = &head.pill {
-                if pill_width(row.ctx(), words) <= room {
-                    let res = pill(&mut row, words, *tone, *busy);
-                    if !head.pill_tip.is_empty() {
-                        res.on_hover_text(&head.pill_tip);
-                    }
+    let top_left = ui.cursor().min;
+    let avail = ui.available_width();
+    let ((flip, mark_rect, line1_rect), right_rect) = SplitRow::wrap(head.right_width, left_min)
+        .min_height(TITLE_HIGH)
+        .gap(theme::SMALL_GAP)
+        .show(
+            ui,
+            |ui| {
+                let (line1_rect, _) =
+                    ui.allocate_exact_size(vec2(ui.available_width(), TITLE_HIGH), Sense::hover());
+                let row = ui.interact(
+                    line1_rect,
+                    Id::unique(("header", head.key, head.pinned)),
+                    Sense::click(),
+                );
+                let mut flip = row.clicked();
+                let mut inner = ui.new_child(
+                    UiBuilder::new()
+                        .max_rect(line1_rect)
+                        .layout(Layout::left_to_right(Align::Center)),
+                );
+                inner.set_clip_rect(line1_rect.intersect(ui.clip_rect()));
+                inner.spacing_mut().item_spacing.x = GAP;
+                let mark = chevron_at(
+                    &mut inner,
+                    openness,
+                    CHEVRON_SIZE,
+                    head.name.unwrap_or(head.title),
+                );
+                flip |= mark.clicked();
+                let colour = head.title_colour.unwrap_or(if level == Level::Part {
+                    t.muted
+                } else {
+                    t.text
+                });
+                if let Some(icon) = head.icon {
+                    inner.add(icon.image(theme::ICON_BOX).tint(colour));
                 }
-            }
-        }
-        let kept: Vec<Fact> = fits.into_iter().map(|i| head.facts[i].clone()).collect();
-        facts(&mut row, &kept);
-    });
+                let title = inner.add(
+                    Label::new(RichText::new(head.title).font(font).color(colour))
+                        .sense(Sense::click())
+                        .truncate(),
+                );
+                flip |= title.clicked();
+                if let Some(after) = head.after {
+                    after(&mut inner);
+                }
+                let start = inner.cursor().min.x;
+                let end = line1_rect.right();
+                if end > start {
+                    let left = TitleLeft {
+                        head,
+                        start,
+                        cap: (avail * PILL_CAP_SHARE).min((end - start).max(0.0)),
+                    };
+                    let spacing = inner.spacing().item_spacing.x;
+                    let widths: Vec<f32> = head
+                        .facts
+                        .iter()
+                        .map(|f| fact_width(inner.ctx(), f, spacing))
+                        .collect();
+                    let zero: Vec<bool> = head.facts.iter().map(|f| f.value == "0").collect();
+                    let words = left.options();
+                    let used: Vec<f32> = words
+                        .iter()
+                        .map(|w| left.used(&mut inner, line1_rect, end, *w))
+                        .collect();
+                    let (chosen, fits) = fit_title(
+                        &used,
+                        &widths,
+                        &zero,
+                        GAP + spacing,
+                        (end - left.start - theme::SMALL_GAP).max(0.0),
+                    );
+                    let mut drawn = inner.new_child(
+                        UiBuilder::new()
+                            .max_rect(Rect::from_min_max(
+                                egui::pos2(left.start, line1_rect.top()),
+                                egui::pos2(end, line1_rect.bottom()),
+                            ))
+                            .layout(Layout::left_to_right(Align::Center)),
+                    );
+                    if let Some(res) = left.show(&mut drawn, words[chosen]) {
+                        if chosen > 0 {
+                            res.on_hover_text(left.full());
+                        } else if !head.pill_tip.is_empty() {
+                            res.on_hover_text(&head.pill_tip);
+                        }
+                    }
+                    let after = drawn.cursor().min.x;
+                    let room = (end - after - theme::SMALL_GAP).max(0.0);
+                    let facts_rect = Rect::from_min_max(
+                        egui::pos2(after + theme::SMALL_GAP, line1_rect.top()),
+                        egui::pos2(after + theme::SMALL_GAP + room, line1_rect.bottom()),
+                    );
+                    let mut row = inner.new_child(
+                        UiBuilder::new()
+                            .max_rect(facts_rect)
+                            .layout(Layout::left_to_right(Align::Center)),
+                    );
+                    row.set_clip_rect(facts_rect.intersect(inner.clip_rect()));
+                    if head.boxed {
+                        if let Some((words, tone, busy)) = &head.pill {
+                            if pill_width_busy(row.ctx(), words, *busy) <= room {
+                                let res = pill(&mut row, words, *tone, *busy);
+                                if !head.pill_tip.is_empty() {
+                                    res.on_hover_text(&head.pill_tip);
+                                }
+                            }
+                        }
+                    }
+                    let kept: Vec<Fact> = fits.into_iter().map(|i| head.facts[i].clone()).collect();
+                    facts(&mut row, &kept);
+                }
+                (flip, mark.rect, line1_rect)
+            },
+            |ui| {
+                if head.right_width > 0.0 {
+                    actions(ui, b);
+                }
+                ui.min_rect()
+            },
+        );
     if flip {
         b.fold(head.key);
     }
-    (open, openness, rect, mark.rect)
+    let bottom = if right_rect.is_positive() {
+        line1_rect.bottom().max(right_rect.bottom())
+    } else {
+        line1_rect.bottom()
+    };
+    let rect = Rect::from_min_max(
+        top_left,
+        egui::pos2(top_left.x + avail, bottom.max(top_left.y + TITLE_HIGH)),
+    );
+    (open, openness, rect, mark_rect)
 }
 
 fn fold(

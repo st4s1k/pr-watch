@@ -15,6 +15,7 @@ use crate::tables::{PauseMark, Row};
 use crate::Board;
 use eframe::egui::{RichText, Ui};
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, regular, semibold, Tone, BODY, SMALL};
 use std::path::Path;
 
@@ -23,6 +24,29 @@ const BY_YOU: &str = "parked by you";
 pub struct LaneCmd;
 
 impl LaneCmd {
+    pub fn tests_job_w(ui: &Ui, b: &Board) -> f32 {
+        let (off, failed) = match &*b.snap.tests_job {
+            Ok(job) => (
+                job.state == JobState::Off,
+                job.result == Some(Outcome::Failed),
+            ),
+            Err(_) => (false, false),
+        };
+        let held = b.snap.holds.lanes.contains_key("tests");
+        let label = match (off, held) {
+            (true, _) => "Start job",
+            (_, true) => "Resume job",
+            _ => "Pause job",
+        };
+        let job_w = Controls::action_w(ui, label);
+        let log_w = if failed {
+            Controls::action_w(ui, "Log")
+        } else {
+            0.0
+        };
+        SplitRow::sum_w(ui, &[job_w, log_w])
+    }
+
     pub fn tests_job(ui: &mut Ui, b: &mut Board) {
         let (off, failed, tag) = match &*b.snap.tests_job {
             Ok(job) => (
@@ -33,9 +57,6 @@ impl LaneCmd {
             Err(_) => (false, false, String::new()),
         };
         let held = b.snap.holds.lanes.contains_key("tests");
-        if failed && Controls::log(ui, b, "tests job", false) {
-            b.read_suite(&tag);
-        }
         match (off, held) {
             (true, _) => {
                 Controls::action(
@@ -80,6 +101,9 @@ impl LaneCmd {
                 }
             }
         }
+        if failed && Controls::log(ui, b, "tests job", false) {
+            b.read_suite(&tag);
+        }
     }
 
     pub fn suite_log(ui: &mut Ui, b: &mut Board) {
@@ -99,7 +123,7 @@ impl LaneCmd {
             ui,
             b,
             false,
-            &Head::new("TESTS SUITE LOG", "Suite log"),
+            &Head::new("TESTS SUITE LOG", "Suite log").actions_width(Controls::quiet_w()),
             |ui, b| {
                 if Controls::quiet(ui, b, Icon::Cross, "Close log", "tests job", true, vec![]) {
                     b.suite = None;
@@ -193,6 +217,36 @@ impl LaneCmd {
         (Some(Discuss::new(id, &x.title, pic)), url)
     }
 
+    pub fn worker_buttons_w(ui: &Ui, b: &Board, l: &Lane) -> f32 {
+        let own = if l.key == "queue" { "" } else { l.key };
+        let settings = &b.snap.settings;
+        let count = settings.lanes.get(own).map_or(1, |s| s.workers);
+        let auto_scale = b
+            .switches
+            .get(crate::runners::AUTO_SCALE)
+            .copied()
+            .unwrap_or(settings.auto_scale_workers);
+        let mut widths = Vec::new();
+        if auto_scale {
+            widths.push(SplitRow::label_w(ui, &format!("Workers Auto · {count}")));
+            let running = LaneHead::running_workers(&b.snap, l);
+            if running > count {
+                widths.push(SplitRow::label_w(ui, &format!("· {running} running")));
+            }
+        } else {
+            if let Some(words) = LaneHead::short_workers(&b.snap, l) {
+                widths.push(SplitRow::label_w(ui, &words));
+            }
+            widths.push(SplitRow::label_w(ui, "Workers"));
+        }
+        widths.push(Controls::quiet_w());
+        if !auto_scale {
+            widths.push(SplitRow::label_w(ui, &count.to_string()));
+        }
+        widths.push(Controls::quiet_w());
+        SplitRow::sum_w(ui, &widths)
+    }
+
     pub fn worker_buttons(ui: &mut Ui, b: &mut Board, l: &Lane) {
         let tokens = theme::tokens(ui.ctx());
         let own = if l.key == "queue" { "" } else { l.key };
@@ -209,20 +263,19 @@ impl LaneCmd {
         if l.runner.as_ref().is_ok_and(|r| r.running) {
             steps.extend(cmd(&[&format!("start-{}", l.key)]));
         }
-        let added = Controls::quiet_tip(
-            ui,
-            b,
-            &QuietTip {
-                icon: Icon::Plus,
-                name: "Add a worker",
-                owner: l.name,
-                tip: crate::tips::Tips::tip("Add a worker", l.name),
-            },
-            None,
-            steps,
-        );
-        if !auto_scale {
-            ui.label(RichText::new(count.to_string()).color(tokens.muted));
+        if auto_scale {
+            ui.label(RichText::new(format!("Workers Auto · {count}")).color(tokens.muted));
+            let running = LaneHead::running_workers(&b.snap, l);
+            if running > count {
+                ui.label(
+                    RichText::new(format!("· {running} running")).color(Tone::Amber.colour(tokens)),
+                );
+            }
+        } else {
+            if let Some(words) = LaneHead::short_workers(&b.snap, l) {
+                ui.label(RichText::new(words).color(Tone::Amber.colour(tokens)));
+            }
+            ui.label(RichText::new("Workers").color(tokens.muted));
         }
         let removed = Controls::quiet_tip(
             ui,
@@ -236,22 +289,23 @@ impl LaneCmd {
             (count < 2).then_some("One worker is the least."),
             set(count.saturating_sub(1).max(1)),
         );
+        if !auto_scale {
+            ui.label(RichText::new(count.to_string()).color(tokens.muted));
+        }
+        let added = Controls::quiet_tip(
+            ui,
+            b,
+            &QuietTip {
+                icon: Icon::Plus,
+                name: "Add a worker",
+                owner: l.name,
+                tip: crate::tips::Tips::tip("Add a worker", l.name),
+            },
+            None,
+            steps,
+        );
         if auto_scale && (added || removed) {
             b.switches.insert(crate::runners::AUTO_SCALE.into(), false);
-        }
-        if auto_scale {
-            let running = LaneHead::running_workers(&b.snap, l);
-            if running > count {
-                ui.label(
-                    RichText::new(format!("· {running} running")).color(Tone::Amber.colour(tokens)),
-                );
-            }
-            ui.label(RichText::new(format!("Workers Auto · {count}")).color(tokens.muted));
-        } else {
-            ui.label(RichText::new("Workers").color(tokens.muted));
-            if let Some(words) = LaneHead::short_workers(&b.snap, l) {
-                ui.label(RichText::new(words).color(Tone::Amber.colour(tokens)));
-            }
         }
     }
 }

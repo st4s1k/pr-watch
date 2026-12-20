@@ -19,6 +19,7 @@ use egui_extras::Column;
 use jiff::tz::TimeZone;
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::tables::TableParts;
 use prw_ui::theme::{self, regular, Tone, BODY, CONTROL_HIGH};
 
@@ -62,9 +63,14 @@ pub fn session_name(lane: &str, label: &str) -> String {
     format!("{lane} {label}").trim().to_string()
 }
 
+pub fn auto_scale_switch_w(ui: &Ui, label: &str) -> f32 {
+    SplitRow::sum_w(ui, &[SplitRow::label_w(ui, label), SplitRow::switch_w()])
+}
+
 pub fn auto_scale_switch(ui: &mut Ui, b: &mut Board, label: &str) {
     let t = theme::tokens(ui.ctx());
     let auto = b.snap.settings.auto_scale_workers;
+    ui.label(RichText::new(label).color(t.muted));
     Controls::flip(ui, b, AUTO_SCALE, auto, |on| {
         cmd(&[
             "set-setting",
@@ -72,10 +78,47 @@ pub fn auto_scale_switch(ui: &mut Ui, b: &mut Board, label: &str) {
             if on { "true" } else { "false" },
         ])
     });
-    ui.label(RichText::new(label).color(t.muted));
+}
+
+pub fn actions_w(ui: &Ui, b: &Board) -> f32 {
+    let auto_w = auto_scale_switch_w(ui, AUTO_SCALE);
+    let pause_w = Controls::action_w(
+        ui,
+        if RowState::all_paused(&b.snap) {
+            "Resume all"
+        } else {
+            "Pause all"
+        },
+    );
+    let stop_w = Controls::action_w(
+        ui,
+        if b.snap.holds.stop.is_none() {
+            "Stop all"
+        } else {
+            "Start all"
+        },
+    );
+    SplitRow::sum_w(ui, &[auto_w, pause_w, stop_w])
 }
 
 pub fn actions(ui: &mut Ui, b: &mut Board) {
+    auto_scale_switch(ui, b, AUTO_SCALE);
+    if RowState::all_paused(&b.snap) {
+        Controls::action(
+            ui,
+            b,
+            Icon::Play,
+            "Resume all",
+            "",
+            Kind::Plain,
+            resume_calls(&b.snap),
+        );
+    } else if Controls::action(ui, b, Icon::Pause, "Pause all", "", Kind::Plain, vec![]) {
+        pausewhy::ask(
+            ui.ctx(),
+            pausewhy::Ask::new("Why pause all?", "Pause all", cmd(&["pause", "all"])),
+        );
+    }
     if b.snap.holds.stop.is_none() {
         let ways = [
             ("Stop now", cmd(&["stop-all", "now"])),
@@ -101,30 +144,11 @@ pub fn actions(ui: &mut Ui, b: &mut Board) {
             cmd(&["start"]),
         );
     }
-    if RowState::all_paused(&b.snap) {
-        Controls::action(
-            ui,
-            b,
-            Icon::Play,
-            "Resume all",
-            "",
-            Kind::Plain,
-            resume_calls(&b.snap),
-        );
-    } else if Controls::action(ui, b, Icon::Pause, "Pause all", "", Kind::Plain, vec![]) {
-        pausewhy::ask(
-            ui.ctx(),
-            pausewhy::Ask::new("Why pause all?", "Pause all", cmd(&["pause", "all"])),
-        );
-    }
-    auto_scale_switch(ui, b, AUTO_SCALE);
 }
 
 pub fn body(ui: &mut Ui, b: &mut Board) {
-    ui.horizontal(|ui| {
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            actions(ui, b);
-        });
+    ui.horizontal_wrapped(|ui| {
+        actions(ui, b);
     });
     now(ui, b);
     band(ui, b);
@@ -132,11 +156,14 @@ pub fn body(ui: &mut Ui, b: &mut Board) {
 }
 
 pub fn runners(ui: &mut Ui, b: &mut Board) {
+    let right_w = actions_w(ui, b);
     section(
         ui,
         b,
         true,
-        &Head::new("RUNNERS", "Runners").facts(RowState::counts(&b.snap)),
+        &Head::new("RUNNERS", "Runners")
+            .facts(RowState::counts(&b.snap))
+            .actions_width(right_w),
         actions,
         |ui, b| {
             now(ui, b);

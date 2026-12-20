@@ -62,6 +62,15 @@ impl FlightPart {
             None => "In flight".to_string(),
         };
         let mut part_head = Head::new(&key, &head).boxed();
+        if worker.is_none() {
+            let held = b.snap.holds.lanes.contains_key(lane);
+            let action = if held {
+                "Resume runner"
+            } else {
+                "Pause runner"
+            };
+            part_head = part_head.actions_width(Controls::action_w(ui, action));
+        }
         if !Self::is_building(l) {
             if let Some((words, tone, busy)) = l
                 .wait

@@ -9,10 +9,15 @@ use crate::reader::items::Priority;
 use crate::topics::{grouped, Topic, TopicBucket};
 use crate::Board;
 use eframe::egui::{
-    self, vec2, Align, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui, UiBuilder,
+    self, vec2, Align, Frame, Label, Layout, Margin, RichText, Sense, Ui, UiBuilder,
 };
-use prw_ui::theme::{self, regular, semibold, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH};
+use prw_ui::splitrow::SplitRow;
+use prw_ui::theme::{
+    self, regular, semibold, Tone, BAR_GAP, BODY, CONTROL_CORNER, CONTROL_HIGH, NO_GAP, SMALL_GAP,
+};
 use std::path::{Path, PathBuf};
+
+const MIN_LINE: f32 = 40.0;
 
 struct StateStyle {
     title: Option<Tone>,
@@ -205,38 +210,52 @@ impl TopicsCard {
         }
         let mut inner = ui.new_child(
             UiBuilder::new()
-                .max_rect(rect.shrink2(vec2(6.0, 0.0)))
-                .layout(Layout::left_to_right(Align::Center)),
+                .max_rect(rect.shrink2(vec2(SMALL_GAP, NO_GAP)))
+                .layout(Layout::top_down(Align::Min)),
         );
-        inner.spacing_mut().item_spacing.x = 10.0;
-        if let Some(level) = t.level().filter(|_| !t.closed()) {
-            PriorityPill(level).show(&mut inner);
-        }
-        inner.add(
-            Label::new(RichText::new(&t.name).font(semibold(BODY)).color(tok.text))
-                .wrap_mode(TextWrapMode::Extend),
-        );
-        if Self::waits_on_you(t) {
+        let waits = Self::waits_on_you(t);
+        let (discuss, picture_url, right_w) = if waits {
             let home = std::env::var("HOME").unwrap_or_default();
             let picture_url = t
                 .picture
                 .as_deref()
                 .and_then(|p| Discuss::picture_url(p, Path::new(&home)));
             let discuss = Discuss::new(&t.stem, &t.name, t.picture.clone());
-            inner.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                Discuss::buttons_rtl(ui, b, &discuss, picture_url.as_deref());
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            let right_w = Discuss::buttons_w(&inner, picture_url.is_some());
+            (Some(discuss), picture_url, right_w)
+        } else {
+            (None, None, 0.0)
+        };
+        SplitRow::single(right_w)
+            .min_height(CONTROL_HIGH)
+            .gap(BAR_GAP)
+            .show(
+                &mut inner,
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = BAR_GAP;
+                    if let Some(level) = t.level().filter(|_| !t.closed()) {
+                        PriorityPill(level).show(ui);
+                    }
+                    let title_w = SplitRow::text_w(ui, &t.name, semibold(BODY));
+                    let show_line =
+                        !t.line.is_empty() && ui.available_width() - title_w - BAR_GAP >= MIN_LINE;
                     ui.add(
-                        Label::new(RichText::new(&t.line).font(regular(BODY)).color(tok.muted))
+                        Label::new(RichText::new(&t.name).font(semibold(BODY)).color(tok.text))
                             .truncate(),
                     );
-                });
-            });
-        } else {
-            inner.add(
-                Label::new(RichText::new(&t.line).font(regular(BODY)).color(tok.muted)).truncate(),
+                    if show_line {
+                        ui.add(
+                            Label::new(RichText::new(&t.line).font(regular(BODY)).color(tok.muted))
+                                .truncate(),
+                        );
+                    }
+                },
+                |ui| {
+                    if let Some(discuss) = discuss.as_ref() {
+                        Discuss::buttons(ui, b, discuss, picture_url.as_deref());
+                    }
+                },
             );
-        }
         if res.clicked() {
             b.opened = (!open).then(|| (Self::KEY.to_string(), t.stem.clone()));
         }

@@ -131,6 +131,22 @@ fn begin(_ctx: &egui::Context, b: &mut Board) {
     );
 }
 
+pub fn button_width(ctx: &egui::Context, b: &Board) -> f32 {
+    let words = if b.restart.building {
+        "Building…"
+    } else if auto(b) == Some(false) {
+        "Update · manual"
+    } else {
+        "Update"
+    };
+    let s = ctx.global_style().spacing.clone();
+    Widths::text(ctx, words, regular(BODY))
+        + ICON_BOX
+        + s.icon_spacing
+        + 2.0 * s.button_padding.x
+        + 8.0
+}
+
 pub fn width(ctx: &egui::Context, _b: &Board) -> f32 {
     let s = ctx.global_style().spacing.clone();
     Widths::text(ctx, "Update · manual", regular(BODY)).max(Widths::text(

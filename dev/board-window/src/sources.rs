@@ -9,10 +9,11 @@ use crate::session::chain::Chain;
 use crate::settings::{head_name, owner, red_pick};
 use crate::tables::{inset, Table, HEAD_HIGH};
 use crate::Board;
-use eframe::egui::{self, Align, Label, Layout, RichText, Stroke, Ui};
+use eframe::egui::{self, Label, RichText, Stroke, Ui};
 use egui_extras::Column;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Tone, CONTROL_HIGH};
 
 type Base = (
@@ -410,31 +411,36 @@ impl Sources {
 
     fn note_cell(ui: &mut Ui, s: &Settings, step: Step) {
         let t = theme::tokens(ui.ctx());
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if step == Step::Api {
-                web_link(
-                    ui,
-                    "Billing",
-                    "https://platform.claude.com/settings/billing",
-                );
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                let Some((text, tone)) = Self::row_note(s, step) else {
-                    return;
-                };
-                let colour = if matches!(tone, Tone::Muted) {
-                    t.faint
-                } else {
-                    tone.colour(t)
-                };
-                ui.add(
-                    Label::new(RichText::new(&text).color(colour))
-                        .truncate()
-                        .show_tooltip_when_elided(false),
-                )
-                .on_hover_text(&text);
-            });
-        });
+        let draw_note = |ui: &mut Ui| {
+            let Some((text, tone)) = Self::row_note(s, step) else {
+                return;
+            };
+            let colour = if matches!(tone, Tone::Muted) {
+                t.faint
+            } else {
+                tone.colour(t)
+            };
+            ui.add(
+                Label::new(RichText::new(&text).color(colour))
+                    .truncate()
+                    .show_tooltip_when_elided(false),
+            )
+            .on_hover_text(&text);
+        };
+        if step == Step::Api {
+            let billing_w = SplitRow::link_w(ui, "Billing", true).ceil();
+            SplitRow::single(billing_w)
+                .min_height(CONTROL_HIGH)
+                .show(ui, draw_note, |ui| {
+                    web_link(
+                        ui,
+                        "Billing",
+                        "https://platform.claude.com/settings/billing",
+                    );
+                });
+        } else {
+            draw_note(ui);
+        }
     }
 
     fn switches(ui: &mut Ui, b: &mut Board, s: &Settings) {

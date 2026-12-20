@@ -4,6 +4,7 @@ use crate::Board;
 use eframe::egui::{self, Response, Ui};
 pub use prw_ui::controls::{checkbox, dot, sized, switch, web_link, widest_face, Barred, Kind};
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, ICON_BOX};
 
 const ICON: f32 = ICON_BOX;
@@ -36,6 +37,22 @@ impl Controls {
         } else {
             prw_ui::widgets::tooltip(res, tip)
         }
+    }
+
+    pub fn action_w(ui: &Ui, words: &str) -> f32 {
+        (SplitRow::button_w(ui, words, true) + (ICON_BOX - theme::ICON)).ceil()
+    }
+
+    pub fn row_button_w(ui: &Ui, words: &str) -> f32 {
+        Self::action_w(ui, words)
+    }
+
+    pub fn quiet_w() -> f32 {
+        theme::CONTROL_HIGH
+    }
+
+    pub fn dropdown_w(ui: &Ui, face: &str) -> f32 {
+        (SplitRow::button_w(ui, face, true) + theme::SMALL_GAP).ceil()
     }
 
     pub(crate) fn action_button(

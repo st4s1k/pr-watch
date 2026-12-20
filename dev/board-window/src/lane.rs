@@ -89,7 +89,7 @@ impl Lanes {
     }
 
     fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
-        let head = LaneHead::of(l, &b.snap);
+        let head = LaneHead::of(l, &b.snap).actions_width(LaneCmd::worker_buttons_w(ui, b, l));
         let workers: Vec<Lane> = b.snap.workers(l.key).to_vec();
         section(
             ui,
@@ -217,8 +217,9 @@ impl Lanes {
             Ok(all) => all.len(),
             Err(why) => return Self::unread_done(ui, b, &key, why),
         };
-        let head =
-            Head::new(&key, "Done").facts(vec![fact(len, "since you last marked", Tone::Green)]);
+        let head = Head::new(&key, "Done")
+            .facts(vec![fact(len, "since you last marked", Tone::Green)])
+            .actions_width(Controls::action_w(ui, "Mark all seen"));
         let owner = l.name.to_lowercase();
         part(
             ui,

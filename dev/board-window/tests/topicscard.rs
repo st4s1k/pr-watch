@@ -288,3 +288,97 @@ fn a_board_read_with_the_same_topics_does_not_parse_them_again() {
         ))));
     assert_eq!(h.state().topics, Some(Vec::new()));
 }
+
+#[test]
+fn needs_you_long_title_never_overlaps_discuss_and_shows_one_tooltip() {
+    let w = World::new("long-needs-you");
+    let long_title = "All builds on one real volume, not in an image file, across runners";
+    fs::write(
+        w.0.join("topics/long-title.md"),
+        format!("# {long_title}\n\nMuted line that only fits with room.\n\nState: asking.\nOpened: 2026-12-18\n"),
+    )
+    .unwrap();
+    for width in [320.0, 377.0, 700.0] {
+        let mut b = Board::new(saved());
+        b.folded.clear();
+        for k in [
+            "RUNNERS", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS", "TOOLS", "REFACTOR",
+            "QUEUES",
+        ] {
+            b.folded.insert(k.to_string());
+        }
+        b.tools = Some(w.0.clone());
+        b.topics = Some(prw_dev::topics::open(&w.0));
+        let mut set_up = false;
+        let mut h = egui_kittest::Harness::builder()
+            .with_size(eframe::egui::vec2(width, 900.0))
+            .with_pixels_per_point(2.0)
+            .allow_missing_glyphs()
+            .build_ui_state(
+                move |ui, b: &mut Board| {
+                    if !set_up {
+                        prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
+                        prw_dev::fonts::Fonts::install(ui.ctx());
+                        prw_ui::collision::watch(ui.ctx());
+                        set_up = true;
+                    }
+                    b.logic(ui.ctx());
+                    prw_dev::panes::DevCard::Topics.draw(ui, b);
+                },
+                b,
+            );
+        h.run_steps(4);
+        prw_ui::collision::assert_no_collisions(
+            &h.ctx,
+            &h.output().shapes,
+            eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(width, 900.0),
+            ),
+        );
+        let row_rect = row(&h, "long-title").expect("long-title row");
+        let discuss = h
+            .query_all(
+                egui_kittest::kittest::By::new()
+                    .label("Discuss")
+                    .role(Role::Button),
+            )
+            .map(|n| n.rect())
+            .find(|r| row_rect.contains(r.center()))
+            .expect("Discuss button");
+        let (texts, _) = common::texts_and_dots(&h);
+        let title_rect = texts
+            .iter()
+            .filter(|t| {
+                row_rect.contains(t.rect.center())
+                    && (t.words.starts_with("All builds on one real volume")
+                        || long_title.starts_with(t.words.trim_end_matches('…')))
+            })
+            .map(|t| t.rect)
+            .fold(None::<eframe::egui::Rect>, |acc, r| {
+                Some(acc.map_or(r, |a| a.union(r)))
+            })
+            .expect("title text");
+        assert!(
+            title_rect.right() <= discuss.left() + 0.5,
+            "width {width}: title {:?} overlaps Discuss {:?}",
+            title_rect,
+            discuss
+        );
+        if (width - 320.0).abs() < 0.5 {
+            h.hover_at(title_rect.center());
+            h.run_steps(8);
+            let matches = h
+                .query_all_by_label_contains(long_title)
+                .filter(|n| {
+                    let r = n.rect();
+                    !row_rect.contains(r.center()) && r.width() > 1.0 && r.height() > 1.0
+                })
+                .count();
+            assert_eq!(
+                matches, 1,
+                "expected 1 tooltip on truncated title, got {matches}"
+            );
+        }
+    }
+}

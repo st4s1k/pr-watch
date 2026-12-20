@@ -176,7 +176,7 @@ impl View {
             ui,
             b,
             false,
-            &Head::new(KEY, &title),
+            &Head::new(KEY, &title).actions_width(Controls::quiet_w()),
             |ui, b| {
                 if Controls::quiet(ui, b, Icon::Cross, "Close", "session", true, vec![]) {
                     b.session = None;

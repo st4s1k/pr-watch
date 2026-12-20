@@ -8,6 +8,7 @@ use crate::reader::stages::StageName;
 use crate::Board;
 use eframe::egui::{FontId, Label, RichText, Ui};
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, semibold, Tone, BODY, SMALL};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -127,6 +128,32 @@ impl Open {
         );
         let t = theme::tokens(ui.ctx());
         let mut picked = None;
+        let mut actions_w = Controls::quiet_w();
+        if live {
+            actions_w = SplitRow::sum_w(
+                ui,
+                &[
+                    prw_ui::parts::pill_width_busy(ui.ctx(), "live", true),
+                    actions_w,
+                ],
+            );
+        }
+        if let Got::Ready(log) = &got {
+            if log.steps.len() > 1 {
+                actions_w = SplitRow::sum_w(
+                    ui,
+                    &[
+                        if live {
+                            prw_ui::parts::pill_width_busy(ui.ctx(), "live", true)
+                        } else {
+                            0.0
+                        },
+                        Controls::dropdown_w(ui, &log.step),
+                        Controls::quiet_w(),
+                    ],
+                );
+            }
+        }
         part(
             ui,
             b,
@@ -134,7 +161,8 @@ impl Open {
             &Head::new(
                 &format!("{} CHECK LOG", at.to_uppercase()),
                 &format!("{word} log"),
-            ),
+            )
+            .actions_width(actions_w),
             |ui, b| {
                 if live {
                     pill(ui, "live", Tone::Blue, true);

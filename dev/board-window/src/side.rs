@@ -14,6 +14,7 @@ use crate::Board;
 use eframe::egui::{self, RichText, Ui};
 use jiff::{tz::TimeZone, Timestamp};
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, regular, semibold, Tone, BODY, SMALL};
 
 const SUBHEAD_GAP: f32 = 6.0;
@@ -145,17 +146,27 @@ impl Side {
     }
 
     pub fn sessions_body(ui: &mut Ui, b: &mut Board) {
-        ui.horizontal(|ui| Self::sessions_actions(ui, b));
+        ui.horizontal_wrapped(|ui| Self::sessions_actions(ui, b));
         Self::sessions_rows(ui, b);
         Self::sessions_extra(ui, b);
     }
 
     pub fn sessions(ui: &mut Ui, b: &mut Board) {
         let s = std::sync::Arc::clone(&b.snap.sessions);
-        let head = Head::new("SESSIONS", "Sessions").facts(vec![
-            fact(s.runner.len(), "runner", Tone::Plain),
-            fact(s.yours.len(), "yours", Tone::Plain),
-        ]);
+        let log_label = if b.log { "Close log" } else { "Log" };
+        let right_w = SplitRow::sum_w(
+            ui,
+            &[
+                Controls::action_w(ui, log_label),
+                Controls::action_w(ui, "Clean up"),
+            ],
+        );
+        let head = Head::new("SESSIONS", "Sessions")
+            .facts(vec![
+                fact(s.runner.len(), "runner", Tone::Plain),
+                fact(s.yours.len(), "yours", Tone::Plain),
+            ])
+            .actions_width(right_w);
         section(
             ui,
             b,

@@ -86,7 +86,8 @@ fn columns(ui: &mut Ui, view: Rect, key: &str, names: &[(String, Rect)], y: f32)
                 .max_rect(cell)
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        inner.add(Label::new(RichText::new(name).font(regular(SMALL)).color(t.faint)).extend());
+        inner.shrink_clip_rect(cell.intersect(strip));
+        inner.add(Label::new(RichText::new(name).font(regular(SMALL)).color(t.faint)).truncate());
     }
     ui.interact(strip, Id::unique(("pinned columns", key)), Sense::click());
 }

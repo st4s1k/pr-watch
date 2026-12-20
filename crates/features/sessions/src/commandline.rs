@@ -141,12 +141,14 @@ impl<'a> CommandLine<'a> {
         let mut settings = if options.words == Kind::Chat {
             json!({
                 "hooks": hooks,
+                "disableAllHooks": false,
                 "permissions": {"allow": ["Bash(pr-watch:*)", "Bash(ticket-workflow:*)"]},
                 "skipDangerousModePermissionPrompt": true,
             })
         } else {
             json!({
                 "hooks": hooks,
+                "disableAllHooks": false,
                 "permissions": {"allow": Allowed::permissions(options.words)},
                 "attribution": {"commit": "", "pr": "", "sessionUrl": false},
                 "promptSuggestionEnabled": false,

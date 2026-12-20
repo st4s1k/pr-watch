@@ -1764,3 +1764,15 @@ fn start_from_removes_placed_record_on_host_failure_while_plain_start_keeps_ende
         .unwrap();
     assert_eq!(plain_rec.state, "ended");
 }
+
+#[test]
+fn every_kind_launches_with_hooks_switched_on_at_the_top_level() {
+    for kind in Kind::STARTED {
+        let settings = settings_of(kind, "API-8120", "");
+        assert_eq!(
+            settings["disableAllHooks"],
+            json!(false),
+            "{kind:?} must say hooks stay on"
+        );
+    }
+}

@@ -4354,3 +4354,83 @@ fn fold_opens_parses_as_typed_enum_without_json_fallback() {
         Some(prw_window::myprs::FoldOpens::Finding(f)) if f.problem == "Broken" && f.mark.as_ref().is_some_and(|m| m.choices.len() == 1)
     ));
 }
+
+#[test]
+fn spring_picked_row_with_edge_shows_only_the_edge_and_plain_row_keeps_bar() {
+    fn collect_rects(shapes: &[egui::Shape], out: &mut Vec<egui::epaint::RectShape>) {
+        for s in shapes {
+            match s {
+                egui::Shape::Rect(r) => out.push(r.clone()),
+                egui::Shape::Vec(v) => collect_rects(v, out),
+                _ => {}
+            }
+        }
+    }
+
+    fn render_list(p: &'static theme::Palette, state: State) -> Vec<egui::epaint::RectShape> {
+        let mut harness = prw_ui::kit_harness::builder(p, crate::common::setup)
+            .with_size(egui::vec2(720.0, 240.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                state,
+            );
+        harness.run_steps(2);
+        let mut rects = Vec::new();
+        for clipped in &harness.output().shapes {
+            collect_rects(std::slice::from_ref(&clipped.shape), &mut rects);
+        }
+        rects
+    }
+
+    let p = prw_ui::themes::Scheme::ALL
+        .iter()
+        .find(|s| s.id == "spring")
+        .expect("spring theme")
+        .palette;
+    let amber_edge = p.mark(theme::Tone::Amber.colour(p));
+
+    let mut amber_world = calm_world("Needs your call");
+    amber_world.band.cards[0].colour = CardColour::Amber;
+    let amber_key = amber_world.band.cards[0].key.clone();
+    let mut state = State::new();
+    state.my_prs = Some(amber_world);
+    state.selected = Some(amber_key);
+    let rects = render_list(p, state);
+
+    let row_bg = rects
+        .iter()
+        .find(|r| r.fill == p.selected && r.rect.width() > 100.0)
+        .expect("selected row background");
+    let has_brand_bar = rects
+        .iter()
+        .any(|r| r.fill == p.brand && (r.rect.width() - theme::PICKED_BAR).abs() < 0.5);
+    assert!(
+        !has_brand_bar,
+        "Spring picked amber row must not paint brand bar"
+    );
+    let edge = rects
+        .iter()
+        .find(|r| r.fill == amber_edge && (r.rect.width() - theme::CARD_EDGE).abs() < 0.5)
+        .expect("amber edge rect");
+    assert_eq!(
+        edge.rect.min.x, row_bg.rect.min.x,
+        "amber edge starts at row left"
+    );
+
+    let calm = calm_world("All green");
+    let calm_key = calm.band.cards[0].key.clone();
+    let mut state = State::new();
+    state.my_prs = Some(calm);
+    state.selected = Some(calm_key);
+    let rects = render_list(p, state);
+
+    let has_brand_bar = rects
+        .iter()
+        .any(|r| r.fill == p.brand && (r.rect.width() - theme::PICKED_BAR).abs() < 0.5);
+    assert!(
+        has_brand_bar,
+        "Spring picked row without edge keeps brand bar"
+    );
+}

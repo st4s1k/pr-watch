@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Spring theme: amber badges and one edge on picked rows
+
+- **Fixed** Badges that ask for you stay amber in the Spring theme, matching every other theme.
+- **Fixed** Picked My PRs rows that need you or fail show only their amber or red edge in Spring, with no green bar beside it.
+
 ### A picked tab of a chat widget stays picked
 
 - **Fixed** A picked tab in a chat widget now stays picked when another tab is added or removed before it. If the picked tab is removed, the widget opens the first tab.

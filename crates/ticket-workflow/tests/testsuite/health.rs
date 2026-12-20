@@ -471,10 +471,10 @@ mod health_stream {
         assert_eq!(run.code, 0, "{words:?}: {}", run.err);
     }
 
-    fn wait_slice(
+    fn wait_slice<T>(
         server: &Server,
-        mut pick: impl FnMut(&prw_backend::slices::Slices) -> Option<Value>,
-    ) -> Value {
+        mut pick: impl FnMut(&prw_backend::slices::Slices) -> Option<T>,
+    ) -> T {
         let mut found = None;
         assert!(common::wait(|| {
             server.runtime.nudge();
@@ -512,30 +512,39 @@ mod health_stream {
             ],
         );
         let session = wait_slice(&server, |slices| {
-            let s = &slices.session;
-            (s["cards"]["orders#201"]["lock"]["detail"] == "reading the ticket").then(|| s.clone())
+            let s = slices.session.as_ref()?;
+            let card = s.cards.get("orders#201")?;
+            card.lock
+                .as_ref()
+                .is_some_and(|lock| lock.detail == "reading the ticket")
+                .then(|| s.clone())
         });
-        assert_eq!(session["running"], json!(["orders#201"]), "{session}");
-        let card = &session["cards"]["orders#201"];
-        assert_eq!(card["lock"]["detail"], "reading the ticket", "{session}");
-        assert!(card["reason"].is_string(), "{session}");
+        assert_eq!(session.running, vec!["orders#201"], "{session:?}");
+        let card = &session.cards["orders#201"];
+        assert_eq!(
+            card.lock.as_ref().map(|lock| lock.detail.as_str()),
+            Some("reading the ticket"),
+            "{session:?}"
+        );
+        assert!(card.reason.is_some(), "{session:?}");
 
         prw(&w, "", &["report", "something broke"]);
         let errors = wait_slice(&server, |slices| {
-            let e = &slices.errors;
-            (e["errors"] == json!({"open": 1, "worst": "error"})).then(|| e.clone())
+            let e = slices.errors.as_ref()?;
+            (e.errors.open == 1 && e.errors.worst.as_deref() == Some("error")).then(|| e.clone())
         });
-        assert_eq!(errors["errors"], json!({"open": 1, "worst": "error"}));
-        let notices = errors["notices"].as_array().unwrap();
-        assert_eq!(notices.len(), 1, "{errors}");
+        assert_eq!(errors.errors.open, 1);
+        assert_eq!(errors.errors.worst.as_deref(), Some("error"));
+        let notices = &errors.notices;
+        assert_eq!(notices.len(), 1, "{errors:?}");
         assert_eq!(
-            (notices[0]["text"].as_str(), notices[0]["notice"].as_str()),
-            (Some("something broke"), Some("failing"))
+            (notices[0].text.as_str(), notices[0].notice.as_deref()),
+            ("something broke", Some("failing"))
         );
-        assert_eq!(notices[0]["at"], T1);
+        assert_eq!(notices[0].at.as_deref(), Some(T1));
         let state = get(&server, "/api/status");
-        assert_eq!(state["notices"], errors["notices"]);
-        assert_eq!(state["errors"], errors["errors"]);
+        assert_eq!(state["notices"], json!(notices));
+        assert_eq!(state["errors"], json!({"open": 1, "worst": "error"}));
 
         let claude = w.session(session_name()).expect("the review session")["claude"]
             .as_str()

@@ -21,7 +21,6 @@ use prw_window::panelview::PanelView;
 use prw_window::rowactions::Show;
 use prw_window::search::{Scope, Search};
 use prw_window::settings::Section;
-use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -155,7 +154,7 @@ impl Screen {
                 let rows = Long::world(WELCOME_WORLD, &[("/rows", ROWS)]);
                 app.state
                     .welcome
-                    .set_answer(Some(Welcome::parse(rows).expect("a welcome world")));
+                    .set_answer(Some(serde_json::from_str(rows).expect("a welcome world")));
             }),
             Screen::pane("Search popup", &[("Search::row", ROWS)], my_prs, |app| {
                 let mut search = Search::new(Scope::All);

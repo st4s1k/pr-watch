@@ -1,81 +1,17 @@
 use crate::chattext::{ChatText, ChatView};
-use crate::myprs::null_default;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use eframe::egui::{
     self, text::LayoutJob, Context, Frame, Id, Margin, Modal, RichText, Role, ScrollArea, Sense,
     Ui, WidgetInfo,
 };
+pub use prw_answers::updateline::{InstallDone, Show, UpdateLine, UpdateText};
 pub use prw_answers::whatsnew::{Note, NotePart};
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, semibold};
-use serde::Deserialize;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Show {
-    Line,
-    Button,
-    #[default]
-    #[serde(other)]
-    None,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct UpdateText {
-    #[serde(deserialize_with = "null_default")]
-    pub sub: String,
-    #[serde(deserialize_with = "null_default")]
-    pub warnings: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub notes: Vec<Note>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct UpdateLine {
-    #[serde(deserialize_with = "null_default")]
-    pub show: Show,
-    #[serde(deserialize_with = "null_default")]
-    pub words: String,
-    pub why: Option<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub migrate_to_plus: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub dialog: UpdateText,
-}
-
-impl UpdateLine {
-    pub fn parse(body: &str) -> Result<UpdateLine, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
-    pub fn said(&self) -> String {
-        match &self.why {
-            Some(why) => format!("{} \u{b7} {why}", self.words),
-            None => self.words.clone(),
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct InstallDone {
-    pub message: String,
-    pub installed_app: Option<PathBuf>,
-}
-
-impl InstallDone {
-    pub fn message(text: impl Into<String>) -> Self {
-        InstallDone {
-            message: text.into(),
-            installed_app: None,
-        }
-    }
-}
 
 enum Install {
     Idle,

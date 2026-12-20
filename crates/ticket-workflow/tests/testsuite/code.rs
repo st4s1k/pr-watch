@@ -3347,8 +3347,8 @@ mod typed_calls {
         "crates/window/src/providerrules.rs",
         "crates/window/src/replies.rs",
     ];
-    const MAX_API_STRINGS: usize = 72;
-    const MAX_WINDOW_JSON_PARSES: usize = 8;
+    const MAX_API_STRINGS: usize = 0;
+    const MAX_WINDOW_JSON_PARSES: usize = 1;
 
     fn count_api_strings(text: &str) -> usize {
         let mut count = 0;
@@ -3386,8 +3386,8 @@ mod typed_calls {
             })
             .map(|(_, _, text)| count_api_strings(&text))
             .sum();
-        assert!(
-            count <= MAX_API_STRINGS,
+        assert_eq!(
+            count, MAX_API_STRINGS,
             "found {count} \"/api/ strings outside reads/cli (max {MAX_API_STRINGS})"
         );
     }

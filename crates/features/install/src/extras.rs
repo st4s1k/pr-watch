@@ -72,36 +72,50 @@ impl State {
         }
     }
 
+    pub fn listed_typed(state_dir: &StateDir) -> Vec<prw_answers::claudetool::Switch> {
+        State::of(state_dir).words_typed(Skills::review_names())
+    }
+
+    pub fn words_typed(&self, review: Vec<String>) -> Vec<prw_answers::claudetool::Switch> {
+        let one = |which: &str, on: bool, (yes, no): (&str, &str), how: Vec<String>| {
+            prw_answers::claudetool::Switch {
+                which: which.into(),
+                on,
+                status: if on { yes } else { no }.into(),
+                how,
+            }
+        };
+        vec![
+            one(
+                "review_skills",
+                self.review_skills,
+                ("Installed as your copy: your edits stay.", "Not installed."),
+                review,
+            ),
+            one(
+                "waiting_prs",
+                self.waiting_prs,
+                ("Claude lists your waiting PRs when it starts.", "Off."),
+                vec![],
+            ),
+            one(
+                "ticket_workflow",
+                self.ticket_workflow,
+                (
+                    "Installed. Your own ticket-workflow skill holds the team rules (TEAM.md).",
+                    "Not installed.",
+                ),
+                vec!["prw-ticket-workflow".to_string()],
+            ),
+        ]
+    }
+
     pub fn listed(state_dir: &StateDir) -> serde_json::Value {
         State::of(state_dir).words(Skills::review_names())
     }
 
     pub fn words(&self, review: Vec<String>) -> serde_json::Value {
-        let now = self;
-        let one = |which: &str, on: bool, (yes, no): (&str, &str), how: Vec<String>| json!({"which": which, "on": on, "status": if on { yes } else { no }, "how": how});
-        json!([
-            one(
-                "review_skills",
-                now.review_skills,
-                ("Installed as your copy: your edits stay.", "Not installed."),
-                review
-            ),
-            one(
-                "waiting_prs",
-                now.waiting_prs,
-                ("Claude lists your waiting PRs when it starts.", "Off."),
-                vec![]
-            ),
-            one(
-                "ticket_workflow",
-                now.ticket_workflow,
-                (
-                    "Installed. Your own ticket-workflow skill holds the team rules (TEAM.md).",
-                    "Not installed."
-                ),
-                vec!["prw-ticket-workflow".to_string()]
-            ),
-        ])
+        json!(self.words_typed(review))
     }
 }
 

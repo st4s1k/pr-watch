@@ -10,7 +10,7 @@ use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::settings::Section;
 #[cfg(feature = "plus")]
-use prw_window::welcome::{Go, MissingRow};
+use prw_window::welcome::{Go, MissingRow, MissingRowGo};
 use prw_window::welcome::{Shown, Welcome, WelcomeState};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
@@ -24,7 +24,7 @@ const JIRA_ONLY: &str = include_str!("worlds/welcome-jira-token.json");
 type Answer = Result<Welcome, String>;
 
 fn welcome(body: &str) -> Welcome {
-    Welcome::parse(body).expect("valid welcome world fixture")
+    serde_json::from_str(body).expect("valid welcome world fixture")
 }
 
 fn nothing() -> Welcome {
@@ -146,8 +146,9 @@ impl Prw for Lacking {
 
     fn accounts(&self) -> Receiver<Result<Accounts, String>> {
         let (send, receive) = mpsc::channel();
-        let _ = send
-            .send(Accounts::parse(include_str!("worlds/settings.json")).map_err(|e| e.to_string()));
+        let _ = send.send(
+            serde_json::from_str(include_str!("worlds/settings.json")).map_err(|e| e.to_string()),
+        );
         receive
     }
 
@@ -241,7 +242,12 @@ fn the_worlds_parse_into_their_rows() {
         ["git", "gh", "login", "repo", "jira"]
     );
     assert_eq!(keys(&welcome(JIRA_ONLY)), ["jira"]);
-    assert_eq!(Welcome::parse(r#"{"rows": []}"#).unwrap().rows, []);
+    assert_eq!(
+        serde_json::from_str::<Welcome>(r#"{"rows": []}"#)
+            .unwrap()
+            .rows,
+        []
+    );
 }
 
 #[test]

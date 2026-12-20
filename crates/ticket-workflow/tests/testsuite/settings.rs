@@ -42,11 +42,11 @@ fn orders(extra: &Value) -> Value {
 
 fn save(server: &Server, config: &Value, check: bool) -> Value {
     server
-        .api(
-            "POST",
-            "/api/config",
-            &json!({"config": config, "check": check}),
-        )
+        .config_save(&prw_answers::settings::ConfigSave {
+            stamp: None,
+            config: config.clone(),
+            check,
+        })
         .json()
 }
 
@@ -146,17 +146,13 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         (row["now"].clone(), row["back"].clone()),
         (json!(120), json!(90))
     );
-    let stale = server.api("POST", "/api/config/rollback", &json!({"mark": "stale"}));
+    let stale = server.config_rollback(Some("stale"));
     assert_eq!(
         stale.json()["ok"],
         false,
         "a changed file refuses the rollback"
     );
-    let back = server.api(
-        "POST",
-        "/api/config/rollback",
-        &json!({"mark": undo["mark"]}),
-    );
+    let back = server.config_rollback(undo["mark"].as_str());
     assert_eq!(back.json()["ok"], true, "{}", back.body);
     assert_eq!(saved(&s)["check_interval"], 90);
 
@@ -231,9 +227,7 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         r#"{"permissions": {"allow": ["Bash(ls:*)"]}, "model": "x"}"#,
     )
     .unwrap();
-    let added = server
-        .api("POST", "/api/settings/ai-provider/rules", &json!({}))
-        .json();
+    let added = server.claude_rules().json();
     assert_eq!(added["ok"], true, "{added}");
     let now: Value =
         serde_json::from_str(&fs::read_to_string(claude.join("settings.json")).unwrap()).unwrap();
@@ -241,9 +235,7 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     assert!(now["permissions"]["allow"].as_array().unwrap().len() > 1);
     let backups: Vec<_> = fs::read_dir(s.state().join("backups")).unwrap().collect();
     assert_eq!(backups.len(), 1, "the old file is kept first");
-    let again = server
-        .api("POST", "/api/settings/ai-provider/rules", &json!({}))
-        .json();
+    let again = server.claude_rules().json();
     assert_eq!(again["ok"], true, "{again}");
     assert_eq!(again["message"], "The rules are already there.");
 
@@ -290,7 +282,10 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     let listed = server.api("GET", "/api/refs", &json!({})).json();
     assert_eq!(listed["repos"][0]["name"], "arch");
     let fetched = server
-        .api("POST", "/api/settings/repos", &json!({"do": "refs.fetch"}))
+        .repos_press(&prw_answers::repostool::ReposPress {
+            stamp: None,
+            act: prw_answers::repostool::ReposAct::RefsFetch,
+        })
         .json();
     assert_eq!(fetched["ok"], true, "{fetched}");
     assert!(s
@@ -439,11 +434,11 @@ mod settings_keep {
         let server = Server::start(&s, &[]);
         let form = json!({"me": "me", "check_interval": 120, "repos": [{"repo": "acme/orders"}]});
         let done = server
-            .api(
-                "POST",
-                "/api/config",
-                &json!({"config": form, "check": false}),
-            )
+            .config_save(&prw_answers::settings::ConfigSave {
+                stamp: None,
+                config: form,
+                check: false,
+            })
             .json();
         assert_eq!(done["ok"], true, "{done}");
         let after = on_disk(&s);
@@ -455,11 +450,11 @@ mod settings_keep {
         let cleared = json!({"me": "me", "groups": {}, "rules": [], "reference_repos": [],
         "repos": [{"repo": "acme/orders", "name": "orders"}]});
         let done = server
-            .api(
-                "POST",
-                "/api/config",
-                &json!({"config": cleared, "check": false}),
-            )
+            .config_save(&prw_answers::settings::ConfigSave {
+                stamp: None,
+                config: cleared,
+                check: false,
+            })
             .json();
         assert_eq!(done["ok"], true, "{done}");
         let after = on_disk(&s);
@@ -493,13 +488,11 @@ mod act_rules_write {
 
     use common::server::Server;
     use common::PRW;
-    use serde_json::{json, Value};
+    use serde_json::Value;
     use testkit::Sandbox;
 
     fn press(server: &Server) -> Value {
-        server
-            .api("POST", "/api/settings/ai-provider/rules", &json!({}))
-            .json()
+        server.claude_rules().json()
     }
 
     fn backups(s: &Sandbox) -> usize {
@@ -584,11 +577,7 @@ fn a_set_saves_one_key_and_keeps_the_rest() {
         .to_string(),
     );
     let server = Server::start(&s, &[]);
-    let reply = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "jira_team", "value": "PLATFORM"}),
-    );
+    let reply = server.setting_set("jira_team", &json!("PLATFORM"));
     assert_eq!(reply.code, 200, "{}", reply.body);
     assert_eq!(reply.json()["ok"], true, "{}", reply.body);
     let now = saved(&s);
@@ -601,20 +590,12 @@ fn a_set_saves_one_key_and_keeps_the_rest() {
     empty.config("{}");
     world(&empty);
     let server = Server::start(&empty, &[]);
-    let set_label = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "label", "value": "local.acme"}),
-    );
+    let set_label = server.setting_set("label", &json!("local.acme"));
     assert_eq!(set_label.code, 200, "{}", set_label.body);
     assert_eq!(saved(&empty)["label"], "local.acme");
     assert!(saved(&empty).get("repos").is_none());
 
-    let cleared = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "label", "value": ""}),
-    );
+    let cleared = server.setting_set("label", &json!(""));
     assert_eq!(cleared.code, 200, "{}", cleared.body);
     assert!(
         saved(&empty).get("label").is_none(),
@@ -631,11 +612,7 @@ fn a_set_with_a_bad_value_is_refused_with_its_rule() {
     world(&s);
     let before = config_file(&s);
     let server = Server::start(&s, &[]);
-    let reply = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "label", "value": "not a label!"}),
-    );
+    let reply = server.setting_set("label", &json!("not a label!"));
     assert_eq!(reply.code, 400, "{}", reply.body);
     let body = reply.json();
     assert_eq!(body["ok"], false, "{body}");
@@ -650,11 +627,7 @@ fn a_set_of_a_key_that_is_no_setting_is_refused() {
     world(&s);
     let before = config_file(&s);
     let server = Server::start(&s, &[]);
-    let reply = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "not_a_setting", "value": "x"}),
-    );
+    let reply = server.setting_set("not_a_setting", &json!("x"));
     assert_eq!(reply.code, 400, "{}", reply.body);
     let body = reply.json();
     assert_eq!(body["ok"], false, "{body}");
@@ -716,11 +689,7 @@ fn saving_a_github_token_shows_the_login() {
     );
     let server = Server::start(&s, &[]);
 
-    let saved = server.api(
-        "POST",
-        "/api/settings/github/token",
-        &json!({"host": "github.com", "token": "ghp_new"}),
-    );
+    let saved = server.github_token("github.com", "ghp_new");
 
     assert_eq!(saved.code, 200, "{}", saved.body);
     assert_eq!(saved.json()["message"], "Signed in as ann on github.com");
@@ -750,11 +719,7 @@ fn a_refused_github_token_saves_nothing_and_says_so() {
     );
     let server = Server::start(&s, &[]);
 
-    let refused = server.api(
-        "POST",
-        "/api/settings/github/token",
-        &json!({"host": "github.com", "token": "ghp_bad"}),
-    );
+    let refused = server.github_token("github.com", "ghp_bad");
 
     assert_eq!(refused.code, 400, "{}", refused.body);
     assert_eq!(refused.json()["message"], "GitHub refused this token.");
@@ -797,9 +762,7 @@ fn check_access_names_the_repo_gh_cannot_read() {
         .to_string(),
     );
     let server = Server::start(&s, &[]);
-    let answer = server
-        .api("POST", "/api/settings/github/access", &json!({}))
-        .json();
+    let answer = server.github_access().json();
     assert_eq!(answer["ok"], false, "{answer}");
     let lines = answer["lines"].as_array().expect("lines array");
     assert!(
@@ -831,36 +794,23 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
     let prs = server.api("GET", "/api/my-prs", &json!({})).json();
     assert_eq!(prs["jiraSignedIn"], false, "{prs}");
 
-    let bad_site = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "jira_site", "value": "http://acme.atlassian.net"}),
-    );
+    let bad_site = server.setting_set("jira_site", &json!("http://acme.atlassian.net"));
     assert_eq!(bad_site.code, 400, "{}", bad_site.body);
     assert_eq!(bad_site.json()["message"], "starts with https://");
 
-    let good_site = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "jira_site", "value": format!("{}/", jira.url.replace("http://", "https://"))}),
+    let good_site = server.setting_set(
+        "jira_site",
+        &json!(format!("{}/", jira.url.replace("http://", "https://"))),
     );
     assert_eq!(good_site.code, 200, "{}", good_site.body);
     let expected_https = jira.url.replace("http://", "https://");
     assert_eq!(saved(&s)["jira_site"], expected_https);
 
-    let set_acme = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "jira_site", "value": "https://acme.atlassian.net/"}),
-    );
+    let set_acme = server.setting_set("jira_site", &json!("https://acme.atlassian.net/"));
     assert_eq!(set_acme.code, 200, "{}", set_acme.body);
     assert_eq!(saved(&s)["jira_site"], "https://acme.atlassian.net");
 
-    let set_team = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "jira_team", "value": "  Platform  "}),
-    );
+    let set_team = server.setting_set("jira_team", &json!("  Platform  "));
     assert_eq!(set_team.code, 200, "{}", set_team.body);
     assert_eq!(saved(&s)["jira_team"], "Platform");
 
@@ -870,11 +820,7 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
     assert_eq!(after_set["jira"]["signedIn"], false);
 
     let creds = s.home().join(".config/jira/credentials");
-    let tested = server.api(
-        "POST",
-        "/api/settings/jira/test",
-        &json!({"site": jira.url, "email": "octo@work.test", "token": "tok-1"}),
-    );
+    let tested = server.jira_test(&jira.url, "octo@work.test", "tok-1");
     assert_eq!(tested.code, 400, "{}", tested.body);
     assert_eq!(tested.json()["ok"], false);
     assert_eq!(
@@ -884,30 +830,18 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
     assert!(!creds.exists(), "Test saves nothing");
     assert!(jira.seen().is_empty(), "a site without https is not asked");
 
-    let no_email = server.api(
-        "POST",
-        "/api/settings/jira/login",
-        &json!({"email": "", "token": "tok-1"}),
-    );
+    let no_email = server.jira_login("", "tok-1");
     assert_eq!(no_email.code, 400, "{}", no_email.body);
     assert_eq!(no_email.json()["message"], "Write your work email.");
 
-    let no_token = server.api(
-        "POST",
-        "/api/settings/jira/login",
-        &json!({"email": "octo@work.test", "token": ""}),
-    );
+    let no_token = server.jira_login("octo@work.test", "");
     assert_eq!(no_token.code, 400, "{}", no_token.body);
     assert_eq!(
         no_token.json()["message"],
         "Paste the token: none is saved yet."
     );
 
-    let saved_login = server.api(
-        "POST",
-        "/api/settings/jira/login",
-        &json!({"email": "octo@work.test", "token": "tok-1"}),
-    );
+    let saved_login = server.jira_login("octo@work.test", "tok-1");
     assert_eq!(saved_login.code, 200, "{}", saved_login.body);
     assert_eq!(saved_login.json()["ok"], true);
     assert!(
@@ -934,11 +868,7 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
     let prs_signed = server.api("GET", "/api/my-prs", &json!({})).json();
     assert_eq!(prs_signed["jiraSignedIn"], true, "{prs_signed}");
 
-    let keep_tok = server.api(
-        "POST",
-        "/api/settings/jira/login",
-        &json!({"email": "new@work.test", "token": ""}),
-    );
+    let keep_tok = server.jira_login("new@work.test", "");
     assert_eq!(keep_tok.code, 200, "{}", keep_tok.body);
     let stored = s.github_tokens()["pr-watch-jira/jira"]
         .as_str()
@@ -949,11 +879,7 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
         "{stored}"
     );
 
-    let test_saved = server.api(
-        "POST",
-        "/api/settings/jira/test",
-        &json!({"site": jira.url, "email": "", "token": ""}),
-    );
+    let test_saved = server.jira_test(&jira.url, "", "");
     assert_eq!(test_saved.code, 400, "{}", test_saved.body);
     assert_eq!(
         test_saved.json()["message"],
@@ -961,22 +887,14 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
     );
     assert!(jira.seen().is_empty(), "a site without https is not asked");
 
-    let clear_site = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "jira_site", "value": ""}),
-    );
+    let clear_site = server.setting_set("jira_site", &json!(""));
     assert_eq!(clear_site.code, 200, "{}", clear_site.body);
     let after_clear = server.api("GET", "/api/settings", &json!({})).json();
     assert_eq!(after_clear["jira"]["signedIn"], false, "{after_clear}");
     let prs_cleared = server.api("GET", "/api/my-prs", &json!({})).json();
     assert_eq!(prs_cleared["jiraSignedIn"], false, "{prs_cleared}");
 
-    let clear_team = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "jira_team", "value": ""}),
-    );
+    let clear_team = server.setting_set("jira_team", &json!(""));
     assert_eq!(clear_team.code, 200, "{}", clear_team.body);
     assert!(saved(&s).get("jira_team").is_none(), "{}", saved(&s));
 }
@@ -999,11 +917,7 @@ fn the_settings_fields_answer_lists_the_plain_settings_and_a_switch_set_shows_in
     assert!(answer["sections"].get("github").is_none(), "{answer}");
     assert_eq!(answer["sections"]["repos"][0]["parts"][0]["kind"], "repos");
 
-    let reply = server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "auto_rebase.on", "value": "true"}),
-    );
+    let reply = server.setting_set("auto_rebase.on", &json!("true"));
     assert_eq!(reply.code, 200, "{}", reply.body);
     assert_eq!(saved(&s)["auto_rebase"]["on"], true);
     let answer = server.api("GET", "/api/settings/fields", &json!({})).json();
@@ -1042,21 +956,35 @@ fn the_repos_and_rules_answer_lists_the_section_and_a_press_saves_a_rule_at_once
     assert_eq!(view["repos"][0]["repo"], "acme/api", "{view}");
     assert_eq!(view["groups"][0]["name"], "core");
 
-    let reply = server.api(
-        "POST",
-        "/api/settings/repos",
-        &json!({"do": "rule.save", "who": "core", "level": "comments"}),
-    );
+    let reply = server.repos_press(&prw_answers::repostool::ReposPress {
+        stamp: None,
+        act: prw_answers::repostool::ReposAct::RuleSave {
+            n: None,
+            repo: String::new(),
+            who: "core".into(),
+            level: "comments".into(),
+            auto_approve: String::new(),
+            suggest_conflicts: String::new(),
+            investigate_checks: String::new(),
+        },
+    });
     assert_eq!(reply.code, 200, "{}", reply.body);
     assert_eq!(
         saved(&s)["rules"],
         json!([{"group": "core", "review_level": "comments"}])
     );
-    let reply = server.api(
-        "POST",
-        "/api/settings/repos",
-        &json!({"do": "rule.save", "who": "nobody-here-1", "n": 0}),
-    );
+    let reply = server.repos_press(&prw_answers::repostool::ReposPress {
+        stamp: None,
+        act: prw_answers::repostool::ReposAct::RuleSave {
+            n: Some(0),
+            repo: String::new(),
+            who: "nobody-here-1".into(),
+            level: String::new(),
+            auto_approve: String::new(),
+            suggest_conflicts: String::new(),
+            investigate_checks: String::new(),
+        },
+    });
     assert_eq!(reply.code, 400, "{}", reply.body);
     assert!(reply.json()["errors"].is_object(), "{}", reply.body);
     server.stop();
@@ -1089,23 +1017,11 @@ fn the_claude_code_answer_lists_the_switches_the_rules_and_your_instructions_and
     );
     assert_eq!(claude["instructions"]["items"], json!([]));
 
-    let reply = server.api(
-        "POST",
-        "/api/settings/ai-provider/switch",
-        &json!({"which": "nope", "on": true}),
-    );
+    let reply = server.claude_switch("nope", true);
     assert_eq!(reply.code, 400, "{}", reply.body);
 
-    server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "jira_team", "value": "One"}),
-    );
-    server.api(
-        "POST",
-        "/api/settings/set",
-        &json!({"key": "jira_team", "value": "Two"}),
-    );
+    server.setting_set("jira_team", &json!("One"));
+    server.setting_set("jira_team", &json!("Two"));
     let undo = server.api("GET", "/api/settings/undo", &json!({})).json();
     assert_eq!(undo["rows"][0]["label"], "Jira team", "{undo}");
     assert_eq!(undo["rows"][0]["what"], "Two → One", "{undo}");
@@ -1240,20 +1156,18 @@ mod config_stamp {
         assert!(old.as_str().is_some_and(|stamp| !stamp.is_empty()), "{old}");
         outside(&s);
         let before = config_file(&s);
-        let refused = server.api(
-            "POST",
-            "/api/settings/repos",
-            &json!({"do": "rule.drop", "n": 1, "stamp": old}),
-        );
+        let refused = server.repos_press(&prw_answers::repostool::ReposPress {
+            stamp: old.as_str().map(str::to_string),
+            act: prw_answers::repostool::ReposAct::RuleDrop { n: 1 },
+        });
         assert_eq!(refused.code, 409, "{}", refused.body);
         assert_eq!(refused.json()["message"], CHANGED);
         assert_eq!(refused.json()["view"]["stamp"], stamp_now(&server));
         assert_eq!(config_file(&s), before);
-        let taken = server.api(
-            "POST",
-            "/api/settings/repos",
-            &json!({"do": "rule.drop", "n": 1, "stamp": stamp_now(&server)}),
-        );
+        let taken = server.repos_press(&prw_answers::repostool::ReposPress {
+            stamp: stamp_now(&server).as_str().map(str::to_string),
+            act: prw_answers::repostool::ReposAct::RuleDrop { n: 1 },
+        });
         assert_eq!(taken.code, 200, "{}", taken.body);
         server.stop();
     }
@@ -1264,18 +1178,18 @@ mod config_stamp {
         let old = stamp_now(&server);
         outside(&s);
         let before = config_file(&s);
-        let refused = server.api(
-            "POST",
-            "/api/config",
-            &json!({"config": orders(&json!({})), "stamp": old}),
-        );
+        let refused = server.config_save(&prw_answers::settings::ConfigSave {
+            stamp: old.as_str().map(str::to_string),
+            config: orders(&json!({})),
+            check: false,
+        });
         assert_eq!(refused.code, 409, "{}", refused.body);
         assert_eq!(config_file(&s), before);
-        let plain = server.api(
-            "POST",
-            "/api/config",
-            &json!({"config": orders(&json!({"check_interval": 120}))}),
-        );
+        let plain = server.config_save(&prw_answers::settings::ConfigSave {
+            stamp: None,
+            config: orders(&json!({"check_interval": 120})),
+            check: false,
+        });
         assert_eq!(plain.code, 200, "{}", plain.body);
         server.stop();
     }
@@ -1284,11 +1198,7 @@ mod config_stamp {
     fn a_set_is_taken_after_an_outside_change_and_answers_the_stamp_of_what_it_saved() {
         let (s, server) = started();
         outside(&s);
-        let reply = server.api(
-            "POST",
-            "/api/settings/set",
-            &json!({"key": "jira_team", "value": "PLATFORM"}),
-        );
+        let reply = server.setting_set("jira_team", &json!("PLATFORM"));
         assert_eq!(reply.code, 200, "{}", reply.body);
         assert_eq!(reply.json()["stamp"], stamp_now(&server));
         let now = saved(&s);

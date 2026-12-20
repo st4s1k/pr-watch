@@ -6,10 +6,10 @@ use crate::settings::Section;
 use crate::statuses::StatusesState;
 use crate::undo::UndoState;
 use crate::uninstall::UninstallState;
-use serde_json::{json, Value};
+use prw_answers::repostool::ReposAct;
 use std::sync::mpsc::Receiver;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToolAsk {
     ClaudeSwitch { which: String, on: bool },
     ClaudeHow(String),
@@ -21,7 +21,7 @@ pub enum ToolAsk {
     LearnedRemove(String),
     MinePick(String),
     StatusesAgain,
-    Repos { key: String, body: Value },
+    Repos { key: String, act: ReposAct },
     AddRepo(String),
     OpenAddRepo,
     OpenAddReference,
@@ -33,9 +33,17 @@ pub enum ToolAsk {
 
 impl ToolAsk {
     pub fn reference(what: &str, folder: &str) -> ToolAsk {
+        let act = match what {
+            "refs.drop" => ReposAct::RefsDrop {
+                folder: folder.into(),
+            },
+            _ => ReposAct::RefsAdd {
+                folder: folder.into(),
+            },
+        };
         ToolAsk::Repos {
             key: "refs".into(),
-            body: json!({"do": what, "folder": folder}),
+            act,
         }
     }
 }
@@ -87,7 +95,7 @@ impl Tools {
             ToolAsk::LearnedRemove(scope) => self.claude.remove_learned(&scope, prw),
             ToolAsk::MinePick(skill) => self.claude.pick_mine(&skill, prw),
             ToolAsk::StatusesAgain => self.statuses.again(prw),
-            ToolAsk::Repos { key, body } => self.repos.send(&key, body, prw),
+            ToolAsk::Repos { key, act } => self.repos.send(&key, act, prw),
             ToolAsk::AddRepo(repo) => {
                 if self.adding.is_none() {
                     self.add_failed.clear();
@@ -133,9 +141,7 @@ impl Tools {
 
     pub fn reread(&mut self, prw: &dyn Prw) {
         self.repos.reread(prw);
-        self.claude
-            .feed
-            .reread(|| prw.tool_read("/api/settings/ai-provider".into()));
+        self.claude.feed.reread(|| prw.claude_tool());
     }
 }
 

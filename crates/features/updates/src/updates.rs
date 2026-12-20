@@ -1,6 +1,7 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
+use prw_answers::updateline::{UpdateApplyAnswer, UpdateCheckAnswer};
 use prw_core::git::Git;
 use prw_core::here::Here;
 use prw_core::notifier::Notifier;
@@ -96,31 +97,57 @@ impl<'a> Updates<'a> {
             .map(|why| format!("the last look failed: {why}"))
     }
 
-    pub fn look_now(&self) -> Value {
+    pub fn look_now_typed(&self) -> UpdateCheckAnswer {
         match Here::find() {
-            Ok(here) => self.look(&here).look_now(),
-            Err(why) => {
-                json!({"ok": false, "message": look::cut(&why), "install": false, "notNow": null, "update": self.status()})
-            }
+            Ok(here) => self.look(&here).look_now_typed(),
+            Err(why) => UpdateCheckAnswer {
+                ok: false,
+                message: look::cut(&why),
+                extra: BTreeMap::from([
+                    ("install".into(), json!(false)),
+                    ("notNow".into(), Value::Null),
+                    ("update".into(), self.status()),
+                ]),
+            },
         }
+    }
+
+    pub fn look_now(&self) -> Value {
+        serde_json::to_value(self.look_now_typed()).unwrap_or(Value::Null)
     }
 
     pub fn apply(&self, how: How) -> Value {
         self.apply_for(how, None)
     }
 
-    pub fn apply_for(&self, how: How, edition: Option<Edition>) -> Value {
+    pub fn apply_for_typed(&self, how: How, edition: Option<Edition>) -> UpdateApplyAnswer {
         match Here::find() {
-            Ok(here) => self.apply_with(&here, how).run_for(edition),
-            Err(why) => Apply::failed(why.to_string()),
+            Ok(here) => self.apply_with(&here, how).run_for_typed(edition),
+            Err(why) => UpdateApplyAnswer {
+                ok: false,
+                message: why.to_string(),
+                ..UpdateApplyAnswer::default()
+            },
+        }
+    }
+
+    pub fn apply_for(&self, how: How, edition: Option<Edition>) -> Value {
+        serde_json::to_value(self.apply_for_typed(how, edition)).unwrap_or(Value::Null)
+    }
+
+    pub fn install_plus_typed(&self, how: How) -> UpdateApplyAnswer {
+        match Here::find() {
+            Ok(here) => self.apply_with(&here, how).install_plus_typed(),
+            Err(why) => UpdateApplyAnswer {
+                ok: false,
+                message: why.to_string(),
+                ..UpdateApplyAnswer::default()
+            },
         }
     }
 
     pub fn install_plus(&self, how: How) -> Value {
-        match Here::find() {
-            Ok(here) => self.apply_with(&here, how).install_plus(),
-            Err(why) => Apply::failed(why.to_string()),
-        }
+        serde_json::to_value(self.install_plus_typed(how)).unwrap_or(Value::Null)
     }
 
     pub fn merge_installed(&self) -> Value {

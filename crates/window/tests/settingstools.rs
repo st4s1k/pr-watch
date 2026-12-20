@@ -242,6 +242,53 @@ fn a_refused_instruction_keeps_its_editor_open_and_says_why() {
 }
 
 #[test]
+fn a_refused_instruction_refreshes_instructions_from_the_refusal_body() {
+    let (prw, _) = Watching::new();
+    let prw = prw.tool_post_answers(
+        "/api/tickets/instructions/add",
+        vec![Told {
+            ok: false,
+            body: json!({
+                "ok": false,
+                "message": "No file at ~/nope.md",
+                "instructions": {
+                    "items": [{
+                        "id": 9,
+                        "where": "",
+                        "kind": "text",
+                        "value": "Refreshed line",
+                        "words": {
+                            "place": "everywhere",
+                            "kind": "Note",
+                            "shown": "Refreshed line",
+                            "places": []
+                        }
+                    }],
+                    "learned": [],
+                    "repos": [],
+                    "skills": [],
+                    "mine": {}
+                }
+            }),
+        }],
+    );
+    let mut harness = settings_window(
+        "tools-instruction-refused-refresh.json",
+        Section::Claude,
+        prw,
+    );
+    press(&mut harness, "Add a file");
+    let file = harness.get_by_role_and_label(Role::TextInput, "File");
+    file.click();
+    file.type_text("~/nope.md");
+    harness.run_steps(2);
+    press(&mut harness, "Save");
+    assert!(has(&harness, "No file at ~/nope.md"));
+    assert!(has(&harness, "Refreshed line"));
+    harness.get_by_role_and_label(Role::TextInput, "File");
+}
+
+#[test]
 fn removing_an_instruction_asks_first_and_cancel_sends_nothing() {
     let (prw, seen) = Watching::new();
     let mut harness = settings_window("tools-instruction-remove.json", Section::Claude, prw);
@@ -589,8 +636,8 @@ fn jira_moves_table_picture() {
 }
 
 fn accounts_with(claude_in: bool, agy_in: bool) -> prw_window::accounts::Accounts {
-    let mut accounts =
-        prw_window::accounts::Accounts::parse(include_str!("worlds/settings.json")).unwrap();
+    let mut accounts: prw_window::accounts::Accounts =
+        serde_json::from_str(include_str!("worlds/settings.json")).unwrap();
     accounts.provider.claude = prw_window::accounts::Login {
         signed_in: claude_in,
         why: String::new(),

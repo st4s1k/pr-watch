@@ -448,7 +448,7 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
 
     let env = [("PRW_RELEASE_DIR", up.release.as_str())];
     let server = Server::start(s, &env);
-    let checked = server.api("POST", "/api/update/check", &json!({}));
+    let checked = server.update_check();
     assert_eq!(checked.code, 200, "{}", checked.body);
     assert_eq!(checked.json()["message"], "up to date");
     assert_eq!(
@@ -483,10 +483,7 @@ fn serve_with_update(up: &Setup, wrong: bool) -> Server {
     let s = &up.w.s;
     gh_world(s, &put_archive(&s.root().join("assets"), wrong));
     let server = Server::start(s, &up.env());
-    assert_eq!(
-        server.api("POST", "/api/update/check", &json!({})).code,
-        200
-    );
+    assert_eq!(server.update_check().code, 200);
     server
 }
 
@@ -498,7 +495,7 @@ fn after_the_app_swapped_update_reports_restarting() {
     let before = server.page("/api/status").json()["update"]["version"].clone();
     assert_eq!(before, "v1.0.0");
 
-    let done = server.api("POST", "/api/update", &json!({}));
+    let done = server.update_apply(None);
     assert_eq!(done.code, 200, "{}", done.body);
     assert_eq!(done.json()["ok"], true, "{}", done.body);
     assert_eq!(done.json()["updated"], true, "{}", done.body);
@@ -513,7 +510,7 @@ fn nothing_restarts_when_the_swap_is_refused() {
     let _quit = QuitAtEnd(&up);
     let server = serve_with_update(&up, true);
 
-    let refused = server.api("POST", "/api/update", &json!({}));
+    let refused = server.update_apply(None);
     assert_eq!(refused.code, 409, "{}", refused.body);
     assert_eq!(refused.json()["restarting"], false, "{}", refused.body);
     assert_eq!(up.marker(), "old");

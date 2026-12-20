@@ -31,6 +31,7 @@ pub mod refsread;
 mod refsync;
 pub mod repos;
 pub mod repostool;
+pub mod repostooltyped;
 pub mod rows;
 pub mod rules;
 pub mod rulesview;

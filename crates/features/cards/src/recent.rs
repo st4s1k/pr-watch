@@ -1,4 +1,5 @@
 use prw_answers::recent::{Doer, RecentAnswer, RecentItem};
+use prw_answers::slices::TimelineEntry;
 use prw_core::table::TableDef;
 use prw_store::door::MoveRow;
 use serde_json::Value;
@@ -44,6 +45,40 @@ impl Recent {
         serde_json::to_value(Self::page_typed(timeline, repo, page)).unwrap_or(Value::Null)
     }
 
+    pub fn page_entries(
+        timeline: &[TimelineEntry],
+        repo: Option<&str>,
+        page: usize,
+    ) -> RecentAnswer {
+        let shown: Vec<&TimelineEntry> = timeline
+            .iter()
+            .filter(|entry| {
+                repo.is_none_or(|repo| Self::of_repo_text(&entry.repo, &entry.text, repo))
+            })
+            .collect();
+        let (pages, at) = Self::window(shown.len(), page);
+        let items: Vec<RecentItem> = shown
+            .iter()
+            .skip((at - 1) * PER_PAGE)
+            .take(PER_PAGE)
+            .map(|entry| {
+                Self::item(
+                    &entry.at,
+                    &entry.kind,
+                    &entry.text,
+                    entry.url.clone(),
+                    entry.author.clone(),
+                )
+            })
+            .collect();
+        RecentAnswer {
+            items,
+            page: at,
+            pages,
+            total: shown.len(),
+        }
+    }
+
     pub fn page_typed(timeline: &Value, repo: Option<&str>, page: usize) -> RecentAnswer {
         let shown: Vec<&Value> = timeline
             .as_array()
@@ -51,8 +86,7 @@ impl Recent {
             .flatten()
             .filter(|item| repo.is_none_or(|repo| Self::of_repo(item, repo)))
             .collect();
-        let pages = shown.len().div_ceil(PER_PAGE).max(1);
-        let at = page.clamp(1, pages);
+        let (pages, at) = Self::window(shown.len(), page);
         let items: Vec<RecentItem> = shown
             .iter()
             .skip((at - 1) * PER_PAGE)
@@ -67,16 +101,40 @@ impl Recent {
         }
     }
 
+    fn window(total: usize, page: usize) -> (usize, usize) {
+        let pages = total.div_ceil(PER_PAGE).max(1);
+        (pages, page.clamp(1, pages))
+    }
+
+    fn of_repo_text(entry_repo: &str, text: &str, repo: &str) -> bool {
+        entry_repo == repo || text.starts_with(&format!("{repo} "))
+    }
+
     fn of_repo(item: &Value, repo: &str) -> bool {
         item["repo"] == repo
-            || item["text"]
-                .as_str()
-                .is_some_and(|text| text.starts_with(&format!("{repo} ")))
+            || Self::of_repo_text("", item["text"].as_str().unwrap_or_default(), repo)
+    }
+
+    fn item(
+        at: &str,
+        kind: &str,
+        text: &str,
+        url: Option<String>,
+        author: Option<Doer>,
+    ) -> RecentItem {
+        let short = FileNames::of(text);
+        RecentItem {
+            at: at.to_string(),
+            kind: kind.to_string(),
+            what: short.clone(),
+            full: (short != text).then(|| text.to_string()),
+            url,
+            author,
+        }
     }
 
     fn line(item: &Value) -> RecentItem {
         let text = item["text"].as_str().unwrap_or_default();
-        let short = FileNames::of(text);
         let author = item["author"].is_object().then(|| Doer {
             login: item["author"]["login"]
                 .as_str()
@@ -85,14 +143,13 @@ impl Recent {
             name: item["author"]["name"].as_str().map(str::to_string),
             said: item["author"]["said"].as_bool().unwrap_or(false),
         });
-        RecentItem {
-            at: item["at"].as_str().unwrap_or_default().to_string(),
-            kind: item["kind"].as_str().unwrap_or_default().to_string(),
-            what: short.clone(),
-            full: (short != text).then(|| text.to_string()),
-            url: item["url"].as_str().map(str::to_string),
+        Self::item(
+            item["at"].as_str().unwrap_or_default(),
+            item["kind"].as_str().unwrap_or_default(),
+            text,
+            item["url"].as_str().map(str::to_string),
             author,
-        }
+        )
     }
 }
 

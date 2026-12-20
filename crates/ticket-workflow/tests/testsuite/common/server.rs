@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -10,21 +10,33 @@ use prw_answers::errors::Reveal;
 use prw_answers::instructions::{
     InstructionAdd, InstructionEdit, InstructionOutcome, InstructionRefusal,
 };
+use prw_answers::look::Look;
 use prw_answers::merged::MergedPress;
 use prw_answers::newticket::{DraftPress, NeededHow};
 use prw_answers::queue::{QueueOutcome, QueuePress};
 use prw_answers::refusal::Refusal;
+use prw_answers::repostool::ReposPress;
 use prw_answers::sessions::ExportTarget;
+use prw_answers::settings::ConfigSave;
+use prw_answers::uninstall::UninstallAsk;
+use prw_backend::accountspress::AccountRoutes;
 use prw_backend::action::Buttons;
 use prw_backend::cards::CardRoutes;
 use prw_backend::chatroutes::ChatRoutes;
 use prw_backend::exportpress::ExportPress;
 use prw_backend::fixpress::FixPress;
+use prw_backend::installpress::InstallPress;
 use prw_backend::instructroutes::InstructRoutes;
+use prw_backend::keyspress::KeyRoutes;
+use prw_backend::lookpress::LookPress;
 use prw_backend::mergepress::MergePress;
+use prw_backend::repospress::RepoRoutes;
 use prw_backend::reviewpress::ReviewPress;
 use prw_backend::sessions::SessionRoutes;
+use prw_backend::settingspress::SettingsPress;
 use prw_backend::tickets::TicketRoutes;
+use prw_backend::toolspress::ToolRoutes;
+use prw_backend::updatepress::UpdatePress;
 use prw_backend::{AppRuntime, Backend, BackendParts, Checker};
 use prw_cli::adapters::Adapters;
 use prw_core::cli::provider::Provider;
@@ -674,6 +686,118 @@ impl Server {
                 head: String::new(),
                 body: json!({"ok": true, "path": done.path, "message": done.message}).to_string(),
             },
+            Err(refusal) => Self::reply_msg(Err(refusal)),
+        }
+    }
+
+    fn coded_json(code: u16, value: &Value) -> Reply {
+        Reply {
+            code,
+            head: String::new(),
+            body: value.to_string(),
+        }
+    }
+
+    pub fn look_save(&self, look: &Look) -> Reply {
+        match LookPress::save_typed(&self.runtime, look) {
+            Ok(saved) => Self::coded_json(200, &json!(saved)),
+            Err(refusal) => Self::reply_msg(Err(refusal)),
+        }
+    }
+
+    pub fn keys_keep(&self, keys: &BTreeMap<String, String>) -> Reply {
+        Self::reply_msg(KeyRoutes::keep_typed(&self.runtime, keys))
+    }
+
+    pub fn repo_add(&self, repo: &str) -> Reply {
+        Self::reply_msg(RepoRoutes::add_typed(&self.runtime, repo))
+    }
+
+    pub fn repos_press(&self, press: &ReposPress) -> Reply {
+        let outcome = ToolRoutes::repos_press_typed(&self.runtime, press);
+        Self::coded_json(outcome.status, &json!(outcome))
+    }
+
+    pub fn claude_switch(&self, which: &str, on: bool) -> Reply {
+        match ToolRoutes::switch_typed(&self.runtime, which, on) {
+            Ok(outcome) => Self::coded_json(200, &json!(outcome)),
+            Err(refusal) => Self::reply_msg(Err(refusal)),
+        }
+    }
+
+    pub fn claude_rules(&self) -> Reply {
+        Self::reply_msg(ToolRoutes::rules_typed(&self.runtime))
+    }
+
+    pub fn config_save(&self, save: &ConfigSave) -> Reply {
+        match SettingsPress::save_typed(&self.runtime, save) {
+            Ok(outcome) => Self::coded_json(200, &json!(outcome)),
+            Err((kind, outcome)) => Self::coded_json(kind.code(), &json!(outcome)),
+        }
+    }
+
+    pub fn config_rollback(&self, mark: Option<&str>) -> Reply {
+        match SettingsPress::rollback_typed(&self.runtime, mark) {
+            Ok(outcome) => Self::coded_json(200, &json!(outcome)),
+            Err((kind, outcome)) => Self::coded_json(kind.code(), &json!(outcome)),
+        }
+    }
+
+    pub fn setting_set(&self, key: &str, value: &Value) -> Reply {
+        match AccountRoutes::set_typed(&self.runtime, key, value) {
+            Ok(saved) => Self::coded_json(200, &json!(saved)),
+            Err(refused) => Self::coded_json(400, &json!(refused)),
+        }
+    }
+
+    pub fn github_token(&self, host: &str, token: &str) -> Reply {
+        Self::reply_msg(AccountRoutes::github_token_typed(
+            &self.runtime,
+            host,
+            token,
+        ))
+    }
+
+    pub fn github_access(&self) -> Reply {
+        Self::json_reply(&Refusal::json_result(AccountRoutes::access_typed(
+            &self.runtime.state_dir,
+            &*self.runtime.parts,
+        )))
+    }
+
+    pub fn jira_test(&self, site: &str, email: &str, token: &str) -> Reply {
+        Self::reply_msg(AccountRoutes::jira_test_typed(
+            &self.runtime,
+            site,
+            email,
+            token,
+        ))
+    }
+
+    pub fn jira_login(&self, email: &str, token: &str) -> Reply {
+        Self::reply_msg(AccountRoutes::jira_login_typed(&self.runtime, email, token))
+    }
+
+    pub fn update_check(&self) -> Reply {
+        match UpdatePress::check_typed(&self.runtime) {
+            Ok(outcome) => Self::coded_json(200, &json!(outcome)),
+            Err((kind, outcome)) => Self::coded_json(kind.code(), &json!(outcome)),
+        }
+    }
+
+    pub fn update_apply(&self, edition: Option<&str>) -> Reply {
+        match UpdatePress::apply_typed(&self.runtime, edition) {
+            Ok(outcome) => Self::coded_json(200, &json!(outcome)),
+            Err((kind, outcome)) => Self::coded_json(kind.code(), &json!(outcome)),
+        }
+    }
+
+    pub fn uninstall(&self, ask: UninstallAsk) -> Reply {
+        match self.tokio.block_on(InstallPress::uninstall_typed(
+            Arc::clone(&self.runtime),
+            &ask,
+        )) {
+            Ok(outcome) => Self::coded_json(200, &json!(outcome)),
             Err(refusal) => Self::reply_msg(Err(refusal)),
         }
     }

@@ -1853,7 +1853,7 @@ mod my_prs_band {
         let s = watching(&[(401, node(401, "me", "Mine", &json!({})))]);
         let server = Server::start(&s, &[("PRW_NOW", T0)]);
         let before = server.api("GET", "/api/my-prs", &Value::Null).json();
-        let added = server.api("POST", "/api/repos/add", &json!({"repo": "acme/ledger"}));
+        let added = server.repo_add("acme/ledger");
         let after = server.api("GET", "/api/my-prs", &Value::Null).json();
         server.stop();
         assert_eq!(added.code, 200, "{}", added.body);

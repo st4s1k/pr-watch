@@ -129,7 +129,7 @@ impl AppRuntime {
             Self::restarting(Arc::clone(&itself)),
         );
 
-        let slices = Slices::new_store();
+        let slices = crate::slices::SliceStore::new_store();
         let on_change: Arc<Mutex<Option<ChangeCallback>>> = Arc::new(Mutex::new(None));
         let runtime = Arc::new(AppRuntime {
             state_dir: state_dir.clone(),
@@ -441,6 +441,10 @@ impl AppRuntime {
                 .or_log("finish ask");
             drop(flight);
         });
+    }
+
+    pub fn block_on<F: Future>(&self, future: F) -> F::Output {
+        self.tokio.block_on(future)
     }
 
     fn spawn_task(&self, name: &'static str, task: impl Future<Output = ()> + Send + 'static) {

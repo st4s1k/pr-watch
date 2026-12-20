@@ -216,8 +216,9 @@ impl Prw for Recorder {
 
     fn accounts(&self) -> Receiver<Result<Accounts, String>> {
         let (send, receive) = mpsc::channel();
-        let _ = send
-            .send(Accounts::parse(include_str!("worlds/settings.json")).map_err(|e| e.to_string()));
+        let _ = send.send(
+            serde_json::from_str(include_str!("worlds/settings.json")).map_err(|e| e.to_string()),
+        );
         receive
     }
 

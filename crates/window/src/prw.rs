@@ -33,12 +33,18 @@ use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
 use crate::whatsnew::WhatsNew;
 use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
-use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
+use prw_answers::claudetool::{ClaudeAnswer, How, SwitchOutcome};
+use prw_answers::instructions::{
+    InstructionAdd, InstructionEdit, InstructionReply, TicketDraftFile,
+};
 pub use prw_answers::newticket::AskPress;
 use prw_answers::newticket::{DraftPress, DraftRead, DraftSaid, NeededAnswer, NeededOpened};
 use prw_answers::queue::QueueOutcome;
+use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_answers::tickets::StatusesAnswer;
 pub use prw_answers::tickets::TicketPress;
+use prw_answers::undo::UndoList;
+use prw_answers::uninstall::{Removed, UninstallAsk};
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::StateVersion;
 use std::collections::BTreeMap;
@@ -634,19 +640,22 @@ pub trait Prw {
         never()
     }
 
-    fn add_instruction(&self, _add: InstructionAdd) -> Receiver<Result<Instructions, String>> {
+    fn add_instruction(&self, _add: InstructionAdd) -> Receiver<Result<InstructionReply, String>> {
         never()
     }
 
-    fn edit_instruction(&self, _edit: InstructionEdit) -> Receiver<Result<Instructions, String>> {
+    fn edit_instruction(
+        &self,
+        _edit: InstructionEdit,
+    ) -> Receiver<Result<InstructionReply, String>> {
         never()
     }
 
-    fn remove_instruction(&self, _id: i64) -> Receiver<Result<Instructions, String>> {
+    fn remove_instruction(&self, _id: i64) -> Receiver<Result<InstructionReply, String>> {
         never()
     }
 
-    fn pick_mine_instruction(&self, _skill: String) -> Receiver<Result<Instructions, String>> {
+    fn pick_mine_instruction(&self, _skill: String) -> Receiver<Result<InstructionReply, String>> {
         never()
     }
 
@@ -654,11 +663,14 @@ pub trait Prw {
         &self,
         _scope: String,
         _text: String,
-    ) -> Receiver<Result<Instructions, String>> {
+    ) -> Receiver<Result<InstructionReply, String>> {
         never()
     }
 
-    fn remove_learned_instruction(&self, _scope: String) -> Receiver<Result<Instructions, String>> {
+    fn remove_learned_instruction(
+        &self,
+        _scope: String,
+    ) -> Receiver<Result<InstructionReply, String>> {
         never()
     }
 
@@ -712,6 +724,46 @@ pub trait Prw {
     }
 
     fn ticket_chats(&self, _keys: Vec<String>) -> Receiver<Result<TicketChatsAnswer, String>> {
+        never()
+    }
+
+    fn repos_tool(&self) -> Receiver<Result<ReposAnswer, String>> {
+        never()
+    }
+
+    fn repos_tool_press(&self, _press: ReposPress) -> Receiver<Result<ReposPressOutcome, String>> {
+        never()
+    }
+
+    fn claude_tool(&self) -> Receiver<Result<ClaudeAnswer, String>> {
+        never()
+    }
+
+    fn claude_how(&self, _name: String) -> Receiver<Result<How, String>> {
+        never()
+    }
+
+    fn claude_switch(&self, _which: String, _on: bool) -> Receiver<Result<SwitchOutcome, String>> {
+        never()
+    }
+
+    fn claude_reveal(&self, _name: String, _file: String) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn claude_rules(&self) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn undo_list(&self) -> Receiver<Result<UndoList, String>> {
+        never()
+    }
+
+    fn undo_rollback(&self, _mark: String) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn uninstall(&self, _ask: UninstallAsk) -> Receiver<Result<Removed, String>> {
         never()
     }
 

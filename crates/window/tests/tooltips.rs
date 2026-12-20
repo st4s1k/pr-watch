@@ -102,6 +102,7 @@ fn presets(name: &str) -> Harness<'static, ReposState> {
                 path: PATH.into(),
                 ..RefRow::default()
             }],
+            ..Refs::default()
         },
         ..ReposAnswer::default()
     }));

@@ -2,6 +2,7 @@
 use eframe::egui;
 use egui_kittest::Harness;
 use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
+use prw_answers::claudetool::{ClaudeAnswer, How, SwitchOutcome};
 use prw_answers::did::DidPanelWire;
 use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
 use prw_answers::newticket::{
@@ -9,7 +10,10 @@ use prw_answers::newticket::{
     NeededOpened,
 };
 use prw_answers::queue::QueueOutcome;
+use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_answers::tickets::StatusesAnswer;
+use prw_answers::undo::UndoList;
+use prw_answers::uninstall::{Removed, UninstallAsk};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
@@ -134,11 +138,11 @@ pub fn usage_world() -> UsageAnswer {
 }
 
 pub fn update_world() -> UpdateLine {
-    UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture")
+    serde_json::from_str(UPDATE_WORLD).expect("valid update line world fixture")
 }
 
 pub fn fields_world() -> Fields {
-    Fields::parse(FIELDS_WORLD).expect("valid settings fields world fixture")
+    serde_json::from_str(FIELDS_WORLD).expect("valid settings fields world fixture")
 }
 
 pub fn merged_world() -> MergedAnswer {
@@ -547,7 +551,7 @@ impl Watching {
         &self,
         path: &str,
         body: serde_json::Value,
-    ) -> Receiver<Answer<Instructions>> {
+    ) -> Receiver<Answer<prw_window::claudetool::InstructionReply>> {
         let mut seen = self.seen.lock().unwrap();
         seen.tool_posts.push((path.to_string(), body));
         drop(seen);
@@ -556,17 +560,19 @@ impl Watching {
             .entry(path.to_string())
             .or_insert_with(|| Queue::new(vec![], Ok(Self::tool_done(path))));
         let told = queue.take().expect("a tool press answers");
-        let answer = if told.ok {
-            if told.body["instructions"].is_object() {
-                serde_json::from_value(told.body["instructions"].clone())
-                    .map_err(|err| err.to_string())
-            } else {
-                Ok(Instructions::default())
+        let instructions = if told.body["instructions"].is_object() {
+            match serde_json::from_value(told.body["instructions"].clone()) {
+                Ok(parsed) => parsed,
+                Err(err) => return Self::answered(Err(err.to_string())),
             }
         } else {
-            Err(told.message())
+            Instructions::default()
         };
-        Self::answered(answer)
+        Self::answered(Ok(prw_window::claudetool::InstructionReply {
+            ok: told.ok,
+            message: told.message(),
+            instructions,
+        }))
     }
 
     pub(crate) fn chat_press_path(press: &ChatPress) -> &'static str {
@@ -627,6 +633,60 @@ impl Watching {
             serde_json::from_value::<TicketChatsAnswer>(told.body).map_err(|err| err.to_string())
         } else {
             Err(told.message())
+        }
+    }
+
+    pub(crate) fn read_told<T: serde::de::DeserializeOwned>(told: &Told) -> Answer<T> {
+        told.read::<T>("").map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn ok_read_told<T: serde::de::DeserializeOwned>(told: Told) -> Answer<T> {
+        if told.ok {
+            serde_json::from_value(told.body).map_err(|err| err.to_string())
+        } else {
+            Err(told.message())
+        }
+    }
+
+    pub(crate) fn ok_msg_told(told: &Told) -> Answer<String> {
+        if told.ok {
+            Ok(told.message())
+        } else {
+            Err(told.message())
+        }
+    }
+
+    pub(crate) fn parse_repos_press_told(told: &Told) -> ReposPressOutcome {
+        let mut outcome: ReposPressOutcome =
+            serde_json::from_value(told.body.clone()).unwrap_or_default();
+        outcome.ok = told.ok;
+        if outcome.message.is_empty() {
+            outcome.message = told.message();
+        }
+        outcome
+    }
+
+    pub(crate) fn uninstall_body(ask: UninstallAsk) -> serde_json::Value {
+        let mut body = serde_json::json!({"keep": ask.keep});
+        if ask.in_app {
+            body["inApp"] = serde_json::json!(true);
+        }
+        if ask.preview {
+            body["preview"] = serde_json::json!(true);
+        }
+        body
+    }
+
+    pub(crate) fn parse_uninstall_told(told: &Told) -> Answer<Removed> {
+        if told.ok {
+            serde_json::from_value(told.body.clone()).map_err(|err| err.to_string())
+        } else {
+            let first = told.body["lines"]
+                .as_array()
+                .and_then(|lines| lines.first())
+                .and_then(|line| line.as_str())
+                .map(str::to_string);
+            Err(first.unwrap_or_else(|| told.message()))
         }
     }
 }
@@ -949,7 +1009,10 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
-    fn add_instruction(&self, add: InstructionAdd) -> Receiver<Answer<Instructions>> {
+    fn add_instruction(
+        &self,
+        add: InstructionAdd,
+    ) -> Receiver<Answer<prw_window::claudetool::InstructionReply>> {
         self.post_instructions(
             "/api/tickets/instructions/add",
             serde_json::json!({
@@ -962,7 +1025,10 @@ impl Prw for Watching {
         )
     }
 
-    fn edit_instruction(&self, edit: InstructionEdit) -> Receiver<Answer<Instructions>> {
+    fn edit_instruction(
+        &self,
+        edit: InstructionEdit,
+    ) -> Receiver<Answer<prw_window::claudetool::InstructionReply>> {
         self.post_instructions(
             "/api/tickets/instructions/edit",
             serde_json::json!({
@@ -973,14 +1039,20 @@ impl Prw for Watching {
         )
     }
 
-    fn remove_instruction(&self, id: i64) -> Receiver<Answer<Instructions>> {
+    fn remove_instruction(
+        &self,
+        id: i64,
+    ) -> Receiver<Answer<prw_window::claudetool::InstructionReply>> {
         self.post_instructions(
             "/api/tickets/instructions/remove",
             serde_json::json!({"id": id}),
         )
     }
 
-    fn pick_mine_instruction(&self, skill: String) -> Receiver<Answer<Instructions>> {
+    fn pick_mine_instruction(
+        &self,
+        skill: String,
+    ) -> Receiver<Answer<prw_window::claudetool::InstructionReply>> {
         self.post_instructions(
             "/api/tickets/instructions/mine",
             serde_json::json!({"skill": skill}),
@@ -991,14 +1063,17 @@ impl Prw for Watching {
         &self,
         scope: String,
         text: String,
-    ) -> Receiver<Answer<Instructions>> {
+    ) -> Receiver<Answer<prw_window::claudetool::InstructionReply>> {
         self.post_instructions(
             "/api/tickets/instructions/learned/edit",
             serde_json::json!({"scope": scope, "text": text}),
         )
     }
 
-    fn remove_learned_instruction(&self, scope: String) -> Receiver<Answer<Instructions>> {
+    fn remove_learned_instruction(
+        &self,
+        scope: String,
+    ) -> Receiver<Answer<prw_window::claudetool::InstructionReply>> {
         self.post_instructions(
             "/api/tickets/instructions/learned/remove",
             serde_json::json!({"scope": scope}),
@@ -1175,6 +1250,66 @@ impl Prw for Watching {
         );
         let rx = self.tool_read(path);
         Self::map_rx(rx, Self::parse_ticket_chats_told)
+    }
+
+    fn repos_tool(&self) -> Receiver<Answer<ReposAnswer>> {
+        let rx = self.tool_read("/api/settings/repos".into());
+        Self::map_rx(rx, |told| Self::read_told(&told))
+    }
+
+    fn repos_tool_press(&self, press: ReposPress) -> Receiver<Answer<ReposPressOutcome>> {
+        let body = serde_json::to_value(&press).unwrap_or_else(|_| serde_json::json!({}));
+        let rx = self.tool_post("/api/settings/repos".into(), body);
+        Self::map_rx(rx, |told| Ok(Self::parse_repos_press_told(&told)))
+    }
+
+    fn claude_tool(&self) -> Receiver<Answer<ClaudeAnswer>> {
+        let rx = self.tool_read("/api/settings/ai-provider".into());
+        Self::map_rx(rx, |told| Self::read_told(&told))
+    }
+
+    fn claude_how(&self, name: String) -> Receiver<Answer<How>> {
+        let path = format!("/api/settings/ai-provider/how?name={name}");
+        let rx = self.tool_read(path);
+        Self::map_rx(rx, |told| Self::read_told(&told))
+    }
+
+    fn claude_switch(&self, which: String, on: bool) -> Receiver<Answer<SwitchOutcome>> {
+        let body = serde_json::json!({"which": which, "on": on});
+        let rx = self.tool_post("/api/settings/ai-provider/switch".into(), body);
+        Self::map_rx(rx, Self::ok_read_told)
+    }
+
+    fn claude_reveal(&self, name: String, file: String) -> Receiver<Answer<String>> {
+        let body = serde_json::json!({"name": name, "file": file});
+        let rx = self.tool_post("/api/settings/ai-provider/reveal".into(), body);
+        Self::map_rx(rx, |told| Self::ok_msg_told(&told))
+    }
+
+    fn claude_rules(&self) -> Receiver<Answer<String>> {
+        let rx = self.tool_post(
+            "/api/settings/ai-provider/rules".into(),
+            serde_json::json!({}),
+        );
+        Self::map_rx(rx, |told| Self::ok_msg_told(&told))
+    }
+
+    fn undo_list(&self) -> Receiver<Answer<UndoList>> {
+        let rx = self.tool_read("/api/settings/undo".into());
+        Self::map_rx(rx, |told| Self::read_told(&told))
+    }
+
+    fn undo_rollback(&self, mark: String) -> Receiver<Answer<String>> {
+        let rx = self.tool_post(
+            "/api/config/rollback".into(),
+            serde_json::json!({"mark": mark}),
+        );
+        Self::map_rx(rx, |told| Self::ok_msg_told(&told))
+    }
+
+    fn uninstall(&self, ask: UninstallAsk) -> Receiver<Answer<Removed>> {
+        let rx = self.tool_post("/api/setup/uninstall".into(), Self::uninstall_body(ask));
+        Self::map_rx(rx, |told| Self::parse_uninstall_told(&told))
     }
 
     fn tool_read(&self, path: String) -> Receiver<Told> {

@@ -252,6 +252,13 @@ impl<R> TypedPresses<R> {
     }
 
     pub fn poll_with(&mut self, words: impl Fn(&R) -> String) -> Vec<(String, Result<R, String>)> {
+        self.poll_checked_with(|value| (true, words(value)))
+    }
+
+    pub fn poll_checked_with(
+        &mut self,
+        check: impl Fn(&R) -> (bool, String),
+    ) -> Vec<(String, Result<R, String>)> {
         let mut done = Vec::new();
         let mut flying = Vec::with_capacity(self.flying.len());
         for (key, receiver) in std::mem::take(&mut self.flying) {
@@ -264,10 +271,10 @@ impl<R> TypedPresses<R> {
         self.flying = flying;
         for (key, result) in &done {
             let said = match result {
-                Ok(value) => Said {
-                    ok: true,
-                    words: words(value),
-                },
+                Ok(value) => {
+                    let (ok, words) = check(value);
+                    Said { ok, words }
+                }
                 Err(why) => Said {
                     ok: false,
                     words: why.clone(),

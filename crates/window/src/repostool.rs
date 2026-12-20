@@ -1,338 +1,86 @@
-use crate::myprs::null_default;
-use crate::prw::{Prw, Told};
-use crate::reponames::RepoNames;
-use crate::rulenames::RuleNames;
-use crate::toolfeed::{Feed, Presses};
+use crate::prw::Prw;
+use crate::toolfeed::{TypedFeed, TypedPresses};
 use crate::toolparts::ToolEdits;
-use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::{json, Value};
+pub use prw_answers::repostool::{
+    Blank, Cell, Choice, Column, Fixed, FixedLine, FixedSwitch, Found, Grid, Group, LegendKey,
+    MoveDir, PresetEditor, PresetItem, Presets, RefRow, Refs, RepoRow, ReposAct, ReposAnswer,
+    ReposPress, ReposPressOutcome, RuleGroup, RuleRow, RuleSwitch, Rules,
+};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RepoRow {
-    #[serde(deserialize_with = "null_default")]
-    pub repo: String,
-    #[serde(deserialize_with = "null_default")]
-    pub on: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    #[serde(deserialize_with = "null_default")]
-    pub host: String,
-    #[serde(deserialize_with = "null_default")]
-    pub folder: String,
-    #[serde(deserialize_with = "null_default")]
-    pub rebase_check: String,
-    #[serde(deserialize_with = "null_default")]
-    pub environments: String,
-    #[serde(skip)]
-    pub names: RepoNames,
-}
-
-impl RepoRow {
-    fn named<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Self>, D::Error> {
-        let mut repos: Vec<Self> = null_default(from)?;
-        for repo in &mut repos {
-            repo.names = RepoNames::of(&repo.repo);
-        }
-        Ok(repos)
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Group {
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    #[serde(deserialize_with = "null_default")]
-    pub logins: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub repos: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub default: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Choice {
-    #[serde(deserialize_with = "null_default")]
-    pub v: String,
-    #[serde(deserialize_with = "null_default")]
-    pub l: String,
-    #[serde(deserialize_with = "null_default")]
-    pub on: bool,
-}
-
-impl AsRef<str> for Choice {
-    fn as_ref(&self) -> &str {
-        &self.l
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RuleSwitch {
-    #[serde(deserialize_with = "null_default")]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RepoNames {
     pub key: String,
-    #[serde(deserialize_with = "null_default")]
-    pub label: String,
-    #[serde(deserialize_with = "null_default")]
-    pub choices: Vec<Choice>,
+    pub switch: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Found {
-    #[serde(deserialize_with = "null_default")]
-    pub kind: String,
-    #[serde(deserialize_with = "null_default")]
-    pub text: String,
+impl RepoNames {
+    pub fn of(repo: &str) -> Self {
+        RepoNames {
+            key: format!("repo {repo}"),
+            switch: format!("Auto review {repo}"),
+        }
+    }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RuleRow {
-    #[serde(deserialize_with = "null_default")]
-    pub n: usize,
-    #[serde(deserialize_with = "null_default")]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RuleNames {
+    pub key: String,
     pub repo: String,
-    #[serde(deserialize_with = "null_default")]
+    pub who_key: String,
     pub who: String,
-    #[serde(deserialize_with = "null_default")]
+    pub pick: String,
     pub level: String,
-    #[serde(deserialize_with = "null_default")]
-    pub levels: Vec<Choice>,
-    #[serde(deserialize_with = "null_default")]
-    pub switches: Vec<RuleSwitch>,
-    #[serde(deserialize_with = "null_default")]
-    pub found: Vec<Found>,
-    #[serde(deserialize_with = "null_default")]
-    pub error: String,
-    #[serde(deserialize_with = "null_default")]
-    pub hidden: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub up: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub down: bool,
-    #[serde(skip)]
-    pub names: RuleNames,
+    pub remove: String,
+    pub switches: Vec<[String; 2]>,
 }
 
-impl RuleRow {
-    fn named<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Self>, D::Error> {
-        let mut rows: Vec<Self> = null_default(from)?;
-        for row in &mut rows {
-            row.names = RuleNames::of(row);
-        }
-        Ok(rows)
-    }
-
-    pub fn switch(&self, key: &str) -> &str {
-        self.switches
-            .iter()
-            .find(|switch| switch.key == key)
-            .and_then(|switch| switch.choices.iter().find(|choice| choice.on))
-            .map_or("", |choice| choice.v.as_str())
-    }
-
-    pub fn uses(&self, key: &str) -> bool {
-        !self.hidden && (key != "auto_approve" || self.level != "comments")
-    }
-
-    pub fn verb(&self) -> &'static str {
-        if self.level == "none" {
-            "are"
-        } else if self.level == "ask" {
-            "are reviewed"
-        } else {
-            "get"
+impl RuleNames {
+    pub fn of(row: &RuleRow) -> Self {
+        let n = row.n;
+        RuleNames {
+            key: format!("rule {n}"),
+            repo: format!("Repo of rule {n}"),
+            who_key: format!("rule {n} who"),
+            who: format!("Author of rule {n}: a login or a group; empty for anyone"),
+            pick: format!("Pick the author of rule {n}"),
+            level: format!("How PRs of rule {n} are reviewed"),
+            remove: format!("Remove rule {n}"),
+            switches: row
+                .switches
+                .iter()
+                .map(|switch| {
+                    let label = &switch.label;
+                    [format!("· {label}"), format!("{label} of rule {n}")]
+                })
+                .collect(),
         }
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RuleGroup {
-    #[serde(deserialize_with = "null_default")]
-    pub key: String,
-    #[serde(deserialize_with = "null_default")]
-    pub title: String,
-    #[serde(deserialize_with = "null_default")]
-    pub line: String,
-    #[serde(deserialize_with = "RuleRow::named")]
-    pub rows: Vec<RuleRow>,
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReposLabels {
+    pub repos: Vec<RepoNames>,
+    pub rules: Vec<Vec<RuleNames>>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct FixedLine {
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    #[serde(deserialize_with = "null_default")]
-    pub verb: String,
-    #[serde(deserialize_with = "null_default")]
-    pub level: String,
-    #[serde(deserialize_with = "null_default")]
-    pub source: String,
-    #[serde(deserialize_with = "null_default")]
-    pub switches: Vec<FixedSwitch>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct FixedSwitch {
-    pub word: String,
-    pub value: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Fixed {
-    #[serde(deserialize_with = "null_default")]
-    pub repos: Vec<FixedLine>,
-    #[serde(deserialize_with = "null_default")]
-    pub everyone: FixedLine,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Blank {
-    #[serde(deserialize_with = "null_default")]
-    pub levels: Vec<Choice>,
-    #[serde(deserialize_with = "null_default")]
-    pub switches: Vec<RuleSwitch>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Rules {
-    #[serde(deserialize_with = "null_default")]
-    pub groups: Vec<RuleGroup>,
-    #[serde(deserialize_with = "null_default")]
-    pub fixed: Fixed,
-    #[serde(deserialize_with = "null_default")]
-    pub repos: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub authors: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub blank: Blank,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Cell {
-    #[serde(deserialize_with = "null_default")]
-    pub label: String,
-    #[serde(deserialize_with = "null_default")]
-    pub tone: String,
-    #[serde(rename = "where", deserialize_with = "null_default")]
-    pub place: String,
-    #[serde(deserialize_with = "null_default")]
-    pub decided: String,
-    #[serde(deserialize_with = "null_default")]
-    pub over: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Column {
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    #[serde(deserialize_with = "null_default")]
-    pub members: Vec<String>,
-    pub count: Option<usize>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct LegendKey {
-    pub tone: String,
-    pub word: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Grid {
-    #[serde(deserialize_with = "null_default")]
-    pub repos: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub columns: Vec<Column>,
-    #[serde(deserialize_with = "null_default")]
-    pub cells: Vec<Vec<Cell>>,
-    #[serde(deserialize_with = "null_default")]
-    pub legend: Vec<LegendKey>,
-    pub note: Option<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct PresetItem {
-    pub title: String,
-    pub facts: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Presets {
-    #[serde(deserialize_with = "null_default")]
-    pub items: Vec<PresetItem>,
-    pub broken: Option<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RefRow {
-    pub name: String,
-    pub path: String,
-    pub line: String,
-    pub bad: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Refs {
-    #[serde(deserialize_with = "null_default")]
-    pub rows: Vec<RefRow>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ReposAnswer {
-    #[serde(deserialize_with = "null_default")]
-    pub stamp: String,
-    #[serde(deserialize_with = "null_default")]
-    pub host: String,
-    #[serde(deserialize_with = "null_default")]
-    pub review_off: bool,
-    #[serde(deserialize_with = "RepoRow::named")]
-    pub repos: Vec<RepoRow>,
-    #[serde(deserialize_with = "null_default")]
-    pub groups: Vec<Group>,
-    #[serde(deserialize_with = "null_default")]
-    pub rules: Rules,
-    #[serde(deserialize_with = "null_default")]
-    pub grid: Grid,
-    #[serde(deserialize_with = "null_default")]
-    pub presets: Presets,
-    #[serde(deserialize_with = "null_default")]
-    pub refs: Refs,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PresetEditor {
-    pub heading: String,
-    pub was: String,
-    pub base: String,
-    pub carry: String,
-    pub title: String,
-    pub host: String,
-    pub jira_team: String,
-    pub hours_from: String,
-    pub hours_to: String,
-    pub check_interval: String,
-    pub repos: String,
+impl ReposLabels {
+    pub fn of(answer: &ReposAnswer) -> Self {
+        Self {
+            repos: answer
+                .repos
+                .iter()
+                .map(|repo| RepoNames::of(&repo.repo))
+                .collect(),
+            rules: answer
+                .rules
+                .groups
+                .iter()
+                .map(|group| group.rows.iter().map(RuleNames::of).collect())
+                .collect(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -366,10 +114,16 @@ impl RuleDraft {
         }
     }
 
-    pub fn press(&self) -> Value {
-        json!({"do": "rule.save", "repo": self.repo, "who": self.who, "level": self.level,
-            "auto_approve": self.auto_approve, "suggest_conflicts": self.suggest_conflicts,
-            "investigate_checks": self.investigate_checks})
+    pub fn act(&self, n: Option<usize>) -> ReposAct {
+        ReposAct::RuleSave {
+            n,
+            repo: self.repo.clone(),
+            who: self.who.clone(),
+            level: self.level.clone(),
+            auto_approve: self.auto_approve.clone(),
+            suggest_conflicts: self.suggest_conflicts.clone(),
+            investigate_checks: self.investigate_checks.clone(),
+        }
     }
 }
 
@@ -392,16 +146,21 @@ impl GroupEditor {
         self.typing.clear();
     }
 
-    pub fn press(&self) -> Value {
-        json!({"do": "group.save", "was": self.was, "name": self.name, "logins": self.logins,
-            "repos": self.repos, "default": self.default})
+    pub fn act(&self) -> ReposAct {
+        ReposAct::GroupSave {
+            was: self.was.clone(),
+            name: self.name.clone(),
+            logins: self.logins.clone(),
+            repos: self.repos.clone(),
+            default: self.default,
+        }
     }
 }
 
 #[derive(Default)]
 pub struct ReposState {
-    pub feed: Feed<ReposAnswer>,
-    pub presses: Presses,
+    pub feed: TypedFeed<ReposAnswer>,
+    pub presses: TypedPresses<ReposPressOutcome>,
     pub drafts: BTreeMap<String, String>,
     pub edits: ToolEdits,
     pub new_rule: Option<RuleDraft>,
@@ -413,17 +172,31 @@ pub struct ReposState {
     pub deleting: Option<String>,
     pub preset_errors: BTreeMap<String, String>,
     pub changed: bool,
+    labels_for: Option<Arc<ReposAnswer>>,
+    labels: Arc<ReposLabels>,
 }
 
-const ADDRESS: &str = "/api/settings/repos";
-
 impl ReposState {
+    pub fn labels(&mut self, answer: &Arc<ReposAnswer>) -> Arc<ReposLabels> {
+        if self
+            .labels_for
+            .as_ref()
+            .is_some_and(|cached| Arc::ptr_eq(cached, answer))
+        {
+            return Arc::clone(&self.labels);
+        }
+        let built = Arc::new(ReposLabels::of(answer));
+        self.labels_for = Some(Arc::clone(answer));
+        self.labels = Arc::clone(&built);
+        built
+    }
+
     pub fn ensure(&mut self, prw: &dyn Prw) {
-        self.feed.ensure(|| prw.tool_read(ADDRESS.into()));
+        self.feed.ensure(|| prw.repos_tool());
     }
 
     pub fn reread(&mut self, prw: &dyn Prw) {
-        self.feed.reread(|| prw.tool_read(ADDRESS.into()));
+        self.feed.reread(|| prw.repos_tool());
     }
 
     pub fn refresh(&mut self, prw: &dyn Prw) {
@@ -432,37 +205,42 @@ impl ReposState {
         }
     }
 
-    pub fn send(&mut self, key: &str, mut body: Value, prw: &dyn Prw) {
-        if let Some(shown) = self
-            .feed
-            .answer
-            .as_ref()
-            .filter(|shown| !shown.stamp.is_empty())
-        {
-            body["stamp"] = json!(shown.stamp);
-        }
-        self.presses
-            .send(key, || prw.tool_post(ADDRESS.into(), body));
+    pub fn send(&mut self, key: &str, act: ReposAct, prw: &dyn Prw) {
+        let press = ReposPress {
+            stamp: self
+                .feed
+                .answer
+                .as_ref()
+                .filter(|shown| !shown.stamp.is_empty())
+                .map(|shown| shown.stamp.clone()),
+            act,
+        };
+        self.presses.send(key, || prw.repos_tool_press(press));
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
-        self.feed.poll(|| prw.tool_read(ADDRESS.into()));
-        for (key, told) in self.presses.poll() {
-            self.pressed(&key, &told);
+        self.feed.poll(|| prw.repos_tool());
+        for (key, result) in self
+            .presses
+            .poll_checked_with(|o| (o.ok, o.message.clone()))
+        {
+            if let Ok(outcome) = result {
+                self.pressed(&key, &outcome);
+            }
         }
     }
 
-    fn pressed(&mut self, key: &str, told: &Told) {
-        if let Ok(view) = told.read::<ReposAnswer>("view") {
-            self.feed.answer = Some(Arc::new(view));
+    fn pressed(&mut self, key: &str, outcome: &ReposPressOutcome) {
+        if let Some(view) = &outcome.view {
+            self.feed.answer = Some(Arc::new(view.clone()));
         }
-        if let Ok(editor) = told.read::<PresetEditor>("editor") {
-            self.preset = Some(editor);
+        if let Some(editor) = &outcome.editor {
+            self.preset = Some(editor.clone());
         }
         if key.starts_with("preset") {
-            self.preset_errors = Self::errors_of(told);
+            self.preset_errors.clone_from(&outcome.errors);
         }
-        if !told.ok {
+        if !outcome.ok {
             return;
         }
         self.changed |= key != "preset open";
@@ -487,14 +265,5 @@ impl ReposState {
         } else if key == "refs" {
             self.drafts.remove("refs");
         }
-    }
-
-    fn errors_of(told: &Told) -> BTreeMap<String, String> {
-        told.body["errors"]
-            .as_object()
-            .into_iter()
-            .flatten()
-            .filter_map(|(key, why)| Some((key.clone(), why.as_str()?.to_string())))
-            .collect()
     }
 }

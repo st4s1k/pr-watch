@@ -7,7 +7,7 @@ use eframe::egui::{Key, Modifiers};
 use egui_kittest::{kittest::Queryable, Harness};
 use image::{Rgba, RgbaImage};
 use num_traits::ToPrimitive;
-use prw_window::accounts::{Access, Accounts};
+use prw_window::accounts::Access;
 use prw_window::addrepo::AddRepo;
 use prw_window::app::App;
 use prw_window::autoreview::AutoReviewLine;
@@ -284,7 +284,8 @@ pub(crate) fn access_checked(app: &mut App) {
 }
 
 pub(crate) fn update_open(app: &mut App) {
-    let line = UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture");
+    let line: UpdateLine =
+        serde_json::from_str(UPDATE_WORLD).expect("valid update line world fixture");
     app.state.update.answer = Some(line);
     app.state.update.open();
 }
@@ -748,7 +749,7 @@ fn settings_keys_conflict_picture() {
 fn welcome_window(name: &str, rows: &str) -> Harness<'static, App> {
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_file(&layout);
-    let rows = Welcome::parse(rows).expect("valid welcome world fixture");
+    let rows: Welcome = serde_json::from_str(rows).expect("valid welcome world fixture");
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
             .with_size(eframe::egui::vec2(1600.0, 900.0))
@@ -1038,16 +1039,19 @@ fn pane_shot_over(
 
 #[test]
 fn update_line_picture() {
-    let line = UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture");
+    let line: UpdateLine =
+        serde_json::from_str(UPDATE_WORLD).expect("valid update line world fixture");
     update_shot("update-line.png", eframe::egui::vec2(1600.0, 360.0), line);
 }
 
 #[test]
 fn update_button_picture() {
+    let base: UpdateLine =
+        serde_json::from_str(UPDATE_WORLD).expect("valid update line world fixture");
     let line = UpdateLine {
         show: UpdateShow::Button,
         why: None,
-        ..UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture")
+        ..base
     };
     update_shot("update-button.png", eframe::egui::vec2(1600.0, 360.0), line);
 }
@@ -1065,9 +1069,9 @@ fn settings_section_shot(section: Section, height: f32) -> RgbaImage {
     let mut state = prw_window::settings::SettingsState::new();
     state.section = section;
     state.fields.answer = Some(std::sync::Arc::new(
-        prw_window::fields::Fields::parse(include_str!("worlds/settings-fields.json")).unwrap(),
+        serde_json::from_str(include_str!("worlds/settings-fields.json")).unwrap(),
     ));
-    state.accounts = Accounts::parse(include_str!("worlds/settings.json")).ok();
+    state.accounts = serde_json::from_str(include_str!("worlds/settings.json")).ok();
     let mut folds = Folds::default();
     folds.keep(
         &Folds::advanced(section.table_key().unwrap_or_default()),
@@ -1216,36 +1220,28 @@ fn recent_picture() {
 }
 
 fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool) -> RgbaImage {
-    use prw_window::prw::Told;
-    let told = |text: &str| Told {
-        ok: true,
-        body: serde_json::from_str(text).expect("a tool world"),
-    };
     let mut state = prw_window::settings::SettingsState::new();
     state.section = section;
     state.fields.answer = Some(std::sync::Arc::new(
-        prw_window::fields::Fields::parse(include_str!("worlds/settings-fields.json")).unwrap(),
+        serde_json::from_str(include_str!("worlds/settings-fields.json")).unwrap(),
     ));
-    state.accounts = Accounts::parse(include_str!("worlds/settings.json")).ok();
+    state.accounts = serde_json::from_str(include_str!("worlds/settings.json")).ok();
     let tools = &mut state.tools;
-    tools
-        .repos
-        .feed
-        .take(&told(include_str!("worlds/settings-repos.json")));
-    tools
-        .claude
-        .feed
-        .take(&told(include_str!("worlds/settings-claude.json")));
+    tools.repos.feed.answer = Some(std::sync::Arc::new(
+        serde_json::from_str(include_str!("worlds/settings-repos.json")).expect("a tool world"),
+    ));
+    tools.claude.feed.answer = Some(std::sync::Arc::new(
+        serde_json::from_str(include_str!("worlds/settings-claude.json")).expect("a tool world"),
+    ));
     tools.statuses.feed.answer = Some(std::sync::Arc::new(
         prw_window::statuses::StatusesAnswer::parse(include_str!("worlds/settings-statuses.json"))
             .unwrap(),
     ));
     if undo {
         tools.undo.open = true;
-        tools
-            .undo
-            .feed
-            .take(&told(include_str!("worlds/settings-undo.json")));
+        tools.undo.feed.answer = Some(std::sync::Arc::new(
+            serde_json::from_str(include_str!("worlds/settings-undo.json")).expect("an undo world"),
+        ));
     }
     let mut folds = Folds::default();
     folds.keep(

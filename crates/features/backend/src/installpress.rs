@@ -1,8 +1,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use prw_answers::refusal::Refusal;
+use prw_answers::uninstall::{UninstallAsk, UninstallOutcome};
 use prw_install::uninstall::{Ask, Outcome, Uninstall as Removal};
-use serde_json::{json, Value};
 
 use crate::error::Uninstall;
 use crate::runtime::AppRuntime;
@@ -23,28 +24,34 @@ impl InstallPress {
         Ok(done)
     }
 
-    pub async fn uninstall(runtime: Arc<AppRuntime>, request: &Value) -> (u16, Value) {
-        if request["preview"] == json!(true) {
-            return (200, json!({"ok": true, "holds": [], "errors": []}));
+    pub async fn uninstall_typed(
+        runtime: Arc<AppRuntime>,
+        ask: &UninstallAsk,
+    ) -> Result<UninstallOutcome, Refusal> {
+        if ask.preview {
+            return Ok(UninstallOutcome::Preview {
+                ok: true,
+                holds: Vec::new(),
+                errors: Vec::new(),
+            });
         }
-        let ask = Ask {
-            keep: request["keep"]
-                .as_bool()
-                .unwrap_or(!request["purge"].as_bool().unwrap_or(false)),
+        let inner = Ask {
+            keep: ask.keep,
             dry: false,
-            leave_app: request["inApp"] == json!(true),
+            leave_app: ask.in_app,
         };
-        match Self::run(runtime, ask).await {
-            Ok(done) => (
-                200,
-                json!({
-                    "ok": true,
-                    "lines": done.lines,
-                    "left": done.left,
-                    "nothingLeft": done.left.is_empty(),
-                }),
-            ),
-            Err(why) => (400, json!({"ok": false, "lines": [why.to_string()]})),
+        match Self::run(Arc::clone(&runtime), inner).await {
+            Ok(done) => {
+                runtime.nudge();
+                let nothing_left = done.left.is_empty();
+                Ok(UninstallOutcome::Done {
+                    ok: true,
+                    lines: done.lines,
+                    left: done.left,
+                    nothing_left,
+                })
+            }
+            Err(why) => Err(Refusal::bad_input(why.to_string())),
         }
     }
 }

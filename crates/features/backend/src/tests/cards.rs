@@ -288,20 +288,11 @@ async fn live_panel_slice_includes_update_version() {
     let slices = tokio::task::spawn_blocking(move || Sent::read(&reading))
         .await
         .unwrap();
-    let panel = slices
-        .iter()
-        .find(|(kind, _)| *kind == "panel")
-        .map(|(_, value)| value)
-        .expect("panel slice");
+    let panel = slices.panel.as_ref().expect("panel slice");
+    let status = slices.status.as_ref().expect("status slice");
 
-    let status = slices
-        .iter()
-        .find(|(kind, _)| *kind == "status")
-        .map(|(_, value)| value)
-        .expect("status slice");
-
-    assert_eq!(panel["version"].as_str(), Some("v1.261.16"));
-    assert_eq!(status["update"]["version"].as_str(), Some("v1.261.16"));
+    assert_eq!(panel.version, "v1.261.16");
+    assert_eq!(status.update.version, "v1.261.16");
 
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);
@@ -463,19 +454,22 @@ async fn recent_reads_cached_timeline_without_reading_state() {
         .await
         .unwrap();
 
-    let timeline: Vec<Value> = (1..=7)
-        .map(|i| {
-            json!({
-                "at": format!("2026-12-15T10:0{i}:00Z"),
-                "kind": "new",
-                "repo": "acme/harbor",
-                "what": format!("harbor#{i}: new")
-            })
+    let timeline: Vec<prw_answers::slices::TimelineEntry> = (1..=7)
+        .map(|i| prw_answers::slices::TimelineEntry {
+            at: format!("2026-12-15T10:0{i}:00Z"),
+            kind: "new".into(),
+            repo: "acme/harbor".into(),
+            text: format!("harbor#{i}: new"),
+            url: None,
+            author: None,
         })
         .collect();
-    crate::slices::Slices::update(
+    crate::slices::SliceStore::update(
         &runtime.slices,
-        &[("status", json!({"timeline": timeline}))],
+        &crate::slices::Slices {
+            timeline: Some(timeline),
+            ..Default::default()
+        },
     );
 
     let missing = StateDir::new(dir.join("missing-db"));

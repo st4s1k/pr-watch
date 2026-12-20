@@ -248,7 +248,7 @@ pub enum SettingsAsk {
     },
     KeepKeys(BTreeMap<String, String>),
     KeepLook(Appearance),
-    Tool(ToolAsk),
+    Tool(Box<ToolAsk>),
     Show(Section),
     CheckUpdates,
     Find(String),
@@ -379,7 +379,7 @@ impl SettingsState {
             SettingsAsk::KeepKeys(kept) => self.keys.keep(kept, prw),
             SettingsAsk::KeepLook(look) => self.appearance.keep(look, prw),
             SettingsAsk::CheckUpdates => self.update_check.press(prw),
-            SettingsAsk::Tool(ask) => self.tools.send(ask, prw),
+            SettingsAsk::Tool(ask) => self.tools.send(*ask, prw),
             SettingsAsk::Show(section) => self.tools.ensure(section, prw),
             SettingsAsk::Find(find) => {
                 self.find = find;
@@ -446,7 +446,7 @@ impl SettingsState {
         }
     }
 
-    pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> bool {
+    fn poll_saving(&mut self) -> bool {
         let mut reread = false;
         let mut saving = Vec::with_capacity(self.saving.len());
         for (key, rx) in std::mem::take(&mut self.saving) {
@@ -473,6 +473,11 @@ impl SettingsState {
             }
         }
         self.saving = saving;
+        reread
+    }
+
+    pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> bool {
+        let mut reread = self.poll_saving();
 
         if self.saving.is_empty() {
             if let Some(target) = self.after_save.sign_in.take() {
@@ -765,12 +770,22 @@ impl SettingsState {
     pub fn provider_models(
         &self,
     ) -> (prw_core::cli::models::Models, prw_core::cli::models::Models) {
+        use prw_core::cli::models::Models;
         self.fields.answer.as_ref().map_or_else(
-            || {
-                let defaults = crate::fields::FieldModels::default();
-                (defaults.claude, defaults.agy)
+            || (Models::claude(), Models::agy_defaults()),
+            |fields| {
+                let claude = if fields.models.claude.models.is_empty() {
+                    Models::claude()
+                } else {
+                    Models::from_models(fields.models.claude.models.clone())
+                };
+                let agy = if fields.models.agy.models.is_empty() {
+                    Models::agy_defaults()
+                } else {
+                    Models::from_models(fields.models.agy.models.clone())
+                };
+                (claude, agy)
             },
-            |fields| (fields.models.claude.clone(), fields.models.agy.clone()),
         )
     }
 
@@ -878,10 +893,10 @@ impl Settings<'_> {
         let index_min = theme::INDEX_MIN.min(index_max);
         let index_default = theme::INDEX_WIDTH.clamp(index_min, index_max);
         if let Some(mark) = UndoDialog::show(ui.ctx(), &mut self.state.tools.undo) {
-            asks.push(SettingsAsk::Tool(ToolAsk::UndoNow(mark)));
+            asks.push(SettingsAsk::Tool(Box::new(ToolAsk::UndoNow(mark))));
         }
         if let Some(keep) = UninstallDialog::show(ui.ctx(), &mut self.state.tools.uninstall) {
-            asks.push(SettingsAsk::Tool(ToolAsk::Uninstall { keep }));
+            asks.push(SettingsAsk::Tool(Box::new(ToolAsk::Uninstall { keep })));
         }
         let index_frame = Frame::new().fill(t.side).inner_margin(theme::KIT_MARGIN);
         Panel::left("settings_index")
@@ -940,7 +955,7 @@ impl Settings<'_> {
             });
         ui.separator();
         if widgets::stop_link(ui, "Uninstall PR Watch").clicked() {
-            ask = Some(SettingsAsk::Tool(ToolAsk::UninstallAsk));
+            ask = Some(SettingsAsk::Tool(Box::new(ToolAsk::UninstallAsk)));
         }
         ask
     }
@@ -1015,7 +1030,7 @@ impl Settings<'_> {
                     )
                     .clicked()
                 {
-                    asks.push(SettingsAsk::Tool(ToolAsk::Undo));
+                    asks.push(SettingsAsk::Tool(Box::new(ToolAsk::Undo)));
                 }
             });
     }

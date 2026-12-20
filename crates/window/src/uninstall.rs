@@ -1,39 +1,8 @@
-use crate::prw::{Prw, Told};
-use crate::toolfeed::Presses;
-use serde_json::json;
+use crate::prw::Prw;
+use crate::toolfeed::TypedPresses;
+pub use prw_answers::uninstall::{Removed, UninstallAsk};
 
 const UNINSTALL: &str = "uninstall";
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Removed {
-    pub lines: Vec<String>,
-    pub left: Vec<String>,
-}
-
-impl Removed {
-    fn of(told: &Told) -> Removed {
-        let list = |name: &str| -> Vec<String> {
-            told.body[name]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|line| line.as_str().map(String::from))
-                .collect()
-        };
-        let mut removed = Removed {
-            lines: list("lines"),
-            left: list("left"),
-        };
-        if !told.ok {
-            removed.left.push("the uninstall did not finish".into());
-        }
-        removed
-    }
-
-    pub fn unfinished(&self) -> bool {
-        !self.left.is_empty()
-    }
-}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Question {
@@ -48,7 +17,7 @@ pub enum Question {
 
 #[derive(Default)]
 pub struct UninstallState {
-    presses: Presses,
+    presses: TypedPresses<Removed>,
     pub question: Question,
     pub in_app: bool,
     ran: bool,
@@ -68,13 +37,12 @@ impl UninstallState {
     }
 
     pub fn uninstall(&mut self, keep: bool, prw: &dyn Prw) {
-        let mut body = json!({"keep": keep});
-        if self.in_app {
-            body["inApp"] = json!(true);
-        }
-        let sent = self.presses.send(UNINSTALL, || {
-            prw.tool_post("/api/setup/uninstall".into(), body)
-        });
+        let ask = UninstallAsk {
+            keep,
+            in_app: self.in_app,
+            preview: false,
+        };
+        let sent = self.presses.send(UNINSTALL, || prw.uninstall(ask));
         if sent {
             self.question = Question::Running;
         }
@@ -85,10 +53,25 @@ impl UninstallState {
     }
 
     pub fn poll(&mut self) {
-        for (key, told) in self.presses.poll() {
+        for (key, result) in self.presses.poll_with(|_| String::new()) {
             if key == UNINSTALL {
-                self.ran |= told.ok;
-                self.question = Question::Done(Removed::of(&told));
+                match result {
+                    Ok(removed) => {
+                        self.ran = true;
+                        self.question = Question::Done(removed);
+                    }
+                    Err(why) => {
+                        let lines = if why.is_empty() {
+                            Vec::new()
+                        } else {
+                            vec![why]
+                        };
+                        self.question = Question::Done(Removed {
+                            lines,
+                            left: vec!["the uninstall did not finish".into()],
+                        });
+                    }
+                }
             }
         }
     }

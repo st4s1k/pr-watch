@@ -32,7 +32,7 @@ impl ClaudeSection<'_> {
         let key = format!("switch {which}");
         ui.horizontal(|ui| {
             let mut on = switch.on;
-            ui.add_enabled_ui(!self.state.presses.is_flying(&key), |ui| {
+            ui.add_enabled_ui(!self.state.switches.is_flying(&key), |ui| {
                 if widgets::switch(ui, &mut on, name).changed() {
                     asks.push(ToolAsk::ClaudeSwitch {
                         which: which.to_string(),
@@ -42,7 +42,7 @@ impl ClaudeSection<'_> {
             });
             toolparts::muted(ui, &switch.status);
         });
-        toolparts::said(ui, self.state.presses.said(&key).filter(|said| !said.ok));
+        toolparts::said(ui, self.state.switches.said(&key).filter(|said| !said.ok));
         if let Some(done) = self
             .state
             .done
@@ -105,7 +105,7 @@ impl ClaudeSection<'_> {
                 asks.push(ToolAsk::ClaudeReveal(shown.clone()));
             }
         });
-        toolparts::said(ui, self.state.presses.said("reveal"));
+        toolparts::said(ui, self.state.action_presses.said("reveal"));
     }
 
     fn panel(ui: &mut Ui, how: &How) {
@@ -431,7 +431,7 @@ impl ClaudeSection<'_> {
             ui.add(egui::Label::new(RichText::new(rule).monospace()).selectable(true));
         }
         ui.add_space(theme::ROW_GAP);
-        let adding = self.state.presses.is_flying("rules");
+        let adding = self.state.action_presses.is_flying("rules");
         let words = if adding {
             "Adding…"
         } else {
@@ -444,7 +444,7 @@ impl ClaudeSection<'_> {
         {
             asks.push(ToolAsk::ClaudeRules);
         }
-        toolparts::said(ui, self.state.presses.said("rules"));
+        toolparts::said(ui, self.state.action_presses.said("rules"));
     }
 
     pub fn mine(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {

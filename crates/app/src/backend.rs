@@ -8,33 +8,50 @@ use prw_action::action::{
     Button, ButtonWord, FixButton, LoopButton, ReviewButton, SettingsButton, Tell, TicketButton,
     Told as FixTold,
 };
+use prw_answers::accounts::SignInSend;
 use prw_answers::actions::{MinePress, StagesTarget, SwitchKind, SwitchPress};
 use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
-use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
+use prw_answers::claudetool::{ClaudeAnswer, How, SwitchOutcome};
+use prw_answers::instructions::{
+    InstructionAdd, InstructionEdit, InstructionOutcome, InstructionRefusal, InstructionReply,
+    TicketDraftFile,
+};
 use prw_answers::newticket::{
     AskPress, DraftPress, DraftRead, DraftSaid, NeededAnswer, NeededOpened,
 };
 use prw_answers::queue::{QueueOutcome, QueuePress};
 use prw_answers::refusal::Refusal;
+use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_answers::sessions::ExportTarget;
 use prw_answers::tickets::StatusesAnswer;
+use prw_answers::undo::UndoList;
+use prw_answers::uninstall::{Removed, UninstallAsk, UninstallOutcome};
 use prw_answers::whatsnew::WhatsNewAsk;
+use prw_backend::accountspress::AccountRoutes;
 use prw_backend::action::Buttons;
 use prw_backend::cards::CardRoutes;
 use prw_backend::chatroutes::ChatRoutes;
 use prw_backend::exportpress::ExportPress;
 use prw_backend::fixpress::FixPress;
 use prw_backend::historyroutes::HistoryRoutes;
+use prw_backend::installpress::InstallPress;
 use prw_backend::instructroutes::InstructRoutes;
+use prw_backend::keyspress::KeyRoutes;
+use prw_backend::lookpress::LookPress;
 use prw_backend::maproutes::MapRoutes;
 use prw_backend::mergepress::MergePress;
 use prw_backend::reports::Reports;
+use prw_backend::repospress::RepoRoutes;
 use prw_backend::reviewpress::ReviewPress;
 use prw_backend::runs::RunPicker;
 use prw_backend::sessions::SessionRoutes;
+use prw_backend::settingspress::SettingsPress;
+use prw_backend::slices::SliceStore;
 use prw_backend::tickets::TicketRoutes;
+use prw_backend::toolspress::ToolRoutes;
 use prw_backend::updatepress::UpdatePress;
 use prw_backend::usagepress::UsagePress;
+use prw_backend::welcomepress::WelcomeRoutes;
 use prw_backend::{AppRuntime, Backend};
 use prw_sessions::page::Page;
 use prw_types::failure::refused;
@@ -59,7 +76,6 @@ use prw_window::panel::{PanelAnswer, PanelPress};
 #[cfg(feature = "dev")]
 use prw_window::profile::ProfileStore;
 use prw_window::prw::{CardAction, Prw, ReadFileError, Told};
-use prw_window::query::Query;
 use prw_window::queue::QueueAnswer;
 use prw_window::rebaseask::RebaseFacts;
 use prw_window::recent::{RecentAnswer, RecentAsk};
@@ -515,108 +531,11 @@ impl BackendPrw {
         self.wake.on_thread(move || ask(&runtime))
     }
 
-    fn why(status: u16, body: &Value) -> String {
-        body["message"]
-            .as_str()
-            .filter(|s| !s.is_empty())
-            .map_or_else(|| format!("the app answered {status}"), str::to_string)
-    }
-
-    fn accepted(status: u16, body: &Value) -> Option<String> {
-        (status == 200 && body["ok"] == true)
-            .then(|| body["message"].as_str().unwrap_or_default().to_string())
-    }
-
     fn told(status: u16, body: Value) -> Told {
         Told {
             ok: status == 200 && body["ok"] != json!(false),
             body,
         }
-    }
-
-    fn kept_keys(body: &Value) -> Option<BTreeMap<String, String>> {
-        serde_json::from_value(body["keys"].clone()).ok()
-    }
-
-    fn read<T: Send + 'static>(
-        &self,
-        path: String,
-        what: &'static str,
-        parse: fn(&str) -> Result<T, serde_json::Error>,
-    ) -> Receiver<Result<T, String>> {
-        self.on_thread(move |rt| {
-            let (status, body) = Backend::get(rt, &path);
-            if status == 200 {
-                parse(&body.to_string())
-                    .map_err(|err| format!("could not read the {what} answer: {err}"))
-            } else {
-                Err(Self::why(status, &body))
-            }
-        })
-    }
-
-    fn read_slice<T: Send + 'static>(
-        &self,
-        pick: fn(&prw_backend::slices::Slices) -> Value,
-        fallback: &'static str,
-        what: &'static str,
-        parse: fn(&str) -> Result<T, serde_json::Error>,
-    ) -> Receiver<Result<T, String>> {
-        self.on_thread(move |rt| {
-            let slice = pick(&rt.slices.load());
-            if !slice.is_null() {
-                return parse(&slice.to_string())
-                    .map_err(|err| format!("could not read the {what} answer: {err}"));
-            }
-            let (status, body) = Backend::get(rt, fallback);
-            if status == 200 {
-                parse(&body.to_string())
-                    .map_err(|err| format!("could not read the {what} answer: {err}"))
-            } else {
-                Err(Self::why(status, &body))
-            }
-        })
-    }
-
-    fn read_typed_slice<T: Send + 'static>(
-        &self,
-        pick: fn(&prw_backend::slices::Slices) -> Value,
-        fresh: fn(&StateDir, Value) -> Value,
-        from_slice: fn(Value) -> Result<T, serde_json::Error>,
-        fallback: fn(&Arc<AppRuntime>) -> Result<T, Refusal>,
-        what: &'static str,
-    ) -> Receiver<Result<T, String>> {
-        self.on_thread(move |rt| {
-            let slice = fresh(&rt.state_dir, pick(&rt.slices.load()));
-            if !slice.is_null() {
-                return from_slice(slice)
-                    .map_err(|err| format!("could not read the {what} answer: {err}"));
-            }
-            fallback(rt).map_err(|r| r.words)
-        })
-    }
-
-    fn post(&self, path: &'static str, body: Value) -> Receiver<Result<String, String>> {
-        self.on_thread(move |rt| {
-            let (status, raw) = Backend::post(rt, path, &body);
-            Self::accepted(status, &raw).ok_or_else(|| Self::why(status, &raw))
-        })
-    }
-
-    fn post_install(
-        &self,
-        path: &'static str,
-        body: Value,
-    ) -> Receiver<Result<InstallDone, String>> {
-        self.on_thread(move |rt| {
-            let (status, raw) = Backend::post(rt, path, &body);
-            let message = Self::accepted(status, &raw).ok_or_else(|| Self::why(status, &raw))?;
-            let installed_app = raw["installedApp"].as_str().map(std::path::PathBuf::from);
-            Ok(InstallDone {
-                message,
-                installed_app,
-            })
-        })
     }
 
     pub(crate) fn record_draw_lag(state_dir: &StateDir, key: &str, state: &str, gap_secs: i64) {
@@ -635,6 +554,15 @@ impl BackendPrw {
             let _ = report.send(state_dir);
         }
     }
+
+    fn instruction_reply(
+        result: Result<InstructionOutcome, InstructionRefusal>,
+    ) -> InstructionReply {
+        match result {
+            Ok(outcome) => InstructionReply::from_outcome(outcome),
+            Err(err) => InstructionReply::from_refusal(err),
+        }
+    }
 }
 
 impl Prw for BackendPrw {
@@ -647,43 +575,43 @@ impl Prw for BackendPrw {
     }
 
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
-        self.read_typed_slice(
-            |s| s.my_prs.clone(),
-            prw_backend::slices::Slices::config_stamped,
-            serde_json::from_value,
-            |rt| CardRoutes::my_prs_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt)),
-            "My PRs",
-        )
+        self.on_thread(|rt| {
+            if let Some(my_prs) = rt.slices.load().my_prs.clone() {
+                return Ok(SliceStore::stamp_my_prs(&rt.state_dir, my_prs));
+            }
+            CardRoutes::my_prs_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt))
+                .map_err(|r| r.words)
+        })
     }
 
     fn reviews(&self) -> Receiver<Result<Reviews, String>> {
-        self.read_typed_slice(
-            |s| s.reviews.clone(),
-            |_, s| s,
-            serde_json::from_value,
-            |rt| CardRoutes::reviews_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt)),
-            "PR reviews",
-        )
+        self.on_thread(|rt| {
+            if let Some(reviews) = rt.slices.load().reviews.clone() {
+                return Ok(reviews);
+            }
+            CardRoutes::reviews_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt))
+                .map_err(|r| r.words)
+        })
     }
 
     fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
-        self.read_typed_slice(
-            |s| s.queue.clone(),
-            |_, s| s,
-            serde_json::from_value,
-            |rt| CardRoutes::queue_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt)),
-            "Review queue",
-        )
+        self.on_thread(|rt| {
+            if let Some(queue) = rt.slices.load().queue.clone() {
+                return Ok(queue);
+            }
+            CardRoutes::queue_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt))
+                .map_err(|r| r.words)
+        })
     }
 
     fn panel(&self) -> Receiver<Result<PanelAnswer, String>> {
-        self.read_typed_slice(
-            |s| s.panel.clone(),
-            |_, s| s,
-            serde_json::from_value,
-            |rt| CardRoutes::panel_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt)),
-            "menu-bar panel",
-        )
+        self.on_thread(|rt| {
+            if let Some(panel) = rt.slices.load().panel.clone() {
+                return Ok(panel);
+            }
+            CardRoutes::panel_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt))
+                .map_err(|r| r.words)
+        })
     }
 
     fn panel_press(&self, press: PanelPress) -> Receiver<Result<String, String>> {
@@ -705,26 +633,27 @@ impl Prw for BackendPrw {
     }
 
     fn look(&self) -> Receiver<Result<Appearance, String>> {
-        self.read_slice(
-            |s| {
-                if s.ui.is_null() {
-                    Value::Null
-                } else {
-                    json!({"ui": s.ui})
-                }
-            },
-            "/api/ui",
-            "look",
-            Appearance::parse,
-        )
+        self.on_thread(|rt| {
+            let ui = rt
+                .slices
+                .load()
+                .ui
+                .clone()
+                .unwrap_or_else(|| LookPress::look_typed(&rt.state_dir));
+            Ok(Appearance::from_look(&ui))
+        })
     }
 
     fn keep_look(&self, look: Appearance) -> Receiver<Result<String, String>> {
-        self.post("/api/ui", look.body())
+        self.on_thread(move |rt| {
+            LookPress::save_typed(rt, &look.to_look())
+                .map(|_| String::new())
+                .map_err(|r| r.words)
+        })
     }
 
     fn update_line(&self) -> Receiver<Result<UpdateLine, String>> {
-        self.read("/api/update/line".into(), "update line", UpdateLine::parse)
+        self.on_thread(|rt| UpdatePress::line_typed(&rt.state_dir, &*rt.parts).map_err(|r| r.words))
     }
 
     fn merged(&self, repo: Option<String>) -> Receiver<Result<MergedAnswer, String>> {
@@ -759,23 +688,24 @@ impl Prw for BackendPrw {
     }
 
     fn update_now(&self) -> Receiver<Result<InstallDone, String>> {
-        self.post_install("/api/update", json!({}))
+        self.on_thread(|rt| UpdatePress::apply_install_typed(rt, None).map_err(|r| r.words))
     }
 
     fn update_now_edition(&self, edition: Option<String>) -> Receiver<Result<InstallDone, String>> {
-        let body = match edition {
-            Some(edition) => json!({"edition": edition}),
-            None => json!({}),
-        };
-        self.post_install("/api/update", body)
+        self.on_thread(move |rt| {
+            UpdatePress::apply_install_typed(rt, edition.as_deref()).map_err(|r| r.words)
+        })
     }
 
     fn install_plus(&self) -> Receiver<Result<InstallDone, String>> {
-        self.post_install("/api/update/plus", json!({}))
+        self.on_thread(|rt| UpdatePress::install_plus_done_typed(rt).map_err(|r| r.words))
     }
 
     fn update_check(&self) -> Receiver<Result<String, String>> {
-        self.post("/api/update/check", json!({}))
+        self.on_thread(|rt| match UpdatePress::check_typed(rt) {
+            Ok(done) => Ok(done.message),
+            Err((_, done)) => Err(done.message),
+        })
     }
 
     fn whats_new(&self, version: String) -> Receiver<Result<WhatsNew, String>> {
@@ -821,78 +751,80 @@ impl Prw for BackendPrw {
 
     fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
         self.on_thread(|rt| {
-            let (status, body) = Backend::get(rt, "/api/repos/seen");
-            if status == 200 {
-                SeenRepo::parse(&body.to_string()).map_err(|err| err.to_string())
-            } else {
-                Err(Self::why(status, &body))
-            }
+            RepoRoutes::seen_typed(&rt.state_dir, &*rt.parts)
+                .map(|answer| answer.repos)
+                .map_err(|r| r.words)
         })
     }
 
     fn add_repo(&self, repo: String) -> Receiver<Result<String, String>> {
-        self.post("/api/repos/add", json!({"repo": repo}))
+        self.on_thread(move |rt| RepoRoutes::add_typed(rt, &repo).map_err(|r| r.words))
     }
 
     fn accounts(&self) -> Receiver<Result<Accounts, String>> {
-        self.read("/api/settings".into(), "Settings", Accounts::parse)
+        self.on_thread(|rt| {
+            AccountRoutes::settings_typed(&rt.state_dir, &*rt.parts, Some(&rt.sign_in))
+                .map_err(|r| r.words)
+        })
     }
 
     fn fields(&self) -> Receiver<Result<Fields, String>> {
-        self.read("/api/settings/fields".into(), "Settings", Fields::parse)
+        self.fields_found(String::new())
     }
 
     fn fields_found(&self, find: String) -> Receiver<Result<Fields, String>> {
-        let path = if find.trim().is_empty() {
-            "/api/settings/fields".to_string()
-        } else {
-            format!("/api/settings/fields?find={}", Query::encoded(find.trim()))
-        };
-        self.read(path, "Settings", Fields::parse)
+        self.on_thread(move |rt| {
+            AccountRoutes::fields_typed(&rt.state_dir, &*rt.parts, find.trim()).map_err(|r| r.words)
+        })
     }
 
     fn set_setting(&self, key: String, value: String) -> Receiver<Result<String, String>> {
-        self.post("/api/settings/set", json!({"key": key, "value": value}))
+        self.on_thread(move |rt| {
+            AccountRoutes::set_typed(rt, &key, &json!(value))
+                .map(|saved| saved.message)
+                .map_err(|refused| refused.message)
+        })
     }
 
     fn save_github_token(&self, host: String, token: String) -> Receiver<Result<String, String>> {
-        self.post(
-            "/api/settings/github/token",
-            json!({"host": host, "token": token}),
-        )
+        self.on_thread(move |rt| {
+            AccountRoutes::github_token_typed(rt, &host, &token).map_err(|r| r.words)
+        })
     }
 
     fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
-        self.post("/api/settings/sign-in", json!({"target": target}))
+        self.on_thread(move |rt| {
+            AccountRoutes::sign_in_target_typed(rt, &target)
+                .map(|_| String::new())
+                .map_err(|r| r.words)
+        })
     }
 
     fn send_sign_in_code(&self, target: String, code: String) -> Receiver<Result<String, String>> {
-        self.post(
-            "/api/settings/sign-in/code",
-            json!({"target": target, "code": code}),
-        )
+        self.on_thread(move |rt| {
+            AccountRoutes::sign_in_code_typed(rt, &target, &SignInSend::Code(code))
+                .map(|_| String::new())
+                .map_err(|r| r.words)
+        })
     }
 
     fn send_sign_in_enter(&self, target: String) -> Receiver<Result<String, String>> {
-        self.post(
-            "/api/settings/sign-in/code",
-            json!({"target": target, "enter": true}),
-        )
+        self.on_thread(move |rt| {
+            AccountRoutes::sign_in_code_typed(rt, &target, &SignInSend::Enter)
+                .map(|_| String::new())
+                .map_err(|r| r.words)
+        })
     }
 
     fn cancel_sign_in(&self, target: String) -> Receiver<Result<String, String>> {
-        self.post("/api/settings/sign-in/cancel", json!({"target": target}))
+        self.on_thread(move |rt| {
+            AccountRoutes::sign_in_cancel_typed(rt, &target).map_err(|r| r.words)
+        })
     }
 
     fn check_access(&self) -> Receiver<Result<Access, String>> {
         self.on_thread(|rt| {
-            let (status, body) = Backend::post(rt, "/api/settings/github/access", &json!({}));
-            if status == 200 {
-                Access::parse(&body.to_string())
-                    .map_err(|err| format!("could not read GitHub access answer: {err}"))
-            } else {
-                Err(Self::why(status, &body))
-            }
+            AccountRoutes::access_typed(&rt.state_dir, &*rt.parts).map_err(|r| r.words)
         })
     }
 
@@ -902,36 +834,33 @@ impl Prw for BackendPrw {
         email: String,
         token: String,
     ) -> Receiver<Result<String, String>> {
-        self.post(
-            "/api/settings/jira/test",
-            json!({"site": site, "email": email, "token": token}),
-        )
+        self.on_thread(move |rt| {
+            AccountRoutes::jira_test_typed(rt, &site, &email, &token).map_err(|r| r.words)
+        })
     }
 
     fn save_jira_login(&self, email: String, token: String) -> Receiver<Result<String, String>> {
-        self.post(
-            "/api/settings/jira/login",
-            json!({"email": email, "token": token}),
-        )
+        self.on_thread(move |rt| {
+            AccountRoutes::jira_login_typed(rt, &email, &token).map_err(|r| r.words)
+        })
     }
 
     fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
         self.on_thread(|rt| {
-            let (status, body) = Backend::get(rt, "/api/keys");
-            if status == 200 {
-                Self::kept_keys(&body).ok_or_else(|| "could not read the keys answer".to_string())
-            } else {
-                Err(Self::why(status, &body))
-            }
+            KeyRoutes::read_typed(&rt.state_dir)
+                .map(|answer| answer.keys)
+                .map_err(|r| r.words)
         })
     }
 
     fn keep_keys(&self, keys: BTreeMap<String, String>) -> Receiver<Result<String, String>> {
-        self.post("/api/keys", json!({"keys": keys}))
+        self.on_thread(move |rt| KeyRoutes::keep_typed(rt, &keys).map_err(|r| r.words))
     }
 
     fn welcome(&self) -> Receiver<Result<Welcome, String>> {
-        self.read("/api/welcome".into(), "Welcome", Welcome::parse)
+        self.on_thread(|rt| {
+            WelcomeRoutes::welcome_typed(&rt.state_dir, &*rt.parts).map_err(|r| r.words)
+        })
     }
 
     fn tickets(&self, read: TicketsRead) -> Receiver<Result<Tickets, String>> {
@@ -1097,35 +1026,34 @@ impl Prw for BackendPrw {
         self.on_thread(|rt| TicketRoutes::moves_typed(rt, true).map_err(|r| r.words))
     }
 
-    fn add_instruction(&self, add: InstructionAdd) -> Receiver<Result<Instructions, String>> {
+    fn add_instruction(&self, add: InstructionAdd) -> Receiver<Result<InstructionReply, String>> {
+        self.on_thread(move |rt| Ok(Self::instruction_reply(InstructRoutes::add_typed(rt, &add))))
+    }
+
+    fn edit_instruction(
+        &self,
+        edit: InstructionEdit,
+    ) -> Receiver<Result<InstructionReply, String>> {
         self.on_thread(move |rt| {
-            InstructRoutes::add_typed(rt, &add)
-                .map(|o| o.instructions)
-                .map_err(|e| e.refusal.words)
+            Ok(Self::instruction_reply(InstructRoutes::edit_typed(
+                rt, &edit,
+            )))
         })
     }
 
-    fn edit_instruction(&self, edit: InstructionEdit) -> Receiver<Result<Instructions, String>> {
+    fn remove_instruction(&self, id: i64) -> Receiver<Result<InstructionReply, String>> {
         self.on_thread(move |rt| {
-            InstructRoutes::edit_typed(rt, &edit)
-                .map(|o| o.instructions)
-                .map_err(|e| e.refusal.words)
+            Ok(Self::instruction_reply(InstructRoutes::remove_typed(
+                rt, id,
+            )))
         })
     }
 
-    fn remove_instruction(&self, id: i64) -> Receiver<Result<Instructions, String>> {
+    fn pick_mine_instruction(&self, skill: String) -> Receiver<Result<InstructionReply, String>> {
         self.on_thread(move |rt| {
-            InstructRoutes::remove_typed(rt, id)
-                .map(|o| o.instructions)
-                .map_err(|e| e.refusal.words)
-        })
-    }
-
-    fn pick_mine_instruction(&self, skill: String) -> Receiver<Result<Instructions, String>> {
-        self.on_thread(move |rt| {
-            InstructRoutes::mine_typed(rt, &skill)
-                .map(|o| o.instructions)
-                .map_err(|e| e.refusal.words)
+            Ok(Self::instruction_reply(InstructRoutes::mine_typed(
+                rt, &skill,
+            )))
         })
     }
 
@@ -1133,19 +1061,22 @@ impl Prw for BackendPrw {
         &self,
         scope: String,
         text: String,
-    ) -> Receiver<Result<Instructions, String>> {
+    ) -> Receiver<Result<InstructionReply, String>> {
         self.on_thread(move |rt| {
-            InstructRoutes::edit_learned_typed(rt, &scope, &text)
-                .map(|o| o.instructions)
-                .map_err(|e| e.refusal.words)
+            Ok(Self::instruction_reply(InstructRoutes::edit_learned_typed(
+                rt, &scope, &text,
+            )))
         })
     }
 
-    fn remove_learned_instruction(&self, scope: String) -> Receiver<Result<Instructions, String>> {
+    fn remove_learned_instruction(
+        &self,
+        scope: String,
+    ) -> Receiver<Result<InstructionReply, String>> {
         self.on_thread(move |rt| {
-            InstructRoutes::remove_learned_typed(rt, &scope)
-                .map(|o| o.instructions)
-                .map_err(|e| e.refusal.words)
+            Ok(Self::instruction_reply(
+                InstructRoutes::remove_learned_typed(rt, &scope),
+            ))
         })
     }
 
@@ -1204,6 +1135,56 @@ impl Prw for BackendPrw {
             TicketRoutes::press_typed(rt, TicketButton::Build(&key), None)
                 .map(|o| o.message)
                 .map_err(|e| e.refusal.words)
+        })
+    }
+
+    fn repos_tool(&self) -> Receiver<Result<ReposAnswer, String>> {
+        self.on_thread(|rt| ToolRoutes::repos_typed(&rt.state_dir, &*rt.parts).map_err(|r| r.words))
+    }
+
+    fn repos_tool_press(&self, press: ReposPress) -> Receiver<Result<ReposPressOutcome, String>> {
+        self.on_thread(move |rt| Ok(ToolRoutes::repos_press_typed(rt, &press)))
+    }
+
+    fn claude_tool(&self) -> Receiver<Result<ClaudeAnswer, String>> {
+        self.on_thread(|rt| ToolRoutes::claude_typed(&rt.state_dir).map_err(|r| r.words))
+    }
+
+    fn claude_how(&self, name: String) -> Receiver<Result<How, String>> {
+        self.on_thread(move |rt| ToolRoutes::how_typed(&rt.state_dir, &name).map_err(|r| r.words))
+    }
+
+    fn claude_switch(&self, which: String, on: bool) -> Receiver<Result<SwitchOutcome, String>> {
+        self.on_thread(move |rt| ToolRoutes::switch_typed(rt, &which, on).map_err(|r| r.words))
+    }
+
+    fn claude_reveal(&self, name: String, file: String) -> Receiver<Result<String, String>> {
+        self.on_thread(move |rt| ToolRoutes::reveal_typed(rt, &name, &file).map_err(|r| r.words))
+    }
+
+    fn claude_rules(&self) -> Receiver<Result<String, String>> {
+        self.on_thread(|rt| ToolRoutes::rules_typed(rt).map_err(|r| r.words))
+    }
+
+    fn undo_list(&self) -> Receiver<Result<UndoList, String>> {
+        self.on_thread(|rt| ToolRoutes::undo_typed(&rt.state_dir, &*rt.parts).map_err(|r| r.words))
+    }
+
+    fn undo_rollback(&self, mark: String) -> Receiver<Result<String, String>> {
+        self.on_thread(move |rt| {
+            SettingsPress::rollback_message_typed(rt, &mark).map_err(|r| r.words)
+        })
+    }
+
+    fn uninstall(&self, ask: UninstallAsk) -> Receiver<Result<Removed, String>> {
+        self.on_thread(move |rt| {
+            let outcome = rt
+                .block_on(InstallPress::uninstall_typed(Arc::clone(rt), &ask))
+                .map_err(|r| r.words)?;
+            Ok(match outcome {
+                UninstallOutcome::Done { lines, left, .. } => Removed { lines, left },
+                UninstallOutcome::Preview { .. } => Removed::default(),
+            })
         })
     }
 

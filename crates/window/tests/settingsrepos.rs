@@ -632,7 +632,7 @@ fn reference_pictures() {
 #[test]
 fn a_rule_row_is_read_with_the_names_of_its_controls() {
     let answer: ReposAnswer = serde_json::from_str(common::watching::REPOS_WORLD).unwrap();
-    let names = &answer.rules.groups[1].rows[0].names;
+    let names = prw_window::repostool::RuleNames::of(&answer.rules.groups[1].rows[0]);
     assert_eq!(names.key, "rule 0");
     assert_eq!(names.repo, "Repo of rule 0");
     assert_eq!(names.who_key, "rule 0 who");
@@ -654,7 +654,7 @@ fn a_rule_row_is_read_with_the_names_of_its_controls() {
 #[test]
 fn a_repo_row_is_read_with_its_key_and_the_name_of_its_switch() {
     let answer: ReposAnswer = serde_json::from_str(common::watching::REPOS_WORLD).unwrap();
-    let names = &answer.repos[0].names;
+    let names = prw_window::repostool::RepoNames::of(&answer.repos[0].repo);
     assert_eq!(names.key, "repo acme/api");
     assert_eq!(names.switch, "Auto review acme/api");
 }
@@ -847,4 +847,51 @@ fn pressing_escape_discards_a_typed_detail_and_switching_sends_nothing() {
     harness.key_press(eframe::egui::Key::Escape);
     harness.run_steps(6);
     assert_eq!(posts(&seen), Vec::<serde_json::Value>::new());
+}
+
+#[test]
+fn a_repos_press_without_view_keeps_the_existing_answer() {
+    struct NoViewPrw;
+
+    impl prw_window::prw::Prw for NoViewPrw {
+        fn repos_tool(&self) -> std::sync::mpsc::Receiver<Result<ReposAnswer, String>> {
+            let (send, receive) = std::sync::mpsc::sync_channel(1);
+            let _ = send.send(Ok(ReposAnswer {
+                stamp: "keep".into(),
+                repos: vec![prw_window::repostool::RepoRow {
+                    repo: "acme/api".into(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }));
+            receive
+        }
+
+        fn repos_tool_press(
+            &self,
+            _press: prw_window::repostool::ReposPress,
+        ) -> std::sync::mpsc::Receiver<Result<prw_window::repostool::ReposPressOutcome, String>>
+        {
+            let (send, receive) = std::sync::mpsc::sync_channel(1);
+            let _ = send.send(Ok(prw_window::repostool::ReposPressOutcome {
+                ok: false,
+                status: 400,
+                message: "boom".into(),
+                view: None,
+                ..Default::default()
+            }));
+            receive
+        }
+    }
+
+    let prw = NoViewPrw;
+    let mut state = prw_window::repostool::ReposState::default();
+    state.ensure(&prw);
+    state.poll(&prw);
+    assert_eq!(state.feed.answer.as_ref().unwrap().stamp, "keep");
+    state.send("refs", prw_window::repostool::ReposAct::RefsFetch, &prw);
+    state.poll(&prw);
+    let kept = state.feed.answer.as_ref().expect("answer must stay");
+    assert_eq!(kept.stamp, "keep");
+    assert_eq!(kept.repos.len(), 1);
 }

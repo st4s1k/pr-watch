@@ -61,7 +61,7 @@ impl Dialogs {
             }
             Some(Picked::Reference(folder)) => {
                 state.settings_ask(
-                    SettingsAsk::Tool(ToolAsk::reference("refs.add", &folder)),
+                    SettingsAsk::Tool(Box::new(ToolAsk::reference("refs.add", &folder))),
                     prw,
                 );
                 false

@@ -157,7 +157,7 @@ impl Worlds {
     }
 
     pub fn both_providers() -> Fixed {
-        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
+        let mut accounts: Accounts = serde_json::from_str(include_str!("../worlds/settings.json"))
             .expect("valid accounts world fixture");
         accounts.provider.claude = Login {
             signed_in: true,
@@ -175,7 +175,7 @@ impl Worlds {
     }
 
     pub fn claude_signed_out() -> Fixed {
-        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
+        let mut accounts: Accounts = serde_json::from_str(include_str!("../worlds/settings.json"))
             .expect("valid accounts world fixture");
         accounts.provider.claude = Login {
             signed_in: false,
@@ -188,7 +188,7 @@ impl Worlds {
     }
 
     pub fn agy_signed_out() -> Fixed {
-        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
+        let mut accounts: Accounts = serde_json::from_str(include_str!("../worlds/settings.json"))
             .expect("valid accounts world fixture");
         accounts.provider.agy = Some(Login {
             signed_in: false,
@@ -201,7 +201,7 @@ impl Worlds {
     }
 
     pub fn agy_signing_in_enter() -> Fixed {
-        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
+        let mut accounts: Accounts = serde_json::from_str(include_str!("../worlds/settings.json"))
             .expect("valid accounts world fixture");
         let sign_in: SignIn = serde_json::from_str(
             r#"{"target":"agy","link":"https://auth.acme.test/agy/login","asksEnter":true,"said":["Press Enter to continue"]}"#,
@@ -220,7 +220,7 @@ impl Worlds {
     }
 
     pub fn claude_signing_in() -> Fixed {
-        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
+        let mut accounts: Accounts = serde_json::from_str(include_str!("../worlds/settings.json"))
             .expect("valid accounts world fixture");
         accounts.provider.claude = Login {
             signed_in: false,
@@ -249,7 +249,8 @@ impl Worlds {
     }
 
     pub fn update_button() -> Fixed {
-        let mut line = UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture");
+        let mut line: UpdateLine =
+            serde_json::from_str(UPDATE_WORLD).expect("valid update line world fixture");
         line.show = Show::Button;
         line.why = None;
         let mut fixed = Self::prs();

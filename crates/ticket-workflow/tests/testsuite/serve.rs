@@ -15,13 +15,19 @@ fn app_backend_saves_ui_refuses_unknown_and_stops_on_quit() {
 
     assert_eq!(
         server
-            .api("POST", "/api/ui", &json!({"theme": "cosmic"}))
+            .look_save(&prw_answers::look::Look {
+                theme: Some("cosmic".into()),
+                ..Default::default()
+            })
             .json()["ok"],
         true
     );
     assert_eq!(
         server
-            .api("POST", "/api/ui", &json!({"theme": "No Good"}))
+            .look_save(&prw_answers::look::Look {
+                theme: Some("No Good".into()),
+                ..Default::default()
+            })
             .code,
         400
     );
@@ -781,11 +787,11 @@ mod status_header {
             folder.to_str().unwrap(),
         ];
         w.start("badge", "fix", &flags);
-        let seen = server.api(
-            "POST",
-            "/api/ui",
-            &json!({"theme": "cosmic", "whatsNewSeen": "1.2.3"}),
-        );
+        let seen = server.look_save(&prw_answers::look::Look {
+            theme: Some("cosmic".into()),
+            whats_new_seen: Some("1.2.3".into()),
+            ..Default::default()
+        });
         assert_eq!(seen.code, 200, "{}", seen.body);
 
         let state = status(&server);
@@ -2739,14 +2745,24 @@ mod window_look {
 
     #[test]
     fn the_picks_are_kept_and_read_back_with_the_rest_of_the_look() {
+        use prw_answers::look::Look;
+
         let s = Sandbox::new(PRW);
         let server = Server::start(&s, &[]);
         assert_eq!(look(&server), json!({"ui": {}}), "nothing kept yet");
 
-        let picks = json!({"mode": "system", "darkTheme": "darcula", "lightTheme": "latte"});
-        let kept = server.api("POST", "/api/ui", &picks);
+        let picks = Look {
+            mode: Some("system".into()),
+            dark_theme: Some("darcula".into()),
+            light_theme: Some("latte".into()),
+            ..Default::default()
+        };
+        let kept = server.look_save(&picks);
         assert_eq!(kept.code, 200, "{}", kept.body);
-        server.api("POST", "/api/ui", &json!({"motion": "reduce"}));
+        server.look_save(&Look {
+            motion: Some("reduce".into()),
+            ..Default::default()
+        });
         assert_eq!(
             look(&server),
             json!({"ui": {"mode": "system", "darkTheme": "darcula", "lightTheme": "latte", "motion": "reduce"}}),
@@ -2756,15 +2772,26 @@ mod window_look {
 
     #[test]
     fn a_word_the_window_could_not_read_back_is_refused() {
+        use prw_answers::look::Look;
+
         let s = Sandbox::new(PRW);
         let server = Server::start(&s, &[]);
         for bad in [
-            json!({"mode": "auto"}),
-            json!({"darkTheme": "No Good"}),
-            json!({"lightTheme": ""}),
+            Look {
+                mode: Some("auto".into()),
+                ..Default::default()
+            },
+            Look {
+                dark_theme: Some("No Good".into()),
+                ..Default::default()
+            },
+            Look {
+                light_theme: Some(String::new()),
+                ..Default::default()
+            },
         ] {
-            let reply = server.api("POST", "/api/ui", &bad);
-            assert_eq!(reply.code, 400, "{bad}: {}", reply.body);
+            let reply = server.look_save(&bad);
+            assert_eq!(reply.code, 400, "{bad:?}: {}", reply.body);
         }
         assert_eq!(look(&server), json!({"ui": {}}), "nothing was kept");
     }
@@ -2781,27 +2808,34 @@ mod window_keys {
 
     #[test]
     fn keys_are_kept_and_read_back() {
+        use std::collections::BTreeMap;
+
         let s = Sandbox::new(PRW);
         let server = Server::start(&s, &[]);
         assert_eq!(keys(&server), json!({"keys": {}}), "nothing changed yet");
 
-        let changed = json!({"check-now": "Cmd+K", "next-tab": ""});
-        let reply = server.api("POST", "/api/keys", &json!({"keys": changed}));
+        let changed = BTreeMap::from([
+            ("check-now".into(), "Cmd+K".into()),
+            ("next-tab".into(), String::new()),
+        ]);
+        let reply = server.keys_keep(&changed);
         assert_eq!(reply.code, 200, "{}", reply.body);
         assert_eq!(reply.json(), json!({"ok": true, "message": "Kept."}));
         assert_eq!(keys(&server), json!({"keys": changed}));
 
-        let back = server.api("POST", "/api/keys", &json!({"keys": {}}));
+        let back = server.keys_keep(&BTreeMap::new());
         assert_eq!(back.code, 200, "{}", back.body);
         assert_eq!(keys(&server), json!({"keys": {}}), "reset all keeps none");
     }
 
     #[test]
     fn a_failed_read_of_the_keys_answers_500_and_not_no_keys() {
+        use std::collections::BTreeMap;
+
         let s = Sandbox::new(PRW);
         let server = Server::start(&s, &[]);
-        let kept = json!({"check-now": "Cmd+K"});
-        server.api("POST", "/api/keys", &json!({"keys": kept}));
+        let kept = BTreeMap::from([("check-now".into(), "Cmd+K".into())]);
+        server.keys_keep(&kept);
 
         let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         db.write(|tx| {
@@ -2818,13 +2852,18 @@ mod window_keys {
 
     #[test]
     fn a_key_on_two_actions_is_refused_with_its_rule() {
+        use std::collections::BTreeMap;
+
         let s = Sandbox::new(PRW);
         let server = Server::start(&s, &[]);
-        let kept = json!({"tab-1": "Alt+1"});
-        server.api("POST", "/api/keys", &json!({"keys": kept}));
+        let kept = BTreeMap::from([("tab-1".into(), "Alt+1".into())]);
+        server.keys_keep(&kept);
 
-        let twice = json!({"check-now": "Cmd+K", "next-tab": "Cmd+K"});
-        let reply = server.api("POST", "/api/keys", &json!({"keys": twice}));
+        let twice = BTreeMap::from([
+            ("check-now".into(), "Cmd+K".into()),
+            ("next-tab".into(), "Cmd+K".into()),
+        ]);
+        let reply = server.keys_keep(&twice);
         assert_eq!(reply.code, 400, "{}", reply.body);
         assert_eq!(
             reply.json(),
@@ -2832,7 +2871,8 @@ mod window_keys {
         );
         assert_eq!(keys(&server), json!({"keys": kept}), "nothing was kept");
 
-        let none = server.api("POST", "/api/keys", &json!({}));
+        let bad_act = BTreeMap::from([("not an action".into(), "Cmd+K".into())]);
+        let none = server.keys_keep(&bad_act);
         assert_eq!(none.code, 400, "{}", none.body);
     }
 }
@@ -2846,32 +2886,9 @@ mod json_answers {
     use std::path::Path;
     use testkit::Sandbox;
 
-    const POSTS: &[&str] = &[
-        "/api/config",
-        "/api/config/rollback",
-        "/api/keys",
-        "/api/repos/add",
-        "/api/settings/ai-provider/reveal",
-        "/api/settings/ai-provider/rules",
-        "/api/settings/ai-provider/switch",
-        "/api/settings/github/access",
-        "/api/settings/jira/login",
-        "/api/settings/jira/test",
-        "/api/settings/repos",
-        "/api/settings/set",
-        "/api/settings/sign-in/cancel",
-        "/api/settings/sign-in/code",
-        "/api/ui",
-        "/api/update/check",
-    ];
+    const POSTS: &[&str] = &[];
 
-    const SKIPPED: &[(&str, &str)] = &[
-        ("/api/settings/github/token", "checks and saves a token"),
-        ("/api/settings/sign-in", "starts a CLI sign-in"),
-        ("/api/update", "starts the update"),
-        ("/api/update/plus", "installs PR Watch Plus"),
-        ("/api/setup/uninstall", "removes the install"),
-    ];
+    const SKIPPED: &[(&str, &str)] = &[];
 
     fn registered() -> (Vec<String>, Vec<String>) {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/backend/src");
@@ -2891,27 +2908,12 @@ mod json_answers {
             found
         };
 
-        let get_start = routes.find("fn get_inner(").unwrap();
-        let get_end = routes[get_start..].find("fn post_route(").unwrap() + get_start;
-        let mut gets = extract(&routes[get_start..get_end]);
-
-        let post_async_start = routes.find("pub async fn post_async(").unwrap();
-        let post_async_end = routes[post_async_start..]
-            .find("pub(crate) fn get_inner(")
-            .unwrap()
-            + post_async_start;
-        let post_route_start = routes.find("fn post_route(").unwrap();
-        let has_post_start = routes.find("fn has_post(").unwrap();
-        let mut posts = extract(&routes[post_async_start..post_async_end]);
-        posts.extend(extract(&routes[post_route_start..has_post_start]));
-        posts.extend(extract(&mergepress));
-        posts.extend(extract(&settingspress));
-
-        for found in [&mut gets, &mut posts] {
-            found.sort();
-            found.dedup();
-        }
-        (gets, posts)
+        let mut both = extract(&routes);
+        both.extend(extract(&mergepress));
+        both.extend(extract(&settingspress));
+        both.sort();
+        both.dedup();
+        (both.clone(), both)
     }
 
     #[test]
@@ -2981,10 +2983,13 @@ mod json_answers {
             "/api/activity",
             "/api/chat",
             "/api/check-steps",
+            "/api/config",
+            "/api/config/undo",
             "/api/did",
             "/api/errors",
             "/api/health",
             "/api/history",
+            "/api/keys",
             "/api/logs",
             "/api/map",
             "/api/map/review",
@@ -2993,12 +2998,21 @@ mod json_answers {
             "/api/newticket/draft",
             "/api/newticket/needed",
             "/api/panel",
+            "/api/presets",
             "/api/queue",
             "/api/recent",
+            "/api/refs",
+            "/api/repos/seen",
             "/api/reviews",
             "/api/runs",
             "/api/sessions",
             "/api/sessions/screen",
+            "/api/settings",
+            "/api/settings/ai-provider",
+            "/api/settings/ai-provider/how",
+            "/api/settings/fields",
+            "/api/settings/repos",
+            "/api/settings/undo",
             "/api/stages",
             "/api/status",
             "/api/summary",
@@ -3009,7 +3023,10 @@ mod json_answers {
             "/api/tickets/groups",
             "/api/tickets/instructions",
             "/api/tickets/jiramoves",
+            "/api/ui",
+            "/api/update/line",
             "/api/usage",
+            "/api/welcome",
             "/api/whatsnew",
         ];
         let remaining = registered().0;
@@ -3709,6 +3726,166 @@ mod json_answers {
                 miss_export.words,
                 "nothing to reopen: no session was started for it"
             );
+        });
+    }
+
+    #[test]
+    fn part5_typed_answers_equal_recorded_window_structs() {
+        with_recorded_world(|_, server| {
+            let rt = &server.runtime;
+            for _ in 0..50 {
+                let first = prw_backend::accountspress::AccountRoutes::settings_typed(
+                    &rt.state_dir,
+                    &*rt.parts,
+                    Some(&rt.sign_in),
+                )
+                .unwrap();
+                if first
+                    .provider
+                    .agy
+                    .as_ref()
+                    .is_none_or(|login| login.signed_in || !login.why.is_empty())
+                {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            assert_eq!(
+                prw_backend::accountspress::AccountRoutes::settings_typed(
+                    &rt.state_dir,
+                    &*rt.parts,
+                    Some(&rt.sign_in),
+                )
+                .unwrap(),
+                serde_json::from_str::<prw_answers::accounts::Accounts>(
+                    &server.get("/api/settings").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::accountspress::AccountRoutes::fields_typed(
+                    &rt.state_dir,
+                    &*rt.parts,
+                    "",
+                )
+                .unwrap(),
+                serde_json::from_str::<prw_answers::fields::Fields>(
+                    &server.get("/api/settings/fields").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::toolspress::ToolRoutes::repos_typed(&rt.state_dir, &*rt.parts)
+                    .unwrap(),
+                serde_json::from_str::<prw_answers::repostool::ReposAnswer>(
+                    &server.get("/api/settings/repos").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::toolspress::ToolRoutes::claude_typed(&rt.state_dir).unwrap(),
+                serde_json::from_str::<prw_answers::claudetool::ClaudeAnswer>(
+                    &server.get("/api/settings/ai-provider").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::toolspress::ToolRoutes::undo_typed(&rt.state_dir, &*rt.parts).unwrap(),
+                serde_json::from_str::<prw_answers::undo::UndoList>(
+                    &server.get("/api/settings/undo").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::keyspress::KeyRoutes::read_typed(&rt.state_dir).unwrap(),
+                serde_json::from_str::<prw_answers::settings::KeysAnswer>(
+                    &server.get("/api/keys").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::lookpress::LookPress::read_typed(&rt.state_dir),
+                serde_json::from_str::<prw_answers::look::LookAnswer>(&server.get("/api/ui").body)
+                    .unwrap()
+            );
+            assert_eq!(
+                prw_backend::welcomepress::WelcomeRoutes::welcome_typed(&rt.state_dir, &*rt.parts)
+                    .unwrap(),
+                serde_json::from_str::<prw_answers::welcome::Welcome>(
+                    &server.get("/api/welcome").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::updatepress::UpdatePress::line_typed(&rt.state_dir, &*rt.parts)
+                    .unwrap(),
+                serde_json::from_str::<prw_answers::updateline::UpdateLine>(
+                    &server.get("/api/update/line").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::settingspress::SettingsPress::config_typed(&rt.state_dir, &*rt.parts)
+                    .unwrap(),
+                serde_json::from_str::<prw_answers::settings::ConfigAnswer>(
+                    &server.get("/api/config").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::settingspress::SettingsPress::undo_preview_typed(
+                    &rt.state_dir,
+                    &*rt.parts
+                )
+                .unwrap(),
+                serde_json::from_str::<prw_answers::settings::UndoPreview>(
+                    &server.get("/api/config/undo").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::settingspress::SettingsPress::presets_list_typed(&rt.state_dir)
+                    .unwrap(),
+                serde_json::from_str::<prw_answers::settings::PresetsAnswer>(
+                    &server.get("/api/presets").body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::settingspress::SettingsPress::refs_list_typed(&rt.state_dir).unwrap(),
+                serde_json::from_str::<prw_answers::settings::RefsAnswer>(
+                    &server.get("/api/refs").body
+                )
+                .unwrap()
+            );
+        });
+    }
+
+    #[test]
+    fn part5_refusals_keep_their_words() {
+        use prw_answers::look::Look;
+        use prw_answers::refusal::RefusalKind;
+        use prw_backend::accountspress::AccountRoutes;
+        use prw_backend::lookpress::LookPress;
+        use prw_backend::toolspress::ToolRoutes;
+
+        with_recorded_world(|_, server| {
+            let rt = &server.runtime;
+            let empty_look = LookPress::save_typed(rt, &Look::default()).unwrap_err();
+            assert_eq!(empty_look.kind, RefusalKind::BadInput);
+            assert_eq!(empty_look.words, "not kept: nothing given");
+
+            let miss_how = ToolRoutes::how_typed(&rt.state_dir, "missing").unwrap_err();
+            assert_eq!(miss_how.kind, RefusalKind::NotFound);
+            assert_eq!(miss_how.words, "No text found for that skill.");
+
+            let bad_switch = ToolRoutes::switch_typed(rt, "nope", true).unwrap_err();
+            assert_eq!(bad_switch.kind, RefusalKind::BadInput);
+            assert_eq!(bad_switch.words, "Which switch?");
+
+            let bad_target = AccountRoutes::sign_in_target_typed(rt, "nope").unwrap_err();
+            assert_eq!(bad_target.kind, RefusalKind::BadInput);
+            assert_eq!(bad_target.words, "unknown sign-in target");
         });
     }
 }

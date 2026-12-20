@@ -3,7 +3,7 @@ use eframe::egui;
 use egui_kittest::kittest::NodeT;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
-use prw_window::addrepo::{AddRepo, Picked, SeenError, SeenRepo};
+use prw_window::addrepo::{AddRepo, Picked, SeenRepo};
 use prw_window::app::App;
 use prw_window::longlist::LongList;
 use prw_window::myprs::{MyPrs, Watched};
@@ -310,8 +310,11 @@ fn the_seen_answer_parses() {
     let body = r#"{"ok": true, "repos": [
         {"repo": "acme/orders-api", "private": false, "watched": false},
         {"repo": "acme/ledger", "private": true, "watched": true}]}"#;
+    let answer: prw_answers::settings::SeenReposAnswer =
+        serde_json::from_str(body).expect("parses");
+    assert!(answer.ok);
     assert_eq!(
-        SeenRepo::parse(body).expect("parses"),
+        answer.repos,
         vec![
             repo("acme/orders-api", false, false),
             repo("acme/ledger", true, true)
@@ -321,20 +324,11 @@ fn the_seen_answer_parses() {
 
 #[test]
 fn a_seen_answer_that_is_not_ok_gives_its_words() {
-    let body = r#"{"ok": false, "message": "gh is not signed in"}"#;
-    let err = SeenRepo::parse(body).unwrap_err();
-    assert!(matches!(err, SeenError::Refused(_)));
-    assert_eq!(err.to_string(), "gh is not signed in");
-
-    let empty = SeenRepo::parse(r#"{"ok": false}"#).unwrap_err();
-    assert!(matches!(empty, SeenError::Failed));
-    assert_eq!(empty.to_string(), "prw could not read your repos");
-
-    let bad = SeenRepo::parse("not json").unwrap_err();
-    assert!(matches!(bad, SeenError::Json(_)));
-    assert!(bad
-        .to_string()
-        .starts_with("could not read the repos answer: "));
+    let empty: prw_answers::settings::SeenReposAnswer =
+        serde_json::from_str(r#"{"ok": false}"#).expect("parses");
+    assert!(!empty.ok);
+    assert_eq!(empty.repos, Vec::new());
+    assert!(serde_json::from_str::<prw_answers::settings::SeenReposAnswer>("not json").is_err());
 }
 
 #[test]

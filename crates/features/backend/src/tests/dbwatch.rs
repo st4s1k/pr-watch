@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use prw_answers::slices::StatusSlice;
 use prw_store::asks::{Ask, Asks};
 use prw_store::store::{Db, Store};
 use prw_store::Role;
@@ -21,7 +22,7 @@ async fn dbwatch_polls_at_200ms_reads_slices_into_arcswap_and_repaints_only_on_d
     let app_db = Store::open_app(&state).unwrap();
     let cli_db = Store::open_cli(&state, Role::PrWatch).unwrap();
 
-    let slices = Slices::new_store();
+    let slices = SliceStore::new_store();
     let repaints = Arc::new(AtomicUsize::new(0));
     let asks_seen = Arc::new(AtomicUsize::new(0));
     let scanned = Arc::new(Notify::new());
@@ -40,7 +41,13 @@ async fn dbwatch_polls_at_200ms_reads_slices_into_arcswap_and_repaints_only_on_d
             .query_row("SELECT COUNT(*) FROM asks", [], |row| row.get(0))
             .unwrap();
         scanned_wake.notify_one();
-        vec![("status", json!({"asks": count}))]
+        Slices {
+            status: Some(StatusSlice {
+                title: format!("asks:{count}"),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
     });
 
     let watcher = DbWatch::new(
@@ -63,7 +70,13 @@ async fn dbwatch_polls_at_200ms_reads_slices_into_arcswap_and_repaints_only_on_d
 
     repainted.notified().await;
     assert_eq!(repaints.load(Ordering::SeqCst), 1);
-    assert_eq!(slices.load().status, json!({"asks": 0}));
+    assert_eq!(
+        slices.load().status,
+        Some(StatusSlice {
+            title: "asks:0".into(),
+            ..Default::default()
+        })
+    );
 
     tokio::time::advance(Duration::from_millis(190)).await;
     tokio::task::yield_now().await;
@@ -75,7 +88,13 @@ async fn dbwatch_polls_at_200ms_reads_slices_into_arcswap_and_repaints_only_on_d
 
     tokio::time::advance(Duration::from_millis(20)).await;
     repainted.notified().await;
-    assert_eq!(slices.load().status, json!({"asks": 1}));
+    assert_eq!(
+        slices.load().status,
+        Some(StatusSlice {
+            title: "asks:1".into(),
+            ..Default::default()
+        })
+    );
     assert_eq!(repaints.load(Ordering::SeqCst), 2);
     assert!(asks_seen.load(Ordering::SeqCst) >= 2);
 
@@ -106,7 +125,7 @@ async fn idle_pulse_ticks_over_three_minutes_do_not_trigger_slice_reads() {
     let state = StateDir::new(&dir);
     let mut app_db = Store::open_app(&state).unwrap();
 
-    let slices = Slices::new_store();
+    let slices = SliceStore::new_store();
     let reads = Arc::new(AtomicUsize::new(0));
     let scanned = Arc::new(Notify::new());
     let read_count = Arc::clone(&reads);
@@ -115,7 +134,13 @@ async fn idle_pulse_ticks_over_three_minutes_do_not_trigger_slice_reads() {
     let reader: SliceReader = Arc::new(move || {
         read_count.fetch_add(1, Ordering::SeqCst);
         scanned_wake.notify_one();
-        vec![("status", json!({"idle": true}))]
+        Slices {
+            status: Some(StatusSlice {
+                title: "idle".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
     });
 
     let watcher = DbWatch::new(
@@ -204,12 +229,18 @@ impl Rig {
             while read_held.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_millis(1));
             }
-            vec![("status", json!({"same": true}))]
+            Slices {
+                status: Some(StatusSlice {
+                    title: "same".into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }
         });
         let (ask_count, frame_count) = (Arc::clone(&asks), Arc::clone(&frames));
         let watcher = DbWatch::new(
             state.db(),
-            Slices::new_store(),
+            SliceStore::new_store(),
             Arc::new(move || {
                 frame_count.fetch_add(1, Ordering::SeqCst);
             }),

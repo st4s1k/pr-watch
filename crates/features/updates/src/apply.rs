@@ -1,7 +1,9 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;
 
 use crate::cause::Cause;
+use prw_answers::updateline::UpdateApplyAnswer;
 use prw_core::git::Git;
 use prw_core::here::{self, Here};
 use prw_core::notifier::Notifier;
@@ -48,6 +50,41 @@ impl Apply<'_> {
         json!({"ok": false, "message": message.into()})
     }
 
+    fn failed_typed(message: impl Into<String>) -> UpdateApplyAnswer {
+        UpdateApplyAnswer {
+            ok: false,
+            message: message.into(),
+            ..UpdateApplyAnswer::default()
+        }
+    }
+
+    fn retry_typed(message: impl Into<String>, busy: bool) -> UpdateApplyAnswer {
+        let mut extra = BTreeMap::from([("retry".into(), json!(true))]);
+        if busy {
+            extra.insert("busy".into(), json!(true));
+        }
+        UpdateApplyAnswer {
+            ok: false,
+            message: message.into(),
+            extra,
+            ..UpdateApplyAnswer::default()
+        }
+    }
+
+    fn no_update_typed(message: String, local: Value) -> UpdateApplyAnswer {
+        UpdateApplyAnswer {
+            ok: true,
+            message,
+            updated: false,
+            extra: BTreeMap::from([
+                ("steps".into(), json!([])),
+                ("old".into(), local.clone()),
+                ("new".into(), local),
+            ]),
+            ..UpdateApplyAnswer::default()
+        }
+    }
+
     pub fn run(&self) -> Value {
         self.run_for(None)
     }
@@ -59,10 +96,32 @@ impl Apply<'_> {
     }
 
     pub fn run_for(&self, requested: Option<Edition>) -> Value {
+        serde_json::to_value(self.run_for_typed(requested)).unwrap_or(Value::Null)
+    }
+
+    fn dirty_refusal(info: &Value) -> Option<UpdateApplyAnswer> {
+        let dirty: Vec<&str> = info["dirty"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        if dirty.is_empty() {
+            return None;
+        }
+        let shown = dirty.iter().take(5).copied().collect::<Vec<_>>().join(", ");
+        Some(Self::failed_typed(format!(
+            "not updated: {} Files: {shown}{}.",
+            Cause::Dirty.words(),
+            if dirty.len() > 5 { " …" } else { "" }
+        )))
+    }
+
+    pub fn run_for_typed(&self, requested: Option<Edition>) -> UpdateApplyAnswer {
         let state_dir = self.state_dir;
         let dry = std::env::var("DRY_RUN").is_ok_and(|on| on == "1");
         let Some(_lock) = Lock::take(state_dir) else {
-            return json!({"ok": false, "retry": true, "busy": true, "message": "an update is already running"});
+            return Self::retry_typed("an update is already running", true);
         };
         if !dry {
             Saved(state_dir).forget("installing");
@@ -77,15 +136,15 @@ impl Apply<'_> {
         let found = match look.fetch() {
             Ok(found) => found,
             Err(why) => {
-                return json!({"ok": false, "retry": true, "message": format!("could not fetch the update: {why}")})
+                return Self::retry_typed(format!("could not fetch the update: {why}"), false)
             }
         };
         let info = match look.local_state(Some(&found)) {
             Ok(info) => info,
-            Err(why) => return Self::failed(why.to_string()),
+            Err(why) => return Self::failed_typed(why.to_string()),
         };
         if let Some(error) = info["error"].as_str() {
-            return Self::failed(error);
+            return Self::failed_typed(error);
         }
         if !dry {
             Saved(state_dir).remember(found.clone());
@@ -103,21 +162,10 @@ impl Apply<'_> {
                     info["ref"].as_str().unwrap_or("its upstream")
                 )
             };
-            return json!({"ok": true, "message": none, "steps": [], "old": local, "new": local, "updated": false});
+            return Self::no_update_typed(none, local);
         };
-        let dirty: Vec<&str> = info["dirty"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .collect();
-        if !dirty.is_empty() {
-            let shown = dirty.iter().take(5).copied().collect::<Vec<_>>().join(", ");
-            return Self::failed(format!(
-                "not updated: {} Files: {shown}{}.",
-                Cause::Dirty.words(),
-                if dirty.len() > 5 { " …" } else { "" }
-            ));
+        if let Some(refused) = Self::dirty_refusal(&info) {
+            return refused;
         }
         let (behind, ahead) = (
             info["behind"].as_u64().unwrap_or(0),
@@ -128,7 +176,7 @@ impl Apply<'_> {
                 count: ahead,
                 release: release.to_string(),
             };
-            return Self::failed(format!("not updated: {}", cause.words()));
+            return Self::failed_typed(format!("not updated: {}", cause.words()));
         }
         if behind == 0 {
             let newest = if version == release {
@@ -136,12 +184,16 @@ impl Apply<'_> {
             } else {
                 format!(" (the newest release is {release})")
             };
-            return json!({"ok": true, "message": format!("already up to date at {version}{newest}"), "steps": [],
-                "old": local, "new": local, "updated": false});
+            return Self::no_update_typed(
+                format!("already up to date at {version}{newest}"),
+                local,
+            );
         }
         if dry {
-            return json!({"ok": true, "message": format!("dry run: would install {version} -> {release} ({behind} release(s))"),
-                "steps": [], "old": local, "new": local, "updated": false});
+            return Self::no_update_typed(
+                format!("dry run: would install {version} -> {release} ({behind} release(s))"),
+                local,
+            );
         }
         let done = match &self.here.app {
             Some(app) => {
@@ -159,7 +211,7 @@ impl Apply<'_> {
             None => self.fast_forward(&info),
         };
         Saved(state_dir).forget("installing");
-        if requested == Some(Edition::App) && done["ok"] == true {
+        if requested == Some(Edition::App) && done.ok {
             if let Ok(db) = prw_store::store::open(&state_dir.db()) {
                 crate::migration::Migration::dismiss(&db).or_log("dismiss migration");
             }
@@ -167,13 +219,18 @@ impl Apply<'_> {
         done
     }
 
+    #[cfg(test)]
     pub fn install_plus(&self) -> Value {
+        serde_json::to_value(self.install_plus_typed()).unwrap_or(Value::Null)
+    }
+
+    pub fn install_plus_typed(&self) -> UpdateApplyAnswer {
         if self.here.app.is_none() {
-            return Self::failed("Install PR Watch Plus requires the macOS app bundle.");
+            return Self::failed_typed("Install PR Watch Plus requires the macOS app bundle.");
         }
         let state_dir = self.state_dir;
         let Some(_lock) = Lock::take(state_dir) else {
-            return json!({"ok": false, "retry": true, "busy": true, "message": "an update is already running"});
+            return Self::retry_typed("an update is already running", true);
         };
         Saved(state_dir).forget("installing");
         AppSwap::sweep(state_dir);
@@ -183,7 +240,7 @@ impl Apply<'_> {
         let found = match look.fetch() {
             Ok(found) => found,
             Err(why) => {
-                return json!({"ok": false, "retry": true, "message": format!("could not fetch the update: {why}")})
+                return Self::retry_typed(format!("could not fetch the update: {why}"), false)
             }
         };
         let entry = found["releases"]
@@ -193,7 +250,7 @@ impl Apply<'_> {
             .filter_map(Release::from_json)
             .find(|one| !one.beta || look.cfg.beta);
         let Some(entry) = entry else {
-            return Self::failed("no PR Watch Plus release is available yet");
+            return Self::failed_typed("no PR Watch Plus release is available yet");
         };
         let from = self.here.version(self.git);
         let done = self.install_plus_release(&entry, &from);
@@ -201,7 +258,7 @@ impl Apply<'_> {
         done
     }
 
-    fn install_plus_entry(&self, found: &Value, release: &str, from: &str) -> Value {
+    fn install_plus_entry(&self, found: &Value, release: &str, from: &str) -> UpdateApplyAnswer {
         let Some(entry) = found["releases"]
             .as_array()
             .into_iter()
@@ -209,14 +266,14 @@ impl Apply<'_> {
             .filter_map(Release::from_json)
             .find(|one| one.version == release)
         else {
-            return Self::failed(format!(
+            return Self::failed_typed(format!(
                 "not updated: {release} is no longer listed with its archive"
             ));
         };
         self.install_plus_release(&entry, from)
     }
 
-    fn install_plus_release(&self, entry: &Release, from: &str) -> Value {
+    fn install_plus_release(&self, entry: &Release, from: &str) -> UpdateApplyAnswer {
         let (state_dir, how, here) = (self.state_dir, self.how, self.here);
         let release = &entry.version;
         let installed = match self
@@ -245,18 +302,29 @@ impl Apply<'_> {
             how.word(),
             steps.join("; ")
         ));
-        json!({
-            "ok": true,
-            "message": format!("Installed PR Watch Plus {release} at {}. Switching to PR Watch Plus\u{2026}", installed.display()),
-            "steps": steps,
-            "from": from,
-            "to": release,
-            "updated": true,
-            "installedApp": installed.display().to_string(),
-        })
+        UpdateApplyAnswer {
+            ok: true,
+            message: format!(
+                "Installed PR Watch Plus {release} at {}. Switching to PR Watch Plus\u{2026}",
+                installed.display()
+            ),
+            installed_app: Some(installed.display().to_string()),
+            restarting: false,
+            updated: true,
+            extra: BTreeMap::from([
+                ("steps".into(), json!(steps)),
+                ("from".into(), json!(from)),
+                ("to".into(), json!(release)),
+            ]),
+        }
     }
 
-    fn refused_report(&self, entry: &Release, release: &str, refusal: &Refusal) -> Value {
+    fn refused_report(
+        &self,
+        entry: &Release,
+        release: &str,
+        refusal: &Refusal,
+    ) -> UpdateApplyAnswer {
         let Refusal { step, why, retry } = refusal;
         let mut report = Report::new(
             "updates",
@@ -277,15 +345,19 @@ impl Apply<'_> {
         } else {
             format!("not updated: {why}")
         };
-        json!({
-            "ok": false,
-            "retry": retry,
-            "link": (!entry.url.is_empty()).then_some(&entry.url),
-            "message": message
-        })
+        let extra = BTreeMap::from([
+            ("retry".into(), json!(retry)),
+            ("link".into(), json!((!entry.url.is_empty()).then_some(&entry.url))),
+        ]);
+        UpdateApplyAnswer {
+            ok: false,
+            message,
+            extra,
+            ..UpdateApplyAnswer::default()
+        }
     }
 
-    fn install_app(&self, found: &Value, info: &Value) -> Value {
+    fn install_app(&self, found: &Value, info: &Value) -> UpdateApplyAnswer {
         let (state_dir, here) = (self.state_dir, self.here);
         let (release, from) = (
             info["newVersion"].as_str().unwrap_or_default(),
@@ -298,7 +370,7 @@ impl Apply<'_> {
             .filter_map(Release::from_json)
             .find(|one| one.version == release)
         else {
-            return Self::failed(format!(
+            return Self::failed_typed(format!(
                 "not updated: {release} is no longer listed with its archive"
             ));
         };
@@ -345,7 +417,7 @@ impl Apply<'_> {
         self.finished("app", from, release, &steps)
     }
 
-    fn fast_forward(&self, info: &Value) -> Value {
+    fn fast_forward(&self, info: &Value) -> UpdateApplyAnswer {
         let (state_dir, here) = (self.state_dir, self.here);
         let (release, from) = (
             info["newVersion"].as_str().unwrap_or_default(),
@@ -353,10 +425,13 @@ impl Apply<'_> {
         );
         let remote = info["remote"].as_str().unwrap_or_default();
         let Some(git) = self.git else {
-            return Self::failed("not updated: git is not installed");
+            return Self::failed_typed("not updated: git is not installed");
         };
         if !(Between { state_dir }).wait() {
-            return json!({"ok": false, "retry": true, "message": "not updated: a PR check still ran after 5 min; nothing was changed"});
+            return Self::retry_typed(
+                "not updated: a PR check still ran after 5 min; nothing was changed",
+                false,
+            );
         }
         Saved(state_dir).remember(
             json!({"installing": {"version": release, "app": false, "at": clock::stamp(clock::now())}}),
@@ -371,13 +446,13 @@ impl Apply<'_> {
         let mut steps = match edits.keep(local, remote) {
             Ok(steps) => steps,
             Err(why) => {
-                return Self::failed(format!(
+                return Self::failed_typed(format!(
                     "not updated: your edits to the skills could not be kept ({why})"
                 ))
             }
         };
         if let Err(failed_git) = git.merge_ff(&here.dir, remote) {
-            return Self::failed(format!(
+            return Self::failed_typed(format!(
                 "not updated: {}",
                 here::said(failed_git).chars().take(240).collect::<String>()
             ));
@@ -468,13 +543,23 @@ impl Apply<'_> {
         }
     }
 
-    fn finished(&self, what: &str, from: &str, to: &str, steps: &[String]) -> Value {
+    fn finished(&self, what: &str, from: &str, to: &str, steps: &[String]) -> UpdateApplyAnswer {
         let how = self.how.word();
         log::action(&format!(
             "{how} {from} -> {to} ({what}): {}",
             steps.join("; ")
         ));
-        json!({"ok": true, "message": format!("updated {from} -> {to}"), "steps": steps, "from": from, "to": to, "updated": true})
+        UpdateApplyAnswer {
+            ok: true,
+            message: format!("updated {from} -> {to}"),
+            updated: true,
+            extra: BTreeMap::from([
+                ("steps".into(), json!(steps)),
+                ("from".into(), json!(from)),
+                ("to".into(), json!(to)),
+            ]),
+            ..UpdateApplyAnswer::default()
+        }
     }
 }
 

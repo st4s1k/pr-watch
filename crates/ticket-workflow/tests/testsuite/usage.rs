@@ -67,7 +67,11 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     let form = json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
         "auto_review": {"on": true, "max_lines": 1000}, "usage": {"read": true}});
     let saved = server
-        .api("POST", "/api/config", &json!({"config": form}))
+        .config_save(&prw_answers::settings::ConfigSave {
+            stamp: None,
+            config: form,
+            check: false,
+        })
         .json();
     assert_eq!(saved["ok"], true, "{saved}");
     let usage = serde_json::from_str::<Value>(
@@ -118,7 +122,11 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     });
     assert_eq!(
         server
-            .api("POST", "/api/config", &json!({"config": gate}))
+            .config_save(&prw_answers::settings::ConfigSave {
+                stamp: None,
+                config: gate,
+                check: false,
+            })
             .json()["ok"],
         true
     );

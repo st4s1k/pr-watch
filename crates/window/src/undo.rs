@@ -1,58 +1,23 @@
-use crate::myprs::null_default;
 use crate::prw::Prw;
-use crate::toolfeed::{Feed, Presses, Said};
-use serde::Deserialize;
-use serde_json::json;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct UndoRow {
-    pub section: String,
-    pub label: String,
-    pub what: String,
-    pub key: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct UndoList {
-    #[serde(deserialize_with = "null_default")]
-    pub rows: Vec<UndoRow>,
-    #[serde(deserialize_with = "null_default")]
-    pub at: String,
-    #[serde(deserialize_with = "null_default")]
-    pub by: String,
-    #[serde(deserialize_with = "null_default")]
-    pub mark: String,
-    #[serde(deserialize_with = "null_default")]
-    pub broken: String,
-    #[serde(deserialize_with = "null_default")]
-    pub why: String,
-}
-
-impl UndoList {
-    pub fn can(&self) -> bool {
-        !self.rows.is_empty() || !self.broken.is_empty()
-    }
-}
+use crate::toolfeed::{Said, TypedFeed, TypedPresses};
+pub use prw_answers::undo::{UndoList, UndoRow};
 
 #[derive(Default)]
 pub struct UndoState {
     pub open: bool,
-    pub feed: Feed<UndoList>,
-    pub presses: Presses,
+    pub feed: TypedFeed<UndoList>,
+    pub presses: TypedPresses<String>,
     pub undone: bool,
 }
 
-const LIST: &str = "/api/settings/undo";
 const BACK: &str = "undo";
 
 impl UndoState {
     pub fn open(&mut self, prw: &dyn Prw) {
         self.open = true;
         self.presses.forget(BACK);
-        self.feed = Feed::default();
-        self.feed.reread(|| prw.tool_read(LIST.into()));
+        self.feed = TypedFeed::default();
+        self.feed.reread(|| prw.undo_list());
     }
 
     pub fn close(&mut self) {
@@ -60,9 +25,8 @@ impl UndoState {
     }
 
     pub fn undo(&mut self, mark: &str, prw: &dyn Prw) {
-        let body = json!({"mark": mark});
-        self.presses
-            .send(BACK, || prw.tool_post("/api/config/rollback".into(), body));
+        let mark = mark.to_string();
+        self.presses.send(BACK, || prw.undo_rollback(mark));
     }
 
     pub fn refused(&self) -> Option<&Said> {
@@ -74,9 +38,9 @@ impl UndoState {
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
-        self.feed.poll(|| prw.tool_read(LIST.into()));
-        for (_, told) in self.presses.poll() {
-            if told.ok {
+        self.feed.poll(|| prw.undo_list());
+        for (_, result) in self.presses.poll() {
+            if result.is_ok() {
                 self.open = false;
                 self.undone = true;
             }

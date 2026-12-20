@@ -12,21 +12,28 @@ use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::accountspress::AccountRoutes;
 use crate::action::Buttons;
 use crate::cards::CardRoutes;
 use crate::chatroutes::ChatRoutes;
 use crate::historyroutes::HistoryRoutes;
 use crate::instructroutes::InstructRoutes;
+use crate::keyspress::KeyRoutes;
+use crate::lookpress::LookPress;
 use crate::maproutes::MapRoutes;
 use crate::parts::BackendParts;
 use crate::reports::Reports;
+use crate::repospress::RepoRoutes;
 use crate::routes::Backend;
 use crate::runs::RunPicker;
 use crate::runtime::AppRuntime;
 use crate::sessions::SessionRoutes;
+use crate::settingspress::SettingsPress;
 use crate::tickets::TicketRoutes;
+use crate::toolspress::ToolRoutes;
 use crate::updatepress::UpdatePress;
 use crate::usagepress::UsagePress;
+use crate::welcomepress::WelcomeRoutes;
 
 pub struct ReadPath;
 
@@ -460,6 +467,92 @@ impl ReadPath {
         })
     }
 
+    fn dispatch_part5(
+        address: ReadAddress,
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        runtime: Option<&AppRuntime>,
+        ask: &HashMap<String, String>,
+    ) -> Option<(u16, Value)> {
+        let get = |name: &str| ask.get(name).map_or("", String::as_str);
+        Some(match address {
+            ReadAddress::Config => {
+                Refusal::json_result(SettingsPress::config_typed(state_dir, parts))
+            }
+            ReadAddress::ConfigUndo => {
+                Refusal::json_result(SettingsPress::undo_preview_typed(state_dir, parts))
+            }
+            ReadAddress::Presets => {
+                Refusal::json_result(SettingsPress::presets_list_typed(state_dir))
+            }
+            ReadAddress::Refs => Refusal::json_result(SettingsPress::refs_list_typed(state_dir)),
+            ReadAddress::Settings => Refusal::json_result(AccountRoutes::settings_typed(
+                state_dir,
+                parts,
+                runtime.map(|r| &r.sign_in),
+            )),
+            ReadAddress::SettingsFields => {
+                Refusal::json_result(AccountRoutes::fields_typed(state_dir, parts, get("find")))
+            }
+            ReadAddress::SettingsRepos => {
+                Refusal::json_result(ToolRoutes::repos_typed(state_dir, parts))
+            }
+            ReadAddress::SettingsAiProvider => {
+                Refusal::json_result(ToolRoutes::claude_typed(state_dir))
+            }
+            ReadAddress::SettingsAiProviderHow => {
+                Refusal::json_result(ToolRoutes::how_typed(state_dir, get("name")))
+            }
+            ReadAddress::SettingsUndo => {
+                Refusal::json_result(ToolRoutes::undo_typed(state_dir, parts))
+            }
+            ReadAddress::Keys => Refusal::json_result(KeyRoutes::read_typed(state_dir)),
+            ReadAddress::Ui => Refusal::json_ok(&LookPress::read_typed(state_dir)),
+            ReadAddress::ReposSeen => {
+                Refusal::json_result(RepoRoutes::seen_typed(state_dir, parts))
+            }
+            ReadAddress::Welcome => {
+                Refusal::json_result(WelcomeRoutes::welcome_typed(state_dir, parts))
+            }
+            ReadAddress::UpdateLine => {
+                Refusal::json_result(UpdatePress::line_typed(state_dir, parts))
+            }
+            ReadAddress::Status
+            | ReadAddress::Summary
+            | ReadAddress::CheckSteps
+            | ReadAddress::MyPrs
+            | ReadAddress::Reviews
+            | ReadAddress::Queue
+            | ReadAddress::Panel
+            | ReadAddress::Merged
+            | ReadAddress::Recent
+            | ReadAddress::Map
+            | ReadAddress::MapReview
+            | ReadAddress::Stages
+            | ReadAddress::Runs
+            | ReadAddress::Did
+            | ReadAddress::History
+            | ReadAddress::Usage
+            | ReadAddress::Errors
+            | ReadAddress::Health
+            | ReadAddress::Activity
+            | ReadAddress::Logs
+            | ReadAddress::WhatsNew
+            | ReadAddress::Tickets
+            | ReadAddress::TicketsGroups
+            | ReadAddress::TicketsComments
+            | ReadAddress::TicketsInstructions
+            | ReadAddress::TicketsJiraMoves
+            | ReadAddress::NewTicketNeeded
+            | ReadAddress::NewTicketDraft
+            | ReadAddress::TicketsDraft
+            | ReadAddress::Chat
+            | ReadAddress::TicketChat
+            | ReadAddress::Sessions
+            | ReadAddress::SessionsScreen => return None,
+        })
+    }
+
     fn dispatch_address(
         address: ReadAddress,
         state_dir: &StateDir,
@@ -476,6 +569,9 @@ impl ReadPath {
             return reply;
         }
         if let Some(reply) = Self::dispatch_part4(address, state_dir, parts, ask) {
+            return reply;
+        }
+        if let Some(reply) = Self::dispatch_part5(address, state_dir, parts, runtime, ask) {
             return reply;
         }
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
@@ -528,8 +624,8 @@ impl ReadPath {
             | ReadAddress::Chat
             | ReadAddress::TicketChat
             | ReadAddress::Sessions
-            | ReadAddress::SessionsScreen => unreachable!(),
-            ReadAddress::Config
+            | ReadAddress::SessionsScreen
+            | ReadAddress::Config
             | ReadAddress::Presets
             | ReadAddress::Refs
             | ReadAddress::ConfigUndo
@@ -543,9 +639,7 @@ impl ReadPath {
             | ReadAddress::Ui
             | ReadAddress::ReposSeen
             | ReadAddress::Welcome
-            | ReadAddress::UpdateLine => {
-                Backend::get_inner(state_dir, parts, registry, runtime, address.path(), ask)
-            }
+            | ReadAddress::UpdateLine => unreachable!(),
         }
     }
 }

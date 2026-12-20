@@ -2,11 +2,11 @@ use crate::repostool::{PresetEditor, RefRow, ReposState};
 use crate::toolparts::{self, AddLine, Added};
 use crate::tools::ToolAsk;
 use eframe::egui::{self, Align, Label, Layout, RichText, TextEdit, Ui, Vec2};
+use prw_answers::repostool::ReposAct;
 use prw_ui::icons::Icon;
 use prw_ui::parts::text_width;
 use prw_ui::theme;
 use prw_ui::widgets;
-use serde_json::json;
 
 const FIELDS: [(&str, &str, &str, &str); 6] = [
     (
@@ -97,7 +97,10 @@ impl PresetsSection<'_> {
     fn open(asks: &mut Vec<ToolAsk>, how: &str, title: &str) {
         asks.push(ToolAsk::Repos {
             key: "preset open".into(),
-            body: json!({"do": "preset.open", "how": how, "title": title}),
+            act: ReposAct::PresetOpen {
+                how: how.into(),
+                title: title.into(),
+            },
         });
     }
 
@@ -119,7 +122,9 @@ impl PresetsSection<'_> {
             {
                 asks.push(ToolAsk::Repos {
                     key: "preset use".into(),
-                    body: json!({"do": "preset.use", "title": title}),
+                    act: ReposAct::PresetUse {
+                        title: title.into(),
+                    },
                 });
             }
             if widgets::link(ui, "Edit", false).clicked() {
@@ -140,7 +145,9 @@ impl PresetsSection<'_> {
             match toolparts::confirm(ui, &question, "Delete for good") {
                 toolparts::Answer::Yes => asks.push(ToolAsk::Repos {
                     key: "preset delete".into(),
-                    body: json!({"do": "preset.delete", "title": title}),
+                    act: ReposAct::PresetDelete {
+                        title: title.into(),
+                    },
                 }),
                 toolparts::Answer::No => self.state.deleting = None,
                 toolparts::Answer::Waiting => {}
@@ -192,7 +199,9 @@ impl PresetsSection<'_> {
             if widgets::main_button(ui, "Save preset").clicked() {
                 asks.push(ToolAsk::Repos {
                     key: "preset save".into(),
-                    body: json!({"do": "preset.save", "editor": editor}),
+                    act: ReposAct::PresetSave {
+                        editor: editor.clone(),
+                    },
                 });
             }
             cancel = widgets::link(ui, "Cancel", false).clicked();
@@ -257,7 +266,7 @@ impl PresetsSection<'_> {
         {
             asks.push(ToolAsk::Repos {
                 key: "refs fetch".into(),
-                body: json!({"do": "refs.fetch"}),
+                act: ReposAct::RefsFetch,
             });
         }
         toolparts::said(ui, self.state.presses.said("refs fetch"));

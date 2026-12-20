@@ -124,28 +124,12 @@ impl Reports {
         )
     }
 
-    pub fn learned_undo_typed(runtime: &AppRuntime, rev_id: &str) -> Result<String, Refusal> {
-        let rev_id = rev_id.trim().to_string();
-        if rev_id.is_empty() {
-            return Err(Refusal::bad_input("rev_id is required"));
-        }
-        match runtime.write_blocking(LearnedWrite {
-            state_dir: runtime.state_dir.clone(),
-            edit: LearnedEdit::Undo { rev_id },
-        }) {
-            Ok(Ok(_)) => {
-                runtime.nudge();
-                Ok("Undid learned rule change.".into())
-            }
-            Ok(Err(why)) => Err(Refusal::bad_input(why.line)),
-            Err(why) => Err(Refusal::failed(why.to_string())),
-        }
-    }
-
-    pub fn learned_promote_typed(
+    fn apply_learned(
         runtime: &AppRuntime,
         rev_id: &str,
-        accept: bool,
+        build: impl FnOnce(String) -> LearnedEdit,
+        words: &str,
+        empty_words: Option<&str>,
     ) -> Result<String, Refusal> {
         let rev_id = rev_id.trim().to_string();
         if rev_id.is_empty() {
@@ -153,19 +137,42 @@ impl Reports {
         }
         match runtime.write_blocking(LearnedWrite {
             state_dir: runtime.state_dir.clone(),
-            edit: LearnedEdit::Promote { rev_id, accept },
+            edit: build(rev_id),
         }) {
-            Ok(Ok(Some(_))) => {
+            Ok(Ok(value)) => {
                 runtime.nudge();
-                Ok("Moved rule to Every repo.".into())
-            }
-            Ok(Ok(None)) => {
-                runtime.nudge();
-                Ok("Dismissed.".into())
+                Ok(match (value, empty_words) {
+                    (None, Some(alt)) => alt.into(),
+                    _ => words.into(),
+                })
             }
             Ok(Err(why)) => Err(Refusal::bad_input(why.line)),
             Err(why) => Err(Refusal::failed(why.to_string())),
         }
+    }
+
+    pub fn learned_undo_typed(runtime: &AppRuntime, rev_id: &str) -> Result<String, Refusal> {
+        Self::apply_learned(
+            runtime,
+            rev_id,
+            |id| LearnedEdit::Undo { rev_id: id },
+            "Undid learned rule change.",
+            None,
+        )
+    }
+
+    pub fn learned_promote_typed(
+        runtime: &AppRuntime,
+        rev_id: &str,
+        accept: bool,
+    ) -> Result<String, Refusal> {
+        Self::apply_learned(
+            runtime,
+            rev_id,
+            |id| LearnedEdit::Promote { rev_id: id, accept },
+            "Moved rule to Every repo.",
+            Some("Dismissed."),
+        )
     }
 
     fn models_of_week(state_dir: &StateDir, now: i64, allowed: &[Cli]) -> Vec<ModelLine> {

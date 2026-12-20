@@ -1,3 +1,4 @@
+use prw_answers::settings::ConfigSaveOutcome;
 use prw_core::cli::models::Models;
 use prw_core::cli::pick::Pick;
 use prw_core::cli::providerrule::ProviderRule;
@@ -76,6 +77,13 @@ impl<'a> Apply<'a> {
         }
     }
 
+    fn error_map(errors: &Map<String, Value>) -> std::collections::BTreeMap<String, String> {
+        errors
+            .iter()
+            .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
+            .collect()
+    }
+
     pub fn apply(
         &self,
         raw: &Value,
@@ -84,23 +92,47 @@ impl<'a> Apply<'a> {
         git: Option<&dyn Git>,
         account: Result<&dyn GitHost, &str>,
     ) -> Value {
-        self.run(raw, check_only, by, git, Some(account))
+        serde_json::to_value(self.apply_typed(raw, check_only, by, git, account))
+            .unwrap_or(Value::Null)
+    }
+
+    pub fn apply_typed(
+        &self,
+        raw: &Value,
+        check_only: bool,
+        by: Option<&str>,
+        git: Option<&dyn Git>,
+        account: Result<&dyn GitHost, &str>,
+    ) -> ConfigSaveOutcome {
+        self.run_typed(raw, check_only, by, git, Some(account))
     }
 
     pub fn keep(&self, raw: &Value, by: &str, git: Option<&dyn Git>) -> Value {
-        self.run(raw, false, Some(by), git, None)
+        serde_json::to_value(self.keep_typed(raw, by, git)).unwrap_or(Value::Null)
     }
 
-    fn run(
+    pub fn keep_typed(&self, raw: &Value, by: &str, git: Option<&dyn Git>) -> ConfigSaveOutcome {
+        self.run_typed(raw, false, Some(by), git, None)
+    }
+
+    fn run_typed(
         &self,
         raw: &Value,
         check_only: bool,
         by: Option<&str>,
         git: Option<&dyn Git>,
         account: Option<Result<&dyn GitHost, &str>>,
-    ) -> Value {
+    ) -> ConfigSaveOutcome {
         if let Some(why) = self.file().broken().filter(|_| by != Some(UNDO_BY)) {
-            return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}, "config": raw});
+            return ConfigSaveOutcome {
+                ok: false,
+                errors: std::collections::BTreeMap::from([(
+                    "_".into(),
+                    format!("{why}: Undo last save, or fix it by hand first"),
+                )]),
+                extra: std::collections::BTreeMap::from([("config".into(), raw.clone())]),
+                ..ConfigSaveOutcome::default()
+            };
         }
         let saved = self.file().read_raw().ok().flatten();
         let raw = &match saved.as_ref().filter(|_| by != Some(UNDO_BY)) {
@@ -121,7 +153,15 @@ impl<'a> Apply<'a> {
         };
         let (errors, notes) = (found.errors, found.notes);
         if !errors.is_empty() || check_only {
-            return json!({"ok": errors.is_empty(), "errors": errors, "notes": notes, "config": clean});
+            return ConfigSaveOutcome {
+                ok: errors.is_empty(),
+                errors: Self::error_map(&errors),
+                extra: std::collections::BTreeMap::from([
+                    ("notes".into(), Value::Object(notes)),
+                    ("config".into(), clean),
+                ]),
+                ..ConfigSaveOutcome::default()
+            };
         }
         let phone_on = saved
             .as_ref()
@@ -131,7 +171,12 @@ impl<'a> Apply<'a> {
         let existed = self.state_dir.config().exists();
         let who = by.unwrap_or("dashboard: Settings");
         if let Err(why) = self.file().save(&clean, true, who) {
-            return json!({"ok": false, "errors": {"_": why.to_string()}, "config": clean});
+            return ConfigSaveOutcome {
+                ok: false,
+                errors: std::collections::BTreeMap::from([("_".into(), why.to_string())]),
+                extra: std::collections::BTreeMap::from([("config".into(), clean)]),
+                ..ConfigSaveOutcome::default()
+            };
         }
         let applied = format!(
             "config.json saved{}",
@@ -141,7 +186,19 @@ impl<'a> Apply<'a> {
                 ""
             }
         );
-        json!({"ok": true, "errors": {}, "notes": notes, "config": self.file().read_raw().ok().flatten(), "applied": [applied]})
+        ConfigSaveOutcome {
+            ok: true,
+            errors: std::collections::BTreeMap::new(),
+            extra: std::collections::BTreeMap::from([
+                ("notes".into(), Value::Object(notes)),
+                (
+                    "config".into(),
+                    json!(self.file().read_raw().ok().flatten()),
+                ),
+                ("applied".into(), json!([applied])),
+            ]),
+            ..ConfigSaveOutcome::default()
+        }
     }
 
     pub fn set(&self, key: &str, value: &Value, by: &str) -> Value {

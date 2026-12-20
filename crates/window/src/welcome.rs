@@ -3,42 +3,9 @@ use crate::reading::Reading;
 use crate::settings::{Section, SettingsAsk};
 use crate::tokenrow::{GithubTokens, TokenRow};
 use eframe::egui::{Frame, OpenUrl, RichText, ScrollArea, Ui};
+pub use prw_answers::welcome::{Choice, MissingRow, Welcome};
 use prw_core::tokens::TokenPlace;
 use prw_ui::{theme, widgets};
-use serde::Deserialize;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Welcome {
-    pub rows: Vec<MissingRow>,
-}
-
-impl Welcome {
-    pub fn parse(body: &str) -> Result<Welcome, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Choice {
-    pub value: String,
-    pub label: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct MissingRow {
-    pub key: String,
-    pub title: String,
-    pub say: String,
-    pub button: String,
-    pub link: String,
-    pub after: String,
-    pub token: String,
-    pub token_page: String,
-    pub choices: Vec<Choice>,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Go {
@@ -48,8 +15,12 @@ pub enum Go {
     SaveToken { host: String, token: String },
 }
 
-impl MissingRow {
-    pub fn go(&self) -> Option<Go> {
+pub trait MissingRowGo {
+    fn go(&self) -> Option<Go>;
+}
+
+impl MissingRowGo for MissingRow {
+    fn go(&self) -> Option<Go> {
         if self.key == "login" || self.key.starts_with("login:") {
             Some(Go::Settings(Section::Accounts))
         } else if self.key == "jira" {

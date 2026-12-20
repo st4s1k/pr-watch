@@ -1,15 +1,15 @@
 use crate::folds::Folds;
 use crate::longlist::LongList;
-use crate::repostool::{GroupEditor, ReposAnswer, ReposState};
+use crate::repostool::{GroupEditor, RepoNames, ReposAnswer, ReposState};
 use crate::toolparts::{self, AddLine, Added};
 use crate::tools::ToolAsk;
 use eframe::egui::{self, IdSalt, RichText, Ui};
+use prw_answers::repostool::ReposAct;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::parts;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
-use serde_json::json;
 use std::sync::Arc;
 
 const ENVIRONMENTS_LABEL: &str =
@@ -47,13 +47,14 @@ impl ReposSection<'_> {
                 ui.label(RichText::new("Auto review").small().color(t.muted));
             });
         });
+        let labels = self.state.labels(&view);
         LongList::new("repos", "Repos", "repo").show(
             ui,
             view.repos.len(),
-            |at| IdSalt::new(&view.repos[at].names.key),
+            |at| IdSalt::new(&labels.repos[at].key),
             |ui, at| {
                 ui.add_space(theme::ROW_GAP);
-                self.repo(ui, &view, &view.repos[at], asks);
+                self.repo(ui, &view, &view.repos[at], &labels.repos[at], asks);
             },
         );
         ui.add_space(theme::KIT_SECTION_GAP);
@@ -65,11 +66,12 @@ impl ReposSection<'_> {
         ui: &mut Ui,
         view: &ReposAnswer,
         repo: &crate::repostool::RepoRow,
+        names: &RepoNames,
         asks: &mut Vec<ToolAsk>,
     ) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let key = &repo.names.key;
+        let key = &names.key;
         let fold = Folds::repo(&repo.repo);
         let open = self.folds.open(&fold, false);
         ui.horizontal(|ui| {
@@ -91,24 +93,31 @@ impl ReposSection<'_> {
                 } else {
                     ""
                 };
-                ui.add_enabled_ui(!self.state.presses.is_flying(key) && !view.review_off, |ui| {
-                    let switch = widgets::switch(ui, &mut on, &repo.names.switch);
-                    let switch = if hover.is_empty() {
-                        switch
-                    } else {
-                        switch.on_hover_text(hover).on_disabled_hover_text(hover)
-                    };
-                    if switch.changed() {
-                        asks.push(ToolAsk::Repos {
-                            key: key.clone(),
-                            body: json!({"do": "repo.set", "repo": repo.repo, "key": "auto_review", "value": on.to_string()}),
-                        });
-                    }
-                });
+                ui.add_enabled_ui(
+                    !self.state.presses.is_flying(key) && !view.review_off,
+                    |ui| {
+                        let switch = widgets::switch(ui, &mut on, &names.switch);
+                        let switch = if hover.is_empty() {
+                            switch
+                        } else {
+                            switch.on_hover_text(hover).on_disabled_hover_text(hover)
+                        };
+                        if switch.changed() {
+                            asks.push(ToolAsk::Repos {
+                                key: key.clone(),
+                                act: ReposAct::RepoSet {
+                                    repo: repo.repo.clone(),
+                                    key: "auto_review".into(),
+                                    value: on.to_string(),
+                                },
+                            });
+                        }
+                    },
+                );
             });
         });
         if open {
-            self.details(ui, view, repo, asks);
+            self.details(ui, view, repo, key, asks);
         }
         toolparts::said(ui, self.state.presses.said(key).filter(|said| !said.ok));
     }
@@ -118,9 +127,9 @@ impl ReposSection<'_> {
         ui: &mut Ui,
         view: &ReposAnswer,
         repo: &crate::repostool::RepoRow,
+        key: &str,
         asks: &mut Vec<ToolAsk>,
     ) {
-        let key = &repo.names.key;
         let host_hint = format!("{} (your default)", view.host);
         let fields: [(&str, &str, &str, &str); 4] = [
             ("name", "Short name", &repo.name, ""),
@@ -145,7 +154,7 @@ impl ReposSection<'_> {
                     toolparts::muted(ui, label);
                     let draft = format!("{key} {field}");
                     let name = format!("{label} of {}", repo.repo);
-                    let ask_key = key.clone();
+                    let ask_key = key.to_string();
                     let ask_repo = repo.repo.clone();
                     if let Some(ask) = toolparts::typed(
                         ui,
@@ -155,7 +164,11 @@ impl ReposSection<'_> {
                         theme::KIT_PREVIEW_MIN,
                         move |value| ToolAsk::Repos {
                             key: ask_key,
-                            body: json!({"do": "repo.set", "repo": ask_repo, "key": field, "value": value}),
+                            act: ReposAct::RepoSet {
+                                repo: ask_repo,
+                                key: field.into(),
+                                value,
+                            },
                         },
                     ) {
                         asks.push(ask);
@@ -167,7 +180,7 @@ impl ReposSection<'_> {
         toolparts::muted(ui, ENVIRONMENTS_LABEL);
         let draft = format!("{key} environments");
         let name = format!("Environments of {}", repo.repo);
-        let ask_key = key.clone();
+        let ask_key = key.to_string();
         let ask_repo = repo.repo.clone();
         if let Some(ask) = toolparts::typed_lines(
             ui,
@@ -176,7 +189,11 @@ impl ReposSection<'_> {
             [&draft, &repo.environments, ENVIRONMENTS_HINT, &name],
             move |value| ToolAsk::Repos {
                 key: ask_key,
-                body: json!({"do": "repo.set", "repo": ask_repo, "key": "environments", "value": value}),
+                act: ReposAct::RepoSet {
+                    repo: ask_repo,
+                    key: "environments".into(),
+                    value,
+                },
             },
         ) {
             asks.push(ask);
@@ -186,8 +203,10 @@ impl ReposSection<'_> {
             let question = format!("Stop watching {}? Its PRs leave PR Watch.", repo.repo);
             match toolparts::confirm(ui, &question, "Stop watching for good") {
                 toolparts::Answer::Yes => asks.push(ToolAsk::Repos {
-                    key: key.clone(),
-                    body: json!({"do": "repo.stop", "repo": repo.repo}),
+                    key: key.to_string(),
+                    act: ReposAct::RepoStop {
+                        repo: repo.repo.clone(),
+                    },
                 }),
                 toolparts::Answer::No => self.state.stopping = None,
                 toolparts::Answer::Waiting => {}
@@ -266,7 +285,9 @@ impl ReposSection<'_> {
                 match toolparts::confirm(ui, question, "Remove for good") {
                     toolparts::Answer::Yes => asks.push(ToolAsk::Repos {
                         key: format!("group {}", group.name),
-                        body: json!({"do": "group.drop", "name": group.name}),
+                        act: ReposAct::GroupDrop {
+                            name: group.name.clone(),
+                        },
                     }),
                     toolparts::Answer::No => self.state.dropping = None,
                     toolparts::Answer::Waiting => {}
@@ -346,7 +367,7 @@ impl ReposSection<'_> {
             editor.take_typed();
             asks.push(ToolAsk::Repos {
                 key: key.clone(),
-                body: editor.press(),
+                act: editor.act(),
             });
         }
         if self.state.group.is_some() {

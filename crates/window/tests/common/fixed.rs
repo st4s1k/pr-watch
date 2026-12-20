@@ -1,14 +1,18 @@
 #![allow(dead_code)]
 use super::watching::{Watching, CHAT_DRAFT_WORLD, DID_RUNS_WORLD, DRAFT_WORLD, STATUSES_WORLD};
 use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
+use prw_answers::claudetool::{ClaudeAnswer, How, SwitchOutcome};
 use prw_answers::did::DidPanelWire;
-use prw_answers::instructions::{InstructionAdd, InstructionEdit, Instructions, TicketDraftFile};
+use prw_answers::instructions::{InstructionAdd, InstructionEdit, TicketDraftFile};
 use prw_answers::newticket::{
     AskPress, Draft as AnswerDraft, DraftPress, DraftRead, DraftSaid, DraftWritten, NeededAnswer,
     NeededOpened,
 };
 use prw_answers::queue::{Cost, QueueOutcome, Raise};
+use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_answers::tickets::StatusesAnswer;
+use prw_answers::undo::UndoList;
+use prw_answers::uninstall::{Removed, UninstallAsk};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
@@ -364,31 +368,55 @@ impl Prw for Fixed {
         receive
     }
 
-    fn add_instruction(&self, _add: InstructionAdd) -> Receiver<Result<Instructions, String>> {
+    fn add_instruction(
+        &self,
+        _add: InstructionAdd,
+    ) -> Receiver<Result<prw_window::claudetool::InstructionReply, String>> {
         self.log("POST /api/tickets/instructions/add");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(Instructions::default()));
+        let _ = send.send(Ok(prw_window::claudetool::InstructionReply {
+            ok: true,
+            ..Default::default()
+        }));
         receive
     }
 
-    fn edit_instruction(&self, _edit: InstructionEdit) -> Receiver<Result<Instructions, String>> {
+    fn edit_instruction(
+        &self,
+        _edit: InstructionEdit,
+    ) -> Receiver<Result<prw_window::claudetool::InstructionReply, String>> {
         self.log("POST /api/tickets/instructions/edit");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(Instructions::default()));
+        let _ = send.send(Ok(prw_window::claudetool::InstructionReply {
+            ok: true,
+            ..Default::default()
+        }));
         receive
     }
 
-    fn remove_instruction(&self, _id: i64) -> Receiver<Result<Instructions, String>> {
+    fn remove_instruction(
+        &self,
+        _id: i64,
+    ) -> Receiver<Result<prw_window::claudetool::InstructionReply, String>> {
         self.log("POST /api/tickets/instructions/remove");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(Instructions::default()));
+        let _ = send.send(Ok(prw_window::claudetool::InstructionReply {
+            ok: true,
+            ..Default::default()
+        }));
         receive
     }
 
-    fn pick_mine_instruction(&self, _skill: String) -> Receiver<Result<Instructions, String>> {
+    fn pick_mine_instruction(
+        &self,
+        _skill: String,
+    ) -> Receiver<Result<prw_window::claudetool::InstructionReply, String>> {
         self.log("POST /api/tickets/instructions/mine");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(Instructions::default()));
+        let _ = send.send(Ok(prw_window::claudetool::InstructionReply {
+            ok: true,
+            ..Default::default()
+        }));
         receive
     }
 
@@ -396,17 +424,26 @@ impl Prw for Fixed {
         &self,
         _scope: String,
         _text: String,
-    ) -> Receiver<Result<Instructions, String>> {
+    ) -> Receiver<Result<prw_window::claudetool::InstructionReply, String>> {
         self.log("POST /api/tickets/instructions/learned/edit");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(Instructions::default()));
+        let _ = send.send(Ok(prw_window::claudetool::InstructionReply {
+            ok: true,
+            ..Default::default()
+        }));
         receive
     }
 
-    fn remove_learned_instruction(&self, _scope: String) -> Receiver<Result<Instructions, String>> {
+    fn remove_learned_instruction(
+        &self,
+        _scope: String,
+    ) -> Receiver<Result<prw_window::claudetool::InstructionReply, String>> {
         self.log("POST /api/tickets/instructions/learned/remove");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(Instructions::default()));
+        let _ = send.send(Ok(prw_window::claudetool::InstructionReply {
+            ok: true,
+            ..Default::default()
+        }));
         receive
     }
 
@@ -595,6 +632,79 @@ impl Prw for Fixed {
     fn fields_found(&self, _find: String) -> Receiver<Result<Fields, String>> {
         self.log("GET /api/settings/fields?find");
         self.fields()
+    }
+
+    fn repos_tool(&self) -> Receiver<Result<ReposAnswer, String>> {
+        Watching::map_rx(self.tool_read("/api/settings/repos".into()), |told| {
+            Watching::read_told(&told)
+        })
+    }
+
+    fn repos_tool_press(&self, press: ReposPress) -> Receiver<Result<ReposPressOutcome, String>> {
+        let body = serde_json::to_value(&press).unwrap_or_else(|_| serde_json::json!({}));
+        Watching::map_rx(self.tool_post("/api/settings/repos".into(), body), |told| {
+            Ok(Watching::parse_repos_press_told(&told))
+        })
+    }
+
+    fn claude_tool(&self) -> Receiver<Result<ClaudeAnswer, String>> {
+        Watching::map_rx(self.tool_read("/api/settings/ai-provider".into()), |told| {
+            Watching::read_told(&told)
+        })
+    }
+
+    fn claude_how(&self, name: String) -> Receiver<Result<How, String>> {
+        let path = format!("/api/settings/ai-provider/how?name={name}");
+        Watching::map_rx(self.tool_read(path), |told| Watching::read_told(&told))
+    }
+
+    fn claude_switch(&self, which: String, on: bool) -> Receiver<Result<SwitchOutcome, String>> {
+        let body = serde_json::json!({"which": which, "on": on});
+        Watching::map_rx(
+            self.tool_post("/api/settings/ai-provider/switch".into(), body),
+            Watching::ok_read_told,
+        )
+    }
+
+    fn claude_reveal(&self, name: String, file: String) -> Receiver<Result<String, String>> {
+        let body = serde_json::json!({"name": name, "file": file});
+        Watching::map_rx(
+            self.tool_post("/api/settings/ai-provider/reveal".into(), body),
+            |told| Watching::ok_msg_told(&told),
+        )
+    }
+
+    fn claude_rules(&self) -> Receiver<Result<String, String>> {
+        Watching::map_rx(
+            self.tool_post(
+                "/api/settings/ai-provider/rules".into(),
+                serde_json::json!({}),
+            ),
+            |told| Watching::ok_msg_told(&told),
+        )
+    }
+
+    fn undo_list(&self) -> Receiver<Result<UndoList, String>> {
+        Watching::map_rx(self.tool_read("/api/settings/undo".into()), |told| {
+            Watching::read_told(&told)
+        })
+    }
+
+    fn undo_rollback(&self, mark: String) -> Receiver<Result<String, String>> {
+        Watching::map_rx(
+            self.tool_post(
+                "/api/config/rollback".into(),
+                serde_json::json!({"mark": mark}),
+            ),
+            |told| Watching::ok_msg_told(&told),
+        )
+    }
+
+    fn uninstall(&self, ask: UninstallAsk) -> Receiver<Result<Removed, String>> {
+        Watching::map_rx(
+            self.tool_post("/api/setup/uninstall".into(), Watching::uninstall_body(ask)),
+            |told| Watching::parse_uninstall_told(&told),
+        )
     }
 
     fn look(&self) -> Receiver<Result<Appearance, String>> {
@@ -1022,7 +1132,11 @@ impl Prw for Fixed {
 
     fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
         let (send, receive) = mpsc::channel();
-        let _ = send.send(SeenRepo::parse(ADD_REPO_WORLD).map_err(|err| err.to_string()));
+        let _ = send.send(
+            serde_json::from_str::<prw_answers::settings::SeenReposAnswer>(ADD_REPO_WORLD)
+                .map(|answer| answer.repos)
+                .map_err(|err| err.to_string()),
+        );
         receive
     }
 
@@ -1034,8 +1148,10 @@ impl Prw for Fixed {
     fn fields(&self) -> Receiver<Result<prw_window::fields::Fields, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            prw_window::fields::Fields::parse(include_str!("../worlds/settings-fields.json"))
-                .map_err(|err| err.to_string()),
+            serde_json::from_str::<prw_window::fields::Fields>(include_str!(
+                "../worlds/settings-fields.json"
+            ))
+            .map_err(|err| err.to_string()),
         );
         receive
     }
@@ -1044,7 +1160,7 @@ impl Prw for Fixed {
         let (send, receive) = mpsc::channel();
         let answer = match &self.accounts {
             Some(accounts) => Ok(accounts.clone()),
-            None => Accounts::parse(include_str!("../worlds/settings.json"))
+            None => serde_json::from_str(include_str!("../worlds/settings.json"))
                 .map_err(|err| err.to_string()),
         };
         let _ = send.send(answer);

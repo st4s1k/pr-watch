@@ -282,3 +282,26 @@ fn card_action_refuses_dialog_actions_instead_of_swallowing_them() {
     }
     tokio.block_on(prw.runtime.shutdown("test"));
 }
+
+#[test]
+fn remove_instruction_refusal_keeps_refreshed_instructions() {
+    let (prw, tokio, state_dir, _s) = runtime_prw();
+    let instructions = prw_sessions::Instructions {
+        state_dir: &state_dir,
+    };
+    instructions
+        .add_typed(&prw_answers::instructions::InstructionAdd {
+            kind: "text".into(),
+            place: String::new(),
+            value: "Keep me".into(),
+            step: None,
+            mode: None,
+        })
+        .unwrap();
+    assert_eq!(instructions.listed_typed().items.len(), 1);
+    let reply = prw.remove_instruction(999).recv().unwrap().unwrap();
+    tokio.block_on(prw.runtime.shutdown("test"));
+    assert!(!reply.ok);
+    assert_ne!(reply.message, "");
+    assert_eq!(reply.instructions.items.len(), 1);
+}

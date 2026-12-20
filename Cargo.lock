@@ -5007,6 +5007,7 @@ dependencies = [
  "prw-updates",
  "prw-usage",
  "regex",
+ "serde",
  "serde_json",
  "testkit",
  "thiserror 2.0.21",
@@ -5239,6 +5240,7 @@ name = "prw-install"
 version = "0.1.0"
 dependencies = [
  "mockall",
+ "prw-answers",
  "prw-core",
  "prw-settings",
  "prw-types",
@@ -5446,6 +5448,7 @@ dependencies = [
  "mockall",
  "num-traits",
  "prw-action",
+ "prw-answers",
  "prw-core",
  "prw-errors",
  "prw-store",

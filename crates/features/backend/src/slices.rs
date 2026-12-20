@@ -1,84 +1,136 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
+use prw_answers::myprs::MyPrs;
+pub use prw_answers::slices::Slices;
+use prw_answers::slices::{
+    FixSwitches, ProgressDid, ProgressStep, ReviewProgress, ReviewSwitches, SessionCardSlice,
+    SessionSlice, StatusSlice, WatcherSlice,
+};
+use prw_answers::updates::UpdateStatus;
 use prw_cards::cover::Cover;
 use prw_cards::panel::Panel;
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
+use prw_core::log::{self, Logs};
 use prw_settings::file::ConfigFile;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Map, Value};
+use serde::de::DeserializeOwned;
+use serde_json::{json, Value};
 
 use crate::cards::CardRoutes;
 use crate::errorslice::ErrorSlice;
-use crate::routes::Backend;
+use crate::lookpress::LookPress;
 use crate::runtime::AppRuntime;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Slices {
-    pub status: Value,
-    pub my_prs: Value,
-    pub reviews: Value,
-    pub queue: Value,
-    pub panel: Value,
-    pub errors: Value,
-    pub session: Value,
-    pub ui: Value,
-}
+pub struct SliceStore;
 
-impl Slices {
+impl SliceStore {
     pub fn new_store() -> Arc<ArcSwap<Slices>> {
         Arc::new(ArcSwap::from_pointee(Slices::default()))
     }
 
-    pub fn config_stamped(state_dir: &StateDir, mut found: Value) -> Value {
-        if let Some(map) = found.as_object_mut() {
-            map.insert(
-                "configStamp".into(),
-                json!(ConfigFile::of(state_dir).stamp()),
-            );
-        }
-        found
+    pub fn stamp_my_prs(state_dir: &StateDir, mut my_prs: MyPrs) -> MyPrs {
+        my_prs.config_stamp = ConfigFile::of(state_dir).stamp();
+        my_prs
     }
 
-    #[must_use]
-    pub fn apply(&self, now: &[(&'static str, Value)]) -> Slices {
-        let mut next = self.clone();
-        for (kind, value) in now {
-            match *kind {
-                "status" => next.status = value.clone(),
-                "my_prs" => next.my_prs = value.clone(),
-                "reviews" => next.reviews = value.clone(),
-                "queue" => next.queue = value.clone(),
-                "panel" => next.panel = value.clone(),
-                "errors" => next.errors = value.clone(),
-                "session" => next.session = value.clone(),
-                "ui" => next.ui = value.clone(),
-                _ => {}
-            }
-        }
-        next
-    }
-
-    pub fn update(store: &ArcSwap<Slices>, now: &[(&'static str, Value)]) {
-        store.rcu(|current| current.apply(now));
+    pub fn update(store: &ArcSwap<Slices>, next: &Slices) {
+        store.rcu(|current| current.merged(next));
     }
 }
 
 #[derive(Default)]
-pub struct Sent(HashMap<&'static str, Value>);
+pub struct Sent(Slices);
 
 impl Sent {
-    pub fn session(state: &Value) -> Value {
-        let running = &state["background"]["running"];
-        let names: Vec<&str> = running
+    pub(crate) fn decode_slice<T: DeserializeOwned>(
+        state_dir: &StateDir,
+        name: &str,
+        raw: Value,
+    ) -> Option<T> {
+        match serde_json::from_value(raw) {
+            Ok(slice) => Some(slice),
+            Err(why) => {
+                Logs::new(state_dir)
+                    .line(log::ACTIONS, &format!("slice {name} decode failed: {why}"));
+                None
+            }
+        }
+    }
+
+    fn review_progress(progress: &Value) -> Option<ReviewProgress> {
+        if !progress.is_object() {
+            return None;
+        }
+        let steps = progress["steps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|step| ProgressStep {
+                name: step["name"].as_str().unwrap_or_default().to_string(),
+                what: step["what"].as_str().unwrap_or_default().to_string(),
+                state: step["state"].as_str().unwrap_or_default().to_string(),
+                why: step["why"].as_str().map(str::to_string),
+                actions: step["actions"]
+                    .as_u64()
+                    .and_then(|n| usize::try_from(n).ok()),
+            })
+            .collect();
+        let did = progress["did"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|row| {
+                let items = row.as_array()?;
+                Some(ProgressDid {
+                    step: items.first()?.as_str().unwrap_or_default().to_string(),
+                    what: items.get(1)?.as_str().unwrap_or_default().to_string(),
+                    why: items.get(2)?.as_str().unwrap_or_default().to_string(),
+                    count: items
+                        .get(3)?
+                        .as_u64()
+                        .and_then(|n| usize::try_from(n).ok())
+                        .unwrap_or(0),
+                    kind: items.get(4)?.as_str().unwrap_or_default().to_string(),
+                })
+            })
+            .collect();
+        Some(ReviewProgress {
+            step: progress["step"]
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .unwrap_or(0),
+            of: progress["of"]
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .unwrap_or(0),
+            name: progress["name"].as_str().unwrap_or_default().to_string(),
+            detail: progress["detail"].as_str().unwrap_or_default().to_string(),
+            waiting: progress["waiting"].as_str().map(str::to_string),
+            actions: progress["actions"]
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok()),
+            steps,
+            did,
+            changed_at: progress["changedAt"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+        })
+    }
+
+    pub fn session(state: &Value) -> SessionSlice {
+        let running_val = &state["background"]["running"];
+        let running: Vec<String> = running_val
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
+            .map(str::to_string)
             .collect();
         let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
         let others = list(&state["repos"]).into_iter().flat_map(|repo| {
@@ -90,73 +142,111 @@ impl Sent {
         let mine = list(&state["myPrs"])
             .into_iter()
             .map(|pr| (pr["repo"].as_str().unwrap_or_default().to_string(), pr));
-        let mut cards = Map::new();
+        let mut cards = BTreeMap::new();
         for (repo, pr) in others.chain(mine) {
             let number = prw_types::PrNumber::new(pr["number"].as_u64().unwrap_or(0));
             let key = repo
                 .parse()
                 .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))
                 .to_string();
-            if names.contains(&key.as_str()) {
-                let card = json!({"lock": pr["background"]["progress"], "reason": pr["reason"]});
-                cards.insert(key, card);
+            if running.iter().any(|one| one == &key) {
+                cards.insert(
+                    key,
+                    SessionCardSlice {
+                        lock: Self::review_progress(&pr["background"]["progress"]),
+                        reason: pr["reason"].as_str().map(str::to_string),
+                    },
+                );
             }
         }
-        json!({"running": running, "cards": cards})
+        SessionSlice { running, cards }
     }
 
-    pub fn read(runtime: &AppRuntime) -> Vec<(&'static str, Value)> {
+    fn status_slice(state: &Value, update: &UpdateStatus) -> StatusSlice {
+        let open_prs = state["repos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|repo| repo["prs"].as_array().map_or(0, Vec::len))
+            .sum();
+        let merged_count = state["merged"]["mine"].as_array().map_or(0, Vec::len)
+            + state["merged"]["prs"].as_array().map_or(0, Vec::len);
+        StatusSlice {
+            configured: state["configured"] == true,
+            loading: state["loading"] == true,
+            config_problem: state["configProblem"]["text"].as_str().map(str::to_string),
+            title: state["title"].as_str().unwrap_or_default().to_string(),
+            update: update.clone(),
+            both_providers: state["bothProviders"] == true,
+            fixes: FixSwitches {
+                auto_fix: state["autoFix"]["on"] == true,
+                auto_push: state["autoPush"]["on"] == true,
+                auto_merge: state["autoMerge"]["on"] == true,
+            },
+            reviews: ReviewSwitches {
+                mine_review: state["mineReview"]["on"] == true,
+                auto_review: state["autoReview"]["enabled"] == true,
+                auto_rebase: state["autoRebase"]["on"] == true,
+            },
+            watcher: WatcherSlice {
+                off: !state["watcher"]["off"].is_null(),
+                paused: !state["watcher"]["paused"].is_null(),
+                checking: state["watcher"]["checking"] == true,
+            },
+            open_prs,
+            my_prs_count: state["myPrs"].as_array().map_or(0, Vec::len),
+            merged_count,
+        }
+    }
+
+    pub fn read(runtime: &AppRuntime) -> Slices {
         let now = clock::now();
-        let mut found = Vec::new();
+        let mut found = Slices::default();
         let Ok(conn) = runtime.reader() else {
             return found;
         };
-        if let Some(errors) = ErrorSlice::of(&conn).read(now) {
-            found.push(("errors", errors));
-        }
-        found.push(("ui", Backend::look_on(&conn)));
+        found.errors = ErrorSlice::of(&conn).read(now);
+        found.ui = Some(LookPress::look_on_typed(&conn));
         if let Ok((state, update)) = CardRoutes::state_on_with_update(runtime, &conn) {
-            found.push(("session", Self::session(&state)));
-            found.push((
-                "my_prs",
-                CardRoutes::my_prs_from(
-                    &runtime.state_dir,
-                    &conn,
-                    runtime.parts.board(),
-                    &state,
-                    now,
-                ),
-            ));
-            found.push((
-                "reviews",
-                json!({
-                    "band": ReviewBand::window(&state, now),
-                    "cover": Cover::of(&state, now),
-                }),
-            ));
-            found.push((
+            found.session = Some(Self::session(&state));
+            let my_prs_raw = CardRoutes::my_prs_from(
+                &runtime.state_dir,
+                &conn,
+                runtime.parts.board(),
+                &state,
+                now,
+            );
+            found.my_prs = Self::decode_slice(&runtime.state_dir, "my_prs", my_prs_raw);
+            let reviews_raw = json!({
+                "band": ReviewBand::window(&state, now),
+                "cover": Cover::of(&state, now),
+            });
+            found.reviews = Self::decode_slice(&runtime.state_dir, "reviews", reviews_raw);
+            found.queue = Self::decode_slice(
+                &runtime.state_dir,
                 "queue",
                 ReviewQueue::window_for(&state, now, cfg!(feature = "plus")),
+            );
+            found.panel = Some(Panel::of_typed(
+                &state,
+                &update,
+                now,
+                cfg!(feature = "plus"),
             ));
-            found.push((
-                "panel",
-                Panel::of_for(&state, &update, now, cfg!(feature = "plus")),
-            ));
-            found.push(("status", state));
+            found.timeline =
+                Self::decode_slice(&runtime.state_dir, "timeline", state["timeline"].clone());
+            found.status = Some(Self::status_slice(&state, &update));
         }
         found
     }
 
-    pub fn diff(&mut self, now: &[(&'static str, Value)]) -> Vec<(&'static str, Value)> {
-        let mut changed = Vec::new();
-        for (kind, slice) in now {
-            if self.0.get(kind) == Some(slice) {
-                continue;
-            }
-            self.0.insert(kind, slice.clone());
-            changed.push((*kind, slice.clone()));
+    pub fn diff(&mut self, next: &Slices) -> bool {
+        let merged = self.0.merged(next);
+        if merged == self.0 {
+            return false;
         }
-        changed
+        self.0 = merged;
+        true
     }
 }
 

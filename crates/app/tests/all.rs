@@ -148,15 +148,15 @@ fn backend_prw_reads_arcswap_slices_and_notifies_changes_without_http() {
 
     let deadline = clock::begin() + Duration::from_secs(20);
     let mut notified = false;
-    let mut mode = Value::Null;
+    let mut mode: Option<String> = None;
     while let Some(left) = deadline.checked_duration_since(clock::begin()) {
         if changes.recv_timeout(left).is_err() {
             break;
         }
         notified = true;
         let look = prw.look().recv().unwrap().unwrap();
-        mode = look.body()["mode"].clone();
-        if mode == json!("dark") {
+        mode = look.to_look().mode;
+        if mode.as_deref() == Some("dark") {
             break;
         }
     }
@@ -164,7 +164,7 @@ fn backend_prw_reads_arcswap_slices_and_notifies_changes_without_http() {
         notified,
         "DbWatch did not fire changes() after external DB write"
     );
-    assert_eq!(mode, json!("dark"));
+    assert_eq!(mode.as_deref(), Some("dark"));
 
     tokio.block_on(runtime.shutdown("test"));
 }

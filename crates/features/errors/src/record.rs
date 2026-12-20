@@ -372,7 +372,7 @@ impl Record {
     pub fn json(&self) -> Value {
         serde_json::to_value(self.row(clock::now())).unwrap_or(Value::Null)
     }
-    pub fn notices(records: &[Self], since: i64) -> Vec<Value> {
+    pub fn notices_typed(records: &[Self], since: i64) -> Vec<prw_answers::slices::ErrorNotice> {
         let mut found: Vec<&Self> = records
             .iter()
             .filter(|record| {
@@ -384,14 +384,23 @@ impl Record {
             .into_iter()
             .map(|record| {
                 let (text, _) = record.notice_words();
-                json!({"id": record.id, "notice": record.notice, "at": stamp(record.notice_at), "severity": record.severity, "text": text})
+                prw_answers::slices::ErrorNotice {
+                    id: record.id.clone(),
+                    notice: record.notice.clone(),
+                    at: record.notice_at.map(clock::stamp),
+                    severity: record.severity.clone(),
+                    text,
+                }
             })
             .collect()
     }
-}
 
-fn stamp(at: Option<i64>) -> Value {
-    at.map_or(Value::Null, |at| json!(clock::stamp(at)))
+    pub fn notices(records: &[Self], since: i64) -> Vec<Value> {
+        Self::notices_typed(records, since)
+            .into_iter()
+            .map(|notice| json!(notice))
+            .collect()
+    }
 }
 
 #[cfg(test)]

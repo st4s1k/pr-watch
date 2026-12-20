@@ -256,7 +256,7 @@ async fn counts_of_reads(name: &str, size: Size, reads: usize) -> Vec<[usize; 6]
             .map(|_| {
                 Loads::reset();
                 let slices = Sent::read(&reading);
-                assert!(slices.iter().any(|(kind, _)| *kind == "status"));
+                assert!(slices.status.is_some());
                 Loads::counts()
             })
             .collect()
@@ -310,4 +310,57 @@ async fn a_page_read_reads_the_config_at_most_twice_and_not_again() {
             "{name}: first={first} second={second} {counts:?}"
         );
     }
+}
+
+#[test]
+fn decode_slice_logs_malformed_json_instead_of_swallowing_it() {
+    let dir = std::env::temp_dir().join(format!("prw-slice-log-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let decoded: Option<prw_answers::myprs::MyPrs> =
+        crate::slices::Sent::decode_slice(&state_dir, "my_prs", json!("bad"));
+    let log = fs::read_to_string(state_dir.log(prw_core::log::ACTIONS)).unwrap_or_default();
+    let _ = fs::remove_dir_all(&dir);
+    assert!(decoded.is_none());
+    assert!(
+        log.contains("slice my_prs decode failed:"),
+        "expected actions log entry, got: {log:?}"
+    );
+}
+
+#[test]
+fn status_slice_reads_merged_prs_and_config_problem_text() {
+    let update = prw_answers::updates::UpdateStatus::default();
+    let before = json!({
+        "configured": true,
+        "configProblem": {
+            "text": "config.json does not parse",
+            "hasBackup": true,
+            "path": "config.json"
+        },
+        "merged": {
+            "mine": [{"number": 1}],
+            "prs": [{"number": 2}, {"number": 3}]
+        }
+    });
+    let after = json!({
+        "configured": true,
+        "configProblem": {
+            "text": "config.json does not parse",
+            "hasBackup": true,
+            "path": "config.json"
+        },
+        "merged": {
+            "mine": [{"number": 1}],
+            "prs": [{"number": 2}, {"number": 3}, {"number": 4}]
+        }
+    });
+    let slice = Sent::status_slice(&before, &update);
+    assert_eq!(slice.merged_count, 3);
+    assert_eq!(
+        slice.config_problem.as_deref(),
+        Some("config.json does not parse")
+    );
+    assert_ne!(slice, Sent::status_slice(&after, &update));
 }

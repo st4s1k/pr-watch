@@ -1,6 +1,6 @@
+pub use prw_answers::accounts;
 #[cfg(feature = "dev")]
 pub use prw_dev;
-pub mod accounts;
 pub mod activity;
 pub mod activitypane;
 pub mod addrepo;
@@ -157,7 +157,6 @@ pub mod recent;
 pub mod recentpane;
 pub mod refusal;
 pub mod replies;
-pub mod reponames;
 pub mod reposection;
 pub mod repostool;
 pub mod reviewask;
@@ -173,7 +172,6 @@ pub mod rowactions;
 pub mod rowlines;
 pub mod rowroom;
 pub mod rulelists;
-pub mod rulenames;
 pub mod rulesection;
 pub mod running;
 pub mod said;

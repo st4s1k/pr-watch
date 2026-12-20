@@ -1,5 +1,5 @@
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -24,7 +24,7 @@ pub struct Sections {
 }
 
 impl Sections {
-    pub fn view(&self, name: &str) -> Value {
+    pub fn to_how(&self, name: &str) -> prw_answers::claudetool::How {
         let plural = |n: usize, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
         let (steps, rules) = (self.steps.len(), self.throughout.len());
         let about = if steps == 0 {
@@ -39,14 +39,23 @@ impl Sections {
         let section = |one: &Part| {
             let title = one.title.replace('`', "");
             let label = one.n.map_or(title.clone(), |n| format!("{n} {title}"));
-            json!({"label": label, "gist": one.gist.replace('`', ""), "text": one.text})
+            prw_answers::claudetool::HowPart {
+                label,
+                gist: one.gist.replace('`', ""),
+                text: one.text.clone(),
+            }
         };
-        json!({
-            "name": name, "about": format!("{about} · from {}", self.from),
-            "steps": self.steps.iter().map(section).collect::<Vec<_>>(),
-            "throughout": self.throughout.iter().map(section).collect::<Vec<_>>(),
-            "edited": self.edited,
-        })
+        prw_answers::claudetool::How {
+            name: name.to_string(),
+            about: format!("{about} · from {}", self.from),
+            steps: self.steps.iter().map(section).collect(),
+            throughout: self.throughout.iter().map(section).collect(),
+            edited: self.edited,
+        }
+    }
+
+    pub fn view(&self, name: &str) -> Value {
+        serde_json::to_value(self.to_how(name)).unwrap_or(Value::Null)
     }
 
     fn body_of(text: &str) -> String {

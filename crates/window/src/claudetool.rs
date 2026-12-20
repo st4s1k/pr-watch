@@ -1,61 +1,11 @@
-use crate::myprs::null_default;
-use crate::prw::{Prw, Told};
-use crate::toolfeed::{Feed, Presses, Said, TypedPresses};
+use crate::prw::Prw;
+use crate::toolfeed::{Said, TypedFeed, TypedPresses};
+pub use prw_answers::claudetool::{ClaudeAnswer, How, HowPart, Switch, SwitchOutcome};
 pub use prw_answers::instructions::{
-    Instruction, InstructionAdd, InstructionEdit, InstructionPlace as Place,
+    Instruction, InstructionAdd, InstructionEdit, InstructionPlace as Place, InstructionReply,
     InstructionWords as Words, Instructions, LearnedFile, MineSkill as Mine,
 };
-use serde::Deserialize;
-use serde_json::json;
 use std::sync::Arc;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Switch {
-    #[serde(deserialize_with = "null_default")]
-    pub which: String,
-    #[serde(deserialize_with = "null_default")]
-    pub on: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub status: String,
-    #[serde(deserialize_with = "null_default")]
-    pub how: Vec<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ClaudeAnswer {
-    #[serde(deserialize_with = "null_default")]
-    pub switches: Vec<Switch>,
-    #[serde(deserialize_with = "null_default")]
-    pub rules: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub instructions: Instructions,
-}
-
-impl ClaudeAnswer {
-    pub fn switch(&self, which: &str) -> Option<&Switch> {
-        self.switches.iter().find(|switch| switch.which == which)
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct HowPart {
-    pub label: String,
-    pub gist: String,
-    pub text: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct How {
-    pub name: String,
-    pub about: String,
-    pub steps: Vec<HowPart>,
-    pub throughout: Vec<HowPart>,
-    pub edited: bool,
-}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Editor {
@@ -75,18 +25,17 @@ pub const FIRST_HOW: &str = "prw-pr-review";
 
 #[derive(Default)]
 pub struct ClaudeState {
-    pub feed: Feed<ClaudeAnswer>,
-    pub presses: Presses,
-    pub instruction_presses: TypedPresses<Instructions>,
+    pub feed: TypedFeed<ClaudeAnswer>,
+    pub switches: TypedPresses<SwitchOutcome>,
+    pub action_presses: TypedPresses<String>,
+    pub instruction_presses: TypedPresses<InstructionReply>,
     pub editor: Option<Editor>,
     pub learned_editor: Option<LearnedEditor>,
-    pub how: Option<(String, Feed<How>)>,
+    pub how: Option<(String, TypedFeed<How>)>,
     pub done: Option<String>,
     pub removing: Option<i64>,
     pub removing_learned: Option<String>,
 }
-
-const ADDRESS: &str = "/api/settings/ai-provider";
 
 impl ClaudeState {
     pub fn instruction_said(&self, key: &str) -> Option<&Said> {
@@ -94,14 +43,14 @@ impl ClaudeState {
     }
 
     pub fn ensure(&mut self, prw: &dyn Prw) {
-        self.feed.ensure(|| prw.tool_read(ADDRESS.into()));
+        self.feed.ensure(|| prw.claude_tool());
     }
 
     pub fn switch(&mut self, which: &str, on: bool, prw: &dyn Prw) {
-        let body = json!({"which": which, "on": on});
+        let which_owned = which.to_string();
         self.done = None;
-        self.presses.send(&format!("switch {which}"), || {
-            prw.tool_post("/api/settings/ai-provider/switch".into(), body)
+        self.switches.send(&format!("switch {which}"), || {
+            prw.claude_switch(which_owned, on)
         });
     }
 
@@ -109,23 +58,20 @@ impl ClaudeState {
         if self.how.as_ref().is_some_and(|(kept, _)| kept == name) {
             return;
         }
-        let mut feed = Feed::default();
-        let path = format!("/api/settings/ai-provider/how?name={name}");
-        feed.reread(|| prw.tool_read(path));
+        let mut feed = TypedFeed::default();
+        let target = name.to_string();
+        feed.reread(|| prw.claude_how(target));
         self.how = Some((name.to_string(), feed));
     }
 
     pub fn reveal(&mut self, name: &str, prw: &dyn Prw) {
-        let body = json!({"name": name, "file": "SKILL.md"});
-        self.presses.send("reveal", || {
-            prw.tool_post("/api/settings/ai-provider/reveal".into(), body)
-        });
+        let name = name.to_string();
+        self.action_presses
+            .send("reveal", || prw.claude_reveal(name, "SKILL.md".into()));
     }
 
     pub fn add_rules(&mut self, prw: &dyn Prw) {
-        self.presses.send("rules", || {
-            prw.tool_post("/api/settings/ai-provider/rules".into(), json!({}))
-        });
+        self.action_presses.send("rules", || prw.claude_rules());
     }
 
     pub fn save_instruction(&mut self, editor: &Editor, prw: &dyn Prw) {
@@ -169,38 +115,45 @@ impl ClaudeState {
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
-        self.feed.poll(|| prw.tool_read(ADDRESS.into()));
-        if let Some((_, feed)) = &mut self.how {
-            feed.poll(|| prw.tool_read(String::new()));
+        self.feed.poll(|| prw.claude_tool());
+        if let Some((name, feed)) = &mut self.how {
+            let name = name.clone();
+            feed.poll(|| prw.claude_how(name));
         }
-        for (key, told) in self.presses.poll() {
-            self.pressed(&key, &told, prw);
+        for (_, result) in self.switches.poll_with(|out| out.message.clone()) {
+            match result {
+                Ok(outcome) => {
+                    self.done = Some(outcome.message.clone()).filter(|words| !words.is_empty());
+                    self.feed.answer = Some(Arc::new(outcome.view));
+                }
+                Err(_) => self.feed.reread(|| prw.claude_tool()),
+            }
         }
-        for (key, result) in self.instruction_presses.poll_with(|_| String::new()) {
-            if let Ok(listed) = result {
-                if key == "instruction" {
-                    self.editor = None;
-                }
-                if key == "learned" {
-                    self.learned_editor = None;
-                }
-                self.removing = None;
-                self.removing_learned = None;
+        for _ in self.action_presses.poll() {}
+        for (key, result) in self.instruction_presses.poll_checked_with(|reply| {
+            (
+                reply.ok,
+                if reply.ok {
+                    String::new()
+                } else {
+                    reply.message.clone()
+                },
+            )
+        }) {
+            if let Ok(reply) = result {
                 if let Some(answer) = self.feed.answer.as_mut() {
-                    Arc::make_mut(answer).instructions = listed;
+                    Arc::make_mut(answer).instructions = reply.instructions;
                 }
-            }
-        }
-    }
-
-    fn pressed(&mut self, key: &str, told: &Told, prw: &dyn Prw) {
-        if key.starts_with("switch ") {
-            if told.ok {
-                self.done = Some(told.message()).filter(|words| !words.is_empty());
-            }
-            match told.read::<ClaudeAnswer>("view") {
-                Ok(view) => self.feed.answer = Some(Arc::new(view)),
-                Err(_) => self.feed.reread(|| prw.tool_read(ADDRESS.into())),
+                if reply.ok {
+                    if key == "instruction" {
+                        self.editor = None;
+                    }
+                    if key == "learned" {
+                        self.learned_editor = None;
+                    }
+                    self.removing = None;
+                    self.removing_learned = None;
+                }
             }
         }
     }

@@ -30,10 +30,10 @@ use serde_json::{json, Value};
 use crate::error::Read;
 use crate::errorslice::ErrorSlice;
 use crate::keepwrites::ServePut;
+use crate::lookpress::LookPress;
 use crate::parts::BackendParts;
-use crate::routes::Backend;
 use crate::runtime::AppRuntime;
-use crate::slices::Slices;
+use crate::slices::SliceStore;
 
 pub struct CardRoutes;
 
@@ -104,7 +104,10 @@ impl CardRoutes {
         let (conn, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
         let raw = Self::my_prs_from(state_dir, &conn, parts.board(), &answer, now);
-        Refusal::from_json(Slices::config_stamped(state_dir, raw))
+        Ok(SliceStore::stamp_my_prs(
+            state_dir,
+            Refusal::from_json(raw)?,
+        ))
     }
 
     #[cfg(feature = "plus")]
@@ -194,24 +197,22 @@ impl CardRoutes {
         ask: &RecentAsk,
     ) -> Result<RecentAnswer, Refusal> {
         let repo = ask.repo.as_deref().filter(|repo| !repo.is_empty());
-        if let Some(timeline) = runtime.and_then(Self::cached_timeline) {
-            return Ok(Recent::page_typed(&timeline, repo, ask.page));
+        if let Some(rt) = runtime {
+            let slices = rt.slices.load();
+            if let Some(timeline) = slices.timeline.as_deref() {
+                return Ok(Recent::page_entries(timeline, repo, ask.page));
+            }
+            if let Some(answer) = rt
+                .last
+                .recent()
+                .filter(|answer| answer["timeline"].is_array())
+            {
+                return Ok(Recent::page_typed(&answer["timeline"], repo, ask.page));
+            }
         }
         let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
         Ok(Recent::page_typed(&answer["timeline"], repo, ask.page))
-    }
-
-    fn cached_timeline(runtime: &AppRuntime) -> Option<Value> {
-        let slices = runtime.slices.load();
-        if slices.status["timeline"].is_array() {
-            return Some(slices.status["timeline"].clone());
-        }
-        runtime
-            .last
-            .recent()
-            .filter(|answer| answer["timeline"].is_array())
-            .map(|answer| answer["timeline"].clone())
     }
 
     pub fn summary_typed(
@@ -401,13 +402,13 @@ impl CardRoutes {
         running.sort();
         answer["autoRebase"] = json!({"on": Settings::of(state_dir).auto_rebase(), "running": running, "summary": null});
         if let Some(errors) = ErrorSlice::of(conn).read(now) {
-            answer["errors"] = errors["errors"].clone();
-            answer["notices"] = errors["notices"].clone();
+            answer["errors"] = json!(errors.errors);
+            answer["notices"] = json!(errors.notices);
         }
         if let Ok(badge) = prw_sessions::view::View::of(parts.sessions(), conn).badge() {
             answer["sessions"] = badge;
         }
-        let ui = Backend::look_on(conn);
+        let ui = LookPress::look_on(conn);
         answer["whatsNewSeen"] = ui["whatsNewSeen"].clone();
         answer["ui"] = ui;
         answer["bothProviders"] =

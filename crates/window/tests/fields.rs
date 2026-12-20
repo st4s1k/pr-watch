@@ -111,7 +111,7 @@ fn the_world_parses_into_sections_of_settings_with_their_parts_kinds_and_choices
 
 #[test]
 fn a_kind_the_window_does_not_know_reads_as_other_and_a_null_as_its_default() {
-    let fields = Fields::parse(
+    let fields: Fields = serde_json::from_str(
         r#"{"sections":{"x":[{"name":"N","help":null,"parts":[{"key":"k","kind":"futuristic","value":null,"live":null}]}]}}"#,
     )
     .unwrap();

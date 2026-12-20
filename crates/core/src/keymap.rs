@@ -12,6 +12,22 @@ const MOST: usize = 64;
 pub struct KeyMap(BTreeMap<String, String>);
 
 impl KeyMap {
+    pub fn parse_map(entries: &BTreeMap<String, String>) -> Result<KeyMap, KeyMapError> {
+        if entries.len() > MOST {
+            return Err(KeyMapError::TooMany(MOST));
+        }
+        let mut kept = BTreeMap::new();
+        for (name, key) in entries {
+            if !Self::is_name(name) {
+                return Err(KeyMapError::NotAName(name.clone()));
+            }
+            Self::check(name, key)?;
+            kept.insert(name.clone(), key.clone());
+        }
+        Self::once(&kept)?;
+        Ok(KeyMap(kept))
+    }
+
     pub fn parse(value: &Value) -> Result<KeyMap, KeyMapError> {
         let Some(object) = value.as_object() else {
             return Err(KeyMapError::NotAnObject);
@@ -19,7 +35,7 @@ impl KeyMap {
         if object.len() > MOST {
             return Err(KeyMapError::TooMany(MOST));
         }
-        let mut kept = BTreeMap::new();
+        let mut entries = BTreeMap::new();
         for (name, key) in object {
             if !Self::is_name(name) {
                 return Err(KeyMapError::NotAName(name.clone()));
@@ -27,11 +43,9 @@ impl KeyMap {
             let Some(key) = key.as_str() else {
                 return Err(KeyMapError::NotText(name.clone()));
             };
-            Self::check(name, key)?;
-            kept.insert(name.clone(), key.to_string());
+            entries.insert(name.clone(), key.to_string());
         }
-        Self::once(&kept)?;
-        Ok(KeyMap(kept))
+        Self::parse_map(&entries)
     }
 
     pub fn to_value(&self) -> Value {

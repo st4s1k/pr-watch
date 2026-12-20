@@ -1,6 +1,8 @@
+use std::collections::BTreeMap;
 use std::fmt::Display;
 
 use crate::cause::Cause;
+use prw_answers::updateline::UpdateCheckAnswer;
 use prw_core::changelog::Changelog;
 use prw_core::config::Settings;
 use prw_core::git::{Files, Git};
@@ -340,7 +342,7 @@ impl<'a> Look<'a> {
         Cause::of(info).first().map(Cause::words)
     }
 
-    pub fn look_now(&self) -> Value {
+    pub fn look_now_typed(&self) -> UpdateCheckAnswer {
         let info = self.check(true);
         let (cfg, release) = (&self.cfg, info["newVersion"].as_str().map(String::from));
         let behind = info["behind"].as_u64().unwrap_or(0) > 0;
@@ -365,7 +367,20 @@ impl<'a> Look<'a> {
             });
             install = later.is_none();
         }
-        json!({"ok": ok, "message": message, "install": install, "notNow": later, "update": self.status()})
+        UpdateCheckAnswer {
+            ok,
+            message,
+            extra: BTreeMap::from([
+                ("install".into(), json!(install)),
+                ("notNow".into(), json!(later)),
+                ("update".into(), self.status()),
+            ]),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn look_now(&self) -> Value {
+        serde_json::to_value(self.look_now_typed()).unwrap_or(Value::Null)
     }
 }
 

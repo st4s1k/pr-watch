@@ -5,19 +5,19 @@ use std::time::Duration;
 use arc_swap::ArcSwap;
 use notify::event::{CreateKind, ModifyKind};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher as _};
-use serde_json::Value;
+use prw_answers::slices::Slices;
 use tokio::sync::Notify;
 use tokio::time::{Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
 
 use crate::dataversion::DataVersion;
 use crate::eyes::Eyes;
-use crate::slices::{Sent, Slices};
+use crate::slices::{Sent, SliceStore};
 
 const POLL: Duration = Duration::from_millis(200);
 const NET: Duration = Duration::from_secs(30);
 
-pub type SliceReader = Arc<dyn Fn() -> Vec<(&'static str, Value)> + Send + Sync>;
+pub type SliceReader = Arc<dyn Fn() -> Slices + Send + Sync>;
 pub type AsksHandler = Arc<dyn Fn() + Send + Sync>;
 pub type Repaint = Arc<dyn Fn() + Send + Sync>;
 
@@ -116,28 +116,25 @@ impl DbWatch {
         Some(watcher)
     }
 
-    fn spawn_slices(&self) -> tokio::task::JoinHandle<Vec<(&'static str, Value)>> {
+    fn spawn_slices(&self) -> tokio::task::JoinHandle<Slices> {
         let reader = Arc::clone(&self.read_slices);
         tokio::task::spawn_blocking(move || reader())
     }
 
-    fn apply_slices(&self, sent: &mut Sent, pairs: &[(&'static str, Value)]) {
-        let changed = sent.diff(pairs);
-        if !changed.is_empty() {
-            Slices::update(&self.slices, &changed);
+    fn apply_slices(&self, sent: &mut Sent, next: &Slices) {
+        if sent.diff(next) {
+            SliceStore::update(&self.slices, next);
             (self.repaint)();
         }
     }
 
-    async fn next_slice(
-        job: &mut Option<tokio::task::JoinHandle<Vec<(&'static str, Value)>>>,
-    ) -> Vec<(&'static str, Value)> {
+    async fn next_slice(job: &mut Option<tokio::task::JoinHandle<Slices>>) -> Slices {
         let Some(handle) = job.as_mut() else {
             return std::future::pending().await;
         };
-        let pairs = handle.await.unwrap_or_default();
+        let next = handle.await.unwrap_or_default();
         *job = None;
-        pairs
+        next
     }
 
     async fn run_asks(&self, stop: &CancellationToken) -> bool {
@@ -149,11 +146,7 @@ impl DbWatch {
         }
     }
 
-    fn ask_read(
-        &self,
-        job: &mut Option<tokio::task::JoinHandle<Vec<(&'static str, Value)>>>,
-        dirty: &mut bool,
-    ) {
+    fn ask_read(&self, job: &mut Option<tokio::task::JoinHandle<Slices>>, dirty: &mut bool) {
         if job.is_none() {
             *job = Some(self.spawn_slices());
         } else {

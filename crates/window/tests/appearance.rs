@@ -413,7 +413,11 @@ fn theme_picker_picture() {
 
 #[test]
 fn an_answer_of_the_look_reads_with_its_missing_and_unknown_words_as_the_default() {
-    let kept = Appearance::parse(
+    let parse = |raw: &str| {
+        serde_json::from_str::<prw_answers::look::LookAnswer>(raw)
+            .map(|answer| Appearance::from_look(&answer.ui))
+    };
+    let kept = parse(
         r#"{"ui": {"mode": "light", "darkTheme": "darcula", "lightTheme": "gruvboxlight", "motion": "reduce"}}"#,
     )
     .unwrap();
@@ -425,16 +429,16 @@ fn an_answer_of_the_look_reads_with_its_missing_and_unknown_words_as_the_default
         }
     );
 
-    let full = Appearance::parse(r#"{"ui": {"motion": "full"}}"#).unwrap();
+    let full = parse(r#"{"ui": {"motion": "full"}}"#).unwrap();
     assert_eq!(full.motion, Some(false));
     assert_eq!(full.with_theme(true, "darcula").motion, Some(false));
     assert_eq!(kept.with_theme(false, "latte").motion, Some(true));
 
-    let nothing = Appearance::parse(r#"{"ui": {}}"#).unwrap();
+    let nothing = parse(r#"{"ui": {}}"#).unwrap();
     assert_eq!(nothing, Appearance::default());
     assert_eq!(nothing, look(Mode::System, "springnight", "spring"));
 
-    let odd = Appearance::parse(
+    let odd = parse(
         r#"{"ui": {"mode": "auto", "darkTheme": "latte", "lightTheme": "cosmic", "motion": "fast"}}"#,
     )
     .unwrap();
@@ -443,7 +447,7 @@ fn an_answer_of_the_look_reads_with_its_missing_and_unknown_words_as_the_default
         Appearance::default(),
         "a mode, a theme of the other side or a theme this window lacks is the default's"
     );
-    assert!(Appearance::parse("<html>").is_err());
+    assert!(parse("<html>").is_err());
 }
 
 #[test]
@@ -460,7 +464,10 @@ fn reduce_animations_checkbox_keeps_reduce_then_full() {
         .click();
     window.harness.run_steps(3);
     assert_eq!(
-        window.keeps().last().map(Appearance::body),
+        window
+            .keeps()
+            .last()
+            .map(|look| serde_json::to_value(look.to_look()).unwrap()),
         Some(serde_json::json!({
             "mode": "dark",
             "darkTheme": "springnight",
@@ -475,7 +482,10 @@ fn reduce_animations_checkbox_keeps_reduce_then_full() {
         .click();
     window.harness.run_steps(3);
     assert_eq!(
-        window.keeps().last().map(Appearance::body),
+        window
+            .keeps()
+            .last()
+            .map(|look| serde_json::to_value(look.to_look()).unwrap()),
         Some(serde_json::json!({
             "mode": "dark",
             "darkTheme": "springnight",
@@ -532,7 +542,7 @@ fn reduce_animations_general_picture() {
 
 #[test]
 fn a_look_is_kept_as_the_three_words_prw_checks() {
-    let body = look(Mode::System, "mocha", "latte").body();
+    let body = serde_json::to_value(look(Mode::System, "mocha", "latte").to_look()).unwrap();
     assert_eq!(
         body,
         serde_json::json!({"mode": "system", "darkTheme": "mocha", "lightTheme": "latte"})

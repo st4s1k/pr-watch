@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 const WORLD: &str = include_str!("worlds/settings.json");
 
 fn world() -> Accounts {
-    Accounts::parse(WORLD).expect("valid settings world fixture")
+    serde_json::from_str(WORLD).expect("valid settings world fixture")
 }
 
 fn fresh(name: &str) -> PathBuf {
@@ -165,9 +165,17 @@ impl Prw for Fake {
 
     fn fields(&self) -> Receiver<Result<Fields, String>> {
         let (send, receive) = mpsc::channel();
-        let fields = Fields::parse(include_str!("worlds/settings-fields.json"))
+        let fields = serde_json::from_str(include_str!("worlds/settings-fields.json"))
             .expect("valid settings fields world fixture");
         let _ = send.send(Ok(fields));
+        receive
+    }
+
+    fn repos_tool(&self) -> Receiver<Result<prw_answers::repostool::ReposAnswer, String>> {
+        let (send, receive) = mpsc::channel();
+        let view = serde_json::from_str(include_str!("worlds/settings-repos.json"))
+            .expect("valid settings repos world fixture");
+        let _ = send.send(Ok(view));
         receive
     }
 
@@ -1359,7 +1367,7 @@ fn settings_draws_fewer_rows_than_it_holds() {
 
 #[test]
 fn provider_models_from_fields() {
-    let fields = prw_window::fields::Fields::parse(
+    let fields: prw_window::fields::Fields = serde_json::from_str(
         r#"{
             "sections": {},
             "models": {

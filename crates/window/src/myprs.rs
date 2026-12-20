@@ -7,15 +7,6 @@ pub use prw_answers::myprs::{
 };
 use prw_ui::theme::Tone;
 use prw_ui::widgets::Mark;
-use serde::{Deserialize, Deserializer};
-
-pub(crate) fn null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Default + Deserialize<'de>,
-{
-    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
-}
 
 pub trait RowMarkUi {
     fn mark(self) -> Mark;

@@ -103,6 +103,10 @@ pub struct Models {
 impl Models {
     pub const CACHE_FILE: &str = "agy-models.json";
 
+    pub fn from_models(models: Vec<Model>) -> Models {
+        Models { models }
+    }
+
     pub fn of(cli: Cli, state_dir: &StateDir) -> Models {
         match cli {
             Cli::Claude => Self::claude(),

@@ -191,10 +191,12 @@ impl State {
 
     pub fn settings_ask(&mut self, ask: SettingsAsk, prw: &dyn Prw) {
         match ask {
-            SettingsAsk::Tool(ToolAsk::OpenAddRepo) => {
+            SettingsAsk::Tool(tool) if matches!(*tool, ToolAsk::OpenAddRepo) => {
                 self.add_repo.get_or_insert_with(AddRepo::new);
             }
-            SettingsAsk::Tool(ToolAsk::OpenAddReference) => self.open_add_reference(),
+            SettingsAsk::Tool(tool) if matches!(*tool, ToolAsk::OpenAddReference) => {
+                self.open_add_reference();
+            }
             ask => self.settings.send(ask, prw),
         }
     }

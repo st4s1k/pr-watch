@@ -5,51 +5,14 @@ use eframe::egui::{
     self, Align, Id, IdSalt, Label, Layout, Modal, Pos2, Rect, RichText, Sense, TextEdit, Ui,
     UiBuilder, Vec2, WidgetInfo,
 };
+pub use prw_answers::settings::SeenRepo;
 use prw_ui::controls::{self, Kind};
 use prw_ui::dialogfoot::{self, Foot, Press};
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::{theme, widgets};
-use serde::Deserialize;
 use std::sync::mpsc::Receiver;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct SeenRepo {
-    pub repo: String,
-    pub private: bool,
-    pub watched: bool,
-    pub folder: String,
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum SeenError {
-    #[error("could not read the repos answer: {0}")]
-    Json(#[from] serde_json::Error),
-    #[error("{0}")]
-    Refused(String),
-    #[error("prw could not read your repos")]
-    Failed,
-}
-
-impl SeenRepo {
-    pub fn parse(body: &str) -> Result<Vec<SeenRepo>, SeenError> {
-        #[derive(Default, Deserialize)]
-        #[serde(default)]
-        struct Answer {
-            ok: bool,
-            message: String,
-            repos: Vec<SeenRepo>,
-        }
-        let answer: Answer = serde_json::from_str(body)?;
-        match (answer.ok, answer.message.is_empty()) {
-            (true, _) => Ok(answer.repos),
-            (false, false) => Err(SeenError::Refused(answer.message)),
-            (false, true) => Err(SeenError::Failed),
-        }
-    }
-}
 
 type Seen = Result<Vec<SeenRepo>, String>;
 

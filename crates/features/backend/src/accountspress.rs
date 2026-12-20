@@ -1,9 +1,13 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 
+use prw_answers::accounts::{Access, Accounts, SignInAnswer, SignInSend};
+use prw_answers::fields::Fields;
+use prw_answers::refusal::Refusal;
+use prw_answers::settings::{SettingRefused, SettingSaved};
 use prw_core::cli::providers::Providers;
 use prw_firstrun::login::{CliLogin, Target};
-use prw_settings::accounts::Accounts;
+use prw_settings::accounts::Accounts as RawAccounts;
 use prw_settings::apply::Apply;
 use prw_settings::file::ConfigFile;
 use prw_settings::githubtoken::GithubToken;
@@ -19,11 +23,11 @@ use crate::runtime::AppRuntime;
 pub struct AccountRoutes;
 
 impl AccountRoutes {
-    pub fn settings(
+    pub fn settings_typed(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
         sign_in_map: Option<&Mutex<BTreeMap<String, CliLogin>>>,
-    ) -> (u16, Value) {
+    ) -> Result<Accounts, Refusal> {
         let sign_ins: BTreeMap<String, Value> = sign_in_map.map_or_else(BTreeMap::new, |slot| {
             let mut map = slot
                 .lock()
@@ -49,25 +53,22 @@ impl AccountRoutes {
             }
             out
         });
-        (
-            200,
-            Accounts::of(
-                state_dir,
-                parts.git(),
-                parts.host_or(),
-                parts.programs(),
-                parts.board(),
-            )
-            .answer(&sign_ins),
+        let raw = RawAccounts::of(
+            state_dir,
+            parts.git(),
+            parts.host_or(),
+            parts.programs(),
+            parts.board(),
         )
+        .answer(&sign_ins);
+        Refusal::from_json(raw)
     }
 
-    pub fn fields(
+    pub fn fields_typed(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let find = ask.get("find").cloned().unwrap_or_default();
+        find: &str,
+    ) -> Result<Fields, Refusal> {
         let jira = parts.board().signed_in();
         let names = if jira {
             Store::open_read(&state_dir.db())
@@ -76,38 +77,44 @@ impl AccountRoutes {
         } else {
             Vec::new()
         };
-        (
-            200,
-            SectionView::of(state_dir).answer_found(jira, &names, &find),
-        )
+        let raw = SectionView::of(state_dir).answer_found(jira, &names, find);
+        Refusal::from_json(raw)
     }
 
-    pub fn set(state_dir: &StateDir, request: &Value) -> (u16, Value) {
-        let key = request["key"].as_str().unwrap_or_default();
-        let done = Apply::of(state_dir).set(key, &request["value"], "window: settings");
+    pub fn set_typed(
+        runtime: &AppRuntime,
+        key: &str,
+        value: &Value,
+    ) -> Result<SettingSaved, SettingRefused> {
+        let done = Apply::of(&runtime.state_dir).set(key, value, "window: settings");
         if done["ok"] == json!(true) {
-            (
-                200,
-                json!({"ok": true, "message": "Saved.", "stamp": ConfigFile::of(state_dir).stamp()}),
-            )
+            runtime.nudge();
+            Ok(SettingSaved {
+                ok: true,
+                message: "Saved.".into(),
+                stamp: ConfigFile::of(&runtime.state_dir).stamp(),
+            })
         } else {
-            let message = done["errors"][key]
-                .as_str()
-                .or_else(|| {
-                    done["errors"]
-                        .as_object()
-                        .and_then(|errors| errors.values().next())
-                        .and_then(Value::as_str)
-                })
-                .unwrap_or("not saved");
-            (
-                400,
-                json!({"ok": false, "message": message, "errors": done["errors"]}),
-            )
+            let errors: BTreeMap<String, String> = done["errors"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+                .collect();
+            let message = errors
+                .get(key)
+                .or_else(|| errors.values().next())
+                .cloned()
+                .unwrap_or_else(|| "not saved".to_string());
+            Err(SettingRefused {
+                ok: false,
+                message,
+                errors,
+            })
         }
     }
 
-    fn start_target(runtime: &AppRuntime, target: Target) -> (u16, Value) {
+    fn start_target(runtime: &AppRuntime, target: Target) -> Result<SignInAnswer, Refusal> {
         let key = target.key();
         let mut slot = runtime
             .sign_in
@@ -116,37 +123,41 @@ impl AccountRoutes {
         if let Some(running) = slot.get(&key) {
             let state = running.state();
             if state["done"] != json!(true) {
-                return (200, json!({"ok": true, "signIn": state}));
+                runtime.nudge();
+                return Ok(SignInAnswer {
+                    ok: true,
+                    sign_in: Refusal::from_json(state)?,
+                });
             }
         }
         match CliLogin::start(runtime.parts.programs(), target) {
             Ok(login) => {
                 let state = login.state();
                 slot.insert(key, login);
-                (200, json!({"ok": true, "signIn": state}))
+                runtime.nudge();
+                Ok(SignInAnswer {
+                    ok: true,
+                    sign_in: Refusal::from_json(state)?,
+                })
             }
-            Err(why) => (502, json!({"ok": false, "message": why.to_string()})),
+            Err(why) => Err(Refusal::upstream(why.to_string())),
         }
     }
 
-    pub fn sign_in_target(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let raw = request["target"].as_str().unwrap_or_default();
+    pub fn sign_in_target_typed(runtime: &AppRuntime, raw: &str) -> Result<SignInAnswer, Refusal> {
         let Some(target) = Target::parse(raw) else {
-            return (
-                400,
-                json!({"ok": false, "message": "unknown sign-in target"}),
-            );
+            return Err(Refusal::bad_input("unknown sign-in target"));
         };
         Self::start_target(runtime, target)
     }
 
-    pub fn sign_in_code(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let raw = request["target"].as_str().unwrap_or_default();
+    pub fn sign_in_code_typed(
+        runtime: &AppRuntime,
+        raw: &str,
+        send: &SignInSend,
+    ) -> Result<SignInAnswer, Refusal> {
         let Some(target) = Target::parse(raw) else {
-            return (
-                400,
-                json!({"ok": false, "message": "unknown sign-in target"}),
-            );
+            return Err(Refusal::bad_input("unknown sign-in target"));
         };
         let key = target.key();
         let slot = runtime
@@ -154,29 +165,29 @@ impl AccountRoutes {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(login) = slot.get(&key) else {
-            return (
-                400,
-                json!({"ok": false, "message": format!("no sign-in is running for {key}")}),
-            );
+            return Err(Refusal::bad_input(format!(
+                "no sign-in is running for {key}"
+            )));
         };
-        let sent = if request["enter"] == json!(true) {
-            login.send_enter()
-        } else {
-            login.send_code(request["code"].as_str().unwrap_or_default())
+        let sent = match send {
+            SignInSend::Enter => login.send_enter(),
+            SignInSend::Code(code) => login.send_code(code),
         };
         match sent {
-            Ok(()) => (200, json!({"ok": true, "signIn": login.state()})),
-            Err(why) => (400, json!({"ok": false, "message": why.to_string()})),
+            Ok(()) => {
+                runtime.nudge();
+                Ok(SignInAnswer {
+                    ok: true,
+                    sign_in: Refusal::from_json(login.state())?,
+                })
+            }
+            Err(why) => Err(Refusal::bad_input(why.to_string())),
         }
     }
 
-    pub fn sign_in_cancel(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let raw = request["target"].as_str().unwrap_or_default();
+    pub fn sign_in_cancel_typed(runtime: &AppRuntime, raw: &str) -> Result<String, Refusal> {
         let Some(target) = Target::parse(raw) else {
-            return (
-                400,
-                json!({"ok": false, "message": "unknown sign-in target"}),
-            );
+            return Err(Refusal::bad_input("unknown sign-in target"));
         };
         let key = target.key();
         let mut slot = runtime
@@ -186,55 +197,68 @@ impl AccountRoutes {
         if let Some(login) = slot.remove(&key) {
             login.cancel();
         }
-        (200, json!({"ok": true, "message": "Cancelled."}))
+        runtime.nudge();
+        Ok("Cancelled.".into())
     }
 
-    pub fn github_token(parts: &dyn BackendParts, request: &Value) -> (u16, Value) {
-        let host = request["host"].as_str().unwrap_or_default();
-        let token = request["token"].as_str().unwrap_or_default();
-        let (ok, message) = GithubToken::save(parts.host_or(), host, token);
-        (
-            if ok { 200 } else { 400 },
-            json!({"ok": ok, "message": message}),
-        )
+    pub fn github_token_typed(
+        runtime: &AppRuntime,
+        host: &str,
+        token: &str,
+    ) -> Result<String, Refusal> {
+        let (ok, message) = GithubToken::save(runtime.parts.host_or(), host, token);
+        if ok {
+            runtime.nudge();
+            Ok(message)
+        } else {
+            Err(Refusal::bad_input(message))
+        }
     }
 
-    pub fn access(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
-        (
-            200,
-            Accounts::of(
-                state_dir,
-                parts.git(),
-                parts.host_or(),
-                parts.programs(),
-                parts.board(),
-            )
-            .access(),
+    pub fn access_typed(state_dir: &StateDir, parts: &dyn BackendParts) -> Result<Access, Refusal> {
+        let raw = RawAccounts::of(
+            state_dir,
+            parts.git(),
+            parts.host_or(),
+            parts.programs(),
+            parts.board(),
         )
+        .access();
+        Refusal::from_json(raw)
     }
 
-    pub fn jira_test(
-        state_dir: &StateDir,
-        parts: &dyn BackendParts,
-        request: &Value,
-    ) -> (u16, Value) {
-        let site = request["site"].as_str().unwrap_or_default();
-        let email = request["email"].as_str().unwrap_or_default();
-        let token = request["token"].as_str().unwrap_or_default();
-        let (ok, message) = JiraLogin::test(state_dir, parts.board(), site, email, token);
-        (
-            if ok { 200 } else { 400 },
-            json!({"ok": ok, "message": message}),
-        )
+    pub fn jira_test_typed(
+        runtime: &AppRuntime,
+        site: &str,
+        email: &str,
+        token: &str,
+    ) -> Result<String, Refusal> {
+        let (ok, message) = JiraLogin::test(
+            &runtime.state_dir,
+            runtime.parts.board(),
+            site,
+            email,
+            token,
+        );
+        if ok {
+            runtime.nudge();
+            Ok(message)
+        } else {
+            Err(Refusal::bad_input(message))
+        }
     }
 
-    pub fn jira_login(parts: &dyn BackendParts, request: &Value) -> (u16, Value) {
-        let email = request["email"].as_str().unwrap_or_default();
-        let token = request["token"].as_str().unwrap_or_default();
-        let (ok, message) = JiraLogin::save(parts.board(), email, token);
-        (
-            if ok { 200 } else { 400 },
-            json!({"ok": ok, "message": message}),
-        )
+    pub fn jira_login_typed(
+        runtime: &AppRuntime,
+        email: &str,
+        token: &str,
+    ) -> Result<String, Refusal> {
+        let (ok, message) = JiraLogin::save(runtime.parts.board(), email, token);
+        if ok {
+            runtime.nudge();
+            Ok(message)
+        } else {
+            Err(Refusal::bad_input(message))
+        }
     }
 }

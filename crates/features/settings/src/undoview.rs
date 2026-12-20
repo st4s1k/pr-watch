@@ -170,26 +170,43 @@ impl UndoView {
         ("Settings", key.split('.').collect::<Vec<_>>().join(" · "))
     }
 
-    pub fn view(preview: &Value) -> Value {
-        let mut rows: Vec<(usize, Value)> = preview["changes"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|change| {
-            let key = change["key"].as_str().unwrap_or("");
-            let (section, label) = Self::named(key);
-            let part = Self::find(key).map(|(_, part)| part);
-            let at = Labels::position(section);
-            (at, json!({"section": section, "label": label, "what": Self::what(&change["now"], &change["back"], part, key), "key": key}))
-        })
-        .collect();
+    pub fn view_typed(preview: &Value) -> prw_answers::undo::UndoList {
+        let mut rows: Vec<(usize, prw_answers::undo::UndoRow)> = preview["changes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|change| {
+                let key = change["key"].as_str().unwrap_or("");
+                let (section, label) = Self::named(key);
+                let part = Self::find(key).map(|(_, part)| part);
+                let at = Labels::position(section);
+                (
+                    at,
+                    prw_answers::undo::UndoRow {
+                        section: section.into(),
+                        label,
+                        what: Self::what(&change["now"], &change["back"], part, key),
+                        key: key.into(),
+                    },
+                )
+            })
+            .collect();
         rows.sort_by_key(|(at, _)| *at);
         let when = preview["at"]
             .as_str()
             .map(|at| at.replace('T', " ").trim_end_matches('Z').to_string());
-        json!({"rows": rows.into_iter().map(|(_, row)| row).collect::<Vec<_>>(), "at": when.unwrap_or_default(),
-        "by": preview["by"].as_str().unwrap_or(""), "mark": preview["mark"].as_str().unwrap_or(""),
-        "broken": preview["broken"].as_str().unwrap_or(""), "why": preview["why"].as_str().unwrap_or("")})
+        prw_answers::undo::UndoList {
+            rows: rows.into_iter().map(|(_, row)| row).collect(),
+            at: when.unwrap_or_default(),
+            by: preview["by"].as_str().unwrap_or("").into(),
+            mark: preview["mark"].as_str().unwrap_or("").into(),
+            broken: preview["broken"].as_str().unwrap_or("").into(),
+            why: preview["why"].as_str().unwrap_or("").into(),
+        }
+    }
+
+    pub fn view(preview: &Value) -> Value {
+        serde_json::to_value(Self::view_typed(preview)).unwrap_or(Value::Null)
     }
 }
 

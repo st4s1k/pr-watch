@@ -1,108 +1,117 @@
-use std::collections::HashMap;
-
+use prw_answers::claudetool::{ClaudeAnswer, How, SwitchOutcome};
+use prw_answers::refusal::Refusal;
+use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
+use prw_answers::undo::UndoList;
 use prw_core::open::Target;
 use prw_install::extras::{Extra, State as Extras};
 use prw_install::howto::HowTo;
 use prw_settings::permissions::Permissions;
 use prw_settings::repostool::ReposTool;
+use prw_settings::repostooltyped::ReposToolTyped;
 use prw_settings::undo::Undo;
 use prw_settings::undoview::UndoView;
 use prw_tickets::Instructions;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
 
 use crate::parts::BackendParts;
+use crate::runtime::AppRuntime;
 
 pub struct ToolRoutes;
 
 impl ToolRoutes {
-    pub fn repos(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
-        (
-            200,
-            ReposTool::of(state_dir, parts.git(), parts.host_or())
-                .with_board(Some(parts.board()))
-                .answer(),
-        )
-    }
-
-    pub fn repos_press(
+    pub fn repos_typed(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
-        request: &Value,
-    ) -> (u16, Value) {
-        ReposTool::of(state_dir, parts.git(), parts.host_or())
-            .with_board(Some(parts.board()))
-            .press(request)
+    ) -> Result<ReposAnswer, Refusal> {
+        let tool =
+            ReposTool::of(state_dir, parts.git(), parts.host_or()).with_board(Some(parts.board()));
+        ReposToolTyped(&tool)
+            .answer_typed()
+            .map_err(|why| Refusal::failed(why.to_string()))
     }
 
-    fn claude_view(state_dir: &StateDir) -> Value {
-        json!({
-            "switches": Extras::listed(state_dir),
-            "rules": Permissions::rules(),
-            "instructions": Instructions { state_dir }.listed(),
-        })
-    }
-
-    pub fn claude(state_dir: &StateDir) -> (u16, Value) {
-        (200, Self::claude_view(state_dir))
-    }
-
-    pub fn switch(state_dir: &StateDir, request: &Value) -> (u16, Value) {
-        let which = request["which"].as_str().unwrap_or_default();
-        let Some(extra) = Extra::parse(which) else {
-            return (400, json!({"ok": false, "message": "Which switch?"}));
-        };
-        let on = request["on"] == json!(true);
-        let (ok, message) = match extra.set(state_dir, on) {
-            Ok(lines) => (true, lines.join(" · ")),
-            Err(why) => (false, why.to_string()),
-        };
-        (
-            if ok { 200 } else { 400 },
-            json!({"ok": ok, "message": message, "view": Self::claude_view(state_dir)}),
+    pub fn repos_press_typed(runtime: &AppRuntime, press: &ReposPress) -> ReposPressOutcome {
+        let tool = ReposTool::of(
+            &runtime.state_dir,
+            runtime.parts.git(),
+            runtime.parts.host_or(),
         )
+        .with_board(Some(runtime.parts.board()));
+        let outcome = ReposToolTyped(&tool).press_typed(press);
+        if outcome.status < 400 {
+            runtime.nudge();
+        }
+        outcome
     }
 
-    pub fn how(state_dir: &StateDir, ask: &HashMap<String, String>) -> (u16, Value) {
-        let name = ask.get("name").cloned().unwrap_or_default();
-        match HowTo::new(state_dir, &name).sections() {
-            Some(found) => (200, found.view(&name)),
-            None => (
-                404,
-                json!({"ok": false, "message": "No text found for that skill."}),
-            ),
+    fn claude_view(state_dir: &StateDir) -> ClaudeAnswer {
+        ClaudeAnswer {
+            switches: Extras::listed_typed(state_dir),
+            rules: Permissions::rules(),
+            instructions: Instructions { state_dir }.listed_typed(),
         }
     }
 
-    pub fn reveal(state_dir: &StateDir, request: &Value) -> (u16, Value) {
-        let text = |key: &str| request[key].as_str().unwrap_or_default().to_string();
-        let (name, file) = (text("name"), text("file"));
-        let done = HowTo::new(state_dir, &name)
-            .file_for(&file)
+    pub fn claude_typed(state_dir: &StateDir) -> Result<ClaudeAnswer, Refusal> {
+        Ok(Self::claude_view(state_dir))
+    }
+
+    pub fn switch_typed(
+        runtime: &AppRuntime,
+        which: &str,
+        on: bool,
+    ) -> Result<SwitchOutcome, Refusal> {
+        let Some(extra) = Extra::parse(which) else {
+            return Err(Refusal::bad_input("Which switch?"));
+        };
+        match extra.set(&runtime.state_dir, on) {
+            Ok(lines) => {
+                let view = Self::claude_view(&runtime.state_dir);
+                runtime.nudge();
+                Ok(SwitchOutcome {
+                    ok: true,
+                    message: lines.join(" · "),
+                    view,
+                })
+            }
+            Err(why) => Err(Refusal::bad_input(why.to_string())),
+        }
+    }
+
+    pub fn how_typed(state_dir: &StateDir, name: &str) -> Result<How, Refusal> {
+        match HowTo::new(state_dir, name).sections() {
+            Some(found) => Ok(found.to_how(name)),
+            None => Err(Refusal::not_found("No text found for that skill.")),
+        }
+    }
+
+    pub fn reveal_typed(runtime: &AppRuntime, name: &str, file: &str) -> Result<String, Refusal> {
+        let done = HowTo::new(&runtime.state_dir, name)
+            .file_for(file)
             .map_err(|why| why.to_string())
             .and_then(|path| Target(&path).reveal().map_err(|why| why.to_string()));
         match done {
-            Ok(()) => (
-                200,
-                json!({"ok": true, "message": format!("{file} shown.")}),
-            ),
-            Err(why) => (400, json!({"ok": false, "message": why})),
+            Ok(()) => {
+                runtime.nudge();
+                Ok(format!("{file} shown."))
+            }
+            Err(why) => Err(Refusal::bad_input(why)),
         }
     }
 
-    pub fn rules(state_dir: &StateDir) -> (u16, Value) {
-        let done = Permissions::add(state_dir);
-        let ok = done["ok"] == json!(true);
-        (
-            if ok { 200 } else { 500 },
-            json!({"ok": ok, "message": Permissions::said(&done)}),
-        )
+    pub fn rules_typed(runtime: &AppRuntime) -> Result<String, Refusal> {
+        match Permissions::add_typed(&runtime.state_dir) {
+            Ok(said) => {
+                runtime.nudge();
+                Ok(said)
+            }
+            Err(said) => Err(Refusal::failed(said.to_string())),
+        }
     }
 
-    pub fn undo(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
-        (
-            200,
-            UndoView::view(&Undo::of(state_dir).preview(parts.git())),
-        )
+    pub fn undo_typed(state_dir: &StateDir, parts: &dyn BackendParts) -> Result<UndoList, Refusal> {
+        Ok(UndoView::view_typed(
+            &Undo::of(state_dir).preview(parts.git()),
+        ))
     }
 }

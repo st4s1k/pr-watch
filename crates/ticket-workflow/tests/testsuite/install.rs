@@ -467,16 +467,20 @@ fn the_uninstall_press_previews_and_keeps_your_settings() {
     let server = Server::start(&w.s, &[("PRW_RELEASE_DIR", &w.env[0].1)]);
 
     let preview = server
-        .api("POST", "/api/setup/uninstall", &json!({"preview": true}))
+        .uninstall(prw_answers::uninstall::UninstallAsk {
+            keep: false,
+            in_app: false,
+            preview: true,
+        })
         .json();
     assert_eq!(preview["ok"], true);
     assert_eq!(preview["holds"], json!([]));
     let done = server
-        .api(
-            "POST",
-            "/api/setup/uninstall",
-            &json!({"keep": true, "inApp": true}),
-        )
+        .uninstall(prw_answers::uninstall::UninstallAsk {
+            keep: true,
+            in_app: true,
+            preview: false,
+        })
         .json();
     assert_eq!(done["ok"], true, "{done}");
     assert_eq!(done["nothingLeft"], true);

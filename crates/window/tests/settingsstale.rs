@@ -1,3 +1,4 @@
+use prw_answers::repostool::{ReposAct, ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_window::accounts::Accounts;
 use prw_window::fields::Fields;
 use prw_window::prw::{Prw, Told};
@@ -68,6 +69,32 @@ impl Prw for Counting {
             stamp: self.stamp(),
             ..Default::default()
         }))
+    }
+
+    fn repos_tool(&self) -> Receiver<Result<ReposAnswer, String>> {
+        self.repos.fetch_add(1, Ordering::SeqCst);
+        Self::answered(Ok(ReposAnswer {
+            stamp: self.stamp(),
+            ..Default::default()
+        }))
+    }
+
+    fn repos_tool_press(&self, press: ReposPress) -> Receiver<Result<ReposPressOutcome, String>> {
+        self.posts.lock().unwrap().push((
+            "/api/settings/repos".to_string(),
+            serde_json::to_value(&press).unwrap(),
+        ));
+        let told = self.reply.lock().unwrap().take().unwrap_or(Told {
+            ok: true,
+            body: json!({"ok": true, "message": "Saved.", "view": {"stamp": self.stamp()}}),
+        });
+        let mut outcome: ReposPressOutcome =
+            serde_json::from_value(told.body.clone()).unwrap_or_default();
+        outcome.ok = told.ok;
+        if outcome.message.is_empty() {
+            outcome.message = told.message();
+        }
+        Self::answered(Ok(outcome))
     }
 
     fn tool_read(&self, _path: String) -> Receiver<Told> {
@@ -172,7 +199,7 @@ fn a_press_answer_stamp_makes_the_next_my_prs_stamp_no_news_for_the_repos_feed()
     settings
         .tools
         .repos
-        .send("rule 0", json!({"do": "rule.drop", "n": 0}), &prw);
+        .send("rule 0", ReposAct::RuleDrop { n: 0 }, &prw);
     settle(&mut settings, &prw);
     settings.file_changed("c", &prw);
     assert_eq!(prw.repos.load(Ordering::SeqCst), 1);
@@ -185,7 +212,7 @@ fn a_press_carries_the_stamp_of_the_answer_on_screen() {
     settings
         .tools
         .repos
-        .send("rule 0", json!({"do": "rule.drop", "n": 0}), &prw);
+        .send("rule 0", ReposAct::RuleDrop { n: 0 }, &prw);
     let posts = prw.posts.lock().unwrap().clone();
     assert_eq!(
         posts,
@@ -207,7 +234,7 @@ fn a_refused_press_shows_its_line_and_takes_the_new_view() {
     settings
         .tools
         .repos
-        .send("rule 0", json!({"do": "rule.drop", "n": 0}), &prw);
+        .send("rule 0", ReposAct::RuleDrop { n: 0 }, &prw);
     settle(&mut settings, &prw);
     let said = settings.tools.repos.presses.said("rule 0").expect("a line");
     assert_eq!((said.ok, said.words.as_str()), (false, CHANGED));

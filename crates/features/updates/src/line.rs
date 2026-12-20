@@ -1,4 +1,6 @@
 use crate::cause::Cause;
+use prw_answers::updateline::{Show, UpdateLine, UpdateText};
+use prw_answers::whatsnew::{Note, NotePart};
 use serde_json::{json, Value};
 
 pub struct Line<'a>(pub &'a Value);
@@ -37,19 +39,27 @@ impl Line<'_> {
         found
     }
 
-    fn show(&self, reasons: &[String]) -> &'static str {
+    fn show_kind(&self, reasons: &[String]) -> Show {
         let waiting = self.0["behind"].as_u64().unwrap_or(0) > 0 && self.0["installing"].is_null();
         if waiting && self.0["migrateToPlus"] == true {
-            return "button";
+            return Show::Button;
         }
         match (waiting, self.auto(), reasons.is_empty()) {
-            (false, _, _) | (true, true, true) => "none",
-            (true, true, false) => "line",
-            (true, false, _) => "button",
+            (false, _, _) | (true, true, true) => Show::None,
+            (true, true, false) => Show::Line,
+            (true, false, _) => Show::Button,
         }
     }
 
-    fn notes(&self) -> Vec<Value> {
+    fn show(&self, reasons: &[String]) -> &'static str {
+        match self.show_kind(reasons) {
+            Show::Line => "line",
+            Show::Button => "button",
+            Show::None => "none",
+        }
+    }
+
+    fn note_parts_data(&self) -> Vec<Note> {
         let lines = |lines: &Value| -> Vec<String> {
             lines
                 .as_array()
@@ -60,20 +70,30 @@ impl Line<'_> {
                 .collect()
         };
         let changes = self.0["changes"].as_array().cloned().unwrap_or_default();
-        let mut notes: Vec<Value> = changes
+        let mut notes: Vec<Note> = changes
             .iter()
             .map(|one| {
                 let title = match (one["version"].as_str(), one["date"].as_str()) {
                     (Some(version), Some(date)) => format!("{version} \u{b7} {date}"),
                     _ => one["title"].as_str().unwrap_or_default().to_string(),
                 };
-                let parts: Vec<Value> = one["parts"]
+                let parts: Vec<NotePart> = one["parts"]
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .map(|part| json!({"title": part["title"], "lines": lines(&part["lines"])}))
+                    .map(|part| NotePart {
+                        title: part["title"].as_str().unwrap_or_default().to_string(),
+                        lines: lines(&part["lines"]),
+                    })
                     .collect();
-                json!({"title": title, "lines": lines(&one["lines"]), "parts": parts})
+                Note {
+                    version: None,
+                    date: None,
+                    sha: None,
+                    title,
+                    lines: lines(&one["lines"]),
+                    parts,
+                }
             })
             .collect();
         let commits: Vec<String> = self.0["commits"]
@@ -89,9 +109,55 @@ impl Line<'_> {
             })
             .collect();
         if notes.is_empty() && !commits.is_empty() {
-            notes.push(json!({"title": "Changes", "lines": commits, "parts": []}));
+            notes.push(Note {
+                version: None,
+                date: None,
+                sha: None,
+                title: "Changes".into(),
+                lines: commits,
+                parts: Vec::new(),
+            });
         }
         notes
+    }
+
+    fn notes(&self) -> Vec<Value> {
+        self.note_parts_data()
+            .into_iter()
+            .map(|note| {
+                let parts: Vec<Value> = note
+                    .parts
+                    .into_iter()
+                    .map(|part| json!({"title": part.title, "lines": part.lines}))
+                    .collect();
+                json!({"title": note.title, "lines": note.lines, "parts": parts})
+            })
+            .collect()
+    }
+
+    pub fn answer_typed(&self) -> UpdateLine {
+        let reasons = self.reasons();
+        let show = self.show_kind(&reasons);
+        let why = reasons
+            .first()
+            .filter(|_| matches!(show, Show::Line))
+            .cloned();
+        UpdateLine {
+            show,
+            words: format!("{} available", self.release()),
+            why,
+            migrate_to_plus: self.0["migrateToPlus"] == true,
+            dialog: UpdateText {
+                sub: format!(
+                    "{} \u{2192} {} \u{b7} the newest release on {}",
+                    self.text("version"),
+                    self.release(),
+                    self.text("ref")
+                ),
+                warnings: reasons,
+                notes: self.note_parts_data(),
+            },
+        }
     }
 
     pub fn answer(&self) -> Value {

@@ -156,6 +156,31 @@ pub struct InstructionRefusal {
     pub instructions: Box<Instructions>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InstructionReply {
+    pub ok: bool,
+    pub message: String,
+    pub instructions: Instructions,
+}
+
+impl InstructionReply {
+    pub fn from_outcome(outcome: InstructionOutcome) -> Self {
+        Self {
+            ok: true,
+            message: outcome.message,
+            instructions: outcome.instructions,
+        }
+    }
+
+    pub fn from_refusal(err: InstructionRefusal) -> Self {
+        Self {
+            ok: false,
+            message: err.refusal.words,
+            instructions: *err.instructions,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TicketDraftFile {

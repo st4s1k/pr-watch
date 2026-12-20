@@ -3,6 +3,7 @@ use std::fs;
 use std::hash::{Hash, Hasher};
 use std::time::UNIX_EPOCH;
 
+use prw_answers::settings::ConfigSaveOutcome;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::log;
@@ -148,33 +149,51 @@ impl<'a> Undo<'a> {
         with(json!({"changes": listed, "why": why}))
     }
 
+    fn fail_outcome(message: &str) -> ConfigSaveOutcome {
+        ConfigSaveOutcome {
+            ok: false,
+            message: Some(message.into()),
+            ..ConfigSaveOutcome::default()
+        }
+    }
+
+    pub fn rollback_typed(
+        &self,
+        mark: Option<&str>,
+        git: Option<&dyn Git>,
+        account: Result<&dyn GitHost, &str>,
+    ) -> ConfigSaveOutcome {
+        let (now_text, back_text) = self.files();
+        let Some(back) = back_text.as_ref() else {
+            return Self::fail_outcome("no previous version to restore");
+        };
+        if mark.is_some_and(|given| given != Self::mark(now_text.as_deref(), back_text.as_deref()))
+        {
+            return Self::fail_outcome(
+                "Settings changed since Undo opened: nothing restored. Open it again.",
+            );
+        }
+        let Ok(previous) = serde_json::from_slice::<Value>(back) else {
+            return Self::fail_outcome("the previous config no longer validates");
+        };
+        let mut result =
+            Apply::of(self.state_dir).apply_typed(&previous, false, Some(UNDO_BY), git, account);
+        let said = if result.ok {
+            "previous config restored"
+        } else {
+            "the previous config no longer validates"
+        };
+        result.message = Some(said.into());
+        result
+    }
+
     pub fn rollback(
         &self,
         request: &Value,
         git: Option<&dyn Git>,
         account: Result<&dyn GitHost, &str>,
     ) -> Value {
-        let (now_text, back_text) = self.files();
-        let Some(back) = back_text.as_ref() else {
-            return json!({"ok": false, "message": "no previous version to restore"});
-        };
-        if request["mark"]
-            .as_str()
-            .is_some_and(|given| given != Self::mark(now_text.as_deref(), back_text.as_deref()))
-        {
-            return json!({"ok": false, "message": "Settings changed since Undo opened: nothing restored. Open it again."});
-        }
-        let Ok(previous) = serde_json::from_slice::<Value>(back) else {
-            return json!({"ok": false, "message": "the previous config no longer validates"});
-        };
-        let mut result =
-            Apply::of(self.state_dir).apply(&previous, false, Some(UNDO_BY), git, account);
-        let said = if result["ok"] == json!(true) {
-            "previous config restored"
-        } else {
-            "the previous config no longer validates"
-        };
-        result["message"] = json!(said);
-        result
+        serde_json::to_value(self.rollback_typed(request["mark"].as_str(), git, account))
+            .unwrap_or(Value::Null)
     }
 }

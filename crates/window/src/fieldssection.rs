@@ -590,6 +590,8 @@ impl FieldsSection<'_> {
                 }
             }
             FieldKind::Other
+            | FieldKind::Empty
+            | FieldKind::ProviderRules
             | FieldKind::Repos
             | FieldKind::Rules
             | FieldKind::Groups
@@ -683,7 +685,7 @@ impl FieldsSection<'_> {
             }
             .refs(ui, &mut tool),
         }
-        asks.extend(tool.into_iter().map(SettingsAsk::Tool));
+        asks.extend(tool.into_iter().map(Box::new).map(SettingsAsk::Tool));
     }
 }
 

@@ -3,10 +3,10 @@ use crate::reading::Reading;
 use crate::settings::{SettingsAsk, SettingsState};
 use eframe::egui::{self, vec2, Context, Label, RichText, Sense, Ui};
 use num_traits::ToPrimitive;
+use prw_answers::look::Look;
 use prw_ui::controls::{self, Barred};
 use prw_ui::theme;
 use prw_ui::themes::{Mode, Scheme};
-use serde_json::{json, Value};
 use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,36 +29,39 @@ impl Default for Appearance {
 }
 
 impl Appearance {
-    pub fn parse(body: &str) -> Result<Appearance, serde_json::Error> {
-        let answer: Value = serde_json::from_str(body)?;
-        let ui = &answer["ui"];
-        let word = |key: &str| ui[key].as_str().unwrap_or_default();
+    pub fn from_look(ui: &Look) -> Appearance {
         let kept = Appearance::default();
-        let motion = match word("motion") {
-            "reduce" => Some(true),
-            "full" => Some(false),
+        let motion = match ui.motion.as_deref() {
+            Some("reduce") => Some(true),
+            Some("full") => Some(false),
             _ => None,
         };
-        Ok(Appearance {
-            mode: Mode::from_word(word("mode")).unwrap_or(kept.mode),
-            dark: Scheme::pick(word("darkTheme"), true).id.into(),
-            light: Scheme::pick(word("lightTheme"), false).id.into(),
+        Appearance {
+            mode: ui
+                .mode
+                .as_deref()
+                .and_then(Mode::from_word)
+                .unwrap_or(kept.mode),
+            dark: Scheme::pick(ui.dark_theme.as_deref().unwrap_or_default(), true)
+                .id
+                .into(),
+            light: Scheme::pick(ui.light_theme.as_deref().unwrap_or_default(), false)
+                .id
+                .into(),
             motion,
-        })
+        }
     }
 
-    pub fn body(&self) -> Value {
-        let mut map = serde_json::Map::new();
-        map.insert("mode".into(), json!(self.mode.word()));
-        map.insert("darkTheme".into(), json!(self.dark));
-        map.insert("lightTheme".into(), json!(self.light));
-        if let Some(reduce) = self.motion {
-            map.insert(
-                "motion".into(),
-                json!(if reduce { "reduce" } else { "full" }),
-            );
+    pub fn to_look(&self) -> Look {
+        Look {
+            mode: Some(self.mode.word().to_string()),
+            dark_theme: Some(self.dark.clone()),
+            light_theme: Some(self.light.clone()),
+            motion: self
+                .motion
+                .map(|reduce| if reduce { "reduce" } else { "full" }.to_string()),
+            ..Look::default()
         }
-        Value::Object(map)
     }
 
     pub fn reduced_motion(&self, system: bool) -> bool {

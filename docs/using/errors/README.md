@@ -3,7 +3,7 @@
 Every problem pr-watch ran into, once each, with what to do, and a health check of every part. Open it when the
 chip is not green. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![Errors: the health check on top, then a critical error with its fix, and a warning](errors.png)
+![Errors: a critical error with its fix, a warning, and the health check below](errors.png)
 
 **Errors**, a button at the bottom of the left bar, opens the **Errors** panel. It shows a count while some are open, red when one is an error or critical.
 
@@ -53,7 +53,7 @@ An Error or a Critical one is also a macOS notification:
 
 ## Health
 
-On top: one line per part, green, amber or red, with the fix under a problem. **Check again** runs it now. While the panel is open, Health also looks again after each check ends. Pressed, it reads **Checking…** while it runs and the lines dim; then a line next to the heading says what came of it: **Checked 15:12 · nothing changed**, or **1 changed: Skills** in amber, its line lit for a few seconds (a part changed when its colour did, or it came or went), or **Check failed** in red, the lines kept.
+Sits after open errors and starts folded when every check is green. It opens on its own when any check is not green. One line per part, green, amber or red, with the fix under a problem. **Check again** runs it now. While the panel is open, Health also looks again after each check ends. Pressed, it reads **Checking…** while it runs and the lines dim; then a line next to the heading says what came of it: **Checked 15:12 · nothing changed**, or **1 changed: Skills** in amber, its line lit for a few seconds (a part changed when its colour did, or it came or went), or **Check failed** in red, the lines kept.
 
 - **Each repo**: it reads, or it is red; amber **not reached** when the network or VPN is out.
 - **GitHub login on each host**: signed in as you, or red; amber **not reached** while the network is out.

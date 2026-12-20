@@ -60,7 +60,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 
 ## Chat and New ticket
 
-Open **Chat** from the sidebar, any row's chat icon, or **Ask** in search. Tabs stay separate with **×** to hide, **Clear** to reset, quick-prompt chips above the input, and a model and effort picker beside **Send**.
+Open **Chat** from the sidebar, any row's chat icon, or **Ask** in search. Tabs stay separate with **×** to hide, **Clear this chat** to wipe the thread after you confirm, quick-prompt chips above the input, and a model and effort picker beside **Send**.
 
 Paste or drop text to draft a Jira ticket in **New ticket** or any chat. A draft bar appears above the input with **Open ›** to preview fields beside the chat. Press **Create it** to write to Jira, or **Update** to rewrite an existing ticket.
 

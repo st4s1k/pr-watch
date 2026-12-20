@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs updated for Health placement and Clear this chat
+- **Changed** Nothing changes in the app, only its docs. `docs/using/errors/README.md` now says Health sits after open errors and starts folded when green. `docs/using/README.md` and `docs/using/my-prs/README.md` now name **Clear this chat** and note that it asks before wiping the thread.
+
 ### Settings under 700 px shows the section list first
 
 - **Fixed** When Settings is under 700 px wide, it now shows the list of sections instead of squeezing the sidebar beside the page.

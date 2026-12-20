@@ -71,7 +71,7 @@ Ask the chat in plain words to press card buttons like rebase or pause, or toggl
 <details>
 <summary>Chat tabs, widgets, and Undo</summary>
 
-- **Tabs and quick prompts.** Chats open as tabs on the right dock, with **+** for a clean session and **Clear** to reset the tab. Quick chips send **Why is it stuck?** and **What is next?**.
+- **Tabs and quick prompts.** Chats open as tabs on the right dock, with **+** for a clean session and **Clear this chat** to wipe the thread after you confirm. Quick chips send **Why is it stuck?** and **What is next?**.
 - **Interactive widgets.** Plans appear with **Build it**. Ticket suggestions show **Open a ticket…**, **Chat about it**, and **Not needed**, and Jira drafts wait for **Post it**.
 - **Safe Undo.** Switch flips, reviewer edits, base branch updates, and edits to PR Watch comments appear in the thread with **Undo**.
 - **Copy and quote.** Hover or right-click any message or selected words to **Copy** or **Quote** them into your reply box.

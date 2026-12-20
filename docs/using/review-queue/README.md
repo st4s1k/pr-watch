@@ -76,7 +76,7 @@ counts as its busy worker, and the queued row says which session it waits for.
 
 **Review queue** on the right bar, or **View › Show Review queue**, opens the **Review queue** panel. It is open on **PR reviews** at first. One app process reads Review queue in-process as it comes on screen, with each My PRs read, and on **Refresh Review queue**, the round arrow. A read that failed says why in amber and keeps the last rows.
 
-- **PR reviews** stands first, then **My PRs**. Each has a line with its workers ("2 workers · 1 busy"). The hover says what a worker is. Under it come the reviews that run, then the PRs that wait, in the order they start. A queue with no row says "Nothing queued".
+- **PR reviews** stands first, then **My PRs**. Each head has a stepper that shows the worker count once, then "workers · 1 busy". The hover says what a worker is. Under it come the reviews that run, then the PRs that wait, in the order they start. A queue with no row says "Nothing queued".
 - A row has its mark in one column. That is the place, a spinner while the review runs, or two amber bars while a Pause holds it. Beside it stand the PR, why it waits, and the grey "Next:" lines of its later jobs.
 - A review that runs has **Pause** (**Resume** once paused) and **Stop** at the right. Stop asks first. A pass a limit holds has **Copy as prompt** and **Open in my session**. A press says *Pausing…*, *Resuming…*, *Stopping…* or *Opening…* at once, dim, until the answer comes.
 - A click on a row shows its PR in **Detail**, which takes the queue's place. For a PR of someone else, **PR reviews** shows too. Its band opens if it was folded, and the list scrolls to its row. A pass with no card yet only reads.

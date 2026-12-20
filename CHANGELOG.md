@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs sweep for the user guides
+
+- **Changed** Nothing changes in the app, only the docs. Updated `docs/using/my-prs/README.md` to say stacked PRs also rebase after a fix or conflict push and at a later check.
+- **Changed** Updated `docs/using/review-queue/README.md` to match the worker stepper label, `workers · 1 busy`.
+
 ### Faster checks by reading each PR picture once
 - **Changed** Each check round now reads and parses each pull request's saved picture once instead of repeating that work across steps.
 - **Changed** Acting steps still re-read the saved picture from the database right before they push, rebase, rerun checks, ask reviewers, or merge.

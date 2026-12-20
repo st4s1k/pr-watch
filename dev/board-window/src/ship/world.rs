@@ -690,8 +690,9 @@ impl Git for Real {
     fn cut(&self, version: &str, sha: &str, _behind: bool) -> CutEnd {
         let folder = self.work.join("release").display().to_string();
         let run = Program::run_line(&self.q.tools);
-        let tests =
-            format!("test \"$(git rev-parse HEAD)\" = {sha} && {run} docs-pictures {folder}");
+        let tests = format!(
+            "test \"$(git rev-parse HEAD)\" = {sha} && {run} docs-pictures {folder} --version {version}"
+        );
         self.run_release_script(version, sha, &[version, "--at-head"], Some(&tests))
     }
 }

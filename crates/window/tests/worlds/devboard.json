@@ -1,0 +1,402 @@
+{
+  "now": "14:46",
+  "usage": {
+    "line": {
+      "Ok": {
+        "window": 38.0,
+        "window_resets": "17:30",
+        "week": 64.2,
+        "week_resets": "Mon 07:00",
+        "week_used": 64.2,
+        "calendar": 57.1,
+        "pace": "ahead",
+        "back": "Not before Mon 07:00",
+        "opens": "",
+        "free": false,
+        "estimated": false,
+        "plan": "Max"
+      }
+    },
+    "series": {
+      "Ok": {
+        "points": [
+          [0.0, 0.0],
+          [24.0, 12.0],
+          [48.0, 27.5],
+          [72.0, 46.0],
+          [96.0, 64.2]
+        ],
+        "opens": 0.0,
+        "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        "start": "2026-11-16T07:00:00Z",
+        "builds": [
+          [0.0, 0.0],
+          [24.0, 5.0],
+          [48.0, 12.5],
+          [72.0, 22.0],
+          [96.0, 31.2]
+        ],
+        "prwatch": [
+          [0.0, 0.0],
+          [24.0, 2.5],
+          [48.0, 6.0],
+          [72.0, 10.5],
+          [96.0, 15.0]
+        ]
+      }
+    },
+    "gate": {
+      "mode": "calendar",
+      "points": 8.0,
+      "gap": 5.0,
+      "resume": true,
+      "keep_day": 0.0,
+      "pause_start": 2.0,
+      "corner": 0.5,
+      "follow_line": false,
+      "spend": 0.0,
+      "spend_until": "tools",
+      "spend_at": null,
+      "spend_end": null,
+      "bad": {}
+    },
+    "held": null,
+    "credit": { "Ok": null }
+  },
+  "shares": {
+    "Ok": {
+      "yours": 18.0,
+      "prwatch": 15.0,
+      "builds": 31.2
+    }
+  },
+  "settings": {
+    "on": { "on": [true, true, false, false, false, false] },
+    "auto_update": true,
+    "auto_scale_workers": true,
+    "lanes": {},
+    "jobs": {},
+    "by_size": {},
+    "used_up": { "Ok": null },
+    "antigravity_off_at": { "Ok": null },
+    "models": [],
+    "orders": { "plan": [], "build": [] }
+  },
+  "holds": {
+    "lanes": {},
+    "jobs": {},
+    "pause": null,
+    "stop": null
+  },
+  "item_costs": [
+    { "size": "S", "source": "Claude subscription", "items": 8, "estimate": "140k", "real": "135k" },
+    { "size": "M", "source": "Claude subscription", "items": 5, "estimate": "680k", "real": "640k" },
+    { "size": "L", "source": "Claude subscription", "items": 2, "estimate": "1.9M", "real": "1.8M" }
+  ],
+  "runners": {
+    "queue": {
+      "Ok": {
+        "running": true,
+        "state": "Shipping",
+        "paused": null,
+        "stopped": null,
+        "bugs_wait": 0,
+        "building": null,
+        "ship": {
+          "commit": "a1b2c3d",
+          "title": "Add keyboard shortcuts for Review queue",
+          "check": "Running",
+          "push": "Waits",
+          "release": "Waits",
+          "version": "",
+          "step": "cargo nextest",
+          "secs": 42
+        }
+      }
+    },
+    "bugs": {
+      "Ok": {
+        "running": true,
+        "state": "Building",
+        "paused": null,
+        "stopped": null,
+        "bugs_wait": 0,
+        "building": {
+          "item": "Keep retry context when review pass times out",
+          "minutes": 1,
+          "seconds": 60,
+          "ran": 1,
+          "stage": "Build",
+          "label": "build",
+          "pid": "4201",
+          "cost": { "Ok": { "Units": 0.3 } }
+        },
+        "ship": null
+      }
+    },
+    "testfix": {
+      "Ok": {
+        "running": false,
+        "state": "Stopped",
+        "paused": null,
+        "stopped": null,
+        "bugs_wait": 0,
+        "building": null,
+        "ship": null
+      }
+    },
+    "tools": {
+      "Ok": {
+        "running": false,
+        "state": "Stopped",
+        "paused": null,
+        "stopped": null,
+        "bugs_wait": 0,
+        "building": null,
+        "ship": null
+      }
+    },
+    "refactor": {
+      "Ok": {
+        "running": false,
+        "state": "Stopped",
+        "paused": null,
+        "stopped": null,
+        "bugs_wait": 0,
+        "building": null,
+        "ship": null
+      }
+    }
+  },
+  "flights": {
+    "queue": {
+      "Ok": {
+        "Item": {
+          "item": "Add keyboard shortcuts for Review queue",
+          "commit": "a1b2c3d",
+          "pushed": null,
+          "size": "M",
+          "kind": "feature",
+          "units": null,
+          "usual": null,
+          "since": "2026-11-23T14:38:00Z",
+          "by": "Runner",
+          "priority": "high",
+          "stages": [
+            {
+              "name": "Plan",
+              "state": "Done",
+              "value": "done",
+              "unit": "",
+              "detail": "Plan ready",
+              "weight": 0.2
+            },
+            {
+              "name": "Build",
+              "state": "Done",
+              "value": "done",
+              "unit": "",
+              "detail": "Built + 4 tests",
+              "weight": 0.4
+            },
+            {
+              "name": "Check",
+              "state": "Running",
+              "value": "42 s",
+              "unit": "",
+              "detail": "Running cargo nextest",
+              "weight": 0.3
+            },
+            {
+              "name": "Push",
+              "state": "Waits",
+              "value": "",
+              "unit": "",
+              "detail": "",
+              "weight": 0.1
+            }
+          ]
+        }
+      }
+    },
+    "bugs": {
+      "Ok": {
+        "Item": {
+          "item": "Keep retry context when review pass times out",
+          "commit": "",
+          "pushed": null,
+          "size": "S",
+          "kind": "bug",
+          "units": null,
+          "usual": null,
+          "since": "2026-11-23T14:45:00Z",
+          "by": "Runner",
+          "priority": "medium",
+          "stages": [
+            {
+              "name": "Build",
+              "state": "Running",
+              "value": "1 min",
+              "unit": "",
+              "detail": "Writing regression test",
+              "weight": 0.5
+            },
+            {
+              "name": "Check",
+              "state": "Waits",
+              "value": "",
+              "unit": "",
+              "detail": "",
+              "weight": 0.35
+            },
+            {
+              "name": "Push",
+              "state": "Waits",
+              "value": "",
+              "unit": "",
+              "detail": "",
+              "weight": 0.15
+            }
+          ]
+        }
+      }
+    },
+    "testfix": { "Ok": "Nothing" },
+    "tools": { "Ok": "Nothing" },
+    "refactor": { "Ok": "Nothing" }
+  },
+  "done": {
+    "queue": {
+      "Ok": [
+        {
+          "day": "14:15",
+          "title": "Double-click opens Detail pane",
+          "sha": "105ca15",
+          "size": "S",
+          "kind": "feature",
+          "model": "sonnet",
+          "effort": "medium",
+          "cost": {
+            "source": "Subscription",
+            "unit": "ClaudeWeekPct",
+            "value": 0.3
+          }
+        }
+      ]
+    },
+    "bugs": {
+      "Ok": [
+        {
+          "day": "13:50",
+          "title": "Check steps timeline bar alignment",
+          "sha": "4b29594",
+          "size": "S",
+          "kind": "bug",
+          "model": "sonnet",
+          "effort": "low",
+          "cost": {
+            "source": "Subscription",
+            "unit": "ClaudeWeekPct",
+            "value": 0.2
+          }
+        }
+      ]
+    },
+    "testfix": { "Ok": [] },
+    "tools": { "Ok": [] },
+    "refactor": { "Ok": [] }
+  },
+  "queues": {
+    "queue": {
+      "rows": [
+        {
+          "n": 1,
+          "id": "split-diff-fold",
+          "title": "Add inline diff fold on review cards",
+          "size": "M",
+          "kind": "feature",
+          "priority": "medium",
+          "model": "sonnet",
+          "effort": "medium",
+          "cost": 1.2,
+          "estimate": {
+            "source": "Subscription",
+            "unit": "ClaudeWeekPct",
+            "value": 1.2
+          }
+        },
+        {
+          "n": 2,
+          "id": "tray-waiting-badge",
+          "title": "Show waiting count badge on menu bar",
+          "size": "S",
+          "kind": "feature",
+          "priority": "low",
+          "model": "sonnet",
+          "effort": "low",
+          "cost": 0.4,
+          "estimate": {
+            "source": "Subscription",
+            "unit": "ClaudeWeekPct",
+            "value": 0.4
+          }
+        }
+      ],
+      "bad": []
+    },
+    "bugs": {
+      "rows": [
+        {
+          "n": 1,
+          "id": "retry-badge-reset",
+          "title": "Reset retry badge after manual check",
+          "size": "S",
+          "kind": "bug",
+          "priority": "high",
+          "model": "sonnet",
+          "effort": "medium",
+          "cost": 0.3,
+          "estimate": {
+            "source": "Subscription",
+            "unit": "ClaudeWeekPct",
+            "value": 0.3
+          }
+        }
+      ],
+      "bad": []
+    },
+    "testfix": { "rows": [], "bad": [] },
+    "tools": { "rows": [], "bad": [] },
+    "refactor": { "rows": [], "bad": [] }
+  },
+  "parked": {},
+  "later": {},
+  "done_marks": {},
+  "jobs": [],
+  "sessions": {
+    "Ok": {
+      "runner": [],
+      "yours": [],
+      "others": [],
+      "cleanup": [],
+      "bad": [],
+      "ps": null
+    }
+  },
+  "errors": {
+    "Ok": {
+      "none_yet": true,
+      "rows": [],
+      "bad": [],
+      "counts": {
+        "came_back": 0,
+        "handled_today": 0,
+        "in_progress": 0,
+        "flow": 0
+      }
+    }
+  },
+  "releases": { "today": 0, "rows": [], "bad": [] },
+  "stuck": { "Ok": [] },
+  "unread": []
+}

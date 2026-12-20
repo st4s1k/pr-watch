@@ -1,0 +1,222 @@
+{
+  "docs/configuration/advanced/settings-advanced.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "37f1e2cf71494b4014f27ad62f8d64d631dd6891f2e169e8db1bb60a065b7137"
+  },
+  "docs/configuration/automation/settings-automation.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "bf15559a0f1ab81936ccff5aad328963d3f88e08cbcff6eece698a402e905096"
+  },
+  "docs/configuration/checking/settings-checking.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "37f1e2cf71494b4014f27ad62f8d64d631dd6891f2e169e8db1bb60a065b7137"
+  },
+  "docs/configuration/general/settings-general.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "37f1e2cf71494b4014f27ad62f8d64d631dd6891f2e169e8db1bb60a065b7137"
+  },
+  "docs/configuration/github/settings-github.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "37f1e2cf71494b4014f27ad62f8d64d631dd6891f2e169e8db1bb60a065b7137"
+  },
+  "docs/configuration/jira/settings-jira.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "05f930439bd2c26428eccc7b1fe36fc6066ba1e617bb9ea468230cbff649a40b"
+  },
+  "docs/configuration/my-prs/settings-my-prs.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "40e3b938a2911cf1268aff148390615cbd7204080d36a16edf179257843a1f1b"
+  },
+  "docs/configuration/repos-and-rules/settings-new-rule.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "cf5e7a50acd18db8b74c7b961d0c402e7e37e10cb5a990b5f2c5d61c87b1fa40"
+  },
+  "docs/configuration/repos-and-rules/settings-repos-and-rules.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "765391f8e92eb2255552714a90141763bfaae5f4488f50aef754ed9743ff53df"
+  },
+  "docs/configuration/reviews/settings-reviews.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "bf15559a0f1ab81936ccff5aad328963d3f88e08cbcff6eece698a402e905096"
+  },
+  "docs/configuration/tickets/settings-tickets.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "43afe8248f60b5d5cba674cc042e329f6544a01c884f5c29e65a388d060bdf61"
+  },
+  "docs/configuration/updates/settings-updates.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "37f1e2cf71494b4014f27ad62f8d64d631dd6891f2e169e8db1bb60a065b7137"
+  },
+  "docs/configuration/usage/settings-usage.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "15483693f80c3b5516257a0082445caaaae0e6084c0d1da215e98a55af0ca5d6"
+  },
+  "docs/development/devboard.png": {
+    "version": "v1.448.0",
+    "scene": "dev",
+    "sha256": "a6b7b96dd0173c7d24f5d543b77bed12dea5223f72248eb779389c0a6520c9fb"
+  },
+  "docs/how-it-works/ticket-states/states.svg": {
+    "version": "v1.448.0",
+    "scene": "hand",
+    "sha256": "0f6dcaad61cb44bd79e63d23f2ba18ead0e26771693aa35830eb0f37c16d1e56"
+  },
+  "docs/install/dashboard-update.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "5a8d252809c3d40f3064e5544d8836edbf901268cc75ce4c5850220100a06e18"
+  },
+  "docs/using/activity/activity.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "c0085011bee52962d8acc8b3925643e5bc5ae97278a3d713e4fe5c46dc6f0b5c"
+  },
+  "docs/using/cards/cards-map.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "8bef5dad5c4a310f414090e5a990fec86b2dabee563e5d923502564a92699e99"
+  },
+  "docs/using/cards/cards.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "97d940ae4532bc5e080ef6fbe9f0139948d7e5b6fee9adca3cb58b8513b7a287"
+  },
+  "docs/using/dashboard-all.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "43316e6bce4e8b90e3c83afe8f1f34d6ac6b33fe5368b883cd22243964868cf3"
+  },
+  "docs/using/dashboard-tab.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "efd428cac1a7469831cbff7f764a060bf28ba1c8145dcbf13a05dd58ae1ee2a4"
+  },
+  "docs/using/errors/errors.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "6f0943e7742697f848621c0f956b21d1e5511119f5eb282c97e0071570cd7394"
+  },
+  "docs/using/header/header-check-menu.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "fedd872e4e68f523ff6e4b8f48703d4a728223b37dcfff61579d9fce1dcbfbff"
+  },
+  "docs/using/header/header-check-steps.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "70a1227488a60ab94cf3c184e45850384a332e4585de8ee3e1a9954492207994"
+  },
+  "docs/using/header/header.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "525beee22ab07fb234ce7be69a1448793227cb6079233e5362c27791e951f440"
+  },
+  "docs/using/logs/logs.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "95e907585fc1f6d1d285dbee83031c6787b032da11971190bfc542f466dd9a26"
+  },
+  "docs/using/menu-bar-panel/menu-bar-panel-states.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "1c424f1e7688c389080f8715cd22a5c8fe0189927f804c60b09151484d4e5531"
+  },
+  "docs/using/menu-bar-panel/menu-bar-panel.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "a50a3af51606025c938648b42ad91f2dd90f27610b110a9771ba89559b03a109"
+  },
+  "docs/using/my-prs/my-prs-chat.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "bfea7381bd5bd6ce9ee172fe58e8ad02fe39288f4502e1e764ee19e3ad629872"
+  },
+  "docs/using/my-prs/my-prs-live-line-hover.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "4095d87e646f0a7fc66e2c992d4e8505d1d0b5baabdf846fc4b1cb27a4f599fb"
+  },
+  "docs/using/my-prs/my-prs-live-line.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "20955da2063c715f126e143c288fb4afe0d60bcec3df762d831af6b776ff0b3f"
+  },
+  "docs/using/my-prs/my-prs-map.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "57272f20d8b59fc3eb70d435bd44bb72007a865c5c5bc329efd8692fd9dc11f5"
+  },
+  "docs/using/my-prs/my-prs-tickets.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "11e4afb513fd9a1cc165fb5b60b62a45fcef077713cac21dc5cd83355544e08b"
+  },
+  "docs/using/my-prs/my-prs.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "5db8d1fee72f9abd7617f279d55fc977025a120f0d5e4a502f9b9e72511db3ef"
+  },
+  "docs/using/my-tickets-map.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "2f8c76a14700d243e25ad0b43f2ab0c8b057ad79e0b34e2e76fb56eddd7e9fde"
+  },
+  "docs/using/my-tickets.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "11562967ba9a1892f9e6edeb9c95ab58aed14483772b86b860aa422835ee3adb"
+  },
+  "docs/using/new-ticket.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "6701526b66c7d08cda0fa0398b9cd95c2f1673213e9f94d38737f181ff6c4b10"
+  },
+  "docs/using/recent/recent.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "94be29350b280675676ec3c21358f5bd0cf846f7beca19fd3f11cd327f72db4a"
+  },
+  "docs/using/repos/repos.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "6b4e274ebd3ff8eec6cceab19861ee15dee751fa717ba7c76f65dd95e6d3df3d"
+  },
+  "docs/using/review-queue/review-queue.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "0a6475a032c021d80ef665bf7575e7548059683296b0e562c9627cbb42dbdc1c"
+  },
+  "docs/using/themes/themes.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "4f80b3921642074e4347b9c1f0f9f9c162595b4125d14166f75854f46ebebc8d"
+  },
+  "docs/using/ticket-needed.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "603732fce2fa16bf66d957efdb805699252d041363cccbe20cb3d9baea0dd448"
+  },
+  "docs/using/updates/updates-whats-new.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "a8dacb1c9c77b9a3a3b9c4de0476ea3fe65c33f29969cc1f5d8a00250eb0171d"
+  },
+  "docs/using/window.png": {
+    "version": "v1.448.0",
+    "scene": "app",
+    "sha256": "43316e6bce4e8b90e3c83afe8f1f34d6ac6b33fe5368b883cd22243964868cf3"
+  }
+}

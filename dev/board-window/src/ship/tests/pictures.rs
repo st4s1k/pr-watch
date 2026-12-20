@@ -1,12 +1,15 @@
-use super::{DocsPictures, Scenes};
+use super::{DocsPictures, Entry, Manifest, RunArgs, Scenes, Version, MANIFEST};
 use crate::reader::stuck::{self, Tone};
 use crate::Error;
 use image::{Rgb, RgbImage, Rgba, RgbaImage};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const PICTURE: &str = "docs/using/picture.png";
+const DEV_PICTURE: &str = "docs/development/devboard.png";
+const HAND_PICTURE: &str = "docs/how-it-works/ticket-states/states.svg";
 
 struct Folders {
     root: PathBuf,
@@ -46,8 +49,48 @@ impl Folders {
         run.stdout
     }
 
+    fn init_git(&self) {
+        self.git(&["init", "--quiet"]);
+        self.git(&["add", PICTURE]);
+    }
+
+    fn seed_manifest(&self, entries: &[(&str, &str, &str)]) {
+        let mut manifest = Manifest::new();
+        for (path, version, scene) in entries {
+            let full = self.repo.join(path);
+            let sha256 = DocsPictures::sha256_file(&full).unwrap();
+            manifest.insert(
+                (*path).to_string(),
+                Entry {
+                    version: (*version).to_string(),
+                    scene: (*scene).to_string(),
+                    sha256,
+                },
+            );
+        }
+        DocsPictures::write_manifest(&self.repo, &manifest).unwrap();
+    }
+
     fn step(&self, scenes: &dyn Scenes) -> Vec<(String, Tone, String)> {
         assert_eq!(DocsPictures::step(&self.root, &self.repo, scenes), 0);
+        stuck::failed_marks(&self.root.join("state"))
+            .into_iter()
+            .map(|row| (row.key, row.tone, row.what))
+            .collect()
+    }
+
+    fn step_with(
+        &self,
+        version: Option<&str>,
+        force: bool,
+        scenes: &dyn Scenes,
+    ) -> Vec<(String, Tone, String)> {
+        let args = RunArgs {
+            repo: self.repo.clone(),
+            version: version.map(String::from),
+            force,
+        };
+        assert_eq!(DocsPictures::step_with(&self.root, &args, scenes), 0);
         stuck::failed_marks(&self.root.join("state"))
             .into_iter()
             .map(|row| (row.key, row.tone, row.what))
@@ -67,6 +110,44 @@ impl Scenes for Draws {
     fn draw(&self, _repo: &Path, into: &Path) -> Result<(), Error> {
         fs::create_dir_all(into.join(PICTURE).parent().unwrap())?;
         shade(self.0).save(into.join(PICTURE)).unwrap();
+        Ok(())
+    }
+}
+
+struct CountingDraws {
+    red: u8,
+    dev_red: Option<u8>,
+    calls: AtomicUsize,
+}
+
+impl CountingDraws {
+    fn new(red: u8) -> Self {
+        Self {
+            red,
+            dev_red: None,
+            calls: AtomicUsize::new(0),
+        }
+    }
+
+    fn with_dev(mut self, dev_red: u8) -> Self {
+        self.dev_red = Some(dev_red);
+        self
+    }
+
+    fn calls(&self) -> usize {
+        self.calls.load(Ordering::SeqCst)
+    }
+}
+
+impl Scenes for CountingDraws {
+    fn draw(&self, _repo: &Path, into: &Path) -> Result<(), Error> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        fs::create_dir_all(into.join(PICTURE).parent().unwrap())?;
+        shade(self.red).save(into.join(PICTURE)).unwrap();
+        if let Some(dev_red) = self.dev_red {
+            fs::create_dir_all(into.join(DEV_PICTURE).parent().unwrap())?;
+            shade(dev_red).save(into.join(DEV_PICTURE)).unwrap();
+        }
         Ok(())
     }
 }
@@ -133,8 +214,7 @@ fn a_picture_with_the_same_bytes_is_left() {
 fn the_step_stages_a_docs_picture_whose_pixels_changed() {
     let folders = Folders::new("staged");
     shade(10).save(folders.repo.join(PICTURE)).unwrap();
-    folders.git(&["init", "--quiet"]);
-    folders.git(&["add", PICTURE]);
+    folders.init_git();
 
     let rows = folders.step(&Draws(200));
 
@@ -153,6 +233,7 @@ fn the_step_stages_a_docs_picture_whose_pixels_changed() {
 fn a_failed_draw_is_a_stuck_row_until_a_draw_works() {
     let folders = Folders::new("draw-fails");
     shade(10).save(folders.repo.join(PICTURE)).unwrap();
+    folders.init_git();
 
     let rows = folders.step(&Fails);
 
@@ -180,4 +261,142 @@ fn a_changed_picture_that_cannot_be_staged_is_a_stuck_row() {
         matches!(rows.as_slice(), [(_, _, what)] if not_redrawn(what) && what.contains("git add")),
         "{rows:?}"
     );
+}
+
+#[test]
+fn full_release_redraws_and_updates_manifest() {
+    let folders = Folders::new("full-release");
+    shade(10).save(folders.repo.join(PICTURE)).unwrap();
+    fs::create_dir_all(folders.repo.join(DEV_PICTURE).parent().unwrap()).unwrap();
+    shade(20).save(folders.repo.join(DEV_PICTURE)).unwrap();
+    fs::create_dir_all(folders.repo.join(HAND_PICTURE).parent().unwrap()).unwrap();
+    fs::write(folders.repo.join(HAND_PICTURE), "<svg/>").unwrap();
+    folders.seed_manifest(&[
+        (PICTURE, "v1.432.0", "app"),
+        (DEV_PICTURE, "v1.432.0", "dev"),
+        (HAND_PICTURE, "v1.400.0", "hand"),
+    ]);
+    folders.init_git();
+
+    let scenes = CountingDraws::new(200).with_dev(150);
+    let rows = folders.step_with(Some("v1.433.0"), false, &scenes);
+
+    assert!(rows.is_empty(), "{rows:?}");
+    assert_eq!(scenes.calls(), 1);
+    let manifest = DocsPictures::read_manifest(&folders.repo).unwrap().unwrap();
+    assert_eq!(manifest[PICTURE].version, "v1.433.0");
+    assert_eq!(manifest[PICTURE].scene, "app");
+    assert_eq!(
+        manifest[PICTURE].sha256,
+        DocsPictures::sha256_file(&folders.repo.join(PICTURE)).unwrap()
+    );
+    assert_eq!(manifest[DEV_PICTURE].version, "v1.433.0");
+    assert_eq!(manifest[DEV_PICTURE].scene, "dev");
+    assert_eq!(
+        manifest[DEV_PICTURE].sha256,
+        DocsPictures::sha256_file(&folders.repo.join(DEV_PICTURE)).unwrap()
+    );
+    assert_eq!(manifest[HAND_PICTURE].version, "v1.400.0");
+    assert_eq!(manifest[HAND_PICTURE].scene, "hand");
+    assert_eq!(
+        folders.git(&["show", &format!(":{MANIFEST}")]),
+        fs::read(folders.repo.join(MANIFEST)).unwrap()
+    );
+}
+
+#[test]
+fn patch_release_skips_redraw_when_manifest_is_up_to_date() {
+    let folders = Folders::new("patch-skip");
+    shade(10).save(folders.repo.join(PICTURE)).unwrap();
+    fs::create_dir_all(folders.repo.join(HAND_PICTURE).parent().unwrap()).unwrap();
+    fs::write(folders.repo.join(HAND_PICTURE), "<svg/>").unwrap();
+    folders.seed_manifest(&[
+        (PICTURE, "v1.433.0", "app"),
+        (HAND_PICTURE, "v1.400.0", "hand"),
+    ]);
+
+    let scenes = CountingDraws::new(200);
+    let rows = folders.step_with(Some("v1.433.1"), false, &scenes);
+
+    assert!(rows.is_empty(), "{rows:?}");
+    assert_eq!(scenes.calls(), 0);
+    assert_eq!(
+        image::open(folders.repo.join(PICTURE)).unwrap().to_rgba8(),
+        shade(10)
+    );
+}
+
+#[test]
+fn force_flag_redraws_on_patch_release() {
+    let folders = Folders::new("patch-force");
+    shade(10).save(folders.repo.join(PICTURE)).unwrap();
+    folders.seed_manifest(&[(PICTURE, "v1.433.0", "app")]);
+    folders.init_git();
+
+    let scenes = CountingDraws::new(200);
+    let rows = folders.step_with(Some("v1.433.1"), true, &scenes);
+
+    assert!(rows.is_empty(), "{rows:?}");
+    assert_eq!(scenes.calls(), 1);
+    let manifest = DocsPictures::read_manifest(&folders.repo).unwrap().unwrap();
+    assert_eq!(manifest[PICTURE].version, "v1.433.1");
+}
+
+#[test]
+fn patch_release_redraws_when_an_entry_is_stale_or_missing() {
+    let folders = Folders::new("patch-stale");
+    shade(10).save(folders.repo.join(PICTURE)).unwrap();
+    folders.seed_manifest(&[(PICTURE, "v1.432.0", "app")]);
+    folders.init_git();
+
+    let scenes = CountingDraws::new(200);
+    let rows = folders.step_with(Some("v1.433.1"), false, &scenes);
+
+    assert!(rows.is_empty(), "{rows:?}");
+    assert_eq!(scenes.calls(), 1);
+    let manifest = DocsPictures::read_manifest(&folders.repo).unwrap().unwrap();
+    assert_eq!(manifest[PICTURE].version, "v1.433.1");
+
+    fs::create_dir_all(folders.repo.join(DEV_PICTURE).parent().unwrap()).unwrap();
+    shade(30).save(folders.repo.join(DEV_PICTURE)).unwrap();
+    let scenes_missing = CountingDraws::new(200).with_dev(180);
+    let rows = folders.step_with(Some("v1.433.2"), false, &scenes_missing);
+
+    assert!(rows.is_empty(), "{rows:?}");
+    assert_eq!(scenes_missing.calls(), 1);
+    let manifest = DocsPictures::read_manifest(&folders.repo).unwrap().unwrap();
+    assert_eq!(manifest[DEV_PICTURE].version, "v1.433.2");
+    assert_eq!(manifest[DEV_PICTURE].scene, "dev");
+}
+
+#[test]
+fn version_and_arg_parsing_handle_valid_and_invalid_forms() {
+    assert_eq!(
+        Version::parse("v1.433.0"),
+        Some(Version {
+            major: 1,
+            minor: 433,
+            patch: 0
+        })
+    );
+    assert!(Version::parse("v1.433.0").unwrap().is_full());
+    assert!(!Version::parse("v1.433.1").unwrap().is_full());
+    assert_eq!(
+        Version::parse("v1.433.7").unwrap().minor_base().tag(),
+        "v1.433.0"
+    );
+    assert_eq!(Version::parse("bad"), None);
+
+    let s = |v: &[&str]| v.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
+    assert_eq!(
+        DocsPictures::parse_args(&s(&["/repo", "--version", "v1.433.0", "--force"])),
+        Some(RunArgs {
+            repo: PathBuf::from("/repo"),
+            version: Some("v1.433.0".into()),
+            force: true,
+        })
+    );
+    assert_eq!(DocsPictures::parse_args(&s(&[])), None);
+    assert_eq!(DocsPictures::parse_args(&s(&["/repo", "--version"])), None);
+    assert_eq!(DocsPictures::parse_args(&s(&["/repo", "--unknown"])), None);
 }

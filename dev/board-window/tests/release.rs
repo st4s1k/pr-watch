@@ -501,7 +501,7 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     let said = fs::read_to_string(tools.join("sessions/release-v1.3.0.log")).unwrap();
     let rel = w.work.join("release");
     let draw = format!(
-        "{} run docs-pictures {}",
+        "{} run docs-pictures {} --version v1.3.0",
         tools.join("board-window/target/release/prw-dev").display(),
         rel.display()
     );

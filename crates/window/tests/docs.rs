@@ -21,12 +21,14 @@ use prw_window::rowactions::Show;
 use prw_window::settings::Section;
 use prw_window::tool::Tool;
 use prw_window::updateline::Show as UpdateShow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 const WINDOW: Vec2 = vec2(1600.0, 900.0);
 const PANEL: &str = include_str!("worlds/panel.json");
 const PANEL_OFF: &str = include_str!("worlds/panel-off.json");
+#[cfg(feature = "dev")]
+const DEVBOARD: &str = include_str!("worlds/devboard.json");
 
 struct Row {
     path: &'static str,
@@ -35,7 +37,18 @@ struct Row {
 
 enum Source {
     Scene(fn(Option<&Path>)),
+    Dev,
     Hand,
+}
+
+impl Source {
+    fn scene_kind(&self) -> &'static str {
+        match self {
+            Source::Scene(_) => "app",
+            Source::Dev => "dev",
+            Source::Hand => "hand",
+        }
+    }
 }
 
 const ROWS: [Row; 44] = [
@@ -93,7 +106,7 @@ const ROWS: [Row; 44] = [
     },
     Row {
         path: "docs/development/devboard.png",
-        source: Source::Hand,
+        source: Source::Dev,
     },
     Row {
         path: "docs/how-it-works/ticket-states/states.svg",
@@ -622,6 +635,40 @@ fn themes(target: Option<&Path>) {
     save_image(&sheet, target);
 }
 
+#[cfg(feature = "dev")]
+fn devboard_scene(target: Option<&Path>) {
+    let mut read: serde_json::Value =
+        serde_json::from_str(DEVBOARD).expect("valid devboard world fixture");
+    let settings = prw_dev::reader::settings::Settings {
+        auto_scale_workers: true,
+        ..prw_dev::reader::settings::Settings::default()
+    };
+    read["settings"] = serde_json::to_value(settings).expect("serialize devboard settings");
+    let mut harness = opened(Pane::Lanes, WINDOW, plain(), move |app| {
+        app.frame.set_dev_tools(true);
+        app.state.dev_panes.set_board(prw_dev::Board::new(read));
+        app.frame.open_tool(Tool::BuildUsage);
+    });
+    keep(&mut harness, target);
+}
+
+#[cfg(feature = "dev")]
+#[test]
+fn dev_pictures() {
+    fix_clock();
+    let folder = std::env::var_os("PRW_PICTURES").map(PathBuf::from);
+    for row in &ROWS {
+        if !matches!(row.source, Source::Dev) {
+            continue;
+        }
+        let target = folder.as_ref().map(|folder| folder.join(row.path));
+        devboard_scene(target.as_deref());
+        if let Some(target) = target {
+            assert!(target.is_file(), "{} was not drawn", row.path);
+        }
+    }
+}
+
 #[test]
 fn docs_pictures() {
     fix_clock();
@@ -653,6 +700,13 @@ fn pictures_under(folder: &Path, root: &Path, found: &mut BTreeSet<String>) {
     }
 }
 
+#[derive(serde::Deserialize)]
+struct ManifestEntry {
+    version: String,
+    scene: String,
+    sha256: String,
+}
+
 #[test]
 fn every_docs_picture_has_a_row() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -665,17 +719,52 @@ fn every_docs_picture_has_a_row() {
         unlisted.is_empty() && gone.is_empty(),
         "pictures with no row: {unlisted:?}; rows whose picture is gone: {gone:?}"
     );
+
+    let manifest_path = root.join("docs/screenshots.json");
+    let manifest_text = std::fs::read_to_string(&manifest_path)
+        .unwrap_or_else(|why| panic!("missing {}: {why}", manifest_path.display()));
+    let manifest: BTreeMap<String, ManifestEntry> = serde_json::from_str(&manifest_text)
+        .unwrap_or_else(|why| panic!("invalid {}: {why}", manifest_path.display()));
+    let manifest_keys: BTreeSet<String> = manifest.keys().cloned().collect();
+    let missing_in_manifest: Vec<&String> = found.difference(&manifest_keys).collect();
+    let extra_in_manifest: Vec<&String> = manifest_keys.difference(&found).collect();
+    assert!(
+        missing_in_manifest.is_empty() && extra_in_manifest.is_empty(),
+        "docs/screenshots.json mismatch: missing {missing_in_manifest:?}; extra {extra_in_manifest:?}"
+    );
+    for row in &ROWS {
+        let entry = &manifest[row.path];
+        assert!(
+            matches!(entry.scene.as_str(), "app" | "dev" | "hand"),
+            "{}: invalid scene {:?}",
+            row.path,
+            entry.scene
+        );
+        assert_eq!(
+            entry.scene,
+            row.source.scene_kind(),
+            "{}: manifest scene does not match ROWS",
+            row.path
+        );
+        assert!(
+            !entry.version.trim().is_empty(),
+            "{}: version must be non-empty",
+            row.path
+        );
+        assert!(
+            !entry.sha256.trim().is_empty(),
+            "{}: sha256 must be non-empty",
+            row.path
+        );
+    }
 }
 
 #[test]
 fn every_row_has_a_scene() {
-    let drawn_by_hand = [
-        "docs/development/devboard.png",
-        "docs/how-it-works/ticket-states/states.svg",
-    ];
+    let drawn_by_hand = ["docs/how-it-works/ticket-states/states.svg"];
     let without: Vec<&str> = ROWS
         .iter()
-        .filter(|row| !matches!(row.source, Source::Scene(_)))
+        .filter(|row| matches!(row.source, Source::Hand))
         .map(|row| row.path)
         .collect();
     assert_eq!(without, drawn_by_hand);

@@ -44,6 +44,7 @@ pub const READ_STARTS_WITH: [(&str, i64); 2] = [("stop_week", 90), ("stop_window
 pub struct Apply<'a> {
     state_dir: &'a StateDir,
     board: Option<&'a dyn TicketBoard>,
+    base: Option<&'a Value>,
 }
 
 impl<'a> Apply<'a> {
@@ -51,7 +52,14 @@ impl<'a> Apply<'a> {
         Self {
             state_dir,
             board: None,
+            base: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_base(mut self, base: &'a Value) -> Self {
+        self.base = Some(base);
+        self
     }
 
     #[must_use]
@@ -134,7 +142,10 @@ impl<'a> Apply<'a> {
                 ..ConfigSaveOutcome::default()
             };
         }
-        let saved = self.file().read_raw().ok().flatten();
+        let saved = match self.base {
+            Some(base) => Some(base.clone()),
+            None => self.file().read_raw().ok().flatten(),
+        };
         let raw = &match saved.as_ref().filter(|_| by != Some(UNDO_BY)) {
             Some(saved) => Self::omitted(saved, raw),
             None => raw.clone(),

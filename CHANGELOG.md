@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A Settings save that lands during a repos press stays saved
+
+- **Fixed** A change saved in Settings at the same moment as a press on the repos page is no longer lost.
+  The press now saves against the config it showed, so the other save is kept.
+
 ### After an update on Mac the Dock shows PR Watch once
 
 - **Fixed** After an update on Mac the Dock showed PR Watch twice: your kept icon without a running dot, and the running app beside it.

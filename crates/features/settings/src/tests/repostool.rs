@@ -792,3 +792,24 @@ fn a_group_saved_while_a_usage_key_is_saved_at_the_same_moment_both_stay_saved()
     assert_eq!(now["groups"], json!({"team": ["ann"]}), "{now}");
     assert_eq!(now["usage"]["window"], json!(5), "{now}");
 }
+
+#[test]
+fn a_group_saved_from_a_page_read_before_another_save_keeps_that_save() {
+    let state_dir = world("race-read-gap", &team());
+    let (_, read) = crate::file::ConfigFile::of(&state_dir).read_or_empty_stamped();
+    let done =
+        crate::apply::Apply::of(&state_dir).set("jira_team", &json!("platform"), "test: other");
+    assert_eq!(done["ok"], json!(true), "{done}");
+    let done = ReposTool::of(&state_dir, None, Err("no gh")).group_save_typed(
+        &read,
+        "core",
+        "team",
+        &["ann".to_string()],
+        None,
+        None,
+    );
+    assert!(done.is_ok(), "{done:?}");
+    let now = saved(&state_dir);
+    assert_eq!(now["groups"], json!({"team": ["ann"]}), "{now}");
+    assert_eq!(now["jira_team"], json!("platform"), "{now}");
+}

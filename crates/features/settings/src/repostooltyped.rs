@@ -333,7 +333,7 @@ impl ReposToolTyped<'_> {
             return self.outcome(false, 400, message, BTreeMap::new(), None);
         }
         let note = StoredPresets::said(title, &preview["changes"]);
-        match self.0.save(&preview["config"], true, &|_| None) {
+        match self.0.save(raw, &preview["config"], true, &|_| None) {
             Ok(_) => self.outcome(true, 200, note, BTreeMap::new(), None),
             Err((message, errors)) => self.outcome(false, 400, message, errors, None),
         }

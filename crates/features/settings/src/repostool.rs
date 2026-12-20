@@ -222,11 +222,14 @@ impl<'a> ReposTool<'a> {
 
     pub(crate) fn save(
         &self,
+        base: &Value,
         form: &Value,
         github: bool,
         rekey: &dyn Fn(&str) -> Option<String>,
     ) -> Done {
-        let apply = Apply::of(self.state_dir).with_board(self.board);
+        let apply = Apply::of(self.state_dir)
+            .with_board(self.board)
+            .with_base(base);
         let done = if github {
             apply.apply_typed(form, false, Some(BY), self.git, self.account)
         } else {
@@ -246,7 +249,7 @@ impl<'a> ReposTool<'a> {
     fn saved(&self, raw: &Value, change: impl FnOnce(&mut Value)) -> Done {
         let mut form = raw.clone();
         change(&mut form);
-        self.save(&form, false, &|_| None)
+        self.save(raw, &form, false, &|_| None)
     }
 
     pub(crate) fn repo_set_typed(&self, raw: &Value, repo: &str, key: &str, value: &str) -> Done {
@@ -277,7 +280,7 @@ impl<'a> ReposTool<'a> {
                 .ok()?;
             names.get(at).map(|name| format!("repos.{name}"))
         };
-        self.save(&form, key == "host", &rekey)
+        self.save(raw, &form, key == "host", &rekey)
     }
 
     fn repo_set(&self, raw: &Value, request: &Value) -> Done {
@@ -320,7 +323,7 @@ impl<'a> ReposTool<'a> {
             let at: usize = key.strip_prefix("rules.")?.parse().ok()?;
             listed.get(at).map(|(_, row)| format!("rules.{row}"))
         };
-        self.save(&form, false, &rekey)
+        self.save(raw, &form, false, &rekey)
     }
 
     fn asked_row(request: &Value) -> Option<usize> {
@@ -457,7 +460,7 @@ impl<'a> ReposTool<'a> {
         let wanted = repos.map(|list| Value::Array(list.iter().map(|r| json!(r)).collect()));
         Self::assign_repos(&mut form, was, name, wanted.as_ref());
         Self::assign_default(&mut form, was, name, default);
-        self.save(&form, false, &|_| None)
+        self.save(raw, &form, false, &|_| None)
     }
 
     fn group_save(&self, raw: &Value, request: &Value) -> Done {
@@ -489,7 +492,7 @@ impl<'a> ReposTool<'a> {
         }
         Self::assign_repos(&mut form, name, name, Some(&json!([])));
         Self::assign_default(&mut form, name, name, Some(false));
-        self.save(&form, false, &|_| None)
+        self.save(raw, &form, false, &|_| None)
             .map(|_| format!("{name} is removed."))
     }
 

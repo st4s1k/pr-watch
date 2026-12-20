@@ -214,7 +214,7 @@ impl DevPanes {
         self.settle_checking = Some(rx);
     }
 
-    pub fn tick(&mut self, ctx: &egui::Context) {
+    pub fn tick(&mut self, ctx: &egui::Context, seen: bool) {
         if let Some(rx) = self.connecting.take() {
             match rx.try_recv() {
                 Ok(Some(connected)) => {
@@ -267,7 +267,7 @@ impl DevPanes {
             }
         }
         if let Some(board) = &mut self.board {
-            board.tick(ctx);
+            board.tick(ctx, seen);
         }
     }
 

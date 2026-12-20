@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch rests while no window is on screen
+
+- **Fixed** While its window is closed, minimized or covered, PR Watch no longer draws it or reads its data many
+  times a minute, so it uses almost no CPU. Back on screen, it shows fresh data at once.
+
 ### Usage Day chart shows the whole day cleanly
 
 - **Fixed** The Usage Day chart now keeps the Calendar and The week allows lines whole on a fresh week's first day.

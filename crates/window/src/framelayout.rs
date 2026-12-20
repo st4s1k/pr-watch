@@ -107,6 +107,17 @@ impl FrameLayout {
         }
     }
 
+    pub fn has_windows(&self) -> bool {
+        #[cfg(feature = "dev")]
+        {
+            !self.windows.is_empty()
+        }
+        #[cfg(not(feature = "dev"))]
+        {
+            false
+        }
+    }
+
     #[cfg(feature = "dev")]
     pub fn set_dev_tools(&mut self, on: bool) {
         self.dev_tools = on;

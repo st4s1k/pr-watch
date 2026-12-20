@@ -196,7 +196,7 @@ fn every_devboard_pane_fold_indents_past_chevron_with_line() {
                         egui_extras::install_image_loaders(ui.ctx());
                         set_up = true;
                     }
-                    b.tick(ui.ctx());
+                    b.tick(ui.ctx(), true);
                     egui::CentralPanel::default().show(ui, |ui| pane.draw(ui, b));
                 },
                 b,

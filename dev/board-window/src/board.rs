@@ -407,7 +407,11 @@ impl Board {
     }
 
     pub fn take(&mut self) {
-        if let Some(live) = &self.live {
+        self.take_seen(true);
+    }
+
+    fn take_seen(&mut self, seen: bool) {
+        if let Some(live) = self.live.as_ref().filter(|_| seen) {
             live.frames.mark();
         }
         self.flush_jobs();
@@ -503,9 +507,9 @@ impl Board {
         }
     }
 
-    pub fn tick(&mut self, ctx: &egui::Context) {
+    pub fn tick(&mut self, ctx: &egui::Context, seen: bool) {
         self.remember_ctx(ctx);
-        self.take();
+        self.take_seen(seen);
         self.logic(ctx);
         parts::start(ctx);
     }

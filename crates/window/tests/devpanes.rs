@@ -1,7 +1,7 @@
 use crate::common;
 
 use common::watching::{usage_world, window_on, Watching};
-use eframe::egui::vec2;
+use eframe::egui::{vec2, ViewportEvent, ViewportId};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
@@ -394,7 +394,7 @@ fn set_board_keeps_live_off_so_tick_does_not_revive_watchdog() {
     assert!(!panes.is_live());
 
     let ctx = eframe::egui::Context::default();
-    panes.tick(&ctx);
+    panes.tick(&ctx, true);
     assert!(!panes.is_live());
     assert!(!panes.has_revived());
 }
@@ -2734,4 +2734,124 @@ fn top_strip_load_meter_uses_board_snapshot_load_limit() {
         harness.query_by_label_contains("Above 11.5").is_some(),
         "expected configured limit 11.5 in load meter tip"
     );
+}
+
+struct Watched {
+    harness: Harness<'static, App>,
+    eyes: prw_dev::live::Eyes,
+    woken: std::sync::mpsc::Receiver<()>,
+    frames: std::sync::Arc<prw_types::seen::Seen>,
+    clock: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    reads: usize,
+}
+
+impl Watched {
+    fn open(name: &str, occluded: bool) -> Watched {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        use std::sync::Arc;
+        let (prw, _) = Watching::new();
+        let mut harness = window_on(common::watching::fresh(name), prw, vec2(1400.0, 900.0));
+        harness.run_steps(2);
+        let clock = Arc::new(AtomicU64::new(10_000));
+        let at = Arc::clone(&clock);
+        let (live, eyes, woken) = prw_dev::live::Live::unread(
+            harness.ctx.clone(),
+            Box::new(move || std::time::Duration::from_millis(at.load(Ordering::Relaxed))),
+        );
+        let frames = Arc::clone(&live.frames);
+        let mut board = Board::new(board_fixture());
+        board.follow(live);
+        harness.state_mut().state.dev_panes.set_board(board);
+        let mut watched = Watched {
+            harness,
+            eyes,
+            woken,
+            frames,
+            clock,
+            reads: 0,
+        };
+        watched.occlude(occluded);
+        watched
+    }
+
+    fn occlude(&mut self, occluded: bool) {
+        self.harness
+            .input_mut()
+            .viewports
+            .entry(ViewportId::ROOT)
+            .or_default()
+            .occluded = Some(occluded);
+        self.step();
+    }
+
+    fn step(&mut self) {
+        self.harness.step();
+        while self.woken.try_recv().is_ok() {
+            self.reads += 1;
+        }
+    }
+
+    fn file_events(&mut self, count: usize) {
+        for _ in 0..count {
+            self.eyes.news();
+            if self.harness.ctx.has_requested_repaint() {
+                self.step();
+            } else {
+                while self.woken.try_recv().is_ok() {
+                    self.reads += 1;
+                }
+            }
+        }
+    }
+
+    fn later(&mut self, millis: u64) {
+        self.clock
+            .fetch_add(millis, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+#[test]
+fn an_occluded_window_does_not_wake_the_board_reader_on_file_events() {
+    let mut watched = Watched::open("occluded-reader.json", true);
+    watched.file_events(10);
+    assert!(watched.reads <= 1, "reads: {}", watched.reads);
+    assert!(!watched.frames.is_seen());
+}
+
+#[test]
+fn a_hidden_window_does_not_wake_the_board_reader_on_file_events() {
+    let mut watched = Watched::open("hidden-reader.json", false);
+    let before = watched.reads;
+    watched
+        .harness
+        .input_mut()
+        .viewports
+        .entry(ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(ViewportEvent::Close);
+    watched.step();
+    assert!(watched.harness.state().is_hidden());
+    watched.later(5_000);
+    watched.file_events(10);
+    assert!(
+        watched.reads - before <= 1,
+        "reads: {}",
+        watched.reads - before
+    );
+    assert!(!watched.frames.is_seen());
+}
+
+#[test]
+fn returning_on_screen_wakes_the_board_reader_at_once() {
+    let mut watched = Watched::open("returning-reader.json", true);
+    watched.file_events(10);
+    let before = watched.reads;
+    watched.occlude(false);
+    assert!(watched.frames.is_seen());
+    assert_eq!(watched.reads, before + 1);
+    watched.later(5_000);
+    assert!(!watched.frames.is_seen());
+    watched.file_events(1);
+    assert_eq!(watched.reads, before + 2);
 }

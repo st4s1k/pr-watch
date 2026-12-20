@@ -4,12 +4,12 @@ use crate::reader::{Kept, Moment};
 use crate::snapshot::Snapshot;
 use eframe::egui::Context;
 use notify::{Config, PollWatcher, RecursiveMode, Watcher};
-use prw_types::seen::Seen;
+use prw_types::seen::{Passed, Seen};
 use serde_json::json;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender};
+use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
@@ -164,6 +164,34 @@ pub struct Live {
     pub frames: Arc<Seen>,
 }
 
+impl Live {
+    pub fn unread(ctx: Context, passed: Passed) -> (Live, Eyes, Receiver<()>) {
+        let (wake, woken) = sync_channel::<()>(1);
+        let seen_wake = wake.clone();
+        let frames = Arc::new(Seen::new(
+            SEEN_FOR,
+            passed,
+            Box::new(move || {
+                let _ = seen_wake.try_send(());
+            }),
+        ));
+        let eyes = Eyes {
+            wake: wake.clone(),
+            frames: Arc::clone(&frames),
+            ctx: Some(ctx),
+        };
+        let (_, rx) = latest::<Reading>();
+        let live = Live {
+            rx,
+            wake,
+            slow: None,
+            took: Arc::new(AtomicU64::new(0)),
+            frames,
+        };
+        (live, eyes, woken)
+    }
+}
+
 pub fn its_own(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let own = name.starts_with(".progress")
@@ -254,14 +282,14 @@ fn watch_all<W: Watcher + Send + 'static>(mut watcher: W, tools: &Path) -> Box<d
 }
 
 #[derive(Clone)]
-struct Eyes {
+pub struct Eyes {
     wake: SyncSender<()>,
     frames: Arc<Seen>,
     ctx: Option<Context>,
 }
 
 impl Eyes {
-    fn news(&self) {
+    pub fn news(&self) {
         if self.frames.is_seen() {
             let _ = self.wake.try_send(());
         } else if let Some(ctx) = &self.ctx {

@@ -166,7 +166,8 @@ impl App {
         self.timed("poll_shell", |app| app.poll_shell(ui.ctx()));
         #[cfg(feature = "dev")]
         self.timed("dev_panes", |app| {
-            app.state.dev_panes.tick(ui.ctx());
+            let seen = app.seen(ui.ctx());
+            app.state.dev_panes.tick(ui.ctx(), seen);
             if app.state.dev_panes.wants_quit() {
                 app.shell.leave_alone();
                 app.presence.quit(ui.ctx());
@@ -181,6 +182,8 @@ impl App {
                 self.state.settings_ask(ask, &*self.prw);
             }
             self.timed("close_windows", Self::close_windows);
+        }
+        if !self.seen(ui.ctx()) {
             let now = ui.ctx().input(|i| i.time);
             self.timed("poll_panel", |app| app.poll_panel(ui.ctx(), now));
             ShellHost::schedule_panel(
@@ -513,7 +516,7 @@ impl App {
 
     fn poll_panel(&mut self, ctx: &Context, now: f64) {
         crate::profile_fn!();
-        if !self.presence.is_hidden() || self.state.panel.open {
+        if self.seen(ctx) || self.state.panel.open {
             self.prw.drawn();
         }
         self.state.panel.poll(&*self.prw, now);
@@ -850,6 +853,11 @@ impl App {
                 app.send_card_action(card_action);
             }
         });
+    }
+
+    fn seen(&self, ctx: &Context) -> bool {
+        !self.presence.is_hidden()
+            && (ctx.input(|i| i.viewport().visible()) != Some(false) || self.frame.has_windows())
     }
 
     fn reviews_watched(&self, ctx: &Context) -> bool {

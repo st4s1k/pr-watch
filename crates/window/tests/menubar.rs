@@ -236,6 +236,33 @@ fn a_hidden_window_does_not_mark_itself_drawn() {
 }
 
 #[test]
+fn an_occluded_window_with_the_panel_closed_does_not_mark_itself_drawn() {
+    let (prw, asked) = Panelled::new(&[WORLD]);
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("menubar")
+        .join("drawn-occluded.json");
+    std::fs::create_dir_all(layout.parent().unwrap()).unwrap();
+    let _ = std::fs::remove_file(&layout);
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(3);
+    harness
+        .input_mut()
+        .viewports
+        .entry(ViewportId::ROOT)
+        .or_default()
+        .occluded = Some(true);
+    let before = drawn_marks(&asked);
+    harness.run_steps(3);
+    assert_eq!(drawn_marks(&asked), before);
+    harness.state_mut().state.panel.open = true;
+    harness.step();
+    assert_eq!(drawn_marks(&asked), before + 1);
+}
+
+#[test]
 fn a_hidden_window_with_the_menu_bar_panel_open_marks_itself_drawn() {
     let (mut harness, asked) = hidden_window("drawn-panel.json");
     harness.state_mut().state.panel.open = true;

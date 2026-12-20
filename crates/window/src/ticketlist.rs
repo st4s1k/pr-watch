@@ -60,7 +60,6 @@ impl TicketsState {
 
     pub fn read(&mut self, prw: &dyn Prw, read: TicketsRead) {
         match &self.reading {
-            Some((going, _)) if *going == read => {}
             Some(_) if read == TicketsRead::Kept => {
                 self.again.get_or_insert(read);
             }
@@ -98,12 +97,7 @@ impl TicketsState {
     }
 
     pub fn read_after_press(&mut self, prw: &dyn Prw) {
-        match &self.reading {
-            Some((TicketsRead::Kept, _)) => {
-                self.again.get_or_insert(TicketsRead::Kept);
-            }
-            _ => self.read(prw, TicketsRead::Kept),
-        }
+        self.read(prw, TicketsRead::Kept);
     }
 
     fn keep(&mut self, answer: Option<Tickets>) {
@@ -162,6 +156,10 @@ impl TicketsState {
         if self.answer.as_ref().is_some_and(|answer| !answer.login) {
             self.keep(None);
             self.read_at = None;
+            self.jira_asked = false;
+        }
+        if self.reading.is_some() {
+            self.again.get_or_insert(TicketsRead::Kept);
             self.jira_asked = false;
         }
     }

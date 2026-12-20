@@ -447,6 +447,42 @@ fn a_sign_in_that_changes_nothing_keeps_the_answer() {
     assert_eq!(reads_of(&reads), [TicketsRead::Kept], "no change, no read");
 }
 
+#[test]
+fn a_sign_in_while_a_signed_out_read_flies_reads_the_list_again() {
+    let answers = vec![Ok(signed_out()), Ok(signed_out()), Ok(world())];
+    let (prw, reads) = Jira::new(true, answers);
+    let mut state = State::new();
+    tick(&mut state.tickets, &prw, 0.0);
+    state.tickets.read(&prw, TicketsRead::Now);
+    assert!(state.set_jira_signed_in(true), "the sign-in is a change");
+    for now in [1.0, 2.0, 100.0, 200.0] {
+        tick(&mut state.tickets, &prw, now);
+    }
+    assert!(
+        state.tickets.answer.as_ref().unwrap().login,
+        "the read that flew while Jira was signed out is read again; reads {:?}",
+        reads_of(&reads)
+    );
+}
+
+#[test]
+fn a_needed_ask_press_that_lands_during_a_kept_read_reads_the_list_again() {
+    let (prw, reads) = Jira::new(true, vec![]);
+    let mut state = TicketsState::new();
+    state.read_when_due(&prw, 0.0);
+    state.asks.press(prw_window::ticketasks::AskPress::Dismiss {
+        id: "needed-7".into(),
+    });
+    state.asks.flush(&prw);
+    state.poll(&prw, 0.1);
+    state.poll(&prw, 0.2);
+    assert_eq!(
+        reads_of(&reads),
+        [TicketsRead::Kept, TicketsRead::Kept],
+        "the list read before the press landed is read again after it"
+    );
+}
+
 fn without_the_story() -> Tickets {
     let mut answer = world();
     answer.groups[0].sprints[0].rows.remove(0);

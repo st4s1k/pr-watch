@@ -12,6 +12,4 @@ thread itself (above), so the skill left `skills/`. An Install installs none. No
 the copy an older version installed (`skillsync.RETIRED`), and it goes when the maintainer deletes it. Its registry
 and the channels other sessions opened stay in `<state_dir>/channels/`; only pr-watch's own PR channels were closed,
 once.
-Why: the maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup? move the
-channels to my global skills and leave them there"; and no rushed deletes (2026-10-05: "let's not rush with deleting
-stuff"). Before: "if it will be a part of this app it should be a part of the repo".
+Why: on 2026-10-05, the maintainer confirmed removing channels from PR Watch while keeping the channels skill globally. They avoided rushing deletions and dropped the earlier rule keeping all app components in the repo.

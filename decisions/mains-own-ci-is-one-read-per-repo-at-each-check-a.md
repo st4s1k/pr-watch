@@ -16,11 +16,8 @@ opens the failing check. On a green or blue dot it opens the checks page of the 
 its full sha). Two notifications, by the Notifications switch (bin/mainred/): "storage: main went red" (the check, the
 time) and "storage: main is green again" (how long it was red). Only a settled state counts. There is none for
 running, grey, a read that failed, main's first sight or a run again that fails again.
-Why: the maintainer chose main's CI (2026-10-08: "B, I want main's CI"), then dropped the second-screen page that
-showed it and kept only main's build state (2026-10-09: "drop, seems useless, we have recent on the main page,
-activity log, and stuff except the main build status"). That page, its log of what moved and its visits went with it.
-A green or blue dot opens its commit's checks. The maintainer, 2026-10-12, on a blue dot: "I wanna be able to click on
-it and see the checks running".
+Why: on 2026-10-08, the maintainer chose main's CI (option B). On 2026-10-09, they dropped the second-screen page to keep only main's build status, since recent activity lived on the main page. That page, its log of what moved and its visits went with it.
+A green or blue dot opens its commit's checks. On 2026-10-12, the maintainer asked to make the blue dot clickable to view running checks.
 
 Then (2026-12-18, the dev chat added this from the topic github-calls-of-a-quiet-check): the runs of main come in the repo's one
 query at each check, from the ref `main`, and nothing is kept by commit. A kept answer for an unchanged commit hid every

@@ -23,16 +23,10 @@ holds both skills to the list and to ticket-workflow's words. An optional commen
 "optional", "could", "consider"; 2026-10-16) is done when it is small and inside the ticket. It is folded into the one
 commit and pushed, so the approval goes, Ask again asks the reviewer again and Merge waits for it. Otherwise the
 session answers why not (outside the ticket, or too big, with the follow-up named), and the approval stands. Never
-skipped without a reply. An open comment already holds Merge (`tests/test_mergestep.py` Facts). The maintainer,
-2026-10-16: "sometimes devs approve and leave comments at the same time, first address the comments then the approve,
-some optional fixes might be worth implementing and asking for a re-approve".
-Then (2026-11-06) the maintainer said: "I prefer addressing comments, and if even a nit is a valid suggestion, to be
-implemented rather than ignored". The rule above already says it. It now sits in the shared rules file
+skipped without a reply. An open comment already holds Merge (`tests/test_mergestep.py` Facts). On 2026-10-16, the maintainer noted developers often approve with comments and asked to address worthwhile optional fixes before requesting re-approval.
+Then (2026-11-06) the maintainer asked to implement valid nit comments rather than ignoring them. The rule above already says it. It now sits in the shared rules file
 (`skills/pr-implement/references/rules.md`, and `skills-prw/` beside it) that a fix session reads through pr-fix's
 "The shared rules" line. The Rust test `the_shared_rules_file_holds_the_optional_comment_rule`
 (`crates/prw/tests/testsuite/skills.rs`) holds that file to the rule's words in both trees; the Python test
 `tests/test_settlebyrule.py` is not kept up.
-Why: the maintainer, 2026-10-13, a thought experiment of a ticket going from assigned to merged with nobody touching
-it: "consistency and congruency is key, take from ticket workflow the inspiration and make it automated", then "if
-session has to ask me something, it should be rare, because most of the cases it asks can be robust good practice
-rules".
+Why: on 2026-10-13, the maintainer thought through automating a ticket from assigned to merged. They stressed consistency and taking rules from ticket workflow so sessions rarely ask.

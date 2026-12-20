@@ -16,4 +16,4 @@ pr-watch's own review too, because nothing else the check reads gives a push's o
 other events.log lines are never read for it. Each is stamped when a check saw it (a first look logs every open PR
 as new). A card with no known time goes last, with no age.
 My PRs keeps its colour groups, newest first inside each; the review queue keeps its own order (what starts next).
-Why: the maintainer: "sort pr cards by recency, newest on top, not by tab order".
+Why: the maintainer asked to sort PR cards by recency, newest on top, rather than by tab order.

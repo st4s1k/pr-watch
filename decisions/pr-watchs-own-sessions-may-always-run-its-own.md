@@ -27,11 +27,8 @@ kept at its launch (core/ownmodes.py, auto for a ticket's and don't-ask for the 
 message only between sessions in different modes. To a session you opened it runs in don't-ask, as before, so Claude
 Code may still hold it there.
 Why: on 2026-10-09 an Auto-fix session sat from 22:55 on a permission prompt for `pr-watch-ctl.sh ack`, though the
-user's settings allowed it. Three cards said "Stuck 49 min: … has not answered · nudged at 23:10", and nothing said it
-waited for the maintainer. The maintainer said "maybe PR watch should allow sessions to use it's own commands?".
-The own fixer's words: with any word, a teammate's comment could talk it into `auto-merge-on`. The maintainer,
-2026-10-13, on limiting it to pr-fix's words: "I think your picks are reasonable". Never held, because Build it waited
-on a click in the ticket's window. The maintainer, 2026-10-13: "consistency and congruency is key, take from ticket
-workflow the inspiration and make it automated".
+user's settings allowed it. Three cards showed stuck nudges without saying they waited for the maintainer. The maintainer suggested letting PR Watch allow sessions to run its own commands.
+The own fixer's words: with any word, a teammate's comment could talk it into `auto-merge-on`. On 2026-10-13, the maintainer agreed with limiting it to pr-fix's words. Never held, because Build it waited
+on a click in the ticket's window. On 2026-10-13, the maintainer stressed consistency and congruency, taking inspiration from ticket workflow to automate it.
 Then (2026-10-27) the own fixer's words gain `chat`, only to reply to a chat that asked it ("A chat has its own
 session; it reads its card's sessions and messages them only through PR Watch", 2026-10-27).

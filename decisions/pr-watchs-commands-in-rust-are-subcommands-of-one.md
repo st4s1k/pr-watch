@@ -16,8 +16,7 @@ leaves them. "This checkout" is the nearest folder up from the working directory
 reopen "PR Watch stays Python". The trial measures, the maintainer decides.
 Was: PR Watch's commands in Rust are subcommands of one binary, `prw` (trial, 2026-10-19).
 Was (until 2026-12-01): one binary `prw` held every part.
-Why: the maintainer, 2026-10-19, "trial", after asking for PR Watch to assume only Git, GitHub, Jira and the tools it
-runs on. A Maven-only jar reader gave a Gradle, npm, Go or Python repo nothing.
+Why: on 2026-10-19, the maintainer approved a trial after asking for PR Watch to assume only Git, GitHub, Jira and the tools it runs on. A Maven-only jar reader gave a Gradle, npm, Go or Python repo nothing.
 Then (2026-10-29): the trial ends in Rust's favour. Every piece PR Watch moves out of Python becomes a `prw`
 subcommand ("PR Watch moves to Rust one piece at a time").
 Then (2026-12-01): two binaries, built from the one workspace. `prw` is the review tool. `dlvr` is today's `prw`

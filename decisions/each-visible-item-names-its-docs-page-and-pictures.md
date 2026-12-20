@@ -13,15 +13,13 @@ same holds for the dev board (its README, preview.txt) and plugins. Once a day a
 docs item
 per drifted page; it changes nothing itself.
 Why: builders fix only their own item's docs, so pages, pictures and skill gists drift between items. The
-maintainer, 2026-10-13: "and in docs, don't forget a docs sweep periodically to keep everything up to date, images
-docs etc".
+maintainer, 2026-10-13, asked for a periodic docs sweep to keep documentation and images current.
 Then (2026-11-07, 03:10). The watchdog starts the docs sweep in a tmux session of its own. It has its own model,
 effort and source ("Background Claude jobs are jobs, not runners").
 Then (2026-11-15 15:03). The docs sweep is a step of the release cut, after the suite is green and before the tag. It
 reads the pages the release touched, and every page once 7 days passed. Drift queues one docs item, and the release
 waits for it, at most 3 h. A sweep that fails or may not start lets the release go. Run now stays.
-Was: the heading said "a daily docs sweep", and the watchdog started it at a cron time. Why: the maintainer, 01:08,
-"same docs sweep", "before release, after tests are green". Topic cron-settings, "your picks" at 15:03.
+Was: the heading said "a daily docs sweep", and the watchdog started it at a cron time. Why: the maintainer asked for the same docs sweep before release after tests pass. Topic cron-settings, and they approved the picks.
 Then (2026-11-28). Two docs sweeps share one tmux session (`pr-watch-docs-sweep`), one at a time. The release sweep
 starts after each tag and reads the pages that release touched; its docs item goes into the next release, so no cut
 waits for it. The full sweep reads every page once a day. Each has its own model, effort, source and Pause (`docsweep`,

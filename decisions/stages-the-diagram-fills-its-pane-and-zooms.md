@@ -12,6 +12,4 @@ than its own size when the pane is larger. The legend is one line at the pane's 
 percent, + and Fit sit at the pane's top right. A pinch or ⌘ + scroll zooms smoothly, following the fingers as macOS
 does (100 % is the fitted size, up to 400 %). Zoomed in, a two-finger scroll, the mouse wheel or a drag pans. Fit
 goes back. Each opening starts at Fit. The same for a PR's, a ticket's and a reviewed PR's map; the phone's fold stays.
-Before, it was drawn at its own size, smaller only to fit. Why: the maintainer, "a lot of unused space, no way to
-zoom, the legend could be at the bottom, or top", "A" (~/.pr-watch-dev/mockups/stages-space/stages-space.png); scroll pans when
-zoomed, "Yes", "touchpad smoothly, like mac does".
+Before, it was drawn at its own size, smaller only to fit. Why: the maintainer noted unused space and no zoom, and suggested moving the legend. They picked option A (~/.pr-watch-dev/mockups/stages-space/stages-space.png), approved scroll panning when zoomed, and asked for smooth macOS-style touchpad zooming.

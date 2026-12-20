@@ -24,18 +24,12 @@ Then (2026-10-29, later that night): decided now, Windows and Linux too, so the 
 on Windows, Linux and macOS").
 Cargo is called by its path (`$HOME/.cargo/bin/cargo`, as bin/build-app.sh does), never through PATH.
 
-Why: the maintainer, 2026-10-29: "I imagine migrating the backend to rust will consume all the usage in the
-world... I love rust though". Next, "consider a plain rewrite, given that many decisions re already recorded, and also
-another queue in QUEUES that gradually migrates the app, working with binaries instead of python", then "yes to all
-four" (a migration lane instead of a plain rewrite; step 4 written in Rust; a quarter of each week; Rust installed).
-And "rust has channels and cool enums, and Arc<Mutex<T> and shit, all that can be useful for our state machine and
-overall stability". A plain rewrite was set aside because 364 of the 374 test files import the Python code. So no
+Why: on 2026-10-29, the maintainer noted migrating to Rust would consume large usage. They suggested a plain rewrite from recorded decisions with a gradual queue using binaries. They approved all four parts (a migration lane, step 4 in Rust, a quarter week share, and Rust installed). They also valued Rust's channels, enums, and `Arc<Mutex<T>>` for stability. A plain rewrite was set aside because 364 of the 374 test files import the Python code. So no
 test could check a new program, and nothing would ship until the switch. Measured, builds cost about 8 M units per
 1,000 lines. The move is roughly 1 to 2 weeks of a whole week's usage, 4 to 8 weeks at a quarter.
 Then (2026-10-29, evening): the fastest way, with the history of the old app not kept. (1) A Rust item ships when
 cargo fmt, clippy and its tests pass on this Mac. Windows and Linux run once a day on main's head. A red system is a
-log line and a dev board notification. It becomes a fix item only once `QUEUE_FIX_ITEMS` is on (the maintainer: "mac
-first"). A silent one is a line. This replaces "The Rust plan's choices" 7 and 8 for each item. (2)
+log line and a dev board notification. It becomes a fix item only once `QUEUE_FIX_ITEMS` is on, putting Mac first. A silent one is a line. This replaces "The Rust plan's choices" 7 and 8 for each item. (2)
 Python gets only the fixes you need now. A feature waits for its part in Rust. The queued features are folded
 into Rust items or wait for the switch. The builds' share Python no longer uses goes to the Rust lane. (3) `prw` is
 built beside the old app, not inside it. No Python caller switches to it. It has no Python fallback (`prw serve`
@@ -43,16 +37,13 @@ passing an address to Python, `prw ctl` passing a word to a script). It does not
 exit codes or JSON beyond what the page reads. It has its own empty `pr-watch.db`, and nothing is imported (the old
 JSON state, logs and records stay behind). The plan shrinks from 73 items to about 30 (dev/specs/rust-migration.md).
 (4) The switch is one step, with no run beside the old app first. When the Rust items are done and their tests pass
-on this Mac, one install switches and the old app's LaunchAgent goes. What breaks after it is fixed forward (the
-maintainer, 2026-10-30: "no 3 day side by side run, this is not production code, we are taking risks and moving fast
-and forward as cheap as possible"). (5) The page and the Swift app stay for now. `prw serve`
+on this Mac, one install switches and the old app's LaunchAgent goes. What breaks after it is fixed forward. On 2026-10-30, the maintainer skipped a three-day side-by-side run in favor of taking risks and moving fast in non-production code. (5) The page and the Swift app stay for now. `prw serve`
 serves the page and the JSON its addresses give. The htmx cards and the Tauri window come after the switch, for
 Windows and Linux. The dev board ships first as round 3's mockup on the live read and its buttons. Its Rust chart
 math, dragged panels and formatted Markdown are a second item (tools/board-window-2). The plain rewrite's cost named
 above stays true. The Python tests cannot check `prw`, so each Rust item writes its own outside tests from the spec.
 Nothing checks the whole before the switch. Why: the Rust lane had shipped nothing. Its one item parked on
-"no answer from windows, linux, macos". The maintainer: "historical consistency is not important, what is the fastest
-way to migrate to the new devboard and the new rust backend", then "yes to all five and the split".
+"no answer from windows, linux, macos". The maintainer prioritized speed over historical consistency for migrating to the new devboard and Rust backend, and approved all five items and the split.
 Then (2026-10-30): the test rules' "coverage aims at 100 %" is measured, with no target. It is one end-to-end test per
 item and unit tests only for the state machine and the time math ("The Rust move is ripped off like a bandaid",
 6cd17073f).

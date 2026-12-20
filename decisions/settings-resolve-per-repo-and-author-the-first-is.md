@@ -24,20 +24,7 @@ off. While it is off, a repo's own answer that starts reviews gives way to it, a
 config.json `ask` is a rule's (or a repo's) `review_level`. A repo's `auto_review: false` and `auto_review.enabled:
 false` read as `ask`, so an old config resolves as before but for a repo rule over its own switch. No hard stop above
 the rules; Shut down or Manual stop every review. Team presets carry the groups and rules.
-Why: the maintainer: "I can't approve their PRs cause it's another team's repo, pr watch can still review them, so we need to be
-able to configure what actions are possible per person, or list of people" (a pass approved another team's PR in a
-shared repo), then "this should be a situation of configs per repo & author, to generalize". It replaces the queued
+Why: the maintainer needed per-person or list configuration for reviews in another team's repo where they cannot approve PRs. They generalized this to per-repo and per-author configs. It replaces the queued
 Allow/Deny list ("white/black lists per repo", "and global"), because Not reviewed covers both. Comments only locks
-too (2026-10-02): "it still should lock because it is in the process of review, I don't want it merged until I finish"
-(a Comments-only pass showed no progress on GitHub). Then (2026-10-06): "how can we guarantee they are not
-contradictory? is there a topology we could use", "ok" to a login over a group and "yes" to the most specific on top
-with the higher winning everywhere. The switches as rules: "the toggle is just a heuristic, a shortcut, and those
-rules could be undeletable, hardwired into the rule set", "that's exactly why I steered you in this direction" (a
-repo's off overridden by a repo + author rule) and "I don't want to worry about global rules when I set a specific
-rule". Then (2026-10-08), on a repo's "Auto review on" locked above "PRs by anyone are Not reviewed" on that repo:
-"which takes priority", "the rule groups are inverted, shouldn't it be consistent?", "how do I know the difference
-between autoreview off and ... are not reviewed", "and the locked rules will be at the bottom at lower priority?". The
-answer was "ok" to mockups/rules-defaults A (the word a plain select, as every rule word).
-Then (2026-10-15), on ops #148 and platform #310 under Not reviewed with no button: "I want to be able to manually
-trigger a review". The answer was "ok" to Review now on Not reviewed cards running Comments only, the cards staying
-folded under Not reviewed.
+too (2026-10-02), since the PR stays under review and should not merge until finished (a Comments-only pass showed no progress on GitHub). Then (2026-10-06), they asked how to prevent contradictory rules, approved prioritizing login over group, and picked ordering most specific rules on top everywhere. For switches as rules, they treated toggles as undeletable built-in rules so global settings do not override specific repo or author rules. Then (2026-10-08), a repo's Auto review on sat locked above Not reviewed. They noted the inverted priority hid the difference between Auto review off and Not reviewed. They moved locked rules to the bottom and approved mockups/rules-defaults A (the word a plain select, as every rule word).
+Then (2026-10-15), on ops #148 and platform #310 under Not reviewed with no button, the maintainer asked to trigger a review manually. They approved Review now on Not reviewed cards running Comments only while staying folded under Not reviewed.

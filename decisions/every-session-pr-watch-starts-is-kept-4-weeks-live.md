@@ -22,5 +22,4 @@ warning in Errors once a check finds the same again (a window closing as a check
 only while it is still rogue, and never on the timer or the tmux server, which show as such. The look runs at each
 check while background reviews are on or a session is held. A live row says its state. A gone window's row says "its
 window is gone" once, as its rogue reason. The page grows 16 bytes for that: `dashboard_bytes` raised.
-Why: the maintainer: "I want to keep track / log of all sessions, to see if there are any rogue ones active and which
-ones have been closed and what was their job and so on".
+Why: the maintainer wanted to log and track all sessions, seeing active rogue sessions and closed sessions with their jobs.

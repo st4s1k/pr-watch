@@ -13,9 +13,8 @@ A build writes its code to the same standard a refactor would leave: Rust best p
 - The checks hold new code to it. A lint a refactor would fix fails the build on new lines, and old lines wait in a
   baseline that only shrinks.
 
-Why: the maintainer, 2026-11-24: "if the codebase is quick and dirty, you're gonna be copying quick and dirty code style
-before the refactoring lane has any time to fix anything". Agents copy the code around them, so dirty code spreads
-faster than one lane cleans it. It replaces "we ship first dirty, then refactor" (the maintainer, 2026-11-22). "The Refactor lane
+Why: on 2026-11-24, the maintainer noted that quick and dirty code causes agents to copy that style before refactoring runs. Agents copy the code around them, so dirty code spreads
+faster than one lane cleans it. It replaces shipping dirty first and refactoring later (the maintainer, 2026-11-22). "The Refactor lane
 makes the code better and changes no behaviour" stays as it is.
 
 Then (2026-11-30): the lint tables are in the root `Cargo.toml`, the devboard's and the ticket board's. Clippy's

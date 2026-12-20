@@ -8,4 +8,4 @@ state: in force
 # README and docs pictures are in the Spring Night theme
 
 README and docs pictures are in the Spring Night theme, except `themes.png`, which shows every theme.
-Why: the maintainer: "use spring dark for readme screenshots examples".
+Why: the maintainer asked to use Spring Night dark theme for README screenshot examples.

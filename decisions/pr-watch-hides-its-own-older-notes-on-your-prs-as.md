@@ -18,5 +18,4 @@ reply to a finding, anything a person wrote. The check's one read of the PR's co
 reads them once. The ticket-workflow skill puts the marker in its rebase note.
 This fits the rule above (no footer on the rebase note). The marker is a hidden line that shows nothing, not a footer,
 and says nothing about PR Watch to a reader.
-Why: the maintainer (carried by the topic session, 2026-11-05 12:10): "prw should hide the old progress/lock messages
-as outdate too, after making those changes, notify pr-watch-dev". Seven rebase notes on #140 had been hidden by hand.
+Why: on 2026-11-05 (carried by the topic session), the maintainer asked prw to hide old progress and lock messages as outdated and notify pr-watch-dev. Seven rebase notes on #140 had been hidden by hand.

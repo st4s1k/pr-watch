@@ -21,11 +21,7 @@ build leaves its old image without a name. So the session's end (`prw-sessions`,
 prune -f` against the session's `DOCKER_HOST`, never `-a`, never `docker system prune`. Docker missing, down, failing
 or slow changes nothing and shows nothing. The maintainer's own builds in the IDE stay theirs.
 
-Why: the maintainer, 2026-10-28, after the Mac froze (fseventsd at 70 GB on 32 GB, swap 68.5 of 69.6 GB, load 28 on 10
-cores). He said "worktrees should be removed when PR is merged", "this is sort of a 'memory leak' that will impact the
-users machine whoever uses my app, no bueno", "logs should be archived after the day passes and only today's logs
-should be in actions.log and should exist for a week max", "archived -> compressed", "sessions list a week as well",
-"I'm considering packaging all logs within dirs in the archive for a given day", "the lifetime of the archive should
-be configurable in settings, default 1 week", "yes, same rule for dev logs". Found that night, 13 ticket checkouts
+Why: on 2026-10-28, the maintainer's Mac froze (fseventsd at 70 GB on 32 GB, swap 68.5 of 69.6 GB, load 28 on 10
+cores). They asked to remove worktrees when a PR merges to prevent a user disk leak. They asked to archive and compress logs daily, keeping only today's in actions.log. They set a configurable archive and sessions lifetime defaulting to one week, including dev logs. Found that night, 13 ticket checkouts
 never removed (1.2 GB, some 5 days after their PRs merged). Also 18 `.update-*` folders since 2026-10-06 (50 MB),
 review folders of merged PRs (220 MB) and logs with no limit.

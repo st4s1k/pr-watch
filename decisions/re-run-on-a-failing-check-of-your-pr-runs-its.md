@@ -14,6 +14,5 @@ re-runs in the PR's failing-checks record, "by": "you". The row says "re-running
 reports; a second press meanwhile does nothing; once it fails again, Re-run is back. A check of another CI has none.
 It works from the phone, and it tells no session. The page grows by about 1.4 KB (the button, its words, a gallery
 state): `dashboard_bytes` raised by that.
-Why: the accepted card picture showed Re-run on a failing check, which did not exist. The maintainer, 2026-10-13:
-"I think your picks are reasonable" (the pick: queue Re-run).
+Why: the accepted card picture showed Re-run on a failing check, which did not exist. On 2026-10-13, the maintainer agreed with the pick to queue Re-run.
 Then (2026-12-17): Re-run works on optional failing checks and draft PRs too, not only required checks on ready PRs.

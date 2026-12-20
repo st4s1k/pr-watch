@@ -10,5 +10,4 @@ state: in force
 A fold or a scroll holds the length, in mockups, specs, the
 dashboard and the GitHub lock comment. A cut only where a hard limit forces it (GitHub's comment size), and the list
 says so.
-Why: the maintainer, 2026-10-09, on the What it did panel: "I wanna be able to see all the steps if I need to, no
-more and N ... more"; then on the GitHub lock comment: "plus there are those 'and more ...'".
+Why: on 2026-10-09, the maintainer asked to see all steps in the What it did panel and the GitHub lock comment without truncating rows.

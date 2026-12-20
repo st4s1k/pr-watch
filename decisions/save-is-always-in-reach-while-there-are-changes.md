@@ -10,6 +10,4 @@ state: in force
 Settings pins its Save row (with the count of changes) to the
 bottom of the sheet. Leaving Settings or a preset with changes asks Save / Discard / Keep editing. That Save is the
 sheet's Save, with its checks. Save and Undo last save keep Settings open; the bar says "Saved at HH:MM" and what
-applied until the next change. Why: the maintainer: "when I click outside the settings popup I want to see a save
-button as well, cause it's a long settings popup ... to scroll down to the bottom and save"; 2026-10-13: "when I save,
-I don't want to close the settings window".
+applied until the next change. Why: the maintainer wanted a Save button visible outside the long popup without scrolling to the bottom. On 2026-10-13, they asked to keep the settings window open after saving.

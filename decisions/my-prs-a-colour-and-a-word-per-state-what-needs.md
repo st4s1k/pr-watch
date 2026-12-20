@@ -23,16 +23,13 @@ with words). Session shows "API-12 ▾ is on it", the name its menu. Checks show
 steps fold with the review's facts on it, no status line). The buttons come last. Every fold a blue › with words.
 Below 560 px each name is a heading above its part. The review's stages show only while it runs, as Reviewing now's
 bar.
-Why: the maintainer said "myprs are too crammed, it's blending everything together color-wise as well". Then on the
-mockup, "I want all of them to be collapsible". Then on #90's card (2026-10-08), "invisible spoilers, a lot of
-information, no structure", and "build it to card-structure.png". Then on an opened card (2026-10-09), "it is
-unclear where what starts, a bit of a jumble", and "your pick" to C2 + ›. The parts' component and its tour stop
+Why: the maintainer found My PRs too crammed and colour-blended, and asked for collapsible sections. On #90's card (2026-10-08), they noted invisible spoilers and unstructured information, picking `card-structure.png`. On an opened card (2026-10-09), they found it unclear where each part started and chose C2 + ›. The parts' component and its tour stop
 grow the page by 8 KB. tests/architecture.json's dashboard_bytes raised to 942440 (the base was already 3 KB over
 930888).
 Then (2026-10-12) the one caret of every fold (`ui/caret/`) takes the place of the muted › and of the folds' blue ›.
 It is 14 px in an 18 px column. The title is plain words. A click anywhere on the row, the title too, opens or
 folds the card. The PR's link is its number, "#97 ↗". The Session part's name shows the dropdowns' drawn ⌄, no
-▾. Why: the maintainer, 2026-10-12, "caret lgtm" to column A of mockups/carets.
+▾. Why: on 2026-10-12, the maintainer approved column A of mockups/carets.
 Then (2026-10-12, part 1 of 5 of ~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png) one sentence under the row says whose move it
 is (`ui/minemove/`). The owner's name is its menu, and the one action comes after it ("API-12 ⌄ has not answered 4
 findings for 49 min. Open terminal"). Under it sits where the PR stands, as Review, Fix, Push, Merge
@@ -41,8 +38,7 @@ session got the PR, when it was told) sit small under the sentence. This lasts u
 groups. Stop telling and Tell again stay in the name's menu. A stage that is yours is amber, beside the picture's red
 and blue. Merge says "an approval", not "1 approval", because GitHub does not say how many. The two parts, their
 gallery states and tour stops grow the page by 16 KB. tests/architecture.json's dashboard_bytes raised to 1022982.
-Why: the maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little
-structure", then "now looks better" to the picture.
+Why: on 2026-10-10, the maintainer asked to improve My PRs cards because they had too much text and little structure, then approved the updated picture.
 Then (2026-10-12, part 2) the Open part lists every open item, one row each. These are the review's findings, the
 teammates' comments, the failing checks and a conflict with main (`ui/mineitems/`). The rows are grouped by who has
 them (`ui/mineowners/`, `ui/mineopen/`): a session by its name, The review, Nobody yet, You. Red groups come first,
@@ -72,7 +68,7 @@ older finding, one added on your local work) shows its problem's first sentence.
 check shows its name and the failing test the check pass names first in backticks in "What failed" ("failingTest").
 A long title wraps under itself, never cut with "…"; the mark, name, where and caret stay on its first line. The
 gallery's longer problems grow the page by 2 KB. dashboard_bytes raised to 1054643.
-Why: specs/mycard-owners.md, part 4; the maintainer's "hard to read, a lot of text".
+Why: specs/mycard-owners.md, part 4; the maintainer found cards had too much text and were hard to read.
 Then (2026-10-13, part 5) the opened card reads, top to bottom, its row, whose move (`ui/minemove/`) and where it
 stands (`ui/minestrip/`). Then come Waits, Branch, Open, Checks, Merge and Review (`ui/mineparts/`). The muted
 sentence and the Session part are gone. The tour's My PRs chapter gets two stops inside Open. They are "Who has
@@ -100,28 +96,25 @@ right. The count says only met and out of scope ("AC 8 of 10 met · 1 out of sco
 criterion is already a row in the Not ready fold. It stays one line. Opened: the summary, then two lines per
 criterion, the file's name and line only, the full path on hover. Chat, plan and Settled go in their own closed
 fold below, "Chat, plan and settled".
-Why: the maintainer chose panel 3 of `mockups/review-row/compare.png`, 2026-10-22: "I like it btw, compare.png 3"
-(`specs/review-row-accepted-*.png`); "1 partly" repeated the row above, and each thing appears once.
+Why: on 2026-10-22, the maintainer chose panel 3 of `mockups/review-row/compare.png` (`specs/review-row-accepted-*.png`); "1 partly" repeated the row above, and each thing appears once.
 Then (2026-10-22, built with "A My PRs card is calmer…", specs/card-redesign.md round 11) the page uses a wide
 window. `#page` takes the window's width up to `--page-max: 1600px` (was a fixed 1240 px). So cards get up to about
 1,100 px, room for the longest one-line row, the title row. Text that wraps (the summary, a criterion, a finding's
 details, the plan, the chat) stops at `--measure: 75ch`, about 85 characters. Up to 1240 px nothing changes; every
 tab widens, the sheets do not. A Settled row stays one line, "done" or "pushed" on it, at 520 px too. Why: on a wide
 window the cards sat in a narrow column with empty space on both sides. Past about 1,100 px width only pushes the
-right column away from the words. The maintainer, 2026-10-22: "wide window: yes".
+right column away from the words. On 2026-10-22, the maintainer approved the wide window.
 Then (2026-10-22, built with "A My PRs card is calmer…", specs/card-redesign.md round 12) the ticket's chat opens
 beside the card, never in it. A Chat button sits in the bar, beside Review now. It has a dot for messages you have
 not seen (the icon alone on a phone, "Chat" on hover). "Ask ›" on a row you read (a criterion, a finding, a comment,
 a row of yours or a session's) opens it. The chat has that row quoted in your draft, the quote removable. In the
 opened Review it always shows, muted, blue on hover or focus. (2026-10-24: its own hover or keyboard focus, never the
-row's. The maintainer said "why does ask get highlighted on hover from so far away, not when right above it". He
-picked "Only on Ask itself".) From 820 px up the chat takes the side column's place (Review
+row's. The maintainer questioned why Ask highlighted on distant hover and chose highlighting only on Ask itself.) From 820 px up the chat takes the side column's place (Review
 queue, Repos and Recent hide while it is open). The card keeps its width. Narrower, it is a bottom sheet with the row
 you asked about above it. The "Chat, plan and settled" fold is gone. Settled is the opened Review's last fold,
 "Settled · N". The plan leaves the PR card ("What it did ›" and the ticket card show it). Why: the maintainer
 measured that a Chat button anywhere on the card sits 320 to 1,400 px from the criterion you decide on. Clicking it
-leaves what you read. The maintainer, 2026-10-22: "I want a beautiful chat button on the PR card not
-hidden in a spoiler", then "yes" to `~/.pr-watch-dev/mockups/specs/side-chat-accepted.png`, with Ask always shown faint.
+leaves what you read. On 2026-10-22, the maintainer asked for a visible chat button not hidden in a spoiler and approved `~/.pr-watch-dev/mockups/specs/side-chat-accepted.png` with Ask always shown faint.
 Then (2026-10-22) on My tickets' card there is no label column. Each part's name is a small muted heading over
 full-width content.
 Then (2026-10-22) the card has no sentence and no named parts. It has the step bar and one fold (the entry "A My PRs
@@ -137,8 +130,8 @@ my-prs-folds-dead).
 Then (2026-12-03) each PR is a card of two lines, variant B of `my-prs-list-variants`. Line 1 is the PR's number and
 its title, line 2 is muted: the subtask, the repo, the size and the age. The dot, the number and the state stand on
 the card's centre line, and a 14 px gap follows each story. A card that needs you has a 3 px amber edge at its left,
-a failing one a red edge; the rest have none. Was: look A, no coloured edge. Why: the maintainer, 2026-11-24, liked
-C's table most for its structure, but said "let's go with B and see how it goes with link centered"
+a failing one a red edge; the rest have none. Was: look A, no coloured edge. Why: on 2026-11-24, the maintainer liked
+C's table structure most, but chose B with centered links
 (`~/.pr-watch-dev/mockups/my-prs-list-variants/b-two-line-cards.png`). The UX sweep, part 2, built it.
 Then (2026-12-18, the dev chat added this) a failing check no longer shows the failing test's name. No pass investigates a check on
 your own PRs since 2026-10-29: the check session does.

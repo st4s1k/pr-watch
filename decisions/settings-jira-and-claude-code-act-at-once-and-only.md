@@ -21,7 +21,6 @@ the rules, the instructions and a skill's file shown. The phone sees the page an
 rust-install, part 6; the old Settings and setup step 4, with the least code that keeps every feature.
 Then (2026-11-22): the Claude Code switches are three, `--skills`, `--session-list` and `--ticket-workflow`. The board's
 switch and "the board on turns the skill on" go with the board's move out of PR Watch ("One optional extra: ticket-workflow
-..."). The ticket-workflow switch stands alone. Why: the maintainer, 2026-11-22: "I don't think we need to ship
-ticketboard with PR Watch".
+..."). The ticket-workflow switch stands alone. Why: on 2026-11-22, the maintainer decided PR Watch need not ship ticketboard with it.
 
 Then (2026-12-10): Claude-only rows in Settings hide when Claude Code is not in use. Those rows are Show waiting PRs, Ticket-workflow skill, Permission rules and Start in my session. Settings help text names no off provider. Why: the maintainer asked to show only controls and data for the source in use everywhere.

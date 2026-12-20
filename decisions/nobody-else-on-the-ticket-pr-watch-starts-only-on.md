@@ -18,7 +18,7 @@ the session's next `step` or `ask` keeps nothing and exits 3 with "Stop: …". T
 worktree and plan stay.
 Why: a critic and a rival designer argued over the first draft of "Start on a ticket"
 (~/.pr-watch-dev/mockups/specs/mytickets-design.png). They put a claim before any PR exists, so PR Watch never starts on a ticket someone
-is on. The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
+is on. On 2026-10-09, the maintainer left the details open for design improvements.
 Then (2026-11-03, 22:52), on start-on-delivered-ticket, the Start button shows for To Do and for In Progress tickets.
 It has the same three checks as Plan by itself, which are no PR of any state, no branch, no session. Quiz pick: "In
 Progress too (Recommended)". (Part 3 of rust-parity-tickets-start.)

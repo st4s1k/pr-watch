@@ -28,23 +28,18 @@ session missed their answer: "right now they all send prfix to the implementatio
 review-API-8098 (the subtask), or give it a better prefix I don't care but this is the idea", and "implementation
 just has to delegate better".
 Then (2026-10-27) for state machine step 5 the story's session hands no rebase, test run or push to the fix session.
-A conflict gets a conflict session, and PR Watch rebases and pushes. The maintainer: "Yes, PR Watch pushes", "A
-conflict session replaces both".
+A conflict gets a conflict session, and PR Watch rebases and pushes. The maintainer approved PR Watch pushing and replacing both with a conflict session.
 Then (2026-10-27) for state machine step 5 part 1 it is named `fix-<ticket>-<repo>-<PR>` (`fix-ABC-121-api-199`),
 the PR's own key; no key, no ticket part. The same name is its window and Claude's name, from the one name table
 (`bin/sessions/`). The story's own session is `plan-<ticket>-<repo>` (`build-…` for a start after Build it). Started
 again, it is round 2 (`-2`). A message for a PR goes to the session the table names for
-it, never to one that only shares a name. A session under an old name keeps it until it ends. The maintainer: "Yes
-to both" (a restarted fix session is round 2; old names stay until their sessions end).
+it, never to one that only shares a name. A session under an old name keeps it until it ends. The maintainer approved both (a restarted fix session is round 2; old names stay until their sessions end).
 Then (2026-11-04): names go from the widest scope to the narrowest, the stage last:
 `<ticket>-<repo>-<PR>-<stage>`, round after it (`API-8091-accounts-171-fix`, `API-8133-orders-176-review-2`,
 `API-8109-storage-plan`, `orders-202-mine`, `69a79bad-chat`). Each stage's session says its stage, so Build it
 starts a `-build` session (the rule "Each kind of session has its own model and effort" below). No code reads a name.
 What needs a session's repo reads its record. Old names stay; only a few ended sessions can start again under one.
-Job ids in the state table stay kind first. Why: the maintainer, 2026-11-03 16:58: "session names should go
-descending in scope <ticket>-<pr>-<state> like API-1234-accounts-123-conflict/review/fix/etc.", 17:00: "just like
-iso time same logic ... easy to zone in on a specific session", and 2026-11-04 00:12: "every stage has a session,
-and one session passes the result to the next, why not call things what they are?", then "yes, queue it".
+Job ids in the state table stay kind first. Why: on 2026-11-03, the maintainer asked for descending session scope like ISO timestamps so sessions are easy to find. On 2026-11-04, they noted each stage passes results to the next so names should match reality, and approved queuing it.
 Then (2026-10-28) for state machine step 5 part 2 a fix session stages and runs `fixes-staged` (`bin/apppush/`).
 Once the review read it and all is settled, PR Watch folds it into the PR's one commit in its own clone. It pushes
 with a lease on the head reviewed and posts the note and the drafted replies. No session gets a push word, and the

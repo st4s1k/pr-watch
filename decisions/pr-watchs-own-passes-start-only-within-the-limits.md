@@ -7,10 +7,7 @@ state: in force
 
 # PR Watch's own passes start only within the limits of Settings › Usage (2026-10-21).
 
-The maintainer, 2026-10-13:
-"I want my fellow users to be able to control how much they want to spend on PR Watch of their usage", "how about
-configuring % of the session and % of the week separately?" then "yes", "yes, a user might want to continue the work
-manually in their own session", and "disable that fit check when resume is on". The grid "PR Watch may use" has the
+On 2026-10-13, the maintainer asked to let users control their PR Watch usage share. They asked to configure 5-hour session and weekly limits separately, allow manual work, and disable the fit check on resume. The grid "PR Watch may use" has the
 5-hour window and week (No limit, 5, 10, 20, 30, 50 %). The grid "Stop PR Watch when I'm at" has the window and week
 (Off, 70, 80, 90 %). They are in `config.json` as `usage.window`, `week`, `stop_window`, `stop_week`. The page saves
 them as text, and `bin/planusage/limits.py` settings() reads numbers. They are greyed until the read is on. Turning

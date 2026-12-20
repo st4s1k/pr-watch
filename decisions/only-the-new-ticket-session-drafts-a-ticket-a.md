@@ -15,9 +15,7 @@ needed. The draft starts as a subtask of the story, assigned to you, so the stor
 change
 in a repo PR Watch does not watch is such a ticket too; one in a watched repo is the plan's `Also in:` (below). The
 new key reaches the
-asking session in one line. The maintainer, 2026-10-17: "the session should never handle ticket opening, ticket
-opening is for the ticket opening functionality in a separate session"; 2026-10-21: "all we need to do is to create
-a ticket and assign it to me, from there in my tickets we can start its implementation". When the work goes into a
+asking session in one line. On 2026-10-17, the maintainer stated that ticket opening belongs in its own session rather than the work session. On 2026-10-21, they noted only creating and assigning the ticket is needed before starting implementation from My tickets. When the work goes into a
 PR of the same
 ticket instead, the story's session closes the ask with `ticket-needed-done <KEY> <id> --why "<line>"` (state
 withdrawn). An ask of another story is refused (2026-10-29).
@@ -30,9 +28,7 @@ Confirmed: "dev chat, 2026-11-14 04:03, night mode, Recommended pick of [jira-as
 Then (2026-11-19) every chat drafts any ticket you ask it for, from the chat's own context. That holds for a
 separate ticket too, not only a subtask of its own ticket. A chat is you talking, and you are not gatekept. Work
 sessions (plan, build, fix, review) still only say `ticket-needed`. Only your press creates the ticket. Was: only
-the New ticket chat drafted anything; a ticket's chat drafted its own ticket and its subtasks. The maintainer,
-2026-11-19 01:45: "if a user wants a ticket based on the context of a chat, this should be allowed ... we don't
-gatekeep the user". Topic paste-prompt-refused.
+the New ticket chat drafted anything; a ticket's chat drafted its own ticket and its subtasks. On 2026-11-19, the maintainer stated that users should not be gatekept from drafting a ticket from any chat's context. Topic paste-prompt-refused.
 
 Then (2026-12-10) a draft names the ask it answers, as `answers=<ask id>`. Open a ticket and Chat about it fill it, as
 they fill `parent`. `prw ticket-draft show` lists the story's waiting asks, so any chat can set it, and the draft row

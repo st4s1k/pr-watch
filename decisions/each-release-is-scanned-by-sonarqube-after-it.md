@@ -11,4 +11,4 @@ The tests job scans origin/main (dev/sonar-rescan.sh) after its suite, one scan 
 when they come faster. It never holds a release. A new reliability or security issue is queued once as a bug item
 (rule, file:line, message). The first scan is the baseline and old issues are never queued. Maintainability is only a
 number on the Tests job card. Docker or the server down is skipped, with one log line shown on the card, never a
-failure. Why: the maintainer, "run sonar before every release"; "Scan each release, queue findings".
+failure. Why: the maintainer asked to run SonarQube before every release, scanning each release and queuing findings.

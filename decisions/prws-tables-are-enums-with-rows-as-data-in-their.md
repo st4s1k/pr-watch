@@ -14,7 +14,7 @@ with one line and is kept as a refused move. An event that already led to the st
 logs are `<state folder>/logs/<name>.log`, archived to `logs/archive/`, apart from the old app's files in the same
 folder. `prw libfile --find <name>` with no path exits 2 and names the caches (error d48383cbe6ba). The path goes
 first.
-Why: the item "The Rust ground and the door" (the maintainer, 2026-10-29, "yes to all five and the split").
+Why: the item "The Rust ground and the door", approved on 2026-10-29 by the maintainer across all five parts and the split.
 Then (2026-11-08, topic review-mac-wait, "C2+N" at 02:58): a pass in Queued has no time limit. A PR's In review limit
 does not run while its pass is queued, running or paused. The app's park, the flow watch and Health's Late rule all
 skip it. The Running (10) and Paused (15) limits stay, and so does In review for a PR with no pass. Three things

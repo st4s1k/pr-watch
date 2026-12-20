@@ -35,16 +35,14 @@ registry, `channel_hours`, `auto_review.open_channel`, the channel box and its s
 update without them closes each channel an older version opened, with a last message in it saying why
 (bin/skills/channelsgone.py). A PR's threads go
 when it is merged or closed. Only on the Mac.
-Why: the maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup?", "what
-do channels do then if we found a solution without them?"; (2026-10-06) "2. works I think" on telling the session
-on the PR's branch, then "yes queue it" to these changes. No channel box, no Open channel, no join line. Each
+Why: on 2026-10-05, the maintainer asked whether channels could be removed if a solution worked without them. On 2026-10-06, they picked telling the session on the PR's branch and approved queuing the cleanup. No channel box, no Open channel, no join line. Each
 finding's thread under it. Send to channel becomes "Send to my session". A channel needed a side that "listens",
 through a Monitor, which Claude Code ends after 30 min at most. And "noted, ready to push" once raised a false "no
 answer from review" alarm.
 2026-10-07: a review agreed with a fix, then ended its turn with "Send it to <session> and mark f1?" in its own
 window: no reply, no mark, and the card said "did not answer (idle)" for good.
 2026-10-07, PR #74: your session's reply pasted its whole staged diff and the card showed it as one paragraph,
-several screens long (the maintainer: "this doesn't even fit in my screen").
+several screens long, which the maintainer noted did not fit on their screen.
 2026-10-08, PR #90: one session replied while another was told. The review's answer went to the one told, which
-ignored the PR, and the card named the wrong session. The maintainer: "yes" to the answer going back to the session
+ignored the PR, and the card named the wrong session. The maintainer approved sending the answer back to the session
 that sent the reply.

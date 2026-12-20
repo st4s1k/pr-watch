@@ -16,7 +16,6 @@ time. On Windows, it is "More info", then "Run anyway". On the Mac, it is System
 "Open Anyway". On Linux, nothing. A free signing service for open source (such as the SignPath Foundation's) may come
 later, never a paid one.
 
-Why: the maintainer, 2026-10-29: "yeah, it's an open source free app, I'm not paying for a certificate, if someone
-doesn't trust my app, they can read my code".
+Why: on 2026-10-29, the maintainer noted the app is free and open source. Anyone who doubts it can read the code instead of paying for a certificate.
 
 Then (2026-12-17): updates carry no key of ours. The app takes them from PR Watch's GitHub releases over https and checks the SHA-256 that the release lists. The earlier plan relied on Tauri's updater, which is gone. A key of our own would only add cover for a taken-over GitHub account, and that is not worth its upkeep here.

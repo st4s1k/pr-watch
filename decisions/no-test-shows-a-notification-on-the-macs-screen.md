@@ -10,6 +10,5 @@ state: in force
 Each test job writes its notifications to a log of its own
 (tests/parallel.py; tests/sandbox.py for a module run alone). `tests/noscreen`, first on the job's PATH, refuses
 osascript and terminal-notifier and fails the job, naming what it would have shown.
-Why: the maintainer (2026-10-04): "why do I see these notifications with no jobs/workers running, no PRs being
-reviewed", "why does clicking on the notification opens an empty script editor". A test's error went to the real
+Why: on 2026-10-04, the maintainer asked why notifications appeared when no jobs or reviews ran and why clicking one opened an empty Script Editor. A test's error went to the real
 osascript at the start of every suite run.

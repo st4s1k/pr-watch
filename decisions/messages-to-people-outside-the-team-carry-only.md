@@ -19,9 +19,7 @@ What is undefined becomes a question. What is settled goes in the status comment
 The skill uses `git add -N` for a new file only before the branch has a PR. Once the PR is open, a new file is
 staged normally. An intent-to-add file counts as uncommitted for `git status --porcelain --untracked-files=no`
 (bin/rebase/localbranch.py:67, bin/fixmove.py:120). On a watched branch Auto-rebase would skip it and the
-fixed-locally stash would fail. Then (2026-11-04 01:34), the maintainer to that session: "Only before the PR".
+fixed-locally stash would fail. Then (2026-11-04), the maintainer told that session to use `git add -N` only before the PR opens.
 The IDE trap ("The IDE can save a planted break back into the file") and the stacked-PR rule are taken in. Do not hold
 a push because it may drop an approval on a stacked PR, because PR Watch asks the reviewer again ("Ask for
-reviewers"). Why, the maintainer on recommending, 2026-11-04: "do not recommend". On fyis, "don't overload sam's
-head with fyi's if something is undefined, make it a question". On stacks, "approves don't matter on non-into-main
-branches, cause it's gonna be merged one by one and rebased each time". And at 01:14 a "yes" to all of it.
+reviewers"). Why, on 2026-11-04, the maintainer asked sessions not to recommend answers to outside readers. Sessions should turn undefined points into questions instead of overloading colleagues with FYI notes. Approvals on non-main stacked branches do not matter because each PR merges and rebases in turn. The maintainer approved all of these rules on 2026-11-04.

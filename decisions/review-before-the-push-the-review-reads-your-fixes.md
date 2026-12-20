@@ -33,21 +33,19 @@ other push is a recheck, which opens a finding fixed locally again if it is stil
 no patch carries the read with the review. The staged work is checked against the new head. The same change keeps the
 read, and another change takes it back and the review is asked to read it again. A test run on another head is of the
 "same patch" only when git range-diff marks every commit "=".
-Why: the maintainer: "maybe we don't need to check PRs if my session can tell the reviewer where the local repo is, so
-that I won't have to push multiple times into the PR, but fix locally until the reviewer is satisfied". 2026-10-07, a
+Why: the maintainer wanted reviewers to inspect local repo fixes before pushing so fixes iterate locally until approved without repeated pushes. 2026-10-07, a
 PR of the maintainer's. The review read the fix for f1 but never marked it. The push of that work was carried over
 with no pass and f1 stayed open at its old line. Its summary said "same patch" of a changed one. 2026-10-08: a session
 amended its fix on the PR's branch in its clone, then checked out another branch. The read skipped that clone, read PR
 Watch's own checkout at the head and said "no change".
 2026-10-28, orders#167: the push job held the branch, an Auto-rebase asked, and the push's own turns yielded to that
 ask for an hour. The rebase then carried the review and dropped its read, so the settled fixes were never pushed and
-the card said Fixing. The maintainer said "you should fix the problem permanently".
+the card said Fixing. The maintainer asked for a permanent fix to the problem.
 2026-10-09: a session fixed a PR in a clone in its own scratchpad and sent the fix with `--diff`. The read found no
 folder and marked nothing fixed locally. It named a removed worktree "not a clone".
-Then (2026-10-12): "The review cannot find your session's local fix" came 6 times in 4 days, each time from a new
+Then (2026-10-12): the "The review cannot find your session's local fix" error came 6 times in 4 days, each time from a new
 place. The places were another branch, a scratch `git clone --local`, a worktree the session made, a diff only. Each
-place was one more patch to the guessing. The maintainer asked for "the real cause and a real fix", then "yes queue
-it" to this. The session that made the fix says where it is.
+place was one more patch to the guessing. The maintainer asked for the real cause and a real fix. They approved queuing this change. The session that made the fix says where it is.
 Then (2026-10-12): a teammate's comment said fixed named no place, so a round with only a comment fixed was never
 read. The review asked where the fix was, and your session had no reply to answer with.
 Then (2026-10-31): a review carried to a new head with no pass names the new head in its summary, "At <new head>, read

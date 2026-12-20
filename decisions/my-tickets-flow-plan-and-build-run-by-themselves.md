@@ -22,41 +22,33 @@ wide. A switch turns as My PRs' do (`pr-watch-ctl.sh ticket-plan-on`, …), so e
 "?" words. Sessions at once is in a section of Settings, **Tickets**, after My PRs, as a plain field, checked as you
 type and by Save. The stepper sits in the page, not in the tab's part, so the tour can show it from the main page. It
 adds about 6 KB with the Settings section and the tour's stops (`dashboard_bytes` raised).
-Why: specs/mytickets.md (part 3). The maintainer, 2026-10-09: "with toggles like auto-implement", then "I'll leave it
-up to you to improve and brainstorm about it". The hours: what runs on its own keeps to them (above). The count: a
+Why: specs/mytickets.md (part 3). On 2026-10-09, the maintainer asked for toggles like auto-implement and left the design improvements open. The hours: what runs on its own keeps to them (above). The count: a
 session that waits for you still holds its Claude session, and at the draft PR My PRs' flow takes over. No Start on a
 queued row: the queue keeps to its number, as the review queues do. The hold: a missing skill or a stopped tmux would
 fail every ticket of the sprint, one per check.
 Then (2026-10-12) Plan starts the story, as Start does, never its subtasks one by one. Sessions at once counts
 stories, and "Queued · 1st" shows on the story's row. It takes the story's subtasks that are To Do in an active
-sprint, nobody is on, and only the story's own subtasks block. Why: the maintainer, 2026-10-12: "when I auto-start
-working on a ticket, its the parent, subtasks go along with it".
+sprint, nobody is on, and only the story's own subtasks block. Why: on 2026-10-12, the maintainer stated that auto-starting a ticket starts the parent story along with its subtasks.
 Then (2026-10-13) Ready waits for the PR into the default branch with its checks passed. Why: a stacked PR, its review
 clear, was marked ready with no CI run on it; its repo's CI runs only on PRs into main. Teammates heard it was ready.
 Then (2026-10-15) a ready plan Build takes has no Build it. Its row says "Builds by itself · waiting since 20:31".
 After 10 minutes of waiting inside the working hours it turns amber, "waiting 12 min, longer than usual", and one
 Errors record per ticket says why. It goes when the build starts. With Build off, Build it shows. Code decides it from
-the switch and the start's record (`bin/tickets/buildwait.py`). Why: the maintainer, 2026-10-15: "don't display build
-it if auto build is on, I want it to be obvious if it takes too long and bother you about it".
+the switch and the start's record (`bin/tickets/buildwait.py`). Why: on 2026-10-15, the maintainer asked to hide Build it when auto build is on and make long waits obvious and loud.
 Then (2026-10-16) Build has no points cap: `build_max_points` (3; a ticket with no points never built by itself) is
 gone, with its Settings field. A config that still has the key is read as before and drops it at the next save.
-Why: the cap was Claude's addition, never asked for. The maintainer, 2026-10-13, on a ticket with no points waiting
-for Build it with Build on: "what's up with that points bs, did I ask for it?", then "why is it waiting for build
-it?".
+Why: the cap was Claude's addition, never asked for. On 2026-10-13, seeing a ticket with no points stuck waiting for Build it, the maintainer rejected the unrequested points limit.
 Then (2026-10-17) Plan resumes once a session whose window ended by itself, on a ticket still yours. That is a crash
 or a restart of the Mac, where the record says "crashed", which only the sweep sets. A second end, Stop, a merge or a
 failed start stay yours to Resume. The mark `autoResumed` rides on every later Resume, so once holds. It counts as a
 place while the ticket is before its draft PR. Old records have no mark and are never resumed.
-Why: the maintainer, 2026-10-13: "as soon as a ticket is assigned to me, my tickets flow enabled starts everything ...
-until it waits for an approval, and then it merges on its own without me doing anything"; "consistency and congruency
-is key".
+Why: on 2026-10-13, the maintainer wanted assigned tickets in My tickets flow to run from start to merge automatically. This kept consistency and congruency across steps.
 Then (2026-10-17) Ready goes: the PR opens ready (rule above); an old config's `auto_ready` is read as nothing and
 drops at the next save.
 Then (2026-11-03): Plan also starts a ticket of yours in an active sprint if it is In Progress. It must have no branch
 on origin that names its key, no PR and no session. The other rules stay. Nothing blocks it, it heads no subtasks, and
 a ticket you claimed is left alone. Was: To Do tickets only. The risk is that a ticket you work on by hand, with
-nothing pushed yet, gets a second worker. So a branch on origin that names the key counts as work. Why: the
-maintainer, quiz 2026-11-03 about 12:05: "Yes, those too".
+nothing pushed yet, gets a second worker. So a branch on origin that names the key counts as work. Why: on 2026-11-03, the maintainer approved starting In Progress tickets too.
 Then (2026-11-03, 22:52), on start-on-delivered-ticket: "no PR" means a PR in any state (open, merged or closed). Plan
 by itself and Start skip such a ticket quietly. They show no line, as the old app did (bin/tickets/autoplan.py:74,
 start.py:207). Quiz pick: "Quiet skip now (Recommended)".

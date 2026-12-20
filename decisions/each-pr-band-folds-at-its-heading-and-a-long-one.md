@@ -20,8 +20,7 @@ own row cut to one line (`prRow.line`), so no state's words are written twice. A
 place, a click on that card's row makes it a line again. The card a link or Next names opens with its band once. A
 Fold after it holds, and a band opened so is folded again after a reload. The page grows about 11 KB (ui/bandfold/,
 the line): dashboard_bytes raised.
-Why: the layouts investigation (2026-10-03), "Unanimous" 3; the maintainer (2026-10-08) picked it, then "yes" to
-the mockup's panel 3 (layouts-picked).
+Why: the layouts investigation (2026-10-03) favored 3. On 2026-10-08, the maintainer picked it and approved panel 3 of the mockup (layouts-picked).
 Then (2026-10-12) the caret before the band's name is the one caret of every fold, grey (`ui/caret/`). A line has
 that caret before its title; a click anywhere on it opens its card, but on its one link, the PR's number, "#97 ↗".
 A click anywhere on an opened card's row, its title too, makes it a line again, and Escape folds the card opened
@@ -31,7 +30,5 @@ per PR at any length. That is not only past 4 PRs. Nothing there needs you (ever
 running review never waits for an answer). Each PR's row is GitHub's. The state mark, the title, the checks mark.
 Under it one muted line, repo #number · by author · age · the state words without the band's own name. At the right
 only the … menu. An always-open card (Your turn, Ready) has no line between its head and its review line.
-Why: the maintainer, on Author's turn with 3 PRs: "it's unclear what the separator separates", "there's no way to
-hide the content", "do I need to think about all of them at once?", "everything is so far right, for example
-github, simple, structured"; picked A of ~/.pr-watch-dev/mockups/review-rows-github/. Built as the rule "Others' PRs are
+Why: on Author's turn with 3 PRs, the maintainer found the separator unclear and wanted to hide content. They pointed to GitHub's simple structured layout. They picked A of ~/.pr-watch-dev/mockups/review-rows-github/. Built as the rule "Others' PRs are
 two-line rows like GitHub's" (below): the MANY and NARROW limits are gone.

@@ -12,6 +12,4 @@ folders are never merged (the move is part 2). Until then an install not yet mov
 in bin/core/movehome.py). `state_dir` is no setting. A key of that name in config.json is ignored and dropped at its
 next save. The "your settings" of the Uninstall entry are ~/.pr-watch. Tickets stay where `tickets_dir` says. Why: no
 space in the path, as build tools of unknown repos run in its checkouts (dev/memory/tech-agnostic.md). It is also the
-Unix habit for CLI tools. The tickets folder keeps only tickets. The maintainer, 2026-10-22: "why not HOME", then "yes
-queue it, move config too", then "make sure the app knows where to access this folder", then "always ~/.pr-watch, env
-var is fine". So there is no state-folder setting. PR_WATCH_CONFIG is the one override, for a second copy on one Mac.
+Unix habit for CLI tools. The tickets folder keeps only tickets. On 2026-10-22, the maintainer asked to move state and config under HOME and ensure the app finds them. They set `~/.pr-watch` as the permanent location with an environment variable override. So there is no state-folder setting. PR_WATCH_CONFIG is the one override, for a second copy on one Mac.

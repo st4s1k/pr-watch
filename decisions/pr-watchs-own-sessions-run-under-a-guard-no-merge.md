@@ -30,16 +30,14 @@ from Jira at its launch, and on no other key. `jira-create.py`, `jira-descriptio
 curl or wget writes stay refused. Auto-fix and the reviews keep no Jira write at all; PR Watch's own moves stay as
 they are.
 Why: a critic and a rival designer argued over the first draft of "Start on a ticket" (~/.pr-watch-dev/mockups/specs/mytickets-design.png).
-They put a guard hook in place of words for the limits. The maintainer, 2026-10-09: "I'll leave it up to you to
-improve and brainstorm about it". The subtasks' keys and the file at launch. On 2026-10-15 a story's session built its
+They put a guard hook in place of words for the limits. On 2026-10-09, the maintainer left the design details open for improvement. The subtasks' keys and the file at launch. On 2026-10-15 a story's session built its
 subtask on the subtask's branch. The guard refused the push, and nothing could widen its limits while it ran. The
-maintainer: "why are you doing my PR Watch app's job?" (the fix belongs in the app). The exception: on 2026-10-16 a
+maintainer questioned doing PR Watch's job manually, since the fix belonged in the app. The exception: on 2026-10-16 a
 ticket's session could not post its questions, close a subtask or move subtasks to Pending. The maintainer's own
-session did it by hand. The maintainer: "everything related to PR watch work delegate to the implementation session
-from now on", then, asked whether the guard should let it write Jira: "yes change guard". The memory folder: on
+session did it by hand. The maintainer asked to delegate all PR Watch work to the implementation session going forward and approved changing the guard to allow Jira writes. The memory folder: on
 2026-10-16 a ticket's session was refused writes to its memory folder. Claude Code's own prompt tells every session to
-keep its memory there, so it kept its lessons in notes.md. The maintainer, asked to allow PR Watch's sessions their
-memory folder or keep it refused: "allow folder".
+keep its memory there, so it kept its lessons in notes.md. Asked whether to allow PR Watch's sessions their
+memory folder or keep it refused, the maintainer chose allowing the folder.
 Then (2026-11-12 12:25) a chat's session is no longer one of these sessions. It is your own Claude session ("A chat
 has its own session", its Then of the same time). The guard stays on the plan, build, fix, review, conflict, check
 and watch sessions. For a chat the same program only asks. It answers "ask" for three hard actions and refuses

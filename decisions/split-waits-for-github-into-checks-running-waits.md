@@ -15,4 +15,4 @@ A PR waiting outside local PR Watch automation now uses three distinct states na
 
 Stages shows the concrete wait reason (such as `5 asked since ...` or `2 checks running`) instead of repeating the state and owner names. Existing `waits_for_github` rows in `pr-watch.db` migrate cleanly on read or next check, and past move history stays readable.
 
-Why: On 2026-12-15, the maintainer saw a PR waiting on 5 reviewers shown in Stages as `Waits for GitHub: Waits for GitHub · GitHub`. They asked "how come no state for that" and picked Option B to split it by owner.
+Why: on 2026-12-15, the maintainer saw a PR waiting on 5 reviewers shown in Stages as `Waits for GitHub: Waits for GitHub · GitHub`. They asked why no state existed for that and picked Option B to split it by owner.

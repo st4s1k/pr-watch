@@ -15,4 +15,4 @@ Every session starts through `prw-sessions`' `launch::start`, which refuses with
 never waits). A queued review keeps a `usage` hold with its `limit` ("week budget") in its held record.
 `PRW_PLAN_ADDRESS` and `PRW_PLAN_TOKEN` are the tests' stand-in. With them the secret store is never touched. Gaps for
 later items: the chart, the week's series and `POST /api/usage/mine`.
-Why: the item "Settings and Usage in prw" part 2 (the maintainer, 2026-10-30, "No releases, bigger items").
+Why: item "Settings and Usage in prw" part 2, following the maintainer's 2026-10-30 choice for bigger items with no releases.

@@ -16,11 +16,8 @@ answers it (ack, "API-12 is on it · 3 min"; not-mine; a reply). No answer in 10
 turns red (the protocol above). With the PR's Auto-fix on, a finding told by itself has no Send button meanwhile. A
 press sends nothing ("Already with your session since 20:58"). Send all sends only the others, and is gone while every
 open finding waits so.
-Why: the maintainer (2026-10-06): "yes queue it" to Send to channel becoming "Send to my session". Before: "queue
-first in line 'send to channel' in my prs, near the copy as prompt button". Then "do I have to always press send all
-to channel with autofix on?", "should we gray out send (all) to channel if autofix is on?" (by what the channel holds,
-not by the switch). A channel opened by itself held f1, the card still offered Send, and a press sent f1 a second
-time. Auto-fix off: "if it's off no messaging", and a press is yours. Then (2026-10-08) "ok" to the mockup. In it
+Why: on 2026-10-06, the maintainer approved queuing the rename from Send to channel to Send to my session. Earlier, they asked for Send to channel near Copy as prompt in My PRs. They also questioned always pressing Send all to channel with Auto-fix on and graying it out based on what the channel held. A channel opened by itself held f1, the card still offered Send, and a press sent f1 a second
+time. With Auto-fix off, there is no automatic messaging and a press is yours. Then (2026-10-08), the maintainer approved the mockup. In it
 every open item says who is on it and since when, and an answer 20 min late turns red.
 While a story builds by itself, the PR's session is its own fix session. Send goes there when one runs (the rule "In
 the automatic flow each PR gets a fix session of its own").

@@ -48,28 +48,19 @@ Another one on the ticket gets "API-7 is on this ticket too: it gets nothing". W
 (actions.log). Every card of the ticket then asks which is next, telling nobody meanwhile. With the PR's Auto-fix
 on, PR Watch's own session takes it 10 min later ("Auto-push needs no dev session"). One that comes back is the
 ticket's again. Stop telling and Auto-fix stay per PR.
-Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons. One click
-changed which got the findings: "this is error prone", then "one dev session per ticket"; and "can you determine
-the ticket automatically without token usage from the subtask in the PR title?". Then (2026-10-08), on #90 and #89:
-"I see yellow and red, and I don't see anybody fixing it", "I don't see a robust communication protocol
-between review and dev sessions", and "ok" to the mockup `mockups/session-protocol` (4 states). #90's findings
+Why: on 2026-10-07, two round session buttons on a card switched findings in one click. The maintainer found that error-prone and asked for one dev session per ticket. They also asked to detect the ticket from the subtask in the PR title without token usage. Then (2026-10-08), on #90 and #89, they saw red and yellow with nobody fixing them. They asked for a robust protocol between sessions and approved `mockups/session-protocol` (4 states). #90's findings
 had gone to a session that said in its own window it was not its PR, and PR Watch kept showing them told.
 All your sessions in the select. A PR was tied to a session that said it was not its PR. The one doing it was
-on no branch of the ticket, so the card had no way to pick it. The maintainer (2026-10-08): "there's no tell
-another session", then "yes" to it on every line, listing all your running sessions. The page grows by about
-0.8 KB for it, and dashboard_bytes is raised. The name as the menu, the maintainer (2026-10-10), "can we rename the
-session dropdown for a better fitting name?", then "y" to the session's name being the dropdown, in place of Tell
-another session… and the Stop telling link.
+on no branch of the ticket, so the card had no way to pick it. On 2026-10-08, the maintainer noticed no way to tell another session and approved adding a selector on every line listing all running sessions. The page grows by about
+0.8 KB for it, and dashboard_bytes is raised. On 2026-10-10, the maintainer asked to rename the session dropdown. They approved using the session's name as the dropdown instead of Tell another session… and Stop telling.
 Named for another story: a PR's findings went to the session named with another story's label, the first on
-its branch. The maintainer (2026-10-07): "isn't this <its own label>?", then "ok" to the fix.
+its branch. On 2026-10-07, the maintainer pointed out the session had its own label and approved the fix.
 Why the PR is its own. A session of the maintainer's on a story had its checkout on another subtask's branch with
-work in it. It was told a PR of that story by its number and branch alone, and said "not mine". The maintainer
-(2026-10-12) asked it "isn't it <the story's label>?", then "yes queue it" to these two lines.
+work in it. It was told a PR of that story by its number and branch alone, and said "not mine". On 2026-10-12, the maintainer pointed out it belonged to the story's label and approved queuing these two lines.
 Then (2026-10-12) the session's name shows the dropdowns' drawn ⌄ after it, never a ▾. Every menu has the
 same one (mockups/carets, column A).
 Per repo: a session on a story claimed its PR in one repo. PR Watch moved the story's PRs in two other repos to
-it too. It and the session of one of those repos then passed each other's messages back and forth. The maintainer
-(2026-10-13): "I think your picks are reasonable" to one session per repo. What was kept per story before moves to
+it too. It and the session of one of those repos then passed each other's messages back and forth. On 2026-10-13, the maintainer agreed with having one session per repo. What was kept per story before moves to
 the repo its record names, once.
 Then (2026-10-22) the name's menu lists only sessions you started, in a clone of the PR's repo, the ticket's first.
 It never lists one PR Watch started (a ticket's, a fix's, a review's, a chat's), never one in another repo or folder
@@ -78,11 +69,10 @@ session sit in the card's ⋯ menu. A pick asks first, naming what moves: "Send 
 instead of <current>?", with Send and Cancel. Why: on #120 the menu of "API-8110 · Fixing #120" listed four ticket
 sessions PR Watch started, the dev chat, #107's fix session and another repo's session. One pick moved the PR
 at once.
-The maintainer: "not sure what the use of this dropdown is, except creating a danger of switching it and god knows
-what is going to happen if I switch to the wrong session", then "ok".
+The maintainer questioned the value of the dropdown given the risk of switching to the wrong session, and approved restricting it.
 Then (2026-11-09 12:54) the Not ready row under a My PRs card has no session list and no "Give #N to it". It shows
 only when something is open. While your own session holds the ticket, it is one line, "ORD-728-orders holds it",
 with no button. Otherwise it offers only "Start a fix session". Why: on orders#186 the list offered
 API-8118-orders-build, another ticket's build session, while ORD-728-orders held the ticket and nothing was open.
-The maintainer, 12:36: "I don't understand what this does", then "One line, no buttons" and "Drop it" (topic
+The maintainer did not understand what the dropdown did, asked for one line with no buttons, and dropped it (topic
 give-to-session).

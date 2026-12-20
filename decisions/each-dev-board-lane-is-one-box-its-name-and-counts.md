@@ -10,7 +10,7 @@ state: in force
 "╭─ ▾ FEATURES  ● building
 · 4 waiting · 7 done · 0 parked ─╮", its four cards (In flight, Queue, Done, Parked) inside, a blank line between
 lanes; a folded lane is its box's two border lines. It costs 4 columns of row text (76 to 72 at 80 columns). Why:
-the maintainer, "maybe we should've just used cards instead of header titles with a line", then "B: lane box" on
+the maintainer suggested using cards instead of header titles with a line, then picked option B for the lane box on
 ~/.pr-watch-dev/mockups/lane-cards/{narrow,wide}.png.
 
 The counts are followed by the sum of the waiting items' costs in % of the week, priced for the model that builds

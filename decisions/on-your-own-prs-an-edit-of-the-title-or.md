@@ -10,5 +10,4 @@ state: in force
 The private review keeps their hash. An
 edit since gets the next private review (after the same wait) and allows Review now. A review from before the hash
 counts as unchanged. A finding about them shows under "The PR description". Others' PRs: unchanged.
-Why: the maintainer: "pushed changes but still my prs show outdated suggestions" (both findings were about the
-description, fixed by editing it; the head stayed, so nothing was new).
+Why: the maintainer pushed changes yet still saw outdated description suggestions on their PRs because the head commit stayed the same.

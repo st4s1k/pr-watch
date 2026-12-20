@@ -29,17 +29,14 @@ release's next to it as `<file>.new`. It is said once per file and release in Er
 look with the release list's ETag and the kept copy of the old files for running jobs. Also not ported: a checkout's
 edited skill files.
 Open: the release tooling must attach the zip and its `.sha256` (a tools item at the switch).
-Why: item rust-first-run-settings-and-install, part 7 ("the app must bring its own next release"; spec "What differs
-per system", the updater), with the maintainer's "No releases, bigger items" and "One end-to-end test each".
+Why: item rust-first-run-settings-and-install part 7 says the app brings its own next release. See spec "What differs per system" for the updater. The maintainer also chose bigger items with no releases and one end-to-end test each.
 Then (2026-11-05): the automatic update and Update now both install at once, as `finish` did, also while sessions
 start or work. The sessions go on and call the new `prw`. The ask, the wait for sessions, `autoWait`'s job list,
 `stop` and the `--jobs` flag go. Kept: the wait of up to 5 minutes for a running check, and the refusals for local
 changes and own commits. A session keeps its commands because the new version still understands them. A test
 (`crates/prw/tests/testsuite/sessions.rs`, block `session_surface`, its fixture `shapes/session_surface.txt`) holds
 every word and flag `prw guard words <kind>` lists. It also holds every `prw` form the shipped prompts and skills
-name. It fails a release that removes or renames one. Taking one away is a conscious edit of the fixture. Why: the
-maintainer, 2026-11-05: "why do running sessions prevent app update? can't the app pick up sessions after update?
-don't sessions run in another process?", then the quiz pick "A: update anyway (Recommended)".
+name. It fails a release that removes or renames one. Taking one away is a conscious edit of the fixture. Why: on 2026-11-05, the maintainer questioned why running separate session processes blocked app updates, and picked updating anyway.
 Then (2026-11-05): the skill merge never skips a skill silently. A skill the release renamed (the table `RENAMED` in
 `skills.rs`, now ticket-workflow to prw-ticket-workflow) carries its base along. `skills-base/<old>` becomes
 `skills-base/<new>` when the release ships the new name and not the old, then the usual three-way merge runs. A skill

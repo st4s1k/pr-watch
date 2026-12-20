@@ -14,7 +14,4 @@ Queued, Quiet and Not reviewed are always closed rows with the caret; a click op
 stay open. The notes, facts (Stale main, Conflicts, failing checks, `→ base`, level) and queue notes are the card's
 body, under the row. Code: `prRow.row`, `prRow.line`, `prRow.opened` (`ui/prrow/`), `ui/bandfold/`. My PRs'
 cards (`ui/minerow/`) are not part of this.
-Why: the maintainer, 2026-10-24: "it's unclear what the separator separates", "also there's no way to hide the
-content, it doesn't collapse", "why should the content be visible by default, do I need to think about all of them
-at once?", "everything is so far right, for example github, simple, structured, easy to comprehend"; picked "Lines,
-except needs-you" and A of ~/.pr-watch-dev/mockups/review-rows-github/.
+Why: on 2026-10-24, the maintainer found the separator unclear, wanted collapsible content instead of seeing everything at once, and pointed to GitHub's simple structured rows. They picked collapsing except needs-you and A of ~/.pr-watch-dev/mockups/review-rows-github/.

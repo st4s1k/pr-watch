@@ -11,9 +11,7 @@ Nothing in the app, its
 skills or its docs assumes a repo's language, build tool, framework or test setup. Where it must touch one, it goes
 through a table with a row per tool (bin/guard/buildcommands.py is the model). The examples come in more than one
 language or none. The app ships no team preset (see "This repo ships no team preset; only presets a person adds exist."). `tests/test_architecture.py`'s Agnostic guard holds it. Outside the tables, a paragraph names a repo's
-tool only beside one of another language, and no team's ticket key. Why: the maintainer, 2026-10-19, asked "is PR
-watch java-centric?" after a session's wait for a Maven run hung: "I want PR Watch to be agnostic of everything except
-the technologies it is using, like jira, git, github". Then (2026-11-10): Confluence joins the list, read with the
+tool only beside one of another language, and no team's ticket key. Why: on 2026-10-19, a session hung waiting for Maven. The maintainer questioned whether PR Watch was Java-centric. They asked to stay agnostic of everything except direct tools like Jira, Git, and GitHub. Then (2026-11-10): Confluence joins the list, read with the
 Jira login and client. Why: it shares one Atlassian login with Jira, so it adds no second sign-in. One new token in
 Settings › Jira is fine if the saved one is refused. The maintainer said yes at 02:37.
 Then (2026-12-04): Antigravity's CLI (`agy`) joins Claude Code as a second CLI. Settings › Claude Code gets the pick

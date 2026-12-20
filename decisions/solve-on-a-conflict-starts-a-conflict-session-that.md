@@ -13,19 +13,15 @@ files and the conflict pass's notes, once per (main, PR head) (bin/solveconflict
 ticket, the PR's Auto-fix goes on and PR Watch's own session starts at once. A handed change not done counts as work
 that starts it. The row then says who is on it.
 Was: Solve on a conflict hands it to the PR's session as a change, or to PR Watch's own.
-Why: the maintainer, 2026-10-13: "I think your picks are reasonable" (Solve sends it to your session to rebase and
-fix). The page grows 720 bytes (the button, the row's words): `dashboard_bytes` raised by that much.
+Why: on 2026-10-13, the maintainer agreed with the picks for Solve sending conflicts to your session. The page grows 720 bytes (the button, the row's words): `dashboard_bytes` raised by that much.
 Then (2026-10-17) Solve conflicts by itself (`solve_conflicts.on`, Settings › Automation, on by default). At each
 check, Solve is pressed for each PR of yours in conflict with main, once per (main, PR head). That holds even after
 its change is done (bin/minesteps.py). Auto-rebase's skip for a conflict with main then tells the session no rebase
 line, as Solve's message says it (the gate in bin/rebasetell.py). A dirty checkout or a conflict under another PR is
 still told.
-Off: a conflict waits for your Solve. Why: the maintainer, 2026-10-13: "as soon as a ticket is assigned to me ...
-fixed so the issues and comments it encounters until it waits for an approval, and then it merges on its own". The
-page grows 920 bytes (the setting, its tour stop): `dashboard_bytes` raised by that much.
+Off: a conflict waits for your Solve. Why: on 2026-10-13, the maintainer wanted assigned tickets to fix issues automatically until approval and merge on their own. The page grows 920 bytes (the setting, its tour stop): `dashboard_bytes` raised by that much.
 Then (2026-10-27), in state machine step 5 Solve hands nothing into a running session. It starts a conflict session
-(`conflict-<ticket>-<repo>-<pr>`) that rebases, solves, stages and reports. PR Watch pushes. The maintainer: "A
-conflict session replaces both".
+(`conflict-<ticket>-<repo>-<pr>`) that rebases, solves, stages and reports. PR Watch pushes. The maintainer approved replacing both with a conflict session.
 Then (2026-10-28), state machine step 5 part 3 is built (bin/conflictsession/, skill pr-conflict). PR Watch rebases
 the PR in its own worktree with `git rerere` on. A resolution seen before is replayed and pushed, with no session. Any
 other starts the conflict session, which stages its files and runs `pr-watch-ctl.sh conflicts-solved`. PR Watch then

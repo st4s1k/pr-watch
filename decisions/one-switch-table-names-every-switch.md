@@ -22,16 +22,11 @@ auto_review's `enabled` becomes `on`), with a settings.log line. A rule's or a r
 (2026-10-29) the grey explaining lines of Settings (every section) and of the first-run setup page go behind a "?"
 after their name. It is the same "?" as a switch's (`ui/switchhelp/`, placed by `ui/tipplace/`). The words are
 unchanged, a "More" link sits at the tooltip's end, and the tooltip stays open while the pointer is on it. What a
-setup step cannot be done without (where to find a token) stays on the page. Why: the maintainer, 2026-10-29: "in
-setup gray explaining text can be hidden behind a questionmark tooltip, to make it less noisy", then "both" (Settings
-and the setup page). In the Rust pages it is one piece, `tip(words, docs, page)` (`Templates::tip` in `crates/features/pages/src/templates.rs`,
+setup step cannot be done without (where to find a token) stays on the page. Why: on 2026-10-29, the maintainer asked to hide grey explanatory text behind question-mark tooltips to reduce noise in both Settings and the setup page. In the Rust pages it is one piece, `tip(words, docs, page)` (`Templates::tip` in `crates/features/pages/src/templates.rs`,
 `static/tip.js`, `templates/help.css`). The More link goes to the section's docs page where the copy is installed from
 (the app's `UPSTREAM` or the checkout's remote). It is left out where that is not known. Was: the Settings fields of
 Notifications and Working hours keep their own help line, the setup page its own first-run texts, shown under each
-field. Why: the maintainer (2026-10-27), "Queue in bugs", after the order audit: `auto_fix.on` was "Enable Auto-fix"
-and "Fix", and `investigate_checks` had four names. You turned on "Fix"; the card and the log said "Auto-fix". The
-maintainer (2026-10-27), "Fold into the switch table item": the stored shape of a switch is one too. Then (2026-11-08)
+field. Why: on 2026-10-27, the maintainer approved queuing a bug fix after the order audit. `auto_fix.on` was "Enable Auto-fix" and "Fix", while `investigate_checks` had four names. You turned on "Fix" while the card and log said "Auto-fix". They also folded in unifying the stored switch shape. Then (2026-11-08)
 a Settings field's help is one dim line under it again, as the old app had it. Its More opens the field's section of
 docs/configuration in place. A field the docs do not name has the line and no More. The section heading, "What these
-may never do" and the setup page keep the "?". Why: the maintainer, 2026-11-08, "ok 2 & 4, let's see how it goes" (a
-hover tip has no hover on a phone).
+may never do" and the setup page keep the "?". Why: on 2026-11-08, the maintainer picked options 2 and 4 to see how they perform, since phones lack hover tips.

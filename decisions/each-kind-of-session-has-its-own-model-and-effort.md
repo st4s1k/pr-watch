@@ -32,19 +32,12 @@ row names another model or effort than the session runs on, its window starts ag
 `claude --resume <id>`, the building flags and the same guard, with Build it as its first message. Rows that match
 send only the word. A config saved with the older `implementing` row reads as both rows holding its choice; a row of
 its own wins; Save writes the two.
-Why: the maintainer, worried about usage: "I am worried about using Sonnet 5.5 does it use less tokens? what are the
-risks?", then "yes and I want it configurable in settings". Claude Code's own by default (2026-10-13, which ended Opus
-by default and the Sonnet trial of the private recheck): "we settled on that for ME, doesn't mean it should be for
-everyone". A plan whose Claude Code runs Sonnet would spend its limit on Opus. Planning and building apart
-(2026-10-15, after the dev runners' plan/build split): "I wanna try this plan and implement thing on PR Watch as well,
-where we choose models in settings". The answer to two rows and a restart at Build it in the same conversation was
-"yes".
+Why: worried about usage, the maintainer asked about token costs and risks on Sonnet 5.5, and asked to make models configurable in settings. Claude Code's own by default (2026-10-13) ended Opus by default and the Sonnet trial of the private recheck. A personal choice need not apply to everyone. A plan whose Claude Code runs Sonnet would spend its limit on Opus. Planning and building apart
+(2026-10-15, after the dev runners' plan/build split) followed the maintainer's request for a plan and implement split with model settings. They approved two rows and a restart at Build it in the same conversation.
 Then (2026-11-04): Build it always ends the plan session. It starts a build session of its own name
 (`<ticket>-<repo>-build`) that resumes the plan's conversation, the building flags or not. Was: a restart only when
-the building row differs, else the word sent to the running plan session under its plan name. Why: the maintainer:
-"why not call things what they are?" (the rule "In the automatic flow each PR gets a fix session of its own").
-The model list is Claude Code's /model list (2026-10-15, the maintainer, showing /model beside Settings: "why are not
-these models used in dropdowns ... as in /model command", then "queue both"). It is Default (recommended), Opus,
+the building row differs, else the word sent to the running plan session under its plan name. Why: the maintainer asked to call things what they are (the rule "In the automatic flow each PR gets a fix session of its own").
+The model list is Claude Code's /model list. On 2026-10-15, the maintainer asked why dropdowns did not match the /model command and approved queuing both changes. It is Default (recommended), Opus,
 Fable, Sonnet, Haiku, so a row can name any model Claude Code offers.
 Then (2026-12-04): the models and efforts a row offers come from the CLI that runs PR Watch's sessions (the entry "PR
 Watch knows only the tools it runs on"). On Claude Code they are its /model list, as before. On Antigravity they are
@@ -53,5 +46,4 @@ session has its own model and effort; Claude Code's own by default, for every ki
 picked Antigravity's CLI as a second CLI for PR Watch's sessions, to try the Gemini subscription's new models.
 Then (2026-12-03): the kinds Chat and Fix have their rows in Settings too. A chat keeps its own model and effort,
 picked in its message box. The Settings row is only the default for a new chat. A pick restarts that chat's session
-in the same conversation, after the reply it works on. Why: the maintainer: "Fix and Chat have no model setting at
-all yet. chat should have a model and effort picker", and their pick "In the chat box" for [session-models-6].
+in the same conversation, after the reply it works on. Why: the maintainer noted Fix and Chat lacked model settings. They asked for a model and effort picker placed in the chat box for [session-models-6].

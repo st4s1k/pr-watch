@@ -16,7 +16,4 @@ buttons are the row's small button, with no verb, and use the tabs' own words. A
 SVG chevron. Steps (it opens in place) has none. `↗` stays for what leaves the app. The card you land on, either way,
 scrolls to the middle and lights a moment as a notification's card does. With the jumps out of it, an opened My
 tickets card of a running ticket is two lines. They are the Fully automatic switch, Open terminal and Stop (plain),
-then Comments. No heading over a near-empty line. Why: the maintainer, "I want to go to the ticket somehow from here",
-"that blue outline as in other features, highlighting exactly where to look", "too many links, On My PRs and Map could
-be nice buttons", "what if we put the buttons in the title like start resume", "c1 but c2 if it's too narrow", "let's
-ditch the verb", "svg chevron" (~/.pr-watch-dev/mockups/tab-jumps/tab-jumps-abc.png, tab-jumps-arrows.png).
+then Comments. No heading over a near-empty line. Why: the maintainer wanted a jump to the ticket with a blue highlight. They asked for title-line buttons like Start and Resume, and picked C1 or C2 when narrow. They also dropped the verb and asked for an SVG chevron (~/.pr-watch-dev/mockups/tab-jumps/tab-jumps-abc.png, tab-jumps-arrows.png).

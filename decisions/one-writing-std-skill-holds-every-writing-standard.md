@@ -15,12 +15,7 @@ comment's file and the status comment's template. What the shipped skills' scrip
 writing-std knows rules, not its users. It names no skill, no script outside its folder and no config key, and has no
 `config.sh`. simple-message stays one release as a three-line pointer and goes on the maintainer's word, never by a
 build alone. It is written in our own words, and nothing is copied from ASD-STE100 or ISO 24495.
-Why: the maintainer (2026-10-07): "I want plain simple english universal rules applied to all things relating to
-communication, comments, tickets, descriptions, etc.", "plain english might be a duplicate for simple message, can you
-make a writing-standard skill containing all the standards and used where relevant", "there's more than one standard,
-so how about we just call it writing-std", and "you can apply those standards to the mods as well and skills, their
-outputs or displays". Then (2026-10-08): "why does writing-std know about it's usages, isn't it hard coupling?", and
-"yes" to moving each user's details out of it.
+Why: on 2026-10-07, the maintainer asked for one universal plain-English writing standard named `writing-std` covering communication, comments, tickets, descriptions, mods, and skill outputs. Then (2026-10-08), they noted `writing-std` should not hard-couple to its users and approved moving per-user details out.
 Then (2026-11-03): every skill, prompt and program that writes markdown or other text people read names writing-std in
 one line. Before a text is posted or saved, its new part goes through `prw writing check`, and the writer fixes each
 sentence it flags. Fixed text in the app's code has a test that runs the check. Copied text (error lines, the

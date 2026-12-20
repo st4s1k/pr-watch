@@ -16,5 +16,5 @@ app reads its summary every 30 s only while the stream is down. A file a read of
 never watched (each read would announce the next). The server never reads GitHub for the cards. The
 check writes them (one reader, above), so every listener (a page, the panel, a phone, the app's icon)
 costs the same. A hidden panel stops listening, and a phone's stream ends when phone access does.
-Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat"; most of
+Why: the maintainer wanted fast callback-driven updates without heavy libraries or bloat. Most of
 the page's reads every 3, 5 and 10 s found nothing new.

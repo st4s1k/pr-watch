@@ -23,8 +23,4 @@ the card and one Errors record. The check reads them (`bin/merged/`, a plugin on
 GitHub search per host for PRs merged since now − merged_keep (a repo GitHub cannot search, the others one by one). A
 failure the check's chip already says makes no record of its own. The page grows by about 12 KB (the component, its
 gallery states, the setting's help). tests/architecture.json's dashboard_bytes raised.
-Why: the maintainer (2026-10-07): "I want to see merged branches in Quiet section, with an expiration period
-configurable in settings, default 1d, but also with a delete button", "and in my prs as well, want to see merged
-PRs", "not branches", "I see it as violet/purple shade like github", then "I want a separate Delete remote branch
-button in the card title, when it's merged, with a confirmation dialog"; × removes the card only ("Remove the
-card").
+Why: on 2026-10-07, the maintainer asked to see merged PRs (not branches) in Quiet and My PRs, styled in GitHub's violet. They set expiration to default to 1 day. They added Delete remote branch with confirmation, and × to remove only the card.

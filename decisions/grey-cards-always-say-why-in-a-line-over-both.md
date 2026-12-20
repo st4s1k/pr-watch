@@ -11,9 +11,4 @@ state: in force
 when something is wrong, never for a check that runs. Wrong means the check could read no repo (with Retry, which is
 Check now). It also means a server that restarts or stopped, an update installing. The header, the controls and the
 tabs row stay usable; the line goes the moment fresh data comes. A check that runs is said by the chip alone; a page
-shown again keeps its cards sharp (the panel and the phone alike). Why: the maintainer: "why is the app grayed out
-sometimes ... nothing says anything is wrong", "want some kind of overlay spinner with something written for clarity".
-Then: "it is only in the column with PRs, other elements are affected as well, maybe it could cover them all, blurring
-background instead of card". Never for a read that runs: "github sync is getting so fucking annoying, everytime I open
-the app it's blurring my UI, shouldn't it have been one call with check?" (2026-10-06: the cover sat over the cards
-for the ~15 s of the read each return to the window started).
+shown again keeps its cards sharp (the panel and the phone alike). Why: the maintainer noted the app greyed out with no explanation. They asked for a clear overlay spinner blurring all elements instead of only the PR column. Never blur for a read that runs. Repeated UI blurring annoyed the maintainer when checks and sync could share one call (2026-10-06, covering cards for ~15 s per return).

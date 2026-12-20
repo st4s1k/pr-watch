@@ -26,16 +26,11 @@ How, from the dig in topic test-isolation (option A):
 - The Refactor item "Each type is tested alone" carries it out in 15 parts, one per session, after the egui window
   ships. The devboard's five fat Worlds split in their own item after it.
 
-Why: the maintainer, 2026-11-22: "do we have separation of concerns? like interfaces (traits), so that we can test
-behavior in isolation?", then "in java (broadly speaking, including frameworks and testing libraries) you can put an
-interface on every type, and having composition over inheritance allows us to mock results, avoiding testing one thing
-multiple times, we test the layer / type in isolation, it's own responsibility", then "if we don't mock, we risk having
-giant tests testing everything a method has and uses in that struct". When the dev chat said Java was only the
-example, the maintainer: "it's not about java, it's about clean code and clean testing". The dig found why the tests
+Why: on 2026-11-22, the maintainer asked about using interfaces for separation of concerns to mock results and test types alone. They did not want giant tests covering an entire struct. When the dev chat noted Java was only an example, the maintainer clarified the point was clean code and clean testing. The dig found why the tests
 are giant. A type opens its own GitHub, git or Jira inside a method, so the only seam is the program's edge. That is why
 1,739 tests run `prw` as a program. The rule said "mock only at a boundary", and the boundary was the program's edge. The
-maintainer said "yes to all your picks" (topic test-isolation, [test-isolation-1] and [-2]), picked the database and
-disk answer, and said to wait for egui ("I want only egui to be building", 2026-11-21).
+maintainer approved all the picks (topic test-isolation, [test-isolation-1] and [-2]), picked the database and
+disk answer, and asked to wait until egui finished building (2026-11-21).
 
 Was: prw-tests said "Mock only at a boundary". That meant what crosses to another service, the clock, the network or the disk.
 

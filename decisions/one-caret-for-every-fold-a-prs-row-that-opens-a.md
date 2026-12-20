@@ -19,9 +19,7 @@ PR's link is its number, "#97 ↗", in its column after the title (since 2026-10
 opened last while the focus is not in a field (`ui/foldlast/`). The pager's ‹ ›, Next › and the Settings sidebar's ›
 stay. The page grows about 7 KB (the caret, Escape's fold and their notes): `dashboard_bytes` raised to 1004664; the
 base was 1 KB over already.
-Why: the maintainer, 2026-10-12, on an opened card in Author's turn: "it is unclear how to collapse the card back
-to one line after I've expanded it, cause before the title was unclickable, now it opens a PR", then "analyze all
-carets and their consistency", and "caret lgtm" to column A of mockups/carets.
+Why: on 2026-10-12, on an opened card in Author's turn, collapsing back was unclear because the title opened the PR. The maintainer asked to audit caret consistency and approved column A of mockups/carets.
 One exception: the Not ready fold's caret is amber, green when ready.
 Then (2026-12-08): a PR's number link names its repo, "ledger #203 ↗", the form History and Merged today already
 use. Under 560 px the link moves to the row's second line, beside the state, so the title reads whole. The title

@@ -11,7 +11,5 @@ Features,
 Bugs, Tests, Tools and Rust show the same sections from the same code. They are the item in flight, Queue, Done,
 Parked and Later, each shown only while it has something. Done lists every item and part the lane finished since its
 last Mark all seen (every one when never pressed). It is read one way for all five, with no cut at midnight and none
-for the log's size. An app lane's item shows once a release carried it live. Why: the maintainer, "am I mistaken or
-there's no done section in tools queue? make sure all queues have all sections, and share some kind of common
-component to avoid code duplication ... done is never cleared automatically". Tools' Done had been empty since 10-25
+for the log's size. An app lane's item shows once a release carried it live. Why: the maintainer noticed the tools queue lacked a Done section and asked for all queues to share common components with Done never cleared automatically. Tools' Done had been empty since 10-25
 and its read named the branch as a pattern git takes for `queue/*` (tools item done-for-every-lane).

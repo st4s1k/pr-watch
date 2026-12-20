@@ -31,17 +31,15 @@ and failing check its owner (bin/owners.py): "Sent to API-12 at 14:52", "API-12 
 session". A reply names the session that ran the command, never the one told. Values from the mockup's CSS
 (ui/owner/, ui/telling/). The page grows by about 13 KB for it (the owner part and its gallery states, the who row,
 the tour's words). tests/architecture.json's dashboard_bytes raised.
-Why: the maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it", "I don't see a robust
-communication protocol between review and dev sessions", then "ok" to the mockup, its 10 min nudge and 20 min red.
+Why: on 2026-10-08, seeing red and yellow cards with nobody fixing them, the maintainer wanted a robust session protocol. They approved the mockup with its 10 min nudge and 20 min red timer.
 An ack or not-mine with no id, or "all", takes only what is open now. What is open now is owners.open_now(), and the
 teammates' comments told that wait for the session's word. A finding fixed or settled keeps its answer and time. A
 not-mine with nothing open still refuses the PR, on every known id. A comment told is an id the session may name, by
 its label (`c14701`). Its answer shows under it as its owner line, "API-12 is on it", or not mine with its why, with
 none of the card's moves. The page grows by 434 bytes for it, and dashboard_bytes is raised by that alone.
 Why: the maintainer (2026-10-09), on a PR whose session was told a teammate's comment and acked with no id. The ack
-named two findings fixed an hour before, never the comment, and the card looked stuck; "yes, queue the ack fix".
-Why one place to switch, storage #195 showed four Send to another session menus beside the Session line's own. The
-maintainer (2026-10-10): "do we need the send to another session dropdown?", then "yes" to dropping it.
+named two findings fixed an hour before, never the comment, and the card looked stuck; on 2026-10-09, the maintainer approved queuing the ack fix.
+Why one place to switch, storage #195 showed four Send to another session menus beside the Session line's own. On 2026-10-10, the maintainer questioned keeping the extra dropdown and approved dropping it.
 Then (2026-10-12) the session's name shows the dropdowns' drawn ⌄ after it, never a ▾. Every menu has the
 same one (mockups/carets, column A).
 Then (2026-12-18, the dev chat added this) a stuck line no longer says "switch the session above" or "below". The Not ready

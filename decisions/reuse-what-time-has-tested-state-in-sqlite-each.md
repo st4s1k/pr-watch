@@ -22,13 +22,9 @@ Python's own midnight rotation is for one process only. A session's own logs are
 session's folder N days after it ended. This replaces the daily tar.gz. Not an option: GitHub's auto-merge, update
 branch, merge queue or any repo setting; PR Watch keeps its own rebase and merge.
 
-Why: the maintainer, 2026-10-29: "seems like I'm reinventing the bicycle architecture/design-wise ... is there
-something we can reuse, that is tested with time, that we can apply, this is not something extremely unusual we are
-developing after all", then "yes to 1, 2 and 3" (SQLite for state, the whole picture each check, Python's logging); on
-GitHub: "we can't change github settings, repo admins are non existent for all intents and purposes, we can't even
-enable the delete merged branch option, we hand to make an workaround with a github action". Found: 37 JSON state
+Why: on 2026-10-29, the maintainer noted reinventing architecture for common problems and asked to apply time-tested designs. They approved picks 1, 2, and 3 (SQLite for state, the whole picture each check, Python's logging). On GitHub, they noted repo settings cannot change without admins, which forced a GitHub Action workaround instead of auto-deleting merged branches. Found: 37 JSON state
 files and 29 lock files in ~/.pr-watch, 170 code files that read log text, and no use of Python's logging. 69 code
 files write actions.log from many processes. API-8071 stayed a week in PR open over one lost "done".
-Then (2026-11-09 16:35) the maintainer picked "Yes, no outbox (Recommended)". The door is the outbox. A write that
+Then (2026-11-09 16:35) the maintainer chose keeping SQLite without an outbox. The door is the outbox. A write that
 waits is a state of its owner's machine. There is no second table of writes and no relay beside the check's act step.
 See "No outbox: the door is the outbox, and a write that waits is a state of its owner's machine".

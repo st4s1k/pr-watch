@@ -21,7 +21,5 @@ for typing in the page go with them. Claude Code's hooks report to prw (Stop, No
 guard), and a state's time limit catches a session that stalls. This is the app's sessions; the dev tools' runners are
 decided apart.
 
-Why: the maintainer, 2026-10-29: "what if we drop the idea of in app terminals? when opening a terminal open the
-native terminal (or the terminal by choice in settings) window with the session", "and I could open a terminal in
-let's say powershell on windows?", then "go, replace tmux with prw host and attach". tmux has no Windows build, and
+Why: on 2026-10-29, the maintainer suggested dropping in-app terminals for native windows like PowerShell on Windows, and approved replacing tmux with `prw host` and `attach`. tmux has no Windows build, and
 the maintainer's main machine is Windows; one way on all three systems instead of two.

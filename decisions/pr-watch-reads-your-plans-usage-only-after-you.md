@@ -7,8 +7,7 @@ state: in force
 
 # PR Watch reads your plan's usage only after you turn the read on (2026-10-19).
 
-The maintainer, 2026-10-13: "I want
-a usage tab, with gate and stuff, useful, to control own usage, especially on lower subscriptions". Settings › Usage
+On 2026-10-13, the maintainer asked for a usage tab with a gate to help control usage, especially on lower subscriptions. Settings › Usage
 (`bin/planusage/`) has the switch "Read my plan's usage from Anthropic" (`usage.read`), off on a new install. The
 setup's Options and the tab ask in one plain line before the first read. The line says what is read and that it is
 read only. It says nothing is sent anywhere else, and that only the numbers are kept on this Mac. Only then does
@@ -28,7 +27,6 @@ the tour's stop): `dashboard_bytes` raised.
 Then (2026-12-02, topic usage-429): a 429 is a wait, not a fault. The app asks again after the time Retry-After gives,
 never sooner than 5 minutes. From the first 429 the card says the server is busy and shows the estimate with its age.
 Errors gets a record only after 2 hours of 429 with no reading. Other failures keep the hour. Why: the server answered
-429 from 07:54 while the dev tools' read worked; a busy server is nothing the maintainer can fix. The maintainer,
-2026-12-02: 6 hours was "a very long time", then "ok" to 2 hours.
+429 from 07:54 while the dev tools' read worked; a busy server is nothing the maintainer can fix. On 2026-12-02, the maintainer noted 6 hours was too long and agreed to 2 hours.
 
 Then (2026-12-10): the app Usage pane shows only the active provider's meters, limits and controls. When Claude Code is not in use, Claude plan reads, charts, Sonnet/Opus ratios and pause limits stay hidden. When Antigravity is not in use, Antigravity meters stay hidden. Why: the maintainer asked to show only data for the source in use everywhere.

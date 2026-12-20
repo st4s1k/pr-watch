@@ -43,22 +43,18 @@ says why. A Jira that does not answer leaves it to the kept read.
 Why: specs/mytickets.md (part 2), after a critic and a rival designer argued over the first draft. It had one session
 per story, a plan before the build, and the one Jira move at the build "so your team and a second PR Watch see it
 taken". It also had the subtasks in order, "the next one only once the previous PR is merged" (until 2026-10-15,
-below), and a ticket that leaves you stopped "before the push". The maintainer, 2026-10-09: "I'll leave it up to you
-to improve and brainstorm about it".
+below), and a ticket that leaves you stopped "before the push". On 2026-10-09, the maintainer left details open for improvement.
 Then (2026-10-12) Start takes the story. Start, Resume and the ⋯ menu are on the story's row, never a subtask's;
 a subtask's row shows its own state and keeps Build it. Start on a story starts its session on the first of its To
 Do subtasks of yours (blockers first, then Jira's rank). The others wait, as above (`bin/tickets/storystart.py`).
 Resume goes first: a session of the story's that ended, or could not start, on a subtask still open. A ticket of
 yours with no subtasks at all starts as itself. A story with subtasks, none of them yours and open, starts nothing,
 its row "No subtask of yours" (Then, 2026-10-15, below). Start in my session on a story says "let's work on <STORY>",
-in the repo its subtasks point to. Why: the maintainer, 2026-10-12: "when I auto-start working on a ticket, its the
-parent, subtasks go along with it". Then (2026-10-13) a ticket "[Storage] …Test waits for the messages it publishes",
+in the repo its subtasks point to. Why: on 2026-10-12, the maintainer stated auto-starting a ticket starts the parent story along with its subtasks. Then (2026-10-13) a ticket "[Storage] …Test waits for the messages it publishes",
 with no PR of its parent yet, started in the first repo. Its session found the test only in storage and stopped to
 ask. So the title's tag, the component and a file the title names come before the first repo (`bin/tickets/pick.py`,
 `clonefiles.py`). Then (2026-10-13) the move comes at the start, not at Build it. A ticket stayed in To Do while its
-row said "Planning · reading the ticket", and the maintainer: "when the ticket is planning that is already progress,
-we started work on it, spending time on it, it is ours and we need to signal that". Then, 2026-10-15: "make sure it's
-automated and not some prompting, I need robustness". The switch and its tour stop add about 0.5 KB to the page
+row said "Planning · reading the ticket". The maintainer noted planning is already progress since work and time have started and must be signaled. On 2026-10-15, they asked for robust automation rather than prompting. The switch and its tour stop add about 0.5 KB to the page
 (`dashboard_bytes` raised by that much).
 Then (2026-10-15) plain rules, in code (`bin/tickets/family.py`'s `held()` and `opened()`). Every ticket on My tickets
 lists all its subtasks under it, each with its assignee ("Nobody" for none) and its status. The read's family search
@@ -79,17 +75,10 @@ was currentUser() AND status in (…))`, Jira's status names read once a day, `b
 "reassigned" before the push (`left.py`). Start in my session, your own session, still shows on every unit of yours
 (`family.listed()`). The field and its tour stop add 373 bytes to the page (`dashboard_bytes` raised by that). Why: on
 API-8071, the maintainer's, with its seven subtasks unassigned and Open, PR Watch started the story as itself, one PR
-for seven subtasks. Its subtasks were missing from My tickets. The maintainer, 2026-10-15: "basically any ticket in my
-tickets should list all it's subtasks, even if they're not mine, but implement only mine, simple and straightforward,
-even codable with if statements", replacing their words of the same day ("all the relevant subtasks are assigned to
-me", "subtasks need AI to decide if the ticket is for me or devops"): no AI answer, no Jira assign. "if a ticket
-(parent) is assigned to someone else, don't touch it, now it's someone elses responsibility, even if subtasks ans
-statuses are mine", "show them"; a running one goes on: "it can happen, a ticket can be reassigned", "but only if it
-is not currently in progress". "unless the ticket is in testing, it may be assigned to a tester, but it is still my
-responsibility". "make sure it's automated and not some prompting, I need robustness".
+for seven subtasks. Its subtasks were missing from My tickets. On 2026-10-15, the maintainer asked to list all subtasks on My tickets while implementing only theirs via code rules. That replaced an earlier request for AI subtask assignment. They asked not to touch parent tickets assigned to someone else, even when subtasks match. They allowed stopping a ticket only before progress starts, kept tickets in testing as theirs, and required automation over prompting.
 Then (2026-10-15) the next subtask starts once the PR before it is open, not merged. On API-8071, API-8095 waited
 for API-8094's PR #107 to merge, and #107 waited for a teammate's review, one review wait per subtask. The
-maintainer: "why wait?", then "yes queue it, but I need work done this week". Each subtask keeps its own worktree
+maintainer questioned waiting and approved queuing it so work moves forward that week. Each subtask keeps its own worktree
 and branch, so the PR before stays as it is. The next one stacks on it or starts from main
 (`bin/tickets/subtasks.py`'s `after_pr()`, `bin/ticketstart.py`'s `base_said()`).
 Then (2026-10-13) every ticket's session picks its own base, never asking. It is main, or the branch of an open PR
@@ -99,8 +88,7 @@ down (notes.md, a message of PR Watch's or another session's) carries its reason
 against the code first, "do not ask" or not. A wrong reason is said in notes.md and the PR, and the skill's rule wins,
 applied to the checked facts. A PR moving to another base changes its base first, then pushes. The push starts the
 repo's CI, a base change alone does not. Why: API-8108's session asked whether to stack on storage #197 for a test
-only #197 seemed to have; the maintainer: "it's a choice, a simple one, does it depend on 197? if yes then branch, I
-shouldn't be telling it that". Its notes.md then said stack on #197, "do not ask again". But main had such a test.
+only #197 seemed to have. The maintainer noted that checking whether it depends on #197 is a simple choice the session should decide itself. Its notes.md then said stack on #197, "do not ask again". But main had such a test.
 So #199 opened on the wrong base, was moved to main after its push, and its CI never ran.
 Then (2026-10-20) Start asks how far PR Watch goes, in a dialog (ui/startdialog/, the look in
 ~/.pr-watch-dev/mockups/specs/ticket-start-dialog-accepted.png). The choices are "Build it, then I decide" (its PRs wait for you in My PRs) or
@@ -108,25 +96,20 @@ Then (2026-10-20) Start asks how far PR Watch goes, in a dialog (ui/startdialog/
 choice is the story record's `full`. Its row says "· fully automatic" while the session starts or runs. The opened
 ticket's "Its PRs" switch changes it later and flips the PRs it has open (`POST /api/tickets/auto`). The dialog opens
 on My tickets' Fully automatic switch (below); a ticket Plan starts by itself, and a Resume, take it
-(bin/tickets/automode.py). Why: the maintainer, 2026-10-20, "maybe a dialog?", "the dialog looks good". Not in scope:
+(bin/tickets/automode.py). Why: on 2026-10-20, the maintainer suggested adding a dialog and approved its look. Not in scope:
 My PRs grouped by ticket, and Start in my session (no dialog).
 Then (2026-10-23) My tickets' flow gets a third switch after Build, Fully automatic (`tickets.auto_full`, off by
 default): every ticket's default. A ticket follows it until its own Flow switch, or a pick in Start's dialog unlike
 the switch, sets it. Then its own wins, on or off. A flip of the switch flips only the tickets that follow it, and
-their open PRs. It replaces `startmode.json`'s last pick. Start's dialog opens on the switch. Why: the maintainer,
-2026-10-23: "add a global fully automatic toggle here, after build connected to it", then "ok" to the mockup and to
-Start opening on the switch.
+their open PRs. It replaces `startmode.json`'s last pick. Start's dialog opens on the switch. Why: on 2026-10-23, the maintainer asked for a global fully automatic toggle after Build and approved the mockup and Start opening on it.
 Then (2026-10-28) a story of yours that nobody has worked on gets its subtasks sorted at once, not at its Start
 (the spec's T2, `dev/specs/ticket-states.md`). Each open subtask with no assignee gets one AI answer, once, "for you",
 "for someone else" (who) or "unsure". Code assigns a "for you" one to you and leaves its status. A "for someone else"
 one shows as Left with who, and an "unsure" one asks you on My tickets. Nobody worked on it: no claim, PR or branch
 names the story or a subtask, and no subtask is in progress. Your team's rules come from Your instructions, never
-code. This replaces "no AI answer, no Jira assign" above. Why: on API-8124, the maintainer's, both subtasks said
-"Nobody's" and "No subtask of yours"; the maintainer: "if a ticket is on me, and it hasn't been worked on, assign
-relevant subtask on me", then "yes" to sorting as soon as the story is yours. The same look says what a subtask needs
+code. This replaces "no AI answer, no Jira assign" above. Why: on the maintainer's API-8124, both subtasks showed as Nobody's and No subtask of yours. The maintainer asked to assign relevant unassigned subtasks on their own unstarted tickets to them. They also approved sorting as soon as the story becomes theirs. The same look says what a subtask needs
 first ("after API-8129", for tests after the code they test). Start takes your subtasks by that need, then blockers,
-then Jira's rank. Why: on API-8124 the tests subtask started first and neither subtask could finish; the maintainer:
-"Fix it, VIP".
+then Jira's rank. Why: on API-8124 the tests subtask started first and neither subtask could finish, so the maintainer asked for a VIP fix.
 Then (2026-11-06) a subtask's own button sits on its line (Resume, Start or Build it). Rust runs one session per
 subtask, so the story has nothing to resume (`ticketsubs.js`; API-8104 had a Resume no screen drew). The ⋯ menu stays
 on the story's row. The maintainer said yes at 11:38.

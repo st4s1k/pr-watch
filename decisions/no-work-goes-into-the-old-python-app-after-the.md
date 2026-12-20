@@ -16,7 +16,7 @@ redrew is built to the decided look. The item rust-settings-look-as-before (v1.2
 rust-parity-settings-screen with "The first run is one screen ... Settings holds the rest". Why: since the switch two
 features went only into Python and never reached the app (a9f6953ad, 847f4b2dc). The shipped pr-implement skill runs
 `prw ask` with `--recommended`, which Rust joins into one question. Also, 19 Python test fixes shipped, and the tests
-job ran 3,160 Python tests after each release (89 min). The maintainer, 2026-11-02: "yes to all three". The first is
+job ran 3,160 Python tests after each release (89 min). On 2026-11-02, the maintainer approved all three steps. The first is
 to port both to Rust and send app and bug work to the Rust lane. The second is to pause the tests job and the tests
 runner and queue "The Python goes". The third is to fold the two Settings items into the decided layout.
 Then (2026-11-08): the port and the Python are gone, so app and bug work builds in the app and bugs lanes again, in

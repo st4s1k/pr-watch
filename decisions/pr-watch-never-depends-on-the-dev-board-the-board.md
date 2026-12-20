@@ -11,10 +11,7 @@ The board and the tools
 call PR Watch through its public command `pr-watch-ctl.sh` (`errors --json`, `errors-ack` since v1.89.0). Such
 commands are general, worded for a terminal and scripts, and PR Watch's code, docs and commands never name the
 board. A board feature that needs PR Watch data or an action calls the command. When it lacks one, a general command
-is queued in PR Watch. The board never imports PR Watch's modules, which a refactor could break silently. Why: the
-maintainer, 2026-10-06: "I hope we don't need to hard couple PR Watch and devboard", then "you can access the code,
-it's important that PR Watch doesn't depend on devboard, devboard is for development only", then "so pr-watch-ctl.sh
-then? for the error ack", "yes".
+is queued in PR Watch. The board never imports PR Watch's modules, which a refactor could break silently. Why: on 2026-10-06, the maintainer wanted no hard coupling since the devboard is only for development. They approved `pr-watch-ctl.sh` for error acknowledgment.
 Then (2026-10-29): the board and every dev tool depend only on PR Watch's public interface ("PR Watch's public
 interface is `prw <word> --json`").
 Then (2026-11-21): the developer edition is the one exception, a build with the cargo feature `dev` that docks the

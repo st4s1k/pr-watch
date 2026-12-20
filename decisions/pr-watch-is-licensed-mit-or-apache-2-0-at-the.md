@@ -13,5 +13,4 @@ copy and every installer carry both files. The MIT file's copyright line names t
 `st4s1k` and "the PR Watch contributors". This is because the strings check keeps the maintainer's name out of the
 repo. Third-party code keeps its own license beside it (dashboard/vendor/LICENSE-*).
 
-Why: the maintainer, 2026-10-29, "double license yeah? if so - ok", to MIT OR Apache-2.0, the Rust ecosystem's
-usual pair (Apache-2.0 adds a patent grant). The repo had no license file, so its code was "all rights reserved".
+Why: on 2026-10-29, the maintainer agreed to dual-license under MIT OR Apache-2.0, the Rust ecosystem's usual pair (Apache-2.0 adds a patent grant). The repo had no license file, so its code was "all rights reserved".

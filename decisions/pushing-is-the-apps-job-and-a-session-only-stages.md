@@ -17,8 +17,7 @@ comment, never a review) and the PR is In review. Its findings and teammates' co
 Auto-push is the global `auto_push.on` (on by default) and each PR's own switch (`prw switch`, kept in pr-watch.db);
 off, the PR waits in Staged. A failed push (the network) stays in Pushing and runs again at the next check. A worktree
 goes when its PR is merged or closed and no live session has its folder inside it.
-Why: the item "What prw does to a PR", part 1 (the maintainer, 2026-10-29, "yes to all five and the split"); on
-2026-10-27 "Yes, PR Watch pushes", and the job orders#167 lost was this one.
+Why: this implements "What prw does to a PR" part 1. The maintainer approved all five parts and the split on 2026-10-29, after confirming on 2026-10-27 that PR Watch pushes. The job orders#167 lost was this one.
 Then (2026-12-02, the dev chat added it from item "A fix session can reword a commit through PR Watch", with the maintainer away). The message is kept unless the
 session staged a new one with `prw settled <id> fixed --message-file <file>`. The fold then amends with `git commit
 --amend -m <text>`, not `-F`, because the push can wait for the review and the session's file can be gone by then.

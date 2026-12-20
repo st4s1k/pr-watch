@@ -9,8 +9,7 @@ state: in force
 
 (also outside the working hours). Manual: Power on starts none. The server's answer
 carries the state after the change.
-Why: the maintainer: "I press resume, nothing happens ... and then it's resumed" (said of Resume, which is gone);
-the next check would have come an interval after the last one.
+Why: after pressing Resume (now removed), the maintainer saw no immediate change on the page because the next check waited a full interval.
 Then (2026-11-22): Automatic review turned on, for all or for one repo, starts a check at once too. The repo's open PRs
 are queued now. The loop asks for the check when a repo joins the set Automatic review takes. It does not matter who
 switched it, be it the page, the window, `prw auto-review-on`, a Settings save or a hand edit. Manual and shut down

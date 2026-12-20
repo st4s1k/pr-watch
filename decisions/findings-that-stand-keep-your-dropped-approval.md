@@ -15,12 +15,10 @@ that head, only when you press it (dashboard/approvepress.py). Both go with a ne
 GitHub counts an approval of yours there again (cardread's `myApproval`). A later pass at that head with no verdict,
 or with findings again, keeps the mark. The page grows 1.6 KB (the line, the button, the tour stop): `dashboard_bytes`
 raised by that alone.
-Why: the maintainer (2026-10-13), "I think your picks are reasonable". Putting the approval back over findings that
-stand would be a false "approved".
+Why: on 2026-10-13, the maintainer agreed with the picks. Putting the approval back over findings that stand would be a false "approved".
 Then (2026-11-08 20:40): a finding on code the PR did not change carries the tag "Already there". It shows on the card
 (and in a comment on others' PRs). It holds neither the dropped approval nor Ready to merge, because the bug is
-already on main. Why: the post "How the Claude Code team does code review" tags findings that were there before; the
-maintainer's "yes" to [review-lessons-1].
+already on main. Why: the post "How the Claude Code team does code review" tags findings that were there before, and the maintainer approved [review-lessons-1].
 Then (2026-12-07): a finding is "Already there" only when main has the same defect without the PR. A defect the PR
 makes reachable or worse holds, even on a line the PR did not change. On your own PR, a finding that holds it back
 means the card needs you, even while a session works on it. Why: two critical defects a PR caused in files it did not

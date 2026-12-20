@@ -23,6 +23,4 @@ only while it is in force. The setup page loads the dropdown and the time field 
 `SETUP_UI_CSS`). It keeps its own CSS in `@layer base`, as the page does, so a component's style wins. No select or
 datalist is left in `dashboard/` (tests/test_architecture). The menu-bar panel's native menu rows stay, because the
 panel is frozen.
-Why: the maintainer, 2026-10-09, when a rule's author list showed as narrow as its field ("bayv", "Dani"): "how about
-we create a plugin or component whatever for the dropdown ... this way we have more control and don't rely on macos",
-then "makes it a feature, and removes the bug fix".
+Why: on 2026-10-09, a rule's author list (`bayv`, `Dani`) showed as narrow as its field. The maintainer asked for a custom dropdown component instead of relying on macOS. That turned a bug fix into a feature.

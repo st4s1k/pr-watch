@@ -16,4 +16,4 @@ check, only while GitHub says approved. One that fails is tried again at the nex
 (`bin/automerge/approval.py`, its answers in `<state_dir>/automerge/rebased.json`).
 Why. A critic's hole in the maintainer's fully automatic flow (2026-10-13). A teammate approves, and a later comment
 makes the fixer push new code. In a repo that keeps approvals after a push, Merge merged code nobody saw. The
-same with an approval PR Watch gave by itself on a teammate's side. The maintainer said "yes, queue everything".
+same with an approval PR Watch gave by itself on a teammate's side. The maintainer approved queuing everything.

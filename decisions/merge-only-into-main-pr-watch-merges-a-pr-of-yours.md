@@ -26,13 +26,12 @@ for the next check, which compares them with it. A PR GitHub blocks (`mergeState
 card holds it is not tried. Its card says why in amber, with the checks an open PR into the same base ran that it
 never ran, else "a rule of the repo PR Watch cannot read". Its Checks line then counts only what ran and names what
 never ran.
-Why: the maintainer (2026-10-07): "to mineheader flow add Merge toggle", "merge only into main, never into another
-branch", and "lgtm" to PR Watch merging by itself. GitHub's own auto-merge is off in the team's repos. Current with
+Why: on 2026-10-07, the maintainer asked for a Merge toggle that merges only into main. They approved PR Watch merging automatically. GitHub's own auto-merge is off in the team's repos. Current with
 main (2026-10-08, "queue 123"): a PR that removed a method broke main with no conflict. This was because a PR merged
-just before it still called that method. Blocked (2026-10-13): "now what's holding the merge?", on a PR moved to main
+just before it still called that method. Blocked (2026-10-13): the maintainer asked what held the merge on a PR moved to main
 from a feature branch, all green on its card. The checks a PR into main gets had never run on it.
 Then (2026-11-14 12:01): with Merge off, a PR that is approved and green needs you. Its bar says "Merge on GitHub ↗".
-Was: it folded as clean and nobody merged it. The maintainer, "your picks" to [app-ux-2].
+Was: it folded as clean and nobody merged it. The maintainer approved the picks for [app-ux-2].
 Then (2026-12-17, the dev chat added it): "none yet, it waits" has an end. A PR with no check waits only in a repo where
 another open PR has checks, and at most 30 minutes after PR Watch first read its head. The card names that time. A
 restart or a re-read does not start the time again, only a new head does. Why: a repo without CI never gets a check, and

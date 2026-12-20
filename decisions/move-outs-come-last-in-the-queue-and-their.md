@@ -13,11 +13,6 @@ each test that fails alone on its base commit. One that fails there too was brok
 step 3). runner/groom.py ranks a move-out after every other item. First came the map. It named each loose file in bin/
 and dashboard/ core or its plugin (docs/development/architecture.md). That map also says which parked move-outs (dev/parked/move-outs/)
 go back in. New features ship as plugins.
-Why: the maintainer (2026-10-13): "how about we finish with the plugin architecture, the moveouts, and then features
-will continue to be shipped as plugins", "we have A LOT of .py in bin without packages", then "yes" to the map, the
-move-outs first and their tests. Then (2026-10-15) no run before the move. Part 4 of the reviews' move-out spent
-18 of its 87 minutes on it. The maintainer said "yes" to running only the failures again on the base. Then
-(2026-10-15) last again: "move the moveouts to the bottom they eat too much usage, I want actual useful
-features and stuff".
+Why: on 2026-10-13, the maintainer noted many loose `.py` files in `bin/` lacked packages. They asked to finish plugin move-outs before shipping new features as plugins, approving the map, move-outs first, and their tests. Then (2026-10-15), part 4 of the reviews' move-out spent 18 of 87 minutes on pre-move runs. The maintainer agreed to rerun only failures on the base. Later on 2026-10-15, they moved move-outs to the bottom to save usage for useful features.
 Before (2026-10-06): move-outs last ("to get the polished product to colleagues
 fast") and parked while builders ran no tests.

@@ -22,18 +22,12 @@ main"). A Claude Code without session messaging gets the hook's way, as before. 
 the session's name menu, is said to it. "Tell again" there sends the open findings once more (also after a message
 held or not delivered). After a stop nothing about the PR goes to that session, by itself or by a press, also with
 Auto-fix off. That holds until you pick it again (Tell again, or picked back in the name's menu). A Send press then
-asks which session (the maintainer, 2026-10-08: "yes", on a stop that a Send and the review's answer went past). Each
+asks which session, as approved by the maintainer on 2026-10-08 when a Send and the review's answer bypassed a stop. Each
 message is built from fixed templates (bin/devtell.py). It is sent by one short `claude -p` run whose list is
 SendMessage and ListAgents, in the state folder, within 2 min. A message Claude Code holds for an approval is said on
 the box with one info in Errors, and the next one still goes. One its session's log did not take in 2 min is "not
 delivered". Only on the Mac.
-Why: the maintainer: "we gotta signal a dev session from another session that a channel needs listening to", "if
-it can be done with code it's even better, with hardcoded prompts with variables like channel name and so on",
-then "actually I don't see a point for a picker for a session, we know the PRs branch, just find the session with
-the same branch, and only show the picker if there are multiple, sorting on top/first the one with the most recent
-discussion". Seen on a PR (2026-10-05): its channel reopened with a new finding and the review joined at once. But
+Why: the maintainer wanted code to signal dev sessions via templated prompts. They asked to match the session on the PR's branch automatically instead of showing a picker unless multiple exist. Multiple choices sort by most recent activity. Seen on a PR (2026-10-05): its channel reopened with a new finding and the review joined at once. But
 the dev session heard nothing for 4.5 h. A message between two sessions was tested on 2026-10-05 and delivered at
 once, no approval.
-The note: on a card whose line read "No Claude session on <branch>: the next one you open there is told at its first
-prompt" beside sessions busy in the repo on another branch, the maintainer (2026-10-06): "why is nothing
-happening", "autofix why did I toggle it? what's the point?". Then "yes" to the note's words next to the switch.
+The note: on a card, the line read "No Claude session on <branch>: the next one you open there is told at its first prompt" beside sessions busy in other branches. On 2026-10-06, the maintainer asked why nothing happened even with auto-fix toggled on. They approved adding the note next to the switch.

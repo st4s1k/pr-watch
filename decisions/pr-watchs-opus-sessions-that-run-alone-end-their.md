@@ -18,8 +18,7 @@ If one is blocked, say what is blocking it." It gets none while it waits on a pr
 here means a review that may be waiting, a ticket's question or a review status that says it waits. It gets none while
 it waits on a background task of its latest turn. It gets none once a ticket's plan is written (Build it is yours) or
 on its draft PR's step. Sonnet and the short passes are unchanged.
-Why: the maintainer, 2026-10-15, "queue the rest", after Anthropic's Opus 5.5 page. Opus 5.5 may end a turn with a
-report while work is owed, and with nobody there the session sits idle.
+Why: on 2026-10-15, after Anthropic's Opus 5.5 page, the maintainer approved queuing the rest. Opus 5.5 may end a turn with a report while work is owed, and with nobody there the session sits idle.
 Then (2026-11-16): the message "Your task still has open items" is no longer sent by the reviews' and the tickets'
 own checks, and no longer only on Opus. The two senders and their Opus test are gone; the watch sends it to any idle
 session with work open, on any model. See "Code watches long sessions; a model looks only on a sign of trouble".

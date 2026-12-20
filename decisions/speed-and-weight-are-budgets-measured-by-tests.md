@@ -129,12 +129,11 @@ And by about 1.5 KB for the note next to Auto-fix of what waits for a session on
 has its words and the sessions on other branches, the card's empty line moved out of index.html, and the tour's words.
 "No Claude session on <branch>" read as if nothing went on.
 And by about 4 KB for Health's Check again (`ui/health/`, "Checking…", the line of what came of it, the changed lines
-lit). Health's code moved out of index.html with it: "I press check, get no visual feedback".
+lit). Health's code moved out of index.html because pressing check gave no visual feedback.
 And by about 1.3 KB for Enable Auto-push (`ui/autofix/`, the title's switch beside Enable Auto-fix and its gallery
-state, its "?" words; the tour's words): "Push by itself should be Auto-push with a global toggle as well".
+state, its "?" words; the tour's words) so push by itself becomes Auto-push with a global toggle.
 And by about 3 KB for the header's words (`ui/headerfit/`). It has Buy me a coffee's and Update's words measured
-against the header's one row, the fixed widths gone from index.html: "why is buy me a coffee button small? doesn't it
-have enough space?".
+against the header's one row, with fixed widths gone from index.html so the Buy me a coffee button gets enough space.
 The count took the JS and CSS alone until the page shell (`ui/shell/`) moved the page's markup into its component.
 Since then it takes the whole page, so markup a component takes over moves and never adds. It rose once by the 14 KB
 of markup it had left out. It rose by about 4 KB for the shell itself (its gallery states, the tabs' slice).
@@ -147,15 +146,15 @@ back.
 And by about 10 KB for My PRs' flow and Merge (`ui/mineflow/`, `ui/mergeline/`, Merge's help words). It also has
 Settings' My PRs section, the tour's words and its two stops. The switches are the header's, drawn with the page.
 And by about 10 KB for our own dropdown (`ui/dropdown/`, its list, keys, placing and typing, its gallery states).
-`ui/textwidth/` stays for the Groups' names column. The app's WebKit drew the system's list as wide as its field, and
-the maintainer: "dropdowns for the rules cut off names", then "don't rely on macos". And by about 6 KB when the page's
+`ui/textwidth/` stays for the Groups' names column. The app's WebKit drew the system's list as wide as its field. The
+maintainer noted rules dropdowns cut off names and asked not to rely on macOS. And by about 6 KB when the page's
 other lists moved onto it (its box, menu and filter, their gallery states). And by about 1.4 KB when the time fields
 moved onto it (`ui/timefield/`, its gallery states). And by about 10 KB for Your scroll stays yours (`ui/inplace/`,
-`ui/scrollhold/`). The maintainer, 2026-10-22: "I want my scroll to be mine and nothing else to affect it."; every
+`ui/scrollhold/`). On 2026-10-22, the maintainer asked to keep their scroll position unaffected by anything else; every
 redraw runs through them.
 Then (2026-10-25) the page serves JS without its comment lines, as CSS without comments; the baseline went down to
 the new count (1107396). Why: the page grew 25 KB over about 70 items, each below notice.
 Then the page serves CSS without its line indents too; the baseline went down to 1103448.
-Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
+Why: the maintainer wanted fast callback-driven performance without heavy libraries or bloat.
 Then (2026-10-29) a page's own style and script follow the same rules, and Settings › Usage's chart loads the first
 time it shows. The baseline went down to 1100822.

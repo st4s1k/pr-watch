@@ -16,4 +16,4 @@ as tests: the DMG 12 MB (5 MB until prw and the host came in it; for both CPUs, 
 60 MB, the page's JS heap 20 MB and first paint 300 ms.
 The page's side lives in `dashboard/native.js` and `native.css` (every page); the menu commands reach the page through
 one table (`prwatchMenu`). View › Reload is gone (the page reconnects by itself).
-Why: the maintainer: "people often hate on electron apps, this is very much like it, I want to avoid that hate".
+Why: the maintainer wanted to avoid the dislike users often have for Electron-style web wrappers.

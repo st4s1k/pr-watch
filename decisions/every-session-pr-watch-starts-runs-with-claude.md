@@ -12,5 +12,4 @@ Its `--settings` holds `attribution:
 So no commit gets a Claude trailer and no PR a "Generated with Claude Code" line. pr-implement and pr-fix say it too,
 at their commit and PR steps, since a skill's words win over Claude Code's default. The session you open yourself
 (Start in my session) is not PR Watch's, so your own settings apply.
-Why: 2026-10-15, a service repo's PR #107 was opened with "🤖 Generated with Claude Code" as its last line. The
-maintainer: "this is unacceptable".
+Why: 2026-10-15, a service repo's PR #107 was opened with "🤖 Generated with Claude Code" as its last line, which the maintainer rejected.

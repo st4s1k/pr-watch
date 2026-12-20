@@ -21,5 +21,4 @@ Then (2026-11-19 01:09, dev-workflow): step 2 of the rollout. The dev chat added
 the topic check line, the quiz holds (decisions, words, picture, picture open, absolute path, picture read), the quiz
 refusal in away mode, the open-question and settle-due Stop hooks and the relative-link check.
 
-Then (2026-11-19, settle-auto): a settled topic still gets no hook. The settle mod runs /settle for it, with no refusal and no reply sent back (the
-maintainer, 2026-11-19, "yes queue the mod change").
+Then (2026-11-19, settle-auto): a settled topic still gets no hook. The settle mod runs /settle for it, with no refusal and no reply sent back (approved by the maintainer on 2026-11-19).

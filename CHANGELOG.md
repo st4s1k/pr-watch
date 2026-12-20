@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My PRs hides missing subtasks, the queue counts workers once, and Auto review stays grey while idle
+
+- **Fixed** My PRs no longer prints "no subtask" when a PR has no ticket key. The review queue head now shows the worker count only on the stepper, not twice. The "Auto review" tag in PR reviews now stays grey until its pass runs, then turns blue as "Reviewing".
+
 ### Four chat controls work as shown
 
 - **Fixed** A typed round answer stays in the field while an earlier mark or undo finishes, so pressing **Send** no longer clears your text.

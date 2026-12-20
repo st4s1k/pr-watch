@@ -48,10 +48,14 @@ impl Tag {
     pub const fn tone(self) -> &'static str {
         match self {
             Tag::AsksYou | Tag::NewCommits | Tag::AskedAgain => "amber",
-            Tag::Reviewing | Tag::AutoReview => "blue",
+            Tag::Reviewing => "blue",
             Tag::Stopped => "red",
             Tag::ReadyToApprove => "green",
-            Tag::Queued | Tag::ChangesAsked | Tag::AllHandled | Tag::NothingFound => "muted",
+            Tag::AutoReview
+            | Tag::Queued
+            | Tag::ChangesAsked
+            | Tag::AllHandled
+            | Tag::NothingFound => "muted",
         }
     }
 
@@ -89,9 +93,15 @@ impl Tag {
 
     pub fn of(card: &Card, section: Section) -> Option<Tag> {
         match section {
-            Section::ReviewRequested => (card.review.by_itself
-                && card.review.note["notStarted"].is_null())
-            .then_some(Tag::AutoReview),
+            Section::ReviewRequested => {
+                if card.review.running() || card.review.lock_live || Self::live_lock(card).is_some()
+                {
+                    Some(Tag::Reviewing)
+                } else {
+                    (card.review.by_itself && card.review.note["notStarted"].is_null())
+                        .then_some(Tag::AutoReview)
+                }
+            }
             Section::InReview => Some(Self::in_review(card)),
             Section::Approved | Section::Draft | Section::NotReviewed => None,
         }

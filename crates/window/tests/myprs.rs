@@ -3690,7 +3690,7 @@ fn a_second_line_drops_the_repo_and_a_grouped_key() {
         ticket: ticket.map(str::to_string),
         ..Card::default()
     };
-    assert_eq!(card(None).second_line(false), "no subtask · 41 lines · 2 d");
+    assert_eq!(card(None).second_line(false), "41 lines · 2 d");
     assert_eq!(
         card(Some("API-8148")).second_line(false),
         "API-8148 · 41 lines · 2 d"

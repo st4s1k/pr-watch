@@ -171,13 +171,11 @@ impl<'a> Place<'a> {
             Section::Draft => Reviewed::Draft,
             Section::Approved => Reviewed::Approved,
             Section::NotReviewed => Reviewed::Skipped,
-            Section::ReviewRequested => {
-                if self.tag == Some(Tag::AutoReview) {
-                    Reviewed::Queued
-                } else {
-                    Reviewed::YourTurn
-                }
-            }
+            Section::ReviewRequested => match self.tag {
+                Some(Tag::Reviewing) => Reviewed::ReviewingNow,
+                Some(Tag::AutoReview) => Reviewed::Queued,
+                _ => Reviewed::YourTurn,
+            },
             Section::InReview => match self.tag {
                 Some(Tag::AsksYou | Tag::AskedAgain | Tag::NewCommits | Tag::Stopped) => {
                     Reviewed::YourTurn

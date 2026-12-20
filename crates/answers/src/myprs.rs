@@ -616,8 +616,9 @@ impl Card {
     pub fn second_parts(&self, in_group: bool) -> Vec<String> {
         let mut parts = Vec::with_capacity(5);
         if !in_group {
-            let ticket = self.ticket.as_deref().filter(|key| !key.is_empty());
-            parts.push(ticket.unwrap_or("no subtask").to_string());
+            if let Some(ticket) = self.ticket.as_deref().filter(|key| !key.is_empty()) {
+                parts.push(ticket.to_string());
+            }
         }
         if let Some(lines) = self.lines {
             parts.push(format!("{lines} lines"));

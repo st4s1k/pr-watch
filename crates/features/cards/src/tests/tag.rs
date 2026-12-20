@@ -42,8 +42,16 @@ fn review_requested_tags_only_when_auto_review_is_on() {
     let mut auto = card(Pr::InReview, "", pic.clone());
     auto.review.by_itself = true;
     assert_eq!(
-        Tag::of(&auto, Section::ReviewRequested),
-        Some(Tag::AutoReview)
+        Tag::of(&auto, Section::ReviewRequested).map(Tag::json),
+        Some(json!({"words": "Auto review", "tone": "muted"}))
+    );
+
+    let mut running = card(Pr::InReview, "", pic.clone());
+    running.review.by_itself = true;
+    running.review.note = json!({"background": {"phase": "reviewing"}});
+    assert_eq!(
+        Tag::of(&running, Section::ReviewRequested).map(Tag::json),
+        Some(json!({"words": "Reviewing", "tone": "blue"}))
     );
 
     let manual = card(Pr::InReview, "", pic);

@@ -75,7 +75,7 @@ fn the_world_parses_into_two_queues_with_their_rows_marks_and_presses() {
         .collect();
     assert_eq!(names, ["prs", "mine"]);
     let theirs = &answer.queues[0];
-    assert_eq!(theirs.workers.words, "2 workers · 1 busy");
+    assert_eq!(theirs.workers.words, "workers · 1 busy");
     let marks: Vec<QueueMark> = theirs.rows.iter().map(|row| row.mark).collect();
     assert_eq!(
         marks,
@@ -109,9 +109,9 @@ fn every_row_of_both_queues_draws_with_its_title_workers_and_notes() {
     let (prw, _) = Watching::new();
     let harness = queue_window("queue-rows.json", prw);
     harness.get_by_role_and_label(Role::Label, "PR reviews");
-    harness.get_by_label("2 workers · 1 busy");
+    harness.get_by_label("workers · 1 busy");
     harness.get_by_role_and_label(Role::Label, "My PRs");
-    harness.get_by_label("1 worker · 0 busy");
+    harness.get_by_label("worker · 0 busy");
     for row in [RUNNING, PAUSED, WAITS, HELD, YOURS] {
         harness.get_by_label(row);
     }

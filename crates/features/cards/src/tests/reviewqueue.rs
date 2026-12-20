@@ -457,12 +457,12 @@ fn a_queue_says_its_workers_and_how_many_are_busy() {
     status["background"]["runs"]["prs"] = json!(["web#77"]);
     with_theirs(&mut status, &[running(77)]);
     let theirs = queue(&status, "prs");
-    assert_eq!(theirs["workers"]["words"], "2 workers · 1 busy");
+    assert_eq!(theirs["workers"]["words"], "workers · 1 busy");
     let tip = theirs["workers"]["tip"].as_str().unwrap();
     assert!(tip.starts_with("2 workers: 1 busy, 1 free."), "{tip}");
     assert!(tip.contains("reviews of other people's PRs"));
     let mine = queue(&status, "mine");
-    assert_eq!(mine["workers"]["words"], "1 worker · 0 busy");
+    assert_eq!(mine["workers"]["words"], "worker · 0 busy");
     assert!(mine["workers"]["tip"]
         .as_str()
         .unwrap()

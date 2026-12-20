@@ -391,10 +391,11 @@ impl ReviewQueue<'_> {
             .as_i64()
             .unwrap_or(most);
         let step = |on: bool, tip: String| json!({"on": on, "tip": tip});
+        let word = if most == 1 { "worker" } else { "workers" };
         json!({
             "name": which.name, "title": which.title,
             "workers": {
-                "words": format!("{number} · {busy} busy"), "tip": tip, "n": most,
+                "words": format!("{word} · {busy} busy"), "tip": tip, "n": most,
                 "less": if most > 1 { step(true, "One worker less".into()) } else { step(false, "1 at least".into()) },
                 "more": if most < top {
                     step(true, "One more worker: more usage at the same time, asks first".into())

@@ -4,7 +4,7 @@
       "name": "prs",
       "title": "PR reviews",
       "workers": {
-        "words": "2 workers · 1 busy",
+        "words": "workers · 1 busy",
         "tip": "2 workers: 1 busy, 1 free. Each worker is one Claude session on the reviews of other people's PRs, side by side; each one uses usage at the same time",
         "n": 2,
         "less": {"on": true, "tip": "One worker less"},
@@ -63,7 +63,7 @@
       "name": "mine",
       "title": "My PRs",
       "workers": {
-        "words": "1 worker · 0 busy",
+        "words": "worker · 0 busy",
         "tip": "1 worker: 0 busy, 1 free. Each worker is one Claude session on the private reviews of your PRs, side by side; each one uses usage at the same time",
         "n": 1,
         "less": {"on": false, "tip": "1 at least"},

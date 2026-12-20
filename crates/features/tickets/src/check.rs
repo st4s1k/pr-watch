@@ -35,7 +35,7 @@ use crate::reread::Reread;
 use crate::rules::check::{
     ApplyOutcome, FailedRead, FetchApply, HandoverNotice, LoginCheck, TicketAge, SOURCE,
 };
-use crate::storylines::StoryLines;
+use crate::storyfollow::StoryFollow;
 use crate::strays::Strays;
 use crate::testing::Testing;
 use crate::ticketrun::TicketRun;
@@ -236,7 +236,12 @@ impl Check<'_> {
             branches,
         }
         .look_with(conn, &data, branches_prefetched);
-        lines.extend(StoryLines { state_dir, now }.follow(conn, board, &data, branches_prefetched));
+        lines.extend(StoryFollow { state_dir }.follow(
+            conn,
+            board,
+            &data,
+            branches_prefetched.map(|one| one.by_repo),
+        ));
         lines.extend(flow::Flow { run, reg, now }.follow(conn, &data));
         Others::close_done(state_dir, conn, &data);
         let claims = run.claims();

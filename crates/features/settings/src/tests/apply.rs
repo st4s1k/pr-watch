@@ -457,8 +457,8 @@ fn legacy_top_level_me_is_stripped_on_validate() {
 
 #[test]
 fn a_key_of_the_file_that_no_setting_knows_stays_when_another_setting_is_saved() {
-    let state_dir = world("kept-key", &json!({"me": "me", "jira_draw": ["ABC-12"]}));
+    let state_dir = world("kept-key", &json!({"me": "me", "made_up_key": ["ABC-12"]}));
     let done = set_part(&state_dir, "auto_fix.on", &json!("true"));
     assert_eq!(done["ok"], json!(true), "{done}");
-    assert_eq!(saved(&state_dir)["jira_draw"], json!(["ABC-12"]));
+    assert_eq!(saved(&state_dir)["made_up_key"], json!(["ABC-12"]));
 }

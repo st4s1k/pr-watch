@@ -29,4 +29,7 @@ a session wrote each fact once and nothing looked at it after that. The maintain
 The downside: the team can see a wrong fact before the maintainer does. The item "PR Watch keeps the status comment in
 Jira true by itself" builds it in parts, and until a part is on main the text above holds for it.
 
+Then (2026-12-20): part 1 is on main. Each check looks at every open story of yours, and the code that only took a
+merged subtask's lines off is gone. With Finish in Jira off, those lines stay too.
+
 Was: A subtask's merge takes its lines off its story's Waiting on and Not changed, by PR Watch's own code (2026-11-21).

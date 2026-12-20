@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use prw_core::config::Settings;
 use prw_core::jira::Fail;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
@@ -31,16 +30,6 @@ pub(crate) struct StoryFollow<'a> {
 }
 
 impl StoryFollow<'_> {
-    pub(crate) fn chosen(state_dir: &StateDir) -> Vec<String> {
-        Settings::of(state_dir)
-            .setting("jira_draw")
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|one| one.as_str().map(String::from))
-            .collect()
-    }
-
     fn updated(data: &Value, story: &str) -> String {
         let rows = read::all(data);
         let own = rows.iter().find(|row| row["key"] == story);
@@ -159,12 +148,14 @@ impl StoryFollow<'_> {
         let mut lines = Vec::new();
         let mut tried = Vec::new();
         let mut reads = 0;
-        let chosen = if Ticket::finishes(self.state_dir) {
-            Self::chosen(self.state_dir)
+        let stories = StoryDrawing::stories(data, &[]);
+        Self::sweep(conn, data, &stories);
+        let drawn = if Ticket::finishes(self.state_dir) {
+            stories
         } else {
             Vec::new()
         };
-        for story in chosen {
+        for story in drawn {
             let Some(due) = self.due(conn, data, &story, read_repos) else {
                 continue;
             };
@@ -208,10 +199,25 @@ impl StoryFollow<'_> {
     }
 
     fn forget_failures(&self, conn: &Db, tried: &[String]) {
-        let prefix = format!("{SOURCE}:");
         for record in Record::list(conn, false).unwrap_or_default() {
-            if record.source.starts_with(&prefix) && !tried.contains(&record.source) {
+            let of_stories = record
+                .source
+                .split_once(':')
+                .is_some_and(|(kind, _)| kind == SOURCE || kind == KIND);
+            if of_stories && !tried.contains(&record.source) {
                 Record::recovered(self.state_dir, &record.source);
+            }
+        }
+    }
+
+    fn sweep(conn: &Db, data: &Value, stories: &[String]) {
+        let notes = keep::Keep::on(conn);
+        for (key, _) in notes.notes(KIND).unwrap_or_default() {
+            let story = key.split(' ').next().unwrap_or_default();
+            let open =
+                stories.iter().any(|one| one == story) && StoryDrawing::skip(data, story).is_none();
+            if !open {
+                notes.note_del(KIND, &key).or_log("story lines note");
             }
         }
     }

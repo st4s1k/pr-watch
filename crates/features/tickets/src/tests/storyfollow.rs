@@ -17,11 +17,10 @@ use serde_json::{json, Value};
 use super::StoryFollow;
 use crate::keptlines::KeptLines;
 use crate::read::Read;
-use crate::storylines::StoryLines;
 
 static RUN: AtomicU32 = AtomicU32::new(0);
 
-fn world(chosen: &[&str], finish: bool) -> (StateDir, Db) {
+fn world(finish: bool) -> (StateDir, Db) {
     let dir = std::env::temp_dir().join(format!(
         "prw-storyfollow-{}-{}",
         std::process::id(),
@@ -32,7 +31,7 @@ fn world(chosen: &[&str], finish: bool) -> (StateDir, Db) {
     let state_dir = StateDir::new(dir);
     fs::write(
         state_dir.config(),
-        json!({"repos": [{"repo": "acme/shop", "name": "shop"}], "jira_draw": chosen,
+        json!({"repos": [{"repo": "acme/shop", "name": "shop"}],
             "tickets": {"finish_in_jira": finish}})
         .to_string(),
     )
@@ -124,8 +123,8 @@ fn board_with(comment: Comment, writes: usize) -> MockTicketBoard {
 }
 
 #[test]
-fn a_chosen_story_is_edited_quietly_once_and_then_costs_no_call_until_it_changes() {
-    let (state_dir, mut conn) = world(&["ABC-12"], true);
+fn a_story_is_edited_quietly_once_and_then_costs_no_call_until_it_changes() {
+    let (state_dir, mut conn) = world(true);
     let data = merged_story(&mut conn, "ABC-12", 7);
     let board = board_with(status_of("ABC-12", 7, "Open", "me-id"), 1);
     let said = follow(&state_dir, &conn, &board, &data);
@@ -141,7 +140,7 @@ fn a_chosen_story_is_edited_quietly_once_and_then_costs_no_call_until_it_changes
 
 #[test]
 fn an_updated_story_is_read_and_written_only_when_a_fact_is_wrong() {
-    let (state_dir, mut conn) = world(&["ABC-12"], true);
+    let (state_dir, mut conn) = world(true);
     let data = merged_story(&mut conn, "ABC-12", 7);
     let right = status_with("ABC-12", 7, "Merged (`6cb88fb`)", "me-id", "Nothing.");
     let board = board_with(right.clone(), 0);
@@ -158,7 +157,7 @@ fn an_updated_story_is_read_and_written_only_when_a_fact_is_wrong() {
 
 #[test]
 fn a_failed_write_is_one_error_and_no_note_and_the_next_check_tries_again_and_recovers() {
-    let (state_dir, mut conn) = world(&["ABC-12"], true);
+    let (state_dir, mut conn) = world(true);
     let data = merged_story(&mut conn, "ABC-12", 7);
     let mut board = MockTicketBoard::new();
     board
@@ -194,8 +193,8 @@ fn a_failed_write_is_one_error_and_no_note_and_the_next_check_tries_again_and_re
 }
 
 #[test]
-fn no_call_is_made_for_a_story_that_is_not_chosen_or_not_to_be_drawn() {
-    let (state_dir, mut conn) = world(&["ABC-12", "ABC-20", "ABC-30"], true);
+fn no_call_is_made_for_a_story_that_is_not_to_be_drawn() {
+    let (state_dir, mut conn) = world(true);
     pull(&conn, 7, "ABC-12", true);
     let data = read(
         &mut conn,
@@ -206,7 +205,6 @@ fn no_call_is_made_for_a_story_that_is_not_chosen_or_not_to_be_drawn() {
                 "status": "Open", "category": "new", "subtask": true, "mine": true,
                 "assignee": "Me", "updated": "t1",
                 "parent": {"key": "ABC-30", "title": "A teammate's story"}}),
-            lone("ABC-40", true, "indeterminate", "t1"),
         ],
     );
     let board = board_with(status_of("ABC-12", 7, "Open", "me-id"), 1);
@@ -216,7 +214,7 @@ fn no_call_is_made_for_a_story_that_is_not_chosen_or_not_to_be_drawn() {
 
 #[test]
 fn another_ones_status_comment_is_left_and_no_comment_of_yours_keeps_a_note_and_no_write() {
-    let (state_dir, mut conn) = world(&["ABC-12"], true);
+    let (state_dir, mut conn) = world(true);
     let data = merged_story(&mut conn, "ABC-12", 7);
     let board = board_with(status_of("ABC-12", 7, "Open", "ana-id"), 0);
     assert_eq!(
@@ -232,7 +230,7 @@ fn another_ones_status_comment_is_left_and_no_comment_of_yours_keeps_a_note_and_
 
 #[test]
 fn a_story_with_an_open_pull_of_a_repo_not_read_this_round_is_not_drawn() {
-    let (state_dir, mut conn) = world(&["ABC-12"], true);
+    let (state_dir, mut conn) = world(true);
     pull(&conn, 7, "ABC-12", false);
     let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
     let board = MockTicketBoard::new();
@@ -248,7 +246,7 @@ fn a_story_with_an_open_pull_of_a_repo_not_read_this_round_is_not_drawn() {
 
 #[test]
 fn with_finish_in_jira_off_nothing_is_drawn() {
-    let (state_dir, mut conn) = world(&["ABC-12"], false);
+    let (state_dir, mut conn) = world(false);
     let data = merged_story(&mut conn, "ABC-12", 7);
     assert_eq!(
         follow(&state_dir, &conn, &MockTicketBoard::new(), &data),
@@ -258,7 +256,7 @@ fn with_finish_in_jira_off_nothing_is_drawn() {
 
 #[test]
 fn a_busy_comment_lock_means_no_call_and_no_note() {
-    let (state_dir, mut conn) = world(&["ABC-12"], true);
+    let (state_dir, mut conn) = world(true);
     let data = merged_story(&mut conn, "ABC-12", 7);
     let held = prw_core::filelock::FileLock::wait(&state_dir.comment_lock()).unwrap();
     assert_eq!(
@@ -272,8 +270,7 @@ fn a_busy_comment_lock_means_no_call_and_no_note() {
 #[test]
 fn twelve_changed_stories_are_ten_now_and_two_at_the_next_check() {
     let keys: Vec<String> = (10..22).map(|n| format!("ABC-{n}")).collect();
-    let chosen: Vec<&str> = keys.iter().map(String::as_str).collect();
-    let (state_dir, mut conn) = world(&chosen, true);
+    let (state_dir, mut conn) = world(true);
     let rows: Vec<Value> = keys
         .iter()
         .map(|key| lone(key, true, "indeterminate", "t1"))
@@ -299,7 +296,7 @@ fn twelve_changed_stories_are_ten_now_and_two_at_the_next_check() {
 
 #[test]
 fn a_refused_login_ends_the_round_after_the_first_story() {
-    let (state_dir, mut conn) = world(&["ABC-12", "ABC-13"], true);
+    let (state_dir, mut conn) = world(true);
     pull(&conn, 7, "ABC-12", true);
     pull(&conn, 8, "ABC-13", true);
     let data = read(
@@ -318,25 +315,138 @@ fn a_refused_login_ends_the_round_after_the_first_story() {
     assert_eq!(said.len(), 1, "{said:?}");
 }
 
+fn subtask(key: &str, mine: bool, category: &str, updated: &str) -> Value {
+    let who = if mine { "Me" } else { "Ana" };
+    json!({"key": key, "title": "Sub", "url": format!("https://j.test/browse/{key}"),
+        "status": "In Progress", "category": category, "subtask": true, "mine": mine,
+        "assignee": who, "updated": updated,
+        "parent": {"key": "ABC-30", "title": "The story"}})
+}
+
+fn open_errors(conn: &Db) -> Vec<String> {
+    Record::list(conn, false)
+        .unwrap()
+        .into_iter()
+        .filter(|one| !one.resolved())
+        .map(|one| one.source)
+        .collect()
+}
+
 #[test]
-fn the_check_draws_a_chosen_story_once_and_the_old_merged_lines_leave_it_alone() {
-    let (state_dir, mut conn) = world(&["ABC-30"], true);
+fn every_open_story_of_yours_is_drawn_with_no_key_set() {
+    let (state_dir, mut conn) = world(true);
+    pull(&conn, 7, "ABC-12", true);
+    pull(&conn, 8, "ABC-31", true);
+    let data = read(
+        &mut conn,
+        &[
+            lone("ABC-12", true, "indeterminate", "t1"),
+            lone("ABC-30", true, "indeterminate", "t1"),
+            subtask("ABC-31", true, "indeterminate", "t1"),
+        ],
+    );
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().times(2).returning(|key| {
+        Ok(vec![if key.as_str() == "ABC-12" {
+            status_of("ABC-12", 7, "Open", "me-id")
+        } else {
+            status_of("ABC-31", 8, "Open", "me-id")
+        }])
+    });
+    board
+        .expect_edit_comment_quietly()
+        .times(2)
+        .returning(|_, _, _| Ok(Comment::default()));
+    assert_eq!(
+        follow(&state_dir, &conn, &board, &data),
+        [
+            "ABC-12: its status comment was brought up to date",
+            "ABC-30: its status comment was brought up to date"
+        ]
+    );
+}
+
+#[test]
+fn with_finish_in_jira_off_a_merged_subtasks_lines_stay() {
+    let (state_dir, mut conn) = world(false);
     pull(&conn, 7, "ABC-31", true);
     let data = read(
         &mut conn,
         &[
             lone("ABC-30", true, "indeterminate", "t1"),
-            json!({"key": "ABC-31", "title": "Sub", "url": "https://j.test/browse/ABC-31",
-                "status": "Done", "category": "done", "subtask": true, "mine": true,
-                "assignee": "Me", "updated": "t1",
-                "parent": {"key": "ABC-30", "title": "The story"}}),
+            subtask("ABC-31", true, "done", "t1"),
         ],
     );
-    let board = board_with(status_of("ABC-31", 7, "Open", "me-id"), 1);
-    let said = StoryLines {
-        state_dir: &state_dir,
-        now: 1_762_944_000,
+    assert_eq!(
+        follow(&state_dir, &conn, &MockTicketBoard::new(), &data),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_note_of_a_story_no_longer_open_is_swept() {
+    let (state_dir, mut conn) = world(true);
+    let notes = keep::Keep::on(&conn);
+    for key in ["ABC-31", "ABC-40", "ABC-40 words", "ABC-12 words"] {
+        notes.note_put("story-lines", key, "1").unwrap();
     }
-    .follow(&conn, &board, &data, None);
-    assert_eq!(said, ["ABC-30: its status comment was brought up to date"]);
+    let data = read(
+        &mut conn,
+        &[
+            lone("ABC-12", true, "indeterminate", "t1"),
+            lone("ABC-40", true, "done", "t1"),
+        ],
+    );
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    follow(&state_dir, &conn, &board, &data);
+    let left: Vec<String> = keep::Keep::on(&conn)
+        .notes("story-lines")
+        .unwrap()
+        .into_iter()
+        .map(|(key, _)| key)
+        .collect();
+    assert_eq!(left, ["ABC-12", "ABC-12 words"]);
+}
+
+#[test]
+fn a_failed_write_that_is_no_longer_tried_leaves_errors() {
+    let (state_dir, mut conn) = world(true);
+    let data = merged_story(&mut conn, "ABC-12", 7);
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(|_| {
+        Err(Fail::Failed {
+            status: Some(500),
+            line: "down".into(),
+        })
+    });
+    follow(&state_dir, &conn, &board, &data);
+    let mut old = prw_errors::Report::new("story-lines:ABC-31", "error", "an old record");
+    old.detail = None;
+    old.send(&state_dir);
+    assert_eq!(open_errors(&conn).len(), 2);
+    let closed = read(&mut conn, &[lone("ABC-12", true, "done", "t2")]);
+    follow(&state_dir, &conn, &MockTicketBoard::new(), &closed);
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+}
+
+#[test]
+fn a_line_naming_a_subtask_of_someone_else_still_open_stays() {
+    let (state_dir, mut conn) = world(true);
+    pull(&conn, 7, "ABC-31", true);
+    let rows = |updated: &str| {
+        [
+            lone("ABC-30", true, "indeterminate", updated),
+            subtask("ABC-31", true, "indeterminate", updated),
+            subtask("ABC-32", false, "indeterminate", updated),
+        ]
+    };
+    let data = read(&mut conn, &rows("t1"));
+    let waiting = "- ABC-31 waits for ABC-32.";
+    let said = status_with("ABC-31", 7, "Merged (`6cb88fb`)", "me-id", waiting);
+    let board = board_with(said, 0);
+    assert_eq!(
+        follow(&state_dir, &conn, &board, &data),
+        Vec::<String>::new()
+    );
 }

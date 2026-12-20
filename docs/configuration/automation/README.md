@@ -43,7 +43,7 @@ test code, build or docs); an earlier session leaves For QA as it is. It moves n
 Settings › Tickets › **Jira moves**. Then it says done. The session stays open until then, and the
 story's next subtask waits for it. A session that has not said done two hours after the word is one error in the
 Errors panel. Off: the session writes nothing to Jira
-after the merge, no status comment included.
+after the merge, no status comment included, and PR Watch does not change the status comment either.
 
 The switch is under **Advanced**.
 

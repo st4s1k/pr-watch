@@ -91,7 +91,7 @@
   "Differs from the ticket" section (next rule), not in a comment of its own.
 - **The story gets one status comment, always in the same shape, kept up to date.** Post it once the first PR of
   the story is open, then edit that same comment after each change (a PR opens or merges, a blocker clears); never
-  add a second one. Write it from [JIRA-UPDATE-TEMPLATE.md](JIRA-UPDATE-TEMPLATE.md) to `JIRA-COMMENT.md` in the
+  add a second one. PR Watch does this for its own tickets: it keeps the rows and Waiting on true. Write it from [JIRA-UPDATE-TEMPLATE.md](JIRA-UPDATE-TEMPLATE.md) to `JIRA-COMMENT.md` in the
   story folder. The sections are always in this order: Summary, Pull requests (a table), Differs from the ticket,
   Not changed, Waiting on, For QA. Leave out "Differs from the ticket", "Not changed" and "Waiting on" when there is
   nothing to put there. "For QA" is always there, saying "No" with the reason when nothing can be tested.
@@ -242,7 +242,7 @@ XML, which can be hours old):
 2. **Others' comments** (QA, product owner, architect). Each gets a reply, never an edit of theirs:
    `ticket-workflow jira comment <KEY> <file> --reply-to <id>` (`jira-ticket` §4b). Re-check every claim in it first.
 3. **The status comment** (rule above): PR table states, "Waiting on" (re-fetch each blocker's status), "When", "For
-   QA". Edit it with `--update <id>`. "In dev" only once the deploy run on `main` for the merge commit has
+   QA". PR Watch does this for its own tickets. Edit it with `--update <id>`. "In dev" only once the deploy run on `main` for the merge commit has
    succeeded (TEAM.md names the workflow; `ticket-workflow read runs <repo> --branch main --workflow <name>`); until then "Merged, dev
    deploy running".
 4. **Our other comments** (one per follow-up PR on a closed subtask, `jira-ticket` §4c). Reread each; one that is out

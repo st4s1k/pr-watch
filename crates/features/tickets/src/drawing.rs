@@ -31,7 +31,7 @@ enum Seen {
 }
 
 impl StoryDrawing<'_> {
-    fn stories(data: &Value, only: &[&str]) -> Vec<String> {
+    pub(crate) fn stories(data: &Value, only: &[&str]) -> Vec<String> {
         let rows = read::all(data);
         let story_of = |row: &Value| {
             story_in(row)

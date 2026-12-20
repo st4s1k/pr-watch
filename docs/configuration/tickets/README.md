@@ -24,7 +24,9 @@ that are not required or rebases that went fine.
 
 After its PR merges, the session finishes the delivery (**Finish in Jira**): the PR's description made true, the QA
 note in the story's one status comment. The moves in Jira are PR Watch's own: see **Jira moves** below. PR Watch itself
-takes a merged subtask's lines off the story's Waiting on and Not changed, with Finish in Jira on or off.
+keeps the facts in your stories' status comment true at each check: a row per pull request with its state, and what the
+story waits on. It changes only its own lines. It does not touch a closed ticket or a teammate's story. A wait you
+delete there comes back while it is still true. Off with Finish in Jira.
 
 A question only someone else can settle, such as the architect, goes to **Questions** at the top of My
 tickets ([The dashboard → My tickets](../../using/README.md)). Each row has a chat button to discuss it, and notes have **Dismiss**. Their answer goes

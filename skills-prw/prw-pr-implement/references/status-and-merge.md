@@ -18,8 +18,8 @@ It starts with the heading `#### Status`, then its parts, each a `####` heading:
   asked for it: the ticket, the story, the spec only, or nobody. A decision is cited by its link (the Slack thread,
   the Jira comment), never a name and a date alone. "Nothing" when it does not differ.
 - **Not changed**: what the ticket names and you left alone, and why.
-- **Waiting on**: what must happen first: another repo's PR (your plan's "Merges first:" or "Also needs:"), a review.
-  "Nothing.".
+- **Waiting on**: what must happen first that PR Watch cannot see: another team, an environment, a decision. PR Watch
+  writes the rest by itself: the reviews, the open subtasks, main's run. "Nothing." when you have none.
 - **For QA**: always there. At the first PR it is exactly "No: not yet": PR Watch reads that line as "not written yet"
   and asks your user, so the session of the story's last merge replaces it ("After the merge"); an earlier session leaves it as it is. Then the steps once something can be tested.
 
@@ -31,8 +31,8 @@ place (smart links, mentions and other rows stay; no row for the PR adds one). A
 line under that heading that holds the words (none or several: it refuses, give more of the line); a line that is no
 longer true goes with `ticket-workflow jira line <story> "<heading>" "<words of the old line>" --remove` (a section left with no line
 reads "Nothing."). A row that is no longer true goes with
-`ticket-workflow jira row <story> <repo#number> --remove`. The lines of a merged subtask under Waiting on and Not changed are PR
-Watch's: it takes them off when the subtask's last PR merges, so leave them. Never rebuild the comment from an export. Write it by the writing-std skill: every PR and ticket named
+`ticket-workflow jira row <story> <repo#number> --remove`. PR Watch keeps the State of each row true by itself, and the reviews,
+subtasks and main's run under Waiting on: leave them. With words of your own in a State cell, it leaves that cell. Never rebuild the comment from an export. Write it by the writing-std skill: every PR and ticket named
 in it is a link, at each mention. With Finish in Jira off, post and edit nothing.
 
 When PR Watch tells you "<NEW> is created" for your ask, put it in the status comment's Waiting on, and go on.
@@ -41,9 +41,8 @@ When PR Watch tells you "<NEW> is created" for your ask, put it in the status co
 
 PR Watch's message "<KEY>'s PR #<n> merged" starts this, only with Finish in Jira on. Do the steps in order, then say
 done. A story has one QA note, and only the session of its last merge writes it: steps 2 and 3's QA parts run only
-when the message says "the last merge of the story". Any other merge says the note is not yours: edit only your row,
-leave For QA as it is, and run no `ticket-workflow jira qa` (it refuses). Leave the Waiting on and Not changed lines that name your
-subtask: PR Watch takes them off. Why: the maintainer, 2026-11-12: "No, one note".
+when the message says "the last merge of the story". Any other merge says the note is not yours: edit no row,
+leave For QA as it is, and run no `ticket-workflow jira qa` (it refuses). Why: the maintainer, 2026-11-12: "No, one note".
 
 1. **The PR's description made true.** `ticket-workflow pr-edit <repo#number> --body-file <file>`: no line left waiting on something done
    (such as "CI runs once #197 merges"), and the tests line names the PR's own CI run. Do the same for each of your
@@ -54,7 +53,7 @@ subtask: PR Watch takes them off. Why: the maintainer, 2026-11-12: "No, one note
    numbered steps, with real values, what to expect at each step, and where it runs: dev, once the run on main for the
    merge commit passed. Write it to `$WORK/qa.md`. A query you cannot run in dev here still goes in the steps, as
    written from the code, with "Not run in dev" on its step. Never write "No steps yet" in its place, and never values you did not see.
-3. **The status comment.** Change your row with `ticket-workflow jira row` ("The status comment"): it says "Merged (<sha>)". Then, only at the story's last merge, `ticket-workflow jira qa $KEY
+3. **The status comment.** Only at the story's last merge, `ticket-workflow jira qa $KEY
    $WORK/qa.md`: PR Watch puts the note under For QA in the story's one status comment, replacing that whole part,
    and leaves the rest as it is.
    A subtask's steps go into the story's comment, never a comment of their own.

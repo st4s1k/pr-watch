@@ -204,18 +204,22 @@ impl<'a> Answer<'a> {
         let has_claude = used.contains(&Cli::Claude);
         let has_agy = used.contains(&Cli::Agy);
         let limits = Limits::of(&Settings::of(state_dir).setting("usage"));
-        let agy_line = if has_agy && self.agy_units > 0.0 {
+        let agy_answer = if has_agy {
+            Some(AgyAnswer::last(self.conn, state_dir, self.agy, now)?)
+        } else {
+            None
+        };
+        let agy_cant_read = agy_answer.as_ref().is_some_and(|answer| answer.cant_read);
+        let agy_groups = agy_answer.map(|answer| answer.groups).unwrap_or_default();
+        let agy_line = if agy_cant_read {
+            "Antigravity: can't read its usage".to_string()
+        } else if has_agy && self.agy_units > 0.0 {
             format!(
                 "Antigravity: {:.1} M units this week on this Mac",
                 self.agy_units / 1_000_000.0
             )
         } else {
             String::new()
-        };
-        let agy_groups = if has_agy {
-            AgyAnswer::last(self.conn, state_dir, self.agy, now)?.groups
-        } else {
-            Vec::new()
         };
         let agy_meters: Vec<Value> = agy_groups
             .iter()

@@ -172,31 +172,42 @@ impl Agy {
         let groups = parsed["command"]["data"]["groups"]
             .as_array()
             .ok_or_else(|| ProviderError::Failed("agy usage json has no groups".to_string()))?;
-        Ok(groups
+        groups
             .iter()
-            .map(|group| UsageGroup {
-                name: group["name"].as_str().unwrap_or_default().to_string(),
-                description: group["description"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_string(),
-                buckets: group["buckets"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .map(|bucket| UsageBucket {
-                        id: bucket["id"].as_str().unwrap_or_default().to_string(),
-                        name: bucket["name"].as_str().unwrap_or_default().to_string(),
-                        window: bucket["window"].as_str().unwrap_or_default().to_string(),
-                        remaining_fraction: bucket["remaining_fraction"].as_f64().unwrap_or(1.0),
-                        reset_time: bucket["reset_time"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .to_string(),
-                    })
-                    .collect(),
+            .map(|group| {
+                Ok(UsageGroup {
+                    name: group["name"].as_str().unwrap_or_default().to_string(),
+                    description: group["description"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_string(),
+                    buckets: group["buckets"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|bucket| {
+                            let remaining_fraction =
+                                bucket["remaining_fraction"].as_f64().ok_or_else(|| {
+                                    ProviderError::Failed(
+                                        "agy usage json has a bucket without remaining_fraction"
+                                            .to_string(),
+                                    )
+                                })?;
+                            Ok(UsageBucket {
+                                id: bucket["id"].as_str().unwrap_or_default().to_string(),
+                                name: bucket["name"].as_str().unwrap_or_default().to_string(),
+                                window: bucket["window"].as_str().unwrap_or_default().to_string(),
+                                remaining_fraction,
+                                reset_time: bucket["reset_time"]
+                                    .as_str()
+                                    .unwrap_or_default()
+                                    .to_string(),
+                            })
+                        })
+                        .collect::<Result<_, ProviderError>>()?,
+                })
             })
-            .collect())
+            .collect()
     }
 
     pub fn limit_text(text: &str) -> bool {

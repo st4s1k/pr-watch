@@ -60,8 +60,14 @@ fn keep_all_writes_claude_snaps_with_total_and_prwatch_split() {
     use prw_types::statedir::StateDir;
     struct EmptyAgy;
     impl AgyUsage for EmptyAgy {
-        fn groups(&self, _state_dir: &StateDir) -> Vec<prw_core::cli::usagegroup::UsageGroup> {
-            Vec::new()
+        fn groups(
+            &self,
+            _state_dir: &StateDir,
+        ) -> Result<
+            Vec<prw_core::cli::usagegroup::UsageGroup>,
+            prw_core::cli::providererror::ProviderError,
+        > {
+            Ok(Vec::new())
         }
     }
 

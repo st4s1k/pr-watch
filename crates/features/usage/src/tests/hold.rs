@@ -184,8 +184,11 @@ mod pace_gate {
     struct FakeAgy(Vec<UsageGroup>);
 
     impl AgyUsage for FakeAgy {
-        fn groups(&self, _state_dir: &StateDir) -> Vec<UsageGroup> {
-            self.0.clone()
+        fn groups(
+            &self,
+            _state_dir: &StateDir,
+        ) -> Result<Vec<UsageGroup>, prw_core::cli::providererror::ProviderError> {
+            Ok(self.0.clone())
         }
     }
 

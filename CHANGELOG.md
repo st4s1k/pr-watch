@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One failed question to Antigravity no longer empties its usage numbers
+
+- **Fixed** When Antigravity does not answer a usage question, the meters and limits stay as of the last good answer for up to an hour. After that, or when the first question fails, the Usage tab says it can't read them instead of showing 0 %.
+
 ### PR Watch keeps the status comment in Jira true by itself
 
 - **Added** At each check PR Watch corrects the pull request rows, "in dev" and "Waiting on" in your status comment.

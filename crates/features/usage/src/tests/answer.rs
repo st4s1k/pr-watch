@@ -22,8 +22,11 @@ fn plan(window: bool, kind: Option<&str>) -> Plan {
 struct FakeAgyUsage;
 
 impl AgyUsage for FakeAgyUsage {
-    fn groups(&self, _state_dir: &StateDir) -> Vec<UsageGroup> {
-        Vec::new()
+    fn groups(
+        &self,
+        _state_dir: &StateDir,
+    ) -> Result<Vec<UsageGroup>, prw_core::cli::providererror::ProviderError> {
+        Ok(Vec::new())
     }
 }
 
@@ -110,8 +113,11 @@ fn the_share_line_shows_only_without_a_limit() {
 struct OneAgyGroup;
 
 impl AgyUsage for OneAgyGroup {
-    fn groups(&self, _state_dir: &StateDir) -> Vec<UsageGroup> {
-        vec![UsageGroup {
+    fn groups(
+        &self,
+        _state_dir: &StateDir,
+    ) -> Result<Vec<UsageGroup>, prw_core::cli::providererror::ProviderError> {
+        Ok(vec![UsageGroup {
             name: "Gemini Pro".into(),
             description: String::new(),
             buckets: vec![prw_core::cli::usagebucket::UsageBucket {
@@ -121,7 +127,7 @@ impl AgyUsage for OneAgyGroup {
                 remaining_fraction: 0.75,
                 reset_time: "2026-12-12T00:00:00Z".into(),
             }],
-        }]
+        }])
     }
 }
 
@@ -215,8 +221,11 @@ fn agy_only_emits_sources_with_kpis_week_day_5h_and_caller_split() {
 
     struct PoolAgy(i64, i64);
     impl AgyUsage for PoolAgy {
-        fn groups(&self, _state_dir: &StateDir) -> Vec<UsageGroup> {
-            vec![UsageGroup {
+        fn groups(
+            &self,
+            _state_dir: &StateDir,
+        ) -> Result<Vec<UsageGroup>, prw_core::cli::providererror::ProviderError> {
+            Ok(vec![UsageGroup {
                 name: "Gemini Pro".into(),
                 description: String::new(),
                 buckets: vec![
@@ -235,7 +244,7 @@ fn agy_only_emits_sources_with_kpis_week_day_5h_and_caller_split() {
                         reset_time: prw_types::clock::stamp(self.1),
                     },
                 ],
-            }]
+            }])
         }
     }
 
@@ -522,8 +531,11 @@ fn dual_provider_source_hold_pill_matches_held_source_only() {
 
     struct DualAgy(i64);
     impl AgyUsage for DualAgy {
-        fn groups(&self, _state_dir: &StateDir) -> Vec<UsageGroup> {
-            vec![UsageGroup {
+        fn groups(
+            &self,
+            _state_dir: &StateDir,
+        ) -> Result<Vec<UsageGroup>, prw_core::cli::providererror::ProviderError> {
+            Ok(vec![UsageGroup {
                 name: "Claude and GPT".into(),
                 description: String::new(),
                 buckets: vec![prw_core::cli::usagebucket::UsageBucket {
@@ -533,7 +545,7 @@ fn dual_provider_source_hold_pill_matches_held_source_only() {
                     remaining_fraction: 0.70,
                     reset_time: prw_types::clock::stamp(self.0),
                 }],
-            }]
+            }])
         }
     }
 

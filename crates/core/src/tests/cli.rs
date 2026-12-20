@@ -1187,3 +1187,9 @@ fn claude_has_no_log_for_a_conversation_kept_nowhere() {
     );
     std::fs::remove_dir_all(home).unwrap();
 }
+
+#[test]
+fn agy_usage_json_without_a_remaining_number_is_an_error() {
+    let raw = r#"{"command":{"data":{"groups":[{"name":"Gemini Pro","description":"","buckets":[{"id":"b1","name":"5-hour","window":"5h","reset_time":"2026-12-05T10:00:00Z"}]}]}}}"#;
+    assert!(super::agy::Agy::parse_usage_json(raw).is_err());
+}

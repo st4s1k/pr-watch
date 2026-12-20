@@ -1309,7 +1309,7 @@ fn replace_part_and_drop_part_touch_one_part() {
     let before = git(&w.origin, &["rev-parse", "queue"]);
     assert!(call(&w.q, &["drop-part", "tools", "fold", "1", "x"])
         .unwrap_err()
-        .contains("last part"));
+        .contains("no fold parts"));
     assert_eq!(git(&w.origin, &["rev-parse", "queue"]), before);
 }
 
@@ -2566,4 +2566,31 @@ fn a_refused_join_says_nothing_on_stdout() {
     assert!(call(&w.q, &args).is_ok());
     let why = call(&w.q, &args).unwrap_err();
     assert!(why.contains("already holds that part"), "{why}");
+}
+
+#[test]
+fn part_verbs_refuse_an_item_with_no_fold_parts() {
+    let w = ready("no-fold");
+    put(
+        &w.q,
+        "queued",
+        "tools",
+        "joined",
+        "Joined title.",
+        json!({"kind": "behaviour", "size": "S"}),
+        false,
+    );
+    let text = "Base words.\n\nNew part (2026-12-20 10:00):\nMore words.\n";
+    fs::write(w.q.pairs.root.join("items/joined.md"), text).unwrap();
+    assert!(call(&w.q, &["sync"]).is_ok());
+    let before = git(&w.origin, &["rev-parse", "queue"]);
+    let file = text_file(&w, "other.md", "Other.\n");
+    let why = call(&w.q, &["replace-part", "tools", "joined", "1", &file]).unwrap_err();
+    assert!(why.contains("has no fold parts"), "{why}");
+    assert!(why.starts_with("queuedir replace-part:"), "{why}");
+    let why = call(&w.q, &["drop-part", "tools", "joined", "1", "x"]).unwrap_err();
+    assert!(why.contains("has no fold parts"), "{why}");
+    assert!(why.starts_with("queuedir drop-part:"), "{why}");
+    assert_eq!(md(&w.q, "joined.md"), text);
+    assert_eq!(git(&w.origin, &["rev-parse", "queue"]), before);
 }

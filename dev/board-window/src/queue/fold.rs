@@ -41,6 +41,16 @@ impl Fold {
             })
     }
 
+    fn fold_parts(how: &str, title: &str, md: &str) -> Result<Vec<String>, Error> {
+        let parts = split_parts(md);
+        if parts.len() < 2 {
+            return Err(Error::Refused(format!(
+                "queuedir {how}: '{title}' has no fold parts (lines 'Part 2', 'Part 3'...); its own Part sections and joined 'New part' blocks are its text: use queuedir replace with the whole text"
+            )));
+        }
+        Ok(parts)
+    }
+
     pub(crate) fn part_index(id: &str, part: &str, total: usize) -> Result<usize, Error> {
         let n = (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
             .then(|| part.parse::<usize>().ok())
@@ -111,10 +121,7 @@ impl Fold {
         let rel = q.pair_at(state, lane, name)?;
         let legacy = q.pairs.named_by(&rel);
         let old = q.pairs.read(&rel)?;
-        let mut parts = split_parts(&q.pairs.md(&old));
-        if parts.is_empty() {
-            parts.push(String::new());
-        }
+        let mut parts = Self::fold_parts("replace-part", &old.title, &q.pairs.md(&old))?;
         let at = Self::part_index(&old.id, part, parts.len())?;
         parts[at] = text.to_string();
         q.pairs.write_pair(state, &old, &join_parts(&parts))?;
@@ -134,15 +141,9 @@ impl Fold {
         let legacy = q.pairs.named_by(&rel);
         let old = q.pairs.read(&rel)?;
         let md = q.pairs.md(&old);
-        let mut parts = split_parts(&md);
+        let mut parts = Self::fold_parts("drop-part", &old.title, &md)?;
         let old_len = parts.len();
-        let at = Self::part_index(&old.id, part, old_len.max(1))?;
-        if old_len < 2 {
-            return Err(Error::Refused(format!(
-                "{}: '{part}' is its last part; remove the item instead",
-                old.id
-            )));
-        }
+        let at = Self::part_index(&old.id, part, old_len)?;
         parts.remove(at);
         for p in &mut parts {
             *p = Self::no_parts_line(p);

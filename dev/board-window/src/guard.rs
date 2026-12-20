@@ -70,7 +70,7 @@ impl Guard {
                 .or_else(|| text("TargetFile"))
                 .filter(|p| p.contains("/dev/queue/") || p.contains("/.pr-watch-dev/queue/"))
                 .map(|_| {
-                    "queue-edit: never edit a file under dev/queue/ or ~/.pr-watch-dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
+                    "queue-edit: never edit a file under dev/queue/ or ~/.pr-watch-dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one fold part, a bare `Part N` line; an unfolded item: replace) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
                 }),
             "Agent" | "invoke_subagent" => agent(&input),
             _ => None,

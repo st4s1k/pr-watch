@@ -23,9 +23,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 ```
 
 - **The watcher** runs in-process inside the desktop app. It checks by itself; there is no LaunchAgent (the old one is removed). It talks
-  to GitHub's API with your token for reads and writes. For fetches, pushes and clones, git signs in through PR Watch (`ticket-workflow git-credential`), leaving your `~/.gitconfig` unchanged. A plain REST read (a PR's reviews, the
-  repo, main's head) asks with the ETag of its last answer: unchanged, GitHub answers a tiny 304, not counted against
-  your API limit, and the kept answer is used. GraphQL reads have no ETag and go in full.
+  to GitHub's API with your token for reads and writes. For fetches, pushes and clones, git signs in through PR Watch (`ticket-workflow git-credential`), leaving your `~/.gitconfig` unchanged. A quiet check sends one light GraphQL probe per repo and reads only changed items in full.
 - **The window** is native. One desktop app process runs the window and watcher in-process with no local HTTP server.
 - **The app** is a small native Mac app: the window, with the menu-bar icon and its panel.
 
@@ -63,6 +61,6 @@ A native Mac app that draws its own window, not a web page with a browser packed
 
 | | PR Watch |
 |---|---|
-| A check that finds nothing new | its REST reads come back as 304s: tiny, not counted against your API limit; the CI checks of up to 10 PRs in one GraphQL query |
+| A check that finds nothing new | sends one light GraphQL probe per repo and skips full reads for unchanged items |
 
 An Electron app downloads about 100 MB and carries its own Chromium.

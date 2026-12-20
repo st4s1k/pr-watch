@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated how-it-works docs for review limits and quiet checks
+
+- **Changed** Nothing changes in the app, only the docs. `docs/how-it-works/ticket-states/README.md` now notes that In
+  review times out 10 minutes after the last heartbeat and moves to Your call.
+- **Changed** `docs/how-it-works/README.md` now explains that a quiet check sends one light GraphQL probe per repo and
+  reads only changed items in full.
+
 ### My PRs hides missing subtasks, the queue counts workers once, and Auto review stays grey while idle
 
 - **Fixed** My PRs no longer prints "no subtask" when a PR has no ticket key. The review queue head now shows the worker count only on the stepper, not twice. The "Auto review" tag in PR reviews now stays grey until its pass runs, then turns blue as "Reviewing".

@@ -42,7 +42,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | Ticket's step | Stopped | you · reminds after 4 h | none |
 | Ticket's step | Not yours | you · reminds after 4 h | none |
 | Ticket's step | Over | app · reminds after 4 h | none |
-| PR | In review | review session · reads it | 10 min; none while its review pass is queued, running or paused |
+| PR | In review | review session · reads it | 10 min from the last heartbeat, even while a pass is open; past the limit it moves to Your call |
 | PR | Fixing | your session first, else fix session | 70 min |
 | PR | Checks running | GitHub · required CI checks pending · reminds after 4 h | none |
 | PR | Waits for approval | teammates · approve · reminds after 4 h | none |

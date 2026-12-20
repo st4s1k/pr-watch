@@ -5189,12 +5189,6 @@ mod reviews_queue {
         let mut env = tag_env(&args, &log).to_vec();
         env.extend([("PRW_NOW", T3), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
         let server = Server::start(&w.s, &env);
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        while server.get("/api/status").json()["watcher"]["checking"] == true
-            && std::time::Instant::now() < deadline
-        {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
         let pr_202 = Server::pr("orders", 202);
         let pause_reply = server.press_button(prw_action::action::Button::Review(
             prw_action::action::ReviewButton::Pause(pr_202.clone()),

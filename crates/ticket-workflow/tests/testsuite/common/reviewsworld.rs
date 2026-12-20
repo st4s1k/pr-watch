@@ -13,7 +13,7 @@ pub const T1_5: &str = "2026-11-02T10:05:00Z";
 pub const T1_10: &str = "2026-11-02T10:10:00Z";
 pub const T2: &str = "2026-11-02T20:00:00Z";
 pub const T3: &str = "2026-11-03T07:00:00Z";
-pub const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
+pub const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "after_hours_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "working_hours": {"on": true, "from": "09:00", "to": "17:00"},
     "auto_review": {"on": true, "max_lines": 100, "max_per_day": 2, "at_once": {"prs": 1, "mine": 1}}}"#;
 

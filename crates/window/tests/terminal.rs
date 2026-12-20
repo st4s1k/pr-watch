@@ -238,10 +238,14 @@ fn opening_terminal_auto_spawns_in_selected_pr_repo_folder_and_falls_back_to_hom
         TerminalFolder {
             label: "orders".into(),
             path: orders.clone(),
+            repo: Some("orders".into()),
+            pr: None,
         },
         TerminalFolder {
             label: "Home".into(),
             path: home.clone(),
+            repo: None,
+            pr: None,
         },
     ];
     let prs = MyPrs {
@@ -279,6 +283,8 @@ fn tab_add_switch_and_close_work_through_tab_strip() {
     let folders = vec![TerminalFolder {
         label: "Home".into(),
         path: home,
+        repo: None,
+        pr: None,
     }];
     let (prw, log) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, "term-tabs.json");
@@ -312,10 +318,14 @@ fn folder_picker_spawns_tab_in_chosen_folder() {
         TerminalFolder {
             label: "Home".into(),
             path: home,
+            repo: None,
+            pr: None,
         },
         TerminalFolder {
             label: "orders".into(),
             path: orders.clone(),
+            repo: Some("orders".into()),
+            pr: None,
         },
     ];
     let (prw, log) = FakeTerminalPrw::new(folders, None);
@@ -339,6 +349,8 @@ fn keyboard_routing_sends_ctrl_c_esc_paste_and_handles_cmd_k_clear_and_cmd_c_cop
     let folders = vec![TerminalFolder {
         label: "Home".into(),
         path: home,
+        repo: None,
+        pr: None,
     }];
     let (prw, log) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, "term-keys.json");
@@ -417,6 +429,8 @@ fn exited_shell_shows_banner_and_supports_restart_and_close() {
     let folders = vec![TerminalFolder {
         label: "Home".into(),
         path: home,
+        repo: None,
+        pr: None,
     }];
     let (prw, log) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, "term-exit.json");
@@ -466,6 +480,8 @@ fn failed_terminal_spawn_does_not_retry_every_frame_and_resets_on_reopen() {
     let folders = vec![TerminalFolder {
         label: "Home".into(),
         path: home,
+        repo: None,
+        pr: None,
     }];
     let (prw, log) = FakeTerminalPrw::new(folders, None);
     prw.fail_spawn.store(true, Ordering::SeqCst);
@@ -493,6 +509,8 @@ fn clicking_tab_bar_still_renders_terminal_body_on_that_frame() {
     let folders = vec![TerminalFolder {
         label: "Home".into(),
         path: home,
+        repo: None,
+        pr: None,
     }];
     let (prw, _) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, "term-no-flash.json");
@@ -513,6 +531,8 @@ fn clear_header_button_is_not_dropped_when_body_also_resizes() {
     let folders = vec![TerminalFolder {
         label: "Home".into(),
         path: home,
+        repo: None,
+        pr: None,
     }];
     let (prw, log) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, "term-clear-resize.json");
@@ -546,6 +566,8 @@ fn poll_skips_unchanged_snapshots_by_version() {
     let folders = vec![TerminalFolder {
         label: "Home".into(),
         path: home,
+        repo: None,
+        pr: None,
     }];
     let (prw, log) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, "term-poll-version.json");
@@ -598,6 +620,8 @@ fn folder_list_refreshes_on_reopen_and_folder_picker_open() {
         vec![TerminalFolder {
             label: "Home".into(),
             path: home,
+            repo: None,
+            pr: None,
         }],
         None,
     );
@@ -610,6 +634,8 @@ fn folder_list_refreshes_on_reopen_and_folder_picker_open() {
     shared_folders.lock().unwrap().push(TerminalFolder {
         label: "added-repo".into(),
         path: added,
+        repo: None,
+        pr: None,
     });
     harness.get_by_label("New in folder").click();
     harness.run_steps(4);
@@ -624,6 +650,8 @@ fn copy_event_without_selection_sends_sigint_when_ctrl_held_and_not_for_mac_cmd(
     let folders = vec![TerminalFolder {
         label: "Home".into(),
         path: home,
+        repo: None,
+        pr: None,
     }];
     let (prw, log) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, "term-copy-sigint.json");
@@ -692,6 +720,8 @@ fn folder_button_lines_up_with_tabs_and_is_flat_at_rest() {
     let folders = vec![TerminalFolder {
         label: "Home".into(),
         path: home,
+        repo: None,
+        pr: None,
     }];
     let (prw, _) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, "term-folder-align.json");
@@ -801,6 +831,8 @@ fn clear_button_uses_clear_the_screen_and_picked_tab_uses_picked_fill() {
     let folders = vec![TerminalFolder {
         label: "Home".into(),
         path: home,
+        repo: None,
+        pr: None,
     }];
     let (prw, _) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, "term-clear-label-tab-fill.json");
@@ -829,6 +861,8 @@ fn folder_button_reads_new_in_folder_with_matching_hover() {
     let folders = vec![TerminalFolder {
         label: "Home".into(),
         path: home,
+        repo: None,
+        pr: None,
     }];
     let (prw, _) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, "term-new-in-folder.json");
@@ -842,5 +876,156 @@ fn folder_button_reads_new_in_folder_with_matching_hover() {
         harness.query_all_by_label("New in folder").count(),
         2,
         "button label and hover tooltip both read New in folder"
+    );
+}
+
+fn code_bg_bottom(harness: &Harness<'static, App>) -> f32 {
+    fn visit(shape: &eframe::egui::Shape, ground: eframe::egui::Color32, bottom: &mut f32) {
+        match shape {
+            eframe::egui::Shape::Rect(r) if r.fill == ground => {
+                *bottom = bottom.max(r.rect.bottom());
+            }
+            eframe::egui::Shape::Vec(list) => {
+                for item in list {
+                    visit(item, ground, bottom);
+                }
+            }
+            _ => {}
+        }
+    }
+    let ground = prw_ui::theme::SPRING_NIGHT.code_bg;
+    let mut bottom = 0.0;
+    for clipped in &harness.output().shapes {
+        visit(&clipped.shape, ground, &mut bottom);
+    }
+    bottom
+}
+
+#[test]
+fn empty_terminal_pane_fills_to_the_bottom_like_a_running_one() {
+    let root = temp_dir("empty-fill");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+        repo: None,
+        pr: None,
+    }];
+    let (prw, _) = FakeTerminalPrw::new(folders.clone(), None);
+    let mut running = harness_with(prw, "term-fill-running.json");
+    running.state_mut().focus_pane(Pane::Terminal);
+    running.run_steps(4);
+    let running_bottom = code_bg_bottom(&running);
+
+    let (prw, _) = FakeTerminalPrw::new(folders, None);
+    prw.fail_spawn.store(true, Ordering::SeqCst);
+    let mut empty = harness_with(prw, "term-fill-empty.json");
+    empty.state_mut().focus_pane(Pane::Terminal);
+    empty.run_steps(4);
+    empty.get_by_label("spawn failed");
+    assert!(running_bottom > 100.0, "running body not drawn");
+    assert!(
+        (code_bg_bottom(&empty) - running_bottom).abs() <= 1.0,
+        "empty pane ground ends at {}, running at {running_bottom}",
+        code_bg_bottom(&empty)
+    );
+}
+
+fn card_of(repo: &str, number: u64) -> Card {
+    Card {
+        key: format!("{repo}#{number}"),
+        repo: repo.into(),
+        number: prw_types::PrNumber::new(number),
+        title: "A change".into(),
+        ..Card::default()
+    }
+}
+
+fn folder_of(label: &str, path: PathBuf, repo: &str, pr: Option<u64>) -> TerminalFolder {
+    TerminalFolder {
+        label: label.into(),
+        path,
+        repo: Some(repo.into()),
+        pr: pr.map(prw_types::PrNumber::new),
+    }
+}
+
+fn spawn_cwd_for_selected(folders: Vec<TerminalFolder>, name: &str) -> Vec<PathBuf> {
+    let prs = MyPrs {
+        band: Band {
+            cards: vec![card_of("orders", 12)],
+            ..Band::default()
+        },
+        ..MyPrs::default()
+    };
+    let (prw, log) = FakeTerminalPrw::new(folders, Some(prs));
+    let mut harness = harness_with(prw, name);
+    harness.state_mut().state.selected = Some("orders#12".into());
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+    let spawns = log.lock().unwrap().spawns.clone();
+    spawns
+}
+
+#[test]
+fn plus_opens_in_the_selected_prs_own_folder_by_repo_and_number() {
+    let root = temp_dir("pr-own");
+    let other = root.join("orders-7");
+    let own = root.join("orders-12");
+    let home = root.join("Home");
+    for dir in [&other, &own, &home] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    let folders = vec![
+        folder_of("shop #7", other, "shop", Some(7)),
+        folder_of("orders #7", root.join("orders-7"), "orders", Some(7)),
+        folder_of("orders #12", own.clone(), "orders", Some(12)),
+        TerminalFolder {
+            label: "Home".into(),
+            path: home,
+            repo: None,
+            pr: None,
+        },
+    ];
+    assert_eq!(
+        spawn_cwd_for_selected(folders, "term-pr-own.json"),
+        vec![own]
+    );
+}
+
+#[test]
+fn plus_falls_back_to_the_repo_settings_folder_then_home() {
+    let root = temp_dir("pr-fallback");
+    let settings = root.join("orders-settings");
+    let home = root.join("Home");
+    for dir in [&settings, &home] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    let with_settings = vec![
+        folder_of("orders", settings.clone(), "orders", None),
+        TerminalFolder {
+            label: "Home".into(),
+            path: home.clone(),
+            repo: None,
+            pr: None,
+        },
+    ];
+    assert_eq!(
+        spawn_cwd_for_selected(with_settings, "term-pr-settings.json"),
+        vec![settings]
+    );
+    let only_home = vec![
+        folder_of("shop", root.join("shop"), "shop", None),
+        TerminalFolder {
+            label: "Home".into(),
+            path: home.clone(),
+            repo: None,
+            pr: None,
+        },
+    ];
+    assert_eq!(
+        spawn_cwd_for_selected(only_home, "term-pr-home.json"),
+        vec![home]
     );
 }

@@ -385,27 +385,25 @@ impl App {
     }
 
     pub fn preferred_terminal_cwd(&self) -> PathBuf {
-        let selected_repo = match self.frame.view {
-            MainView::Reviews => self.state.reviews.picked_row().map(|row| row.repo.as_str()),
+        let selected = match self.frame.view {
+            MainView::Reviews => self
+                .state
+                .reviews
+                .picked_row()
+                .map(|row| (row.repo.as_str(), Some(row.number))),
             MainView::MyPrs | MainView::MyTickets => self
                 .state
                 .selected
                 .as_deref()
                 .and_then(|key| self.state.my_prs.as_ref()?.band.card(key))
-                .map(|card| card.repo.as_str()),
+                .map(|card| (card.repo.as_str(), Some(card.number))),
             #[cfg(feature = "dev")]
             MainView::Lanes | MainView::UiKit => None,
         }
-        .or(self.state.repo_filter.as_deref());
-        if let Some(repo) = selected_repo {
-            if let Some(folder) = self
-                .state
-                .terminal
-                .folders
-                .iter()
-                .find(|folder| folder.label == repo && folder.path.is_dir())
-            {
-                return folder.path.clone();
+        .or(self.state.repo_filter.as_deref().map(|repo| (repo, None)));
+        if let Some((repo, number)) = selected {
+            if let Some(path) = self.state.terminal.folder_for(repo, number) {
+                return path;
             }
         }
         if let Some(home) = self

@@ -9,6 +9,8 @@ pub struct TerminalError(pub String);
 pub struct TerminalFolder {
     pub label: String,
     pub path: PathBuf,
+    pub repo: Option<String>,
+    pub pr: Option<prw_types::PrNumber>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

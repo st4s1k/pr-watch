@@ -409,21 +409,7 @@ impl<'a> Checkouts<'a> {
     }
 
     pub fn all(&self) -> Vec<(prw_types::reponame::RepoName, PrNumber, PathBuf)> {
-        let Ok(entries) = fs::read_dir(self.state.checkouts()) else {
-            return Vec::new();
-        };
-        entries
-            .filter_map(Result::ok)
-            .filter_map(|entry| {
-                let name = entry.file_name().to_string_lossy().into_owned();
-                let (repo, number) = name.rsplit_once('-')?;
-                Some((
-                    repo.parse().ok()?,
-                    PrNumber::new(number.parse().ok()?),
-                    entry.path(),
-                ))
-            })
-            .collect()
+        self.state.pr_worktrees()
     }
 
     pub fn remove(&self, repo: &Repo, pr: &PrKey) -> Result<(), CheckoutsError> {

@@ -69,12 +69,24 @@ impl LocalTerminal {
         let home = home_dir();
         let mut seen = HashSet::new();
         let mut out = Vec::new();
+        for (repo, number, path) in self.state_dir.pr_worktrees() {
+            if path.is_dir() && seen.insert(path.clone()) {
+                out.push(TerminalFolder {
+                    label: format!("{repo} #{number}"),
+                    path,
+                    repo: Some(repo.as_str().to_string()),
+                    pr: Some(number),
+                });
+            }
+        }
         for repo in Settings::of(&self.state_dir).watched() {
             let expanded = expand_tilde(&repo.folder, home.as_deref());
             if expanded.is_dir() && seen.insert(expanded.clone()) {
                 out.push(TerminalFolder {
                     label: repo.name.as_str().to_string(),
                     path: expanded,
+                    repo: Some(repo.name.as_str().to_string()),
+                    pr: None,
                 });
             }
         }
@@ -83,6 +95,8 @@ impl LocalTerminal {
                 out.push(TerminalFolder {
                     label: "Home".to_string(),
                     path: home,
+                    repo: None,
+                    pr: None,
                 });
             }
         }
@@ -158,3 +172,7 @@ fn expand_tilde(raw: &str, home: Option<&Path>) -> PathBuf {
     }
     PathBuf::from(raw)
 }
+
+#[cfg(test)]
+#[path = "tests/localterminal.rs"]
+mod tests;

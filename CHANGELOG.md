@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Terminal opens in each PR's own folder
+
+- **Fixed** "New in folder" now lists the folder of each PR that PR Watch has checked out, then your repo folders from Settings, then Home. The + button opens the selected PR's own folder.
+- **Fixed** With no terminal open, the pane is now one dark surface down to the bottom edge, like a running terminal.
+
 ### Less CPU while the window is out of sight
 
 - **Changed** While the window and menu-bar panel are closed, checks read only what the menu-bar icon shows. Pages refresh when you open the window.

@@ -176,6 +176,24 @@ impl TerminalState {
         path.display().to_string()
     }
 
+    pub fn folder_for(&self, repo: &str, pr: Option<prw_types::PrNumber>) -> Option<PathBuf> {
+        let of_repo =
+            |folder: &&TerminalFolder| folder.repo.as_deref() == Some(repo) && folder.path.is_dir();
+        pr.and_then(|number| {
+            self.folders
+                .iter()
+                .filter(of_repo)
+                .find(|folder| folder.pr == Some(number))
+        })
+        .or_else(|| {
+            self.folders
+                .iter()
+                .filter(of_repo)
+                .find(|folder| folder.pr.is_none())
+        })
+        .map(|folder| folder.path.clone())
+    }
+
     pub fn refresh_folders(&mut self, prw: &dyn Prw) {
         self.folders = prw.terminal_folders();
     }

@@ -1345,10 +1345,14 @@ impl Prw for Fixed {
             TerminalFolder {
                 label: "Home".into(),
                 path: std::path::PathBuf::from("/fake/Home"),
+                repo: None,
+                pr: None,
             },
             TerminalFolder {
                 label: "workspace".into(),
                 path: std::path::PathBuf::from("/fake/workspace"),
+                repo: None,
+                pr: None,
             },
         ]
     }

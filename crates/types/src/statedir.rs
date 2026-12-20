@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
-use crate::prkey::PrKey;
+use crate::prkey::{PrKey, PrNumber};
 use crate::sessionid::SessionId;
 use crate::ticketkey::TicketKey;
 
@@ -88,6 +88,26 @@ impl StateDir {
     pub fn pr_worktree(&self, pr: &PrKey) -> PathBuf {
         self.checkouts()
             .join(format!("{}-{}", pr.repo(), pr.number()))
+    }
+
+    pub fn pr_worktrees(&self) -> Vec<(crate::reponame::RepoName, PrNumber, PathBuf)> {
+        let Ok(entries) = std::fs::read_dir(self.checkouts()) else {
+            return Vec::new();
+        };
+        let mut all: Vec<_> = entries
+            .filter_map(Result::ok)
+            .filter_map(|entry| {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let (repo, number) = name.rsplit_once('-')?;
+                Some((
+                    repo.parse().ok()?,
+                    PrNumber::new(number.parse().ok()?),
+                    entry.path(),
+                ))
+            })
+            .collect();
+        all.sort();
+        all
     }
 
     pub fn ticket_worktree(&self, repo: &crate::reponame::RepoName, key: &TicketKey) -> PathBuf {

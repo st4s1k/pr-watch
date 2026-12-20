@@ -1,6 +1,7 @@
 use prw_dev::loops::batch::{BatchItem, RecheckWorld};
 use prw_dev::loops::pick::Pick;
 use prw_dev::ship::cargo::Cargo;
+use prw_dev::testsjob::bugs::RERAN_RED;
 
 const SHA: &str = "abcdef0123";
 
@@ -248,4 +249,73 @@ fn its_stop_ends_a_recheck_after_the_test_running_now() {
         w.said
     );
     assert!(w.said.contains(&"STOP file: the recheck ends".to_string()));
+}
+
+#[test]
+fn a_runner_rerun_item_that_passes_here_is_kept_with_a_hint() {
+    let mut w = World::default();
+    let rerun = format!("and it {RERAN_RED}.");
+    let left = BatchItem::recheck(
+        &mut w,
+        BatchItem::pick(&[item(1, "S", &[x(1)], &rerun)]),
+        SHA,
+    );
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].failing, None);
+    assert!(left[0].passes_here);
+    assert_eq!(w.dropped, []);
+    assert_eq!(
+        w.said,
+        ["  passes on main abcdef0 but failed twice on the runner: kept (Item 1.)"]
+    );
+    assert!(!w.said.iter().any(|line| line.contains("done, no session")));
+    let single = BatchItem::note(&left, SHA);
+    assert!(
+        single.contains("passes on this Mac at abcdef0, failed twice on the runner"),
+        "{single}"
+    );
+    let mut both = left;
+    both.push(BatchItem::pick(&[small(2)]).remove(0));
+    let multi = BatchItem::note(&both, SHA);
+    assert!(
+        multi.contains("1. Item 1. (passes on this Mac at abcdef0, failed twice on the runner"),
+        "{multi}"
+    );
+}
+
+#[test]
+fn a_flaky_item_with_the_rerun_marker_is_not_rechecked_and_gets_no_hint() {
+    let mut w = World::default();
+    let text = format!("Flaky: it {RERAN_RED}.");
+    let left = BatchItem::recheck(
+        &mut w,
+        BatchItem::pick(&[item(1, "S", &[x(1)], &text)]),
+        SHA,
+    );
+    assert_eq!(left.len(), 1);
+    assert_eq!(w.calls, []);
+    assert!(!left[0].passes_here);
+    assert_eq!(BatchItem::note(&left, SHA), "");
+}
+
+#[test]
+fn a_runner_rerun_item_that_still_fails_gets_the_failing_list_not_the_hint() {
+    let mut w = World {
+        answers: vec![Some(vec![x(1)])],
+        ..World::default()
+    };
+    let rerun = format!("and it {RERAN_RED}.");
+    let left = BatchItem::recheck(
+        &mut w,
+        BatchItem::pick(&[item(1, "S", &[x(1)], &rerun)]),
+        SHA,
+    );
+    assert_eq!(left[0].failing, Some(vec![x(1)]));
+    assert!(!left[0].passes_here);
+    let note = BatchItem::note(&left, SHA);
+    assert!(
+        note.contains("On main abcdef0 only these still fail"),
+        "{note}"
+    );
+    assert!(!note.contains("passes on this Mac"), "{note}");
 }

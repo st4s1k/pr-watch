@@ -79,6 +79,16 @@ fn fail(test: &str) -> String {
 }
 
 #[test]
+fn bug_and_file_items_carry_the_rerun_marker() {
+    let one = Failed::of(&fail("prw::testsuite::status::the_x"));
+    let two = Failed::of(&fail("prw::testsuite::status::the_y"));
+    assert!(BatchItem::reran_red(&one.bug_item("v1.2.3", AT).text));
+    assert!(BatchItem::reran_red(
+        &Failed::file_item("prw::testsuite::status", &[one, two], "v1.2.3", AT).text
+    ));
+}
+
+#[test]
 fn one_item_per_test_file_and_eight_new_at_most() {
     let mut w = Made::default();
     let failed = [

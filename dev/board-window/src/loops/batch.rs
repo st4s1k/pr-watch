@@ -1,6 +1,7 @@
 use super::pick::Pick;
 use crate::ship::cargo::Cargo;
 use crate::ship::short;
+use crate::testsjob::bugs::RERAN_RED;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -23,6 +24,7 @@ pub struct BatchItem {
     pub text: String,
     pub tests: Vec<String>,
     pub failing: Option<Vec<String>>,
+    pub passes_here: bool,
 }
 
 pub trait RecheckWorld {
@@ -66,6 +68,10 @@ impl BatchItem {
         text.contains("Flaky:")
     }
 
+    pub fn reran_red(text: &str) -> bool {
+        text.contains(RERAN_RED)
+    }
+
     pub fn retried(text: &str) -> bool {
         static RETRY: LazyLock<&'static Regex> =
             LazyLock::new(|| lazy_regex::regex!(r"(?:^|\s)Retry alone: \S"));
@@ -85,6 +91,7 @@ impl BatchItem {
                 tests: Self::names_of(&text),
                 text,
                 failing: None,
+                passes_here: false,
             }
         };
         let mut all = work.iter().map(item);
@@ -159,9 +166,18 @@ impl BatchItem {
                 .recheck(sha, &item.tests)
                 .unwrap_or_else(|| item.tests.clone());
             if failing.is_empty() {
-                let said = format!("passes on main {build}: done, no session");
-                w.drop_item(&item.title, &said);
-                w.say(&format!("  {said} ({})", item.title));
+                if Self::reran_red(&item.text) {
+                    item.passes_here = true;
+                    w.say(&format!(
+                        "  passes on main {build} but failed twice on the runner: kept ({})",
+                        item.title
+                    ));
+                    left.push(item);
+                } else {
+                    let said = format!("passes on main {build}: done, no session");
+                    w.drop_item(&item.title, &said);
+                    w.say(&format!("  {said} ({})", item.title));
+                }
             } else {
                 item.failing = Some(failing);
                 left.push(item);
@@ -172,19 +188,32 @@ impl BatchItem {
 
     pub fn note(items: &[BatchItem], sha: &str) -> String {
         let build = short(sha);
+        let hint = format!(
+            "passes on this Mac at {build}, failed twice on the runner: look for what differs there (system settings, paths, timing, shard neighbours)"
+        );
         if items.len() < 2 {
-            let failing = items.first().and_then(|item| item.failing.as_ref());
-            return failing.map_or(String::new(), |failing| {
-                format!(
+            let Some(item) = items.first() else {
+                return String::new();
+            };
+            if let Some(failing) = &item.failing {
+                return format!(
                     "\n\nOn main {build} only these still fail: {}.",
                     failing.join(", ")
-                )
-            });
+                );
+            }
+            if item.passes_here {
+                return format!("\n\n{hint}.");
+            }
+            return String::new();
         }
         let still = |item: &BatchItem| {
-            item.failing.as_ref().map_or(String::new(), |failing| {
+            if let Some(failing) = &item.failing {
                 format!(" (still failing on main {build}: {})", failing.join(", "))
-            })
+            } else if item.passes_here {
+                format!(" ({hint})")
+            } else {
+                String::new()
+            }
         };
         let listed: Vec<String> = items
             .iter()

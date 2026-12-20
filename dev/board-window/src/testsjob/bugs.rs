@@ -10,6 +10,7 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 pub const MOST_BUGS: usize = 8;
+pub const RERAN_RED: &str = "fails in the rerun too";
 const LANE: &str = "tests";
 const FIRST_TESTS: usize = 5;
 const KIND_CHARS: usize = 80;
@@ -56,7 +57,7 @@ impl Failed {
     pub fn bug_item(&self, tag: &str, at: &str) -> Item {
         let title = format!("{} fails on {tag}.", self.test);
         let text = format!(
-            "**{title}** *(S · bug)* Found by the tests job on release {tag} ({at}), and it fails in the rerun too. First error: {}. \
+            "**{title}** *(S · bug)* Found by the tests job on release {tag} ({at}), and it {RERAN_RED}. First error: {}. \
              Alone: {}. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the \
              code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. {RULE}\n",
             Outside::wrap("test error", None, &self.error),
@@ -82,7 +83,7 @@ impl Failed {
             })
             .collect();
         let text = format!(
-            "**{title}** *({} · bug)* Found by the tests job on release {tag} ({at}), and each fails in the rerun too. One build for \
+            "**{title}** *({} · bug)* Found by the tests job on release {tag} ({at}), and each {RERAN_RED}. One build for \
              the file (the maintainer, 2026-10-13: \"yes I want fast development\"): run each test alone, find why (the item that \
              brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes \
              for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {}. {RULE}\n",

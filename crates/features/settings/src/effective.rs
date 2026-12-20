@@ -66,13 +66,8 @@ fn repos(config: &Value) -> Vec<Repo> {
         .filter(|entry| entry.is_object() && text(&entry["repo"]).contains('/'))
         .map(|entry| {
             let full = text(&entry["repo"]);
-            let named = text(&entry["name"]);
             Repo {
-                name: if named.is_empty() {
-                    full.rsplit('/').next().unwrap_or("").to_string()
-                } else {
-                    named
-                },
+                name: crate::repos::shown_name(entry),
                 host: Some(text(&entry["host"]))
                     .filter(|h| !h.is_empty())
                     .unwrap_or_else(|| host.clone()),

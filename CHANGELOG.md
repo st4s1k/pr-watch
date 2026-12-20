@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR follows its own repo's settings
+
+- **Fixed** A PR no longer takes the settings of another owner's repo with the same short name, a repo you added with `prw repo add` answers to `prw auto-review off <name>`, a change to the second host's copy of a repo is listed in the settings log, and ticking a watched repo again in the first run keeps its saved settings whatever the capitals GitHub lists.
+
 ### Mid-flight window requests are queued, and Search reuses the window's tickets list
 
 - **Fixed** My tickets now reads the list again after an in-flight read when you sign in or ask for a read.

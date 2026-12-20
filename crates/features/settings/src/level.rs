@@ -5,6 +5,7 @@ use prw_types::statedir::StateDir;
 
 use crate::effective;
 use crate::file::ConfigFile;
+use crate::repos;
 use serde_json::Value;
 
 pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
@@ -74,21 +75,10 @@ fn in_group(config: &Value, group: &str, login: &str) -> bool {
 }
 
 fn repo_matches(config: &Value, own: Option<&Value>, repo: &str, given: &str) -> bool {
-    if given.is_empty() || given == repo || given.rsplit('/').next() == Some(repo) {
+    if given.is_empty() || given == repo {
         return true;
     }
-    let Some(entry) = own else {
-        return false;
-    };
-    let full = text(&entry["repo"]);
-    let host = [text(&entry["host"]), text(&config["github_host"])]
-        .into_iter()
-        .find(|h| !h.is_empty())
-        .unwrap_or_else(|| "github.com".into());
-    given == text(&entry["name"])
-        || given == full
-        || full.rsplit('/').next() == Some(given)
-        || given == format!("{host}/{full}")
+    own.is_some_and(|entry| repos::matches(entry, config, given))
 }
 
 fn applies(config: &Value, own: Option<&Value>, rule: &Value, repo: &str, login: &str) -> bool {
@@ -148,15 +138,7 @@ impl Level {
     fn resolve(state_dir: &StateDir, repo: &str, author: &str, reading: Reading) -> Level {
         let config = ConfigFile::of(state_dir).read_or_empty();
         let (repo_key, login) = (repo.to_lowercase(), author.to_lowercase());
-        let repo_entry = config["repos"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|entry| {
-                text(&entry["name"]) == repo_key
-                    || text(&entry["repo"]) == repo_key
-                    || text(&entry["repo"]).rsplit('/').next() == Some(&repo_key)
-            });
+        let repo_entry = repos::find(&config, &repo_key);
         let mut rules: Vec<(u32, usize, &Value)> = config["rules"]
             .as_array()
             .into_iter()

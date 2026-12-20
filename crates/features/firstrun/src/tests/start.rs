@@ -38,3 +38,22 @@ fn start_writes_per_repo_host_without_top_level_github_host_or_me() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_watched_repo_ticked_again_keeps_its_settings_when_github_spells_it_in_capitals() {
+    let repos = vec!["Acme/Orders".to_string()];
+    let ask = Ask {
+        host: "github.com",
+        repos: &repos,
+        review: true,
+        preset: None,
+    };
+    let saved =
+        json!({"repos": [{"repo": "acme/orders", "name": "orders-main", "auto_review": false}]});
+
+    let raw = ask.compose(Some(saved));
+
+    assert_eq!(raw["repos"].as_array().map(Vec::len), Some(1), "{raw}");
+    assert_eq!(raw["repos"][0]["name"], json!("orders-main"), "{raw}");
+    assert_eq!(raw["repos"][0]["auto_review"], json!(false), "{raw}");
+}

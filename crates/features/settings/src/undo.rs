@@ -15,6 +15,7 @@ use crate::apply::{Apply, UNDO_BY};
 use crate::changes::Changes;
 use crate::check::validate;
 use crate::file::ConfigFile;
+use crate::repos::{self, RepoKey};
 
 pub struct Undo<'a> {
     state_dir: &'a StateDir,
@@ -63,25 +64,20 @@ impl<'a> Undo<'a> {
     }
 
     fn moved(now: &Value, back: &Value) -> (Vec<String>, Vec<String>) {
-        let names = |config: &Value| -> Vec<(String, String)> {
+        let names = |config: &Value| -> Vec<(RepoKey, String)> {
             config["repos"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .filter_map(|repo| {
-                    let full = repo["repo"].as_str()?.to_string();
-                    let name = repo["name"].as_str().filter(|n| !n.is_empty()).map_or_else(
-                        || full.rsplit('/').next().unwrap_or("").to_string(),
-                        String::from,
-                    );
-                    Some((full, name))
+                    Some((RepoKey::of_entry(repo, config)?, repos::shown_name(repo)))
                 })
                 .collect()
         };
         let (one, two) = (names(now), names(back));
-        let only = |from: &[(String, String)], other: &[(String, String)]| -> Vec<String> {
+        let only = |from: &[(RepoKey, String)], other: &[(RepoKey, String)]| -> Vec<String> {
             from.iter()
-                .filter(|(full, _)| !other.iter().any(|(f, _)| f == full))
+                .filter(|(key, _)| !other.iter().any(|(k, _)| k == key))
                 .map(|(_, name)| name.clone())
                 .collect()
         };

@@ -100,3 +100,14 @@ fn my_pr_follows_private_review() {
     world.config(&config);
     assert_eq!(world.shown(true), (false, "From the Everyone rule"));
 }
+
+#[test]
+fn a_pr_follows_its_own_repo_never_another_owners_repo_of_the_same_short_name() {
+    let mut config = repo(&json!({}));
+    config["repos"] = json!([
+        {"repo": "partner/orders", "name": "partner-orders", "auto_review": false},
+        {"repo": "acme/orders"},
+    ]);
+    let world = World::new("same-short", &config);
+    assert_eq!(world.shown(false), (true, "From the Everyone rule"));
+}

@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 use crate::fields::{broken, field, whole};
 use crate::file::ConfigFile;
+use crate::repos;
 use crate::rows::Rows;
 use crate::switches::Switch;
 use crate::workinghours::WorkingHours;
@@ -124,12 +125,7 @@ impl Press<'_> {
             )));
         }
         ConfigFile::of(self.state_dir).edit(false, &self.by, |raw| {
-            let hit = raw["repos"].as_array_mut().and_then(|repos| {
-                repos
-                    .iter_mut()
-                    .find(|entry| entry["name"] == json!(name) || entry["repo"] == json!(name))
-            });
-            let Some(entry) = hit else {
+            let Some(entry) = repos::find_mut(raw, name) else {
                 return Err(Error::UnknownRepo(name.to_string()));
             };
             match (entry.as_object_mut(), on) {
@@ -175,20 +171,13 @@ impl Press<'_> {
             {
                 return Ok((false, format!("{repo} is watched already")));
             }
-            let short = |repo: &str| repo.rsplit('/').next().unwrap_or("").to_string();
-            let names: Vec<String> = entries
-                .iter()
-                .map(|entry| match entry["name"].as_str() {
-                    Some(name) if !name.is_empty() => name.to_string(),
-                    _ => short(&held(entry)),
-                })
-                .collect();
-            let fitting = Self::fitting_name(&short(repo));
+            let names: Vec<String> = entries.iter().map(repos::shown_name).collect();
+            let fitting = Self::fitting_name(&repos::short_of(repo));
             if let Some(problem) = Rows::repo_problem(repo, &fitting, "", &names) {
                 return Err(Error::Refused(problem));
             }
             let mut entry = json!({"repo": repo});
-            if fitting != short(repo) {
+            if fitting != repos::short_of(repo) {
                 entry["name"] = json!(fitting);
             }
             entries.push(entry);

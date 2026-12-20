@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 use crate::defaults::Defaults;
 use crate::file::ConfigFile;
+use crate::repos::{self, RepoKey};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Change {
@@ -30,45 +31,30 @@ impl Changes {
         );
         let mut found = Vec::new();
         Self::walk(&before, &after, "", &mut found);
-        let by_repo = |config: &Value| -> Vec<(String, Value)> {
+        let by_repo = |config: &Value| -> Vec<(RepoKey, Value)> {
             config["repos"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(|repo| Some((repo["repo"].as_str()?.to_string(), repo.clone())))
+                .filter_map(|repo| Some((RepoKey::of_entry(repo, config)?, repo.clone())))
                 .collect()
         };
         let (olds, news) = (by_repo(old), by_repo(new));
-        let name = |repo: &Value| {
-            repo["name"].as_str().map_or_else(
-                || {
-                    repo["repo"]
-                        .as_str()
-                        .unwrap_or("")
-                        .rsplit('/')
-                        .next()
-                        .unwrap_or("")
-                        .to_string()
-                },
-                String::from,
-            )
-        };
-        let mut all: Vec<&String> = olds.iter().chain(&news).map(|(full, _)| full).collect();
-        all.sort_by_key(|full| {
-            name(
-                &news
-                    .iter()
-                    .chain(&olds)
-                    .find(|(f, _)| f == *full)
-                    .map(|(_, r)| r.clone())
-                    .unwrap_or_default(),
-            )
+        let mut all: Vec<&RepoKey> = olds.iter().chain(&news).map(|(key, _)| key).collect();
+        all.sort_by_key(|key| {
+            let entry = news
+                .iter()
+                .chain(&olds)
+                .find(|(k, _)| k == *key)
+                .map(|(_, r)| r.clone())
+                .unwrap_or_default();
+            (repos::shown_name(&entry), (*key).clone())
         });
         all.dedup();
-        for full in all {
+        for key in all {
             let (one, two) = (
-                olds.iter().find(|(f, _)| f == full),
-                news.iter().find(|(f, _)| f == full),
+                olds.iter().find(|(k, _)| k == key),
+                news.iter().find(|(k, _)| k == key),
             );
             match (one, two) {
                 (Some((_, one)), Some((_, two))) => {
@@ -85,19 +71,19 @@ impl Changes {
                         .filter(|key| one[key.as_str()] != two[key.as_str()])
                     {
                         found.push(Change {
-                            key: format!("repos.{}.{key}", name(two)),
+                            key: format!("repos.{}.{key}", repos::shown_name(two)),
                             old: one[key.as_str()].clone(),
                             new: two[key.as_str()].clone(),
                         });
                     }
                 }
                 (Some((_, one)), None) => found.push(Change {
-                    key: format!("repos.{} removed", name(one)),
+                    key: format!("repos.{} removed", repos::shown_name(one)),
                     old: Value::Null,
                     new: Value::Null,
                 }),
                 (None, Some((_, two))) => found.push(Change {
-                    key: format!("repos.{} added", name(two)),
+                    key: format!("repos.{} added", repos::shown_name(two)),
                     old: Value::Null,
                     new: Value::Null,
                 }),

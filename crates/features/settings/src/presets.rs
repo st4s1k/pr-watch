@@ -197,7 +197,7 @@ impl<'a> Presets<'a> {
         let mut preset = json!({"title": Preset::text(&raw["title"]), "host": own_host, "jira_team": Preset::text(&raw["jira_team"]), "repos": []});
         for entry in raw["repos"].as_array().into_iter().flatten() {
             let (repo, own) = (Preset::text(&entry["repo"]), Preset::text(&entry["host"]));
-            let mut item = json!({"repo": repo, "name": if Preset::text(&entry["name"]).is_empty() { repo.rsplit('/').next().unwrap_or("").to_string() } else { Preset::text(&entry["name"]) },
+            let mut item = json!({"repo": repo, "name": crate::repos::shown_name(entry),
                 "auto_review": entry["auto_review"] != json!(false), "evidence": Preset::text(&entry["evidence"])});
             if !own.is_empty() && own.to_lowercase() != own_host.to_lowercase() {
                 item["host"] = json!(own);

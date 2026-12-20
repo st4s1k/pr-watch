@@ -100,3 +100,17 @@ fn add_repo_says_a_clash_when_the_fitting_name_is_taken() {
     );
     assert_eq!(repos(&state_dir), json!([{"repo": "o/github"}]));
 }
+
+#[test]
+fn a_repo_switch_finds_the_repo_by_the_short_name_it_shows() {
+    let state_dir = world("flip-short", &json!({"repos": [{"repo": "acme/billing"}]}));
+    let switch = crate::switches::Switch::find("auto-review").unwrap();
+    let said = press(&state_dir)
+        .flip(switch, false, Some("billing"))
+        .map_err(|why| why.to_string());
+    assert_eq!(said, Ok("Automatic review off for billing".to_string()));
+    assert_eq!(
+        repos(&state_dir),
+        json!([{"repo": "acme/billing", "auto_review": false}])
+    );
+}

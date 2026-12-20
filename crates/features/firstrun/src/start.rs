@@ -5,6 +5,7 @@ use std::fs;
 
 use prw_settings::file::ConfigFile;
 use prw_settings::preset::Preset;
+use prw_settings::repos::{self, RepoKey};
 use prw_settings::{github, validate};
 use serde_json::{json, Value};
 
@@ -20,17 +21,20 @@ impl Ask<'_> {
         let mut raw = old.filter(Value::is_object).unwrap_or_else(|| json!({}));
         let before: Vec<Value> = raw["repos"].as_array().cloned().unwrap_or_default();
         let host = self.host.trim();
+        let config = raw.clone();
+        let fallback = repos::default_host(&config);
         raw["repos"] = self
             .repos
             .iter()
             .map(|repo| {
+                let target = RepoKey::of(if host.is_empty() { &fallback } else { host }, repo);
                 let mut entry = before
                     .iter()
-                    .find(|entry| entry["repo"] == json!(repo))
+                    .find(|entry| RepoKey::of_entry(entry, &config).as_ref() == Some(&target))
                     .cloned()
                     .unwrap_or_else(|| json!({"repo": repo}));
                 if !host.is_empty()
-                    && host != "github.com"
+                    && !host.eq_ignore_ascii_case("github.com")
                     && entry["host"].as_str().is_none_or(|h| h.trim().is_empty())
                 {
                     entry["host"] = json!(host);

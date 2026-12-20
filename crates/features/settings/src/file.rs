@@ -325,9 +325,9 @@ impl<'a> ConfigFile<'a> {
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(|repo| repo["repo"].as_str())
+                .filter(|repo| repo["repo"].as_str().is_some())
                 .fold(String::new(), |mut out, repo| {
-                    let _ = writeln!(out, "{}", repo.rsplit('/').next().unwrap_or(""));
+                    let _ = writeln!(out, "{}", crate::repos::shown_name(repo));
                     out
                 }));
         }

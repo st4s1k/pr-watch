@@ -223,9 +223,7 @@ impl Form {
             let text = |key: &str| entry[key].as_str().unwrap_or("").trim().to_string();
             let repo = text("repo");
             let typed = text("name");
-            let name = Some(typed.clone())
-                .filter(|n| !n.is_empty())
-                .unwrap_or_else(|| repo.rsplit('/').next().unwrap_or("").to_string());
+            let name = crate::repos::shown_name(entry);
             let raw_host = text("host");
             let host = if raw_host.is_empty() {
                 legacy_host.clone()

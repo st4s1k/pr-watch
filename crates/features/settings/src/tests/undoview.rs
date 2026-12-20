@@ -31,3 +31,17 @@ fn a_change_of_the_references_is_named_after_its_setting() {
     assert_eq!(row["section"], "Repos & rules");
     assert_eq!(row["label"], "Reference repos");
 }
+
+#[test]
+fn a_change_to_the_second_host_copy_of_a_repo_is_listed() {
+    let old = json!({"repos": [
+        {"repo": "acme/orders", "name": "orders"},
+        {"repo": "acme/orders", "name": "orders-2", "host": "git.acme.example"},
+    ]});
+    let new = json!({"repos": [
+        {"repo": "acme/orders", "name": "orders"},
+        {"repo": "acme/orders", "name": "orders-2", "host": "git.acme.example", "auto_review": false},
+    ]});
+    let said = crate::changes::Changes::between(&old, &new).said();
+    assert_eq!(said, "repos.orders-2.auto_review: null → false");
+}

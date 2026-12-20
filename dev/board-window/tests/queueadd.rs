@@ -671,7 +671,11 @@ fn a_bug_item_with_a_false_follows_line_is_refused() {
         &[],
     );
     assert_eq!(bad.0, 1, "{}", bad.2);
-    assert!(bad.2.contains("Not found: \"No such rule\""), "{}", bad.2);
+    assert!(
+        bad.2.contains("a bug item takes no Follows line"),
+        "{}",
+        bad.2
+    );
     assert!(
         !w.q.pairs
             .root
@@ -690,16 +694,45 @@ fn a_bug_item_with_no_follows_line_is_queued() {
 }
 
 #[test]
-fn a_bug_item_with_a_real_follows_line_is_queued() {
+fn a_bug_item_with_a_real_follows_line_is_refused() {
     let w = ready("add-bug-follows-good");
     let _ = decided(&w);
-    let ok = add(
+    let bad = add(
         &w,
         &item(
             "Bug with real follows.",
             "S",
             "bug",
             "Follows: DECISIONS \"Rule one\"\n",
+        ),
+        &[],
+    );
+    assert_eq!(bad.0, 1, "{}", bad.2);
+    assert!(
+        bad.2.contains("a bug item takes no Follows line"),
+        "{}",
+        bad.2
+    );
+    assert!(
+        !w.q.pairs
+            .root
+            .join("bugs/bug-with-real-follows.json")
+            .exists(),
+        "refused bug item was queued"
+    );
+}
+
+#[test]
+fn an_app_item_with_a_valid_follows_line_is_still_queued() {
+    let w = ready("add-app-follows-good");
+    let _ = decided(&w);
+    let ok = add(
+        &w,
+        &item(
+            "App item with valid follows.",
+            "S",
+            "behaviour",
+            "Follows: DECISIONS \"Rule one\"\nConfirmed: \"yes\"\n",
         ),
         &[],
     );

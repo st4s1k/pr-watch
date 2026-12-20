@@ -303,8 +303,16 @@ pub fn add_job(q: &Queue, text: &str, lane: &str, force: bool) -> (bool, String)
 }
 
 fn check_follows(q: &Queue, text: &str, force: bool) -> Option<String> {
+    if force {
+        return None;
+    }
     let follows = Checks::follows_of(text);
-    if force || (!Checks::needs_follows(text) && follows.is_none()) {
+    if Checks::tag_of(text).is_some_and(|(_, kind)| kind == "bug") {
+        return follows.map(|_| {
+            "not queued: a bug item takes no Follows line: take it out (a bug follows from what it breaks, named in its Why)".to_string()
+        });
+    }
+    if !Checks::needs_follows(text) && follows.is_none() {
         return None;
     }
     let decisions = std::fs::read_to_string(q.branch.repo.join("DECISIONS.md")).unwrap_or_default();

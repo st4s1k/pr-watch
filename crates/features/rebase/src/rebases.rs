@@ -18,6 +18,7 @@ use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use crate::attempt::Attempt;
+use crate::followers::Followers;
 use crate::guards::Skip;
 use crate::note::Why;
 use crate::pushed::Pushed;
@@ -135,6 +136,21 @@ impl<'a> Rebases<'a> {
     }
 
     pub fn run_under_in(
+        &self,
+        lane: &impl CtxLane,
+        key: &str,
+        under: Option<Under>,
+        by: By,
+        pin_version: bool,
+    ) -> Result<Ran, Failure> {
+        let ran = self.turn_in(lane, key, under, by, pin_version)?;
+        if matches!(ran, Ran::Done(_, "rebased")) {
+            Followers { rebases: *self }.move_in(lane, key, by);
+        }
+        Ok(ran)
+    }
+
+    fn turn_in(
         &self,
         lane: &impl CtxLane,
         key: &str,

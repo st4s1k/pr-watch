@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 use std::fmt::Write as _;
 
 use crate::conflict::ConflictJob;
+use crate::followers::Followers;
 use crate::rebase::{By, Ran, Rebase};
 use crate::rebases::Rebases;
 use crate::retarget::Under;
@@ -337,15 +338,9 @@ impl Pressed<'_> {
     }
 
     fn follow(ctx: &Ctx, picture: &Picture) -> Vec<Value> {
-        PullRequest::open_keys(ctx)
-            .unwrap_or_default()
+        Followers::of(ctx, picture)
             .into_iter()
-            .filter(|key| *key != picture.key)
-            .filter_map(|key| {
-                let other = ctx.picture(&key).ok()?;
-                (other.base == picture.branch && other.mine)
-                    .then(|| json!({"key": key, "branch": other.branch}))
-            })
+            .map(|other| json!({"key": other.key, "branch": other.branch}))
             .collect()
     }
 }

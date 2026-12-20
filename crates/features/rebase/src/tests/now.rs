@@ -61,6 +61,12 @@ fn the_word_with_ask_says_what_a_rebase_would_do() {
     above.base = BRANCH.into();
     above.branch = "ORD-6-on-top".into();
     world.pr("orders#168", Pr::InReview, above);
+    let elsewhere = Picture {
+        base: BRANCH.into(),
+        branch: "ORD-9-elsewhere".into(),
+        ..picture("eeee555")
+    };
+    world.pr("billing#170", Pr::InReview, elsewhere);
     world.worktree();
     let mut mocks = Mocks::default();
     mocks.signed_in("me");

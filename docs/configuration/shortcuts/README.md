@@ -11,19 +11,11 @@ On Linux and Windows, **Cmd** maps to **Ctrl**.
 | Action | Default key |
 | --- | --- |
 | Check now | `Cmd+R` |
-| Search | `Cmd+Shift+P` |
+| Search everything | `Cmd+Shift+P` |
 | Search PRs and tickets | `Cmd+Shift+F` |
 | Find in this pane | `Cmd+F` |
 | Next view or tool | `Ctrl+Tab` |
-| Show view or tool 1 | `Cmd+1` |
-| Show view or tool 2 | `Cmd+2` |
-| Show view or tool 3 | `Cmd+3` |
-| Show view or tool 4 | `Cmd+4` |
-| Show view or tool 5 | `Cmd+5` |
-| Show view or tool 6 | `Cmd+6` |
-| Show view or tool 7 | `Cmd+7` |
-| Show view or tool 8 | `Cmd+8` |
-| Show view or tool 9 | `Cmd+9` |
+| Show view or tool 1–9 (named after its target; defaults: `Cmd+1` PR reviews, `Cmd+2` My PRs, `Cmd+3` My tickets when Jira is signed in, then open tools) | `Cmd+1`–`Cmd+9` |
 
 ## Changing a shortcut
 

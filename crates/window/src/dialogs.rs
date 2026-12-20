@@ -70,9 +70,15 @@ impl Dialogs {
         }
     }
 
-    pub fn show_search(state: &mut State, ctx: &Context, prw: &dyn Prw) -> Option<Found> {
+    pub fn show_search(
+        state: &mut State,
+        tabs: crate::keys::TabNames,
+        ctx: &Context,
+        prw: &dyn Prw,
+    ) -> Option<Found> {
         let sources = Sources::new(
             &state.settings.keys.table,
+            tabs,
             if cfg!(feature = "plus") {
                 state.my_prs.as_ref()
             } else {

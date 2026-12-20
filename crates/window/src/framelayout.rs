@@ -636,12 +636,14 @@ impl FrameLayout {
         }
         state.settings.begin_frame();
         pane_rects.clear();
+        let tabs = crate::keys::TabNames::of(self, state.jira_signed_in);
         let mut look = Look {
             state,
             focused,
             pane_rects,
             asked: Asked::default(),
             view: self.view,
+            tabs,
         };
         let drawn = SlotPanels {
             frame: self,

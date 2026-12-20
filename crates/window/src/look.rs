@@ -36,6 +36,7 @@ pub struct Look<'a> {
     pub pane_rects: &'a mut HashMap<Pane, Rect>,
     pub asked: Asked,
     pub view: MainView,
+    pub tabs: crate::keys::TabNames,
 }
 
 impl Look<'_> {
@@ -354,6 +355,7 @@ impl Look<'_> {
             (Settings {
                 state: &mut self.state.settings,
                 folds: &mut self.state.folds,
+                tabs: self.tabs,
             })
             .ui(ui),
         );

@@ -781,3 +781,80 @@ fn a_recording_of_a_section_that_is_left_is_dropped() {
         "no section draws the recording, so the keys work again"
     );
 }
+
+#[cfg(feature = "plus")]
+#[test]
+fn shortcuts_names_each_tab_target_and_follows_layout() {
+    let mut world = open("tab-names.json", &[], Ok(kept_ok()));
+    world.harness.state_mut().state.jira_signed_in = true;
+    world.harness.run_steps(4);
+
+    for expected in [
+        "Show PR reviews",
+        "Show My PRs",
+        "Show My tickets",
+        "Search everything",
+        "Search PRs and tickets",
+    ] {
+        assert!(
+            world.harness.query_by_label(expected).is_some(),
+            "expected Shortcuts row {expected:?}"
+        );
+    }
+    for n in 1..=3 {
+        assert!(
+            world
+                .harness
+                .query_by_label(&format!("Show view or tool {n}"))
+                .is_none(),
+            "generic label for tab {n} should be replaced"
+        );
+    }
+    assert!(world.harness.query_by_label("Key of Show My PRs").is_some());
+
+    world.record("Check now", Modifiers::COMMAND, Key::Num2);
+    assert!(
+        world
+            .harness
+            .query_by_label_contains("is the key of Show My PRs.")
+            .is_some(),
+        "conflict line names the target"
+    );
+    world.click("Cancel");
+
+    world.harness.state_mut().state.jira_signed_in = false;
+    world.harness.run_steps(4);
+    assert!(world.harness.query_by_label("Show My tickets").is_none());
+    let slot3 = prw_window::keys::TabNames::of(&world.harness.state().frame, false)
+        .name(3)
+        .expect("slot 3 has a tool");
+    assert!(
+        world
+            .harness
+            .query_by_label(&format!("Show {slot3}"))
+            .is_some(),
+        "slot 3 is named after its first tool ({slot3})"
+    );
+
+    let before = prw_window::keys::TabNames::of(&world.harness.state().frame, false);
+    for slot in prw_window::slot::Slot::ALL {
+        world.harness.state_mut().frame.slot_mut(slot).tools.clear();
+    }
+    world.harness.run_steps(4);
+    assert!(
+        world
+            .harness
+            .query_by_label("Show view or tool 9")
+            .is_some(),
+        "fewer than 9 targets keeps generic label for row 9"
+    );
+    if let Some(first_tool) = before.name(3) {
+        assert!(
+            world
+                .harness
+                .query_by_label(&format!("Show {first_tool}"))
+                .is_none(),
+            "removed tool is no longer named in Shortcuts"
+        );
+    }
+}

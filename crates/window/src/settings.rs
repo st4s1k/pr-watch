@@ -249,6 +249,7 @@ pub enum SettingsAsk {
     },
     KeepKeys(BTreeMap<String, String>),
     KeepLook(Appearance),
+    ReadLook,
     Tool(Box<ToolAsk>),
     Show(Section),
     CheckUpdates,
@@ -385,6 +386,7 @@ impl SettingsState {
             }
             SettingsAsk::KeepKeys(kept) => self.keys.keep(kept, prw),
             SettingsAsk::KeepLook(look) => self.appearance.keep(look, prw),
+            SettingsAsk::ReadLook => self.appearance.retry(prw),
             SettingsAsk::CheckUpdates => self.update_check.press(prw),
             SettingsAsk::Tool(ask) => self.tools.send(*ask, prw),
             SettingsAsk::Show(section) => self.tools.ensure(section, prw),
@@ -879,6 +881,7 @@ impl SettingsState {
 pub struct Settings<'a> {
     pub state: &'a mut SettingsState,
     pub folds: &'a mut Folds,
+    pub tabs: crate::keys::TabNames,
 }
 
 impl Settings<'_> {
@@ -1098,6 +1101,7 @@ impl Settings<'_> {
                     Section::Accounts => self.accounts_page(ui, asks),
                     Section::Shortcuts => KeysSection {
                         settings: self.state,
+                        tabs: self.tabs,
                     }
                     .ui(ui, asks),
                     Section::General => {

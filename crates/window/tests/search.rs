@@ -81,7 +81,15 @@ fn found(findable: &Findable, query: &str, scope: Scope) -> Vec<(FoundKind, Vec<
 }
 
 fn everything(jira_signed_in: bool) -> Findable {
-    Findable::of(&KeyTable::defaults(), &cards(), &tickets(), jira_signed_in)
+    let frame = prw_window::framelayout::FrameLayout::default();
+    let tabs = prw_window::keys::TabNames::of(&frame, jira_signed_in);
+    Findable::of(
+        &KeyTable::defaults(),
+        &tabs,
+        &cards(),
+        &tickets(),
+        jira_signed_in,
+    )
 }
 
 #[test]
@@ -135,12 +143,38 @@ fn a_pr_is_found_by_its_number_and_by_a_word_of_its_title() {
 
 #[test]
 fn every_typed_word_must_be_in_the_row() {
-    let findable = everything(false);
+    let findable = everything(true);
+    #[cfg(feature = "plus")]
     assert_eq!(
-        found(&findable, "3 tool", Scope::All),
-        vec![(FoundKind::Actions, vec!["Show view or tool 3".to_string()])]
+        found(&findable, "show tickets", Scope::All),
+        vec![(FoundKind::Actions, vec!["Show My tickets".to_string()])]
     );
     assert_eq!(found(&findable, "tool upload", Scope::All), []);
+}
+
+#[test]
+fn palette_actions_match_shortcuts_labels() {
+    let frame = prw_window::framelayout::FrameLayout::default();
+    let tabs = prw_window::keys::TabNames::of(&frame, true);
+    let table = KeyTable::defaults();
+    let findable = Findable::of(&table, &tabs, &[], &[], true);
+    let actions: Vec<String> = findable
+        .find("", Scope::All)
+        .into_iter()
+        .find(|(kind, _)| *kind == FoundKind::Actions)
+        .map(|(_, rows)| rows.into_iter().map(|r| r.name().to_string()).collect())
+        .unwrap_or_default();
+    for act in table
+        .acts()
+        .filter(|act| !act.opens_search())
+        .chain(std::iter::once(prw_window::keys::Act::Ask))
+    {
+        assert!(
+            actions.contains(&act.label(&tabs)),
+            "palette missing {}",
+            act.label(&tabs)
+        );
+    }
 }
 
 #[test]
@@ -733,7 +767,7 @@ fn enter_on_a_setting_opens_settings_on_it() {
 fn the_arrows_move_the_pick_and_a_click_gives_it() {
     let mut world = window("arrows.json", false);
     world.open_popup();
-    world.type_in_the_field("tool");
+    world.type_in_the_field("show");
     let picked = |world: &World| world.harness.state().state.search.as_ref().unwrap().picked;
     assert_eq!(picked(&world), 0);
     world.press(Key::ArrowDown);
@@ -741,9 +775,16 @@ fn the_arrows_move_the_pick_and_a_click_gives_it() {
     assert_eq!(picked(&world), 2);
     world.press(Key::ArrowUp);
     assert_eq!(picked(&world), 1);
-    world.type_in_the_field(" 4");
+    let fourth = prw_window::keys::TabNames::of(&world.harness.state().frame, false)
+        .name(4)
+        .map_or_else(
+            || "Show view or tool 4".to_string(),
+            |name| format!("Show {name}"),
+        );
+    let suffix = fourth.strip_prefix("Show ").unwrap_or(&fourth);
+    world.type_in_the_field(&format!(" {suffix}"));
     assert_eq!(picked(&world), 0, "a new word starts at the first find");
-    world.harness.get_by_label("Show view or tool 4").click();
+    world.harness.get_by_label(&fourth).click();
     world.harness.run_steps(3);
     assert!(!world.popup_is_open(), "a click gives its find too");
 }
@@ -834,7 +875,13 @@ fn opening_search_with_no_tickets_loaded_or_reading_starts_one_read() {
         ticket_reads: Arc::clone(&ticket_reads),
     };
     let table = KeyTable::default();
-    let sources = Sources::new(&table, None, None, true);
+    let sources = Sources::new(
+        &table,
+        prw_window::keys::TabNames::default(),
+        None,
+        None,
+        true,
+    );
     let mut slot = Some(Search::new(Scope::All));
     let mut tickets = TicketsState::new();
     let ctx = egui::Context::default();

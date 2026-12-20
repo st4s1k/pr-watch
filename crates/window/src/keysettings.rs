@@ -147,6 +147,7 @@ impl KeysState {
 
 pub struct KeysSection<'a> {
     pub settings: &'a mut SettingsState,
+    pub tabs: crate::keys::TabNames,
 }
 
 impl KeysSection<'_> {
@@ -191,7 +192,7 @@ impl KeysSection<'_> {
         ui.add_space(theme::KIT_SECTION_GAP);
 
         for act in acts {
-            Self::row(ui, keys, act, busy, asks);
+            Self::row(ui, keys, act, &self.tabs, busy, asks);
             ui.add_space(theme::ROW_GAP);
         }
         if busy {
@@ -199,7 +200,14 @@ impl KeysSection<'_> {
         }
     }
 
-    fn row(ui: &mut Ui, keys: &mut KeysState, act: Act, busy: bool, asks: &mut Vec<SettingsAsk>) {
+    fn row(
+        ui: &mut Ui,
+        keys: &mut KeysState,
+        act: Act,
+        tabs: &crate::keys::TabNames,
+        busy: bool,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let recording = keys.recording == Some(act);
@@ -224,9 +232,10 @@ impl KeysSection<'_> {
             ui.allocate_ui_with_layout(width, name, |ui| {
                 ui.set_max_width(label_w);
                 ui.set_min_size(width);
-                let label = ui.add(Label::new(RichText::new(act.label()).color(t.text)).truncate());
+                let text = act.label(tabs);
+                let label = ui.add(Label::new(RichText::new(&text).color(t.text)).truncate());
                 if label_w < theme::KEY_LABEL_WIDTH {
-                    label.on_hover_text(act.label());
+                    label.on_hover_text(text);
                 }
             });
             let (face, colour) = match (recording, key) {
@@ -237,7 +246,7 @@ impl KeysSection<'_> {
             let button = controls::key_face(face, colour, recording);
             let pressed = ui.add_enabled(!busy, button);
             pressed.widget_info(|| {
-                WidgetInfo::labeled(Role::Button, !busy, format!("Key of {}", act.label()))
+                WidgetInfo::labeled(Role::Button, !busy, format!("Key of {}", act.label(tabs)))
             });
             if pressed.clicked() {
                 keys.recording = (!recording).then_some(act);
@@ -253,7 +262,7 @@ impl KeysSection<'_> {
             if !keys.table.is_default(act) {
                 let reset = ui.add_enabled_ui(!busy, |ui| widgets::link(ui, "Reset", false));
                 reset.inner.widget_info(|| {
-                    WidgetInfo::labeled(Role::Link, !busy, format!("Reset {}", act.label()))
+                    WidgetInfo::labeled(Role::Link, !busy, format!("Reset {}", act.label(tabs)))
                 });
                 if reset.inner.clicked() {
                     keys.recording = None;
@@ -262,18 +271,24 @@ impl KeysSection<'_> {
             }
         });
         if let Some(ask) = keys.asking.filter(|ask| ask.act == act) {
-            Self::question(ui, keys, ask, asks);
+            Self::question(ui, keys, ask, tabs, asks);
         }
         if let (true, Some(said)) = (recording, keys.said) {
             ui.label(RichText::new(said).color(t.red));
         }
     }
 
-    fn question(ui: &mut Ui, keys: &mut KeysState, ask: Move, asks: &mut Vec<SettingsAsk>) {
+    fn question(
+        ui: &mut Ui,
+        keys: &mut KeysState,
+        ask: Move,
+        tabs: &crate::keys::TabNames,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
             let key = ui.ctx().format_shortcut(&ask.key);
-            let words = format!("{key} is the key of {}.", ask.from.label());
+            let words = format!("{key} is the key of {}.", ask.from.label(tabs));
             ui.label(RichText::new(words).color(t.amber));
             if widgets::link(ui, "Move it here", false).clicked() {
                 keys.asking = None;

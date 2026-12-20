@@ -862,7 +862,8 @@ impl App {
             }
         });
         self.timed("show_search", |app| {
-            if let Some(found) = Dialogs::show_search(&mut app.state, ui.ctx(), &*app.prw) {
+            let tabs = crate::keys::TabNames::of(&app.frame, app.state.jira_signed_in);
+            if let Some(found) = Dialogs::show_search(&mut app.state, tabs, ui.ctx(), &*app.prw) {
                 app.open_found(found);
             }
         });

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings says plainly when it cannot read your appearance, and Shortcuts names each view
+
+- **Fixed** Settings › General now says "Could not read your appearance settings" with a **Try again** link when reading your appearance fails.
+- **Fixed** Settings › Shortcuts and the search palette now name each tab shortcut after its view or tool. **Search** is now **Search everything**.
+
 ### Docs updated for Health placement and Clear this chat
 - **Changed** Nothing changes in the app, only its docs. `docs/using/errors/README.md` now says Health sits after open errors and starts folded when green. `docs/using/README.md` and `docs/using/my-prs/README.md` now name **Clear this chat** and note that it asks before wiping the thread.
 

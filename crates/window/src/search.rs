@@ -1,4 +1,4 @@
-use crate::keys::{Act, KeyTable};
+use crate::keys::{Act, KeyTable, TabNames};
 use crate::myprs::{Card, MyPrs};
 use crate::pane::Pane;
 use crate::prw::Prw;
@@ -60,9 +60,9 @@ impl Found {
         }
     }
 
-    fn name(&self) -> String {
+    fn name(&self, tabs: &TabNames) -> String {
         match self {
-            Found::Action(act) => act.label(),
+            Found::Action(act) => act.label(tabs),
             Found::Setting(section) => section.label().into(),
             Found::Pr { number, title, .. } => format!("#{number} {title}"),
             Found::Ticket(line) => format!("{} {}", line.key, line.title),
@@ -78,8 +78,8 @@ pub struct Find {
 }
 
 impl Find {
-    fn of(found: Found) -> Self {
-        let name = found.name();
+    fn of(found: Found, tabs: &TabNames) -> Self {
+        let name = found.name(tabs);
         let text = match &found {
             Found::Pr { repo, .. } => format!("{name} {repo}").to_lowercase(),
             Found::Setting(section) => {
@@ -150,6 +150,7 @@ pub struct Findable {
 impl Findable {
     pub fn of(
         table: &KeyTable,
+        tabs: &TabNames,
         cards: &[Card],
         tickets: &[TicketLine],
         jira_signed_in: bool,
@@ -171,7 +172,7 @@ impl Findable {
             .chain(settings)
             .chain(prs)
             .chain(tickets.cloned().map(Found::Ticket))
-            .map(Find::of)
+            .map(|found| Find::of(found, tabs))
             .collect();
         Findable { rows }
     }
@@ -199,6 +200,7 @@ impl Findable {
 
 pub struct Sources<'a> {
     pub table: &'a KeyTable,
+    pub tabs: TabNames,
     pub cards: &'a [Card],
     pub cards_version: Option<f64>,
     pub jira_signed_in: bool,
@@ -207,12 +209,14 @@ pub struct Sources<'a> {
 impl<'a> Sources<'a> {
     pub fn new(
         table: &'a KeyTable,
+        tabs: TabNames,
         my_prs: Option<&'a MyPrs>,
         cards_version: Option<f64>,
         jira_signed_in: bool,
     ) -> Self {
         Sources {
             table,
+            tabs,
             cards: my_prs.map_or(&[][..], |data| &data.band.cards[..]),
             cards_version,
             jira_signed_in,
@@ -226,6 +230,7 @@ struct FindableKey {
     jira_signed_in: bool,
     tickets_version: u64,
     has_tickets: bool,
+    tabs: TabNames,
 }
 
 impl FindableKey {
@@ -235,6 +240,7 @@ impl FindableKey {
             jira_signed_in: sources.jira_signed_in,
             tickets_version: tickets.version(),
             has_tickets: tickets.answer.is_some(),
+            tabs: sources.tabs,
         }
     }
 }
@@ -298,7 +304,13 @@ impl Search {
                     .as_ref()
                     .map(Tickets::lines)
                     .unwrap_or_default();
-                Findable::of(sources.table, sources.cards, &lines, sources.jira_signed_in)
+                Findable::of(
+                    sources.table,
+                    &sources.tabs,
+                    sources.cards,
+                    &lines,
+                    sources.jira_signed_in,
+                )
             }
         };
         let steps = Steps::take(ctx);

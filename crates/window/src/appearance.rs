@@ -7,6 +7,7 @@ use prw_answers::look::Look;
 use prw_ui::controls::{self, Barred};
 use prw_ui::theme;
 use prw_ui::themes::{Mode, Scheme};
+use prw_ui::widgets;
 use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,6 +118,14 @@ impl AppearanceState {
         }
     }
 
+    pub fn retry(&mut self, prw: &dyn Prw) {
+        if self.reading.is_some() {
+            return;
+        }
+        self.read_failed = None;
+        self.read(prw);
+    }
+
     pub fn keep(&mut self, next: Appearance, prw: &dyn Prw) {
         if self.keeping.is_some() || next == self.look {
             return;
@@ -128,7 +137,7 @@ impl AppearanceState {
 
     pub fn poll(&mut self) {
         if let Some(rx) = self.reading.take() {
-            match Reading::recv(&rx, "Reading the look") {
+            match Reading::recv(&rx, "Reading appearance") {
                 Some(Ok(look)) => {
                     if self.keeping.is_none() {
                         self.look = look;
@@ -189,7 +198,14 @@ impl AppearanceSection<'_> {
             ui.add_space(theme::ROW_GAP);
         }
         if let (false, Some(why)) = (state.loaded, &state.read_failed) {
-            ui.label(RichText::new(why.as_str()).color(t.red));
+            let why = why.clone();
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Could not read your appearance settings").color(t.red))
+                    .on_hover_text(why);
+                if widgets::link(ui, "Try again", false).clicked() {
+                    asks.push(SettingsAsk::ReadLook);
+                }
+            });
             ui.add_space(theme::ROW_GAP);
         }
         let busy = state.keeping.is_some();

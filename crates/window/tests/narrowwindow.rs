@@ -139,8 +139,12 @@ fn settings_shortcuts_have_no_overlap_and_reset_fits_at_480_and_520_window() {
             .state()
             .pane_rect(Pane::Settings)
             .expect("Settings pane rect");
+        let tabs = prw_window::keys::TabNames::of(
+            &harness.state().frame,
+            harness.state().state.jira_signed_in,
+        );
         let reset = harness
-            .get_by_role_and_label(Role::Link, &format!("Reset {}", act.label()))
+            .get_by_role_and_label(Role::Link, &format!("Reset {}", act.label(&tabs)))
             .rect();
         assert!(
             reset.right() <= pane.right() + 0.5,

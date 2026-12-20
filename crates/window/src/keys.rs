@@ -1,7 +1,30 @@
+use crate::framelayout::{FrameLayout, TabTarget};
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{Context, Event, Key, KeyboardShortcut, Modifiers};
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TabNames([Option<&'static str>; 9]);
+
+impl TabNames {
+    pub fn of(frame: &FrameLayout, jira_signed_in: bool) -> Self {
+        let names = std::array::from_fn(|i| {
+            let n = u8::try_from(i + 1).ok()?;
+            match frame.nth_tab_target(n, jira_signed_in)? {
+                TabTarget::View(view) => Some(view.pane().title()),
+                TabTarget::Pane(pane) => Some(pane.title()),
+            }
+        });
+        TabNames(names)
+    }
+
+    pub fn name(&self, n: u8) -> Option<&'static str> {
+        usize::from(n)
+            .checked_sub(1)
+            .and_then(|i| self.0.get(i).copied().flatten())
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Act {
@@ -27,12 +50,15 @@ impl Act {
         }
     }
 
-    pub fn label(self) -> String {
+    pub fn label(self, tabs: &TabNames) -> String {
         match self {
             Act::CheckNow => "Check now".into(),
             Act::NextTab => "Next view or tool".into(),
-            Act::Tab(n) => format!("Show view or tool {n}"),
-            Act::Search => "Search".into(),
+            Act::Tab(n) => match tabs.name(n) {
+                Some(title) => format!("Show {title}"),
+                None => format!("Show view or tool {n}"),
+            },
+            Act::Search => "Search everything".into(),
             Act::SearchWork => "Search PRs and tickets".into(),
             Act::Find => "Find in this pane".into(),
             Act::Ask => "Ask".into(),

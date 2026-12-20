@@ -1127,7 +1127,12 @@ fn settings_section_shot(section: Section, height: f32) -> RgbaImage {
             .with_render_cursor(false)
             .build_ui_state(
                 |ui, (state, folds): &mut (prw_window::settings::SettingsState, Folds)| {
-                    prw_window::settings::Settings { state, folds }.ui(ui);
+                    prw_window::settings::Settings {
+                        state,
+                        folds,
+                        tabs: prw_window::keys::TabNames::default(),
+                    }
+                    .ui(ui);
                 },
                 (state, folds),
             );
@@ -1298,7 +1303,12 @@ fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool
             .with_render_cursor(false)
             .build_ui_state(
                 |ui, (state, folds): &mut (prw_window::settings::SettingsState, Folds)| {
-                    prw_window::settings::Settings { state, folds }.ui(ui);
+                    prw_window::settings::Settings {
+                        state,
+                        folds,
+                        tabs: prw_window::keys::TabNames::default(),
+                    }
+                    .ui(ui);
                 },
                 (state, folds),
             );
@@ -1570,4 +1580,148 @@ fn reviews_card_merge_after_picture() {
         |app| picked_in_detail(app, "api#212"),
         |_| {},
     );
+}
+
+#[test]
+fn appearance_read_failure_says_so_plainly_and_retries() {
+    use egui_kittest::kittest::NodeT;
+    use prw_window::appearance::Appearance;
+    use prw_window::prw::Prw;
+    use std::collections::VecDeque;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc::{self, Receiver};
+    use std::sync::{Arc, Mutex};
+
+    enum Reply {
+        Disconnect,
+        Answer(Result<Appearance, String>),
+        Hold(Receiver<Result<Appearance, String>>),
+    }
+
+    struct LookPrw {
+        calls: Arc<AtomicUsize>,
+        replies: Arc<Mutex<VecDeque<Reply>>>,
+    }
+
+    impl Prw for LookPrw {
+        fn reviews(&self) -> Receiver<Result<prw_window::reviews::Reviews, String>> {
+            mpsc::channel().1
+        }
+        fn sessions(
+            &self,
+            _page: usize,
+        ) -> Receiver<Result<prw_window::sessions::SessionsAnswer, String>> {
+            mpsc::channel().1
+        }
+        fn session_screen(
+            &self,
+            _id: String,
+            _since: String,
+        ) -> Receiver<Result<prw_window::sessions::Screen, String>> {
+            mpsc::channel().1
+        }
+        fn activity(
+            &self,
+            _ask: prw_window::activity::ActivityAsk,
+        ) -> Receiver<Result<prw_window::activity::ActivityAnswer, String>> {
+            mpsc::channel().1
+        }
+        fn logs(
+            &self,
+            _ask: prw_window::logs::LogsAsk,
+        ) -> Receiver<Result<prw_window::logs::LogsAnswer, String>> {
+            mpsc::channel().1
+        }
+        fn tickets(
+            &self,
+            _read: prw_window::tickets::TicketsRead,
+        ) -> Receiver<Result<prw_window::tickets::Tickets, String>> {
+            mpsc::channel().1
+        }
+        fn welcome(&self) -> Receiver<Result<Welcome, String>> {
+            mpsc::channel().1
+        }
+        fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
+            mpsc::channel().1
+        }
+        fn look(&self) -> Receiver<Result<Appearance, String>> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let next = self.replies.lock().unwrap().pop_front();
+            match next {
+                Some(Reply::Disconnect) | None => mpsc::channel().1,
+                Some(Reply::Answer(ans)) => {
+                    let (tx, rx) = mpsc::channel();
+                    let _ = tx.send(ans);
+                    rx
+                }
+                Some(Reply::Hold(rx)) => rx,
+            }
+        }
+        fn accounts(&self) -> Receiver<Result<prw_window::accounts::Accounts, String>> {
+            let (tx, rx) = mpsc::channel();
+            let _ = tx.send(Ok(prw_window::accounts::Accounts::default()));
+            rx
+        }
+    }
+
+    let (hold_tx, hold_rx) = mpsc::channel();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let replies = Arc::new(Mutex::new(VecDeque::from([
+        Reply::Disconnect,
+        Reply::Answer(Err("boom".into())),
+        Reply::Hold(hold_rx),
+    ])));
+    let prw = LookPrw {
+        calls: Arc::clone(&calls),
+        replies: Arc::clone(&replies),
+    };
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-read-retry.json");
+    let _ = std::fs::remove_file(&layout);
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1280.0, 800.0))
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    harness.state_mut().state.settings.section = Section::General;
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.run_steps(6);
+
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert!(harness
+        .query_by_label("Could not read your appearance settings")
+        .is_some());
+    assert!(harness
+        .query_all_by_label_contains("ended without an answer")
+        .all(|node| {
+            let text = node.accesskit_node().value().unwrap_or_default();
+            !text.contains("look") && !text.contains("appearance")
+        }));
+    assert!(harness.query_by_label_contains("the look").is_none());
+    assert!(harness.query_by_label("Try again").is_some());
+
+    harness.get_by_label("Try again").click();
+    harness.run_steps(4);
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert!(harness
+        .query_by_label("Could not read your appearance settings")
+        .is_some());
+    assert!(harness.query_by_label_contains("boom").is_none());
+
+    harness.get_by_label("Try again").click();
+    harness.run_steps(2);
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    assert!(
+        harness
+            .query_by_label("Could not read your appearance settings")
+            .is_none(),
+        "line gone while retry is in flight"
+    );
+    assert!(harness.query_by_label("Try again").is_none());
+
+    let _ = hold_tx.send(Ok(Appearance::default()));
+    harness.run_steps(4);
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    assert!(harness
+        .query_by_label("Could not read your appearance settings")
+        .is_none());
+    assert!(harness.query_all_by_label("Dark theme").next().is_some());
 }

@@ -556,7 +556,8 @@ mod health_stream {
             sheet["models"],
             json!([{"cli": "claude", "kind": "review", "label": "Reviews", "model": "Opus", "passes": 1, "found": null,
             "missed": null, "units": 3700, "share": 100,
-            "facts": "1 pass · 4 K units a pass · 100 % of the use"}])
+            "facts": "1 pass · 4 K units a pass · 100 % of the use",
+            "cells": ["1 pass", "4 K units a pass", "100 % of the use"]}])
         );
         server.stop();
     }

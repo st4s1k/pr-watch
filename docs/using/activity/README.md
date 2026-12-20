@@ -82,7 +82,7 @@ It is read from the records in `pr-watch.db` and the session hosts.
 
 - A row has its kind's icon and what PR Watch did, and under it when and how long ago. A click opens the PR on GitHub, or Settings for a settings change. An update row opens nothing. A **Learned rules** row shows **Undo**, and **Move to Every repo** or **Dismiss** when a move is offered; a repeat turns amber with **Repeat**.
 - **Kind** and **Repo** filter the list and show its first page. Each kind says how many rows it has in all. The old Stale-main guard is listed only while it has rows.
-- **Models this week** folds one line for each kind of session and model of the last 7 days: its passes, its use a pass and its share of the use. It stays as you leave it through each read.
+- **Models this week** starts folded and opens one table row for each kind of session and model of the last 7 days, with columns for passes, use a pass, and share of the use. Its note reads **Last 7 days, in plan units** (or **Last 7 days, in units** when Claude is not active). It stays as you leave it through each read.
 - **Newer**, **Page 2 of 3** and **Older** show only with more than one page. The foot counts every action, whatever the filters.
 - **Refresh Activity**, the round arrow, reads it again. A read that failed says why in amber and keeps the last rows.
 
@@ -95,6 +95,6 @@ It is read from the records in `pr-watch.db` and the session hosts.
 - The screen is drawn in the theme's own colours. Bold text is drawn as plain text, as the window's monospace face has no bold cut.
 - **Refresh Sessions**, the round arrow, reads the list again. A read that failed says why in amber and keeps the rows. **Newer**, **Page 2 of 3** and **Older** show only with more than one page.
 - A session you opened yourself has a row, no screen to open and no press.
-- A row's presses stand on its first line, right of the name, as words. **Stop** (red) ends any open job PR Watch started and asks first, also when idle with work open. **End session** ends a session whose job is done, and asks nothing. Watch sessions only have **End session**. **Export** saves the session's history as one Markdown file, shown in Finder. **End it** (red) closes the window or process of a host no session owns, and asks first. A press goes once, and the list reads again when PR Watch answers. A press PR Watch refuses says why in the status bar.
+- A row's height fits its lines, and its presses stand in fixed slots on its first line, right of the name, as words. **Stop** (red) ends any open job PR Watch started and asks first, also when idle with work open. **End session** ends a session whose job is done, and asks nothing. Watch sessions only have **End session**. **Export** saves the session's history as one Markdown file, shown in Finder. **End it** (red) closes the window or process of a host no session owns, and asks first. A press goes once, and the list reads again when PR Watch answers. A press PR Watch refuses says why in the status bar.
 - **Open terminal** is on a started ticket's card, on a ticket's row while your own session runs, and on a review that runs. It brings the Sessions panel forward and opens that session's screen, for watching only. A session's row has no **Open terminal**, as a click on its name opens the screen. To type into a session, run `ticket-workflow attach` in your own terminal.
 

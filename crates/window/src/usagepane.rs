@@ -72,22 +72,23 @@ impl UsagePane<'_> {
         let t = theme::tokens(ui.ctx());
         let state = self.state;
         let _ = &self.folds;
-        let Some(answer) = state.answer() else {
-            self.first_row(ui, go, |ui| {
-                if state.failed().is_none() {
-                    ui.label(RichText::new("Reading Usage…").color(t.muted));
-                }
-            });
-            return;
-        };
         self.first_row(ui, go, |ui| {
             ui.label(
-                RichText::new(
-                    "How much of your plan PR Watch uses. Your own sessions are never held.",
-                )
-                .color(t.muted),
+                RichText::new("Usage")
+                    .font(theme::semibold(theme::TITLE))
+                    .color(t.text),
             );
         });
+        let Some(answer) = state.answer() else {
+            if state.failed().is_none() {
+                ui.label(RichText::new("Reading Usage…").color(t.muted));
+            }
+            return;
+        };
+        ui.label(
+            RichText::new("How much of your plan PR Watch uses. Your own sessions are never held.")
+                .color(t.muted),
+        );
         if !answer.ok {
             ui.label(RichText::new(&answer.message).color(t.red));
             return;

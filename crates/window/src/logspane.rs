@@ -232,13 +232,15 @@ impl LogsPane<'_> {
         };
         let when = line.when(now, line.details.iter().map(String::as_str));
         let url = line.url.as_deref().filter(|url| !url.is_empty());
+        let leaves = url.is_some();
         let row = LogRow {
             icon,
             tone,
             what,
             when,
             full: "",
-            link: url.is_some(),
+            link: leaves,
+            leaves,
         }
         .show(ui);
         if let (true, Some(url)) = (row.clicked(), url) {
@@ -263,6 +265,7 @@ impl LogsPane<'_> {
             when: line.when(now, more),
             full: "",
             link: false,
+            leaves: false,
         }
         .show(ui);
         let Some(detail) = line.detail.as_deref().filter(|detail| !detail.is_empty()) else {

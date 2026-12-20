@@ -1421,3 +1421,123 @@ fn collect_fills_in(
         walk(&clipped.shape, area, out);
     }
 }
+
+#[test]
+fn week_and_day_charts_give_pause_violet_and_at_this_pace_muted_matching_legends() {
+    use prw_ui::daychart::{DayChart, DayPlot};
+    use std::collections::BTreeSet;
+
+    fn walk_strokes(shape: &egui::Shape, out: &mut BTreeSet<[u8; 4]>) {
+        match shape {
+            egui::Shape::LineSegment { stroke, .. } if stroke.color.a() > 0 => {
+                out.insert(stroke.color.to_array());
+            }
+            egui::Shape::Path(path) => {
+                if let egui::epaint::ColorMode::Solid(c) = path.stroke.color {
+                    if c.a() > 0 {
+                        out.insert(c.to_array());
+                    }
+                }
+            }
+            egui::Shape::Circle(c) if c.fill.a() > 0 => {
+                out.insert(c.fill.to_array());
+            }
+            egui::Shape::Vec(list) => {
+                for item in list {
+                    walk_strokes(item, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let mut week_h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(640.0, 260.0))
+        .build_ui(|ui| {
+            let mut plot = picture_case_plot("week-pause-distinct");
+            plot.week_colour = SPRING_NIGHT.amber;
+            plot.pause_line = vec![[0.0, 20.0], [100.0, 80.0]];
+            plot.ahead = vec![[40.0, 48.0], [85.0, 100.0]];
+            plot.used = vec![[0.0, 0.0], [40.0, 48.0]];
+            plot.prwatch = vec![[0.0, 0.0], [40.0, 10.0]];
+            let _ = WeekChart::show(ui, &plot);
+        });
+    week_h.run_steps(2);
+
+    let mut stroke_colours = BTreeSet::new();
+    for clipped in &week_h.output().shapes {
+        walk_strokes(&clipped.shape, &mut stroke_colours);
+    }
+    assert!(
+        stroke_colours.contains(&SPRING_NIGHT.violet.to_array()),
+        "Pause line must draw in t.violet"
+    );
+    assert!(
+        stroke_colours.contains(&SPRING_NIGHT.muted.to_array()),
+        "At this pace dotted line must draw in t.muted"
+    );
+    assert!(
+        stroke_colours.contains(&SPRING_NIGHT.amber.to_array()),
+        "Week used line must draw in week_colour (amber)"
+    );
+    let distinct: BTreeSet<[u8; 4]> = [
+        SPRING_NIGHT.amber.to_array(),
+        SPRING_NIGHT.violet.to_array(),
+        SPRING_NIGHT.muted.to_array(),
+        SPRING_NIGHT.sessions.to_array(),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(distinct.len(), 4);
+
+    let mut day_h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(640.0, 420.0))
+        .build_ui(|ui| {
+            let day = DayPlot {
+                id: "day-pause-distinct",
+                title: "Wed 4",
+                prev: None,
+                next: None,
+                start_hour: 0,
+                start_min: 0,
+                end_day: "Thu",
+                end_hour: 0,
+                end_min: 0,
+                from: 28.5,
+                to: 42.8,
+                base: 0.0,
+                floor: 8.0,
+                high: 28.0,
+                week_colour: SPRING_NIGHT.amber,
+                used: &[[28.5, 10.0], [42.8, 20.0]],
+                builds: &[],
+                prwatch: &[[28.5, 4.0], [42.8, 8.0]],
+                calendar: &[[28.5, 28.5], [42.8, 42.8]],
+                allowed: &[[28.5, 10.0], [42.8, 24.0]],
+                pause: &[[28.5, 22.0], [42.8, 26.0]],
+                go_on: &[],
+                steps: &[],
+                zig: &[[42.8, 20.0], [46.0, 24.0]],
+                extra: &[],
+                extra_label: None,
+                cross: None,
+                room: None,
+                hours: &[],
+                totals: None,
+                active_5h: None,
+                lit_line: None,
+                show_gate_legend: true,
+                note: "",
+            };
+            let _ = DayChart::show(ui, &day);
+        });
+    day_h.run_steps(2);
+    let mut day_colours = BTreeSet::new();
+    for clipped in &day_h.output().shapes {
+        walk_strokes(&clipped.shape, &mut day_colours);
+    }
+    assert!(
+        day_colours.contains(&SPRING_NIGHT.violet.to_array()),
+        "Day chart Pause line and legend must use t.violet"
+    );
+}

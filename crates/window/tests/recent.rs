@@ -321,3 +321,35 @@ fn page_replaces_an_in_flight_read_immediately_and_applies_the_new_page() {
     assert_eq!(state.ask.page, 2);
     assert_eq!(prw.asks.lock().unwrap().len(), 2);
 }
+
+#[test]
+fn recent_url_rows_mark_arrow_and_update_without_url_does_not() {
+    fn collect_text(shape: &eframe::egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            eframe::egui::Shape::Text(text) => out.push(text.galley.text().to_owned()),
+            eframe::egui::Shape::Vec(items) => {
+                for item in items {
+                    collect_text(item, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let (prw, _) = with_world();
+    let harness = open("recent-external-arrow.json", prw);
+    harness.get_by_label(NEW);
+    let mut painted = Vec::new();
+    for clipped in &harness.output().shapes {
+        collect_text(&clipped.shape, &mut painted);
+    }
+    assert!(
+        painted.iter().any(|t| t == &format!("{NEW} \u{2197}")),
+        "URL row must paint external arrow"
+    );
+    assert!(
+        !painted
+            .iter()
+            .any(|t| t == "pr-watch updated v1.261.16 \u{2192} v1.261.17 \u{2197}"),
+        "Update row without URL must not paint external arrow"
+    );
+}

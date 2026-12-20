@@ -506,6 +506,40 @@ fn models_table_aligns_columns_right_and_truncates_name_at_520() {
 }
 
 #[test]
+fn open_rows_mark_arrow_and_settings_rows_do_not() {
+    fn collect_text(shape: &eframe::egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            eframe::egui::Shape::Text(text) => out.push(text.galley.text().to_owned()),
+            eframe::egui::Shape::Vec(items) => {
+                for item in items {
+                    collect_text(item, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let (prw, _) = Watching::new();
+    let harness = activity_window("activity-external-arrow.json", prw);
+    harness.get_by_label("api #215: review pass, changes requested");
+    let mut painted = Vec::new();
+    for clipped in &harness.output().shapes {
+        collect_text(&clipped.shape, &mut painted);
+    }
+    assert!(
+        painted
+            .iter()
+            .any(|t| t == "api #215: review pass, changes requested \u{2197}"),
+        "RowGo::Open row must paint external arrow"
+    );
+    assert!(
+        !painted
+            .iter()
+            .any(|t| t == "Settings changed: auto review on \u{2197}"),
+        "RowGo::Settings row must not paint external arrow"
+    );
+}
+
+#[test]
 fn activity_draws_fewer_rows_than_it_holds() {
     crate::screen::Screen::named("Activity").draws_fewer_rows_than_it_holds();
 }

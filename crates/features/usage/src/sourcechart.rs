@@ -361,7 +361,7 @@ impl SourceView {
         if input.limits.mode == Mode::Calendar {
             tags.push(AxisTagRow {
                 words: format!("Pause {:.0} %", pause_now.round()),
-                tone: "amber".to_string(),
+                tone: "violet".to_string(),
                 y: pause_now,
             });
         }

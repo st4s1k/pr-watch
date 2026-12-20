@@ -169,7 +169,7 @@ impl DayChart {
             ]);
             if plot.show_gate_legend {
                 if !plot.pause.is_empty() {
-                    marks.push(Swatch::dashed("Pause", t.amber));
+                    marks.push(Swatch::dashed("Pause", t.violet));
                 }
                 if !plot.go_on.is_empty() {
                     marks.push(Swatch::dashed("Go on", t.green));
@@ -585,7 +585,7 @@ impl DayChart {
                     .shape(MarkerShape::Circle)
                     .radius(5.0)
                     .filled(false)
-                    .color(t.amber),
+                    .color(t.violet),
             );
         }
     }

@@ -161,6 +161,33 @@ impl SessionRowView<'_> {
             Pos2::new(strip_right.max(left), rect.top() + theme::ROW_PAD + line_h),
         );
         let (pressed, presses_left) = self.presses(ui, strip);
+        let (name_cut, state_cut, line_cut) =
+            self.paint_lines(ui, rect, [first, second], presses_left, state, &rest);
+        let response = Self::row_hover(
+            response,
+            opens,
+            [
+                (name_cut, self.row.name.as_str()),
+                (state_cut, state),
+                (line_cut, rest.as_str()),
+            ],
+        );
+        Painted { response, pressed }
+    }
+
+    fn paint_lines(
+        &self,
+        ui: &Ui,
+        rect: Rect,
+        y: [f32; 2],
+        presses_left: f32,
+        state: &str,
+        rest: &str,
+    ) -> (bool, bool, bool) {
+        let t = theme::tokens(ui.ctx());
+        let left = rect.left() + theme::PAD + theme::ICON_BOX + theme::SMALL_GAP;
+        let right = rect.right() - theme::PAD;
+        let [first, second] = y;
         let room = (presses_left - theme::WIDE_GAP - left).max(0.0);
         let name = widgets::truncated(
             ui,
@@ -192,40 +219,39 @@ impl SessionRowView<'_> {
             false
         };
         let state_cut = !state.is_empty() && (name_cut || state_elided);
-        let line_cut = if has_second {
+        let line_cut = if rest.is_empty() {
+            false
+        } else {
             let line = widgets::truncated(
                 ui,
-                &rest,
+                rest,
                 theme::regular(theme::SMALL),
                 t.muted,
-                rect.right() - theme::PAD - left,
+                (right - left).max(0.0),
             );
             let elided = line.elided;
             ui.painter()
                 .galley(Pos2::new(left, second - line.size().y / 2.0), line, t.muted);
             elided
-        } else {
-            false
         };
+        (name_cut, state_cut, line_cut)
+    }
+
+    fn row_hover(response: Response, opens: bool, cuts: [(bool, &str); 3]) -> Response {
         let response = if opens {
             response.on_hover_cursor(CursorIcon::PointingHand)
         } else {
             response
         };
-        let cut: Vec<&str> = [
-            (name_cut, self.row.name.as_str()),
-            (state_cut, state),
-            (line_cut, rest.as_str()),
-        ]
-        .into_iter()
-        .filter_map(|(cut, words)| cut.then_some(words))
-        .collect();
-        let response = if cut.is_empty() {
+        let cut: Vec<&str> = cuts
+            .into_iter()
+            .filter_map(|(cut, words)| cut.then_some(words))
+            .collect();
+        if cut.is_empty() {
             response
         } else {
             widgets::tooltip(response, &cut.join("\n"))
-        };
-        Painted { response, pressed }
+        }
     }
 
     fn presses(&self, ui: &mut Ui, strip: Rect) -> (Option<usize>, f32) {

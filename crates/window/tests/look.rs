@@ -665,6 +665,50 @@ fn usage_picture() {
 }
 
 #[test]
+fn logs_links_picture() {
+    sized_shot(
+        "logs-links-dark-1280.png",
+        Pane::Logs,
+        eframe::egui::vec2(1280.0, 900.0),
+        middle_closed,
+        |_| {},
+    );
+}
+
+#[test]
+fn usage_head_and_chart_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    sized_shot(
+        "usage-head-dark-1280.png",
+        Pane::Usage,
+        eframe::egui::vec2(1280.0, 900.0),
+        usage_room,
+        |_| {},
+    );
+    prw_types::clock::fix("2026-11-23T14:46:00Z");
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-usage-head-light-1280.json");
+    let _ = std::fs::remove_file(&layout);
+    let light_palette = prw_ui::themes::Scheme::pick("spring", false).palette;
+    let mut light = prw_ui::kit_harness::builder(light_palette, crate::common::setup)
+        .with_size(eframe::egui::vec2(1280.0, 900.0))
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(
+                layout,
+                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+            );
+            app.focus_pane(Pane::Usage);
+            usage_room(&mut app);
+            app
+        });
+    light.run_steps(8);
+    save_picture(&mut light, Path::new(&folder), "usage-head-light-1280.png");
+}
+
+#[test]
 fn usage_day_picture() {
     sized_shot(
         "usage-day.png",

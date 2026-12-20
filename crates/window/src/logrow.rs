@@ -15,6 +15,7 @@ pub struct LogRow<'a> {
     pub when: String,
     pub full: &'a str,
     pub link: bool,
+    pub leaves: bool,
 }
 
 impl<'a> LogRow<'a> {
@@ -44,12 +45,15 @@ impl<'a> LogRow<'a> {
         let full = self.cut_words();
         let width = ui.available_width();
         let room = width - 2.0 * theme::PAD - theme::ICON_BOX - theme::SMALL_GAP;
-        let what = ui.painter().layout(
-            self.what.into_owned(),
-            theme::semibold(theme::BODY),
-            t.text,
-            room,
-        );
+        let (painted_what, label) = if self.leaves {
+            (format!("{} \u{2197}", self.what), self.what.into_owned())
+        } else {
+            let text = self.what.into_owned();
+            (text.clone(), text)
+        };
+        let what = ui
+            .painter()
+            .layout(painted_what, theme::semibold(theme::BODY), t.text, room);
         let when = ui
             .painter()
             .layout(self.when, theme::regular(theme::SMALL), t.muted, room);
@@ -61,7 +65,7 @@ impl<'a> LogRow<'a> {
         };
         let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), sense);
         let role = if self.link { Role::Link } else { Role::Label };
-        response.widget_info(|| WidgetInfo::labeled(role, true, what.text()));
+        response.widget_info(|| WidgetInfo::labeled(role, true, &label));
         if self.link && response.hovered() {
             ui.painter().rect_filled(rect, theme::corner(), t.hover);
         }

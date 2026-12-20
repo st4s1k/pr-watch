@@ -119,7 +119,7 @@ When a session finds work outside its ticket criteria or in an unwatched repo, i
 
 - **Activity and Logs.** **Activity** filters actions by **Kind** and **Repo** and shows **Models this week**. **Logs** follows Events and Errors with **Show older** and **Show the file**.
 - **Sessions.** Lists live, ended, and rogue sessions (red count on the button). Click a session row for a view-only screen dialog, or use **Stop**, **End session**, **Export**, and **End it**.
-- **Terminal.** Opens local shell tabs in your selected PR repository or any watched folder. Add tabs with **+**, pick folders with **Folder**, or clear output with **Clear**.
+- **Terminal.** Opens local shell tabs in your selected PR repository or any watched folder. Add tabs with **+**, pick folders with **New in folder**, or clear output with **Clear the screen**.
 - **Second window.** Run `ticket-workflow window` in a terminal to open another window without a menu-bar icon, login item, or **Quit**.
 
 </details>

@@ -778,22 +778,6 @@ fn chat_model_picker_keeps_composer_button_height() {
 
 #[test]
 fn clear_button_uses_clear_the_screen_and_picked_tab_uses_picked_fill() {
-    let root = temp_dir("clear-label-tab-fill");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-    }];
-    let (prw, _) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-clear-label-tab-fill.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
-
-    harness.get_by_label("Clear the screen");
-    let tab_rect = harness.get_by_label("Home").rect();
-    let t = prw_ui::theme::tokens(&harness.ctx);
-    let mut fills = Vec::new();
     fn walk_rects(
         shape: &eframe::egui::Shape,
         point: eframe::egui::Pos2,
@@ -811,6 +795,22 @@ fn clear_button_uses_clear_the_screen_and_picked_tab_uses_picked_fill() {
             _ => {}
         }
     }
+    let root = temp_dir("clear-label-tab-fill");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+    }];
+    let (prw, _) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-clear-label-tab-fill.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+
+    harness.get_by_label("Clear the screen");
+    let tab_rect = harness.get_by_label("Home").rect();
+    let t = prw_ui::theme::tokens(&harness.ctx);
+    let mut fills = Vec::new();
     for clipped in &harness.output().shapes {
         walk_rects(&clipped.shape, tab_rect.center(), &mut fills);
     }

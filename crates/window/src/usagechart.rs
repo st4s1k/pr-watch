@@ -94,7 +94,7 @@ impl SourceChartView<'_> {
             Swatch::line("Calendar", t.faint.gamma_multiply(0.7)),
         ];
         if !week.pause.is_empty() {
-            marks.push(Swatch::dashed("Pause", t.amber));
+            marks.push(Swatch::dashed("Pause", t.violet));
         }
         if !week.go_on.is_empty() {
             marks.push(Swatch::dashed("Go on", t.green));
@@ -300,7 +300,7 @@ impl SourceChartView<'_> {
                     ui.end_row();
                 }
                 if let Some(pause) = Self::nearest_y(&week.pause, x) {
-                    ui.label(RichText::new("Pause").font(regular(SMALL)).color(t.amber));
+                    ui.label(RichText::new("Pause").font(regular(SMALL)).color(t.violet));
                     ui.label(
                         RichText::new(format!("{pause:.1} %"))
                             .font(semibold(SMALL))

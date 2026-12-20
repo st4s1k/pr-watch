@@ -202,7 +202,7 @@ impl ActivityPane<'_> {
                                     response.on_hover_text(&full);
                                 }
                                 for (i, width) in col_w.iter().enumerate() {
-                                    let cell = line.cells.get(i).map(String::as_str).unwrap_or("");
+                                    let cell = line.cells.get(i).map_or("", String::as_str);
                                     ui.allocate_ui_with_layout(
                                         egui::vec2(*width, row_h),
                                         egui::Layout::right_to_left(egui::Align::Center),
@@ -265,6 +265,7 @@ impl ActivityPane<'_> {
             when,
             full: &row.detail,
             link: go.is_some(),
+            leaves: matches!(go, Some(RowGo::Open(_))),
         }
         .show(ui);
         let mut action = if shown.clicked() {

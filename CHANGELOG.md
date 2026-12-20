@@ -11,6 +11,18 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Side panes and Usage look alike, line up and mark external links
+
+- **Fixed** `Sessions` rows now show the cut state in hover notes, fit row height to lines, and keep buttons in fixed slots.
+  Its empty panel uses the window ground colour, centres its note, and says every session PR Watch starts appears there.
+- **Fixed** `Activity` starts `Models this week` folded with aligned columns and a shorter note.
+  `Logs` draws distinct icons for new pull requests, pushes, and checks, while external rows in `Activity`, `Logs`, and `Recent` end in ` ↗`.
+- **Fixed** `Errors` lists open errors before `Health`, folds `Health` while every check is green, and spaces links farther apart.
+  `Chat` chips show their question on hover, picked tabs use a neutral fill, and `Folder` reads `New in folder`.
+  `Chat` and `Terminal` clear buttons now say `Clear this chat` and `Clear the screen`.
+- **Fixed** `Usage` adds a `Usage` heading, drops duplicate `%` and `until` words, uses a stepper for `Gap`, and draws light slider tracks.
+  In the `Week` and `Day` charts, `Pause` draws in violet and `At this pace` matches its muted key swatch.
+
 ### Docs sweep for the user guides
 
 - **Changed** Nothing changes in the app, only the docs. Updated `docs/using/my-prs/README.md` to say stacked PRs also rebase after a fix or conflict push and at a later check.

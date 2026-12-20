@@ -66,6 +66,7 @@ impl RecentPane<'_> {
             when,
             full: item.full.as_deref().unwrap_or(""),
             link: url.is_some() || update,
+            leaves: url.is_some(),
         }
         .show(ui);
         if !shown.clicked() {

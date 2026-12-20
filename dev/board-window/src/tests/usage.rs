@@ -1631,3 +1631,46 @@ fn pool_day_marks_skips_last_day_too_close_to_right_edge() {
     let mid_marks = WeekChart::pool_day_marks(start_mid, start_mid + 7 * 24 * 3600, &tz);
     assert_eq!(mid_marks.len(), 7);
 }
+
+#[test]
+fn week_legend_and_limit_marks_use_violet_for_pause() {
+    use crate::limitmarks::LimitMarks;
+    use crate::weekchart::WeekChart;
+    use prw_ui::theme::SPRING_NIGHT;
+
+    let u = Usage {
+        series: Ok(Some(crate::reader::series::WeekSeries {
+            points: vec![[50.0, 30.0]],
+            opens: 0.0,
+            days: vec![],
+            start: String::new(),
+            builds: vec![],
+            prwatch: vec![],
+            extra: vec![],
+            extra_cap: None,
+            falls: vec![],
+        })),
+        chart: serde_json::json!({
+            "limits": {
+                "pause": [[0.0, 10.0], [100.0, 60.0]]
+            }
+        }),
+        ..Usage::default()
+    };
+    let legend = WeekChart::legend(&u, &SPRING_NIGHT);
+    let pause_swatch = legend
+        .iter()
+        .find(|s| s.name == "Pause")
+        .expect("Pause swatch in legend");
+    assert_eq!(pause_swatch.colour, SPRING_NIGHT.violet);
+
+    let tags = LimitMarks::tags(&u, &SPRING_NIGHT);
+    assert_eq!(tags[0].colour, SPRING_NIGHT.violet);
+
+    let rows = WeekChart::limit_rows(&u, 50.0, &SPRING_NIGHT);
+    let (_, _, pause_row_colour) = rows
+        .iter()
+        .find(|(name, _, _)| *name == "Pause")
+        .expect("Pause row in limit_rows");
+    assert_eq!(*pause_row_colour, SPRING_NIGHT.violet);
+}

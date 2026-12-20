@@ -16,7 +16,7 @@ impl LimitMarks {
         };
         let l = &u.chart["limits"];
         let mut all = vec![];
-        for (key, colour) in [("pause", t.amber), ("go_on", t.green)] {
+        for (key, colour) in [("pause", t.violet), ("go_on", t.green)] {
             let path = Snapshot::points(&l[key]);
             if path
                 .first()

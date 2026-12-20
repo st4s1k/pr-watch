@@ -43,7 +43,7 @@ impl WeekChart {
             all.push(Swatch::dashed("Builds stop", t.red));
             all.push(Swatch::dashed("The week allows", t.muted));
         }
-        for (key, name, colour) in [("pause", "Pause", t.amber), ("go_on", "Go on", t.green)] {
+        for (key, name, colour) in [("pause", "Pause", t.violet), ("go_on", "Go on", t.green)] {
             if !Self::chart(u)["limits"][key].is_null() {
                 all.push(Swatch::dashed(name, colour));
             }
@@ -416,7 +416,11 @@ impl WeekChart {
         ))
     }
 
-    fn limit_rows(u: &Usage, x: f64, tok: &Palette) -> Vec<(&'static str, String, egui::Color32)> {
+    pub(crate) fn limit_rows(
+        u: &Usage,
+        x: f64,
+        tok: &Palette,
+    ) -> Vec<(&'static str, String, egui::Color32)> {
         let (l, g) = (&u.chart["limits"], &u.gate);
         let at = |key: &str| {
             Some(Snapshot::points(&l[key])).filter(|p| {
@@ -434,7 +438,7 @@ impl WeekChart {
                     tenth(Paths(&path).height_at(x)),
                     tenth(g.points)
                 ),
-                tok.amber,
+                tok.violet,
             ));
         }
         if let Some(path) = at("go_on") {

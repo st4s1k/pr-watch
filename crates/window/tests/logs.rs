@@ -732,6 +732,7 @@ fn a_log_row_shows_its_lines_on_hover_only_when_cut() {
         when: "14:02 · 3 min ago".into(),
         full,
         link: false,
+        leaves: false,
     };
     assert_eq!(row("").cut_words(), None, "no time, no hint");
     assert_eq!(
@@ -748,6 +749,35 @@ fn a_log_row_shows_its_lines_on_hover_only_when_cut() {
 
 #[test]
 fn events_rows_paint_distinct_icons_and_tones_for_new_push_and_check() {
+    fn collect_meshes(
+        shape: &eframe::egui::Shape,
+        area: eframe::egui::Rect,
+        out: &mut Vec<(eframe::egui::TextureId, eframe::egui::Color32, f32)>,
+    ) {
+        match shape {
+            eframe::egui::Shape::Mesh(mesh) => {
+                let bounds = mesh.calc_bounds();
+                if area.contains(bounds.center()) && bounds.height() <= 20.0 {
+                    if let Some(v) = mesh.vertices.first() {
+                        out.push((mesh.texture_id, v.color, bounds.top()));
+                    }
+                }
+            }
+            eframe::egui::Shape::Rect(rect)
+                if rect.fill_texture_id() != eframe::egui::TextureId::default()
+                    && area.contains(rect.rect.center())
+                    && rect.rect.height() <= 20.0 =>
+            {
+                out.push((rect.fill_texture_id(), rect.fill, rect.rect.top()));
+            }
+            eframe::egui::Shape::Vec(items) => {
+                for item in items {
+                    collect_meshes(item, area, out);
+                }
+            }
+            _ => {}
+        }
+    }
     let (prw, _) = Watching::new();
     let answer = LogsAnswer {
         name: "events".into(),
@@ -789,35 +819,6 @@ fn events_rows_paint_distinct_icons_and_tones_for_new_push_and_check() {
     let t = prw_ui::theme::tokens(&harness.ctx);
     let pane = harness.state().pane_rect(Pane::Logs).unwrap();
     let mut meshes = Vec::new();
-    fn collect_meshes(
-        shape: &eframe::egui::Shape,
-        area: eframe::egui::Rect,
-        out: &mut Vec<(eframe::egui::TextureId, eframe::egui::Color32, f32)>,
-    ) {
-        match shape {
-            eframe::egui::Shape::Mesh(mesh) => {
-                let bounds = mesh.calc_bounds();
-                if area.contains(bounds.center()) && bounds.height() <= 20.0 {
-                    if let Some(v) = mesh.vertices.first() {
-                        out.push((mesh.texture_id, v.color, bounds.top()));
-                    }
-                }
-            }
-            eframe::egui::Shape::Rect(rect)
-                if rect.fill_texture_id() != eframe::egui::TextureId::default()
-                    && area.contains(rect.rect.center())
-                    && rect.rect.height() <= 20.0 =>
-            {
-                out.push((rect.fill_texture_id(), rect.fill, rect.rect.top()));
-            }
-            eframe::egui::Shape::Vec(items) => {
-                for item in items {
-                    collect_meshes(item, area, out);
-                }
-            }
-            _ => {}
-        }
-    }
     for row_label in [
         "web #10: new PR by Lena Kim",
         "web #11: pushed abc1234",
@@ -854,6 +855,46 @@ fn events_rows_paint_distinct_icons_and_tones_for_new_push_and_check() {
         "new PR and check have different icons"
     );
     let _ = &mut harness;
+}
+
+#[test]
+fn external_url_rows_mark_arrow_on_painted_text_keeping_plain_label() {
+    fn collect_text(shape: &eframe::egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            eframe::egui::Shape::Text(text) => out.push(text.galley.text().to_owned()),
+            eframe::egui::Shape::Vec(items) => {
+                for item in items {
+                    collect_text(item, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let (prw, _) = Watching::new();
+    let harness = logs_window("logs-external-arrow.json", prw);
+    harness.get_by_label("web #81: new PR by Lena Kim");
+    assert!(
+        harness
+            .query_by_label("web #81: new PR by Lena Kim \u{2197}")
+            .is_none(),
+        "accessible label must stay plain without arrow"
+    );
+    let mut painted = Vec::new();
+    for clipped in &harness.output().shapes {
+        collect_text(&clipped.shape, &mut painted);
+    }
+    assert!(
+        painted
+            .iter()
+            .any(|t| t == "web #81: new PR by Lena Kim \u{2197}"),
+        "URL row must paint external arrow, got {painted:?}"
+    );
+    assert!(
+        !painted
+            .iter()
+            .any(|t| t == "check done: 2 repos, 15 open, 1 new \u{2197}"),
+        "non-URL row must not paint arrow"
+    );
 }
 
 #[test]

@@ -507,21 +507,103 @@ fn painted(harness: &Harness<'static, App>, words: &str) -> Vec<Rect> {
 }
 
 #[test]
-fn usage_pane_drops_its_duplicate_heading_and_keeps_refresh_on_the_first_row() {
-    let (prw, _) = Watching::new();
-    let harness = usage_window("usage-no-heading.json", prw);
-    assert!(
-        painted(&harness, "Usage").is_empty(),
-        "the pane does not repeat the window's Usage title"
+fn usage_pane_draws_head_above_sentence_without_overlap_at_1280_and_520() {
+    #[derive(Default)]
+    struct PendingUsage(
+        Mutex<Vec<std::sync::mpsc::Sender<Result<prw_window::usage::UsageAnswer, String>>>>,
     );
-    let first = harness
-        .get_by_label("How much of your plan PR Watch uses. Your own sessions are never held.")
-        .rect();
-    let refresh = harness.get_by_label("Refresh Usage").rect();
+
+    impl prw_window::prw::Prw for PendingUsage {
+        fn usage(
+            &self,
+        ) -> std::sync::mpsc::Receiver<Result<prw_window::usage::UsageAnswer, String>> {
+            let (tx, rx) = std::sync::mpsc::channel();
+            self.0.lock().unwrap().push(tx);
+            rx
+        }
+    }
+
+    for (name, width) in [
+        ("usage-head-1280.json", 1280.0),
+        ("usage-head-520.json", 520.0),
+    ] {
+        let (prw, _) = Watching::new();
+        let mut harness =
+            common::watching::window_sized(name, prw, eframe::egui::vec2(width, 900.0));
+        harness.state_mut().close_pane(Pane::List);
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().focus_pane(Pane::Usage);
+        harness.run_steps(6);
+
+        let head = harness
+            .query_all_by_label("Usage")
+            .find(|node| {
+                let r = node.rect();
+                painted(&harness, "Usage").iter().any(|p| p.intersects(r))
+            })
+            .expect("Usage head painted in Usage pane")
+            .rect();
+        let sentence = harness
+            .get_by_label("How much of your plan PR Watch uses. Your own sessions are never held.")
+            .rect();
+        let refresh = harness.get_by_label("Refresh Usage").rect();
+        assert!(
+            head.top() < sentence.top(),
+            "w={width}: Usage head {head:?} must sit above sentence {sentence:?}"
+        );
+        assert!(
+            head.right() <= refresh.left(),
+            "w={width}: Usage head {head:?} must sit left of refresh {refresh:?}"
+        );
+        assert!(
+            !head.intersects(sentence)
+                && !head.intersects(refresh)
+                && !sentence.intersects(refresh),
+            "w={width}: head/sentence/refresh rects must not intersect: {head:?} {sentence:?} {refresh:?}"
+        );
+    }
+
+    let mut loading =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(eframe::egui::vec2(1280.0, 900.0))
+            .build_eframe(move |_cc| {
+                App::new(
+                    common::watching::fresh("usage-head-loading.json"),
+                    Box::new(PendingUsage::default()),
+                )
+            });
+    loading.run_steps(3);
+    loading.state_mut().close_pane(Pane::List);
+    loading.state_mut().close_pane(Pane::Detail);
+    loading.state_mut().focus_pane(Pane::Usage);
+    loading.run_steps(3);
     assert!(
-        (refresh.center().y - first.center().y).abs() < 20.0,
-        "Refresh sits on the first row: first {first:?}, refresh {refresh:?}"
+        !painted(&loading, "Usage").is_empty(),
+        "Usage head must also show while loading"
     );
+    loading.get_by_label("Reading Usage\u{2026}");
+}
+
+#[test]
+fn week_legend_pause_swatch_uses_violet() {
+    let answer = usage_world();
+    let week = answer.sources[0].week.clone();
+    let mut got = None;
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+        .with_size(eframe::egui::vec2(400.0, 80.0))
+        .build_ui(|ui| {
+            got = Some(prw_window::usagechart::SourceChartView::week_legend(
+                ui, &week,
+            ));
+        });
+    h.run_steps(1);
+    drop(h);
+    let swatches = got.unwrap();
+    let pause = swatches
+        .iter()
+        .find(|s| s.name == "Pause")
+        .expect("Pause swatch");
+    assert_eq!(pause.colour, prw_ui::theme::SPRING_NIGHT.violet);
 }
 
 #[test]

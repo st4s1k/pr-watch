@@ -1254,7 +1254,8 @@ fn a_cut_session_line_shows_in_full_on_hover() {
         harness.query_by_label(&line).is_none(),
         "line 2 is cut and not shown whole"
     );
-    harness.get_by_label_contains("api #212 · review").hover();
+    let row = harness.get_by_label_contains("api #212 · review").rect();
+    harness.hover_at(eframe::egui::pos2(row.left() + 40.0, row.bottom() - 8.0));
     harness.run_steps(8);
     assert!(
         harness.query_by_label_contains(&line).is_some(),

@@ -151,7 +151,7 @@ impl WeekChart {
     ) {
         let t = theme::tokens(p.ctx());
         for run in pause {
-            Self::dashed_line(p, run.clone(), t.amber, Self::line_width(lit, "pause"));
+            Self::dashed_line(p, run.clone(), t.violet, Self::line_width(lit, "pause"));
         }
         for run in go_on {
             Self::dashed_line(p, run.clone(), t.green, Self::line_width(lit, "go_on"));
@@ -355,7 +355,7 @@ impl WeekChart {
             Self::dashed_line(
                 p,
                 plot.pause_line.clone(),
-                t.amber,
+                t.violet,
                 Self::line_width(lit_line, "pause"),
             );
         }
@@ -422,7 +422,7 @@ impl WeekChart {
         if !plot.ahead.is_empty() {
             p.line(
                 Self::line(plot.ahead.clone())
-                    .color(week.gamma_multiply(0.7))
+                    .color(t.muted)
                     .width(1.5)
                     .style(LineStyle::Dotted { spacing: 5.0 }),
             );

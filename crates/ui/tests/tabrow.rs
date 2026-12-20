@@ -195,6 +195,20 @@ fn narrow_tab_strip_truncates_single_active_tab_without_collision() {
 fn picked_tab_uses_neutral_picked_fill_not_green_selection_in_dark_and_light() {
     use prw_ui::themes::LIGHT;
 
+    fn walk(shape: &egui::Shape, area: Rect, out: &mut Vec<egui::Color32>) {
+        match shape {
+            egui::Shape::Rect(rect) if rect.rect.intersects(area) && rect.fill.a() > 0 => {
+                out.push(rect.fill);
+            }
+            egui::Shape::Vec(list) => {
+                for item in list {
+                    walk(item, area, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
     for scheme_palette in [&SPRING_NIGHT, &LIGHT] {
         let mut harness = prw_ui::kit_harness::builder(scheme_palette, |ctx| {
             egui_extras::install_image_loaders(ctx);
@@ -215,19 +229,6 @@ fn picked_tab_uses_neutral_picked_fill_not_green_selection_in_dark_and_light() {
         harness.run_steps(2);
         let tab_rect = harness.get_by_label("First").rect();
         let mut fills = Vec::new();
-        fn walk(shape: &egui::Shape, area: Rect, out: &mut Vec<egui::Color32>) {
-            match shape {
-                egui::Shape::Rect(rect) if rect.rect.intersects(area) && rect.fill.a() > 0 => {
-                    out.push(rect.fill);
-                }
-                egui::Shape::Vec(list) => {
-                    for item in list {
-                        walk(item, area, out);
-                    }
-                }
-                _ => {}
-            }
-        }
         for clipped in &harness.output().shapes {
             walk(&clipped.shape, tab_rect, &mut fills);
         }

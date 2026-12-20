@@ -11,6 +11,98 @@ use prw_window::pane::Pane;
 use prw_window::usage::{ChartView, UsageSource};
 use std::sync::{Arc, Mutex};
 
+#[derive(Default)]
+struct SlowSaves {
+    saves: Mutex<Vec<(String, std::sync::mpsc::Sender<Result<String, String>>)>>,
+}
+
+impl prw_window::prw::Prw for SlowSaves {
+    fn set_setting(
+        &self,
+        _key: String,
+        value: String,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        let (send, receive) = std::sync::mpsc::channel();
+        self.saves.lock().unwrap().push((value, send));
+        receive
+    }
+}
+
+#[test]
+fn a_second_step_on_a_limit_while_the_first_still_saves_is_saved_after_it() {
+    let prw = SlowSaves::default();
+    let mut state = prw_window::usage::UsageState::default();
+    let points = prw_window::usage::UsageKey::Points;
+    state.save(points, "1".into(), &prw);
+    state.save(points, "2".into(), &prw);
+    let first = prw.saves.lock().unwrap()[0].1.clone();
+    first.send(Ok("Saved.".into())).unwrap();
+    state.poll(&prw);
+    state.poll(&prw);
+    let sent: Vec<String> = prw
+        .saves
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(v, _)| v.clone())
+        .collect();
+    assert_eq!(
+        sent,
+        ["1", "2"],
+        "the second step is sent once the first lands"
+    );
+}
+
+#[test]
+fn three_steps_while_the_first_saves_send_first_and_newest() {
+    let prw = SlowSaves::default();
+    let mut state = prw_window::usage::UsageState::default();
+    let points = prw_window::usage::UsageKey::Points;
+    state.save(points, "1".into(), &prw);
+    state.save(points, "2".into(), &prw);
+    state.save(points, "3".into(), &prw);
+    assert_eq!(state.shown(points), Some("3"));
+    assert!(state.is_reading());
+    let first = prw.saves.lock().unwrap()[0].1.clone();
+    first.send(Ok("Saved.".into())).unwrap();
+    state.poll(&prw);
+    assert!(state.is_reading(), "the newest value is still saving");
+    let second = prw.saves.lock().unwrap()[1].1.clone();
+    second.send(Ok("Saved.".into())).unwrap();
+    state.poll(&prw);
+    state.poll(&prw);
+    let sent: Vec<String> = prw
+        .saves
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(v, _)| v.clone())
+        .collect();
+    assert_eq!(sent, ["1", "3"]);
+}
+
+#[test]
+fn gap_draft_clears_and_refused_queued_save_shows_refusal() {
+    let prw = SlowSaves::default();
+    let mut state = prw_window::usage::UsageState::default();
+    let gap = prw_window::usage::UsageKey::Gap;
+    state.save(gap, "3".into(), &prw);
+    state.gap_draft = Some("4".into());
+    state.save(gap, "4".into(), &prw);
+    assert_eq!(state.gap_draft, None, "gap draft clears on mid-save save");
+    let first = prw.saves.lock().unwrap()[0].1.clone();
+    first.send(Ok("Saved.".into())).unwrap();
+    state.poll(&prw);
+    let second = prw.saves.lock().unwrap()[1].1.clone();
+    second.send(Err("Must be 3 or less".into())).unwrap();
+    state.poll(&prw);
+    assert_eq!(state.shown(gap), None);
+    assert_eq!(
+        state.refusals.get(&gap).map(String::as_str),
+        Some("Must be 3 or less")
+    );
+}
+
 fn usage_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);

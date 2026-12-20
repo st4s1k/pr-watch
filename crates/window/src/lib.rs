@@ -174,6 +174,7 @@ pub mod rulelists;
 pub mod rulesection;
 pub mod running;
 pub mod said;
+pub mod savequeue;
 pub mod screendialog;
 pub mod search;
 pub mod sendkey;

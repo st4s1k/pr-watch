@@ -1,5 +1,6 @@
 use crate::prw::Prw;
 use crate::reading::Reading;
+use crate::savequeue::SaveQueue;
 use crate::usagepane::UsageGo;
 use eframe::egui::Color32;
 pub use prw_answers::usage::{
@@ -12,7 +13,6 @@ use prw_ui::usage::{Figure, Swatch};
 use prw_ui::weekchart::WeekPlot;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::sync::mpsc::Receiver;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum UsageKey {
@@ -130,7 +130,7 @@ pub struct UsageState {
     pub refusals: BTreeMap<UsageKey, String>,
     pub(crate) cache: RefCell<UsageDrawCache>,
     pending: BTreeMap<UsageKey, String>,
-    saving: Vec<(UsageKey, Receiver<Result<String, String>>)>,
+    saving: SaveQueue<UsageKey>,
     reading: Reading<UsageAnswer>,
     was_shown: bool,
 }
@@ -175,16 +175,13 @@ impl UsageState {
     }
 
     pub fn save(&mut self, key: UsageKey, value: String, prw: &dyn Prw) {
-        if self.saving.iter().any(|(saving, _)| *saving == key) {
-            return;
-        }
         self.refusals.remove(&key);
         if key == UsageKey::Gap {
             self.gap_draft = None;
         }
         self.pending.insert(key, value.clone());
         self.saving
-            .push((key, prw.set_setting(key.key().into(), value)));
+            .send(key, value, |k, v| prw.set_setting(k.key().into(), v));
     }
 
     pub fn go(&mut self, go: UsageGo, prw: &dyn Prw) -> bool {
@@ -219,17 +216,14 @@ impl UsageState {
 
     pub fn poll(&mut self, prw: &dyn Prw) {
         let mut reread = false;
-        for (key, rx) in std::mem::take(&mut self.saving) {
-            let Some(result) = Reading::recv(&rx, "Saving") else {
-                self.saving.push((key, rx));
-                continue;
-            };
-            match result {
+        for landed in self.saving.poll(|k, v| prw.set_setting(k.key().into(), v)) {
+            match landed.result {
                 Ok(_) => reread = true,
-                Err(rule) => {
-                    self.pending.remove(&key);
-                    self.refusals.insert(key, rule);
+                Err(rule) if !landed.has_next => {
+                    self.pending.remove(&landed.key);
+                    self.refusals.insert(landed.key, rule);
                 }
+                Err(_) => {}
             }
         }
         if reread {

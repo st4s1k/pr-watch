@@ -462,3 +462,69 @@ fn a_key_of_the_file_that_no_setting_knows_stays_when_another_setting_is_saved()
     assert_eq!(done["ok"], json!(true), "{done}");
     assert_eq!(saved(&state_dir)["made_up_key"], json!(["ABC-12"]));
 }
+
+fn saved_while_other_waits(
+    state_dir: &StateDir,
+    waiting: (&'static str, Value),
+    other: &(&str, Value),
+) {
+    let (paused, paused_rx) = std::sync::mpsc::sync_channel(1);
+    let (go, go_rx) = std::sync::mpsc::sync_channel(1);
+    let folder = state_dir.to_path_buf();
+    let waiter = std::thread::spawn(move || {
+        let state_dir = StateDir::new(folder);
+        let _standins = crate::standins::StandIns::both_signed_in();
+        crate::file::tests::on_next_lock(move || {
+            paused.send(()).unwrap();
+            go_rx.recv().unwrap();
+        });
+        Apply::of(&state_dir).set(waiting.0, &waiting.1, "test: waiting")
+    });
+    paused_rx
+        .recv_timeout(std::time::Duration::from_secs(30))
+        .unwrap();
+    let done = Apply::of(state_dir).set(other.0, &other.1, "test: other");
+    assert_eq!(done["ok"], json!(true), "{done}");
+    go.send(()).unwrap();
+    let done = waiter.join().unwrap();
+    assert_eq!(done["ok"], json!(true), "{done}");
+}
+
+#[test]
+fn a_text_and_a_usage_key_saved_at_the_same_moment_both_stay_saved() {
+    let state_dir = world("race-usage", &json!({"me": "me"}));
+    saved_while_other_waits(
+        &state_dir,
+        ("usage.week", json!("20")),
+        &("jira_team", json!("platform")),
+    );
+    let now = saved(&state_dir);
+    assert_eq!(now["usage"]["week"], json!(20), "{now}");
+    assert_eq!(now["jira_team"], json!("platform"), "{now}");
+}
+
+#[test]
+fn a_text_and_a_table_row_saved_at_the_same_moment_both_stay_saved() {
+    let state_dir = world("race-part", &json!({"me": "me"}));
+    saved_while_other_waits(
+        &state_dir,
+        ("auto_fix.on", json!("true")),
+        &("jira_team", json!("platform")),
+    );
+    let now = saved(&state_dir);
+    assert_eq!(now["auto_fix"]["on"], json!(true), "{now}");
+    assert_eq!(now["jira_team"], json!("platform"), "{now}");
+}
+
+#[test]
+fn two_texts_saved_at_the_same_moment_both_stay_saved() {
+    let state_dir = world("race-text", &json!({"me": "me"}));
+    saved_while_other_waits(
+        &state_dir,
+        ("jira_team", json!("platform")),
+        &("usage.window", json!("5")),
+    );
+    let now = saved(&state_dir);
+    assert_eq!(now["usage"]["window"], json!(5), "{now}");
+    assert_eq!(now["jira_team"], json!("platform"), "{now}");
+}

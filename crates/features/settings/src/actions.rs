@@ -123,21 +123,22 @@ impl Press<'_> {
                 switch.name
             )));
         }
-        let mut raw = ConfigFile::of(self.state_dir).open()?;
-        let hit = raw["repos"].as_array_mut().and_then(|repos| {
-            repos
-                .iter_mut()
-                .find(|entry| entry["name"] == json!(name) || entry["repo"] == json!(name))
-        });
-        let Some(entry) = hit else {
-            return Err(Error::UnknownRepo(name.to_string()));
-        };
-        match (entry.as_object_mut(), on) {
-            (Some(map), true) => map.remove("auto_review"),
-            (Some(map), false) => map.insert("auto_review".into(), json!(false)),
-            (None, _) => None,
-        };
-        ConfigFile::of(self.state_dir).save(&raw, false, &self.by)?;
+        ConfigFile::of(self.state_dir).edit(false, &self.by, |raw| {
+            let hit = raw["repos"].as_array_mut().and_then(|repos| {
+                repos
+                    .iter_mut()
+                    .find(|entry| entry["name"] == json!(name) || entry["repo"] == json!(name))
+            });
+            let Some(entry) = hit else {
+                return Err(Error::UnknownRepo(name.to_string()));
+            };
+            match (entry.as_object_mut(), on) {
+                (Some(map), true) => map.remove("auto_review"),
+                (Some(map), false) => map.insert("auto_review".into(), json!(false)),
+                (None, _) => None,
+            };
+            Ok((true, ()))
+        })?;
         Ok(format!(
             "{} {} for {name}",
             switch.name,
@@ -165,35 +166,35 @@ impl Press<'_> {
         if !pattern::REPO.fits(repo) {
             return Err(Error::Refused("Name it as owner/name.".into()));
         }
-        let mut raw = ConfigFile::of(self.state_dir).open()?;
-        let mut entries = raw["repos"].as_array().cloned().unwrap_or_default();
-        let held = |entry: &Value| entry["repo"].as_str().unwrap_or("").to_string();
-        if entries
-            .iter()
-            .any(|entry| held(entry).eq_ignore_ascii_case(repo))
-        {
-            return Ok(format!("{repo} is watched already"));
-        }
-        let short = |repo: &str| repo.rsplit('/').next().unwrap_or("").to_string();
-        let names: Vec<String> = entries
-            .iter()
-            .map(|entry| match entry["name"].as_str() {
-                Some(name) if !name.is_empty() => name.to_string(),
-                _ => short(&held(entry)),
-            })
-            .collect();
-        let fitting = Self::fitting_name(&short(repo));
-        if let Some(problem) = Rows::repo_problem(repo, &fitting, "", &names) {
-            return Err(Error::Refused(problem));
-        }
-        let mut entry = json!({"repo": repo});
-        if fitting != short(repo) {
-            entry["name"] = json!(fitting);
-        }
-        entries.push(entry);
-        ConfigFile::put(&mut raw, &["repos"], json!(entries));
-        ConfigFile::of(self.state_dir).save(&raw, true, &self.by)?;
-        Ok(format!("{repo} added"))
+        ConfigFile::of(self.state_dir).edit(true, &self.by, |raw| {
+            let mut entries = raw["repos"].as_array().cloned().unwrap_or_default();
+            let held = |entry: &Value| entry["repo"].as_str().unwrap_or("").to_string();
+            if entries
+                .iter()
+                .any(|entry| held(entry).eq_ignore_ascii_case(repo))
+            {
+                return Ok((false, format!("{repo} is watched already")));
+            }
+            let short = |repo: &str| repo.rsplit('/').next().unwrap_or("").to_string();
+            let names: Vec<String> = entries
+                .iter()
+                .map(|entry| match entry["name"].as_str() {
+                    Some(name) if !name.is_empty() => name.to_string(),
+                    _ => short(&held(entry)),
+                })
+                .collect();
+            let fitting = Self::fitting_name(&short(repo));
+            if let Some(problem) = Rows::repo_problem(repo, &fitting, "", &names) {
+                return Err(Error::Refused(problem));
+            }
+            let mut entry = json!({"repo": repo});
+            if fitting != short(repo) {
+                entry["name"] = json!(fitting);
+            }
+            entries.push(entry);
+            ConfigFile::put(raw, &["repos"], json!(entries));
+            Ok((true, format!("{repo} added")))
+        })
     }
 
     pub fn hours_said(&self, said: &Hours<'_>) -> Result<String, Error> {

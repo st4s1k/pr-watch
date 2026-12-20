@@ -7,6 +7,21 @@ use serde_json::json;
 
 use super::ConfigFile;
 
+thread_local! {
+    static BEFORE_LOCK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        std::cell::RefCell::new(None);
+}
+
+pub(super) fn before_lock() {
+    if let Some(hook) = BEFORE_LOCK.with(|slot| slot.borrow_mut().take()) {
+        hook();
+    }
+}
+
+pub(crate) fn on_next_lock(hook: impl FnOnce() + 'static) {
+    BEFORE_LOCK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+}
+
 fn world(name: &str, config: &serde_json::Value) -> StateDir {
     let dir = std::env::temp_dir().join(format!("prw-file-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);

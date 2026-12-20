@@ -200,21 +200,39 @@ impl<'a> ConfigFile<'a> {
         }
     }
 
-    pub fn key(&self, path: &[&str], value: Value, who: &str) -> Result<(), Error> {
-        let lock = ConfigLock::acquire(self.state_dir).map_err(|why| Error::NotSaved {
+    fn lock(&self) -> Result<ConfigLock, Error> {
+        #[cfg(test)]
+        tests::before_lock();
+        ConfigLock::acquire(self.state_dir).map_err(|why| Error::NotSaved {
             path: self.state_dir.config(),
             why,
-        })?;
+        })
+    }
+
+    pub fn edit<T>(
+        &self,
+        backup: bool,
+        by: &str,
+        change: impl FnOnce(&mut Value) -> Result<(bool, T), Error>,
+    ) -> Result<T, Error> {
+        let lock = self.lock()?;
         let mut raw = self.read_direct()?.unwrap_or_else(|| json!({}));
-        Self::put(&mut raw, path, value);
-        self.save_locked(&raw, false, who, &lock)
+        let (changed, found) = change(&mut raw)?;
+        if changed {
+            self.save_locked(&raw, backup, by, &lock)?;
+        }
+        Ok(found)
+    }
+
+    pub fn key(&self, path: &[&str], value: Value, who: &str) -> Result<(), Error> {
+        self.edit(false, who, |raw| {
+            Self::put(raw, path, value);
+            Ok((true, ()))
+        })
     }
 
     pub fn save(&self, clean: &Value, backup: bool, by: &str) -> Result<(), Error> {
-        let lock = ConfigLock::acquire(self.state_dir).map_err(|why| Error::NotSaved {
-            path: self.state_dir.config(),
-            why,
-        })?;
+        let lock = self.lock()?;
         self.save_locked(clean, backup, by, &lock)
     }
 
@@ -387,4 +405,4 @@ impl<'a> ConfigFile<'a> {
 
 #[cfg(test)]
 #[path = "tests/file.rs"]
-mod tests;
+pub(crate) mod tests;

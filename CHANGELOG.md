@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Two settings saved at the same moment both stay saved
+
+- **Fixed** A setting saved from the window and another saved from a session at the same moment no longer undo each other: both stay saved.
+
 ### Pressing the rail button of a hidden side panel shows it
 
 - **Fixed** Pressing the rail button of a side panel hidden in a narrow window now shows it and hides the other side.

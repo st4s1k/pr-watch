@@ -234,17 +234,11 @@ impl<'a> Apply<'a> {
         } else if !value.is_string() && !value.is_null() {
             return json!({"ok": false, "errors": {key: "must be text"}});
         }
-        let mut merged = self
-            .file()
-            .read_raw()
-            .ok()
-            .flatten()
-            .unwrap_or_else(|| json!({}));
         let path: Vec<&str> = key.split('.').collect();
-        if value.as_str().is_some_and(|text| text.trim().is_empty()) || value.is_null() {
-            Self::remove(&mut merged, &path);
+        let kept = if value.as_str().is_some_and(|text| text.trim().is_empty()) || value.is_null() {
+            Value::Null
         } else {
-            let clean = match rule.map(|r| &r.test) {
+            match rule.map(|r| &r.test) {
                 Some(crate::fields::Test::Number { .. }) => {
                     crate::fields::whole(value).map_or_else(|| value.clone(), |n| json!(n))
                 }
@@ -252,10 +246,17 @@ impl<'a> Apply<'a> {
                     Some(text) => json!(text.trim()),
                     None => value.clone(),
                 },
-            };
-            ConfigFile::put(&mut merged, &path, clean);
+            }
+        };
+        self.written(by, |merged| Self::put_or_remove(merged, &path, kept))
+    }
+
+    fn put_or_remove(merged: &mut Value, path: &[&str], kept: Value) {
+        if kept.is_null() {
+            Self::remove(merged, path);
+        } else {
+            ConfigFile::put(merged, path, kept);
         }
-        self.written(&merged, by)
     }
 
     fn set_part(&self, key: &str, part: &Part, value: &Value, by: &str) -> Value {
@@ -268,13 +269,12 @@ impl<'a> Apply<'a> {
             .ok()
             .flatten()
             .unwrap_or_else(|| json!({}));
-        let mut merged = ConfigFile::moved(&raw);
         if matches!(part.kind, Kind::Model | Kind::Effort) {
             if let Some((row, field)) = key
                 .strip_prefix("auto_review.models.")
                 .and_then(|rest| rest.rsplit_once('.'))
             {
-                let settings = Settings::from(merged.clone());
+                let settings = Settings::from(ConfigFile::moved(&raw));
                 let row_cli =
                     Pick::for_state(self.state_dir, &settings, SessionKind::of_model_row(row)).cli;
                 let kept = match self.typed_model(part.kind, row_cli, row, &settings, value) {
@@ -282,12 +282,10 @@ impl<'a> Apply<'a> {
                     Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
                 };
                 let path = ["auto_review", "models", row_cli.word(), row, field];
-                if kept.is_null() {
-                    Self::remove(&mut merged, &path);
-                } else {
-                    ConfigFile::put(&mut merged, &path, kept);
-                }
-                return self.written(&merged, by);
+                return self.written(by, |merged| {
+                    *merged = ConfigFile::moved(merged);
+                    Self::put_or_remove(merged, &path, kept);
+                });
             }
         }
         let kept = match self.typed(part.kind, value) {
@@ -295,12 +293,10 @@ impl<'a> Apply<'a> {
             Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
         };
         let path: Vec<&str> = key.split('.').collect();
-        if kept.is_null() {
-            Self::remove(&mut merged, &path);
-        } else {
-            ConfigFile::put(&mut merged, &path, kept);
-        }
-        self.written(&merged, by)
+        self.written(by, |merged| {
+            *merged = ConfigFile::moved(merged);
+            Self::put_or_remove(merged, &path, kept);
+        })
     }
 
     fn typed_model(
@@ -422,24 +418,24 @@ impl<'a> Apply<'a> {
             Ok(kept) => kept,
             Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
         };
-        let saved = self.file().read_raw().ok().flatten();
-        let mut merged = saved.clone().unwrap_or_else(|| json!({}));
         let path = ["usage", usage.name];
-        if kept.is_null() {
-            Self::remove(&mut merged, &path);
-        } else {
-            ConfigFile::put(&mut merged, &path, kept);
-        }
-        if usage.name == "spend_at" {
-            Self::remove(&mut merged, &["usage", "spend_end"]);
-        }
-        Self::read_turned_on(saved.as_ref(), &mut merged);
-        self.written(&merged, by)
+        self.written(by, |merged| {
+            let saved = merged.clone();
+            Self::put_or_remove(merged, &path, kept);
+            if usage.name == "spend_at" {
+                Self::remove(merged, &["usage", "spend_end"]);
+            }
+            Self::read_turned_on(Some(&saved), merged);
+        })
     }
 
-    fn written(&self, merged: &Value, by: &str) -> Value {
+    fn written(&self, by: &str, change: impl FnOnce(&mut Value)) -> Value {
         let existed = self.state_dir.config().exists();
-        if let Err(why) = self.file().save(merged, true, by) {
+        let saved = self.file().edit(true, by, |merged| {
+            change(merged);
+            Ok((true, ()))
+        });
+        if let Err(why) = saved {
             return json!({"ok": false, "errors": {"_": why.to_string()}});
         }
         let applied = format!(

@@ -5,6 +5,7 @@ use crate::folds::Folds;
 use crate::toolparts;
 use crate::tools::ToolAsk;
 use eframe::egui::{self, RichText, TextEdit, Ui};
+use prw_ui::controls;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 
@@ -33,7 +34,16 @@ impl ClaudeSection<'_> {
         ui.horizontal(|ui| {
             let mut on = switch.on;
             ui.add_enabled_ui(!self.state.switches.is_flying(&key), |ui| {
-                if widgets::switch(ui, &mut on, name).changed() {
+                let res = controls::checkbox(ui, &mut on, "");
+                res.widget_info(|| {
+                    egui::WidgetInfo::selected(
+                        egui::accesskit::Role::CheckBox,
+                        ui.is_enabled(),
+                        on,
+                        name,
+                    )
+                });
+                if res.changed() {
                     asks.push(ToolAsk::ClaudeSwitch {
                         which: which.to_string(),
                         on,

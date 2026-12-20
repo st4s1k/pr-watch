@@ -94,6 +94,15 @@ fn claude_code_lists_its_three_switches_each_with_the_line_prw_says() {
         toggled(&harness, "Show waiting PRs when you start Claude"),
         Some(eframe::egui::accesskit::Toggled::False)
     );
+    for name in ["Review skills", "Show waiting PRs when you start Claude"] {
+        let rect = harness.get_by_role_and_label(Role::CheckBox, name).rect();
+        assert!(
+            rect.width() < prw_ui::widgets::SWITCH_WIDTH,
+            "{name} must be a checkbox, not a {} px switch (got {})",
+            prw_ui::widgets::SWITCH_WIDTH,
+            rect.width()
+        );
+    }
 }
 
 #[test]

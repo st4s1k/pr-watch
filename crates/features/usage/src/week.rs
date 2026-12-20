@@ -2,12 +2,12 @@ use num_traits::ToPrimitive;
 use prw_answers::activity::ModelLine;
 use prw_core::cli::Cli;
 use prw_types::whole::Whole;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::Value;
 
-use crate::share::{kind_key, kind_label, kind_place, Pass};
-use crate::units;
+use crate::share::{kind_key, kind_label, kind_place, Pass, Passes};
+use crate::units::ConversationUse;
 use crate::words::UsageWords;
 
 const DAYS: i64 = 7;
@@ -21,39 +21,38 @@ pub struct Group<'a> {
 }
 
 impl<'a> Group<'a> {
-    pub fn lines_typed(
-        passes: &'a [Pass],
-        logs: &[PathBuf],
-        now: i64,
-        allowed: &[Cli],
-    ) -> Vec<ModelLine> {
+    pub fn lines_typed(passes: &'a [Pass], now: i64, allowed: &[Cli]) -> Vec<ModelLine> {
         let since = now - DAYS * 86_400;
+        let ends = Pass::slice_ends(passes);
+        let claude = allowed.contains(&Cli::Claude).then(|| Passes::of(passes));
         let mut groups: Vec<Group> = Vec::new();
-        for pass in passes
+        for (idx, pass) in passes
             .iter()
-            .filter(|pass| pass.began >= since && allowed.contains(&pass.cli))
+            .enumerate()
+            .filter(|(_, pass)| pass.began >= since && allowed.contains(&pass.cli))
         {
+            let until = ends[idx];
             let (model, used) = match pass.cli {
                 Cli::Claude => {
-                    let log = units::log_in(logs, &pass.claude);
+                    let conv = claude.as_ref().and_then(|all| all.conversation_of(pass));
                     (
-                        log.and_then(|log| units::models(log).first().copied())
+                        conv.and_then(|c| c.models_in(pass.began, until).first().copied())
                             .unwrap_or(NOT_KEPT),
-                        log.map(|log| units::since([log], pass.began)),
+                        conv.map(|c| c.units_in(pass.began, until)),
                     )
                 }
                 Cli::Agy => {
-                    let log = pass
+                    let conv = pass
                         .claude
                         .parse()
                         .ok()
-                        .and_then(|id| Cli::Agy.conversation_log(Path::new(""), &id));
+                        .and_then(|id| Cli::Agy.conversation_log(Path::new(&pass.folder), &id))
+                        .map(|path| ConversationUse::new(Cli::Agy, path));
                     (
-                        log.as_deref()
-                            .and_then(|log| units::models_for(Cli::Agy, log).first().copied())
+                        conv.as_ref()
+                            .and_then(|c| c.models_in(pass.began, until).first().copied())
                             .unwrap_or(NOT_KEPT),
-                        log.as_deref()
-                            .map(|log| units::since_for(Cli::Agy, log, pass.began)),
+                        conv.as_ref().map(|c| c.units_in(pass.began, until)),
                     )
                 }
             };
@@ -117,8 +116,8 @@ impl<'a> Group<'a> {
             .collect()
     }
 
-    pub fn lines(passes: &'a [Pass], logs: &[PathBuf], now: i64, allowed: &[Cli]) -> Vec<Value> {
-        Self::lines_typed(passes, logs, now, allowed)
+    pub fn lines(passes: &'a [Pass], now: i64, allowed: &[Cli]) -> Vec<Value> {
+        Self::lines_typed(passes, now, allowed)
             .into_iter()
             .map(|line| serde_json::to_value(line).unwrap_or(Value::Null))
             .collect()

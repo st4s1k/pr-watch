@@ -63,6 +63,7 @@ impl SessionUsage {
                     .as_ref()
                     .map_or_else(String::new, ToString::to_string),
                 cli: session.cli,
+                folder: session.folder,
                 began: session.since,
                 live: session.state != "ended",
                 ended: (session.state == "ended" && session.event == "end")
@@ -125,3 +126,7 @@ impl SessionUsage {
         Ok(held.map(|held| held.refusal(now)))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/usage.rs"]
+mod tests;

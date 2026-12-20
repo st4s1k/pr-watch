@@ -45,23 +45,111 @@ struct Kept {
 
 static READ: LazyLock<Mutex<HashMap<(u8, PathBuf), Kept>>> = LazyLock::new(Mutex::default);
 
+pub struct ConversationUse {
+    cli: Cli,
+    log: PathBuf,
+}
+
+impl ConversationUse {
+    pub fn new(cli: Cli, log: impl Into<PathBuf>) -> Self {
+        Self {
+            cli,
+            log: log.into(),
+        }
+    }
+
+    pub fn claude(log: impl Into<PathBuf>) -> Self {
+        Self::new(Cli::Claude, log)
+    }
+
+    pub fn files(&self) -> Vec<PathBuf> {
+        let mut out = vec![self.log.clone()];
+        if self.cli == Cli::Claude {
+            let subagents = self.log.with_extension("").join("subagents");
+            Self::collect_jsonl(&subagents, &mut out);
+        }
+        out
+    }
+
+    fn collect_jsonl(dir: &Path, out: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                Self::collect_jsonl(&path, out);
+            } else if path.extension().is_some_and(|ext| ext == "jsonl") {
+                out.push(path);
+            }
+        }
+    }
+
+    pub fn written(&self) -> Option<i64> {
+        self.files().iter().filter_map(|path| written(path)).max()
+    }
+
+    pub fn units_since(&self, since: i64) -> f64 {
+        self.units_in(since, None)
+    }
+
+    pub fn units_in(&self, from: i64, to: Option<i64>) -> f64 {
+        self.files()
+            .into_iter()
+            .flat_map(|path| replies_for(self.cli, &path))
+            .filter(|reply| reply.at >= from && to.is_none_or(|end| reply.at < end))
+            .map(|reply| reply.units)
+            .sum()
+    }
+
+    pub fn models(&self) -> Vec<&'static str> {
+        self.models_in(i64::MIN, None)
+    }
+
+    pub fn models_in(&self, from: i64, to: Option<i64>) -> Vec<&'static str> {
+        let mut counts: Vec<(&'static str, usize)> = Vec::new();
+        for reply in self
+            .files()
+            .into_iter()
+            .flat_map(|path| replies_for(self.cli, &path))
+            .filter(|reply| {
+                !reply.model.is_empty() && reply.at >= from && to.is_none_or(|end| reply.at < end)
+            })
+        {
+            match counts.iter_mut().find(|(word, _)| *word == reply.model) {
+                Some((_, count)) => *count += 1,
+                None => counts.push((reply.model, 1)),
+            }
+        }
+        counts.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+        counts.into_iter().map(|(word, _)| word).collect()
+    }
+}
+
 pub fn claude_dir() -> Option<PathBuf> {
     Cli::claude_dir()
 }
 
 pub fn all_logs() -> Vec<PathBuf> {
-    SessionLog::claude_folders()
-        .into_iter()
-        .flat_map(|folder| fs::read_dir(folder).into_iter().flatten().flatten())
-        .map(|file| file.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "jsonl"))
-        .collect()
+    let mut out = Vec::new();
+    for folder in SessionLog::claude_folders() {
+        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                ConversationUse::collect_jsonl(&path.join("subagents"), &mut out);
+            } else if path.extension().is_some_and(|ext| ext == "jsonl") {
+                out.push(path);
+            }
+        }
+    }
+    out
 }
 
 pub fn log_in<'a>(logs: &'a [PathBuf], id: &str) -> Option<&'a PathBuf> {
     let name = format!("{id}.jsonl");
-    logs.iter()
-        .find(|path| path.file_name().is_some_and(|file| *file == *name))
+    logs.iter().find(|path| {
+        path.file_name().is_some_and(|file| *file == *name)
+            && !path
+                .components()
+                .any(|part| part.as_os_str() == "subagents")
+    })
 }
 
 pub fn models(path: &Path) -> Vec<&'static str> {
@@ -69,18 +157,7 @@ pub fn models(path: &Path) -> Vec<&'static str> {
 }
 
 pub fn models_for(cli: Cli, path: &Path) -> Vec<&'static str> {
-    let mut counts: Vec<(&'static str, usize)> = Vec::new();
-    for reply in replies_for(cli, path)
-        .iter()
-        .filter(|reply| !reply.model.is_empty())
-    {
-        match counts.iter_mut().find(|(word, _)| *word == reply.model) {
-            Some((_, count)) => *count += 1,
-            None => counts.push((reply.model, 1)),
-        }
-    }
-    counts.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
-    counts.into_iter().map(|(word, _)| word).collect()
+    ConversationUse::new(cli, path).models()
 }
 
 fn mark(path: &Path) -> Option<Mark> {

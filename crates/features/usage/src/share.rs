@@ -1,3 +1,4 @@
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use prw_core::cli::Cli;
@@ -7,7 +8,7 @@ use prw_store::store::Db;
 use prw_types::failure::Failure;
 
 use crate::reading::Reading;
-use crate::units;
+use crate::units::{self, ConversationUse};
 
 const LEAST: f64 = 10.0;
 const KIND: &str = "usage-per-point";
@@ -41,9 +42,36 @@ pub struct Pass {
     pub kind: String,
     pub claude: String,
     pub cli: Cli,
+    pub folder: String,
     pub began: i64,
     pub live: bool,
     pub ended: Option<i64>,
+}
+
+impl Pass {
+    pub(crate) fn slice_ends(passes: &[Pass]) -> Vec<Option<i64>> {
+        let mut by_conv: HashMap<(&str, &str), Vec<(i64, usize)>> = HashMap::new();
+        for (idx, pass) in passes.iter().enumerate() {
+            if !pass.claude.is_empty() {
+                by_conv
+                    .entry((pass.cli.word(), pass.claude.as_str()))
+                    .or_default()
+                    .push((pass.began, idx));
+            }
+        }
+        let mut ends = vec![None; passes.len()];
+        for mut group in by_conv.into_values() {
+            group.sort_unstable();
+            for pair in group.windows(2) {
+                ends[pair[0].1] = Some(pair[1].0);
+            }
+        }
+        ends
+    }
+
+    fn matches(&self, other: &Pass) -> bool {
+        self.claude == other.claude && self.began == other.began && self.kind == other.kind
+    }
 }
 
 const KINDS: [(&str, &str); 7] = [
@@ -78,19 +106,27 @@ impl Span {
     }
 
     pub fn measure(reading: &Reading) -> Vec<(&'static str, f64)> {
+        let active: Vec<(Span, i64, f64)> = Span::ALL
+            .into_iter()
+            .filter_map(|span| {
+                Some((
+                    span,
+                    span.start_of(reading)?,
+                    reading.used(span).filter(|used| *used >= LEAST)?,
+                ))
+            })
+            .collect();
+        if active.is_empty() {
+            return Vec::new();
+        }
+        let all = units::all_logs();
         let mut out = Vec::new();
-        for span in Span::ALL {
-            let (Some(start), Some(used)) = (
-                span.start_of(reading),
-                reading.used(span).filter(|used| *used >= LEAST),
-            ) else {
-                continue;
-            };
-            let logs: Vec<PathBuf> = units::all_logs()
-                .into_iter()
+        for (span, start, used) in active {
+            let logs: Vec<&PathBuf> = all
+                .iter()
                 .filter(|path| units::written(path).is_some_and(|at| at >= start))
                 .collect();
-            let here = units::since(&logs, start);
+            let here = units::since(logs, start);
             if here > 0.0 {
                 out.push((span.name(), here / used));
             }
@@ -110,67 +146,104 @@ impl Span {
     }
 }
 
-pub struct Passes(Vec<(Pass, PathBuf)>);
+struct Entry {
+    pass: Pass,
+    conv: ConversationUse,
+    until: Option<i64>,
+}
+
+pub struct Passes(Vec<Entry>);
 
 impl Passes {
     pub fn of(passes: &[Pass]) -> Passes {
+        let ends = Pass::slice_ends(passes);
         let logs = units::all_logs();
         Passes(
             passes
                 .iter()
-                .filter(|pass| pass.cli == Cli::Claude)
-                .filter_map(|pass| {
-                    Some((pass.clone(), units::log_in(&logs, &pass.claude)?.clone()))
+                .enumerate()
+                .filter(|(_, pass)| pass.cli == Cli::Claude && !pass.claude.is_empty())
+                .filter_map(|(idx, pass)| {
+                    let log = units::log_in(&logs, &pass.claude)?.clone();
+                    Some(Entry {
+                        pass: pass.clone(),
+                        conv: ConversationUse::claude(log),
+                        until: ends[idx],
+                    })
                 })
                 .collect(),
         )
     }
 
     pub fn agy_units_since(passes: &[Pass], since: i64) -> f64 {
+        let mut seen = HashSet::new();
         passes
             .iter()
-            .filter(|pass| pass.cli == Cli::Agy)
+            .filter(|pass| pass.cli == Cli::Agy && !pass.claude.is_empty())
+            .filter(|pass| seen.insert(pass.claude.as_str()))
             .filter_map(|pass| {
                 pass.claude
                     .parse()
                     .ok()
-                    .and_then(|id| Cli::Agy.conversation_log(Path::new(""), &id))
+                    .and_then(|id| Cli::Agy.conversation_log(Path::new(&pass.folder), &id))
             })
-            .map(|path| units::since_for(Cli::Agy, &path, since))
+            .map(|path| ConversationUse::new(Cli::Agy, path).units_since(since))
             .sum()
     }
 
-    fn used(&self, since: i64) -> impl Iterator<Item = (&Pass, f64)> {
-        self.0.iter().filter_map(move |(pass, log)| {
-            let fresh = units::written(log).is_some_and(|at| at >= since);
+    pub(crate) fn conversation_of(&self, pass: &Pass) -> Option<&ConversationUse> {
+        self.0
+            .iter()
+            .find(|entry| entry.pass.matches(pass))
+            .map(|entry| &entry.conv)
+    }
+
+    fn used(&self, since: i64) -> impl Iterator<Item = (&Entry, f64)> {
+        self.0.iter().filter_map(move |entry| {
+            let from = entry.pass.began.max(since);
+            if entry.until.is_some_and(|end| end <= from) {
+                return None;
+            }
+            let fresh = entry.conv.written().is_some_and(|at| at >= from);
             let units = if fresh {
-                units::since([log], since)
+                entry.conv.units_in(from, entry.until)
             } else {
                 0.0
             };
-            (units > 0.0).then_some((pass, units))
+            (units > 0.0).then_some((entry, units))
         })
     }
 
     pub fn total(&self, since: i64) -> f64 {
-        self.used(since).map(|(_, units)| units).sum()
+        let mut seen = HashSet::new();
+        self.0
+            .iter()
+            .filter(|entry| seen.insert(entry.pass.claude.as_str()))
+            .filter(|entry| entry.conv.written().is_some_and(|at| at >= since))
+            .map(|entry| entry.conv.units_since(since))
+            .sum()
     }
 
     pub fn units_of(&self, pass: &Pass) -> f64 {
         self.0
             .iter()
-            .find(|(one, _)| one.claude == pass.claude)
-            .map_or(0.0, |(one, log)| units::since([log], one.began))
+            .find(|entry| entry.pass.matches(pass))
+            .map_or(0.0, |entry| {
+                entry.conv.units_in(entry.pass.began, entry.until)
+            })
     }
 
     pub fn open(&self) -> impl Iterator<Item = &Pass> {
-        self.0.iter().map(|(pass, _)| pass).filter(|pass| pass.live)
+        self.0
+            .iter()
+            .map(|entry| &entry.pass)
+            .filter(|pass| pass.live)
     }
 
     pub fn by_kind(&self, since: i64) -> Vec<(String, KindRow)> {
         let mut rows: Vec<(String, KindRow)> = Vec::new();
-        for (pass, units) in self.used(since) {
-            let key = kind_key(&pass.kind);
+        for (entry, units) in self.used(since) {
+            let key = kind_key(&entry.pass.kind);
             let at = if let Some(at) = rows.iter().position(|(name, _)| *name == key) {
                 at
             } else {
@@ -188,7 +261,8 @@ impl Passes {
             let row = &mut rows[at].1;
             row.passes += 1;
             row.units += units;
-            if let Some(word) = self.models_of(pass).first().copied() {
+            let from = entry.pass.began.max(since);
+            if let Some(word) = entry.conv.models_in(from, entry.until).first().copied() {
                 if !row.models.contains(&word) {
                     row.models.push(word);
                 }
@@ -196,14 +270,6 @@ impl Passes {
         }
         rows.sort_by_key(|(name, _)| kind_place(name));
         rows
-    }
-
-    fn models_of(&self, pass: &Pass) -> Vec<&'static str> {
-        self.0
-            .iter()
-            .find(|(one, _)| one.claude == pass.claude)
-            .map(|(_, log)| units::models(log))
-            .unwrap_or_default()
     }
 }
 
@@ -228,3 +294,7 @@ pub fn kind_key(kind: &str) -> &str {
         OTHER
     }
 }
+
+#[cfg(test)]
+#[path = "tests/share.rs"]
+mod tests;

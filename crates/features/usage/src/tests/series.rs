@@ -125,6 +125,7 @@ fn keep_all_writes_claude_snaps_with_total_and_prwatch_split() {
         kind: "review".into(),
         claude: "s1".into(),
         cli: Cli::Claude,
+        folder: String::new(),
         began: start + 100,
         live: false,
         ended: Some(now - 60),

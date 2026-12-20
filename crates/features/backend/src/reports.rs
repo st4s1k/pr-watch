@@ -180,7 +180,7 @@ impl Reports {
             .ok()
             .and_then(|conn| prw_sessions::usage::SessionUsage::passes(&conn).ok())
             .unwrap_or_default();
-        prw_usage::week::Group::lines_typed(&passes, &prw_usage::units::all_logs(), now, allowed)
+        prw_usage::week::Group::lines_typed(&passes, now, allowed)
     }
 
     pub(crate) fn logs_sheet_ask(state_dir: &StateDir, ask: &Ask) -> Result<LogsAnswer, Refusal> {

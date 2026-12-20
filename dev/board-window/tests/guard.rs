@@ -498,6 +498,19 @@ fn a_wait_loop_without_a_time_limit_is_refused() {
     let bg =
         json!({"tool_name": "Bash", "tool_input": {"command": until, "run_in_background": true}});
     assert!(Guard::refusal(&bg).is_some_and(|why| why.starts_with("wait-loop:")));
+    assert!(Guard::refusal(&bash(
+        "end=$(( $(date +%s) + 1200 )); while [ $(date +%s) -lt $end ]; do sleep 20; done"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash(
+        "end=$(( $(date +%s) + 1200 )); until test -f ok; do [ $(date '+%s') -ge $end ] && exit 0; sleep 20; done"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash("while [ $SECONDS -lt 170 ]; do sleep 10; done")).is_none());
+    assert!(Guard::refusal(&bash(
+        "while kill -0 12345; do echo \"$(date +%H:%M)\"; sleep 10; done"
+    ))
+    .is_some_and(|why| why.starts_with("wait-loop:")));
 }
 
 #[test]

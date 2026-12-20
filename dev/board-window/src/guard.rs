@@ -376,6 +376,7 @@ fn wait_loop(cmd: &str) -> bool {
     let cmd = stripped.as_str();
     let loop_re = lazy_regex::regex!(r#"(?:^|[;&|(\n\s'"])(?:until|while)\b"#);
     let timeout_re = lazy_regex::regex!(r"\btimeout\s+\d+");
+    let deadline_re = lazy_regex::regex!(r#"\bdate\s+['"]?\+%s\b|\bSECONDS\b"#);
     let do_re = lazy_regex::regex!(r"\bdo\b");
     let done_re = lazy_regex::regex!(r"\bdone\b");
     let sleep_re = lazy_regex::regex!(r"\bsleep\b");
@@ -392,8 +393,11 @@ fn wait_loop(cmd: &str) -> bool {
             return false;
         };
         let rest = &after[do_m.end()..];
-        let body = done_re.find(rest).map_or(rest, |d| &rest[..d.start()]);
-        sleep_re.is_match(body)
+        let end = done_re
+            .find(rest)
+            .map_or(after.len(), |d| do_m.end() + d.start());
+        let body = &after[do_m.end()..end];
+        sleep_re.is_match(body) && !deadline_re.is_match(&after[..end])
     })
 }
 

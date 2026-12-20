@@ -26,3 +26,7 @@ only shrinks". The strict lints need old warnings to wait in a baseline while ne
 
 Then (2026-12-05): the last baseline warning went, and the three baseline files went with it. `prw-dev run lints` fails on
 every warning, with `unwrap_used` and `expect_used` allowed only under `tests/`.
+
+Then (2026-12-17, topic what-keeps-bad-code-out): the cloud check allows both lints on every target, so a guard test counts
+them in shipped files. No change may add one.
+Why: the cloud covers the commit, so no Mac clippy refused an unwrap.

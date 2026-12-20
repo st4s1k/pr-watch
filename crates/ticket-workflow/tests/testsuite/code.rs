@@ -594,6 +594,24 @@ mod shape_base {
                 found.red
             );
         }
+
+        #[test]
+        fn one_unwrap_more_than_the_base_is_red_with_crate_count_and_place() {
+            let (planted, _) = based(&file_with(""));
+            planted.write(
+                "crates/x/src/x.rs",
+                "pub struct A;\nfn f() { a.unwrap(); }\n",
+            );
+            planted.commit("unwrap");
+            let found = judged(&planted, None);
+            assert_eq!(found.red.len(), 1, "{:?}", found.red);
+            assert!(
+                found.red[0].contains("`x` has 1 `unwraps`, base 0"),
+                "{}",
+                found.red[0]
+            );
+            assert!(found.red[0].contains("x.rs:2 unwrap"), "{}", found.red[0]);
+        }
     }
 }
 
@@ -1179,6 +1197,7 @@ mod code_shape {
         pub fat_libs: Vec<String>,
         pub inline_tests: Vec<String>,
         pub allow_lines: Vec<String>,
+        pub unwraps: Vec<String>,
         pub big_files: Vec<String>,
         pub long_lines: usize,
         pub long_places: Vec<String>,
@@ -1197,6 +1216,7 @@ mod code_shape {
                 "inline_tests" => &self.inline_tests,
                 "string_errors" => &self.string_errors,
                 "allow_lines" => &self.allow_lines,
+                "unwraps" => &self.unwraps,
                 "big_files" => &self.big_files,
                 "long_lines" => &self.long_places,
                 "near_same_lines" => &self.near_same_places,
@@ -1358,6 +1378,14 @@ mod code_shape {
             .collect()
     }
 
+    fn unwrap_lines(file: &str, code: &str) -> Vec<String> {
+        code.lines()
+            .enumerate()
+            .filter(|(_, line)| line.contains(".unwrap()") || line.contains(".expect("))
+            .map(|(at, _)| format!("{file}:{} unwrap", at + 1))
+            .collect()
+    }
+
     pub(crate) fn shape(file: &str, code: &str) -> Counts {
         let b = code.as_bytes();
         let (mut found, mut stack, mut head, mut line) = (Counts::default(), Vec::new(), 0, 1);
@@ -1449,6 +1477,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
 
     struct Seen {
         allow: Vec<String>,
+        unwraps: Vec<String>,
         big_file: Option<String>,
         shape: Counts,
         declared: Option<Declared>,
@@ -1460,6 +1489,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
             let blanked = code(text);
             let mut seen = Seen {
                 allow: Vec::new(),
+                unwraps: Vec::new(),
                 big_file: None,
                 shape: Counts::default(),
                 declared: None,
@@ -1471,6 +1501,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                     seen.big_file = Some(format!("{path} ({lines})"));
                 }
                 seen.allow = allow_lines(path, &blanked);
+                seen.unwraps = unwrap_lines(path, &blanked);
                 seen.declared = Some(declared_in(text, &blanked));
                 if key != "board-window" {
                     seen.shape = shape(path, &blanked);
@@ -1562,6 +1593,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                     .push((path.clone(), parsed.clone()));
             }
             all.allow_lines.extend(seen.allow.iter().cloned());
+            all.unwraps.extend(seen.unwraps.iter().cloned());
             if let Some(big) = &seen.big_file {
                 all.big_files.push(big.clone());
             }
@@ -1598,6 +1630,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                 } else if key == "board-window" {
                     BTreeMap::from([
                         ("allow_lines", c.allow_lines.len()),
+                        ("unwraps", c.unwraps.len()),
                         ("big_files", c.big_files.len()),
                         ("fat_libs", c.fat_libs.len()),
                         ("files_without_type", c.files_without_type.len()),
@@ -1617,6 +1650,7 @@ no file holds a number to raise (DECISIONS \"The architecture check is never rai
                         ("fat_libs", c.fat_libs.len()),
                         ("inline_tests", c.inline_tests.len()),
                         ("allow_lines", c.allow_lines.len()),
+                        ("unwraps", c.unwraps.len()),
                         ("big_files", c.big_files.len()),
                         ("long_lines", c.long_lines),
                         ("near_same_lines", c.near_same_lines),
@@ -1679,6 +1713,37 @@ let s = "#[allow(x)]";
         );
         assert_eq!(
             count(&[planted], &Memo::default()).0["board-window"]["allow_lines"],
+            1
+        );
+    }
+
+    #[test]
+    fn a_planted_unwrap_is_counted() {
+        let text = r#"
+a.unwrap();
+b.expect("m");
+let s = ".unwrap()";
+// c.unwrap()
+d.unwrap_or(1);
+e.expect_err("m");
+#[cfg(test)]
+fn t() { z.unwrap(); }
+"#;
+        assert_eq!(
+            unwrap_lines("x.rs", &code(text)),
+            vec!["x.rs:2 unwrap", "x.rs:3 unwrap"]
+        );
+    }
+
+    #[test]
+    fn a_planted_devboard_file_has_its_unwraps_counted() {
+        let planted = (
+            "board-window".to_string(),
+            "dev/board-window/src/x.rs".to_string(),
+            "fn a() { x.unwrap(); }\n".to_string(),
+        );
+        assert_eq!(
+            count(&[planted], &Memo::default()).0["board-window"]["unwraps"],
             1
         );
     }

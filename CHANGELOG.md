@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Built cards state once per store change
+
+- **Changed** PR Watch now reuses the built cards state until the store or config changes.
+  Nothing changes on screen, and back-to-back reads skip rebuilding the same cards.
+
 ### PRs built on yours also move after a fix or conflict push and at a later check
 
 - **Fixed** Your PRs built on another PR of yours now move onto its new head at the next check after a fix or conflict session pushes it, and at a later check when one was passed over.

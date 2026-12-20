@@ -9,6 +9,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+mocks = []
+
 [dependencies]
 num-traits.workspace = true
 prw-action.workspace = true

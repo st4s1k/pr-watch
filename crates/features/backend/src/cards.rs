@@ -34,6 +34,7 @@ use crate::lookpress::LookPress;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
 use crate::slices::SliceStore;
+use crate::statecache::StateCache;
 
 pub struct CardRoutes;
 
@@ -332,13 +333,17 @@ impl CardRoutes {
         last: Option<&LastStatus>,
         save_seen: &dyn Fn(&str),
     ) -> Result<Value, Read> {
-        conn.read_step(|| {
-            let started = LastStatus::start();
-            let mut answer = prw_cards::Status::of(state_dir, conn, registry).json(
-                clock::now(),
-                parts.host(),
-                &|key| prw_tickets::LocalWork::passed(state_dir, key),
-            )?;
+        let started = LastStatus::start();
+        let now = clock::now();
+        let answer = conn.read_step(|| {
+            let mut answer = StateCache::get_or_build(state_dir, conn, || {
+                prw_cards::Status::of(state_dir, conn, registry)
+                    .json(now, parts.host(), &|key| {
+                        prw_tickets::LocalWork::passed(state_dir, key)
+                    })
+                    .map_err(Read::from)
+            })?;
+            answer["now"] = json!(clock::stamp(now));
             Self::add_header(state_dir, conn, parts, watcher, save_seen, &mut answer);
             prw_sessions::page::Page::on_cards(conn, &mut answer)?;
             prw_reviews::Runs::on_cards(conn, &mut answer)?;
@@ -347,16 +352,17 @@ impl CardRoutes {
                 state_dir,
                 parts.git(),
                 parts.host(),
-                clock::now(),
+                now,
                 &mut answer,
             )?;
             prw_tickets::Claimer::on_cards(conn, &mut answer);
-            prw_cards::minestate::on_cards(&mut answer, clock::now());
-            if let Some(last) = last {
-                last.keep(started, &answer);
-            }
-            Ok(answer)
-        })
+            prw_cards::minestate::on_cards(&mut answer, now);
+            Ok::<_, Read>(answer)
+        })?;
+        if let Some(last) = last {
+            last.keep(started, &answer);
+        }
+        Ok(answer)
     }
 
     fn offline_watcher_status(state_dir: &StateDir) -> Value {

@@ -33,6 +33,9 @@ use crate::review_notes::ReviewNotes;
 pub const PR: &str = "pr";
 const ITEM: &str = "item";
 
+#[cfg(any(test, feature = "mocks"))]
+static ALL_IN_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EndedFix {
     pub id: String,
@@ -329,7 +332,14 @@ impl Card {
         Ok(cards)
     }
 
+    #[cfg(any(test, feature = "mocks"))]
+    pub fn all_in_calls() -> usize {
+        ALL_IN_CALLS.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub fn all_in(conn: &Db, reg: &Registry, state_dir: &StateDir) -> Result<Vec<Card>, Failure> {
+        #[cfg(any(test, feature = "mocks"))]
+        ALL_IN_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut cards = Self::all(conn, reg)?;
         let settings = Settings::of(state_dir);
         let watched: std::collections::HashSet<String> = settings

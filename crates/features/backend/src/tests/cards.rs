@@ -596,3 +596,147 @@ fn reading_state_parts_for_ten_prs_takes_at_most_one_read_lock() {
     assert!(locks <= 1, "{locks} read locks");
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+#[test]
+fn two_state_reads_without_a_write_call_card_all_in_once() {
+    let (state_dir, mut conn) = world("state-cache-once");
+    fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}).to_string(),
+    )
+    .unwrap();
+    let registry = crate::checker::Checker::default_registry();
+    let settings = Settings::of(&state_dir);
+    let pic = prw_pr::picture::Picture {
+        key: "orders#1".to_string(),
+        mine: true,
+        head: "aaaa0001".parse().ok(),
+        ..prw_pr::picture::Picture::default()
+    };
+    Keep::on(&conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            "orders#1",
+            1_000_000,
+            &serde_json::to_string(&pic).unwrap(),
+        )
+        .unwrap();
+    let mut ctx = prw_pr::engine::Ctx::new(&mut conn, &registry, &state_dir, &settings);
+    prw_pr::request::PullRequest::first_seen(
+        &mut ctx,
+        "orders#1",
+        prw_pr::event::PrEvent::SeenOpen,
+        prw_pr::pr::Pr::InReview,
+    )
+    .unwrap();
+
+    let before = prw_cards::Card::all_in_calls();
+    let first = CardRoutes::read_state_parts(
+        &state_dir,
+        &conn,
+        &registry,
+        &FakeParts::new(),
+        None,
+        None,
+        &|_| {},
+    )
+    .unwrap();
+    let second = CardRoutes::read_state_parts(
+        &state_dir,
+        &conn,
+        &registry,
+        &FakeParts::new(),
+        None,
+        None,
+        &|_| {},
+    )
+    .unwrap();
+    let calls = prw_cards::Card::all_in_calls() - before;
+
+    assert_eq!(calls, 1, "expected 1 Card::all_in call, got {calls}");
+    assert_eq!(first["myPrs"], second["myPrs"]);
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn store_write_between_reads_rebuilds_state_for_same_and_other_connection() {
+    let (state_dir, mut conn) = world("state-cache-write");
+    fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}).to_string(),
+    )
+    .unwrap();
+    let registry = crate::checker::Checker::default_registry();
+    let settings = Settings::of(&state_dir);
+    let seed = |db: &mut prw_store::store::Db, n: u32| {
+        let key = format!("orders#{n}");
+        let pic = prw_pr::picture::Picture {
+            key: key.clone(),
+            mine: true,
+            head: format!("aaaa{n:04}").parse().ok(),
+            ..prw_pr::picture::Picture::default()
+        };
+        Keep::on(db)
+            .put_picture(
+                prw_pr::engine::PR,
+                &key,
+                1_000_000,
+                &serde_json::to_string(&pic).unwrap(),
+            )
+            .unwrap();
+        let mut ctx = prw_pr::engine::Ctx::new(db, &registry, &state_dir, &settings);
+        prw_pr::request::PullRequest::first_seen(
+            &mut ctx,
+            &key,
+            prw_pr::event::PrEvent::SeenOpen,
+            prw_pr::pr::Pr::InReview,
+        )
+        .unwrap();
+    };
+
+    seed(&mut conn, 1);
+    let before = prw_cards::Card::all_in_calls();
+    let first = CardRoutes::read_state_parts(
+        &state_dir,
+        &conn,
+        &registry,
+        &FakeParts::new(),
+        None,
+        None,
+        &|_| {},
+    )
+    .unwrap();
+    assert_eq!(first["myPrs"].as_array().map(Vec::len), Some(1));
+    assert_eq!(prw_cards::Card::all_in_calls() - before, 1);
+
+    seed(&mut conn, 2);
+    let second = CardRoutes::read_state_parts(
+        &state_dir,
+        &conn,
+        &registry,
+        &FakeParts::new(),
+        None,
+        None,
+        &|_| {},
+    )
+    .unwrap();
+    assert_eq!(second["myPrs"].as_array().map(Vec::len), Some(2));
+    assert_eq!(prw_cards::Card::all_in_calls() - before, 2);
+
+    let mut other = prw_store::store::open(&state_dir.db()).unwrap();
+    seed(&mut other, 3);
+    let third = CardRoutes::read_state_parts(
+        &state_dir,
+        &conn,
+        &registry,
+        &FakeParts::new(),
+        None,
+        None,
+        &|_| {},
+    )
+    .unwrap();
+    assert_eq!(third["myPrs"].as_array().map(Vec::len), Some(3));
+    assert_eq!(prw_cards::Card::all_in_calls() - before, 3);
+
+    let _ = fs::remove_dir_all(&state_dir);
+}

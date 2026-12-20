@@ -101,14 +101,12 @@ impl GitHooks {
             eprintln!("Commit refused: staged Rust files are not formatted (cargo fmt).");
             return 1;
         }
-        let git_dir = git_out(&["rev-parse", "--absolute-git-dir"])
-            .map_or_else(|| root.join(".git"), PathBuf::from);
-        let flagged = DecisionsWriting::flagged(&root, &git_dir);
+        let flagged = DecisionsWriting::flagged(&root);
         if flagged.is_empty() {
             return 0;
         }
         println!("{flagged}");
-        eprintln!("Commit refused: the DECISIONS.md lines you add break the writing rules (prw writing check; skill writing-std).");
+        eprintln!("Commit refused: the decision lines you add break the writing rules (prw writing check; skill writing-std).");
         1
     }
 

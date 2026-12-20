@@ -29,7 +29,7 @@ pub(crate) const CRATES: [&str; 3] = [
 ];
 const PACKAGES: [&str; 3] = ["prw-dev", "ticketboard", "prw-cargo-slot"];
 pub(super) const BOARD_CRATE: &str = "dev/board-window";
-pub const BOARD_CRATES: [&str; 11] = [
+pub const BOARD_CRATES: [&str; 12] = [
     "crates/ui",
     "crates/core",
     "crates/types",
@@ -41,6 +41,7 @@ pub const BOARD_CRATES: [&str; 11] = [
     "crates/features/settings",
     "crates/features/updates",
     "crates/features/errors",
+    "crates/features/writing",
 ];
 const JOBS: &str = "4";
 const FMT: (&str, &[&str]) = ("fmt", &["fmt", "--check"]);

@@ -1993,6 +1993,7 @@ fn a_change_the_devboard_uses_makes_the_check_build_and_test_it() {
     assert!(devboard_of(&["crates/features/install/src/lib.rs"]));
     assert!(devboard_of(&["crates/features/settings/src/lib.rs"]));
     assert!(devboard_of(&["crates/features/updates/src/lib.rs"]));
+    assert!(devboard_of(&["crates/features/writing/src/lib.rs"]));
 }
 
 #[test]

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Round elapsed time when recording a review pass end
+
+- **Fixed** A review pass ending no longer drops up to a second from its recorded timestamp.
+  Rounding the elapsed GitHub call time to the nearest second stops false 3 s draw-lag warnings.
+
 ### PR reviews, My PRs and the review queue count and name things right
 
 - **Fixed** The "Merged today" heading now counts only pull requests merged today, leaving out rows folded under yesterday.

@@ -403,6 +403,10 @@ fn catching_up_moves_a_stale_now_by_the_time_spent() {
     std::thread::sleep(std::time::Duration::from_millis(1000));
     ctx.catch_up(began);
     assert_eq!(ctx.now, 1_000_001);
+    let half_plus = clock::begin();
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    ctx.catch_up(half_plus);
+    assert_eq!(ctx.now, 1_000_002);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

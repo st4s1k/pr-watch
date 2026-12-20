@@ -338,7 +338,8 @@ impl Reads for Ctx<'_> {
 
 impl Ctx<'_> {
     pub fn catch_up(&mut self, began: std::time::Instant) {
-        let spent = std::time::Duration::from_secs_f64(clock::elapsed(began).max(0.0)).as_secs();
+        let spent =
+            std::time::Duration::from_secs_f64(clock::elapsed(began).max(0.0) + 0.5).as_secs();
         self.now += i64::try_from(spent).unwrap_or(0);
     }
 

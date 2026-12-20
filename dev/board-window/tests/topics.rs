@@ -563,3 +563,28 @@ fn a_runner_start_prints_nothing_but_the_dev_chat_still_gets_the_note() {
     assert!(chat.contains("Open topics"), "{chat}");
     assert!(w.start_raw(hook, &[]).contains("Open topics"));
 }
+
+#[test]
+fn a_groom_delete_topic_is_titled_by_its_first_line_not_its_file_stem() {
+    let w = World::new("groomtitle");
+    let item = prw_dev::cmds::groomcut::CutItem {
+        title: "T",
+        list: "tools",
+        id: "x",
+        size: "S",
+        kind: "bug",
+        was: "queued",
+        at: "2026-12-20",
+        restore: "git",
+    };
+    let cut = prw_dev::cmds::groomcut::Cut {
+        why: "w".into(),
+        replaced: "r".into(),
+        proof: "p".into(),
+        lost: "l".into(),
+    };
+    fs::write(w.tools().join("topics/delete-x.md"), cut.topic(&item)).unwrap();
+    let topic = prw_dev::topics::read(&w.tools(), "delete-x").unwrap();
+    assert_eq!(topic.name, "Delete tools \"T\"?");
+    assert_eq!(prw_dev::topics::state_word(&topic.state), "asking");
+}

@@ -92,7 +92,7 @@ impl Cut {
             lost,
         } = self;
         format!(
-            "**Delete {list} \"{title}\"?**\n\
+            "# Delete {list} \"{title}\"?\n\n\
              State: asking (the groom would delete it; it waits parked for your pick). Opened: {at}.\n\n\
              The groom would delete this item, so it parked it and opened this topic.\n\
              DECISIONS \"Groom the queue\" means checking every queued item against the latest decisions, Then of 2026-11-14 00:59.\n\n\

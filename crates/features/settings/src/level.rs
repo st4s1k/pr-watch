@@ -59,12 +59,16 @@ fn rank(rule: &Value) -> u32 {
     }
 }
 
+pub(crate) fn same_group_name(left: &str, right: &str) -> bool {
+    left.trim().to_lowercase() == right.trim().to_lowercase()
+}
+
 fn in_group(config: &Value, group: &str, login: &str) -> bool {
     config["groups"]
         .as_object()
         .into_iter()
         .flatten()
-        .filter(|(name, _)| name.trim().to_lowercase() == group)
+        .filter(|(name, _)| same_group_name(name, group))
         .flat_map(|(_, members)| members.as_array().into_iter().flatten())
         .any(|member| text(member) == login)
 }

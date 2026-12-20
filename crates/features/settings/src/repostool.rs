@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use crate::apply::Apply;
 use crate::error::Error;
 use crate::file::ConfigFile;
+use crate::level::same_group_name;
 use crate::presetform::Editing;
 use crate::repostooltyped::ReposToolTyped;
 use crate::rules::{self, Row as RuleRow};
@@ -431,6 +432,18 @@ impl<'a> ReposTool<'a> {
             .collect();
         let mut form = raw.clone();
         let mut groups = form["groups"].as_object().cloned().unwrap_or_default();
+        if !name.is_empty()
+            && !same_group_name(was, name)
+            && groups
+                .keys()
+                .any(|existing| same_group_name(existing, name))
+        {
+            let message = format!("a group named {name} exists");
+            return Err((
+                message.clone(),
+                BTreeMap::from([(format!("groups.{name}"), message)]),
+            ));
+        }
         if !was.is_empty() && was != name {
             groups.remove(was);
             for rule in form["rules"].as_array_mut().into_iter().flatten() {

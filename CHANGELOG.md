@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A new or renamed group never replaces another group
+
+- **Fixed** Adding or renaming a group to an existing group's name no longer overwrites the other group. Settings refuses the save and names the clash.
+
 ### New chat stays disabled while a chat is opening
 
 - **Fixed** Pressing **New chat** twice before the first open request answers no longer sends two open requests. The **New chat** button now stays disabled until the first request finishes.

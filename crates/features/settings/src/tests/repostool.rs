@@ -545,10 +545,10 @@ fn group_save_sets_repos_and_default() {
 #[test]
 fn group_save_repo_in_one_group_only() {
     let state_dir = world("group-one", &team());
-    for name in ["core", "web"] {
+    for (was, name) in [("core", "core"), ("", "web")] {
         let (code, answer) = press(
             &state_dir,
-            &json!({"do": "group.save", "was": "", "name": name, "logins": ["ann"],
+            &json!({"do": "group.save", "was": was, "name": name, "logins": ["ann"],
                 "repos": ["acme/web"]}),
         );
         assert_eq!(code, 200, "{answer}");
@@ -664,4 +664,80 @@ fn the_view_of_a_press_carries_the_stamp_of_the_saved_file_and_the_next_press_wi
         &json!({"do": "rule.drop", "n": 0, "stamp": first["view"]["stamp"]}),
     );
     assert_eq!(code, 200, "{second}");
+}
+
+#[test]
+fn a_new_group_with_a_taken_name_never_replaces_the_group_that_has_it() {
+    let state_dir = world("group-taken", &team());
+    let (code, answer) = press(
+        &state_dir,
+        &json!({"do": "group.save", "was": "", "name": "core", "logins": ["eve"]}),
+    );
+    assert_eq!(
+        saved(&state_dir)["groups"],
+        json!({"core": ["ann", "bob"]}),
+        "{code} {}",
+        answer["message"]
+    );
+    assert_eq!(code, 400, "{answer}");
+    assert_eq!(
+        answer["errors"]["groups.core"],
+        json!("a group named core exists")
+    );
+}
+
+#[test]
+fn renaming_a_group_to_a_taken_name_is_refused_and_leaves_both_unchanged() {
+    let mut cfg = team();
+    cfg["groups"] = json!({"core": ["ann", "bob"], "ops": ["dan"]});
+    let state_dir = world("group-rename-taken", &cfg);
+    let (code, answer) = press(
+        &state_dir,
+        &json!({"do": "group.save", "was": "ops", "name": "core", "logins": ["dan"]}),
+    );
+    assert_eq!(code, 400, "{answer}");
+    assert_eq!(
+        answer["errors"]["groups.core"],
+        json!("a group named core exists")
+    );
+    assert_eq!(
+        saved(&state_dir)["groups"],
+        json!({"core": ["ann", "bob"], "ops": ["dan"]})
+    );
+}
+
+#[test]
+fn a_group_name_matching_another_by_trim_and_case_is_refused() {
+    let state_dir = world("group-taken-case", &team());
+    let (code, answer) = press(
+        &state_dir,
+        &json!({"do": "group.save", "was": "", "name": "Core ", "logins": ["eve"]}),
+    );
+    assert_eq!(code, 400, "{answer}");
+    assert_eq!(
+        answer["errors"]["groups.Core"],
+        json!("a group named Core exists")
+    );
+    assert_eq!(saved(&state_dir)["groups"], json!({"core": ["ann", "bob"]}));
+}
+
+#[test]
+fn editing_a_group_with_its_own_name_or_renaming_to_a_free_name_saves() {
+    let state_dir = world("group-edit-and-rename", &team());
+    let (code, answer) = press(
+        &state_dir,
+        &json!({"do": "group.save", "was": "core", "name": "core", "logins": ["ann", "eve"]}),
+    );
+    assert_eq!(code, 200, "{answer}");
+    assert_eq!(saved(&state_dir)["groups"], json!({"core": ["ann", "eve"]}));
+
+    let (code, answer) = press(
+        &state_dir,
+        &json!({"do": "group.save", "was": "core", "name": "platform", "logins": ["ann", "eve"]}),
+    );
+    assert_eq!(code, 200, "{answer}");
+    assert_eq!(
+        saved(&state_dir)["groups"],
+        json!({"platform": ["ann", "eve"]})
+    );
 }

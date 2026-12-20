@@ -167,11 +167,15 @@ impl Prw for Looking {
 }
 
 fn look(mode: Mode, dark: &str, light: &str) -> Appearance {
+    look_with_motion(mode, dark, light, None)
+}
+
+fn look_with_motion(mode: Mode, dark: &str, light: &str, motion: Option<bool>) -> Appearance {
     Appearance {
         mode,
         dark: dark.into(),
         light: light.into(),
-        motion: None,
+        motion,
     }
 }
 
@@ -450,14 +454,7 @@ fn an_answer_of_the_look_reads_with_its_missing_and_unknown_words_as_the_default
     assert!(parse("<html>").is_err());
 }
 
-#[test]
-fn reduce_animations_checkbox_keeps_reduce_then_full() {
-    let mut window = open(
-        "reduce-animations.json",
-        Some(look(Mode::Dark, "springnight", "spring")),
-        Ok(ok()),
-        true,
-    );
+fn assert_reduce_animations_toggles(window: &mut Opened) {
     window
         .harness
         .get_by_role_and_label(Role::CheckBox, "Reduce animations")
@@ -493,6 +490,46 @@ fn reduce_animations_checkbox_keeps_reduce_then_full() {
             "motion": "full",
         }))
     );
+}
+
+#[test]
+fn reduce_animations_checkbox_keeps_reduce_then_full() {
+    let mut window = open(
+        "reduce-animations.json",
+        Some(look_with_motion(
+            Mode::Dark,
+            "springnight",
+            "spring",
+            Some(false),
+        )),
+        Ok(ok()),
+        true,
+    );
+    assert_reduce_animations_toggles(&mut window);
+}
+
+#[test]
+fn reduce_animations_checkbox_ignores_the_systems_motion() {
+    let mut window = open(
+        "reduce-animations-system.json",
+        Some(look_with_motion(
+            Mode::Dark,
+            "springnight",
+            "spring",
+            Some(false),
+        )),
+        Ok(ok()),
+        true,
+    );
+    window
+        .harness
+        .state_mut()
+        .state
+        .settings
+        .appearance
+        .system_reduced_motion = true;
+    window.harness.run_steps(2);
+    assert_reduce_animations_toggles(&mut window);
 }
 
 #[test]

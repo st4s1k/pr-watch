@@ -821,6 +821,101 @@ mod errors {
     }
 
     #[test]
+    fn reviewers_are_never_asked_on_a_draft_or_a_colleagues_pr() {
+        use crate::merge::pr_merge::{asked, post, search};
+        use common::ghworld::{mine, node, open_prs_with, ticket_session};
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
+        ticket_session(&s, "ORD-5");
+        let (_, mut draft) = mine(167, ("a000167", common::gitworld::BRANCH, "main"), "clean");
+        draft["isDraft"] = json!(true);
+        let colleague = node(
+            168,
+            "carl",
+            "ORD-5 Add the other thing",
+            &json!({"headRefOid": "a000168", "headRefName": "feature/y-168", "baseRefName": "main"}),
+        );
+        open_prs_with(
+            &s,
+            &[(167, draft), (168, colleague)],
+            vec![search(), post()],
+        );
+        check_once(&s);
+        assert!(asked(&s).is_empty(), "{:?}", asked(&s));
+    }
+
+    #[test]
+    fn reviewers_are_asked_unless_a_person_other_than_me_already_reviewed() {
+        use crate::merge::pr_merge::{asked, post, review, search};
+        use common::ghworld::{mine, node, open_prs_with, ticket_session};
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
+        ticket_session(&s, "ORD-5");
+        let (_, mut pr_a) = mine(167, ("a000167", common::gitworld::BRANCH, "main"), "clean");
+        pr_a["reviews"] = json!({"nodes": [review("ann", "COMMENTED", "a000167")]});
+        let pr_b = node(
+            168,
+            "me",
+            "ORD-5 Add the other thing",
+            &json!({
+                "headRefOid": "a000168",
+                "headRefName": "feature/y-168",
+                "baseRefName": "main",
+                "reviews": {"nodes": [review("me", "COMMENTED", "a000168")]}
+            }),
+        );
+        open_prs_with(&s, &[(167, pr_a), (168, pr_b)], vec![search(), post()]);
+        check_once(&s);
+        let calls = asked(&s);
+        assert!(
+            calls.iter().all(|call| !call.contains("pulls/167")),
+            "{calls:?}"
+        );
+        assert_eq!(
+            calls
+                .iter()
+                .filter(|call| call.contains("pulls/168"))
+                .count(),
+            1,
+            "{calls:?}"
+        );
+    }
+
+    #[test]
+    fn a_group_is_asked_once_not_at_every_check() {
+        use crate::merge::pr_merge::{asked, post};
+        use common::ghworld::{mine, open_prs_with, ticket_session};
+        let s = Sandbox::new(PRW);
+        s.config(
+            r#"{"me": "me", "groups": {"team": ["ann", "bob"]}, "repos": [{"repo": "acme/orders", "name": "orders", "reviewer_group": "team"}]}"#,
+        );
+        ticket_session(&s, "ORD-5");
+        let pr = mine(167, ("a000167", common::gitworld::BRANCH, "main"), "clean");
+        open_prs_with(
+            &s,
+            std::slice::from_ref(&pr),
+            vec![
+                json!({"call": "POST repos/acme/orders/pulls/167/requested_reviewers", "has": ["\"ann\""], "body": {}}),
+                json!({"call": "POST repos/acme/orders/pulls/167/requested_reviewers", "has": ["\"bob\""], "status": 502, "body": {}}),
+            ],
+        );
+        check_once(&s);
+
+        open_prs_with(&s, &[pr], vec![post()]);
+        check_once(&s);
+        let calls = asked(&s);
+        assert_eq!(
+            calls.iter().filter(|call| call.contains("\"ann\"")).count(),
+            1,
+            "{calls:?}"
+        );
+        let after_second = calls.len();
+
+        check_once(&s);
+        assert_eq!(asked(&s).len(), after_second, "{:?}", asked(&s));
+    }
+
+    #[test]
     fn a_rogue_session_is_in_the_errors_panel_at_each_check() {
         use common::ghworld::open_prs;
         let w = common::World::new(CONFIG);

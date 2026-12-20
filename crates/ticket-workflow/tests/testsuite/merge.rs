@@ -125,6 +125,84 @@ pub(crate) mod pr_merge {
     }
 
     #[test]
+    fn the_check_session_starts_with_its_brief() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        red(&w, &remote, vec![main_checks("success")]);
+        check(&w.s);
+        check(&w.s);
+        let started = session(&w, session_id(Kind::Check, "ORD-5", "orders", "167"))
+            .expect("the check session");
+        let command = started["command"].to_string();
+        assert!(command.contains("check-staged orders 167"), "{command}");
+        assert!(command.contains("check-call orders 167"), "{command}");
+    }
+
+    #[test]
+    fn the_rerun_button_refuses_a_pr_that_is_not_my_open_pr() {
+        let s = Sandbox::new(common::PRW);
+        s.config(CONFIG);
+        let (number, mut pr_node) = mine(167, ("a000167", BRANCH, "main"), "clean");
+        pr_node["author"] = json!({"login": "ann"});
+        open_prs_with(&s, &[(number, pr_node)], vec![]);
+        check(&s);
+        let server = Server::start(&s, &[]);
+        let reply = server.press_button(prw_action::action::Button::CheckRerun {
+            pr: Server::pr("orders", 167),
+            check: "test",
+        });
+        server.stop();
+        assert_eq!(reply.json()["ok"], false, "{}", reply.body);
+        assert!(
+            reply.json()["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains("is not one of your open PRs"),
+            "{}",
+            reply.body
+        );
+        assert!(
+            calls(&s, "rerun-failed-jobs").is_empty(),
+            "{:?}",
+            s.github_seen()
+        );
+
+        let s2 = Sandbox::new(common::PRW);
+        s2.config(CONFIG);
+        let (number, pr_node) = mine(167, ("a000167", BRANCH, "main"), "clean");
+        open_prs_with(&s2, &[(number, pr_node)], vec![]);
+        check(&s2);
+        let closed = node(
+            167,
+            "me",
+            "ORD-5 Add the thing",
+            &json!({"headRefOid": "a000167", "headRefName": BRANCH, "baseRefName": "main", "closed": true}),
+        );
+        open_prs_with(&s2, &[(167, closed)], vec![]);
+        check(&s2);
+        let server2 = Server::start(&s2, &[]);
+        let reply2 = server2.press_button(prw_action::action::Button::CheckRerun {
+            pr: Server::pr("orders", 167),
+            check: "test",
+        });
+        server2.stop();
+        assert_eq!(reply2.json()["ok"], false, "{}", reply2.body);
+        assert!(
+            reply2.json()["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains("is not one of your open PRs"),
+            "{}",
+            reply2.body
+        );
+        assert!(
+            calls(&s2, "rerun-failed-jobs").is_empty(),
+            "{:?}",
+            s2.github_seen()
+        );
+    }
+
+    #[test]
     fn a_red_stale_main_alone_is_no_failing_check_no_rerun_and_no_session() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
@@ -144,6 +222,52 @@ pub(crate) mod pr_merge {
         let card = &server.api("GET", "/api/status", &json!({})).json()["myPrs"][0];
         assert_eq!(card["staleMain"]["state"], "red");
         assert_eq!(card["ci"]["failing"], json!([]));
+    }
+
+    #[test]
+    fn a_pr_on_a_red_base_branch_is_not_re_run_and_on_a_green_one_it_is() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        let failed = json!({"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE", "isRequired": true});
+        let (number, mut pr_node) = mine(167, (&remote.head, BRANCH, "feature-x"), "clean");
+        pr_node["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [failed]}}}}]});
+        pr_node["reviews"] = json!({"nodes": [review("me", "COMMENTED", &remote.head)]});
+        let base_answers = |checks: Value| {
+            vec![
+                common::ghworld::commit_checks("feature-x", &checks),
+                json!({"call": "GET repos/acme/orders/actions/runs", "body": {"workflow_runs": [{"id": 555, "conclusion": "failure"}]}}),
+                json!({"call": "POST repos/acme/orders/actions/runs/555/rerun-failed-jobs", "body": {}}),
+            ]
+        };
+
+        open_prs_with(
+            &w.s,
+            &[(number, pr_node.clone())],
+            base_answers(json!([{"name": "ci", "status": "completed", "conclusion": "failure"}])),
+        );
+        check(&w.s);
+        assert!(
+            calls(&w.s, "rerun-failed-jobs").is_empty(),
+            "{:?}",
+            w.s.github_seen()
+        );
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        assert_eq!(
+            prw_store::keep::Keep::on(&db)
+                .note_get(prw_pr::engine::MAIN_RED, "orders:feature-x")
+                .unwrap()
+                .as_deref(),
+            Some("1")
+        );
+
+        open_prs_with(&w.s, &[(number, pr_node)], base_answers(json!([])));
+        check(&w.s);
+        assert_eq!(
+            calls(&w.s, "rerun-failed-jobs").len(),
+            1,
+            "{:?}",
+            w.s.github_seen()
+        );
     }
 
     fn named_test() -> Value {

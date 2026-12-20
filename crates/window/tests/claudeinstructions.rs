@@ -35,8 +35,10 @@ fn editor_on(id: i64) -> Editor {
 
 #[test]
 fn removing_one_instruction_keeps_the_editor_open_on_another() {
-    let mut state = ClaudeState::default();
-    state.editor = Some(editor_on(2));
+    let mut state = ClaudeState {
+        editor: Some(editor_on(2)),
+        ..Default::default()
+    };
     state.remove_instruction(1, &OkPrw);
     state.poll(&OkPrw);
     assert!(state.editor.is_some());
@@ -44,9 +46,11 @@ fn removing_one_instruction_keeps_the_editor_open_on_another() {
 
 #[test]
 fn removing_the_instruction_the_editor_is_on_closes_it() {
-    let mut state = ClaudeState::default();
-    state.editor = Some(editor_on(2));
-    state.removing = Some(2);
+    let mut state = ClaudeState {
+        editor: Some(editor_on(2)),
+        removing: Some(2),
+        ..Default::default()
+    };
     state.remove_instruction(2, &OkPrw);
     state.poll(&OkPrw);
     assert!(state.editor.is_none());

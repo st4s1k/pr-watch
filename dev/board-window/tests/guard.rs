@@ -520,6 +520,21 @@ fn a_wait_loop_without_a_time_limit_is_refused() {
 }
 
 #[test]
+fn a_wait_loop_inside_timeout_shell_command_is_allowed() {
+    for cmd in [
+        "timeout 580 zsh -c 'sleep 5; while pgrep -f \"cargo nextes[t]\" >/dev/null; do sleep 10; done'",
+        "timeout 5400 zsh -c 'q=queue.log; until grep -q done $q; do sleep 20; done'",
+        "timeout 1800 bash -c \"n=0; until test -f ok; do sleep 5; done\"",
+    ] {
+        assert!(Guard::refusal(&bash(cmd)).is_none(), "{cmd}");
+    }
+    assert!(Guard::refusal(&bash(
+        "timeout 10 zsh -c 'echo hi'; while true; do sleep 5; done"
+    ))
+    .is_some_and(|why| why.starts_with("wait-loop:")));
+}
+
+#[test]
 fn a_heredoc_body_does_not_trigger_wait_loop() {
     let md_heredoc = "cat > item.md <<'EOF'\nwhile the window is not seen, events do not wake it\nno sleep, done\nEOF";
     assert!(Guard::refusal(&bash(md_heredoc)).is_none());

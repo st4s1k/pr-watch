@@ -381,10 +381,7 @@ fn wait_loop(cmd: &str) -> bool {
     let done_re = lazy_regex::regex!(r"\bdone\b");
     let sleep_re = lazy_regex::regex!(r"\bsleep\b");
     loop_re.find_iter(cmd).any(|m| {
-        let before = &cmd[..m.start()];
-        let prefix = before.rsplit([';', '\n']).next().unwrap_or(before);
-        let prefix = prefix.rsplit("&&").next().unwrap_or(prefix);
-        let prefix = prefix.rsplit("||").next().unwrap_or(prefix);
+        let prefix = statement_prefix(&cmd[..m.start()]);
         if timeout_re.is_match(prefix) {
             return false;
         }
@@ -399,6 +396,53 @@ fn wait_loop(cmd: &str) -> bool {
         let body = &after[do_m.end()..end];
         sleep_re.is_match(body) && !deadline_re.is_match(&after[..end])
     })
+}
+
+fn statement_prefix(before: &str) -> &str {
+    let bytes = before.as_bytes();
+    let mut start = 0;
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_single {
+            if b == b'\'' {
+                in_single = false;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'\\' && i + 1 < bytes.len() {
+            i += 2;
+            continue;
+        }
+        if in_double {
+            if b == b'"' {
+                in_double = false;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'\'' => in_single = true,
+            b'"' => in_double = true,
+            b';' | b'\n' => start = i + 1,
+            b'&' if bytes.get(i + 1) == Some(&b'&') => {
+                start = i + 2;
+                i += 2;
+                continue;
+            }
+            b'|' if bytes.get(i + 1) == Some(&b'|') => {
+                start = i + 2;
+                i += 2;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    &before[start..]
 }
 
 fn strip_heredocs(cmd: &str) -> String {

@@ -23,10 +23,7 @@ The board's switch turns the skill's on. Every skill row has "How it works ›".
 `bin/skills/skillsteps.py` from the installed copy, else the release's (the board's from its README). So each numbered
 `## N.` section of a shipped skill opens with a one-line gist (`tests/test_extras.py`). The board's row shows its
 pane on made-up data (`tools/preview.mjs`, taken by
-`docs/development/make-screenshots.sh`). Why: the maintainer, 2026-10-13: "add ticket-workflow and ticket-board,
-sanitized, as optional skills plugins to enable/install in PR Watch"; "I hope there is also a way to display in
-detail what it does, the algorithm of the skill"; "and a preview of the ticketboard somewhere there as well, and in
-docs".
+`docs/development/make-screenshots.sh`). Why: on 2026-10-13, the maintainer asked for sanitized `ticket-workflow` and `ticket-board` plugins as optional installs. They also asked to show the skill's steps and a ticketboard preview in PR Watch and docs.
 Then (2026-10-30): the switches are in Settings › Claude Code, not in the setup, which has no Extras step any more
 ("The first run is one screen, two when something blocks, and Settings holds the rest"). Was: "Setup › Extras has two
 switches, off by default, between the review skills and "Show waiting PRs"."
@@ -39,5 +36,4 @@ its exports in its own folder. So Setup has one optional extra, ticket-workflow.
 (the marketplace, `bin/build-app.sh`) goes too, and so do the board's parts of the docs. The skill keeps its line that opens the
 board and skips it when the tool is missing. Was: "Two optional extras: ticket-workflow (one source, a local TEAM.md updates
 never touch) and the ticket board (code in plugins/ticketboard, a Claude Code plugin; PR Watch never depends on it)
-(2026-10-22)." Why: the maintainer, 2026-11-22: "I wish ticketboard wouldn't rely on prw being installed, I want this to
-be a separate tool, isolated, independent", "I don't think we need to ship ticketboard with PR Watch", "keep it local".
+(2026-10-22)." Why: on 2026-11-22, the maintainer decided PR Watch does not need to ship ticketboard and asked to keep it local, separate, and independent of `prw`.

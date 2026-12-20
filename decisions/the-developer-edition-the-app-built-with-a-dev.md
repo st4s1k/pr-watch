@@ -18,17 +18,15 @@ week chart and each runner's share. Both draw with the toolkit's Usage parts (DE
 one egui toolkit").
 The `dev` feature is the one place PR Watch's code reaches the devboard's, and only in this build. A release never
 depends on the devboard (DECISIONS "PR Watch never depends on the dev board").
-Why: the maintainer, 2026-11-21: "a usage view/tab, same usage we have now, or at least similar, but with the new
-style, one for the app itself, usage control, another appears when running the dev edition". It waits for the egui window
+Why: on 2026-11-21, the maintainer asked for matching styled usage views in both editions. It waits for the egui window
 item, in the later lane.
 
 Then (2026-12-05, 03:12): the developer edition takes every devboard function, not only its cards. The runners, the chat dock, the menu bar icon and the auto-update move in. Then the devboard's own app goes, so one app is left. It comes right after the provider layer, and the UX sweep no longer holds it. Why: at 03:11 the maintainer asked for the whole devboard in one place, with fewer apps to keep up. At 03:12 they set the order. Work that never stops comes first, then the provider layer, then this.
 
-Then (2026-12-05, 09:44): the dev chat runs in the developer edition's chat, the app's own chat feature, on the provider its rule picks. So it goes on after the Claude plan ends, and the terminal session goes once the chat does all of its work. Why: the maintainer, 2026-12-05, "dev chat should be in dev edition pr watch app, it already has chat feature".
+Then (2026-12-05, 09:44): the dev chat runs in the developer edition's chat, the app's own chat feature, on the provider its rule picks. So it goes on after the Claude plan ends, and the terminal session goes once the chat does all of its work. Why: on 2026-12-05, the maintainer asked to place dev chat inside the developer edition of PR Watch, since chat already lives there.
 
 Then (2026-12-06): the developer edition is a build of its own. Each release builds a second DMG, `PR Watch (Dev)`,
 with the `dev` feature and from the same tag. It goes next to the app's DMG on the release. The developer edition
-installs and updates from that DMG, so nobody builds it by hand on the Mac. Why: the maintainer, 2026-12-06,
-"developer edition should be a separate build / dmg / exe whatever". That evening the standalone devboard went
+installs and updates from that DMG, so nobody builds it by hand on the Mac. Why: on 2026-12-06, the maintainer decided the developer edition should ship as its own build or installer. That evening the standalone devboard went
 (e0ef0a902) before a developer edition could be built. `prw-dev run dev-edition` builds only from a release, and
 v1.405.0 is older than the dev panes.

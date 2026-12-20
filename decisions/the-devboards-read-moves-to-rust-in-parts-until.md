@@ -14,8 +14,7 @@ its TypeScript twin. The last one deletes the reader, its agreement test and the
 field or an unknown value shows in red where it belongs. It is counted in the header beside "Nothing stuck", never as
 a blank, a zero or an empty list. Don't mock what you don't own (Freeman and Pryce). A reader's tests run on a temp
 git repo and real state files, never a faked git. Part 1 is every lane's Done (tools item done-for-every-lane). Why:
-the maintainer, "how do we introduce reliability and robustness into the devboard?", "maybe a design pattern,
-architecture pattern, or something time-tested", then quiz "All three as one plan". That night: Tools' Done empty for
+the maintainer asked how to bring tested reliability patterns into the devboard, and picked doing all three in one plan. That night: Tools' Done empty for
 five days with no error (its test checked for the broken git command itself). The Source cells were blank on a value
 they did not know. The read half moved (the item "The board window reads the dev state itself in Rust" done, the
 window still running node's read under it).

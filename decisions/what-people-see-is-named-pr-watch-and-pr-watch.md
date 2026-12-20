@@ -16,6 +16,4 @@ the short command (`prw attach`, `prw sessions`), like `gh` for GitHub. The host
 name (a copy or a small binary of its own; the Rust spec says which). The phrase "one binary `prw`" holds for the
 commands.
 
-Why: the maintainer, 2026-10-29: "prw - is that a good name for a polished product, I imagine it would be a process
-name somewhere in task manager or activity, what would it communicate?", then "go, name them PR Watch and PR Watch
-Session". Several unexplained `prw` entries, each with Claude under it, would look suspicious rather than polished.
+Why: on 2026-10-29, the maintainer noted that `prw` looks unclear in Activity Monitor and approved naming them PR Watch and PR Watch Session. Several unexplained `prw` entries, each with Claude under it, would look suspicious rather than polished.

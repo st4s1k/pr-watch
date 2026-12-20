@@ -24,14 +24,12 @@ offers the head instead. Approve on the card (`POST /api/approve`) then posts it
 posts on GitHub ends with `<sub>🤖 Written by AI. It can be wrong.</sub>` (inline comments of a review: `<sub>🤖 Written
 by AI. If this comment is wrong or you disagree with it, resolve the thread.</sub>`); `prw_core::footer` adds it,
 once, and an edit keeps one.
-Why: the item "Reviews in prw" part 2 (the maintainer, 2026-10-27: "a footer note on each github comment ... generated
-by AI"; 2026-10-30, "No releases, bigger items"). On 2026-10-28 end-pass marked PRs reviewed with no verdict posted.
+Why: the item "Reviews in prw" part 2, after the 2026-10-27 AI footer request. On 2026-10-30, the maintainer approved bigger items with no intermediate releases. On 2026-10-28 end-pass marked PRs reviewed with no verdict posted.
 It said "final status pushed" when GitHub refused it, and ran past the 120 s Bash limit. Known gaps: the lock's
 stepper and "What the review checked" fold, approving again after the dismissal dropped an earlier approval. Also no
 approval on a PR that conflicts with main, and a stacked PR never approved.
 Then (2026-11-09 20:06), PR Watch writes the whole frame, the triage note's first line too. It cleans the session's
-progress and waiting lines like its questions. The lock's words stay in Rust, with no template file. The maintainer
-said "rebuild means no template". A built-in template still needs a rebuild to reword. Item bugs pr-lock-frame.
+progress and waiting lines like its questions. The lock's words stay in Rust, with no template file, because rebuilding either way was fine with the maintainer. A built-in template still needs a rebuild to reword. Item bugs pr-lock-frame.
 Then (2026-11-09): the stepper and an open "How this review works" fold are back; see that entry's Then of 12:50.
 Then (2026-11-04), see "The review lock shows its six steps as rows from step 1": the lock holds one row per step from
 step 1, and "How this review works" is no fold. Was: "How this review works" as its own closed fold, from step 1.

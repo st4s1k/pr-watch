@@ -21,9 +21,6 @@ reason, "None. <why>". A new part is not done without its states shown, and a te
 The app's own Usage pane draws with the toolkit's Usage parts, and so does the developer edition's second Usage pane
 (DECISIONS "The developer edition").
 The web `/ui-kit` and `dashboard/` stay until part 15 of the egui window item deletes them.
-Why: the web UI kit lives in `dashboard/`, which part 15 deletes, and nothing replaced it. The maintainer, 2026-11-13,
-asked for a kit "I can click, tinker with, see how each element acts". One toolkit keeps the window's parts and the
-devboard's from drifting apart. The maintainer, 2026-11-21: "your picks on every question". It is part 1 of the queue
-item "The window moves to egui", which folds in the web wiki item of 2026-11-19.
+Why: the web UI kit lives in `dashboard/`, which part 15 deletes, and nothing replaced it. On 2026-11-13, the maintainer asked for an interactive kit to test how each element behaves. One toolkit keeps the window's parts and the devboard's from drifting apart. On 2026-11-21, the maintainer accepted our picks on every question. It is part 1 of the queue item "The window moves to egui", which folds in the web wiki item of 2026-11-19.
 On 2026-12-09 the devboard drew its Session button in five files and its Log button in three. A click on the Session
 button left its tip open, while a click on other buttons hides it. The maintainer asked why it was not one shared part.

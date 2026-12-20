@@ -20,5 +20,4 @@ with the others', in the same query
 A check that ends or runs again moves neither of the first two, and the list carries no "required". Else the card
 keeps the last check's. The page grows by about 3 KB for it (the line and its colours, its gallery states, the
 tour's words). tests/architecture.json's dashboard_bytes raised.
-Why: the maintainer (2026-10-06), on a My PRs card green "Nothing found" while its required test check was red:
-"ci failed, nothing here"; "yes" to the line.
+Why: on 2026-10-06, seeing a green card despite a failing required CI check, the maintainer approved adding this check-failure line.

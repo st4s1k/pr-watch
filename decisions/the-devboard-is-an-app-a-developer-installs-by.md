@@ -11,10 +11,7 @@ Not in dev/setup.sh
 and no release carries it. `board-window app` builds `dev/state/Devboard.dmg` from the clone (the app plus an
 Applications link, as `bin/build-app.sh` does) and installs the app into /Applications, beside PR Watch. /devboard
 is a skill, only a chat shortcut. It installs the app when missing or broken, then opens it. The app reads the
-clone's state and restarts itself on new devboard code. Why: the maintainer, "Can devboard be an actual installer
-app", quiz "App, no DMG, but only by choice. I just wanted to exclude it from setup" (tools item devboard-app); then
-2026-11-03, "/devboard should install the dmg in applications or run the app if already installed", "the command is
-just a shortcut, a helper", quiz "Yes, local DMG", "/Applications", "Yes, skill" (tools item devboard-install).
+clone's state and restarts itself on new devboard code. Why: the maintainer asked for an installer app kept separate from setup (tools item devboard-app). Then on 2026-11-03, they asked for a helper `/devboard` command and skill to install or run the local DMG in `/Applications` (tools item devboard-install).
 Then (2026-11-06): the window restarts, and tells "Devboard updated", only when code the window runs changed. A commit
 that changes only a dev command builds the program quietly, with no restart and no note. Such commands are the hooks,
 topics, groom-check, the guard and away. So are the moved commands in cmds/ that the window does not import

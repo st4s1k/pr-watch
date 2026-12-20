@@ -12,17 +12,12 @@ no more and no less, before anything is made better. Where the two differ, the o
 here records the Rust way. A better way is its own item after the copy. The parity check runs both apps on the same
 scenarios once. It compares everything people see, both ways. Queue item rust-parity-run-both does it, in place of
 parity check parts 3 and 4. Why: the check went piece by piece, and on 2026-11-03 Rust showed a teammate's PR In review,
-which the old app never did (not-reviewed-pr-quiet). The maintainer: "there are rules of refactoring, and migrating
-to another language is no different, first you copy the logic without extra effort, and then you improve piece by
-piece".
+which the old app never did (not-reviewed-pr-quiet). The maintainer noted that migrations work best by copying the existing logic first before improving pieces one by one.
 Then (2026-11-03, 22:30): no comfort work until the port works as before. Every lane builds only the copy and what
 speeds it up, such as fewer failed checks or a faster check. The devboard's comfort items wait in the queue's
 `later/`. The runner does not group items by shared files. The time goes into the check, and the check ignores
 files. A pair fails its check 58 times in 100, one item 35. Overlap is folded by hand at queue time, with
-`run-queue.sh overlap` (queue-overlap-command). Why: the maintainer, 2026-11-03: "let's stop all quality of life
-improvements and focus on porting well remaining code to rust fully, so that it works as before", then "this is
-not qol, this is productivity and speed", then quiz picks. Fix the repeat failures first, build the small overlap
-command, and run only speed items in tools.
+`run-queue.sh overlap` (queue-overlap-command). Why: on 2026-11-03, the maintainer halted quality-of-life work to focus on porting the remaining code faithfully to Rust. They kept productivity and speed fixes, and picked fixing repeat failures, building the overlap command, and running only speed items in tools.
 Then (2026-11-03, 22:40), on tools-check-flakes, the runner reruns a failed check part once before it starts a fix
 session or parks. A test that passes on the rerun is written to flaky.log and the item is not parked (tools item
 check-reruns-failed-parts-once). Quiz picks: "Rerun once"; "Only name them" (flaky runner tests are named in

@@ -15,6 +15,4 @@ item devboard-status). Notifications tells a costly build once per build, in amb
 green: "Tools: <item> has cost 9.0 M, twice a usual build (3.0 M)" (tools item costly-build-note). The Flaky row stays
 gone (nothing has been marked flaky since 6 Oct, and the Python tests it could mark go with the switch). And so do the
 failed-test notice (Notifications and Status already show failed tests), the API credit's spending and the calm-week
-fold. Weaker side, accepted: nothing shows at rest; you open Status to learn why nothing builds. Why: the maintainer,
-choosing from what the old board lost, "Another Mac's builds" and "Costly build". Of the Flaky row and the failed-test
-notice, "why not 3 and 4", then "Drop both". Quiz "Build as drawn" (~/.pr-watch-dev/mockups/old-board-back/sheet.png).
+fold. Weaker side, accepted: nothing shows at rest; you open Status to learn why nothing builds. Why: choosing from what the old board lost, the maintainer kept another Mac's builds and costly build notices. They dropped both the flaky row and failed-test notice, and picked building as drawn (`~/.pr-watch-dev/mockups/old-board-back/sheet.png`).

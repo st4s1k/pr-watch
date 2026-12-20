@@ -15,5 +15,5 @@ press that failed.
 - A press that runs shows its marker at its own control (DECISIONS "The window never waits"). "Checking…" stays at the left
   of the status bar until the check answers, as that decision names it.
 
-Why: the maintainer, 2026-11-24, "let ux decide on that". The words mixed results ("Copied the prompt") with refusals, and
+Why: on 2026-11-24, the maintainer asked UX to settle that wording. The words mixed results ("Copied the prompt") with refusals, and
 a result said twice, once where it was pressed and once in the bar. The UX sweep of every egui screen, part 4, built it.

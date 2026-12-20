@@ -13,15 +13,10 @@ jobs) on each release, without tokens. The next item builds while the one before
 retries. Every session and helper runs on Opus. A usage gate pauses builds while the week's use runs
 15 % ahead of the calendar. Other Claude sessions' edits to the installed skills are brought into the
 repo first, made neutral.
-Why: the maintainer wanted work "done" while away, usage kept down ("more conservative on the token usage"), no
-Sonnet ("I don't trust sonnet"), and edits from other sessions kept ("pay attention to that in the process").
-4 jobs, not 6, since 2026-10-04 (the maintainer: "yes"). At 6 the load reached 70 and Chrome timed out.
-Then (2026-10-27): "every session and helper runs on Opus" and the "15 % usage gate" are history. Models and efforts
-come from the model tree (dev/specs/model-effort-tree.md). The gate is a mode with its points in dev/state/gate.json.
-Also (2026-10-07): the tools have their own queue and runner; finished items go live at once, not when
-a batch ends. The maintainer: "so it's like a queue, let's add a card for it and an in flight at the
-bottom", "I hoped it would be automated", then "I thought the queue would be the first thing to go, the visibility
-for me of what is happening".
+Why: the maintainer wanted queued work finished while away with conservative token usage. They also wanted no Sonnet builds because they did not trust it yet, and edits from other sessions preserved.
+Four jobs run instead of six since 2026-10-04 with the maintainer's approval. At six jobs, load reached 70 and Chrome timed out.
+Then (2026-10-27): running every session on Opus and the fixed 15 % gate are retired. Models and efforts come from the model tree (`dev/specs/model-effort-tree.md`). The gate is a mode with its points in `dev/state/gate.json`.
+Also (2026-10-07): the tools have their own queue and runner; finished items go live at once, not when a batch ends. The maintainer asked for a dedicated queue card with In flight below, automated runs, and clear visibility into progress.
 Then (2026-11-10): the runs that were Opus at max or xhigh run on Fable 5.2 at high. Those are XL and L plans and
 max-effort digs. Builds stay on Sonnet, and the groom and reviews stay on Opus. First the runner, the
 Antigravity runner and the meter learn Fable. They read its limit line, keep it from turning into Sonnet,
@@ -42,8 +37,7 @@ cell per runner was picked first and queued at 11:38. Its picture (~/.pr-watch-d
 three faults. All five runners build on Fable, and on a Fable build the cell's model list had one live row. The cell
 did not fit the narrow view, where it needed 653 pt and the card has 576. One cell per runner cannot split by size, so
 M could not get a cheaper review than L and XL. The row by size fits the narrow view and keeps that
-split. The maintainer said "ok" at 11:35 to the cell, then "your picks" at 12:25 to the row, after the
-mockup. Tools item review-step builds it. The queued runner-review-model went, with its cell.
+split. At 11:35 the maintainer approved the cell, then at 12:25 took our picks for the row after seeing the mockup. Tools item review-step builds it. The queued runner-review-model went, with its cell.
 Then (2026-11-12, the dev chat, the maintainer remote): in auto (daily) an overrun is spread over the rest of the
 week. A look that finds the builds over their line starts the line again at their use. Its slope is the room left
 over the time to the reset. Was: the gate held every build until the old line caught up, 14 hours on 2026-11-10.
@@ -61,8 +55,4 @@ less the week's use less the share kept for the maintainer to the reset. It is s
 left and smoothed over a few hours. The kept share counts Saturday and Sunday too, learned like the
 work day. A first piece takes its slope from the look, never from the day's start.
 Was: the kept share counted work days only, and a piece kept the slope of the day's start. So builds
-got 15.3 % a day on Thursday night, while the week stood 37 % under the calendar. Why: the maintainer,
-00:03, "a smart algorithm adapting to the rate of change quickly smoothing out and slowing down so that
-it would be enough usage until the end of the week"; 01:32, yes to [daily-pace-front-1]. The gate runs on
-rate, 20 % a day, by hand since 01:33 until this lands. It folds into the tools item overrun-spread, first in
-tools.
+got 15.3 % a day on Thursday night, while the week stood 37 % under the calendar. Why: at 00:03 the maintainer asked for an adaptive pace that smooths out and slows down to last until the week reset. At 01:32 they approved `[daily-pace-front-1]`. The gate runs on rate, 20 % a day, by hand since 01:33 until this lands. It folds into the tools item overrun-spread, first in tools.

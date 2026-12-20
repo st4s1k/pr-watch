@@ -14,9 +14,7 @@ knob, off an outlined track with a grey knob (`--knob-off`). No glows. The lit f
 step is a crisp ring (2 px panel, then a blue ring). A running dot is a ring without blur. Reviewing now has a 3 px
 blue top edge instead of the wash. The step's sweep is the theme's blue. Titles are darker than the text, faint and
 muted grey reach 4.5:1 on the surface and the opened card, controls 3:1. The dark themes render as before, because
-their tokens are the shared defaults. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: "how light themes
-suck for some reason, maybe
-because we started with dark theme and made them light".
+their tokens are the shared defaults. `dashboard_bytes` raised. Why: on 2026-10-21, the maintainer noted that light themes looked worse because they were derived from dark themes.
 
 Then (2026-12-17): the light themes have a colour rule of their own in the Rust window too. A hovered row steps toward the theme's line colour, not toward black, and stays quieter than the picked row. Section heads and the opened card take the theme's side colour. The picked view on the left rail has its own colour. Dots, edges and chips use a second, brighter colour set, because a mark needs 3:1 and a word 4.5:1. Tests hold these steps. Spring is white, so thin lines part its panes, not shades.
 Why: the port from the old web page lost this decision. One formula made the light and the dark themes. Light hovers and heads became grey slabs, and all colours were then darkened to stay readable on them.

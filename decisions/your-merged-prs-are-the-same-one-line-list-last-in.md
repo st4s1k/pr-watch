@@ -14,6 +14,4 @@ the heading, the older folded. It is last in My PRs' band, apart from All's. It 
 thin line as between rows, no box of its own, the band's bottom padding under it. Each list has its key ("all",
 "mine") on its band and its buttons, and keeps its own lines, fold and Deleting…. The violet cards and the folded
 "Merged" group are gone.
-Why: the maintainer (2026-10-08), on the Merged today list: "this format is not used in my prs?", then "yes queue
-it" to the mockup, and "is it a shared component, can it be reused?". The look (2026-10-09): the box inside the
-band "doesn't look nice the way it is placed", then "A it is" to mockups/mergedlook's look A.
+Why: on 2026-10-08, seeing Merged today differed from My PRs, the maintainer approved queuing the mockup and reusing the component. On 2026-10-09, finding the inner box awkward, they picked look A of `mockups/mergedlook`.

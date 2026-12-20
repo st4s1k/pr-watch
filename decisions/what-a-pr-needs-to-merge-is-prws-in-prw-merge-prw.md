@@ -25,8 +25,7 @@ Merge refused with GitHub's words on its card. It is tried again once at the nex
 (Then of 2026-11-16 below). The merged list: `POST
 /api/merged/remove|clear` take PRs off the page. `/branch|branches` delete the head branch on GitHub (never from the
 phone), unless an open PR is based on it or opened from it.
-Why: the item "What prw does to a PR" part 4 (the maintainer, 2026-10-30, "No releases, bigger items"). On 2026-10-29
-orders #170 waited with nobody asked. The old merge's parts were spread over `bin/reviewask/`, `failingchecks/`,
+Why: the item "What prw does to a PR" part 4, after the maintainer approved larger items without intermediate releases on 2026-10-30. On 2026-10-29 orders #170 waited with nobody asked. The old merge's parts were spread over `bin/reviewask/`, `failingchecks/`,
 `checksession/`, `mainred/`, `waits/`, `automerge/` and `merged/`. Known gap: a push that only rebased also asks
 again.
 Then (2026-11-15): the check session's call shows plainly, and you can try it again. `prw-merge` keeps each rerun with
@@ -37,8 +36,7 @@ failing, and the ended check session is taken up again in its own conversation. 
 per head and check", and it never runs by itself. Sometimes the check session's call is the PR's only cause, and
 that check is now green at the head. Then the app takes the PR out of Your call, to where the picture says.
 Why: on 2026-11-14 #214 showed only a red test and Re-run. PR Watch had rerun it, and its check session had named a
-cause outside the repo. The maintainer asked "really, all I can do about a failed test is a rerun?" and "is there
-not button to fix failed tests?". They said yes to all three parts (2026-11-15 00:27).
+cause outside the repo. The maintainer asked for a way to fix failed tests beyond a bare rerun, and approved all three parts on 2026-11-15.
 Then (2026-11-15 00:38): every step after one that is not done shows its default wait, such as "after the push". It
 keeps no fact from before, because that fact is stale. While the check session fixes, Fix is the live step and Push
 and Merge wait. The maintainer asked for this on the picture of the card.
@@ -46,4 +44,4 @@ Then (2026-11-16 13:09): this entry follows "Merge only into main" again. A refu
 next check, and a new head starts again. After the second refusal at one head the card is yours, with GitHub's words
 and "Try the merge again". A head the app just pushed waits for its own checks and approval before a merge. Was: no
 try again, so orders#207 stayed in Merge refused with no way out. The app had tried the merge in the second of its
-own rebase push. The maintainer picked "Retry once per head" ([waits-for-your-call-3]) and wants one coherent app.
+own rebase push. The maintainer picked retrying once per head (`[waits-for-your-call-3]`) and wants one coherent app.

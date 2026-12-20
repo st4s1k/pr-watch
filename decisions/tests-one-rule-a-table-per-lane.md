@@ -18,13 +18,13 @@ prompts hold no other copy.
 | page tests | Parked until maintenance, apart from the feature exception above and the tests queue fixing old ones. |
 | tests job | The release runs the full suite on main's head before it tags; a failure goes to the tests queue. The tests job only scans each new release (SonarQube, bundled files). |
 
-Why: the item's own words, the maintainer, 2026-10-27: "no, drop test-later, queue it". The rule sat in eight places, so
+Why: on 2026-10-27, the maintainer asked to drop test-later and queue the change. The rule sat in eight places, so
 the 2026-10-26 "features fully covered" change reached builders by a side note. The `.test-later` switch (builders write
 tests and run none) is gone. Builders always run the tests they write.
 Then (2026-11-10): no test for words, markup or CSS, and a page test only where a control is pressed. The runner
 refuses a browser test in a bug or tools commit. The 35 page tests that press nothing go, with the other dead tests
 (a 122 s wait, duplicate parity tests, two timing tests). Why: on 2026-11-09 tests ran 588 of 1,020 minutes from
-07:00 to 24:00 and caught 2 real failures in 60 runs. The maintainer picked "No page test" at 00:33 (topic
+07:00 to 24:00 and caught 2 real failures in 60 runs. The maintainer picked dropping page tests at 00:33 (topic
 too-many-tests).
 Then (2026-11-19): a test fails only when the behaviour it names breaks, never on an unrelated row, count or value.
 A test whose behaviour another test owns is deleted, not fixed. Abstract only repeated setup, the check stays in the
@@ -38,7 +38,5 @@ test uses the fakes.
 Then (2026-12-03): the ticket state machine gets a proof set in Rust, in `crates/features/tickets/src/tests/proof.rs`. A
 loop checks every step and event pair through `Ticket::advance`. A property test with `proptest` and
 `proptest-state-machine` checks random sequences of events and mocked Jira answers against the four rules. Why: two
-merged tickets with a `By hand:` part read "Done · nobody", and one missed its left-by-hand note. The maintainer picked
-`[state-proof-1]` on 2026-12-03, saying "ok" and "still lean is the hype now, and formal verification seems like the
-next step in testing an app is robust". Later, a Lean proof of a small stable core of the machine may follow once the
+merged tickets with a `By hand:` part read "Done · nobody", and one missed its left-by-hand note. On 2026-12-03, the maintainer approved `[state-proof-1]`. They noted formal verification was the next step for a robust app. Later, a Lean proof of a small stable core of the machine may follow once the
 machine stops changing.

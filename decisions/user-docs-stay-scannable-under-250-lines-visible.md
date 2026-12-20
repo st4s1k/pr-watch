@@ -15,4 +15,4 @@ Move deep edge cases into `<details>` folds instead of long bullet lists. Leave 
 
 When a build changes a feature, update its table row or fold in place instead of appending another bullet. Keep cross-page anchors working, or update every caller in the same commit.
 
-Why: On 2026-12-15, `docs/using/my-prs/README.md` had grown to 899 lines from append-only bullets. The maintainer said "reading this is exhausting, can we improve docs?" and chose Option A.
+Why: on 2026-12-15, `docs/using/my-prs/README.md` had grown to 899 lines from append-only bullets. Finding it exhausting to read, the maintainer asked to improve docs and chose Option A.

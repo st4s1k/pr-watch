@@ -11,7 +11,12 @@ pub const ARGS: &str = "[--staged]";
 pub const HELP: &str = "no personal or company strings in the repo's tracked files: the regexes in ~/.pr-watch-dev/strings.txt (one per line) searched with git grep, case-insensitive; a hit is printed as file:line:text and exits 1. It also finds four words in a row of a real ticket title and a real ticket number behind any prefix, read on this Mac from PR Watch's tickets_dir and db; a phone number (a plus sign and 10 to 13 digits, or 9 digits after a leading zero, that zero included); and quotes of the maintainer in clean markdown folders. These hits name the file and line, never the text. --staged: the files as staged (the pre-commit hook), these only in the files that change. No words file: it says where to make it and fails. On another Mac the file is copied by hand.";
 
 const EXEMPT: [&str; 3] = [":!*.png", ":!*.ttf", ":!*Cargo.lock"];
-const CLEAN_QUOTES: &[&str] = &["dev/memory", "decisions/[a-d]*.md", "decisions/[e-s]*.md"];
+const CLEAN_QUOTES: &[&str] = &[
+    "dev/memory",
+    "decisions/[a-d]*.md",
+    "decisions/[e-s]*.md",
+    "decisions/[t-z]*.md",
+];
 
 pub struct Strings {
     file: PathBuf,

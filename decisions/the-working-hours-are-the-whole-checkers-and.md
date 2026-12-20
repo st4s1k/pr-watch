@@ -14,9 +14,4 @@ time twice means all day. Inside: checks every interval, notifications, automati
 hours start). It queues reviews for the morning, with no notifications but critical ones. The switch and the times
 live in the chip's check menu ("every 1m ▾"), not the controls row. On, it has an "inside" and an "outside" list and
 the pill says "every 1m · 08–19". Outside the hours the pill says "after hours · every 1h" with a moon, and Automatic
-review's line says "waits until 08:00". Manual, Check now and updates keep their own rules. Why: the maintainer: "the
-time interval we set should be for the whole checker, I don't need checks every minute after hours", and chose a slow
-check over none. Then: "working hours is quite limiting, I want it to be optional, if off then always working", and
-"setting a hard limit of 5 min is arbitrary ... maybe we can reuse the same interval picker that serves two purposes".
-The menu: "all those toggles in one row is a bit confusing and when I toggle off working hours it just says "always"",
-"not immediately clear which toggle is which"; of three looks the maintainer picked the check menu.
+review's line says "waits until 08:00". Manual, Check now and updates keep their own rules. Why: the maintainer set the interval on the whole checker to slow down after hours instead of stopping completely. They also made working hours optional rather than hardcoded at five minutes, and moved the switches into the check menu so each control stays clear. Of three designs, they picked the check menu.

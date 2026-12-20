@@ -16,23 +16,16 @@ row. Each is pushed up by its own end. The pinned column names line up exactly w
 are not done shows "after <the last item it waits for>" in place of its place number. It sorts after that item.
 Changed 2026-11-02: each row shows its place 1 to N in the order shown (1 builds next). "after <item>" is a small
 grey note after the title. The building item sits under In flight. VIP is one divider "VIP · N" instead of a pill per
-row. Kind shows only when it is not "bug" (the maintainer, on the Rust Queue table: "yes, place 1 to
-40"; queued as `devboard-queue-table-reads-plainly`). Then (2026-11-03): Kind stays as it is while nearly every row
+row. Kind shows only when it is not "bug". The maintainer approved places 1 to 40 on the Rust Queue table, queued as `devboard-queue-table-reads-plainly`. Then (2026-11-03): Kind stays as it is while nearly every row
 is "bug". It fills once the kind parity marks the Rust copy work, so only real bugs stay blank (items-kind-parity).
-The maintainer: "yes". Then (2026-11-04): Kind shows for every kind, a bug too (0736d56fd). Confirmed: the
-maintainer, 2026-11-04 01:58: "should always display value, not blank for a bug". Why: the maintainer, 2026-10-30:
-"hard to distinguish which queue is which quickly visually, I'm wondering with
-my eyes trying to find the title, maybe the title is not the only thing that can be helpful for visual navigation";
-on the mockup: "I also like the chevrons and lines creates a clear separation and direction to follow", "how about
-pinning every title up to the visible content?"; then quiz "Queue C2". Queued as `board-lanes-look`.
+The maintainer approved it. Then (2026-11-04): Kind shows for every kind, a bug too (0736d56fd). Confirmed on 2026-11-04, the maintainer wanted the value displayed for every item including bugs. Why: on 2026-10-30, the maintainer noted titles alone made queues hard to tell apart visually. They liked the chevrons and guide lines for separation, asked to pin titles above visible content, and picked Queue C2. Queued as `board-lanes-look`.
 Then (2026-11-03): a VIP waits for the items it needs. Those items count as VIP too, all the way down and in any
 lane, while it is queued (tools item vip-waits-for-needs-and-lifts-them). Was: no rule said what a VIP does with its
 needs, and the Rust runner built it first. Why: on 2026-11-03 the Rust lane was about to build parity check part 3
 before part 2.
 Then (2026-11-04): a VIP row gets a 2 px violet bar at its left and a faint violet tint, also when sorted. No label
 or blank rows; the Queue head says "5 VIP" (tools item devboard-vip-bar-and-tint). Was: the divider "VIP · N" and a
-blank row per group. Why: the maintainer, on the Rust Queue: "are those multiple stacked tables?"; quiz on
-~/.pr-watch-dev/mockups/board-window/vip-looks.png, "1 Bar and tint (Recommended)".
+blank row per group. Why: on the Rust Queue, the maintainer asked if those were stacked tables. They picked bar and tint on ~/.pr-watch-dev/mockups/board-window/vip-looks.png.
 Then (2026-11-05): In flight shows a VIP item with a VIP pill right of its title and a violet progress bar. The
 "Building" line shows them too. The item is found by its id (~/.pr-watch-dev/mockups/board-window/vip-in-flight.png). The "no
 label" rule is about queue rows only. Why: the maintainer asked to see at once that a VIP item is building; by hand,
@@ -43,7 +36,7 @@ of 8 of a VIP item.
 Then (2026-11-08 04:04). A VIP builds past a shut usage gate, and the first item that is not VIP shows the pause. It
 gets the amber mark and "goes on HH:MM". The VIP rows above it stay unfaded. Why: the maintainer saw no pause line
 at all while a
-VIP built, and said "first in line non VIP should be paused if runners are paused by usage". Built in 1dde7fb1f and
+VIP built, and asked that the first non-VIP item show paused during usage holds. Built in 1dde7fb1f and
 75c184e83. Was: the VIP start ended the pause on the devboard, and the mark went on row 0 only.
 Then (2026-11-08, the dev chat added it): the pause also stays when the runner's wait ended on a gate change. The
 runner
@@ -55,13 +48,12 @@ runs a groom session. Why: the 12:03 screen, Tools lane "Idle" during the groom 
 Then (2026-11-16 23:43): a VIP no longer builds past a shut usage gate. It waits like every item and keeps its place
 first. Why: on 16 Nov the week ran 12.9 points ahead of the calendar and was set to run out on Thursday. The gate held
 the other lanes, but two VIP items kept building past it, and the refactor one alone took about 6 % of the week a day
-(topic usage-smooth). The maintainer, 23:43: "your pick" on [usage-smooth-4], where the pick was that VIP items wait.
+(topic usage-smooth). At 23:43, the maintainer approved picking `[usage-smooth-4]`, where VIP items wait.
 Was: a VIP built past the gate (2026-11-08), and its parts did not wait for usage (2026-11-16 14:58).
 Then (2026-11-11 11:50): an idle lane's header names the item that really blocks. The read follows the needs down
 the chain. A parked blocker that waits for the maintainer reads "Idle · waits for your answer on <item>", and the
 row note reads "after <item> (parked)". Why: the refactor lane stood since 03:45 on parked machine-shape, and its
-header named app-root. The maintainer had to ask "what does this wait for". "rest ok" to [refactor-wait-2] to
-[refactor-wait-4].
+header named app-root. The maintainer asked what it waited for and approved `[refactor-wait-2]` to `[refactor-wait-4]`.
 Then (2026-11-14 11:55): a topic can be VIP. Its State line holds the word VIP and names the block. A VIP topic comes
 first in the start list, /topics, the hand-over and the devboard's Topics section, after a job blocker. Every item
 that names it in a Topic line is VIP. A topic is VIP on the maintainer's word. It is also VIP when it names a block.
@@ -69,6 +61,5 @@ The blocks are a parked item no runner brings back, a lane that cannot build, an
 dev chat
 marks it without asking. The release chain marks its fix for a red suite VIP, so the fix starts at once. The tools
 check runs the code-shape test when the devboard's code changes. Why: a tools clash stayed parked 90 minutes on
-2026-11-14, and main stayed red 55 minutes, 46 of them at the usage gate. The maintainer, 09:30: "the topic
-should've been VIP". "yes to all" to [vip-topics-1] to [vip-topics-5]. Items vip-topics-from-dev-topics and the
+2026-11-14, and main stayed red 55 minutes, 46 of them at the usage gate. At 09:30, the maintainer noted the topic should have been VIP and approved `[vip-topics-1]` to `[vip-topics-5]`. Items vip-topics-from-dev-topics and the
 tools check item.

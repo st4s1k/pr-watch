@@ -20,16 +20,10 @@ found in Claude Code's logs. The question goes in a file in `<state_dir>/channel
 session answers there with SETTLED or ASK-MAINTAINER. With no live session, no answer in 30 min, or ASK-MAINTAINER,
 there is one notification, and the Errors line says what waits and where. One channel per file and release side.
 Skills never mention PR Watch for this; yours stays active meanwhile.
-Why: the maintainer: "other sessions can edit skills, pay attention to that in the process"; links into the app lost
-every edit at the next update (or macOS blocked the write). The kept copies only helped someone who went looking. The
-state folder is outside the app, survives updates and an uninstall that keeps settings. Then (2026-10-06), after four
-"kept both versions" warnings for edits the release had already made neutral: "PR watch should not be mentioned in the
-skills themselves, but when the skills are changed PR watch should be aware of those changes, and if any conflicts
-arise with the new changes and the pr-watch app, open a discussion with the session, and if necessary wait for my
-input on this matter".
+Why: the maintainer noted that other sessions can edit skills; links into the app lost edits on update or hit macOS write locks. Kept copies only helped someone who searched for them. The state folder sits outside the app and survives updates and settings-keeping uninstalls. Then (2026-10-06), after four warnings on neutral release edits, the maintainer barred naming PR Watch in skills. PR Watch detects skill changes and asks the session or waits for input on conflicts.
 A write-ticket you already have stays yours and is used. PR Watch's is not installed over it, even with
 `--force-skills`. Setup says so in one line.
-Why: the maintainer's own write-ticket is the skill PR Watch's was made from (2026-10-17, "yes queue it").
+Why: on 2026-10-17, PR Watch's write-ticket skill was built from the maintainer's own skill and approved for queuing.
 Then (2026-11-01): four skills stay out of this link. They are pr-check, pr-conflict, pr-fix and pr-implement, and
 they load only in the sessions PR Watch starts. See "PR Watch's session-only skills load only in its sessions" (the
 end of this file).

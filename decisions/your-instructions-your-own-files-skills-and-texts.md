@@ -32,18 +32,12 @@ sessions, so its own never starts there. The claim stays after your session ends
 ends within 1.5 s; the row then says how. Not while a session is on the ticket, yours or PR Watch's. Its row in
 Settings has the look of the two numbers above it, not the mockup's one line. One look per section. The page grows
 about 4 KB (`dashboard_bytes` raised). The row is drawn with Settings. The ⋯ menu loads with the tab.
-Why: the maintainer, 2026-10-09: "that new flow should accept extensions, like prompts / skills, not sure, I'm
-brainstorming now, pasting a list of rules to follow and stuff, for example I could connect my ticket workflow skill
-to it, or select a MD file on my mac with rules and stuff", then "I'll leave it up to you to improve and brainstorm
-about it" (specs/mytickets.md, part 4). The order is the rules model's. Most specific wins. The file: the first prompt
-goes on tmux's command line, which refuses a long one.
-Then (2026-10-12) a skill taken as rules only added checks; replaced 2026-10-15 (the maintainer: "we added the ability
-to add custom skills into the app for a reason, they should take priority over defaults"). Yours win. Where a file, a
+Why: on 2026-10-09, the maintainer asked for the flow to accept custom skills, prompts, or local rule files. They left room to refine the design (`specs/mytickets.md`, part 4). The order is the rules model's. Most specific wins. The file: the first prompt goes on tmux's command line, which refuses a long one.
+Then (2026-10-12) a skill taken as rules only added checks; replaced 2026-10-15 after the maintainer ruled that custom skills must take priority over defaults. Yours win. Where a file, a
 text or a skill of Your instructions differs from pr-implement, yours wins. That covers the branch's name, commits,
 the PR's title and description, scope, the order of the work, and what to check. Only PR Watch's limits stand above
 them. They are the guard's (its folder, its own branch, no merge, Jira written by PR Watch only). A step the guard
-refuses is left out, not tried. One exception, the maintainer: "some stuff in ticket workflow is relevant only for
-direct terminal work without PR watch, like asking to wait, app wins if auto". A skill can say to ask or wait for the
+refuses is left out, not tried. As an exception, the maintainer noted that waiting rules meant for direct terminal work give way when auto switches in the app are turned on. A skill can say to ask or wait for the
 user's word. If a switch of PR Watch's is on for that step (Build by itself, Merge, a Jira move set to by itself), the
 switch wins. With it off, the session asks on the ticket's row. The skills are in the session's context from its first
 message, so none depends on being remembered. At each start `bin/tickets/skillload.py` writes `skills.md` in the
@@ -54,8 +48,7 @@ those point to (writing-std, code-style-rules, verify-changes). The launch gives
 KB, some 36k tokens in the session's context on every turn. The maintainer's call to reduce (a smaller skill, or fewer
 pointed-to). Reviews and Auto-fix already open with their skill named in the first prompt. They are unchanged. Why: a
 session read instructions.md but never loaded ticket-workflow, and named its branch as the repo's mix does. Its PR's
-description took pr-implement's shape over ticket-workflow's rules. The maintainer: "why are you not reading the
-skills beforehand?". Earlier cause: ticket-workflow, taken for every repo, clashed with pr-implement three times. Its
+description took pr-implement's shape over ticket-workflow's rules. The maintainer asked why the skills were not read beforehand. Earlier cause: ticket-workflow, taken for every repo, clashed with pr-implement three times. Its
 "never commit or push" stops the draft PR, its "the ticket wins over the architecture" drops the question, and its
 Jira moves meet the guard. The guard and the switch rule now settle those.
 Then (2026-10-16) a decision record that differs from the ticket is no longer asked. The ticket wins, and the session
@@ -67,11 +60,5 @@ Per step one main piece, PR Watch's default or one of yours that replaces it.
 Under it any number of your own appends, each a skill, a file or a text. The prw- skills
 are the app's inner work. No screen names them and no skill of yours has to load one. PR Watch puts its own and
 yours together at each start. Push, PR, merge and Jira stay the guard's, with no append or replace. Each row says
-when its pieces load and whether they were found. The maintainer's reason, 2026-12-02, "those skills are internal app
-work, I'd rather do composition over inheritance, than make the user know and remember app specific skills".
-A skill holds no infrastructure. PR Watch adds its step's start and end to the session at the start, apart from any skill.
-They are what the step must leave behind, the claim and the push. So a skill that replaces a step changes its
-rules only, and the state machine stays PR Watch's. A good replacing skill is its writer's job. The maintainer's
-reason, 2026-12-02, "this is the responsibility of a dev to write a good skill, also skills should not include
-infrastructure details, those should be auto injected into the session at the beginning, this way state machine
-remains separate from skill specific details".
+when its pieces load and whether they were found. On 2026-12-02, the maintainer explained that `prw-` skills are internal app work and preferred composition over inheritance so users never have to remember app-specific skills.
+A skill holds no infrastructure. PR Watch adds its step's start and end to the session at the start, apart from any skill. They are what the step must leave behind, the claim and the push. So a skill that replaces a step changes its rules only, and the state machine stays PR Watch's. A good replacing skill is its writer's job. On 2026-12-02, the maintainer added that devs handle skill quality. PR Watch injects infrastructure details at session start so the state machine stays separate.

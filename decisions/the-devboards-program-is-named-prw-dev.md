@@ -11,4 +11,4 @@ The crate, the binary, its command `run-queue.sh prw-dev`
 and its state files carry the name, and its own commands run as `prw-dev run <command>`. The app stays "PR Watch
 (Devboard)" and the window stays "the devboard". The folder `dev/board-window/` moves to `dev/devboard/` once the
 old TypeScript has left that folder. Folded into tools item devboard-install. Why: the program holds more than the
-board (progress, settle, topics, run). The maintainer: "I don't like board window name", then "prw-dev, go ahead".
+board (progress, settle, topics, run). The maintainer disliked the board window name and approved `prw-dev`.

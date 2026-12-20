@@ -18,8 +18,4 @@ status, not a log. The Logs sheet's tab row links to it with its open count. The
 window, every other address in the browser; /logs leads to the sheet. A sheet's title takes the focus when it opens
 (screen readers) and draws no ring. Its code loads with the page (dashboard_bytes raised). It is the Logs window's
 page, moved in.
-Why: the maintainer (2026-10-03): "events log needs a design overhaul btw, it shouldn't be a separate window,
-inconsistent with other logs"; "errors is something status related doesn't belong there"; "add an error log to the
-logs then as well"; "what's up with that green outline on the title?"; on the rows, asked "what do you think?", took
-Activity's style. It replaces "The app opens its own pages in a window of its own" (from "events log and actions log
-should open in a new popup window instead of opening as a file").
+Why: on 2026-10-03, the maintainer moved events log into the dashboard instead of a popup window and folded errors log into Logs. They also removed the green title outline and matched Activity rows. It replaces "The app opens its own pages in a window of its own" (from an earlier choice to open logs in popup windows).

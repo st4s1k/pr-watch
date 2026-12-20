@@ -15,6 +15,4 @@ hours). A release whose DMG went after the look is no update until a look finds 
 One that waits for jobs names the jobs that run at that moment, never the list kept when it began. It is tried again
 the moment one of them ends (a pass's end, Stop, a session gone). With none left, Update says "Nothing runs now:
 installing" and installs.
-Why: the maintainer: "I didn't know manual repo check stops the autoupdates" (v1.56.1 was announced in Manual, then
-skipped by the automatic update without a word). Then, after closing both channels: "closed channels, still get this
-message" (the dialog named them until the next look, 5 min later).
+Why: the maintainer noted that manual checks quietly skipped auto-updates (v1.56.1 appeared in Manual then got skipped without notice). Also, after closing both channels, the dialog kept naming them for 5 minutes until the next refresh.

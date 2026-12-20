@@ -17,9 +17,7 @@ build step). The Preact part it replaces goes in the same item. Small islands st
 three systems and the phone keeps working. This replaces "the page in Preact TSX built by Vite" (2026-10-13, and "PR
 Watch runs on Windows, Linux and macOS").
 
-Why: the maintainer, 2026-10-29, after Tauri, Dioxus and Slint were compared: "also there's HTMLX in rust I think",
-then "htmx, card by card". No display logic written twice (the repo already moved the "ready" lines server-side for
-that, bin/myprs/ready.py). The page moves with its routes instead of in a second project. No build step.
+Why: on 2026-10-29, after comparing Tauri, Dioxus, and Slint, the maintainer asked about htmx in Rust and chose migrating card by card. No display logic written twice (the repo already moved the "ready" lines server-side for that, bin/myprs/ready.py). The page moves with its routes instead of in a second project. No build step.
 Then (2026-10-30): the first pages are the setup screens and Settings, built in rust-install before the switch. Their
 old parts (setup.html, the Settings dialog) go at the switch, not in the same item, because the old app still reads
 them. See "The first run is one screen, two when something blocks, and Settings holds the rest".
@@ -49,5 +47,4 @@ check, the items, their owners and their clocks over from the page.
 Then (2026-11-20): the htmx move stops at My PRs part 7. The window is drawn with egui ("The desktop app is a Swift
 app today and moves to a Tauri window", Then of 2026-11-20), so no card moves to htmx any more. The three htmx items
 are dropped. The state work stays, because `prw` works out each card's state (`crates/features/cards`) and egui draws
-that same state. A web page for the phone is set aside for later, to be confirmed. The maintainer, 2026-11-20: "not
-sure I need it". Why: the maintainer said yes to egui on 2026-11-20.
+that same state. A web page for the phone is set aside for later, since on 2026-11-20 the maintainer was unsure they needed it. Why: the maintainer approved egui on 2026-11-20.

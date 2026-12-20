@@ -20,8 +20,4 @@ clones at `<state folder>/checkouts/<repo>`. rust-old-files deletes the old file
 release's What's new says that older history stays in the old app's logs until that update. Never deleted:
 `config.json` and its `.bak`, `pr-watch.db`, the Jira token, your skills and their edits, and a worktree that holds
 work.
-Why: the maintainer, 2026-10-30, quiz "a new update with no perceivable change": "At the next update" and "Start
-empty". The first keeps the way back open while the switch is new, and the switch itself takes nothing away. The
-second needs no import to write and test. It follows "historical consistency is not important" (2026-10-29, in
-"PR Watch's backend is rebuilt in Rust beside the old app and switched in one go", whose evening Then says the old
-JSON state, logs and records stay behind).
+Why: on the 2026-10-30 quiz, the maintainer chose to clean up at the next update and start empty. The first keeps the way back open while the switch is new, and the switch itself takes nothing away. The second needs no import to write and test. It follows the 2026-10-29 choice that old logs stay behind ("PR Watch's backend is rebuilt in Rust beside the old app and switched in one go"). That entry's evening Then leaves old JSON state, logs and records behind.

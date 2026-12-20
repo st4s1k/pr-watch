@@ -25,8 +25,8 @@ the hooks that Claude Code must load as JavaScript stay. The item waits in Later
 (5) Every Settings page gets a thorough ux-check, as a polish item in the Improve lane. It waits until the Rust lane
 is renamed and works (settings-pages-ux-check, in Later, with a need on python-goes).
 Why: the port is nearly done, and the Python can go only after the parity run. The runner fixes block both, so they go
-first. The maintainer: "Start now".
+first. The maintainer asked to start right away.
 Then (2026-11-08): (5) is moved to the app lane, see "The Refactor lane makes the code better and changes no behaviour".
 Then (2026-11-22): its item (4) is dropped. The parked item ticketboard-logic-to-prw is removed, and the `prw ticketboard`
 words and the crate go with the ticket board's move to its own tool ("The dev tools are part of the repo, as `dev/`, with
-every commit kept."). Why: the maintainer, 2026-11-22: "I want this to be a separate tool, isolated, independent".
+every commit kept."). Why: on 2026-11-22, the maintainer asked to keep this tool separate and independent.

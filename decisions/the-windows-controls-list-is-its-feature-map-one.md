@@ -18,7 +18,4 @@ native Rust window with docked tabs, screen by screen" that deletes it. A part t
 the same commit.
 Follows "Every irreversible act has its own test, and the page's controls are listed before the switch", which listed the page's
 controls once, and "Every dangerous action asks first", whose test now reads the window.
-Why: the maintainer, 2026-11-23, picked "B: controls list test (Recommended)" in the slop-video quiz (`dev/topics/slop-video.md`,
-"## Dig"). Four ports lost parts in four weeks. They lost the usage boxes on 2026-10-29, seven Settings parts on 11-05, the "Model per
-review ›" link on 11-07 and eleven look rules on 11-12. The egui move is the biggest port yet, and its only guard on lost
-controls was one prose line in its item.
+Why: on 2026-11-23, the maintainer picked the controls list test in the slop-video quiz (`dev/topics/slop-video.md`, `## Dig`). Four ports lost parts in four weeks. They lost the usage boxes on 2026-10-29, seven Settings parts on 11-05, the "Model per review ›" link on 11-07 and eleven look rules on 11-12. The egui move is the biggest port yet, and its only guard on lost controls was one prose line in its item.

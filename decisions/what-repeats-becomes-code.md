@@ -9,5 +9,4 @@ state: in force
 
 A step done by hand twice becomes a script in the tools or a pr-watch command (as
 start-pass and end-pass did).
-Why: the maintainer: "if your doing something multiple times, the same thing with configurable variables, then it
-can be code instead of ai, saving the tokens".
+Why: the maintainer asked to turn repeated manual procedures with set variables into deterministic code instead of spending AI tokens.

@@ -18,7 +18,4 @@ Queued, Running. No strip. The picker's menu is one component for the dashboard 
 a click picks the hour or the minutes of, `↑` `↓` step. It is not a native time field, which shows AM / PM on a Mac
 set to a 12 h clock. The menu-bar panel keeps its own switch rows. The page grows about 6 KB (the bell, the shut-down
 words, the time stepping): tests/architecture.json's dashboard_bytes raised.
-Why: the maintainer (2026-10-03): "move notifications to the button in the header, and move auto review to the
-repos title aligned with other autoreview buttons", "individual repo auto review toggles disable and gray out when
-global auto review off", "move the poweroff button to the right", "move the status without the picker back into
-the header", "on mobile Title > buttons > status > control bar"; on Shut down: "too much prose, be more technical".
+Why: on 2026-10-03, the maintainer moved notifications into the header and aligned auto-review toggles with the repos title. Per-repo toggles dim when global auto-review is off, power-off moves right, and plain status moves back into the header. On mobile the order is Title, buttons, status, control bar, and Shut down uses shorter technical wording.

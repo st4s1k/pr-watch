@@ -27,18 +27,14 @@ the "none"; only a pass that read the ticket sets them. The page grows by 2.2 KB
 the line of none): dashboard_bytes raised by that alone. A criterion the ticket names by a word ("WARN log") keeps
 its words whole. Every row shares one label column, as wide as the widest label up to about 9em, 16px for numbers.
 The page grows by 1.4 KB for it (the shared column, its gallery states): dashboard_bytes raised by that alone.
-Why: the maintainer: "convergence is preferable, but I would hope all the critical issues related to the ticket
-would be caught in the first review run" (a criterion's gap on a PR of theirs came on the 4th pass). And
-(2026-10-03) "only logic and flow stuff ... log format matches the ticket requested format, as well as metrics, but
-other namings/wordings, not as critical". And (2026-10-10), on criteria the review had numbered or made up itself:
-"then maybe those aren't ACs, to not confuse them with ACs from actual ticket".
+Why: the maintainer preferred convergence, yet hoped the first review would catch critical ticket gaps (a criterion gap came on pass 4). On 2026-10-03, they prioritized logic, flow, requested log formats, and metrics over minor naming details. On 2026-10-10, seeing invented or numbered items, they asked not to label them ACs so real ticket ACs stay clear.
 Then (2026-10-22): no shared label column; part names are small headings over full-width content ("Cards are calm:
 each thing shows once, no label column, one click opens one thing", below).
 Then (2026-10-31): the Review button's count says "N of M met" on every card ("5 of 5 met"). It has no "AC" and no
 list name (was "AC 2 of 3 met", or "Definition of done: 2 of 2 met" for another heading). The list's own name stays
 inside the opened review, in its source line. It is built with the htmx cards after the switch, with its mockup then
 (app item review-count-n-of-m, parked). The Python page's criteria.js stays as it is until the switch removes it.
-Why: the maintainer, quiz "5 of 5 met". The same words on every card, never "AC" for a list the ticket never called
+Why: on the quiz, the maintainer picked 5 of 5 met. The same words on every card, never "AC" for a list the ticket never called
 that.
 Then (2026-12-08): the htmx move stopped, so the count no longer waits for it. `prw` writes "N of M met" for the web
 card and the egui window.

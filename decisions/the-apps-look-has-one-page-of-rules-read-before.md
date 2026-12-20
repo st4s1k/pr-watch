@@ -18,13 +18,11 @@ rows and cards. Jira decides for a ticket's status colours. The Mac's guidelines
 dialog. The page rules the app. The devboard keeps its own sizes and colours and follows only the behaviour rules. A
 parts catalogue comes second, on the `/gallery` page, with every part in each of its states.
 Why: the place of Resume on a stopped PR was argued three ways in one hour. It happened because about 25 look entries
-sat apart and none said where an action goes or when it is a word or a box. The maintainer, 2026-11-12 13:15: "Jakob's
-law, we need to agree on a design system". One complete system written before any more UI was weighed and dropped for
-two steps; the maintainer, 14:14: "ok". The split by screen, words on PR cards and boxes on My tickets, was dropped
-for the rule by weight; the maintainer, 14:31: "your pick". Primer's code was not taken, because it needs React and a
+sat apart and none said where an action goes or when it is a word or a box. On 2026-11-12, the maintainer cited Jakob's law and asked to agree on a design system. One complete system written before any more UI was weighed and dropped for
+two steps, which they approved at 14:14. The split by screen (words on PR cards and boxes on My tickets) was dropped for the rule by weight at 14:31. Primer's code was not taken. It needs React and a
 build. Built by the items `look-guards-rust`, `design-system-page` and the catalogue's item.
-Then (2026-12-06): "The devboard keeps its own sizes and colours" no longer holds. The devboard's panes draw with the
+Then (2026-12-06): the earlier rule that the devboard keeps its own sizes and colours no longer holds. The devboard's panes draw with the
 app's widgets from prw-ui and with the app's theme. Only the dev logic stays in prw-dev. That evening the maintainer
 made the developer edition the highest priority and asked that it work like the standard edition. The maintainer
-picked "Queue it" at about 23:30. The before and after pictures of each pane go to the picture yes. Built by the item
+approved queuing it at about 23:30. The before and after pictures of each pane go to the picture yes. Built by the item
 `the-devboard-s-panes-draw-with-the-app-s`.

@@ -38,8 +38,7 @@ Then (2026-11-20), rule 3: every PR state answers every GitHub fact in one `matc
 `Pr::answer` in `crates/features/pr`). "Ignore, the session owns it" counts as an answer, so a running step is still never
 interrupted. A new state or a new fact does not compile until every pair is answered. Why: the rows were added one by
 one, and a missing row was found by a stuck card, not a test. Merge refused had no row for behind main until 2026-11-19,
-and four cards lost about 28 hours. The maintainer, 2026-11-20, "ok your pic, but seems like we're patching a sinking
-ship", then "your picks" on [state-fragile-7] (topic state-fragile).
+and four cards lost about 28 hours. On 2026-11-20, the maintainer approved the picture, noted it felt like patching a sinking ship, and approved the picks for `[state-fragile-7]` (topic state-fragile).
 
 Then (2026-11-22, topic test-isolation), rule 4. An adapter's own test may call the adapter in `core` against the
 fakes, with no `prw` process. The fake still logs what it was asked to do. The types above the adapter are tested alone

@@ -54,5 +54,4 @@ number under a name with AGAIN or RETRY. Kept, as no read of GitHub or Jira, or 
 - `bin/updates/state.py` RETRY: PR Watch's own update check, on its own settled interval.
 - `dashboard/stream.py` RETRY_MS: the page connecting to the dashboard again.
 
-Why: the maintainer, 2026-10-20, on the bar's "every 1m": "I assume every remote state is updated using this check, I
-don't want hidden timers"; then "combine what you can in graphql calls to reduce number of calls".
+Why: on 2026-10-20, on the bar's `every 1m`, the maintainer assumed every remote state updates using this check. They wanted no hidden timers, and asked to combine GraphQL calls where possible to reduce calls.

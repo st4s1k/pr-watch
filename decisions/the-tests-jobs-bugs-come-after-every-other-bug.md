@@ -10,4 +10,4 @@ state: retired
 Replaced by "Bugs have their own queue and
 their own runner, and run before features". An item "<test> fails on vX.Y.Z." sorts after the bugs people
 see, whatever its size (runner/groom.py rank()), so a bug report never waits behind a batch of failed tests.
-Why: the maintainer (2026-10-09), with 18 bugs ahead of a fresh report: "move test bugs to the bottom plz".
+Why: on 2026-10-09, with 18 test bugs ahead of a fresh report, the maintainer asked to move test bugs to the bottom.

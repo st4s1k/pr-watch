@@ -15,11 +15,7 @@ Watch creates or edits a Jira ticket only on your press, after its preview (2026
 body and fields, and says nothing of its status or of the status comment, which PR Watch's sessions already edit and
 which a move already changes. A key outside the chat's card is not covered: a change on another card asks with
 buttons, by "A chat has its own session" (Then 2026-11-12 12:46).
-Why: on 2026-11-21 at 00:24 the maintainer asked the API-8144 Ticket chat "wanna update the ticket status and status
-comment?". The chat answered it may not write to Jira and gave steps to do by hand. The dev chat then made the same
-edits with `prw jira line` in seconds. The maintainer, 2026-11-12 11:45: "a guard only if it prompts a decision in chat
-with buttons and stuff, never block the user from something, it's bad". To the questions of this item, 2026-11-21:
-"your picks on every question". Item the-ticket-chat-moves-its (bugs).
+Why: on 2026-11-21, the maintainer asked the API-8144 Ticket chat to update the ticket status and status comment. The chat answered it may not write to Jira and gave steps to do by hand. The dev chat then made the same edits with `prw jira line` in seconds. Earlier on 2026-11-12, the maintainer stated that a guard should ask with chat buttons rather than block the user. On 2026-11-21, they approved our picks on every open question for item `the-ticket-chat-moves-its` (bugs).
 
 Then (2026-12-17, topic jira-kept-current-by-itself): the chat writes the words that a move or an answer changes into the
 story's status comment, in the same turn. It does not ask a second time, and it shows them in the

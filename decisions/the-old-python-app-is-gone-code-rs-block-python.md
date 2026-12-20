@@ -17,5 +17,4 @@ colours, one way to the server, htm's `${…}`, no system list) are checked in R
 skip what is gone. A run of the Python tests is a pass with no test (`runner/ts/world.mjs`), and a release's shipped
 files are judged in `runner/ts/releasetime.mjs`. Not moved, and left to the maintainer, are the page component and page
 tests that drove the old dashboard in Chrome. They cover render budgets, the gallery in every theme, and the guard
-ratchets for raw spacing and big files. The README pictures are not moved either. Why: since the switch builds kept changing Python the app no longer ships,
-and every skill change was written twice. The maintainer, 2026-11-02: "yes to all three" (queue "The Python goes").
+ratchets for raw spacing and big files. The README pictures are not moved either. Why: since the switch builds kept changing Python the app no longer ships, and every skill change was written twice. On 2026-11-02, the maintainer approved all three cuts for queuing ("The Python goes").

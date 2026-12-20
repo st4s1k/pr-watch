@@ -7,7 +7,7 @@ state: in force
 
 # The dev tools' local files live in ~/.pr-watch-dev
 
-The maintainer, 2026-11-17 01:47: "I want the local, non committed but required files to live somewhere else other than the project".
+On 2026-11-17, the maintainer asked for local uncommitted runtime files to live outside the project folder.
 
 Files git ignores live in ~/.pr-watch-dev, not in the repo. They are state/, sessions/, topics/, shots/, mockups/, usage/*.json and neutral-words.local.txt. The queue/ worktree of the branch `queue` goes there too. strings.txt was there already.
 

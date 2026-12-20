@@ -41,25 +41,12 @@ The panel is as tall as its page. So a stop with no room above or below for the 
 page as tall as the card needs. It stays so until the next stop or the tour's end (tourMenuBarChapter.room(),
 dashboard_bytes raised, about 1.6 KB). An example keeps its parts' names (data-part). The stops of chapter 2 light
 them by name.
-Why: the maintainer: "don't forget to update the tour while adding/removing features"; parts shipped without a stop.
-Then: "the walkthrough guide needs to do the same" (cover the settings). Then (2026-10-09): "it jumps around", "those
-are explanation tooltips not manuals", and "go, queue them" to the five chapters and the word limits. Then
-(2026-10-09): "doesn't show Your turn example item, should go over the whole main page", and "go, queue them" to "My
-PRs: a row, its steps, its findings, Review now, Auto-rebase and Fix". Then (2026-10-09): "doesn't cover the whole
-app", and "go, queue them" to "the tour opens each one, walks it, then closes it". Then (2026-10-09): "the settings
-tour doesn't cover everything", and "go, queue them" to "every setting gets a stop, in the order shown on screen".
-Then (2026-10-09): "go, queue them" to "Menu-bar panel: its own short walk, shown only in the desktop app".
-Why, the words (2026-10-09), after builds grew the stops to 15-143 words: "what are you writing romances? did you even
-use writing-std? ... those are explanation tooltips not manuals". The build prompt had sent only release notes through
-writing-std; the tour also jumped around and skipped most of Settings.
+Why: the maintainer asked to keep the tour updated as features change, after parts shipped without stops. They added that walkthrough guides must cover settings too. On 2026-10-09, they noted the tour jumped around like a manual instead of short tooltips, and approved queuing five ordered chapters with word limits. Then (2026-10-09): they approved queuing a full My PRs walk covering rows, steps, findings, Review now, Auto-rebase, and Fix. Then (2026-10-09): they approved opening and closing every section. Then (2026-10-09): they approved stepping through every setting in screen order. Then (2026-10-09): they approved adding a short menu-bar panel walk for the desktop app.
+Why, the words (2026-10-09): builds grew stops to 15-143 words. The maintainer asked for short tooltips following writing-std instead of long manuals. The build prompt had sent only release notes through writing-std; the tour also jumped around and skipped most of Settings.
 Then (2026-10-31, the switch): Settings and the setup are pages of their own (prw serve: `/settings`, `/setup`), not a
 dialog of this page. So the tour cannot light their parts. The Settings chapter is two stops at the gear
 (`ui/toursettings/`). The dashboard only links to the new pages (the gear, `#settings/<section>`, Re-run setup and My
 tickets' Connect Jira, with the token).
 Then (2026-11-20): there is no tour. The egui window gets none, and from now on an item no longer changes a tour stop.
-The web tour stays only until the web window goes, and gets no new work. Why: the maintainer, 2026-11-20: "we can
-drop the setup and tour guide shenanigans, it should be intuitive enough".
-Retired (2026-11-23, the dev chat added this on the maintainer's word). The egui window has no tour, and part 36b deleted
-the web tour (`dashboard/ui/tour*`). An item changes no tour stop, and BUILDING.md, the build prompts and the ux-check
-skill no longer ask for one. The maintainer, 2026-11-23, from the live try of the egui window: "no tour at all". The
-Welcome tab stays and lists what the setup lacks. The name stays.
+The web tour stays only until the web window goes, and gets no new work. Why: on 2026-11-20, the maintainer dropped the setup and tour guides in favor of an intuitive UI.
+Retired (2026-11-23, the dev chat added this on the maintainer's word). The egui window has no tour, and part 36b deleted the web tour (`dashboard/ui/tour*`). An item changes no tour stop, and BUILDING.md, the build prompts and the ux-check skill no longer ask for one. On 2026-11-23, trying the egui window live, the maintainer confirmed dropping the tour completely. The Welcome tab stays and lists what the setup lacks. The name stays.

@@ -18,6 +18,4 @@ window) is a row in a small asks table. The app reads it on a `data_version` cha
 process id, in the state folder, holds one copy of the app.
 The phone switch goes with the server (`serve/src/phone.rs`, `/api/phone`). If a phone app comes, it gets a separate
 server that reads the same SQLite.
-Why: the maintainer, 2026-12-01: "I don't like that we have a window server when we have all written in rust, those
-are cli tools only to be used by sessions". This replaces "The window never goes through a `prw` command" (which kept
-`prw serve` as the window's backend) and ends "`prw serve` takes its saved port again" and "Phone access is Same Wi-Fi only". The maintainer, 2026-12-01: "if we will need a phone app, we will create a separate server for it that will read from the same sqlite".
+Why: on 2026-12-01, the maintainer objected to running a window server when the CLI tools belong only to sessions. This replaces "The window never goes through a `prw` command" (which kept `prw serve` as the window's backend) and ends "`prw serve` takes its saved port again" and "Phone access is Same Wi-Fi only". On 2026-12-01, they added that any future phone app will use a separate server reading the same SQLite database.

@@ -17,16 +17,11 @@ on the PR. The card keeps it ("What it did"). It has the review's own words for 
 one row for pr-watch's bookkeeping. Each row has its why as "<what> — to <why>", never a finding or a local path. The
 finished lock stays shown, only the latest pass's; the dismissal says "Lock off: this review no longer holds the
 merge." Spec: `dev/specs/lockqa.md` (the maintainer's tools folder).
-Why: the maintainer, 2026-10-09: "I want to be able to communicate the AI algorithm and thinking for the author, for
-transparency, so that they would understand what is happening and why", then "something like that" on the posted
-example. An action log shows keystrokes, not thinking, and grows with every review. Before it (the maintainer): "for
-transparency, for the author to understand what is being checked"; "it would be nice to see why the agent is
-performing these actions, not just that it is doing them".
+Why: on 2026-10-09, the maintainer asked to share the AI's thinking and reasons clearly with the PR author, and accepted the posted example. An action log shows keystrokes, not thinking, and grows with every review. Earlier they had asked for transparency so the author sees both what is checked and why.
 The lock opens (2026-10-12) with one line of plain words, never a heading or a quote. Under it is a stepper of the six
 steps. Each step has a bar and a name. The bar is green when done, blue for now, amber while it waits for someone, and
 grey to come or skipped (the line says why). Running: "**Reviewing** · step 3 of 6 · reading the code · 4 min";
-finished: "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC". Why: the maintainer: "can we do something beautiful
-there as well?", then "yes, A2 works, queue it" and "a6b". GitHub Enterprise strips SVG and images, but draws inline
+finished: "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC". Why: the maintainer asked for a cleaner look, then approved option A2 (`a6b`) for queuing. GitHub Enterprise strips SVG and images, but draws inline
 math. Mockups: `mockups/lockstepper` in the maintainer's tools.
 Then (2026-11-09): the stepper and an open "How this review works" fold are back; see that entry's Then of 12:50.
 Then (2026-11-04), see "The review lock shows its six steps as rows from step 1": the stepper is one row per step, and

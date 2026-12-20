@@ -22,9 +22,7 @@ Bugs, speed and structure go before new features until the limits hold. A featur
 The hunt may use the Claude usage that the job work leaves free, until the Claude period ends. The usage
 gate stays in force.
 
-Why: on 2026-12-17 the maintainer asked for "the quickest and the most stable piece of software", with a stable
-structure to follow and a way to verify the progress. They said "ok" to the limits, the order and the usage the same
-day ([hunt-1], [hunt-2], [hunt-3]). The limits in "Speed and weight are budgets, measured by tests" are about the old web
+Why: on 2026-12-17, the maintainer asked for fast, stable software with a clear structure and measurable progress. They approved the limits, order, and usage the same day ([hunt-1], [hunt-2], [hunt-3]). The limits in "Speed and weight are budgets, measured by tests" are about the old web
 page. Measured that night on v1.442.0 and the week before: about 13 % of a core with nobody at the Dev app, 10 to 11 s
 of CPU a check, 19 of 20 rounds within 69 s, 247 frames over 0.1 s in a week.
 

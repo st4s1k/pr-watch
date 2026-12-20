@@ -20,6 +20,5 @@ or delete a comment, so "What the review checked", the status loop and the plan 
 rules of the old copies are in. The word "released" means published and registered. A QA query is run once before it
 is posted. The skill write-ticket reads the team's ticket rules (TEAM.md, "Creating a ticket (write-ticket)") and
 names no production environment its sources do not name. PR Watch adds the AI note to every GitHub comment, so a
-session writes none. Why: the item rust-install, part 8 (the maintainer, 2026-10-30: "Every script that ships with the
-app becomes a `prw` command"). At the switch the installed skills must name only words prw has and the kind's guard
+session writes none. Why: the item rust-install, part 8, after the maintainer ruled on 2026-10-30 that every shipped script becomes a `prw` command. At the switch the installed skills must name only words prw has and the kind's guard
 allows.

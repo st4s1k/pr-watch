@@ -14,5 +14,4 @@ repository (CC BY 4.0), because the live site's terms allow no copies. ASD-STE10
 so their folders say where to get them, with our own summary. `references/fetch.py` fetches the copies again and stops
 when a source moved or changed its licence. It runs where the skill is built, never in an installed copy, where it
 would clash with the next update.
-Why: the maintainer (2026-10-09): "I see that writing-std is pretty small and doesn't have those standards downloaded
-from official sources as references".
+Why: on 2026-10-09, the maintainer noted that `writing-std` was too minimal and lacked downloaded official reference standards.

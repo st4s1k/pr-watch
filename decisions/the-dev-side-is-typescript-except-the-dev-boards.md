@@ -13,16 +13,13 @@ tools item names TypeScript modules, never a Python file to extend. A build that
 ports it in the same build when it is small, else queues its port next. The Python copies of a job that has a
 TypeScript twin go. Why: the long-run plan ("yes to all", 2026-10-06; the runner's port began 2026-10-07, b1b723723)
 lived only in a memory note. So no groom checked items against it. New Python kept landing beside its TypeScript
-twins (groom, queuedir). The queue as a folder, part 2, took 138 min and 35 files for one lane. The maintainer,
-2026-10-22: "let's finish the migrations it's giving me a headache", "when I added new items to queues I expected them
-to follow the latest decision".
+twins (groom, queuedir). The queue as a folder, part 2, took 138 min and 35 files for one lane. On 2026-10-22, the maintainer asked to finish the migrations cleanly. New queue items should follow the latest decision right away.
 Was: The dev side is TypeScript; PR Watch stays Python. New dev work is TypeScript from the start.
 Then (2026-10-23): ported in one go, not file by file (overrides rule 3 of "PR Watch is a pet project"). Every .py
 under `dev/` is TypeScript but the 9 of `dev/specs/ts-kept.txt` (the pictures that drive PR Watch's own Python, and
 their tests). `devboard/check.sh readers` fails on any other. A tool is `runner/ts/tools/<name>.mjs`, run as
-`run-queue.sh <name>`. The maintainer, 2026-10-23: "fast changes, efficient, then check what breaks, fix, go next".
-Dev board rules (2026-10-06; the maintainer: "I want best practices, best fitting programming language, components,
-so that it is easy to read and navigate and improve, even for you", "for short - clean code", "go"). They are TSX
+`run-queue.sh <name>`. On 2026-10-23, the maintainer asked for fast focused edits, checking what breaks, fixing it, and moving on.
+Dev board rules come from 2026-10-06, when the maintainer asked for clean modular TSX code that is easy to read and improve. They are TSX
 components
 on the engine's own elements, one file per part of the board, and shared pieces written once (`hooks/`, `ui/`). The
 data

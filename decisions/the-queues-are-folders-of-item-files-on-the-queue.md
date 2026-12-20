@@ -13,5 +13,4 @@ worktree, ignored by `main`). The folder `~/.pr-watch-dev/queue/done/<lane>/` ho
 `~/.pr-watch-dev/queue/parked/<lane>/` holds parked or cut items with `Parked: <time> · <why>`. Adding, dropping,
 parking or finishing an item commits and pushes on `queue` only (`run-queue.sh queue-add`, `queuedir`).
 So `main` never moves for a queue change and two runners or sessions never clash on `WORK.md`.
-Why: the maintainer (2026-10-21): "queue as a folder, ok"; then (2026-10-26): "why are you using work.md queue
-instead of folder queues?", "yes" to finishing the migration of all four lanes to `dev/queue/<lane>/`.
+Why: on 2026-10-21, the maintainer approved folder-based queues. On 2026-10-26, seeing `WORK.md` still in use, they approved finishing the migration of all four lanes to `dev/queue/<lane>/`.

@@ -19,11 +19,4 @@ one. A draft is reviewed too, and so are the ones open before this rule, once. E
 push. Copy as prompt gives the findings as text for a session already open in that repo. It has no repo, PR or
 branch line, and no step before or after them (no fix, test, commit or push line). The card says, as a fact, that
 the next review starts after a push.
-Why: the maintainer: "a separate review page for the user itself, that won't display comments or status in the
-GitHub PR ... otherwise it would look like the user is leaving themselves comments"; then "I've already pasted the
-prompts into the session and fixed them, still shows old fixes" (the prompts said "do not push"); then "copy as
-prompt shouldn't instruct to do anything dangerous, it's up to the individual user's session", "should be neutral
-not commanding" (the prompts ended with commit and push). The line:
-"I don't want my PR to block PR reviews by making them wait their turn". Every PR, not only one reviewed once:
-"why are my PRs not being reviewed?" (three never had a private review). Its own switch: "need an autoreview
-toggle near auto rebase for my prs".
+Why: the maintainer asked for a private review view that posts nothing to GitHub so reviews do not look self-authored. Seeing fixed prompts show stale fixes without auto-push, they asked for neutral Copy as prompt text. Users' own sessions decide when to commit or push. They also prevented private PRs from blocking teammate reviews, included unreviewed PRs, and added an auto-review toggle beside auto-rebase.

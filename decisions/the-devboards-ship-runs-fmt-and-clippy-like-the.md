@@ -13,9 +13,7 @@ The same holds for the ticket board's crate (`dev/ticketboard/crates/ticketboard
 neither. The default rustfmt and clippy rules apply, with no config file for the devboard.
 Follows "PR Watch's backend is rebuilt in Rust beside the old app and switched in one go", whose Then of 2026-10-29 says a Rust item ships when cargo
 fmt, clippy and its tests pass on this Mac.
-Why: the maintainer, 2026-11-23, answered "Yes (Recommended)" to "[slop-video-1] Should the devboard's ship run fmt and clippy
-the way the app's ship does, with a cleanup part first if there's a big backlog?" (`dev/topics/slop-video.md`, "## Dig", option
-D). The devboard is 65,110 source lines, 31 % of the Rust. Measured the same day: `cargo fmt --check` there shows 11,106 hunks
+Why: on 2026-11-23, the maintainer chose yes on `[slop-video-1]`, running fmt and clippy with a cleanup part first if needed (`dev/topics/slop-video.md`, `## Dig`, option D). The devboard is 65,110 source lines, 31 % of the Rust. Measured the same day: `cargo fmt --check` there shows 11,106 hunks
 in 647 of 684 files, and clippy shows 77 warnings. So the item has a cleanup part first, and the check turns on after it.
 
 Then (2026-11-30) clippy runs through one gate, `prw-dev run lints`, for the app, the devboard and the ticket board. It

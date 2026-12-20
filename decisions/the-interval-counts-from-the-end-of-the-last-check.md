@@ -10,8 +10,7 @@ state: in force
 The next check starts
 check_interval seconds after the last one ended. Check now pressed while a check runs waits for it, then checks
 right after; it never stops the running check.
-Why: the maintainer: "make sure the new countdown starts after the check is finished, to avoid parallel checks
-overlapping because a check took more than a minute".
+Why: the maintainer asked for the new countdown to start after each check finishes, so checks taking over a minute never overlap.
 
 Then (2026-12-08, topic check-gap): a check that first sees a PR behind main or in conflict starts the next check at once.
 Check now does the same. The second sighting then comes one check later, about a minute, as "A PR's state is kept

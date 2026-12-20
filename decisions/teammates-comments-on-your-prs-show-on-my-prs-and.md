@@ -17,7 +17,7 @@ Left as is), which marks it here only. Your reply last gives "answered, waits fo
 Resolved on GitHub gives "resolved", muted and not counted (from 2026-10-08 it shows as resolved and no longer leaves the
 card). An approving review's note your session said "not changed" is settled by that word. It is muted and not
 counted, Merge does not wait on it, and a drafted reply keeps Post. GitHub cannot resolve it nor take a reply under
-it. The maintainer, 2026-10-13, on a card held by one, said "I don't understand why this is stuck". The card's word
+it. On 2026-10-13, seeing a card held by one, the maintainer asked why it was stuck. The card's word
 counts the open ones with the private review's ("2 findings"). A change request outranks it, with amber "Changes
 requested by <login>" until that reviewer approves or dismisses. A pr-review lock or the old guard's hold is none
 (core/reviewbody.py, moved out of prwatch.py for it). Copy all as prompt takes them with their URL and
@@ -46,9 +46,7 @@ the draft and Post. tests/architecture.json's dashboard_bytes raised. With Auto-
 post its drafted replies to the comments that push fixed. That happens once the push it was told to make is seen. It
 uses one command, `pr-watch-ctl.sh post-replies <repo> <pr>` (bin/postreplies.py), by Post's path (once, the
 timed-out guard, answered at once). The line reads "fixed, pushed 4a1b2c3 · replied".
-Post every reply is on by default (Settings › My PRs, `post_every_reply.on`). The maintainer on 2026-10-13 said
-"consistency and congruency is key, take from ticket workflow the inspiration and make it automated", then "yes,
-queue everything". With it on, a "not changed" reply goes up the same way. It goes with the fixes' replies after the
+Post every reply is on by default (Settings › My PRs, `post_every_reply.on`). On 2026-10-13, the maintainer stressed consistency with ticket workflow for automation and approved queuing everything. With it on, a "not changed" reply goes up the same way. It goes with the fixes' replies after the
 push, or at once when no push is due (nothing fixed waits to be pushed). Posted so, a no to a teammate holds Merge
 until its author reads it. They reply, resolve the thread, or approve the PR after your reply (GitHub's latest
 approval of theirs, kept by the read). Here "its author" is the teammate of the thread's latest comment, whom the
@@ -73,29 +71,18 @@ The maintainer, 2026-10-13: a reply answers only the comment it names. A reply m
 answered, so a second drafted reply was never posted. Left out: yours, a bot's, one hidden on GitHub. Also left out:
 PR Watch's own posts (core/reviewbody.py is_own()). That is triage notes, the failing checks' and conflicts' comments,
 a rebase's comment, a pass's verdict review, locks. Also left out: a review pending or dismissed, and a short review
-text ("check comments", "LGTM"). Every PR of yours is read at every check (since 2026-10-20: "The check's interval
-is the only timer for remote state"). So a Post that may have landed is settled by the next read. A comment made
-before an update never stays unseen (2026-10-13: "why does check not recognize new comments in the PR?"). The page
+text ("check comments", "LGTM"). Every PR of yours is read at every check (since 2026-10-20, making the check interval the only timer). So a Post that may have landed is settled by the next read. On 2026-10-13, the maintainer asked why checks missed new PR comments, so comments before an update never stay unseen. The page
 grows by about 2 KB for its words and its gallery state. tests/architecture.json's dashboard_bytes raised.
-Why: the maintainer (2026-10-06): "does pr-watch detect new comments to be addressed?" The answer was no, as My PRs
-knew only its private review's findings. Then "and yes queue comment fixing" to these three lines. One, a
-teammate's open comment on your PR shows on its My PRs card as a finding. Two, with Auto-fix on, a new comment is
-sent to the session on your branch, like a finding. Three, pr-watch never answers or resolves a teammate's comment
-on GitHub. 2026-10-08, on the Post button, "why doesn't it auto reply? do we need another toggle?", then "yes" to no
-new switch. So with Auto-push on, your session posts the replies of the comments its push fixed.
-2026-10-07, on a PR showing "4 findings" while its stage line said "Nothing open": "why isn't this auto-fixing". The
-session had fixed two of a teammate's four comments, staged them, asked about two and drafted four replies. The card
+Why: on 2026-10-06, the maintainer asked if pr-watch detected new comments to address. My PRs knew only private review findings, so they approved queuing comment fixing. One, a teammate's open comment on your PR shows on its My PRs card as a finding. Two, with Auto-fix on, a new comment is sent to the session on your branch, like a finding. Three, pr-watch never answers or resolves a teammate's comment on GitHub. On 2026-10-08, on the Post button, they asked why it did not auto-reply without adding another toggle. So with Auto-push on, your session posts the replies of the comments its push fixed.
+On 2026-10-07, a PR showed 4 findings while its stage line said Nothing open. The maintainer asked why it was not auto-fixing. The session had fixed two of a teammate's four comments, staged them, asked about two and drafted four replies. The card
 showed none of it. Auto-push did not cover comments, and a comment stayed open until someone answered on
-GitHub. Then "ok" to this. Each comment takes the settle flow of a finding. Auto-push counts comments. Then each
+GitHub. They approved fixing this. Each comment takes the settle flow of a finding. Auto-push counts comments. Then each
 drafted reply shows under its comment with a Post button (one click posts it in your name; nothing is posted without
 it). The stage line's Result counts them.
-2026-10-12: "my pr doesn't see the comment posted", on a PR whose teammate wrote three numbered points in one comment
-in the conversation. The PR also had a review saying only "check comments". The card showed nothing and Auto-fix
-told nothing.
-Then "yes queue it" to the comment on no line as a finding.
+On 2026-10-12, the maintainer noted a PR missed a posted conversation comment with three numbered points. The PR also had a review saying only "check comments". The card showed nothing and Auto-fix told nothing. They approved queuing conversation comments as findings.
 Then (2026-12-08): the stage line says "All handled" where it said "Nothing open", for a PR whose findings are all
 handled. A PR whose review found nothing still says "Nothing found". Why: My PRs showed both words in one green, and
-a glance could not tell them apart. The maintainer chose "All handled" on 2026-12-08, topic second-ux-sweep.
+a glance could not tell them apart. The maintainer picked All handled on 2026-12-08 in topic second-ux-sweep.
 Then (2026-12-17): the hold is built as written, with two words the old rule left open. A comment by a bot, or by an
 account that is gone, holds nothing: nobody will read the reply, so Merge would wait for ever. And the hold lives
 only while the thread is open in the last read: a thread that is resolved or gone from a read that succeeded drops

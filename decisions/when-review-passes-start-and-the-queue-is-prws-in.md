@@ -24,8 +24,7 @@ and Close are the page's presses (`POST /api/action review-pause | review-resume
 review-busy | queue-order | at-once | review-now`). One held record per pass. Each reason (hours, limit, pause) has
 its since and until. The one that ends last is named on the card (`queued.held`, all in `queued.holds`). A Pause has
 no end and wins. The pass table has `stop` (you) from Running and Paused, and `pause`/`resume` by you.
-Why: the item "Reviews in prw" part 1 (the maintainer, 2026-10-30, "No releases, bigger items"). The old
-`bin/reviews/` is 7,472 lines and why a pass waits was kept in five files. Known gaps: the usage and network holds
+Why: the item "Reviews in prw" part 1, after the maintainer approved larger items without intermediate releases on 2026-10-30. The old `bin/reviews/` is 7,472 lines and why a pass waits was kept in five files. Known gaps: the usage and network holds
 (prw does not read the plan's usage yet; the check loop pauses whole when GitHub is gone). Also the quiet time of a
 raise and of an author at work, and the My PRs queue (part 3).
 Then (2026-11-03): a pass stopped at its time limit is the one exception to "no try". It is tried once more by itself,

@@ -15,4 +15,4 @@ tell from your answer's words that it asked for one, and the answer is kept in t
 writes. Without such an answer, the session posts nothing but its draft PR, its replies and its push notes.
 Why: on 2026-10-15 a session asked whether to build a subtask from main, as a teammate's PR had built most of it. The
 answer, "comment in github and jira about it and work on what is not implemented", stopped it. Its rule said post
-nothing. The maintainer: "this should not have been an issue it was a simple Q&A steering".
+nothing. The maintainer noted that this should not have caused a stall because it was simple steering.

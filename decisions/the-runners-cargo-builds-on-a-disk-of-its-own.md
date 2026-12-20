@@ -19,8 +19,7 @@ start it by that path.
 
 Why: on 2026-11-24 at 17:37 the load was 140 to 210 while the CPU used about 300 %. fseventsd held 9.1 GB and 35 % CPU,
 and swap was 59 of 60 GB. Every cargo write in the work folders went through it; `.noindex` keeps out only Spotlight.
-A volume's `no_log` is Apple's own switch for that. The maintainer, 2026-11-24, on building it at once: "tools item can
-get starved gotta do it now".
+A volume's `no_log` is Apple's own switch for that. On 2026-11-24, the maintainer asked to build it right away so the tools item would not starve.
 
 Trade-off: a sparse image does not give space back while it is mounted, so it grows to its peak use. Each attach
 compacts it first.

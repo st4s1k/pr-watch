@@ -15,6 +15,5 @@ is the only way to the server, `ui/store.js` holds each component's slice, and `
 radius. Preact's `render()` is synchronous, so a test reads the new DOM in the call that changed it. The terminal's
 `xterm.js` and `addon-fit.js` (about 490 KB) load only when a terminal opens. A new library needs a line here saying
 why.
-Why: the maintainer: "it should have a solid foundation of a well written code base, robust, modular, easy to
-read", "I wish we used a framework, it would allow us to use components". The framework debate scored Preact+htm
+Why: the maintainer wanted a solid, modular, readable codebase and wished for a framework to support components. The framework debate scored Preact+htm
 790, modules + lit-html 783, Lit 766, Vue 591, React 590 (Vue out on the page's policy, React on Node and a build).

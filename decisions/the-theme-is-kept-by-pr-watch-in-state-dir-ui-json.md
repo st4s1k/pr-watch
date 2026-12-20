@@ -10,5 +10,4 @@ state: in force
 The server
 puts it into every page before it paints; the browser's storage is only a copy; `?theme=` shows one without keeping
 it. A start takes its last port back (it waits up to 3 s for it).
-Why: the maintainer: "when I restarted my theme was back to dark"; the page's storage belongs to its port, and a
-restart often took a new one. A look, not a setting. It never makes a Settings save or Undo.
+Why: the maintainer reported the theme resetting to dark on restart. Page storage belonged to its port, which changed on restarts. A look, not a setting. It never makes a Settings save or Undo.

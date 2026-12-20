@@ -16,10 +16,9 @@ the light blue one. Cosmic is the calm night-blue one with a hint of violet and 
 in metals (steel, brass, copper and verdigris on gunmetal). Spring and Spring Night take the Spring Boot green (from
 spring.io, tuned to the contrast checks) onto a light page and a night-grey one. The queue item left the name to the
 build, which took the short one.
-Why Cosmic: it was Cosmic Purple, too saturated for the maintainer ("cosmos is milder"). A theme's name promises no
+Why Cosmic: it was Cosmic Purple, too saturated for the maintainer, who noted cosmos is milder. A theme's name promises no
 colour, so its colours can change without a rename.
-Why families: the maintainer: "add a github theme ... and segregate colored themes by dark and light, or maybe have
-them in the picker same row, for the same theme with different modes".
+Why families: the maintainer asked to add a GitHub theme and group light and dark modes on one picker row per family.
 
 Then (2026-12-17): Spring follows the look of the Spring Boot page, not only its green. Its page, list, rails and panel are white, its second grounds are cool grey, and its text is near-black. Green is an accent. It marks the top edge, the picked row, the count chips and the switches. The main button is near-black with a white word. Catppuccin Latte stays, with darker accents than the official ones, because those are too pale for text.
 Why: since 2026-12-06 every ground of Spring had a green tint, and the theme no longer looked like Spring.

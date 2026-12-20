@@ -16,7 +16,7 @@ this. macOS installers come at every release, Windows and Linux once a day and o
 tools stay on this Mac. There is an early Windows and Linux preview. The weight budget is raised for htmx. Live
 sessions are capped by a setting, 4 by default. The state folder is `%USERPROFILE%\.pr-watch` on Windows.
 
-Why: the maintainer, 2026-10-29, "all your picks", to the plan's thirteen questions.
+Why: on 2026-10-29, the maintainer accepted all of our picks for the plan's thirteen questions.
 Then (2026-11-03): no limit on live sessions. The workers of each review queue are the only limit, as "Each review
 queue has its own number of workers" says. Was: live sessions capped by a setting, 4 by default.
 

@@ -19,5 +19,4 @@ crates.io that day, are minijinja, minijinja-autoreload and minijinja-embed 2.24
 compiles the templates into prw, so each HTML change needs a rebuild and a restart. So "with hot reloading, its
 changes are made live on the real page" ("The Rust move is ripped off like a bandaid", 6cd17073f) would not hold.
 minijinja reads them at run time, like Thymeleaf.
-Why: the maintainer, 2026-10-30, quiz on the templates: "minijinja (Recommended)", after "I also like hot reloading,
-no need for mockups".
+Why: on the 2026-10-30 quiz, the maintainer picked minijinja because they wanted live template reloading without rebuilding for every layout tweak.

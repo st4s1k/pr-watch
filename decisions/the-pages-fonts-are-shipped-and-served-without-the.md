@@ -7,8 +7,7 @@ state: in force
 
 # The page's fonts are shipped and served without the token; nothing else is.
 
-Ubuntu Sans for titles, Noto Sans
-for the rest (the maintainer, 2026-10-08: "go with Ubuntu Sans", "noto it is"), in `dashboard/fonts/` with their
+Ubuntu Sans for titles, Noto Sans for the rest, chosen by the maintainer on 2026-10-08, live in `dashboard/fonts/` with their
 licences, Latin and Cyrillic. `GET /fonts/<file>` (`dashboard/fontfiles.py`) answers the four files without the
 token, after the host and phone checks; the page's policy allows `font-src 'self'`. Each file is named at 400,
 500, 600 and 700 (`dashboard/fonts.css`), as in the accepted picture (`mockups/fontpairs/b6-noto`). A weight between

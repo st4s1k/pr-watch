@@ -15,5 +15,4 @@ past about one function becomes its own queue item. So does one that reaches fil
 touch (a move-out, a rename across files). The skills that write code in the team's repos follow it
 too (ticket-workflow, code-style-rules, pr-implement, pr-fix), the cleanup named in the PR's description.
 But pr-review does not raise such a cleanup unless it changes behaviour or reaches far past the change.
-Why: the maintainer, 2026-10-19: "let's adopt the boy-scout rule of coding for PR Watch and devboard/tools", then
-"update the skills, including ticket workflow, to follow the boy-scout rule".
+Why: on 2026-10-19, the maintainer adopted the boy-scout rule for PR Watch, devboard, and tools. They asked to update skills including ticket workflow to follow it.

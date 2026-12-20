@@ -27,15 +27,12 @@ rename. The lane's finder pass (new items from clippy's pedantic lints, the slow
 files and functions) is not built yet.
 Then (2026-11-10, the dev chat): the finder pass shipped on 2026-11-08 (9ce3608ef, `dev/runner/ts/finder.ts`). It
 runs only on an empty lane and reads the lints and file sizes, with no model.
-Why: the maintainer, 2026-11-08 00:32: "move rust items to the other queues, including parked and later, and rename the
-rust queue to Improvements how we planned, cause we got rid of python already". The item first picked the name Improve.
-Then (2026-11-08 00:53): the name is Refactor, key `refactor`. The maintainer's "ok" to the pick "Refactor: the standard
-term for same behaviour, better code".
+Why: on 2026-11-08, the maintainer moved Rust items into other queues, including parked and later. They renamed the Rust queue because Python was already gone. The item first picked the name Improve.
+Then (2026-11-08 00:53): the name is Refactor, key `refactor`, approved by the maintainer as the standard term for cleaner code with identical behavior.
 Then (2026-11-08, the dev chat added it). settings-pages-ux-check went to the app lane by that rule. It is polish and
 changes what people see. Its 2026-11-06 12:59 yes asked for the Improve (now Refactor) lane, so the maintainer may send
 it back.
-Then (2026-11-08 03:54). The Refactor lane has one builder. The maintainer said "don't need this anymore" about the empty
-"In flight, builder 2" card. The switch is `"refactor": {"builders": 1}` in `dev/state/sessions.json`, and
+Then (2026-11-08). The Refactor lane has one builder. The maintainer asked to remove the unused second builder card. The switch is `"refactor": {"builders": 1}` in `dev/state/sessions.json`, and
 `pr-watch-refactor-2` is stopped. Set it to 2 to bring builder 2 back.
 Then (2026-11-09 13:20) a refactor item may change a test's call line when a function becomes a method. The
 inputs and the expected values stay the same, and nothing else in a test changes. See "The code is types with methods".

@@ -14,21 +14,19 @@ runners change nothing. The twelve control, queue and error buttons move later w
 This takes a slice out of "tools after python-goes" (`:6433`), because it is port work, not comfort work. Tools item
 devboard-commands-rust, after devboard-install. The JavaScript plugin named as the one exception in `:4613` is
 gone. Why: the usage call starts two node programs a minute, the only repeating node start (devboard-typescript-left).
-The maintainer, 2026-11-04 00:32: "I don't like board window name", then "but yes".
+On 2026-11-04, the maintainer disliked the board window name yet approved these usage figures and commands.
 Then (2026-11-11 10:49). A Fable reset is a drop inside the week, and the week never starts again. The Usage chart
 keeps its lines from the week's real start and draws the fall at the reset. The red line is the real climb from the
 session logs. Calendar, the pill and the calibration always count the whole week, plus the points a reset gave
 back. Tools item usage-reset-drop. Was: a week's % that fell to under half started the lines again from that moment (`note_refill`, carried
 from the gate of 2026-10-07). Why: the reset of 2026-11-11 10:38 emptied the chart, set Calendar to 0.0 % and
-spoiled the calibration (topic usage-chart-refill). The maintainer, 10:46: "this reset only resets fable's usage
-there's no full reset". Then 10:48: "the climb should be the real usage".
+spoiled the calibration (topic usage-chart-refill). At 10:46 the maintainer clarified that this reset only clears Fable's usage, not a full reset. At 10:48 they noted the climb should show real usage.
 Then (2026-11-13 03:03, day-used-negative): a day's use counts its climbs, with each fall's drop added back. This
 holds in the Week chart's tooltip, the Day view's table, its hours and its rows (`day_who`). The day's allowed share
 stays what the week had left at the day's start. A day with a fall has one more row, "Resets gave back ≈ N %". The
 lines and bands stay levels and keep the fall. Folded into tools item day-axis-zeros. Why: Thu 12 Nov read "-11.7 % used,
 29.2 % under", Builds -17.5 %. That was because the day's use was the level at its end less the level at its start,
-across two resets. By the climbs it is 73.9 % used, 56.4 % over. The maintainer, 02:36: "weird stuff", then 03:00 picked
-the reset row and building it though no reset is left.
+across two resets. By the climbs it is 73.9 % used, 56.4 % over. The maintainer found that odd at 02:36, then at 03:00 picked building the reset row even when no reset stays left.
 Then (2026-11-14 11:45, day-view-colors). The Day view's bands fill from 0 % up to the line. Each one's share is
 its level of the week. The whole area under the line is coloured, and a band is a level, not the day's climb. The
 table and the hours still count the day's climbs. Why: after a reset the bands hung from the day's start level down

@@ -12,9 +12,8 @@ No preset file is in the repo, the release or the public copy. Settings › Team
 Was: The public copy keeps the presets out of it, not changed.
 Why: the built-in file held one company's information. It had its org, its enterprise host, its teams with their Jira
 team values, its repos and four people's logins. Every developer, company and host is different, so no default belongs
-in the repo. The maintainer, 2026-11-19 01:15: "only the maintainer's own team preset becomes theirs (Duplicate); the
-other two go. Delete the preset file and the built-in preset code, Hide and Restore with it." History is cleaned
+in the repo. On 2026-11-19, the maintainer kept only their own team preset via Duplicate and removed the other two, along with built-in preset code, Hide, and Restore. History is cleaned
 with the public copy, not now.
 
 Then (2026-11-22): the history is cleaned when this repository goes public after its history is sanitized. There is
-no public copy. Why: the maintainer, 2026-11-22: "it will be the same repo just made public, after we sanitize it".
+no public copy. Why: on 2026-11-22, the maintainer noted this stays the same repo made public after sanitizing history.

@@ -10,5 +10,4 @@ state: in force
 It was the week's
 level at the day's start. After a fall the week sat under that floor, and the chart drew a flat block. This adds to
 "The Day view's Y axis shows the week's real %". The dev chat picked it at 02:31 on a resume turn, the maintainer
-away. The maintainer, 02:24: "is this normal for day view?" Item: tools `day-axis-zeros`, queue 2b4a76e98. Topic:
-`dev/topics/day-view-fall.md`.
+away. At 02:24, the maintainer asked if that day view looked normal. Item: tools `day-axis-zeros`, queue 2b4a76e98. Topic: `dev/topics/day-view-fall.md`.

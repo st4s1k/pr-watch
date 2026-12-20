@@ -22,6 +22,4 @@ finds never applies, disagrees with, changes nothing (amber, never blocking Save
 shows every repo × author cell, its deciding rule on hover. The page grows by about 43 KB (the components, their style
 and gallery states): tests/architecture.json's dashboard_bytes raised. Looks: ~/.pr-watch-dev/mockups/specs/rules-groups-accepted.png,
 ~/.pr-watch-dev/mockups/specs/rules-grid-accepted.png, groups as ~/.pr-watch-dev/mockups/specs/rules-accepted.png B.
-Why: the maintainer (2026-10-06): "not represented intuitively, maybe we should group them and be able to drag them
-in the list, and validate if the rule order is valid, otherwise not allow dragging and write why as an error", "I'd
-rather forbid cross specificity movements at all", then "lgtm" to both mockups.
+Why: on 2026-10-06, the maintainer asked to group rules for intuitive dragging, forbid cross-specificity moves, validate order with an error explanation, and approved both mockups.

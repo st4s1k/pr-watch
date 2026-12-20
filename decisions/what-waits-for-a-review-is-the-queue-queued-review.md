@@ -10,5 +10,4 @@ state: in force
 A card says "Queued · 2nd",
 its button "Queued"; the panel and the dashboard say "Review queue" and "Nothing queued"; answers say "first in
 the queue". "Line" stays only for a line of text. The decisions above keep the words as they were said.
-Why: the maintainer: "in line should be queued", then "gotta replace line with queue i think everywhere for
-consistency".
+Why: the maintainer replaced "in line" with "queued" and standardized "queue" in place of "line" across the UI for consistency.

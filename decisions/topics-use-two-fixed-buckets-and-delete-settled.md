@@ -18,4 +18,4 @@ Before deleting a single-item topic, `/settle` checks that builder facts are in 
 Multi-step topics stay `State: open` until their final item is queued, so benchmark and dig context stays available.
 
 Why: dynamic buckets spawned stray folds like `in`, `done`, and `no state`, and archived topic files piled up after their items shipped.
-On 2026-12-12, the maintainer said "the list of buckets should be deterministic", "after a topic is settled, an item is created and the topic is deleted, no use for it anymore", and "as long as the caveat is addressed, ok".
+On 2026-12-12, the maintainer asked for deterministic buckets, deleting topic files once an item is created, and approved this plan with the caveat addressed.

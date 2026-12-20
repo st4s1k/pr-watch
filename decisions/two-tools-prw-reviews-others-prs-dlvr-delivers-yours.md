@@ -13,8 +13,7 @@ command lines for sessions and hooks only, never for the window. We build it by 
 adding a small new `prw` crate for review sessions.
 A test holds the border. No crate of one part depends on a crate of the other. The shared crates serve both. They are `core`,
 `pr`, `sessions`, `jira`, `usage`, `settings`, `errors`, `chat` and `guard`.
-Why: the maintainer, 2026-12-01, said "keep pr watch cli true to its name", then "move prw and rename what's left". The maintainer
-picked the name `dlvr`. The app's own name is a separate topic (app-name) and stays editable in settings.
+Why: on 2026-12-01, the maintainer asked to keep `prw` scoped to PR review and move delivery commands out under a new name, choosing `dlvr`. The app's own name is a separate topic (app-name) and stays editable in settings.
 
 Then (2026-12-01): the binaries get plain names, `pr-watch` and `ticket-workflow`. They ship inside the app and only the
 app runs them. Neither install puts them on PATH; the app adds its own bin folder to the PATH of each session it starts.

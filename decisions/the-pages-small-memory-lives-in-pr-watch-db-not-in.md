@@ -16,5 +16,4 @@ htmx is the only JavaScript file that touches it. Known trade-off: the phone and
 takes its saved port again" stays, now for the phone's address (same Wi-Fi, at that port) and no longer for
 localStorage. The old page, until its cards move to htmx, keeps its own state in localStorage. It is built in
 rust-install (dev/specs/rust-migration.md, "The store").
-Why: the maintainer, 2026-10-30, quiz: "In pr-watch.db (Recommended)"; no JavaScript of ours for it and no flicker on
-load.
+Why: on the 2026-10-30 quiz, the maintainer chose storing it in `pr-watch.db` with no custom JavaScript and no load flicker.

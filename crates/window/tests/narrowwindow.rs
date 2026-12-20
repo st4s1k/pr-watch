@@ -1,7 +1,7 @@
 use crate::common;
 
 use common::fixed::WORLD;
-use common::watching::{fields_world, window_sized, Watching};
+use common::watching::{fields_world, usage_world, window_sized, Watching};
 use eframe::egui::{self, vec2, Pos2, Rect, Role};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -171,5 +171,35 @@ fn search_palette_fits_within_margins_at_480_and_520_window() {
             theme::MODAL_EDGE,
             width - theme::MODAL_EDGE
         );
+    }
+}
+
+#[test]
+fn usage_pane_has_no_overlap_at_480_and_520_window() {
+    for width in NARROW_WIDTHS {
+        let (prw, _) = Watching::new();
+        let prw = prw.usage_answers(vec![Ok(usage_world())]);
+        let mut harness = window_sized(
+            &format!("narrow-usage-{width}.json"),
+            prw,
+            vec2(width, HEIGHT),
+        );
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().focus_pane(Pane::Usage);
+        harness.run_steps(6);
+
+        assert_clean(&harness, width);
+
+        let refresh = harness.get_by_label("Refresh Usage").rect();
+        for node in harness.query_all_by_role(Role::Label) {
+            let label = node.accesskit_node().label().unwrap_or_default();
+            if !label.is_empty() {
+                assert!(
+                    !refresh.intersects(node.rect()),
+                    "Refresh Usage {refresh:?} intersects label '{label}' {:?} at {width}",
+                    node.rect()
+                );
+            }
+        }
     }
 }

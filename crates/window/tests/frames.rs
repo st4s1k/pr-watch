@@ -143,7 +143,7 @@ fn a_frame_slow_in_another_step_names_no_pane() {
         Some(step("Sessions", 70)),
     );
     assert!(
-        line.get("pane").is_none_or(|pane| pane.is_null()),
+        line.get("pane").is_none_or(serde_json::Value::is_null),
         "{line:?}"
     );
 }
@@ -157,7 +157,7 @@ fn a_frame_within_budget_names_no_pane() {
         Some(step("Sessions", 17)),
     );
     assert!(
-        line.get("pane").is_none_or(|pane| pane.is_null()),
+        line.get("pane").is_none_or(serde_json::Value::is_null),
         "{line:?}"
     );
 }

@@ -228,4 +228,4 @@ impl<'a> Check<'a> {
 
 #[cfg(test)]
 #[path = "tests/check.rs"]
-mod tests;
+pub(crate) mod tests;

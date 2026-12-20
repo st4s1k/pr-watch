@@ -16,6 +16,7 @@ pub mod intervals;
 pub mod jiralogin;
 pub mod labels;
 pub mod level;
+mod merge;
 pub mod pattern;
 pub mod permissions;
 pub mod prauto;

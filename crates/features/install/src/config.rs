@@ -38,6 +38,7 @@ impl<'a> Config<'a> {
                 }
             })
             .collect();
+        let before = ConfigFile::of(self.state_dir).read_raw().ok().flatten();
         let raw = json!({
             "repos": repo_rows,
         });
@@ -48,7 +49,7 @@ impl<'a> Config<'a> {
                 why: why.as_str().unwrap_or("not valid").into(),
             });
         }
-        ConfigFile::of(self.state_dir).save(&clean, true, "prw install")?;
+        ConfigFile::of(self.state_dir).save_merged(before.as_ref(), &clean, true, "prw install")?;
         Ok(format!(
             "config: {} (signed in as {me} on {host}, {} repos)",
             self.state_dir.config().display(),
@@ -56,3 +57,7 @@ impl<'a> Config<'a> {
         ))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/config.rs"]
+mod tests;

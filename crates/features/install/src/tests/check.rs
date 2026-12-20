@@ -107,10 +107,19 @@ fn a_signed_out_account_is_missing_its_sign_in() {
     assert_eq!(item.text, "Not signed in to git.example.test");
 }
 
-#[test]
-fn a_signed_in_account_is_ok_and_no_account_is_signed_out() {
+pub(crate) fn signed_in() -> MockGitHost {
     let mut account = MockGitHost::new();
     account.expect_signed_in().returning(|_| true);
+    account
+        .expect_login()
+        .returning(|_| Ok("octo".parse().unwrap()));
+    account.expect_unreadable().returning(|_, _| None);
+    account
+}
+
+#[test]
+fn a_signed_in_account_is_ok_and_no_account_is_signed_out() {
+    let account = signed_in();
 
     assert_eq!(login_item(Some(&account)).state, State::Ok);
     assert_eq!(login_item(None).state, State::Missing);

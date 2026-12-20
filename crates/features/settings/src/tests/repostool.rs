@@ -741,3 +741,54 @@ fn editing_a_group_with_its_own_name_or_renaming_to_a_free_name_saves() {
         json!({"platform": ["ann", "eve"]})
     );
 }
+
+fn pressed_while_saved(state_dir: &StateDir, request: &Value, other: (&str, &str)) {
+    let (paused, paused_rx) = std::sync::mpsc::sync_channel(1);
+    let (go, go_rx) = std::sync::mpsc::sync_channel(1);
+    let folder = state_dir.to_path_buf();
+    let request = request.clone();
+    let waiter = std::thread::spawn(move || {
+        let state_dir = StateDir::new(folder);
+        crate::file::tests::on_next_lock(move || {
+            paused.send(()).unwrap();
+            go_rx.recv().unwrap();
+        });
+        press(&state_dir, &request)
+    });
+    paused_rx
+        .recv_timeout(std::time::Duration::from_secs(30))
+        .unwrap();
+    let done = crate::apply::Apply::of(state_dir).set(other.0, &json!(other.1), "test: other");
+    assert_eq!(done["ok"], json!(true), "{done}");
+    go.send(()).unwrap();
+    let (code, answer) = waiter.join().unwrap();
+    assert_eq!(code, 200, "{answer}");
+}
+
+#[test]
+fn a_group_saved_while_a_text_is_saved_at_the_same_moment_both_stay_saved() {
+    let state_dir = world("race-group-text", &team());
+    pressed_while_saved(
+        &state_dir,
+        &json!({"do": "group.save", "was": "core", "name": "team", "logins": ["ann"],
+            "repos": ["acme/web"], "default": true}),
+        ("jira_team", "platform"),
+    );
+    let now = saved(&state_dir);
+    assert_eq!(now["repos"][1]["reviewer_group"], json!("team"), "{now}");
+    assert_eq!(now["jira_team"], json!("platform"), "{now}");
+}
+
+#[test]
+fn a_group_saved_while_a_usage_key_is_saved_at_the_same_moment_both_stay_saved() {
+    let state_dir = world("race-group-usage", &team());
+    pressed_while_saved(
+        &state_dir,
+        &json!({"do": "group.save", "was": "core", "name": "team", "logins": ["ann"],
+            "repos": [], "default": false}),
+        ("usage.window", "5"),
+    );
+    let now = saved(&state_dir);
+    assert_eq!(now["groups"], json!({"team": ["ann"]}), "{now}");
+    assert_eq!(now["usage"]["window"], json!(5), "{now}");
+}

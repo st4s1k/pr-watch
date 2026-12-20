@@ -60,7 +60,7 @@ impl Ask<'_> {
         let old = ConfigFile::of(state_dir)
             .read_raw()
             .map_err(|why| vec![why.to_string()])?;
-        let mut raw = self.compose(old);
+        let mut raw = self.compose(old.clone());
         if let Some(preset) = self.preset {
             raw = Preset(preset).apply(&raw).0;
         }
@@ -72,7 +72,7 @@ impl Ask<'_> {
                 .collect());
         }
         ConfigFile::of(state_dir)
-            .save(&clean, true, "the first run")
+            .save_merged(old.as_ref(), &clean, true, "the first run")
             .map_err(|why| vec![why.to_string()])?;
         let config = state_dir.config();
         let backup = config.with_extension("json.bak");

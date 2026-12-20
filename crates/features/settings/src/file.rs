@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 
 use crate::changes::Changes;
 use crate::defaults::Defaults;
+use crate::merge::Merge;
 use crate::workinghours::WorkingHours;
 use crate::{fields, Error};
 
@@ -201,8 +202,6 @@ impl<'a> ConfigFile<'a> {
     }
 
     fn lock(&self) -> Result<ConfigLock, Error> {
-        #[cfg(test)]
-        tests::before_lock();
         ConfigLock::acquire(self.state_dir).map_err(|why| Error::NotSaved {
             path: self.state_dir.config(),
             why,
@@ -234,6 +233,21 @@ impl<'a> ConfigFile<'a> {
     pub fn save(&self, clean: &Value, backup: bool, by: &str) -> Result<(), Error> {
         let lock = self.lock()?;
         self.save_locked(clean, backup, by, &lock)
+    }
+
+    pub fn save_merged(
+        &self,
+        before: Option<&Value>,
+        form: &Value,
+        backup: bool,
+        by: &str,
+    ) -> Result<(), Error> {
+        let lock = self.lock()?;
+        let merged = match self.read_direct().ok().flatten() {
+            Some(fresh) => Merge::of(before.unwrap_or(&json!({})), form).onto(&fresh),
+            None => form.clone(),
+        };
+        self.save_locked(&merged, backup, by, &lock)
     }
 
     fn save_locked(

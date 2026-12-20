@@ -7,13 +7,28 @@ use crate::filelock::FileLock;
 
 static LOCK: Mutex<()> = Mutex::new(());
 
+#[cfg(any(test, feature = "mocks"))]
+thread_local! {
+    static BEFORE_ACQUIRE: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        std::cell::RefCell::new(None);
+}
+
 pub struct ConfigLock {
     _thread: MutexGuard<'static, ()>,
     _file: FileLock,
 }
 
 impl ConfigLock {
+    #[cfg(any(test, feature = "mocks"))]
+    pub fn on_next_acquire(hook: impl FnOnce() + 'static) {
+        BEFORE_ACQUIRE.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+    }
+
     pub fn acquire(state: &StateDir) -> std::io::Result<ConfigLock> {
+        #[cfg(any(test, feature = "mocks"))]
+        if let Some(hook) = BEFORE_ACQUIRE.with(|slot| slot.borrow_mut().take()) {
+            hook();
+        }
         let thread = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
         fs::create_dir_all(state)?;
         let path = state.config_lock();

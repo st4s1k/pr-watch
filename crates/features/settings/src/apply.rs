@@ -170,7 +170,12 @@ impl<'a> Apply<'a> {
         clean["phone_access"] = json!(phone_on);
         let existed = self.state_dir.config().exists();
         let who = by.unwrap_or("dashboard: Settings");
-        if let Err(why) = self.file().save(&clean, true, who) {
+        let saved_by = if by == Some(UNDO_BY) {
+            self.file().save(&clean, true, who)
+        } else {
+            self.file().save_merged(saved.as_ref(), &clean, true, who)
+        };
+        if let Err(why) = saved_by {
             return ConfigSaveOutcome {
                 ok: false,
                 errors: std::collections::BTreeMap::from([("_".into(), why.to_string())]),

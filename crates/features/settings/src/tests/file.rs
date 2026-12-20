@@ -1,5 +1,6 @@
 use std::fs;
 
+use prw_core::configlock::ConfigLock;
 use prw_core::githost::{MockGitHost, Unread};
 use prw_core::reach::Reach;
 use prw_types::statedir::StateDir;
@@ -7,19 +8,8 @@ use serde_json::json;
 
 use super::ConfigFile;
 
-thread_local! {
-    static BEFORE_LOCK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
-        std::cell::RefCell::new(None);
-}
-
-pub(super) fn before_lock() {
-    if let Some(hook) = BEFORE_LOCK.with(|slot| slot.borrow_mut().take()) {
-        hook();
-    }
-}
-
 pub(crate) fn on_next_lock(hook: impl FnOnce() + 'static) {
-    BEFORE_LOCK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+    ConfigLock::on_next_acquire(hook);
 }
 
 fn world(name: &str, config: &serde_json::Value) -> StateDir {
@@ -228,5 +218,21 @@ fn two_threads_changing_different_keys_at_once_keep_both() {
             "round {round} lost second_key: {saved}"
         );
     }
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_form_saved_where_no_file_exists_is_written_whole() {
+    let dir = std::env::temp_dir().join(format!("prw-file-nofile-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let form = json!({"me": "ann", "jira_team": "platform"});
+    ConfigFile::of(&state_dir)
+        .save_merged(None, &form, true, "test")
+        .unwrap();
+    let saved: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(state_dir.config()).unwrap()).unwrap();
+    assert_eq!(saved, form);
     let _ = fs::remove_dir_all(&state_dir);
 }

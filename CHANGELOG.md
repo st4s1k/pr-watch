@@ -31,6 +31,10 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** Your PRs built on another PR of yours now move onto its new head at the next check after a fix or conflict session pushes it, and at a later check when one was passed over.
 
+### A whole Settings form saved beside another save keeps both
+
+- **Fixed** A repos change, an install or the first run saved at the same moment as another setting no longer drops that setting.
+
 ### A check with many PRs to review is quicker
 
 - **Fixed** A check now reads your settings once to decide which PRs to review by themselves, instead of once for every PR.

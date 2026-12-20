@@ -14,6 +14,8 @@ use std::process::Command;
 pub const NEXTEST: &str = "0.9.150";
 const SWEEP: &str = "0.8.0";
 const MACHETE: &str = "0.10.1";
+pub(super) const SONAR_RUN: &str =
+    "docker run -d --name sonarqube -p 127.0.0.1:9000:9000 sonarqube:community";
 
 pub struct Machine;
 
@@ -114,16 +116,17 @@ impl Machine {
             s.say("host.docker.internal: not in /etc/hosts");
             s.need("echo '127.0.0.1 host.docker.internal' | sudo tee -a /etc/hosts");
         }
-        if Which::on_path("docker").is_none() {
+        let Some(docker) = Which::on_path("docker") else {
             s.say("Docker: not installed");
             s.need("install Docker Desktop, then prw-dev run setup sonar");
             return;
-        }
+        };
         if Real.status_up() {
             s.say("server: up at localhost:9000");
+            Self::check_sonar_port(s, &docker);
         } else {
             s.say("server: not up at localhost:9000");
-            s.need("docker run -d --name sonarqube -p 9000:9000 sonarqube:community");
+            s.need(SONAR_RUN);
             return;
         }
         if Setup::quiet(Command::new(&cli).args(["auth", "status"])) {
@@ -131,6 +134,23 @@ impl Machine {
         } else {
             s.say("login: not logged in");
             s.need("sonar auth login --server http://host.docker.internal:9000 && sonar integrate claude --non-interactive");
+        }
+    }
+
+    pub(super) fn check_sonar_port(s: &mut Setup, docker: &std::path::Path) {
+        let Some(ports) = Setup::output(Command::new(docker).args(["port", "sonarqube", "9000"]))
+        else {
+            return;
+        };
+        if ports
+            .lines()
+            .map(str::trim)
+            .any(|line| line.starts_with("0.0.0.0") || line.starts_with("[::]"))
+        {
+            s.say("server port: published on all interfaces");
+            s.need(format!(
+                "recreate the sonarqube container bound to localhost: {SONAR_RUN}"
+            ));
         }
     }
 

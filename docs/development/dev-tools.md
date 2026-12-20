@@ -35,7 +35,7 @@ Two Macs that both run the runners (the maintainer, 2026-10-13: "Lock on origin"
 SonarQube, once per Mac (`prw-dev run setup sonar` does the link and prints what is left by hand; it runs no sudo and no
 login):
 - The server: SonarQube Community in Docker, http://localhost:9000, project `pr-watch` (`sonar-project.properties`):
-  `docker run -d --name sonarqube -p 9000:9000 sonarqube:community`.
+  `docker run -d --name sonarqube -p 127.0.0.1:9000:9000 sonarqube:community`.
 - The sonar CLI: `~/.local/share/sonarqube-cli/bin/sonar`, linked as `~/.local/bin/sonar`. Claude Code reads no
   .zshrc, so without the link the MCP server and the secrets hooks find no sonar (2026-10-24).
 - Its login is under http://host.docker.internal:9000, never localhost: the MCP server runs in Docker, where localhost

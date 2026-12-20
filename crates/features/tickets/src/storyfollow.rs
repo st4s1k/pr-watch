@@ -4,7 +4,7 @@ use prw_core::jira::Fail;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_errors::{Record, Report};
-use prw_jira::{Drawn, StatusEdit};
+use prw_jira::{Drawn, StatusEdit, Words, WordsUp};
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -20,6 +20,7 @@ use crate::rules::pullstate::PullState;
 use crate::rules::storyfacts::StoryFacts;
 use crate::storydue::Due;
 use crate::ticket::Ticket;
+use crate::unsaid::Unsaid;
 
 const RULE: u32 = 2;
 const STORIES: usize = 10;
@@ -120,12 +121,12 @@ impl StoryFollow<'_> {
                 seen = Some(plan);
                 drawn
             },
-            || drawing.first(conn, data, &due.facts),
+            || drawing.first(conn, data, &due.facts, before),
         )?;
         Ok((drawn, seen))
     }
 
-    fn remember(conn: &Db, due: Due, plan: Option<Plan>) {
+    fn remember(conn: &Db, due: Due, plan: Option<Plan>, no_comment: bool) {
         let (facts, named) = match plan {
             Some(plan) => (plan.facts, plan.named),
             None => (due.facts, due.named),
@@ -134,6 +135,7 @@ impl StoryFollow<'_> {
             rule: RULE,
             updated: due.updated,
             named,
+            no_comment,
             facts,
         };
         if let Ok(text) = serde_json::to_string(&note) {
@@ -160,6 +162,9 @@ impl StoryFollow<'_> {
         } else {
             Vec::new()
         };
+        let unsaid = self.words_up(conn, board, data, &drawn, &mut lines);
+        reads += unsaid.tried;
+        tried.extend(unsaid.failed.iter().cloned());
         for story in drawn {
             let Some(due) = self.due(conn, data, &story, read_repos) else {
                 continue;
@@ -172,9 +177,11 @@ impl StoryFollow<'_> {
             match self.draw(conn, board, data, &due) {
                 Ok((Drawn::Busy, _)) => {}
                 Ok((drawn, plan)) => {
-                    tried.push(source.clone());
-                    Record::recovered(self.state_dir, &source);
-                    Self::remember(conn, due, plan);
+                    if !unsaid.failed.contains(&source) {
+                        tried.push(source.clone());
+                        Record::recovered(self.state_dir, &source);
+                    }
+                    Self::remember(conn, due, plan, matches!(drawn, Drawn::NoComment));
                     lines.extend(match drawn {
                         Drawn::Edited => Some(format!(
                             "{story}: its status comment was brought up to date"
@@ -185,7 +192,7 @@ impl StoryFollow<'_> {
                 }
                 Err(fail) => {
                     tried.push(source.clone());
-                    lines.push(self.failed(&story, &source, &fail));
+                    lines.push(self.failed(&story, &source, &fail.to_string()));
                     if matches!(fail, Fail::Refused(_)) {
                         break;
                     }
@@ -196,10 +203,53 @@ impl StoryFollow<'_> {
         lines
     }
 
-    fn failed(&self, story: &str, source: &str, fail: &Fail) -> String {
+    fn words_up(
+        &self,
+        conn: &Db,
+        board: &dyn TicketBoard,
+        data: &Value,
+        stories: &[String],
+        lines: &mut Vec<String>,
+    ) -> Unsaid {
+        let up = WordsUp {
+            board,
+            conn,
+            state_dir: self.state_dir,
+        };
+        let me = data["meId"].as_str().unwrap_or_default();
+        let mut unsaid = Unsaid::default();
+        for story in stories {
+            let Ok(key) = story.parse::<TicketKey>() else {
+                continue;
+            };
+            let waits = !Words::kept(conn, &key).is_empty()
+                && unsaid.tried < STORIES
+                && StoryDrawing::skip(data, story).is_none();
+            let nowhere = KeptLines::read(conn, story)
+                .is_some_and(|one| one.no_comment && one.updated == Self::updated(data, story));
+            if !waits || nowhere {
+                continue;
+            }
+            unsaid.tried += 1;
+            match up.try_put(&key, me) {
+                Ok(Some(_)) => {
+                    lines.push(format!("{story}: its words went into the status comment"));
+                }
+                Ok(None) => {}
+                Err(why) => {
+                    let source = format!("{SOURCE}:{story}");
+                    lines.push(self.failed(story, &source, &why.line));
+                    unsaid.failed.push(source);
+                }
+            }
+        }
+        unsaid
+    }
+
+    fn failed(&self, story: &str, source: &str, why: &str) -> String {
         let what = format!("{story}: its status comment was not brought up to date");
         let mut error = Report::new(source, "error", &what);
-        error.detail = Some(fail.to_string());
+        error.detail = Some(why.to_string());
         error.fix_hint = Some("It is tried again at the next check.".into());
         error.send(self.state_dir);
         what

@@ -38,6 +38,21 @@ fn written(board: &MockTicketBoard, note: &str) -> Reply {
 
 #[test]
 fn the_qa_note_replaces_only_the_for_qa_part() {
+    let conn = memory();
+    let dir = state();
+    let story = tk("PRJ-1");
+    let dry = board();
+    Qa {
+        board: &dry,
+        conn: &conn,
+        state_dir: &dir,
+        key: "PRJ-1",
+        dry_run: true,
+    }
+    .write(adf::to_adf("Open the page.\n"))
+    .unwrap();
+    assert!(!crate::words::Words::qa_settled(&conn, &story));
+
     let mut board = board();
     let sent = doc(&[
         heading("Status"),
@@ -50,7 +65,38 @@ fn the_qa_note_replaces_only_the_for_qa_part() {
         .with(eq(tk("PRJ-1")), eq("77"), eq(RichText::from(sent)))
         .times(1)
         .returning(|_, _, _| Ok(Comment::default()));
-    written(&board, "Open the page.\n").unwrap();
+    Qa {
+        board: &board,
+        conn: &conn,
+        state_dir: &dir,
+        key: "PRJ-1",
+        dry_run: false,
+    }
+    .write(adf::to_adf("Open the page.\n"))
+    .unwrap();
+    assert!(crate::words::Words::qa_settled(&conn, &story));
+
+    let mut reset = MockTicketBoard::new();
+    reset.expect_site().returning(|| "https://jira.test".into());
+    reset.expect_comments().returning(|_| {
+        Ok(vec![Comment::from_rest(&json!({"id": "77", "body": doc(&[
+            heading("Status"), paragraph("built"), heading("For QA"), paragraph("Open the page."),
+        ])}))])
+    });
+    reset
+        .expect_edit_comment()
+        .times(1)
+        .returning(|_, _, _| Ok(Comment::default()));
+    Qa {
+        board: &reset,
+        conn: &conn,
+        state_dir: &dir,
+        key: "PRJ-1",
+        dry_run: false,
+    }
+    .write(adf::to_adf("No: not yet\n"))
+    .unwrap();
+    assert!(!crate::words::Words::qa_settled(&conn, &story));
 }
 
 #[test]

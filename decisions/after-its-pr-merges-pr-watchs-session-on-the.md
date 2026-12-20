@@ -62,3 +62,7 @@ can be tested, your last finished subtask stands in at Ready to Test; see Then (
 
 Then (2026-12-20): part 2 of that item is on main. The first post is PR Watch's, at the first ready PR. The session gives
 Summary, Differs from the ticket and Not changed, and `ticket-workflow jira comment` puts them into that comment, never a second.
+
+Then (2026-12-20): part 3 of that item is on main. For QA goes with the word that ends the work: `ticket-workflow step <KEY>
+done --words <file>` at the story's last merge, refused without it while For QA says "No: not yet". `--words none` says there
+is nothing to write. `ticket-workflow jira qa` stays, to change the note later.

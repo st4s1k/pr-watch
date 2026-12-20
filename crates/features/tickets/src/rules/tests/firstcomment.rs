@@ -88,7 +88,31 @@ fn it_is_due_at_the_first_ready_pull_or_when_a_part_with_no_code_ends() {
         ),
     ];
     for (name, facts, want) in cases {
-        assert_eq!(FirstComment { facts: &facts }.due(), want, "{name}");
+        let before = story(
+            facts
+                .parts
+                .iter()
+                .map(|one| part(&one.key, one.mine, false))
+                .collect(),
+            vec![],
+        );
+        let first = FirstComment {
+            facts: &facts,
+            before: Some(&before),
+        };
+        assert_eq!(first.due(), want, "{name}");
+    }
+}
+
+#[test]
+fn a_part_that_was_over_before_pr_watch_saw_the_story_is_no_first_comment() {
+    let over = story(vec![part("ABC-13", true, true)], vec![]);
+    for before in [None, Some(&over)] {
+        let first = FirstComment {
+            facts: &over,
+            before,
+        };
+        assert!(!first.due(), "{before:?}");
     }
 }
 
@@ -107,7 +131,7 @@ fn the_first_comment_has_no_summary_and_for_qa_not_yet() {
         },
         make: true,
     };
-    let nodes = drawing.of(&FirstComment { facts: &facts }.nodes()).unwrap();
+    let nodes = drawing.of(&FirstComment::nodes()).unwrap();
     let kinds: Vec<String> = nodes
         .iter()
         .map(|node| {

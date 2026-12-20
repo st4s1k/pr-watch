@@ -1,6 +1,7 @@
 ## Every PR Watch part you work with
 
-Nothing else is written anywhere.
+Nothing else is written anywhere. A `fixed` on a PR that is ready for review also takes `--words <file>` or
+`--words none`: the lines your fix changes in the story's status comment ("Each fix, in order", step 7).
 
 | Part | You read | You write | How |
 |---|---|---|---|

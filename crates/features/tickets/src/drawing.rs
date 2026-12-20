@@ -135,8 +135,14 @@ impl StoryDrawing<'_> {
         })
     }
 
-    pub(crate) fn first(&self, conn: &Db, data: &Value, facts: &StoryFacts) -> Option<Vec<Value>> {
-        let first = FirstComment { facts };
+    pub(crate) fn first(
+        &self,
+        conn: &Db,
+        data: &Value,
+        facts: &StoryFacts,
+        before: Option<&StoryFacts>,
+    ) -> Option<Vec<Value>> {
+        let first = FirstComment { facts, before };
         if !first.due() {
             return None;
         }
@@ -154,7 +160,7 @@ impl StoryDrawing<'_> {
             known: &known,
             make: true,
         }
-        .of(&first.nodes())
+        .of(&FirstComment::nodes())
     }
 
     fn missing(&self, conn: &Db, data: &Value, story: &str) -> Seen {
@@ -166,7 +172,9 @@ impl StoryDrawing<'_> {
             named: &[],
         }
         .story(story);
-        match facts.and_then(|facts| self.first(conn, data, &facts)) {
+        let kept = KeptLines::read(conn, story);
+        let before = kept.as_ref().map(|one| &one.facts);
+        match facts.and_then(|facts| self.first(conn, data, &facts, before)) {
             Some(nodes) => Seen::Changed(Outline::of(&[]).changes(&Outline::of(&nodes))),
             None => Seen::Skipped("no status comment of yours".into()),
         }
@@ -186,7 +194,7 @@ impl StoryDrawing<'_> {
         let me = data["meId"].as_str().unwrap_or_default();
         let owned = OwnComments::of(conn, me);
         let Some(comment) = owned.status(&comments) else {
-            return if OwnComments::nobodys(&comments) {
+            return if owned.nobodys(&comments) {
                 self.missing(conn, data, story)
             } else {
                 Seen::Skipped("no status comment of yours".into())

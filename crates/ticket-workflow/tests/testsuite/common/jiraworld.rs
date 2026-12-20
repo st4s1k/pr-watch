@@ -37,6 +37,27 @@ pub fn base(mine: &[Value]) -> Vec<(String, String)> {
     ]
 }
 
+pub fn with_comments(routes: &mut Vec<(String, String)>, mine: &[Value]) {
+    let keys = mine.iter().flat_map(|one| {
+        [&one["key"], &one["fields"]["parent"]["key"]]
+            .into_iter()
+            .filter_map(Value::as_str)
+    });
+    for key in keys {
+        let at = format!("/rest/api/3/issue/{key}/comment");
+        if routes.iter().any(|(route, _)| route.contains(&at)) {
+            continue;
+        }
+        routes.extend([
+            (
+                format!("GET {at}"),
+                json!({"comments": [], "total": 0}).to_string(),
+            ),
+            (format!("POST {at}"), json!({"id": "900"}).to_string()),
+        ]);
+    }
+}
+
 pub fn board() -> Vec<(String, String)> {
     let columns: Vec<Value> = [
         ("To Do", "1"),

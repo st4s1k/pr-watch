@@ -7,7 +7,9 @@ use prw_types::failure::{usage, Failure, Reply};
 
 pub const VERSION: u32 = 1;
 
-pub const VALUED: [&str; 65] = [
+pub const NO_WORDS: &str = "none";
+
+pub const VALUED: [&str; 66] = [
     "--add-reviewer",
     "--after",
     "--after-push",
@@ -72,6 +74,7 @@ pub const VALUED: [&str; 65] = [
     "--waits",
     "--what",
     "--why",
+    "--words",
     "--workflow",
 ];
 const PLAIN: [&str; 40] = [

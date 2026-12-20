@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::rules::storyfacts::StoryFacts;
 
-pub(crate) const KIND: &str = "story-lines";
+pub(crate) const KIND: &str = prw_jira::STORY_LINES;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -12,6 +12,7 @@ pub(crate) struct KeptLines {
     pub rule: u32,
     pub updated: String,
     pub named: Vec<String>,
+    pub no_comment: bool,
     pub facts: StoryFacts,
 }
 

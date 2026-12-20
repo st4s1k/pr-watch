@@ -57,7 +57,7 @@ impl Ticket<'_> {
     }
 }
 
-const USAGE: &str = "usage: {bin} claim-ticket <KEY> | unclaim-ticket <KEY> | yield <KEY> \"<why>\" | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | ask <KEY> --again \"<reply>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | decision <KEY> \"<decision>\" [--link <url>] | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\" | ticket-reopen <KEY> | ticket-start <KEY>";
+const USAGE: &str = "usage: {bin} claim-ticket <KEY> | unclaim-ticket <KEY> | yield <KEY> \"<why>\" | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done [--words <file>|none] | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | ask <KEY> --again \"<reply>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | decision <KEY> \"<decision>\" [--link <url>] | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\" | ticket-reopen <KEY> | ticket-start <KEY>";
 
 pub(super) fn said(shape: Option<Ticket<'_>>) -> Parsed<Ticket<'_>> {
     shape.ok_or_else(|| usage(Binary::said(USAGE)))

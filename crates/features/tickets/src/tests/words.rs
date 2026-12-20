@@ -95,7 +95,7 @@ fn stepped(
         branches: None,
         reads: None,
     };
-    words.step(reg, conn, &run, word, now)
+    words.step(reg, conn, &run, word, None, now)
 }
 
 #[test]
@@ -313,4 +313,265 @@ fn done_on_a_ticket_never_reopened_in_over_moves_it_with_its_merged_pr() {
         done_asked_in_over("never", false, false).unwrap(),
         "PRJ-1: step done"
     );
+}
+
+struct Ending {
+    state_dir: prw_types::statedir::StateDir,
+    reg: Registry,
+    conn: Db,
+}
+
+impl Ending {
+    fn at(name: &str) -> Ending {
+        let dir = std::env::temp_dir().join(format!("prw-words-end-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let state_dir = prw_types::statedir::StateDir::new(dir);
+        let conn = prw_store::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        reg.add(prw_core::state::table_of::<crate::step::Step>());
+        let mut world = Ending {
+            state_dir,
+            reg,
+            conn,
+        };
+        for (event, by) in [
+            ("plan", "session:S-build"),
+            ("written", "session:S-build"),
+            ("build_it", "you"),
+            ("test", "session:S-build"),
+            ("pr_opened", "session:S-build"),
+            ("merged", "check"),
+        ] {
+            world.send(event, by);
+        }
+        assert_eq!(world.state(), "finishing");
+        world.read(&[]);
+        world
+    }
+
+    fn send(&mut self, event: &str, by: &str) {
+        prw_store::door::Call {
+            tbl: crate::flow::TABLE,
+            key: "ABC-12",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut self.conn, &self.reg, 1_000_000)
+        .unwrap();
+    }
+
+    fn read(&mut self, more: &[Value]) {
+        let mut rows = vec![
+            json!({"key": "ABC-12", "title": "Adds the price", "status": "In Progress",
+            "category": "indeterminate", "subtask": false, "mine": true, "updated": "t1"}),
+        ];
+        rows.extend(more.iter().cloned());
+        crate::read::Read::keep(
+            &mut self.conn,
+            &json!({"site": "https://j.test", "meId": "me-id", "family": [], "rows": rows,
+                "at": "2026-11-16T09:00:00Z"}),
+        );
+    }
+
+    fn state(&self) -> String {
+        Ticket::of(&self.conn, "ABC-12")
+            .kept_state()
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    fn file(&self, text: &str) -> String {
+        let file = self.state_dir.join("qa.md");
+        std::fs::write(&file, text).unwrap();
+        file.to_string_lossy().into_owned()
+    }
+
+    fn kept(&self) -> bool {
+        !prw_jira::Words::kept(&self.conn, &"ABC-12".parse().unwrap()).is_empty()
+    }
+
+    fn done(
+        &mut self,
+        board: &prw_core::ticketboard::MockTicketBoard,
+        words: Option<&str>,
+    ) -> Result<String, Error> {
+        let sessions = prw_core::sessions::MockSessions::new();
+        let programs = prw_core::programs::MockPrograms::new();
+        let claude = prw_core::cli::provider::MockProvider::new();
+        let notifier = prw_core::notifier::MockNotifier::new();
+        let run = TicketRun {
+            state_dir: &self.state_dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: Some(board),
+            git: None,
+            branches: None,
+            reads: None,
+        };
+        Words {
+            session: "",
+            key: "ABC-12",
+        }
+        .step(&self.reg, &mut self.conn, &run, "done", words, 1_000_000)
+    }
+}
+
+impl Drop for Ending {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(self.state_dir.join(""));
+    }
+}
+
+fn noted(note: &str, writes: usize) -> prw_core::ticketboard::MockTicketBoard {
+    use prw_core::jira::ticket::{Comment, Person};
+    let mut board = prw_core::ticketboard::MockTicketBoard::new();
+    board.expect_site().return_const("https://j.test");
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-id".parse().ok(),
+            ..Person::default()
+        })
+    });
+    let body = prw_core::jira::adf::to_adf(&format!("#### Status\n\n#### For QA\n{note}"));
+    board.expect_comments().returning(move |_| {
+        Ok(vec![Comment {
+            id: "5".into(),
+            author: Person {
+                account_id: "me-id".parse().ok(),
+                ..Person::default()
+            },
+            body: body.clone(),
+            ..Comment::default()
+        }])
+    });
+    board
+        .expect_edit_comment()
+        .times(writes)
+        .returning(|_, _, _| Ok(Comment::default()));
+    board
+}
+
+#[test]
+fn step_done_at_the_last_merge_without_words_is_refused_and_names_the_flag() {
+    let mut world = Ending::at("missing");
+    let refused = world.done(&noted("No: not yet", 0), None).unwrap_err();
+    assert!(
+        refused
+            .to_string()
+            .contains("step ABC-12 done --words <file>"),
+        "{refused}"
+    );
+    assert_eq!(world.state(), "finishing");
+    world
+        .done(&noted("Yes: open the cart.", 0), None)
+        .expect("the note is written already");
+    assert_eq!(world.state(), "moving_jira");
+}
+
+#[test]
+fn step_done_with_words_puts_for_qa_up_and_moves() {
+    let mut world = Ending::at("given");
+    let file = world.file("Yes: open the cart.");
+    let said = world.done(&noted("No: not yet", 1), Some(&file)).unwrap();
+    assert_eq!(
+        said,
+        "ABC-12: step done\nstatus comment: https://j.test/browse/ABC-12?focusedCommentId=5"
+    );
+    assert_eq!(world.state(), "moving_jira");
+    assert!(!world.kept());
+    assert!(prw_jira::Words::qa_settled(
+        &world.conn,
+        &"ABC-12".parse().unwrap()
+    ));
+}
+
+#[test]
+fn step_done_with_none_writes_nothing() {
+    let mut world = Ending::at("none");
+    assert_eq!(
+        world.done(&noted("No: not yet", 0), Some("none")).unwrap(),
+        "ABC-12: step done"
+    );
+    assert_eq!(world.state(), "moving_jira");
+    assert!(!world.kept());
+    assert!(prw_jira::Words::qa_settled(
+        &world.conn,
+        &"ABC-12".parse().unwrap()
+    ));
+
+    let mut early = Ending::at("none-early");
+    early.read(&[
+        json!({"key": "ABC-13", "title": "Adds the tax", "status": "In Progress",
+            "category": "indeterminate", "subtask": true, "mine": true, "updated": "t1",
+            "parent": {"key": "ABC-12"}}),
+    ]);
+    assert_eq!(
+        early.done(&noted("No: not yet", 0), Some("none")).unwrap(),
+        "ABC-12: step done"
+    );
+    assert!(!prw_jira::Words::qa_settled(
+        &early.conn,
+        &"ABC-12".parse().unwrap()
+    ));
+}
+
+#[test]
+fn with_finish_in_jira_off_step_done_asks_no_words_and_writes_none() {
+    let mut world = Ending::at("off");
+    std::fs::write(
+        world.state_dir.config(),
+        json!({"tickets": {"finish_in_jira": false}}).to_string(),
+    )
+    .unwrap();
+    let file = world.file("Yes: open the cart.");
+    let board = prw_core::ticketboard::MockTicketBoard::new();
+    let said = world.done(&board, Some(&file)).unwrap();
+    assert!(said.contains("were not written"), "{said}");
+    assert_eq!(world.state(), "moving_jira");
+    assert!(!world.kept());
+}
+
+#[test]
+fn words_with_another_step_or_before_the_last_merge_are_refused() {
+    let mut world = Ending::at("early");
+    let file = world.file("Yes: open the cart.");
+    world.read(&[
+        json!({"key": "ABC-13", "title": "Adds the tax", "status": "In Progress",
+            "category": "indeterminate", "subtask": true, "mine": true, "updated": "t1",
+            "parent": {"key": "ABC-12"}}),
+    ]);
+    let board = prw_core::ticketboard::MockTicketBoard::new();
+    let refused = world.done(&board, Some(&file)).unwrap_err();
+    assert!(refused.to_string().contains("not yours"), "{refused}");
+    assert_eq!(world.state(), "finishing");
+    let refused = Words {
+        session: "",
+        key: "ABC-12",
+    }
+    .step(
+        &world.reg,
+        &mut world.conn,
+        &TicketRun {
+            state_dir: &world.state_dir,
+            sessions: &prw_core::sessions::MockSessions::new(),
+            programs: &prw_core::programs::MockPrograms::new(),
+            claude: &prw_core::cli::provider::MockProvider::new(),
+            notifier: &prw_core::notifier::MockNotifier::new(),
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
+        "test",
+        Some(&file),
+        1_000_000,
+    )
+    .unwrap_err();
+    assert!(refused.to_string().contains("goes with"), "{refused}");
 }

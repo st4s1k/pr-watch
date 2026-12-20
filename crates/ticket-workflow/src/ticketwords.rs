@@ -223,7 +223,14 @@ impl TicketWords<'_> {
                 if step == "pr" {
                     self.still_here(&conn, jira, key)?;
                 }
-                prw_tickets::Words { session: &me, key }.step(registry, &mut conn, &run, step, now)
+                prw_tickets::Words { session: &me, key }.step(
+                    registry,
+                    &mut conn,
+                    &run,
+                    step,
+                    args.flag("--words"),
+                    now,
+                )
             }
             Ticket::PrStaged(key) => {
                 return Ok(format!(

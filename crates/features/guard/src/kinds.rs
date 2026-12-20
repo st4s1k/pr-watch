@@ -173,7 +173,7 @@ const REPORT: Allowed = word(
     "tell the maintainer about a problem you cannot solve",
 );
 const LIBFILE: Allowed = word(Word::Libfile, &[""], "read a file of a pinned library");
-const STEP: Allowed = word(Word::Step, &[""], "say which step of the ticket you are on");
+const STEP: Allowed = word(Word::Step, &[""], "say which step of the ticket you are on: `<KEY> <step>`, with `done` also [--words <file>|none]");
 const ASK: Allowed = word(
     Word::Ask,
     &[""],
@@ -392,7 +392,7 @@ const FIX: Spec = Spec {
         word(
             Word::Settled,
             &[""],
-            "close an item: `<repo> <pr> <id> fixed|no-code|no-change|not-mine \"<why>\"` [--reply <text>] [--message-file <file>] [--folder <path> | --diff <file>]",
+            "close an item: `<repo> <pr> <id> fixed|no-code|no-change|not-mine \"<why>\"` [--reply <text>] [--message-file <file>] [--folder <path> | --diff <file>] [--words <file>|none]",
         ),
         word(
             Word::YourCall,

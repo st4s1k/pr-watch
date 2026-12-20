@@ -2,10 +2,12 @@ use super::*;
 
 #[test]
 fn settled_rule_validates_threads_items_and_riders() {
-    assert!(SettledRule::validate_request(Outcome::NoChange, "", false, false, "o#1").is_err());
-    assert!(SettledRule::validate_request(Outcome::Fixed, "", false, true, "o#1").is_ok());
-    assert!(SettledRule::validate_request(Outcome::NoCode, "", false, true, "o#1").is_err());
-    assert!(SettledRule::validate_request(Outcome::Fixed, "", true, false, "o#1").is_err());
+    assert!(
+        SettledRule::validate_request(Outcome::NoChange, "", false, false, false, "o#1").is_err()
+    );
+    assert!(SettledRule::validate_request(Outcome::Fixed, "", false, true, false, "o#1").is_ok());
+    assert!(SettledRule::validate_request(Outcome::NoCode, "", false, true, false, "o#1").is_err());
+    assert!(SettledRule::validate_request(Outcome::Fixed, "", true, false, false, "o#1").is_err());
 
     let msg_err = SettledRule::thread_word(&SettleThreadSnap {
         thread_id: "t-1".into(),
@@ -86,4 +88,12 @@ fn settled_rule_validates_threads_items_and_riders() {
         "{}",
         done_err.line
     );
+}
+
+#[test]
+fn only_a_fix_owes_words() {
+    let owing = |outcome| SettledRule::validate_request(outcome, "why", false, false, true, "o#1");
+    assert!(owing(Outcome::Fixed).unwrap_err().line.contains("--words"));
+    assert!(owing(Outcome::NoCode).is_ok());
+    assert!(owing(Outcome::NoChange).is_ok());
 }

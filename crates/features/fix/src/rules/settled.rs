@@ -72,6 +72,7 @@ impl SettledRule {
         why: &str,
         asked_empty: bool,
         has_message: bool,
+        owes_words: bool,
         key: &str,
     ) -> Result<(), Failure> {
         if why.is_empty() && matches!(outcome, Outcome::NoChange | Outcome::NotMine) {
@@ -84,6 +85,11 @@ impl SettledRule {
         }
         if has_message && outcome != Outcome::Fixed {
             return Err(usage("--message-file goes with fixed"));
+        }
+        if owes_words && outcome == Outcome::Fixed {
+            return Err(refused(format!(
+                "{key}: a fix on a PR that is ready for review can change what the story's status comment says. Add `--words <file>` (`#### Differs from the ticket`, `#### Not changed` or `#### Summary`, each with its changed lines), or `--words none`"
+            )));
         }
         Ok(())
     }

@@ -51,6 +51,7 @@ fn the_merged_word_tells_only_the_last_merge_to_write_the_note() {
     assert!(word.contains("- PRJ-2 Two columns (orders#167)"), "{word}");
     assert!(word.contains("- PRJ-3 Tests only (orders#168)"), "{word}");
     assert!(!word.contains("not yours"), "{word}");
+    assert!(word.contains("`step PRJ-3 done --words <file>`"), "{word}");
 
     let lone = merged_word(
         "PRJ-9",

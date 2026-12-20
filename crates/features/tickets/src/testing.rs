@@ -1,6 +1,6 @@
-use prw_core::config::Settings;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
+use prw_jira::HandOver;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock;
@@ -77,15 +77,7 @@ impl Testing {
     }
 
     pub fn given(state_dir: &StateDir) -> Self {
-        Self(
-            Settings::of(state_dir).setting("tickets")["testing_statuses"]
-                .as_str()
-                .unwrap_or("")
-                .split(',')
-                .map(|name| name.trim().to_string())
-                .filter(|name| !name.is_empty())
-                .collect(),
-        )
+        Self(HandOver::given(state_dir))
     }
 
     pub fn read(state_dir: &StateDir, conn: &mut Db, board: &dyn TicketBoard) -> Self {
@@ -98,18 +90,11 @@ impl Testing {
     }
 
     pub fn named(&self, name: &str) -> bool {
-        let text = name.trim().to_lowercase();
-        !text.is_empty()
-            && (text.contains("test")
-                || text
-                    .split(|c: char| !c.is_alphanumeric())
-                    .any(|word| word == "qa")
-                || self.0.iter().any(|one| one.to_lowercase() == text))
+        HandOver::to_testers(name, &self.0)
     }
 
     pub fn deployed(name: &str, category: &str) -> bool {
-        let text = name.trim().to_lowercase();
-        category == crate::read::DONE || text.contains("deployed") || text.contains("verified")
+        HandOver::deployed(name, category)
     }
 
     pub fn delivered(&self, name: &str) -> bool {

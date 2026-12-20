@@ -28,4 +28,8 @@ a press, and a comment can be edited later. The maintainer agreed on 2026-12-17 
 a wrong step before the maintainer does. It is a part of the item "PR Watch keeps the status comment in Jira true by
 itself".
 
+Then (2026-12-20): part 3 of that item is on main. `ticket-workflow jira transition <KEY> <id> --words <file>` makes the move and
+puts the changed words into the story's status comment in one call, and prints the link. A move that ends or hands
+over the ticket without `--words` stands, and says what is still owed.
+
 Was: The Ticket chat moves its ticket's Jira status and edits its story's status comment when you ask (2026-11-21).

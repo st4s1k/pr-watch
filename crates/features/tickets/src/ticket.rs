@@ -358,9 +358,7 @@ impl Ticket {
     }
 
     pub(crate) fn finishes(state_dir: &StateDir) -> bool {
-        Settings::of(state_dir).setting("tickets")["finish_in_jira"]
-            .as_bool()
-            .unwrap_or(true)
+        Settings::of(state_dir).finishes_in_jira()
     }
 
     pub(crate) fn on_origin(
@@ -581,9 +579,10 @@ pub(crate) fn merged_word(key: &str, number: &str, story: &StoryRows, cli: Cli) 
         cli.skill_name("prw-pr-implement")
     );
     let then = format!("then `step {key} done`.");
+    let noted = format!("then `step {key} done --words <file>`, the note's file.");
     if !story.has_subtasks() {
         return format!(
-            "{head}. This is the last merge of the story: write its one QA note, about your change. {then}"
+            "{head}. This is the last merge of the story: write its one QA note, about your change. {noted}"
         );
     }
     if let Some(open) = story.open() {
@@ -598,7 +597,7 @@ pub(crate) fn merged_word(key: &str, number: &str, story: &StoryRows, cli: Cli) 
         .map(|(sub, title, prs)| format!("- {sub} {title} ({})", prs.join(", ")))
         .collect();
     format!(
-        "{head}. This is the last merge of the story: write its one QA note, about every merged subtask:\n{}\n{then}",
+        "{head}. This is the last merge of the story: write its one QA note, about every merged subtask:\n{}\n{noted}",
         lines.join("\n")
     )
 }

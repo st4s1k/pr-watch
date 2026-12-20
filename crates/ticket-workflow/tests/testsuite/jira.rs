@@ -315,6 +315,7 @@ mod jira_time {
             .writes()
             .iter()
             .map(|one| one.path.rsplit('/').next().unwrap().to_string())
+            .filter(|word| word != "comment")
             .collect();
         assert_eq!(
             order,
@@ -1633,6 +1634,68 @@ mod act_jira_qa {
             1,
             "the refused note never reached Jira"
         );
+    }
+
+    #[test]
+    fn a_move_takes_the_words_of_the_storys_comment_and_refuses_an_early_qa_note() {
+        let status = comment(
+            "77",
+            &[
+                heading("Status"),
+                heading("Differs from the ticket"),
+                paragraph("Nothing."),
+                heading("For QA"),
+                paragraph("No: not yet"),
+            ],
+        );
+        let mut own = status;
+        own["author"] = json!({"accountId": "me-id", "displayName": "Me"});
+        let jira = FakeJira::start(&[
+            (LIST, &comments(&[own])),
+            ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
+            ("PUT /rest/api/3/issue/PRJ-1/comment/77", r#"{"id": "77"}"#),
+            ("POST /rest/api/3/issue/PRJ-2/transitions", ""),
+            (
+                "GET /rest/api/3/issue/PRJ-2/transitions",
+                r#"{"transitions": []}"#,
+            ),
+            (
+                "GET /rest/api/3/issue/PRJ-2?fields=status",
+                r#"{"key": "PRJ-2", "fields": {"status": {"name": "Closed", "statusCategory": {"key": "done"}}}}"#,
+            ),
+        ]);
+        let s = Sandbox::new(PRW);
+        s.config(&json!({"jira_site": jira.url}).to_string());
+        s.jira_login();
+        story_of_two(&s, false);
+        let file = s.home().join("words.md");
+        let path = file.to_str().unwrap();
+
+        std::fs::write(&file, "#### For QA\nYes: open the orders page.\n").unwrap();
+        let early = s.prw(&["jira", "transition", "PRJ-2", "31", "--words", path]);
+        assert_eq!(early.code, 1, "{}", early.out);
+        assert!(early.err.contains("PRJ-3"), "{}", early.err);
+        assert!(jira.writes().is_empty(), "nothing moved, nothing written");
+
+        std::fs::write(&file, "#### Differs from the ticket\nTwo columns.\n").unwrap();
+        let moved = s.prw(&["jira", "transition", "PRJ-2", "31", "--words", path]);
+        assert_eq!(moved.code, 0, "{}", moved.err);
+        assert!(
+            moved.out.contains("/browse/PRJ-1?focusedCommentId=77"),
+            "{}",
+            moved.out
+        );
+        let writes = jira.writes();
+        assert_eq!(writes.len(), 2, "one move, one edit");
+        assert!(
+            writes[1].body.contains("Two columns."),
+            "{}",
+            writes[1].body
+        );
+        assert!(writes[1].body.contains("No: not yet"), "{}", writes[1].body);
+
+        let owed = s.prw(&["jira", "transition", "PRJ-2", "31"]);
+        assert!(owed.out.contains("Owed: "), "{}", owed.out);
     }
 
     fn keep_read(s: &Sandbox, rows: &[Value]) {

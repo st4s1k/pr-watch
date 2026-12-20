@@ -36,3 +36,4 @@ pub mod ticketrun;
 pub mod triage;
 mod wait;
 mod waits;
+pub mod wordsowed;

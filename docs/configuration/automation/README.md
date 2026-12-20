@@ -40,8 +40,10 @@ PR Watch opens the PR as a draft and marks it ready once its private review has 
 the words to it: what the story delivers and what differs from the ticket.
 Once the PR merges, PR Watch tells the session. It makes the PR's description true. The session of the story's last
 merge writes what QA can test in the **For QA** part of the comment, about every merged subtask (or "No" and why, for
-test code, build or docs); an earlier session leaves For QA as it is. It moves nothing: the moves in Jira are
-Settings › Tickets › **Jira moves**. Then it says done. The session stays open until then, and the
+test code, build or docs); an earlier session leaves For QA as it is. The note goes with its word that it is done
+(`ticket-workflow step <KEY> done --words <file>`), which is refused while For QA says nothing yet. It moves nothing: the moves in Jira are
+Settings › Tickets › **Jira moves**. A fix on a PR that is ready for review names the changed words too (`settled … --words <file>`, or
+`--words none`). The session stays open until then, and the
 story's next subtask waits for it. A session that has not said done two hours after the word is one error in the
 Errors panel. Off: the session writes nothing to Jira
 after the merge, no status comment included, and PR Watch does not change the status comment either.

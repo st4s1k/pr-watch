@@ -270,7 +270,12 @@ makes these moves and the session writes no close comment.
 ```bash
 ticket-workflow jira transition ABC-123        # status + allowed moves (id: name -> status)
 ticket-workflow jira transition ABC-123 30     # apply one move, then print the new list
+ticket-workflow jira transition ABC-123 30 --words words.md   # the same, and the story's status comment made true
 ```
+
+A move that ends a ticket or hands it to the testers changes what the story's status comment says. Give the changed
+lines with the move: a file with `#### Summary`, `#### Differs from the ticket`, `#### Not changed` or `#### For QA`,
+or `--words none`. Say the link it prints.
 
 A ticket with open PRs sits in **Pending** (the move is called "Code Review"). Jira only offers one step at a time:
 Closed or Ready to Test -> `30` Reopened -> `16` In Progress -> `4` Code Review (status Pending). Print the list before

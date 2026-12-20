@@ -1155,6 +1155,7 @@ mod tickets_finish {
                 .iter()
                 .map(|(route, body)| (route.to_string(), body.clone())),
         );
+        common::jiraworld::with_comments(&mut routes, &mine);
         start(&routes)
     }
 
@@ -1211,7 +1212,15 @@ mod tickets_finish {
         github(&w, &[(167, "PRJ-2", "merged")]);
         check_with(&w, "2026-11-02T09:02:00Z", "hand");
         assert_eq!(kept(&w, "PRJ-2")["state"], "finishing");
-        let done = say(&w, ("x", "hand"), &["step", "PRJ-2", "done"]);
+        let owing = say(&w, ("x", "hand"), &["step", "PRJ-2", "done"]);
+        assert_ne!(owing.code, 0, "the story's For QA is not written");
+        assert!(owing.err.contains("--words <file>"), "{}", owing.err);
+        assert_eq!(kept(&w, "PRJ-2")["state"], "finishing");
+        let done = say(
+            &w,
+            ("x", "hand"),
+            &["step", "PRJ-2", "done", "--words", "none"],
+        );
         assert_eq!(done.code, 0, "{}", done.err);
         assert!(done.out.contains("Local work session"), "{}", done.out);
         assert_eq!(kept(&w, "PRJ-2")["state"], "local");
@@ -1280,7 +1289,15 @@ mod tickets_finish {
         comment("8", "Me", "The status comment")], "total": 2})
         .to_string();
         let route = "GET /rest/api/3/issue/PRJ-2/comment";
-        jira_with(&[(route, none), (route, theirs)])
+        jira_with(&[
+            (route, none.clone()),
+            (route, none),
+            (route, theirs),
+            (
+                "POST /rest/api/3/issue/PRJ-2/comment",
+                json!({"id": "900"}).to_string(),
+            ),
+        ])
     }
 
     #[test]
@@ -3153,7 +3170,12 @@ mod tickets_jira {
         assert_eq!(said["ask"]["note"], true, "{why}: {shown:#}");
         assert_eq!(said["ask"]["point"], "story", "{why}: {shown:#}");
         assert_eq!(said["href"], link, "{why}: {shown:#}");
-        assert!(jira.writes().is_empty(), "{why}: nothing sent");
+        assert!(
+            sent(jira)
+                .iter()
+                .all(|(path, _)| !path.ends_with("/transitions")),
+            "{why}: nothing moved"
+        );
     }
 
     #[test]
@@ -3185,6 +3207,11 @@ mod tickets_jira {
                     page.replace("SITE", &jira.url)
                 };
                 asks_for_the_note(&jira, &s, &link, &format!("{how}, {why}"));
+                assert_eq!(
+                    jira.writes().len(),
+                    usize::from(!*has_comment),
+                    "{how}, {why}: only a missing status comment is posted"
+                );
             }
         }
     }
@@ -3261,8 +3288,12 @@ mod tickets_jira {
     #[test]
     fn a_note_written_after_the_question_drops_it_and_moves_or_asks() {
         let written = skill_status_comment(&["1. Open the page.\n2. See it."]);
-        let (jira, s) =
-            held_world_noted("auto", false, &[skill_status_comment(&[]), written.clone()]);
+        let empty = skill_status_comment(&[]);
+        let (jira, s) = held_world_noted(
+            "auto",
+            false,
+            &[empty.clone(), empty.clone(), written.clone()],
+        );
         merged_with_run(&s, "success");
         check(&s);
         assert!(jira.writes().is_empty());
@@ -3274,7 +3305,7 @@ mod tickets_jira {
                 "41".to_string()
             )]
         );
-        let (jira, s) = held_world_noted("ask", false, &[skill_status_comment(&[]), written]);
+        let (jira, s) = held_world_noted("ask", false, &[empty.clone(), empty, written]);
         merged_with_run(&s, "success");
         check(&s);
         check(&s);
@@ -3899,7 +3930,7 @@ mod tickets_jira {
     #[test]
     fn an_asked_move_asks_again_when_qa_cannot_test_it() {
         let at = ("Pending", "indeterminate");
-        let (_jira, s) = story_world(&[at, at], at, &["Yes", "No"], true);
+        let (_jira, s) = story_world(&[at, at], at, &["Yes", "Yes", "No"], true);
         check(&s);
         assert!(row(&tab(&s), "PRJ-2")["jira"]["text"]
             .as_str()
@@ -3924,8 +3955,8 @@ mod tickets_jira {
     fn an_asked_move_is_left_alone_when_the_qa_note_is_unchanged_or_unread() {
         let at = ("Pending", "indeterminate");
         for (qa, line) in [
-            (["Yes", "Yes"], "asks to move"),
-            (["Yes", "fail"], "its status comment was not read"),
+            (["Yes", "Yes", "Yes"], "asks to move"),
+            (["Yes", "Yes", "fail"], "its status comment was not read"),
         ] {
             let (_jira, s) = story_world(&[at, at], at, &qa, true);
             check(&s);

@@ -27,6 +27,7 @@ fn not_changed(world: &mut World, mocks: &Mocks) -> String {
         message: None,
         place: Place::Folder(None),
         git: &mocks.git,
+        words_missing: false,
     };
     close
         .settle(&mut world.ctx(NOW), &state_dir, &pr, "t-1")

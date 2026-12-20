@@ -236,12 +236,7 @@ impl Check<'_> {
             branches,
         }
         .look_with(conn, &data, branches_prefetched);
-        lines.extend(StoryFollow { state_dir }.follow(
-            conn,
-            board,
-            &data,
-            branches_prefetched.map(|one| one.by_repo),
-        ));
+        lines.extend(Self::stories(run, conn, board, &data, branches_prefetched));
         lines.extend(flow::Flow { run, reg, now }.follow(conn, &data));
         Others::close_done(state_dir, conn, &data);
         let claims = run.claims();
@@ -295,6 +290,19 @@ impl Check<'_> {
             lines: lines.into_iter().map(|line| (line, false)).collect(),
             seconds: fetch_seconds + clock::elapsed(follow_began),
         }
+    }
+
+    fn stories(
+        run: &TicketRun<'_>,
+        conn: &Db,
+        board: &dyn TicketBoard,
+        data: &Value,
+        branches: Option<&PrefetchedBranches<'_>>,
+    ) -> Vec<String> {
+        StoryFollow {
+            state_dir: run.state_dir,
+        }
+        .follow(conn, board, data, branches.map(|one| one.by_repo))
     }
 
     fn handover_limited(conn: &mut Db, launcher: &Launcher, now: i64) -> Vec<String> {

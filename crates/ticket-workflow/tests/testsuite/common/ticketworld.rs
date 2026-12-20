@@ -4,7 +4,7 @@ use testkit::{FakeJira, Run};
 
 use super::ghworld::{answer, node, open_prs_with};
 use super::gitworld;
-use super::jiraworld::{base, issue, page, start, SEARCH};
+use super::jiraworld::{base, issue, page, start, with_comments, SEARCH};
 use super::server::Server;
 use super::{tag_env, World};
 
@@ -24,6 +24,7 @@ pub fn jira_with(mine: &[Value], more: &[(&str, &str)]) -> FakeJira {
     for _ in 0..CHECKS {
         routes.extend([(SEARCH.into(), page(mine)), (SEARCH.into(), page(&[]))]);
     }
+    with_comments(&mut routes, mine);
     start(&routes)
 }
 

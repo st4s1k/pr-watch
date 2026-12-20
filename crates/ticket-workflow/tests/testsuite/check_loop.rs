@@ -1881,6 +1881,7 @@ mod jira_calls {
     use serde_json::json;
 
     const HEAVY_PAGE: usize = 50;
+    const STORIES_A_CHECK: usize = 10;
 
     #[test]
     fn a_check_of_187_tickets_asks_jira_only_for_the_pages_it_has() {
@@ -1911,8 +1912,26 @@ mod jira_calls {
             "family page",
         ]
         .len();
-        assert!(total <= mine_pages + fixed, "{total} calls: {counted:#?}");
+        assert!(
+            total <= mine_pages + fixed + STORIES_A_CHECK,
+            "{total} calls: {counted:#?}"
+        );
         assert!(of("GET /rest/api/3/field") <= 1, "{counted:#?}");
-        assert_eq!(of("GET /rest/api/3/issue/{key}/comment"), 0, "{counted:#?}");
+        assert_eq!(
+            of("GET /rest/api/3/issue/{key}/comment"),
+            STORIES_A_CHECK,
+            "{counted:#?}"
+        );
+        let comments = || {
+            calls_by_kind(&jira)
+                .iter()
+                .filter(|(name, _)| name.starts_with("GET /rest/api/3/issue/{key}/comment"))
+                .map(|(_, n)| n)
+                .sum::<usize>()
+        };
+        check(&s);
+        let read = comments();
+        check(&s);
+        assert_eq!(comments(), read, "a story that did not change is not read");
     }
 }

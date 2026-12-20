@@ -146,6 +146,7 @@ pub struct Close<'a> {
     pub message: Option<&'a str>,
     pub place: Place<'a>,
     pub git: &'a dyn Git,
+    pub words_missing: bool,
 }
 
 type Done<'a> = (&'a mut bool, &'a mut Vec<String>);
@@ -174,6 +175,7 @@ impl Close<'_> {
             close.why,
             asked.is_empty(),
             close.message.is_some(),
+            close.words_missing && Self::ready_with_ticket(ctx, &key),
             &key,
         )?;
         let of = Of {
@@ -203,6 +205,13 @@ impl Close<'_> {
             Edited(&key).used(ctx.conn);
         }
         Ok(lines)
+    }
+
+    fn ready_with_ticket(ctx: &Ctx, key: &str) -> bool {
+        PullRequest::is_open_at(ctx, key)
+            && ctx
+                .picture(key)
+                .is_ok_and(|pic| pic.mine && !pic.flags.draft && pic.ticket.is_some())
     }
 
     fn asked_ids(ctx: &Ctx, key: &str, ids: &str) -> Result<Vec<String>, Failure> {

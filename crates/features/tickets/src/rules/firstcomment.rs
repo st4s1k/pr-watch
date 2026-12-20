@@ -8,6 +8,7 @@ use super::storyfacts::StoryFacts;
 
 pub struct FirstComment<'a> {
     pub facts: &'a StoryFacts,
+    pub before: Option<&'a StoryFacts>,
 }
 
 impl FirstComment<'_> {
@@ -18,7 +19,16 @@ impl FirstComment<'_> {
                 .iter()
                 .any(|pull| pull.mine && pull.ticket == part.key)
         };
-        part.mine && part.over && !coded(part)
+        part.mine && part.over && !coded(part) && self.was_open(part)
+    }
+
+    fn was_open(&self, part: &Part) -> bool {
+        self.before.is_some_and(|before| {
+            before
+                .parts
+                .iter()
+                .any(|one| one.key == part.key && !one.over)
+        })
     }
 
     pub fn due(&self) -> bool {
@@ -33,7 +43,7 @@ impl FirstComment<'_> {
                 .any(|part| self.ended_with_no_code(part))
     }
 
-    pub fn nodes(&self) -> Vec<Value> {
+    pub fn nodes() -> Vec<Value> {
         vec![
             Section { name: "Status" }.heading(),
             Section { name: "For QA" }.heading(),

@@ -45,7 +45,10 @@ fn a_move_sends_its_transition_id_once_and_listing_sends_none() {
     }
     .moves(None)
     .unwrap();
-    assert_eq!(listed, "PRJ-1 status: To Do\n  31: Start -> In Progress\n");
+    assert_eq!(
+        listed.0,
+        "PRJ-1 status: To Do\n  31: Start -> In Progress\n"
+    );
     let mut moving = board();
     moving
         .expect_move_ticket()
@@ -58,5 +61,5 @@ fn a_move_sends_its_transition_id_once_and_listing_sends_none() {
     }
     .moves(Some("31"))
     .unwrap();
-    assert!(moved.starts_with("applied 204\n"), "{moved}");
+    assert!(moved.0.starts_with("applied 204\n"), "{}", moved.0);
 }

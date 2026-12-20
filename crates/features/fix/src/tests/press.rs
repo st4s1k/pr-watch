@@ -257,6 +257,7 @@ fn settled_fixed(world: &mut World, mocks: &Mocks) {
         message: None,
         place: Place::Folder(Some(&folder)),
         git: &mocks.git,
+        words_missing: false,
     };
     close
         .settle(&mut world.ctx(NOW), &state_dir, &pr, "f1")

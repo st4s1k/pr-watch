@@ -9,6 +9,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::asks::Asks;
+use crate::donewords::DoneWords;
 use crate::event::StepEvent;
 use crate::firstpr::FirstPr;
 use crate::localwork::LocalWork;
@@ -50,6 +51,29 @@ impl Words<'_> {
     }
 
     pub fn step(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        run: &TicketRun<'_>,
+        word: &str,
+        words: Option<&str>,
+        now: i64,
+    ) -> Result<String, Error> {
+        if word != "done" {
+            if words.is_some() {
+                return Err(Error::Refused("--words goes with `step <KEY> done`".into()));
+            }
+            return self.step_to(reg, conn, run, word, now);
+        }
+        DoneWords {
+            state_dir: run.state_dir,
+            board: run.jira,
+            key: self.key,
+        }
+        .with(conn, words, |conn| self.step_to(reg, conn, run, word, now))
+    }
+
+    fn step_to(
         &self,
         reg: &Registry,
         conn: &mut Db,

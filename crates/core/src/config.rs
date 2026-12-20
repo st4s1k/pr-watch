@@ -418,6 +418,12 @@ impl Settings {
         self.0[key].clone()
     }
 
+    pub fn finishes_in_jira(&self) -> bool {
+        self.0["tickets"]["finish_in_jira"]
+            .as_bool()
+            .unwrap_or(true)
+    }
+
     pub fn hosts(&self) -> Vec<String> {
         let mut hosts: BTreeSet<String> = self
             .watched()

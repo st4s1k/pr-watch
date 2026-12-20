@@ -103,6 +103,7 @@ fn act_shell_voids_unpushed_session_work_and_restarts_once() {
         message: None,
         place: Place::Diff(diff.to_str().unwrap()),
         git: &empty.git,
+        words_missing: false,
     }
     .settle(&mut world.ctx(NOW), &state_dir, &pr, "t-1")
     .unwrap();

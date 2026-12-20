@@ -118,7 +118,7 @@ The move at the last merge waits: no merged ticket of the story still finishing,
 commit green. Red or running: nothing moves or is asked, and the row says why. No runs on main: no wait.
 A story with no QA note (no status comment, no For QA under it, or only "No: not yet") never moves, Fully automatic too:
 its row asks "Write the note" (a link to Jira) or "It needs none" (the move at once). A note written later ends the question.
-Only the session of the story's last merge writes its one QA note. It covers every merged subtask. `prw jira qa` refuses it earlier, and an earlier merge's message says the note is not that session's.
+Only the session of the story's last merge writes its one QA note. It covers every merged subtask. It gives the note with `step <KEY> done --words <file>`, refused without it while For QA is empty. `prw jira qa` and `--words` refuse a note earlier, and an earlier merge's message says the note is not that session's.
 
 **T13. Every Jira write works the same way** (new). Code reads first and writes only if Jira is not there yet. The
 start's record keeps the write as "wanted" until Jira confirms it, and code tries again at every check. From the
@@ -153,7 +153,7 @@ from the record and never writes twice.
 | 22 | Merge | CODE | a person's approval of the current commit, and the checks |
 | 23 | Every Jira move and assign | CODE | T1, T2, T11, T12, T13 |
 | 24 | Anything for QA, and its steps | AI | judging what a tester can see |
-| 25 | Post the status comment and the QA note | CODE | the post and the facts: every check, by code. The session's words, put into that comment by code |
+| 25 | Post the status comment and the QA note | CODE | the post and the facts: every check, by code. The session's words come with the command that changes them (`step done`, `settled fixed`, `jira transition`, each with `--words`), put into that comment by code |
 | 26 | Your answer on the card: what it asks for | AI | reading your words; any post or move it asks for goes through code |
 | 27 | Start an ended session again, once | CODE | the start's record |
 | 28 | Amber and the Errors record | CODE | each state's "since" and its limit |

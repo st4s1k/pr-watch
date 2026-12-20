@@ -553,21 +553,33 @@ fn draft_only_switch_off_teammates_story_and_done_ticket_post_nothing() {
     let (state_dir, mut conn) = world(true);
     draft(&conn);
     let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
-    assert!(follow(&state_dir, &conn, &posts(0), &data).is_empty());
+    assert_eq!(
+        follow(&state_dir, &conn, &posts(0), &data),
+        Vec::<String>::new()
+    );
 
     let (state_dir, mut conn) = world(false);
     let data = ready_story(&mut conn);
-    assert!(follow(&state_dir, &conn, &posts(0), &data).is_empty());
+    assert_eq!(
+        follow(&state_dir, &conn, &posts(0), &data),
+        Vec::<String>::new()
+    );
 
     let (state_dir, mut conn) = world(true);
     pull(&conn, 7, "ABC-31", false);
     let data = read(&mut conn, &[subtask("ABC-31", true, "indeterminate", "t1")]);
-    assert!(follow(&state_dir, &conn, &posts(0), &data).is_empty());
+    assert_eq!(
+        follow(&state_dir, &conn, &posts(0), &data),
+        Vec::<String>::new()
+    );
 
     let (state_dir, mut conn) = world(true);
     pull(&conn, 7, "ABC-12", true);
     let data = read(&mut conn, &[lone("ABC-12", true, "done", "t1")]);
-    assert!(follow(&state_dir, &conn, &posts(0), &data).is_empty());
+    assert_eq!(
+        follow(&state_dir, &conn, &posts(0), &data),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
@@ -629,16 +641,116 @@ fn two_repos_ready_in_one_check_are_one_comment_with_two_rows() {
 #[test]
 fn an_own_subtask_over_with_no_code_posts_on_the_story() {
     let (state_dir, mut conn) = world(true);
+    let rows = |category: &str| {
+        [
+            lone("ABC-30", true, "indeterminate", "t1"),
+            subtask("ABC-31", true, category, "t1"),
+            subtask("ABC-32", false, "indeterminate", "t1"),
+        ]
+    };
+    let data = read(&mut conn, &rows("indeterminate"));
+    assert_eq!(
+        follow(&state_dir, &conn, &posts(0), &data),
+        Vec::<String>::new()
+    );
+    let data = read(&mut conn, &rows("done"));
+    assert_eq!(
+        follow(&state_dir, &conn, &posts(1), &data),
+        ["ABC-30: its status comment was posted"]
+    );
+}
+
+#[test]
+fn old_stories_whose_subtasks_ended_before_the_first_look_get_no_comment() {
+    let (state_dir, mut conn) = world(true);
     let data = read(
         &mut conn,
         &[
             lone("ABC-30", true, "indeterminate", "t1"),
             subtask("ABC-31", true, "done", "t1"),
-            subtask("ABC-32", false, "indeterminate", "t1"),
         ],
     );
     assert_eq!(
-        follow(&state_dir, &conn, &posts(1), &data),
-        ["ABC-30: its status comment was posted"]
+        follow(&state_dir, &conn, &posts(0), &data),
+        Vec::<String>::new()
     );
+}
+
+fn waiting_words(conn: &Db) {
+    let nodes = adf::to_adf("Yes: open the cart.")["content"].clone();
+    keep::Keep::on(conn)
+        .note_put(
+            super::KIND,
+            "ABC-12 words",
+            &json!([{"heading": "For QA", "nodes": nodes}]).to_string(),
+        )
+        .unwrap();
+}
+
+fn words_wait(conn: &Db) -> bool {
+    !prw_jira::Words::kept(conn, &"ABC-12".parse().unwrap()).is_empty()
+}
+
+#[test]
+fn waiting_words_go_up_at_the_next_check_and_a_failure_stays_one_error() {
+    let (state_dir, mut conn) = world(true);
+    let data = merged_story(&mut conn, "ABC-12", 7);
+    waiting_words(&conn);
+    let right = status_with("ABC-12", 7, "Merged (`6cb88fb`)", "me-id", "Nothing.");
+    let board = |fails: bool| {
+        let mut board = MockTicketBoard::new();
+        let comment = right.clone();
+        board
+            .expect_comments()
+            .returning(move |_| Ok(vec![comment.clone()]));
+        board.expect_site().return_const("https://j.test");
+        board
+            .expect_edit_comment()
+            .times(1)
+            .returning(move |_, _, _| {
+                if fails {
+                    Err(Fail::Failed {
+                        status: Some(500),
+                        line: "Jira is down".into(),
+                    })
+                } else {
+                    Ok(Comment::default())
+                }
+            });
+        board
+    };
+    follow(&state_dir, &conn, &board(true), &data);
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+    assert!(words_wait(&conn));
+    assert_eq!(
+        follow(&state_dir, &conn, &board(false), &data),
+        ["ABC-12: its words went into the status comment"]
+    );
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+    assert!(!words_wait(&conn));
+    assert_eq!(
+        follow(&state_dir, &conn, &MockTicketBoard::new(), &data),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn words_with_no_comment_to_go_into_cost_no_call_until_the_story_changes() {
+    let (state_dir, mut conn) = world(true);
+    let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
+    waiting_words(&conn);
+    let none = |reads: usize| {
+        let mut board = MockTicketBoard::new();
+        board
+            .expect_comments()
+            .times(reads)
+            .returning(|_| Ok(Vec::new()));
+        board
+    };
+    follow(&state_dir, &conn, &none(2), &data);
+    follow(&state_dir, &conn, &none(0), &data);
+    assert!(words_wait(&conn));
+    let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t2")]);
+    follow(&state_dir, &conn, &none(2), &data);
+    assert!(words_wait(&conn));
 }

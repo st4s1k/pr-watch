@@ -1,5 +1,5 @@
 use prw_action::action::{GrepWords, Word, REFS_USAGE};
-use prw_action::wire::Args;
+use prw_action::wire::{Args, NO_WORDS};
 use prw_core::config::Settings;
 use prw_types::prkey::PrKey;
 use std::fmt::Write as _;
@@ -139,6 +139,22 @@ pub(crate) const FILE_RULES: &[FileRule] = &[
         required: false,
     },
     FileRule {
+        word: Word::Jira,
+        form: "transition",
+        pos: None,
+        flags: &["--words"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
+        word: Word::Step,
+        form: "",
+        pos: None,
+        flags: &["--words"],
+        io: Io::In,
+        required: false,
+    },
+    FileRule {
         word: Word::Read,
         form: "job",
         pos: Some(Pos::At(4)),
@@ -238,7 +254,7 @@ pub(crate) const FILE_RULES: &[FileRule] = &[
         word: Word::Settled,
         form: "",
         pos: None,
-        flags: &["--message-file", "--diff", "--folder"],
+        flags: &["--message-file", "--diff", "--folder", "--words"],
         io: Io::In,
         required: false,
     },
@@ -444,7 +460,8 @@ impl PrwCall<'_> {
             )));
         }
         for flag in rule.flags {
-            paths.extend(parsed.all(flag));
+            let no_words = |value: &&str| *flag == "--words" && *value == NO_WORDS;
+            paths.extend(parsed.all(flag).into_iter().filter(|one| !no_words(one)));
         }
         for path in paths {
             let result = match rule.io {
@@ -498,15 +515,12 @@ impl PrwCall<'_> {
     fn jira(&self) -> Result<(), Error> {
         let args = self.args;
         let form = args.get(1).map_or("", String::as_str);
-        let operands: Vec<&str> = args[1..]
-            .iter()
-            .map(String::as_str)
-            .filter(|arg| !arg.starts_with('-'))
-            .collect();
+        let parsed = Args::parse(args).map_err(|why| Error::WrongForm(why.line))?;
+        let operands = parsed.words().split_off(1);
         let key = operands.get(1).copied().unwrap_or("");
         let writes = match form {
             "comment" | "qa" | "row" | "line" => operands.len() > 1,
-            "transition" => operands.len() > 2,
+            "transition" => operands.len() > 2 || parsed.has("--words"),
             "description" if operands.contains(&"put") => {
                 return Err(
                     "a session never replaces a description: PR Watch's own Create and Edit do"

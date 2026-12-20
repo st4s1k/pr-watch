@@ -26,7 +26,9 @@ After its PR merges, the session finishes the delivery (**Finish in Jira**): the
 note in the story's one status comment. The moves in Jira are PR Watch's own: see **Jira moves** below. PR Watch itself
 posts your story's status comment at its first ready pull request, or when a ticket with no code ends. It
 keeps the facts in the comment true at each check: a row per pull request with its state, and what the
-story waits on. It changes only its own lines. It does not touch a closed ticket or a teammate's story. A wait you
+story waits on. The words come from the command that changes them: `step <KEY> done`, `settled … fixed` and
+`jira transition` take `--words <file>` or `--words none`. With no comment to put them in yet, or while Jira is down, PR
+Watch keeps the words and puts them in at a later check. It changes only its own lines. It does not touch a closed ticket or a teammate's story. A wait you
 delete there comes back while it is still true. Off with Finish in Jira.
 
 A question only someone else can settle, such as the architect, goes to **Questions** at the top of My

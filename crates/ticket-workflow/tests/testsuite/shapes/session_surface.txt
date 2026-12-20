@@ -38,6 +38,7 @@ build ticket-workflow read runs
 build ticket-workflow repo
 build ticket-workflow report
 build ticket-workflow step
+build ticket-workflow step --words
 build ticket-workflow ticket-needed
 build ticket-workflow ticket-needed-done --why
 build ticket-workflow unask
@@ -108,8 +109,10 @@ fix ticket-workflow reply --drop
 fix ticket-workflow report
 fix ticket-workflow resolve
 fix ticket-workflow settled --diff --folder --message-file --reply
+fix ticket-workflow settled --diff --folder --message-file --reply --words
 fix ticket-workflow settled --diff --folder --reply
 fix ticket-workflow step
+fix ticket-workflow step --words
 fix ticket-workflow threads
 fix ticket-workflow ticket-needed
 fix ticket-workflow ticket-needed-done
@@ -154,6 +157,7 @@ plan ticket-workflow read runs
 plan ticket-workflow repo
 plan ticket-workflow report
 plan ticket-workflow step
+plan ticket-workflow step --words
 plan ticket-workflow ticket-needed
 plan ticket-workflow ticket-needed-done --why
 plan ticket-workflow unask
@@ -254,6 +258,7 @@ prompts-and-skills ticket-workflow jira comment
 prompts-and-skills ticket-workflow jira comment --reply-to
 prompts-and-skills ticket-workflow jira comment --update
 prompts-and-skills ticket-workflow jira create
+prompts-and-skills ticket-workflow jira credential
 prompts-and-skills ticket-workflow jira description
 prompts-and-skills ticket-workflow jira fetch
 prompts-and-skills ticket-workflow jira line
@@ -271,6 +276,7 @@ prompts-and-skills ticket-workflow jira sprint
 prompts-and-skills ticket-workflow jira sync
 prompts-and-skills ticket-workflow jira text
 prompts-and-skills ticket-workflow jira transition
+prompts-and-skills ticket-workflow jira transition --words
 prompts-and-skills ticket-workflow libfile
 prompts-and-skills ticket-workflow merge-after
 prompts-and-skills ticket-workflow net-failed
@@ -395,6 +401,7 @@ prompts-and-skills ticket-workflow state list
 prompts-and-skills ticket-workflow state move --by
 prompts-and-skills ticket-workflow state moves --since
 prompts-and-skills ticket-workflow step
+prompts-and-skills ticket-workflow step --words
 prompts-and-skills ticket-workflow switches
 prompts-and-skills ticket-workflow tables
 prompts-and-skills ticket-workflow threads

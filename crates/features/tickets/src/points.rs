@@ -134,6 +134,13 @@ pub fn qa_waits(key: &str, conn: &Db) -> Option<String> {
     ))
 }
 
+pub fn words_early(given: &prw_jira::Given, key: &str, conn: &Db) -> Option<String> {
+    match given {
+        prw_jira::Given::Said(words) if words.for_qa() => qa_waits(key, conn),
+        prw_jira::Given::Said(_) | prw_jira::Given::Missing | prw_jira::Given::Nothing => None,
+    }
+}
+
 pub(crate) struct Points;
 
 impl Points {

@@ -42,9 +42,9 @@ When PR Watch tells you "<NEW> is created" for your ask, put it in the status co
 ## After the merge
 
 PR Watch's message "<KEY>'s PR #<n> merged" starts this, only with Finish in Jira on. Do the steps in order, then say
-done. A story has one QA note, and only the session of its last merge writes it: steps 2 and 3's QA parts run only
+done. A story has one QA note, and only the session of its last merge writes it: step 2 runs only
 when the message says "the last merge of the story". Any other merge says the note is not yours: edit no row,
-leave For QA as it is, and run no `ticket-workflow jira qa` (it refuses). Why: the maintainer, 2026-11-12: "No, one note".
+leave For QA as it is, run no `ticket-workflow jira qa` and give `step $KEY done` no `--words` (both refuse). Why: the maintainer, 2026-11-12: "No, one note".
 
 1. **The PR's description made true.** `ticket-workflow pr-edit <repo#number> --body-file <file>`: no line left waiting on something done
    (such as "CI runs once #197 merges"), and the tests line names the PR's own CI run. Do the same for each of your
@@ -55,13 +55,13 @@ leave For QA as it is, and run no `ticket-workflow jira qa` (it refuses). Why: t
    numbered steps, with real values, what to expect at each step, and where it runs: dev, once the run on main for the
    merge commit passed. Write it to `$WORK/qa.md`. A query you cannot run in dev here still goes in the steps, as
    written from the code, with "Not run in dev" on its step. Never write "No steps yet" in its place, and never values you did not see.
-3. **The status comment.** Only at the story's last merge, `ticket-workflow jira qa $KEY
-   $WORK/qa.md`: PR Watch puts the note under For QA in the story's one status comment, replacing that whole part,
-   and leaves the rest as it is.
-   A subtask's steps go into the story's comment, never a comment of their own.
-4. **No move.** PR Watch moves the ticket itself (Settings › Tickets › Jira moves): you move nothing in Jira.
-5. **A question** someone left in a Jira comment on your ticket: answer it in the thread (rule 6's reply), by the
+3. **No move.** PR Watch moves the ticket itself (Settings › Tickets › Jira moves): you move nothing in Jira.
+4. **A question** someone left in a Jira comment on your ticket: answer it in the thread (rule 6's reply), by the
    writing-std skill.
-6. **Done.** `ticket-workflow step $KEY done`. PR Watch's row then says what its move did ("Moved to Closed", or the question
+5. **Done.** At the story's last merge `ticket-workflow step $KEY done --words $WORK/qa.md`: PR Watch puts the note
+   under For QA in the story's one status comment, replacing that whole part, leaves the rest as it is, and prints its
+   link. A subtask's steps go into the story's comment, never a comment of their own. Without the file it is refused
+   while For QA says "No: not yet"; `--words none` says you changed nothing there. Any other merge: `ticket-workflow step $KEY done`. To
+   change the note later: `ticket-workflow jira qa $KEY <file>`. PR Watch's row then says what its move did ("Moved to Closed", or the question
    to move it), and the story's next subtask may start. Your last message names each query marked "Not run in dev",
    so your user can run it.

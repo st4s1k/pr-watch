@@ -134,7 +134,9 @@ another way, or say in your reply why it waits.
    background `sleep`. Why: the maintainer,
    2026-10-19, after a session waited 40 min for no build.
 7. **Stage and answer.** `git add` what you changed. Then one reply per item, run in the PR's worktree and naming it
-   with `--folder` (the commands are in the table below). `--folder` is refused while nothing is staged. Before a third round with no agreement, settle it by
+   with `--folder` (the commands are in the table below). `--folder` is refused while nothing is staged.
+   A `fixed` on a PR that is ready for review also names `--words <file>`: the lines of the story's status comment your fix changes, under
+   `#### Differs from the ticket`, `#### Not changed` or `#### Summary`, or `--words none` when it changes none. A draft's fix needs no `--words`. Before a third round with no agreement, settle it by
    "What a rule settles": the answer names the rule and its source, and the review weighs it as evidence. What it
    still disputes after 3 rounds goes to your user: PR Watch shows it on the card.
 

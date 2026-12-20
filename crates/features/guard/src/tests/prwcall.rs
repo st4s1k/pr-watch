@@ -286,6 +286,10 @@ fn word_cases(kind: &str, bin: &str, p: &str, second: &str) -> Vec<(String, Mode
                 format!("{bin} settled auth 1 f1 fixed \"why\" --folder {p}"),
                 Mode::In,
             ),
+            (
+                format!("{bin} settled auth 1 f1 fixed \"why\" --words {p}"),
+                Mode::In,
+            ),
             (format!("{bin} pr-edit auth#1 --body-file {p}"), Mode::In),
             (format!("{bin} pr-comment auth#1 --body-file {p}"), Mode::In),
             (format!("{bin} fixes-staged auth 1 --note {p}"), Mode::In),
@@ -333,6 +337,11 @@ fn word_cases(kind: &str, bin: &str, p: &str, second: &str) -> Vec<(String, Mode
             (format!("{bin} jira render {p}"), Mode::In),
             (format!("{bin} jira comment PRJ-1 {p}"), Mode::In),
             (format!("{bin} jira qa PRJ-1 {p}"), Mode::In),
+            (
+                format!("{bin} jira transition PRJ-1 31 --words {p}"),
+                Mode::In,
+            ),
+            (format!("{bin} step PRJ-1 done --words {p}"), Mode::In),
             (format!("{bin} jira row PRJ-1 orders#1 {p}"), Mode::In),
             (format!("{bin} jira line PRJ-1 sec m {p}"), Mode::In),
             (format!("{bin} writing check {p}"), Mode::In),
@@ -366,6 +375,11 @@ fn word_cases(kind: &str, bin: &str, p: &str, second: &str) -> Vec<(String, Mode
             (format!("{bin} jira render {p}"), Mode::In),
             (format!("{bin} jira comment PRJ-1 {p}"), Mode::In),
             (format!("{bin} jira qa PRJ-1 {p}"), Mode::In),
+            (
+                format!("{bin} jira transition PRJ-1 31 --words {p}"),
+                Mode::In,
+            ),
+            (format!("{bin} step PRJ-1 done --words {p}"), Mode::In),
             (format!("{bin} jira row PRJ-1 orders#1 {p}"), Mode::In),
             (format!("{bin} jira line PRJ-1 sec m {p}"), Mode::In),
             (format!("{bin} read job auth 1 {p}"), Mode::Out),
@@ -697,5 +711,39 @@ fn every_guarded_kind_refuses_jira_credential_and_reading_tokens_folder() {
             "{}: Read on ~/.pr-watch/tokens/jira must be refused",
             kind.word()
         );
+    }
+}
+
+#[test]
+fn words_file_outside_the_work_folder_is_refused() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &["PRJ-1"]);
+    let outside = crate::world::outside_dir();
+    for call in [
+        format!("ticket-workflow step PRJ-1 done --words {outside}/hosts"),
+        format!("ticket-workflow jira transition PRJ-1 31 --words {outside}/hosts"),
+    ] {
+        assert!(refused(&bash(&s, &build, &folder, &call)), "{call}");
+    }
+    for call in [
+        "ticket-workflow step PRJ-1 done --words none",
+        "ticket-workflow jira transition PRJ-1 31 --words none",
+        "ticket-workflow jira transition PRJ-1 --words qa.md",
+    ] {
+        let said = bash(&s, &build, &folder, call);
+        assert_eq!(said.code, 0, "{call}: {}", said.err);
+    }
+}
+
+#[test]
+fn a_words_value_never_poses_as_the_ticket() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &["PRJ-1"]);
+    for call in [
+        "ticket-workflow jira transition --words PRJ-1 PRJ-9 31",
+        "ticket-workflow jira transition PRJ-9 --words PRJ-1",
+        "ticket-workflow jira transition --words PRJ-1 PRJ-9",
+    ] {
+        assert!(refused(&bash(&s, &build, &folder, call)), "{call}");
     }
 }

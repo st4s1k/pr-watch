@@ -1,0 +1,122 @@
+use prw_core::log::OrLog;
+use prw_core::ticketboard::TicketBoard;
+use prw_jira::{Given, Words, WordsUp};
+use prw_store::store::Db;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
+
+use crate::mover::Qa;
+use crate::points::{self, Story as StoryRows};
+use crate::prs::Pr;
+use crate::read::{self, Read};
+use crate::rules::wordsowed::{QaSeen, WordsOwed};
+use crate::ticket::Ticket;
+use crate::Error;
+
+const NOTE: &str = "For QA";
+const ENDING: [&str; 5] = ["finishing", "over", "moving_jira", "your_call", "done"];
+
+struct Asked {
+    story: String,
+    last_merge: bool,
+}
+
+fn refused(why: Failure) -> Error {
+    Error::Refused(why.line)
+}
+
+pub(crate) struct DoneWords<'a> {
+    pub state_dir: &'a StateDir,
+    pub board: Option<&'a dyn TicketBoard>,
+    pub key: &'a str,
+}
+
+impl DoneWords<'_> {
+    fn seen(&self, story: &str) -> Option<QaSeen> {
+        match Qa::read(self.board?, story) {
+            Ok(Qa::Empty(_)) => Some(QaSeen::Empty),
+            Ok(Qa::Can | Qa::Cannot) => Some(QaSeen::Written),
+            Err(_) => None,
+        }
+    }
+
+    fn ask(&self, conn: &Db, at: &str, given: &Given) -> Result<Asked, Error> {
+        let key = self.key;
+        let read = Read::kept(conn);
+        let rows = read::all(&read);
+        let prs = Pr::by_ticket(conn);
+        let story = StoryRows::around(&rows, key, &prs);
+        let finishes = Ticket::finishes(self.state_dir);
+        let last_merge = !story.has_subtasks() || story.open().is_none();
+        let asked = at == "finishing"
+            && *given == Given::Missing
+            && finishes
+            && last_merge
+            && !points::foreign(&read).contains(story.key());
+        WordsOwed {
+            key,
+            finishes,
+            last_merge,
+            qa: asked.then(|| self.seen(story.key())).flatten(),
+            given,
+        }
+        .at_done()
+        .map_err(Error::Refused)?;
+        Ok(Asked {
+            story: story.key().to_string(),
+            last_merge,
+        })
+    }
+
+    pub(crate) fn with(
+        &self,
+        conn: &mut Db,
+        flag: Option<&str>,
+        step: impl FnOnce(&mut Db) -> Result<String, Error>,
+    ) -> Result<String, Error> {
+        let key = self.key;
+        let given = Given::read(flag, Some(NOTE), self.board).map_err(refused)?;
+        let at = Ticket::of(conn, key)
+            .kept_state()
+            .unwrap_or_default()
+            .to_string();
+        if !ENDING.contains(&at.as_str()) {
+            if matches!(given, Given::Said(_)) {
+                return Err(Error::Refused(format!(
+                    "{key} is in {at}: For QA goes up with its last merge"
+                )));
+            }
+            return step(conn);
+        }
+        let asked = self.ask(conn, &at, &given)?;
+        let Given::Said(words) = given else {
+            let line = step(conn)?;
+            if given == Given::Nothing && asked.last_merge && Ticket::finishes(self.state_dir) {
+                if let Ok(story) = WordsUp::story(conn, &asked.story) {
+                    Words::mark_qa_none(conn, &story).or_log("story qa note");
+                }
+            }
+            return Ok(line);
+        };
+        if !Ticket::finishes(self.state_dir) {
+            let line = step(conn)?;
+            return Ok(format!(
+                "{line}\nFinish in Jira is off: the words were not written"
+            ));
+        }
+        let Some(board) = self.board else {
+            return Err(Error::Refused(format!(
+                "{key}: PR Watch is not signed in to Jira, so the words cannot go up: say `--words none`"
+            )));
+        };
+        let story = WordsUp::story(conn, &asked.story).map_err(refused)?;
+        let line = step(conn)?;
+        let up = WordsUp {
+            board,
+            conn,
+            state_dir: self.state_dir,
+        };
+        let said = up.give(&story, &words).map_err(refused)?;
+        Ok(format!("{line}\n{said}"))
+    }
+}

@@ -143,9 +143,8 @@ fn a_failed_write_comes_back_and_keeps_no_note() {
 #[test]
 fn a_missing_comment_is_posted_under_the_lock_and_kept_as_own() {
     let mut board = board_of(vec![Comment {
-        id: "90".into(),
         body: doc(&[paragraph("Status of this?")]),
-        ..Comment::default()
+        ..status_by("ana-id", "90", "")
     }]);
     board
         .expect_add_comment()
@@ -175,4 +174,26 @@ fn a_missing_comment_is_posted_under_the_lock_and_kept_as_own() {
     );
     assert_eq!(drawn.unwrap(), Drawn::Posted);
     assert_eq!(kept(&conn), ["PRJ-1 93"]);
+}
+
+#[test]
+fn a_status_comment_written_as_plain_text_gets_no_second_one() {
+    let (conn, dir) = (memory(), state());
+    let plain = Comment {
+        body: doc(&[paragraph("Status: built. Can QA test it: No.")]),
+        ..status_by("me-id", "91", "")
+    };
+    let board = board_of(vec![plain]);
+    let drawn = StatusEdit {
+        board: &board,
+        conn: &conn,
+        state_dir: &dir,
+    }
+    .draw(
+        &story(),
+        "me-id",
+        |_| panic!("its lines are not PR Watch's"),
+        || panic!("the story has a status comment"),
+    );
+    assert_eq!(drawn.unwrap(), Drawn::NoComment);
 }

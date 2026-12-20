@@ -113,8 +113,8 @@
   shortened body can send QA's call to another record. **Expected gives the API values QA reads too**, not only the
   query.
 - **Subtasks close as their PRs merge; the story goes to Ready to Test with the comment for QA.** A subtask whose
-  PRs all merged moves to the closed status (`ticket-workflow jira transition <KEY> <move>`; TEAM.md names the status and its
-  move), unasked, with a short comment first saying why it is done: what merged, what it delivered, where it is (dev
+  PRs all merged moves to the closed status (`ticket-workflow jira transition <KEY> <move> --words <file>`, the file with the status comment's changed sections, or
+  `--words none`; TEAM.md names the status and its move), unasked, with a short comment first saying why it is done: what merged, what it delivered, where it is (dev
   deploy running, in dev, a release). The story is never closed: once its last PR merged and the dev deploy succeeded,
   move it through the statuses TEAM.md names, to the one QA picks up, yourself (print the moves first), with the status
   comment's For QA section up to date: that is the comment for QA. A ticket whose For QA says "Can QA test it: No"

@@ -38,7 +38,7 @@ impl StatusEdit<'_> {
         let own = OwnComments::of(self.conn, me);
         let comments = self.board.comments(story)?;
         let Some(comment) = own.status(&comments) else {
-            let missing = OwnComments::nobodys(&comments).then(first).flatten();
+            let missing = own.nobodys(&comments).then(first).flatten();
             let Some(nodes) = missing else {
                 return Ok(Drawn::NoComment);
             };

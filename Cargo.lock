@@ -5240,6 +5240,7 @@ dependencies = [
  "prw-store",
  "prw-types",
  "prw-writing",
+ "serde",
  "serde_json",
  "testkit",
 ]

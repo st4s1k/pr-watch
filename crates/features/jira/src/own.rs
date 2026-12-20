@@ -47,8 +47,15 @@ impl OwnComments {
             .find(|one| Issue::status_text_of(one).is_some() && self.is_own(one))
     }
 
-    pub fn nobodys(comments: &[Comment]) -> bool {
-        !comments.iter().any(|one| Self::is_status(&one.body))
+    pub fn nobodys(&self, comments: &[Comment]) -> bool {
+        !comments.iter().any(|one| {
+            Self::is_status(&one.body)
+                || (Issue::status_text_of(one).is_some() && !self.is_others(one))
+        })
+    }
+
+    fn is_others(&self, comment: &Comment) -> bool {
+        comment.author.account_id.is_some() && comment.author.account_id != self.me
     }
 
     pub fn is_own(&self, comment: &Comment) -> bool {

@@ -102,10 +102,10 @@ impl Comment<'_> {
         let Some(status) = own.status(&there) else {
             return Ok(None);
         };
-        self.into_status(conn, key, status, body).map(Some)
+        self.put_into_status(conn, key, status, body).map(Some)
     }
 
-    fn into_status(&self, conn: &Db, key: &TicketKey, status: &Said, body: &Value) -> Reply {
+    fn put_into_status(&self, conn: &Db, key: &TicketKey, status: &Said, body: &Value) -> Reply {
         let nodes = |body: &Value| body["content"].as_array().cloned().unwrap_or_default();
         let (old, new) = (nodes(&status.body), nodes(body));
         let merged = Merge {

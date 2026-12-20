@@ -54,6 +54,26 @@ fn settled_with(
     (reply, message): (Option<&str>, Option<&str>),
     place: Place,
 ) -> Result<String, Failure> {
+    closed(
+        world,
+        mocks,
+        ids,
+        (outcome, why),
+        (reply, message),
+        place,
+        false,
+    )
+}
+
+fn closed(
+    world: &mut World,
+    mocks: &Mocks,
+    ids: &str,
+    (outcome, why): (Outcome, &str),
+    (reply, message): (Option<&str>, Option<&str>),
+    place: Place,
+    words_missing: bool,
+) -> Result<String, Failure> {
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
     let close = Close {
@@ -63,6 +83,7 @@ fn settled_with(
         message,
         place,
         git: &mocks.git,
+        words_missing,
     };
     close.settle(&mut world.ctx(NOW), &state_dir, &pr, ids)
 }
@@ -526,4 +547,42 @@ fn fixed_and_no_code_refuse_closed_items_without_a_door_move() {
     .unwrap_err();
     assert!(err.line.contains("nothing to fix"), "{}", err.line);
     assert_eq!(world.item_events("f1").len(), before);
+}
+
+fn fixed_without_words(name: &str, change: impl FnOnce(&mut Picture)) -> Result<String, Failure> {
+    let mut seen = Picture {
+        mine: true,
+        ticket: "ABC-12".parse().ok(),
+        ..commented()
+    };
+    change(&mut seen);
+    let mut world = World::holding(name, Pr::Fixing, seen);
+    world.found("f1");
+    let diff = world.folder.join("f1.diff");
+    std::fs::write(&diff, "the fix\n").unwrap();
+    closed(
+        &mut world,
+        &Mocks::default(),
+        "f1",
+        (Outcome::Fixed, "renamed"),
+        (None, None),
+        Place::Diff(diff.to_str().unwrap()),
+        true,
+    )
+}
+
+#[test]
+fn settled_fixed_on_a_ready_pr_without_words_is_refused() {
+    let refused = fixed_without_words("words-owed", |_| {}).unwrap_err();
+    assert!(
+        refused.line.contains("--words <file>") && refused.line.contains("--words none"),
+        "{}",
+        refused.line
+    );
+}
+
+#[test]
+fn settled_fixed_on_a_draft_or_a_pr_with_no_ticket_is_not_asked() {
+    fixed_without_words("words-draft", |seen| seen.flags.draft = true).unwrap();
+    fixed_without_words("words-no-ticket", |seen| seen.ticket = None).unwrap();
 }

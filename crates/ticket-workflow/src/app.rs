@@ -76,6 +76,12 @@ impl App {
                     return Err(refused(line));
                 }
             }
+            if let prw_action::action::JiraWord::Transition { key, .. } = word {
+                let given = prw_jira::Given::read(args.flag("--words"), None, None)?;
+                if let Some(line) = prw_tickets::words_early(&given, key, &self.open()?) {
+                    return Err(refused(line));
+                }
+            }
         }
         prw_jira::Word::new(
             self.state_dir(),

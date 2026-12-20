@@ -9,6 +9,8 @@ use crate::byhand::ByHand;
 use crate::mention::Mentions;
 use crate::status::Status;
 use crate::wiki::Wiki;
+use crate::words::Words;
+use crate::wordsup::WordsUp;
 use crate::Word;
 
 pub(crate) const HEADING: &str = "For QA";
@@ -87,14 +89,29 @@ impl Qa<'_> {
 
     fn write(&self, mut note: Value) -> Reply {
         Mentions::of(self.board).fill(&mut note)?;
+        let plain = adf::plain(&note);
         let note = note["content"].as_array().cloned().unwrap_or_default();
-        Status {
+        let reply = Status {
             board: self.board,
             conn: self.conn,
             state_dir: self.state_dir,
             dry_run: self.dry_run,
         }
-        .edit(self.key, |doc| Ok(Self::with_note(doc, note)))
+        .edit(self.key, |doc| Ok(Self::with_note(doc, note)))?;
+        if !self.dry_run {
+            let story = WordsUp::story(self.conn, self.key)?;
+            let empty = plain
+                .lines()
+                .map(str::trim)
+                .find(|line| !line.is_empty())
+                .is_none_or(|line| line.eq_ignore_ascii_case(NOT_YET));
+            if empty {
+                Words::clear_qa(self.conn, &story);
+            } else {
+                Words::mark_qa_written(self.conn, &story)?;
+            }
+        }
+        Ok(reply)
     }
 }
 

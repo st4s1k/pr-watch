@@ -237,6 +237,8 @@ impl SessionsWords<'_> {
             let done = prw_install::hook::Hook::new(state_dir)
                 .change(false, false)
                 .map_err(|why| usage(why.to_string()))?;
+            prw_core::config::Settings::put(state_dir, &["session_list"], serde_json::json!(true))
+                .map_err(|why| usage(why.to_string()))?;
             return Ok(format!(
                 "session-start: {} in {}\n",
                 done.status,

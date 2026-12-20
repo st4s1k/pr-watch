@@ -654,6 +654,32 @@ mod the_waiting_prs_hook_of_the_real_home {
         let text = fs::read_to_string(w.s.home().join(".claude").join("settings.json")).unwrap();
         assert!(!text.contains("session-start"), "{text}");
     }
+
+    #[test]
+    fn a_hook_put_in_by_session_start_install_stays_after_the_app_starts() {
+        let w = World::new(&signed_in());
+        let own = own_folder(&w, false);
+        let file = w.s.home().join(".claude").join("settings.json");
+        fs::write(&file, "{}").unwrap();
+        let put = w.s.prw_with(
+            &[("PRW_STATE_DIR", own.to_str().unwrap())],
+            "",
+            &["session-start", "--install"],
+        );
+        assert_eq!(put.code, 0, "{}{}", put.out, put.err);
+        assert!(
+            fs::read_to_string(&file).unwrap().contains("session-start"),
+            "put in"
+        );
+
+        start_serve(&w, &own);
+
+        let text = fs::read_to_string(&file).unwrap();
+        assert!(
+            text.contains("session-start"),
+            "the hook you put in stays: {text}"
+        );
+    }
 }
 
 #[test]

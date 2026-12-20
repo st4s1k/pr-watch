@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### App start keeps the waiting-PRs hook that `session-start --install` put in
+
+- **Fixed** Running `prw session-start --install` now saves the `session_list` setting as on.
+  When PR Watch starts, it keeps the hook in `~/.claude/settings.json` instead of removing it.
+
 ### A new or renamed group never replaces another group
 
 - **Fixed** Adding or renaming a group to an existing group's name no longer overwrites the other group. Settings refuses the save and names the clash.

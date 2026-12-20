@@ -333,7 +333,7 @@ fn open(name: &str, dark: bool, answers: Vec<Told>) -> Harness<'static, App> {
 
 fn to_rules(h: &mut Harness<'static, App>) {
     let page = egui::pos2(530.0, 625.0);
-    common::wheel_until(h, page, "Repo of rule 7", true);
+    common::wheel_until(h, page, "Repo of rule 8", true);
 }
 
 fn open_default(name: &str) -> Harness<'static, App> {
@@ -368,7 +368,7 @@ fn each_rule_group_draws_as_a_table_with_band_head_and_column_heads() {
         "built-in + Everyone"
     );
 
-    for n in 0..8 {
+    for n in 1..=8 {
         let repo_name = format!("Repo of rule {n}");
         let review_name = format!("How PRs of rule {n} are reviewed");
         let remove_name = format!("Remove rule {n}");
@@ -393,14 +393,14 @@ fn each_rule_group_draws_as_a_table_with_band_head_and_column_heads() {
     }
 
     let r0 = h
-        .get_by_role_and_label(Role::ComboBox, "Repo of rule 0")
+        .get_by_role_and_label(Role::ComboBox, "Repo of rule 1")
         .rect();
     let r1 = h
-        .get_by_role_and_label(Role::ComboBox, "Repo of rule 1")
+        .get_by_role_and_label(Role::ComboBox, "Repo of rule 2")
         .rect();
     assert!(
         r1.top() >= r0.bottom(),
-        "rule 1 ({r1:?}) must start below rule 0 ({r0:?})"
+        "rule 2 ({r1:?}) must start below rule 1 ({r0:?})"
     );
 }
 
@@ -451,11 +451,11 @@ fn conflicts_and_checks_heads_have_matching_gap_and_author_chevron_sits_next_to_
     let field = h
         .get_by_role_and_label(
             Role::TextInput,
-            "Author of rule 0: a login or a group; empty for anyone",
+            "Author of rule 1: a login or a group; empty for anyone",
         )
         .rect();
     let chevron = h
-        .get_by_role_and_label(Role::ComboBox, "Pick the author of rule 0")
+        .get_by_role_and_label(Role::ComboBox, "Pick the author of rule 1")
         .rect();
     assert!(
         chevron.left() >= field.right() - 1.0 && chevron.left() - field.right() <= 8.0,
@@ -528,7 +528,7 @@ fn draft_row_draws_in_its_group_table_and_error_draws_under_the_table() {
         .expect("rule error shown")
         .rect();
     let billing_combo = h
-        .get_by_role_and_label(Role::ComboBox, "Repo of rule 7")
+        .get_by_role_and_label(Role::ComboBox, "Repo of rule 8")
         .rect();
     let everyone_y = h
         .query_by_label("Everyone")

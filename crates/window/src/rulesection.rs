@@ -595,30 +595,14 @@ impl RulesSection<'_> {
         moved: &mut Option<(&'a str, &'a RuleRow, MoveDir)>,
     ) {
         if row.up {
-            if widgets::icon_button_tip(
-                ui,
-                Icon::ArrowUp,
-                "Up",
-                &format!("Move rule {} up", row.n),
-                false,
-            )
-            .clicked()
-            {
+            if widgets::icon_button_tip(ui, Icon::ArrowUp, "Up", &names.up, false).clicked() {
                 *moved = Some((&names.key, row, MoveDir::Up));
             }
         } else {
             ui.allocate_exact_size(theme::ICON_BUTTON, egui::Sense::hover());
         }
         if row.down {
-            if widgets::icon_button_tip(
-                ui,
-                Icon::ArrowDown,
-                "Down",
-                &format!("Move rule {} down", row.n),
-                false,
-            )
-            .clicked()
-            {
+            if widgets::icon_button_tip(ui, Icon::ArrowDown, "Down", &names.down, false).clicked() {
                 *moved = Some((&names.key, row, MoveDir::Down));
             }
         } else {

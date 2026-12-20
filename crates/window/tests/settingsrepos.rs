@@ -247,7 +247,7 @@ fn the_rules_stand_in_their_groups_each_as_a_sentence_with_what_the_check_found(
         assert!(has(&harness, title), "{title}");
     }
     assert!(has(&harness, "wins over everything below"));
-    harness.get_by_role_and_label(Role::ComboBox, "How PRs of rule 0 are reviewed");
+    harness.get_by_role_and_label(Role::ComboBox, "How PRs of rule 1 are reviewed");
     assert!(has(&harness, "Everyone"));
     assert!(has(&harness, "the fallback"));
     assert!(has(&harness, "Repos, above"));
@@ -257,7 +257,7 @@ fn the_rules_stand_in_their_groups_each_as_a_sentence_with_what_the_check_found(
 fn a_rules_level_is_picked_and_pressed_with_its_whole_row() {
     let (prw, seen) = Watching::new();
     let mut harness = repos_window_tab("rules-level.json", ReposTab::Rules, prw);
-    let name = "How PRs of rule 0 are reviewed";
+    let name = "How PRs of rule 1 are reviewed";
     harness
         .get_by_role_and_label(Role::ComboBox, name)
         .scroll_to_me();
@@ -283,7 +283,7 @@ fn a_rule_moves_up_or_down_beside_its_own_kind_and_is_removed() {
     let mut harness = repos_window_tab("rules-move.json", ReposTab::Rules, prw);
     press(&mut harness, "Down");
     press(&mut harness, "Up");
-    press(&mut harness, "Remove rule 2");
+    press(&mut harness, "Remove rule 3");
     assert_eq!(
         posts(&seen),
         [
@@ -634,21 +634,46 @@ fn a_rule_row_is_read_with_the_names_of_its_controls() {
     let answer: ReposAnswer = serde_json::from_str(common::watching::REPOS_WORLD).unwrap();
     let names = prw_window::repostool::RuleNames::of(&answer.rules.groups[1].rows[0]);
     assert_eq!(names.key, "rule 0");
-    assert_eq!(names.repo, "Repo of rule 0");
+    assert_eq!(names.repo, "Repo of rule 1");
     assert_eq!(names.who_key, "rule 0 who");
     assert_eq!(
         names.who,
-        "Author of rule 0: a login or a group; empty for anyone"
+        "Author of rule 1: a login or a group; empty for anyone"
     );
-    assert_eq!(names.pick, "Pick the author of rule 0");
-    assert_eq!(names.level, "How PRs of rule 0 are reviewed");
-    assert_eq!(names.remove, "Remove rule 0");
+    assert_eq!(names.pick, "Pick the author of rule 1");
+    assert_eq!(names.level, "How PRs of rule 1 are reviewed");
+    assert_eq!(names.remove, "Remove rule 1");
+    assert_eq!(names.up, "Move rule 1 up");
+    assert_eq!(names.down, "Move rule 1 down");
     let pairs = [
-        ["· approval", "approval of rule 0"],
-        ["· conflicts", "conflicts of rule 0"],
-        ["· checks", "checks of rule 0"],
+        ["· approval", "approval of rule 1"],
+        ["· conflicts", "conflicts of rule 1"],
+        ["· checks", "checks of rule 1"],
     ];
     assert_eq!(names.switches, pairs);
+}
+
+#[test]
+fn a_rules_error_line_and_labels_use_the_same_1_based_shown_number_across_zones() {
+    let mut body = world();
+    let author_row = body["rules"]["groups"][1]["rows"][0].clone();
+    let mut repo_row = body["rules"]["groups"][2]["rows"][0].clone();
+    repo_row["n"] = json!(1);
+    repo_row["error"] = json!("rule 2: set what it changes (review level, approval or conflicts)");
+    body["rules"]["groups"][0]["rows"] = json!([]);
+    body["rules"]["groups"][1]["rows"] = json!([author_row]);
+    body["rules"]["groups"][2]["rows"] = json!([repo_row]);
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_read_answers(ADDRESS, vec![Told { ok: true, body }]);
+    let mut harness = repos_window_tab("rules-two-zones.json", ReposTab::Rules, prw);
+    assert!(has(
+        &harness,
+        "rule 2: set what it changes (review level, approval or conflicts)"
+    ));
+    harness.get_by_role_and_label(Role::ComboBox, "Repo of rule 2");
+    harness.get_by_role_and_label(Role::ComboBox, "How PRs of rule 2 are reviewed");
+    press(&mut harness, "Remove rule 2");
+    assert_eq!(posts(&seen), [json!({"do": "rule.drop", "n": 1})]);
 }
 
 #[test]
@@ -752,7 +777,7 @@ fn a_rules_set_level_reads_as_its_choice() {
     let (prw, _) = Watching::new();
     let harness = repos_window_tab("rules-list.json", ReposTab::Rules, prw);
     assert_eq!(
-        shown(&harness, "How PRs of rule 0 are reviewed").as_deref(),
+        shown(&harness, "How PRs of rule 1 are reviewed").as_deref(),
         Some("Full review")
     );
 }
@@ -762,7 +787,7 @@ fn a_rules_unset_switch_reads_as_its_default() {
     let (prw, _) = Watching::new();
     let harness = repos_window_tab("rules-list.json", ReposTab::Rules, prw);
     assert_eq!(
-        shown(&harness, "approval of rule 0").as_deref(),
+        shown(&harness, "approval of rule 1").as_deref(),
         Some("default (manual)")
     );
 }
@@ -777,7 +802,7 @@ fn a_rules_set_switch_reads_as_its_choice() {
     let prw = prw.tool_read_answers(ADDRESS, vec![Told { ok: true, body }]);
     let harness = repos_window_tab("rules-auto.json", ReposTab::Rules, prw);
     assert_eq!(
-        shown(&harness, "approval of rule 0").as_deref(),
+        shown(&harness, "approval of rule 1").as_deref(),
         Some("auto")
     );
 }

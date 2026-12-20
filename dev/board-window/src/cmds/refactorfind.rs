@@ -32,6 +32,7 @@ pub enum Kind {
     Function,
     Complex,
     Unused,
+    Repaired,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -85,11 +86,12 @@ fn ask(m: &Measure) -> (&'static str, String, String) {
             format!("Remove the unused dependencies of {what}."),
             format!("{n} unused dependencies removed"),
         ),
+        Kind::Repaired => ("repaired", String::new(), String::new()),
     }
 }
 
 pub fn find_item(m: &Measure, at: &str) -> Option<(String, String, String)> {
-    if m.number == 0 {
+    if m.number == 0 || m.kind == Kind::Repaired {
         return None;
     }
     let (kind, title, gain) = ask(m);
@@ -143,7 +145,7 @@ pub fn finder_pass(w: &mut dyn FinderWorld) {
 fn crate_of(m: &Measure) -> Option<String> {
     match m.kind {
         Kind::Unused => Some(m.what.strip_prefix("prw-").unwrap_or(&m.what).to_string()),
-        Kind::Function | Kind::Complex | Kind::File => m
+        Kind::Function | Kind::Complex | Kind::File | Kind::Repaired => m
             .what
             .split_once("/src/")?
             .0
@@ -172,9 +174,18 @@ pub fn read_prompt(tools: &str, repo: &str, crates: &[(String, Vec<Measure>)]) -
     let named: String = crates.iter().fold(String::new(), |mut out, (name, found)| {
         let each: Vec<String> = found
             .iter()
-            .map(|m| format!("{} {}: {}", ask(m).0, m.what, m.number))
+            .map(|m| {
+                if m.kind == Kind::Repaired {
+                    format!("repaired {}: {} fix commits in 30 days", m.what, m.number)
+                } else {
+                    format!("{} {}: {}", ask(m).0, m.what, m.number)
+                }
+            })
             .collect();
         let _ = writeln!(out, "- {name}: {}", each.join("; "));
+        if found.iter().any(|m| m.kind == Kind::Repaired) {
+            let _ = writeln!(out, "  Read the repaired files first, in that order.");
+        }
         out
     });
     format!(
@@ -387,6 +398,48 @@ pub fn unused_of(printed: &str) -> Vec<Measure> {
     worst(crates)
 }
 
+pub fn repaired_of(commits: &[Vec<String>]) -> Vec<Measure> {
+    let mut counts: std::collections::BTreeMap<String, u64> = std::collections::BTreeMap::new();
+    for files in commits {
+        let mut seen = std::collections::HashSet::new();
+        for path in files {
+            if !path.starts_with("crates/")
+                || !Path::new(path)
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("rs"))
+                || path.split('/').any(|p| p == "tests" || p == "tests.rs")
+                || !seen.insert(path.as_str())
+            {
+                continue;
+            }
+            *counts.entry(path.clone()).or_default() += 1;
+        }
+    }
+    let mut by_crate: std::collections::BTreeMap<String, Vec<Measure>> =
+        std::collections::BTreeMap::new();
+    for (what, number) in counts {
+        let m = Measure {
+            kind: Kind::Repaired,
+            what,
+            number,
+        };
+        if let Some(name) = crate_of(&m) {
+            by_crate.entry(name).or_default().push(m);
+        }
+    }
+    let mut out = vec![];
+    for mut list in by_crate.into_values() {
+        list.sort_by(|a, b| {
+            Reverse(a.number)
+                .cmp(&Reverse(b.number))
+                .then_with(|| a.what.cmp(&b.what))
+        });
+        list.truncate(TOP);
+        out.extend(list);
+    }
+    out
+}
+
 pub fn worst_first(lists: Vec<Vec<Measure>>) -> Vec<Measure> {
     let mut lists: Vec<_> = lists.into_iter().map(Vec::into_iter).collect();
     let mut out = vec![];
@@ -463,6 +516,48 @@ impl Real {
         sizes.truncate(TOP);
         sizes
     }
+
+    fn repaired(&self) -> Vec<Measure> {
+        let log = self.w.q.branch.git(&[
+            "log",
+            "--since=30 days ago",
+            "--format=%s",
+            "--",
+            "done/bugs",
+        ]);
+        if !log.ok() {
+            return vec![];
+        }
+        let mut seen = std::collections::HashSet::new();
+        let mut commits = vec![];
+        for subject in log.stdout.lines() {
+            let Some((named, sha)) = subject
+                .strip_prefix("done: ")
+                .and_then(|s| s.strip_suffix(')'))
+                .and_then(|s| s.rsplit_once(" ("))
+            else {
+                continue;
+            };
+            let hex = !sha.is_empty() && sha.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'));
+            if !hex || named.is_empty() || !seen.insert(sha.to_string()) {
+                continue;
+            }
+            let diff = self
+                .w
+                .git(&["diff-tree", "--no-commit-id", "--name-only", "-r", sha]);
+            if !diff.ok() {
+                continue;
+            }
+            commits.push(
+                diff.stdout
+                    .lines()
+                    .filter(|l| !l.is_empty())
+                    .map(str::to_string)
+                    .collect(),
+            );
+        }
+        repaired_of(&commits)
+    }
 }
 
 impl FinderWorld for Real {
@@ -483,6 +578,7 @@ impl FinderWorld for Real {
             unused,
             lints_of(&clippy),
             self.files(),
+            self.repaired(),
         ])
     }
 

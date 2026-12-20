@@ -1,6 +1,6 @@
 use prw_dev::cmds::refactorfind::{
-    find_item, finder_pass, functions_of, lints_of, read_answer, unused_of, worst_crates,
-    worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS, MOST_ITEMS,
+    find_item, finder_pass, functions_of, lints_of, read_answer, read_prompt, repaired_of,
+    unused_of, worst_crates, worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS, MOST_ITEMS,
 };
 use prw_dev::reader::jobclock::{DAY, WEEK};
 use prw_dev::session::End;
@@ -566,4 +566,96 @@ fn the_finder_turns_on_each_function_lint_it_measures() {
             "{lint} is not turned on: {CLIPPY_ARGS:?}"
         );
     }
+}
+
+#[test]
+fn repaired_files_are_counted_per_crate_top_three_without_tests_or_dev() {
+    let commits = vec![
+        vec![
+            "crates/a/src/b.rs".to_string(),
+            "crates/a/src/a.rs".to_string(),
+            "crates/a/src/c.rs".to_string(),
+            "crates/a/src/d.rs".to_string(),
+            "crates/a/tests/it.rs".to_string(),
+            "crates/a/src/tests.rs".to_string(),
+            "dev/board-window/src/main.rs".to_string(),
+            "crates/a/Cargo.toml".to_string(),
+        ],
+        vec![
+            "crates/a/src/d.rs".to_string(),
+            "crates/a/src/c.rs".to_string(),
+            "crates/features/guard/src/roweval.rs".to_string(),
+        ],
+        vec!["crates/a/src/d.rs".to_string()],
+    ];
+    let got: Vec<(Kind, String, u64)> = repaired_of(&commits)
+        .into_iter()
+        .map(|m| (m.kind, m.what, m.number))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (Kind::Repaired, "crates/a/src/d.rs".to_string(), 3),
+            (Kind::Repaired, "crates/a/src/c.rs".to_string(), 2),
+            (Kind::Repaired, "crates/a/src/a.rs".to_string(), 1),
+            (
+                Kind::Repaired,
+                "crates/features/guard/src/roweval.rs".to_string(),
+                1
+            ),
+        ]
+    );
+}
+
+#[test]
+fn repaired_measures_never_queue_an_item_by_themselves() {
+    let m = measure(Kind::Repaired, "crates/features/guard/src/roweval.rs", 9);
+    assert!(find_item(&m, "2026-12-17 01:00").is_none());
+    let mut w = made(0, Some(vec![m]));
+    finder_pass(&mut w);
+    assert_eq!(w.added, []);
+}
+
+#[test]
+fn repaired_measures_rank_crates_like_other_measures() {
+    let all = vec![
+        measure(Kind::File, "crates/other/src/a.rs", 500),
+        measure(Kind::Function, "crates/other/src/a.rs::big", 120),
+        measure(Kind::Repaired, "crates/features/guard/src/a.rs", 6),
+        measure(Kind::Repaired, "crates/features/guard/src/b.rs", 4),
+        measure(Kind::Repaired, "crates/features/guard/src/c.rs", 2),
+    ];
+    let worst = worst_crates(&all);
+    let names: Vec<&str> = worst.iter().map(|c| c.0.as_str()).collect();
+    assert_eq!(names, ["guard", "other"]);
+}
+
+#[test]
+fn read_prompt_names_repaired_files_and_tells_the_read_to_start_with_them() {
+    let crates = vec![
+        (
+            "guard".to_string(),
+            vec![
+                measure(Kind::Repaired, "crates/features/guard/src/roweval.rs", 6),
+                measure(Kind::File, "crates/features/guard/src/big.rs", 400),
+            ],
+        ),
+        (
+            "other".to_string(),
+            vec![measure(Kind::File, "crates/other/src/a.rs", 500)],
+        ),
+    ];
+    let prompt = read_prompt("dev", "repo", &crates);
+    assert!(
+        prompt.contains("repaired crates/features/guard/src/roweval.rs: 6 fix commits in 30 days"),
+        "{prompt}"
+    );
+    assert!(
+        prompt.contains("Read the repaired files first, in that order."),
+        "{prompt}"
+    );
+    let guard_section = prompt.split("- other:").next().expect("guard before other");
+    let other_section = prompt.split("- other:").nth(1).expect("other section");
+    assert!(guard_section.contains("Read the repaired files first, in that order."));
+    assert!(!other_section.contains("Read the repaired files first, in that order."));
 }

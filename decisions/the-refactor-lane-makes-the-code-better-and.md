@@ -57,3 +57,7 @@ item "Each type is tested alone" moves an outside test to the type's own unit te
 The behaviour stays: a moved test keeps its behaviour name, and the part lists old test name to new test name. The gain
 is minutes and flaky tests, counted in the part's last line. Was: an item changes no behaviour, so its tests pass
 unchanged. See "Each type is tested alone: its parts come in through traits, and its test mocks them".
+Then (2026-12-17, topic what-keeps-bad-code-out): the finder also counts bug fixes per shipped file in the last 30 days.
+This extends the 2026-11-12 rule. It only picks and orders the weekly read's crates and files. It never makes an item.
+Why: on 2026-12-17, the 100 most fixed files held 14 % of lines and got 30 % of later fixes. The 100 biggest files held
+22 % of lines and got 23 %.

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session may check the syntax of a script in its own scratchpad
+- **Fixed** A background session can now run `bash -n` on a script inside its own scratchpad. The guard still refuses
+  scripts in other folders or without `-n`.
+
 ### At GitHub's limit the app waits for the time GitHub names
 
 - **Fixed** PR Watch no longer asks GitHub again at every check once GitHub reaches its limit. It waits for the time

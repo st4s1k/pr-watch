@@ -782,7 +782,12 @@ impl Row {
                 if pos.word.glob_prefix.is_none()
                     && !pos.word.text.starts_with('-')
                     && !pos.word.text.split(['/', '\\']).any(|part| part == "..")
-                    && call.limits.may_read(&pos.word.text, &call.cwd) =>
+                    && (call.limits.may_read(&pos.word.text, &call.cwd)
+                        || call.limits.is_own_scratchpad(
+                            &pos.word.text,
+                            &call.cwd,
+                            call.session.as_ref(),
+                        )) =>
             {
                 Ok(())
             }

@@ -6,8 +6,8 @@ use serde_json::json;
 use crate::keptoff;
 use crate::rows::Rows;
 use crate::world::{
-    agy_hook, bash, check_for, limits, limits_full, mcp_call, refusal_record, refusal_records,
-    refused, week_records, world,
+    agy_hook, bash, bash_path, check_for, hook, limits, limits_full, mcp_call, refusal_record,
+    refusal_records, refused, week_records, world, World,
 };
 
 #[test]
@@ -95,6 +95,59 @@ fn a_session_checks_a_scripts_syntax_with_bash_n_in_its_folder() {
         "bash",
     ] {
         assert!(refused(&run(command)), "{command}");
+    }
+}
+
+#[test]
+fn a_session_checks_a_scripts_syntax_with_bash_n_in_its_own_scratchpad() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let cwd = Path::new(&folder);
+    for cli in [Cli::Claude, Cli::Agy] {
+        let (own, other) = match cli {
+            Cli::Claude => (
+                "/tmp/claude-502/-proj/sess-1/scratchpad".to_string(),
+                "/tmp/claude-502/-proj/sess-2/scratchpad".to_string(),
+            ),
+            Cli::Agy => (
+                bash_path(&World::scratchpad_for(cli, cwd, "sess-1").to_string_lossy()),
+                bash_path(&World::scratchpad_for(cli, cwd, "sess-2").to_string_lossy()),
+            ),
+        };
+        let run = |command: &str| match cli {
+            Cli::Claude => hook(
+                &s,
+                &review,
+                &json!({
+                    "tool_name": "Bash",
+                    "tool_input": {"command": command},
+                    "cwd": folder,
+                    "session_id": "sess-1",
+                }),
+            ),
+            Cli::Agy => agy_hook(
+                &s,
+                &review,
+                &json!({
+                    "toolCall": {"name": "run_command", "args": {"CommandLine": command}},
+                    "cwd": folder,
+                    "conversationId": "sess-1",
+                }),
+            ),
+        };
+        assert_eq!(
+            run(&format!("bash -n {own}/test-rules.sh")).code,
+            0,
+            "{cli:?}"
+        );
+        assert!(
+            refused(&run(&format!("bash -n {other}/test-rules.sh"))),
+            "{cli:?}: other scratchpad"
+        );
+        assert!(
+            refused(&run(&format!("bash {own}/test-rules.sh"))),
+            "{cli:?}: without -n"
+        );
     }
 }
 

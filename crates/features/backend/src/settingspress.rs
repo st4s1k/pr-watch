@@ -1,4 +1,6 @@
 use prw_action::action::SettingsButton;
+use prw_answers::actions::SwitchPress;
+use prw_answers::refusal::Refusal;
 use prw_settings::actions;
 use prw_settings::apply::Apply;
 use prw_settings::file::ConfigFile;
@@ -9,7 +11,6 @@ use prw_settings::undo::Undo;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use crate::cards::CardRoutes;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
 
@@ -70,41 +71,50 @@ impl SettingsPress {
         (200, json!({"repos": RefRepos::of(state_dir).status()}))
     }
 
-    fn signed<'a>(state_dir: &'a StateDir, request: &Value) -> actions::Press<'a> {
-        let place = if request["panel"] == json!(true) {
-            "panel"
-        } else {
-            "dashboard"
-        };
+    fn signed_by<'a>(state_dir: &'a StateDir, from_panel: bool, word: &str) -> actions::Press<'a> {
+        let place = if from_panel { "panel" } else { "dashboard" };
         actions::Press {
             state_dir,
-            by: format!("{place}: {}", Self::word(request)),
+            by: format!("{place}: {word}"),
         }
     }
 
-    fn word(request: &Value) -> &str {
-        request["action"].as_str().unwrap_or_default()
-    }
-
-    fn said(runtime: &AppRuntime, ok: bool, message: &str) -> (u16, Value) {
-        let mut answer = json!({"ok": ok, "message": message});
-        CardRoutes::put_state(runtime, &mut answer);
-        (if ok { 200 } else { 400 }, answer)
-    }
-
-    pub fn button(
-        runtime: &AppRuntime,
+    pub fn button_typed(
+        state_dir: &StateDir,
         button: SettingsButton<'_>,
-        request: &Value,
-    ) -> (u16, Value) {
-        let (ok, message) = Self::signed(&runtime.state_dir, request).button(button);
-        Self::said(runtime, ok, &message)
+        from_panel: bool,
+    ) -> Result<String, Refusal> {
+        let word = match button {
+            SettingsButton::Interval { .. } => "interval",
+            SettingsButton::Hours { .. } => "hours",
+            SettingsButton::WhatsNew { .. } => "whats-new",
+        };
+        match Self::signed_by(state_dir, from_panel, word).button(button) {
+            (true, message) => Ok(message),
+            (false, message) => Err(Refusal::bad_input(message)),
+        }
     }
 
-    pub fn switch(runtime: &AppRuntime, request: &Value) -> Option<(u16, Value)> {
-        let repo = request["repo"].as_str().unwrap_or_default();
-        let (ok, message) =
-            Self::signed(&runtime.state_dir, request).switch(Self::word(request), repo)?;
-        Some(Self::said(runtime, ok, &message))
+    pub fn switch_typed(runtime: &AppRuntime, switch: &SwitchPress) -> Result<String, Refusal> {
+        let Some(def) = prw_settings::switches::Switch::find(switch.kind.id()) else {
+            return Err(Refusal::not_found(
+                "This address is not built into this app yet.",
+            ));
+        };
+        match Self::signed_by(&runtime.state_dir, switch.from_panel, &switch.audit_word()).flip(
+            def,
+            switch.on,
+            switch.repo.as_deref(),
+        ) {
+            Ok(message) => {
+                runtime.nudge();
+                Ok(message)
+            }
+            Err(why) => Err(Refusal::bad_input(why.to_string())),
+        }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/settingspress.rs"]
+mod tests;

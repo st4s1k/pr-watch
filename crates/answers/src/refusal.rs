@@ -1,3 +1,4 @@
+use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -69,8 +70,8 @@ impl Refusal {
                 500,
                 json!({"ok": false, "error": "failed", "message": self.words}),
             ),
-            RefusalKind::NotFound => (404, json!({"error": "not found", "message": self.words})),
-            RefusalKind::BadInput
+            RefusalKind::NotFound
+            | RefusalKind::BadInput
             | RefusalKind::Forbidden
             | RefusalKind::Conflict
             | RefusalKind::Upstream => (
@@ -92,5 +93,9 @@ impl Refusal {
             Ok(value) => Self::json_ok(&value),
             Err(refusal) => refusal.status_and_json(),
         }
+    }
+
+    pub fn from_json<T: DeserializeOwned>(value: Value) -> Result<T, Refusal> {
+        serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
     }
 }

@@ -33,8 +33,8 @@ fn section(text: &str, name: &str) -> String {
     rest[..end].to_string()
 }
 
-fn tokens(text: &str) -> (BTreeSet<String>, BTreeSet<String>) {
-    let (mut addresses, mut words) = (BTreeSet::new(), BTreeSet::new());
+fn tokens(text: &str) -> (BTreeSet<String>, BTreeSet<String>, BTreeSet<String>) {
+    let (mut gets, mut posts, mut words) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     for part in text.split('`').skip(1).step_by(2) {
         let Some((method, rest)) = part.split_once(' ') else {
             continue;
@@ -42,18 +42,23 @@ fn tokens(text: &str) -> (BTreeSet<String>, BTreeSet<String>) {
         if !["GET", "POST"].contains(&method) || !rest.starts_with("/api/") {
             continue;
         }
-        match rest.strip_prefix("/api/action ") {
-            Some(word) => words.insert(word.trim().to_string()),
-            None => addresses.insert(
-                rest.split_whitespace()
-                    .next()
-                    .unwrap_or(rest)
-                    .trim()
-                    .to_string(),
-            ),
-        };
+        if let Some(word) = rest.strip_prefix("/api/action ") {
+            words.insert(word.trim().to_string());
+        } else {
+            let path = rest
+                .split_whitespace()
+                .next()
+                .unwrap_or(rest)
+                .trim()
+                .to_string();
+            if method == "GET" {
+                gets.insert(path);
+            } else {
+                posts.insert(path);
+            }
+        }
     }
-    (addresses, words)
+    (gets, posts, words)
 }
 
 fn started() -> (Sandbox, Server) {
@@ -67,14 +72,41 @@ fn started() -> (Sandbox, Server) {
 
 #[test]
 fn prw_serve_answers_every_listed_control() {
+    const TYPED_POSTS: &[&str] = &[
+        "/api/activity/learned/promote",
+        "/api/activity/learned/undo",
+        "/api/approve",
+        "/api/errors/acknowledge",
+        "/api/merged/branch",
+        "/api/merged/branches",
+        "/api/merged/clear",
+        "/api/merged/hand",
+        "/api/merged/remove",
+        "/api/teamcomments/mark",
+        "/api/teamcomments/post",
+        "/api/usage/mine",
+        "/api/waits/after/clear",
+        "/api/waits/clear",
+        "/api/waits/met",
+        "/api/waits/set",
+    ];
     let text = list();
-    let (addresses, words) = tokens(&section(&text, "Cards"));
+    let (gets, posts, words) = tokens(&section(&text, "Cards"));
     let (_s, server) = started();
     let not_built =
         |reply: &common::server::Reply| reply.code == 404 && reply.body.contains(NOT_YET);
     let mut lacking = Vec::new();
-    for address in &addresses {
-        let reply = server.api("GET", address, &json!({}));
+    for address in &gets {
+        let reply = server.get(address);
+        if not_built(&reply) {
+            lacking.push(address.clone());
+        }
+    }
+    for address in &posts {
+        if TYPED_POSTS.contains(&address.as_str()) {
+            continue;
+        }
+        let reply = server.api("POST", address, &json!({}));
         if not_built(&reply) {
             lacking.push(address.clone());
         }
@@ -83,9 +115,21 @@ fn prw_serve_answers_every_listed_control() {
         .iter()
         .filter(|word| !["shutdown", "power-on"].contains(&word.as_str()))
     {
-        let reply = server.api("POST", "/api/action", &json!({"action": word}));
-        if not_built(&reply) {
-            lacking.push(format!("action {word}"));
+        if prw_action::action::ButtonWord::parse(word).is_none() {
+            match prw_answers::actions::SwitchKind::parse_word(word) {
+                Some((kind, on, is_repo)) => {
+                    let reply = server.press_switch(&prw_answers::actions::SwitchPress {
+                        kind,
+                        on,
+                        repo: is_repo.then(String::new),
+                        from_panel: false,
+                    });
+                    if not_built(&reply) {
+                        lacking.push(format!("action {word}"));
+                    }
+                }
+                None => lacking.push(format!("action {word}")),
+            }
         }
     }
     assert!(lacking.is_empty(), "the app lacks: {lacking:#?}");
@@ -108,62 +152,85 @@ fn the_controls_built_for_the_switch_work() {
         assert_eq!(run.code, 0, "{}", run.err);
     }
     let server = Server::start(&w.s, &[]);
-    let press = |body: Value| server.api("POST", "/api/action", &body);
     let config = || -> Value {
         serde_json::from_str(&fs::read_to_string(w.s.state().join("config.json")).unwrap()).unwrap()
     };
     let card = || server.api("GET", "/api/status", &json!({})).json()["myPrs"][0].clone();
 
-    let set = press(json!({"action": "hours", "from": "09:00", "to": "17:30", "on": true}));
+    let hours = |from: &str, to: &str, on: Option<bool>| {
+        server.press_button(prw_action::action::Button::Settings(
+            prw_action::action::SettingsButton::Hours { from, to, on },
+        ))
+    };
+    let set = hours("09:00", "17:30", Some(true));
     assert_eq!(set.code, 200, "{}", set.body);
     assert_eq!(
         config()["working_hours"],
         json!({"on": true, "from": "09:00", "to": "17:30"})
     );
-    let off = press(json!({"action": "hours", "from": "09:00", "to": "17:30", "on": false}));
+    let off = hours("09:00", "17:30", Some(false));
     assert_eq!(off.code, 200, "{}", off.body);
     assert_eq!(config()["working_hours"]["on"], false);
     assert_eq!(config()["working_hours"]["from"], "09:00", "the times stay");
-    let wrong = press(json!({"action": "hours", "from": "9 o'clock", "to": "17:30"}));
+    let wrong = hours("9 o'clock", "17:30", None);
     assert_eq!(wrong.code, 400, "{}", wrong.body);
     assert_eq!(config()["working_hours"]["from"], "09:00", "nothing saved");
 
-    let fix_on =
-        press(json!({"action": "thread-autofix", "repo": "orders", "pr": 167, "on": true}));
+    let autofix = |pr: u64, on: bool| {
+        server.press_button(prw_action::action::Button::Fix(
+            prw_action::action::FixButton::AutoFix {
+                pr: Server::pr("orders", pr),
+                on,
+            },
+        ))
+    };
+    let autopush = |pr: u64, on: bool| {
+        server.press_button(prw_action::action::Button::Fix(
+            prw_action::action::FixButton::AutoPush {
+                pr: Server::pr("orders", pr),
+                on,
+            },
+        ))
+    };
+    let fix_on = autofix(167, true);
     assert_eq!(fix_on.code, 200, "{}", fix_on.body);
-    let pushed =
-        press(json!({"action": "thread-autopush", "repo": "orders", "pr": 167, "on": false}));
+    let pushed = autopush(167, false);
     assert_eq!(pushed.code, 200, "{}", pushed.body);
     assert_eq!(card()["fixPush"]["on"], false);
-    let fix_off =
-        press(json!({"action": "thread-autofix", "repo": "orders", "pr": 167, "on": false}));
+    let fix_off = autofix(167, false);
     assert_eq!(fix_off.code, 200, "{}", fix_off.body);
-    let refused =
-        press(json!({"action": "thread-autopush", "repo": "orders", "pr": 167, "on": true}));
+    let refused = autopush(167, true);
     assert_eq!(refused.json()["ok"], false, "{}", refused.body);
     assert_eq!(card()["fixPush"]["on"], false, "refused: it stays off");
-    let nobody =
-        press(json!({"action": "thread-autopush", "repo": "orders", "pr": 999, "on": true}));
+    let nobody = autopush(999, true);
     assert_eq!(nobody.json()["ok"], false);
 
     assert!(w
         .session(session_id(Kind::Conflict, "ORD-5", "orders", "167"))
         .is_none());
-    let solve = press(json!({"action": "conflict-solve", "repo": "orders", "pr": 167}));
+    let solve_pr = |pr: u64| {
+        server.press_button(prw_action::action::Button::ConflictSolve(Server::pr(
+            "orders", pr,
+        )))
+    };
+    let solve = solve_pr(167);
     assert_eq!(solve.code, 200, "{}", solve.body);
     let session = w
         .session(session_id(Kind::Conflict, "ORD-5", "orders", "167"))
         .expect("the conflict session");
     assert_eq!(session["pr"], "orders#167");
-    let again = press(json!({"action": "conflict-solve", "repo": "orders", "pr": 167}));
+    let again = solve_pr(167);
     assert_eq!(again.code, 200, "{}", again.body);
     assert_eq!(w.sessions().len(), 1, "one conflict session, not two");
-    let none = press(json!({"action": "conflict-solve", "repo": "orders", "pr": 999}));
+    let none = solve_pr(999);
     assert_eq!(none.json()["ok"], false);
 
-    for word in ["take-watcher", "pause-note-seen"] {
-        let said = press(json!({"action": word}));
-        assert_eq!(said.code, 200, "{word}: {}", said.body);
+    for button in [
+        prw_action::action::Button::TakeWatcher,
+        prw_action::action::Button::PauseNoteSeen,
+    ] {
+        let said = server.press_button_async(button);
+        assert_eq!(said.code, 200, "{}", said.body);
         assert_eq!(said.json()["ok"], true);
     }
 }
@@ -202,11 +269,12 @@ fn the_word_presses_solve_as_the_button_does() {
 fn the_word_refuses_as_send_does() {
     let (s, server) = started();
     let button = server
-        .api(
-            "POST",
-            "/api/action",
-            &json!({"action": "thread-send", "repo": "orders", "pr": 999}),
-        )
+        .press_button(prw_action::action::Button::Fix(
+            prw_action::action::FixButton::Send {
+                pr: Server::pr("orders", 999),
+                ids: vec![],
+            },
+        ))
         .json();
     assert_eq!(button["ok"], false, "{button}");
     let word = s.prw(&["press", "thread-send", "orders", "999"]);
@@ -266,11 +334,10 @@ fn a_failing_check_is_a_row_and_its_rerun_runs_the_failed_jobs_once() {
     };
     let before = reruns(&w);
     let press = |check: &str| {
-        server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "check-rerun", "repo": "orders", "pr": 167, "check": check}),
-        )
+        server.press_button(prw_action::action::Button::CheckRerun {
+            pr: Server::pr("orders", 167),
+            check,
+        })
     };
     let done = press("build");
     assert_eq!(done.code, 200, "{}", done.body);
@@ -309,11 +376,24 @@ mod controls_own {
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
         assert_eq!(w.s.prw(&["check", "--once"]).code, 0);
         let server = Server::start(&w.s, &[]);
-        let set = |body: Value| server.api("POST", "/api/waits/set", &body);
+        let wait_on = |repo: &str, pr: u64, who: &str, what: &str, story: bool| {
+            prw_answers::actions::WaitSet {
+                pr: Server::pr(repo, pr),
+                ticket: String::new(),
+                who: who.into(),
+                what: what.into(),
+                link: String::new(),
+                story,
+            }
+        };
 
-        let held = set(
-            json!({"repo": "orders", "pr": 167, "who": "Lena", "what": "which orders count as gifts?", "story": true}),
-        );
+        let held = server.wait_set(&wait_on(
+            "orders",
+            167,
+            "Lena",
+            "which orders count as gifts?",
+            true,
+        ));
         assert_eq!(held.code, 200, "{}", held.body);
         assert_eq!(held.json()["ok"], true);
         let card = w.s.prw(&["cards", "--json"]).json();
@@ -321,10 +401,10 @@ mod controls_own {
         assert_eq!(card["cards"][0]["merge"]["text"], "held: waits for Lena");
 
         for bad in [
-            json!({"repo": "orders", "pr": 167}),
-            json!({"repo": "orders", "who": "Lena"}),
+            wait_on("orders", 167, "", "", false),
+            wait_on("orders", 0, "Lena", "", false),
         ] {
-            let refused = set(bad);
+            let refused = server.wait_set(&bad);
             assert_eq!(refused.code, 400, "{}", refused.body);
             assert_eq!(refused.json()["ok"], false);
         }
@@ -478,7 +558,9 @@ mod controls_own {
         s.config(CONFIG);
         let log = s.home().join("opened.log");
         let server = Server::start(&s, &[("PRW_OPEN_LOG", log.to_str().unwrap())]);
-        let said = post(&server, "/api/action", &json!({"action": "reveal-logs"}));
+        let said = server
+            .press_reveal(prw_answers::errors::Reveal::Logs)
+            .json();
         assert_eq!(said["ok"], true, "{said}");
         let text = fs::read_to_string(&log).expect("the opener was asked");
         let opened: Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();

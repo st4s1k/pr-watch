@@ -604,3 +604,35 @@ fn the_panel_is_manual_by_the_watchers_own_answer_not_its_daytime_interval() {
     assert_eq!(panel["manual"], false);
     assert_eq!(panel["look"]["grey"], false);
 }
+
+#[test]
+fn panel_reads_update_status_from_its_typed_argument_not_answer_json() {
+    use prw_answers::panel::PanelUpdate;
+    use prw_answers::updates::UpdateStatus;
+
+    let mut answer = state(&[], &[]);
+    answer.as_object_mut().unwrap().remove("update");
+
+    let offered = UpdateStatus {
+        version: "v1.9.0".into(),
+        behind: 1,
+        new_version: Some("v2.0.0".into()),
+    };
+    let panel = Panel::of_typed(&answer, &offered, now(), true);
+    assert_eq!(panel.version, "v1.9.0");
+    assert_eq!(
+        panel.update,
+        Some(PanelUpdate {
+            version: "v2.0.0".into()
+        })
+    );
+
+    let current = UpdateStatus {
+        version: "v1.9.0".into(),
+        behind: 0,
+        new_version: Some("v2.0.0".into()),
+    };
+    let panel = Panel::of_typed(&answer, &current, now(), true);
+    assert_eq!(panel.version, "v1.9.0");
+    assert_eq!(panel.update, None);
+}

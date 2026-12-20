@@ -71,11 +71,10 @@ pub(crate) mod pr_rebase {
         assert_eq!(state(&s), "staged");
         assert_eq!(remote.branch_head(&s), remote.head);
         let server = Server::start(&s, &[]);
-        let now = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "rebase-now", "prs": ["orders#167"]}),
-        );
+        let now = server.press_button(prw_action::action::Button::RebaseNow {
+            keys: vec!["orders#167"],
+            ask: false,
+        });
         assert_eq!(now.code, 400, "{}", now.body);
         assert!(now.json()["message"].as_str().unwrap().contains("staged"));
         server.stop();
@@ -375,11 +374,14 @@ pub(crate) mod pr_rebase {
 
     pub(crate) fn rebase_now(s: &Sandbox, ask: bool) -> (u16, Value) {
         let server = Server::start(s, &[]);
-        let got = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "rebase-now", "prs": ["orders#167"], "ask": ask}),
-        );
+        let got = if ask {
+            server.rebase_ask(&["orders#167"])
+        } else {
+            server.press_button(prw_action::action::Button::RebaseNow {
+                keys: vec!["orders#167"],
+                ask: false,
+            })
+        };
         server.stop();
         (got.code, got.json())
     }
@@ -1911,7 +1913,6 @@ mod rebase_unsaved {
     use common::gitworld::{git, kept, remote, BRANCH};
     use common::server::Server;
     use common::PRW;
-    use serde_json::json;
     use std::path::PathBuf;
     use testkit::Sandbox;
 
@@ -2014,8 +2015,14 @@ mod rebase_unsaved {
         assert_eq!(kept(&s, "orders#167")["state"], "your_call");
         let stale = git(&s, &folder, &["rev-parse", "HEAD"]);
         let server = Server::start(&s, &[]);
-        let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "throw"});
-        let said = server.api("POST", "/api/action", &body).json();
+        let said = server
+            .press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::Tell {
+                    pr: Server::pr("orders", 167),
+                    how: prw_action::action::Tell::Throw,
+                },
+            ))
+            .json();
         server.stop();
         assert_eq!(said["ok"], true, "{said}");
         assert_ne!(git(&s, &folder, &["rev-parse", "HEAD"]), stale);
@@ -2033,8 +2040,14 @@ mod rebase_unsaved {
         let before = kept(&s, "orders#167")["state"].clone();
         assert_ne!(before, "your_call");
         let server = Server::start(&s, &[]);
-        let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "throw"});
-        let said = server.api("POST", "/api/action", &body).json();
+        let said = server
+            .press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::Tell {
+                    pr: Server::pr("orders", 167),
+                    how: prw_action::action::Tell::Throw,
+                },
+            ))
+            .json();
         server.stop();
         assert_eq!(said["ok"], true, "{said}");
         assert_eq!(kept(&s, "orders#167")["state"], before);

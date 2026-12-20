@@ -4,7 +4,7 @@ use crate::checksteps::CheckSteps;
 use crate::intervalmenu::IntervalMenu;
 use crate::keys::Act;
 use crate::pane::Pane;
-use crate::panel::PanelAnswer;
+use crate::panel::{PanelAnswer, PanelChipUi, PanelToneUi};
 use crate::panelstate::PanelGo;
 use crate::thememenu::ThemeMenu;
 use crate::updateline::UpdateSpot;

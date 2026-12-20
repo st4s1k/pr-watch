@@ -1,5 +1,6 @@
-use prw_types::clock;
-use serde_json::{json, Value};
+use prw_answers::merged::{Bulk, MergedAnswer, MergedList, MergedPr, Sure};
+use prw_types::{clock, PrNumber};
+use serde_json::Value;
 
 use crate::mergedrow::MergedRow;
 
@@ -15,6 +16,10 @@ pub struct MergedLists;
 
 impl MergedLists {
     pub fn window(answer: &Value, repo: Option<&str>, now: i64) -> Value {
+        serde_json::to_value(Self::window_typed(answer, repo, now)).unwrap_or(Value::Null)
+    }
+
+    pub fn window_typed(answer: &Value, repo: Option<&str>, now: i64) -> MergedAnswer {
         let of = |name: &str| {
             let rows: Vec<MergedRow> = answer["merged"][name]
                 .as_array()
@@ -23,14 +28,17 @@ impl MergedLists {
                 .map(MergedRow)
                 .filter(|row| repo.is_none_or(|repo| row.repo() == repo))
                 .collect();
-            Self::list(&rows, now)
+            Self::list_typed(&rows, now)
         };
-        json!({"prs": of("prs"), "mine": of("mine")})
+        MergedAnswer {
+            prs: of("prs"),
+            mine: of("mine"),
+        }
     }
 
-    fn list(rows: &[MergedRow], now: i64) -> Value {
+    fn list_typed(rows: &[MergedRow], now: i64) -> Option<MergedList> {
         if rows.is_empty() {
-            return Value::Null;
+            return None;
         }
         let (today, older): (Vec<&MergedRow>, Vec<&MergedRow>) = rows
             .iter()
@@ -59,14 +67,22 @@ impl MergedLists {
         } else {
             (today, older)
         };
-        let json = |list: &[&MergedRow]| list.iter().map(|row| row.json(now)).collect::<Vec<_>>();
-        json!({
-            "heading": heading, "count": shown.len(), "rows": json(&shown), "older": json(&folded), "olderWord": fold,
-            "bulk": Self::bulk(rows),
+        let typed = |list: &[&MergedRow]| {
+            list.iter()
+                .map(|row| row.row_typed(now))
+                .collect::<Vec<_>>()
+        };
+        Some(MergedList {
+            heading: heading.into(),
+            count: shown.len(),
+            rows: typed(&shown),
+            older: typed(&folded),
+            older_word: fold,
+            bulk: Self::bulk_typed(rows),
         })
     }
 
-    fn bulk(rows: &[MergedRow]) -> Value {
+    fn bulk_typed(rows: &[MergedRow]) -> Option<Bulk> {
         let mut seen: Vec<String> = Vec::new();
         let (mut deletes, mut kept) = (Vec::<&MergedRow>::new(), Vec::<(&MergedRow, &str)>::new());
         for row in rows {
@@ -82,7 +98,7 @@ impl MergedLists {
             }
         }
         if deletes.is_empty() {
-            return Value::Null;
+            return None;
         }
         let count = deletes.len();
         let noun = if count == 1 { "branch" } else { "branches" };
@@ -103,10 +119,19 @@ impl MergedLists {
                 .join("; ");
             lines.push(format!("Kept: {why}."));
         }
-        json!({
-            "title": format!("Delete {count} merged {noun} on GitHub?"), "lines": lines,
-            "yes": format!("Delete {count} {noun}"),
-            "prs": deletes.iter().map(|row| json!({"repo": row.repo(), "pr": row.number()})).collect::<Vec<_>>(),
+        Some(Bulk {
+            sure: Sure {
+                title: format!("Delete {count} merged {noun} on GitHub?"),
+                lines,
+                yes: format!("Delete {count} {noun}"),
+            },
+            prs: deletes
+                .iter()
+                .map(|row| MergedPr {
+                    repo: row.repo().into(),
+                    pr: PrNumber::new(row.number()),
+                })
+                .collect(),
         })
     }
 }

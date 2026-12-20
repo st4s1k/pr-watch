@@ -94,10 +94,16 @@ impl Worlds {
 
     pub fn finding_marked() -> Fixed {
         Self::mine(|card| {
-            let opens = &mut card.fold.as_mut().expect("a fold").rows[0].opens;
-            opens["id"] = json!("f1");
-            opens["send"] = json!(true);
-            opens["mark"] = json!({"choices": MARKS, "label": "Open", "value": ""});
+            if let Some(prw_window::myprs::FoldOpens::Finding(finding)) =
+                &mut card.fold.as_mut().expect("a fold").rows[0].opens
+            {
+                finding.id = "f1".into();
+                finding.send = true;
+                finding.mark = Some(
+                    serde_json::from_value(json!({"choices": MARKS, "label": "Open", "value": ""}))
+                        .unwrap(),
+                );
+            }
         })
     }
 

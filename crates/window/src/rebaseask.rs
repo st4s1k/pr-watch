@@ -1,118 +1,11 @@
 use crate::ask::Ask;
 use crate::minepress::MinePress;
-use crate::myprs::null_default;
 use crate::pending::{Control, Pending};
 use crate::prw::{CardAction, Prw};
 use crate::reading::Reading as PollReading;
 use crate::said::{Press, Said};
-use serde::Deserialize;
+pub use prw_answers::actions::{Follow, RebaseFacts, RebasePr};
 use std::sync::mpsc::Receiver;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Follow {
-    #[serde(deserialize_with = "null_default")]
-    pub key: String,
-    #[serde(deserialize_with = "null_default")]
-    pub branch: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RebasePr {
-    #[serde(deserialize_with = "null_default")]
-    pub key: String,
-    #[serde(deserialize_with = "null_default")]
-    pub branch: String,
-    #[serde(deserialize_with = "null_default")]
-    pub base: String,
-    #[serde(deserialize_with = "null_default")]
-    pub behind: u64,
-    #[serde(deserialize_with = "null_default")]
-    pub approvals: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub follow: Vec<Follow>,
-}
-
-impl RebasePr {
-    fn named(&self) -> String {
-        self.key.replacen('#', " #", 1)
-    }
-
-    fn follows(&self) -> String {
-        if self.follow.is_empty() {
-            return String::new();
-        }
-        let names: Vec<String> = self
-            .follow
-            .iter()
-            .map(|one| one.key.replacen('#', " #", 1))
-            .collect();
-        let verb = if names.len() == 1 {
-            "follows"
-        } else {
-            "follow"
-        };
-        format!(" · {} {verb}", names.join(", "))
-    }
-
-    fn line(&self) -> String {
-        let drops = if self.approvals.is_empty() {
-            String::new()
-        } else {
-            format!(" · drops {}", self.approvals.join(", "))
-        };
-        format!(
-            "{} · {} · behind {}{drops}{}",
-            self.named(),
-            self.branch,
-            self.behind,
-            self.follows()
-        )
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RebaseFacts {
-    #[serde(deserialize_with = "null_default")]
-    pub prs: Vec<RebasePr>,
-    #[serde(deserialize_with = "null_default")]
-    pub refused: Vec<String>,
-}
-
-impl RebaseFacts {
-    pub fn parse(body: &str) -> Result<RebaseFacts, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
-    pub fn refusal_of(&self, key: &str) -> String {
-        let own = format!("{}: ", key.replacen('#', " #", 1));
-        self.refused
-            .iter()
-            .find(|line| line.starts_with(&own))
-            .or(self.refused.first())
-            .cloned()
-            .unwrap_or_else(|| "Nothing to rebase".into())
-    }
-
-    pub fn question(&self) -> Option<(String, String, &'static str)> {
-        let first = self.prs.first()?;
-        let (title, words) = match self.prs.len() {
-            1 => (
-                format!("Rebase {} on {}?", first.named(), first.base),
-                "Rebase",
-            ),
-            count => (format!("Rebase {count} PRs on main?"), "Rebase all"),
-        };
-        let mut lines: Vec<String> = self.prs.iter().map(RebasePr::line).collect();
-        lines.push("Your branch moves onto main. Nobody's commits are lost; CI runs again.".into());
-        if !self.refused.is_empty() {
-            lines.push(format!("Left alone: {}", self.refused.join("; ")));
-        }
-        Some((title, lines.join("\n"), words))
-    }
-}
 
 type Reading = Receiver<Result<RebaseFacts, String>>;
 

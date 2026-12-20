@@ -6,10 +6,12 @@ use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
+use prw_answers::queue::{Cost, QueueOutcome, Raise};
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
-use prw_window::queue::{QueueMark, QueueOpens, QueueState};
+use prw_window::queue::{QueueMark, QueueOpens, QueueState, Way};
+use prw_window::queuepress::QueuePress;
 use std::sync::{Arc, Mutex};
 
 fn queue_window(name: &str, prw: Watching) -> Harness<'static, App> {
@@ -464,8 +466,8 @@ fn the_state_reads_one_at_a_time_and_a_press_lets_the_read_in_flight_go() {
     assert!(state.answer().is_some() && state.failed().is_none());
 }
 
-fn posts(seen: &Arc<Mutex<Seen>>) -> Vec<(String, serde_json::Value)> {
-    seen.lock().unwrap().tool_posts.clone()
+fn queue_presses(seen: &Arc<Mutex<Seen>>) -> Vec<QueuePress> {
+    seen.lock().unwrap().queue_presses.clone()
 }
 
 fn buttons<'a>(harness: &'a Harness<'static, App>, label: &'a str) -> Vec<egui_kittest::Node<'a>> {
@@ -474,19 +476,22 @@ fn buttons<'a>(harness: &'a Harness<'static, App>, label: &'a str) -> Vec<egui_k
     found
 }
 
-fn raise_question() -> prw_window::prw::Told {
-    prw_window::prw::Told {
-        ok: false,
-        body: serde_json::json!({
-            "ok": false, "message": "Add another PR review worker?",
-            "ask": {
-                "title": "Add another PR review worker?",
-                "sub": "3 reviews would run at the same time, each using your Claude usage.",
-                "queue": "prs", "n": 3, "yes": "Add a worker",
-                "costs": [{"reviews": "PR reviews", "mb": null, "of": null}], "least": 5, "always": false, "past": 4
-            }
-        }),
-    }
+fn raise_question() -> QueueOutcome {
+    QueueOutcome::Raise(Raise {
+        title: "Add another PR review worker?".into(),
+        sub: "3 reviews would run at the same time, each using your Claude usage.".into(),
+        queue: "prs".into(),
+        n: 3,
+        yes: "Add a worker".into(),
+        costs: vec![Cost {
+            reviews: "PR reviews".into(),
+            mb: None,
+            of: None,
+        }],
+        least: 5,
+        always: false,
+        past: 4,
+    })
 }
 
 #[test]
@@ -524,11 +529,11 @@ fn a_move_sends_the_card_and_the_way_and_the_queue_is_read_again() {
     buttons(&harness, "Move down")[0].click();
     harness.run_steps(6);
     assert_eq!(
-        posts(&seen),
-        [(
-            "/api/action".to_string(),
-            serde_json::json!({"action": "queue-order", "key": "web#78", "dir": "down"})
-        )]
+        queue_presses(&seen),
+        [QueuePress::Order {
+            key: "web#78".into(),
+            way: Way::Down,
+        }]
     );
     assert!(reads(&seen) > before, "the rows show the new order");
 }
@@ -540,18 +545,18 @@ fn a_move_up_sends_the_card_and_up() {
     buttons(&harness, "Move up")[1].click();
     harness.run_steps(6);
     assert_eq!(
-        posts(&seen),
-        [(
-            "/api/action".to_string(),
-            serde_json::json!({"action": "queue-order", "key": "web#79", "dir": "up"})
-        )]
+        queue_presses(&seen),
+        [QueuePress::Order {
+            key: "web#79".into(),
+            way: Way::Up,
+        }]
     );
 }
 
 #[test]
 fn a_move_says_moving_in_its_row_until_the_answer() {
     let (prw, seen) = Watching::new();
-    let prw = prw.holding_tool_posts("/api/action");
+    let prw = prw.holding_queue_presses();
     let mut harness = queue_window("queue-move-moving.json", prw);
     buttons(&harness, "Move down")[0].click();
     harness.run_steps(2);
@@ -561,14 +566,14 @@ fn a_move_says_moving_in_its_row_until_the_answer() {
     assert!(up.iter().all(|arrow| arrow.accesskit_node().is_disabled()));
     buttons(&harness, "Move down")[0].click();
     harness.run_steps(2);
-    assert_eq!(posts(&seen).len(), 1);
+    assert_eq!(queue_presses(&seen).len(), 1);
     assert!(
         shown(&harness, Pane::Queue),
         "a click on a greyed arrow is no click on the row"
     );
 
-    let press = seen.lock().unwrap().held_tools.remove(0);
-    press.send(Watching::tool_done("/api/action")).unwrap();
+    let press = seen.lock().unwrap().held_queue_presses.remove(0);
+    press.send(Ok(QueueOutcome::Done("Saved.".into()))).unwrap();
     harness.run_steps(6);
     assert!(harness.query_by_label("Moving\u{2026}").is_none());
     assert_eq!(buttons(&harness, "Move up").len(), 3);
@@ -590,13 +595,7 @@ fn reset_to_automatic_order_stands_only_when_you_ordered_the_queue_and_sends_res
     let mut harness = queue_window("queue-reset.json", prw);
     harness.get_by_label("Reset to automatic order").click();
     harness.run_steps(6);
-    assert_eq!(
-        posts(&seen),
-        [(
-            "/api/action".to_string(),
-            serde_json::json!({"action": "queue-order", "reset": true})
-        )]
-    );
+    assert_eq!(queue_presses(&seen), [QueuePress::Reset]);
 
     let mut unplaced = queue_world();
     unplaced.placed = false;
@@ -608,19 +607,19 @@ fn reset_to_automatic_order_stands_only_when_you_ordered_the_queue_and_sends_res
 #[test]
 fn reset_says_resetting_until_the_answer() {
     let (prw, seen) = Watching::new();
-    let prw = prw.holding_tool_posts("/api/action");
+    let prw = prw.holding_queue_presses();
     let mut harness = queue_window("queue-reset-resetting.json", prw);
     harness.get_by_label("Reset to automatic order").click();
     harness.run_steps(2);
     harness.get_by_label("Resetting\u{2026}");
     assert!(harness.query_by_label("Reset to automatic order").is_none());
-    assert_eq!(posts(&seen).len(), 1);
+    assert_eq!(queue_presses(&seen).len(), 1);
 }
 
 #[test]
 fn a_workers_press_greys_both_steppers_until_the_answer() {
     let (prw, seen) = Watching::new();
-    let prw = prw.holding_tool_posts("/api/action");
+    let prw = prw.holding_queue_presses();
     let mut harness = queue_window("queue-workers-setting.json", prw);
     harness.get_by_label("PR reviews: one worker less").click();
     harness.run_steps(2);
@@ -629,7 +628,7 @@ fn a_workers_press_greys_both_steppers_until_the_answer() {
     }
     harness.get_by_label("PR reviews: one more worker").click();
     harness.run_steps(2);
-    assert_eq!(posts(&seen).len(), 1);
+    assert_eq!(queue_presses(&seen).len(), 1);
 }
 
 #[test]
@@ -643,27 +642,22 @@ fn the_workers_minus_sends_at_once_and_stands_greyed_at_one() {
     harness.get_by_label("PR reviews: one worker less").click();
     harness.run_steps(6);
     assert_eq!(
-        posts(&seen),
-        [(
-            "/api/action".to_string(),
-            serde_json::json!({"action": "at-once", "queue": "prs", "n": 1})
-        )]
+        queue_presses(&seen),
+        [QueuePress::Workers {
+            queue: "prs".into(),
+            n: 1,
+            ack: false,
+        }]
     );
 }
 
 #[test]
 fn the_workers_plus_asks_what_a_worker_costs_and_a_yes_sends_it_again_with_ack() {
     let (prw, seen) = Watching::new();
-    let prw = prw.tool_post_answers(
-        "/api/action",
-        vec![
-            raise_question(),
-            prw_window::prw::Told {
-                ok: true,
-                body: serde_json::json!({"ok": true, "message": "PR review workers: 3"}),
-            },
-        ],
-    );
+    let prw = prw.queue_press_answers(vec![
+        Ok(raise_question()),
+        Ok(QueueOutcome::Done("PR review workers: 3".into())),
+    ]);
     let mut harness = queue_window("queue-workers-more.json", prw);
     harness.get_by_label("PR reviews: one more worker").click();
     harness.run_steps(6);
@@ -672,21 +666,23 @@ fn the_workers_plus_asks_what_a_worker_costs_and_a_yes_sends_it_again_with_ack()
     harness.get_by_label("Each review here used: not known yet.");
     harness.get_by_label("Fewer than 5 PR reviews so far.");
     assert_eq!(
-        posts(&seen),
-        [(
-            "/api/action".to_string(),
-            serde_json::json!({"action": "at-once", "queue": "prs", "n": 3})
-        )],
+        queue_presses(&seen),
+        [QueuePress::Workers {
+            queue: "prs".into(),
+            n: 3,
+            ack: false,
+        }],
         "only the ask so far"
     );
     harness.get_by_label("Add a worker").click();
     harness.run_steps(6);
     assert_eq!(
-        posts(&seen)[1],
-        (
-            "/api/action".to_string(),
-            serde_json::json!({"action": "at-once", "queue": "prs", "n": 3, "ack": true})
-        )
+        queue_presses(&seen)[1],
+        QueuePress::Workers {
+            queue: "prs".into(),
+            n: 3,
+            ack: true,
+        }
     );
     assert!(harness
         .query_by_label("Add another PR review worker?")
@@ -696,7 +692,7 @@ fn the_workers_plus_asks_what_a_worker_costs_and_a_yes_sends_it_again_with_ack()
 #[test]
 fn cancel_on_the_raise_question_changes_nothing() {
     let (prw, seen) = Watching::new();
-    let prw = prw.tool_post_answers("/api/action", vec![raise_question()]);
+    let prw = prw.queue_press_answers(vec![Ok(raise_question())]);
     let mut harness = queue_window("queue-workers-cancel.json", prw);
     harness.get_by_label("PR reviews: one more worker").click();
     harness.run_steps(6);
@@ -705,19 +701,13 @@ fn cancel_on_the_raise_question_changes_nothing() {
     assert!(harness
         .query_by_label("Add another PR review worker?")
         .is_none());
-    assert_eq!(posts(&seen).len(), 1, "Cancel sends nothing");
+    assert_eq!(queue_presses(&seen).len(), 1, "Cancel sends nothing");
 }
 
 #[test]
 fn a_refused_workers_press_says_why_on_its_queue() {
     let (prw, _) = Watching::new();
-    let prw = prw.tool_post_answers(
-        "/api/action",
-        vec![prw_window::prw::Told {
-            ok: false,
-            body: serde_json::json!({"ok": false, "message": "workers are 1 to 8"}),
-        }],
-    );
+    let prw = prw.queue_press_answers(vec![Err("workers are 1 to 8".into())]);
     let mut harness = queue_window("queue-workers-refused.json", prw);
     harness.get_by_label("PR reviews: one worker less").click();
     harness.run_steps(6);

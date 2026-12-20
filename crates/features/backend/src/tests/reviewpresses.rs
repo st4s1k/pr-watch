@@ -128,16 +128,31 @@ fn with_review(rt: &AppRuntime, pass: Pass) {
         .unwrap();
 }
 
-fn pressed(rt: &AppRuntime, pass: Pass, request: &Value) -> (u16, Value) {
+fn pressed(
+    rt: &AppRuntime,
+    pass: Pass,
+    button: prw_action::action::ReviewButton<'_>,
+) -> (u16, Value) {
     with_review(rt, pass);
-    card(rt, request)
+    card(rt, prw_action::action::Button::Review(button))
 }
 
-fn review(rt: &AppRuntime, action: &str) -> (u16, Value) {
+fn review_now(rt: &AppRuntime) -> (u16, Value) {
     pressed(
         rt,
         Pass::None,
-        &json!({"action": action, "repo": "orders", "pr": 167}),
+        prw_action::action::ReviewButton::Now {
+            pr: KEY.parse().unwrap(),
+            auto: false,
+        },
+    )
+}
+
+fn review_close(rt: &AppRuntime) -> (u16, Value) {
+    pressed(
+        rt,
+        Pass::None,
+        prw_action::action::ReviewButton::Close(KEY.parse().unwrap()),
     )
 }
 
@@ -156,7 +171,10 @@ async fn review_presses_do_not_block_writer_auto_review() {
         pressed(
             rt,
             Pass::None,
-            &json!({"action": "pr-auto-review", "repo": "orders", "pr": 167, "on": true}),
+            prw_action::action::ReviewButton::AutoReview {
+                pr: KEY.parse().unwrap(),
+                on: true,
+            },
         )
     })
     .await;
@@ -168,7 +186,11 @@ async fn review_presses_do_not_block_writer_order() {
         pressed(
             rt,
             Pass::None,
-            &json!({"action": "queue-order", "order": [], "reset": true}),
+            prw_action::action::ReviewButton::Order {
+                keys: Vec::new(),
+                reset: true,
+                moved: None,
+            },
         )
     })
     .await;
@@ -180,7 +202,11 @@ async fn review_presses_do_not_block_writer_at_once() {
         pressed(
             rt,
             Pass::None,
-            &json!({"action": "at-once", "queue": "prs", "n": 1}),
+            prw_action::action::ReviewButton::AtOnce {
+                queue: "prs",
+                n: Some(1),
+                ack: false,
+            },
         )
     })
     .await;
@@ -216,7 +242,10 @@ async fn review_presses_do_not_block_writer_move() {
             .unwrap();
         card(
             rt,
-            &json!({"action": "queue-order", "key": "orders#169", "dir": "up"}),
+            prw_action::action::Button::Review(prw_action::action::ReviewButton::Move {
+                key: "orders#169",
+                dir: "up",
+            }),
         )
     })
     .await;
@@ -224,7 +253,7 @@ async fn review_presses_do_not_block_writer_move() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn review_presses_do_not_block_writer_now() {
-    not_blocked("review-now", Held::Info, |rt| review(rt, "review-now")).await;
+    not_blocked("review-now", Held::Info, review_now).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -233,7 +262,11 @@ async fn review_presses_do_not_block_writer_busy() {
         pressed(
             rt,
             Pass::None,
-            &json!({"action": "review-busy", "repo": "orders", "pr": 167, "how": "wait"}),
+            prw_action::action::ReviewButton::Busy {
+                pr: KEY.parse().unwrap(),
+                how: "wait",
+                always: false,
+            },
         )
     })
     .await;
@@ -241,7 +274,7 @@ async fn review_presses_do_not_block_writer_busy() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn review_presses_do_not_block_writer_close() {
-    not_blocked("review-close", Held::End, |rt| review(rt, "review-close")).await;
+    not_blocked("review-close", Held::End, review_close).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -250,7 +283,7 @@ async fn review_presses_do_not_block_writer_stop() {
         pressed(
             rt,
             Pass::Running,
-            &json!({"action": "review-stop", "repo": "orders", "pr": 167}),
+            prw_action::action::ReviewButton::Stop(KEY.parse().unwrap()),
         )
     })
     .await;
@@ -262,7 +295,7 @@ async fn review_presses_do_not_block_writer_pause() {
         pressed(
             rt,
             Pass::Running,
-            &json!({"action": "review-pause", "repo": "orders", "pr": 167}),
+            prw_action::action::ReviewButton::Pause(KEY.parse().unwrap()),
         )
     })
     .await;
@@ -274,7 +307,10 @@ async fn review_presses_do_not_block_writer_resume() {
         pressed(
             rt,
             Pass::Paused,
-            &json!({"action": "review-resume", "repo": "orders", "pr": 167}),
+            prw_action::action::ReviewButton::Resume {
+                pr: KEY.parse().unwrap(),
+                force: false,
+            },
         )
     })
     .await;
@@ -295,7 +331,12 @@ async fn review_presses_do_not_block_writer_mark_finding() {
             .unwrap();
         card(
             rt,
-            &json!({"action": "mark-finding", "repo": "orders", "pr": 167, "id": "f1", "mark": "done"}),
+            prw_action::action::Button::Review(prw_action::action::ReviewButton::MarkFinding {
+                pr: KEY.parse().unwrap(),
+                id: "f1",
+                mark: "done",
+                why: "",
+            }),
         )
     })
     .await;
@@ -323,7 +364,10 @@ async fn review_resume_stale_writes_nothing() {
     let pressed = lean.press(|rt| {
         card(
             rt,
-            &json!({"action": "review-resume", "repo": "orders", "pr": 167}),
+            prw_action::action::Button::Review(prw_action::action::ReviewButton::Resume {
+                pr: KEY.parse().unwrap(),
+                force: false,
+            }),
         )
     });
     gate.wait_inside();

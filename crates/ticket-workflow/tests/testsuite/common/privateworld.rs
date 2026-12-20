@@ -71,13 +71,7 @@ pub fn card(w: &World, now: &str) -> Value {
 
 pub fn begin(w: &World, now: &str) -> (String, String) {
     let server = serve(w, now);
-    let said = server
-        .api(
-            "POST",
-            "/api/action",
-            &json!({"action": "review-mine", "repo": "orders", "pr": 167}),
-        )
-        .json();
+    let said = server.review_now(Server::pr("orders", 167), false).json();
     assert_eq!(said["ok"], true, "{said}");
     server.stop();
     let start = session(w, &["review", "self-start", "orders", "167"]);

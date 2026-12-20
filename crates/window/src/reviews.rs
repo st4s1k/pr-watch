@@ -1,12 +1,8 @@
 use crate::ask::Ask;
-use crate::autoreview::AutoReviewLine;
-use crate::blockedline::BlockedLine;
 use crate::copylink::CopyLink;
 use crate::did::DidPanel;
 use crate::inplace::InPlace;
-use crate::lastread::LastRead;
 use crate::mergedview::MergedGo;
-use crate::myprs::{null_default, Cover, Run};
 use crate::pending::{Listed, Pending};
 use crate::prw::{CardAction, Prw};
 use crate::reading::Reading;
@@ -15,28 +11,25 @@ use crate::reviewnow::ReviewNow;
 use crate::reviewspane::ReviewsGo;
 use crate::sessions::Watch;
 use eframe::egui::Ui;
-use prw_types::clock;
+pub use prw_answers::reviews::{
+    Approve, Bands, CardGo, CardPill, CardPress, CardRun, CardTone, Checks, Held, MorePill,
+    PassState, PillItem, QueuedLine, ReviewBand, ReviewCard, ReviewRow, ReviewStage, Reviews,
+    RowKind, RunTone, Said, StageAt,
+};
 use prw_ui::theme::Tone;
 use prw_ui::widgets::{self, Mark};
-use serde::Deserialize;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 
 pub const REVIEWS_EVERY: f64 = 10.0;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum RowKind {
-    You,
-    Run,
-    Fix,
-    #[default]
-    #[serde(other)]
-    Idle,
+pub trait RowKindUi {
+    fn mark(self) -> Mark;
+    fn tone(self) -> Tone;
 }
 
-impl RowKind {
-    pub fn mark(self) -> Mark {
+impl RowKindUi for RowKind {
+    fn mark(self) -> Mark {
         match self {
             RowKind::You => Mark::Ring(Tone::Amber),
             RowKind::Run => Mark::Ring(Tone::Blue),
@@ -45,7 +38,7 @@ impl RowKind {
         }
     }
 
-    pub fn tone(self) -> Tone {
+    fn tone(self) -> Tone {
         match self {
             RowKind::You => Tone::Amber,
             RowKind::Run => Tone::Blue,
@@ -55,19 +48,12 @@ impl RowKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum RunTone {
-    Slow,
-    Stuck,
-    Paused,
-    #[default]
-    #[serde(other)]
-    Calm,
+pub trait RunToneUi {
+    fn tone(self) -> Option<Tone>;
 }
 
-impl RunTone {
-    pub fn tone(self) -> Option<Tone> {
+impl RunToneUi for RunTone {
+    fn tone(self) -> Option<Tone> {
         match self {
             RunTone::Slow | RunTone::Paused => Some(Tone::Amber),
             RunTone::Stuck => Some(Tone::Red),
@@ -76,31 +62,13 @@ impl RunTone {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Checks {
-    Green,
-    Red,
-    #[default]
-    #[serde(other)]
-    None,
+pub trait CardToneUi {
+    fn tone(self) -> Tone;
+    fn pill(self) -> Tone;
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum CardTone {
-    Blue,
-    Green,
-    Amber,
-    Red,
-    Plain,
-    #[default]
-    #[serde(other)]
-    Muted,
-}
-
-impl CardTone {
-    pub fn tone(self) -> Tone {
+impl CardToneUi for CardTone {
+    fn tone(self) -> Tone {
         match self {
             CardTone::Blue => Tone::Blue,
             CardTone::Green => Tone::Green,
@@ -111,7 +79,7 @@ impl CardTone {
         }
     }
 
-    pub fn pill(self) -> Tone {
+    fn pill(self) -> Tone {
         match self {
             CardTone::Blue => Tone::Blue,
             CardTone::Green => Tone::Green,
@@ -122,360 +90,44 @@ impl CardTone {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Said {
-    #[serde(deserialize_with = "null_default")]
-    pub words: String,
-    #[serde(deserialize_with = "null_default")]
-    pub tone: CardTone,
-    #[serde(deserialize_with = "null_default")]
-    pub tip: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct CardPill {
-    #[serde(deserialize_with = "null_default")]
-    pub words: String,
-    #[serde(deserialize_with = "null_default")]
-    pub tone: CardTone,
-    pub url: Option<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub tip: String,
-    #[serde(deserialize_with = "null_default")]
-    pub busy: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub folded: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct MorePill {
-    #[serde(deserialize_with = "null_default")]
-    pub words: String,
-    #[serde(deserialize_with = "null_default")]
-    pub less: String,
-    #[serde(deserialize_with = "null_default")]
-    pub tip: String,
-    #[serde(deserialize_with = "null_default")]
-    pub less_tip: String,
-    #[serde(deserialize_with = "null_default")]
-    pub tone: CardTone,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Approve {
-    #[serde(deserialize_with = "null_default")]
-    pub words: String,
-    #[serde(deserialize_with = "null_default")]
-    pub tip: String,
-    #[serde(deserialize_with = "null_default")]
-    pub head: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct CardGo {
-    #[serde(rename = "do", deserialize_with = "null_default")]
-    pub does: String,
-    #[serde(deserialize_with = "null_default")]
-    pub words: String,
-    #[serde(deserialize_with = "null_default")]
-    pub tip: String,
-    #[serde(deserialize_with = "null_default")]
-    pub off: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub asks: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct CardPress {
-    #[serde(rename = "do", deserialize_with = "null_default")]
-    pub does: String,
-    #[serde(deserialize_with = "null_default")]
-    pub words: String,
-    #[serde(deserialize_with = "null_default")]
-    pub tip: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct QueuedLine {
-    #[serde(deserialize_with = "null_default")]
-    pub words: String,
-    #[serde(deserialize_with = "null_default")]
-    pub spin: bool,
-    pub held: Option<Held>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Held {
-    #[serde(deserialize_with = "null_default")]
-    pub prompt: String,
-    #[serde(deserialize_with = "null_default")]
-    pub key: String,
-    #[serde(deserialize_with = "null_default")]
-    pub copy: Said,
-    #[serde(deserialize_with = "null_default")]
-    pub mine: Said,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HeldGo {
     Copy(String),
     Mine(String),
 }
 
-impl Held {
-    pub fn links(&self, ui: &mut Ui, pending: &Pending, list: Listed) -> Option<HeldGo> {
+pub struct HeldView;
+
+impl HeldView {
+    pub fn links(held: &Held, ui: &mut Ui, pending: &Pending, list: Listed) -> Option<HeldGo> {
         let mut go = None;
-        let copy = CopyLink::show(ui, &self.key, &self.copy.words).on_hover_text(&self.copy.tip);
+        let copy = CopyLink::show(ui, &held.key, &held.copy.words).on_hover_text(&held.copy.tip);
         if copy.clicked() {
-            go = Some(HeldGo::Copy(self.prompt.clone()));
+            go = Some(HeldGo::Copy(held.prompt.clone()));
         }
         let action = CardAction::HeldMine {
-            key: self.key.clone(),
+            key: held.key.clone(),
         };
         let place = InPlace::listed(pending, &action, list);
         let mine = !place.draw(ui)
-            && widgets::link(ui, &self.mine.words, false)
-                .on_hover_text(&self.mine.tip)
+            && widgets::link(ui, &held.mine.words, false)
+                .on_hover_text(&held.mine.tip)
                 .clicked();
         place.reason(ui);
         if mine {
-            go = Some(HeldGo::Mine(self.key.clone()));
+            go = Some(HeldGo::Mine(held.key.clone()));
         }
         go
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct CardRun {
-    #[serde(deserialize_with = "null_default")]
-    pub meta: Vec<Said>,
-    #[serde(flatten)]
-    pub run: Run,
+pub trait ReviewRowUi {
+    fn words_tone(&self) -> Tone;
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum StageAt {
-    Review,
-    Verdict,
-    Merge,
-    #[default]
-    #[serde(other)]
-    Queued,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ReviewStage {
-    #[serde(deserialize_with = "null_default")]
-    pub at: StageAt,
-    #[serde(deserialize_with = "null_default")]
-    pub verdict: String,
-    #[serde(deserialize_with = "null_default")]
-    pub tone: CardTone,
-    #[serde(deserialize_with = "null_default")]
-    pub live: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub done: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ReviewCard {
-    #[serde(deserialize_with = "null_default")]
-    pub pills: Vec<CardPill>,
-    pub more: Option<MorePill>,
-    #[serde(deserialize_with = "null_default")]
-    pub notes: String,
-    #[serde(deserialize_with = "null_default")]
-    pub line: Vec<Said>,
-    #[serde(deserialize_with = "null_default")]
-    pub session: Vec<Said>,
-    #[serde(deserialize_with = "null_default")]
-    pub gone: String,
-    pub approve: Option<Approve>,
-    pub run: Option<CardRun>,
-    pub did: Option<DidPanel>,
-    pub go: Option<CardGo>,
-    pub resume: Option<CardGo>,
-    pub queued: Option<QueuedLine>,
-    pub quiet: Option<CardPress>,
-    #[serde(deserialize_with = "null_default")]
-    pub stops: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub stamp: String,
-    #[serde(rename = "autoReview")]
-    pub auto_review: Option<AutoReviewLine>,
-    #[serde(rename = "mergeAfter")]
-    pub merge_after: Option<BlockedLine>,
-    pub stage: Option<ReviewStage>,
-}
-
-impl ReviewCard {
-    pub fn pill_line(&self, all: bool) -> Vec<PillItem<'_>> {
-        let last_folded = self.pills.iter().rposition(|pill| pill.folded);
-        let mut line = Vec::new();
-        for (at, pill) in self.pills.iter().enumerate() {
-            if all || !pill.folded {
-                line.push(PillItem::Pill(pill));
-            }
-            if last_folded == Some(at) {
-                line.extend(self.more.as_ref().map(PillItem::More));
-            }
-        }
-        line
-    }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum PillItem<'a> {
-    Pill(&'a CardPill),
-    More(&'a MorePill),
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct PassState {
-    #[serde(deserialize_with = "null_default")]
-    pub state: String,
-    pub since: i64,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ReviewRow {
-    #[serde(deserialize_with = "null_default")]
-    pub key: String,
-    #[serde(deserialize_with = "null_default")]
-    pub repo: String,
-    #[serde(deserialize_with = "null_default")]
-    pub number: prw_types::PrNumber,
-    #[serde(deserialize_with = "null_default")]
-    pub title: String,
-    #[serde(deserialize_with = "null_default")]
-    pub url: String,
-    #[serde(deserialize_with = "null_default")]
-    pub author: String,
-    #[serde(rename = "authorName", deserialize_with = "null_default")]
-    pub author_name: String,
-    pub lines: Option<u32>,
-    #[serde(deserialize_with = "null_default")]
-    pub mark: RowKind,
-    #[serde(deserialize_with = "null_default")]
-    pub words: String,
-    #[serde(deserialize_with = "null_default")]
-    pub tone: RunTone,
-    pub at: Option<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub old: bool,
-    #[serde(rename = "lastRead")]
-    pub last_read: Option<LastRead>,
-    #[serde(deserialize_with = "null_default")]
-    pub checks: Checks,
-    pub pass: Option<PassState>,
-    pub tag: Option<Said>,
-    #[serde(rename = "canMove", deserialize_with = "null_default")]
-    pub can_move: bool,
-    pub card: Option<ReviewCard>,
-}
-
-impl ReviewRow {
-    pub fn age(&self, now: i64) -> Option<String> {
-        let at = self.at.as_deref().and_then(clock::parse)?;
-        Some(clock::span((now - at).max(0)))
-    }
-
-    pub fn size(&self) -> Option<String> {
-        self.lines.map(|lines| format!("{lines} lines"))
-    }
-
-    pub fn by(&self) -> Option<&str> {
-        [self.author_name.as_str(), self.author.as_str()]
-            .into_iter()
-            .find(|name| !name.is_empty())
-    }
-
-    pub fn words_tone(&self) -> Tone {
+impl ReviewRowUi for ReviewRow {
+    fn words_tone(&self) -> Tone {
         self.tone.tone().unwrap_or_else(|| self.mark.tone())
-    }
-
-    pub fn label(&self) -> String {
-        format!("{}, #{}, {}", self.title, self.number, self.words)
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ReviewBand {
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    #[serde(deserialize_with = "null_default")]
-    pub title: String,
-    #[serde(deserialize_with = "null_default")]
-    pub count: usize,
-    #[serde(deserialize_with = "null_default")]
-    pub needs: usize,
-    #[serde(deserialize_with = "null_default")]
-    pub said: String,
-    #[serde(deserialize_with = "null_default")]
-    pub empty: String,
-    #[serde(deserialize_with = "null_default")]
-    pub folded: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub rows: Vec<ReviewRow>,
-}
-
-impl ReviewBand {
-    pub fn count_words(&self) -> String {
-        match self.count {
-            0 => String::new(),
-            count => count.to_string(),
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Bands {
-    #[serde(deserialize_with = "null_default")]
-    pub bands: Vec<ReviewBand>,
-    pub loading: Option<String>,
-    pub none: Option<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Reviews {
-    #[serde(deserialize_with = "null_default")]
-    pub band: Bands,
-    pub cover: Option<Cover>,
-}
-
-impl Reviews {
-    pub fn parse(body: &str) -> Result<Reviews, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
-    pub fn count(&self) -> usize {
-        self.band.bands.iter().map(|band| band.count).sum()
-    }
-
-    pub fn row_of(&self, key: &str) -> Option<&ReviewRow> {
-        let mut rows = self.band.bands.iter().flat_map(|band| &band.rows);
-        rows.find(|row| row.key == key)
-    }
-
-    pub fn card_of(&self, key: &str) -> Option<&ReviewCard> {
-        self.row_of(key)?.card.as_ref()
     }
 }
 

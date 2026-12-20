@@ -3,6 +3,9 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use prw_action::action::{Button, FixButton, Tell};
+use prw_answers::merged::{MergedPr, MergedPress};
+use prw_answers::refusal::Refusal;
 use prw_core::cli::provider::{MockProvider, Provider};
 use prw_core::git::{Failed, Git, MockGit};
 use prw_core::githost::{GitHost, HostComment, MockGitHost, PrState, Wrote};
@@ -338,31 +341,39 @@ async fn a_second_write_comes_back_at_once(runtime: &Arc<AppRuntime>) -> bool {
     matches!(second, Ok(Ok(7)))
 }
 
-fn approve_request(head: &str) -> Value {
-    json!({"repo": "orders", "pr": 167, "head": head})
+fn typed_reply(outcome: Result<String, Refusal>) -> (u16, Value) {
+    match outcome {
+        Ok(message) => (200, json!({"ok": true, "message": message})),
+        Err(refusal) => refusal.status_and_json(),
+    }
 }
 
 fn approve(rt: &AppRuntime) -> (u16, Value) {
-    MergePress::handle(rt, "/api/approve", &approve_request(OFFERED)).unwrap()
+    typed_reply(MergePress::approve_typed(
+        rt,
+        &KEY.parse().unwrap(),
+        OFFERED,
+    ))
 }
 
 fn post(rt: &AppRuntime) -> (u16, Value) {
-    FixPress::post(rt, &json!({"repo": "orders", "pr": 167, "id": "t-1"}))
+    typed_reply(FixPress::post_typed(rt, &KEY.parse().unwrap(), "t-1"))
 }
 
 fn mark_ready(rt: &AppRuntime) -> (u16, Value) {
-    let request = json!({"action": "pr-ready", "repo": "orders", "pr": 167});
-    let (ok, body) = CardButtons::held(rt, &request).unwrap().unwrap();
+    let button = Button::Fix(FixButton::MarkReady(KEY.parse().unwrap()));
+    let (ok, body) = CardButtons::held_button(rt, button).unwrap().unwrap();
     (u16::from(ok), body)
 }
 
 fn delete_branch(rt: &AppRuntime) -> (u16, Value) {
-    MergePress::handle(
+    typed_reply(MergePress::merged_press_typed(
         rt,
-        "/api/merged/branch",
-        &json!({"repo": "orders", "pr": 167}),
-    )
-    .unwrap()
+        &MergedPress::Branch(MergedPr {
+            repo: "orders".into(),
+            pr: prw_types::PrNumber::new(167),
+        }),
+    ))
 }
 
 async fn held_press(
@@ -557,30 +568,33 @@ async fn pr_press_stale_and_rerun() {
     lean.end().await;
 }
 
-fn card(rt: &AppRuntime, request: &Value) -> (u16, Value) {
-    let (ok, body) = CardButtons::held(rt, request).unwrap().unwrap();
+fn card(rt: &AppRuntime, button: Button<'_>) -> (u16, Value) {
+    let (ok, body) = CardButtons::held_button(rt, button).unwrap().unwrap();
     (u16::from(ok), body)
 }
 
 fn rebase_ask(rt: &AppRuntime) -> (u16, Value) {
     card(
         rt,
-        &json!({"action": "rebase-now", "prs": [KEY], "ask": true}),
+        Button::RebaseNow {
+            keys: vec![KEY],
+            ask: true,
+        },
     )
 }
 
 fn rebase_run(rt: &AppRuntime) -> (u16, Value) {
     card(
         rt,
-        &json!({"action": "rebase-now", "prs": [KEY], "ask": false}),
+        Button::RebaseNow {
+            keys: vec![KEY],
+            ask: false,
+        },
     )
 }
 
 fn conflict_solve(rt: &AppRuntime) -> (u16, Value) {
-    card(
-        rt,
-        &json!({"action": "conflict-solve", "repo": "orders", "pr": 167}),
-    )
+    card(rt, Button::ConflictSolve(KEY.parse().unwrap()))
 }
 
 fn check_again(rt: &AppRuntime) -> (u16, Value) {
@@ -590,31 +604,25 @@ fn check_again(rt: &AppRuntime) -> (u16, Value) {
             prw_merge::checks::Checks::call(ctx, &pr, "the check is flaky").unwrap();
         })
         .unwrap();
-    card(
-        rt,
-        &json!({"action": "check-again", "repo": "orders", "pr": 167}),
-    )
+    card(rt, Button::CheckAgain(KEY.parse().unwrap()))
 }
 
 fn resume(rt: &AppRuntime) -> (u16, Value) {
-    card(
-        rt,
-        &json!({"action": "pr-resume", "repo": "orders", "pr": 167}),
-    )
+    card(rt, Button::PrResume(KEY.parse().unwrap()))
 }
 
 fn tell_keep(rt: &AppRuntime) -> (u16, Value) {
     card(
         rt,
-        &json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "keep"}),
+        Button::Fix(FixButton::Tell {
+            pr: KEY.parse().unwrap(),
+            how: Tell::Keep,
+        }),
     )
 }
 
 fn push(rt: &AppRuntime) -> (u16, Value) {
-    card(
-        rt,
-        &json!({"action": "pr-push", "repo": "orders", "pr": 167}),
-    )
+    card(rt, Button::Fix(FixButton::Push(KEY.parse().unwrap())))
 }
 
 fn undo_comment(rt: &AppRuntime) -> (u16, Value) {
@@ -1077,7 +1085,10 @@ async fn a_review_press_refused_for_its_key_writes_one_actions_log_line() {
     let second = tokio::task::spawn_blocking(move || {
         card(
             &rt,
-            &json!({"action": "review-now", "repo": "orders", "pr": 167}),
+            Button::Review(prw_action::action::ReviewButton::Now {
+                pr: KEY.parse().unwrap(),
+                auto: false,
+            }),
         )
     })
     .await

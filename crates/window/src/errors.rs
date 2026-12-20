@@ -1,8 +1,7 @@
 use crate::health::HealthState;
-use crate::logs::LogName;
 use crate::prw::Prw;
 use crate::reading::Reading;
-pub use prw_answers::errors::{Acknowledge, ErrorRow, ErrorsAnswer, Severity, Summary};
+pub use prw_answers::errors::{Acknowledge, ErrorRow, ErrorsAnswer, Reveal, Severity, Summary};
 use prw_ui::theme::Tone;
 use std::collections::HashSet;
 
@@ -72,30 +71,6 @@ impl Filter {
             if !rows.iter().any(|row| row.source == *source) {
                 self.source = None;
             }
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Reveal {
-    Logs,
-    SupportBundle,
-    Log(LogName),
-}
-
-impl Reveal {
-    pub fn word(self) -> &'static str {
-        match self {
-            Reveal::Logs => "reveal-logs",
-            Reveal::SupportBundle => "support-bundle",
-            Reveal::Log(_) => "reveal-log",
-        }
-    }
-
-    pub fn body(self) -> serde_json::Value {
-        match self {
-            Reveal::Log(name) => serde_json::json!({"action": self.word(), "name": name.key()}),
-            Reveal::Logs | Reveal::SupportBundle => serde_json::json!({"action": self.word()}),
         }
     }
 }

@@ -1,4 +1,4 @@
-use crate::lastread::{fit_my_row, HoverTarget, LastRead, MyRowFit, MyRowWidths};
+use crate::lastread::{fit_my_row, HoverTarget, LastRead, LastReadUi, MyRowFit, MyRowWidths};
 use crate::myprs::Card;
 use crate::rowroom::RowRoom;
 use eframe::egui::{self, Color32, Galley, Pos2, Rect, Ui};

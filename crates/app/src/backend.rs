@@ -4,20 +4,35 @@ use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
-use prw_action::action::{ButtonWord, LoopButton};
+use prw_action::action::{
+    Button, ButtonWord, FixButton, LoopButton, ReviewButton, SettingsButton, Tell, Told as FixTold,
+};
+use prw_answers::actions::{MinePress, StagesTarget, SwitchKind, SwitchPress};
+use prw_answers::queue::{QueueOutcome, QueuePress};
+use prw_answers::refusal::Refusal;
 use prw_answers::whatsnew::WhatsNewAsk;
+use prw_backend::action::Buttons;
+use prw_backend::cards::CardRoutes;
+use prw_backend::fixpress::FixPress;
 use prw_backend::historyroutes::HistoryRoutes;
+use prw_backend::maproutes::MapRoutes;
+use prw_backend::mergepress::MergePress;
 use prw_backend::reports::Reports;
+use prw_backend::reviewpress::ReviewPress;
+use prw_backend::runs::RunPicker;
 use prw_backend::updatepress::UpdatePress;
 use prw_backend::usagepress::UsagePress;
 use prw_backend::{AppRuntime, Backend};
 use prw_sessions::page::Page;
+use prw_types::failure::refused;
+use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::statedir::StateDir;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::appearance::Appearance;
 use prw_window::claimask::ClaimQuestion;
+use prw_window::did::{DidPanel, DidPicker};
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use prw_window::expand::Comments;
 use prw_window::fields::Fields;
@@ -25,7 +40,7 @@ use prw_window::health::Health;
 use prw_window::history::HistoryAnswer;
 use prw_window::layout::LayoutStore;
 use prw_window::logs::{LogsAnswer, LogsAsk};
-use prw_window::merged::{MergedAnswer, MergedPr, MergedPress};
+use prw_window::merged::{MergedAnswer, MergedPress};
 use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
 #[cfg(feature = "dev")]
@@ -64,174 +79,440 @@ impl BackendPrw {
         }
     }
 
-    fn word_press(
-        word: &str,
-        repo: &str,
-        number: prw_types::PrNumber,
-        auto: bool,
-    ) -> (&'static str, Value) {
-        let mut body = json!({"action": word, "repo": repo, "pr": number});
-        if auto {
-            body["auto"] = json!(true);
-        }
-        ("/api/action", body)
+    fn pr_key(repo: &str, number: PrNumber) -> PrKey {
+        repo.parse()
+            .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))
     }
 
     pub(crate) fn request(action: CardAction) -> (&'static str, Value) {
         match action {
+            CardAction::Ticket {
+                key,
+                version,
+                press,
+            } => Self::ticket_request(&key, &version, press),
+            CardAction::Session { .. }
+            | CardAction::AutoFix { .. }
+            | CardAction::AutoPush { .. }
+            | CardAction::Press { .. }
+            | CardAction::Start { .. }
+            | CardAction::Approve { .. }
+            | CardAction::Busy { .. }
+            | CardAction::HeldMine { .. }
+            | CardAction::ReviewNow { .. }
+            | CardAction::ReviewResume { .. }
+            | CardAction::PrAutoReview { .. }
+            | CardAction::Mine { .. }
+            | CardAction::RepoAutoReview { .. }
+            | CardAction::AutoReview { .. }
+            | CardAction::Queue { .. } => ("", json!({})),
+        }
+    }
+
+    pub(crate) fn action_button(action: &CardAction) -> Option<Button<'_>> {
+        match action {
             CardAction::AutoFix {
                 repo, number, on, ..
-            } => (
-                "/api/action",
-                json!({"action": "thread-autofix", "repo": repo, "pr": number, "on": on}),
-            ),
+            } => Some(Button::Fix(FixButton::AutoFix {
+                pr: Self::pr_key(repo, *number),
+                on: *on,
+            })),
             CardAction::AutoPush {
                 repo, number, on, ..
-            } => (
-                "/api/action",
-                json!({"action": "thread-autopush", "repo": repo, "pr": number, "on": on}),
-            ),
-            CardAction::Press {
-                repo,
-                number,
-                word,
-                auto,
-                ..
-            } => Self::word_press(&word, &repo, number, auto),
-            CardAction::Start { repo, number, .. } => (
-                "/api/action",
-                json!({"action": "thread-tell", "repo": repo, "pr": number, "do": "start"}),
-            ),
-            CardAction::Approve {
-                repo, number, head, ..
-            } => (
-                "/api/approve",
-                json!({"repo": repo, "pr": number, "head": head}),
-            ),
+            } => Some(Button::Fix(FixButton::AutoPush {
+                pr: Self::pr_key(repo, *number),
+                on: *on,
+            })),
+            CardAction::Start { repo, number, .. } => Some(Button::Fix(FixButton::Tell {
+                pr: Self::pr_key(repo, *number),
+                how: Tell::Session(Ok(FixTold::Start)),
+            })),
             CardAction::Busy {
                 repo,
                 number,
                 how,
                 always,
                 ..
-            } => (
-                "/api/action",
-                json!({"action": "review-busy", "repo": repo, "pr": number, "how": how, "always": always}),
-            ),
-            CardAction::HeldMine { key } => ("", json!({"key": key})),
-            CardAction::ReviewNow {
-                repo, number, auto, ..
-            } => Self::word_press("review-now", &repo, number, auto),
-            CardAction::ReviewResume {
-                repo,
-                number,
-                force,
-                ..
-            } => (
-                "/api/action",
-                json!({"action": "review-resume", "repo": repo, "pr": number, "force": force}),
-            ),
+            } => Some(Button::Review(ReviewButton::Busy {
+                pr: Self::pr_key(repo, *number),
+                how,
+                always: *always,
+            })),
             CardAction::PrAutoReview {
                 repo, number, on, ..
-            } => (
-                "/api/action",
-                json!({"action": "pr-auto-review", "repo": repo, "pr": number, "on": on}),
-            ),
+            } => Some(Button::Review(ReviewButton::AutoReview {
+                pr: Self::pr_key(repo, *number),
+                on: *on,
+            })),
+            CardAction::Press { .. }
+            | CardAction::Approve { .. }
+            | CardAction::Session { .. }
+            | CardAction::HeldMine { .. }
+            | CardAction::ReviewNow { .. }
+            | CardAction::ReviewResume { .. }
+            | CardAction::Ticket { .. }
+            | CardAction::Mine { .. }
+            | CardAction::RepoAutoReview { .. }
+            | CardAction::AutoReview { .. }
+            | CardAction::Queue { .. } => None,
+        }
+    }
+
+    pub(crate) fn switch_for(action: &CardAction) -> Option<SwitchPress> {
+        match action {
+            CardAction::RepoAutoReview { repo, on } => Some(SwitchPress {
+                kind: SwitchKind::AutoReview,
+                on: *on,
+                repo: Some(repo.clone()),
+                from_panel: false,
+            }),
+            CardAction::AutoReview { on } => Some(SwitchPress {
+                kind: SwitchKind::AutoReview,
+                on: *on,
+                repo: None,
+                from_panel: false,
+            }),
+            CardAction::AutoFix { .. }
+            | CardAction::AutoPush { .. }
+            | CardAction::Press { .. }
+            | CardAction::Start { .. }
+            | CardAction::Approve { .. }
+            | CardAction::Session { .. }
+            | CardAction::Busy { .. }
+            | CardAction::HeldMine { .. }
+            | CardAction::ReviewNow { .. }
+            | CardAction::ReviewResume { .. }
+            | CardAction::PrAutoReview { .. }
+            | CardAction::Ticket { .. }
+            | CardAction::Mine { .. }
+            | CardAction::Queue { .. } => None,
+        }
+    }
+
+    fn press_action(rt: &Arc<AppRuntime>, action: CardAction) -> Result<String, Refusal> {
+        if let Some(button) = Self::action_button(&action) {
+            return Self::sync_button(rt, button);
+        }
+        if let Some(switch) = Self::switch_for(&action) {
+            return Buttons::press_switch(rt, &switch);
+        }
+        match action {
+            CardAction::Press {
+                repo,
+                number,
+                word,
+                auto,
+                ..
+            } => {
+                let button = Self::word_button(Self::pr_key(&repo, number), &word, auto)?;
+                Self::sync_button(rt, button)
+            }
+            CardAction::Approve {
+                repo, number, head, ..
+            } => MergePress::approve_typed(rt, &Self::pr_key(&repo, number), &head),
+            CardAction::HeldMine { key } => {
+                let pr = key
+                    .parse::<PrKey>()
+                    .ok()
+                    .filter(|pr| !pr.repo().is_empty())
+                    .ok_or_else(|| Refusal::bad_input("no PR named"))?;
+                UsagePress::open_mine_typed(rt, &pr)
+            }
+            CardAction::ReviewNow { .. }
+            | CardAction::ReviewResume { .. }
+            | CardAction::Queue { .. } => Err(Refusal::bad_input(
+                "dialog actions go through review_now, review_resume, or queue_press",
+            )),
+            CardAction::Mine {
+                repo,
+                number,
+                press,
+                ..
+            } => Self::press_mine(rt, &Self::pr_key(&repo, number), press),
             CardAction::Session {
                 id,
                 repo,
                 pr,
                 key,
                 word,
-            } => Self::session_request(&id, repo.as_deref(), pr, &key, &word),
-            CardAction::Ticket {
-                key,
-                version,
-                press,
-            } => Self::ticket_request(&key, &version, press),
-            CardAction::Mine {
-                repo,
-                number,
-                press,
-                ..
-            } => {
-                let pr = repo.parse().map_or_else(
-                    |_| prw_types::PrKey::empty(number),
-                    |name| prw_types::PrKey::new(name, number),
-                );
-                press.wire(&pr)
+            } => Self::press_session(
+                rt,
+                &id,
+                Self::pr_key(repo.as_deref().unwrap_or(""), pr.unwrap_or_default()),
+                &key,
+                &word,
+            ),
+            action @ CardAction::Ticket { .. } => {
+                let (path, body) = Self::request(action);
+                let (status, raw) = Backend::post(rt, path, &body);
+                Self::accepted(status, &raw)
+                    .ok_or_else(|| Refusal::bad_input(Self::why(status, &raw)))
             }
-            CardAction::RepoAutoReview { repo, on } => (
-                "/api/action",
-                json!({"action": if on { "repo-auto-review-on" } else { "repo-auto-review-off" }, "repo": repo}),
-            ),
-            CardAction::AutoReview { on } => (
-                "/api/action",
-                json!({"action": if on { "auto-review-on" } else { "auto-review-off" }}),
-            ),
-            CardAction::Queue { press } => press.wire(),
+            CardAction::AutoFix { .. }
+            | CardAction::AutoPush { .. }
+            | CardAction::Start { .. }
+            | CardAction::Busy { .. }
+            | CardAction::PrAutoReview { .. }
+            | CardAction::RepoAutoReview { .. }
+            | CardAction::AutoReview { .. } => unreachable!(),
         }
     }
 
-    fn panel_request(press: PanelPress) -> (&'static str, Value) {
-        let body = match press {
-            PanelPress::PowerOn => json!({"action": ButtonWord::PowerOn.as_str()}),
-            PanelPress::Shutdown { review: None } => {
-                json!({"action": ButtonWord::Shutdown.as_str()})
+    fn sync_button(rt: &Arc<AppRuntime>, button: Button<'_>) -> Result<String, Refusal> {
+        Buttons::press_button(rt, button, false).map(|pressed| pressed.message)
+    }
+
+    pub(crate) fn word_button(
+        pr: PrKey,
+        word: &str,
+        auto: bool,
+    ) -> Result<Button<'static>, Refusal> {
+        let Some(kind) = ButtonWord::parse(word) else {
+            return Err(Refusal::not_found(
+                "This address is not built into this app yet.",
+            ));
+        };
+        Ok(match kind {
+            ButtonWord::ConflictSolve => Button::ConflictSolve(pr),
+            ButtonWord::CheckAgain => Button::CheckAgain(pr),
+            ButtonWord::MergeAgain => Button::MergeAgain(pr),
+            ButtonWord::PrPush => Button::Fix(FixButton::Push(pr)),
+            ButtonWord::PrReady => Button::Fix(FixButton::MarkReady(pr)),
+            ButtonWord::PrStop => Button::PrStop(pr),
+            ButtonWord::PrResume => Button::PrResume(pr),
+            ButtonWord::ReviewNow | ButtonWord::ReviewMine => {
+                Button::Review(ReviewButton::Now { pr, auto })
             }
-            PanelPress::Shutdown {
-                review: Some(review),
-            } => json!({"action": ButtonWord::Shutdown.as_str(), "review": review}),
+            ButtonWord::QuietMove => Button::Review(ReviewButton::QuietMove(pr)),
+            ButtonWord::ReviewStop => Button::Review(ReviewButton::Stop(pr)),
+            ButtonWord::ReviewClose => Button::Review(ReviewButton::Close(pr)),
+            ButtonWord::ReviewPause => Button::Review(ReviewButton::Pause(pr)),
+            ButtonWord::ReviewResume => Button::Review(ReviewButton::Resume { pr, force: false }),
+            ButtonWord::Run
+            | ButtonWord::Status
+            | ButtonWord::Shutdown
+            | ButtonWord::PowerOn
+            | ButtonWord::Reopen
+            | ButtonWord::Quit
+            | ButtonWord::RevealLog
+            | ButtonWord::RevealLogs
+            | ButtonWord::SupportBundle
+            | ButtonWord::RebaseNow
+            | ButtonWord::CheckRerun
+            | ButtonWord::TakeWatcher
+            | ButtonWord::PauseNoteSeen
+            | ButtonWord::ProviderNoteSeen
+            | ButtonWord::MigrationPlusDismiss
+            | ButtonWord::EndRogue
+            | ButtonWord::SessionEnd
+            | ButtonWord::ThreadSend
+            | ButtonWord::ThreadAutofix
+            | ButtonWord::ThreadAutopush
+            | ButtonWord::ThreadTell
+            | ButtonWord::PrReviewers
+            | ButtonWord::PrAutoReview
+            | ButtonWord::MarkFinding
+            | ButtonWord::ReviewBusy
+            | ButtonWord::QueueOrder
+            | ButtonWord::AtOnce
+            | ButtonWord::Interval
+            | ButtonWord::Hours
+            | ButtonWord::WhatsNew => {
+                return Err(Refusal::not_found(
+                    "This address is not built into this app yet.",
+                ));
+            }
+        })
+    }
+
+    fn tell_of<'a>(pr: &PrKey, how: &'a str, session: &'a str, name: &'a str) -> Tell<'a> {
+        match how {
+            "keep" => Tell::Keep,
+            "throw" => Tell::Throw,
+            "start" => Tell::Session(Ok(FixTold::Start)),
+            "stop" => Tell::Session(Ok(FixTold::Stop { session, name })),
+            "again" => Tell::Session(Ok(FixTold::Again { session, name })),
+            other => Tell::Session(Err(refused(format!(
+                "{}: {other} is not a way to tell",
+                pr.shown()
+            )))),
+        }
+    }
+
+    pub(crate) fn mine_button(pr: PrKey, press: &MinePress) -> Option<Button<'_>> {
+        match press {
+            MinePress::Mark { id, mark } => Some(Button::Review(ReviewButton::MarkFinding {
+                pr,
+                id,
+                mark,
+                why: "",
+            })),
+            MinePress::ChangeDone { id } => Some(Button::Review(ReviewButton::MarkFinding {
+                pr,
+                id,
+                mark: "done",
+                why: "",
+            })),
+            MinePress::Send { id } => Some(Button::Fix(FixButton::Send {
+                pr,
+                ids: id.as_deref().into_iter().collect(),
+            })),
+            MinePress::Tell { how, session, name } => Some(Button::Fix(FixButton::Tell {
+                how: Self::tell_of(&pr, how, session, name),
+                pr,
+            })),
+            MinePress::Rebase { keys } => Some(Button::RebaseNow {
+                keys: keys.iter().map(String::as_str).collect(),
+                ask: false,
+            }),
+            MinePress::Rerun { check } => Some(Button::CheckRerun { pr, check }),
+            MinePress::Reviewers { add, remove } => Some(Button::PrReviewers {
+                pr,
+                add: add.iter().map(String::as_str).collect(),
+                remove: remove.iter().map(String::as_str).collect(),
+            }),
+            MinePress::TeamMark { .. }
+            | MinePress::TeamPost { .. }
+            | MinePress::WaitSet { .. }
+            | MinePress::WaitClear { .. }
+            | MinePress::AfterClear
+            | MinePress::ConditionMet { .. } => None,
+        }
+    }
+
+    fn press_mine(rt: &Arc<AppRuntime>, pr: &PrKey, press: MinePress) -> Result<String, Refusal> {
+        if let Some(button) = Self::mine_button(pr.clone(), &press) {
+            return Self::sync_button(rt, button);
+        }
+        match press {
+            MinePress::TeamMark { id, mark } => FixPress::mark_typed(rt, pr, &id, &mark),
+            MinePress::TeamPost { id } => FixPress::post_typed(rt, pr, &id),
+            MinePress::WaitSet {
+                ticket: _,
+                who,
+                what,
+                link,
+                story,
+            } => MergePress::wait_set_typed(
+                rt,
+                &prw_answers::actions::WaitSet {
+                    pr: pr.clone(),
+                    ticket: String::new(),
+                    who,
+                    what,
+                    link,
+                    story,
+                },
+            ),
+            MinePress::WaitClear { ticket } => MergePress::wait_clear_typed(rt, pr, &ticket),
+            MinePress::AfterClear => MergePress::wait_after_clear_typed(rt, pr),
+            MinePress::ConditionMet { n } => MergePress::wait_met_typed(rt, pr, n),
+            MinePress::Mark { .. }
+            | MinePress::ChangeDone { .. }
+            | MinePress::Send { .. }
+            | MinePress::Tell { .. }
+            | MinePress::Rebase { .. }
+            | MinePress::Rerun { .. }
+            | MinePress::Reviewers { .. } => unreachable!(),
+        }
+    }
+
+    pub(crate) fn panel_button(press: &PanelPress) -> Option<Button<'_>> {
+        match press {
             PanelPress::Interval { after, seconds } => {
-                let mut body = json!({"action": ButtonWord::Interval.as_str(), "seconds": seconds});
-                if after {
-                    body["after"] = json!(true);
-                }
-                body
+                Some(Button::Settings(SettingsButton::Interval {
+                    after: *after,
+                    seconds: Some(*seconds),
+                }))
             }
-            PanelPress::Hours { from, to, on } => {
-                let mut body =
-                    json!({"action": ButtonWord::Hours.as_str(), "from": from, "to": to});
-                if let Some(on) = on {
-                    body["on"] = json!(on);
-                }
-                body
+            PanelPress::Hours { from, to, on } => Some(Button::Settings(SettingsButton::Hours {
+                from,
+                to,
+                on: *on,
+            })),
+            PanelPress::ProviderNoteSeen => Some(Button::ProviderNoteSeen),
+            PanelPress::DismissPlusMigration => Some(Button::MigrationPlusDismiss),
+            PanelPress::PowerOn
+            | PanelPress::Shutdown { .. }
+            | PanelPress::PauseNoteSeen
+            | PanelPress::TakeWatcher
+            | PanelPress::Switch { .. } => None,
+        }
+    }
+
+    pub(crate) fn press_panel_sync(
+        rt: &Arc<AppRuntime>,
+        press: PanelPress,
+    ) -> Result<String, Refusal> {
+        match press {
+            PanelPress::PowerOn => {
+                Buttons::press_button_async_blocking(rt, Button::Loop(LoopButton::PowerOn), true)
+                    .map(|p| p.message)
+            }
+            PanelPress::Shutdown { .. } => {
+                Buttons::press_button_async_blocking(rt, Button::Loop(LoopButton::Shutdown), true)
+                    .map(|p| p.message)
+            }
+            PanelPress::PauseNoteSeen => {
+                Buttons::press_button_async_blocking(rt, Button::PauseNoteSeen, true)
+                    .map(|p| p.message)
+            }
+            PanelPress::TakeWatcher => {
+                Buttons::press_button_async_blocking(rt, Button::TakeWatcher, true)
+                    .map(|p| p.message)
             }
             PanelPress::Switch { id, on } => {
-                json!({"action": format!("{id}-{}", if on { "on" } else { "off" })})
+                let kind = SwitchKind::parse_id(&id).ok_or_else(|| {
+                    Refusal::not_found("This address is not built into this app yet.")
+                })?;
+                Buttons::press_switch(
+                    rt,
+                    &SwitchPress {
+                        kind,
+                        on,
+                        repo: None,
+                        from_panel: true,
+                    },
+                )
             }
-            PanelPress::PauseNoteSeen => json!({"action": ButtonWord::PauseNoteSeen.as_str()}),
-            PanelPress::ProviderNoteSeen => {
-                json!({"action": ButtonWord::ProviderNoteSeen.as_str()})
+            ref sync @ (PanelPress::Interval { .. }
+            | PanelPress::Hours { .. }
+            | PanelPress::ProviderNoteSeen
+            | PanelPress::DismissPlusMigration) => {
+                let Some(button) = Self::panel_button(sync) else {
+                    return Err(Refusal::bad_input("not a panel press"));
+                };
+                Buttons::press_button(rt, button, true).map(|p| p.message)
             }
-            PanelPress::DismissPlusMigration => {
-                json!({"action": ButtonWord::MigrationPlusDismiss.as_str()})
-            }
-            PanelPress::TakeWatcher => json!({"action": ButtonWord::TakeWatcher.as_str()}),
-        };
-        ("/api/action", body)
+        }
     }
 
-    fn session_request(
+    fn press_session(
+        rt: &Arc<AppRuntime>,
         id: &str,
-        repo: Option<&str>,
-        pr: Option<prw_types::PrNumber>,
+        pr: PrKey,
         key: &str,
         word: &str,
-    ) -> (&'static str, Value) {
+    ) -> Result<String, Refusal> {
         if word == Page::EXPORT {
-            ("/api/terminal/export", json!({"session": id}))
-        } else if word == ButtonWord::EndRogue.as_str() || word == ButtonWord::SessionEnd.as_str() {
-            ("/api/action", json!({"action": word, "id": id}))
-        } else if word == "ticket-stop" {
-            let ticket = key.split('@').next().unwrap_or(key);
-            ("/api/tickets/stop", json!({"key": ticket}))
-        } else {
-            (
-                "/api/action",
-                json!({"action": word, "repo": repo, "pr": pr}),
-            )
+            let (status, raw) = Backend::post(rt, "/api/terminal/export", &json!({"session": id}));
+            return Self::accepted(status, &raw)
+                .ok_or_else(|| Refusal::bad_input(Self::why(status, &raw)));
         }
+        if word == "ticket-stop" {
+            let ticket = key.split('@').next().unwrap_or(key);
+            let (status, raw) = Backend::post(rt, "/api/tickets/stop", &json!({"key": ticket}));
+            return Self::accepted(status, &raw)
+                .ok_or_else(|| Refusal::bad_input(Self::why(status, &raw)));
+        }
+        let button = if word == ButtonWord::EndRogue.as_str() {
+            Button::EndRogue(id)
+        } else if word == ButtonWord::SessionEnd.as_str() {
+            Button::SessionEnd(id)
+        } else {
+            return Self::sync_button(rt, Self::word_button(pr, word, false)?);
+        };
+        Self::sync_button(rt, button)
     }
 
     fn ticket_request(key: &str, version: &str, press: TicketPress) -> (&'static str, Value) {
@@ -298,13 +579,6 @@ impl BackendPrw {
             .map_or_else(|| format!("the app answered {status}"), str::to_string)
     }
 
-    fn refusal(status: u16, body: &Value) -> String {
-        body["line"]
-            .as_str()
-            .filter(|s| !s.is_empty())
-            .map_or_else(|| Self::why(status, body), str::to_string)
-    }
-
     fn accepted(status: u16, body: &Value) -> Option<String> {
         (status == 200 && body["ok"] == true)
             .then(|| body["message"].as_str().unwrap_or_default().to_string())
@@ -345,19 +619,8 @@ impl BackendPrw {
         what: &'static str,
         parse: fn(&str) -> Result<T, serde_json::Error>,
     ) -> Receiver<Result<T, String>> {
-        self.read_slice_fresh(pick, |_, slice| slice, fallback, what, parse)
-    }
-
-    fn read_slice_fresh<T: Send + 'static>(
-        &self,
-        pick: fn(&prw_backend::slices::Slices) -> Value,
-        fresh: fn(&StateDir, Value) -> Value,
-        fallback: &'static str,
-        what: &'static str,
-        parse: fn(&str) -> Result<T, serde_json::Error>,
-    ) -> Receiver<Result<T, String>> {
         self.on_thread(move |rt| {
-            let slice = fresh(&rt.state_dir, pick(&rt.slices.load()));
+            let slice = pick(&rt.slices.load());
             if !slice.is_null() {
                 return parse(&slice.to_string())
                     .map_err(|err| format!("could not read the {what} answer: {err}"));
@@ -369,6 +632,24 @@ impl BackendPrw {
             } else {
                 Err(Self::why(status, &body))
             }
+        })
+    }
+
+    fn read_typed_slice<T: Send + 'static>(
+        &self,
+        pick: fn(&prw_backend::slices::Slices) -> Value,
+        fresh: fn(&StateDir, Value) -> Value,
+        from_slice: fn(Value) -> Result<T, serde_json::Error>,
+        fallback: fn(&Arc<AppRuntime>) -> Result<T, Refusal>,
+        what: &'static str,
+    ) -> Receiver<Result<T, String>> {
+        self.on_thread(move |rt| {
+            let slice = fresh(&rt.state_dir, pick(&rt.slices.load()));
+            if !slice.is_null() {
+                return from_slice(slice)
+                    .map_err(|err| format!("could not read the {what} answer: {err}"));
+            }
+            fallback(rt).map_err(|r| r.words)
         })
     }
 
@@ -415,52 +696,55 @@ impl BackendPrw {
 
 impl Prw for BackendPrw {
     fn check_now(&self) -> Receiver<Result<String, String>> {
-        self.post(
-            "/api/action",
-            json!({"action": LoopButton::Run.word().as_str()}),
-        )
+        self.on_thread(|rt| {
+            Buttons::press_button_async_blocking(rt, Button::Loop(LoopButton::Run), false)
+                .map(|p| p.message)
+                .map_err(|r| r.words)
+        })
     }
 
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
-        self.read_slice_fresh(
+        self.read_typed_slice(
             |s| s.my_prs.clone(),
             prw_backend::slices::Slices::config_stamped,
-            "/api/my-prs",
+            serde_json::from_value,
+            |rt| CardRoutes::my_prs_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt)),
             "My PRs",
-            MyPrs::parse,
         )
     }
 
     fn reviews(&self) -> Receiver<Result<Reviews, String>> {
-        self.read_slice(
+        self.read_typed_slice(
             |s| s.reviews.clone(),
-            "/api/reviews",
+            |_, s| s,
+            serde_json::from_value,
+            |rt| CardRoutes::reviews_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt)),
             "PR reviews",
-            Reviews::parse,
         )
     }
 
     fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
-        self.read_slice(
+        self.read_typed_slice(
             |s| s.queue.clone(),
-            "/api/queue",
+            |_, s| s,
+            serde_json::from_value,
+            |rt| CardRoutes::queue_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt)),
             "Review queue",
-            QueueAnswer::parse,
         )
     }
 
     fn panel(&self) -> Receiver<Result<PanelAnswer, String>> {
-        self.read_slice(
+        self.read_typed_slice(
             |s| s.panel.clone(),
-            "/api/panel",
+            |_, s| s,
+            serde_json::from_value,
+            |rt| CardRoutes::panel_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt)),
             "menu-bar panel",
-            PanelAnswer::parse,
         )
     }
 
     fn panel_press(&self, press: PanelPress) -> Receiver<Result<String, String>> {
-        let (path, body) = Self::panel_request(press);
-        self.post(path, body)
+        self.on_thread(move |rt| Self::press_panel_sync(rt, press).map_err(|r| r.words))
     }
 
     fn usage(&self) -> Receiver<Result<UsageAnswer, String>> {
@@ -501,11 +785,16 @@ impl Prw for BackendPrw {
     }
 
     fn merged(&self, repo: Option<String>) -> Receiver<Result<MergedAnswer, String>> {
-        let path = match repo {
-            Some(repo) => format!("/api/merged?repo={}", Query::encoded(&repo)),
-            None => "/api/merged".into(),
-        };
-        self.read(path, "Merged", MergedAnswer::parse)
+        self.on_thread(move |rt| {
+            CardRoutes::merged_typed(
+                &rt.state_dir,
+                &rt.registry,
+                &*rt.parts,
+                Some(rt),
+                repo.as_deref(),
+            )
+            .map_err(|r| r.words)
+        })
     }
 
     fn history(&self, open: bool) -> Receiver<Result<HistoryAnswer, String>> {
@@ -516,35 +805,14 @@ impl Prw for BackendPrw {
     }
 
     fn merged_press(&self, press: MergedPress) -> Receiver<Result<String, String>> {
-        let prs = |list: Vec<MergedPr>| {
-            let prs: Vec<_> = list
-                .into_iter()
-                .map(|one| json!({"repo": one.repo, "pr": one.pr}))
-                .collect();
-            json!({ "prs": prs })
-        };
-        let (path, body) = match press {
-            MergedPress::Remove(one) => (
-                "/api/merged/remove",
-                json!({"repo": one.repo, "pr": one.pr}),
-            ),
-            MergedPress::Branch(one) => (
-                "/api/merged/branch",
-                json!({"repo": one.repo, "pr": one.pr}),
-            ),
-            MergedPress::Clear(list) => ("/api/merged/clear", prs(list)),
-            MergedPress::Branches(list) => ("/api/merged/branches", prs(list)),
-            MergedPress::Hand(one, step, ticked) => (
-                "/api/merged/hand",
-                json!({"repo": one.repo, "pr": one.pr, "step": step, "ticked": ticked}),
-            ),
-        };
-        self.post(path, body)
+        self.on_thread(move |rt| MergePress::merged_press_typed(rt, &press).map_err(|r| r.words))
     }
 
     fn recent(&self, ask: RecentAsk) -> Receiver<Result<RecentAnswer, String>> {
-        let path = format!("/api/recent?{}", ask.query());
-        self.read(path, "Recent", RecentAnswer::parse)
+        self.on_thread(move |rt| {
+            CardRoutes::recent_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt), &ask)
+                .map_err(|r| r.words)
+        })
     }
 
     fn update_now(&self) -> Receiver<Result<InstallDone, String>> {
@@ -577,35 +845,34 @@ impl Prw for BackendPrw {
     }
 
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
-        if let CardAction::HeldMine { key } = action {
-            return self.on_thread(move |rt| {
-                let pr = key
-                    .parse::<prw_types::prkey::PrKey>()
-                    .ok()
-                    .filter(|pr| !pr.repo().is_empty())
-                    .ok_or_else(|| "no PR named".to_string())?;
-                UsagePress::open_mine_typed(rt, &pr).map_err(|r| r.words)
-            });
-        }
-        let (path, body) = Self::request(action);
-        self.post(path, body)
+        self.on_thread(move |rt| Self::press_action(rt, action).map_err(|r| r.words))
     }
 
     fn review_now(&self, pr: prw_types::PrKey, auto: bool) -> Receiver<Result<Pressed, String>> {
-        let (path, body) = Self::request(CardAction::ReviewNow {
-            key: String::new(),
-            repo: pr.repo().to_string(),
-            number: pr.number(),
-            auto,
-        });
         self.on_thread(move |rt| {
-            let (status, raw) = Backend::post(rt, path, &body);
-            if Self::accepted(status, &raw).is_some() {
-                Pressed::parse(&raw.to_string())
-                    .map_err(|err| format!("could not read the Review now answer: {err}"))
-            } else {
-                Err(Self::refusal(status, &raw))
-            }
+            ReviewPress::review_now_typed(rt, pr, auto).map_err(|r| r.line_or_message().to_string())
+        })
+    }
+
+    fn review_resume(&self, pr: PrKey, force: bool) -> Receiver<Result<QueueOutcome, String>> {
+        self.on_thread(move |rt| ReviewPress::resume_typed(rt, pr, force).map_err(|r| r.words))
+    }
+
+    fn queue_press(&self, press: QueuePress) -> Receiver<Result<QueueOutcome, String>> {
+        self.on_thread(move |rt| ReviewPress::queue_press_typed(rt, &press).map_err(|r| r.words))
+    }
+
+    fn did_runs(&self, pr: PrKey) -> Receiver<Result<DidPicker, String>> {
+        self.on_thread(move |rt| {
+            RunPicker::did_picker_typed(&rt.state_dir, &pr).map_err(|r| r.words)
+        })
+    }
+
+    fn did_panel(&self, pr: PrKey, at: String) -> Receiver<Result<DidPanel, String>> {
+        self.on_thread(move |rt| {
+            RunPicker::did_panel_typed(&rt.state_dir, &pr, &at)
+                .map(|wire| wire.panel)
+                .map_err(|r| r.words)
         })
     }
 
@@ -819,30 +1086,27 @@ impl Prw for BackendPrw {
     }
 
     fn stages(&self, key: String) -> Receiver<Result<StagesAnswer, String>> {
-        let path = match (key.strip_prefix(TICKET), key.strip_prefix(REVIEW)) {
-            (Some(ticket), _) => format!("/api/stages?ticket={}", Query::encoded(ticket)),
-            (None, review) => {
-                let pr = review.unwrap_or(&key);
-                let (repo, number) = pr.split_once('#').unwrap_or((pr, ""));
-                let (repo, number) = (Query::encoded(repo), Query::encoded(number));
-                let one = if review.is_some() { "&review=1" } else { "" };
-                format!("/api/stages?repo={repo}&number={number}{one}")
-            }
-        };
-        self.read(path, "Stages", StagesAnswer::parse)
+        self.on_thread(move |rt| {
+            let target = match (key.strip_prefix(TICKET), key.strip_prefix(REVIEW)) {
+                (Some(ticket), _) => StagesTarget::Ticket(ticket.to_string()),
+                (None, review) => {
+                    let raw = review.unwrap_or(&key);
+                    let pr = raw
+                        .parse()
+                        .unwrap_or_else(|_| PrKey::empty(PrNumber::new(0)));
+                    if review.is_some() {
+                        StagesTarget::Review(pr)
+                    } else {
+                        StagesTarget::Pr(pr)
+                    }
+                }
+            };
+            MapRoutes::stages_typed(&rt.state_dir, &rt.registry, &target).map_err(|r| r.words)
+        })
     }
 
     fn rebase_ask(&self, keys: Vec<String>) -> Receiver<Result<RebaseFacts, String>> {
-        self.on_thread(move |rt| {
-            let body = json!({"action": "rebase-now", "prs": keys, "ask": true});
-            let (status, raw) = Backend::post(rt, "/api/action", &body);
-            if status == 200 && Self::accepted(status, &raw).is_some() {
-                RebaseFacts::parse(&raw.to_string())
-                    .map_err(|err| format!("could not read the Rebase answer: {err}"))
-            } else {
-                Err(Self::why(status, &raw))
-            }
-        })
+        self.on_thread(move |rt| Buttons::rebase_ask_typed(rt, &keys).map_err(|r| r.words))
     }
 
     fn claim_ask(&self, key: String) -> Receiver<Result<ClaimQuestion, String>> {
@@ -864,7 +1128,7 @@ impl Prw for BackendPrw {
     }
 
     fn reveal(&self, reveal: Reveal) -> Receiver<Result<String, String>> {
-        self.post("/api/action", reveal.body())
+        self.on_thread(move |rt| Buttons::press_reveal(rt, reveal).map_err(|r| r.words))
     }
 
     fn tool_read(&self, path: String) -> Receiver<Told> {

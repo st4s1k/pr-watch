@@ -228,11 +228,9 @@ pub(crate) mod pr_merge {
         w.crash_end("end", id);
         let server = Server::start(&w.s, &[("PRW_NOW", "2026-11-13T12:55:00Z")]);
         let press = |server: &Server| {
-            server.api(
-                "POST",
-                "/api/action",
-                &json!({"action": "check-again", "repo": "orders", "pr": 167}),
-            )
+            server.press_button(prw_action::action::Button::CheckAgain(Server::pr(
+                "orders", 167,
+            )))
         };
         let first = press(&server);
         assert_eq!(first.code, 200, "{}", first.body);
@@ -300,15 +298,14 @@ pub(crate) mod pr_merge {
         );
         std::thread::scope(|scope| {
             let press = scope.spawn(|| {
-                server.api(
-                    "POST",
-                    "/api/action",
-                    &json!({"action": "check-rerun", "repo": "orders", "pr": 167, "check": "test"}),
-                )
+                server.press_button(prw_action::action::Button::CheckRerun {
+                    pr: Server::pr("orders", 167),
+                    check: "test",
+                })
             });
             std::thread::sleep(std::time::Duration::from_millis(300));
             let begun = std::time::Instant::now();
-            let second = server.api("POST", "/api/action", &json!({"action": "pause-note-seen"}));
+            let second = server.press_button_async(prw_action::action::Button::PauseNoteSeen);
             assert_eq!(second.code, 200, "{}", second.body);
             assert!(
                 begun.elapsed() < std::time::Duration::from_millis(700),
@@ -371,17 +368,10 @@ pub(crate) mod pr_merge {
         assert_eq!(cards["cards"][0]["wait"]["mark"]["who"], "Lena");
 
         let server = Server::start(&s, &[]);
-        let cleared = server.api(
-            "POST",
-            "/api/waits/clear",
-            &json!({"ticket": "ORD-5", "repo": "orders", "pr": 167}),
-        );
+        let pr = Server::pr("orders", 167);
+        let cleared = server.wait_clear(&pr, "ORD-5");
         assert_eq!(cleared.json()["ok"], true, "{}", cleared.body);
-        let again = server.api(
-            "POST",
-            "/api/waits/clear",
-            &json!({"ticket": "ORD-5", "repo": "orders", "pr": 167}),
-        );
+        let again = server.wait_clear(&pr, "ORD-5");
         assert_eq!(again.json()["ok"], true, "{}", again.body);
         server.stop();
         check(&s);
@@ -435,11 +425,7 @@ pub(crate) mod pr_merge {
             "held: waits for orders #168 to merge"
         );
         let server = Server::start(&s, &[]);
-        let cleared = server.api(
-            "POST",
-            "/api/waits/after/clear",
-            &json!({"repo": "orders", "pr": 167}),
-        );
+        let cleared = server.wait_after_clear(&Server::pr("orders", 167));
         assert_eq!(cleared.json()["ok"], true, "{}", cleared.body);
         server.stop();
         check(&s);
@@ -479,11 +465,13 @@ pub(crate) mod pr_merge {
         };
         assert_eq!(listed(&server), 2);
 
-        let deleted = server.api(
-            "POST",
-            "/api/merged/branch",
-            &json!({"repo": "orders", "pr": 167}),
-        );
+        let merged_pr = |repo: &str, pr: u64| prw_answers::merged::MergedPr {
+            repo: repo.into(),
+            pr: prw_types::PrNumber::new(pr),
+        };
+        let deleted = server.merged_press(&prw_answers::merged::MergedPress::Branch(merged_pr(
+            "orders", 167,
+        )));
         assert_eq!(deleted.json()["ok"], true, "{}", deleted.body);
         let sent = calls(&s, "DELETE ");
         assert_eq!(sent.len(), 1, "{sent:?}");
@@ -491,27 +479,23 @@ pub(crate) mod pr_merge {
             sent[0].contains("repos/acme/orders/git/refs/heads/feature/x-167"),
             "{sent:?}"
         );
-        let unknown = server.api(
-            "POST",
-            "/api/merged/branch",
-            &json!({"repo": "orders", "pr": 999}),
-        );
+        let unknown = server.merged_press(&prw_answers::merged::MergedPress::Branch(merged_pr(
+            "orders", 999,
+        )));
         assert_eq!(unknown.code, 404, "{}", unknown.body);
-        let wrong = server.api("POST", "/api/merged/branch", &json!({"repo": "orders"}));
+        let wrong = server.merged_press(&prw_answers::merged::MergedPress::Branch(merged_pr(
+            "orders", 0,
+        )));
         assert_eq!(wrong.code, 400, "{}", wrong.body);
 
-        let removed = server.api(
-            "POST",
-            "/api/merged/remove",
-            &json!({"repo": "orders", "pr": 167}),
-        );
+        let removed = server.merged_press(&prw_answers::merged::MergedPress::Remove(merged_pr(
+            "orders", 167,
+        )));
         assert_eq!(removed.json()["ok"], true, "{}", removed.body);
         assert_eq!(listed(&server), 1);
-        let many = server.api(
-            "POST",
-            "/api/merged/branches",
-            &json!({"prs": [{"repo": "orders", "pr": 168}]}),
-        );
+        let many = server.merged_press(&prw_answers::merged::MergedPress::Branches(vec![
+            merged_pr("orders", 168),
+        ]));
         assert_eq!(many.code, 409, "{}", many.body);
         assert_eq!(many.json()["ok"], false, "{}", many.body);
         assert!(
@@ -525,11 +509,10 @@ pub(crate) mod pr_merge {
             1,
             "a branch with an open PR on it stays"
         );
-        let cleared = server.api(
-            "POST",
-            "/api/merged/clear",
-            &json!({"prs": [{"repo": "orders", "pr": 168}]}),
-        );
+        let cleared =
+            server.merged_press(&prw_answers::merged::MergedPress::Clear(vec![merged_pr(
+                "orders", 168,
+            )]));
         assert_eq!(cleared.json()["ok"], true, "{}", cleared.body);
         assert_eq!(listed(&server), 0);
         server.stop();
@@ -705,12 +688,8 @@ pub(crate) mod pr_merge {
         assert_eq!(card["mineState"]["word"], "Your go \u{b7} 1 of 1 met");
     }
 
-    fn press_met(server: &Server, n: u64) -> common::server::Reply {
-        server.api(
-            "POST",
-            "/api/waits/met",
-            &json!({"repo": "orders", "pr": 167, "n": n}),
-        )
+    fn press_met(server: &Server, n: usize) -> common::server::Reply {
+        server.wait_met(&Server::pr("orders", 167), n)
     }
 }
 
@@ -989,11 +968,10 @@ mod act_merge {
         check(&s);
         assert_eq!(state(&s), "behind_main");
         let server = Server::start(&s, &[]);
-        let got = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "rebase-now", "prs": ["orders#167"], "ask": false}),
-        );
+        let got = server.press_button(prw_action::action::Button::RebaseNow {
+            keys: vec!["orders#167"],
+            ask: false,
+        });
         server.stop();
         assert_eq!(got.code, 200, "{}", got.body);
         assert!(!got.body.contains("no rebase can start"), "{}", got.body);
@@ -1404,11 +1382,12 @@ mod merged_list {
         check(&s, T0);
         let delete = |number: u64| {
             let server = Server::start(&s, &[("PRW_NOW", T0)]);
-            let reply = server.api(
-                "POST",
-                "/api/merged/branch",
-                &json!({"repo": "orders", "pr": number}),
-            );
+            let reply = server.merged_press(&prw_answers::merged::MergedPress::Branch(
+                prw_answers::merged::MergedPr {
+                    repo: "orders".into(),
+                    pr: prw_types::PrNumber::new(number),
+                },
+            ));
             let list = server.api("GET", "/api/status", &json!({})).json()["merged"].clone();
             server.stop();
             (reply, list)

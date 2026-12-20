@@ -1,16 +1,6 @@
-use crate::myprs::null_default;
 use eframe::egui::{self, Rect, Sense, Ui};
+pub use prw_answers::mineparts::LastRead;
 use prw_ui::widgets;
-use serde::Deserialize;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct LastRead {
-    #[serde(deserialize_with = "null_default")]
-    pub age: String,
-    #[serde(deserialize_with = "null_default")]
-    pub when: String,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AgeForm {
@@ -65,27 +55,36 @@ pub struct ReviewRowFit {
     pub form: AgeForm,
 }
 
-impl LastRead {
-    pub fn active(&self) -> bool {
+pub trait LastReadUi {
+    fn active(&self) -> bool;
+    fn long(&self) -> String;
+    fn short(&self) -> String;
+    fn text(&self, form: AgeForm) -> String;
+    fn tip(&self, repo: &str) -> String;
+    fn paint_hover(&self, ui: &mut Ui, target: &HoverTarget<'_>);
+}
+
+impl LastReadUi for LastRead {
+    fn active(&self) -> bool {
         !self.age.is_empty()
     }
 
-    pub fn long(&self) -> String {
+    fn long(&self) -> String {
         format!("read {} ago", self.age)
     }
 
-    pub fn short(&self) -> String {
+    fn short(&self) -> String {
         format!("{} old", self.age)
     }
 
-    pub fn text(&self, form: AgeForm) -> String {
+    fn text(&self, form: AgeForm) -> String {
         match form {
             AgeForm::Long => self.long(),
             AgeForm::Short => self.short(),
         }
     }
 
-    pub fn tip(&self, repo: &str) -> String {
+    fn tip(&self, repo: &str) -> String {
         if self.when.is_empty() {
             return String::new();
         }
@@ -100,7 +99,7 @@ impl LastRead {
         )
     }
 
-    pub fn paint_hover(&self, ui: &mut Ui, target: &HoverTarget<'_>) {
+    fn paint_hover(&self, ui: &mut Ui, target: &HoverTarget<'_>) {
         let resp = ui.interact(
             target.rect,
             ui.scope_id().with((target.kind, target.key)),

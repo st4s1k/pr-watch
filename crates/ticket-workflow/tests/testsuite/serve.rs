@@ -719,12 +719,6 @@ mod status_header {
         said.json()
     }
 
-    fn press(server: &Server, body: &Value) -> Value {
-        let said = server.api("POST", "/api/action", body);
-        assert_eq!(said.code, 200, "{body}: {}", said.body);
-        said.json()
-    }
-
     #[test]
     fn the_status_carries_the_header_s_parts() {
         let w = World::new(CONFIG);
@@ -804,41 +798,62 @@ mod status_header {
 
     #[test]
     fn every_press_is_answered_with_the_whole_status() {
+        use prw_action::action::{Button, LoopButton, SettingsButton};
+        use prw_answers::actions::{SwitchKind, SwitchPress};
+
         let w = World::new(CONFIG);
         let server = Server::start(&w.s, &WORKING);
 
-        let off = press(&server, &json!({"action": "shutdown"}));
+        let ok = |reply: common::server::Reply| -> Value {
+            assert_eq!(reply.code, 200, "{}", reply.body);
+            reply.json()
+        };
+        let switch = |kind: SwitchKind, on: bool, repo: Option<&str>| SwitchPress {
+            kind,
+            on,
+            repo: repo.map(str::to_string),
+            from_panel: false,
+        };
+
+        let off = ok(server.press_button_async(Button::Loop(LoopButton::Shutdown)));
         reads(&off["status"], "status");
         assert_eq!(off["status"]["watcher"]["running"], false);
         assert!(off["status"]["watcher"]["off"]["since"].is_string());
         assert_eq!(off["status"]["health"]["kind"], "off");
         assert_eq!(off["status"]["watcher"]["power"], "shut down");
 
-        let on = press(&server, &json!({"action": "power-on"}));
+        let on = ok(server.press_button_async(Button::Loop(LoopButton::PowerOn)));
         assert_eq!(on["status"]["watcher"]["running"], true);
         assert_eq!(on["status"]["watcher"]["off"], Value::Null);
 
-        let every = press(&server, &json!({"action": "interval", "seconds": 300}));
+        let every = ok(
+            server.press_button(Button::Settings(SettingsButton::Interval {
+                after: false,
+                seconds: Some(300),
+            })),
+        );
         assert_eq!(every["status"]["watcher"]["interval"], 300, "{every}");
         assert!(every["status"]["repos"].is_array(), "the whole state");
 
-        let after = press(
-            &server,
-            &json!({"action": "interval", "seconds": 900, "after": true}),
+        let after = ok(
+            server.press_button(Button::Settings(SettingsButton::Interval {
+                after: true,
+                seconds: Some(900),
+            })),
         );
         assert_eq!(after["status"]["autoReview"]["hours"]["afterEvery"], 900);
 
-        let switch = press(&server, &json!({"action": "auto-rebase-off"}));
-        assert_eq!(switch["status"]["autoRebase"]["on"], false, "{switch}");
-        let mine = press(&server, &json!({"action": "mine-review-on"}));
-        assert_eq!(mine["status"]["mineReview"]["on"], true, "{mine}");
-        let repo = press(
-            &server,
-            &json!({"action": "repo-auto-review-on", "repo": "billing"}),
+        let auto_rebase = ok(server.press_switch(&switch(SwitchKind::AutoRebase, false, None)));
+        assert_eq!(
+            auto_rebase["status"]["autoRebase"]["on"], false,
+            "{auto_rebase}"
         );
+        let mine = ok(server.press_switch(&switch(SwitchKind::MineReview, true, None)));
+        assert_eq!(mine["status"]["mineReview"]["on"], true, "{mine}");
+        let repo = ok(server.press_switch(&switch(SwitchKind::AutoReview, true, Some("billing"))));
         assert_eq!(repo["status"]["repos"][1]["autoReview"], true, "{repo}");
 
-        let asked = press(&server, &json!({"action": "status"}));
+        let asked = ok(server.press_button_async(Button::Loop(LoopButton::Status)));
         assert!(asked["status"]["myPrs"].is_array(), "{asked}");
     }
 
@@ -872,10 +887,13 @@ mod status_header {
         );
         let checks = || status(&server)["watcher"]["checks"].as_u64().unwrap_or(0);
         assert!(common::wait(|| checks() == 1), "the start's check");
-        press(
-            &server,
-            &json!({"action": "repo-auto-review-on", "repo": "billing"}),
-        );
+        let repo_on = server.press_switch(&prw_answers::actions::SwitchPress {
+            kind: prw_answers::actions::SwitchKind::AutoReview,
+            on: true,
+            repo: Some("billing".into()),
+            from_panel: false,
+        });
+        assert_eq!(repo_on.code, 200, "{}", repo_on.body);
         assert!(
             common::wait(|| checks() == 2),
             "Automatic review turned on asks for a check"
@@ -949,12 +967,6 @@ mod status_reviews {
         said.json()
     }
 
-    fn press(server: &Server, body: &Value) -> Value {
-        let said = server.api("POST", "/api/action", body);
-        assert_eq!(said.code, 200, "{body}: {}", said.body);
-        said.json()
-    }
-
     fn pr(state: &Value, number: u64) -> Value {
         state["repos"][0]["prs"]
             .as_array()
@@ -1010,10 +1022,14 @@ mod status_reviews {
         assert_eq!(after["queued"]["place"], 2);
         assert_eq!(next["queued"].get("placed"), None, "no order of yours yet");
 
-        press(
-            &server,
-            &json!({"action": "queue-order", "order": ["orders#204", "orders#202"]}),
-        );
+        let ordered = server.press_button(prw_action::action::Button::Review(
+            prw_action::action::ReviewButton::Order {
+                keys: vec!["orders#204", "orders#202"],
+                reset: false,
+                moved: None,
+            },
+        ));
+        assert_eq!(ordered.code, 200, "{}", ordered.body);
         let state = status(&server);
         let (first, second) = (pr(&state, 204), pr(&state, 202));
         assert_eq!(first["queued"]["placed"], true, "{first}");
@@ -1031,7 +1047,8 @@ mod status_reviews {
             ),
             (Some(1), Some(2))
         );
-        press(&server, &json!({"action": "queue-order", "reset": true}));
+        let reset = server.queue_press(&prw_answers::queue::QueuePress::Reset);
+        assert_eq!(reset.code, 200, "{}", reset.body);
         let state = status(&server);
         assert_eq!(
             pr(&state, 204)["queued"].get("placed"),
@@ -1040,10 +1057,8 @@ mod status_reviews {
         );
         assert_eq!(pr(&state, 204)["queued"].get("order"), None);
 
-        press(
-            &server,
-            &json!({"action": "review-now", "repo": "orders", "pr": 204}),
-        );
+        let now = server.review_now(Server::pr("orders", 204), false);
+        assert_eq!(now.code, 200, "{}", now.body);
         let state = status(&server);
         assert_eq!(
             pr(&state, 204)["queued"]["asked"],
@@ -1053,10 +1068,10 @@ mod status_reviews {
         );
         assert_eq!(pr(&state, 204)["queued"]["place"], 1);
 
-        press(
-            &server,
-            &json!({"action": "review-pause", "repo": "orders", "pr": 201}),
-        );
+        let paused_reply = server.press_button(prw_action::action::Button::Review(
+            prw_action::action::ReviewButton::Pause(Server::pr("orders", 201)),
+        ));
+        assert_eq!(paused_reply.code, 200, "{}", paused_reply.body);
         let state = status_until(&server, |state| {
             state["background"]["running"] == json!(["orders#204"])
         });
@@ -1070,10 +1085,8 @@ mod status_reviews {
             json!(["orders#204"]),
             "a paused pass does not run: the one sent ahead took its worker"
         );
-        press(
-            &server,
-            &json!({"action": "review-resume", "repo": "orders", "pr": 201}),
-        );
+        let resumed = server.review_resume(Server::pr("orders", 201), false);
+        assert_eq!(resumed.code, 200, "{}", resumed.body);
         server.stop();
 
         check(&w, T2);
@@ -1099,10 +1112,12 @@ mod status_reviews {
         assert_eq!(pr(&state, 202)["queued"]["place"], 1);
         assert_eq!(pr(&state, 204)["queued"]["place"], 2);
 
-        let moved = press(
-            &server,
-            &json!({"action": "queue-order", "key": "orders#202", "dir": "down"}),
-        );
+        let moved = server
+            .queue_press(&prw_answers::queue::QueuePress::Order {
+                key: "orders#202".into(),
+                way: prw_answers::queue::Way::Down,
+            })
+            .json();
         assert_eq!(moved["ok"], true, "{moved}");
         let state = status(&server);
         assert_eq!(pr(&state, 204)["queued"]["place"], 1);
@@ -1115,11 +1130,9 @@ mod status_reviews {
             ("orders#999", "down"),
             ("orders#202", "sideways"),
         ] {
-            let said = server.api(
-                "POST",
-                "/api/action",
-                &json!({"action": "queue-order", "key": key, "dir": dir}),
-            );
+            let said = server.press_button(prw_action::action::Button::Review(
+                prw_action::action::ReviewButton::Move { key, dir },
+            ));
             assert_eq!(said.code, 400, "{key} {dir}: {}", said.body);
         }
         let state = status(&server);
@@ -1142,17 +1155,21 @@ mod status_reviews {
         let server = serve(&w, T1);
         let phase = |state: &Value| pr(state, 201)["background"].clone();
         assert_eq!(phase(&status(&server))["phase"], "reviewing");
-        let word = |action: &str| json!({"action": action, "repo": "orders", "pr": 201});
-        for (action, paused) in [("review-pause", true), ("review-resume", false)] {
-            assert_eq!(press(&server, &word(action))["ok"], true, "{action}");
-            let background = phase(&status(&server));
-            assert_eq!(
-                background["paused"].is_string(),
-                paused,
-                "{action}: {background}"
-            );
-        }
-        assert_eq!(press(&server, &word("review-stop"))["ok"], true);
+        let pr_201 = Server::pr("orders", 201);
+        let pause = server.press_button(prw_action::action::Button::Review(
+            prw_action::action::ReviewButton::Pause(pr_201.clone()),
+        ));
+        assert_eq!(pause.json()["ok"], true, "review-pause");
+        let paused_bg = phase(&status(&server));
+        assert!(paused_bg["paused"].is_string(), "{paused_bg}");
+        let resume = server.review_resume(pr_201.clone(), false);
+        assert_eq!(resume.json()["ok"], true, "review-resume");
+        let resumed_bg = phase(&status(&server));
+        assert!(!resumed_bg["paused"].is_string(), "{resumed_bg}");
+        let stop = server.press_button(prw_action::action::Button::Review(
+            prw_action::action::ReviewButton::Stop(pr_201),
+        ));
+        assert_eq!(stop.json()["ok"], true);
         let stopped = phase(&status(&server));
         server.stop();
         assert!(
@@ -1627,11 +1644,9 @@ mod status_runs {
             "a PR no pass ran on"
         );
 
-        let closed = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "review-close", "repo": "orders", "pr": 201}),
-        );
+        let closed = server.press_button(prw_action::action::Button::Review(
+            prw_action::action::ReviewButton::Close(Server::pr("orders", 201)),
+        ));
         assert_eq!(closed.code, 200, "{}", closed.body);
         let past = pr_201(&get(&server, "/api/status"))["past"].clone();
         let reviewed = &past["reviewed"];
@@ -1667,11 +1682,9 @@ mod status_runs {
             &json!({"file_path": "src/a.rs"}),
         );
         let server = serve(&w, "2026-11-02T10:03:00Z");
-        let stopped = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "review-stop", "repo": "orders", "pr": 201}),
-        );
+        let stopped = server.press_button(prw_action::action::Button::Review(
+            prw_action::action::ReviewButton::Stop(Server::pr("orders", 201)),
+        ));
         assert_eq!(stopped.code, 200, "{}", stopped.body);
 
         let list = get(&server, "/api/runs?repo=orders&pr=201");
@@ -1947,11 +1960,7 @@ mod status_sessions {
         assert_eq!(sessions["rogue"], 1);
         let end_it = |tmux: &str| {
             server
-                .api(
-                    "POST",
-                    "/api/action",
-                    &json!({"action": "end-rogue", "tmux": tmux}),
-                )
+                .press_button(prw_action::action::Button::EndRogue(tmux))
                 .code
         };
         assert_eq!(end_it(fix_id()), 409);
@@ -2171,13 +2180,7 @@ mod status_threads {
     }
 
     fn approve(server: &Server) -> Value {
-        server
-            .api(
-                "POST",
-                "/api/approve",
-                &json!({"repo": "orders", "pr": 301, "head": "a000301"}),
-            )
-            .json()
+        server.approve(&Server::pr("orders", 301), "a000301").json()
     }
 
     #[test]
@@ -2327,12 +2330,26 @@ mod status_threads {
             .unwrap_or_else(|| panic!("no PR 167 in {state:#}"))
     }
 
-    fn tell(server: &Server, body: Value) -> Value {
-        let mut body = body;
-        body["action"] = json!("thread-tell");
-        body["repo"] = json!("orders");
-        body["pr"] = json!(167);
-        server.api("POST", "/api/action", &body).json()
+    fn tell(server: &Server, do_word: &str, session: &str, name: &str) -> Value {
+        let how = match do_word {
+            "stop" => prw_action::action::Tell::Session(Ok(prw_action::action::Told::Stop {
+                session,
+                name,
+            })),
+            "again" => prw_action::action::Tell::Session(Ok(prw_action::action::Told::Again {
+                session,
+                name,
+            })),
+            other => panic!("unexpected tell {other}"),
+        };
+        server
+            .press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::Tell {
+                    pr: Server::pr("orders", 167),
+                    how,
+                },
+            ))
+            .json()
     }
 
     #[test]
@@ -2451,22 +2468,20 @@ mod status_threads {
             "acked at T3, no beat since: the bug of orders#209, \"on it\" for 42 idle minutes"
         );
 
-        let send = |ids: Value| {
+        let send = |ids: Vec<&str>| {
             server
-                .api(
-                    "POST",
-                    "/api/action",
-                    &json!({"action": "thread-send", "repo": "orders", "pr": 167, "ids": ids}),
-                )
+                .press_button(prw_action::action::Button::Fix(
+                    prw_action::action::FixButton::Send {
+                        pr: Server::pr("orders", 167),
+                        ids,
+                    },
+                ))
                 .json()
         };
-        assert_eq!(send(json!(["c1"]))["ok"], true);
-        assert_eq!(send(json!(["c9"]))["ok"], false);
+        assert_eq!(send(vec!["c1"])["ok"], true);
+        assert_eq!(send(vec!["c9"])["ok"], false);
 
-        let typo = tell(
-            &server,
-            json!({"do": "stop", "session": "typo", "name": "typo"}),
-        );
+        let typo = tell(&server, "stop", "typo", "typo");
         assert_eq!(typo["ok"], false, "{typo}");
         assert!(
             typo["message"]
@@ -2477,29 +2492,14 @@ mod status_threads {
         );
         assert_eq!(card(&server)["thread"]["tell"]["state"], "started");
 
-        assert_eq!(
-            tell(
-                &server,
-                json!({"do": "stop", "session": fix_id(), "name": fix_id()})
-            )["ok"],
-            true
-        );
+        assert_eq!(tell(&server, "stop", fix_id(), fix_id())["ok"], true);
         let stopped = card(&server);
         assert_eq!(stopped["thread"]["tell"]["state"], "stopped", "{stopped}");
         assert_eq!(stopped["thread"]["owners"]["f1"]["kind"], "waits");
-        let again_typo = tell(
-            &server,
-            json!({"do": "again", "session": "typo", "name": "typo"}),
-        );
+        let again_typo = tell(&server, "again", "typo", "typo");
         assert_eq!(again_typo["ok"], false, "{again_typo}");
         assert_eq!(card(&server)["thread"]["tell"]["state"], "stopped");
-        assert_eq!(
-            tell(
-                &server,
-                json!({"do": "again", "session": fix_id(), "name": fix_id()})
-            )["ok"],
-            true
-        );
+        assert_eq!(tell(&server, "again", fix_id(), fix_id())["ok"], true);
         assert_eq!(card(&server)["thread"]["tell"]["state"], "started");
 
         at(&w, T6, &["switch", "orders#167", "auto_fix", "off"]);
@@ -2673,19 +2673,12 @@ mod status_threads {
         at(&w, T0, &["check", "--once"]);
         at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
         let server = serve(&w, T0);
-        let mark = json!({"repo": "orders", "pr": 167, "id": "t-1", "mark": "done"});
-        assert_eq!(
-            server.api("POST", "/api/teamcomments/mark", &mark).json()["ok"],
-            true
-        );
+        let pr = Server::pr("orders", 167);
+        assert_eq!(server.team_mark(&pr, "t-1", "done").json()["ok"], true);
         let answered = card(&server);
         assert!(answered["thread"]["tell"].is_null(), "{answered}");
         assert!(answered["thread"]["owners"].as_object().unwrap().is_empty());
-        let mark = json!({"repo": "orders", "pr": 167, "id": "t-1", "mark": ""});
-        assert_eq!(
-            server.api("POST", "/api/teamcomments/mark", &mark).json()["ok"],
-            true
-        );
+        assert_eq!(server.team_mark(&pr, "t-1", "").json()["ok"], true);
         let open = card(&server);
         assert_eq!(open["thread"]["tell"]["state"], "none", "{open}");
         assert!(open["thread"]["tell"].get("menu").is_none(), "{open}");
@@ -2854,8 +2847,6 @@ mod json_answers {
     use testkit::Sandbox;
 
     const POSTS: &[&str] = &[
-        "/api/action",
-        "/api/approve",
         "/api/chat/clear",
         "/api/chat/close",
         "/api/chat/open",
@@ -2869,11 +2860,6 @@ mod json_answers {
         "/api/config",
         "/api/config/rollback",
         "/api/keys",
-        "/api/merged/branch",
-        "/api/merged/branches",
-        "/api/merged/clear",
-        "/api/merged/hand",
-        "/api/merged/remove",
         "/api/newticket/create",
         "/api/newticket/discard",
         "/api/newticket/needed/dismiss",
@@ -2894,8 +2880,6 @@ mod json_answers {
         "/api/settings/set",
         "/api/settings/sign-in/cancel",
         "/api/settings/sign-in/code",
-        "/api/teamcomments/mark",
-        "/api/teamcomments/post",
         "/api/terminal/export",
         "/api/tickets/answer",
         "/api/tickets/auto",
@@ -2916,10 +2900,6 @@ mod json_answers {
         "/api/tickets/unclaim",
         "/api/ui",
         "/api/update/check",
-        "/api/waits/after/clear",
-        "/api/waits/clear",
-        "/api/waits/met",
-        "/api/waits/set",
     ];
 
     const SKIPPED: &[(&str, &str)] = &[
@@ -3067,10 +3047,24 @@ mod json_answers {
         );
         let moved = [
             "/api/activity",
+            "/api/check-steps",
+            "/api/did",
             "/api/errors",
             "/api/health",
             "/api/history",
             "/api/logs",
+            "/api/map",
+            "/api/map/review",
+            "/api/merged",
+            "/api/my-prs",
+            "/api/panel",
+            "/api/queue",
+            "/api/recent",
+            "/api/reviews",
+            "/api/runs",
+            "/api/stages",
+            "/api/status",
+            "/api/summary",
             "/api/usage",
             "/api/whatsnew",
         ];
@@ -3414,6 +3408,182 @@ mod json_answers {
             let ack_none =
                 Reports::acknowledge_typed(rt, &Acknowledge::These(vec!["none".into()])).unwrap();
             assert_eq!(ack_none.message.as_deref(), Some("Nothing to acknowledge"));
+        });
+    }
+
+    #[test]
+    fn part2_typed_answers_equal_recorded_window_structs() {
+        with_recorded_world(|_, server| {
+            let rt = &server.runtime;
+            assert_eq!(
+                prw_backend::cards::CardRoutes::my_prs_typed(
+                    &rt.state_dir,
+                    &rt.registry,
+                    &*rt.parts,
+                    Some(rt),
+                )
+                .unwrap(),
+                prw_answers::myprs::MyPrs::parse(&server.get("/api/my-prs").body).unwrap()
+            );
+            assert_eq!(
+                prw_backend::cards::CardRoutes::reviews_typed(
+                    &rt.state_dir,
+                    &rt.registry,
+                    &*rt.parts,
+                    Some(rt),
+                )
+                .unwrap(),
+                prw_answers::reviews::Reviews::parse(&server.get("/api/reviews").body).unwrap()
+            );
+            assert_eq!(
+                prw_backend::cards::CardRoutes::queue_typed(
+                    &rt.state_dir,
+                    &rt.registry,
+                    &*rt.parts,
+                    Some(rt),
+                )
+                .unwrap(),
+                prw_answers::queue::QueueAnswer::parse(&server.get("/api/queue").body).unwrap()
+            );
+            assert_eq!(
+                prw_backend::cards::CardRoutes::panel_typed(
+                    &rt.state_dir,
+                    &rt.registry,
+                    &*rt.parts,
+                    Some(rt),
+                )
+                .unwrap(),
+                prw_answers::panel::PanelAnswer::parse(&server.get("/api/panel").body).unwrap()
+            );
+            assert_eq!(
+                prw_backend::cards::CardRoutes::merged_typed(
+                    &rt.state_dir,
+                    &rt.registry,
+                    &*rt.parts,
+                    None,
+                    None,
+                )
+                .unwrap(),
+                prw_answers::merged::MergedAnswer::parse(&server.get("/api/merged").body).unwrap()
+            );
+            assert_eq!(
+                prw_backend::cards::CardRoutes::recent_typed(
+                    &rt.state_dir,
+                    &rt.registry,
+                    &*rt.parts,
+                    Some(rt),
+                    &prw_answers::recent::RecentAsk {
+                        page: 1,
+                        repo: None,
+                    },
+                )
+                .unwrap(),
+                prw_answers::recent::RecentAnswer::parse(&server.get("/api/recent").body).unwrap()
+            );
+            let pr_key: prw_types::prkey::PrKey = "orders#202".parse().unwrap();
+            let stages_reply = server.get("/api/stages?repo=orders&number=202");
+            assert_eq!(stages_reply.code, 404);
+            assert_eq!(
+                prw_backend::maproutes::MapRoutes::stages_typed(
+                    &rt.state_dir,
+                    &rt.registry,
+                    &prw_answers::actions::StagesTarget::Pr(pr_key.clone()),
+                )
+                .unwrap_err(),
+                prw_answers::refusal::Refusal::not_found(
+                    stages_reply.json()["message"].as_str().unwrap()
+                )
+            );
+            let picker =
+                prw_backend::runs::RunPicker::did_picker_typed(&rt.state_dir, &pr_key).unwrap();
+            assert_eq!(
+                picker,
+                prw_answers::did::DidPicker::parse(&server.get("/api/did?repo=orders&pr=202").body)
+                    .unwrap()
+            );
+            if let Some(run) = picker.runs.first() {
+                assert_eq!(
+                    prw_backend::runs::RunPicker::did_panel_typed(&rt.state_dir, &pr_key, &run.at)
+                        .unwrap(),
+                    prw_answers::did::DidPanelWire::parse(
+                        &server
+                            .get(&format!("/api/did?repo=orders&pr=202&at={}", run.at))
+                            .body
+                    )
+                    .unwrap()
+                );
+            }
+        });
+    }
+
+    #[test]
+    fn part2_refusals_keep_their_words() {
+        use prw_answers::actions::{MapTarget, StagesTarget};
+        use prw_answers::merged::{MergedPr, MergedPress};
+        use prw_answers::refusal::RefusalKind;
+        use prw_backend::maproutes::MapRoutes;
+        use prw_backend::mergepress::MergePress;
+        use prw_backend::reviewpress::ReviewPress;
+        use prw_backend::runs::RunPicker;
+        use prw_types::prkey::PrKey;
+        use prw_types::PrNumber;
+
+        with_recorded_world(|_, server| {
+            let rt = &server.runtime;
+            let missing_pr: PrKey = "orders#999".parse().unwrap();
+
+            let map_miss = MapRoutes::map_typed(
+                &rt.state_dir,
+                &rt.registry,
+                &MapTarget::Pr(missing_pr.clone()),
+            )
+            .unwrap_err();
+            assert_eq!(map_miss.kind, RefusalKind::NotFound);
+            assert_eq!(map_miss.words, "Nothing is kept for this PR.");
+
+            let stages_miss = MapRoutes::stages_typed(
+                &rt.state_dir,
+                &rt.registry,
+                &StagesTarget::Review(missing_pr.clone()),
+            )
+            .unwrap_err();
+            assert_eq!(stages_miss.kind, RefusalKind::NotFound);
+            assert_eq!(stages_miss.words, "Nothing is kept for this PR.");
+
+            let bad_did_pr =
+                RunPicker::did_picker_typed(&rt.state_dir, &PrKey::empty(PrNumber::new(1)))
+                    .unwrap_err();
+            assert_eq!(bad_did_pr.kind, RefusalKind::BadInput);
+            assert_eq!(bad_did_pr.words, "no such repo or PR");
+
+            let bad_did_at =
+                RunPicker::did_panel_typed(&rt.state_dir, &"orders#202".parse().unwrap(), "")
+                    .unwrap_err();
+            assert_eq!(bad_did_at.kind, RefusalKind::BadInput);
+            assert_eq!(bad_did_at.words, "no such time");
+
+            let no_merged = MergePress::merged_press_typed(
+                rt,
+                &MergedPress::Branch(MergedPr {
+                    repo: "orders".into(),
+                    pr: PrNumber::new(999),
+                }),
+            )
+            .unwrap_err();
+            assert_eq!(no_merged.kind, RefusalKind::NotFound);
+            assert_eq!(
+                no_merged.words,
+                "orders#999 is not a merged PR on this page"
+            );
+
+            let no_hold =
+                MergePress::wait_met_typed(rt, &"orders#202".parse().unwrap(), 1).unwrap_err();
+            assert_eq!(no_hold.kind, RefusalKind::BadInput);
+            assert_eq!(no_hold.words, "orders#202 has no hold");
+
+            let no_resume = ReviewPress::resume_typed(rt, missing_pr, false).unwrap_err();
+            assert_eq!(no_resume.kind, RefusalKind::BadInput);
+            assert_ne!(no_resume.words, "");
         });
     }
 }

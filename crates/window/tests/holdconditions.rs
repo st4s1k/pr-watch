@@ -5,16 +5,19 @@ use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::cardouts::Outs;
 use prw_window::holdconditions::HoldConditions;
-use prw_window::myprs::MyPrs;
+use prw_window::myprs::{HoldCondition, MyPrs};
 use prw_window::rowactions::Show;
 use prw_window::state::State;
-use serde_json::{json, Value};
+use serde_json::json;
 
 const APP: &str = "https://github.example/acme/app/pull/197";
 
-fn named(key: &str, mine: bool, url: &str) -> Value {
-    json!({"text": format!("{key} merged"), "status": "not met", "names": [], "check": null,
-        "pr": {"key": key, "state": "open", "mine": mine, "url": url}})
+fn named(key: &str, mine: bool, url: &str) -> HoldCondition {
+    serde_json::from_value(
+        json!({"text": format!("{key} merged"), "status": "not met", "names": [], "check": null,
+        "pr": {"key": key, "state": "open", "mine": mine, "url": url}}),
+    )
+    .unwrap()
 }
 
 fn hold() -> Harness<'static, State> {

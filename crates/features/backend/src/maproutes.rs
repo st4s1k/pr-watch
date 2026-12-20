@@ -1,51 +1,39 @@
-use std::collections::HashMap;
-
+use prw_answers::actions::{MapTarget, StagesTarget};
+use prw_answers::refusal::Refusal;
+use prw_answers::stages::StagesAnswer;
 use prw_cards::Which;
 use prw_store::registry::Registry;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use serde_json::Value;
 
-use crate::cards::CardRoutes;
 use crate::error::Read;
 
 pub struct MapRoutes;
 
 impl MapRoutes {
-    fn answered_map(read: Result<Option<Value>, Read>) -> (u16, Value) {
+    fn refuse_map(read: Result<Option<Value>, Read>) -> Result<Value, Refusal> {
         match read {
-            Ok(Some(found)) => (200, found),
-            Ok(None) => (
-                404,
-                json!({"ok": false, "message": "Nothing is kept for this PR."}),
-            ),
-            Err(why) => CardRoutes::failed(why),
+            Ok(Some(found)) => Ok(found),
+            Ok(None) => Err(Refusal::not_found("Nothing is kept for this PR.")),
+            Err(why) => Err(Refusal::failed(why.to_string())),
         }
     }
 
-    pub fn reviewed(
+    pub fn reviewed_typed(
         state_dir: &StateDir,
         registry: &Registry,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        Self::answered_map(Self::review_read(state_dir, registry, ask))
+        pr: &PrKey,
+    ) -> Result<Value, Refusal> {
+        Self::refuse_map(Self::review_read_key(state_dir, registry, &pr.to_string()))
     }
 
-    fn review_read(
+    fn review_read_key(
         state_dir: &StateDir,
         registry: &Registry,
-        ask: &HashMap<String, String>,
+        key: &str,
     ) -> Result<Option<Value>, Read> {
-        let number = ask
-            .get("number")
-            .and_then(|n| n.parse().ok())
-            .unwrap_or_default();
-        let key = ask
-            .get("repo")
-            .and_then(|repo| repo.parse().ok())
-            .map_or_else(|| PrKey::empty(number), |repo| PrKey::new(repo, number))
-            .to_string();
         let conn = prw_store::store::Store::open_read(&state_dir.db())?;
         prw_cards::Card::all_in(&conn, registry, state_dir)
             .and_then(|cards| {
@@ -56,57 +44,50 @@ impl MapRoutes {
             .map_err(Read::from)
     }
 
-    pub fn map(
+    pub fn map_typed(
         state_dir: &StateDir,
         registry: &Registry,
-        ask: &HashMap<String, String>,
-        which: Which,
-    ) -> (u16, Value) {
-        Self::answered_map(Self::map_read(state_dir, registry, ask, which))
+        target: &MapTarget,
+    ) -> Result<Value, Refusal> {
+        Self::refuse_map(Self::map_read_target(state_dir, registry, target))
     }
 
-    pub fn stages(
+    pub fn stages_typed(
         state_dir: &StateDir,
         registry: &Registry,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let map = if ask.contains_key("review") {
-            Self::review_read(state_dir, registry, ask)
-        } else {
-            Self::map_read(state_dir, registry, ask, Which::Pr)
+        target: &StagesTarget,
+    ) -> Result<StagesAnswer, Refusal> {
+        let map = match target {
+            StagesTarget::Review(pr) => Self::review_read_key(state_dir, registry, &pr.to_string()),
+            StagesTarget::Pr(pr) => {
+                Self::map_read_target(state_dir, registry, &MapTarget::Pr(pr.clone()))
+            }
+            StagesTarget::Ticket(ticket) => {
+                Self::map_read_target(state_dir, registry, &MapTarget::Ticket(ticket.clone()))
+            }
         };
-        let read =
-            map.map(|map| map.and_then(|map| prw_cards::Stages::of(&map, registry, clock::now())));
-        Self::answered_map(read)
+        let found =
+            Self::refuse_map(map.map(|map| {
+                map.and_then(|map| prw_cards::Stages::of(&map, registry, clock::now()))
+            }))?;
+        serde_json::from_value(found).map_err(|why| Refusal::failed(why.to_string()))
     }
 
-    fn map_read(
+    fn map_read_target(
         state_dir: &StateDir,
         registry: &Registry,
-        ask: &HashMap<String, String>,
-        which: Which,
+        target: &MapTarget,
     ) -> Result<Option<Value>, Read> {
-        let (key, which) = if let Some(ticket) = ask.get("ticket") {
-            (ticket.clone(), Which::Ticket)
-        } else {
-            let number = ask
-                .get("number")
-                .and_then(|n| n.parse().ok())
-                .unwrap_or_default();
-            let key = ask
-                .get("repo")
-                .and_then(|repo| repo.parse().ok())
-                .map_or_else(|| PrKey::empty(number), |repo| PrKey::new(repo, number))
-                .to_string();
-            (key, which)
-        };
         let conn = prw_store::store::Store::open_read(&state_dir.db())?;
-        if let Some(story) = ask
-            .get("ticket")
-            .and_then(|ticket| (prw_tickets::StoryMap { story: ticket }).of(&conn))
-        {
-            return Ok(Some(story));
-        }
+        let (key, which) = match target {
+            MapTarget::Ticket(ticket) => {
+                if let Some(story) = (prw_tickets::StoryMap { story: ticket }).of(&conn) {
+                    return Ok(Some(story));
+                }
+                (ticket.clone(), Which::Ticket)
+            }
+            MapTarget::Pr(pr) => (pr.to_string(), Which::Pr),
+        };
         let stopped = matches!(which, Which::Ticket)
             && prw_tickets::Button {
                 conn: &conn,

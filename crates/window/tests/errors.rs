@@ -6,7 +6,7 @@ use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
-use prw_action::action::Button;
+use prw_action::action::ButtonWord;
 use prw_types::clock;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
@@ -740,18 +740,17 @@ fn logs_folder_and_support_bundle_post_their_word_once() {
 }
 
 #[test]
-fn reveal_words_are_the_words_prw_parses_to_the_same_buttons() {
-    for (reveal, button) in [
-        (Reveal::Logs, Button::RevealLogs),
-        (Reveal::SupportBundle, Button::SupportBundle),
-        (Reveal::Log(LogName::Events), Button::RevealLog("events")),
-        (Reveal::Log(LogName::Errors), Button::RevealLog("errors")),
+fn reveal_words_match_known_button_words() {
+    for (reveal, word) in [
+        (Reveal::Logs, ButtonWord::RevealLogs),
+        (Reveal::SupportBundle, ButtonWord::SupportBundle),
+        (Reveal::Log(LogName::Events), ButtonWord::RevealLog),
+        (Reveal::Log(LogName::Errors), ButtonWord::RevealLog),
     ] {
-        let request = reveal.body();
         assert_eq!(
-            Button::parse(&request),
-            Some(button),
-            "{reveal:?}: the word the window sends is one prw reads as its button"
+            ButtonWord::parse(reveal.word()),
+            Some(word),
+            "{reveal:?}: the reveal word maps to a known button word"
         );
     }
 }

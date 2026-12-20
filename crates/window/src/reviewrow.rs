@@ -1,5 +1,5 @@
-use crate::lastread::{fit_review_row, ReviewRowWidths};
-use crate::reviews::{Checks, ReviewRow, Said};
+use crate::lastread::{fit_review_row, LastReadUi, ReviewRowWidths};
+use crate::reviews::{CardToneUi, Checks, ReviewRow, RowKindUi, Said};
 use crate::rowactions::detail_button;
 use eframe::egui::{
     self, Align, Color32, FontId, Galley, Layout, Pos2, Rect, Response, Role, Sense, Stroke,

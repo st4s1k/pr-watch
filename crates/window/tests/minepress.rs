@@ -1,121 +1,10 @@
-use prw_window::minepress::MinePress;
+use prw_window::minepress::{wait_set_control, MinePress, MinePressUi};
 use prw_window::pending::{Control, Intent};
-use serde_json::json;
 
 #[test]
-fn a_mark_is_the_pages_mark_finding_with_the_finding_and_its_value() {
-    let (path, body) = MinePress::Mark {
-        id: "f1".into(),
-        mark: "not relevant".into(),
-    }
-    .wire(&prw_types::PrKey::new(
-        "api".parse().unwrap(),
-        prw_types::PrNumber::new(221),
-    ));
-    assert_eq!(path, "/api/action");
-    assert_eq!(
-        body,
-        json!({"action": "mark-finding", "repo": "api", "pr": 221, "id": "f1", "mark": "not relevant"})
-    );
-}
-
-#[test]
-fn send_all_names_no_finding_and_send_names_one() {
-    let (_, all) = MinePress::Send { id: None }.wire(&prw_types::PrKey::new(
-        "api".parse().unwrap(),
-        prw_types::PrNumber::new(221),
-    ));
-    assert_eq!(
-        all,
-        json!({"action": "thread-send", "repo": "api", "pr": 221})
-    );
-    let (_, one) = MinePress::Send {
-        id: Some("f2".into()),
-    }
-    .wire(&prw_types::PrKey::new(
-        "api".parse().unwrap(),
-        prw_types::PrNumber::new(221),
-    ));
-    assert_eq!(one["id"], "f2");
-}
-
-#[test]
-fn rebase_names_the_keys_and_no_pr_of_its_own() {
-    let (_, body) = MinePress::Rebase {
-        keys: vec!["api#1".into(), "api#2".into()],
-    }
-    .wire(&prw_types::PrKey::new(
-        "api".parse().unwrap(),
-        prw_types::PrNumber::new(1),
-    ));
-    assert_eq!(
-        body,
-        json!({"action": "rebase-now", "prs": ["api#1", "api#2"]})
-    );
-}
-
-#[test]
-fn a_comments_mark_and_post_go_to_the_teamcomments_addresses() {
-    let mark = MinePress::TeamMark {
-        id: "PRRT_1".into(),
-        mark: "done".into(),
-    };
-    assert_eq!(
-        mark.wire(&prw_types::PrKey::new(
-            "api".parse().unwrap(),
-            prw_types::PrNumber::new(221),
-        ))
-        .0,
-        "/api/teamcomments/mark"
-    );
-    let post = MinePress::TeamPost {
-        id: "PRRT_1".into(),
-    };
-    let (path, body) = post.wire(&prw_types::PrKey::new(
-        "api".parse().unwrap(),
-        prw_types::PrNumber::new(221),
-    ));
-    assert_eq!(path, "/api/teamcomments/post");
-    assert_eq!(body, json!({"repo": "api", "pr": 221, "id": "PRRT_1"}));
-}
-
-#[test]
-fn the_waits_go_to_the_waits_addresses() {
-    let set = MinePress::WaitSet {
-        ticket: "API-12".into(),
-        who: "Lena".into(),
-        what: "which orders count as gifts?".into(),
-        link: String::new(),
-        story: false,
-    };
-    let (path, body) = set.wire(&prw_types::PrKey::new(
-        "api".parse().unwrap(),
-        prw_types::PrNumber::new(221),
-    ));
-    assert_eq!(path, "/api/waits/set");
-    assert_eq!(body["ticket"], "API-12");
-    assert_eq!(body["story"], false);
-    assert_eq!(
-        MinePress::AfterClear
-            .wire(&prw_types::PrKey::new(
-                "api".parse().unwrap(),
-                prw_types::PrNumber::new(221),
-            ))
-            .0,
-        "/api/waits/after/clear"
-    );
-    let clear = MinePress::WaitClear {
-        ticket: "API-12".into(),
-    };
-    assert_eq!(
-        clear
-            .wire(&prw_types::PrKey::new(
-                "api".parse().unwrap(),
-                prw_types::PrNumber::new(221),
-            ))
-            .0,
-        "/api/waits/clear"
-    );
+fn condition_met_control_names_its_index() {
+    let press = MinePress::ConditionMet { n: 4 };
+    assert_eq!(press.control(), Control::Word("condition-met:4".into()));
 }
 
 #[test]
@@ -204,17 +93,5 @@ fn each_press_has_its_own_control_and_intent() {
         assert!(!controls.contains(&press.control()), "{press:?}");
         controls.push(press.control());
     }
-    assert!(controls.contains(&MinePress::wait_set("API-12")));
-}
-
-#[test]
-fn condition_met_goes_to_the_waits_met_address() {
-    let press = MinePress::ConditionMet { n: 4 };
-    let (path, body) = press.wire(&prw_types::PrKey::new(
-        "api".parse().unwrap(),
-        prw_types::PrNumber::new(221),
-    ));
-    assert_eq!(path, "/api/waits/met");
-    assert_eq!(body, json!({"repo": "api", "pr": 221, "n": 4}));
-    assert_eq!(press.control(), Control::Word("condition-met:4".into()));
+    assert!(controls.contains(&wait_set_control("API-12")));
 }

@@ -1,6 +1,7 @@
+use prw_answers::recent::{Doer, RecentAnswer, RecentItem};
 use prw_core::table::TableDef;
 use prw_store::door::MoveRow;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::filenames::FileNames;
 
@@ -40,6 +41,10 @@ impl Recent {
     }
 
     pub fn page(timeline: &Value, repo: Option<&str>, page: usize) -> Value {
+        serde_json::to_value(Self::page_typed(timeline, repo, page)).unwrap_or(Value::Null)
+    }
+
+    pub fn page_typed(timeline: &Value, repo: Option<&str>, page: usize) -> RecentAnswer {
         let shown: Vec<&Value> = timeline
             .as_array()
             .into_iter()
@@ -48,13 +53,18 @@ impl Recent {
             .collect();
         let pages = shown.len().div_ceil(PER_PAGE).max(1);
         let at = page.clamp(1, pages);
-        let items: Vec<Value> = shown
+        let items: Vec<RecentItem> = shown
             .iter()
             .skip((at - 1) * PER_PAGE)
             .take(PER_PAGE)
             .map(|item| Self::line(item))
             .collect();
-        json!({"items": items, "page": at, "pages": pages, "total": shown.len()})
+        RecentAnswer {
+            items,
+            page: at,
+            pages,
+            total: shown.len(),
+        }
     }
 
     fn of_repo(item: &Value, repo: &str) -> bool {
@@ -64,13 +74,25 @@ impl Recent {
                 .is_some_and(|text| text.starts_with(&format!("{repo} ")))
     }
 
-    fn line(item: &Value) -> Value {
+    fn line(item: &Value) -> RecentItem {
         let text = item["text"].as_str().unwrap_or_default();
         let short = FileNames::of(text);
-        json!({
-            "at": item["at"], "kind": item["kind"], "what": short, "full": (short != text).then_some(text),
-            "url": item["url"], "author": item["author"],
-        })
+        let author = item["author"].is_object().then(|| Doer {
+            login: item["author"]["login"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            name: item["author"]["name"].as_str().map(str::to_string),
+            said: item["author"]["said"].as_bool().unwrap_or(false),
+        });
+        RecentItem {
+            at: item["at"].as_str().unwrap_or_default().to_string(),
+            kind: item["kind"].as_str().unwrap_or_default().to_string(),
+            what: short.clone(),
+            full: (short != text).then(|| text.to_string()),
+            url: item["url"].as_str().map(str::to_string),
+            author,
+        }
     }
 }
 

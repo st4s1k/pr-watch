@@ -1,4 +1,4 @@
-use crate::blockedline::BlockedLine;
+use crate::blockedline::{BlockedLine, BlockedLineUi};
 use crate::pending::Pending;
 use crate::rowactions::{detail_button, RowAction, Weight};
 use crate::ticketbranch::Kid;

@@ -736,28 +736,17 @@ pub(crate) mod pr_fix {
             "{handed:?}"
         );
         assert_eq!(row("h1")["why"], "", "{handed:?}");
-        let post = server.api(
-            "POST",
-            "/api/teamcomments/post",
-            &json!({"repo": "orders", "pr": 167, "id": "t-2"}),
-        );
+        let pr = Server::pr("orders", 167);
+        let post = server.team_post(&pr, "t-2");
         assert_eq!(
             (post.code, post.json()["ok"].clone()),
             (200, json!(true)),
             "{}",
             post.body
         );
-        let twice = server.api(
-            "POST",
-            "/api/teamcomments/post",
-            &json!({"repo": "orders", "pr": 167, "id": "t-2"}),
-        );
+        let twice = server.team_post(&pr, "t-2");
         assert_eq!(twice.json()["ok"], false, "the draft is taken once");
-        let mark = server.api(
-            "POST",
-            "/api/teamcomments/mark",
-            &json!({"repo": "orders", "pr": 167, "id": "t-1", "mark": "later"}),
-        );
+        let mark = server.team_mark(&pr, "t-1", "later");
         assert_eq!(mark.json()["ok"], true, "{}", mark.body);
         assert_eq!(posts(&w).len(), 1);
         one_line(&prw(&w, T20, &["switch", "orders#167", "auto_push", "on"]));
@@ -783,12 +772,15 @@ pub(crate) mod pr_fix {
         );
         assert_eq!(plan["result"], "started");
         let before = session_log(&w, "fix").len();
-        let sent = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "thread-send", "repo": "orders", "pr": 167}),
-        );
-        assert_eq!(sent.json()["ok"], true, "{}", sent.body);
+        let sent = server
+            .press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::Send {
+                    pr: pr.clone(),
+                    ids: vec![],
+                },
+            ))
+            .json();
+        assert_eq!(sent["ok"], true, "{sent}");
         assert!(
             wait(|| session_log(&w, "fix")[before..].contains("t-1")),
             "{}",
@@ -799,36 +791,50 @@ pub(crate) mod pr_fix {
             "{}",
             session_log(&w, "plan5")
         );
-        let nobody = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "thread-send", "repo": "orders", "pr": 999}),
-        );
-        assert_eq!(nobody.json()["ok"], false);
-        let off = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "thread-autofix", "repo": "orders", "pr": 167, "on": false}),
-        );
-        assert_eq!(off.json()["ok"], true, "{}", off.body);
+        let nobody = server
+            .press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::Send {
+                    pr: Server::pr("orders", 999),
+                    ids: vec![],
+                },
+            ))
+            .json();
+        assert_eq!(nobody["ok"], false);
+        let off = server
+            .press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::AutoFix {
+                    pr: pr.clone(),
+                    on: false,
+                },
+            ))
+            .json();
+        assert_eq!(off["ok"], true, "{off}");
         let card = |server: &Server| {
             let status = server.api("GET", "/api/status", &json!({})).json();
             status["myPrs"][0]["autoFix"]["on"].clone()
         };
         assert_eq!(card(&server), false, "the card shows its switch");
-        let on = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "thread-autofix", "repo": "orders", "pr": 167, "on": true}),
-        );
-        assert_eq!(on.json()["ok"], true, "{}", on.body);
+        let on = server
+            .press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::AutoFix {
+                    pr: pr.clone(),
+                    on: true,
+                },
+            ))
+            .json();
+        assert_eq!(on["ok"], true, "{on}");
         assert_eq!(card(&server), true);
-        let unknown = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "sideways"}),
-        );
-        assert_eq!(unknown.json()["ok"], false);
+        let unknown = server
+            .press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::Tell {
+                    pr,
+                    how: prw_action::action::Tell::Session(Err(prw_types::failure::refused(
+                        "orders #167: sideways is not a way to tell",
+                    ))),
+                },
+            ))
+            .json();
+        assert_eq!(unknown["ok"], false);
         server.stop();
 
         github(
@@ -1413,12 +1419,8 @@ mod pr_fix_description {
     fn reviewed(w: &World, head: &str, found: &Value) {
         *w.now.borrow_mut() = T2.into();
         let server = Server::start(&w.s, &[("PRW_NOW", T2), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
-        let press = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "review-mine", "repo": "orders", "pr": 167}),
-        );
-        assert_eq!(press.json()["ok"], true, "{}", press.body);
+        let press = server.review_now(Server::pr("orders", 167), false).json();
+        assert_eq!(press["ok"], true, "{press}");
         server.stop();
         let session = |words: &[&str]| w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", words);
         let start = session(&["review", "self-start", "orders", "167"]);
@@ -1630,8 +1632,22 @@ mod fix_beside_ticket {
     const HELD: &str = "ORD-5 void flag";
 
     fn press(server: &Server, what: &str) -> Value {
-        let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what});
-        server.api("POST", "/api/action", &body).json()
+        let how = match what {
+            "keep" => prw_action::action::Tell::Keep,
+            "throw" => prw_action::action::Tell::Throw,
+            "start" => prw_action::action::Tell::Session(Ok(prw_action::action::Told::Start)),
+            other => prw_action::action::Tell::Session(Err(prw_types::failure::refused(format!(
+                "orders #167: {other} is not a way to tell"
+            )))),
+        };
+        server
+            .press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::Tell {
+                    pr: Server::pr("orders", 167),
+                    how,
+                },
+            ))
+            .json()
     }
 
     fn then_check(w: &World, now: &str) {
@@ -2055,8 +2071,14 @@ pub(crate) mod fix_start_fails {
         assert_eq!(kept(&w.s, FIXING)["state"], "your_call");
         let stale = git(&w.s, &folder, &["rev-parse", "HEAD"]);
         let server = Server::start(&w.s, &[("PRW_NOW", T10)]);
-        let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "throw"});
-        let said = server.api("POST", "/api/action", &body).json();
+        let said = server
+            .press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::Tell {
+                    pr: Server::pr("orders", 167),
+                    how: prw_action::action::Tell::Throw,
+                },
+            ))
+            .json();
         server.stop();
         assert_eq!(said["ok"], true, "{said}");
         assert_ne!(git(&w.s, &folder, &["rev-parse", "HEAD"]), stale);

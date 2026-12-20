@@ -1,5 +1,6 @@
+use prw_answers::did::{DidPanel, DidPart, DidResult, DidRow, DidStep, StepState};
 use prw_types::clock;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineentry::{list, text};
 use crate::ready::{plural, tally};
@@ -10,24 +11,51 @@ pub struct Did;
 
 impl Did {
     pub fn panel(given: &Value, now: i64) -> Value {
+        serde_json::to_value(Self::panel_typed(given, now)).unwrap_or(Value::Null)
+    }
+
+    pub fn panel_typed(given: &Value, now: i64) -> DidPanel {
         let (done, running) = (&given["done"], given["running"] == true);
         let steps = list(&done["steps"]);
         let rows = list(&done["did"]);
-        let shown: Vec<Value> = steps.iter().map(|step| Self::step(step, rows)).collect();
+        let shown: Vec<DidStep> = steps.iter().map(|step| Self::step(step, rows)).collect();
         let first = steps
             .iter()
             .position(|step| step["state"] == "working")
-            .or_else(|| shown.iter().position(|step| step["rows"] != json!([])))
+            .or_else(|| shown.iter().position(|step| !step.rows.is_empty()))
             .unwrap_or(0);
-        json!({
-            "key": given["key"], "running": running,
-            "title": if running { "What the review is doing" } else { "What the review did" },
-            "head": if running { String::new() } else { Self::head(done, now) },
-            "at": if running { Value::String(String::new()) } else { done["endedAt"].clone() },
-            "summary": Self::summary(steps), "result": given["result"],
-            "steps": shown, "first": first,
-            "none": if steps.is_empty() { "No steps were kept for this run." } else { "" },
-        })
+        let result = given["result"].is_object().then(|| DidResult {
+            tone: text(&given["result"]["tone"]).to_string(),
+            words: text(&given["result"]["words"]).to_string(),
+        });
+        DidPanel {
+            key: text(&given["key"]).to_string(),
+            running,
+            title: if running {
+                "What the review is doing".into()
+            } else {
+                "What the review did".into()
+            },
+            head: if running {
+                String::new()
+            } else {
+                Self::head(done, now)
+            },
+            at: if running {
+                String::new()
+            } else {
+                text(&done["endedAt"]).to_string()
+            },
+            summary: Self::summary(steps),
+            result,
+            steps: shown,
+            first,
+            none: if steps.is_empty() {
+                "No steps were kept for this run.".into()
+            } else {
+                String::new()
+            },
+        }
     }
 
     fn head(done: &Value, now: i64) -> String {
@@ -62,14 +90,15 @@ impl Did {
         said
     }
 
-    fn step(step: &Value, rows: &[Value]) -> Value {
+    fn step(step: &Value, rows: &[Value]) -> DidStep {
         let name = text(&step["name"]);
-        let skipped = step["state"] == "skipped";
+        let state = StepState::of(text(&step["state"]));
+        let skipped = state == StepState::Skipped;
         let says = match (skipped, text(&step["why"])) {
             (true, why) if !why.is_empty() => why,
             _ => text(&step["what"]),
         };
-        let own: Vec<Value> = rows
+        let own: Vec<DidRow> = rows
             .iter()
             .filter(|row| row[0] == name)
             .map(Self::row)
@@ -79,28 +108,43 @@ impl Did {
             (true, true) => "Skipped: it did nothing here.",
             (true, false) => "Nothing recorded in this step.",
         };
-        json!({
-            "name": name, "state": step["state"], "says": says,
-            "count": step["actions"].as_i64().map_or(String::new(), |n| plural(u32::try_from(n).unwrap_or_default(), "action")),
-            "rows": own, "empty": empty,
-        })
+        let count = step["actions"].as_i64().map_or(String::new(), |n| {
+            plural(u32::try_from(n).unwrap_or_default(), "action")
+        });
+        DidStep {
+            name: name.to_string(),
+            state,
+            says: says.to_string(),
+            count,
+            rows: own,
+            empty: empty.into(),
+        }
     }
 
-    fn row(row: &Value) -> Value {
+    fn row(row: &Value) -> DidRow {
         let what = text(&row[1]);
         let count = row[3].as_i64().unwrap_or(1);
         let book = text(&row[4]) == "bookkeeping" || what.starts_with(BOOK);
-        json!({
-            "what": Self::code(what), "why": text(&row[2]),
-            "count": if count > 1 { format!("\u{d7}{count}") } else { String::new() }, "book": book,
-        })
+        DidRow {
+            what: Self::code(what),
+            why: text(&row[2]).to_string(),
+            count: if count > 1 {
+                format!("\u{d7}{count}")
+            } else {
+                String::new()
+            },
+            book,
+        }
     }
 
-    fn code(what: &str) -> Vec<Value> {
+    fn code(what: &str) -> Vec<DidPart> {
         what.split('`')
             .enumerate()
             .filter(|(_, piece)| !piece.is_empty())
-            .map(|(at, piece)| json!({"t": piece, "code": at % 2 == 1}))
+            .map(|(at, piece)| DidPart {
+                t: piece.to_string(),
+                code: at % 2 == 1,
+            })
             .collect()
     }
 }

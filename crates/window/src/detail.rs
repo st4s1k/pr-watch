@@ -1,3 +1,4 @@
+use crate::blockedline::BlockedLineUi;
 use crate::cardbar::CardBar;
 use crate::cardouts::Outs;
 use crate::chatstate::ChatUse;
@@ -9,8 +10,8 @@ use crate::inplace::InPlace;
 use crate::liveline::LiveLine;
 use crate::mainview::MainView;
 use crate::myprs::{
-    parts, Card, CardFold, CardReview, CardStep, FoldLine, FoldRow, Piece, PlanCriterion,
-    ReviewCriteria,
+    parts, Card, CardFold, CardReview, CardStep, CardUi, FoldLine, FoldRow, PieceView,
+    PlanCriterion, ReviewCriteria, RowMarkUi,
 };
 use crate::offer::OwnerOffer;
 use crate::pending::{Control, Pending};
@@ -56,7 +57,7 @@ pub(crate) fn criterion(ui: &mut Ui, item: &PlanCriterion) {
         let pieces: Vec<UiPiece> = if item.pieces.is_empty() {
             vec![UiPiece::Text(item.text.clone())]
         } else {
-            item.pieces.iter().map(Piece::to_ui).collect()
+            item.pieces.iter().map(PieceView::to_ui).collect()
         };
         InlineText::draw(ui, &pieces, t.text);
     });
@@ -592,9 +593,9 @@ impl Detail<'_> {
         if let Some(criteria) = &review.criteria {
             Self::criteria(ui, criteria);
         }
-        crate::reviewfold::facts_line(ui, &review.facts);
+        crate::reviewfold::ReviewFold::facts_line(ui, &review.facts);
         if let Some(fixed) = &review.fixed {
-            crate::reviewfold::fixed(ui, fixed);
+            crate::reviewfold::ReviewFold::fixed(ui, fixed);
         }
         let mut action = None;
         for row in &review.rows {

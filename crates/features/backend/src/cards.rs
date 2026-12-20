@@ -1,5 +1,11 @@
-use std::collections::HashMap;
-
+use prw_answers::merged::MergedAnswer;
+use prw_answers::myprs::MyPrs;
+use prw_answers::panel::PanelAnswer;
+use prw_answers::queue::QueueAnswer;
+use prw_answers::recent::{RecentAnswer, RecentAsk};
+use prw_answers::refusal::Refusal;
+use prw_answers::reviews::Reviews;
+use prw_answers::updates::UpdateStatus;
 use prw_cards::mergedlists::MergedLists;
 use prw_cards::mineband::MineBand;
 #[cfg(feature = "plus")]
@@ -27,20 +33,24 @@ use crate::keepwrites::ServePut;
 use crate::parts::BackendParts;
 use crate::routes::Backend;
 use crate::runtime::AppRuntime;
+use crate::slices::Slices;
 
 pub struct CardRoutes;
 
 impl CardRoutes {
-    pub(crate) fn failed(why: impl std::fmt::Display) -> (u16, Value) {
-        (500, json!({"error": "failed", "message": why.to_string()}))
+    pub fn update_status(state_dir: &StateDir, parts: &dyn BackendParts) -> UpdateStatus {
+        prw_updates::Updates::of(
+            state_dir,
+            parts.git(),
+            parts.feed(),
+            parts.programs(),
+            parts.notifier(),
+        )
+        .status_typed()
     }
 
-    pub(crate) fn answered<E: std::fmt::Display>(read: Result<Value, E>) -> (u16, Value) {
-        read.map_or_else(Self::failed, |value| (200, value))
-    }
-
-    pub fn status(runtime: &AppRuntime) -> (u16, Value) {
-        Self::answered(Self::state_for(runtime))
+    pub fn status_typed(runtime: &AppRuntime) -> Result<Value, Refusal> {
+        Self::state_for(runtime).map_err(|why| Refusal::failed(why.to_string()))
     }
 
     pub fn my_prs_from(
@@ -84,16 +94,17 @@ impl CardRoutes {
         }
     }
 
-    pub fn my_prs(
+    pub fn my_prs_typed(
         state_dir: &StateDir,
         registry: &Registry,
         parts: &dyn BackendParts,
         runtime: Option<&AppRuntime>,
-    ) -> (u16, Value) {
+    ) -> Result<MyPrs, Refusal> {
         let now = clock::now();
-        let read = Self::read_state(state_dir, registry, parts, runtime)
-            .map(|(conn, answer)| Self::my_prs_from(state_dir, &conn, parts.board(), &answer, now));
-        Self::answered(read)
+        let (conn, answer) = Self::read_state(state_dir, registry, parts, runtime)
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        let raw = Self::my_prs_from(state_dir, &conn, parts.board(), &answer, now);
+        Refusal::from_json(Slices::config_stamped(state_dir, raw))
     }
 
     #[cfg(feature = "plus")]
@@ -113,86 +124,82 @@ impl CardRoutes {
         prw_tickets::Tab::groups_of(state_dir, conn, board, &tickets)
     }
 
-    pub fn reviews(
+    pub fn reviews_typed(
         state_dir: &StateDir,
         registry: &Registry,
         parts: &dyn BackendParts,
         runtime: Option<&AppRuntime>,
-    ) -> (u16, Value) {
+    ) -> Result<Reviews, Refusal> {
         let now = clock::now();
-        let read = Self::read_state(state_dir, registry, parts, runtime).map(|(_, answer)| {
-            json!({
-                "band": ReviewBand::window(&answer, now),
-                "cover": prw_cards::cover::Cover::of(&answer, now),
-            })
-        });
-        Self::answered(read)
+        let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        Refusal::from_json(json!({
+            "band": ReviewBand::window(&answer, now),
+            "cover": prw_cards::cover::Cover::of(&answer, now),
+        }))
     }
 
-    pub fn queue(
+    pub fn queue_typed(
         state_dir: &StateDir,
         registry: &Registry,
         parts: &dyn BackendParts,
         runtime: Option<&AppRuntime>,
-    ) -> (u16, Value) {
+    ) -> Result<QueueAnswer, Refusal> {
         let now = clock::now();
-        let read = Self::read_state(state_dir, registry, parts, runtime)
-            .map(|(_, answer)| ReviewQueue::window_for(&answer, now, cfg!(feature = "plus")));
-        Self::answered(read)
+        let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        Refusal::from_json(ReviewQueue::window_for(
+            &answer,
+            now,
+            cfg!(feature = "plus"),
+        ))
     }
 
-    pub fn panel(
+    pub fn panel_typed(
         state_dir: &StateDir,
         registry: &Registry,
         parts: &dyn BackendParts,
         runtime: Option<&AppRuntime>,
-    ) -> (u16, Value) {
+    ) -> Result<PanelAnswer, Refusal> {
         let now = clock::now();
-        let read = Self::read_state(state_dir, registry, parts, runtime).map(|(_, answer)| {
-            prw_cards::panel::Panel::of_for(&answer, now, cfg!(feature = "plus"))
-        });
-        Self::answered(read)
+        let (_, answer, update) = Self::read_state_with_update(state_dir, registry, parts, runtime)
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        Ok(prw_cards::panel::Panel::of_typed(
+            &answer,
+            &update,
+            now,
+            cfg!(feature = "plus"),
+        ))
     }
 
-    pub fn merged(
+    pub fn merged_typed(
         state_dir: &StateDir,
         registry: &Registry,
         parts: &dyn BackendParts,
         runtime: Option<&AppRuntime>,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
+        repo: Option<&str>,
+    ) -> Result<MergedAnswer, Refusal> {
         let now = clock::now();
-        let read = Self::read_state(state_dir, registry, parts, runtime).map(|(_, answer)| {
-            let repo = ask
-                .get("repo")
-                .map(String::as_str)
-                .filter(|repo| !repo.is_empty());
-            MergedLists::window(&answer, repo, now)
-        });
-        Self::answered(read)
+        let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        let repo = repo.filter(|repo| !repo.is_empty());
+        Ok(MergedLists::window_typed(&answer, repo, now))
     }
 
-    pub fn recent(
+    pub fn recent_typed(
         state_dir: &StateDir,
         registry: &Registry,
         parts: &dyn BackendParts,
         runtime: Option<&AppRuntime>,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let repo = ask
-            .get("repo")
-            .map(String::as_str)
-            .filter(|repo| !repo.is_empty());
-        let page = ask
-            .get("page")
-            .and_then(|page| page.parse().ok())
-            .unwrap_or(1);
+        ask: &RecentAsk,
+    ) -> Result<RecentAnswer, Refusal> {
+        let repo = ask.repo.as_deref().filter(|repo| !repo.is_empty());
         if let Some(timeline) = runtime.and_then(Self::cached_timeline) {
-            return (200, Recent::page(&timeline, repo, page));
+            return Ok(Recent::page_typed(&timeline, repo, ask.page));
         }
-        let read = Self::read_state(state_dir, registry, parts, runtime)
-            .map(|(_, answer)| Recent::page(&answer["timeline"], repo, page));
-        Self::answered(read)
+        let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        Ok(Recent::page_typed(&answer["timeline"], repo, ask.page))
     }
 
     fn cached_timeline(runtime: &AppRuntime) -> Option<Value> {
@@ -207,35 +214,25 @@ impl CardRoutes {
             .map(|answer| answer["timeline"].clone())
     }
 
-    pub fn summary(
+    pub fn summary_typed(
         state_dir: &StateDir,
         registry: &Registry,
         parts: &dyn BackendParts,
-    ) -> (u16, Value) {
-        let read = prw_store::store::Store::open_read(&state_dir.db())
+    ) -> Result<Value, Refusal> {
+        let mut answer = prw_store::store::Store::open_read(&state_dir.db())
             .map_err(Read::from)
             .and_then(|conn| {
                 prw_cards::Status::of(state_dir, &conn, registry)
                     .summary()
                     .map_err(Read::from)
             })
-            .map(|mut answer| {
-                answer["manual"] =
-                    json!(Timing::read(state_dir).manual(clock::local_minutes(clock::now())));
-                let offered = prw_updates::Updates::of(
-                    state_dir,
-                    parts.git(),
-                    parts.feed(),
-                    parts.programs(),
-                    parts.notifier(),
-                )
-                .status();
-                let new_ver = (offered["behind"].as_u64().unwrap_or(0) > 0)
-                    .then(|| offered["newVersion"].clone());
-                answer["update"] = new_ver.unwrap_or(Value::Null);
-                answer
-            });
-        Self::answered(read)
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        answer["manual"] =
+            json!(Timing::read(state_dir).manual(clock::local_minutes(clock::now())));
+        let update = Self::update_status(state_dir, parts);
+        let new_ver = (update.behind > 0).then_some(update.new_version).flatten();
+        answer["update"] = new_ver.map_or(Value::Null, Value::String);
+        Ok(answer)
     }
 
     pub fn read_state(
@@ -244,16 +241,26 @@ impl CardRoutes {
         parts: &dyn BackendParts,
         runtime: Option<&AppRuntime>,
     ) -> Result<(Db, Value), Read> {
+        let (conn, answer, _) = Self::read_state_with_update(state_dir, registry, parts, runtime)?;
+        Ok((conn, answer))
+    }
+
+    pub fn read_state_with_update(
+        state_dir: &StateDir,
+        registry: &Registry,
+        parts: &dyn BackendParts,
+        runtime: Option<&AppRuntime>,
+    ) -> Result<(Db, Value, UpdateStatus), Read> {
         let conn = prw_store::store::Store::open_read(&state_dir.db())?;
-        let answer = if let Some(rt) = runtime {
-            Self::state_on(rt, &conn)?
+        let (answer, update) = if let Some(rt) = runtime {
+            Self::state_on_with_update(rt, &conn)?
         } else {
             let mut answer =
                 Self::read_state_parts(state_dir, &conn, registry, parts, None, None, &|_| {})?;
-            Self::attach_update(state_dir, parts, &mut answer);
-            answer
+            let update = Self::attach_update(state_dir, parts, &mut answer);
+            (answer, update)
         };
-        Ok((conn, answer))
+        Ok((conn, answer, update))
     }
 
     pub fn state_for(runtime: &AppRuntime) -> Result<Value, Read> {
@@ -267,6 +274,13 @@ impl CardRoutes {
     }
 
     pub fn state_on(runtime: &AppRuntime, conn: &Db) -> Result<Value, Read> {
+        Ok(Self::state_on_with_update(runtime, conn)?.0)
+    }
+
+    pub fn state_on_with_update(
+        runtime: &AppRuntime,
+        conn: &Db,
+    ) -> Result<(Value, UpdateStatus), Read> {
         let save_seen = |value: &str| {
             let seen = ServePut {
                 name: "providers_seen",
@@ -286,12 +300,16 @@ impl CardRoutes {
             Some(&runtime.last),
             &save_seen,
         )?;
-        Self::attach_update(&runtime.state_dir, &*runtime.parts, &mut answer);
-        Ok(answer)
+        let update = Self::attach_update(&runtime.state_dir, &*runtime.parts, &mut answer);
+        Ok((answer, update))
     }
 
-    fn attach_update(state_dir: &StateDir, parts: &dyn BackendParts, answer: &mut Value) {
-        let update = prw_updates::Updates::of(
+    fn attach_update(
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        answer: &mut Value,
+    ) -> UpdateStatus {
+        let raw = prw_updates::Updates::of(
             state_dir,
             parts.git(),
             parts.feed(),
@@ -299,7 +317,9 @@ impl CardRoutes {
             parts.notifier(),
         )
         .status();
-        answer["update"] = update;
+        let update = UpdateStatus::from_json(&raw);
+        answer["update"] = raw;
+        update
     }
 
     pub fn read_state_parts(
@@ -480,15 +500,6 @@ impl CardRoutes {
                     default_cli
                 };
                 json!({"other": other.name(), "default": default.name()})
-            }
-        }
-    }
-
-    pub fn put_state(runtime: &AppRuntime, answer: &mut Value) {
-        match Self::state_for(runtime) {
-            Ok(state) => answer["status"] = state,
-            Err(_) => {
-                answer.as_object_mut().map(|map| map.remove("status"));
             }
         }
     }

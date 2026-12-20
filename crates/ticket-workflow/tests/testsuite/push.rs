@@ -743,8 +743,11 @@ mod pushes {
             let new = pushed_at(&w, &remote, T1);
             at(&w, T2, &["check", "--once"]);
             let server = Server::start(&w.s, &[("PRW_NOW", T2)]);
-            let body = json!({"action": "pr-push", "repo": "orders", "pr": 167});
-            let again = server.api("POST", "/api/action", &body).json();
+            let again = server
+                .press_button(prw_action::action::Button::Fix(
+                    prw_action::action::FixButton::Push(Server::pr("orders", 167)),
+                ))
+                .json();
             server.stop();
             assert_eq!(again["ok"], false, "nothing is staged any more: {again}");
             let moves =
@@ -770,8 +773,12 @@ mod pushes {
             at(&w, T1, &["check", "--once"]);
             assert_eq!(remote.branch_head(&w.s), remote.head, "held for your press");
             let server = Server::start(&w.s, &[("PRW_NOW", T1)]);
-            let body = json!({"action": "pr-push", "repo": "orders", "pr": 167});
-            assert_eq!(server.api("POST", "/api/action", &body).json()["ok"], true);
+            let pushed = server
+                .press_button(prw_action::action::Button::Fix(
+                    prw_action::action::FixButton::Push(Server::pr("orders", 167)),
+                ))
+                .json();
+            assert_eq!(pushed["ok"], true);
             server.stop();
             let new = remote.branch_head(&w.s);
             assert_ne!(new, remote.head);
@@ -894,9 +901,30 @@ mod pushes {
 
             let server = Server::start(&w.s, &[("PRW_NOW", T1)]);
             let press = |what: &str| {
-                let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what,
-            "session": fix_id(), "name": fix_id()});
-                server.api("POST", "/api/action", &body).json()
+                let id = fix_id();
+                let how = match what {
+                    "stop" => {
+                        prw_action::action::Tell::Session(Ok(prw_action::action::Told::Stop {
+                            session: id,
+                            name: id,
+                        }))
+                    }
+                    "again" => {
+                        prw_action::action::Tell::Session(Ok(prw_action::action::Told::Again {
+                            session: id,
+                            name: id,
+                        }))
+                    }
+                    other => panic!("unexpected tell {other}"),
+                };
+                server
+                    .press_button(prw_action::action::Button::Fix(
+                        prw_action::action::FixButton::Tell {
+                            pr: Server::pr("orders", 167),
+                            how,
+                        },
+                    ))
+                    .json()
             };
             assert_eq!(press("stop")["ok"], true);
             assert_eq!(press("again")["ok"], true);
@@ -1252,11 +1280,7 @@ mod pushes {
                     card["behindMain"]
                 );
             }
-            let asked = server.api(
-                "POST",
-                "/api/action",
-                &json!({"action": "rebase-now", "prs": ["orders#167", "orders#169"], "ask": true}),
-            );
+            let asked = server.rebase_ask(&["orders#167", "orders#169"]);
             assert_eq!(
                 asked.json()["prs"].as_array().map(Vec::len),
                 Some(2),
@@ -1264,11 +1288,10 @@ mod pushes {
                 asked.body
             );
 
-            let go = server.api(
-                "POST",
-                "/api/action",
-                &json!({"action": "rebase-now", "prs": ["orders#167", "orders#169"]}),
-            );
+            let go = server.press_button(prw_action::action::Button::RebaseNow {
+                keys: vec!["orders#167", "orders#169"],
+                ask: false,
+            });
             assert_eq!(go.code, 200, "{}", go.body);
             let said = go.json()["message"].as_str().unwrap().to_string();
             assert!(
@@ -1378,11 +1401,10 @@ mod pushes {
             let trace = slow_rebase(&s);
             let server = Server::start(&s, &[]);
             assert!(wait(|| trace.exists()), "the watcher's rebase started");
-            let go = server.api(
-                "POST",
-                "/api/action",
-                &json!({"action": "rebase-now", "prs": ["orders#169"]}),
-            );
+            let go = server.press_button(prw_action::action::Button::RebaseNow {
+                keys: vec!["orders#169"],
+                ask: false,
+            });
             assert!(wait(|| remote.head_of(&s, OTHER) != other), "{}", go.body);
             assert!(
                 wait(|| remote.branch_head(&s) != remote.head),

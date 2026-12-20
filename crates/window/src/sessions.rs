@@ -3,6 +3,7 @@ use crate::myprs::FoldPress;
 use crate::prw::{CardAction, Prw};
 use crate::reading::Reading as PollReading;
 use crate::sessionspane::SessionsGo;
+pub use prw_answers::mineparts::Watch;
 use prw_types::clock;
 use prw_ui::theme::{TermHue, Tone};
 use serde::Deserialize;
@@ -11,13 +12,6 @@ use std::sync::mpsc::Receiver;
 pub const SESSIONS_EVERY: f64 = 5.0;
 
 pub const SCREEN_EVERY: f64 = 2.0;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Watch {
-    pub id: String,
-    pub name: String,
-}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]

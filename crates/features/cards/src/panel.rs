@@ -1,6 +1,11 @@
+use prw_answers::panel::{
+    Badge, IconLook, PanelAfterHours, PanelAnswer, PanelChip, PanelErrors, PanelHours, PanelPreset,
+    PanelRight, PanelRow, PanelSwitch, PanelTile, PanelTone, PanelUpdate,
+};
+use prw_answers::updates::UpdateStatus;
 use prw_settings::actions::interval_text;
 use prw_types::clock;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineband::MineBand;
 use crate::mineentry::{list, text, truthy};
@@ -14,44 +19,81 @@ const JUST_NOW: i64 = 10;
 
 pub struct Panel<'a> {
     answer: &'a Value,
+    update: &'a UpdateStatus,
     now: i64,
     plus: bool,
 }
 
-impl<'a> Panel<'a> {
-    pub fn of(answer: &'a Value, now: i64) -> Value {
-        Self::of_for(answer, now, true)
+impl Panel<'_> {
+    pub fn of(answer: &Value, now: i64) -> Value {
+        let update = UpdateStatus::from_json(&answer["update"]);
+        Self::of_for(answer, &update, now, true)
     }
 
-    pub fn of_for(answer: &'a Value, now: i64, plus: bool) -> Value {
-        Panel { answer, now, plus }.json()
+    pub fn of_for(answer: &Value, update: &UpdateStatus, now: i64, plus: bool) -> Value {
+        serde_json::to_value(Self::of_typed(answer, update, now, plus)).unwrap_or(Value::Null)
     }
 
-    fn json(&self) -> Value {
+    pub fn of_typed(answer: &Value, update: &UpdateStatus, now: i64, plus: bool) -> PanelAnswer {
+        Panel {
+            answer,
+            update,
+            now,
+            plus,
+        }
+        .typed()
+    }
+
+    fn typed(&self) -> PanelAnswer {
         let (turn, needs) = (self.your_turn(), self.needs_you());
         let watcher = &self.answer["watcher"];
         let (off, manual) = (truthy(&watcher["off"]), truthy(&watcher["manual"]));
         let paused = truthy(&watcher["paused"]);
         let critical = self.answer["errors"]["worst"] == "critical";
         let line = self.line(turn, needs, false);
-        let bar = PanelBar::new(self.answer, self.now);
-        json!({
-            "configured": truthy(&self.answer["configured"]),
-            "yourTurn": turn, "needsYou": needs, "count": turn + needs,
-            "look": {"badge": off.then_some("off"), "dot": critical, "grey": off || manual || paused},
-            "tip": self.tip(&line, manual, critical),
-            "line": line, "panelLine": self.line(turn, needs, true), "state": self.state(),
-            "off": off, "manual": manual, "interval": watcher["interval"],
-            "afterHours": self.after_hours(), "hours": self.hours(),
-            "presets": CHECK_PRESETS.map(|seconds| json!({"seconds": seconds, "text": interval_text(seconds)})),
-            "tiles": self.tiles(),
-            "switches": self.switches(),
-            "errors": {"open": self.answer["errors"]["open"].as_u64().unwrap_or(0), "worst": self.answer["errors"]["worst"]},
-            "running": self.running(),
-            "update": self.update(),
-            "plusMigration": truthy(&self.answer["plusMigration"]),
-            "version": bar.version(), "cliSource": bar.cli_source(), "pauseNote": bar.pause_note(), "providerNote": bar.provider_note(), "banner": bar.banner(), "check": bar.check(),
-        })
+        let bar = PanelBar::new(self.answer, self.update, self.now);
+        PanelAnswer {
+            configured: truthy(&self.answer["configured"]),
+            your_turn: turn,
+            needs_you: needs,
+            count: turn + needs,
+            look: IconLook {
+                badge: off.then_some(Badge::Off),
+                dot: critical,
+                grey: off || manual || paused,
+            },
+            tip: self.tip(&line, manual, critical),
+            line,
+            panel_line: self.line(turn, needs, true),
+            state: self.state(),
+            off,
+            manual,
+            interval: watcher["interval"].as_i64().unwrap_or(0),
+            after_hours: self.after_hours(),
+            hours: self.hours(),
+            presets: CHECK_PRESETS
+                .map(|seconds| PanelPreset {
+                    seconds,
+                    text: interval_text(seconds),
+                })
+                .to_vec(),
+            tiles: self.tiles(),
+            switches: self.switches(),
+            errors: PanelErrors {
+                open: usize::try_from(self.answer["errors"]["open"].as_u64().unwrap_or(0))
+                    .unwrap_or(0),
+                worst: self.answer["errors"]["worst"].as_str().map(str::to_string),
+            },
+            running: self.running(),
+            update: self.update(),
+            plus_migration: Some(truthy(&self.answer["plusMigration"])),
+            version: bar.version(),
+            cli_source: bar.cli_source_typed(),
+            pause_note: bar.pause_note_typed(),
+            provider_note: bar.provider_note_typed(),
+            banner: bar.banner_typed(),
+            check: bar.check_typed(),
+        }
     }
 
     fn your_turn(&self) -> usize {
@@ -129,16 +171,22 @@ impl<'a> Panel<'a> {
         tip
     }
 
-    fn state(&self) -> Value {
+    fn state(&self) -> PanelChip {
         let (watcher, health) = (&self.answer["watcher"], &self.answer["health"]);
         if truthy(&watcher["off"]) {
             let since =
                 clock::parse(text(&watcher["off"]["since"])).map(|at| clock::when(at, self.now));
-            return json!({"text": "Shut down", "since": since, "tone": "red", "off": true});
+            return PanelChip {
+                text: "Shut down".into(),
+                since,
+                at: None,
+                tone: PanelTone::Red,
+                off: true,
+            };
         }
         let tone = match text(&health["level"]) {
-            "" => "grey",
-            level => level,
+            "" => PanelTone::Grey,
+            level => PanelTone::of(level),
         };
         let finished = clock::parse(text(&watcher["lastFinished"]));
         let (words, at) = if health["kind"] != "ok" {
@@ -152,10 +200,16 @@ impl<'a> Panel<'a> {
                 Some(at) => (format!("{} ago", clock::span(self.now - at)), Some(at)),
             }
         };
-        json!({"text": words, "since": null, "at": at, "tone": tone, "off": false})
+        PanelChip {
+            text: words,
+            since: None,
+            at,
+            tone,
+            off: false,
+        }
     }
 
-    fn tiles(&self) -> Vec<Value> {
+    fn tiles(&self) -> Vec<PanelTile> {
         let bands = ReviewBand::window(self.answer, self.now);
         let all_rows: Vec<Value> = list(&bands["bands"])
             .iter()
@@ -174,21 +228,27 @@ impl<'a> Panel<'a> {
                 row["number"].as_i64().unwrap_or(0),
             )
         });
-        let me: Vec<Value> = me
+        let me: Vec<PanelRow> = me
             .iter()
             .map(|row| {
                 if tag_is(row, "Ready to approve") {
-                    Self::row(row, "ready".into(), "green")
+                    Self::row(row, "ready".into(), PanelTone::Green)
                 } else {
-                    Self::row(row, String::new(), "")
+                    Self::row(row, String::new(), PanelTone::Plain)
                 }
             })
             .collect();
-        let with_tag = |name: &str| -> Vec<Value> {
+        let with_tag = |name: &str| -> Vec<PanelRow> {
             all_rows
                 .iter()
                 .filter(|row| tag_is(row, name))
-                .map(|row| Self::row(row, text(&row["words"]).to_string(), text(&row["tone"])))
+                .map(|row| {
+                    Self::row(
+                        row,
+                        text(&row["words"]).to_string(),
+                        PanelTone::of(text(&row["tone"])),
+                    )
+                })
                 .collect()
         };
         let mut tiles = vec![
@@ -203,11 +263,11 @@ impl<'a> Panel<'a> {
         ];
         if self.plus {
             let band = MineBand::band(self.answer, self.now);
-            let mine: Vec<Value> = list(&band["cards"])
+            let mine: Vec<PanelRow> = list(&band["cards"])
                 .iter()
                 .map(|card| {
                     let said = text(&card["word"]).to_string();
-                    Self::row(card, said, text(&card["colour"]))
+                    Self::row(card, said, PanelTone::of(text(&card["colour"])))
                 })
                 .collect();
             tiles.push(Self::tile("mine", "my PRs", "My PRs", mine));
@@ -215,37 +275,49 @@ impl<'a> Panel<'a> {
         tiles
     }
 
-    fn row(row: &Value, said: String, tone: &str) -> Value {
+    fn row(row: &Value, said: String, tone: PanelTone) -> PanelRow {
+        let number = prw_types::PrNumber::new(row["number"].as_u64().unwrap_or(0));
         let said = if said.is_empty() {
-            format!("#{}", row["number"])
+            format!("#{number}")
         } else {
             said
         };
-        json!({
-            "repo": row["repo"], "number": row["number"], "title": row["title"], "url": row["url"],
-            "right": {"text": said, "tone": tone},
-        })
+        PanelRow {
+            repo: text(&row["repo"]).to_string(),
+            number,
+            title: text(&row["title"]).to_string(),
+            url: text(&row["url"]).to_string(),
+            right: PanelRight { text: said, tone },
+        }
     }
 
-    fn tile(id: &str, name: &str, caption: &str, rows: Vec<Value>) -> Value {
+    fn tile(id: &str, name: &str, caption: &str, rows: Vec<PanelRow>) -> PanelTile {
         let count = rows.len();
         let caption = match id {
             "mine" => format!("{caption} · private reviews"),
             _ => caption.to_string(),
         };
-        json!({
-            "id": id, "name": name, "count": count, "caption": caption,
-            "more": count.saturating_sub(ROWS), "rows": rows.into_iter().take(ROWS).collect::<Vec<_>>(),
-        })
+        PanelTile {
+            id: id.into(),
+            name: name.into(),
+            count,
+            caption,
+            more: count.saturating_sub(ROWS),
+            rows: rows.into_iter().take(ROWS).collect(),
+        }
     }
 
-    fn switches(&self) -> Vec<Value> {
+    fn switches(&self) -> Vec<PanelSwitch> {
         let answer = self.answer;
         let hours = &answer["autoReview"]["hours"];
         let from = hours["from"].as_str().unwrap_or("08:00");
         let to = hours["to"].as_str().unwrap_or("19:00");
         let working_hours = format!("Working hours \u{b7} {from}\u{2013}{to}");
-        let one = |id: &str, name: &str, on: bool| json!({"id": id, "name": name, "on": on});
+        let one = |id: &str, name: &str, on: bool| PanelSwitch {
+            id: id.into(),
+            name: name.into(),
+            on,
+        };
         vec![
             one(
                 "auto-review",
@@ -268,36 +340,29 @@ impl<'a> Panel<'a> {
             .collect()
     }
 
-    fn update(&self) -> Value {
-        let update = &self.answer["update"];
-        let behind = update["behind"].as_u64().unwrap_or(0) > 0;
-        match (behind, update["newVersion"].as_str()) {
-            (true, Some(version)) => json!({"version": version}),
-            _ => Value::Null,
-        }
-    }
-
-    fn after_hours(&self) -> Value {
-        let after = &self.answer["watcher"]["afterHours"];
-        if after.is_object() {
-            json!({
-                "every": after["every"],
-                "next": after["next"],
-                "from": after["from"],
-            })
-        } else {
-            Value::Null
-        }
-    }
-
-    fn hours(&self) -> Value {
-        let hours = &self.answer["autoReview"]["hours"];
-        json!({
-            "on": truthy(&hours["on"]),
-            "from": hours["from"].as_str().unwrap_or("08:00"),
-            "to": hours["to"].as_str().unwrap_or("19:00"),
-            "afterEvery": hours["afterEvery"].as_i64().unwrap_or(3600),
+    fn update(&self) -> Option<PanelUpdate> {
+        self.update.available().map(|version| PanelUpdate {
+            version: version.to_string(),
         })
+    }
+
+    fn after_hours(&self) -> Option<PanelAfterHours> {
+        let after = &self.answer["watcher"]["afterHours"];
+        after.is_object().then(|| PanelAfterHours {
+            every: after["every"].as_i64().unwrap_or(0),
+            next: text(&after["next"]).to_string(),
+            from: text(&after["from"]).to_string(),
+        })
+    }
+
+    fn hours(&self) -> PanelHours {
+        let hours = &self.answer["autoReview"]["hours"];
+        PanelHours {
+            on: truthy(&hours["on"]),
+            from: hours["from"].as_str().unwrap_or("08:00").to_string(),
+            to: hours["to"].as_str().unwrap_or("19:00").to_string(),
+            after_every: hours["afterEvery"].as_i64().unwrap_or(3600),
+        }
     }
 }
 

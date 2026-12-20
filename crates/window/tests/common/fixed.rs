@@ -1,10 +1,13 @@
 #![allow(dead_code)]
-use super::watching::Watching;
+use super::watching::{Watching, DID_RUNS_WORLD};
+use prw_answers::did::DidPanelWire;
+use prw_answers::queue::{Cost, QueueOutcome, Raise};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::appearance::Appearance;
 use prw_window::claimask::ClaimQuestion;
+use prw_window::did::{DidPanel, DidPicker};
 use prw_window::errors::ErrorsAnswer;
 use prw_window::expand::Comments;
 use prw_window::fields::Fields;
@@ -12,10 +15,12 @@ use prw_window::health::{Check, Health, Moved};
 use prw_window::history::HistoryAnswer;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk, Which};
 use prw_window::merged::MergedPress;
+use prw_window::minepress::MinePress;
 use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
 use prw_window::prw::{CardAction, Prw, TicketPress, Told};
 use prw_window::queue::QueueAnswer;
+use prw_window::queuepress::QueuePress;
 use prw_window::rebaseask::RebaseFacts;
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
@@ -242,22 +247,22 @@ impl Fixed {
                 "POST /api/tickets/stop".into()
             }
             CardAction::Press { word, .. } | CardAction::Session { word, .. } => action_word(word),
-            CardAction::Mine {
-                repo,
-                number,
-                press,
-                ..
-            } => {
-                let pr = repo.parse().map_or_else(
-                    |_| prw_types::PrKey::empty(*number),
-                    |name| prw_types::PrKey::new(name, *number),
-                );
-                let (path, body) = press.wire(&pr);
-                match body["action"].as_str() {
-                    Some(word) => format!("POST {path} {word}"),
-                    None => format!("POST {path}"),
+            CardAction::Mine { press, .. } => match press {
+                MinePress::Mark { .. } | MinePress::ChangeDone { .. } => {
+                    action_word("mark-finding")
                 }
-            }
+                MinePress::TeamMark { .. } => "POST /api/teamcomments/mark".into(),
+                MinePress::TeamPost { .. } => "POST /api/teamcomments/post".into(),
+                MinePress::Tell { .. } => action_word("thread-tell"),
+                MinePress::Send { .. } => action_word("thread-send"),
+                MinePress::Rerun { .. } => action_word("check-rerun"),
+                MinePress::Rebase { .. } => action_word("rebase-now"),
+                MinePress::Reviewers { .. } => action_word("pr-reviewers"),
+                MinePress::WaitSet { .. } => "POST /api/waits/set".into(),
+                MinePress::WaitClear { .. } => "POST /api/waits/clear".into(),
+                MinePress::AfterClear => "POST /api/waits/after/clear".into(),
+                MinePress::ConditionMet { .. } => "POST /api/waits/met".into(),
+            },
             CardAction::Ticket { press, .. } => {
                 let act = match press {
                     TicketPress::Stop => "stop",
@@ -469,6 +474,89 @@ impl Prw for Fixed {
         } else {
             let _ = send.send(Ok(self.pressed.clone()));
         }
+        receive
+    }
+
+    fn review_resume(
+        &self,
+        _pr: prw_types::PrKey,
+        _force: bool,
+    ) -> Receiver<Result<QueueOutcome, String>> {
+        self.log("POST /api/action review-resume");
+        let (send, receive) = mpsc::channel();
+        if self.hold_presses.load(Ordering::SeqCst) {
+            self.park(send);
+        } else {
+            let _ = send.send(Ok(QueueOutcome::Done(String::new())));
+        }
+        receive
+    }
+
+    fn queue_press(&self, press: QueuePress) -> Receiver<Result<QueueOutcome, String>> {
+        let word = match &press {
+            QueuePress::Order { .. } | QueuePress::Reset => "queue-order",
+            QueuePress::Workers { .. } => "at-once",
+        };
+        self.log(format!("POST /api/action {word}"));
+        let (send, receive) = mpsc::channel();
+        if self.hold_presses.load(Ordering::SeqCst) {
+            self.park(send);
+        } else {
+            let outcome = match press {
+                QueuePress::Workers {
+                    queue,
+                    n,
+                    ack: false,
+                } => QueueOutcome::Raise(Raise {
+                    title: "Add another PR review worker?".into(),
+                    sub: "3 reviews would run at the same time, each using your Claude usage."
+                        .into(),
+                    queue,
+                    n,
+                    yes: "Add a worker".into(),
+                    costs: vec![Cost {
+                        reviews: "PR reviews".into(),
+                        mb: None,
+                        of: None,
+                    }],
+                    least: 5,
+                    always: false,
+                    past: 4,
+                }),
+                QueuePress::Order { .. }
+                | QueuePress::Reset
+                | QueuePress::Workers { ack: true, .. } => QueueOutcome::Done("Saved.".into()),
+            };
+            let _ = send.send(Ok(outcome));
+        }
+        receive
+    }
+
+    fn did_runs(&self, pr: prw_types::PrKey) -> Receiver<Result<DidPicker, String>> {
+        self.log(format!(
+            "GET /api/did?repo={}&pr={}",
+            pr.repo(),
+            pr.number().get()
+        ));
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(
+            DidPicker::parse(self.world("/api/did", DID_RUNS_WORLD)).map_err(|err| err.to_string()),
+        );
+        receive
+    }
+
+    fn did_panel(&self, pr: prw_types::PrKey, at: String) -> Receiver<Result<DidPanel, String>> {
+        self.log(format!(
+            "GET /api/did?repo={}&pr={}&at={at}",
+            pr.repo(),
+            pr.number().get()
+        ));
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(
+            DidPanelWire::parse(DID_RUN_WORLD)
+                .map(|wire| wire.panel)
+                .map_err(|err| err.to_string()),
+        );
         receive
     }
 

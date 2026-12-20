@@ -7,7 +7,7 @@ use prw_ui::themes::Scheme;
 use prw_window::app::App;
 use prw_window::did::DidPanel;
 use prw_window::folds::Folds;
-use prw_window::myprs::{FoldRow, MyPrs, Tell, TellMove, TicketStop};
+use prw_window::myprs::{FoldMark, FoldOpens, FoldRow, MyPrs, Tell, TellMove, TicketStop};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -59,10 +59,16 @@ fn world() -> MyPrs {
         leftovers: vec!["src/upload.rs".into()],
     });
     let fold = card.fold.as_mut().expect("a fold");
-    let finding = &mut fold.rows[0].opens;
-    finding["id"] = json!("f1");
-    finding["send"] = json!(true);
-    finding["mark"] = json!({"choices": MARKS, "label": "Open", "value": ""});
+    if let Some(FoldOpens::Finding(finding)) = &mut fold.rows[0].opens {
+        finding.id = "f1".into();
+        finding.send = true;
+        finding.mark = Some(
+            serde_json::from_value::<FoldMark>(
+                json!({"choices": MARKS, "label": "Open", "value": ""}),
+            )
+            .unwrap(),
+        );
+    }
     fold.rows.push(row(
         "t1",
         "comment",
@@ -216,9 +222,11 @@ fn held(file: &str, title: &str, conditions: &Value) {
                 .find(|row| row.id == "wait-1")
                 .expect("the wait row");
             wait.title = title.into();
-            wait.opens = json!({"kind": "wait", "key": "api#221", "after": null,
+            wait.opens = FoldOpens::from_json(
+                json!({"kind": "wait", "key": "api#221", "after": null,
                 "mark": {"yours": true, "ticket": "API-12", "who": "you", "what": what, "link": null,
-                    "by": "API-12 and the PRs on it \u{b7} set by you, 11:40", "conditions": conditions}});
+                    "by": "API-12 and the PRs on it \u{b7} set by you, 11:40", "conditions": conditions}}),
+            );
             harness.state_mut().state.my_prs = Some(prs);
         });
     }

@@ -1,17 +1,24 @@
 use std::collections::HashMap;
 
+use prw_answers::actions::{MapTarget, StagesTarget};
+use prw_answers::recent::RecentAsk;
 use prw_answers::refusal::Refusal;
 use prw_answers::whatsnew::{WhatsNew, WhatsNewAsk};
 use prw_reads::addresses::ReadAddress;
 use prw_store::registry::Registry;
 use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::action::Buttons;
+use crate::cards::CardRoutes;
 use crate::historyroutes::HistoryRoutes;
+use crate::maproutes::MapRoutes;
 use crate::parts::BackendParts;
 use crate::reports::Reports;
 use crate::routes::Backend;
+use crate::runs::RunPicker;
 use crate::runtime::AppRuntime;
 use crate::updatepress::UpdatePress;
 use crate::usagepress::UsagePress;
@@ -103,6 +110,158 @@ impl ReadPath {
         Refusal::json_ok(&UpdatePress::whatsnew_typed(parts, &whatsnew_ask))
     }
 
+    fn pr_from_ask(ask: &HashMap<String, String>) -> PrKey {
+        let number = ask
+            .get("number")
+            .and_then(|n| n.parse().ok())
+            .unwrap_or_default();
+        ask.get("repo")
+            .and_then(|repo| repo.parse().ok())
+            .map_or_else(|| PrKey::empty(number), |repo| PrKey::new(repo, number))
+    }
+
+    fn read_status(
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        registry: &Registry,
+        runtime: Option<&AppRuntime>,
+    ) -> (u16, Value) {
+        match runtime {
+            Some(rt) => Refusal::json_result(CardRoutes::status_typed(rt)),
+            None => CardRoutes::read_state(state_dir, registry, parts, None).map_or_else(
+                |why| Refusal::failed(why.to_string()).status_and_json(),
+                |(_, state)| (200, state),
+            ),
+        }
+    }
+
+    fn read_recent(
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        registry: &Registry,
+        runtime: Option<&AppRuntime>,
+        ask: &HashMap<String, String>,
+    ) -> (u16, Value) {
+        let recent_ask = RecentAsk {
+            repo: ask.get("repo").filter(|r| !r.is_empty()).cloned(),
+            page: ask.get("page").and_then(|p| p.parse().ok()).unwrap_or(1),
+        };
+        Refusal::json_result(CardRoutes::recent_typed(
+            state_dir,
+            registry,
+            parts,
+            runtime,
+            &recent_ask,
+        ))
+    }
+
+    fn read_map(
+        state_dir: &StateDir,
+        registry: &Registry,
+        ask: &HashMap<String, String>,
+    ) -> (u16, Value) {
+        let target = ask.get("ticket").map_or_else(
+            || MapTarget::Pr(Self::pr_from_ask(ask)),
+            |ticket| MapTarget::Ticket(ticket.clone()),
+        );
+        Refusal::json_result(MapRoutes::map_typed(state_dir, registry, &target))
+    }
+
+    fn read_stages(
+        state_dir: &StateDir,
+        registry: &Registry,
+        ask: &HashMap<String, String>,
+    ) -> (u16, Value) {
+        let target = if ask.contains_key("review") {
+            StagesTarget::Review(Self::pr_from_ask(ask))
+        } else if let Some(ticket) = ask.get("ticket") {
+            StagesTarget::Ticket(ticket.clone())
+        } else {
+            StagesTarget::Pr(Self::pr_from_ask(ask))
+        };
+        Refusal::json_result(MapRoutes::stages_typed(state_dir, registry, &target))
+    }
+
+    fn dispatch_part2(
+        address: ReadAddress,
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        registry: &Registry,
+        runtime: Option<&AppRuntime>,
+        ask: &HashMap<String, String>,
+    ) -> Option<(u16, Value)> {
+        Some(match address {
+            ReadAddress::Status => Self::read_status(state_dir, parts, registry, runtime),
+            ReadAddress::Summary => {
+                Refusal::json_result(CardRoutes::summary_typed(state_dir, registry, parts))
+            }
+            ReadAddress::CheckSteps => (200, Buttons::steps_typed(state_dir)),
+            ReadAddress::MyPrs => Refusal::json_result(CardRoutes::my_prs_typed(
+                state_dir, registry, parts, runtime,
+            )),
+            ReadAddress::Reviews => Refusal::json_result(CardRoutes::reviews_typed(
+                state_dir, registry, parts, runtime,
+            )),
+            ReadAddress::Queue => {
+                Refusal::json_result(CardRoutes::queue_typed(state_dir, registry, parts, runtime))
+            }
+            ReadAddress::Panel => {
+                Refusal::json_result(CardRoutes::panel_typed(state_dir, registry, parts, runtime))
+            }
+            ReadAddress::Merged => Refusal::json_result(CardRoutes::merged_typed(
+                state_dir,
+                registry,
+                parts,
+                runtime,
+                ask.get("repo").map(String::as_str),
+            )),
+            ReadAddress::Recent => Self::read_recent(state_dir, parts, registry, runtime, ask),
+            ReadAddress::Map => Self::read_map(state_dir, registry, ask),
+            ReadAddress::MapReview => Refusal::json_result(MapRoutes::reviewed_typed(
+                state_dir,
+                registry,
+                &Self::pr_from_ask(ask),
+            )),
+            ReadAddress::Stages => Self::read_stages(state_dir, registry, ask),
+            ReadAddress::Runs => Refusal::json_result(RunPicker::runs_query(state_dir, ask)),
+            ReadAddress::Did => Refusal::json_result(RunPicker::did_query(state_dir, ask)),
+            ReadAddress::History
+            | ReadAddress::Usage
+            | ReadAddress::Errors
+            | ReadAddress::Health
+            | ReadAddress::Activity
+            | ReadAddress::Logs
+            | ReadAddress::WhatsNew
+            | ReadAddress::Sessions
+            | ReadAddress::Tickets
+            | ReadAddress::TicketsGroups
+            | ReadAddress::TicketsComments
+            | ReadAddress::TicketsInstructions
+            | ReadAddress::TicketsJiraMoves
+            | ReadAddress::NewTicketNeeded
+            | ReadAddress::Config
+            | ReadAddress::Presets
+            | ReadAddress::Refs
+            | ReadAddress::ConfigUndo
+            | ReadAddress::Chat
+            | ReadAddress::TicketChat
+            | ReadAddress::NewTicketDraft
+            | ReadAddress::TicketsDraft
+            | ReadAddress::SessionsScreen
+            | ReadAddress::Settings
+            | ReadAddress::SettingsFields
+            | ReadAddress::SettingsRepos
+            | ReadAddress::SettingsAiProvider
+            | ReadAddress::SettingsAiProviderHow
+            | ReadAddress::SettingsUndo
+            | ReadAddress::Keys
+            | ReadAddress::Ui
+            | ReadAddress::ReposSeen
+            | ReadAddress::Welcome
+            | ReadAddress::UpdateLine => return None,
+        })
+    }
+
     fn dispatch_address(
         address: ReadAddress,
         state_dir: &StateDir,
@@ -111,6 +270,11 @@ impl ReadPath {
         runtime: Option<&AppRuntime>,
         ask: &HashMap<String, String>,
     ) -> (u16, Value) {
+        if let Some(reply) = Self::dispatch_part2(address, state_dir, parts, registry, runtime, ask)
+        {
+            return reply;
+        }
+        let get = |name: &str| ask.get(name).map_or("", String::as_str);
         match address {
             ReadAddress::History => {
                 let open = ask.get("open").is_some_and(|v| v == "1" || v == "true");
@@ -127,46 +291,43 @@ impl ReadPath {
                 let fresh = ask.get("fresh").is_some_and(|v| v == "1");
                 Refusal::json_ok(&Reports::health_typed(state_dir, registry, parts, fresh))
             }
-            ReadAddress::Activity => {
-                let get = |name: &str| ask.get(name).map_or("", String::as_str);
-                Refusal::json_ok(&Reports::activity_query(
-                    state_dir,
-                    get("kind"),
-                    get("repo"),
-                    get("page"),
-                ))
-            }
+            ReadAddress::Activity => Refusal::json_ok(&Reports::activity_query(
+                state_dir,
+                get("kind"),
+                get("repo"),
+                get("page"),
+            )),
             ReadAddress::Logs => Self::read_logs(state_dir, ask),
             ReadAddress::WhatsNew => Self::read_whatsnew(parts, ask),
-            ReadAddress::Summary
-            | ReadAddress::Status
+            ReadAddress::Status
+            | ReadAddress::Summary
             | ReadAddress::CheckSteps
-            | ReadAddress::Sessions
+            | ReadAddress::MyPrs
+            | ReadAddress::Reviews
+            | ReadAddress::Queue
+            | ReadAddress::Panel
+            | ReadAddress::Merged
+            | ReadAddress::Recent
+            | ReadAddress::Map
+            | ReadAddress::MapReview
+            | ReadAddress::Stages
+            | ReadAddress::Runs
+            | ReadAddress::Did => unreachable!(),
+            ReadAddress::Sessions
             | ReadAddress::Tickets
             | ReadAddress::TicketsGroups
             | ReadAddress::TicketsComments
             | ReadAddress::TicketsInstructions
             | ReadAddress::TicketsJiraMoves
             | ReadAddress::NewTicketNeeded
-            | ReadAddress::Runs
             | ReadAddress::Config
             | ReadAddress::Presets
             | ReadAddress::Refs
             | ReadAddress::ConfigUndo
-            | ReadAddress::MyPrs
-            | ReadAddress::Map
-            | ReadAddress::MapReview
-            | ReadAddress::Stages
             | ReadAddress::Chat
             | ReadAddress::TicketChat
             | ReadAddress::NewTicketDraft
             | ReadAddress::TicketsDraft
-            | ReadAddress::Reviews
-            | ReadAddress::Queue
-            | ReadAddress::Panel
-            | ReadAddress::Merged
-            | ReadAddress::Recent
-            | ReadAddress::Did
             | ReadAddress::SessionsScreen
             | ReadAddress::Settings
             | ReadAddress::SettingsFields

@@ -1,32 +1,9 @@
 use crate::folds::Folds;
-use crate::myprs::null_default;
 use eframe::egui::{RichText, Ui};
+pub use prw_answers::handsteps::{HandStep, HandSteps};
 use prw_ui::controls;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
-use serde::Deserialize;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct HandStep {
-    #[serde(deserialize_with = "null_default")]
-    pub text: String,
-    #[serde(deserialize_with = "null_default")]
-    pub ticked: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct HandSteps {
-    #[serde(deserialize_with = "null_default")]
-    pub word: String,
-    #[serde(deserialize_with = "null_default")]
-    pub done: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub tickable: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub steps: Vec<HandStep>,
-}
 
 pub struct HandView<'a> {
     pub key: &'a str,

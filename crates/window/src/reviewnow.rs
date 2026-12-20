@@ -1,22 +1,6 @@
-use crate::busyask::BusyQuestion;
-use crate::myprs::null_default;
 use crate::reviews::Reviews;
-use serde::Deserialize;
+pub use prw_answers::actions::Pressed;
 use std::collections::HashMap;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Pressed {
-    #[serde(deserialize_with = "null_default")]
-    pub message: String,
-    pub busy: Option<BusyQuestion>,
-}
-
-impl Pressed {
-    pub fn parse(body: &str) -> Result<Pressed, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
 
 struct Refusal {
     stamp: Option<String>,

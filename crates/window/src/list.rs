@@ -5,7 +5,7 @@ use crate::inplace::InPlace;
 use crate::longlist::LongList;
 use crate::merged::Which;
 use crate::mergedview::{MergedGo, MergedView};
-use crate::myprs::{Band, Card, Group, MyPrs, Sub};
+use crate::myprs::{Band, Card, CardUi, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
 use crate::pending::{Control, Pending};
 use crate::rowactions::{detail_button, Show};

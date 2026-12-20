@@ -1,51 +1,17 @@
-use crate::myprs::null_default;
 use crate::prw::CardAction;
 use eframe::egui::{
     self, Context, Id, Modal, RichText, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo,
 };
+pub use prw_answers::actions::{BusyQuestion, BusyWay};
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
-use serde::Deserialize;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct BusyWay {
-    #[serde(deserialize_with = "null_default")]
-    pub title: String,
-    #[serde(deserialize_with = "null_default")]
-    pub text: String,
+pub trait BusyQuestionUi {
+    fn answer(&self, how: &str, always: bool) -> Option<CardAction>;
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct BusyQuestion {
-    #[serde(deserialize_with = "null_default")]
-    pub key: String,
-    #[serde(deserialize_with = "null_default")]
-    pub queue: String,
-    #[serde(deserialize_with = "null_default")]
-    pub title: String,
-    #[serde(deserialize_with = "null_default")]
-    pub sub: String,
-    pub pause: Option<BusyWay>,
-    pub add: Option<BusyWay>,
-    pub wait: Option<BusyWay>,
-    pub kept: Option<String>,
-}
-
-impl BusyQuestion {
-    pub fn ways(&self) -> Vec<(&'static str, &BusyWay)> {
-        [
-            ("pause", &self.pause),
-            ("add", &self.add),
-            ("wait", &self.wait),
-        ]
-        .into_iter()
-        .filter_map(|(how, way)| way.as_ref().map(|way| (how, way)))
-        .collect()
-    }
-
-    pub fn answer(&self, how: &str, always: bool) -> Option<CardAction> {
+impl BusyQuestionUi for BusyQuestion {
+    fn answer(&self, how: &str, always: bool) -> Option<CardAction> {
         let (repo, number) = self.key.split_once('#')?;
         Some(CardAction::Busy {
             key: self.key.clone(),

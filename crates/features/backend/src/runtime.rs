@@ -444,6 +444,7 @@ impl AppRuntime {
     }
 
     fn spawn_task(&self, name: &'static str, task: impl Future<Output = ()> + Send + 'static) {
+        let _guard = self.tokio.enter();
         if let Some(tasks) = self
             .tasks
             .lock()

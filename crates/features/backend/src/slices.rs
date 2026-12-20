@@ -115,7 +115,7 @@ impl Sent {
             found.push(("errors", errors));
         }
         found.push(("ui", Backend::look_on(&conn)));
-        if let Ok(state) = CardRoutes::state_on(runtime, &conn) {
+        if let Ok((state, update)) = CardRoutes::state_on_with_update(runtime, &conn) {
             found.push(("session", Self::session(&state)));
             found.push((
                 "my_prs",
@@ -138,7 +138,10 @@ impl Sent {
                 "queue",
                 ReviewQueue::window_for(&state, now, cfg!(feature = "plus")),
             ));
-            found.push(("panel", Panel::of_for(&state, now, cfg!(feature = "plus"))));
+            found.push((
+                "panel",
+                Panel::of_for(&state, &update, now, cfg!(feature = "plus")),
+            ));
             found.push(("status", state));
         }
         found

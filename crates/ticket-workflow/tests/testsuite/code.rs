@@ -2191,14 +2191,13 @@ mod nothing_real {
     #[cfg(unix)]
     use std::time::{Duration, Instant};
 
-    use serde_json::json;
     use testkit::Sandbox;
 
     #[test]
     fn an_open_goes_to_the_sandboxs_open_log_not_to_finder() {
         let s = Sandbox::new(PRW);
         let server = Server::start(&s, &[]);
-        let said = server.api("POST", "/api/action", &json!({"action": "reveal-logs"}));
+        let said = server.press_reveal(prw_answers::errors::Reveal::Logs);
         assert_eq!(said.code, 200, "{}", said.body);
         let calls = s.open_calls();
         assert_eq!(calls.len(), 1, "{calls:?}");
@@ -3348,8 +3347,8 @@ mod typed_calls {
         "crates/window/src/providerrules.rs",
         "crates/window/src/replies.rs",
     ];
-    const MAX_API_STRINGS: usize = 278;
-    const MAX_WINDOW_JSON_PARSES: usize = 25;
+    const MAX_API_STRINGS: usize = 206;
+    const MAX_WINDOW_JSON_PARSES: usize = 15;
 
     fn count_api_strings(text: &str) -> usize {
         let mut count = 0;

@@ -1598,9 +1598,12 @@ pub(crate) mod session_page {
     }
 
     fn action(server: &Server, what: &str, id: &str) -> u16 {
-        server
-            .api("POST", "/api/action", &json!({"action": what, "id": id}))
-            .code
+        let button = match what {
+            "end-rogue" => prw_action::action::Button::EndRogue(id),
+            "session-end" => prw_action::action::Button::SessionEnd(id),
+            other => panic!("unexpected session action {other}"),
+        };
+        server.press_button(button).code
     }
 
     #[test]

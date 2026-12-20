@@ -71,8 +71,13 @@ fn checks(s: &Sandbox) -> usize {
 }
 
 fn act(server: &Server, word: &str) -> Value {
+    let button = match word {
+        "status" => prw_action::action::LoopButton::Status,
+        "run" => prw_action::action::LoopButton::Run,
+        other => panic!("unexpected loop word {other}"),
+    };
     server
-        .api("POST", "/api/action", &json!({"action": word}))
+        .press_button_async(prw_action::action::Button::Loop(button))
         .json()
 }
 
@@ -650,7 +655,9 @@ mod errors {
         s.world(&world(3000, None));
         let server = serve(&s, &[("PRW_CHECK_NOW_ANSWER_SECS", "1")]);
         let said = server
-            .api("POST", "/api/action", &json!({"action": "run"}))
+            .press_button_async(prw_action::action::Button::Loop(
+                prw_action::action::LoopButton::Run,
+            ))
             .json();
         assert_eq!(said["ok"], true, "{said}");
         assert_eq!(
@@ -673,7 +680,9 @@ mod errors {
         s.world(&world(3000, None));
         let server = serve(&s, &[("PRW_CHECK_LIMIT_SECS", "1")]);
         let said = server
-            .api("POST", "/api/action", &json!({"action": "run"}))
+            .press_button_async(prw_action::action::Button::Loop(
+                prw_action::action::LoopButton::Run,
+            ))
             .json();
         assert!(
             said["message"].as_str().unwrap().contains("stopped after"),
@@ -823,7 +832,9 @@ mod mainred {
 
     fn check(server: &common::server::Server) {
         let done = server
-            .api("POST", "/api/action", &json!({"action": "run"}))
+            .press_button_async(prw_action::action::Button::Loop(
+                prw_action::action::LoopButton::Run,
+            ))
             .json();
         assert_eq!(done["ok"], true, "{done}");
     }
@@ -912,7 +923,6 @@ mod page {
 
     use common::server::Server;
     use common::PRW;
-    use serde_json::json;
     use testkit::Sandbox;
 
     use common::loopworld::{check_once, get, serve, world, CONFIG};
@@ -934,11 +944,11 @@ mod page {
         s.config(r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}], "auto_review": {"on": true, "at_once": {"prs": 4, "mine": 1}}}"#);
         let server = serve(&s, &[]);
         let asked = server
-            .api(
-                "POST",
-                "/api/action",
-                &json!({"action": "at-once", "queue": "prs", "n": 5}),
-            )
+            .queue_press(&prw_answers::queue::QueuePress::Workers {
+                queue: "prs".into(),
+                n: 5,
+                ack: false,
+            })
             .json();
         assert_eq!(asked["ok"], false, "{asked}");
         assert!(asked["ask"]["costs"].is_array(), "{asked}");

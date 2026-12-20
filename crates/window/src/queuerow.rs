@@ -3,9 +3,9 @@ use crate::inplace::InPlace;
 use crate::myprs::FoldPress;
 use crate::pending::{Control, Listed, Pending};
 use crate::prw::CardAction;
-use crate::queue::{QueueMark, QueueRow, Way};
-use crate::queuepress::QueuePress;
-use crate::reviews::HeldGo;
+use crate::queue::{QueueMark, QueueRow, QueueToneUi, Way};
+use crate::queuepress;
+use crate::reviews::{HeldGo, HeldView};
 use crate::running::{PrOf, Running};
 use eframe::egui::{
     Align, CursorIcon, Layout, Pos2, Rect, Response, Role, Sense, Stroke, Ui, UiBuilder, Vec2,
@@ -270,7 +270,7 @@ impl QueueRowView<'_> {
                 .id_salt(("queue-held", &self.row.key)),
         );
         child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-        match held.links(&mut child, self.pending, Listed::Queue) {
+        match HeldView::links(held, &mut child, self.pending, Listed::Queue) {
             Some(HeldGo::Copy(prompt)) => painted.copy = Some(prompt),
             Some(HeldGo::Mine(key)) => painted.card = Some(CardAction::HeldMine { key }),
             None => {}
@@ -291,7 +291,7 @@ impl QueueRowView<'_> {
         if InPlace::at(self.pending, moving, self.row.key.clone()).draw(&mut child) {
             return;
         }
-        let free = !QueuePress::ordering(self.pending);
+        let free = !queuepress::ordering(self.pending);
         for (icon, name, way, allowed) in [
             (Icon::ArrowUp, "Move up", Way::Up, moves.up),
             (Icon::ArrowDown, "Move down", Way::Down, moves.down),

@@ -1,5 +1,6 @@
+use prw_answers::myprs::Cover as CoverAnswer;
 use prw_types::clock;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineentry::{list, text, truthy};
 
@@ -7,6 +8,10 @@ pub struct Cover;
 
 impl Cover {
     pub fn of(answer: &Value, now: i64) -> Option<Value> {
+        Self::typed(answer, now).and_then(|cover| serde_json::to_value(cover).ok())
+    }
+
+    pub fn typed(answer: &Value, now: i64) -> Option<CoverAnswer> {
         let failed = Self::read_failed(answer);
         if truthy(&answer["loading"]) || (!failed && !Self::all_slow(answer)) {
             return None;
@@ -55,24 +60,24 @@ impl Cover {
             _ => "The check could not read GitHub".to_string(),
         };
         if truthy(&watcher["checking"]) {
-            return Some(json!({
-                "line": line,
-                "sub": format!("checking again now · {last}"),
-                "retry": false,
-                "spin": true,
-            }));
+            return Some(CoverAnswer {
+                line,
+                sub: format!("checking again now · {last}"),
+                retry: false,
+                spin: true,
+            });
         }
         let next = if truthy(&watcher["manual"]) {
             "press Check now"
         } else {
             "checked again at the next check"
         };
-        Some(json!({
-            "line": line,
-            "sub": format!("{next} · {last}"),
-            "retry": true,
-            "spin": false,
-        }))
+        Some(CoverAnswer {
+            line,
+            sub: format!("{next} · {last}"),
+            retry: true,
+            spin: false,
+        })
     }
 
     fn read_failed(answer: &Value) -> bool {

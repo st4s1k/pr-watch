@@ -180,29 +180,29 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         json!({"on": true, "from": "08:30", "to": "17:00"})
     );
     let page = server
-        .api(
-            "POST",
-            "/api/action",
-            &json!({"action": "interval", "seconds": 300}),
-        )
+        .press_button(prw_action::action::Button::Settings(
+            prw_action::action::SettingsButton::Interval {
+                after: false,
+                seconds: Some(300),
+            },
+        ))
         .json();
     assert_eq!(page["ok"], true, "{page}");
     assert_eq!(saved(&s)["check_interval"], 300);
     let page = server
-        .api(
-            "POST",
-            "/api/action",
-            &json!({"action": "repo-auto-review-off", "repo": "orders"}),
-        )
+        .press_switch(&prw_answers::actions::SwitchPress {
+            kind: prw_answers::actions::SwitchKind::AutoReview,
+            on: false,
+            repo: Some("orders".into()),
+            from_panel: false,
+        })
         .json();
     assert_eq!(page["ok"], true, "{page}");
     assert_eq!(saved(&s)["repos"][0]["auto_review"], false);
     let page = server
-        .api(
-            "POST",
-            "/api/action",
-            &json!({"action": "whats-new", "on": false}),
-        )
+        .press_button(prw_action::action::Button::Settings(
+            prw_action::action::SettingsButton::WhatsNew { on: Some(false) },
+        ))
         .json();
     assert_eq!(page["ok"], true);
     assert_eq!(saved(&s)["update_show_whats_new"], false);

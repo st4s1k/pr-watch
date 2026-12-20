@@ -5,7 +5,9 @@ use egui_kittest::{kittest::Queryable, Harness};
 use prw_types::clock;
 use prw_window::app::App;
 use prw_window::pane::Pane;
-use prw_window::recent::{Doer, RecentAnswer, RecentAsk, RecentItem, RecentKind};
+use prw_window::recent::{
+    Doer, RecentAnswer, RecentAsk, RecentItem, RecentItemUi, RecentKind, RecentKindUi,
+};
 use std::sync::{Arc, Mutex};
 
 fn open(name: &str, prw: Watching) -> Harness<'static, App> {

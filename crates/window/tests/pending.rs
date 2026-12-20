@@ -1,7 +1,8 @@
+use prw_answers::queue::{QueueOutcome, Raise};
 use prw_window::busyask::BusyQuestion;
 use prw_window::minepress::MinePress;
 use prw_window::pending::{Control, Heard, Intent, Listed, Pending};
-use prw_window::prw::{CardAction, TicketPress, Told};
+use prw_window::prw::{CardAction, TicketPress};
 use prw_window::queue::Way;
 use prw_window::queuepress::QueuePress;
 use prw_window::reviewnow::Pressed;
@@ -377,8 +378,11 @@ fn a_busy_answer_comes_back_whole() {
     );
 }
 
-fn press_queue(pending: &mut Pending, press: QueuePress) -> Option<Sender<Told>> {
-    let (send, receive): (Sender<Told>, Receiver<Told>) = mpsc::channel();
+fn press_queue(
+    pending: &mut Pending,
+    press: QueuePress,
+) -> Option<Sender<Result<QueueOutcome, String>>> {
+    let (send, receive) = mpsc::channel::<Result<QueueOutcome, String>>();
     let action = CardAction::Queue { press };
     pending.press(action, |_| Box::new(receive)).then_some(send)
 }
@@ -425,10 +429,11 @@ fn a_workers_press_holds_its_new_count() {
 fn a_raise_question_lands_as_raise() {
     let mut pending = Pending::default();
     let send = press_queue(&mut pending, workers(3)).expect("sent");
-    send.send(Told {
-        ok: false,
-        body: serde_json::json!({"ask": {"queue": "prs", "n": 3}}),
-    })
+    send.send(Ok(QueueOutcome::Raise(Raise {
+        queue: "prs".into(),
+        n: 3,
+        ..Raise::default()
+    })))
     .unwrap();
     let ended = pending.poll();
     let Ok(Heard::Raise(ask)) = &ended[0].result else {

@@ -92,7 +92,7 @@ fn watched_deserializes_host_branch_and_main_ci() {
     assert_eq!(ci.going.len(), 1);
     assert_eq!(ci.going[0].name, "deploy");
     assert_eq!(ci.red_since, "2026-12-15T10:00:00Z");
-    assert_eq!(ci.error, "");
+    assert_eq!(ci.error.as_deref(), Some(""));
 }
 
 #[test]

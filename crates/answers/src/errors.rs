@@ -1,3 +1,4 @@
+use crate::logs::LogName;
 use crate::wire::NullDefault;
 use serde::{Deserialize, Serialize};
 
@@ -150,4 +151,21 @@ pub struct ErrorsPanel {
 pub enum Acknowledge {
     All,
     These(Vec<String>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reveal {
+    Logs,
+    SupportBundle,
+    Log(LogName),
+}
+
+impl Reveal {
+    pub fn word(self) -> &'static str {
+        match self {
+            Reveal::Logs => "reveal-logs",
+            Reveal::SupportBundle => "support-bundle",
+            Reveal::Log(_) => "reveal-log",
+        }
+    }
 }

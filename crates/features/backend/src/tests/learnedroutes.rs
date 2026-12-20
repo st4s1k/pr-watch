@@ -185,13 +185,22 @@ async fn learned_undo_promote_and_settings_routes_update_db_and_activity() {
     );
     assert_eq!(sheet.items[1].rev_id.as_deref(), Some(rev1.rev_id.as_str()));
 
-    let promoted = Reports::learned_promote_typed(&runtime, &rev2.rev_id, true);
+    let (rt, r1, r2) = (
+        Arc::clone(&runtime),
+        rev1.rev_id.clone(),
+        rev2.rev_id.clone(),
+    );
+    let (promoted, undone, again) = tokio::task::spawn_blocking(move || {
+        let promoted = Reports::learned_promote_typed(&rt, &r2, true);
+        let undone = Reports::learned_undo_typed(&rt, &r1);
+        let again = Reports::learned_undo_typed(&rt, &r1).unwrap_err();
+        (promoted, undone, again)
+    })
+    .await
+    .unwrap();
     assert!(promoted.is_ok(), "{promoted:?}");
     assert!(LearnedRules::all_path(&state_dir).exists());
-
-    let undone = Reports::learned_undo_typed(&runtime, &rev1.rev_id);
     assert!(undone.is_ok(), "{undone:?}");
-    let again = Reports::learned_undo_typed(&runtime, &rev1.rev_id).unwrap_err();
     assert_eq!(again.kind, prw_answers::refusal::RefusalKind::BadInput);
 
     let (code, edited) = crate::routes::Backend::post_async(

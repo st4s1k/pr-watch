@@ -16,8 +16,8 @@ use prw_window::myprs::Cover;
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
 use prw_window::reviews::{
-    Bands, CardGo, CardTone, Checks, Held, PillItem, QueuedLine, Reviews, ReviewsState, RowKind,
-    RunTone, Said, REVIEWS_EVERY,
+    Bands, CardGo, CardTone, Checks, Held, PillItem, QueuedLine, ReviewRowUi, Reviews,
+    ReviewsState, RowKind, RowKindUi, RunTone, Said, REVIEWS_EVERY,
 };
 use std::sync::{Arc, Mutex};
 

@@ -479,16 +479,17 @@ async fn recent_reads_cached_timeline_without_reading_state() {
     );
 
     let missing = StateDir::new(dir.join("missing-db"));
-    let mut ask = std::collections::HashMap::new();
-    ask.insert("page".into(), "2".into());
-    let (code, body) =
-        CardRoutes::recent(&missing, &runtime.registry, &*parts, Some(&runtime), &ask);
+    let ask = prw_answers::recent::RecentAsk {
+        repo: None,
+        page: 2,
+    };
+    let body = CardRoutes::recent_typed(&missing, &runtime.registry, &*parts, Some(&runtime), &ask)
+        .unwrap();
 
-    assert_eq!(code, 200);
-    assert_eq!(body["page"].as_u64(), Some(2));
-    assert_eq!(body["pages"].as_u64(), Some(2));
-    assert_eq!(body["total"].as_u64(), Some(7));
-    assert_eq!(body["items"].as_array().map(Vec::len), Some(2));
+    assert_eq!(body.page, 2);
+    assert_eq!(body.pages, 2);
+    assert_eq!(body.total, 7);
+    assert_eq!(body.items.len(), 2);
 
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);
@@ -527,12 +528,12 @@ fn the_summary_says_manual_from_the_timing_that_decides_the_checks() {
     let (state_dir, _conn) = world("summary-manual");
     let manual = |config: &str| {
         fs::write(state_dir.config(), config).unwrap();
-        let (code, answer) = CardRoutes::summary(
+        let answer = CardRoutes::summary_typed(
             &state_dir,
             &crate::checker::Checker::default_registry(),
             &FakeParts::new(),
-        );
-        assert_eq!(code, 200, "{answer}");
+        )
+        .unwrap();
         answer["manual"].clone()
     };
 

@@ -1,4 +1,5 @@
 use crate::autoreview::AutoReviewRow;
+use crate::blockedline::BlockedLineUi;
 use crate::detail::pick_text;
 use crate::folds::Folds;
 use crate::inplace::InPlace;
@@ -6,9 +7,9 @@ use crate::pending::{Control, Listed, Pending};
 use crate::prw::CardAction;
 use crate::reviewask::ReviewAsk;
 use crate::reviewrow::ReviewRowView;
-use crate::reviews::HeldGo;
 use crate::reviews::{
-    CardPill, CardTone, MorePill, PillItem, QueuedLine, ReviewCard, ReviewRow, Said,
+    CardPill, CardTone, CardToneUi, HeldGo, HeldView, MorePill, PillItem, QueuedLine, ReviewCard,
+    ReviewRow, Said,
 };
 use crate::reviewspane::ReviewsGo;
 use crate::reviewstages::ReviewStages;
@@ -314,7 +315,7 @@ impl ReviewDetail<'_> {
             }
             ui.label(RichText::new(&line.words).color(t.muted));
             let Some(held) = &line.held else { return };
-            match held.links(ui, self.pending, Listed::Reviews) {
+            match HeldView::links(held, ui, self.pending, Listed::Reviews) {
                 Some(HeldGo::Copy(prompt)) => *go = Some(ReviewsGo::Copy(prompt)),
                 Some(HeldGo::Mine(key)) => {
                     *go = Some(ReviewsGo::Card(CardAction::HeldMine { key }));

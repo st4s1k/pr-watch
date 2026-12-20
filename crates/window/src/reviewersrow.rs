@@ -1,86 +1,30 @@
 use crate::cardouts::Outs;
 use crate::inplace::InPlace;
 use crate::minepress::MinePress;
-use crate::myprs::{null_default, Card};
+use crate::myprs::Card;
 use crate::prw::CardAction;
 use eframe::egui::{
     self, accesskit::Role, Popup, PopupCloseBehavior, Response, RichText, Sense, TextWrapMode, Ui,
     WidgetInfo,
 };
+pub use prw_answers::mineparts::{GroupChoice, Offer, Person, Reviewers, TakenOff};
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
-use serde::Deserialize;
 
 const TYPE_HERE: &str = "Type a login or a group";
 const NAMED_AT_MOST: usize = 2;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Person {
-    #[serde(deserialize_with = "null_default")]
-    pub login: String,
-    #[serde(deserialize_with = "null_default")]
-    pub approved: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct TakenOff {
-    #[serde(deserialize_with = "null_default")]
-    pub login: String,
-    #[serde(deserialize_with = "null_default")]
-    pub at: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Offer {
-    #[serde(deserialize_with = "null_default")]
-    pub group: String,
-    #[serde(deserialize_with = "null_default")]
-    pub count: usize,
-    #[serde(deserialize_with = "null_default")]
-    pub own: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct GroupChoice {
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    #[serde(deserialize_with = "null_default")]
-    pub count: usize,
-    #[serde(deserialize_with = "null_default")]
-    pub new: Vec<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Reviewers {
-    #[serde(deserialize_with = "null_default")]
-    pub people: Vec<Person>,
-    #[serde(deserialize_with = "null_default")]
-    pub asked_line: String,
-    #[serde(deserialize_with = "null_default")]
-    pub off: Vec<TakenOff>,
-    pub default: Option<Offer>,
-    #[serde(deserialize_with = "null_default")]
-    pub groups: Vec<GroupChoice>,
-}
-
-impl Reviewers {
-    fn asks(&self, new: &[String]) -> String {
-        let who = if new.len() > NAMED_AT_MOST {
-            format!("{} people", new.len())
-        } else {
-            new.join(", ")
-        };
-        let again = new
-            .iter()
-            .all(|login| self.off.iter().any(|off| off.login == *login));
-        format!("asks {who}{}", if again { " again" } else { "" })
-    }
+fn asks_line(reviewers: &Reviewers, new: &[String]) -> String {
+    let who = if new.len() > NAMED_AT_MOST {
+        format!("{} people", new.len())
+    } else {
+        new.join(", ")
+    };
+    let again = new
+        .iter()
+        .all(|login| reviewers.off.iter().any(|off| off.login == *login));
+    format!("asks {who}{}", if again { " again" } else { "" })
 }
 
 fn ask(who: &str) -> MinePress {
@@ -244,7 +188,7 @@ impl ReviewersRow<'_> {
                 ui.label(RichText::new(format!("{head} · all asked")).color(t.faint));
                 continue;
             }
-            let words = format!("{head} · {}", self.reviewers.asks(&group.new));
+            let words = format!("{head} · {}", asks_line(self.reviewers, &group.new));
             if widgets::link(ui, &words, false).clicked() {
                 pressed = Some(ask(&group.name));
             }

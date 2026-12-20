@@ -1,4 +1,4 @@
-use prw_window::panel::PanelChip;
+use prw_window::panel::{PanelChip, PanelChipUi};
 use std::time::Duration;
 
 fn chip(at: i64) -> PanelChip {

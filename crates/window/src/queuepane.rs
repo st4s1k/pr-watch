@@ -5,7 +5,7 @@ use crate::panehead::PaneHead;
 use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
 use crate::queue::{QueueAnswer, QueueList, QueueOpens, QueueRow, QueueState};
-use crate::queuepress::{QueuePress, ORDER};
+use crate::queuepress::{self, QueuePress, ORDER};
 use crate::queuerow::QueueRowView;
 use eframe::egui::{containers::Sides, Frame, IdSalt, Label, Margin, RichText, Stroke, Ui};
 use prw_ui::icons::Icon;
@@ -87,7 +87,7 @@ impl QueuePane<'_> {
                 if own.draw(ui) {
                     return false;
                 }
-                ui.add_enabled_ui(!QueuePress::ordering(self.pending), |ui| {
+                ui.add_enabled_ui(!queuepress::ordering(self.pending), |ui| {
                     widgets::link(ui, "Reset to automatic order", false)
                         .on_hover_text(RESET_TIP)
                         .clicked()

@@ -1,5 +1,7 @@
-use prw_types::clock;
-use serde_json::{json, Value};
+use prw_answers::handsteps::HandSteps;
+use prw_answers::merged::{Can, Delete, DeployChip, MergedRow as TypedMergedRow, Sure};
+use prw_types::{clock, PrNumber};
+use serde_json::Value;
 
 pub struct MergedRow<'a>(pub &'a Value);
 
@@ -88,24 +90,35 @@ impl MergedRow<'_> {
         )
     }
 
-    fn delete(&self) -> Value {
+    fn delete_typed(&self) -> Option<Delete> {
         match self.state() {
-            "used" => {
-                json!({"state": "used", "label": "Delete branch", "tip": self.used_tip(), "ask": null})
-            }
+            "used" => Some(Delete {
+                can: Can::Used,
+                label: "Delete branch".into(),
+                tip: self.used_tip(),
+                ask: None,
+            }),
             "there" => {
                 let more = self.commits_word();
                 let label = match &more {
                     Some(more) => format!("Delete branch \u{b7} {more}"),
                     None => "Delete branch".to_string(),
                 };
-                json!({
-                    "state": "offer", "label": label,
-                    "tip": format!("Deletes {} on GitHub, after it asks; your local branch and the PR stay", self.branch()),
-                    "ask": {"title": format!("Delete {} on GitHub?", self.branch()), "lines": self.question(), "yes": "Delete branch"},
+                Some(Delete {
+                    can: Can::Offer,
+                    label,
+                    tip: format!(
+                        "Deletes {} on GitHub, after it asks; your local branch and the PR stay",
+                        self.branch()
+                    ),
+                    ask: Some(Sure {
+                        title: format!("Delete {} on GitHub?", self.branch()),
+                        lines: self.question(),
+                        yes: "Delete branch".into(),
+                    }),
                 })
             }
-            _ => Value::Null,
+            _ => None,
         }
     }
 
@@ -135,18 +148,29 @@ impl MergedRow<'_> {
         lines
     }
 
-    pub fn json(&self, now: i64) -> Value {
+    pub fn row_typed(&self, now: i64) -> TypedMergedRow {
         let by = self.text("mergedBy");
         let refused = self.text("refused");
-        json!({
-            "key": format!("{}#{}", self.repo(), self.number()), "repo": self.repo(), "number": self.number(),
-            "title": self.text("title"), "url": self.text("url"), "branch": self.branch(),
-            "meta": self.meta(now), "by": (!by.is_empty()).then(|| format!("merged by {by}")),
-            "gone": self.state() == "deleted",
-            "refused": (!refused.is_empty()).then(|| format!("{} not deleted: {refused}", self.branch())),
-            "delete": self.delete(),
-            "hand": self.0["hand"],
-            "deploys": self.0["deploys"],
-        })
+        let hand = (!self.0["hand"].is_null())
+            .then(|| serde_json::from_value::<HandSteps>(self.0["hand"].clone()).ok())
+            .flatten();
+        let deploys: Vec<DeployChip> =
+            serde_json::from_value(self.0["deploys"].clone()).unwrap_or_default();
+        TypedMergedRow {
+            key: format!("{}#{}", self.repo(), self.number()),
+            repo: self.repo().into(),
+            number: PrNumber::new(self.number()),
+            title: self.text("title").into(),
+            url: self.text("url").into(),
+            branch: self.branch().into(),
+            meta: self.meta(now),
+            by: (!by.is_empty()).then(|| format!("merged by {by}")),
+            deploys,
+            gone: self.state() == "deleted",
+            refused: (!refused.is_empty())
+                .then(|| format!("{} not deleted: {refused}", self.branch())),
+            delete: self.delete_typed(),
+            hand,
+        }
     }
 }

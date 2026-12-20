@@ -1,117 +1,13 @@
-use crate::myprs::null_default;
-use crate::prw::{Prw, Told};
+use crate::prw::Prw;
 use crate::reading::Reading as PollReading;
 use crate::reviews::Reviews;
-use serde::Deserialize;
+pub use prw_answers::did::{
+    DidPanel, DidPart, DidPicker, DidResult, DidRow, DidRun, DidStep, StepState,
+};
+use prw_types::prkey::{PrKey, PrNumber};
 use std::sync::mpsc::Receiver;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct DidPart {
-    pub t: String,
-    pub code: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct DidRow {
-    #[serde(deserialize_with = "null_default")]
-    pub what: Vec<DidPart>,
-    #[serde(deserialize_with = "null_default")]
-    pub why: String,
-    #[serde(deserialize_with = "null_default")]
-    pub count: String,
-    #[serde(deserialize_with = "null_default")]
-    pub book: bool,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum StepState {
-    Done,
-    Working,
-    Skipped,
-    #[default]
-    #[serde(other)]
-    Waiting,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct DidStep {
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    #[serde(deserialize_with = "null_default")]
-    pub state: StepState,
-    #[serde(deserialize_with = "null_default")]
-    pub says: String,
-    #[serde(deserialize_with = "null_default")]
-    pub count: String,
-    #[serde(deserialize_with = "null_default")]
-    pub rows: Vec<DidRow>,
-    #[serde(deserialize_with = "null_default")]
-    pub empty: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct DidResult {
-    #[serde(deserialize_with = "null_default")]
-    pub tone: String,
-    #[serde(deserialize_with = "null_default")]
-    pub words: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct DidPanel {
-    #[serde(deserialize_with = "null_default")]
-    pub key: String,
-    #[serde(deserialize_with = "null_default")]
-    pub running: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub title: String,
-    #[serde(deserialize_with = "null_default")]
-    pub head: String,
-    #[serde(deserialize_with = "null_default")]
-    pub at: String,
-    #[serde(deserialize_with = "null_default")]
-    pub summary: Vec<String>,
-    pub result: Option<DidResult>,
-    #[serde(deserialize_with = "null_default")]
-    pub steps: Vec<DidStep>,
-    #[serde(deserialize_with = "null_default")]
-    pub first: usize,
-    #[serde(deserialize_with = "null_default")]
-    pub none: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct DidRun {
-    #[serde(deserialize_with = "null_default")]
-    pub at: String,
-    #[serde(deserialize_with = "null_default")]
-    pub label: String,
-    #[serde(deserialize_with = "null_default")]
-    pub tone: String,
-    #[serde(deserialize_with = "null_default")]
-    pub findings: u32,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-struct Picker {
-    #[serde(deserialize_with = "null_default")]
-    runs: Vec<DidRun>,
-    pick: Option<String>,
-}
-
-use prw_types::prkey::{PrKey, PrNumber};
-
 pub const NOW: &str = "now";
-
-type Reading = Receiver<Told>;
 
 pub struct DidView {
     pub repo: String,
@@ -122,13 +18,13 @@ pub struct DidView {
     pub at: String,
     pub picked: usize,
     pub failed: Option<String>,
-    listing: Option<Reading>,
-    choosing: Option<(String, Reading)>,
+    listing: Option<Receiver<Result<DidPicker, String>>>,
+    choosing: Option<(String, Receiver<Result<DidPanel, String>>)>,
 }
 
 impl DidView {
     pub fn open(prw: &dyn Prw, pr: &PrKey, panel: DidPanel) -> DidView {
-        let listing = Some(prw.tool_read(Self::path(pr, None)));
+        let listing = Some(prw.did_runs(pr.clone()));
         DidView {
             at: if panel.running {
                 NOW.into()
@@ -144,13 +40,6 @@ impl DidView {
             failed: None,
             listing,
             choosing: None,
-        }
-    }
-
-    fn path(pr: &PrKey, at: Option<&str>) -> String {
-        match at {
-            Some(at) => format!("/api/did?repo={}&pr={}&at={at}", pr.repo(), pr.number()),
-            None => format!("/api/did?repo={}&pr={}", pr.repo(), pr.number()),
         }
     }
 
@@ -190,7 +79,7 @@ impl DidView {
             |_| PrKey::empty(self.number),
             |name| PrKey::new(name, self.number),
         );
-        self.choosing = Some((at.to_string(), prw.tool_read(Self::path(&pr, Some(at)))));
+        self.choosing = Some((at.to_string(), prw.did_panel(pr, at.to_string())));
     }
 
     fn show(&mut self, panel: DidPanel, at: &str) {
@@ -227,34 +116,34 @@ impl DidView {
                     |_| PrKey::empty(self.number),
                     |name| PrKey::new(name, self.number),
                 );
-                self.listing = Some(prw.tool_read(Self::path(&pr, None)));
+                self.listing = Some(prw.did_runs(pr));
             }
         }
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
         if let Some(receiver) = &self.listing {
-            if let Some(told) = Self::took(receiver) {
+            if let Some(outcome) = PollReading::recv(receiver, "Reading the runs") {
                 self.listing = None;
-                match told.read::<Picker>("") {
-                    Ok(picker) if told.ok => {
+                match outcome {
+                    Ok(picker) => {
                         self.runs = picker.runs;
                         let target = picker.pick.filter(|_| self.live.is_none());
                         if let Some(target) = target.filter(|target| *target != self.panel.at) {
                             self.choose(prw, &target);
                         }
                     }
-                    _ => self.failed = Some(told.message()).filter(|why| !why.is_empty()),
+                    Err(why) => self.failed = (!why.is_empty()).then_some(why),
                 }
             }
         }
         if let Some((at, receiver)) = &self.choosing {
-            if let Some(told) = Self::took(receiver) {
+            if let Some(outcome) = PollReading::recv(receiver, "Reading the run") {
                 let at = at.clone();
                 self.choosing = None;
-                match told.read::<DidPanel>("panel") {
-                    Ok(panel) if told.ok => self.show(panel, &at),
-                    _ => self.failed = Some(told.message()),
+                match outcome {
+                    Ok(panel) => self.show(panel, &at),
+                    Err(why) => self.failed = Some(why),
                 }
             }
         }
@@ -281,11 +170,5 @@ impl DidView {
             .card_of(&format!("{}#{}", view.repo, view.number))
             .and_then(|card| card.did.as_ref());
         view.follow(prw, fresh);
-    }
-
-    fn took(receiver: &Reading) -> Option<Told> {
-        PollReading::<Told>::recv_raw(receiver).map(|outcome| {
-            outcome.unwrap_or_else(|| Told::failed("Reading the run ended without an answer"))
-        })
     }
 }

@@ -19,10 +19,15 @@ fn world() -> MyPrs {
         version: "1.4".into(),
     });
     let fold = card.fold.as_mut().expect("a fold");
-    fold.rows[0].opens["mark"] = json!({
-        "label": "Open",
-        "choices": r#"[{"value":"","label":"Open"},{"value":"done","label":"Done"}]"#,
-    });
+    if let Some(prw_window::myprs::FoldOpens::Finding(finding)) = &mut fold.rows[0].opens {
+        finding.mark = Some(
+            serde_json::from_value(json!({
+                "label": "Open",
+                "choices": r#"[{"value":"","label":"Open"},{"value":"done","label":"Done"}]"#,
+            }))
+            .unwrap(),
+        );
+    }
     let behind: FoldRow = serde_json::from_value(json!({
         "id": "behind-1", "kind": "behind", "mark": "act", "title": "Behind main", "body": true, "open": false,
         "part": "row behind-1", "owner": {"kind": "plain", "name": "", "said": ""},

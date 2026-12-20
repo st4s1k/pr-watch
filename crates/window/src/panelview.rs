@@ -1,5 +1,5 @@
 use crate::pane::Pane;
-use crate::panel::{PanelAnswer, PanelRow, PanelTile};
+use crate::panel::{PanelAnswer, PanelRow, PanelTile, PanelToneUi};
 use crate::panelstate::{PanelAsk, PanelGo, PanelState};
 use eframe::egui::{
     self, Align, Align2, Atoms, Color32, CursorIcon, Frame, Id, Layout, Margin, Popup,

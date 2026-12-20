@@ -250,12 +250,11 @@ impl CardButtons {
         Some(key)
     }
 
-    pub(crate) fn held(
+    pub(crate) fn held_button(
         runtime: &AppRuntime,
-        request: &Value,
+        button: Button<'_>,
     ) -> Result<Option<(bool, Value)>, Failure> {
-        let parsed = Button::parse(request);
-        let key = parsed.as_ref().and_then(Self::flight_key);
+        let key = Self::flight_key(&button);
         let entered = key
             .as_deref()
             .map(|key| runtime.inflight.try_enter(key).ok_or(key));
@@ -277,9 +276,6 @@ impl CardButtons {
             state_dir: &runtime.state_dir,
             parts: &*runtime.parts,
             reg: &runtime.registry,
-        };
-        let Some(button) = parsed else {
-            return Ok(None);
         };
         Self::run_in(&PressLane::on(runtime), &pressing, button)
     }

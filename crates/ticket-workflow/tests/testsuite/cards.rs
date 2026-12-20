@@ -228,8 +228,16 @@ mod cards_calls {
         );
 
         let server = Server::start(&w.s, &[("PRW_NOW", B)]);
-        let press = json!({"action": "mark-finding", "repo": "orders", "pr": 167, "id": "h1", "mark": "done"});
-        let said = server.api("POST", "/api/action", &press).json();
+        let said = server
+            .press_button(prw_action::action::Button::Review(
+                prw_action::action::ReviewButton::MarkFinding {
+                    pr: Server::pr("orders", 167),
+                    id: "h1",
+                    mark: "done",
+                    why: "",
+                },
+            ))
+            .json();
         server.stop();
         assert_eq!(said["ok"], true, "{said}");
         let card = my_card(&w, B);
@@ -1931,11 +1939,9 @@ mod my_prs_band {
             draft_row["title"], "It is a draft",
             "the act is the owner cell's blue word, said once: {draft_row}"
         );
-        let ready = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "pr-ready", "repo": "orders", "pr": 402}),
-        );
+        let ready = server.press_button(prw_action::action::Button::Fix(
+            prw_action::action::FixButton::MarkReady(Server::pr("orders", 402)),
+        ));
         assert_eq!(ready.code, 200, "{}", ready.body);
         assert_eq!(ready.json()["ok"], true, "{}", ready.body);
         let after_ready = server.api("GET", "/api/my-prs", &Value::Null).json();
@@ -1982,11 +1988,9 @@ mod my_prs_band {
             local_row["title"], "Fixes not pushed",
             "the act is the owner cell's blue word, said once: {local_row}"
         );
-        let pushed = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "pr-push", "repo": "orders", "pr": 167}),
-        );
+        let pushed = server.press_button(prw_action::action::Button::Fix(
+            prw_action::action::FixButton::Push(Server::pr("orders", 167)),
+        ));
         server.stop();
         assert_eq!(pushed.code, 200, "{}", pushed.body);
         assert_eq!(pushed.json()["ok"], true, "{}", pushed.body);
@@ -2229,11 +2233,9 @@ mod my_prs_band {
         std::fs::write(remote.teammate.join(first_file), "dirty uncommitted edit\n").unwrap();
 
         let server = Server::start(&p, &[("PRW_NOW", T0)]);
-        let pushed = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "pr-push", "repo": "orders", "pr": 167}),
-        );
+        let pushed = server.press_button(prw_action::action::Button::Fix(
+            prw_action::action::FixButton::Push(Server::pr("orders", 167)),
+        ));
         server.stop();
         assert_eq!(pushed.code, 409, "{}", pushed.body);
         assert_eq!(pushed.json()["ok"], false, "{}", pushed.body);
@@ -2288,11 +2290,9 @@ mod my_prs_band {
             );
 
             let server = Server::start(&s, &[("PRW_NOW", T0)]);
-            let ready = server.api(
-                "POST",
-                "/api/action",
-                &json!({"action": "pr-ready", "repo": "orders", "pr": number}),
-            );
+            let ready = server.press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::MarkReady(Server::pr("orders", u64::from(number))),
+            ));
             let after = server.api("GET", "/api/my-prs", &Value::Null).json();
             server.stop();
 

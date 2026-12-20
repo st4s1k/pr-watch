@@ -307,8 +307,8 @@ mod act_post_reply {
         assert!(posts(&s).is_empty(), "a draft is not posted by writing it");
 
         let server = Server::start(&s, &[]);
-        let body = json!({"repo": "orders", "pr": 167, "id": "t-1"});
-        let first = server.api("POST", "/api/teamcomments/post", &body);
+        let pr = Server::pr("orders", 167);
+        let first = server.team_post(&pr, "t-1");
         assert_eq!(first.json()["ok"], true, "{}", first.body);
         let status = server.api("GET", "/api/status", &json!({})).json();
         let said = status["myPrs"][0]["fromReviewers"]["threads"][0]["said"].clone();
@@ -317,13 +317,9 @@ mod act_post_reply {
             "the card says when it went up: {said}"
         );
         assert_eq!(said["unsure"], false, "{said}");
-        let again = server.api("POST", "/api/teamcomments/post", &body);
+        let again = server.team_post(&pr, "t-1");
         assert_eq!(again.json()["ok"], false, "{}", again.body);
-        let nothing = server.api(
-            "POST",
-            "/api/teamcomments/post",
-            &json!({"repo": "orders", "pr": 167, "id": "t-2"}),
-        );
+        let nothing = server.team_post(&pr, "t-2");
         assert_eq!(nothing.json()["ok"], false, "no draft, no post");
         server.stop();
         assert_eq!(posts(&s).len(), 1, "{:?}", posts(&s));
@@ -1585,11 +1581,7 @@ mod teammates_closed {
     }
 
     fn mark(server: &Server, mark: &str) {
-        let said = server.api(
-            "POST",
-            "/api/teamcomments/mark",
-            &json!({"repo": "orders", "pr": 167, "id": REVIEW, "mark": mark}),
-        );
+        let said = server.team_mark(&Server::pr("orders", 167), REVIEW, mark);
         assert_eq!(said.code, 200, "{}", said.body);
         assert_eq!(said.json()["ok"], true, "{}", said.body);
     }
@@ -2754,11 +2746,7 @@ mod reader_waits {
         assert_eq!(calls(w, "addPullRequestReviewThreadReply"), 0);
         if by_card {
             let server = common::server::Server::start(&w.s, &[]);
-            let sent = server.api(
-                "POST",
-                "/api/teamcomments/post",
-                &json!({"repo": "orders", "pr": 167, "id": "t-1"}),
-            );
+            let sent = server.team_post(&common::server::Server::pr("orders", 167), "t-1");
             assert_eq!(sent.json()["ok"], true, "{}", sent.body);
             server.stop();
         } else {
@@ -2869,11 +2857,7 @@ mod reader_waits {
         after_the_reply(&w, &remote, &Read::answered());
         assert_eq!(line(&w), WAITS);
         let server = common::server::Server::start(&w.s, &[]);
-        let said = server.api(
-            "POST",
-            "/api/teamcomments/mark",
-            &json!({"repo": "orders", "pr": 167, "id": "t-1", "mark": "done"}),
-        );
+        let said = server.team_mark(&common::server::Server::pr("orders", 167), "t-1", "done");
         assert_eq!(said.json()["ok"], true, "{}", said.body);
         server.stop();
         check(&w, T20);

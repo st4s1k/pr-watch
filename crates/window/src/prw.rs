@@ -3,6 +3,7 @@ use crate::activity::{ActivityAnswer, ActivityAsk};
 use crate::addrepo::SeenRepo;
 use crate::appearance::Appearance;
 use crate::claimask::ClaimQuestion;
+use crate::did::{DidPanel, DidPicker};
 use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use crate::expand::Comments;
 use crate::fields::Fields;
@@ -11,14 +12,14 @@ use crate::history::HistoryAnswer;
 use crate::layout::{LayoutStore, MemLayoutStore};
 use crate::logs::{LogsAnswer, LogsAsk};
 use crate::merged::{MergedAnswer, MergedPress};
-use crate::minepress::MinePress;
+use crate::minepress::{MinePress, MinePressUi};
 use crate::myprs::MyPrs;
 use crate::panel::{PanelAnswer, PanelPress};
 use crate::pending::{Control, Flight, Intent, Listed};
 #[cfg(feature = "dev")]
 use crate::profile::{MemProfileStore, ProfileStore};
 use crate::queue::QueueAnswer;
-use crate::queuepress::QueuePress;
+use crate::queuepress::{QueuePress, QueuePressUi};
 use crate::rebaseask::RebaseFacts;
 use crate::recent::{RecentAnswer, RecentAsk};
 use crate::reviewnow::Pressed;
@@ -31,6 +32,7 @@ use crate::updateline::{InstallDone, UpdateLine};
 use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
 use crate::whatsnew::WhatsNew;
+use prw_answers::queue::QueueOutcome;
 use prw_types::prkey::{PrKey, PrNumber};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -307,10 +309,18 @@ impl CardAction {
                     .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number));
                 Box::new(prw.review_now(pr, auto))
             }
-            CardAction::Queue { press } => {
-                let (path, body) = press.wire();
-                Box::new(prw.tool_post(path.into(), body))
+            CardAction::ReviewResume {
+                repo,
+                number,
+                force,
+                ..
+            } => {
+                let pr = repo
+                    .parse()
+                    .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number));
+                Box::new(prw.review_resume(pr, force))
             }
+            CardAction::Queue { press } => Box::new(prw.queue_press(press)),
             action => Box::new(prw.card_action(action)),
         }
     }
@@ -420,6 +430,22 @@ pub trait Prw {
     }
 
     fn review_now(&self, _pr: PrKey, _auto: bool) -> Receiver<Result<Pressed, String>> {
+        never()
+    }
+
+    fn review_resume(&self, _pr: PrKey, _force: bool) -> Receiver<Result<QueueOutcome, String>> {
+        never()
+    }
+
+    fn queue_press(&self, _press: QueuePress) -> Receiver<Result<QueueOutcome, String>> {
+        never()
+    }
+
+    fn did_runs(&self, _pr: PrKey) -> Receiver<Result<DidPicker, String>> {
+        never()
+    }
+
+    fn did_panel(&self, _pr: PrKey, _at: String) -> Receiver<Result<DidPanel, String>> {
         never()
     }
 

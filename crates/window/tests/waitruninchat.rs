@@ -23,7 +23,7 @@ fn wait_row(yours: bool, what: &str) -> FoldRow {
             "Waits for Lena".into()
         },
         body: true,
-        opens: json!({
+        opens: prw_window::myprs::FoldOpens::from_json(json!({
             "kind": "wait",
             "key": "api#221",
             "after": null,
@@ -35,7 +35,7 @@ fn wait_row(yours: bool, what: &str) -> FoldRow {
                 "link": null,
                 "by": "set by you, 11:40",
             },
-        }),
+        })),
         ..FoldRow::default()
     }
 }

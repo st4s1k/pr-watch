@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use prw_cards::Which;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::{Db, Store};
@@ -9,24 +8,17 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::accountspress::AccountRoutes;
-use crate::action::Buttons;
-use crate::cards::CardRoutes;
 use crate::chatroutes::ChatRoutes;
 use crate::exportpress::ExportPress;
-use crate::fixpress::FixPress;
 use crate::installpress::InstallPress;
 use crate::instructroutes::InstructRoutes;
 use crate::keepwrites::ServePut;
 use crate::keyspress::KeyRoutes;
-use crate::maproutes::MapRoutes;
-use crate::mergepress::MergePress;
 use crate::parts::BackendParts;
 use crate::repospress::RepoRoutes;
-use crate::runs::RunPicker;
 use crate::runtime::AppRuntime;
 use crate::sessions::SessionRoutes;
 use crate::settingspress::SettingsPress;
-use crate::slices::Slices;
 use crate::tickets::TicketRoutes;
 use crate::toolspress::ToolRoutes;
 use crate::updatepress::UpdatePress;
@@ -128,17 +120,15 @@ impl Backend {
         request: &Value,
     ) -> (u16, Value) {
         let (route, _) = Self::split_path(path);
-        let answer = match route {
-            "/api/action" => Buttons::action(runtime, request).await,
-            "/api/setup/uninstall" => InstallPress::uninstall(Arc::clone(runtime), request).await,
-            _ => {
-                let rt = Arc::clone(runtime);
-                let owned_route = route.to_string();
-                let body = request.clone();
-                tokio::task::spawn_blocking(move || Self::post_sync(&rt, &owned_route, &body))
-                    .await
-                    .unwrap_or_else(|_| (500, json!({"ok": false, "message": "the press broke"})))
-            }
+        let answer = if route == "/api/setup/uninstall" {
+            InstallPress::uninstall(Arc::clone(runtime), request).await
+        } else {
+            let rt = Arc::clone(runtime);
+            let owned_route = route.to_string();
+            let body = request.clone();
+            tokio::task::spawn_blocking(move || Self::post_sync(&rt, &owned_route, &body))
+                .await
+                .unwrap_or_else(|_| (500, json!({"ok": false, "message": "the press broke"})))
         };
         if answer.0 < 400 {
             runtime.nudge();
@@ -149,34 +139,13 @@ impl Backend {
     pub(crate) fn get_inner(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
-        registry: &Registry,
+        _registry: &Registry,
         runtime: Option<&AppRuntime>,
         route: &str,
         ask: &HashMap<String, String>,
     ) -> (u16, Value) {
         match route {
             "/api/ui" => Self::read_look(state_dir),
-            "/api/status" => match runtime {
-                Some(rt) => CardRoutes::status(rt),
-                None => CardRoutes::read_state(state_dir, registry, parts, None).map_or_else(
-                    |why| (500, json!({"error": "failed", "message": why.to_string()})),
-                    |(_, state)| (200, state),
-                ),
-            },
-            "/api/summary" => CardRoutes::summary(state_dir, registry, parts),
-            "/api/my-prs" => {
-                let (code, body) = CardRoutes::my_prs(state_dir, registry, parts, runtime);
-                (code, Slices::config_stamped(state_dir, body))
-            }
-            "/api/reviews" => CardRoutes::reviews(state_dir, registry, parts, runtime),
-            "/api/queue" => CardRoutes::queue(state_dir, registry, parts, runtime),
-            "/api/panel" => CardRoutes::panel(state_dir, registry, parts, runtime),
-            "/api/merged" => CardRoutes::merged(state_dir, registry, parts, runtime, ask),
-            "/api/recent" => CardRoutes::recent(state_dir, registry, parts, runtime, ask),
-            "/api/map" => MapRoutes::map(state_dir, registry, ask, Which::Pr),
-            "/api/stages" => MapRoutes::stages(state_dir, registry, ask),
-            "/api/map/review" => MapRoutes::reviewed(state_dir, registry, ask),
-            "/api/check-steps" => Buttons::steps(state_dir),
             "/api/settings" => {
                 AccountRoutes::settings(state_dir, parts, runtime.map(|r| &r.sign_in))
             }
@@ -198,8 +167,6 @@ impl Backend {
             "/api/newticket/needed" => ChatRoutes::needed(state_dir, parts),
             "/api/chat" => ChatRoutes::read(state_dir, parts, ask),
             "/api/ticketchat" => ChatRoutes::ticket_chats(state_dir, parts, ask),
-            "/api/runs" => RunPicker::answer(state_dir, ask),
-            "/api/did" => RunPicker::did(state_dir, ask),
             "/api/sessions" => SessionRoutes::list(state_dir, parts, ask),
             "/api/sessions/screen" => SessionRoutes::screen(state_dir, parts, ask),
             "/api/config" => SettingsPress::config(state_dir, parts),
@@ -239,8 +206,6 @@ impl Backend {
     fn post_route(route: &str) -> Option<PostHandler> {
         match route {
             "/api/ui" => Some(|rt, req| Self::save_look(rt, req)),
-            "/api/teamcomments/post" => Some(|rt, req| FixPress::post(rt, req)),
-            "/api/teamcomments/mark" => Some(|rt, req| FixPress::mark(rt, req)),
             "/api/settings/set" => Some(|rt, req| AccountRoutes::set(&rt.state_dir, req)),
             "/api/settings/github/token" => {
                 Some(|rt, req| AccountRoutes::github_token(&*rt.parts, req))
@@ -332,16 +297,12 @@ impl Backend {
     }
 
     pub(crate) fn has_post(route: &str) -> bool {
-        matches!(route, "/api/action" | "/api/setup/uninstall")
-            || MergePress::has_route(route)
+        route == "/api/setup/uninstall"
             || Self::post_ticket(route).is_some()
             || Self::post_route(route).is_some()
     }
 
     fn post_sync(runtime: &Arc<AppRuntime>, route: &str, request: &Value) -> (u16, Value) {
-        if let Some(reply) = MergePress::handle(runtime, route, request) {
-            return reply;
-        }
         if let Some(word) = Self::post_ticket(route) {
             return TicketRoutes::press(runtime, word, request);
         }

@@ -84,6 +84,10 @@ impl<'a> Updates<'a> {
         }
     }
 
+    pub fn status_typed(&self) -> prw_answers::updates::UpdateStatus {
+        prw_answers::updates::UpdateStatus::from_json(&self.status())
+    }
+
     pub fn failure(&self) -> Option<String> {
         let status = self.status();
         status["error"]

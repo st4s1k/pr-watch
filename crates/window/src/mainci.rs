@@ -1,64 +1,9 @@
 use crate::logrow::LogRow;
-use crate::myprs::{null_default, Watched};
+use crate::myprs::Watched;
 use eframe::egui::{CursorIcon, OpenUrl, Pos2, Role, Sense, Stroke, Ui, WidgetInfo};
+pub use prw_answers::mineparts::{FailingCheck, MainCi, MainCiState, RunningCheck};
 use prw_types::clock;
 use prw_ui::theme;
-use serde::Deserialize;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum MainCiState {
-    Green,
-    Red,
-    Running,
-    None,
-    #[default]
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct FailingCheck {
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    #[serde(deserialize_with = "null_default")]
-    pub url: String,
-    #[serde(deserialize_with = "null_default")]
-    pub at: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct RunningCheck {
-    #[serde(deserialize_with = "null_default")]
-    pub name: String,
-    #[serde(deserialize_with = "null_default")]
-    pub status: String,
-    #[serde(deserialize_with = "null_default")]
-    pub url: String,
-    #[serde(deserialize_with = "null_default")]
-    pub started: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct MainCi {
-    #[serde(deserialize_with = "null_default")]
-    pub state: MainCiState,
-    #[serde(deserialize_with = "null_default")]
-    pub sha: String,
-    #[serde(deserialize_with = "null_default")]
-    pub commit: String,
-    #[serde(deserialize_with = "null_default")]
-    pub failing: Vec<FailingCheck>,
-    #[serde(deserialize_with = "null_default")]
-    pub going: Vec<RunningCheck>,
-    #[serde(deserialize_with = "null_default")]
-    pub red_since: String,
-    #[serde(deserialize_with = "null_default")]
-    pub error: String,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DotLook {
@@ -124,9 +69,11 @@ impl<'a> CiDot<'a> {
                 None => format!("{branch} passed"),
             },
             MainCiState::None => format!("No checks on {branch}"),
-            MainCiState::Unknown => {
-                non_empty(&ci.error).map_or_else(|| "Not read yet".into(), ToString::to_string)
-            }
+            MainCiState::Unknown => ci
+                .error
+                .as_deref()
+                .and_then(non_empty)
+                .map_or_else(|| "Not read yet".into(), ToString::to_string),
         }
     }
 

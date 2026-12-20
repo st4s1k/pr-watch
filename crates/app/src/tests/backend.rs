@@ -29,92 +29,104 @@ fn runtime_prw() -> (BackendPrw, Arc<tokio::runtime::Runtime>, StateDir, Sandbox
     (prw, tokio, state_dir, s)
 }
 
+fn pr(repo: &str, number: u64) -> PrKey {
+    PrKey::new(repo.parse().unwrap(), PrNumber::new(number))
+}
+
 #[test]
-fn start_a_fix_session_posts_the_pages_thread_tell_start() {
-    let (path, body) = BackendPrw::request(CardAction::Start {
+fn start_a_fix_session_maps_to_thread_tell_start() {
+    let action = CardAction::Start {
         key: "orders#167".into(),
         repo: "orders".into(),
         number: prw_types::PrNumber::new(167),
-    });
-    assert_eq!(path, "/api/action");
+    };
     assert_eq!(
-        body,
-        json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "start"})
+        BackendPrw::action_button(&action),
+        Some(Button::Fix(FixButton::Tell {
+            pr: pr("orders", 167),
+            how: Tell::Session(Ok(FixTold::Start)),
+        }))
     );
 }
 
 #[test]
-fn a_mine_review_press_posts_auto_only_when_it_is_set() {
-    let press = |auto| CardAction::Press {
+fn a_mine_review_press_sets_auto_only_when_it_is_set() {
+    let pr_key = pr("orders", 12);
+    assert_eq!(
+        BackendPrw::word_button(pr_key.clone(), "review-mine", false),
+        Ok(Button::Review(ReviewButton::Now {
+            pr: pr_key.clone(),
+            auto: false,
+        }))
+    );
+    assert_eq!(
+        BackendPrw::word_button(pr_key.clone(), "review-mine", true),
+        Ok(Button::Review(ReviewButton::Now {
+            pr: pr_key,
+            auto: true,
+        }))
+    );
+}
+
+#[test]
+fn review_now_carries_auto_only_when_it_is_set() {
+    let base = CardAction::ReviewNow {
         key: "orders#12".into(),
         repo: "orders".into(),
-        number: prw_types::PrNumber::new(12),
-        word: "review-mine".into(),
-        auto,
+        number: PrNumber::new(12),
+        auto: false,
     };
+    let CardAction::ReviewNow { auto: off, .. } = base.clone() else {
+        panic!("not review now");
+    };
+    assert!(!off);
+    let CardAction::ReviewNow { auto: on, .. } = base.with_auto_review() else {
+        panic!("not review now");
+    };
+    assert!(on);
+}
+
+#[test]
+fn a_press_of_a_my_prs_card_maps_to_the_pages_own_button() {
+    let pr_key = pr("orders", 167);
     assert_eq!(
-        BackendPrw::request(press(false)).1,
-        json!({"action": "review-mine", "repo": "orders", "pr": 12})
+        BackendPrw::mine_button(
+            pr_key.clone(),
+            &MinePress::Send {
+                id: Some("f1".into()),
+            }
+        ),
+        Some(Button::Fix(FixButton::Send {
+            pr: pr_key.clone(),
+            ids: vec!["f1"],
+        }))
     );
     assert_eq!(
-        BackendPrw::request(press(true)).1,
-        json!({"action": "review-mine", "repo": "orders", "pr": 12, "auto": true})
+        BackendPrw::mine_button(
+            pr_key,
+            &MinePress::TeamPost {
+                id: "PRRT_1".into(),
+            }
+        ),
+        None
     );
 }
 
 #[test]
-fn review_now_posts_auto_only_when_it_is_set() {
-    let now = |auto| CardAction::ReviewNow {
-        key: "orders#12".into(),
-        repo: "orders".into(),
-        number: prw_types::PrNumber::new(12),
-        auto,
-    };
-    assert_eq!(
-        BackendPrw::request(now(false)).1,
-        json!({"action": "review-now", "repo": "orders", "pr": 12})
-    );
-    assert_eq!(
-        BackendPrw::request(now(true)).1,
-        json!({"action": "review-now", "repo": "orders", "pr": 12, "auto": true})
-    );
-}
-
-#[test]
-fn a_press_of_a_my_prs_card_posts_the_pages_own_request() {
-    let press = |press| CardAction::Mine {
-        key: "orders#167".into(),
-        repo: "orders".into(),
-        number: prw_types::PrNumber::new(167),
-        press,
-    };
-    let (path, body) = BackendPrw::request(press(MinePress::Send {
-        id: Some("f1".into()),
-    }));
-    assert_eq!(path, "/api/action");
-    assert_eq!(
-        body,
-        json!({"action": "thread-send", "repo": "orders", "pr": 167, "id": "f1"})
-    );
-    let (path, body) = BackendPrw::request(press(MinePress::TeamPost {
-        id: "PRRT_1".into(),
-    }));
-    assert_eq!(path, "/api/teamcomments/post");
-    assert_eq!(body, json!({"repo": "orders", "pr": 167, "id": "PRRT_1"}));
-}
-
-#[test]
-fn a_repos_auto_review_switch_posts_the_repo_word_of_its_state() {
-    for (on, word) in [
-        (true, "repo-auto-review-on"),
-        (false, "repo-auto-review-off"),
-    ] {
-        let (path, body) = BackendPrw::request(CardAction::RepoAutoReview {
-            repo: "acme/orders".into(),
-            on,
-        });
-        assert_eq!(path, "/api/action");
-        assert_eq!(body, json!({"action": word, "repo": "acme/orders"}));
+fn a_repos_auto_review_switch_maps_to_the_repo_word_of_its_state() {
+    for on in [true, false] {
+        assert_eq!(
+            BackendPrw::switch_for(&CardAction::RepoAutoReview {
+                repo: "acme/orders".into(),
+                on,
+            }),
+            Some(SwitchPress {
+                kind: SwitchKind::AutoReview,
+                on,
+                repo: Some("acme/orders".into()),
+                from_panel: false,
+            })
+        );
     }
 }
 
@@ -200,47 +212,72 @@ fn dismissing_a_question_note_posts_question_dismiss_with_key_and_id() {
 }
 
 #[test]
-fn panel_interval_and_hours_presses_parse_into_settings_buttons() {
-    use prw_action::action::{Button, SettingsButton};
-
-    let (path, body) = BackendPrw::panel_request(PanelPress::Interval {
-        after: false,
-        seconds: 300,
-    });
-    assert_eq!(path, "/api/action");
+fn panel_interval_and_hours_presses_map_to_settings_buttons() {
     assert_eq!(
-        Button::parse(&body),
+        BackendPrw::panel_button(&PanelPress::Interval {
+            after: false,
+            seconds: 300,
+        }),
         Some(Button::Settings(SettingsButton::Interval {
             after: false,
             seconds: Some(300),
         }))
     );
 
-    let (path, body) = BackendPrw::panel_request(PanelPress::Interval {
-        after: true,
-        seconds: 900,
-    });
-    assert_eq!(path, "/api/action");
     assert_eq!(
-        Button::parse(&body),
+        BackendPrw::panel_button(&PanelPress::Interval {
+            after: true,
+            seconds: 900,
+        }),
         Some(Button::Settings(SettingsButton::Interval {
             after: true,
             seconds: Some(900),
         }))
     );
 
-    let (path, body) = BackendPrw::panel_request(PanelPress::Hours {
-        from: "09:00".into(),
-        to: "18:00".into(),
-        on: Some(true),
-    });
-    assert_eq!(path, "/api/action");
     assert_eq!(
-        Button::parse(&body),
+        BackendPrw::panel_button(&PanelPress::Hours {
+            from: "09:00".into(),
+            to: "18:00".into(),
+            on: Some(true),
+        }),
         Some(Button::Settings(SettingsButton::Hours {
             from: "09:00",
             to: "18:00",
             on: Some(true),
         }))
     );
+}
+
+#[test]
+fn card_action_refuses_dialog_actions_instead_of_swallowing_them() {
+    let (prw, tokio, _state_dir, _s) = runtime_prw();
+    for action in [
+        CardAction::ReviewNow {
+            key: "orders#167".into(),
+            repo: "orders".into(),
+            number: PrNumber::new(167),
+            auto: false,
+        },
+        CardAction::ReviewResume {
+            key: "orders#167".into(),
+            repo: "orders".into(),
+            number: PrNumber::new(167),
+            force: false,
+        },
+        CardAction::Queue {
+            press: prw_answers::queue::QueuePress::Workers {
+                queue: "reviews".into(),
+                n: 2,
+                ack: false,
+            },
+        },
+    ] {
+        let err = prw.card_action(action).recv().unwrap().unwrap_err();
+        assert!(
+            err.contains("dialog actions go through"),
+            "unexpected error for dialog action via card_action: {err}"
+        );
+    }
+    tokio.block_on(prw.runtime.shutdown("test"));
 }

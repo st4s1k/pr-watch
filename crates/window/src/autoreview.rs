@@ -1,19 +1,9 @@
-use crate::myprs::null_default;
 use crate::pending::{Control, Intent, Listed, Pending};
 use crate::prw::CardAction;
 use eframe::egui::{Response, RichText, Ui};
+pub use prw_answers::mineparts::AutoReviewLine;
 use prw_ui::theme;
 use prw_ui::widgets;
-use serde::Deserialize;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct AutoReviewLine {
-    #[serde(deserialize_with = "null_default")]
-    pub on: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub words: String,
-}
 
 pub struct AutoReviewRow<'a> {
     pub key: &'a str,

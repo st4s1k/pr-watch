@@ -1,12 +1,13 @@
 use crate::app::App;
 use crate::ask::Ask;
-use crate::busyask::{BusyAsk, BusyQuestion};
+use crate::busyask::{BusyAsk, BusyQuestion, BusyQuestionUi};
 use crate::pane::Pane;
-use crate::prw::{CardAction, Told};
+use crate::prw::CardAction;
 use crate::raise::Raise;
 use crate::reading::Reading;
 use crate::reviewnow::Pressed;
 use crate::said::{Press, Said};
+use prw_answers::queue::QueueOutcome;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::Receiver;
 
@@ -111,6 +112,16 @@ impl From<Pressed> for Heard {
     }
 }
 
+impl From<QueueOutcome> for Heard {
+    fn from(outcome: QueueOutcome) -> Self {
+        match outcome {
+            QueueOutcome::Done(words) => Heard::Words(words),
+            QueueOutcome::Raise(ask) => Heard::Raise(Box::new(ask)),
+            QueueOutcome::Ask { title, sub, yes } => Heard::Ask { title, sub, yes },
+        }
+    }
+}
+
 pub trait Flight {
     fn land(&self) -> Option<Result<Heard, String>>;
 }
@@ -118,27 +129,6 @@ pub trait Flight {
 impl<T: Into<Heard>> Flight for Receiver<Result<T, String>> {
     fn land(&self) -> Option<Result<Heard, String>> {
         Reading::recv(self, "Card action").map(|result| result.map(Into::into))
-    }
-}
-
-impl Flight for Receiver<Told> {
-    fn land(&self) -> Option<Result<Heard, String>> {
-        Reading::<Told>::recv_raw(self).map(|outcome| match outcome {
-            Some(told) => match Raise::of(&told) {
-                Some(ask) => Ok(Heard::Raise(Box::new(ask))),
-                None if told.body["ask"].is_object() => {
-                    let ask = &told.body["ask"];
-                    Ok(Heard::Ask {
-                        title: ask["title"].as_str().unwrap_or_default().into(),
-                        sub: ask["sub"].as_str().unwrap_or_default().into(),
-                        yes: ask["yes"].as_str().unwrap_or("Yes").into(),
-                    })
-                }
-                None if told.ok => Ok(Heard::Words(told.message())),
-                None => Err(told.message()),
-            },
-            None => Err("The press ended without an answer".to_string()),
-        })
     }
 }
 

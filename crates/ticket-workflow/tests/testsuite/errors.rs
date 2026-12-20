@@ -71,10 +71,6 @@ pub(crate) mod errors_health {
         server.api("GET", path, &json!({})).json()
     }
 
-    fn post(server: &Server, path: &str, body: &Value) -> Value {
-        server.api("POST", path, body).json()
-    }
-
     fn quiet_world(slow_ms: u64) -> String {
         let mut list = open_list("acme/orders", &[167]);
         list["sleep_ms"] = json!(slow_ms);
@@ -231,7 +227,11 @@ pub(crate) mod errors_health {
         s.config(QUIET);
         s.world(&quiet_world(3000));
         let server = serve(&s, &[("PRW_CHECK_LIMIT_SECS", "1")]);
-        let run = post(&server, "/api/action", &json!({"action": "run"}));
+        let run = server
+            .press_button_async(prw_action::action::Button::Loop(
+                prw_action::action::LoopButton::Run,
+            ))
+            .json();
         assert_eq!(run["ok"], false, "{run}");
         let errors = get(&server, "/api/errors");
         let record = &errors["errors"][0];
@@ -395,7 +395,11 @@ pub(crate) mod errors_health {
         s.world(&quiet_world(0));
         let server = serve(&s, &[]);
         assert_eq!(
-            post(&server, "/api/action", &json!({"action": "run"}))["ok"],
+            server
+                .press_button_async(prw_action::action::Button::Loop(
+                    prw_action::action::LoopButton::Run,
+                ))
+                .json()["ok"],
             true
         );
         for (log, line) in [
@@ -473,11 +477,11 @@ pub(crate) mod errors_health {
             s.state().join("logs").join("actions.log").to_str().unwrap()
         );
         assert_eq!(opened(&s)[0]["what"], "open");
-        let revealed = post(
-            &server,
-            "/api/action",
-            &json!({"action": "reveal-log", "name": "events"}),
-        );
+        let revealed = server
+            .press_reveal(prw_answers::errors::Reveal::Log(
+                prw_answers::logs::LogName::Events,
+            ))
+            .json();
         assert_eq!(revealed["ok"], true, "{revealed}");
         assert_eq!(opened(&s)[1]["what"], "reveal");
         assert!(opened(&s)[1]["path"]
@@ -485,7 +489,9 @@ pub(crate) mod errors_health {
             .unwrap()
             .ends_with("events.log"));
 
-        let made = post(&server, "/api/action", &json!({"action": "support-bundle"}));
+        let made = server
+            .press_reveal(prw_answers::errors::Reveal::SupportBundle)
+            .json();
         assert_eq!(made["ok"], true, "{made}");
         let found: Vec<PathBuf> = std::fs::read_dir(s.state().join("support"))
             .unwrap()

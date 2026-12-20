@@ -1,111 +1,17 @@
 use crate::pending::{Control, Intent};
-use prw_types::prkey::PrKey;
-use serde_json::{json, Value};
+pub use prw_answers::actions::MinePress;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum MinePress {
-    Mark {
-        id: String,
-        mark: String,
-    },
-    Send {
-        id: Option<String>,
-    },
-    Tell {
-        how: String,
-        session: String,
-        name: String,
-    },
-    Rebase {
-        keys: Vec<String>,
-    },
-    Rerun {
-        check: String,
-    },
-    ChangeDone {
-        id: String,
-    },
-    TeamMark {
-        id: String,
-        mark: String,
-    },
-    TeamPost {
-        id: String,
-    },
-    WaitSet {
-        ticket: String,
-        who: String,
-        what: String,
-        link: String,
-        story: bool,
-    },
-    WaitClear {
-        ticket: String,
-    },
-    AfterClear,
-    Reviewers {
-        add: Vec<String>,
-        remove: Vec<String>,
-    },
-    ConditionMet {
-        n: usize,
-    },
+pub fn wait_set_control(ticket: &str) -> Control {
+    Control::Word(format!("wait-set:{ticket}"))
 }
 
-impl MinePress {
-    pub fn wire(&self, pr: &PrKey) -> (&'static str, Value) {
-        let (repo, number) = (pr.repo(), pr.number());
-        let act = |word: &str, more: Value| {
-            let mut body = json!({"action": word, "repo": repo, "pr": number});
-            for (field, value) in more.as_object().into_iter().flatten() {
-                body[field] = value.clone();
-            }
-            ("/api/action", body)
-        };
-        let own = |path: &'static str, more: Value| {
-            let mut body = json!({"repo": repo, "pr": number});
-            for (field, value) in more.as_object().into_iter().flatten() {
-                body[field] = value.clone();
-            }
-            (path, body)
-        };
-        match self {
-            MinePress::Mark { id, mark } => act("mark-finding", json!({"id": id, "mark": mark})),
-            MinePress::ChangeDone { id } => act("mark-finding", json!({"id": id, "mark": "done"})),
-            MinePress::Send { id: Some(id) } => act("thread-send", json!({"id": id})),
-            MinePress::Send { id: None } => act("thread-send", json!({})),
-            MinePress::Tell { how, session, name } => act(
-                "thread-tell",
-                json!({"do": how, "session": session, "name": name}),
-            ),
-            MinePress::Rebase { keys } => {
-                ("/api/action", json!({"action": "rebase-now", "prs": keys}))
-            }
-            MinePress::Rerun { check } => act("check-rerun", json!({"check": check})),
-            MinePress::TeamMark { id, mark } => {
-                own("/api/teamcomments/mark", json!({"id": id, "mark": mark}))
-            }
-            MinePress::TeamPost { id } => own("/api/teamcomments/post", json!({"id": id})),
-            MinePress::WaitSet {
-                ticket,
-                who,
-                what,
-                link,
-                story,
-            } => own(
-                "/api/waits/set",
-                json!({"ticket": ticket, "who": who, "what": what, "link": link, "story": story}),
-            ),
-            MinePress::WaitClear { ticket } => own("/api/waits/clear", json!({"ticket": ticket})),
-            MinePress::AfterClear => own("/api/waits/after/clear", json!({})),
-            MinePress::Reviewers { add, remove } => {
-                act("pr-reviewers", json!({"add": add, "remove": remove}))
-            }
-            MinePress::ConditionMet { n } => own("/api/waits/met", json!({"n": n})),
-        }
-    }
+pub trait MinePressUi {
+    fn control(&self) -> Control;
+    fn intent(&self) -> Option<Intent>;
+}
 
-    pub fn control(&self) -> Control {
+impl MinePressUi for MinePress {
+    fn control(&self) -> Control {
         let word = Control::Word;
         match self {
             MinePress::Rebase { .. } => Control::Rebase,
@@ -116,7 +22,7 @@ impl MinePress {
             MinePress::Send { id: None } => word("send-all".to_string()),
             MinePress::Rerun { check } => word(format!("rerun:{check}")),
             MinePress::TeamPost { id } => word(format!("team-post:{id}")),
-            MinePress::WaitSet { ticket, .. } => Self::wait_set(ticket),
+            MinePress::WaitSet { ticket, .. } => wait_set_control(ticket),
             MinePress::WaitClear { ticket } => word(format!("wait-clear:{ticket}")),
             MinePress::AfterClear => word("after-clear".to_string()),
             MinePress::Reviewers { .. } => word("reviewers".to_string()),
@@ -124,11 +30,7 @@ impl MinePress {
         }
     }
 
-    pub fn wait_set(ticket: &str) -> Control {
-        Control::Word(format!("wait-set:{ticket}"))
-    }
-
-    pub fn intent(&self) -> Option<Intent> {
+    fn intent(&self) -> Option<Intent> {
         let words = match self {
             MinePress::Mark { mark, .. } | MinePress::TeamMark { mark, .. } => {
                 return Some(Intent::Picked(mark.clone()))

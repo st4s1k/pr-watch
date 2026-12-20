@@ -3,6 +3,17 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use prw_action::action::Button;
+use prw_answers::actions::{Pressed, ReviewRefusal, SwitchPress, WaitSet};
+use prw_answers::errors::Reveal;
+use prw_answers::merged::MergedPress;
+use prw_answers::queue::{QueueOutcome, QueuePress};
+use prw_answers::refusal::Refusal;
+use prw_backend::action::Buttons;
+use prw_backend::cards::CardRoutes;
+use prw_backend::fixpress::FixPress;
+use prw_backend::mergepress::MergePress;
+use prw_backend::reviewpress::ReviewPress;
 use prw_backend::{AppRuntime, Backend, BackendParts, Checker};
 use prw_cli::adapters::Adapters;
 use prw_core::cli::provider::Provider;
@@ -21,8 +32,9 @@ use prw_store::store::Store;
 use prw_store::Role;
 use prw_switch::{OldFiles, Switch};
 use prw_types::clocks::Clock;
+use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::statedir::StateDir;
-use serde_json::Value;
+use serde_json::{json, Value};
 use testkit::Sandbox;
 
 struct TestParts(Arc<Adapters>);
@@ -218,6 +230,228 @@ impl Server {
             head: String::new(),
             body: value.to_string(),
         }
+    }
+
+    pub fn pr(repo: &str, number: u64) -> PrKey {
+        repo.parse().map_or_else(
+            |_| PrKey::empty(PrNumber::new(number)),
+            |name| PrKey::new(name, PrNumber::new(number)),
+        )
+    }
+
+    fn attach_status(&self, body: &mut Value) {
+        if let Ok(state) = CardRoutes::status_typed(&self.runtime) {
+            body["status"] = state;
+        }
+    }
+
+    fn with_status(&self, mut reply: Reply) -> Reply {
+        if let Ok(mut body) = serde_json::from_str::<Value>(&reply.body) {
+            self.attach_status(&mut body);
+            reply.body = body.to_string();
+        }
+        reply
+    }
+
+    fn reply_msg(result: Result<String, Refusal>) -> Reply {
+        match result {
+            Ok(message) => Reply {
+                code: 200,
+                head: String::new(),
+                body: json!({"ok": true, "message": message}).to_string(),
+            },
+            Err(refusal) => {
+                let (code, value) = refusal.status_and_json();
+                Reply {
+                    code,
+                    head: String::new(),
+                    body: value.to_string(),
+                }
+            }
+        }
+    }
+
+    fn reply_pressed(result: Result<Pressed, Refusal>) -> Reply {
+        match result {
+            Ok(pressed) => {
+                let mut body = json!({"ok": true, "message": pressed.message});
+                if let Some(busy) = pressed.busy {
+                    body["busy"] = serde_json::to_value(busy).unwrap_or(Value::Null);
+                }
+                Reply {
+                    code: 200,
+                    head: String::new(),
+                    body: body.to_string(),
+                }
+            }
+            Err(refusal) => Self::reply_msg(Err(refusal)),
+        }
+    }
+
+    fn reply_outcome(&self, result: Result<QueueOutcome, Refusal>) -> Reply {
+        let mut reply = match result {
+            Ok(QueueOutcome::Done(message)) => Reply {
+                code: 200,
+                head: String::new(),
+                body: json!({"ok": true, "message": message}).to_string(),
+            },
+            Ok(QueueOutcome::Raise(ask)) => Reply {
+                code: 200,
+                head: String::new(),
+                body: json!({"ok": false, "message": ask.title, "ask": ask}).to_string(),
+            },
+            Ok(QueueOutcome::Ask { title, sub, yes }) => Reply {
+                code: 200,
+                head: String::new(),
+                body: json!({"ok": false, "message": title, "ask": {"title": title, "sub": sub, "yes": yes}}).to_string(),
+            },
+            Err(refusal) => Self::reply_msg(Err(refusal)),
+        };
+        reply = self.with_status(reply);
+        reply
+    }
+
+    pub fn press_button_async(&self, button: Button<'static>) -> Reply {
+        let rt = Arc::clone(&self.runtime);
+        let needs_status = matches!(
+            button,
+            Button::Loop(_) | Button::Review(_) | Button::Settings(_)
+        );
+        let reply = Self::reply_pressed(Buttons::press_button_async_blocking(&rt, button, false));
+        if needs_status {
+            self.with_status(reply)
+        } else {
+            reply
+        }
+    }
+
+    pub fn press_button(&self, button: Button<'_>) -> Reply {
+        let needs_status = matches!(button, Button::Review(_) | Button::Settings(_));
+        let reply = Self::reply_pressed(Buttons::press_button(&self.runtime, button, false));
+        if needs_status {
+            self.with_status(reply)
+        } else {
+            reply
+        }
+    }
+
+    pub fn press_panel_button(&self, button: Button<'_>) -> Reply {
+        let needs_status = matches!(button, Button::Settings(_));
+        let reply = Self::reply_pressed(Buttons::press_button(&self.runtime, button, true));
+        if needs_status {
+            self.with_status(reply)
+        } else {
+            reply
+        }
+    }
+
+    pub fn press_switch(&self, switch: &SwitchPress) -> Reply {
+        let reply = Self::reply_msg(Buttons::press_switch(&self.runtime, switch));
+        self.with_status(reply)
+    }
+
+    pub fn press_reveal(&self, reveal: Reveal) -> Reply {
+        Self::reply_msg(Buttons::press_reveal(&self.runtime, reveal))
+    }
+
+    pub fn rebase_ask(&self, keys: &[&str]) -> Reply {
+        let owned: Vec<String> = keys.iter().map(|one| (*one).to_string()).collect();
+        match Buttons::rebase_ask_typed(&self.runtime, &owned) {
+            Ok(facts) => {
+                let mut val = serde_json::to_value(facts).unwrap_or(Value::Null);
+                val["ok"] = json!(true);
+                Reply {
+                    code: 200,
+                    head: String::new(),
+                    body: val.to_string(),
+                }
+            }
+            Err(refusal) => Self::reply_msg(Err(refusal)),
+        }
+    }
+
+    pub fn review_now(&self, pr: PrKey, auto: bool) -> Reply {
+        let reply = match ReviewPress::review_now_typed(&self.runtime, pr, auto) {
+            Ok(pressed) => Self::reply_pressed(Ok(pressed)),
+            Err(ReviewRefusal { message, line }) => {
+                let mut body = json!({"ok": false, "message": message});
+                if let Some(line) = line {
+                    body["line"] = json!(line);
+                }
+                Reply {
+                    code: 400,
+                    head: String::new(),
+                    body: body.to_string(),
+                }
+            }
+        };
+        self.with_status(reply)
+    }
+
+    pub fn review_resume(&self, pr: PrKey, force: bool) -> Reply {
+        self.reply_outcome(ReviewPress::resume_typed(&self.runtime, pr, force))
+    }
+
+    pub fn queue_press(&self, press: &QueuePress) -> Reply {
+        self.reply_outcome(ReviewPress::queue_press_typed(&self.runtime, press))
+    }
+
+    pub fn approve(&self, pr: &PrKey, head: &str) -> Reply {
+        Self::reply_msg(MergePress::approve_typed(&self.runtime, pr, head))
+    }
+
+    pub fn wait_set(&self, wait: &WaitSet) -> Reply {
+        Self::reply_msg(MergePress::wait_set_typed(&self.runtime, wait))
+    }
+
+    pub fn wait_clear(&self, pr: &PrKey, ticket: &str) -> Reply {
+        Self::reply_msg(MergePress::wait_clear_typed(&self.runtime, pr, ticket))
+    }
+
+    pub fn wait_after_clear(&self, pr: &PrKey) -> Reply {
+        Self::reply_msg(MergePress::wait_after_clear_typed(&self.runtime, pr))
+    }
+
+    pub fn wait_met(&self, pr: &PrKey, n: usize) -> Reply {
+        Self::reply_msg(MergePress::wait_met_typed(&self.runtime, pr, n))
+    }
+
+    pub fn merged_press(&self, press: &MergedPress) -> Reply {
+        match press {
+            MergedPress::Branches(list) => {
+                match MergePress::merged_branches_typed(&self.runtime, list) {
+                    Ok(done) => Reply {
+                        code: 200,
+                        head: String::new(),
+                        body: json!({"ok": true, "message": done.message, "results": done.results})
+                            .to_string(),
+                    },
+                    Err(err) => {
+                        let (code, mut body) = err.refusal.status_and_json();
+                        body["results"] = json!(err.results);
+                        Reply {
+                            code,
+                            head: String::new(),
+                            body: body.to_string(),
+                        }
+                    }
+                }
+            }
+            MergedPress::Remove(_)
+            | MergedPress::Branch(_)
+            | MergedPress::Clear(_)
+            | MergedPress::Hand(..) => {
+                Self::reply_msg(MergePress::merged_press_typed(&self.runtime, press))
+            }
+        }
+    }
+
+    pub fn team_post(&self, pr: &PrKey, id: &str) -> Reply {
+        Self::reply_msg(FixPress::post_typed(&self.runtime, pr, id))
+    }
+
+    pub fn team_mark(&self, pr: &PrKey, id: &str, mark: &str) -> Reply {
+        Self::reply_msg(FixPress::mark_typed(&self.runtime, pr, id, mark))
     }
 }
 

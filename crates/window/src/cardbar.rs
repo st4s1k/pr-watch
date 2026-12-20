@@ -5,7 +5,7 @@ use crate::chatstate::ChatUse;
 use crate::claimask::ClaimTarget;
 use crate::did::DidPanel;
 use crate::inplace::InPlace;
-use crate::minepress::MinePress;
+use crate::minepress::{wait_set_control, MinePress};
 use crate::myprs::{Card, Tell, TellMove, TicketClaim, TicketStop};
 use crate::pending::{Control, Intent, Listed, Pending};
 use crate::prw::{CardAction, TicketPress};
@@ -225,7 +225,7 @@ impl CardBar {
                     "This PR and the ones on it, or every PR of {}, turn amber; Merge holds them until you clear it",
                     card.wait_ticket
                 );
-                let control = MinePress::wait_set(&card.wait_ticket);
+                let control = wait_set_control(&card.wait_ticket);
                 let place = InPlace::at(outs.pending, control, card.key.clone());
                 if !place.draw(ui) && Self::words(ui, "Wait for someone", &tip).clicked() {
                     *outs.wait = Some(WaitForm::new(card));

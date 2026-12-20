@@ -1,7 +1,7 @@
 use crate::logrow::LogRow;
 use crate::pager::Pager;
 use crate::panehead::PaneHead;
-use crate::recent::{RecentItem, RecentKind, RecentState};
+use crate::recent::{RecentItem, RecentItemUi, RecentKind, RecentKindUi, RecentState};
 use eframe::egui::{OpenUrl, ScrollArea, Ui};
 use prw_types::clock;
 use prw_ui::theme;

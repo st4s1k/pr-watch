@@ -1,35 +1,44 @@
+use prw_answers::refusal::Refusal;
 use prw_fix::press::{Press, Said};
 use prw_pr::lane::CtxLane;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
+use crate::mergepress::MergePress;
 use crate::presslane::PressLane;
 use crate::runtime::AppRuntime;
 
 pub struct FixPress;
 
 impl FixPress {
-    pub fn post(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let pr = PrKey::pressed(request);
-        let id = Self::text(request, "id").to_string();
+    pub fn post_typed(runtime: &AppRuntime, pr: &PrKey, id: &str) -> Result<String, Refusal> {
         let lane = PressLane::on(runtime);
-        lane.guarded(&pr, || Self::posted(&lane, &pr, &id))
+        let reply = lane.guarded(pr, || Self::posted(&lane, pr, id));
+        let message = MergePress::from_reply(reply.0, &reply.1)?;
+        runtime.nudge();
+        Ok(message)
     }
 
-    pub fn mark(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let pr = PrKey::pressed(request);
-        let id = Self::text(request, "id").to_string();
-        let mark = Self::text(request, "mark").to_string();
+    pub fn mark_typed(
+        runtime: &AppRuntime,
+        pr: &PrKey,
+        id: &str,
+        mark: &str,
+    ) -> Result<String, Refusal> {
         let lane = PressLane::on(runtime);
-        let (dir, key) = (runtime.state_dir.clone(), pr.clone());
-        lane.guarded(&pr, || {
-            let said = lane.write(move |ctx| Press::mark(ctx, &dir, &key, &id, &mark));
+        let (dir, key, owned_id, owned_mark) = (
+            runtime.state_dir.clone(),
+            pr.clone(),
+            id.to_string(),
+            mark.to_string(),
+        );
+        let reply = lane.guarded(pr, || {
+            let said = lane.write(move |ctx| Press::mark(ctx, &dir, &key, &owned_id, &owned_mark));
             said.map_or_else(PressLane::crashed, Self::answer)
-        })
-    }
-
-    fn text<'a>(request: &'a Value, field: &str) -> &'a str {
-        request[field].as_str().unwrap_or_default()
+        });
+        let message = MergePress::from_reply(reply.0, &reply.1)?;
+        runtime.nudge();
+        Ok(message)
     }
 
     fn answer((ok, message): Said) -> (u16, Value) {

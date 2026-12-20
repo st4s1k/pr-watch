@@ -701,8 +701,18 @@ mod private {
         github_with(&w, &remote.head, TITLE, &json!({"isDraft": true}));
         check(&w, T2);
         let server = serve(&w, T2);
-        let word = |action: &str| json!({"action": action, "repo": "orders", "pr": 167});
-        let press = |action: &str| server.api("POST", "/api/action", &word(action)).json();
+        let press = |action: &str| {
+            let pr = common::server::Server::pr("orders", 167);
+            match action {
+                "review-pause" => server
+                    .press_button(prw_action::action::Button::Review(
+                        prw_action::action::ReviewButton::Pause(pr),
+                    ))
+                    .json(),
+                "review-resume" => server.review_resume(pr, false).json(),
+                other => panic!("unexpected action {other}"),
+            }
+        };
         let paused = || {
             let status = server.api("GET", "/api/status", &json!({})).json();
             status["myPrs"][0]["background"]["paused"].is_string()
@@ -883,11 +893,14 @@ mod private {
         let once = card(&w, T2)["review"].clone();
         let server = serve(&w, T2);
         let marked = server
-            .api(
-                "POST",
-                "/api/action",
-                &json!({"action": "mark-finding", "repo": "orders", "pr": 167, "id": "orders-167-f1", "mark": "done"}),
-            )
+            .press_button(prw_action::action::Button::Review(
+                prw_action::action::ReviewButton::MarkFinding {
+                    pr: common::server::Server::pr("orders", 167),
+                    id: "orders-167-f1",
+                    mark: "done",
+                    why: "",
+                },
+            ))
             .json();
         server.stop();
         assert_eq!(marked["ok"], true, "{marked}");
@@ -2638,13 +2651,7 @@ mod reviews_out_of_date {
         let mut env = tag_env(&args, &log).to_vec();
         env.extend([("PRW_NOW", now), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
         let server = Server::start(&w.s, &env);
-        let said = server
-            .api(
-                "POST",
-                "/api/action",
-                &json!({"action": "review-mine", "repo": "orders", "pr": 167}),
-            )
-            .json();
+        let said = server.review_now(Server::pr("orders", 167), false).json();
         assert_eq!(said["ok"], true, "{said}");
         server.stop();
         let start = session(w, &["review", "self-start", "orders", "167"]);
@@ -2884,13 +2891,7 @@ mod reviews_out_of_date {
         env.extend([("PRW_NOW", T1), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
         let server = Server::start(&w.s, &env);
         assert_eq!(
-            server
-                .api(
-                    "POST",
-                    "/api/action",
-                    &json!({"action": "review-mine", "repo": "orders", "pr": 167}),
-                )
-                .json()["ok"],
+            server.review_now(Server::pr("orders", 167), false).json()["ok"],
             true
         );
         server.stop();
@@ -3232,8 +3233,9 @@ mod reviews_paused_stays {
     use prw_core::session::Kind;
 
     use common::reviewsworld::{check, github, running, serve, CONFIG, T1};
+    use common::server::Server;
     use common::{wait, World};
-    use serde_json::{json, Value};
+    use serde_json::Value;
 
     fn review_id() -> &'static str {
         session_id(Kind::Review, "", "orders", "201")
@@ -3243,8 +3245,16 @@ mod reviews_paused_stays {
 
     fn press(w: &World, now: &str, action: &str) -> Value {
         let server = serve(w, now);
-        let body = json!({"action": action, "repo": "orders", "pr": 201});
-        let said = server.api("POST", "/api/action", &body).json();
+        let pr = Server::pr("orders", 201);
+        let said = match action {
+            "review-pause" => server
+                .press_button(prw_action::action::Button::Review(
+                    prw_action::action::ReviewButton::Pause(pr),
+                ))
+                .json(),
+            "review-resume" => server.review_resume(pr, false).json(),
+            other => panic!("unexpected action {other}"),
+        };
         server.stop();
         said
     }
@@ -3479,20 +3489,26 @@ mod reviews_private {
     }
 
     fn mark(server: &Server, id: &str, mark: &str) -> (u16, Value) {
-        let reply = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "mark-finding", "repo": "orders", "pr": 167, "id": id, "mark": mark}),
-        );
+        let reply = server.press_button(prw_action::action::Button::Review(
+            prw_action::action::ReviewButton::MarkFinding {
+                pr: Server::pr("orders", 167),
+                id,
+                mark,
+                why: "",
+            },
+        ));
         (reply.code, reply.json())
     }
 
     fn press(server: &Server, action: &str) -> (u16, Value) {
-        let reply = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": action, "repo": "orders", "pr": 167}),
-        );
+        let pr = Server::pr("orders", 167);
+        let reply = match action {
+            "review-mine" => server.review_now(pr, false),
+            "thread-send" => server.press_button(prw_action::action::Button::Fix(
+                prw_action::action::FixButton::Send { pr, ids: vec![] },
+            )),
+            other => panic!("unexpected action {other}"),
+        };
         (reply.code, reply.json())
     }
 
@@ -3867,8 +3883,25 @@ mod reviews_private {
         let holder = fix["id"].as_str().unwrap().to_string();
         let server = serve(&w, T6);
         let tell = |what: &str| {
-            let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what, "session": holder});
-            server.api("POST", "/api/action", &body).json()
+            let how = match what {
+                "stop" => prw_action::action::Tell::Session(Ok(prw_action::action::Told::Stop {
+                    session: &holder,
+                    name: "",
+                })),
+                "again" => prw_action::action::Tell::Session(Ok(prw_action::action::Told::Again {
+                    session: &holder,
+                    name: "",
+                })),
+                other => panic!("unexpected tell {other}"),
+            };
+            server
+                .press_button(prw_action::action::Button::Fix(
+                    prw_action::action::FixButton::Tell {
+                        pr: Server::pr("orders", 167),
+                        how,
+                    },
+                ))
+                .json()
         };
         let send = || press(&server, "thread-send").1;
         assert_eq!(send()["ok"], true);
@@ -4139,13 +4172,26 @@ mod reviews_private_closes {
     }
 
     fn press(server: &Server) {
-        let body = json!({"action": "review-mine", "repo": "orders", "pr": 167});
-        assert_eq!(server.api("POST", "/api/action", &body).json()["ok"], true);
+        assert_eq!(
+            server.review_now(Server::pr("orders", 167), false).json()["ok"],
+            true
+        );
     }
 
     fn mark(server: &Server, id: &str) {
-        let body = json!({"action": "mark-finding", "repo": "orders", "pr": 167, "id": id, "mark": "done"});
-        assert_eq!(server.api("POST", "/api/action", &body).json()["ok"], true);
+        assert_eq!(
+            server
+                .press_button(prw_action::action::Button::Review(
+                    prw_action::action::ReviewButton::MarkFinding {
+                        pr: Server::pr("orders", 167),
+                        id,
+                        mark: "done",
+                        why: "",
+                    },
+                ))
+                .json()["ok"],
+            true
+        );
     }
 
     fn pass(w: &World, head: &str, min: i64, found: &Value) -> String {
@@ -4720,11 +4766,9 @@ mod reviews_private_ticket_reads {
         id: &str,
         more: &Value,
     ) -> String {
-        let said = post(
-            server,
-            "/api/action",
-            &json!({"action": "review-mine", "repo": "orders", "pr": 167}),
-        );
+        let said = server
+            .review_now(common::server::Server::pr("orders", 167), false)
+            .json();
         assert_eq!(said["ok"], true, "{said}");
         let start = say(w, (id, "rev"), &["review", "self-start", "orders", "167"]);
         assert_eq!(start.code, 0, "{}", start.err);
@@ -5066,11 +5110,6 @@ mod reviews_queue {
         serde_json::from_str::<Value>(&text).unwrap()["auto_review"]["at_once"]["prs"].clone()
     }
 
-    fn press(server: &Server, body: &Value) -> (u16, Value) {
-        let reply = server.api("POST", "/api/action", body);
-        (reply.code, reply.json())
-    }
-
     #[test]
     fn reviews_part_one_when_passes_start_and_in_what_order() {
         let w = World::new(CONFIG);
@@ -5151,16 +5190,11 @@ mod reviews_queue {
         {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
-        let target = json!({"repo": "orders", "pr": 202});
-        let with = |action: &str, more: Value| {
-            let mut body = target.clone();
-            body["action"] = json!(action);
-            for (name, value) in more.as_object().unwrap() {
-                body[name] = value.clone();
-            }
-            body
-        };
-        let (code, paused) = press(&server, &with("review-pause", json!({})));
+        let pr_202 = Server::pr("orders", 202);
+        let pause_reply = server.press_button(prw_action::action::Button::Review(
+            prw_action::action::ReviewButton::Pause(pr_202.clone()),
+        ));
+        let (code, paused) = (pause_reply.code, pause_reply.json());
         assert_eq!((code, &paused["ok"]), (200, &json!(true)), "{paused}");
         let paused = card(&w, "orders#202");
         assert_eq!(
@@ -5168,40 +5202,49 @@ mod reviews_queue {
             "a pause is a reviewing pass that is paused"
         );
         assert!(paused["background"]["paused"].is_string(), "{paused}");
-        let (code, again) = press(&server, &with("review-now", json!({})));
+        let again_reply = server.review_now(pr_202.clone(), false);
+        let (code, again) = (again_reply.code, again_reply.json());
         assert_eq!((code, &again["ok"]), (400, &json!(false)), "{again}");
         assert_eq!(
             again["message"], "orders #202: its review is paused: Resume it",
             "{again}"
         );
         assert_eq!(again["line"], "its review is paused: Resume it", "{again}");
-        let (code, resumed) = press(&server, &with("review-resume", json!({})));
+        let resume_reply = server.review_resume(pr_202, false);
+        let (code, resumed) = (resume_reply.code, resume_reply.json());
         assert_eq!((code, &resumed["ok"]), (200, &json!(true)), "{resumed}");
         assert_eq!(card(&w, "orders#202")["background"]["phase"], "reviewing");
 
-        let (_, ask) = press(
-            &server,
-            &json!({"action": "at-once", "queue": "prs", "n": 2}),
-        );
+        let ask = server
+            .queue_press(&prw_answers::queue::QueuePress::Workers {
+                queue: "prs".into(),
+                n: 2,
+                ack: false,
+            })
+            .json();
         assert!(ask["ask"].is_object(), "{ask}");
         assert_eq!(at_once(&w), json!(1));
-        let (_, kept) = press(
-            &server,
-            &json!({"action": "at-once", "queue": "prs", "n": 2, "ack": true}),
-        );
+        let kept = server
+            .queue_press(&prw_answers::queue::QueuePress::Workers {
+                queue: "prs".into(),
+                n: 2,
+                ack: true,
+            })
+            .json();
         assert_eq!(kept["ok"], true, "{kept}");
         assert_eq!(at_once(&w), json!(2));
-        let (_, lower) = press(
-            &server,
-            &json!({"action": "at-once", "queue": "prs", "n": 1}),
-        );
+        let lower = server
+            .queue_press(&prw_answers::queue::QueuePress::Workers {
+                queue: "prs".into(),
+                n: 1,
+                ack: false,
+            })
+            .json();
         assert_eq!(lower["ok"], true, "{lower}");
         assert_eq!(at_once(&w), json!(1));
 
-        let (code, busy) = press(
-            &server,
-            &json!({"action": "review-now", "repo": "orders", "pr": 204}),
-        );
+        let busy_reply = server.review_now(Server::pr("orders", 204), false);
+        let (code, busy) = (busy_reply.code, busy_reply.json());
         assert_eq!((code, &busy["ok"]), (200, &json!(true)), "{busy}");
         let asked = &busy["busy"];
         assert_eq!(asked["title"], "The PR-review worker is busy", "{busy}");
@@ -5228,25 +5271,35 @@ mod reviews_queue {
         assert_eq!(asked["wait"]["text"], "It starts when a worker is free.");
         assert!(asked["kept"].is_null(), "{busy}");
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
-        let (_, how) = press(
-            &server,
-            &json!({"action": "review-busy", "repo": "orders", "pr": 204, "how": "pause"}),
-        );
+        let how = server
+            .press_button(prw_action::action::Button::Review(
+                prw_action::action::ReviewButton::Busy {
+                    pr: Server::pr("orders", 204),
+                    how: "pause",
+                    always: false,
+                },
+            ))
+            .json();
         assert_eq!(how["ok"], true, "{how}");
         assert!(card(&w, "orders#202")["background"]["paused"].is_string());
         assert_eq!(card(&w, "orders#204")["background"]["phase"], "reviewing");
 
-        let (_, stopped) = press(
-            &server,
-            &json!({"action": "review-stop", "repo": "orders", "pr": 204}),
-        );
+        let stopped = server
+            .press_button(prw_action::action::Button::Review(
+                prw_action::action::ReviewButton::Stop(Server::pr("orders", 204)),
+            ))
+            .json();
         assert_eq!(stopped["ok"], true, "{stopped}");
         check(&w, T3);
         assert_eq!(card(&w, "orders#202")["background"]["phase"], "reviewing");
-        let (code, order) = press(
-            &server,
-            &json!({"action": "queue-order", "order": ["orders#999"]}),
-        );
+        let order_reply = server.press_button(prw_action::action::Button::Review(
+            prw_action::action::ReviewButton::Order {
+                keys: vec!["orders#999"],
+                reset: false,
+                moved: None,
+            },
+        ));
+        let (code, order) = (order_reply.code, order_reply.json());
         assert_eq!((code, &order["ok"]), (400, &json!(false)), "{order}");
         server.stop();
 
@@ -7082,15 +7135,23 @@ mod reviews_workers {
         let _ = prw(&w, T1_5, &["check", "--once"]);
 
         let server = serve(&w, T1_5);
-        let press = |body: Value| server.api("POST", "/api/action", &body).json();
-        let closed = press(json!({"action": "review-close", "repo": "orders", "pr": 201}));
+        let pr = Server::pr("orders", 201);
+        let closed = server
+            .press_button(prw_action::action::Button::Review(
+                prw_action::action::ReviewButton::Close(pr.clone()),
+            ))
+            .json();
         assert_eq!(closed["ok"], true, "{closed}");
         assert_eq!(closed["message"], "orders #201: its session is closed");
         assert_eq!(
             w.state_of(session_id(Kind::Review, "", "orders", "201")),
             "ended"
         );
-        let stop = press(json!({"action": "review-stop", "repo": "orders", "pr": 201}));
+        let stop = server
+            .press_button(prw_action::action::Button::Review(
+                prw_action::action::ReviewButton::Stop(pr),
+            ))
+            .json();
         assert_eq!(stop["ok"], false);
         assert_eq!(stop["message"], "orders #201: no review to stop");
         assert!(
@@ -7098,15 +7159,33 @@ mod reviews_workers {
             "a refusal carries the state too"
         );
 
-        let ask = press(json!({"action": "at-once", "queue": "prs", "n": 2}));
+        let ask = server
+            .queue_press(&prw_answers::queue::QueuePress::Workers {
+                queue: "prs".into(),
+                n: 2,
+                ack: false,
+            })
+            .json();
         assert_eq!(ask["ask"]["title"], "Add another PR-review worker?");
         assert_eq!(
             ask["ask"]["sub"],
             "2 reviews would run at the same time, each using your usage."
         );
-        let two = press(json!({"action": "at-once", "queue": "prs", "n": 2, "ack": true}));
+        let two = server
+            .queue_press(&prw_answers::queue::QueuePress::Workers {
+                queue: "prs".into(),
+                n: 2,
+                ack: true,
+            })
+            .json();
         assert_eq!(two["status"]["background"]["atOnce"]["prs"], 2, "{two}");
-        let three = press(json!({"action": "at-once", "queue": "prs", "n": 3, "ack": true}));
+        let three = server
+            .queue_press(&prw_answers::queue::QueuePress::Workers {
+                queue: "prs".into(),
+                n: 3,
+                ack: true,
+            })
+            .json();
         assert_eq!(three["status"]["background"]["atOnce"]["prs"], 3, "{three}");
         server.stop();
     }
@@ -7516,11 +7595,13 @@ mod review_bands {
     }
 
     fn press(server: &common::server::Server, word: &str) -> common::server::Reply {
-        server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": word, "repo": "acme-orders", "pr": 171}),
-        )
+        assert_eq!(word, "quiet-move");
+        server.press_button(prw_action::action::Button::Review(
+            prw_action::action::ReviewButton::QuietMove(common::server::Server::pr(
+                "acme-orders",
+                171,
+            )),
+        ))
     }
 
     fn state_of(w: &World) -> String {
@@ -9215,14 +9296,8 @@ mod act_review_post {
         );
 
         let server = Server::start(&s, &[]);
-        let press = |head: &str| -> Value {
-            let reply = server.api(
-                "POST",
-                "/api/approve",
-                &json!({"repo": "orders", "pr": 301, "head": head}),
-            );
-            reply.json()
-        };
+        let press =
+            |head: &str| -> Value { server.approve(&Server::pr("orders", 301), head).json() };
         assert_eq!(
             press("a000999")["ok"],
             false,

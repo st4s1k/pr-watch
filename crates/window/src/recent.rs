@@ -1,44 +1,17 @@
-use crate::myprs::null_default;
 use crate::prw::Prw;
-use crate::query::Query;
 use crate::reading::Reading;
 use crate::recentpane::RecentGo;
+pub use prw_answers::recent::{Doer, RecentAnswer, RecentAsk, RecentItem, RecentKind};
 use prw_ui::icons::Icon;
 use prw_ui::theme::Tone;
-use serde::Deserialize;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum RecentKind {
-    New,
-    Push,
-    Reply,
-    Resolved,
-    Main,
-    Released,
-    Failed,
-    Recovered,
-    Update,
-    #[default]
-    Other,
+pub trait RecentKindUi {
+    fn icon(self) -> Icon;
+    fn tone(self) -> Tone;
 }
 
-impl RecentKind {
-    pub fn of(word: &str) -> RecentKind {
-        match word {
-            "new" => RecentKind::New,
-            "push" => RecentKind::Push,
-            "reply" => RecentKind::Reply,
-            "resolved" => RecentKind::Resolved,
-            "main" => RecentKind::Main,
-            "released" => RecentKind::Released,
-            "failed" => RecentKind::Failed,
-            "recovered" => RecentKind::Recovered,
-            "update" => RecentKind::Update,
-            _ => RecentKind::Other,
-        }
-    }
-
-    pub fn icon(self) -> Icon {
+impl RecentKindUi for RecentKind {
+    fn icon(self) -> Icon {
         match self {
             RecentKind::New => Icon::Plus,
             RecentKind::Push => Icon::Commit,
@@ -52,7 +25,7 @@ impl RecentKind {
         }
     }
 
-    pub fn tone(self) -> Tone {
+    fn tone(self) -> Tone {
         match self {
             RecentKind::New
             | RecentKind::Push
@@ -66,36 +39,12 @@ impl RecentKind {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Doer {
-    #[serde(deserialize_with = "null_default")]
-    pub login: String,
-    pub name: Option<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub said: bool,
+pub trait RecentItemUi {
+    fn when(&self, now: i64) -> String;
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RecentItem {
-    #[serde(deserialize_with = "null_default")]
-    pub at: String,
-    #[serde(deserialize_with = "null_default")]
-    pub kind: String,
-    #[serde(deserialize_with = "null_default")]
-    pub what: String,
-    pub full: Option<String>,
-    pub url: Option<String>,
-    pub author: Option<Doer>,
-}
-
-impl RecentItem {
-    pub fn kind(&self) -> RecentKind {
-        RecentKind::of(&self.kind)
-    }
-
-    pub fn when(&self, now: i64) -> String {
+impl RecentItemUi for RecentItem {
+    fn when(&self, now: i64) -> String {
         let when = crate::logrow::LogRow::when_ago(&self.at, now);
         match self.author.as_ref().filter(|doer| !doer.said) {
             Some(doer) => format!(
@@ -104,51 +53,6 @@ impl RecentItem {
             ),
             None => when,
         }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct RecentAnswer {
-    #[serde(deserialize_with = "null_default")]
-    pub items: Vec<RecentItem>,
-    #[serde(deserialize_with = "null_default")]
-    pub page: usize,
-    #[serde(deserialize_with = "null_default")]
-    pub pages: usize,
-    #[serde(deserialize_with = "null_default")]
-    pub total: usize,
-}
-
-impl RecentAnswer {
-    pub fn parse(body: &str) -> Result<RecentAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecentAsk {
-    pub repo: Option<String>,
-    pub page: usize,
-}
-
-impl Default for RecentAsk {
-    fn default() -> Self {
-        RecentAsk {
-            repo: None,
-            page: 1,
-        }
-    }
-}
-
-impl RecentAsk {
-    pub fn query(&self) -> String {
-        let mut parts = Vec::new();
-        if let Some(repo) = &self.repo {
-            parts.push(format!("repo={}", Query::encoded(repo)));
-        }
-        parts.push(format!("page={}", self.page));
-        parts.join("&")
     }
 }
 

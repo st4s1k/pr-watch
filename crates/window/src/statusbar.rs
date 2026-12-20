@@ -2,7 +2,7 @@ use crate::app::App;
 use crate::bars::Bars;
 use crate::mainview::MainView;
 use crate::pane::Pane;
-use crate::queue::QueueBar;
+use crate::queue::{QueueBar, QueueToneUi};
 use crate::widthplan::{WidthInputs, WidthPlan};
 use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{

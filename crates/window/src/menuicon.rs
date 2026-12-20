@@ -1,20 +1,6 @@
 use crate::icon::{AppIcon, IconError};
-use serde::Deserialize;
+pub use prw_answers::panel::{Badge, IconLook};
 use std::fmt::Write as _;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Badge {
-    Off,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct IconLook {
-    pub badge: Option<Badge>,
-    pub dot: bool,
-    pub grey: bool,
-}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Ink {

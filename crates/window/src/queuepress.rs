@@ -1,18 +1,21 @@
 use crate::pending::{Control, Intent, Pending};
-use crate::queue::Way;
-use serde_json::{json, Value};
+pub use prw_answers::queue::{QueuePress, Way};
 
 pub const ORDER: &str = "order";
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum QueuePress {
-    Order { key: String, way: Way },
-    Reset,
-    Workers { queue: String, n: u32, ack: bool },
+pub fn ordering(pending: &Pending) -> bool {
+    pending
+        .intent(&Control::Queue(ORDER.into()), ORDER)
+        .is_some()
 }
 
-impl QueuePress {
-    pub fn keys(&self) -> Vec<(Control, String)> {
+pub trait QueuePressUi {
+    fn keys(&self) -> Vec<(Control, String)>;
+    fn intent(&self) -> Intent;
+}
+
+impl QueuePressUi for QueuePress {
+    fn keys(&self) -> Vec<(Control, String)> {
         let at =
             |control: &str, target: &str| (Control::Queue(control.to_string()), target.to_string());
         match self {
@@ -22,34 +25,11 @@ impl QueuePress {
         }
     }
 
-    pub fn intent(&self) -> Intent {
+    fn intent(&self) -> Intent {
         match self {
             QueuePress::Order { .. } => Intent::Words("Moving\u{2026}"),
             QueuePress::Reset => Intent::Words("Resetting\u{2026}"),
             QueuePress::Workers { n, .. } => Intent::Picked(n.to_string()),
         }
-    }
-
-    pub fn wire(&self) -> (&'static str, Value) {
-        let body = match self {
-            QueuePress::Order { key, way } => {
-                json!({"action": "queue-order", "key": key, "dir": way.word()})
-            }
-            QueuePress::Reset => json!({"action": "queue-order", "reset": true}),
-            QueuePress::Workers { queue, n, ack } => {
-                let mut body = json!({"action": "at-once", "queue": queue, "n": n});
-                if *ack {
-                    body["ack"] = json!(true);
-                }
-                body
-            }
-        };
-        ("/api/action", body)
-    }
-
-    pub fn ordering(pending: &Pending) -> bool {
-        pending
-            .intent(&Control::Queue(ORDER.into()), ORDER)
-            .is_some()
     }
 }

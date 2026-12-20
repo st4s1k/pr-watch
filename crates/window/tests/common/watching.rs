@@ -1,10 +1,13 @@
 #![allow(dead_code)]
 use eframe::egui;
 use egui_kittest::Harness;
+use prw_answers::did::DidPanelWire;
+use prw_answers::queue::QueueOutcome;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
+use prw_window::did::{DidPanel, DidPicker};
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal, Summary};
 use prw_window::fields::Fields;
 use prw_window::health::Health;
@@ -14,6 +17,7 @@ use prw_window::merged::{MergedAnswer, MergedPress};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw, Told};
 use prw_window::queue::QueueAnswer;
+use prw_window::queuepress::QueuePress;
 use prw_window::recent::{RecentAnswer, RecentAsk};
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
@@ -184,6 +188,8 @@ pub struct Seen {
     pub held_merged: Vec<Sender<Answer<String>>>,
     pub recent: Vec<RecentAsk>,
     pub recent_pages: Option<usize>,
+    pub queue_presses: Vec<QueuePress>,
+    pub held_queue_presses: Vec<Sender<Answer<QueueOutcome>>>,
     pub tool_reads: Vec<String>,
     pub tool_posts: Vec<(String, serde_json::Value)>,
     pub held_tools: Vec<Sender<Told>>,
@@ -242,6 +248,7 @@ pub struct Watching {
     visible: Vec<SeenRepo>,
     tool_reads: Mutex<BTreeMap<String, Queue<Told>>>,
     tool_posts: Mutex<BTreeMap<String, Queue<Told>>>,
+    queue_press: Mutex<Queue<QueueOutcome>>,
     update: Mutex<Queue<UpdateLine>>,
     update_now: Mutex<Queue<String>>,
     merged: Mutex<Queue<MergedAnswer>>,
@@ -254,6 +261,7 @@ pub struct Watching {
     open_errors: usize,
     holding_tool: Option<String>,
     holds: ReadHolds,
+    holding_queue_press: bool,
     checking: bool,
     changes: Mutex<Option<Receiver<()>>>,
     pub seen: Arc<Mutex<Seen>>,
@@ -278,6 +286,7 @@ impl Watching {
             visible: Vec::new(),
             tool_reads: Mutex::new(BTreeMap::new()),
             tool_posts: Mutex::new(BTreeMap::new()),
+            queue_press: Mutex::new(Queue::new(vec![], Ok(QueueOutcome::Done("Saved.".into())))),
             update: Mutex::new(Queue::new(vec![], Ok(UpdateLine::default()))),
             update_now: Mutex::new(Queue::new(
                 vec![],
@@ -293,6 +302,7 @@ impl Watching {
             open_errors: 2,
             holding_tool: None,
             holds: ReadHolds::default(),
+            holding_queue_press: false,
             checking: false,
             changes: Mutex::new(None),
             seen: Arc::clone(&seen),
@@ -484,6 +494,17 @@ impl Watching {
 
     pub fn holding_sizes(mut self) -> Self {
         self.sizes.holding = true;
+        self
+    }
+
+    pub fn queue_press_answers(self, answers: Vec<Answer<QueueOutcome>>) -> Self {
+        *self.queue_press.lock().unwrap() =
+            Queue::new(answers, Ok(QueueOutcome::Done("Saved.".into())));
+        self
+    }
+
+    pub fn holding_queue_presses(mut self) -> Self {
+        self.holding_queue_press = true;
         self
     }
 
@@ -719,6 +740,41 @@ impl Prw for Watching {
         }
         drop(seen);
         let answer = self.review_now.lock().unwrap().take();
+        Self::answered(answer)
+    }
+
+    fn did_runs(&self, pr: prw_types::PrKey) -> Receiver<Answer<DidPicker>> {
+        self.seen.lock().unwrap().tool_reads.push(format!(
+            "/api/did?repo={}&pr={}",
+            pr.repo(),
+            pr.number().get()
+        ));
+        Self::answered(DidPicker::parse(DID_RUNS_WORLD).map_err(|why| why.to_string()))
+    }
+
+    fn did_panel(&self, pr: prw_types::PrKey, at: String) -> Receiver<Answer<DidPanel>> {
+        self.seen.lock().unwrap().tool_reads.push(format!(
+            "/api/did?repo={}&pr={}&at={at}",
+            pr.repo(),
+            pr.number().get()
+        ));
+        Self::answered(
+            DidPanelWire::parse(DID_RUN_WORLD)
+                .map(|wire| wire.panel)
+                .map_err(|why| why.to_string()),
+        )
+    }
+
+    fn queue_press(&self, press: QueuePress) -> Receiver<Answer<QueueOutcome>> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.queue_presses.push(press);
+        if self.holding_queue_press {
+            let (send, receive) = mpsc::channel();
+            seen.held_queue_presses.push(send);
+            return receive;
+        }
+        drop(seen);
+        let answer = self.queue_press.lock().unwrap().take();
         Self::answered(answer)
     }
 

@@ -56,6 +56,7 @@ impl Check for FourSteps {
             before: HashMap::new(),
             jira: JiraStep::skipped("not set up"),
             main: Vec::new(),
+            gone_servers: Vec::new(),
         })
     }
 
@@ -240,6 +241,7 @@ fn offline_check_triggers_rate_limit_probe_and_pauses() {
                 before: HashMap::new(),
                 jira: JiraStep::skipped(""),
                 main: Vec::new(),
+                gone_servers: vec!["github.com".into()],
             })
         }
 
@@ -258,17 +260,14 @@ fn offline_check_triggers_rate_limit_probe_and_pauses() {
     .unwrap();
     let state_dir = StateDir::new(&dir);
     let checker = OfflineSkipped(AtomicUsize::new(0));
-    let mut account = MockGitHost::new();
-    account
-        .expect_unreachable()
-        .times(1)
-        .returning(|host| host == "github.com");
+    let mut account = MockGitHost::default();
+    account.expect_unreachable().times(0);
 
     let outcome = Outcome::run(
         &state_dir,
         &checker,
         &FixedClock(1_800_000_000),
-        &MockNotifier::new(),
+        &MockNotifier::default(),
         Some(&account),
         false,
         &Gauge::own(),
@@ -384,6 +383,7 @@ fn lost_answer_triggers_rate_limit_probe_and_pauses() {
                 before: HashMap::new(),
                 jira: JiraStep::skipped(""),
                 main: Vec::new(),
+                gone_servers: vec!["github.com".into()],
             })
         }
 
@@ -402,17 +402,14 @@ fn lost_answer_triggers_rate_limit_probe_and_pauses() {
     .unwrap();
     let state_dir = StateDir::new(&dir);
     let checker = LostAnswer(AtomicUsize::new(0));
-    let mut account = MockGitHost::new();
-    account
-        .expect_unreachable()
-        .times(1)
-        .returning(|host| host == "github.com");
+    let mut account = MockGitHost::default();
+    account.expect_unreachable().times(0);
 
     let outcome = Outcome::run(
         &state_dir,
         &checker,
         &FixedClock(1_800_000_000),
-        &MockNotifier::new(),
+        &MockNotifier::default(),
         Some(&account),
         false,
         &Gauge::own(),
@@ -759,6 +756,11 @@ fn round_pauses_only_on_network_flag_not_error_words() {
                 before: HashMap::new(),
                 jira: JiraStep::skipped(""),
                 main: Vec::new(),
+                gone_servers: if self.network {
+                    vec!["github.com".into()]
+                } else {
+                    Vec::new()
+                },
             })
         }
 
@@ -861,4 +863,212 @@ fn each_check_looks_again_at_a_program_that_gave_no_answer_and_only_then() {
 
     assert_eq!(after_first, 1);
     assert_eq!(after_second, 2);
+}
+
+#[test]
+fn one_gone_server_of_two_runs_told_notifies_healthy_and_writes_no_errors_for_gone() {
+    use prw_core::githost::MockGitHost;
+    use prw_pr::engine::Answer;
+    use prw_pr::picture::Picture;
+
+    struct PartialGone;
+
+    impl Check for PartialGone {
+        fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+            let old = Picture {
+                key: "orders#1".into(),
+                mine: true,
+                author: "me".into(),
+                title: "Fix bug".into(),
+                approvals: 0,
+                head: Some("abc1234".parse().unwrap()),
+                ..Picture::default()
+            };
+            let pic = Picture {
+                approvals: 1,
+                ..old.clone()
+            };
+            let mut answer = Answer::new("orders#1", "InReview");
+            answer.moved = true;
+            let mut before = HashMap::new();
+            before.insert("orders#1".into(), old);
+            Ok(Report {
+                repos: 2,
+                calls: 1,
+                names: 0,
+                read: vec![
+                    RepoRead {
+                        name: "orders".into(),
+                        start: 0,
+                        end: 1,
+                        error: None,
+                        skipped: None,
+                        network: false,
+                        prs: 1,
+                        calls: Vec::new(),
+                    },
+                    RepoRead {
+                        name: "tools".into(),
+                        start: 0,
+                        end: 1,
+                        error: None,
+                        skipped: Some("could not reach git.corp.test".into()),
+                        network: true,
+                        prs: 0,
+                        calls: Vec::new(),
+                    },
+                ],
+                unread: Vec::new(),
+                seen: ["orders".to_string()].into(),
+                failed: Vec::new(),
+                slow: Vec::new(),
+                stuck: Vec::new(),
+                worked: Vec::new(),
+                prs: vec![(answer, String::new())],
+                found: vec![pic],
+                before,
+                jira: JiraStep::skipped("not set up"),
+                main: Vec::new(),
+                gone_servers: vec!["git.corp.test".into()],
+            })
+        }
+
+        fn offline(&self) {}
+    }
+
+    let dir = std::env::temp_dir().join(format!("prw-round-partial-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"github_host": "github.com", "repos": [
+            {"repo": "acme/orders", "name": "orders"},
+            {"repo": "corp/tools", "name": "tools", "host": "git.corp.test"}
+        ]}"#,
+    )
+    .unwrap();
+    let state_dir = StateDir::new(&dir);
+    let sent = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
+    let sent_ref = std::sync::Arc::clone(&sent);
+    let mut notifier = MockNotifier::default();
+    notifier.expect_send().returning(move |_, notice| {
+        sent_ref.lock().unwrap().push(notice.message.clone());
+    });
+    let mut account = MockGitHost::default();
+    account.expect_unreachable().times(0);
+
+    let (outcome, actions) = prw_core::log::captured(|| {
+        Outcome::run(
+            &state_dir,
+            &PartialGone,
+            &FixedClock(1_800_000_000),
+            &notifier,
+            Some(&account),
+            false,
+            &Gauge::own(),
+        )
+    });
+
+    assert_eq!(outcome.paused, None);
+    assert!(outcome.ok);
+    assert!(
+        actions.iter().any(|line| line.starts_with("check:")),
+        "{actions:?}"
+    );
+    assert!(!sent.lock().unwrap().is_empty());
+    let shown = Steps::new(&state_dir).shown();
+    assert!(shown["endedAt"].is_string());
+    let conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let records = prw_errors::Record::list(&conn, false).unwrap();
+    assert!(records.is_empty(), "{records:?}");
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn all_servers_gone_pauses_even_when_repo_text_says_took_over_8_s() {
+    use prw_core::githost::MockGitHost;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct AllGoneSlowText(AtomicUsize);
+
+    impl Check for AllGoneSlowText {
+        fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+            Ok(Report {
+                repos: 2,
+                calls: 0,
+                names: 0,
+                read: vec![
+                    RepoRead {
+                        name: "orders".into(),
+                        start: 0,
+                        end: 8000,
+                        error: None,
+                        skipped: Some("reading orders took over 8 s".into()),
+                        network: false,
+                        prs: 0,
+                        calls: Vec::new(),
+                    },
+                    RepoRead {
+                        name: "tools".into(),
+                        start: 0,
+                        end: 8000,
+                        error: None,
+                        skipped: Some("reading tools took over 8 s".into()),
+                        network: false,
+                        prs: 0,
+                        calls: Vec::new(),
+                    },
+                ],
+                unread: Vec::new(),
+                seen: HashSet::new(),
+                failed: Vec::new(),
+                slow: Vec::new(),
+                stuck: Vec::new(),
+                worked: Vec::new(),
+                prs: Vec::new(),
+                found: Vec::new(),
+                before: HashMap::new(),
+                jira: JiraStep::skipped(""),
+                main: Vec::new(),
+                gone_servers: vec!["git.corp.test".into(), "github.com".into()],
+            })
+        }
+
+        fn offline(&self) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    let dir = std::env::temp_dir().join(format!("prw-round-all-slow-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"github_host": "github.com", "repos": [
+            {"repo": "acme/orders", "name": "orders"},
+            {"repo": "corp/tools", "name": "tools", "host": "git.corp.test"}
+        ]}"#,
+    )
+    .unwrap();
+    let state_dir = StateDir::new(&dir);
+    let checker = AllGoneSlowText(AtomicUsize::new(0));
+    let mut account = MockGitHost::default();
+    account.expect_unreachable().times(0);
+
+    let outcome = Outcome::run(
+        &state_dir,
+        &checker,
+        &FixedClock(1_800_000_000),
+        &MockNotifier::default(),
+        Some(&account),
+        false,
+        &Gauge::own(),
+    );
+    assert_eq!(outcome.paused, Some(Place::GitHub));
+    assert!(!outcome.ok);
+    assert_eq!(checker.0.load(Ordering::SeqCst), 1);
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

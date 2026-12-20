@@ -1,16 +1,18 @@
 mod ask;
+mod batch;
 mod behind;
 mod faillog;
 mod hostgate;
 mod node;
 mod probe;
 mod repo;
+mod servers;
 
 pub use node::Node;
+pub use servers::Servers;
 
 use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
-use std::thread;
 use std::time::Duration;
 
 use crate::check::{Call, JiraStep, RepoRead, Report};
@@ -37,20 +39,20 @@ use prw_types::settings;
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 
+use self::batch::{Batch, BatchOut};
 use self::faillog::Faillog;
-use self::hostgate::{HostGate, Turn};
 use self::probe::{ProbeCache, RepoProbeCache, PR_SIGN, REPO_PROBE};
-use self::repo::{Got, Repo, Timed};
+use self::repo::{Got, Timed};
 
 pub const LIMIT_SECS: u64 = 8;
-const REPOS_AT_ONCE: usize = 12;
+pub(super) const REPOS_AT_ONCE: usize = 12;
 const CACHE_TTL: i64 = 3600;
-const TEAMS_NOTE: &str = "github_teams";
+pub(super) const TEAMS_NOTE: &str = "github_teams";
 
 #[derive(Serialize, Deserialize)]
-struct CachedTeams {
-    at: i64,
-    teams: Vec<String>,
+pub(super) struct CachedTeams {
+    pub(super) at: i64,
+    pub(super) teams: Vec<String>,
 }
 
 fn limit() -> Duration {
@@ -90,42 +92,77 @@ pub struct Repos {
     pub branches: HashMap<String, Vec<String>>,
     pub branch_keys: Vec<prw_types::TicketKey>,
     main: Vec<Notice>,
+    pub gone_servers: Vec<String>,
 }
 
-struct TeamsByHost {
-    teams: HashMap<String, Option<Vec<String>>>,
-    alive: HashSet<String>,
-    offline: HashMap<String, String>,
+pub(super) struct TeamsByHost {
+    pub(super) teams: HashMap<String, Option<Vec<String>>>,
+    pub(super) alive: HashSet<String>,
+    pub(super) offline: HashMap<String, String>,
 }
 
-struct ReadBatch<'a> {
-    conn: &'a Db,
-    github: Option<&'a dyn GitHost>,
-    repos: &'a [settings::Repo],
-    known: &'a [Vec<prw_types::PrNumber>],
-    merged: &'a [Vec<prw_types::PrNumber>],
-    caches: &'a HashMap<String, RepoProbeCache>,
-    kept: &'a HashMap<String, KeptCompare>,
-    ticket_keys: &'a [prw_types::TicketKey],
-    now: i64,
-    clock: Option<&'a dyn prw_types::clocks::Clock>,
+pub(super) struct ReadBatch<'a> {
+    pub(super) conn: &'a Db,
+    pub(super) github: Option<&'a dyn GitHost>,
+    pub(super) repos: &'a [settings::Repo],
+    pub(super) known: &'a [Vec<prw_types::PrNumber>],
+    pub(super) merged: &'a [Vec<prw_types::PrNumber>],
+    pub(super) caches: &'a HashMap<String, RepoProbeCache>,
+    pub(super) kept: &'a HashMap<String, KeptCompare>,
+    pub(super) ticket_keys: &'a [prw_types::TicketKey],
+    pub(super) now: i64,
+    pub(super) clock: Option<&'a dyn prw_types::clocks::Clock>,
 }
 impl Repos {
     pub fn main_shas(&self) -> &HashMap<String, CommitSha> {
         &self.main_shas
     }
 
-    fn cached_teams(conn: &Db, host: &str, now: i64) -> Option<Vec<String>> {
+    pub(super) fn cached_teams(conn: &Db, host: &str, now: i64) -> Option<Vec<String>> {
         let text = keep::Keep::on(conn).note_get(TEAMS_NOTE, host).ok()??;
         let cached: CachedTeams = serde_json::from_str(&text).ok()?;
         (now - cached.at < CACHE_TTL).then_some(cached.teams)
     }
 
+    fn teams_for_host(
+        conn: &Db,
+        host: &dyn GitHost,
+        repo: &settings::Repo,
+        now: i64,
+    ) -> Result<Vec<String>, prw_core::HostError> {
+        let host_key = repo.host_or_default();
+        if let Some(slugs) = Self::cached_teams(conn, host_key, now) {
+            return Ok(slugs);
+        }
+        let slugs = host.my_teams(repo)?;
+        if let Ok(text) = serde_json::to_string(&CachedTeams {
+            at: now,
+            teams: slugs.clone(),
+        }) {
+            keep::Keep::on(conn)
+                .note_put(TEAMS_NOTE, host_key, &text)
+                .or_log("teams note");
+        }
+        Ok(slugs)
+    }
+
+    #[cfg(test)]
     fn teams_by_host(
         conn: &Db,
         host: &dyn GitHost,
         repos: &[settings::Repo],
         now: i64,
+    ) -> TeamsByHost {
+        let refs: Vec<&settings::Repo> = repos.iter().collect();
+        Self::teams_by_host_with(conn, host, &refs, now, None)
+    }
+
+    pub(super) fn teams_by_host_with(
+        conn: &Db,
+        host: &dyn GitHost,
+        repos: &[&settings::Repo],
+        now: i64,
+        servers: Option<&Servers>,
     ) -> TeamsByHost {
         let _part =
             tracing::info_span!(target: "spans", "check.part", step = "github", part = "teams")
@@ -138,27 +175,25 @@ impl Repos {
                 continue;
             }
             let host_key = repo.host_or_default();
-            if let Some(slugs) = Self::cached_teams(conn, host_key, now) {
-                alive.insert(repo.host.clone());
-                teams.insert(repo.host.clone(), Some(slugs));
+            if servers.is_some_and(|s| s.should_skip(host_key)) {
+                offline.insert(repo.host.clone(), Servers::why(host_key));
+                teams.insert(repo.host.clone(), None);
                 continue;
             }
-            let slugs = match host.my_teams(repo) {
+            let slugs = match Self::teams_for_host(conn, host, repo, now) {
                 Ok(slugs) => {
                     alive.insert(repo.host.clone());
-                    if let Ok(text) = serde_json::to_string(&CachedTeams {
-                        at: now,
-                        teams: slugs.clone(),
-                    }) {
-                        keep::Keep::on(conn)
-                            .note_put(TEAMS_NOTE, host_key, &text)
-                            .or_log("teams note");
-                    }
                     Some(slugs)
                 }
                 Err(why) => {
                     if why.reach() == Reach::Offline {
-                        offline.insert(repo.host.clone(), why.to_string());
+                        let gone = match servers {
+                            Some(s) => s.check_drop(host_key, host),
+                            None => true,
+                        };
+                        if gone {
+                            offline.insert(repo.host.clone(), Servers::why(host_key));
+                        }
                     }
                     log::action(&format!("{host_key}: team asks not read ({why})"));
                     None
@@ -198,107 +233,11 @@ impl Repos {
             now,
             clock: None,
         })
+        .reads
     }
 
-    fn read_all_with_clock(batch: &ReadBatch<'_>) -> Vec<(Timed, Result<Got, Error>)> {
-        let &ReadBatch {
-            conn,
-            github,
-            repos,
-            known,
-            merged,
-            caches,
-            kept,
-            ticket_keys,
-            now,
-            clock,
-        } = batch;
-        let Some(host) = github else {
-            return Vec::new();
-        };
-        if repos.is_empty() {
-            return Vec::new();
-        }
-        let limit = limit();
-        let TeamsByHost {
-            teams,
-            alive,
-            offline,
-        } = Self::teams_by_host(conn, host, repos, now);
-        let gate = HostGate::new(alive, offline);
-        let dispatch = tracing::dispatcher::get_default(Clone::clone);
-        let workers = repos.len().min(REPOS_AT_ONCE);
-        let next = std::sync::atomic::AtomicUsize::new(workers);
-        let mut collected: Vec<(usize, Timed, Result<Got, Error>)> = thread::scope(|scope| {
-            let tasks: Vec<_> = (0..workers)
-                .map(|worker_id| {
-                    let dispatch = dispatch.clone();
-                    let next = &next;
-                    let teams = &teams;
-                    let gate = &gate;
-                    scope.spawn(move || {
-                        tracing::dispatcher::with_default(&dispatch, || {
-                            let mut out = Vec::new();
-                            let mut at = worker_id;
-                            while let Some(repo) = repos.get(at) {
-                                let probe = match gate.enter(&repo.host) {
-                                    Turn::Offline(why) => {
-                                        out.push((
-                                            at,
-                                            Timed::default(),
-                                            Err(Error::Failed {
-                                                repo: repo.name.to_string(),
-                                                why,
-                                                reach: Reach::Offline,
-                                                network: true,
-                                            }),
-                                        ));
-                                        at =
-                                            next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                                        continue;
-                                    }
-                                    Turn::Probe(guard) => Some(guard),
-                                    Turn::Go => None,
-                                };
-                                let mine = teams.get(&repo.host).and_then(Option::as_deref);
-                                let mut builder = Repo::new(host, repo, limit)
-                                    .with_teams(mine)
-                                    .with_ticket_keys(ticket_keys)
-                                    .with_kept(kept)
-                                    .with_merged(&merged[at])
-                                    .with_clock(clock);
-                                if let Some(cache) = caches.get(repo.name.as_str()) {
-                                    builder = builder.with_probe_cache(cache);
-                                }
-                                let (timed, got) = builder.read_probing(&known[at], probe);
-                                if let Err(ref err) = got {
-                                    if err.reach() == Reach::Offline {
-                                        gate.mark_offline(&repo.host, err.to_string());
-                                    }
-                                }
-                                out.push((at, timed, got));
-                                at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                            }
-                            out
-                        })
-                    })
-                })
-                .collect();
-            tasks
-                .into_iter()
-                .flat_map(|task| task.join().unwrap_or_default())
-                .collect()
-        });
-        collected.sort_by_key(|(at, _, _)| *at);
-        let mut ordered: Vec<Option<(Timed, Result<Got, Error>)>> =
-            (0..repos.len()).map(|_| None).collect();
-        for (at, timed, got) in collected {
-            ordered[at] = Some((timed, got));
-        }
-        ordered
-            .into_iter()
-            .map(|one| one.unwrap_or_else(|| (Timed::default(), Err(Error::Panicked))))
-            .collect()
+    fn read_all_with_clock(batch: &ReadBatch<'_>) -> BatchOut {
+        Batch::run(batch, limit())
     }
 
     pub fn resolve_logins(
@@ -330,6 +269,9 @@ impl Repos {
                     if let Some((at, kept)) = notes.fresh(&host, now) {
                         prw_core::login::LoginCache::put(&host, kept.clone(), at);
                         return Some(kept);
+                    }
+                    if Servers::known_gone(conn, &host).is_some() {
+                        return None;
                     }
                     let fetched = account
                         .and_then(|a| prw_core::login::LoginCache::resolve(&host, a, now).ok())?;
@@ -376,7 +318,10 @@ impl Repos {
         let merged: Vec<Vec<prw_types::PrNumber>> =
             repos.iter().map(|repo| numbers_of(&again, repo)).collect();
         let loaded = ProbeCache::load(ctx.conn, repos, &open, &again);
-        let reads = Self::read_all_with_clock(&ReadBatch {
+        let BatchOut {
+            reads,
+            gone_servers,
+        } = Self::read_all_with_clock(&ReadBatch {
             conn: ctx.conn,
             github,
             repos,
@@ -393,6 +338,7 @@ impl Repos {
         }
         let mut read = Repos {
             branch_keys: ticket_keys.to_vec(),
+            gone_servers,
             ..Repos::default()
         };
         for ((repo, known), (took, one)) in repos.iter().zip(&known).zip(reads) {
@@ -422,6 +368,9 @@ impl Repos {
             prs: 0,
             calls: took.calls,
         };
+        if self.is_gone(repo) {
+            return self.add_gone(ctx, repo, known, took.probe_failed, one);
+        }
         match read {
             Ok(got) => {
                 one.prs = got.pictures.len();
@@ -495,6 +444,40 @@ impl Repos {
                 }
             }
         }
+        self.timed.push(one);
+    }
+
+    fn is_gone(&self, repo: &settings::Repo) -> bool {
+        self.gone_servers
+            .iter()
+            .any(|host| host == repo.host_or_default())
+    }
+
+    fn add_gone(
+        &mut self,
+        ctx: &mut Ctx,
+        repo: &settings::Repo,
+        known: &[prw_types::PrNumber],
+        probe_failed: bool,
+        mut one: RepoRead,
+    ) {
+        if probe_failed {
+            ProbeCache::mark_force_full(ctx.conn, repo.name.as_str());
+        }
+        let why = Servers::why(repo.host_or_default());
+        one.network = true;
+        one.skipped = Some(why.clone());
+        self.unread.extend(
+            known
+                .iter()
+                .map(|number| (repo.name.to_string(), *number, why.clone())),
+        );
+        self.unread_failed.push(FailedRepo {
+            repo: repo.name.to_string(),
+            why: why.clone(),
+            network: true,
+        });
+        self.skipped.push((repo.name.to_string(), why));
         self.timed.push(one);
     }
 
@@ -642,6 +625,7 @@ impl Repos {
             before: self.before,
             jira,
             main: self.main,
+            gone_servers: self.gone_servers,
         }
     }
 }

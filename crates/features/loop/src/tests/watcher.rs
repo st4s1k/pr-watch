@@ -239,6 +239,7 @@ fn report_of(prs: Vec<(Answer, String)>) -> Report {
         before: std::collections::HashMap::new(),
         jira: JiraStep::skipped(""),
         main: Vec::new(),
+        gone_servers: Vec::new(),
     }
 }
 
@@ -719,4 +720,220 @@ async fn a_check_that_enters_after_shutdown_starts_nothing() {
     assert_eq!(watcher.mark().begun, 0, "a check ran while shut down");
     assert_eq!(*watcher.ended.borrow(), 0);
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn partial_gone_does_not_pause_and_both_gone_resumes_when_one_answers() {
+    use prw_core::githost::MockGitHost;
+
+    struct ScriptedGone {
+        checks: AtomicU64,
+        offlines: AtomicU64,
+        gone: Mutex<Vec<String>>,
+    }
+
+    impl Check for ScriptedGone {
+        fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+            self.checks.fetch_add(1, Ordering::SeqCst);
+            let mut report = report_of(Vec::new());
+            report.gone_servers = self.gone.lock().unwrap().clone();
+            Ok(report)
+        }
+
+        fn offline(&self) {
+            self.offlines.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    let dir = std::env::temp_dir().join(format!("prw-watcher-partial-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"github_host": "github.com", "auto_review": {"on": false}, "repos": [
+            {"repo": "acme/orders", "name": "orders"},
+            {"repo": "corp/tools", "name": "tools", "host": "git.corp.test"}
+        ]}"#,
+    )
+    .unwrap();
+
+    let checker = Arc::new(ScriptedGone {
+        checks: AtomicU64::new(0),
+        offlines: AtomicU64::new(0),
+        gone: Mutex::new(vec!["git.corp.test".into()]),
+    });
+    let both_unreachable = Arc::new(AtomicBool::new(true));
+    let both_ref = Arc::clone(&both_unreachable);
+    let watcher = Watcher::with_parts(
+        StateDir::new(&dir),
+        Arc::new(Registry::default()),
+        Arc::<ScriptedGone>::clone(&checker),
+        Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap())),
+        Arc::new(MockNotifier::default()),
+        Arc::new(move || {
+            let both = both_ref.load(Ordering::SeqCst);
+            let mut account = MockGitHost::default();
+            account
+                .expect_unreachable()
+                .returning(move |host| both || host == "git.corp.test");
+            Some(Arc::new(account) as Arc<dyn GitHost>)
+        }),
+        Arc::new(|| {}),
+    );
+
+    watcher.check().await;
+    assert_eq!(checker.checks.load(Ordering::SeqCst), 1);
+    assert!(watcher.mark().paused.is_none());
+
+    watcher.check().await;
+    assert_eq!(checker.checks.load(Ordering::SeqCst), 2);
+    assert!(watcher.mark().paused.is_none());
+
+    *checker.gone.lock().unwrap() = vec!["git.corp.test".into(), "github.com".into()];
+    watcher.check().await;
+    assert_eq!(checker.checks.load(Ordering::SeqCst), 3);
+    assert_eq!(
+        watcher.mark().paused.as_ref().map(|p| p.place),
+        Some(crate::net::Place::GitHub)
+    );
+
+    watcher.check().await;
+    assert_eq!(checker.checks.load(Ordering::SeqCst), 3);
+    assert_eq!(checker.offlines.load(Ordering::SeqCst), 2);
+
+    both_unreachable.store(false, Ordering::SeqCst);
+    *checker.gone.lock().unwrap() = vec!["git.corp.test".into()];
+    watcher.check().await;
+    assert_eq!(checker.checks.load(Ordering::SeqCst), 4);
+    assert!(watcher.mark().paused.is_none());
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn pause_place_switches_between_claude_and_github_and_keeps_since_when_same() {
+    use prw_core::cli::providers::Providers;
+    use prw_core::githost::MockGitHost;
+    use std::os::unix::fs::PermissionsExt;
+
+    struct SwitchingCheck {
+        gone: Mutex<Vec<String>>,
+    }
+
+    impl Check for SwitchingCheck {
+        fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+            let mut report = report_of(Vec::new());
+            report.gone_servers = self.gone.lock().unwrap().clone();
+            Ok(report)
+        }
+
+        fn offline(&self) {}
+    }
+
+    let dir = std::env::temp_dir().join(format!("prw-watcher-switch-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    let state = dir.join("state");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&state).unwrap();
+    let claude = bin.join("claude");
+    std::fs::write(
+        &claude,
+        "#!/bin/sh\necho '{\"loggedIn\":true,\"email\":\"lena@acme.test\"}'\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(
+        state.join("config.json"),
+        r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
+    )
+    .unwrap();
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    std::env::set_var("PRW_CLAUDE_URL", "http://127.0.0.1:1/");
+    Providers::clear_cache();
+    assert!(!Providers::new(&StateDir::new(&state)).gone());
+    std::fs::write(&claude, "#!/bin/sh\nexit 1\n").unwrap();
+    Providers::look_again();
+
+    let clock = Arc::new(Stepped::at(OUTSIDE));
+    let checker = Arc::new(SwitchingCheck {
+        gone: Mutex::new(vec!["github.com".into()]),
+    });
+    let github_unreachable = Arc::new(AtomicBool::new(true));
+    let gh_ref = Arc::clone(&github_unreachable);
+    let probe_calls = Arc::new(AtomicU64::new(0));
+    let probe_ref = Arc::clone(&probe_calls);
+
+    let watcher = Watcher::with_parts(
+        StateDir::new(&state),
+        Arc::new(Registry::default()),
+        Arc::<SwitchingCheck>::clone(&checker),
+        Arc::<Stepped>::clone(&clock),
+        Arc::new(MockNotifier::default()),
+        Arc::new(move || {
+            let down = gh_ref.load(Ordering::SeqCst);
+            let calls = Arc::clone(&probe_ref);
+            let mut account = MockGitHost::default();
+            account.expect_unreachable().returning(move |_| {
+                calls.fetch_add(1, Ordering::SeqCst);
+                down
+            });
+            Some(Arc::new(account) as Arc<dyn GitHost>)
+        }),
+        Arc::new(|| {}),
+    );
+
+    let t0 = clock.now();
+    watcher.check().await;
+    assert_eq!(
+        watcher.mark().paused.as_ref().map(|p| (p.place, p.since)),
+        Some((crate::net::Place::Claude, t0))
+    );
+
+    clock.sleep(10.0).await;
+    watcher.check().await;
+    assert_eq!(
+        watcher.mark().paused.as_ref().map(|p| (p.place, p.since)),
+        Some((crate::net::Place::Claude, t0))
+    );
+
+    std::fs::write(
+        &claude,
+        "#!/bin/sh\necho '{\"loggedIn\":true,\"email\":\"lena@acme.test\"}'\n",
+    )
+    .unwrap();
+    Providers::clear_cache();
+    clock.sleep(10.0).await;
+    let t1 = clock.now();
+    watcher.check().await;
+    assert_eq!(
+        watcher.mark().paused.as_ref().map(|p| (p.place, p.since)),
+        Some((crate::net::Place::GitHub, t1))
+    );
+
+    clock.sleep(65.0).await;
+    watcher.check().await;
+    assert_eq!(probe_calls.load(Ordering::SeqCst), 1);
+    let status = watcher.status();
+    assert_eq!(status["paused"]["waitingFor"], json!(["GitHub"]));
+    assert_eq!(
+        watcher.mark().paused.as_ref().map(|p| (p.place, p.since)),
+        Some((crate::net::Place::GitHub, t1))
+    );
+
+    github_unreachable.store(false, Ordering::SeqCst);
+    std::fs::write(&claude, "#!/bin/sh\nexit 1\n").unwrap();
+    Providers::look_again();
+    clock.sleep(10.0).await;
+    let t2 = clock.now();
+    watcher.check().await;
+    assert_eq!(
+        watcher.mark().paused.as_ref().map(|p| (p.place, p.since)),
+        Some((crate::net::Place::Claude, t2))
+    );
+
+    Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(&dir);
 }

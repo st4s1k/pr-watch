@@ -858,12 +858,13 @@ fn a_quiet_repo_read_once_and_now_failing_gets_the_cover() {
     let quiet = Quiet::with("quiet-cover", &["orders"]);
     let read = clock::parse("2026-12-06T11:56:00Z").unwrap();
     let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    let since = now - 120;
     quiet.read_well("orders", read);
     keep::Keep::on(&quiet.conn)
         .note_put(
             keep::READ_FAILING,
             "orders",
-            &format!("{now}|{now}|dial tcp: no such host"),
+            &format!("{since}|{now}|dial tcp: no such host"),
         )
         .unwrap();
     let mut out = quiet.json(now);
@@ -926,4 +927,172 @@ fn a_repo_with_open_prs_and_no_note_reads_by_its_cards() {
     let out = quiet.json(now);
     assert_eq!(out["repos"][0]["waiting"], json!(false), "{out}");
     assert_eq!(out["repos"][0]["asOf"], json!(clock::stamp(read)));
+}
+
+#[test]
+fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let dir = std::env::temp_dir().join(format!("prw-cards-gone-banner-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
+    std::fs::write(
+        state_dir.config(),
+        json!({"repos": [
+            {"repo": "acme/orders", "name": "orders", "host": "github.com"},
+            {"repo": "corp/tools", "name": "tools", "host": "git.corp.test"}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    let conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+
+    let as_of = clock::parse("2026-12-17T20:07:00Z").unwrap();
+    let gone_at = clock::parse("2026-12-17T20:08:00Z").unwrap();
+    keep::Keep::on(&conn)
+        .note_put(keep::READ_WELL, "tools", &as_of.to_string())
+        .unwrap();
+    keep::Keep::on(&conn)
+        .note_put(keep::READ_WELL, "orders", &gone_at.to_string())
+        .unwrap();
+    keep::Keep::on(&conn)
+        .note_put(keep::SERVER_GONE, "git.corp.test", &gone_at.to_string())
+        .unwrap();
+
+    let under_min = gone_at + 30;
+    let out_early = Status::of(&state_dir, &conn, &reg)
+        .json(under_min, None, &|_| Vec::new())
+        .unwrap();
+    assert!(
+        crate::panel::Panel::of(&out_early, under_min)["banner"].is_null(),
+        "gone under 1 min shows no bar: {out_early}"
+    );
+
+    let after_min = gone_at + 60;
+    keep::Keep::on(&conn)
+        .put_read_failing(
+            "tools",
+            &keep::ReadFailing {
+                since: after_min,
+                logged: after_min,
+                network: false,
+                why: "reading tools took over 8 s".into(),
+            },
+        )
+        .unwrap();
+    let out_gone = Status::of(&state_dir, &conn, &reg)
+        .json(after_min, None, &|_| Vec::new())
+        .unwrap();
+    let banner = &crate::panel::Panel::of(&out_gone, after_min)["banner"];
+    assert_eq!(banner["tone"], "amber");
+    assert_eq!(
+        banner["text"],
+        "Can't reach git.corp.test from this Mac since 20:08 · check the VPN or the network · cards as of 20:07"
+    );
+    assert_eq!(banner["detail"], "");
+
+    let later = gone_at + 180;
+    keep::Keep::on(&conn)
+        .put_read_failing(
+            "tools",
+            &keep::ReadFailing {
+                since: later,
+                logged: later,
+                network: true,
+                why: "different error words".into(),
+            },
+        )
+        .unwrap();
+    let out_later = Status::of(&state_dir, &conn, &reg)
+        .json(later, None, &|_| Vec::new())
+        .unwrap();
+    assert_eq!(
+        crate::panel::Panel::of(&out_later, later)["banner"]["text"],
+        "Can't reach git.corp.test from this Mac since 20:08 · check the VPN or the network · cards as of 20:07"
+    );
+
+    keep::Keep::on(&conn)
+        .put_read_failing(
+            "orders",
+            &keep::ReadFailing {
+                since: later,
+                logged: later,
+                network: false,
+                why: "Bad credentials (HTTP 401)".into(),
+            },
+        )
+        .unwrap();
+    let out_mixed = Status::of(&state_dir, &conn, &reg)
+        .json(later, None, &|_| Vec::new())
+        .unwrap();
+    let mixed_banner = &crate::panel::Panel::of(&out_mixed, later)["banner"];
+    assert_eq!(mixed_banner["tone"], "red");
+    assert_eq!(
+        mixed_banner["text"],
+        "GitHub is not signed in for orders · cards as of 20:08"
+    );
+
+    keep::Keep::on(&conn)
+        .note_del(keep::SERVER_GONE, "git.corp.test")
+        .unwrap();
+    keep::Keep::on(&conn)
+        .note_del(keep::READ_FAILING, "tools")
+        .unwrap();
+    keep::Keep::on(&conn)
+        .put_read_failing(
+            "orders",
+            &keep::ReadFailing {
+                since: later,
+                logged: later,
+                network: false,
+                why: "unexpected schema answer".into(),
+            },
+        )
+        .unwrap();
+    let out_err = Status::of(&state_dir, &conn, &reg)
+        .json(later, None, &|_| Vec::new())
+        .unwrap();
+    let err_banner = &crate::panel::Panel::of(&out_err, later)["banner"];
+    assert_eq!(err_banner["tone"], "red");
+    assert_eq!(err_banner["detail"], "unexpected schema answer");
+
+    std::fs::write(
+        state_dir.config(),
+        json!({"repos": [
+            {"repo": "acme/orders", "name": "orders", "host": "github.com"},
+            {"repo": "acme/billing", "name": "billing", "host": "github.com"}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    for name in ["orders", "billing"] {
+        keep::Keep::on(&conn)
+            .put_read_failing(
+                name,
+                &keep::ReadFailing {
+                    since: later,
+                    logged: later,
+                    network: false,
+                    why: "Bad credentials (HTTP 401)".into(),
+                },
+            )
+            .unwrap();
+    }
+    let out_every = Status::of(&state_dir, &conn, &reg)
+        .json(later, None, &|_| Vec::new())
+        .unwrap();
+    let every_banner = &crate::panel::Panel::of(&out_every, later)["banner"];
+    assert_eq!(every_banner["tone"], "red");
+    assert!(
+        every_banner["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("GitHub is not signed in for every repo"),
+        "{every_banner}"
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
 }

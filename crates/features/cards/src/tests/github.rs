@@ -113,7 +113,7 @@ fn failing_and_block_recognize_pause_kind_and_latest_until_stamp() {
             "asOf": "2026-12-17T14:03:00Z",
         }),
     ];
-    let got = block(&repos, None);
+    let got = block(&repos, &[None, None], None, 1_800_000_000);
     assert_eq!(got["kind"], "rate");
     assert_eq!(got["until"], "2026-12-17T14:45:00Z");
 
@@ -123,5 +123,5 @@ fn failing_and_block_recognize_pause_kind_and_latest_until_stamp() {
         "error": "API rate limit exceeded (HTTP 403)",
         "errorKind": "rate",
     })];
-    assert!(block(&no_stamp, None)["until"].is_null());
+    assert!(block(&no_stamp, &[None], None, 1_800_000_000)["until"].is_null());
 }

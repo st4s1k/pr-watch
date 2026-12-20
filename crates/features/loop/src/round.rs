@@ -169,10 +169,7 @@ impl Outcome {
                 steps.failed(&failure.line, clock.now());
                 Self::failed(failure.line)
             }
-            Ok(report)
-                if report.read.iter().any(|one| one.network)
-                    && Place::github_gone(state_dir, account) =>
-            {
+            Ok(report) if Place::all_servers_gone(state_dir, &report.gone_servers) => {
                 steps.paused(&Place::GitHub.text(), clock.now());
                 checker.offline();
                 Self::paused(Place::GitHub)

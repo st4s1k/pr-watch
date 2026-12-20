@@ -207,6 +207,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
     let clock2_a = Arc::clone(&clock2);
     let clock2_probe = Arc::clone(&clock2);
     let mut host2 = MockGitHost::new();
+    host2.expect_unreachable().returning(|_| false);
     host2.expect_my_teams().returning(|_| Ok(Vec::new()));
     host2.expect_check_runs().returning(|_, _| Ok(Vec::new()));
     host2
@@ -354,6 +355,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
     let clock2 = Arc::new(TestClock::new(1_800_000_060));
     let clock2_set = Arc::clone(&clock2);
     let mut late_host = MockGitHost::new();
+    late_host.expect_unreachable().returning(|_| false);
     late_host.expect_my_teams().returning(|_| Ok(Vec::new()));
     late_host
         .expect_check_runs()
@@ -478,6 +480,7 @@ fn three_repos_on_dead_host_make_one_failed_call_for_the_host() {
     let doc_calls_ref = Arc::clone(&doc_calls);
 
     let mut host = MockGitHost::new();
+    host.expect_unreachable().returning(|_| true);
     host.expect_my_teams().returning(move |_| {
         team_calls_ref.fetch_add(1, Ordering::SeqCst);
         Err(HostError::Unreached {
@@ -520,6 +523,7 @@ fn slow_repo_is_excluded_from_branches_even_on_late_answer() {
     let clock = Arc::new(TestClock::new(1_800_000_000));
     let clock_a = Arc::clone(&clock);
     let mut host = MockGitHost::new();
+    host.expect_unreachable().returning(|_| false);
     host.expect_my_teams().returning(|_| Ok(Vec::new()));
     host.expect_repo_document().returning(move |repo, _, _, _| {
         if repo.name.as_str() == "slow" {
@@ -617,6 +621,7 @@ fn cached_teams_and_many_known_prs_on_dead_host_end_the_check_in_one_limit() {
     let prs_ref = Arc::clone(&prs_calls);
 
     let mut host = MockGitHost::new();
+    host.expect_unreachable().returning(|_| true);
     host.expect_my_teams().returning(move |_| {
         team_ref.fetch_add(1, Ordering::SeqCst);
         Ok(Vec::new())

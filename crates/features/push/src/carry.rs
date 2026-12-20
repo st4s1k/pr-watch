@@ -115,15 +115,13 @@ impl Carry<'_> {
     }
 
     pub fn run(round: &mut Round, git: Option<&dyn Git>, branches: Option<&dyn GitHost>) {
-        if round.offline() {
-            return;
-        }
         let (Some(git), Some(branches)) = (git, branches) else {
             return;
         };
         let state_dir = round.state_dir;
         let checkouts = Checkouts::new(state_dir, git, branches);
         let settings = Settings::of(state_dir);
+        let unread: std::collections::HashSet<String> = round.unread().into_iter().collect();
         let heads: Vec<(String, String, String)> = Pictures::found(round.found)
             .iter()
             .filter_map(|one| {
@@ -140,7 +138,13 @@ impl Carry<'_> {
             let Ok(pr) = key.parse::<PrKey>() else {
                 continue;
             };
-            let Some(repo) = pr.repo_name().and_then(|name| settings.repo(&name)) else {
+            let Some(repo_name) = pr.repo_name() else {
+                continue;
+            };
+            if unread.contains(repo_name.as_str()) {
+                continue;
+            }
+            let Some(repo) = settings.repo(&repo_name) else {
                 continue;
             };
             let old = match Self::due(ctx, &key, &head) {
@@ -287,3 +291,7 @@ impl Carry<'_> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/carry.rs"]
+mod tests;

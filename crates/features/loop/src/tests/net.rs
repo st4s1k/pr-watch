@@ -17,22 +17,58 @@ fn watching(name: &str) -> StateDir {
 }
 
 #[test]
-fn an_unreachable_github_host_pauses_the_check_for_github() {
-    let mut account = MockGitHost::new();
-    account
+fn one_unreachable_github_host_of_two_does_not_pause_and_all_gone_pauses() {
+    let mut one_gone = MockGitHost::default();
+    one_gone
         .expect_unreachable()
         .returning(|host| host == "git.corp.test");
-    let state = watching("gone");
+    let state = watching("one-gone");
+    assert_eq!(Place::waiting_for(&state, Some(&one_gone), true), None);
+
+    let mut both_gone = MockGitHost::default();
+    both_gone.expect_unreachable().returning(|_| true);
     assert_eq!(
-        Place::waiting_for(&state, Some(&account), true),
+        Place::waiting_for(&state, Some(&both_gone), true),
         Some(Place::GitHub)
     );
     assert_eq!(Place::GitHub.text(), "paused: can't reach GitHub");
 }
 
 #[test]
+fn zero_watched_repos_is_never_github_gone() {
+    let dir = std::env::temp_dir().join(format!("prw-net-empty-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("config.json"), r#"{"repos": []}"#).unwrap();
+    let mut account = MockGitHost::default();
+    account.expect_unreachable().times(0);
+    assert!(!Place::github_gone(&StateDir::new(&dir), Some(&account)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn empty_host_and_github_com_are_asked_once() {
+    let dir = std::env::temp_dir().join(format!("prw-net-default-host-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"repos": [{"repo": "acme/orders"}, {"repo": "acme/billing", "host": "github.com"}]}"#,
+    )
+    .unwrap();
+    let mut account = MockGitHost::default();
+    account
+        .expect_unreachable()
+        .with(eq("github.com"))
+        .times(1)
+        .returning(|_| true);
+    assert!(Place::github_gone(&StateDir::new(&dir), Some(&account)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn waiting_for_skips_rate_limit_unless_probing() {
-    let mut account = MockGitHost::new();
+    let mut account = MockGitHost::default();
     account.expect_unreachable().times(0);
     let state = watching("skip-probe");
     assert_eq!(Place::waiting_for(&state, Some(&account), false), None);
@@ -40,15 +76,19 @@ fn waiting_for_skips_rate_limit_unless_probing() {
 
 #[test]
 fn each_watched_host_is_asked_once_and_reachable_ones_pause_nothing() {
-    let mut account = MockGitHost::new();
+    let mut all_gone = MockGitHost::default();
     for host in ["github.com", "git.corp.test"] {
-        account
+        all_gone
             .expect_unreachable()
             .with(eq(host))
             .times(1)
-            .returning(|_| false);
+            .returning(|_| true);
     }
-    assert!(!Place::github_gone(&watching("here"), Some(&account)));
+    assert!(Place::github_gone(&watching("here-gone"), Some(&all_gone)));
+
+    let mut reachable = MockGitHost::default();
+    reachable.expect_unreachable().returning(|_| false);
+    assert!(!Place::github_gone(&watching("here"), Some(&reachable)));
 }
 
 #[test]

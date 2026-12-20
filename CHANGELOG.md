@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One unreachable GitHub server stops only its own repos
+
+- **Fixed** If one GitHub server does not answer, PR Watch keeps checking your other servers. Repos on the offline
+  server keep their last cards with their age. After one minute, an amber banner names that server.
+- **Fixed** When a Claude pause turns into a GitHub outage, the status chip switches to GitHub with the new start
+  time.
+
 ### An Antigravity review session no longer gets stuck in plan mode
 
 - **Fixed** An Antigravity review session can now leave plan mode instead of getting stuck.

@@ -1380,12 +1380,7 @@ mod act_rebase_patches {
     #[test]
     fn an_offline_check_skips_the_carry_and_the_next_online_check_carries_the_review() {
         let (s, remote) = behind_with_a_review(None, Some("top"));
-        s.config(
-            r#"{"me": "me", "repos": [
-                {"repo": "acme/orders", "name": "orders"},
-                {"repo": "acme/billing", "name": "billing"}
-            ], "auto_review": {"on": false}}"#,
-        );
+        s.config(OFF);
         let new = remote.teammate_rebases(&s, 167, None);
         assert_ne!(new, remote.head);
         open_prs_with(
@@ -1393,7 +1388,7 @@ mod act_rebase_patches {
             &[mine(167, (&new, BRANCH, "main"), "clean")],
             vec![serde_json::json!({
                 "call": "POST graphql",
-                "has": ["owner=acme", "name=billing", "pullRequests(states: [OPEN]"],
+                "has": ["owner=acme", "name=orders", "pullRequests(states: [OPEN]"],
                 "drop": true
             })],
         );
@@ -1405,7 +1400,6 @@ mod act_rebase_patches {
             "an offline round does not carry"
         );
         assert_eq!(note(&s, "note:carry-tried:orders#167"), None);
-        s.config(OFF);
         open_prs_with(&s, &[mine(167, (&new, BRANCH, "main"), "clean")], vec![]);
         let online = s.prw(&["check", "--once"]);
         assert_eq!(online.code, 0, "{}", online.err);

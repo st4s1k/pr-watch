@@ -44,3 +44,6 @@ When PR Watch's checks pass again, the PR goes back to Fixing and the session ge
 in 30 awake minutes. "on it" counts from the session's start when that is later than its read. Why: on 2026-12-09 the
 watch closed three fix sessions for such an error. Each waited two to three hours for the maintainer's press, and the
 card said "on it 3 h". Dev chat pick, a bug with one fix (topic fix-session-manual).
+Then (2026-12-17, topic read-cards): the app pauses only when every watched server is away. When one of several servers
+is away, checks run as normal. That server's repos keep their last cards with their age, and the amber banner names it.
+Dev chat pick, a bug with one fix.

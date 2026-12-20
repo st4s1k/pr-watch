@@ -338,6 +338,69 @@ impl<'a> Status<'a> {
             .unwrap_or_default()
     }
 
+    fn repo_row(
+        &self,
+        repo: &prw_types::settings::Repo,
+        cards: &[Card],
+        setup: &Value,
+        auto_merge: bool,
+        mine_cards: &mut Vec<((String, i64), Value)>,
+    ) -> Result<(Value, Option<i64>, Option<i64>), Failure> {
+        let own: Vec<&Card> = cards
+            .iter()
+            .filter(|card| card.repo == repo.name.as_str() && card.open())
+            .collect();
+        let host = host_of(&repo.host);
+        let read_at = Failing::read_well(self.conn, repo.name.as_str())
+            .or_else(|| own.iter().map(|card| card.read_at).max());
+        let server_gone = Failing::server_gone(self.conn, host);
+        let failing = Failing::of(self.conn, repo.name.as_str());
+        let last_read = Failing::last_good_read(
+            self.conn,
+            repo.name.as_str(),
+            server_gone.is_some(),
+            read_at,
+        );
+        for card in own.iter().filter(|card| card.pic.mine) {
+            let steps = Shown::steps(self.conn, self.reg, card.pic.ticket.as_ref())?;
+            mine_cards.push((
+                (card.pic.updated_at.clone(), card.since),
+                Shown::new(card, host, repo.repo.as_str())
+                    .with_last_read(last_read)
+                    .mine(&steps, auto_merge, card.private_review_coming()),
+            ));
+        }
+        let prs: Vec<Value> = own
+            .iter()
+            .filter(|card| !card.pic.mine)
+            .map(|card| {
+                Shown::new(card, host, repo.repo.as_str())
+                    .with_last_read(last_read)
+                    .theirs()
+            })
+            .collect();
+        let tried = failing.as_ref().map(|one| one.tried);
+        let (error, error_kind, error_since) = if let Some(gone_since) = server_gone {
+            let why = failing
+                .as_ref()
+                .map_or_else(|| format!("could not reach {host}"), |one| one.why.clone());
+            (Some(why), Some("offline"), Some(gone_since))
+        } else if let Some(one) = failing.as_ref() {
+            (Some(one.why.clone()), Some(one.kind), Some(one.since))
+        } else {
+            (None, None, None)
+        };
+        let row = json!({
+            "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_pr::mainred::BRANCH, "prs": prs, "stale": false,
+            "mainCi": prw_pr::mainred::Main::of(repo.name.as_str()).ci(self.conn),
+            "autoReview": automatic_review(setup, repo.repo.as_str()),
+            "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
+            "slow": Failing::is_slow(self.conn, repo.name.as_str()),
+            "error": error, "errorKind": error_kind,
+        });
+        Ok((row, error_since, tried))
+    }
+
     pub fn json(
         &self,
         now: i64,
@@ -357,45 +420,15 @@ impl<'a> Status<'a> {
         let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
         let setup = ConfigFile::of(self.state_dir).read_or_empty();
         let mut repos = Vec::new();
+        let mut since_by_repo = Vec::new();
         let mut tried: Option<i64> = None;
         let mut mine_cards: Vec<((String, i64), Value)> = Vec::new();
         for repo in &watched {
-            let own: Vec<&Card> = cards
-                .iter()
-                .filter(|card| card.repo == repo.name.as_str() && card.open())
-                .collect();
-            let host = host_of(&repo.host);
-            let read_at = Failing::read_well(self.conn, repo.name.as_str())
-                .or_else(|| own.iter().map(|card| card.read_at).max());
-            let failing = Failing::of(self.conn, repo.name.as_str());
-            let last_read = Failing::last_good_read(self.conn, repo.name.as_str(), read_at);
-            for card in own.iter().filter(|card| card.pic.mine) {
-                let steps = Shown::steps(self.conn, self.reg, card.pic.ticket.as_ref())?;
-                mine_cards.push((
-                    (card.pic.updated_at.clone(), card.since),
-                    Shown::new(card, host, repo.repo.as_str())
-                        .with_last_read(last_read)
-                        .mine(&steps, auto_merge, card.private_review_coming()),
-                ));
-            }
-            let prs: Vec<Value> = own
-                .iter()
-                .filter(|card| !card.pic.mine)
-                .map(|card| {
-                    Shown::new(card, host, repo.repo.as_str())
-                        .with_last_read(last_read)
-                        .theirs()
-                })
-                .collect();
-            tried = tried.max(failing.as_ref().map(|one| one.tried));
-            repos.push(json!({
-                "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_pr::mainred::BRANCH, "prs": prs, "stale": false,
-                "mainCi": prw_pr::mainred::Main::of(repo.name.as_str()).ci(self.conn),
-                "autoReview": automatic_review(&setup, repo.repo.as_str()),
-                "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
-                "slow": Failing::is_slow(self.conn, repo.name.as_str()),
-                "error": failing.as_ref().map(|one| &one.why), "errorKind": failing.as_ref().map(|one| one.kind),
-            }));
+            let (row, error_since, repo_tried) =
+                self.repo_row(repo, &cards, &setup, auto_merge, &mut mine_cards)?;
+            tried = tried.max(repo_tried);
+            since_by_repo.push(error_since);
+            repos.push(row);
         }
         mine_cards.sort_by(|(a, _), (b, _)| b.cmp(a));
         let deploys = Deploys::of(self.conn);
@@ -426,7 +459,7 @@ impl<'a> Status<'a> {
                 },
             })
         });
-        let github = github::block(&repos, tried);
+        let github = github::block(&repos, &since_by_repo, tried, now);
         let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
         Ok(json!({
             "configured": self.state_dir.config().is_file(), "loading": loading, "configProblem": ConfigFile::of(self.state_dir).problem(),

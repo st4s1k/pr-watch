@@ -503,7 +503,7 @@ impl GitHost for ProbeHost {
         unreachable!()
     }
     fn unreachable(&self, _: &str) -> bool {
-        unreachable!()
+        false
     }
     fn sign_in(&self, _: &str, _: &str) -> Result<GitLogin, SignInRefused> {
         unreachable!()

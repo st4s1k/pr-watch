@@ -36,7 +36,9 @@ reported. All kept in `pr-watch.db`, once per distinct error; the same error aga
 No network is a pause, not errors. The first failure that can't reach GitHub (or Claude) pauses PR Watch and is one
 info record, **Can't reach github.com from this Mac**, never a notification. While paused, no other failure that
 means the network is written. The record closes once the health check is green, with any others the drop left. It is
-written once the pause is a minute old, dated from the drop's start: a drop under a minute leaves no record.
+written once the pause is a minute old, dated from the drop's start: a drop under a minute leaves no record. When you
+watch more than one GitHub server, PR Watch pauses only when every server is away; one unreachable server stops only
+its own repos.
 
 ## Notifications
 

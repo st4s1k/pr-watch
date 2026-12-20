@@ -295,6 +295,10 @@ impl Watcher {
                     mark.paused = Some(Pause::begin(now, place, &*self.clock));
                     uncounted::paused(true, now);
                 }
+                (Some(place), Some(kept)) if kept.place != place => {
+                    log::action(&format!("no network: waiting for {}", place.name()));
+                    mark.paused = Some(Pause::begin(now, place, &*self.clock));
+                }
                 (None, Some(pause)) => {
                     log::action(&format!("{} answers again", pause.place.name()));
                     uncounted::paused(false, now);

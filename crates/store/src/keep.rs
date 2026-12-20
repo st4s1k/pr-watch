@@ -119,6 +119,7 @@ pub const READ_SLOW: &str = "read-slow";
 pub const READ_WELL: &str = "read-well";
 pub const AUTO_REVIEW: &str = "auto_review";
 pub const READ_TRIED: &str = "read-tried";
+pub const SERVER_GONE: &str = "server-gone";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadFailing {

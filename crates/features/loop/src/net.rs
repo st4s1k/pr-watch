@@ -35,15 +35,31 @@ impl Place {
         }
     }
 
+    pub(crate) fn watched_hosts(state_dir: &StateDir) -> Vec<String> {
+        let repos = Settings::of(state_dir).watched();
+        let mut hosts: Vec<String> = repos
+            .iter()
+            .map(|repo| repo.host_or_default().to_string())
+            .collect();
+        hosts.sort_unstable();
+        hosts.dedup();
+        hosts
+    }
+
     pub(crate) fn github_gone(state_dir: &StateDir, account: Option<&dyn GitHost>) -> bool {
         let Some(account) = account else {
             return false;
         };
-        let repos = Settings::of(state_dir).watched();
-        let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host.as_str()).collect();
-        hosts.sort_unstable();
-        hosts.dedup();
-        hosts.into_iter().any(|host| account.unreachable(host))
+        let hosts = Self::watched_hosts(state_dir);
+        !hosts.is_empty() && hosts.iter().all(|host| account.unreachable(host))
+    }
+
+    pub(crate) fn all_servers_gone(state_dir: &StateDir, gone: &[String]) -> bool {
+        if gone.is_empty() {
+            return false;
+        }
+        let hosts = Self::watched_hosts(state_dir);
+        !hosts.is_empty() && hosts.iter().all(|host| gone.iter().any(|one| one == host))
     }
 }
 

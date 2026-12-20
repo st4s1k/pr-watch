@@ -7,7 +7,6 @@ use crate::picture::Picture;
 use prw_core::githost::remotepr::RemotePr;
 use prw_core::githost::{GitHost, Keyed, MainRuns, Note, Outdated, PrBatch, RepoProbe};
 use prw_core::log;
-use prw_core::reach::Reach;
 use prw_core::HostError;
 use prw_types::clock;
 use prw_types::clocks::Clock;
@@ -184,13 +183,14 @@ impl<'a> Repo<'a> {
 
     #[cfg(test)]
     pub fn read(&self, known: &[PrNumber]) -> (Timed, Result<Got, Error>) {
-        self.read_probing(known, None)
+        let mut probe = None;
+        self.read_probing(known, &mut probe)
     }
 
     pub(super) fn read_probing(
         &self,
         known: &[PrNumber],
-        probe: Option<ProbeGuard<'_>>,
+        probe: &mut Option<ProbeGuard<'_>>,
     ) -> (Timed, Result<Got, Error>) {
         let _part = tracing::info_span!(
             target: "spans",
@@ -218,7 +218,7 @@ impl<'a> Repo<'a> {
         &self,
         deduped: &[PrNumber],
         ask: &mut Ask<'_>,
-        probe: Option<ProbeGuard<'_>>,
+        probe: &mut Option<ProbeGuard<'_>>,
     ) -> Result<(prw_core::githost::RepoDocument, Vec<PrBatch>), Error> {
         enum Job<'b> {
             Doc(&'b [PrNumber]),
@@ -248,17 +248,19 @@ impl<'a> Repo<'a> {
                 Job::Batch(numbers) => host.prs(repo, numbers, left).map(JobOut::Batch),
             })
         };
-        let initial = if let Some(guard) = probe {
+        let initial = if probe.is_some() {
             let mut out = match run(ask, &jobs[..1], 1) {
                 Ok(first) => {
-                    guard.mark_alive();
+                    if let Some(guard) = probe.take() {
+                        guard.mark_alive();
+                    }
                     first
                 }
                 Err(err) => {
-                    if err.reach() == Reach::Offline {
-                        guard.mark_offline(err.to_string());
-                    } else {
-                        guard.mark_alive();
+                    if !err.is_network() && !matches!(err, Error::TimedOut { .. }) {
+                        if let Some(guard) = probe.take() {
+                            guard.mark_alive();
+                        }
                     }
                     return Err(err);
                 }
@@ -304,7 +306,7 @@ impl<'a> Repo<'a> {
         &self,
         known: &[PrNumber],
         ask: &mut Ask<'_>,
-        probe: Option<ProbeGuard<'_>>,
+        probe: &mut Option<ProbeGuard<'_>>,
     ) -> Result<ColdFetch, Error> {
         let deduped = Self::dedup(known, &[]);
         let (doc, mut batches) = self.fetch_known(&deduped, ask, probe)?;
@@ -343,7 +345,7 @@ impl<'a> Repo<'a> {
         &self,
         known: &[PrNumber],
         ask: &mut Ask<'_>,
-        probe: Option<ProbeGuard<'_>>,
+        probe: &mut Option<ProbeGuard<'_>>,
     ) -> Result<Got, Error> {
         let mut combined = known.to_vec();
         combined.extend_from_slice(self.merged);
@@ -375,7 +377,7 @@ impl<'a> Repo<'a> {
         known: &[PrNumber],
         cache: &RepoProbeCache,
         ask: &mut Ask<'_>,
-        probe_guard: Option<ProbeGuard<'_>>,
+        probe_guard: &mut Option<ProbeGuard<'_>>,
         probe_failed: &mut bool,
     ) -> Result<Got, Error> {
         let known_deduped = Self::dedup(known, &[]);
@@ -429,39 +431,30 @@ impl<'a> Repo<'a> {
         known: &[PrNumber],
         merged: &[PrNumber],
         ask: &mut Ask<'_>,
-        probe_guard: Option<ProbeGuard<'_>>,
+        probe_guard: &mut Option<ProbeGuard<'_>>,
         probe_failed: &mut bool,
     ) -> Result<RepoProbe, Error> {
         let out = ask.timed("probe".to_string(), |host, repo, left| {
             host.repo_probe(repo, known, merged, left)
         });
-        match (out, probe_guard) {
-            (Ok(probed), Some(guard)) => {
-                guard.mark_alive();
-                if ask.expired() {
-                    *probe_failed = true;
-                    return Err(ask.timed_out());
-                }
-                Ok(probed)
-            }
-            (Ok(probed), None) => {
-                if ask.expired() {
-                    *probe_failed = true;
-                    return Err(ask.timed_out());
-                }
-                Ok(probed)
-            }
-            (Err(err), Some(guard)) => {
-                *probe_failed = true;
-                if err.reach() == Reach::Offline {
-                    guard.mark_offline(err.to_string());
-                } else {
+        match out {
+            Ok(probed) => {
+                if let Some(guard) = probe_guard.take() {
                     guard.mark_alive();
                 }
-                Err(err)
+                if ask.expired() {
+                    *probe_failed = true;
+                    return Err(ask.timed_out());
+                }
+                Ok(probed)
             }
-            (Err(err), None) => {
+            Err(err) => {
                 *probe_failed = true;
+                if !err.is_network() && !matches!(err, Error::TimedOut { .. }) {
+                    if let Some(guard) = probe_guard.take() {
+                        guard.mark_alive();
+                    }
+                }
                 Err(err)
             }
         }

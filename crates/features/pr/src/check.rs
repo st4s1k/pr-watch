@@ -30,6 +30,7 @@ pub struct Report {
     pub before: HashMap<String, Picture>,
     pub jira: JiraStep,
     pub main: Vec<Notice>,
+    pub gone_servers: Vec<String>,
 }
 
 impl Report {

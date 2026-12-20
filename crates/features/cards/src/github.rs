@@ -18,10 +18,17 @@ const KINDS: [(&str, &[&str]); 6] = [
     ),
 ];
 
+const OFFLINE_SHOWN_AFTER: i64 = 60;
+
+const KIND_ORDER: [&str; 8] = [
+    "auth", "repo", "error", "offline", "down", "rate", "pause", "slow",
+];
+
 pub struct Failing {
     pub why: String,
     pub kind: &'static str,
     pub tried: i64,
+    pub since: i64,
 }
 
 impl Failing {
@@ -37,7 +44,16 @@ impl Failing {
             kind: Self::kind_of(&failing.why, failing.network),
             why: failing.why,
             tried,
+            since: failing.since,
         })
+    }
+
+    pub fn server_gone(conn: &Db, host: &str) -> Option<i64> {
+        keep::Keep::on(conn)
+            .note_get(keep::SERVER_GONE, host)
+            .ok()
+            .flatten()
+            .and_then(|text| text.parse().ok())
     }
 
     pub fn is_slow(conn: &Db, repo: &str) -> bool {
@@ -49,14 +65,19 @@ impl Failing {
             .is_some_and(|misses| misses > 0)
     }
 
-    pub fn last_good_read(conn: &Db, repo: &str, fallback: Option<i64>) -> Option<i64> {
+    pub fn last_good_read(
+        conn: &Db,
+        repo: &str,
+        server_gone: bool,
+        fallback: Option<i64>,
+    ) -> Option<i64> {
         let notes = keep::Keep::on(conn);
         let failing = notes
             .note_get(keep::READ_FAILING, repo)
             .ok()
             .flatten()
             .is_some();
-        if !Self::is_slow(conn, repo) && !failing {
+        if !server_gone && !Self::is_slow(conn, repo) && !failing {
             return None;
         }
         Self::read_well(conn, repo).or(fallback)
@@ -82,40 +103,79 @@ impl Failing {
     }
 }
 
-pub fn block(repos: &[Value], tried: Option<i64>) -> Value {
-    let broken: Vec<&Value> = repos
+pub fn block(repos: &[Value], since: &[Option<i64>], tried: Option<i64>, now: i64) -> Value {
+    let broken: Vec<(&Value, Option<i64>)> = repos
         .iter()
-        .filter(|repo| repo["error"].is_string())
+        .enumerate()
+        .filter_map(|(at, repo)| {
+            if !repo["error"].is_string() {
+                return None;
+            }
+            let repo_since = since.get(at).copied().flatten();
+            let kind = repo["errorKind"].as_str().unwrap_or("error");
+            if kind == "offline"
+                && repo_since.is_some_and(|started| now - started < OFFLINE_SHOWN_AFTER)
+            {
+                return None;
+            }
+            Some((repo, repo_since))
+        })
         .collect();
-    let Some(first) = broken.first() else {
+    if broken.is_empty() {
         return Value::Null;
-    };
-    let kinds: std::collections::BTreeSet<&str> = broken
+    }
+    let kind = KIND_ORDER
         .iter()
-        .filter_map(|repo| repo["errorKind"].as_str())
+        .copied()
+        .find(|wanted| {
+            broken
+                .iter()
+                .any(|(repo, _)| repo["errorKind"].as_str().unwrap_or("error") == *wanted)
+        })
+        .unwrap_or("error");
+    let chosen: Vec<(&Value, Option<i64>)> = broken
+        .into_iter()
+        .filter(|(repo, _)| repo["errorKind"].as_str().unwrap_or("error") == kind)
         .collect();
-    let kind = if kinds.len() == 1 {
-        first["errorKind"].as_str().unwrap_or("error")
-    } else if kinds.iter().all(|kind| ["down", "offline"].contains(kind)) {
-        "down"
-    } else {
-        "error"
-    };
-    let mut hosts: Vec<&str> = broken
+    let mut hosts: Vec<&str> = chosen
         .iter()
-        .filter_map(|repo| repo["host"].as_str())
+        .filter_map(|(repo, _)| repo["host"].as_str())
         .collect();
     hosts.sort_unstable();
     hosts.dedup();
-    let as_of = broken.iter().filter_map(|repo| repo["asOf"].as_str()).min();
-    let until = broken
+    let as_of = chosen
         .iter()
-        .filter_map(|repo| repo["error"].as_str().and_then(until_in))
+        .filter_map(|(repo, _)| repo["asOf"].as_str())
+        .min();
+    let earliest = chosen
+        .iter()
+        .filter_map(|(_, at)| *at)
+        .min()
+        .map(clock::stamp);
+    let until = chosen
+        .iter()
+        .filter_map(|(repo, _)| repo["error"].as_str().and_then(until_in))
         .max()
         .map(clock::stamp);
+    let every = !repos.is_empty() && chosen.len() == repos.len();
+    let detail = if matches!(kind, "error" | "down") {
+        chosen
+            .first()
+            .and_then(|(repo, _)| repo["error"].as_str())
+            .unwrap_or("")
+    } else {
+        ""
+    };
     json!({
-        "repos": broken.iter().map(|repo| &repo["name"]).collect::<Vec<_>>(), "kind": kind, "hosts": hosts,
-        "asOf": as_of, "until": until, "triedAt": tried.map(clock::stamp),
+        "repos": chosen.iter().map(|(repo, _)| &repo["name"]).collect::<Vec<_>>(),
+        "every": every,
+        "kind": kind,
+        "hosts": hosts,
+        "since": earliest,
+        "asOf": as_of,
+        "until": until,
+        "detail": detail,
+        "triedAt": tried.map(clock::stamp),
     })
 }
 

@@ -98,6 +98,7 @@ fn a_pr_is_a_first_look_opened_not_read_or_no_change_and_the_news_follows() {
             seconds: 0.0,
         },
         main: Vec::new(),
+        gone_servers: Vec::new(),
     };
     let news = [Event {
         kind: "comment",

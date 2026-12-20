@@ -18,7 +18,8 @@ The status at the left of the top bar says whether the watcher works. Look at it
 - Amber: **Can't reach GitHub · VPN?** with its time (no network, VPN off, or GitHub answers 502 to 504). Checks, reviews, rebases and
   the update check wait; PR Watch asks every 30 s and goes on by itself when GitHub answers. There is no Pause button:
   Manual stays the only off switch. This line, the amber banner and the cover show once the drop has lasted a minute; a
-  shorter drop shows nothing, and the window keeps its last cards meanwhile.
+  shorter drop shows nothing, and the window keeps its last cards meanwhile. When you watch more than one GitHub server
+  and only one cannot be reached, checks go on for the other servers and an amber banner names the unreachable server.
 - Red: **Last check failed** when the last check could not complete. GitHub errors show in the banner below.
 - Shut down: a red dot, **Shut down since 00:54**.
 - The cards are what the last check read: back at the window they stay sharp, and a check that runs never greys

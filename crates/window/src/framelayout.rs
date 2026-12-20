@@ -303,6 +303,9 @@ impl FrameLayout {
             if !self.dev_tools_on() && view.is_dev() {
                 return;
             }
+            if let Some(tool) = self.filling_side() {
+                self.close_pane(tool.pane());
+            }
             self.set_view(view);
             self.modal = None;
         } else if let Some(tool) = pane.tool() {
@@ -314,6 +317,9 @@ impl FrameLayout {
         } else if pane.modal_size().is_some() {
             self.modal = Some(pane);
         } else if pane == Pane::Draft {
+            if let Some(tool) = self.filling_side() {
+                self.close_pane(tool.pane());
+            }
             self.draft = DraftState::Open;
             self.modal = None;
         } else {
@@ -647,10 +653,11 @@ impl FrameLayout {
             .filter(|&pane| ModalHost::show(ui.ctx(), pane, &mut look));
         #[cfg(feature = "dev")]
         WindowHosts::draw(ui.ctx(), &mut self.windows, &mut look);
+        let asked = look.asked;
         self.sizes = drawn.sizes;
         if let Some(tool) = drawn.close_tool {
             self.toggle_tool_focused(focused, tool);
         }
-        (look.asked, close_modal)
+        (asked, close_modal)
     }
 }

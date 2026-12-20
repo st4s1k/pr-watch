@@ -375,7 +375,7 @@ impl FieldsSection<'_> {
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     for part in setting.parts.iter().rev() {
-                        self.part_rtl(ui, setting, part, label_id, asks);
+                        self.part_row(ui, setting, part, label_id, asks, true);
                     }
                 });
             });
@@ -392,7 +392,7 @@ impl FieldsSection<'_> {
             ui.add_space(theme::ROW_GAP);
             ui.horizontal_wrapped(|ui| {
                 for part in &setting.parts {
-                    self.part_ltr(ui, setting, part, label_id, asks);
+                    self.part_row(ui, setting, part, label_id, asks, false);
                 }
             });
         }
@@ -489,49 +489,42 @@ impl FieldsSection<'_> {
         });
     }
 
-    fn part_ltr(
+    fn part_row(
         &mut self,
         ui: &mut Ui,
         setting: &FieldSetting,
         part: &FieldPart,
         name: egui::Id,
         asks: &mut Vec<SettingsAsk>,
+        rtl: bool,
     ) {
         let t = theme::tokens(ui.ctx());
-        if setting.parts.len() > 1 && !part.label.is_empty() {
-            let id = ui.make_persistent_id(("part_label", &setting.name, &part.key));
-            ui.push_id(id, |ui| {
-                ui.label(RichText::new(&part.label).color(t.muted));
-            });
-            self.control_core(ui, setting, part, id, asks);
+        let has_label = setting.parts.len() > 1 && !part.label.is_empty();
+        let label_id = if has_label {
+            ui.make_persistent_id(("part_label", &setting.name, &part.key))
         } else {
-            self.control_core(ui, setting, part, name, asks);
-        }
-        if let Some(unit) = part.unit() {
-            ui.label(RichText::new(unit).color(t.muted));
-        }
-    }
-
-    fn part_rtl(
-        &mut self,
-        ui: &mut Ui,
-        setting: &FieldSetting,
-        part: &FieldPart,
-        name: egui::Id,
-        asks: &mut Vec<SettingsAsk>,
-    ) {
-        let t = theme::tokens(ui.ctx());
-        if let Some(unit) = part.unit() {
-            ui.label(RichText::new(unit).color(t.muted));
-        }
-        if setting.parts.len() > 1 && !part.label.is_empty() {
-            let id = ui.make_persistent_id(("part_label", &setting.name, &part.key));
-            self.control_core(ui, setting, part, id, asks);
-            ui.push_id(id, |ui| {
-                ui.label(RichText::new(&part.label).color(t.muted));
-            });
+            name
+        };
+        if rtl {
+            if let Some(unit) = part.unit() {
+                ui.label(RichText::new(unit).color(t.muted));
+            }
+            self.control_core(ui, setting, part, label_id, asks);
+            if has_label {
+                ui.push_id(label_id, |ui| {
+                    ui.label(RichText::new(&part.label).color(t.muted));
+                });
+            }
         } else {
-            self.control_core(ui, setting, part, name, asks);
+            if has_label {
+                ui.push_id(label_id, |ui| {
+                    ui.label(RichText::new(&part.label).color(t.muted));
+                });
+            }
+            self.control_core(ui, setting, part, label_id, asks);
+            if let Some(unit) = part.unit() {
+                ui.label(RichText::new(unit).color(t.muted));
+            }
         }
     }
 

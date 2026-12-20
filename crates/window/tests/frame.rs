@@ -1819,7 +1819,7 @@ fn center_keeps_320_px_floor_and_clamps_side_title_need() {
     let asked = Arc::new(AtomicUsize::new(0));
     let prw = Counting::with_bars(asked);
     let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-        .with_size(vec2(560.0, 700.0))
+        .with_size(vec2(620.0, 700.0))
         .build_eframe(move |_cc| {
             let mut app = App::new(fresh("center-floor.json"), Box::new(prw));
             app.frame.open_tool(Tool::Detail);

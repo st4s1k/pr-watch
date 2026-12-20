@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Narrow windows keep text clear and let open side panes fill the space
+
+- **Fixed** Detail steps now stack one per line on narrow panes, so step names and status text no longer overlap.
+- **Fixed** Settings rows now drop controls onto a second line when narrow, and Shortcuts shrinks its label column so Reset stays visible.
+- **Fixed** The Search palette now fits inside narrow windows with margins, and Usage keeps its refresh button clear of text.
+- **Fixed** On narrow windows, an open side pane now fills the window with a Back link to the list or draft.
+
 ### The tickets answer copies less
 
 - **Fixed** The tickets view no longer copies the kept Jira read three times to build its answer, so a big read takes less memory.

@@ -1,19 +1,22 @@
 use crate::common;
 
+use crate::common::Told;
 use common::fixed::WORLD;
-use common::watching::{fields_world, usage_world, window_sized, Watching};
+use common::watching::{fields_world, usage_world, window_sized, Watching, CHAT_DRAFT_WORLD};
 use eframe::egui::{self, vec2, Pos2, Rect, Role};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_ui::collision;
 use prw_ui::theme;
 use prw_window::app::App;
+use prw_window::chatstate::ChatUse;
 use prw_window::keys::Act;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::search::{Scope, Search};
 use prw_window::settings::Section;
 use prw_window::tool::Tool;
+use serde_json::Value;
 
 const NARROW_WIDTHS: [f32; 2] = [480.0, 520.0];
 const HEIGHT: f32 = 900.0;
@@ -51,7 +54,7 @@ fn detail_steps_have_no_overlap_at_480_and_520_window() {
 
         let rects: Vec<Rect> = step_names
             .iter()
-            .map(|name| harness.get_by_label(name).rect())
+            .map(|name| harness.get_by_role_and_label(Role::Label, name).rect())
             .collect();
         if harness
             .state()
@@ -88,8 +91,10 @@ fn settings_general_and_reviews_have_no_overlap_at_480_and_520_window() {
 
             assert_clean(&harness, width);
 
-            if width == 520.0 && section == Section::General {
-                let label = harness.get_by_label("Dark theme").rect();
+            if (width - 520.0).abs() < 0.5 && section == Section::General {
+                let label = harness
+                    .get_by_role_and_label(Role::Label, "Dark theme")
+                    .rect();
                 let control = harness
                     .get_by_role_and_label(Role::ComboBox, "Dark theme")
                     .rect();
@@ -350,4 +355,212 @@ fn side_pane_opened_at_520_docks_at_saved_width_after_resizing_to_1200() {
         "Queue width {} did not restore saved width {saved_right}",
         queue_rect.width()
     );
+}
+
+fn draft_and_chat(name: &str, width: f32) -> Harness<'static, App> {
+    let (prw, _) = Watching::new();
+    let draft_body: Value = serde_json::from_str(CHAT_DRAFT_WORLD).expect("draft world");
+    let prw = prw.tool_read_answers(
+        "/api/newticket/draft",
+        vec![Told {
+            ok: true,
+            body: draft_body,
+        }],
+    );
+    let mut harness = window_sized(name, prw, vec2(width, HEIGHT));
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::clean());
+    harness.run_steps(8);
+    harness.state_mut().focus_pane(Pane::Draft);
+    harness.run_steps(4);
+    harness.state_mut().focus_pane(Pane::Chat);
+    harness.run_steps(6);
+    harness
+}
+
+#[test]
+fn narrow_window_draft_and_chat_lets_chat_fill_with_back() {
+    for width in NARROW_WIDTHS {
+        let harness = draft_and_chat(&format!("narrow-draft-chat-{width}.json"), width);
+
+        assert_clean(&harness, width);
+        assert!(has_back(&harness), "expected Back link at {width}");
+        let chat_rect = harness
+            .state()
+            .pane_rect(Pane::Chat)
+            .expect("Chat pane rect");
+        assert!(
+            chat_rect.width() >= width - 100.0,
+            "Chat rect {chat_rect:?} did not fill between rails at {width}"
+        );
+        assert!(
+            harness.state().pane_rect(Pane::Draft).is_none(),
+            "Draft should not be drawn while Chat fills at {width}"
+        );
+        assert!(
+            harness
+                .query_all_by_label("Close the payment check when an order is voided")
+                .next()
+                .is_none()
+                || harness.state().pane_rect(Pane::Draft).is_none()
+        );
+    }
+}
+
+#[test]
+fn clicking_back_from_chat_restores_draft_with_its_title_kept() {
+    let mut harness = draft_and_chat("narrow-draft-back.json", 520.0);
+    assert!(has_back(&harness));
+
+    harness.get_by_label("\u{2039} Back").click();
+    harness.run_steps(6);
+
+    assert!(!has_back(&harness));
+    assert!(!harness.state().on_screen(Pane::Chat));
+    assert!(harness.state().on_screen(Pane::Draft));
+    assert!(harness.state().pane_rect(Pane::Draft).is_some());
+    assert!(
+        harness.query_all_by_role(Role::TextInput).any(|n| n
+            .accesskit_node()
+            .value()
+            .is_some_and(|v| v == "Close the payment check when an order is voided")),
+        "draft title input did not keep its title after returning from Chat"
+    );
+}
+
+#[test]
+fn focusing_draft_while_chat_fills_closes_chat_and_shows_draft() {
+    let mut harness = draft_and_chat("narrow-focus-draft.json", 520.0);
+    assert!(has_back(&harness));
+    assert!(!harness.state().on_screen(Pane::Draft));
+
+    harness.state_mut().focus_pane(Pane::Draft);
+    assert!(
+        harness.state().on_screen(Pane::Draft),
+        "on_screen(Pane::Draft) must hold right after focus_pane(Pane::Draft)"
+    );
+    harness.run_steps(6);
+
+    assert!(!has_back(&harness));
+    assert!(!harness.state().on_screen(Pane::Chat));
+    assert!(harness.state().pane_rect(Pane::Draft).is_some());
+}
+
+#[test]
+fn wide_window_docks_chat_beside_draft_without_back() {
+    for width in [800.0_f32, 1200.0] {
+        let harness = draft_and_chat(&format!("wide-draft-chat-{width}.json"), width);
+
+        assert!(!has_back(&harness), "unexpected Back link at {width}");
+        let draft_rect = harness
+            .state()
+            .pane_rect(Pane::Draft)
+            .expect("Draft pane rect");
+        assert!(
+            draft_rect.width() + 0.5 >= theme::CENTER_MIN,
+            "Draft rect {draft_rect:?} narrower than CENTER_MIN at {width}"
+        );
+        assert!(harness.state().pane_rect(Pane::Chat).is_some());
+    }
+}
+
+#[cfg(feature = "dev")]
+#[test]
+fn narrow_window_dev_side_panes_fill_with_back_and_no_overlap() {
+    use prw_dev::Board;
+    use serde_json::json;
+    let tools = [
+        Tool::BuildUsage,
+        Tool::BuildActivity,
+        Tool::BuildAlerts,
+        Tool::Topics,
+        Tool::BuildSettings,
+    ];
+    let board = json!({
+        "now": "12:00",
+        "usage": {
+            "line": {
+                "Ok": {
+                    "plan": "Max",
+                    "week": 34.5,
+                    "week_used": 34.5,
+                    "window": 18.0,
+                    "window_resets": "14:00",
+                    "calendar": 40.0,
+                    "pace": "behind",
+                    "reset_at": 1764000000
+                }
+            },
+            "series": {
+                "Ok": {
+                    "now": 1763900000,
+                    "reset": 1764000000,
+                    "used": [[0.0, 0.0], [3.0, 34.5]],
+                    "builds": [[0.0, 0.0], [3.0, 12.0]],
+                    "prwatch": [[0.0, 0.0], [3.0, 3.0]]
+                }
+            },
+            "gate": {
+                "mode": "calendar",
+                "points": 12.0,
+                "gap": 0.0,
+                "pause_start": 0.0,
+                "corner": 0.0,
+                "keep_day": 0.0,
+                "follow_line": false,
+                "spend": 0.0,
+                "spend_until": "",
+                "spend_at": 0,
+                "spend_end": 0,
+                "bad": {}
+            },
+            "held": null,
+            "credit": { "Ok": null }
+        },
+        "settings": {
+            "on": { "on": [false, false, true, false, false, false] },
+            "auto_update": true,
+            "lanes": {},
+            "jobs": {},
+            "by_size": {},
+            "orders": { "plan": [], "build": [] }
+        },
+        "holds": { "lanes": {}, "jobs": {}, "pause": null, "stop": null },
+        "runners": {},
+        "jobs": { "Ok": [] },
+        "lanes": {},
+        "queues": {},
+        "doneMarks": {},
+        "sessions": { "Ok": { "runner": [], "yours": [], "others": [], "cleanup": [], "bad": [], "ps": null } },
+        "errors": { "Ok": { "none_yet": true, "rows": [], "bad": [], "counts": { "came_back": 0, "handled_today": 0, "in_progress": 0, "flow": 0 } } },
+        "released": { "Ok": { "today": 0, "rows": [], "bad": [] } },
+        "shares": { "Ok": null }
+    });
+    for tool in tools {
+        let (prw, _) = Watching::new();
+        let mut harness = window_sized(
+            &format!("narrow-dev-{tool:?}.json"),
+            prw,
+            vec2(520.0, HEIGHT),
+        );
+        harness
+            .state_mut()
+            .state
+            .dev_panes
+            .set_board(Board::new(board.clone()));
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().focus_pane(tool.pane());
+        harness.run_steps(6);
+
+        assert!(has_back(&harness), "expected Back link for {tool:?}");
+        let rect = harness
+            .state()
+            .pane_rect(tool.pane())
+            .expect("dev pane rect");
+        assert!(
+            rect.width() >= 520.0 - 100.0,
+            "{tool:?} rect {rect:?} did not fill between rails"
+        );
+        assert_clean(&harness, 520.0);
+    }
 }

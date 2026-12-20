@@ -231,28 +231,33 @@ impl AppearanceSection<'_> {
     ) -> Option<String> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let total = ui.available_width().max(260.0);
-        let left_w = (total - 240.0)
-            .clamp(
-                theme::KEY_LABEL_WIDTH,
-                (total * 0.62).max(theme::KEY_LABEL_WIDTH),
-            )
-            .min(total);
-        ui.horizontal(|ui| {
-            let width = vec2(left_w, theme::ROW);
-            let layout = egui::Layout::left_to_right(egui::Align::Center);
-            ui.allocate_ui_with_layout(width, layout, |ui| {
-                ui.set_min_size(width);
-                ui.label(
-                    RichText::new(name)
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.text),
-                );
-            });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), draw)
-                .inner
-        })
-        .inner
+        if let Some(left_w) =
+            crate::settings::Settings::field_row_split(ui.available_width(), 240.0)
+        {
+            ui.horizontal(|ui| {
+                let width = vec2(left_w, theme::ROW);
+                let layout = egui::Layout::left_to_right(egui::Align::Center);
+                ui.allocate_ui_with_layout(width, layout, |ui| {
+                    ui.set_min_size(width);
+                    ui.label(
+                        RichText::new(name)
+                            .font(theme::semibold(theme::BODY))
+                            .color(t.text),
+                    );
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), draw)
+                    .inner
+            })
+            .inner
+        } else {
+            ui.label(
+                RichText::new(name)
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+            );
+            ui.add_space(theme::ROW_GAP);
+            draw(ui)
+        }
     }
 
     fn mode(ui: &mut Ui, shown: Mode) -> Option<Mode> {

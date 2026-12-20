@@ -16,6 +16,40 @@ const DRAFT_RETRY_DELAYS: [Duration; 4] = [
     Duration::from_secs(4),
     Duration::from_secs(8),
 ];
+const UPLOAD_RETRY_DELAYS: [Duration; 3] = [
+    Duration::from_secs(2),
+    Duration::from_secs(4),
+    Duration::from_secs(8),
+];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReleaseView {
+    pub tag: String,
+    pub draft: bool,
+    pub assets: Vec<String>,
+    pub missing: Vec<String>,
+}
+
+pub fn expected_assets(tag: &str) -> Vec<String> {
+    vec![
+        format!("PR-Watch-{tag}.dmg"),
+        format!("PR-Watch-{tag}.dmg.sha256"),
+        format!("PR-Watch-{tag}.zip"),
+        format!("PR-Watch-{tag}.zip.sha256"),
+        format!("PR-Watch-Plus-{tag}.dmg"),
+        format!("PR-Watch-Plus-{tag}.dmg.sha256"),
+        format!("PR-Watch-Plus-{tag}.zip"),
+        format!("PR-Watch-Plus-{tag}.zip.sha256"),
+        format!("pr-watch-{tag}"),
+        format!("pr-watch-{tag}.sha256"),
+        format!("ticket-workflow-{tag}"),
+        format!("ticket-workflow-{tag}.sha256"),
+        format!("PR-Watch-Dev-{tag}.dmg"),
+        format!("PR-Watch-Dev-{tag}.dmg.sha256"),
+        format!("PR-Watch-Dev-{tag}.zip"),
+        format!("PR-Watch-Dev-{tag}.zip.sha256"),
+    ]
+}
 
 pub const ARGS: &str = "auth [--host <host>] | view <tag> [--host <host>] [--repo <owner/repo>] | create <tag> [--title <title>] [--notes-file <file>] [--draft] [--prerelease] [--host <host>] [--repo <owner/repo>] | upload <tag> [--clobber] [--host <host>] [--repo <owner/repo>] <file>... | edit <tag> [--draft=true|false] [--prerelease=true|false] [--latest] [--host <host>] [--repo <owner/repo>]";
 pub const HELP: &str = "checks the Keychain GitHub token and views, creates, uploads assets to, or edits a GitHub release via the REST API (used by bin/release.sh).";
@@ -55,7 +89,7 @@ impl Repo {
         })
     }
 
-    fn from_git(dir: &Path) -> Result<Self, Error> {
+    pub fn from_git(dir: &Path) -> Result<Self, Error> {
         let remote = git_stdout(
             dir,
             &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
@@ -134,6 +168,45 @@ impl GithubRelease {
         }
     }
 
+    pub fn inspect_optional(
+        gh: &Github,
+        repo: &Repo,
+        tag: &str,
+    ) -> Result<Option<ReleaseView>, Error> {
+        let Some(release) = find_release_optional(gh, repo, tag)? else {
+            return Ok(None);
+        };
+        let draft = release["draft"].as_bool().unwrap_or(false);
+        let assets: Vec<String> = release["assets"]
+            .as_array()
+            .map(|list| {
+                list.iter()
+                    .filter(|asset| {
+                        asset["state"]
+                            .as_str()
+                            .is_none_or(|state| state == "uploaded")
+                    })
+                    .filter_map(|asset| asset["name"].as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let missing = expected_assets(tag)
+            .into_iter()
+            .filter(|name| !assets.iter().any(|present| present == name))
+            .collect();
+        Ok(Some(ReleaseView {
+            tag: tag.to_string(),
+            draft,
+            assets,
+            missing,
+        }))
+    }
+
+    pub fn inspect(gh: &Github, repo: &Repo, tag: &str) -> Result<ReleaseView, Error> {
+        Self::inspect_optional(gh, repo, tag)?
+            .ok_or_else(|| Error::Failed(format!("release {tag} not found")))
+    }
+
     fn view(gh: &Github, args: &[String]) -> Result<String, Error> {
         let mut tag: Option<String> = None;
         let mut host: Option<String> = None;
@@ -166,8 +239,18 @@ impl GithubRelease {
             )
         })?;
         let target = resolve_repo(host, repo)?;
-        let _ = find_release_once(gh, &target, &tag)?;
-        Ok(tag)
+        let view = Self::inspect(gh, &target, &tag)?;
+        let state = if view.draft { "draft" } else { "published" };
+        let line = format!("{} {state} ({} files)", view.tag, view.assets.len());
+        if view.missing.is_empty() {
+            Ok(line)
+        } else {
+            Ok(format!(
+                "{line}, missing {} files: {}",
+                view.missing.len(),
+                view.missing.join(", ")
+            ))
+        }
     }
 
     fn create(gh: &Github, args: &[String]) -> Result<String, Error> {
@@ -276,51 +359,7 @@ impl GithubRelease {
             ));
         }
         let target = resolve_repo(host, repo)?;
-        let release = find_release(gh, &target, &tag)?;
-        let upload_url = release["upload_url"]
-            .as_str()
-            .filter(|u| !u.is_empty())
-            .ok_or_else(|| Error::Unread(format!("release {tag} has no upload_url")))?;
-        let existing: Vec<(String, u64)> = release["assets"]
-            .as_array()
-            .map(|list| {
-                list.iter()
-                    .filter_map(|asset| {
-                        Some((asset["name"].as_str()?.to_string(), asset["id"].as_u64()?))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        for file in &files {
-            let path = Path::new(file);
-            let name = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .filter(|n| !n.is_empty())
-                .ok_or_else(|| Error::Usage(format!("cannot read file name from {file}")))?;
-            let bytes = fs::read(path).at(file)?;
-            if clobber {
-                for (existing_name, asset_id) in &existing {
-                    if existing_name == name {
-                        gh.write(
-                            &target.host,
-                            Method::DELETE,
-                            &format!("repos/{}/releases/assets/{asset_id}", target.slug),
-                            None,
-                            API_TIMEOUT,
-                        )?;
-                    }
-                }
-            }
-            gh.upload_asset(
-                &target.host,
-                upload_url,
-                name,
-                content_type_of(name),
-                bytes,
-                ASSET_TIMEOUT,
-            )?;
-        }
+        upload_assets_with_sleep(gh, &target, &tag, clobber, &files, std::thread::sleep)?;
         Ok(String::new())
     }
 
@@ -395,19 +434,153 @@ impl GithubRelease {
     }
 }
 
+fn is_retryable(err: &Error) -> bool {
+    let Error::Failed(msg) = err else {
+        return false;
+    };
+    let Some((_, tail)) = msg.rsplit_once(": HTTP ") else {
+        return true;
+    };
+    let digits: String = tail.chars().take_while(char::is_ascii_digit).collect();
+    matches!(digits.parse::<u16>().ok(), Some(408 | 429 | 500..=599))
+}
+
+fn release_upload_url(release: &Value, tag: &str) -> Result<String, Error> {
+    release["upload_url"]
+        .as_str()
+        .filter(|u| !u.is_empty())
+        .map(String::from)
+        .ok_or_else(|| Error::Unread(format!("release {tag} has no upload_url")))
+}
+
+fn existing_assets(release: &Value) -> Vec<(String, u64)> {
+    release["assets"]
+        .as_array()
+        .map(|list| {
+            list.iter()
+                .filter_map(|asset| {
+                    Some((asset["name"].as_str()?.to_string(), asset["id"].as_u64()?))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn delete_matching_assets(
+    gh: &Github,
+    repo: &Repo,
+    existing: &[(String, u64)],
+    name: &str,
+) -> Result<(), Error> {
+    for (existing_name, asset_id) in existing {
+        if existing_name == name {
+            gh.write(
+                &repo.host,
+                Method::DELETE,
+                &format!("repos/{}/releases/assets/{asset_id}", repo.slug),
+                None,
+                API_TIMEOUT,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+pub fn upload_assets_with_sleep<F>(
+    gh: &Github,
+    repo: &Repo,
+    tag: &str,
+    clobber: bool,
+    files: &[String],
+    mut sleep: F,
+) -> Result<(), Error>
+where
+    F: FnMut(Duration),
+{
+    let release = find_release(gh, repo, tag)?;
+    let mut upload_url = release_upload_url(&release, tag)?;
+    let mut existing = existing_assets(&release);
+    for file in files {
+        let path = Path::new(file);
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|n| !n.is_empty())
+            .ok_or_else(|| Error::Usage(format!("cannot read file name from {file}")))?;
+        let bytes = fs::read(path).at(file)?;
+        let mime = content_type_of(name);
+        if clobber {
+            delete_matching_assets(gh, repo, &existing, name)?;
+        }
+        let err = match gh.upload_asset(
+            &repo.host,
+            &upload_url,
+            name,
+            mime,
+            bytes.clone(),
+            ASSET_TIMEOUT,
+        ) {
+            Ok(()) => continue,
+            Err(err) => err,
+        };
+        if !is_retryable(&err) {
+            return Err(err);
+        }
+        let mut last_err = err;
+        let mut uploaded = false;
+        for delay in UPLOAD_RETRY_DELAYS {
+            sleep(delay);
+            let retry_res = (|| -> Result<(), Error> {
+                let fresh = find_release_once(gh, repo, tag)?;
+                upload_url = release_upload_url(&fresh, tag)?;
+                existing = existing_assets(&fresh);
+                delete_matching_assets(gh, repo, &existing, name)?;
+                gh.upload_asset(
+                    &repo.host,
+                    &upload_url,
+                    name,
+                    mime,
+                    bytes.clone(),
+                    ASSET_TIMEOUT,
+                )
+            })();
+            match retry_res {
+                Ok(()) => {
+                    uploaded = true;
+                    break;
+                }
+                Err(why) => {
+                    if !is_retryable(&why) {
+                        return Err(why);
+                    }
+                    last_err = why;
+                }
+            }
+        }
+        if !uploaded {
+            return Err(last_err);
+        }
+    }
+    Ok(())
+}
+
 fn find_release(gh: &Github, repo: &Repo, tag: &str) -> Result<Value, Error> {
     find_release_with_sleep(gh, repo, tag, std::thread::sleep)
 }
 
-fn find_release_once(gh: &Github, repo: &Repo, tag: &str) -> Result<Value, Error> {
+fn find_release_optional(gh: &Github, repo: &Repo, tag: &str) -> Result<Option<Value>, Error> {
     if let Some(found) = lookup_release_by_tag(gh, repo, tag)? {
-        return Ok(found);
+        return Ok(Some(found));
     }
     let path = format!("repos/{}/releases?per_page=100", repo.slug);
     gh.find_in_pages(&repo.host, &path, API_TIMEOUT, |item| {
         item["tag_name"].as_str() == Some(tag)
-    })?
-    .ok_or_else(|| Error::Failed(format!("release {tag} not found")))
+    })
+}
+
+fn find_release_once(gh: &Github, repo: &Repo, tag: &str) -> Result<Value, Error> {
+    find_release_optional(gh, repo, tag)?
+        .ok_or_else(|| Error::Failed(format!("release {tag} not found")))
 }
 
 pub fn find_release_with_sleep<F>(

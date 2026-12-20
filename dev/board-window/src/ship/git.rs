@@ -9,7 +9,23 @@ pub enum CutEnd {
     Failed,
 }
 
-pub trait Git {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReleaseState {
+    Published,
+    Unpublished,
+    Unknown(String),
+}
+
+pub trait DraftRelease {
+    fn release_state(&self, _version: &str) -> ReleaseState {
+        ReleaseState::Published
+    }
+    fn resume_draft(&self, _version: &str) -> CutEnd {
+        CutEnd::Failed
+    }
+}
+
+pub trait Git: DraftRelease {
     fn fetch(&self);
     fn main_head(&self) -> String;
     fn subject(&self, sha: &str) -> String;

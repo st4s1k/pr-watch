@@ -2,7 +2,7 @@ use super::cargo::Checks;
 use super::clock::Clock;
 use super::flight::Flight;
 use super::freeze::Freeze;
-use super::git::{CutEnd, Git};
+use super::git::{CutEnd, Git, ReleaseState};
 use super::held::{Cut, CutLock, LandingTurn, RunsSince};
 use super::macwait::{Hold, MacWait};
 use super::push::Push;
@@ -172,6 +172,19 @@ impl ReleaseCut {
         });
         MacWait::hold_while(clock, release, &mut Hold::default());
         git.fetch();
+        let latest = git.newest_tag();
+        if !latest.is_empty() {
+            match git.release_state(&latest) {
+                ReleaseState::Published => {}
+                ReleaseState::Unpublished => {
+                    return Self::resume_draft(git, queue, release, &latest);
+                }
+                ReleaseState::Unknown(why) => {
+                    return release
+                        .say(&format!("  cannot check release {latest} on GitHub: {why}"));
+                }
+            }
+        }
         let mut head = git.main_head();
         let mut checked_waits = false;
         let (passed, next, kind) = loop {
@@ -211,6 +224,34 @@ impl ReleaseCut {
     fn spend(release: &dyn ShipRelease, kind: &str) {
         if release.kind_left() == kind {
             release.keep_kind("");
+        }
+    }
+
+    fn resume_draft(
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        version: &str,
+    ) {
+        release.say(&format!("  resuming draft release {version}"));
+        match git.resume_draft(version) {
+            CutEnd::Released => {
+                Freeze::reset(queue);
+                release.lift_scan_pause();
+                release.say(&format!("  released {version}"));
+                release.keep_symbols(version);
+            }
+            CutEnd::ScanStopped(said) => {
+                let log = release.keep_failed(version);
+                release.scan_pause(&said);
+                release.say(&format!(
+                    "  release {version} stopped by the scan of its files: {said} (see {log})"
+                ));
+            }
+            CutEnd::Failed => {
+                let log = release.keep_failed(version);
+                release.say(&format!("  release {version} failed (see {log})"));
+            }
         }
     }
 
@@ -254,7 +295,9 @@ impl ReleaseCut {
             let out = git.tag_out(next);
             if out {
                 Self::spend(release, kind);
-                Freeze::reset(queue);
+                if git.release_state(next) == ReleaseState::Published {
+                    Freeze::reset(queue);
+                }
                 release.lift_scan_pause();
             }
             if moved == seen_head || out || recuts == RECUTS {

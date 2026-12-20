@@ -6,7 +6,7 @@ use super::clock::Clock;
 use super::cloudcheck::CloudCheck;
 use super::flight::Flight;
 use super::freeze::Freeze;
-use super::git::{CutEnd, Git};
+use super::git::{CutEnd, DraftRelease, Git, ReleaseState};
 use super::held::{CutLock, LandingTurn, RunsSince};
 use super::hold::{LockWorld, Slot, Step};
 use super::lane::Lane;
@@ -26,6 +26,7 @@ use super::trylock::TryLock;
 use super::undoes::UndoesMain;
 use super::{short, Commit, Replayed, ShipJoins, ShipWorld, MAIN};
 use crate::cmds::devhome::DevHome;
+use crate::cmds::githubrelease::{GithubRelease, Repo};
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::testsweep::TestSweep;
@@ -34,6 +35,7 @@ use crate::control::holds::{Holds, ALL};
 use crate::control::id_of;
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
+use crate::github::Github;
 use crate::loops::gate::GateAsk;
 use crate::program::Program;
 use crate::progress::lines::Lines;
@@ -686,8 +688,48 @@ impl Git for Real {
     }
 
     fn cut(&self, version: &str, sha: &str, _behind: bool) -> CutEnd {
+        let folder = self.work.join("release").display().to_string();
+        let run = Program::run_line(&self.q.tools);
+        let tests =
+            format!("test \"$(git rev-parse HEAD)\" = {sha} && {run} docs-pictures {folder}");
+        self.run_release_script(version, sha, &[version, "--at-head"], Some(&tests))
+    }
+}
+
+impl DraftRelease for Real {
+    fn release_state(&self, version: &str) -> ReleaseState {
+        if version.is_empty() {
+            return ReleaseState::Published;
+        }
+        let repo = match Repo::from_git(&self.q.branch.repo) {
+            Ok(repo) => repo,
+            Err(why) => return ReleaseState::Unknown(why.to_string()),
+        };
+        Self::inspect_release_state(&Github::new(), &repo, version)
+    }
+
+    fn resume_draft(&self, version: &str) -> CutEnd {
+        self.run_release_script(version, version, &[version, "--resume"], None)
+    }
+}
+
+impl Real {
+    pub fn inspect_release_state(gh: &Github, repo: &Repo, version: &str) -> ReleaseState {
+        match GithubRelease::inspect_optional(gh, repo, version) {
+            Ok(Some(view)) if !view.draft => ReleaseState::Published,
+            Ok(Some(_) | None) => ReleaseState::Unpublished,
+            Err(why) => ReleaseState::Unknown(why.to_string()),
+        }
+    }
+
+    fn run_release_script(
+        &self,
+        version: &str,
+        rev: &str,
+        args: &[&str],
+        release_tests: Option<&str>,
+    ) -> CutEnd {
         let rel = self.work.join("release");
-        let folder = rel.display().to_string();
         let log = self.release_log(version);
         let _ = fs::create_dir_all(DevHome::of(&self.q.tools).join("sessions"));
         let Ok(file) = fs::File::create(&log) else {
@@ -704,14 +746,14 @@ impl Git for Real {
             None,
         );
         if !rel.is_dir() {
-            self.add_detached_tree(&rel, sha);
+            self.add_detached_tree(&rel, rev);
         }
         if self
             .q
             .branch
             .run(
                 &rel,
-                &["checkout", "-q", "-f", "-B", "release-cut", sha],
+                &["checkout", "-q", "-f", "-B", "release-cut", rev],
                 "",
             )
             .ok()
@@ -721,7 +763,7 @@ impl Git for Real {
                 .run(&rel, &["branch", "-q", "--set-upstream-to=origin/main"], "");
         }
         let mut script = Command::new(rel.join("bin/release.sh"));
-        script.arg(version).arg("--at-head");
+        script.args(args);
         script
             .current_dir(&rel)
             .stdin(Stdio::null())
@@ -732,10 +774,6 @@ impl Git for Real {
         script
             .env("PRW_DEV", Program::of(&self.q.tools))
             .env("SHIP_LOCK_FOR", format!("the runner's release {version}"))
-            .env(
-                "RELEASE_TESTS",
-                format!("test \"$(git rev-parse HEAD)\" = {sha} && {run} docs-pictures {folder}"),
-            )
             .env("GIT_CONFIG_COUNT", "2")
             .env("GIT_CONFIG_KEY_0", "core.attributesFile")
             .env(
@@ -747,6 +785,9 @@ impl Git for Real {
                 "GIT_CONFIG_VALUE_1",
                 format!("{run} changelog-merge %O %A %B"),
             );
+        if let Some(tests) = release_tests {
+            script.env("RELEASE_TESTS", tests);
+        }
         match script.status() {
             Ok(status) if status.success() => CutEnd::Released,
             Ok(status) if status.code() == Some(SCAN_STOPPED_EXIT) => {

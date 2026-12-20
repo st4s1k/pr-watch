@@ -88,5 +88,6 @@ If the build or the push fails, it cleans up uncommitted changes and takes back 
 - `--no-dmg` releases without the app (published at once; the workflow attaches the DMG).
 - `--prerelease` publishes it as a beta (a pre-release on GitHub): only installs with ⚙ Settings → Updates → Beta
   updates on take it.
+- `--resume` builds and uploads files for an existing draft tag and publishes it without creating a new tag.
 - `bin/release.sh --promote vX.Y.Z` makes that beta a full release (and GitHub's Latest) once its full tests
   passed, in one GitHub call that is never sent twice; it runs no other check.

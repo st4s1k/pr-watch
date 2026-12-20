@@ -48,7 +48,7 @@ pub mod world;
 pub mod wrong;
 
 pub use clock::Clock;
-pub use git::Git;
+pub use git::{DraftRelease, Git, ReleaseState};
 pub use joins::ShipJoins;
 pub use queue::ShipQueue;
 pub use release::ShipRelease;

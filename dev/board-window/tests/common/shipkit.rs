@@ -7,7 +7,7 @@ use prw_dev::ship::clock::Clock;
 use prw_dev::ship::covered::Covered;
 use prw_dev::ship::flight::{Flight, ItemChange};
 use prw_dev::ship::freeze::Freeze;
-use prw_dev::ship::git::{CutEnd, Git};
+use prw_dev::ship::git::{CutEnd, DraftRelease, Git, ReleaseState};
 use prw_dev::ship::handpush::{Checkout, HandPush};
 use prw_dev::ship::held::{CutLock, LandingTurn, RunsSince};
 use prw_dev::ship::lane::Lane;
@@ -54,6 +54,9 @@ pub struct Kit {
     pub landing_kind: Option<String>,
     pub second_cuts: usize,
     pub cuts: Vec<CutEnd>,
+    pub draft_tags: Vec<String>,
+    pub release_state_errors: BTreeMap<String, String>,
+    pub resumes: Vec<CutEnd>,
     pub release_pause: Option<(String, bool)>,
     pub heads: Vec<String>,
     pub item: (String, String),
@@ -154,6 +157,9 @@ pub fn kit() -> Kit {
         landing_kind: None,
         second_cuts: 0,
         cuts: vec![],
+        draft_tags: vec![],
+        release_state_errors: BTreeMap::new(),
+        resumes: vec![],
         release_pause: None,
         heads: vec![],
         item: ("First item.".into(), "first-item".into()),
@@ -583,6 +589,32 @@ impl Git for Roles {
         } else {
             w.cuts.remove(0)
         }
+    }
+}
+
+impl DraftRelease for Roles {
+    fn release_state(&self, version: &str) -> ReleaseState {
+        let w = self.borrow();
+        if let Some(err) = w.release_state_errors.get(version) {
+            ReleaseState::Unknown(err.clone())
+        } else if w.draft_tags.iter().any(|tag| tag == version) {
+            ReleaseState::Unpublished
+        } else {
+            ReleaseState::Published
+        }
+    }
+    fn resume_draft(&self, version: &str) -> CutEnd {
+        let mut w = self.borrow_mut();
+        w.step(format!("resume {version}"));
+        let end = if w.resumes.is_empty() {
+            CutEnd::Released
+        } else {
+            w.resumes.remove(0)
+        };
+        if end == CutEnd::Released {
+            w.draft_tags.retain(|tag| tag != version);
+        }
+        end
     }
 }
 

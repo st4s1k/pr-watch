@@ -1,4 +1,6 @@
-use prw_dev::cmds::githubrelease::{find_release_with_sleep, Repo};
+use prw_dev::cmds::githubrelease::{
+    expected_assets, find_release_with_sleep, upload_assets_with_sleep, Repo,
+};
 use prw_dev::github::Github;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
@@ -24,6 +26,7 @@ struct MockReply {
     status: u16,
     body: String,
     link: Option<String>,
+    drop: bool,
 }
 
 impl MockReply {
@@ -32,6 +35,7 @@ impl MockReply {
             status,
             body: value.to_string(),
             link: None,
+            drop: false,
         }
     }
 
@@ -40,6 +44,7 @@ impl MockReply {
             status,
             body: value.to_string(),
             link: Some(link.to_string()),
+            drop: false,
         }
     }
 
@@ -48,6 +53,16 @@ impl MockReply {
             status,
             body: String::new(),
             link: None,
+            drop: false,
+        }
+    }
+
+    fn drop_connection() -> Self {
+        Self {
+            status: 0,
+            body: String::new(),
+            link: None,
+            drop: true,
         }
     }
 }
@@ -115,13 +130,19 @@ fn spawn_mock(
             let (mut stream, _) = listener.accept().unwrap();
             let req = read_http_request(&mut stream);
             seen_bg.lock().unwrap().push(req);
+            if reply.drop {
+                drop(stream);
+                continue;
+            }
             let reason = match reply.status {
                 200 => "OK",
                 201 => "Created",
                 204 => "No Content",
                 401 => "Unauthorized",
                 404 => "Not Found",
+                422 => "Unprocessable Entity",
                 500 => "Internal Server Error",
+                502 => "Bad Gateway",
                 _ => "Status",
             };
             let link_header = reply
@@ -634,4 +655,319 @@ fn a_next_page_on_another_address_is_asked_without_the_token() {
     assert_eq!(pages.len(), 2);
     assert_eq!(own_seen.lock().unwrap()[0].auth, "Bearer tok-next");
     assert_eq!(other_seen.lock().unwrap()[0].auth, "");
+}
+
+#[test]
+fn upload_retries_server_and_network_errors_deletes_partial_asset_and_stops_on_4xx() {
+    let dir = temp_dir("upload-retries");
+    let security = fake_security(&dir, Some("tok-upload-retry"));
+    let dmg = dir.join("PR-Watch-v1.426.0.dmg");
+    fs::write(&dmg, b"dmg-bytes").unwrap();
+    let files = vec![dmg.to_string_lossy().into_owned()];
+    let repo = Repo {
+        host: "github.com".to_string(),
+        slug: "o/r".to_string(),
+    };
+    std::env::set_var("PRW_SECURITY_COMMAND", &security);
+    let gh = Github::new();
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let base1 = format!("http://{addr}");
+    let upload_url = format!("{base1}/uploads/repos/o/r/releases/55/assets{{?name,label}}");
+    let seen1 = Arc::new(Mutex::new(Vec::new()));
+    let seen1_bg = Arc::clone(&seen1);
+    let replies1 = VecDeque::from(vec![
+        MockReply::json(404, &json!({"message": "Not Found"})),
+        MockReply::json(
+            200,
+            &json!([{"id": 55, "tag_name": "v1.426.0", "draft": true, "upload_url": upload_url, "assets": []}]),
+        ),
+        MockReply::json(502, &json!({"message": "Bad Gateway"})),
+        MockReply::json(404, &json!({"message": "Not Found"})),
+        MockReply::json(
+            200,
+            &json!([{
+                "id": 55,
+                "tag_name": "v1.426.0",
+                "draft": true,
+                "upload_url": upload_url,
+                "assets": [{"id": 701, "name": "PR-Watch-v1.426.0.dmg", "state": "starter"}]
+            }]),
+        ),
+        MockReply::empty(204),
+        MockReply::drop_connection(),
+        MockReply::json(404, &json!({"message": "Not Found"})),
+        MockReply::json(
+            200,
+            &json!([{
+                "id": 55,
+                "tag_name": "v1.426.0",
+                "draft": true,
+                "upload_url": upload_url,
+                "assets": [{"id": 702, "name": "PR-Watch-v1.426.0.dmg", "state": "starter"}]
+            }]),
+        ),
+        MockReply::empty(204),
+        MockReply::json(201, &json!({"id": 703})),
+    ]);
+    let server1 = thread::spawn(move || {
+        let mut queue = replies1;
+        while let Some(reply) = queue.pop_front() {
+            let (mut stream, _) = listener.accept().unwrap();
+            let req = read_http_request(&mut stream);
+            seen1_bg.lock().unwrap().push(req);
+            if reply.drop {
+                drop(stream);
+                continue;
+            }
+            let response = format!(
+                "HTTP/1.1 {} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                reply.status,
+                reply.body.len(),
+                reply.body
+            );
+            stream.write_all(response.as_bytes()).unwrap();
+        }
+    });
+    std::env::set_var("PRW_GITHUB_API", &base1);
+    let mut sleeps1 = Vec::new();
+    upload_assets_with_sleep(&gh, &repo, "v1.426.0", false, &files, |d| sleeps1.push(d)).unwrap();
+    server1.join().unwrap();
+    assert_eq!(
+        sleeps1,
+        vec![Duration::from_secs(2), Duration::from_secs(4)]
+    );
+    let reqs1 = seen1.lock().unwrap();
+    assert_eq!(reqs1.len(), 11);
+    assert_eq!(reqs1[5].method, "DELETE");
+    assert_eq!(reqs1[5].target, "/repos/o/r/releases/assets/701");
+    assert_eq!(reqs1[9].method, "DELETE");
+    assert_eq!(reqs1[9].target, "/repos/o/r/releases/assets/702");
+
+    let listener2 = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base2 = format!("http://{}", listener2.local_addr().unwrap());
+    let upload_url2 = format!("{base2}/uploads/repos/o/r/releases/56/assets{{?name,label}}");
+    let seen2 = Arc::new(Mutex::new(Vec::new()));
+    let seen2_bg = Arc::clone(&seen2);
+    let replies2 = VecDeque::from(vec![
+        MockReply::json(
+            200,
+            &json!({"id": 56, "tag_name": "v1.426.0", "draft": false, "upload_url": upload_url2, "assets": []}),
+        ),
+        MockReply::json(422, &json!({"message": "Validation Failed"})),
+    ]);
+    let server2 = thread::spawn(move || {
+        let mut queue = replies2;
+        while let Some(reply) = queue.pop_front() {
+            let (mut stream, _) = listener2.accept().unwrap();
+            let req = read_http_request(&mut stream);
+            seen2_bg.lock().unwrap().push(req);
+            let response = format!(
+                "HTTP/1.1 {} Error\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                reply.status,
+                reply.body.len(),
+                reply.body
+            );
+            stream.write_all(response.as_bytes()).unwrap();
+        }
+    });
+    std::env::set_var("PRW_GITHUB_API", &base2);
+    let mut sleeps2 = Vec::new();
+    let err2 = upload_assets_with_sleep(&gh, &repo, "v1.426.0", false, &files, |d| sleeps2.push(d))
+        .unwrap_err();
+    server2.join().unwrap();
+    assert!(err2.to_string().contains("HTTP 422"), "{err2}");
+    assert!(sleeps2.is_empty(), "{sleeps2:?}");
+    assert_eq!(seen2.lock().unwrap().len(), 2);
+
+    let listener3 = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base3 = format!("http://{}", listener3.local_addr().unwrap());
+    let upload_url3 = format!("{base3}/uploads/repos/o/r/releases/57/assets{{?name,label}}");
+    let seen3 = Arc::new(Mutex::new(Vec::new()));
+    let seen3_bg = Arc::clone(&seen3);
+    let release3 = json!({
+        "id": 57,
+        "tag_name": "v1.426.0",
+        "draft": true,
+        "upload_url": upload_url3,
+        "assets": []
+    });
+    let replies3 = VecDeque::from(vec![
+        MockReply::json(200, &release3),
+        MockReply::json(500, &json!({"message": "err1"})),
+        MockReply::json(200, &release3),
+        MockReply::json(500, &json!({"message": "err2"})),
+        MockReply::json(200, &release3),
+        MockReply::json(500, &json!({"message": "err3"})),
+        MockReply::json(200, &release3),
+        MockReply::json(500, &json!({"message": "err4"})),
+    ]);
+    let server3 = thread::spawn(move || {
+        let mut queue = replies3;
+        while let Some(reply) = queue.pop_front() {
+            let (mut stream, _) = listener3.accept().unwrap();
+            let req = read_http_request(&mut stream);
+            seen3_bg.lock().unwrap().push(req);
+            let response = format!(
+                "HTTP/1.1 {} Error\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                reply.status,
+                reply.body.len(),
+                reply.body
+            );
+            stream.write_all(response.as_bytes()).unwrap();
+        }
+    });
+    std::env::set_var("PRW_GITHUB_API", &base3);
+    let mut sleeps3 = Vec::new();
+    let err3 = upload_assets_with_sleep(&gh, &repo, "v1.426.0", false, &files, |d| sleeps3.push(d))
+        .unwrap_err();
+    server3.join().unwrap();
+    assert!(err3.to_string().contains("HTTP 500"), "{err3}");
+    assert_eq!(
+        sleeps3,
+        vec![
+            Duration::from_secs(2),
+            Duration::from_secs(4),
+            Duration::from_secs(8),
+        ]
+    );
+    assert_eq!(seen3.lock().unwrap().len(), 8);
+}
+
+#[test]
+fn view_reports_draft_and_missing_files() {
+    let dir = temp_dir("view-reports");
+    let security = fake_security(&dir, Some("tok-view"));
+    let full_assets: Vec<Value> = expected_assets("v1.426.0")
+        .into_iter()
+        .enumerate()
+        .map(|(i, name)| json!({"id": i + 1, "name": name, "state": "uploaded"}))
+        .collect();
+    let (base, seen, server) = spawn_mock(vec![
+        MockReply::json(404, &json!({"message": "Not Found"})),
+        MockReply::json(
+            200,
+            &json!([{
+                "id": 10,
+                "tag_name": "v1.426.0",
+                "draft": true,
+                "assets": [{"id": 1, "name": "PR-Watch-v1.426.0.dmg", "state": "starter"}]
+            }]),
+        ),
+        MockReply::json(
+            200,
+            &json!({
+                "id": 11,
+                "tag_name": "v1.426.0",
+                "draft": false,
+                "assets": [
+                    {"id": 1, "name": "PR-Watch-v1.426.0.dmg", "state": "uploaded"},
+                    {"id": 2, "name": "PR-Watch-v1.426.0.dmg.sha256", "state": "uploaded"},
+                    {"id": 3, "name": "PR-Watch-v1.426.0.zip", "state": "starter"}
+                ]
+            }),
+        ),
+        MockReply::json(
+            200,
+            &json!({
+                "id": 12,
+                "tag_name": "v1.426.0",
+                "draft": false,
+                "assets": full_assets
+            }),
+        ),
+    ]);
+
+    let out1 = run_cli(
+        &base,
+        &security,
+        &["view", "v1.426.0", "--host", "github.com", "--repo", "o/r"],
+    );
+    assert!(out1.status.success());
+    let s1 = String::from_utf8_lossy(&out1.stdout);
+    assert!(
+        s1.trim()
+            .starts_with("v1.426.0 draft (0 files), missing 16 files: "),
+        "{s1}"
+    );
+
+    let out2 = run_cli(
+        &base,
+        &security,
+        &["view", "v1.426.0", "--host", "github.com", "--repo", "o/r"],
+    );
+    assert!(out2.status.success());
+    let s2 = String::from_utf8_lossy(&out2.stdout);
+    assert!(
+        s2.trim()
+            .starts_with("v1.426.0 published (2 files), missing 14 files: "),
+        "{s2}"
+    );
+
+    let out3 = run_cli(
+        &base,
+        &security,
+        &["view", "v1.426.0", "--host", "github.com", "--repo", "o/r"],
+    );
+    assert!(out3.status.success());
+    let s3 = String::from_utf8_lossy(&out3.stdout);
+    assert_eq!(s3.trim(), "v1.426.0 published (16 files)");
+
+    server.join().unwrap();
+    assert_eq!(seen.lock().unwrap().len(), 4);
+}
+
+#[test]
+fn inspect_release_state_distinguishes_published_draft_missing_and_error() {
+    use prw_dev::ship::world::Real;
+    use prw_dev::ship::ReleaseState;
+
+    let dir = temp_dir("inspect-release-state");
+    let security = fake_security(&dir, Some("tok-state"));
+    let (base, seen, server) = spawn_mock(vec![
+        MockReply::json(
+            200,
+            &json!({"id": 1, "tag_name": "v1.426.0", "draft": false, "assets": []}),
+        ),
+        MockReply::json(
+            200,
+            &json!({"id": 2, "tag_name": "v1.426.0", "draft": true, "assets": []}),
+        ),
+        MockReply::json(404, &json!({"message": "Not Found"})),
+        MockReply::json(200, &json!([])),
+        MockReply::json(502, &json!({"message": "Bad Gateway"})),
+        MockReply::drop_connection(),
+    ]);
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", &security);
+    let gh = Github::new();
+    let repo = Repo {
+        host: "github.com".to_string(),
+        slug: "o/r".to_string(),
+    };
+
+    assert_eq!(
+        Real::inspect_release_state(&gh, &repo, "v1.426.0"),
+        ReleaseState::Published
+    );
+    assert_eq!(
+        Real::inspect_release_state(&gh, &repo, "v1.426.0"),
+        ReleaseState::Unpublished
+    );
+    assert_eq!(
+        Real::inspect_release_state(&gh, &repo, "v1.426.0"),
+        ReleaseState::Unpublished
+    );
+    let err_502 = Real::inspect_release_state(&gh, &repo, "v1.426.0");
+    assert!(
+        matches!(err_502, ReleaseState::Unknown(ref msg) if msg.contains("HTTP 502")),
+        "{err_502:?}"
+    );
+    let err_drop = Real::inspect_release_state(&gh, &repo, "v1.426.0");
+    assert!(matches!(err_drop, ReleaseState::Unknown(_)), "{err_drop:?}");
+
+    server.join().unwrap();
+    assert_eq!(seen.lock().unwrap().len(), 6);
 }

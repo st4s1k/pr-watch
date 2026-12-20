@@ -849,6 +849,415 @@ fn release_sh_ignores_unpushed_local_tag_and_cleans_up_when_killed_during_build(
     assert_eq!(queueworld::git(&origin, &["tag", "-l", "v1.0.1"]), "v1.0.1");
 }
 
+#[test]
+fn cut_resumes_draft_tag_without_bumping_version_even_with_unreleased_changes() {
+    let mut w = kit();
+    w.tag = "v1.2.3".into();
+    w.draft_tags = vec!["v1.2.3".into()];
+    w.kind = "minor".into();
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.steps, ["fetch", "resume v1.2.3"]);
+    assert_eq!(w.kind, "minor");
+    assert_eq!(
+        told(&w),
+        ["  resuming draft release v1.2.3", "  released v1.2.3"]
+    );
+
+    let mut empty = kit();
+    empty.tag = "v1.2.3".into();
+    empty.draft_tags = vec!["v1.2.3".into()];
+    empty.shipped_files = vec![];
+    empty.changelog = "## v1.2.3\n".into();
+    shipkit::release_cut(&mut empty);
+    assert_eq!(empty.steps, ["fetch", "resume v1.2.3"]);
+    assert_eq!(
+        told(&empty),
+        ["  resuming draft release v1.2.3", "  released v1.2.3"]
+    );
+}
+
+#[test]
+fn failed_cut_with_draft_tag_keeps_freeze_and_next_cut_resumes_draft() {
+    let mut w = kit();
+    w.lists("bugs", Some(&["b1"]), Some(&["b2"]));
+    w.cuts = vec![CutEnd::Failed];
+    w.tag_out = true;
+    w.origin_tags = vec!["v1.3.0".into()];
+    w.draft_tags = vec!["v1.3.0".into()];
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.tag, "v1.3.0");
+    assert_eq!(w.freeze.get("bugs").cloned(), Some(vec!["b1".to_string()]));
+    assert_eq!(told(&w), [FAILED]);
+
+    w.said.clear();
+    w.steps.clear();
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.steps, ["fetch", "resume v1.3.0"]);
+    assert_eq!(w.draft_tags, Vec::<String>::new());
+    assert_eq!(w.freeze.get("bugs").cloned(), Some(vec!["b2".to_string()]));
+    assert_eq!(
+        told(&w),
+        ["  resuming draft release v1.3.0", "  released v1.3.0"]
+    );
+}
+
+#[test]
+fn release_sh_resume_uploads_and_publishes_existing_draft_without_retagging() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let queueworld::World {
+        tmp,
+        origin,
+        clone,
+        q: _q,
+    } = queueworld::world("release-sh-resume");
+    let script_src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bin/release.sh");
+    fs::create_dir_all(clone.join("bin")).unwrap();
+    fs::copy(&script_src, clone.join("bin/release.sh")).unwrap();
+    fs::set_permissions(
+        clone.join("bin/release.sh"),
+        fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    let build_app = "#!/bin/sh\n\
+        v=\"\" out=\"\"\n\
+        while [ $# -gt 0 ]; do case \"$1\" in --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
+        for f in PR-Watch-$v.dmg PR-Watch-$v.dmg.sha256 PR-Watch-$v.zip PR-Watch-$v.zip.sha256 \
+                 PR-Watch-Plus-$v.dmg PR-Watch-Plus-$v.dmg.sha256 PR-Watch-Plus-$v.zip PR-Watch-Plus-$v.zip.sha256 \
+                 pr-watch-$v pr-watch-$v.sha256 ticket-workflow-$v ticket-workflow-$v.sha256 \
+                 PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do\n\
+          echo built > \"$out/$f\"\n\
+        done\n";
+    fs::write(clone.join("bin/build-app.sh"), build_app).unwrap();
+    fs::set_permissions(
+        clone.join("bin/build-app.sh"),
+        fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    fs::create_dir_all(clone.join("changelog")).unwrap();
+    fs::write(
+        clone.join("changelog/v1.0.0.md"),
+        "## v1.0.0 · 2026-12-20\n\n### One fix\n\n- **Fixed** Draft fix.\n",
+    )
+    .unwrap();
+    fs::write(
+        clone.join("CHANGELOG.md"),
+        "# Changelog\n\n## 2026-12\n\n- [v1.0.0](changelog/v1.0.0.md) · 2026-12-20 · One fix\n",
+    )
+    .unwrap();
+    queueworld::git(&clone, &["add", "-A"]);
+    queueworld::git(&clone, &["commit", "-q", "-m", "Release v1.0.0"]);
+    queueworld::git(&clone, &["tag", "-a", "v1.0.0", "-m", "Release v1.0.0"]);
+    queueworld::git(&clone, &["push", "-q", "origin", "main", "v1.0.0"]);
+    let head = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+
+    let stub = tmp.join("stub");
+    fs::create_dir_all(&stub).unwrap();
+    let api_log = tmp.join("api.log");
+    let prw_dev = stub.join("prw-dev");
+    fs::write(
+        &prw_dev,
+        format!(
+            "#!/bin/sh\n\
+             [ \"$1 $2\" = \"run github-release\" ] || exit 2\n\
+             shift 2\n\
+             echo \"$*\" >> \"{}\"\n\
+             if [ \"$1\" = \"view\" ]; then\n\
+               echo \"${{MOCK_VIEW:-v1.0.0 draft (0 files), missing 16 files: PR-Watch-v1.0.0.dmg}}\"\n\
+             fi\n\
+             exit 0\n",
+            api_log.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&prw_dev, fs::Permissions::from_mode(0o755)).unwrap();
+    let cargo = stub.join("cargo");
+    fs::write(&cargo, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let out = Command::new("bash")
+        .arg("bin/release.sh")
+        .args(["v1.0.0", "--resume"])
+        .current_dir(&clone)
+        .env("PRW_DEV", &prw_dev)
+        .env("CARGO", &cargo)
+        .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
+        .env("RELEASE_SCAN", tmp.join("no-scan"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(queueworld::git(&clone, &["rev-parse", "HEAD"]), head);
+    assert_eq!(queueworld::git(&origin, &["tag", "-l"]), "v1.0.0");
+    let calls = fs::read_to_string(&api_log).unwrap();
+    assert!(calls.contains("view v1.0.0"), "{calls}");
+    assert!(!calls.contains("create "), "{calls}");
+    let upload_line = calls
+        .lines()
+        .find(|line| line.starts_with("upload v1.0.0 --clobber"))
+        .unwrap_or_else(|| panic!("no upload in:\n{calls}"));
+    for asset in prw_dev::cmds::githubrelease::expected_assets("v1.0.0") {
+        assert!(
+            upload_line.contains(&asset),
+            "missing {asset} in {upload_line}"
+        );
+    }
+    assert!(calls.contains("edit v1.0.0 --draft=false"), "{calls}");
+
+    fs::write(&api_log, "").unwrap();
+    let already = Command::new("bash")
+        .arg("bin/release.sh")
+        .args(["v1.0.0", "--resume"])
+        .current_dir(&clone)
+        .env("PRW_DEV", &prw_dev)
+        .env("CARGO", &cargo)
+        .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
+        .env("RELEASE_SCAN", tmp.join("no-scan"))
+        .env("MOCK_VIEW", "v1.0.0 published (16 files)")
+        .output()
+        .unwrap();
+    assert!(already.status.success());
+    let calls2 = fs::read_to_string(&api_log).unwrap();
+    assert!(calls2.contains("view v1.0.0"), "{calls2}");
+    assert!(!calls2.contains("upload "), "{calls2}");
+    assert!(!calls2.contains("edit "), "{calls2}");
+}
+
+#[test]
+fn release_sh_resume_does_not_create_on_view_error_creates_on_not_found_and_respects_dry_run() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let queueworld::World {
+        tmp,
+        origin: _origin,
+        clone,
+        q: _q,
+    } = queueworld::world("release-sh-resume-err");
+    let script_src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bin/release.sh");
+    fs::create_dir_all(clone.join("bin")).unwrap();
+    fs::copy(&script_src, clone.join("bin/release.sh")).unwrap();
+    fs::set_permissions(
+        clone.join("bin/release.sh"),
+        fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    let build_app = "#!/bin/sh\n\
+        v=\"\" out=\"\"\n\
+        while [ $# -gt 0 ]; do case \"$1\" in --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
+        for f in PR-Watch-$v.dmg PR-Watch-$v.dmg.sha256 PR-Watch-$v.zip PR-Watch-$v.zip.sha256 \
+                 PR-Watch-Plus-$v.dmg PR-Watch-Plus-$v.dmg.sha256 PR-Watch-Plus-$v.zip PR-Watch-Plus-$v.zip.sha256 \
+                 pr-watch-$v pr-watch-$v.sha256 ticket-workflow-$v ticket-workflow-$v.sha256 \
+                 PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do\n\
+          echo built > \"$out/$f\"\n\
+        done\n";
+    fs::write(clone.join("bin/build-app.sh"), build_app).unwrap();
+    fs::set_permissions(
+        clone.join("bin/build-app.sh"),
+        fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    fs::create_dir_all(clone.join("changelog")).unwrap();
+    fs::write(
+        clone.join("changelog/v1.0.0.md"),
+        "## v1.0.0 · 2026-12-20\n\n### One fix\n\n- **Fixed** Draft fix.\n",
+    )
+    .unwrap();
+    fs::write(
+        clone.join("CHANGELOG.md"),
+        "# Changelog\n\n## 2026-12\n\n- [v1.0.0](changelog/v1.0.0.md) · 2026-12-20 · One fix\n",
+    )
+    .unwrap();
+    queueworld::git(&clone, &["add", "-A"]);
+    queueworld::git(&clone, &["commit", "-q", "-m", "Release v1.0.0"]);
+    queueworld::git(&clone, &["tag", "-a", "v1.0.0", "-m", "Release v1.0.0"]);
+    queueworld::git(&clone, &["push", "-q", "origin", "main", "v1.0.0"]);
+
+    let stub = tmp.join("stub");
+    fs::create_dir_all(&stub).unwrap();
+    let api_log = tmp.join("api.log");
+    let prw_dev = stub.join("prw-dev");
+    fs::write(
+        &prw_dev,
+        format!(
+            "#!/bin/sh\n\
+             [ \"$1 $2\" = \"run github-release\" ] || exit 2\n\
+             shift 2\n\
+             echo \"$*\" >> \"{}\"\n\
+             if [ \"$1\" = \"view\" ]; then\n\
+               if [ -n \"${{MOCK_VIEW_ONCE_FILE:-}}\" ] && [ ! -e \"$MOCK_VIEW_ONCE_FILE\" ]; then\n\
+                 : > \"$MOCK_VIEW_ONCE_FILE\"\n\
+                 echo \"connection refused\" >&2\n\
+                 exit 1\n\
+               fi\n\
+               if [ -n \"${{MOCK_VIEW_ERR:-}}\" ]; then\n\
+                 echo \"$MOCK_VIEW_ERR\" >&2\n\
+                 exit 1\n\
+               fi\n\
+               echo \"${{MOCK_VIEW:-v1.0.0 draft (0 files), missing 16 files: PR-Watch-v1.0.0.dmg}}\"\n\
+             fi\n\
+             exit 0\n",
+            api_log.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&prw_dev, fs::Permissions::from_mode(0o755)).unwrap();
+    let cargo = stub.join("cargo");
+    fs::write(&cargo, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let run = |args: &[&str], extra: &[(&str, &str)]| {
+        fs::write(&api_log, "").unwrap();
+        let mut cmd = Command::new("bash");
+        cmd.arg("bin/release.sh")
+            .args(args)
+            .current_dir(&clone)
+            .env("PRW_DEV", &prw_dev)
+            .env("CARGO", &cargo)
+            .env("PR_WATCH_LOCAL_REMOTES_ONLY", "1")
+            .env("RELEASE_WAIT", "0")
+            .env("RELEASE_SCAN", tmp.join("no-scan"));
+        for (k, v) in extra {
+            cmd.env(k, v);
+        }
+        cmd.output().unwrap()
+    };
+
+    let err_502 = run(
+        &["v1.0.0", "--resume"],
+        &[("MOCK_VIEW_ERR", "HTTP 502"), ("RELEASE_REACH", "true")],
+    );
+    assert!(!err_502.status.success(), "{err_502:?}");
+    let calls_502 = fs::read_to_string(&api_log).unwrap();
+    assert!(calls_502.contains("view v1.0.0"), "{calls_502}");
+    assert!(!calls_502.contains("create "), "{calls_502}");
+    assert!(!calls_502.contains("upload "), "{calls_502}");
+    assert!(!calls_502.contains("edit "), "{calls_502}");
+
+    let once_file = tmp.join("view-once");
+    let reach_file = tmp.join("reach-once");
+    let reach_cmd = format!(
+        "if [ ! -e '{0}' ]; then : > '{0}'; exit 1; fi",
+        reach_file.display()
+    );
+    let retried = run(
+        &["v1.0.0", "--resume"],
+        &[
+            ("MOCK_VIEW_ONCE_FILE", once_file.to_str().unwrap()),
+            ("RELEASE_REACH", &reach_cmd),
+        ],
+    );
+    assert!(
+        retried.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&retried.stdout),
+        String::from_utf8_lossy(&retried.stderr)
+    );
+    let calls_retried = fs::read_to_string(&api_log).unwrap();
+    assert_eq!(
+        calls_retried
+            .lines()
+            .filter(|l| l.starts_with("view v1.0.0"))
+            .count(),
+        2,
+        "{calls_retried}"
+    );
+    assert!(!calls_retried.contains("create "), "{calls_retried}");
+    assert!(
+        calls_retried.contains("upload v1.0.0 --clobber"),
+        "{calls_retried}"
+    );
+    assert!(
+        calls_retried.contains("edit v1.0.0 --draft=false"),
+        "{calls_retried}"
+    );
+
+    let created = run(
+        &["v1.0.0", "--resume"],
+        &[("MOCK_VIEW_ERR", "release v1.0.0 not found")],
+    );
+    assert!(
+        created.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&created.stdout),
+        String::from_utf8_lossy(&created.stderr)
+    );
+    let calls_created = fs::read_to_string(&api_log).unwrap();
+    assert!(calls_created.contains("create v1.0.0"), "{calls_created}");
+    assert!(
+        calls_created.contains("upload v1.0.0 --clobber"),
+        "{calls_created}"
+    );
+    assert!(
+        calls_created.contains("edit v1.0.0 --draft=false"),
+        "{calls_created}"
+    );
+
+    let dry_draft = run(&["v1.0.0", "--resume", "--dry-run"], &[]);
+    assert!(dry_draft.status.success(), "{dry_draft:?}");
+    let dry_draft_out = String::from_utf8_lossy(&dry_draft.stdout);
+    assert!(dry_draft_out.contains("dry run"), "{dry_draft_out}");
+    let calls_dry1 = fs::read_to_string(&api_log).unwrap();
+    assert!(!calls_dry1.contains("create "), "{calls_dry1}");
+    assert!(!calls_dry1.contains("upload "), "{calls_dry1}");
+    assert!(!calls_dry1.contains("edit "), "{calls_dry1}");
+
+    let dry_missing = run(
+        &["v1.0.0", "--resume", "--dry-run"],
+        &[("MOCK_VIEW_ERR", "release v1.0.0 not found")],
+    );
+    assert!(dry_missing.status.success(), "{dry_missing:?}");
+    let dry_missing_out = String::from_utf8_lossy(&dry_missing.stdout);
+    assert!(dry_missing_out.contains("dry run"), "{dry_missing_out}");
+    assert!(
+        dry_missing_out.contains("github-release create"),
+        "{dry_missing_out}"
+    );
+    let calls_dry2 = fs::read_to_string(&api_log).unwrap();
+    assert!(!calls_dry2.contains("create "), "{calls_dry2}");
+    assert!(!calls_dry2.contains("upload "), "{calls_dry2}");
+    assert!(!calls_dry2.contains("edit "), "{calls_dry2}");
+}
+
+#[test]
+fn unknown_release_state_holds_cut_without_bumping_and_keeps_freeze() {
+    let mut w = kit();
+    w.tag = "v1.2.3".into();
+    w.kind = "minor".into();
+    w.lists("bugs", Some(&["b1"]), Some(&["b2"]));
+    w.release_state_errors
+        .insert("v1.2.3".into(), "HTTP 502".into());
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.steps, ["fetch"]);
+    assert_eq!(w.kind, "minor");
+    assert_eq!(w.freeze.get("bugs").cloned(), Some(vec!["b1".to_string()]));
+    assert_eq!(
+        told(&w),
+        ["  cannot check release v1.2.3 on GitHub: HTTP 502"]
+    );
+
+    let mut cut_fail = kit();
+    cut_fail.lists("bugs", Some(&["b1"]), Some(&["b2"]));
+    cut_fail.cuts = vec![CutEnd::Failed];
+    cut_fail.tag_out = true;
+    cut_fail.origin_tags = vec!["v1.3.0".into()];
+    cut_fail
+        .release_state_errors
+        .insert("v1.3.0".into(), "HTTP 502".into());
+    shipkit::release_cut(&mut cut_fail);
+    assert_eq!(cut_fail.tag, "v1.3.0");
+    assert_eq!(
+        cut_fail.freeze.get("bugs").cloned(),
+        Some(vec!["b1".to_string()])
+    );
+    assert_eq!(told(&cut_fail), [FAILED]);
+}
+
 fn told(w: &Kit) -> Vec<&str> {
     w.said
         .iter()

@@ -178,15 +178,38 @@ impl<'a> RefCommits<'a> {
             known.insert(path.to_string(), record.clone());
         }
         if dirty {
-            prw_core::safefile::SafeFile::write(
-                &self.state_dir.join(STATE),
-                serde_json::to_string_pretty(&Value::Object(known))
-                    .unwrap_or_default()
-                    .as_bytes(),
-            )
-            .or_log("reference commits");
+            self.save(&known);
         }
         records
+    }
+
+    fn save(&self, known: &Map<String, Value>) {
+        prw_core::safefile::SafeFile::write(
+            &self.state_dir.join(STATE),
+            serde_json::to_string_pretty(known)
+                .unwrap_or_default()
+                .as_bytes(),
+        )
+        .or_log("reference commits");
+    }
+
+    pub fn sync_one(&self, path: &str, name: &str) -> Value {
+        let _alone = self.repos.one_at_a_time();
+        let mut known = self.repos.saved();
+        let before = known.get(path);
+        let record = RefSync::of(path, self.git)
+            .with_confluence(self.state_dir, self.jira_site(), self.board)
+            .sync_one(name, before.unwrap_or(&Value::Null));
+        let changed = record_changed(before, &record);
+        let updated = before != Some(&record);
+        if changed {
+            self.repos.told(&record);
+        }
+        if updated {
+            known.insert(path.to_string(), record.clone());
+            self.save(&known);
+        }
+        record
     }
 
     pub fn fetch_now(&self) -> Value {

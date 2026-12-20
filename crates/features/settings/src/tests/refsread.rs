@@ -20,7 +20,7 @@ fn git_world(name: &str) -> (RefWorld, String) {
             "kind": "git",
             "branch": "main",
             "sha": "11111112222222",
-            "fetchedAt": "2026-12-05T00:00:00Z",
+            "fetchedAt": prw_types::clock::stamp(prw_types::clock::now()),
         }
     }));
     (world, folder)
@@ -404,5 +404,345 @@ fn a_permalink_with_no_github_origin_or_with_bad_lines_is_refused() {
         bad.1.contains("not a line or a range of lines"),
         "{}",
         bad.1
+    );
+}
+
+struct ClockReset;
+
+impl Drop for ClockReset {
+    fn drop(&mut self) {
+        prw_types::clock::fix("");
+    }
+}
+
+fn orders_world(name: &str, fetched_at: &str) -> (RefWorld, String) {
+    let world = RefWorld::new(name);
+    let folder = world.folder("orders-lib");
+    world.configure(&[&folder]);
+    world.save_refs(&json!({
+        &folder: {
+            "name": "orders-lib",
+            "path": &folder,
+            "kind": "git",
+            "branch": "main",
+            "sha": "11111112222222",
+            "fetchedAt": fetched_at,
+        }
+    }));
+    (world, folder)
+}
+
+#[test]
+fn stale_show_fetches_latest_main() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let _reset = ClockReset;
+    prw_types::clock::fix("2026-12-18T12:00:31Z");
+    let (world, folder) = orders_world("stale-show", "2026-12-18T12:00:00Z");
+    let dir = Path::new(&folder).to_path_buf();
+    let fetched = Arc::new(AtomicBool::new(false));
+    let (set, read) = (Arc::clone(&fetched), Arc::clone(&fetched));
+
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_origin_symrefs()
+        .times(1)
+        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n22222223333333\trefs/heads/main\n".into()));
+    git.expect_fetch_ref()
+        .with(eq(dir.clone()), eq("main"))
+        .times(1)
+        .returning(move |_, _| {
+            set.store(true, Ordering::SeqCst);
+            Ok(())
+        });
+    git.expect_resolve().returning(move |_, _| {
+        if read.load(Ordering::SeqCst) {
+            "22222223333333".parse().ok()
+        } else {
+            "11111112222222".parse().ok()
+        }
+    });
+    git.expect_remote_url()
+        .returning(|_| Some("git@github.com:acme/orders-lib.git".into()));
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_show()
+        .with(eq(dir), eq("22222223333333"), eq("docs/guide.md"))
+        .returning(|_, _, _| Ok("new content\n".into()));
+
+    let out = RefRead::of(&world.state_dir, Some(&git))
+        .run(
+            false,
+            &Refs::Show {
+                repo: "orders-lib",
+                path: "docs/guide.md",
+            },
+        )
+        .unwrap();
+    assert_eq!(out, "new content\n");
+}
+
+#[test]
+fn fresh_show_skips_fetch() {
+    let _reset = ClockReset;
+    prw_types::clock::fix("2026-12-18T12:00:05Z");
+    let (world, folder) = orders_world("fresh-show", "2026-12-18T12:00:00Z");
+    let dir = Path::new(&folder).to_path_buf();
+
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_origin_symrefs().times(0);
+    git.expect_fetch_ref().times(0);
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_show()
+        .with(eq(dir), eq("11111112222222"), eq("docs/guide.md"))
+        .returning(|_, _, _| Ok("old content\n".into()));
+
+    let out = RefRead::of(&world.state_dir, Some(&git))
+        .run(
+            false,
+            &Refs::Show {
+                repo: "orders-lib",
+                path: "docs/guide.md",
+            },
+        )
+        .unwrap();
+    assert_eq!(out, "old content\n");
+}
+
+#[test]
+fn failed_fetch_reads_last_commit_and_notes_error() {
+    let _reset = ClockReset;
+    prw_types::clock::fix("2026-12-18T12:00:45Z");
+    let (world, folder) = orders_world("failed-fetch", "2026-12-18T12:00:00Z");
+    let dir = Path::new(&folder).to_path_buf();
+
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_origin_symrefs()
+        .times(1)
+        .returning(|_| Err(Failed::Said("offline".into())));
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_show()
+        .with(eq(dir), eq("11111112222222"), eq("docs/guide.md"))
+        .returning(|_, _, _| Ok("old content\n".into()));
+
+    let out = RefRead::of(&world.state_dir, Some(&git))
+        .run(
+            false,
+            &Refs::Show {
+                repo: "orders-lib",
+                path: "docs/guide.md",
+            },
+        )
+        .unwrap();
+    assert_eq!(out, "old content\n");
+
+    let saved = crate::refs::RefRepos::of(&world.state_dir).saved();
+    let record = saved.get(&folder).expect("saved record");
+    assert_eq!(record["sha"], json!("11111112222222"));
+    assert!(
+        record["error"]
+            .as_str()
+            .is_some_and(|err| err.contains("offline")),
+        "{record}"
+    );
+    let note = RefRead::note(record, "11111112222222").expect("error note");
+    assert_eq!(note.lines().count(), 1, "{note}");
+    assert!(note.contains("offline"), "{note}");
+    assert!(note.contains("1111111"), "{note}");
+}
+
+#[test]
+fn auto_fetch_updates_refs_json_for_changed() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let _reset = ClockReset;
+    prw_types::clock::fix("2026-12-18T12:00:35Z");
+    let (world, folder) = orders_world("auto-fetch-changed", "2026-12-18T12:00:00Z");
+    let dir = Path::new(&folder).to_path_buf();
+    let fetched = Arc::new(AtomicBool::new(false));
+    let (set, read) = (Arc::clone(&fetched), Arc::clone(&fetched));
+
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_origin_symrefs()
+        .times(1)
+        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n22222223333333\trefs/heads/main\n".into()));
+    git.expect_fetch_ref()
+        .with(eq(dir.clone()), eq("main"))
+        .times(1)
+        .returning(move |_, _| {
+            set.store(true, Ordering::SeqCst);
+            Ok(())
+        });
+    git.expect_resolve().returning(move |_, _| {
+        if read.load(Ordering::SeqCst) {
+            "22222223333333".parse().ok()
+        } else {
+            "11111112222222".parse().ok()
+        }
+    });
+    git.expect_remote_url()
+        .returning(|_| Some("git@github.com:acme/orders-lib.git".into()));
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_show()
+        .with(eq(dir.clone()), eq("22222223333333"), eq("docs/guide.md"))
+        .returning(|_, _, _| Ok("new content\n".into()));
+    git.expect_changed()
+        .with(eq(dir), eq("11111112222222"), eq("22222223333333"))
+        .returning(|_, _, _| Ok(vec!["docs/guide.md".into()]));
+
+    RefRead::of(&world.state_dir, Some(&git))
+        .run(
+            false,
+            &Refs::Show {
+                repo: "orders-lib",
+                path: "docs/guide.md",
+            },
+        )
+        .unwrap();
+
+    let saved = crate::refs::RefRepos::of(&world.state_dir).saved();
+    let record = saved.get(&folder).expect("saved record");
+    assert_eq!(record["sha"], json!("22222223333333"));
+    assert_eq!(record["fetchedAt"], json!("2026-12-18T12:00:35Z"));
+
+    let moved = crate::refcommits::RefCommits::of(&world.state_dir, Some(&git)).changed(
+        "orders-lib",
+        "11111112222222",
+        &["docs/guide.md".into()],
+    );
+    assert_eq!(moved, vec!["docs/guide.md".to_string()]);
+}
+
+#[test]
+fn all_read_commands_fetch_once_when_stale() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let _reset = ClockReset;
+    let commands: [(&str, Refs<'_>); 4] = [
+        (
+            "ls",
+            Refs::Ls {
+                repo: "orders-lib",
+                dir: None,
+            },
+        ),
+        ("grep", Refs::Grep(&["hit", "orders-lib"])),
+        (
+            "diff",
+            Refs::Diff {
+                repo: "orders-lib",
+                from: "0000000",
+                paths: &["docs/guide.md"],
+            },
+        ),
+        (
+            "permalink",
+            Refs::Permalink {
+                repo: "orders-lib",
+                path: "docs/guide.md",
+                lines: None,
+            },
+        ),
+    ];
+
+    for (label, cmd) in commands {
+        prw_types::clock::fix("2026-12-18T12:00:35Z");
+        let (world, folder) = orders_world(&format!("stale-{label}"), "2026-12-18T12:00:00Z");
+        let dir = Path::new(&folder).to_path_buf();
+        let fetched = Arc::new(AtomicBool::new(false));
+        let (set, read) = (Arc::clone(&fetched), Arc::clone(&fetched));
+
+        let mut git = MockGit::new();
+        git.expect_prefix().returning(|_| Ok(String::new()));
+        git.expect_origin_symrefs().times(1).returning(|_| {
+            Ok("ref: refs/heads/main\tHEAD\n22222223333333\trefs/heads/main\n".into())
+        });
+        git.expect_fetch_ref()
+            .with(eq(dir), eq("main"))
+            .times(1)
+            .returning(move |_, _| {
+                set.store(true, Ordering::SeqCst);
+                Ok(())
+            });
+        git.expect_resolve().returning(move |_, _| {
+            if read.load(Ordering::SeqCst) {
+                "22222223333333".parse().ok()
+            } else {
+                "11111112222222".parse().ok()
+            }
+        });
+        git.expect_remote_url()
+            .returning(|_| Some("git@github.com:acme/orders-lib.git".into()));
+        git.expect_has_commit().returning(|_, _| true);
+        git.expect_ls_tree()
+            .returning(|_, _| Ok(vec![("README.md".into(), false)]));
+        git.expect_grep_at()
+            .returning(|_, _, _, _| Ok((true, "22222223333333:docs/guide.md:1:hit\n".into())));
+        git.expect_diff_paths()
+            .returning(|_, _, _, _| Ok("diff\n".into()));
+        git.expect_object_kind().returning(|_, _| Ok("blob".into()));
+
+        let read = RefRead::of(&world.state_dir, Some(&git));
+        read.run(false, &cmd).unwrap();
+        read.run(false, &cmd).unwrap();
+    }
+}
+
+#[test]
+fn docs_and_confluence_reads_never_fetch() {
+    let _reset = ClockReset;
+    prw_types::clock::fix("2026-12-18T12:05:00Z");
+    let world = RefWorld::new("no-fetch-non-git");
+    let docs = world.folder("team-notes");
+    fs::write(world.root.join("team-notes/guide.md"), "hello docs\n").unwrap();
+    let page_url = "https://acme.atlassian.net/wiki/spaces/ENG/pages/4242/Runbook";
+    world.configure(&[&docs, page_url]);
+    world.save_refs(&json!({
+        page_url: {
+            "name": "Runbook",
+            "path": page_url,
+            "kind": "confluence",
+            "pageId": "4242",
+            "sha": "3",
+            "fetchedAt": "2026-12-18T12:00:00Z",
+        }
+    }));
+    crate::refconfluence::RefConfluence::of(&world.state_dir)
+        .save_text("4242", "hello page\n")
+        .unwrap();
+
+    let mut git = MockGit::new();
+    git.expect_prefix()
+        .returning(|_| Err(Failed::Said("not a git repository".into())));
+    git.expect_origin_symrefs().times(0);
+    git.expect_fetch_ref().times(0);
+
+    let read = RefRead::of(&world.state_dir, Some(&git));
+    assert_eq!(
+        read.run(
+            false,
+            &Refs::Show {
+                repo: "team-notes",
+                path: "guide.md",
+            }
+        )
+        .unwrap(),
+        "hello docs\n"
+    );
+    assert_eq!(
+        read.run(
+            false,
+            &Refs::Show {
+                repo: "Runbook",
+                path: "page.md",
+            }
+        )
+        .unwrap(),
+        "hello page\n"
     );
 }

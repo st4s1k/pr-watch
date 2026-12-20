@@ -27,20 +27,19 @@ git diff "origin/main...origin/$BRANCH" -- "$PATH_IN_REPO"
 The reference repos (`pr-watch config reference_repos`) are the authorities on contracts and shared libraries. Sibling
 services are the authority on house convention.
 
-**Read the reference repos at their latest main, and only through `pr-watch read refs`.** Fetch once at pass start, right
-after the lock; every read then uses `origin/<default branch>` at that commit (`check-reference` skill):
+**Read the reference repos at their latest main, and only through `pr-watch read refs`.** Each read fetches
+`origin/<default branch>` itself when the last fetch is older than 30 seconds (`check-reference` skill):
 
 ```bash
-pr-watch read refs sync                                # git fetch each one: "<repo>: main at <sha>", or why it failed
 pr-watch read refs ls <repo> [<dir>]                     # a folder's names
 pr-watch read refs grep [-i] <pattern> [<repo>] [-- <path>...]   # <repo>:<path>:<line>:<text>
 pr-watch read refs show <repo> <path>                    # one file
 pr-watch read refs permalink <repo> <path> [<line>|<a>-<b>]   # link at the commit read
 ```
 
-Never `cat`, `Read` or `grep` those folders themselves: they may hold local edits. **A fetch that failed** (exit 1): go
-on with what is there, record it in Scope ("platform: fetch failed (<why>); read main at def5678 as of 2026-09-23 10:01
-UTC"), and tag findings resting on it "(platform as of 2026-09-23 10:01 UTC)" in comments and `WORK.md`.
+Never `cat`, `Read` or `grep` those folders themselves: they may hold local edits. **A fetch that failed** (stderr
+note): go on with what is there, record it in Scope ("platform: fetch failed (<why>); read main at def5678 as of
+2026-09-23 10:01 UTC"), and tag findings resting on it "(platform as of 2026-09-23 10:01 UTC)" in comments and `WORK.md`.
 
 **A repo the PR needs that is not a reference repo and not watched** (a library pinned at a commit, a service that consumes its
 messages): `pr-watch read code <repo>[@<commit>] <pattern>` or `pr-watch read code <repo>[@<commit>] show <path>`. A bare name is

@@ -17,7 +17,6 @@ use crate::refconfluence::{self, RefConfluence};
 use crate::refdocs::RefDocs;
 use crate::refs::{label, line, Kind, RefRepos};
 
-const OLD: i64 = 3600;
 const HIDDEN: [&str; 2] = [":(exclude,glob)**/.*", ":(exclude,glob)**/.*/**"];
 
 pub type Said = Result<String, (u8, String)>;
@@ -60,19 +59,13 @@ impl<'a> RefRead<'a> {
         self.git.ok_or_else(|| Self::fail(GitError::NoGit))
     }
 
-    fn reading(&self, key: &str) -> Result<(String, Value, String), (u8, String)> {
-        let (path, name) = RefRepos::of(self.state_dir).find(key).map_err(Self::fail)?;
-        let (record, commit) = RefCommits::of(self.state_dir, self.git)
-            .with_board(self.board)
-            .commit_read(&path, &name)
-            .map_err(Self::fail)?;
-        let kind = Kind::of(&record);
+    pub(crate) fn note(record: &Value, commit: &str) -> Option<String> {
+        let kind = Kind::of(record);
         if kind == Kind::Docs {
-            return Ok((path, record, commit));
+            return None;
         }
-        let now = clock::now();
         let reading = match kind {
-            Kind::Confluence => format!("reading {}", label(&record).unwrap_or_default()),
+            Kind::Confluence => format!("reading {}", label(record).unwrap_or_default()),
             Kind::Git | Kind::Docs => {
                 let shown = &commit[..7.min(commit.len())];
                 format!(
@@ -81,20 +74,39 @@ impl<'a> RefRead<'a> {
                 )
             }
         };
-        let who = Self::who(&record);
+        let who = Self::who(record);
         if let Some(error) = record["error"].as_str() {
-            eprintln!("note: {who}: {error}; {reading}");
+            Some(format!("note: {who}: {error}; {reading}"))
         } else if record["fetchedAt"].is_null() {
-            eprintln!("note: {who}: never fetched here; {reading} as the folder has it (ticket-workflow read refs sync fetches it)");
-        } else if record["fetchedAt"]
-            .as_str()
-            .and_then(clock::parse)
-            .is_some_and(|then| now - then > OLD)
-        {
-            eprintln!(
-                "note: {who}: {}; ticket-workflow read refs sync reads the latest main",
-                line(&record, now)
-            );
+            Some(format!(
+                "note: {who}: never fetched here; {reading} as the folder has it (ticket-workflow read refs sync fetches it)"
+            ))
+        } else {
+            None
+        }
+    }
+
+    fn reading(&self, key: &str) -> Result<(String, Value, String), (u8, String)> {
+        let (path, name) = RefRepos::of(self.state_dir).find(key).map_err(Self::fail)?;
+        if Kind::at(&path, self.git).ok() == Some(Kind::Git) {
+            let stale = RefRepos::of(self.state_dir)
+                .saved()
+                .get(&path)
+                .and_then(|record| record["fetchedAt"].as_str())
+                .and_then(clock::parse)
+                .is_none_or(|then| clock::now() - then > i64::from(clock::READ_FRESH));
+            if stale {
+                RefCommits::of(self.state_dir, self.git)
+                    .with_board(self.board)
+                    .sync_one(&path, &name);
+            }
+        }
+        let (record, commit) = RefCommits::of(self.state_dir, self.git)
+            .with_board(self.board)
+            .commit_read(&path, &name)
+            .map_err(Self::fail)?;
+        if let Some(note) = Self::note(&record, &commit) {
+            eprintln!("{note}");
         }
         Ok((path, record, commit))
     }

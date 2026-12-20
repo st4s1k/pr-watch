@@ -636,4 +636,25 @@ mod read_unlisted_repo {
         let clone = common::guardworld::bash(&s, &review, &folder, "gh repo clone acme/money-lib");
         assert!(common::guardworld::refused(&clone), "{}", clone.err);
     }
+
+    #[test]
+    fn read_code_clones_to_store_without_touching_user_folder() {
+        let w = world();
+        library(&w);
+        w.s.world(&json!({"answers": []}).to_string());
+
+        let user_dir = w.s.home().join("Workspace/money-lib");
+        fs::create_dir_all(user_dir.join("src")).unwrap();
+        let local_bytes = b"local uncommitted work\n";
+        fs::write(user_dir.join("src/lib.rs"), local_bytes).unwrap();
+
+        let out =
+            w.s.prw(&["read", "code", "money-lib", "show", "src/lib.rs"]);
+        assert_eq!(out.code, 0, "{}", out.err);
+        assert_eq!(out.out, "pub fn add_two() {}\n");
+
+        let store_clone = w.s.state().join("checkouts/.repos/acme__money-lib");
+        assert!(store_clone.join(".git").exists());
+        assert_eq!(fs::read(user_dir.join("src/lib.rs")).unwrap(), local_bytes);
+    }
 }

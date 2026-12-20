@@ -61,7 +61,6 @@ post and post only on `OPEN`.
 ```bash
 pr-watch review start-pass <repo> <pr>
 pr-watch read pr <repo> <pr>
-pr-watch read refs sync
 pr-watch jira fetch <ticket-key>
 ```
 

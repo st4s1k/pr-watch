@@ -2,7 +2,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-const FRESH: Duration = Duration::from_secs(30);
 const FOLDER: &str = "prw-fetched";
 
 pub(crate) struct Stamps(PathBuf);
@@ -28,7 +27,8 @@ impl Stamps {
     }
 
     pub(crate) fn younger(&self, key: &str) -> bool {
-        self.age(key).is_some_and(|age| age < FRESH)
+        let fresh = Duration::from_secs(u64::from(prw_types::clock::READ_FRESH));
+        self.age(key).is_some_and(|age| age < fresh)
     }
 
     pub(crate) fn touch(&self, key: &str, at: SystemTime) {

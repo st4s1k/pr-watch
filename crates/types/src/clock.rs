@@ -10,6 +10,7 @@ pub const DAY: i64 = 86_400;
 pub const LOCK_SLOW: i64 = 300;
 pub const LOCK_STUCK: i64 = 600;
 pub const AGE_OLD: i64 = 3 * 3600;
+pub const READ_FRESH: u32 = 30;
 
 #[cfg(any(test, feature = "mocks"))]
 thread_local! {

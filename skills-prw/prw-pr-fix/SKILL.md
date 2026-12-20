@@ -115,8 +115,8 @@ another way, or say in your reply why it waits.
    one in the title. Then print its parent the same way, the story PR Watch's first prompt names. Give the fetch the
    key alone: it prints, and writes nothing. None found: say so in the reply. Read only: never a status, a comment or
    a field.
-3. **The reference docs, every fix.** Run `ticket-workflow read refs sync` once at your first fix, then read reference
-   repos only through `ticket-workflow read refs` and pinned libraries through `ticket-workflow libfile`
+3. **The reference docs, every fix.** Read reference repos only through `ticket-workflow read refs` (each read
+   fetches when stale) and pinned libraries through `ticket-workflow libfile`
    (`../prw-pr-implement/references/parts-and-gotchas.md`). Search for the names your fix touches. The ticket, a
    decision record, or a contract wins over the reviewer's wording, so cite its permalink in the reply. Where a record
    differs from the ticket, the ticket wins and you flag it ("What a rule settles"). If a fetch fails, go on and name

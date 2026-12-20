@@ -18,11 +18,10 @@ In a review session, run `pr-watch read refs` instead.
 Write what you report by the `writing-std` skill.
 
 ```bash
-ticket-workflow read refs sync                                   # 1. first: git fetch each repo, one line each
 ticket-workflow read refs status                                 # the repos, the commit read, the last fetch, the last failure
-ticket-workflow read refs ls <repo> [<dir>]                      # 2. a folder's names ("/" after a folder)
+ticket-workflow read refs ls <repo> [<dir>]                      # 1. a folder's names ("/" after a folder)
 ticket-workflow read refs grep [-i] [-l] <pattern> [<repo>] [-- <path>...]   # search: <repo>:<path>:<line>:<text>; 'a|b' finds either
-ticket-workflow read refs show <repo> <path>                     # 3. one file
+ticket-workflow read refs show <repo> <path>                     # 2. one file
 ticket-workflow read refs permalink <repo> <path> [<line>|<a>-<b>]   # the link to cite, at the commit read
 ```
 
@@ -30,13 +29,13 @@ ticket-workflow read refs permalink <repo> <path> [<line>|<a>-<b>]   # the link 
 Repos & rules. Settings also shows each one's last fetch and has
 **Fetch now**.
 
-## 1. Fetch first
+## 1. Fresh reads
 
-Run `ticket-workflow read refs sync` before the first read, and again when a question comes back later in the session. Each line
-says `<repo>: main at <sha>` when its fetch worked. When one failed (exit 1; its line says why: offline, no
-access, a moved remote), go on with what is there and say so in the answer: "platform: fetch failed (<why>);
-read main at def5678 as of 2026-09-23 10:01 UTC". Every statement that rests on that repo carries that
-"as of".
+Each git read (`ls`, `grep`, `show`, `permalink`) fetches `origin/<default branch>` itself when the last fetch is
+older than 30 seconds (`ticket-workflow read refs sync` fetches every repo at once, including Confluence pages). When
+a fetch fails (a `note:` line on stderr says why: offline, no access, a moved remote), go on with what is there and
+say so in the answer: "platform: fetch failed (<why>); read main at def5678 as of 2026-09-23 10:01 UTC". Every
+statement that rests on that repo carries that "as of".
 
 Read only through `ticket-workflow read refs`. Never `cat`, `Read` or `grep` the folder itself: it holds the checked-out branch
 and the person's local edits, not main. Never `git pull`, `checkout`, `reset` or `stash` there.

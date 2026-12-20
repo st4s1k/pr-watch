@@ -509,7 +509,7 @@ chat | Secrets cut from what you paste and from attached text files, with a stat
 chat | Usage limit holds a chat start and the thread says which limit and until when | missing | sessions/src/usage.rs:`if kind == Kind::Chat return None` (chat never waits)
 chat | Ticket chat borrows the ticket's own session; "No session runs for this ticket." | in Rust: own session, no borrow (DECISIONS 2026-10-27) | spec.rs "borrowed": false; chat/src/mirror.rs mirrors instead; Ticket chat has its own session
 chat | Attachments kept per message, session reads them by path | missing (part 2) | no attach folder code found; only `file` field of a say message
-chatreads | `code <repo> <pattern>` / `code <repo> show <path>` at origin main, fetched first | in Rust: features/reads/src/github.rs `code`, `show` | origin/main grep, clone_fetch
+chatreads | `code <repo>[@<commit>] <pattern>` / `code <repo>[@<commit>] show <path>` at origin main or `<commit>`, fetched first | in Rust: features/reads/src/github.rs `code`, `show` | origin/main or commit grep, clone_fetch
 chatreads | `board [open|words]` | in Rust: features/reads/src/jira.rs | JQL open / text search
 chatreads | `prs [all|repo]` | in Rust: reads/src/github.rs `prs` |
 chatreads | `pr-checks <repo> <n>` as a separate word | in Rust (merged into `read pr`): reads/src/github.rs:120 | failing checks listed in `pr`

@@ -108,8 +108,8 @@ Read `references/settle.md` when a rule settles a point or you ask someone a que
    Use only the jira-ticket skill's read commands: `ticket-workflow jira fetch <key> $WORK/<key>.xml`,
    then `ticket-workflow jira render $WORK/<key>.xml --comments` beside it. Never its sync or a WORK.md: they write in your user's
    own ticket folders, where PR Watch looks for who is on a ticket.
-2. **The reference docs, every ticket.** Run `ticket-workflow read refs sync` once. Then read them only through `ticket-workflow read refs`
-   (`ls`, `grep`, `show`, `permalink`), never the folders' own files: your user's work may be there. Search them for
+2. **The reference docs, every ticket.** Read them only through `ticket-workflow read refs`
+   (`ls`, `grep`, `show`, `permalink`; each read fetches when stale), never the folders' own files: your user's work may be there. Search them for
    every name the ticket uses (the class, the event, the endpoint, the table). Where a decision record or a contract
    differs from the ticket, the ticket wins: flag it and go on, as "What a rule settles" says. None set
    (`ticket-workflow config reference_repos` prints nothing): the PR's description says none were read.

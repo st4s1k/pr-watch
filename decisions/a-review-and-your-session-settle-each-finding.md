@@ -35,10 +35,4 @@ Then (2026-11-18): a finding fixed locally that a later pass no longer finds is 
 session works on the PR (someone pushed the fix). The first line says "ready to push" only with a staged fix, and
 "Not ready · 1 left" while a finding is fixed locally with nothing staged. Why: orders#224 sat 34 minutes in Fixing, its
 fix already pushed.
-Why: the maintainer (2026-10-06), on a critical finding "fixed" by one CHANGELOG line, the review's fallback. The
-review then accepted it. The maintainer said "it is the reviewers job to present the best solution", "review and dev
-session can debate btw", "they should compete for a better solution ... both have to agree in the end and there should
-be no issue in UI in the end", then "yes". It replaces "the author's word wins" (a second no from your session made a
-finding Not relevant, "author's call"). Before that: "in github I can answer in comments why something is irrelevant
-... I want to connect My PR sessions to their development sessions where the debate can happen and settle, so that I
-won't have to do it manually every time, only if I see it fit".
+Why: on 2026-10-06, a critical finding was marked fixed by one CHANGELOG line. The maintainer stated the reviewer must present the best fix and debate until both agree cleanly. It replaces "the author's word wins" (a second no from your session made a finding Not relevant, "author's call"). Before that, they wanted My PR sessions connected to development sessions so debates settle automatically without manual GitHub comments.

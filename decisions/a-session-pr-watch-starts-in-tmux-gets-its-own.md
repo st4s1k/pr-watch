@@ -14,8 +14,4 @@ changed. Jib reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says, so ses
 PATH (`<state_dir>/docker-bin`) that forwards to `osxkeychain`. What a session spawns or opens gets your Docker config
 back (`PR_WATCH_DOCKER_FROM` names it; `sessionenv.outside()` and the stand-in `open` undo the swap). So Docker
 Desktop and a tmux server it starts never keep a state folder. Code: `bin/core/dockerenv.py`.
-Why: the maintainer, 2026-10-13: "I don't want to see that", "I am thinking big picture for app users", and "I'm
-fucking tired of pressing allow every few seconds" (Allow does not stick for tmux). 2026-10-22: "yes, swap it" (the
-stand-in helper), after the popups came back from Jib. 2026-10-26: "why do we still have tickets/.pr-watch?" (Docker
-Desktop, opened from a session, kept the old folder as its Docker config). The Errors panel names an old folder still
-in use, then the line that removes it (`bin/oldstate/`).
+Why: on 2026-10-13, the maintainer objected to repeated keychain prompts for app users since Allow does not stick for tmux. On 2026-10-22, they approved swapping in the stand-in helper after prompts returned from Jib. On 2026-10-26, they asked why `tickets/.pr-watch` remained after Docker Desktop kept the old folder as its Docker config. The Errors panel names an old folder still in use, then the line that removes it (`bin/oldstate/`).

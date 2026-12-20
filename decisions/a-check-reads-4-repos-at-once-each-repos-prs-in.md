@@ -18,11 +18,7 @@ PR-by-PR reads. One that cannot reach the host fails the look, as any network fa
 timed (`core/callnames.py`, `core/github.py`) into the check's steps. The panel's Read GitHub step draws a row per
 repo on one time scale, each opening to its calls and PRs. It replaces the "each PR" fold. `dashboard_bytes` rose by
 9.8 KB for it. A repo is slow when it took twice the others' median and 3 s more; a retried call is slow.
-Why: the maintainer, 2026-10-20: "can it be parallel calls to save time?" then "yes, queue it". The check read 9
-repos one after another in 81 s with about 110 calls; "why not make each repo a potential spoiler instead of adding
-a new
-spoiler under it", "show inline and the open spoiler view, to analyze each segment" and "yes" to the full-panel
-picture.
+Why: on 2026-10-20, the maintainer asked to run calls in parallel to save time and queued the change. The check read 9 repos one after another in 81 s with about 110 calls. They also asked to make each repo an inline expandable row showing every segment instead of adding another fold under it. They approved the full-panel mockup.
 
 Then (2026-12-18): the Rust query has the review threads in it, 20 asked per PR. A PR with more is read again in the
 same check with 100, one query for all such PRs of the repo; a failed second read fails the repo's read as a failed

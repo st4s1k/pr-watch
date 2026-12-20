@@ -16,6 +16,4 @@ once per 10 min (bin/reviewowes.py). A window you end (End session, Stop, End it
 An update, a shut down or the app's Quit is not your choice. The Sessions sheet never calls a waiting window rogue.
 While it waits, its card and its Sessions row say "open until it answers your session", never a time
 (sessionend.closing()); a time they say counts as its close does. The page grows 81 bytes: `dashboard_bytes` raised.
-Why: the maintainer (2026-10-08), on a PR where your session's answer was typed into the review's window. A
-description pass then started there and never saw it. The window closed after its 30 min. His words: "I see yellow
-and red, and I don't see anybody fixing it", then "yes".
+Why: on 2026-10-08, a session's answer went into a review window, then closed after 30 min unseen. The maintainer pointed out nobody fixed the errors and approved the fix.

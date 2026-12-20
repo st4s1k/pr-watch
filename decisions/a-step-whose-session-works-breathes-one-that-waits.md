@@ -15,8 +15,7 @@ call and runs (`bin/devsession/sessiondoing.py`, a table, no tool named), never 
 waits on a
 teammate (an approval, changes asked) is a still hollow blue dot; yours stays the filled amber dot. Reduced motion.
 Nothing moves, the clocks still tick. The "on it" clocks tick from the page's one 1 s loop (`ownerUi.tick()`),
-never by a redraw. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: "I don't see anything moving, is it
-doing anything?".
+never by a redraw. `dashboard_bytes` raised. Why: on 2026-10-21, the maintainer noted nothing moved to show active work.
 Then (2026-10-26): under the stepper one live line at the title column shows what the working step's session does
 now (pictures `~/.pr-watch-dev/mockups/step-opens-terminal/live.png`, `live-hover.png`, `open.png`). The line has a blue dot that
 breathes as the step does (no spinner; still under reduced motion). It shows the newest action's own words and how
@@ -26,7 +25,4 @@ with "…", shown only when it adds something to the first row. Read by code fro
 The line and the step's blue words both open that session's terminal in the page (the `openTerminal` sheet;
 tooltips "Open its terminal" and "Watch it work; closing leaves it running"). This works only on the Mac's own page.
 On the phone they are plain words. No session working, or a step waiting on a person, gets no line and no link.
-Why: the maintainer, on orders #162's card: "is it possible to click on the blue text for example and open the tmux
-window session that's working on it", then "the only thing that moves now is the time; would be nice to see that
-this card is doing anything right now like under the stepper the last thoughts or actions that the session is
-doing"; picked "Action + last sentence" and "Line and step words".
+Why: on orders #162's card, the maintainer asked to click the blue text to open the working tmux session. They also wanted its latest action or thought under the stepper. They picked showing Action plus last sentence and making both the line and step words clickable.

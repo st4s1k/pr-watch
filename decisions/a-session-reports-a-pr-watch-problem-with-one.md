@@ -15,6 +15,4 @@ The same text again counts up. --pr names and links the PR. It prints the record
 PR Watch names who calls it. The review sessions may run only that one of pr-watch-ctl.sh's commands
 (their allowed lists, `jobfiles.report_tools`), as both review prompts spell its path. The private review's
 prompt and the pr-review and jira-ticket skills say to report this way, with no question to anyone.
-Why: the maintainer (2026-10-07), after a dev session asked "should I tell the pr-watch session…?" and a review
-asked "Send it to <the session> and mark f1?" in windows nobody reads: "how do I avoid session insecurity?", then "ok"
-to: sessions bring the content, PR Watch owns how it travels.
+Why: on 2026-10-07, sessions kept asking whether to notify another session in unread windows. The maintainer wanted sessions to avoid that guesswork and agreed that sessions report content while PR Watch handles routing.

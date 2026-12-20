@@ -21,17 +21,9 @@ skills, which are tied to your folders. Merge stays PR Watch's (Auto-merge). Thi
 pushes" ("Auto-fix pushes once everything is settled", above) for that case only.
 Was: Auto-push needs no dev session: the switch is your yes, and PR Watch's own session pushes when yours is not
 there.
-Why: the maintainer (2026-10-09), on a PR of theirs where a comment came in with Auto-fix, Auto-push and Auto-merge
-on, said "I expect it to be resolved by itself and yet something is stuck". The dev session had the fix staged and
-waited for a "yes", since a word from PR Watch is not the user's. The day before, that PR's dev session had ended
-overnight, and nothing was told meanwhile. Then: "how coupled the auto/fix/push/merge should be to the dev session,
-and do we need a dev session when we have those turned on", and "go with your pick".
-Then, on its skill: "PR watch should use its own version of ticket-workflow when fixing stuff, my current ticket
-workflow is hardly coupled with my filestructure and my local skills, a set of rules of where to look, what to check
-and so on, like a stripped down version of ticket-workflow".
+Why: on 2026-10-09, on a PR with Auto-fix, Auto-push, and Auto-merge on, the fix waited because the dev session had ended or needed user consent. The maintainer left it to our pick on coupling auto-fix, auto-push, and auto-merge to a dev session. They asked for a stripped-down fix skill in PR Watch rather than tying to local ticket-workflow paths.
 Then (2026-10-27), state machine step 5 says no session pushes on Auto-push's word. A session stages and reports
-"fixes staged". PR Watch folds the fixes into the one commit, pushes with a lease and posts the replies the session
-wrote. The maintainer: "Yes, PR Watch pushes".
+"fixes staged". PR Watch folds the fixes into the one commit, pushes with a lease and posts the replies the session wrote, as the maintainer confirmed.
 Then (2026-11-06, the dev chat added it, from the picks on fix-beside-ticket). Your session first holds at every way
 in, not only the automatic start. Your session is on the ticket when its name carries the ticket's key, its story's
 key or its story's title number (the board's "ORD-728-orders"). The name keeps the tie when the session changes

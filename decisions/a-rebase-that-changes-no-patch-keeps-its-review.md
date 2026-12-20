@@ -16,5 +16,4 @@ others' PRs, an author's rebase after a pass with nothing outstanding gets the s
 rebase.
 Why. Right after Auto-rebase shipped, its pushes of two PRs started two full private reviews of identical code.
 Every move of main would do it again, which is the token cost the maintainer keeps asking to cut. On 2026-10-03, a
-session's rebase of a PR onto its base PR's new head did the same. The maintainer said "I wish to automate what can
-be automated".
+session's rebase of a PR onto its base PR's new head did the same. The maintainer asked to automate everything that can be automated.

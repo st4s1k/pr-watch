@@ -30,9 +30,7 @@ Told about another PR of the ticket, the session first gets a worktree of that P
 (`<repo>-<PR>`). The message's first line names it. The worktree goes with that PR's card. It
 is yours, not a review pass. It is not on the Sessions sheet and never rogue. The page grows by about 2 KB for it (the
 line's states, their gallery states). tests/architecture.json's dashboard_bytes raised.
-Why: the maintainer (2026-10-07), on a card with Auto-fix on, a grey "No Claude session on <branch>: the next one
-you open there is told at its first prompt" and nothing happening: "also again unclear ... autofix is on, no
-terminal session, no communication seems to be going on", then "queue it". A worktree per PR: on 2026-10-09 such
+Why: on 2026-10-07, a card showed Auto-fix on with a grey no-session message. The maintainer noted there was no terminal session or visible progress and asked to queue it. A worktree per PR: on 2026-10-09 such
 a session was told the findings of three more PRs of its story once its first PR merged. It had a checkout of the
 first one's branch only, and kept reading that PR.
 Except (2026-10-16): while a story builds by itself, each PR gets a fix session of its own, at once (the rule "In
@@ -40,14 +38,12 @@ the automatic flow each PR gets a fix session of its own").
 Except (2026-10-20): with Fully automatic on, a fix session that ended starts again by itself when work comes that
 it did not take. That work is a finding, a teammate's comment, a failing check, or a handed change newer than its end
 (takeover.newer()). This replaces "nothing starts again by itself" there. Elsewhere the card's menu offers "Start a
-new fix session" first, then only live sessions of that ticket's story. Why: the maintainer (2026-10-20): "1 yes", to
-"with Fully automatic on, should a fix session that ended start again by itself when new work comes in?".
+new fix session" first, then only live sessions of that ticket's story. Why: on 2026-10-20, the maintainer approved restarting an ended fix session automatically when new work arrives under Fully automatic.
 Then (2026-10-27): a fix session that ends while its PR still has work
 waiting is started again, once. It may end by itself, or by End it on Sessions. The work is a staged fix, an open
 finding or a teammate's comment. This holds only while its PR's Auto-fix is on (Fully automatic turns it on). If
 that one ends within 30 min too, the ticket asks which session is next, as before. A PR with nothing waiting still
-asks. The maintainer, after #121 sat still behind the question: "restart if work is waiting, queue it", then "on
-auto-fix / auto-flow" and "autofix is a part of auto flow".
+asks. After #121 sat still behind the question, the maintainer asked to restart when work waits and tie auto-fix to auto-flow.
 Then (2026-10-27) for state machine step 5 part 1 the session is named `fix-<ticket>-<repo>-<PR>`, started again `-2`
 (the rule "In the automatic flow each PR gets a fix session of its own" below). Old names stay until their sessions
 end.
@@ -56,8 +52,7 @@ the check that finds the work. The 10 minutes for a claim are gone. With a sessi
 tells that session at once and the card names it, as before. The fix session takes the PR only after that session
 left an item unanswered for 10 minutes. A claim made before the check still stops the start. Why: on orders #196
 three comments of a teammate sat from 11:57 to 12:07 with nobody on them. The 10 minutes were for a session that
-did not run. A reason on the card would have read as a duty on the maintainer. The maintainer: "ok your pic".
-Built by the item `fix-starts-at-once`.
+did not run. A reason on the card would have read as a duty on the maintainer. The maintainer left the pick to us. Built by the item `fix-starts-at-once`.
 Then (2026-11-12 17:19, claimed-session-told): a claim on the ticket no longer hides the PR's work from a running
 session of yours. PR Watch tells that session each open item once. The fix session still never starts on a claimed
 ticket, and the message then says nothing of a takeover. Why: on orders #206 the card named ORD-734-orders as the

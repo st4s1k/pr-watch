@@ -12,9 +12,7 @@ New ticket's session builds its draft with
 screen, the links, the body. A call that changes the draft is one "Changed: …" line in the chat, with Undo; the
 preview shows it at once. The word is in that chat's list only, and only that chat's session runs it. The preview has
 no field controls. The session fills them from the newest ticket of the epic (`like`). A field Jira requires that
-nothing fills is asked in the chat as a question, never guessed. The maintainer, 2026-10-17: "too many controls, check
-write-ticket skill, it handles many parts, it should be used to autofill values", and "there should always be a chat
-and the app should have tools to affect the configurations for the given part of the app, that the session can use".
+nothing fills is asked in the chat as a question, never guessed. On 2026-10-17, the maintainer said too many controls existed and asked to reuse write-ticket autofill rules. Every part with a chat should give its session tools to adjust settings.
 Then (2026-11-14) `set assignee=<name>` looks the person up with Jira's people search, the one mentions use. One
 match keeps the account id and shows the name. No match or several refuse the `set`, list names, and the session
 asks you in the chat. `set` says "Changed" when the kept value changes even if the shown words stay, and `show`

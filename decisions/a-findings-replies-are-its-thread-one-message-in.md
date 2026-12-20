@@ -15,5 +15,4 @@ version it started on (bin/jobfiles.py). It still writes talk.json at its end. A
 reopened window's flag is `"thread"`, and `"talk"`, as an older version wrote it, counts the same. A review window
 left open across the update cannot answer (its allowed list names the scripts as they were). It closes after its
 time open for questions, or with End session, and the next reply opens it again with the new names.
-Why: the maintainer (2026-10-06): "is "talk" really the best professional term for what we're doing in pr watch?",
-then "ok" to "thread", GitHub's own word (a review thread), and Slack's.
+Why: on 2026-10-06, the maintainer questioned "talk" as a term and approved switching to "thread" to match GitHub and Slack.

@@ -15,8 +15,4 @@ sends it in a process of its own (`bin/reporttell.py`, on the host's report.file
 command does not wait. Any other report, and one on a PR whose story has no session, stays a record
 only. Nothing further up gets it. The story's session passes on what is PR Watch's, by the way your
 instructions say.
-Why: the maintainer (2026-10-16): "issues can arise in review, so if implementation is leader, review sessions
-should communicate it the issues", "and it in return communicates issues to you", "what can be automated should be
-automated, AI only where strictly necessary". Then 2026-10-19, through API-8071: "it's a hierarchy", "each level in
-the hierarchy should know about the rules up to the top level they answer to", "you know only down to who you can
-reach ... review is out of your reach on hierarchy". The report no longer also went to pr-watch-dev.
+Why: on 2026-10-16, the maintainer asked review sessions to report issues up to the implementing session and then to you. They kept automation everywhere except where AI is needed. On 2026-10-19, through API-8071, they noted that each level in the hierarchy answers only to the level directly above it. The report no longer also went to pr-watch-dev.

@@ -24,17 +24,14 @@ tests/architecture.json's dashboard_bytes raised. Post and post-replies read the
 they post. The message after Auto-push's push names only the threads with no reply of yours at that read
 (bin/teamcomments/fresh.py). The check's read may be minutes old. On 2026-10-09 a session replied between its push
 and pr-watch's message, and post-replies would have posted the same replies again.
-Why: the maintainer (2026-10-08), on a session that replied to and resolved a PR's threads against PR Watch's
-message. He said "what's up with those discrepancies". Then he asked PR Watch to learn from the maintainer's own
-delivery rules, "also 1 commit per PR, not a new commit per fix". He also said "queue 123" to this. PR Watch follows
+Why: on 2026-10-08, on a session that replied to and resolved a PR's threads against PR Watch's
+message, the maintainer noticed those discrepancies. They asked PR Watch to adopt their delivery rules, including one commit per PR, and approved queuing 123. PR Watch follows
 your rule, shows what happened on GitHub, never resolves itself. It replaces "neither your session nor pr-watch
 resolves a teammate's thread" and Auto-push's "your own rules for the commit".
 Also (2026-10-13), agreed with the api ticket-workflow session. The session rebases only when Auto-rebase is off or
 PR Watch skipped the PR. Otherwise PR Watch rebases and retargets, and the session fixes, pushes on PR Watch's word,
 posts replies and owns all of Jira. Why: two rebase races on api #197 (2026-10-12 and 2026-10-13). Also replies
-stranded when the session pushed without PR Watch's word (an open "your call" holds that word for the whole PR). The
-maintainer: "you have the authority over ticket-workflow, pr-watch-dev has the authority over the app, find a way to
-play along nicely".
+stranded when the session pushed without PR Watch's word (an open "your call" holds that word for the whole PR). The maintainer asked ticket-workflow and pr-watch-dev to coordinate cleanly within their own scopes.
 Then (2026-12-02, the dev chat added it from item "A fix session can reword a commit through PR Watch", with the maintainer away).
 A reply says what is done or names the staged change, never a later action. A reply with "next push", "will be", "will reword",
 "before merge", "later", "I'll" or "gets reworded" and nothing staged is refused with one line that names `--message-file`.

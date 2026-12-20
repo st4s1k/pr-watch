@@ -13,5 +13,4 @@ the keep-going message goes out. While the session's waits mark is set (a Maven 
 stays "on it". The Fix step's "n of m" counts settled teammate comments too, not only review findings. A session
 started with an unknown skill name fails loud at launch and is restarted. It does not wait for a person.
 Why: on orders#209 (API-8118) the first fix session got "Unknown skill" for `prw:prw-pr-fix` and waited 42
-minutes (15:02 to 15:44), while the card said "on it". The maintainer, 16:19: "Both B and C", then "just fix the
-problems". Topic: `dev/topics/fix-stuck-7741.md`.
+minutes (15:02 to 15:44), while the card said "on it". At 16:19, the maintainer picked options B and C and asked to fix the problems directly. Topic: `dev/topics/fix-stuck-7741.md`.

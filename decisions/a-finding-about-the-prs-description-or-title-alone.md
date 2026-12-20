@@ -19,6 +19,4 @@ nothing else open the pass ends as with nothing outstanding. That is an approval
 into the repo's default branch. A stacked PR is never approved, so its change request stays. start-pass's verdict line
 says it. Your own PRs: unchanged (their private review reads the description against the code).
 Why: a pass found the code right and held a PR with a change request because its description did not name the new
-migration. The maintainer: "the reviewer session didn't approve cause of the PR description, it's not that
-critical should be a blocker". Then, 2026-10-13, on a triage note that asked to fill an empty description: "since
-when it's so important that a PR has a description, that we are reviewing?", and "yes" to dropping it.
+migration. The maintainer noted that a PR description issue is not critical enough to block approval. Then, on 2026-10-13, on a triage note asking to fill an empty description, they questioned why an empty description should block review. They approved dropping it.

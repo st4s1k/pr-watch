@@ -19,22 +19,19 @@ The mark goes when it is cleared, or once no open PR of yours is on its story. W
 subtask's story, wait and unwait are refused and the card offers no form. A mark kept under the subtask would hold
 that PR alone. PR Watch's messages to sessions name both commands. The page grows 7.5 KB (the component, its form
 and its words). `dashboard_bytes` raised to 994083.
-Why. The maintainer (2026-10-12), on three PRs of one story green "Nothing open · waits for an approval" with
-Merge on, while a question on Slack was open. He said "we are waiting on something to be clarified, but the UI shows
-green and ready for approvals, how shall we handle this case to be more visible?", then "queue the mark".
+Why. On 2026-10-12, three PRs of one story showed green and ready for approvals while waiting on a Slack question. The maintainer asked how to surface that external wait clearly and approved queuing the mark.
 On 2026-10-16 a wait holds the PR it names and every open PR of yours stacked on it. Its base chain reaches the PR,
 in that PR's repo. `wait … --story` (the form's "The whole story") holds every PR of the story, as before. The
 card's "Waits for Lena" and Merge's "held: waits for Lena" show only on the held PRs; the story's others go on.
 Still one mark per story, and a new wait replaces it. A mark kept from before names no PR and stays a story mark. A
 stack mark also goes once the PR it names is not open. The form's choice grows the page 1 KB. `dashboard_bytes`
 raised to 1070453. Why. A wait on one PR's question held a green, approved PR of the same story that the question
-did not touch. `unwait` was the only way out. The maintainer said "yes on the narrower wait".
+did not touch. `unwait` was the only way out. The maintainer approved the narrower wait.
 On 2026-10-22 a mark on you is your move. Its who is "you", your login, your GitHub name or that name's first word
 (bin/waits/, the names from the cards). The row, the Merge step and point 4 say "Your go"; point 4 is yours, its
 what the move. What you do shows once, folded under the row, opened in the card's sentence "Yours: …". Merge says
 "held: your go". The skills pass who "you" and what as the move. That is where, what to do, then what happens. The
-page grows 0.6 KB. `dashboard_bytes` raised to 1258434. Why. The maintainer, on a card that showed their own name
-three times and never their move, said "what does it wait for … what should I do I DON'T UNDERSTAND".
+page grows 0.6 KB. `dashboard_bytes` raised to 1258434. Why. On a card showing their own name three times without stating the required action, the maintainer asked for clear instructions on what to do.
 On 2026-12-01 a hold lists its conditions. Each line of the what after the first that starts with "- " is one:
 `<text> | <how to check> | <repo#n>`. The row counts them, "Your go · 1 of 4 met", and the card opens by itself.
 Under the mark each condition shows its state, its check as a command to copy or a link, and each PR it names with

@@ -44,10 +44,7 @@ bordered button with words sits inside a table. A job's Pause holds its next sta
 That is the dev chat's pick, and Airflow's pause works the same way. The tests job keeps its one Pause.
 Was: the Jobs table sat at the foot of the Runners card. The job rows sat in the runners' Settings card under Plan.
 Run now was a bordered button with words. Only the triage had a Pause.
-Why: the maintainer, from 14:45 to 15:13, "this button style has no place inside a table", "I want to be able to pause
-any job I want", "put the pause before the session button", "I think we need a jobs section ... with a separate
-settings section, not mix em all together in one settings section", "no pause button, no session button". Then "yes"
-at 15:26 to the redrawn mock. Tools item "the Settings card lines up, and the jobs get a card of their own".
+Why: on 2026-11-07, the maintainer rejected bordered buttons inside tables and asked to pause any job before the session button. They wanted separate Jobs and Settings sections. They approved the redrawn mock at 15:26. Tools item "the Settings card lines up, and the jobs get a card of their own".
 Then (2026-11-10 02:25). The groom gets a freer prompt first, then runs on Fable 5.2. A dig settles which queue moves
 it may make itself. Why: in 3 weeks it made 28 moves against 388 by hand, as its prompt forbids most moves. A better
 model is wasted while it may not act. The maintainer picked this order at 02:24.
@@ -58,19 +55,16 @@ a Resume of one runner or job ends the top Pause. Every other runner and job is 
 there, its Pause would end a triage that runs, and a job's running session must finish. While Doctors is paused, a
 runner that stopped with a word stays down until Resume.
 Was: only the top Pause held the jobs.
-Why: the maintainer on 2026-11-07, "I want to be able to pause any job I want". Tools item jobs-card.
+Why: on 2026-11-07, the maintainer asked to be able to pause any job. Tools item jobs-card.
 Then (2026-11-13). The devboard's group "Waiting on the side" is gone, and so are `dev/inbox/` and `inbox-take`. An
 inbox file never waited on the maintainer. The runner took it in at its next pass. "Needs your answer" stays in
-/progress only. Why: the maintainer on 2026-11-11, "your picks btw". The picks were to remove the group and its inbox
-count, with no "Needs your answer" in its place. Tools item inbox-goes.
+/progress only. On 2026-11-11, the maintainer approved our picks to remove the group and its inbox count without replacing it. Tools item inbox-goes.
 Then (2026-11-14). A runner's and a job's "Share of the week" is called "Share of use". It is each one's part of what
 the week used, and the parts add up to 100 %. It was a runner's units over 1 % of the week with the resets added back,
-so five runners read 131 % while This week said 49.7 %. Why, the maintainer, 2026-11-14 04:08, "2. yes". Tools item
-`share-of-use`.
+so five runners read 131 % while This week said 49.7 %. On 2026-11-14, the maintainer approved option 2 (`share-of-use`).
 Then (2026-11-15 15:03). No cron lines. Every job runs on its own conditions, and Next run says them in words, as
 Doctors and Errors triage do. The When column, the Timer table and the croner crate go. Each job's rule lives in its
 own entry. Was: the heading said "each has its own cron line, model, effort and source". Why: no When box was ever
 changed, and a box showed a gate as the schedule. Groom said "At 12:15" and ran 19 times at other hours on
-2026-11-14. The maintainer, 2026-11-15 01:06, "these crons are confusing", then "your picks" at 15:03. Topic
-cron-settings.
+2026-11-14. On 2026-11-15, the maintainer found crons confusing and approved our picks (topic cron-settings).
 Then (2026-12-01): a dig is a job too, with its own Jobs row, started by the watchdog. The Tools runner no longer runs digs between items. See DECISIONS "The devboard needs no chat".

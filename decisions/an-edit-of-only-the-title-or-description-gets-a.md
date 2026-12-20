@@ -16,5 +16,4 @@ One event toward the daily limit. A push still gets a review of its code (a rech
 That holds also for one that comes before the short pass starts (its queue entry becomes one). It holds for one that
 comes after too (self-start refuses it and queues that review in its place). Review now on a PR with nothing queued is
 a full review.
-Why: on 2026-10-03, 8 full private reviews in one afternoon came from description edits alone, the head unchanged; the
-maintainer: "I wish to automate what can be automated" and "be more conservative on the token usage".
+Why: on 2026-10-03, 8 full private reviews in one afternoon came from description edits alone, the head unchanged. The maintainer asked to automate what can be automated and save token usage.

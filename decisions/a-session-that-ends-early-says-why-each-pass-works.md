@@ -11,6 +11,4 @@ A review session's window
 stays after Claude Code ends, so its error shows the exit status and the last lines of its screen. A private
 review's error never speaks of a claim or a lock. A pass in pr-watch's own clone (a private review or not) runs in a
 worktree of it, one per PR, removed when its window closes. A folder of yours (repos[].folder) is used as it is.
-Why: the maintainer: "check error log claim lock came off or something". A private review ended 28 s after its
-start, nothing said why, and its error spoke of a claim and lock it never had. Private reviews of two PRs shared
-one checkout while both windows stayed open.
+Why: the maintainer reported an error log mentioning a claim lock error. A private review ended 28 s after its start, nothing said why, and its error spoke of a claim and lock it never had. Private reviews of two PRs shared one checkout while both windows stayed open.

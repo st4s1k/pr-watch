@@ -10,5 +10,5 @@ state: in force
 The log, actions.log, says "the running review already reads it". A pass that records drops
 it at its start. A Stop, a second time-limit stop or a pass that died takes it off too (not tried again). A newer
 head shows "again after the pass that runs now".
-Why: the maintainer: "why are duplicate jobs in the queue". Dropping the entry outright would lose the review of
+Why: the maintainer asked why duplicate jobs appeared in the queue. Dropping the entry outright would lose the review of
 that push when the running pass records nothing (the watcher reports each head once).

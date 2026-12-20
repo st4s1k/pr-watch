@@ -16,8 +16,4 @@ change something). A test that writes fails, naming what it changed, and moves t
 What a read writes by itself is no change. That is a lock file, gh's kept answers (gh-etags), a fake's working folder,
 and a fake's record of a call that only reads. Cleanup stays per test. A test that writes gets a fresh sandbox,
 deleted after it.
-Why: the maintainer (2026-10-13): "can't we reuse stuff, move cleanup to the end of the test job instead of cleaning
-up after each test?", then "yes" to one server per test class for tests that only read. Cleanup stays per test, as
-deleting a folder takes milliseconds and leftovers make tests flaky. A shared class's part of 12 tests started its
-dashboard again for every part (test_components, 8 starts for 87 tests). Its tests could leave a change for the next
-one unnoticed (test_server.Dashboard, an error acknowledged, the setup's brew install).
+Why: on 2026-10-13, the maintainer asked about reusing test setup and delaying cleanup to speed up tests. They approved sharing one server per read-only test class. Cleanup stays per test, as deleting a folder takes milliseconds and leftovers make tests flaky. A shared class's part of 12 tests started its dashboard again for every part (test_components, 8 starts for 87 tests). Its tests could leave a change for the next one unnoticed (test_server.Dashboard, an error acknowledged, the setup's brew install).

@@ -37,21 +37,14 @@ Then (2026-11-16, qa-last-merge): only the maintainer's own subtasks hold the no
 DevOps subtask made from a ticket-needed ask, never does. Why: API-8142 on API-8140 has no PR and never merges, so
 the note could never be written.
 Why: on API-8116 the last subtask's note, for a change with tests only, replaced the whole For QA part. The line about
-an earlier subtask's two new columns was gone. The same story had moved to Ready to Test with no note at all. The
-maintainer, 2026-11-12 14:38, to one block per subtask: "No, one note"; and on a story with no note: "why does the
-story have no QA note?"; 14:45, to the two picks (ask on the row, and only the last session writes): "yes to your
-picks".
-Why: the maintainer, 2026-10-13, after a test-code-only PR merged and its ticket sat In Progress: "is there anything
-for qa? shouldn't the automatic flow decide that?", "ticket workflow handles this type of stuff, shouldn't app's
-sibling skill do the same", then "yes" to the session doing it under the guard; and "consistency and congruency is
-key, take from ticket workflow the inspiration and make it automated".
+an earlier subtask's two new columns was gone. The same story had moved to Ready to Test with no note at all. On 2026-11-12, the maintainer rejected one block per subtask in favor of a single note. They asked why the story lacked a QA note and accepted asking on the row with only the last session writing it.
+Why: on 2026-10-13, a test-code-only PR merged and its ticket sat In Progress. The maintainer asked the automatic flow to decide whether QA is needed, keeping parity with ticket-workflow under the guard.
 
 Then (2026-12-04): the by-hand checks of a closed subtask are a separate block in the story's For QA part: one
 paragraph per subtask, `By hand (<key>): <the plan's By hand text>`. PR Watch's own code writes it, never a session
 (`carry_by_hand` in `crates/features/jira/src/byhand.rs`). The story's QA note, written by the session of its last
 merge, replaces the rest of For QA and keeps these paragraphs; `prw jira comment --update` keeps them too. Adding the same subtask's line twice adds it once.
-Why: the story has one QA note written by one session, and the checks of earlier subtasks must not be lost when it
-is written; the maintainer, 2026-12-04: "too much manual intervention".
+Why: the story has one QA note written by one session, and the checks of earlier subtasks must not be lost when it is written. On 2026-12-04, the maintainer wanted to remove manual intervention here.
 
 Then (2026-12-17, topic jira-kept-current-by-itself): the facts of the status comment become PR Watch's own work, see "PR
 Watch's own code keeps the facts in a story's status comment true at each check". A session then writes only words there:

@@ -9,5 +9,4 @@ state: in force
 
 An item cut because it shipped in another item,
 is done, or whose test passes on main is deleted outright (git keeps it). Parked holds only what waits for a fix or
-an answer, and items dropped for other reasons. Why: the maintainer, "if they're shipped remove them completely,
-everything that is shipped can't be parked", "we cut for economy not for having a history", then "Only shipped ones".
+an answer, and items dropped for other reasons. Why: the maintainer wanted shipped items deleted outright rather than parked, noting cuts save space rather than keep history. They scoped this to shipped items only.

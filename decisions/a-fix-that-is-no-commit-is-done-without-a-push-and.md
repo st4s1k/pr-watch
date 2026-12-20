@@ -14,5 +14,4 @@ become `done` (the same step a carrying push takes, `localreview.mark_done()`). 
 "Nothing to push:
 apply the new description on GitHub yourself and post your replies with `<command>`" (`bin/fixpush/nopush.py`). A
 path of the repo, a diff read in a checkout, a comment's or a handed change's fix keep waiting for their push.
-PR Watch writes nothing to GitHub. Why: the maintainer's dev chat, 2026-10-26 ("is this frozen or what"). Storage
-#201 sat in Pushing · "Fixes not pushed" for 80 minutes over a description-only fix.
+PR Watch writes nothing to GitHub. Why: on 2026-10-26, the maintainer asked whether it had stalled because storage #201 sat in Pushing · "Fixes not pushed" for 80 minutes over a description-only fix.

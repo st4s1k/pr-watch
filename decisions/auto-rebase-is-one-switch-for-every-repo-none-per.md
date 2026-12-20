@@ -12,6 +12,5 @@ under Reviews and the panel's "Auto-rebase" row) alone turns it on or off. Repos
 no Auto-rebase switch, and `set-auto-rebase` with a repo is refused. A `repos[].auto_rebase.on` an earlier version
 wrote is ignored and dropped on Save; `repos[].auto_rebase.check` stays. Rebase now and Rebase all behind stay. Every
 flip is a settings.log line.
-Why: the maintainer, after v1.64.0: "no need for autorebase per repo", "just my prs autorebase that's it, cause I can
-rebase only my prs, at least I have the right only for that". It only ever touched their own PRs, and a switch per
+Why: after v1.64.0, the maintainer asked for one global Auto-rebase toggle since they can only rebase their own PRs. It only ever touched their own PRs, and a switch per
 repo read as if it might touch others'. It replaces "Each repo has its own Auto-rebase switch".

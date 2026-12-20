@@ -23,12 +23,8 @@ edit`. One GitHub refuses (no collaborator, someone gone) is passed. Ready asks 
 keeps it asked for that push. Only no answer is an error. pr-fix's push note for a push that only rebased
 says "rebase only, same changes". The page grows about 1 KB (two fields' help, two tour stops).
 `dashboard_bytes` raised to 1069430, which also takes in 1.9 KB that grew on main before, unrecorded.
-Why. The maintainer, 2026-10-13, a thought experiment of the whole flow running by itself. That goes on until it
-"waits for an approval, and then it merges on its own without me doing anything". Also "consistency and congruency
-is key, take from ticket workflow the inspiration and make it automated". Before, Ready only ran `gh pr ready`.
-Nobody was asked, and a push that dropped an approval left the PR waiting for ever. Confirmed with "yes, queue
-everything".
+Why. On 2026-10-13, the maintainer mapped out the whole automatic flow waiting for an approval and merging by itself. They asked to model it consistently on ticket workflow and confirmed queuing everything. Before, Ready only ran `gh pr ready`, nobody was requested, and a push that dropped an approval stalled the PR.
 Then (2026-10-29) Ask again also asks a teammate who only commented. It does so once a push carries the fixes of all
 their comments and each has its reply. They are requested again, once per push, as one whose approval a push lost.
-Why. In orders #170, on 2026-10-29 Lena's 8 comments were fixed and answered at 17:01, but GitHub had dropped his
-request when he commented. Ask again asked nobody. The maintainer said "yes".
+Why. In orders #170, on 2026-10-29 Lena's 8 comments were fixed and answered at 17:01, but GitHub had dropped their
+request when they commented. Ask again asked nobody. The maintainer approved adding this.

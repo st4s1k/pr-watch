@@ -15,8 +15,7 @@ PR's diff is unchanged.") and carried-over review apply.
 Only pr-watch's own pushes count (kept with the base PR's result, its last five). A PR whose base someone else rebased
 is left alone. One passed over (its private review ran) moves at a later check while Auto-rebase is on, or by Rebase
 now on its own card. Rebase now's question names the PRs that follow.
-Why: the maintainer, on a PR red "Conflicts with feature/…" after Auto-rebase rebased its base PR on main: "why is
-this not rebased yet?", then "yes queue it as bug"; `git rebase --onto` applied clean.
+Why: a PR turned red with "Conflicts with feature/…" after Auto-rebase rebased its base PR on main. The maintainer asked why and queued a bug fix. A `git rebase --onto` applied clean.
 A push PR Watch's own fix session made on Auto-push's word counts as pr-watch's own (2026-10-16). The PRs built on it
 move at the next check, the same way ("Rebased on #107's new head `b41aec2`."). A stacked move that conflicts says
 "conflicts with #107's new head b41aec2: <files>" on the card and in actions.log. With the PR's Auto-fix on it is

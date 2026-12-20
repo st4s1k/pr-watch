@@ -7,9 +7,7 @@ state: in force
 
 # A kind is any one word (2026-11-04).
 
-The maintainer, 2026-11-04 01:18: "kind should allow Other/Custom enum with a
-string value, so that parity isn't hardcoded, especially after rust migration is done". Then "yes" (01:19) to these
-rules. Any one word of lowercase letters and hyphens is a kind. The six known ones (bug, parity, behaviour, feature,
+On 2026-11-04, the maintainer wanted kind to allow custom string values so parity is not hardcoded after the Rust migration. They approved these rules. Any one word of lowercase letters and hyphens is a kind. The six known ones (bug, parity, behaviour, feature,
 docs, polish) keep their order inside a size. An unknown word builds after polish in its size. The devboard shows the
 word as written. The item check (`item.ts`), the order (`order.ts`), queue-add and the devboard's `Kind`
 (`Other(String)`) follow. An empty or two-word kind is still refused.

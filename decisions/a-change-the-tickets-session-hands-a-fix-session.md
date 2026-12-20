@@ -41,9 +41,7 @@ also the ones given later, and PR Watch's command only with pr-fix's words. Allo
 repo's own Claude settings still add to the list, as for a review pass. The build and test commands run the repo's own
 code, which no list or guard sees inside. A command it needs and is refused, it reports in Errors. The session on a
 ticket (pr-implement) runs in Claude Code's auto mode instead ("A background session's allowed list stays tight").
-Why: the spec the maintainer said yes to (2026-10-09). "Its command list is fixed at start, like a review pass's: the
-repo's build and test commands, git add, commit --amend, push --force-with-lease to that branch only. Nothing else
-pushes."
+Why: the maintainer approved the spec on 2026-10-09 with a fixed command list at start. It allows build and test commands, git add, commit --amend, and force-push with lease to that branch.
 Then (2026-10-12) its hold, the pull note and its end. Your checkout holds it as Auto-rebase reads it (the rebase
 feature's local_problem()). That is when the repo's Local folder has commits on the branch not on GitHub. Or a
 checkout of the branch has uncommitted changes. Or a rebase of it runs. A branch only behind, at a commit PR Watch's
@@ -65,11 +63,8 @@ hold's git reads never fetch from GitHub (GIT_NO_LAZY_FETCH). A commit PR Watch'
 branch's history it knows. Its record and the ticket's go, and PR Watch never picks it again for the ticket's PRs. So
 a new finding or comment starts one again. One that ended by itself before it was done still does not start again by
 itself. Work that comes before it closes makes it not done again.
-Why: the spec the maintainer said yes to (2026-10-09), "Holds" and "After its push", and the item's part 4: "the hold
-while your checkout has unpushed work on the branch, the pull note to a session that opens there after its push, and
-its end once the push is seen and the replies posted, or once you give the PR back on the card".
-Then (2026-10-27), state machine step 5 says no push word. The fix session reports "fixes staged" and PR Watch pushes
-with a lease. The maintainer: "Yes, PR Watch pushes".
+Why: the maintainer approved the spec on 2026-10-09 and its part 4 rules. That covers holding unpushed work, sending pull notes, and ending after the push or hand-back.
+Then (2026-10-27), state machine step 5 says no push word. The fix session reports "fixes staged" and PR Watch pushes with a lease, as the maintainer confirmed.
 Then (2026-12-02, the dev chat added it from item "A fix session can reword a commit through PR Watch", with the maintainer away).
 PR Watch hands a change itself, by "PR Watch", once per ask. That is when a teammate's answered or resolved thread asks for the commit
 message and the head still has the old one. The change carries the reviewer's link and the head's message. The session stages the new message

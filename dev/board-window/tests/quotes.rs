@@ -31,10 +31,12 @@ Wrapped across two lines: the maintainer (2026-01-02):
 Multi-quote: the maintainer (2026-01-02): \"first part\", \"second part\", and \"third part\".
 
 Then (2026-01-03): \"follow-up quote\" in the maintainer paragraph.
+
+Comma forms: the maintainer, 2026-01-02, \"comma form\", and the maintainer, \"bare comma form\".
 ";
     assert_eq!(
         Quotes::hits(text),
-        vec![6, 8, 10, 12, 13, 14, 16, 18, 20, 23, 25, 27]
+        vec![6, 8, 10, 12, 13, 14, 16, 18, 20, 23, 25, 27, 29]
     );
 }
 
@@ -96,4 +98,61 @@ fn notes_strip_meta_drops_only_frontmatter_session_and_modified_lines() {
 
     let plain = "No frontmatter here.\noriginSessionId: kept\nmodified: kept\n";
     assert_eq!(Notes::strip_meta(plain), plain);
+}
+
+#[test]
+fn extended_maintainer_and_pronoun_quote_forms_are_flagged() {
+    let text = "\
+Why: the maintainer (2026-01-02), on the panel edge: \"labels clip on narrow panes\".
+
+The maintainer, 2026-01-03, on [sample-1], \"retry needs a clear reason\".
+
+Why: the maintainer, after v1.2.0: \"one switch is enough\".
+
+Why: the maintainer, on the new box, \"keep the header inside\".
+
+Why: the maintainer (2026-01-04), after a session asked \"should I notify?\" in a hidden pane: \"keep alerts visible\", then \"ok\".
+
+The chat sets urgent on the maintainer's word: \"urgent is allowed when needed\".
+
+Then (2026-01-05, the maintainer's \"like the index\"): files split by month.
+
+The maintainer reviewed the blocker. He said \"not a merge stop\". His words: \"warn once instead\", then \"yes\".
+
+The maintainer asked the build session \"why not reuse the same branch?\".
+
+Why: the maintainer, 2026-01-06, picked option B to halve the buttons and said \"looks good\" on every mockup.
+
+The maintainer approved the two mockups (`a.png` and `b.png`) with \"go\".
+";
+    assert_eq!(
+        Quotes::hits(text),
+        vec![1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21]
+    );
+}
+
+#[test]
+fn bare_comma_and_prose_around_maintainer_do_not_false_flag() {
+    let text = "\
+For the maintainer, \"Blocked\" means wait.
+
+To the maintainer, \"Blocked\" means wait.
+
+Once checked by the maintainer, \"Blocked\" clears.
+
+The maintainer noted the layout. Then (2026-11-23), \"Clear\" stays on the bar.
+
+The maintainer approved mockups/a.png on 2026-01-02 with a waiting \"now\".
+
+On 2026-01-02, the maintainer agreed that the \"Close\" button read like closing the PR.
+
+The maintainer approved showing \"Waits for you\" in amber.
+
+The maintainer said yes to \"Plan once, parts reuse\" on 2026-01-02.
+
+The title has its own line, two at most, then \"…\". The maintainer picked row 3 on 2026-01-02.
+
+The comment says \"Rebased on main.\", then \"Diff is unchanged.\" The maintainer approved it on 2026-01-02.
+";
+    assert!(Quotes::hits(text).is_empty(), "{:?}", Quotes::hits(text));
 }

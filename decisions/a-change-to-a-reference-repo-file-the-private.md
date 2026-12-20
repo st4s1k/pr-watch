@@ -18,6 +18,4 @@ finding. Its end moves the files to the new commit and drops the mark. A pass th
 now) gets the same ask as one more line. A change to other files marks nothing; a commit the folder lacks (a
 force-push) counts every read file as changed. Changed back: the mark goes. No reference repos: nothing is recorded,
 fetched or said. Code: `bin/myprs/refschange.py`.
-Why: the maintainer, 2026-10-19: "the question is when it is really ready, when there are no comments, no gaps, no
-dependencies, nothing to discuss with architect, everything is green and it satisfies everything", and "by satisfies
-everything I mean the latest status quo, architecture + ticket + slack + jira corrections".
+Why: on 2026-10-19, the maintainer explained that ready means no open comments, no gaps, no dependencies, and no architect questions. Everything must be green and match the latest architecture, ticket, Slack, and Jira rules.

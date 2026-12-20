@@ -11,6 +11,5 @@ Behind its base PR with nothing in conflict, it is grey **Base moved**. It is fo
 (never "needs you", also while queued or reviewing). Its line is muted, "Base moved: 1 commit of feature/x (#72) is
 not in this branch", Copy as prompt kept. A conflict with that PR is red **Conflicts**. Red as before: a rebase of
 it that skipped, behind main, or behind a base branch no open PR has.
-Why: asked "red 'needs you', or quiet grey 'base moved'?", the maintainer, 2026-10-05: "ok" to grey, red only when
-the move makes a conflict. Rebasing on every push of the base PR is churn. The rebase that counts comes when the
+Why: asked whether to show red needs you or quiet grey base moved, the maintainer approved grey on 2026-10-05, saving red for conflicts. Rebasing on every push of the base PR is churn. The rebase that counts comes when the
 base merges, and Auto-rebase does that one.

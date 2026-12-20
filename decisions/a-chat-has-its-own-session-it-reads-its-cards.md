@@ -24,21 +24,8 @@ as today. A chat never starts, stops or resumes another session, pushes, writes 
 changes another session's work. Each spec lists its words once (`Word(name, forms, says)`). The permission list, the
 guard's words and the first message come from it. `tests/test_chatwords.py` runs every word of every spec through the
 list and the guard, bare and with arguments. A chat's session runs on a new "Chat" row of Settings › Model, Claude
-Code's own by default. Spec: `dev/specs/chat-sessions.md`. Why: the maintainer, 2026-10-27: "didn't we agree somewhere
-that a chat session is a new session? it can interact with card related sessions, albeit PR or ticket, messaging them,
-reading their histories if they are ended, to avoid interfering with the actual session work (like fix, or other
-specialized session)"; then "own session but we need to determine a robust set of permissions and communication rules
-to avoid bugs, like not having a permission for something and stuff". To the spec's four questions, all as proposed. A
-new "Chat" model row. The story's and fix sessions (a fix session only about its PR's work). What you type is the
-answer, word for word. Live and ended history, read-only. Then, on a change asked of an ended session, the maintainer
-picked "through the table" (2026-10-27). Fix sessions keep only findings and comments, and the move goes through the
-table's door (`dev/specs/state-machine.md`, "Chat with the ticket session"). Then the Ticket chat gets `ticket-draft`,
-as New ticket has, limited to editing its own ticket and its subtasks. Only your "Update <KEY>" press writes Jira (the
-2026-10-21 press rule stays). The preview shows an edit's body as a diff, variant A (the maintainer picked "A, lines
-in place", 2026-10-27, ~/.pr-watch-dev/mockups/ticket-edit-diff/). It has a count line, changed lines red and green with the
-changed words marked, unchanged runs folded.
-Then (2026-10-27): "These wait for state machine step 3" now means step 5 for "change asked" and Reworking; the
-session words they named shipped on 2026-10-20. The maintainer: "step 5, as the spec says".
+Code's own by default. Spec: `dev/specs/chat-sessions.md`. Why: on 2026-10-27, the maintainer recalled agreeing that a chat is its own session. It messages card sessions and reads ended histories without interfering in their work. They wanted clear permission and communication rules so nothing breaks. To the spec's four questions, all as proposed. A new "Chat" model row. The story's and fix sessions (a fix session only about its PR's work). What you type is the answer, word for word. Live and ended history, read-only. Then, on a change asked of an ended session, the maintainer picked routing through the table (2026-10-27). Fix sessions keep only findings and comments, and the move goes through the table's door (`dev/specs/state-machine.md`, "Chat with the ticket session"). Then the Ticket chat gets `ticket-draft`, as New ticket has, limited to editing its own ticket and its subtasks. Only your "Update <KEY>" press writes Jira (the 2026-10-21 press rule stays). The preview shows an edit's body as a diff with lines in place, variant A, picked by the maintainer on 2026-10-27 (`~/.pr-watch-dev/mockups/ticket-edit-diff/`). It has a count line, changed lines red and green with the changed words marked, unchanged runs folded.
+Then (2026-10-27): the earlier note on waiting for state machine step 3 now means step 5 for "change asked" and Reworking, as the spec states. The session words they named shipped on 2026-10-20.
 Then (2026-10-31, `prw`): a chat's thread is in pr-watch.db (`chats`, `chat_messages`, `chat_asks`) and its session's
 folder is `chats/<id>/`. A chat idle for 30 minutes ends its session. The New ticket chat ends with it; the Ticket
 chat stays and your next message starts the session again. `tell` answers "Queued for <name>" and sends once, marked,
@@ -54,19 +41,9 @@ pressed rebase runs as Rebase now does. The chat then tells your session to pull
 Watch's own comment on its PR, keeping the old body for Undo, never anyone else's. It never merges without approval,
 never force pushes over the lease, and never acts on another card. Each action is an Activity line, "you via chat".
 Chat shows only on an opened My tickets row. For card chats, the sentences above no longer hold where they keep a chat
-from starting or stopping sessions, pushing, or messaging yours. Why: the maintainer, 13:09: "I wanted a chat
-interface for the user to be able to chat with each PR or ticket, and perform actions via chat, to unblock stuff like
-we are unblocking now". Then on mockup ~/.pr-watch-dev/mockups/card-chat/: "One chat per card", "Switches at once, rest waits",
-"Yes, shown in the thread", "Rebase, then tell your session", "Only on the opened row" and "Yes, with Undo" (topic
-card-chat).
-Then (2026-11-09 16:35) the maintainer picked "Only after the pass (Recommended)". The card chat may not edit a review
-lock comment while its pass runs, because the pass rewrites that comment each minute. After the pass it may, with
-Undo. This narrows the 14:04 line on editing PR Watch's own comment.
-Then (2026-11-09 18:06) a told session may also ask you back with `chat <id> ask` while its ask is open. The question
-shows in the thread under its name and keeps the ask open. Your answer goes to that session, as `tell` sends it. Its
-`say` gives the result and closes the ask. A refused word states the real rule, and the chat words its asks for that
-reply. Was: the told session replies only with `chat <id> say`. Why: at 18:05 the maintainer said "yes yes yes" to the
-true refusal words, a question back, and an ask kept open for it (topic chat-wrong-session).
+from starting or stopping sessions, pushing, or messaging yours. Why: at 13:09, the maintainer wanted a chat interface per PR or ticket to perform actions and unblock stalled work. On mockup `~/.pr-watch-dev/mockups/card-chat/`, they picked one chat per card and instant switches. They also picked showing results in the thread, rebasing before telling your session, showing chat only on opened rows, and Undo (topic card-chat).
+Then (2026-11-09 16:35) the maintainer picked waiting until after a review pass. The card chat may not edit a review lock comment while its pass runs, because the pass rewrites that comment each minute. After the pass it may, with Undo. This narrows the 14:04 line on editing PR Watch's own comment.
+Then (2026-11-09 18:06) a told session may also ask you back with `chat <id> ask` while its ask is open. The question shows in the thread under its name and keeps the ask open. Your answer goes to that session, as `tell` sends it. Its `say` gives the result and closes the ask. A refused word states the real rule, and the chat words its asks for that reply. Was: the told session replies only with `chat <id> say`. Why: at 18:05 the maintainer approved the true refusal words, a question back, and an ask kept open for it (topic chat-wrong-session).
 Then (2026-11-12 12:25) a chat's session is your own Claude session, with its card's context and no guard. It starts
 as Start in my session does, with your settings and permissions. It has no guard hook, no permission mode and no word
 list. On top of your settings the launch allows only PR Watch's own command. Its first prompt is the card's context,
@@ -85,22 +62,14 @@ Was: a chat's session ran under the guard on a fixed word list. What you typed w
 chat never started or stopped a session, pushed, wrote Jira or changed another session's work. A card chat was refused
 a merge without approval, a force push over the lease and an act on another card (14:04). Those three now ask first. A
 card chat was refused an edit of a review lock comment while its pass ran (16:35). It now asks first and says the pass
-will overwrite the edit within a minute. Why: on 2026-11-12 a Ticket chat could not open a draft for its user, and their
-order went to a plan session as its answer. The maintainer, 11:24: "I don't like when a chat can't do what I tell it
-to do, and it should be generalized, when I open a chat for a PR or ticket, it only adds relevant context, but it is
-not guarded or filtered in any way, just like we do here". At 11:43: "I thought we would have a dedicated chat
-session", then "regular claude session ...-pr-chat" and "regular claude session ...-ticket-chat". At 11:45: "a guard
-only if it prompts a decision in chat with buttons and stuff, never block the user from something, it's bad". At
-12:25: "your picks", on the mockup (`~/.pr-watch-dev/mockups/chat-unguarded/sheet.png`) and on the first message starting the
-session. Topic: `dev/topics/chat-unguarded.md`. Items chat-own-session, chat-answer-row and chat-hard-asks.
+will overwrite the edit within a minute. Why: on 2026-11-12 a Ticket chat could not open a draft for its user, and their order went to a plan session as its answer. At 11:24, the maintainer wanted unguarded PR and ticket chats that only add card context and obey every order. At 11:43 they clarified that each PR or ticket gets a dedicated regular Claude session named `...-pr-chat` or `...-ticket-chat`. At 11:45 they asked for guards to prompt decisions in chat with buttons instead of blocking the user. At 12:25 they accepted the picks on `~/.pr-watch-dev/mockups/chat-unguarded/sheet.png` and on the first message starting the session. Topic: `dev/topics/chat-unguarded.md`. Items chat-own-session, chat-answer-row and chat-hard-asks.
 Then (2026-11-12 12:46) a chat steers its card's flow as you. It does what the card's buttons do. It starts, tells,
 stops and resumes a session, flips Auto-fix and Auto-push, starts a review, and moves the PR or the ticket to another
 stage. Each is a `prw` word it runs as you. A stage move goes through the door, so the state machine stays the one
 writer. Every move a card's button makes gets such a word, and a test holds that. Only the three hard actions ask
 first. A switch it flipped has Undo in the thread, and each act is an Activity line, "you via chat". A stop from the
 chat holds the work at its stage, and nothing starts again by itself. Stop and Resume themselves are settled in the
-topic session-no-end. Was: a rebase, a push, or a session start or stop was a step you pressed first (14:04). Why: the
-maintainer, 12:46: "also, I want to be able to manipulate the flow from chat to make course corrections if needed".
+topic session-no-end. Was: a rebase, a push, or a session start or stop was a step you pressed first (14:04). Why: at 12:46, the maintainer wanted to steer the flow from chat to make course corrections.
 Item card-chat-steps.
 Then (2026-11-14) a chat's first prompt holds the thread so far. A message that starts a session is in it and is not
 typed again. Was: the Rust port dropped the thread, so the message that started a Ticket chat's session never reached
@@ -114,5 +83,5 @@ rule above, and is never refused. Two words are added, `prw jira parent <KEY> <P
 parent. Why: on 2026-11-14 at 03:57 and 04:04 a Ticket chat refused to move a ticket or draft a new subtask. The
 maintainer moved it by hand. Items chat-own-session and jira-parent-assign.
 Confirmed: "dev chat, 2026-11-14 04:03, night mode, Recommended pick of [jira-assignee-name-3]".
-Then (2026-11-22) a chat's first context is everything the app knows of its PR or ticket now. A chat reads and messages any session, not only its card's. The two rules for the one who receives stay. A private review is never messaged, and a fix session hears only about its own findings. The app makes no ask in a chat. It asks nothing before a merge, a forced push or a change on another card. The hook and the bubble of the 2026-11-12 Then are not built. A work session's question is plain text in the chat, so the answer row and the amber line of that Then are not built either. The session asks by its own judgment, as Claude does. Was: a chat read and messaged only the sessions of its card, and those three actions asked first. A chat has no card of its own now, so each such ask would fire all the time. Why: the maintainer, 2026-11-22 03:03, "there's no other card for a chat, chat operates at the whole application level" and "they have the responsibility and agency to do so".
-Then (2026-11-22) a chat's session runs with no permission prompts at all. Its launch sets the permission mode that never stops on a prompt, so the session never waits for a press that nobody sees. Was: the launch gave a chat no permission mode, and your settings decided what it was asked. Why: the maintainer, 2026-11-22, "yes to all your picks", on the pick that chat sessions run with no permission prompts at all (topic chat-dock, [chat-dock-5]).
+Then (2026-11-22) a chat's first context is everything the app knows of its PR or ticket now. A chat reads and messages any session, not only its card's. The two rules for the one who receives stay. A private review is never messaged, and a fix session hears only about its own findings. The app makes no ask in a chat. It asks nothing before a merge, a forced push or a change on another card. The hook and the bubble of the 2026-11-12 Then are not built. A work session's question is plain text in the chat, so the answer row and the amber line of that Then are not built either. The session asks by its own judgment, as Claude does. Was: a chat read and messaged only the sessions of its card, and those three actions asked first. A chat has no card of its own now, so each such ask would fire all the time. Why: on 2026-11-22 at 03:03, the maintainer noted that a chat has no card and operates across the whole app with full agency.
+Then (2026-11-22) a chat's session runs with no permission prompts at all. Its launch sets the permission mode that never stops on a prompt, so the session never waits for a press that nobody sees. Was: the launch gave a chat no permission mode, and your settings decided what it was asked. Why: on 2026-11-22, the maintainer accepted all picks for running chat sessions with no permission prompts (topic chat-dock, [chat-dock-5]).

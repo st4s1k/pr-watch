@@ -14,9 +14,6 @@ when an estimate is corrected. Tab, the arrow keys and Next scroll the row they 
 no row is out of reach. Every row is still in the list. This does not cut a list short, as "Every row of a list is
 shown, never "and N more"" asks.
 
-Why: the maintainer, 2026-11-24, said "other apps dont give me such freezes and stutter on scroll, feels resistant,
-slack for example feels smoother, even though it's a much bigger app". The frame profile found that every pane draws all
-its rows, in view or not. Only `addrepo.rs` used `show_rows`. Drawing only the rows in view cuts the time most. The cost
-is that a row off screen leaves the Tab order and the screen reader's tree until it is scrolled to. The maintainer,
-2026-11-24 ([virtual-1]), said "yes only if it will be seamless, if even a part of a row is visible, it should be drawn,
-no disappearing on user's eyes".
+Why: on 2026-11-24, the maintainer reported scrolling freezes compared to smoother apps like Slack.
+The frame profile found that every pane draws all its rows, in view or not. Only `addrepo.rs` used `show_rows`. Drawing only the rows in view cuts the time most. The cost
+is that a row off screen leaves the Tab order and the screen reader's tree until it is scrolled to. On 2026-11-24 ([virtual-1]), the maintainer approved it only if partial visible rows are drawn seamlessly without disappearing.

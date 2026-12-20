@@ -15,8 +15,7 @@ check and someone else's commits. It skips on your local unpushed commits or unc
 that branch. It skips on a push made meanwhile. A skip is red on the card and one warning in Errors. It makes one try
 per (main head, PR head).
 The check command is set only on the Mac, never from the phone.
-Why: the maintainer: "it should be togglable", "yes, put it next to My PRs". Each push reruns CI and may drop
-approvals, so it is opt-in. A command run on the Mac is risky from the phone, as the terminal is.
+Why: the maintainer wanted Auto-rebase toggleable beside My PRs. Each push reruns CI and may drop approvals, so it is opt-in. A command run on the Mac is risky from the phone, as the terminal is.
 Then (2026-11-05): a rebase pushes only onto the heads it started from. The lease is on the PR's head at the start,
 not on the picture, which the check refreshes every minute. If the base (main, or the PR below) moved since the start,
 nothing is pushed and the job ends as a lost lease: "the base moved while the conflict was solved; the next check

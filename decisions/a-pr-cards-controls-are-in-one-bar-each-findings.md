@@ -18,11 +18,9 @@ finding: its text, then in its fold its fix and one row. In the row, who was tol
 muted. Its mark and Copy as prompt at the right. A teammate's comment the same, under its comments. A line's own
 buttons stay on it (the channel box's Copy and Close, the telling line, the behind-main line). The page grows about 9
 KB (the bar, its menu, the session line's module): tests/architecture.json's dashboard_bytes raised.
-Why: the maintainer (2026-10-06), on a repo's card: "buttons are all over the place", then (2026-10-07): "I'd like
-to see controls on top of the card"; then (2026-10-08) of the card-structure mockup, the buttons last on My PRs:
-"build it to card-structure.png".
+Why: on 2026-10-06, the maintainer noted that buttons sat scattered across a card. On 2026-10-07, they asked for controls in a consistent place, and on 2026-10-08 approved building to card-structure.png with buttons last on My PRs.
 Then (2026-10-22): an opened card of others' PRs ends with one row of links in normal weight under its review line.
 The links are Review now, What it did ›, then ⋯ at the right. The card is one rounded surface; its body starts under
 the title text, after a faint divider. The page grows about 8 KB (the review line's module and style, the tour stop,
 the card's markup): `dashboard_bytes` raised.
-Why: the maintainer chose mockup B, 2026-10-22: "b" (`~/.pr-watch-dev/mockups/review-band/b.png`).
+Why: the maintainer chose mockup B on 2026-10-22 (`~/.pr-watch-dev/mockups/review-band/b.png`).

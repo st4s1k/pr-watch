@@ -21,6 +21,4 @@ tick starts it alone. A session that died does not count (a Claude Code that fai
 one PR a tick). Nor does an Update's or Shut down's Stop. While a start fails (failing.json) only the end of the check
 tries it again. The hold is on that repo's PRs (a folder, clone or fetch), that PR (its own start), or every PR (not
 logged in, tmux).
-Why: the maintainer: "my prs new review shows Go first, while a new worker hasn't picked up the job yet, even though
-there were free workers", then "what's the point of go first if it automatically picked up and there's little time it
-is visible".
+Why: the maintainer asked why a queued PR showed Go first while free workers sat idle. Go first matters only when an item stays visible before starting.

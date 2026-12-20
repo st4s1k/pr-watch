@@ -14,7 +14,4 @@ dialog or the tour is open, never brings the app to the front and never opens in
 seen. Its "Don't show this after updates" box sets `update_show_whats_new` false, and a short note "Updated to vX"
 with What's new shows instead. Settings › Updates turns it back on. Every What's new ends with Earlier releases (five
 a press). An update's row in Recent and in Activity opens What's new at the release it went to.
-Why: the maintainer: "I wanna see the update what's new page open when app restarts from an update", then "allow to
-check a box in the what's new to "don't show anymore" or something like that". The browser's storage belongs to the
-port. After nine releases overnight What's new showed the last one alone ("I can see only the last release
-changelog"); "I can't even click on recent update and see the changelog".
+Why: the maintainer wanted What's new to open once after an update with an option to stop showing it. After nine releases overnight, What's new showed only the last release, and clicking an earlier update in Recent did not show its changelog.

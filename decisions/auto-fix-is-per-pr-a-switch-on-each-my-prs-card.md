@@ -20,11 +20,4 @@ Off, they stay staged for you. Off: pr-watch tells that PR's sessions nothing by
 ("Auto-fix off for this PR: nothing is sent by itself" on its telling line). So you read a wave and mark what you do
 not want first. Send to my session on the card is yours and still tells the session on the branch. That session lists
 the findings and asks you before it changes anything. Not in the menu-bar panel, not on the phone.
-Why: the maintainer: "I want an auto-fix toggle if it is going to fix review findings automatically", "no no push,
-just staged" (both stay yours, as with any change in your repo; replaced by Auto-push, below, 2026-10-07). "just
-making sure Auto-fix covers the messaging part, if it's off no messaging, if it's on, fixing found issues
-automatically". Then, after every new wave went to the session at once: "autofix should be per PR, a button maybe,
-and the toggle should Enable Auto-fix, so that I would have some time to review the findings, maybe make some
-decisions on some of them, dismiss some of them", "I think the button on the card should say Auto-fix or something
-like that, cause Fix may imply only this round of issues", "can be a toggle", then "doesn't seem like the per PR card
-is a toggle".
+Why: the maintainer asked for an Auto-fix toggle covering automatic messaging and fixing without pushing, replaced by Auto-push on 2026-10-07. When every new wave went to the session at once, they asked for a per-PR Auto-fix control beside Enable Auto-fix. You can then review or dismiss findings first.

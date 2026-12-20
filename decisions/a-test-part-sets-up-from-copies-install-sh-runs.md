@@ -15,8 +15,4 @@ starts from are made the same way (tests/repocopies.py, test_update's Copies). T
 copied with their paths moved. A copy that names the sandbox that made them fails. Each page is a browser context (its
 own cookies, storage and cache, as a new Chrome) and closes with its sandbox. A test still never relies on what an
 earlier test changed, and keeps its assertions.
-Why: the maintainer: "why are the fixes and tests so slow", then "ok" to this, after "how it won't compromise the
-quality of the product". Each part ran install.sh (about 6 s) and each page test started a Chrome of its own (about
-140). Also, "Chrome did not answer in time" at load 50 to 70 failed the last five full runs on 2026-10-04. The repos
-(2026-10-06, "44 min for the full suite? even our services run under 15 min"): test_update made them for each of its
-70 tests, about 2.5 s; a copy takes about 0.3.
+Why: the maintainer asked why fixes and tests ran slowly, and approved this speedup once satisfied it kept product quality intact. Each part ran install.sh (about 6 s) and each page test started a Chrome of its own (about 140). Also, "Chrome did not answer in time" at load 50 to 70 failed the last five full runs on 2026-10-04. On 2026-10-06, they noted the 44 min suite exceeded the 15 min target. test_update made repos for each of its 70 tests in about 2.5 s while a copy takes about 0.3 s.

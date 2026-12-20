@@ -32,8 +32,7 @@ its own branch and no Jira write. Auto-fix's session and the reviews keep their 
 back to a prompt after 3 blocks in a row or 20 in all. It starts as Manual where it is off. While Claude Code's list
 shows it waiting, the ticket's row says "Approve in its session", amber, and its card has Open terminal.
 Why: on 2026-10-13, as a session you open (`acceptEdits`), one ticket's sessions stopped on a prompt at nearly every
-step. Examples are its skill, PR Watch's command, the ticket's fetch and a loop. Asked auto mode or a fixed list, the
-maintainer answered "yes, auto mode".
+step. Examples are its skill, PR Watch's command, the ticket's fetch and a loop. Asked to choose between auto mode and a fixed list, the maintainer picked auto mode.
 Then (2026-11-06) the exception is gone. The Rust app starts every session in don't-ask mode, ticket sessions too. A
 plan session gets a fixed list of reads. A build session may run any command, and the guard checks each one. A plan or
 build session also gets its ticket's notes folder (`$WORK`) with `--add-dir`, made first if it is missing
@@ -42,7 +41,7 @@ the shell.
 Why: the Rust launch moved ticket sessions to don't-ask in v1.267.0, and nobody wrote it down. On 2026-11-05 one `ls`
 of API-8104's notes folder was refused, and its plan session stopped. Since 2026-11-01, outside reviews, don't-ask
 refused only that folder, one skill and two IDE searches. Auto mode stops a session on a prompt after 3 blocked steps
-in a row. The maintainer picked "Keep don't-ask" in a quiz on 2026-11-06.
+in a row. The maintainer picked keeping don't-ask in a quiz on 2026-11-06.
 Then (2026-11-28) a build or fix session may run a script git tracks in its folders, as `bash <script>` or
 `python3 -I <script>` only. A tracked script named by its path is told that form, as info. Why: sessions were refused
 three forms of a repo's own script and then edited its output by hand. A build already runs the repo's code in its

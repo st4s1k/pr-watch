@@ -13,6 +13,4 @@ and unanswered, and the author did something in the last `quiet_minutes`. Unansw
 not resolved. The default is 5 and 0 means never. It starts once all are answered, after `quiet_minutes` with no new
 event, or at 3 × `quiet_minutes`. Review now and the one more try after a time limit do not wait. The daily limit
 still counts each event.
-Why: the maintainer: "need a smarter debounce, I set it to 0 now cause it kept PRs waiting, debounce only when
-there are unaddressed comments"; before, every PR waited 5 min after each event, also a new one. The first wait
-came from "is there a way to be more conservative on the token usage?" (three passes in ten minutes on one PR).
+Why: the maintainer wanted to save token usage after three passes ran in ten minutes on one PR. Before, every PR waited 5 min after each event. They asked to debounce only when review comments are unanswered.

@@ -10,6 +10,4 @@ state: in force
 The tokens: --radius-l 8 px for surfaces (cards, the
 side chat, dialogs, popups, a menu's box). --radius-m 6 px for controls and boxes inside a surface. --radius-s 4 px
 for small marks in text. No other value. Round stays for avatars, dots, switches and every progress or step bar
-(the review's rail, the check steps): their ends fully round. Why: the maintainer, "can you also reduce the radius
-used in the app? and make it consistent", "I like A your pick in radius.png, but I don't like that it affects
-this: those should be round and pretty" (the review's step rail; ~/.pr-watch-dev/mockups/radius/radius.png).
+(the review's rail, the check steps): their ends fully round. Why: the maintainer asked to reduce and unify border radii across the app. They picked option A in `radius.png` while keeping progress rails fully round (`~/.pr-watch-dev/mockups/radius/radius.png`).

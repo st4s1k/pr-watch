@@ -12,5 +12,4 @@ there. If a picture is missing, the item waits in `state/picture-waits.json` whi
 same path. The item is never parked and never built without its picture. Once you press Yes on its queue row, the wait
 record goes and the item builds when it comes up again.
 
-Why: the maintainer, 2026-11-19 16:52, "yes" to "before an item builds, the runner checks its picture is there; if it's
-missing, the item waits while a new picture is drawn for your yes; redraw only when its item comes up to build".
+Why: on 2026-11-19, the maintainer approved checking that an item's picture exists before building. Missing files wait for a redrawn picture, redrawn only when the item builds.

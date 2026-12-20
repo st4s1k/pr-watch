@@ -15,8 +15,5 @@ and calls that state's own start, in the same conversation and the same folder. 
 its staged files and a stopped rebase stay until Resume. A plan or build session's Stop is the ticket's Stop, and a
 chat stops as before. A stopped review of a teammate's PR gives its claim and lock back. Its Resume goes on in the
 same conversation while the head is the one it read, and a moved head gets a new pass. A watch session only ends.
-Why: a fix session's row had no way to end it, and an end by hand would have been undone at the next check. The
-maintainer, 2026-11-12 12:46: "if I stopped yes stopped by me means stop at this stage, and I want to be able to
-resume". Your call with a reason was weighed and dropped. A stopped conflict would lose its solved files on the way
-back, and Check failing has no way back from it. The maintainer, 13:03, to the three questions: "all yes".
+Why: a fix session's row had no way to end it, and an end by hand would have been undone at the next check. On 2026-11-12 at 12:46, the maintainer clarified that stopping means pausing at the current stage with the ability to resume. Your call with a reason was weighed and dropped. A stopped conflict would lose its solved files on the way back, and Check failing has no way back from it. At 13:03, the maintainer approved all three questions.
 To be built by the item `session-stop-resume`, queued after its picture.

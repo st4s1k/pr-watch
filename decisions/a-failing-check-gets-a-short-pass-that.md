@@ -30,20 +30,14 @@ more. A pass's verdict no longer decides a rerun ("Judged flaky" is gone from th
 No lock, approval or change request. `investigate_checks`, on by default, global
 and per repo or author; Not reviewed gets nothing. The short passes are kinds in one table (`bin/shortpasses/`). The
 card has no Send to channel, because the channels are gone. It starts when the review's pass ends. An idle question
-window of its PR is closed for it (item "A failing-check pass starts when the review's pass ends"; the maintainer,
-2026-10-21, auth #262: "yes, queue 1"). A likely cause named in the review never skips or shortens it.
-Why: the maintainer: "if tests fail, comment with an investigation result and fix suggestion"; "can we include the
-failing checks in triage, does it make sense?", then "yes"; "details in a spoiler plz", then "make the title the
-spoiler instead of Details and add a space after the red cross"; an example built to it was accepted ("lgtm").
-Then (2026-10-08), on #89 whose failing check was judged flaky and nobody re-ran it: "I see yellow and red, and I
-don't see anybody fixing it".
+An idle question window of its PR is closed for it (item "A failing-check pass starts when the review's pass ends", approved by the maintainer on 2026-10-21 for auth #262). A likely cause named in the review never skips or shortens it.
+Why: the maintainer asked to comment on failing tests with investigation results and fix suggestions. They wanted them in triage under collapsible titles named for the check, with a space after the red cross. They approved the built example.
+Then (2026-10-08), on #89 whose failing check was judged flaky and nobody re-ran it, the maintainer noted seeing red and yellow with nobody fixing it.
 **Your PR's red required check is yours to fix, whoever broke it** (the ticket-workflow skill's rule). Its verdict
 names the fix, in this PR or in its own small PR to rebase on. It never says "not this PR" or "re-run" alone
 (checks-end refuses one). Flaky only when one commit went red, then green, and a flaky test still gets a fix. Each
 new failure of it on the same head (another attempt or run) gets a new pass. Others' PRs keep one per (head, check)
-and their verdicts. The card drops "the choice is yours". Why: the maintainer (2026-10-08), on #89 red on attempts 1,
-2 and 3 while the pass said "Flaky, not this PR: re-run the job": "you say not this PR, check the ticket workflow
-about how we treat failing tests that are not ours".
+and their verdicts. The card drops "the choice is yours". Why: on 2026-10-08, #89 was red on attempts 1, 2 and 3 while the pass claimed it was flaky. The maintainer pointed out that ticket-workflow treats all failing tests as ours to fix.
 **A timing test that climbs is "slower since <commit>", never flaky; main's runs show every attempt.** A timing
 test (a measured number against a limit) gets its number read in main's earlier runs' logs (`checks-log`). A green
 run's is its whole log. When it climbs run after run, the verdict is "slower since <commit>" with the numbers
@@ -53,7 +47,7 @@ lists every attempt's result ("attempt 1 failure, attempt 2 failure, attempt 3 q
 `checks-log <run> --attempt <n>` reads an earlier attempt's log. A verdict that says "never flaky" is not re-run.
 Why: on #74 (2026-10-08) a pass called a p99 of 5.09 s against 2 s flaky. It said main's run was "still queued"
 after two failed attempts. It suggested taking the timing tests out of the required job, while the number had
-climbed since a merged PR. The maintainer said "yes" to "slower since <commit> (850 → 5090 ms)".
+climbed since a merged PR. On 2026-10-08, the maintainer approved using "slower since <commit> (850 → 5090 ms)".
 **Your session may say its word on a check: it shows under the check and goes to no review.** A message that carries
 only failing checks ends with the protocol and the check's own answer, never "Answer each finding". The command
 `reply <repo> <pr>
@@ -65,5 +59,4 @@ change, and could not say so, because reply refused "check:labeler". The card ke
 **Only a check GitHub requires gets a pass, and no pass ever suggests splitting the PR.** One not required (a PR size
 labeler) keeps its event line ("no failing-check pass (not required)") and its amber mark on the card. It gets no
 pass and no fold in the Failing checks section; checks-start names only the required ones. Why: on storage #198
-(2026-10-12) the pass twice suggested splitting the PR to turn the size labeler green. The maintainer said "yes" to
-no pass for a check GitHub does not require, never a split.
+(2026-10-12) the pass twice suggested splitting the PR to turn the size labeler green. The maintainer approved running no pass for non-required checks and never suggesting a split.

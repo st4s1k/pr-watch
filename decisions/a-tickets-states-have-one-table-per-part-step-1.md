@@ -20,10 +20,7 @@ refused with one line (`<KEY> is in build: plan is not a step from there`), logg
 Build it, Stop, Resume and the answer carry the version of the ticket's states the page showed; an old one gets "This
 ticket changed: reload". Every other move stays log-only.
 
-Why: the maintainer, 2026-10-20: "I want a robust state machine", "I want this diagram in repo by the end with a
-readme ... somewhere in docs"; then "a week is too long dude, this is not production code it's a pet project", "we can
-analyze it as we use it"; and on the first drawing (Mermaid): "the mermaid diagram is ugly, but the diagram in
-artifact is pretty, I want that one"; and for step 2, "step 2 right behind it: the table starts deciding".
+Why: on 2026-10-20, the maintainer asked for a solid state machine with its diagram saved in docs. They wanted a quick working build to refine as we use it instead of a week-long effort. On the first drawing, they picked the artifact diagram over Mermaid, and asked for step 2 right behind it so the table starts deciding.
 Then (2026-10-27) a change asked in a chat is the event "change asked", sender "you via chat", through this door. The
 app resumes the build session for Reworking ("A chat has its own session; it reads its card's sessions and messages
 them only through PR Watch", 2026-10-27).
@@ -32,5 +29,4 @@ Step 3 is now only "the table decides the clicks". Start, Resume, Stop and Build
 page's version. They are written before they act, and refused with one line when the table has no row. Build it moves
 Plan ready to Building; the answer is a message, checked for its version only. A ticket's session is kept under its
 own key, a subtask's too. Reworking and "change asked" are step 5. The message door (`bin/reviews/tell.py`) is a
-separate door, not tied to these steps. The maintainer: "step 3 = the table decides the clicks", "the subtask's own
-key", "Build it moves the state; the answer doesn't", "step 5, as the spec says".
+separate door, not tied to these steps. The maintainer confirmed step 3 lets the table decide clicks and keeps each subtask's own key. Build it moves the state while answers do not, and step 5 handles rework.

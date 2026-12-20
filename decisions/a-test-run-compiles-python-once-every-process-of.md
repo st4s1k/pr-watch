@@ -13,7 +13,4 @@ The sandboxes and the fake launchd pass it on, and nothing writes into it afterw
 tmux's code are modules (tests/fake-gh/fakegh.py, faketmux.py) that their commands start with -S. They import only
 what a call uses. A part holds 6 tests, 12 for a class with its own setUpClass (it runs once per part). A part's
 Chrome is killed at its end. "== budget" says the tests' minutes, never held.
-Why: the maintainer: "man tests take long...", then "yeah but 44 min for the full suite? even our services run under
-15 min". Apple's python3 keeps its cache in HOME and each sandbox has a fresh one. So every process (each fake gh
-call, each watcher cycle) compiled again all it imported. A fake gh call took 145 ms (54 with the cache), a background
-review test 7.5 s (3.0).
+Why: the maintainer noted that the 44 min full suite took far longer than the 15 min goal. Apple's python3 keeps its cache in HOME and each sandbox has a fresh one. So every process (each fake gh call, each watcher cycle) compiled again all it imported. A fake gh call took 145 ms (54 with the cache), a background review test 7.5 s (3.0).

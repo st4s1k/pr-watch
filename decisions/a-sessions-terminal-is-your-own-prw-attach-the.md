@@ -18,13 +18,10 @@ from the phone. No keys are sent. A snapshot comes every 2 s while open. Every s
 link part (`ui/sessionlink/`, given the session id). It opens one viewer in the side column, where the chat opens
 (look A of `~/.pr-watch-dev/mockups/session-view/`). On the phone it is a bottom sheet. An ended session shows its last screen,
 greyed. On a card row a click on the name opens the screen. The row's menu moves to a small ⌄ beside it.
-Typing stays in Open terminal, on the Mac only. Why: the maintainer, "I want to be able to click on any session
-mention and open a tmux view in UI view-only", "a generalized component … single point of truth"; picked A
-after the argument (rows and screen side by side), "Yes, view-only on the phone".
+Typing stays in Open terminal, on the Mac only. Why: the maintainer wanted any session mention clickable to open a read-only tmux view through one shared component. They picked look A after comparing options, and approved read-only viewing on the phone.
 Then (2026-10-29): typing moves to your own terminal (`prw attach`), and the viewer shows the screen as HTML
 ("Sessions run in `prw host` and open in your own terminal").
-Then (2026-11-08): the viewer opens in a big dialog, not the side column (the maintainer, 2026-11-08 13:12: "a pop-up
-window for readonly session view would be better than showing it in the sidebar, kinda crammed in there"). It is
+Then (2026-11-08): the viewer opens in a big dialog, not the side column. The maintainer found the sidebar too cramped for the read-only session view. It is
 about 80% of the window's width and height, with the page dimmed behind it. ×, Esc and a press on the dim area close
 it. Focus goes back to the link. Under 820 px it stays the bottom sheet. The side column and the ticket chat stay;
 they no longer close each other. Was: the viewer took the side column's place, look A.
@@ -41,5 +38,4 @@ the Mac, never from the phone. Every key request needs the token and the window'
 it on opens a pop-up that asks first. It says why this is a bad idea. A key can approve a tool, answer a question or stop
 the review. Esc interrupts the session. A key sent by mistake changes the PR's review. Your own terminal (`prw attach`) is
 the safe way. Its buttons are "Allow input" and "Cancel", and Cancel leaves the toggle off. The footer says "Keys are sent"
-while it is on. Why: the maintainer, 2026-11-26 12:55, "fix it now and add a toggle to allow input", then "with a
-disclaimer why this is a bad idea" and "pop-up confirmation". Was: no key is ever sent.
+while it is on. Why: on 2026-11-26, the maintainer asked to fix it and add a toggle to allow input behind a pop-up confirmation explaining why it is risky. Was: no key is ever sent.

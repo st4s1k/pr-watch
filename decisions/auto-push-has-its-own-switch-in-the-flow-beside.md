@@ -12,4 +12,4 @@ was Push by itself), the same name as the one in Settings. Auto-push (`auto_push
 shows while Auto-fix is on. Off: no card shows its Auto-push, the settled fixes stay staged for your push ("all agreed
 · ready to push") and your session is not told to push. On again, each PR's Auto-push is as you left it (its switch in
 `fixpush.json` untouched). It shows where Auto-fix does.
-Why: the maintainer (2026-10-07): "Push by itself should be Auto-push with a global toggle as well", "in my PRs".
+Why: on 2026-10-07, the maintainer asked to rename Push by itself to Auto-push and add a global toggle in My PRs.

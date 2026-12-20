@@ -16,15 +16,10 @@ value. The switches are rules (next to "Settings resolve per repo and author"). 
 specific rule turns back on, in line and starting. Since 2026-10-08 the Automatic review switch off is Only when you
 ask for everyone, so a Review now runs with it off too (`background.active(asked=True)`). Shut down still
 stops one. On Not reviewed it runs Comments only.
-Why: the maintainer: "why did autoreview start in auth?" (a pass started a minute after auth's switch went off,
-because the check had read the settings before). The repo switch is for the passes that start by themselves.
-A Review now is asked for.
+Why: the maintainer asked why auto-review started in a repo after turning its switch off. A pass started a minute later because the check had read the settings earlier. The repo switch controls passes that start by themselves, while Review now is asked for.
 Then (2026-12-06 22:39): each PR gets its own Auto review switch in its Details view. The switch starts from the
 repo, team and author rules, and once you set it, it beats them. After a review, a push or a reply starts the next
-pass only when that switch is on. Review now asks whether to review once or to turn auto review on for the PR. Why:
-the maintainer, 2026-12-06 22:39, "we don't need to start next review by itself with some hidden magic, but with a
-user's intent". This replaces the quiz answer of 22:17 on [review-bands-2], where PR Watch started the next review by
-itself in every repo.
+pass only when that switch is on. Review now asks whether to review once or to turn auto review on for the PR. Why: on 2026-12-06, the maintainer wanted the next review to follow explicit user intent instead of starting automatically. This replaces the earlier quiz answer on [review-bands-2], where PR Watch started the next review by itself in every repo.
 Then (2026-12-08, details-view): Review now asks only while the PR's Auto review switch is off. The question is a
 modal like Start's on a ticket, with "Review once" and "Review and turn Auto review on". `prw review-now` stays a
 review once, and its `--auto` turns the switch on too. Why: with the switch on, the second answer changes nothing.

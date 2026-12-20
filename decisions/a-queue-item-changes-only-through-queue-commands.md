@@ -10,5 +10,4 @@ state: in force
 The dev guard keeps refusing a
 hand edit under `dev/queue/`. `queuedir replace-part` and `drop-part` change or remove one part of a fold. Both
 refuse an item its lane builds now; `replace` and `join` take it
-([a new yes joins](a-new-yes-joins-a-queued-item-until-it-is-on.md)). The maintainer, 11:22: "instead of making exceptions let's review the rule and
-it's edge cases"; picked "Build now" and "Hold it" at 11:32. Topic: `dev/topics/queue-edit-fold-parts.md`.
+([a new yes joins](a-new-yes-joins-a-queued-item-until-it-is-on.md)). At 11:22, the maintainer asked to review the rule and its edge cases instead of adding exceptions. They picked Build now and Hold it at 11:32. Topic: `dev/topics/queue-edit-fold-parts.md`.

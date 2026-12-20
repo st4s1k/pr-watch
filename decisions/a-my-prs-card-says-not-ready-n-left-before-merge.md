@@ -18,7 +18,4 @@ details. Under the fold: the Review row ("Review", the count "AC 8 of 10 met · 
 opens the review, "What it did ›" at the right; "Settled · N" its last fold). After it, the bar (Auto-fix, Auto-push,
 Chat, Review now, ⋯). The chat opens beside the card, never in it (round 12). The count names only met and out of
 scope. A partly or missed criterion is already a row. Why: a colleague who saw the app for the first time said the
-cards feel crowded. The maintainer saw a wide unused left gutter. The maintainer said "Not ready" followed by one
-thing it waits for wrongly suggests it'll be ready after that one thing, and "yes, queue it"
-(~/.pr-watch-dev/mockups/specs/card-redesign-accepted.png). For the Review row, "I like it btw, compare.png 3"
-(specs/review-row-accepted-*.png).
+cards feel crowded. The maintainer saw a wide unused left gutter. They noted that the "Not ready" label followed by one thing it waits for wrongly suggests it will be ready after that one thing. They approved queuing it (`~/.pr-watch-dev/mockups/specs/card-redesign-accepted.png`) and liked `compare.png` 3 for the Review row (`specs/review-row-accepted-*.png`).

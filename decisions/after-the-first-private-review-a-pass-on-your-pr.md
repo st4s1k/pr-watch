@@ -18,9 +18,4 @@ compare measures that when the head only added commits. After a rebase or a rewr
 differ between the PR's diff then and now. A full review also comes back with a merge commit since the last review.
 It can hold any edit, and range-diff skips it, as for others' PRs. The range-diff of a rewrite pairs each commit with
 its old self (`--creation-factor=100`).
-Why: the maintainer: "how come in github it is easy to reach the nothing outstanding stage from the pr watch, but
-for my prs after I fix something it always finds something else to fix" (one PR went 2 then 3 then 2 then 0 then
-2 new then 0 then 2 new). And "I wonder if recheck rule is too limiting, hiding issues": the recheck reads the code
-around the change too, and a real defect is raised wherever it is. Then (2026-10-12, a bug): a rewrite was not
-measured. So storage PR 198's one commit went from +353 -299 to +41 -1200 and stayed a recheck. Git's default
-range-diff paired nothing, so the pass saw no patch diff.
+Why: the maintainer asked why PR Watch kept finding more items to fix on their PRs after each round. They also asked whether the recheck rule was too narrow and hiding issues. The recheck reads the code around the change too, and a real defect is raised wherever it is. Then (2026-10-12, a bug): a rewrite was not measured. So storage PR 198's one commit went from +353 -299 to +41 -1200 and stayed a recheck. Git's default range-diff paired nothing, so the pass saw no patch diff.

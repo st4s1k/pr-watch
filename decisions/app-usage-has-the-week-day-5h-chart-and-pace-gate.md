@@ -15,4 +15,4 @@ The `Week`, `Day`, and `5h` views show total plan use split into `PR Watch` and 
 
 Shared chart and gate widgets live in `crates/ui/`. Both `crates/window` and `dev/board-window` use them without copy-pasting (`crates/` never depends on `dev/`).
 
-Why: the maintainer, 2026-12-15: "also there's no usage control, similar to dev tools, for the app itself, should be in all editions", then "I mean the chart with all the cool stuff foor managing usage".
+Why: on 2026-12-15, the maintainer asked to add the usage chart and controls to the app itself across all editions.

@@ -17,11 +17,9 @@ triage note. Counted toward the daily limit; the size limit reads only the confl
 repo only notes what conflicts. It starts when the review's pass ends. An idle question window of its PR is closed
 for it.
 Was: A conflict with main gets a short pass that suggests the resolution. Finding it is code.
-Why. The maintainer, on a pass that trial-merged a PR and showed both sides, said "at least it assesses conflicts",
-then "how about running it but only if there are conflicts, it may comment suggestions and solutions". And
-(2026-10-21, auth #262) "yes, queue 1".
+Why. On a pass that trial-merged a PR and showed both sides, the maintainer wanted it to run only when conflicts exist. It should post suggested resolutions. On 2026-10-21 (auth #262), they approved queuing it.
 Then (2026-10-27), state machine step 5 has no separate suggestion pass on your own PRs. A conflict there gets its
-own conflict session, which rebases and reports. The maintainer said "A conflict session replaces both".
+own conflict session, which rebases and reports, replacing both per the maintainer.
 Then (2026-10-28), step 5 part 3 is built. Your PRs are still trial-merged (the files stay on the card), but none is
 queued for a pass. One queued before the update is dropped when it comes due (bin/rebase/conflictpass.py).
 Then (2026-11-10), a trial merge that finds a PR behind main keeps main's commit and the count behind. This holds

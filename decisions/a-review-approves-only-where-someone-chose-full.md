@@ -15,6 +15,4 @@ keeps its own, and so does one Settings or setup saved. Both store every default
 repo or a person, or the Everyone rule set to it, which still offers it. From Not reviewed, Everyone's Only when you
 ask sets Comments only. `config.example.json` (the base of a config `bin/setup.py` writes) says `comments`; the tests'
 sandbox config says `full`, as the suite was written for it.
-Why: the maintainer (2026-10-12), on Effective settings showing "anyone else: Full review" in every repo:
-"approves are a privilege, a conscious decision, may be even risky, I want to be able to specify that by default
-repos get comments only without approves", then "queue the Comments only default".
+Why: on 2026-10-12, Effective settings showed "anyone else: Full review" in every repo. The maintainer treated approvals as a deliberate decision and asked to default repos to Comments only.

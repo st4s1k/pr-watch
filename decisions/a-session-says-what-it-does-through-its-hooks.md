@@ -16,8 +16,7 @@ after it closes the session (the host ends, Claude's id stays). A SessionEnd wit
 `claude --resume`; a stop clears that, a second end is Stopped. A finding, a comment or Open terminal for a PR whose
 session ended resumes it under the same id, in a new host. Starting lasts 10 minutes and Idle 30 (the table's limits):
 prw closes a session past them.
-Why: the maintainer, 2026-10-30, "Sessions in prw" part 4; on 2026-10-29 two plan sessions sat idle 12 h on a Mac that
-was swapping.
+Why: on 2026-10-30, item "Sessions in prw" part 4 noted that on 2026-10-29 two plan sessions sat idle 12 h on a Mac that was swapping.
 Then (2026-11-05): an idle session of another kind whose job has ended no longer holds its PR from a review. The
 review closes it, as it closes an older review, and starts. Claude's id stays, so it can be resumed. A session that
 works still holds the PR. So does one that waits for an approval or for the maintainer's answer, and one with a
@@ -37,9 +36,7 @@ Then (2026-11-18): a launched session stays Starting until its first hook word, 
 word. A session closed there (10 awake minutes) is started again once with its own first prompt, kept with its record,
 never with "Go on where you stopped.". A chat you type into has no first prompt and is not held in Starting. The
 watch and its signs count only the calls and file changes since the record's `began`, so a build that resumes its
-plan's conversation does not read the plan's calls. `prw watch log` prints each call's time. Why: the maintainer
-(2026-11-17 16:38): "this one doesn't seem to progress as well didn't check session terminal though". API-8145's
-build sat at a folder dialog before its first prompt for over 45 minutes, and its card said "it builds the change".
+plan's conversation does not read the plan's calls. `prw watch log` prints each call's time. Why: on 2026-11-17, the maintainer noticed a build did not seem to progress without checking its session terminal. API-8145's build sat at a folder dialog before its first prompt for over 45 minutes, and its card said "it builds the change".
 The watch looked once and read the plan's last call, `prw step <key> planned`, as the build's own.
 Then (2026-12-19): the `end` hook only records that the hook ran and clears any asking note. It never ends or starts the
 session from inside the dying program. The look that finds the host gone (`NotRunning`, past the start grace) starts the

@@ -17,6 +17,4 @@ story's. It reads the plan, never writes it, never runs `step`. With `Merges fir
 `after.json` (not a wait mark) from when it opens, "web's PR" until web has one. Point 4 says "Waits for web #45 to
 merge", and Merge says "held:
 waits for web #45 to merge". It goes at the check that sees #45 merged. #45 closed unmerged is yours, with Clear.
-pr-implement never hands work to your own sessions nor sets a wait mark on a PR Watch session's work. Why: the
-maintainer, 2026-10-22, on a ticket whose second repo's change went to their own
-session and waited for a go relayed by hand: "it should've been a ticket subtask or something auto flow".
+pr-implement never hands work to your own sessions nor sets a wait mark on a PR Watch session's work. Why: on 2026-10-22, a ticket's second repo change went to their own session and waited for a manual relay. The maintainer wanted it handled automatically like a ticket subtask.

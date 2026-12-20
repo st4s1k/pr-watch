@@ -17,8 +17,7 @@ nothing to answer", with Reopen terminal. actions.log names each end of a finish
 (bin/sessionend.py). Other people's PRs keep their time open, because a pass ready for your approval may be asked
 why. A short pass of its PR in line closes an idle window early. It does not close one someone has open, one that
 owes your session an answer, or one your session wrote to since its pass ended.
-Why: the maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij
-and pr watch UI, making sure I don't forget to close a session or whatever".
+Why: the maintainer wanted automation so they would not have to manage two windows and remember to close old review sessions.
 Then (2026-11-03): an idle finished review holds no worker, and nothing else limits sessions, as the workers entry
 says. A new push closes its own PR's old review session. It never closes one someone has open, one that owes your
 session an answer, or one your session wrote to since its pass ended. Was, at 17:04 that day, a review waiting for

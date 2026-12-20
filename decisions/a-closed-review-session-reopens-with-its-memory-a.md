@@ -16,7 +16,4 @@ saves any session's history as Markdown, in code. One exception: the findings fi
 handed it, while it reads, whatever is queued (the queue waits for that reading). Start hands no push whose file the
 hook would refuse (bin/newerreview.py). A fresh window answering your session (its review's own could not come back)
 is newer than every pass that started before it opened.
-Why: the maintainer: "I want to be able to resume any session (under the hood) that had a terminal just by
-clicking open terminal, and if it was closed, resume it", then "the new session is priority, I want the session
-to check before making any changes if a newer session is active and inform the user, and suggest to close the
-terminal and reopen it", and "if the user needs the history of that old session there should be an export button".
+Why: the maintainer wanted Open terminal to resume any closed session that had a terminal. They asked for the newest session to have priority. Older sessions should warn and suggest closing and reopening before changing anything, and an export button should save old session history.

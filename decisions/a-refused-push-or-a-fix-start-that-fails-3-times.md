@@ -20,8 +20,7 @@ dialog and names the files, in these words. "Set aside N leftover files of <repo
 copy? They are kept in a git stash until the PR merges." The leftovers are saved with `git stash push
 --include-untracked -m "pr-watch: <repo>#<n> leftovers <time>"` in the PR's copy, then the copy is reset as before.
 When the PR's worktree
-is removed after the merge (or the close), its stashes are dropped, and no other stash. The maintainer, 2026-11-06
-10:13: "all dangerous actions should have a confirmation dialog". Keep in a fix session is unchanged.
+is removed after the merge (or the close), its stashes are dropped, and no other stash. On 2026-11-06, the maintainer asked for a confirmation dialog on every dangerous action. Keep in a fix session is unchanged.
 Then (2026-11-11 21:04): a rebase stopped in the PR's folder never fails a session's start. The PR's checkout
 (`crates/features/push/src/stopped.rs`) gives it up for every start (fix, check, conflict and `prw checkout`). A live
 session in the folder keeps it, as the rebase path has it. A Your call that only a stopped rebase caused is left by

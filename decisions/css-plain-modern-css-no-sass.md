@@ -15,5 +15,4 @@ selectors until then. A class that a rule styles alone (`.name { … }`) belongs
 split into two columns). `ui/button/button.css` sits in base, served right after the tokens and before
 the pages' own CSS. So their button rules keep winning, until the button allow-list (the `buttons` rows
 of `KEPT` in `pages.rs` block `page_rules`) is empty.
-Why: the maintainer asked "how about using css, scss, sass"; today's CSS does layers and custom properties
-without a build.
+Why: the maintainer asked about using CSS, SCSS, or Sass; modern CSS gives layers and custom properties without a build step.

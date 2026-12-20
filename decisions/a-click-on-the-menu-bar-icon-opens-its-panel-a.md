@@ -11,6 +11,4 @@ The panel is the dashboard page at
 /panel under the icon, with the same controls, actions and theme, never a second copy of them. Opening it never
 activates the app, so it shows on the Space you are on, also over a full-screen app. Only Dashboard, Settings and Logs
 from it bring the app to the front.
-Why: the maintainer asked for "a tray app with a view and some controls" that "should follow the theme I picked"; one
-page keeps the panel and the dashboard from drifting apart. Activating the app took you to the desktop Space of its
-window ("it opens the tray on desktop instead of on top of that fullscreen app").
+Why: the maintainer asked for a tray app with a view and controls following the chosen theme. One page keeps the panel and the dashboard from drifting apart. Activating the app took you to the desktop Space of its window instead of opening on top of a fullscreen app.

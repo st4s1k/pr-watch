@@ -12,6 +12,4 @@ of yours to its decision right after it wrote the cards. The decision is `mineev
 same switches, limits and wait. The dashboard queues nothing (one reader of GitHub, above). Not while shut down. Until
 then its card says "Starts by itself", with no Review now. Pushes into an entry already queued count once against the
 daily limit. They make one pass.
-Why: the maintainer: "there was a review now button, so why didn't it autoreview? why do I have to do it manually?"
-(the page showed Review now for minutes before the watcher's check saw the new PR); the page now shows only what the
-check saw.
+Why: the page previously showed Review now for minutes before the watcher saw the new PR, leaving the user unsure why auto-review did not start. The page now shows only what the check saw.

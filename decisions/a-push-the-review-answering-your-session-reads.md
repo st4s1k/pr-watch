@@ -18,12 +18,11 @@ meanwhile (a newer one, a rebase that carried it). Stopped before its end, it re
 runs.
 Why: asked with the rule above and left out of it, since both sides shared the PR's start and findings files. Each
 push the channel's review had read got a second private review of the same head. This is the token cost the maintainer
-keeps asking to cut ("be more conservative on the token usage").
+keeps asking to cut.
 Then (2026-11-12 11:39): the Rust app gets this rule again, at the push. With Private review on, a staged fix to a
 review's finding waits for a pass that reads it. When the tree the push sends is the tree that pass read, the push
 marks the new head reviewed. It sends each pushed finding the read did not name again to Done. A pushed tree that
 differs still gets its pass, and so does a push no pass read while staged. Why: the read was not carried over the
 push, so each fix round got a second review session for the same change. A rebase that changed no patch already
-carries its read. The cost comes from the code and was not measured. The maintainer, 11:39: "workflow-duplications -
-your picks", on [workflow-duplications-1]. Built 2026-11-23, part 2 of the item
+carries its read. The cost comes from the code and was not measured. On 2026-11-12 at 11:39, the maintainer accepted all picks on [workflow-duplications-1]. Built 2026-11-23, part 2 of the item
 `push-carries-read`.

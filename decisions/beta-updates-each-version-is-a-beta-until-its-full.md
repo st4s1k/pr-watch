@@ -18,6 +18,4 @@ goes back to an older version, and a beta promoted after it was installed brings
 `bin/release.sh --prerelease` publishes a beta; `--promote vX.Y.Z` makes it a full release (and GitHub's latest) in
 one call, never sent twice. The runner publishes each version as a beta and the tests job promotes it when its full
 suite passes (the tools, after this shipped).
-Why: the maintainer (2026-10-06), on releases reaching every install untested since the runner ships without waiting
-for the tests: "Many apps have Dev build or Nightly, or Beta, like steam, firefox, some playstore apps, something in
-that manner yes would be nice, off by default, but allowed to opt in".
+Why: on 2026-10-06, releases reached every install untested because the runner shipped before full tests. The maintainer asked for an opt-in beta release channel that is off by default.

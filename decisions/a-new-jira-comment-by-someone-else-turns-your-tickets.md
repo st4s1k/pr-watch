@@ -20,6 +20,4 @@ Opening the ticket's Chat puts the comment in its thread as a message from Jira,
 action: a new ticket, or a fix PR (`prw ticket-start`), after a reopen (`prw ticket-reopen`) only on your yes. No check
 starts a session or a reply for a comment.
 
-Why: the maintainer, 2026-11-19 11:43: "new comment in jira -> ticket shows it -> start chat about it -> if action
-neeeded -> action suggested", and on scope: "just allow me to ask for it in chat that's all". The 2026-11-10 picks: every
-comment, row only, a press on the link clears it, an answer too.
+Why: on 2026-11-19, the maintainer wanted new Jira comments shown on the ticket so you can open a chat and ask for suggested actions. The 2026-11-10 picks stay. Every comment counts, row only, and pressing the link or answering clears it.

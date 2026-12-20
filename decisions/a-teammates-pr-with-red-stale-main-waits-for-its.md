@@ -14,7 +14,4 @@ This changes "The Stale-main check lives in each repo as a GitHub workflow, not 
 card is still never held, and a review still does not wait for it. The band no longer asks you to approve a branch that
 must change first. Why: updating the branch drops your approval in this repo, and your approvals on orders#251 were
 dismissed after pushes. So approving first is wasted. The case was orders#218. It sat in Ready for your approval,
-"Reviewed at 78c5071, nothing outstanding", with the red pill showing and the branch 19 commits behind main. The
-maintainer (2026-11-19 16:45) on the card: "this is confusing". At 16:52 the maintainer said "yes" to: "Should a teammate's PR with
-red Stale main wait for its author? Until Stale main is green, it sits in 'Waits for author' with 'Author must update
-the branch', and comes back to 'Ready for your approval' by itself after that."
+"Reviewed at 78c5071, nothing outstanding", with the red pill showing and the branch 19 commits behind main. On 2026-11-19, the maintainer found that confusing. They approved moving a teammate's PR with red Stale main into Waits for author until Stale main turns green.

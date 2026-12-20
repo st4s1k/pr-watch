@@ -15,8 +15,7 @@ PR Watch logs why each pass was queued.
 
 Why: the maintainer, 2026-11-18, wants every change on a PR to start a pass that looks only at new points. The dig
 found passes told only who acted. On auth#301, pass 4 decided five threads again that pass 3 had decided. The fix
-bc68287 dropped a reply that lands mid-pass, and its cause was never shown in a log. The maintainer said "ok" to
-undoing that part and to the cap of 10.
+bc68287 dropped a reply that lands mid-pass, and its cause was never shown in a log. The maintainer approved undoing that part and capping at 10.
 Then (2026-11-18 16:11): any change to the PR starts a pass. That includes another reviewer resolving a thread, and a
 rebase that clears a conflict with main. A bare approval with no text still makes none. The maintainer said yes on
 orders#208, where jordan-park's resolved threads and Lena's rebase started nothing.

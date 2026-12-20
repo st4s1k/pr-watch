@@ -15,4 +15,4 @@ Fresh installs open onto a full-width list with `Detail` closed (`right_top.open
 
 `Detail` opens on demand (double-click, row `Detail` button, or rail icon). It leads with the stage strip (`Queued → Review → Changes asked / Approved → Merge` on others' PRs, `Review → Fix → Push → Merge` on My PRs) and active blockers or `Needs your answer` cards. Secondary blocks (`Description`, `Plan`, `Reviewers`, `Linked PRs`, `Decisions`, `Comments`, `Settled`, `Automation`) start collapsed into one-line summary folds.
 
-Why: On 2026-12-15, a teammate reviewing PR Watch cold called the default screen overloaded compared with GitHub Actions. The maintainer approved the before/after egui mockups (`~/.pr-watch-dev/mockups/calm-pr-reviews-detail/sheet.png` and `~/.pr-watch-dev/mockups/calm-my-tickets-detail/sheet.png`) with "go".
+Why: on 2026-12-15, a teammate reviewing PR Watch cold called the default screen overloaded compared with GitHub Actions. The maintainer approved the before/after egui mockups (`~/.pr-watch-dev/mockups/calm-pr-reviews-detail/sheet.png` and `~/.pr-watch-dev/mockups/calm-my-tickets-detail/sheet.png`).

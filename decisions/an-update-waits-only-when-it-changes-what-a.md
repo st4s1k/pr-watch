@@ -16,6 +16,4 @@ the old version, kept in `<state_dir>/app-old/<version>/`) or stop (as Stop on t
 calls pr-watch's scripts through a link of its own, `<state_dir>/jobs/<session id>/`, which the update points at the
 kept copy. That is the simpler of the spec's two ways, because no prompt or list changes after a session starts. A
 review run by hand calls the installed files. Its row says it goes on with the new ones.
-Why: the maintainer: "if the update is affecting the background job, show update button, if it is desktop app
-improvement only, and the app can pick up the jobs again and display their status/progress, then it's ok to restart",
-then "unclear what will happen if I press update during that edge case".
+Why: the maintainer wanted desktop-only updates to restart without waiting when jobs can resume. Updates affecting background jobs should show the Update button and explain what happens on press.

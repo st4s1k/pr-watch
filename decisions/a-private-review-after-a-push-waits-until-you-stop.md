@@ -9,5 +9,5 @@ state: in force
 
 The wait is `quiet_minutes` with no new push, at most
 3 × `quiet_minutes` after the first. A running one goes on. Review now does not wait. With 0 there is no wait.
-Why: the maintainer, on a PR waiting 28 min: "this is waiting very long time". Behind it, four private reviews of one
+Why: the maintainer saw a PR waiting 28 minutes and asked for a shorter wait after pushes end. Behind it, four private reviews of one
 PR in 15 minutes, one per push, each on a head already left behind.

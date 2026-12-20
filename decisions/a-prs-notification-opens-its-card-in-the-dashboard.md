@@ -18,5 +18,4 @@ as #api/199 goes to My PRs. A merged one lights its Merged line. Any other not l
 after the click, and for a check that runs. A new PR's card comes with the check that told of it. A notification with
 no PR (an error, an update) keeps its own target. The page grows about 3 KB (ui/cardfocus/), so dashboard_bytes is
 raised.
-Why: the layouts investigation (2026-10-03): the click went to GitHub and skipped the app's verdict. The maintainer
-(2026-10-08) picked it, then "yes" to the mockup's panel 1.
+Why: the layouts investigation (2026-10-03) showed the click went to GitHub and skipped the app's verdict. On 2026-10-08, the maintainer picked this flow and approved panel 1 of the mockup.

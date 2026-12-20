@@ -9,5 +9,4 @@ state: in force
 
 The
 top Pause holds every runner. Resume on one runner removes it and pauses each other runner on its own button; the top
-Pause then pauses only the runners still going. Why: the maintainer, "it's not a global pause anymore, and if I press
-on the global pause again, the one unpaused runner will pause, the rest will stay paused".
+Pause then pauses only the runners still going. Why: the maintainer noted that after resuming one runner, pressing the top pause again should pause only the running one and leave the rest paused.

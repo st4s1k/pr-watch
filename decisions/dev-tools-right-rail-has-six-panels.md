@@ -16,4 +16,4 @@ When dev tools are on, the right icon rail shows six violet buttons below the se
 - **Topics** stacks `Topics` above a collapsible `Digs` section.
 - **Build settings** holds four collapsible sections: `Sources`, `Runners`, `By size`, and `Jobs settings`.
 
-Why: the maintainer, 2026-12-12, picked Pattern B to cut the twelve right-rail dev buttons to six and said "lgtm" on all ten mockups.
+Why: on 2026-12-12, the maintainer picked Pattern B to cut the twelve right-rail dev buttons to six and approved all ten mockups.

@@ -29,12 +29,7 @@ names items in words"). Off: staged, "all agreed · ready to push", as before. A
 amber "needs your call" (· 2 for more). The card opens and comes first in My PRs. The page's header shows "Needs you ·
 2" (a click opens the first), and the menu-bar panel the same. The icon's count adds them (with "1 needs your call" in
 its menu). Each new one notifies once (the Notifications switch and the hours decide).
-Why: the maintainer (2026-10-07): "how about we change one rule, I don't want to always manually approve changes with
-autofix", "lgtm" to the plan, then "but I need to see it evidently in UI that something is waiting for my call". It
-replaces "no no push, just staged" for a PR whose Auto-push is on. 2026-10-08: "auto-push follows dev session
-convention on pushing", then "yes" to the plan. It replaces pr-watch's own commit ("Review fixes: f1, f3") and "never
-a force push". A dev session's own convention may fold the fixes into the PR's one commit and force-push it with a
-lease. It may say what the push was in a PR comment of its own.
+Why: on 2026-10-07, the maintainer asked to push auto-fixed changes without manual approval while clearly showing in the UI when something waits for their call. It replaces keeping changes staged when Auto-push is on. On 2026-10-08, they approved following the dev session's pushing convention, replacing PR Watch's own commit and the ban on force pushing. A dev session's own convention may fold the fixes into the PR's one commit and force-push it with a lease. It may say what the push was in a PR comment of its own.
 Teammates' comments count too (2026-10-07, "Teammates' comments on your PRs", below). Every open one is settled by
 your session's word before the word to push. Settled means fixed, read by the review after it was said, or not
 changed; none "your call", none with no word. The message names them with the findings ("c812: lena at src/db.py:42:

@@ -19,16 +19,11 @@ PR itself ... worked out at each check, never kept" (dev/specs/state-machine.md,
 clicks, once the flow watch has gone 3 days with no "would refuse" line. A refused move parks the key with one line
 and never skips ahead.
 
-Why: the maintainer, 2026-10-28: "a PR can have only one state at a time, and that state/session holds the ownership
-of the PR, after it finishes, it knows who to pass the ownership onto, next state that will start the next session, it
-is a flow, not a random set of states ... the state machine should drive the process, it should be in code, it spawns
-sessions, and when a session is finished, it should call a (something) part of code that will start the next state,
-until we reach one of the final states"; then "A and A" to "the PR's state kept and owned, facts as events" and
-"refused for every move once 3 days pass with no would-refuse". The same evening showed the cost of the old way.
+Why: on 2026-10-28, the maintainer asked for a single state machine in code where one owning state drives transitions until a final state. They picked A and A for keeping and owning PR state with facts as events, and enforcing refusals after 3 clean days. The same evening showed the cost of the old way.
 orders#167's agreed fixes went Pushing, then Behind main, then Fixing as each check worked the state out again. The
 push was lost when PR Watch's own rebase carried the review over without its staged part. API-8071's "done" from PR
 open was refused and dropped. The ticket stayed in PR open for a week while Jira said Closed.
-Then (2026-10-28, "all yes"): refusal for every move is switched on by a release, never by itself. It comes after the
+Then (2026-10-28, all approved): refusal for every move is switched on by a release, never by itself. It comes after the
 flow watch reports 3 clean days and the maintainer says yes. The fixed branch order (bin/branchhold/record.py ORDER,
 rebase before fixes) goes. The owner asks for each job. Draft, Held and Your call stay owned by the maintainer. But
 the check moves Draft out once GitHub says ready (2026-11-05, as the old app followed isDraft, the copy rule). A check
@@ -41,9 +36,7 @@ Behind main, rebased (seconds, so fixes and tests then run once on today's main)
 fixed. (6) Review findings and teammates' comments, fixed. (7) A head not reviewed, reviewed. (8) Approved and green,
 merged. A step that runs is never interrupted. What else is due waits for its done, then the priority picks again.
 Why: orders #170, 2026-10-29 (Lena's comments and "behind main" came at once). PR Watch started the fix session at
-16:34 and rebased the branch under it at 16:38. The maintainer: "there should be a priority to states, if from one
-state you can get to multiple states, like rebasing, or fixing, then there should be a priority", then "yes" to this
-order.
+16:34 and rebased the branch under it at 16:38. The maintainer asked for a fixed state priority when multiple transitions are ready at once, and approved this order.
 Then (2026-10-30, built in prw, `crates/features/pr`): a change you asked for in a chat sits in the priority between
 behind main and a failing check. So the rework runs on a rebased head, and a merge never goes ahead of it. The job
 that ends says what it leaves. A push or a rebase leaves a head that is not reviewed yet, and a rebase leaves the PR
@@ -58,12 +51,10 @@ Conflicts with main or Behind main needs the fact on two checks in a row, about 
 once. Your call, Staged and Merge refused stay past their deadline. A reminder comes at 4 hours, and a Health row naming
 the PR at 24 hours. Why: GitHub is wrong for a minute after a push or a base change. Orders #196 went back to Conflicts
 10 seconds after its solve. Storage #219's first two checks read UNKNOWN as no conflict. A forced move out of your wait
-would be the app guessing your choice. The maintainer, 2026-11-20, "your pick" on [state-fragile-4], then "your picks"
-on [state-fragile-5] and [state-fragile-6] (topic state-fragile).
+would be the app guessing your choice. On 2026-11-20, the maintainer accepted the picks on [state-fragile-4], [state-fragile-5], and [state-fragile-6] (topic state-fragile).
 Then (2026-11-24): one exception to the rule above. A Your call that is behind main, with Auto-rebase on, leaves to
 Behind main on two checks, whoever made the call (DECISIONS "A My PRs card that needs work on the branch gives a line
-and a prompt"). Staged fixes and conflicts keep their hold, and so does a Your call the rebase made itself. Why: the
-maintainer, 2026-11-24, "I don't see an issue with rebasing while something waits for me" on [rebase-1].
+and a prompt"). Staged fixes and conflicts keep their hold, and so does a Your call the rebase made itself. Why: on 2026-11-24, the maintainer saw no issue with rebasing while a PR waits on them ([rebase-1]).
 
 Then (2026-12-02, topic stuck-states): a state whose owner is gone counts its owner's job as ended. Fixing, Pushing,
 Check failing and Reworking with no live owner session follow the picture after two checks, as a job's end does, not

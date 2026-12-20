@@ -12,6 +12,4 @@ does> — to <why>" on every Bash call. A hook passed with the session (`--setti
 one without it. pr-watch's own steps, posts and helper agents need none, since the card never shows their
 descriptions. A refused call is not counted. A command with no description and no known pattern (it said only "ran a
 command") is no row and not counted. pr-watch's own scripts keep a row in fixed words.
-Why: the maintainer: "there's no why here"; the rule stood deep in the skill and a session wrote none in 30
-descriptions. The rows left out (2026-10-08): "no command given, no reason given, then what's the informational
-value?", then "yes" to dropping them.
+Why: the maintainer noted that descriptions lacked a reason, since the rule sat deep in the skill and a session wrote none in 30 calls. On 2026-10-08, they noted rows without a command or reason lacked informational value and approved dropping them.

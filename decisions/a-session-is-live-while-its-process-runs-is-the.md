@@ -17,7 +17,4 @@ is under 2 min old). A reader that waits on a session holds on unknown. A screen
 "started" on unknown (a flicker on one failed ps is worse). Its own word for unknown is still to come. A ticket's
 start (starts.json) stays with its state machine.
 Why: on 2026-10-10 cards named one session three times "on this ticket too", from closed IntelliJ tabs whose Claude
-stayed exiting, never reaped. The maintainer: "how do I know which session to choose? there are duplicates and old
-session names, why?". The rule was agreed with the ticket board's session that day. The readers: the order audit,
-entry 1 (a dead fix session read as running, so takeover and the push waited on it). The maintainer, 2026-10-27:
-"split as you proposed".
+stayed exiting, never reaped. The maintainer asked how to tell duplicate and old session names apart. The rule was agreed with the ticket board's session that day. The readers: the order audit, entry 1 (a dead fix session read as running, so takeover and the push waited on it). On 2026-10-27, the maintainer approved splitting as proposed.

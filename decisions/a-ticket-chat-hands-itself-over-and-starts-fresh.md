@@ -25,9 +25,7 @@ during a long wait on someone other than the maintainer (a reviewer, CI, an arch
 the maintainer. Two, it ships with PR Watch. Three, one allow line for the tool in `~/.claude/settings.json` and
 nothing else in settings. At 03:08 the dev chat carried one more answer. The text lives in `prw-ticket-workflow`, with
 no skill of its own, and the mod answers `/settle`.
-The rule, the maintainer, 2026-11-08 02:27: "settle for ticket-workflow is a separate thing, don't keep all eggs in
-one basket". It shares no code, file or flag with `dev/skills/settle`, `dev/settle-mod` or `prw-dev settle`. Patterns
-may be copied, files may not.
+Set on 2026-11-08: settle for ticket-workflow stays separate so not all eggs sit in one basket. It shares no code, file or flag with `dev/skills/settle`, `dev/settle-mod` or `prw-dev settle`. Patterns may be copied, files may not.
 A tmux run with two sessions showed that the session name, the message socket and the ticketboard pick all hold
 after a clear. A message sent to the old address still arrives.
 Why: ticket sessions run long, and every reply rereads the whole chat. The dev chat's clear lives in `dev/` and does

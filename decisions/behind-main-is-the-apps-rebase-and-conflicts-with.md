@@ -21,19 +21,16 @@ when `solve_conflicts.on` (on by default) and the card's switch are on. Its word
 merge-tree`), and "behind" and "conflicts with main" are facts of the picture. A repo with no clone yet keeps GitHub's
 facts. Every push of PR Watch is `lease::push`. A push moves the kept picture's head to what was pushed, so the next
 job's lease is the head just pushed.
-Why: the item "What prw does to a PR" part 3 (the maintainer, 2026-10-30, "No releases, bigger items"). On 2026-10-29
+Why: the item "What prw does to a PR" part 3 (the maintainer approved no releases and bigger items on 2026-10-30). On 2026-10-29
 PR Watch rebased orders #170 under a running fix session. The old rebase was 2,356 lines in `bin/rebase/`.
 Then (2026-11-07, 01:47). On your PR, a conflict found at PR Watch's first look starts a conflict session at once, as
 `prw` does. The old app only noted it at the first look. This is the one place where the Rust way wins in the parity
-run. Why: the maintainer, asked which way, "that's the point of auto, auto push, auto fix, auto merge, fully auto,
-etc., isn't it?". The parked item rust-parity-git-conflict is removed with no change.
+run. Why: asked which way, the maintainer noted that full automation is the whole point. The parked item rust-parity-git-conflict is removed with no change.
 Then (2026-11-11 16:46): a "Rebase now" press that meets a clash starts the conflict session at once, with the "Solve
 conflicts" switch on or off. That session finishes the rebase. A rebase stopped in the PR's folder is never read as
 leftover files. The press aborts it and runs it again. Real leftover files refuse the press in red, with where to act.
 The check's own rebase keeps the switch. Why: on orders #195 a rebase stopped on two files at 13:04, the card said
-"Behind main" and "Leftover files", and each press went in a circle. The maintainer, 14:13: "when I press rebase, if
-there are conflicts, a conflict session should start and rebase", then "orders - ok" on [rebase-now-1] to
-[rebase-now-3].
+"Behind main" and "Leftover files", and each press went in a circle. At 14:13, the maintainer asked pressing rebase to start a conflict session on conflicts, and approved [rebase-now-1] to [rebase-now-3].
 Then (2026-11-11 19:50): after a push of PR Watch, a picture with the head that push replaced is not kept and moves
 nothing. This holds for 5 minutes (`crates/features/pr/src/replaced.rs`). The PR waits for a picture with another
 head. Why: on orders #196 a check that read GitHub before the push sent the solved PR back to Conflicts with main ten
@@ -46,7 +43,7 @@ the conflict session closes the fix session, whose conversation Auto-fix takes u
 stopped in its folder is Conflicts with main, whatever a merge of the two tips says. Its row has no "Rebase now". A
 press refused there names who holds the PR. A rebase or a conflict start refused at two checks in a row is in Health
 (`refused`). Why: on orders #195 the fix session waited for the rebase and the rebase waited for the fix session, and
-nothing listed it. The maintainer, 17:12: "I'm away so you're gonna figure out how to fix this".
+nothing listed it. At 17:12, the maintainer left figuring out the fix to us while away.
 Then (2026-11-11 19:40): a conflict session and a failing-check session never hear the PR's findings, comments or
 failing checks. Send finds no session in them. While one lives no fix session starts. The fix session starts, or takes
 its conversation up again, at the first check after it ended. Why: on orders #195 the conflict session was told a
@@ -58,5 +55,5 @@ and stages. `prw fixes-staged` then takes a branch rebased from origin's head, n
 pushes it with a lease on the head it read. While the conflict waits, the card says "Not ready · 1 left" and the Push
 step stays unlit; the owner stays on the row. Why: on orders #207 ORD-734-orders rebased by hand, `prw fixes-staged`
 refused the branch as diverged, and the card said "all agreed · ready to push" with Auto-push lit. The maintainer
-pushed by hand. The maintainer picked "Your session, PR Watch pushes" and "Head and Push step stop lying". Built by
+pushed by hand. The maintainer picked having PR Watch push after your session handles the conflict, and making Head and Push step stop lying. Built by
 the item `own-session-conflict`.

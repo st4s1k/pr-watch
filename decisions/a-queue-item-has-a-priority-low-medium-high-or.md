@@ -17,13 +17,10 @@ gate and the daily limits, our own limits, but it stops at the week's real limit
 The groom sets the priority by kind. In the Tools lane, speed and cost of the dev process are high, and QoL is low. A bug
 that breaks a lane is high, other bugs are medium. The groom never changes a priority the maintainer set.
 
-Why: VIP and a planned Urgent flag were two marks for one question, what goes first. The maintainer (2026-12-01) asked for a
-priority column with ordering inside each level, and the groom aware of it. Earlier the same night: an urgent item "builds
-before vip and ignores usage software limiters", and performance and efficiency items go before QoL items in Tools,
-"cause it's about how good is the quality of development process".
+Why: VIP and a planned Urgent flag were two marks for one question, what goes first. On 2026-12-01, the maintainer asked for a priority column with ordering inside each level and an aware groom. Earlier that night, they set urgent to build before VIP and ignore usage software limiters. They also put performance and efficiency items ahead of QoL items in Tools to protect development process quality.
 
 Then (2026-12-01, later). High no longer skips the usage gate, as VIP did. Only urgent passes it, so a lane full of high items still waits for the gate.
 
-Then (2026-12-02). The dev chat may set urgent, on the maintainer's word: "I allow you to make items urgent if needed". It calls the command with `QUEUE_BY=dev-chat`; the file says `priority_by: dev-chat`. The groom, queue-add, the watchdog and other agents still may not set urgent, and the groom never changes a dev chat urgent, as with the maintainer's priority. The dev chat may raise a maintainer's priority to urgent, never lower it.
+Then (2026-12-02). On the maintainer's approval, the dev chat may set urgent when needed. It calls the command with `QUEUE_BY=dev-chat`; the file says `priority_by: dev-chat`. The groom, queue-add, the watchdog and other agents still may not set urgent. The groom never changes a dev chat urgent, as with the maintainer's priority. The dev chat may raise a maintainer's priority to urgent, never lower it.
 
 Then (2026-12-01, later). The maintainer can hand a level back to the groom. The level stays until the groom's next pass. The maintainer cannot hand urgent back.

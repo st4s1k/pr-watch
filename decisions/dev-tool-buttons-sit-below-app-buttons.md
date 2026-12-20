@@ -13,5 +13,4 @@ separator when dev tools are on.
   below it.
 - Right rail: Repos, Detail, Review queue, and Chat sit above the separator; Dev chat and the dev tools sit below it.
 
-Why: the maintainer, 2026-12-12: "dev tool buttons should be below app buttons, currently they are on top, app is the
-primary, dev tools are secondary".
+Why: on 2026-12-12, the maintainer asked to place dev tool buttons below app buttons because the app is primary and dev tools are secondary.

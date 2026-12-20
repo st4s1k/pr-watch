@@ -10,4 +10,4 @@ state: in force
 Hover: "The review is done; this ends
 its session early. Nothing changes on GitHub." On its card, its panel row and in its terminal (whose Close only
 closes the terminal); a recheck running there gets Stop, which asks first.
-Why: the maintainer (2026-10-03) agreed that "Close" on a card whose review is done read like closing the PR.
+Why: on 2026-10-03, the maintainer agreed that the "Close" button on a done review card read like closing the PR.

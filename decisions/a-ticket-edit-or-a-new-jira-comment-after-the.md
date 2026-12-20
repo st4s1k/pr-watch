@@ -16,6 +16,4 @@ criteria table again; its end drops the mark. Edited back: the mark goes. No Jir
 before keeps the ticket as it is then, with no mark. PR Watch's own sessions' comments (the status comment of your
 account, and the ids `jira-comment.py` records in `~/.config/jira/own-comments`) are not a change. Code:
 `bin/myprs/ticketchange.py`.
-Why: the maintainer, 2026-10-19: "the question is when it is really ready, when there are no comments, no gaps, no
-dependencies, nothing to discuss with architect, everything is green and it satisfies everything", and "by satisfies
-everything I mean the latest status quo, architecture + ticket + slack + jira corrections".
+Why: on 2026-10-19, the maintainer explained that ready means no open comments, no gaps, no dependencies, and no architect questions. Everything must be green and match the latest architecture, ticket, Slack, and Jira rules.

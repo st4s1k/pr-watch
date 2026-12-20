@@ -18,5 +18,4 @@ reviews not starting"* opens Setup only when Setup fixes the cause (not logged i
 other cause opens the Errors panel, whose Health row names it (162 bytes, and `dashboard_bytes` is raised).
 Why: on 2026-10-09 from 22:47Z no background review started, because storage #196's start failed at every check and
 ended the round. So #195 waited behind it all night. On 2026-10-10 the header sent tmux's "command too long" to Setup,
-which has nothing for it. The maintainer: "that's a weird easteregg, clicking on background reviews not starting opens
-the setup".
+which has nothing for it. The maintainer pointed out that clicking on background reviews not starting should not send the user to Setup unexpectedly.

@@ -13,7 +13,4 @@ paused or stuck: still, as the bar. Reduce motion, or a Safari without `color-mi
 about 1.3 KB: `dashboard_bytes` raised. The light is a copy of the words laid out in the same grid cell as the words,
 by the same rules. It is never placed on its own (absolute, inherited padding), so every browser puts it on the words.
 It still moves by transform, no repaint.
-Why: the maintainer, 2026-10-12, on a reviewing card's step line: "this can be animated or highlighted somehow", then
-"A" of three (mockups/bigstep-motion). They were a light sweep, a blue breath, a slide-in with dots. The same cell.
-The maintainer, 2026-10-24, on the copy sitting 4 px off in the app's view (WebKit) only: "should be a solid solution
-for any browser". He picked it over lighting the words themselves, which repaints every frame (the lag of 2026-10-22).
+Why: on 2026-10-12, the maintainer asked to animate or highlight the reviewing card's step line and picked A of three (`mockups/bigstep-motion`). They were a light sweep, a blue breath, and a slide-in with dots in the same cell. On 2026-10-24, on the copy sitting 4 px off in the WebKit view only, the maintainer asked for a solid cross-browser solution. They picked it over lighting the words themselves, which repaints every frame (the lag of 2026-10-22).

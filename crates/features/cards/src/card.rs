@@ -8,6 +8,7 @@ use prw_pr::look::Look;
 use prw_pr::missing::Missing;
 use prw_pr::picture::{Mark, Picture, StagedFlags, Thread};
 use prw_pr::pr::{def as pr_def, Pr, LEGACY_WAITS_FOR_GITHUB};
+use prw_pr::presses;
 use prw_settings::prauto::PrAuto;
 use prw_store::checkouts::FIX_STARTED;
 use prw_store::registry::Registry;
@@ -105,7 +106,7 @@ impl Card {
             .map(|(row, required)| {
                 json!({
                     "name": row.name, "required": required, "url": row.url, "at": row.at, "run": row.run(),
-                    "rerun": rerun(&row.name), "session": session,
+                    "canRerun": presses::rerun(pic, row).is_ok(), "rerun": rerun(&row.name), "session": session,
                 })
             })
             .collect()

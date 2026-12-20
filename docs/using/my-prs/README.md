@@ -164,8 +164,8 @@ When your session fixes items in your local worktree, the review inspects that l
 |---|---|
 | **Behind main** | Shows in red when main moves ahead of your branch. |
 | **Base moved** | Shows in grey when a parent PR you stacked on moves with no conflicts. |
-| **Conflicts** | Lists conflicting files in red. **Solve** starts a conflict session, automatically when **Solve conflicts by itself** is on. |
-| **Rebase now** | Appears on a behind card, asks to confirm CI and approval impact, then rebases and runs the repo's **Auto-rebase check**. |
+| **Conflicts** | Lists conflicting files in red. **Solve** appears in **Conflicts with main** on non-fork PRs and starts a conflict session. |
+| **Rebase now** | Appears on a behind non-fork PR when no fix, push, conflict, or merge blocks it. It asks first, then rebases. |
 | **Auto-rebase** on | Rebases behind PRs cleanly in an isolated worktree during working hours, pushes with lease, and carries the private review over if patches stayed identical. |
 
 <details>

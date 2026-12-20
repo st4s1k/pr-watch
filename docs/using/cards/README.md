@@ -113,7 +113,7 @@ Each fact is a few plain words in **Detail**. One with ↗ opens what GitHub ope
   merge. A check that is not required is skipped. A click
   opens what GitHub's **Details** opens. Past 3: **+2 more**: a click shows them all, **Show less** folds them back.
   A short pass investigates each failing check GitHub requires and puts what failed, why and a suggested fix in the PR's triage note (a "Failing
-  checks" section). On a card of yours, a check that is a GitHub Actions run has **Re-run**: it runs that run's
+  checks" section). On an open PR of yours, any failing GitHub Actions check has **Re-run**, required or optional and on drafts too. It runs that run's
   failed jobs again over GitHub's API, and the row says *"re-running · started 01:20"* until the check
   reports.
 - **Stale main**, red: the repo's own Stale main check says the branch must take main's newest commits. The card

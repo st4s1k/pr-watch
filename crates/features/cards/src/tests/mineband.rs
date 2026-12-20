@@ -6,7 +6,8 @@ use crate::minestate::Kind;
 fn answer() -> Value {
     let behind = |number: u32| {
         json!({"repo": "api", "number": number, "title": "PR", "queued": null, "background": null,
-            "behindMain": {"branch": "main", "main": "a2f10b0"}, "wait": {"ticket": "API-12"},
+            "behindMain": {"branch": "main", "main": "a2f10b0"}, "can": {"solve": false, "rebase": true},
+            "wait": {"ticket": "API-12"},
             "thread": {"tell": {"state": "ended"}, "told": {}}, "review": {"findings": []}})
     };
     json!({

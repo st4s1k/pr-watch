@@ -57,7 +57,7 @@ impl<'a> CheckBody<'a> {
             let started = said(&check["rerun"]["at"], self.now);
             return json!({"state": "running", "started": started});
         }
-        let state = if truthy(&check["run"]) && !running {
+        let state = if truthy(&check["canRerun"]) && !running {
             "button"
         } else {
             ""

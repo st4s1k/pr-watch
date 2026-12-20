@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Solve, Rebase now, Rebase all and Re-run stand only where their press works
+
+- **Fixed** **Solve**, **Rebase now**, and **Rebase all** appear only when pressing them works.
+  They now hide on forks, staged fixes, and busy states instead of refusing your click.
+- **Fixed** **Re-run** now works on optional failing checks and draft PRs too. A failing check
+  without a GitHub Actions run no longer shows the Re-run label.
+
 ### A review session may check the syntax of a script in its own scratchpad
 - **Fixed** A background session can now run `bash -n` on a script inside its own scratchpad. The guard still refuses
   scripts in other folders or without `-n`.

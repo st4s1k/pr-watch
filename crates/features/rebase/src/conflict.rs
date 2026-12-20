@@ -7,6 +7,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_pr::presses::{self, SolveRefusal};
 use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_push::stopped::Stopped;
@@ -224,9 +225,30 @@ impl<'a> ConflictJob<'a> {
         pr: &PrKey,
     ) -> (bool, String) {
         let (key, toast) = (pr.to_string(), pr.shown());
-        let mine = lane.read(|ctx| ctx.picture(&key).is_ok_and(|picture| picture.mine));
-        if !mine.unwrap_or(false) {
-            return (false, format!("{toast} is not one of your open PRs"));
+        let refused = lane.read(|ctx| {
+            let Ok(pr) = PullRequest::load(ctx, &key) else {
+                return Some(format!("{toast} is not one of your open PRs"));
+            };
+            let Ok(picture) = ctx.picture(&key) else {
+                return Some(format!("{toast} is not one of your open PRs"));
+            };
+            let state = pr.state();
+            match presses::solve(state, &picture) {
+                Ok(()) => None,
+                Err(SolveRefusal::NotYours) => Some(format!("{toast} is not one of your open PRs")),
+                Err(SolveRefusal::Fork) => Some(format!(
+                    "{toast}: its branch lives in a fork: solve it there"
+                )),
+                Err(SolveRefusal::WrongState) => Some(format!(
+                    "{toast}: no conflict job runs on {key}: it is {}",
+                    ctx.word(state.id())
+                )),
+            }
+        });
+        match refused {
+            Ok(Some(why)) => return (false, why),
+            Err(why) => return (false, format!("{toast}: {}", why.line)),
+            Ok(None) => {}
         }
         match rebases {
             Ok(rebases) => match ConflictJob::of(rebases).start_in(lane, &key) {

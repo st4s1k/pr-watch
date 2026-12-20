@@ -28,10 +28,12 @@ impl<'a> BehindBody<'a> {
         )
     }
 
-    fn behind_main(&self) -> bool {
-        let behind = &self.pr["behindMain"];
-        let conflicts = truthy(&behind["conflicts"]) && truthy(&behind["onMain"]);
-        truthy(behind) && (truthy(&behind["main"]) || conflicts) && !truthy(&self.pr["fork"])
+    fn can_rebase(&self) -> bool {
+        truthy(&self.pr["can"]["rebase"])
+    }
+
+    fn can_solve(&self) -> bool {
+        truthy(&self.pr["can"]["solve"])
     }
 
     fn running(&self) -> bool {
@@ -46,7 +48,7 @@ impl<'a> BehindBody<'a> {
             .iter()
             .filter(|card| !truthy(&card["ticketClaim"]))
             .map(|card| BehindBody::of(card, answer, 0))
-            .filter(|body| body.behind_main() && !body.running())
+            .filter(|body| body.can_rebase() && !body.running())
             .map(|body| body.key())
             .collect()
     }
@@ -73,7 +75,7 @@ impl<'a> BehindBody<'a> {
         let more = kind == "behind" && commits > ONE_COMMIT;
         json!({
             "kind": kind, "key": self.key(), "quiet": quiet, "what": what, "stale": self.stale(),
-            "tail": self.tail(behind, branch, conflicts), "solve": self.solve(conflicts), "now": self.now_button(),
+            "tail": self.tail(behind, branch, conflicts), "solve": self.solve(), "now": self.now_button(),
             "note": self.note(),
             "commits": more.then(|| format!("{commits} commits: fold them into one")),
         })
@@ -113,8 +115,8 @@ impl<'a> BehindBody<'a> {
         format!("{at}: {}.", lacking(behind, branch))
     }
 
-    fn solve(&self, conflicts: bool) -> Value {
-        if !conflicts || truthy(&self.pr["ticketClaim"]) {
+    fn solve(&self) -> Value {
+        if !self.can_solve() || truthy(&self.pr["ticketClaim"]) {
             return Value::Null;
         }
         let solve = &self.pr["solve"];
@@ -126,11 +128,14 @@ impl<'a> BehindBody<'a> {
     }
 
     fn now_button(&self) -> Value {
-        if !self.behind_main() || truthy(&self.pr["ticketClaim"]) {
+        if truthy(&self.pr["ticketClaim"]) {
             return Value::Null;
         }
         if self.running() {
             return json!({"state": "running", "disabled": false, "title": ""});
+        }
+        if !self.can_rebase() {
+            return Value::Null;
         }
         let busy = self.pr["background"]["phase"] == "reviewing";
         let title = if busy {
@@ -168,7 +173,8 @@ impl<'a> BehindBody<'a> {
 
     fn auto_on(&self) -> bool {
         truthy(&self.answer["autoRebase"]["on"])
-            && self.behind_main()
+            && truthy(&self.pr["behindMain"])
+            && !truthy(&self.pr["fork"])
             && !self.running()
             && self.lifts()
     }

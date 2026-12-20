@@ -46,6 +46,8 @@
  "myPrs[].ticket",
  "myPrs[].ci.state",
  "myPrs[].behindMain",
+ "myPrs[].can.solve",
+ "myPrs[].can.rebase",
  "myPrs[].reviewDecision",
  "myPrs[].review?.findings",
  "myPrs[].current",

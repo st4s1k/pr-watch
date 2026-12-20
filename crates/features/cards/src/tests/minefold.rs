@@ -308,8 +308,9 @@ fn claimed_pr_names_session_and_hides_acts() {
         findings,
         items,
         json!({
-            "ci": {"state": "red", "failing": [{"name": "test", "required": true, "run": true}]},
+            "ci": {"state": "red", "failing": [{"name": "test", "required": true, "run": true, "canRerun": true}]},
             "behindMain": {"main": "3 commits", "behind": 3, "conflicts": true, "onMain": true},
+            "can": {"solve": true, "rebase": false},
             "handed": [{"id": "h1", "open": true, "what": "Rename it", "by": "ORD-734-orders", "at": "2026-11-02T09:30:00Z"}],
             "thread": {"tell": told_session()},
             "ticketClaim": claim,
@@ -360,6 +361,11 @@ fn claimed_pr_names_session_and_hides_acts() {
     pr.as_object_mut().unwrap().remove("background");
     let plain_go = crate::minego::MineGo::json(&pr, &answer, now);
     assert_eq!(plain_go["off"], false);
+    assert_eq!(
+        crate::minebehind::BehindBody::all_behind(&[&pr], &answer),
+        Vec::<String>::new()
+    );
+    pr["can"] = json!({"solve": false, "rebase": true});
     assert_eq!(
         crate::minebehind::BehindBody::all_behind(&[&pr], &answer),
         vec!["orders#12"]

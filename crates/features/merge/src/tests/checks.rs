@@ -83,3 +83,49 @@ fn rerun_plan_without_head_does_not_fabricate_dummy_sha() {
     let running = Checks::rerun_plan(&world.ctx(NOW), &pr, "test").unwrap();
     assert_eq!(running.plan.head, "");
 }
+
+#[test]
+fn rerun_button_takes_optional_checks_and_drafts_while_automatic_rerun_skips_them() {
+    let mut world = World::new("rerun-optional-and-draft");
+    let optional_only = Picture {
+        head: "a000167".parse().ok(),
+        base: "main".into(),
+        checks: Required {
+            failing: 0,
+            optional: vec![FailedCheck {
+                name: "lint".into(),
+                url: RUN.into(),
+                ..FailedCheck::default()
+            }],
+            ..Required::default()
+        },
+        ..Picture::default()
+    };
+    world.pr(KEY, Pr::InReview, optional_only);
+    let pr = KEY.parse().unwrap();
+
+    let mut auto = Mocks::default();
+    auto.host.expect_failed_runs().never();
+    auto.host.expect_rerun_failed().never();
+    Checks::of(&auto.host).rerun(&mut world.ctx(NOW)).unwrap();
+
+    let mut press = Mocks::default();
+    press
+        .host
+        .expect_rerun_failed()
+        .withf(|_, run| run == "555")
+        .times(2)
+        .returning(|_, _| Wrote::Done(String::new()));
+    let (ok, said) = Checks::press(&mut world.ctx(NOW), &pr, "lint", Ok(&press.host));
+    assert!(ok, "{said}");
+    let rows = Rerun::of(&world.conn, KEY).unwrap();
+    assert_eq!(rows[0].0, "lint");
+    assert_eq!(rows[0].1.by, "you");
+
+    let mut draft_pic = red(RUN);
+    draft_pic.flags.draft = true;
+    world.picture(KEY, draft_pic);
+    Checks::of(&auto.host).rerun(&mut world.ctx(NOW)).unwrap();
+    let (ok, said) = Checks::press(&mut world.ctx(NOW), &pr, "test", Ok(&press.host));
+    assert!(ok, "{said}");
+}

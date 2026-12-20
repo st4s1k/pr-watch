@@ -36,6 +36,7 @@ pub mod picture;
 pub mod pictures;
 pub mod pr;
 pub mod prchange;
+pub mod presses;
 pub mod rangediff;
 pub mod read;
 pub mod readat;

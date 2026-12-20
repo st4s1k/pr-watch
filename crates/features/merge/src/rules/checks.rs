@@ -5,6 +5,7 @@ use prw_pr::engine::{MAIN_RED, RERUN};
 use prw_pr::event::PrEvent;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_pr::presses::{self, RerunRefusal};
 use prw_pr::readat::ReadAt;
 use prw_pr::rerun::{Rerun, RERUNS};
 use prw_store::decision::{Change, Decision};
@@ -160,13 +161,16 @@ impl ChecksRule {
         check: &str,
         has_repo: bool,
     ) -> Result<RerunPlanSnap, (bool, String)> {
-        let Some(pic) = picture.filter(|p| p.mine && Self::red(p)) else {
-            return Err((
-                false,
-                format!("{toast} is not one of your PRs with a red check"),
-            ));
+        let Some(pic) = picture.filter(|p| p.mine && !p.merged && !p.closed) else {
+            return Err((false, format!("{toast} is not one of your open PRs")));
         };
-        let Some(row) = pic.checks.rows.iter().find(|row| row.name == check) else {
+        let Some(row) = pic
+            .checks
+            .rows
+            .iter()
+            .chain(&pic.checks.optional)
+            .find(|row| row.name == check)
+        else {
             return Err((
                 false,
                 format!(
@@ -179,11 +183,19 @@ impl ChecksRule {
                 ),
             ));
         };
-        let Some(run) = row.run() else {
-            return Err((
-                false,
-                format!("{toast}: {check} is not a GitHub Actions run: re-run it where it runs"),
-            ));
+        let run = match presses::rerun(pic, row) {
+            Ok(run) => run,
+            Err(RerunRefusal::NotYours) => {
+                return Err((false, format!("{toast} is not one of your open PRs")));
+            }
+            Err(RerunRefusal::NoRun) => {
+                return Err((
+                    false,
+                    format!(
+                        "{toast}: {check} is not a GitHub Actions run: re-run it where it runs"
+                    ),
+                ));
+            }
         };
         if !has_repo {
             return Err((false, format!("{toast}: which repo?")));

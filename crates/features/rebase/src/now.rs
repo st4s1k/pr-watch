@@ -4,6 +4,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_pr::presses::{self, RebaseRefusal};
 use prw_pr::request::PullRequest;
 use prw_store::checkouts;
 use prw_types::failure::Failure;
@@ -198,15 +199,11 @@ impl Pressed<'_> {
             return Some("not one of your open PRs".into());
         };
         let picture = ctx.picture(key).ok()?;
-        if !picture.mine || picture.merged || picture.closed {
-            return Some("not one of your open PRs".into());
-        }
         let merged_under = match (state, under) {
             (Pr::ConflictsWithMain, Err(why)) => return Some(why.line.clone()),
             (Pr::ConflictsWithMain, Ok(found)) => found.is_some(),
             _ => false,
         };
-        let staged = "fixes are staged: the push comes first";
         let leftovers = || {
             let pr: PrKey = key.parse().ok()?;
             let tree = self.rebases.worktree(&pr);
@@ -222,29 +219,27 @@ impl Pressed<'_> {
             let pr: PrKey = key.parse().ok()?;
             Some(self.rebases.worktree(&pr).who_is_on(ctx))
         };
-        match state {
-            Pr::BehindMain => leftovers(),
-            Pr::Staged | Pr::Pushing => Some(staged.into()),
-            Pr::YourCall if picture.staged.fixes => Some(staged.into()),
-            Pr::YourCall
-            | Pr::MergeRefused
-            | Pr::ChecksRunning
-            | Pr::WaitsForApproval
-            | Pr::ReadyToMerge
-                if picture.main_diff.behind_main =>
+        match presses::rebase_now(state, &picture) {
+            Ok(()) => leftovers(),
+            Err(RebaseRefusal::NotYours) => Some("not one of your open PRs".into()),
+            Err(RebaseRefusal::Fork) => Some("its branch lives in a fork: rebase it there".into()),
+            Err(RebaseRefusal::Staged) => Some("fixes are staged: the push comes first".into()),
+            Err(RebaseRefusal::Busy | RebaseRefusal::NotBehind)
+                if state == Pr::ConflictsWithMain && merged_under =>
             {
                 leftovers()
             }
-            Pr::ConflictsWithMain if merged_under => leftovers(),
-            other if picture.main_diff.behind_main => Some(format!(
+            Err(RebaseRefusal::Busy) => Some(format!(
                 "its card is {}, so no rebase can start now: {}",
-                ctx.word(other.id()),
-                match other {
+                ctx.word(state.id()),
+                match state {
                     Pr::ConflictsWithMain => who_is_on()?,
                     other => Self::what_to_press(other).into(),
                 }
             )),
-            other => Some(format!("not behind main, it is {}", ctx.word(other.id()))),
+            Err(RebaseRefusal::NotBehind) => {
+                Some(format!("not behind main, it is {}", ctx.word(state.id())))
+            }
         }
     }
 
@@ -259,6 +254,7 @@ impl Pressed<'_> {
                 || !picture.mine
                 || picture.merged
                 || picture.closed
+                || picture.branch_state.fork
             {
                 return Ok(false);
             }

@@ -6,6 +6,7 @@ use prw_types::clock;
 use prw_pr::call;
 use prw_pr::jobs::Job;
 use prw_pr::pr::Pr;
+use prw_pr::presses;
 
 use crate::asks::Asks;
 use crate::card::Card;
@@ -225,22 +226,20 @@ impl<'a> Ready<'a> {
         found.extend(self.wait_points());
         found.extend(self.question_points());
         if pic.checks.failing > 0 {
-            let names: Vec<&str> = pic
-                .checks
-                .rows
-                .iter()
-                .map(|row| row.name.as_str())
-                .collect();
-            let say = |name: Option<&&str>| match name {
-                Some(name) => format!("{name} failed"),
-                None => plural(pic.checks.failing, "required check failing"),
-            };
-            for name in if names.is_empty() {
-                vec![None]
+            if pic.checks.rows.is_empty() {
+                let say = plural(pic.checks.failing, "required check failing");
+                found.push(point(6, "failing", &say, &fixer, None));
             } else {
-                names.iter().map(Some).collect()
-            } {
-                found.push(point(6, "failing", &say(name), &fixer, Some("Re-run")));
+                for row in &pic.checks.rows {
+                    let act = presses::rerun(pic, row).is_ok().then_some("Re-run");
+                    found.push(point(
+                        6,
+                        "failing",
+                        &format!("{} failed", row.name),
+                        &fixer,
+                        act,
+                    ));
+                }
             }
         } else if pic.checks.pending > 0 {
             found.push(counted(
@@ -259,7 +258,9 @@ impl<'a> Ready<'a> {
             } else {
                 ("behind", "Behind main".to_string())
             };
-            let act = (self.card.state != Pr::ConflictsWithMain).then_some("Rebase now");
+            let act = presses::rebase_now(self.card.state, pic)
+                .is_ok()
+                .then_some("Rebase now");
             found.push(point(6, kind, &say, &owner, act));
         }
         found.extend(self.refused_point());

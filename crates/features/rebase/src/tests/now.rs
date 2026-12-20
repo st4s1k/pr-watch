@@ -229,6 +229,42 @@ fn rebase_now_on_a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
 }
 
 #[test]
+fn rebase_now_refuses_a_fork_behind_main_with_no_git_calls() {
+    let mut world = World::new("fork-press");
+    let mut card = picture("0000111");
+    card.main_diff.behind_main = true;
+    card.branch_state.fork = true;
+    world.pr(KEY, Pr::BehindMain, card);
+    let mocks = Mocks::default();
+    let (ok, got) = press(&mut world, &mocks, &[KEY], true);
+    assert!(!ok, "{got}");
+    assert!(
+        message(&got).contains("its branch lives in a fork: rebase it there"),
+        "{got}"
+    );
+}
+
+#[test]
+fn rebase_now_refuses_staged_fixes_in_waits_for_approval() {
+    let mut world = behind("staged-waits", Pr::WaitsForApproval, true);
+    prw_store::keep::Keep::on(&world.conn)
+        .put_staged(
+            KEY,
+            &prw_store::keep::Staged {
+                folder: String::new(),
+                head: "0000111".parse().ok(),
+                read: None,
+            },
+            NOW,
+        )
+        .unwrap();
+    let mocks = Mocks::default();
+    let (ok, got) = press(&mut world, &mocks, &[KEY], true);
+    assert!(!ok, "{got}");
+    assert!(message(&got).contains("the push comes first"), "{got}");
+}
+
+#[test]
 fn a_failed_list_of_merged_prs_is_named_not_called_not_behind_main() {
     let mut world = conflicted_on_main("no-merged-list");
     let mut mocks = looks("0000111");

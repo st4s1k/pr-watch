@@ -158,3 +158,66 @@ fn a_conflict_git_replays_clean_ends_with_no_session() {
     assert_eq!(world.sessions(), 0);
     assert_eq!(world.state(KEY), Pr::InReview);
 }
+
+#[test]
+fn solve_on_a_conflicted_pr_whose_parent_squash_merged_moves_only_its_own_commits_with_no_session()
+{
+    let mut world = solving("squashed-solve");
+    let mut mocks = Mocks::default();
+    mocks.host.expect_state().return_const(PrState::Open);
+    mocks.signed_in("me");
+    mocks.checked_out("0000111");
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
+    mocks.squash_merged();
+    mocks
+        .git
+        .expect_is_ancestor()
+        .returning(|_, old, new| old == "aaaa166" && new == "0000111");
+    mocks
+        .git
+        .expect_merge_base()
+        .returning(|_, _, _| Ok("aaaa166".parse().unwrap()));
+    mocks
+        .git
+        .expect_rebase_onto()
+        .withf(|_, upstream, since| upstream == UPSTREAM && since.as_deref() == Some("aaaa166"))
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    mocks
+        .git
+        .expect_push_leased()
+        .withf(|_, branch, read| branch == BRANCH && read.as_str() == "0000111")
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    let state_dir = world.state_dir.clone();
+    let mut ctx = world.ctx(NOW);
+    let lane = prw_pr::lane::DirectCtx::on(&mut ctx);
+    let (ok, said) = ConflictJob::press_in(&lane, Ok(mocks.rebases(&state_dir)), &key());
+    assert!(ok, "{said}");
+    assert!(said.contains("solved"), "{said}");
+    assert_eq!(world.sessions(), 0);
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn solve_press_refuses_a_fork_with_no_git_calls() {
+    let mut world = World::new("fork-solve");
+    let mut card = picture("0000111");
+    card.main_diff.conflicts = true;
+    card.branch_state.fork = true;
+    world.pr(KEY, Pr::ConflictsWithMain, card);
+    let mocks = Mocks::default();
+    let state_dir = world.state_dir.clone();
+    let mut ctx = world.ctx(NOW);
+    let lane = prw_pr::lane::DirectCtx::on(&mut ctx);
+    let (ok, said) = ConflictJob::press_in(&lane, Ok(mocks.rebases(&state_dir)), &key());
+    assert!(!ok, "{said}");
+    assert!(
+        said.contains("its branch lives in a fork: solve it there"),
+        "{said}"
+    );
+}

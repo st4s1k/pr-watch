@@ -21,6 +21,7 @@ fn points(card: &Card, number: u64) -> Vec<Value> {
 
 fn behind(conflicts: bool) -> Picture {
     Picture {
+        mine: true,
         head: "abc1234".parse().ok(),
         main_diff: prw_pr::picture::MainDiff {
             behind_main: !conflicts,

@@ -49,6 +49,9 @@ pub mod panel;
 mod panelbar;
 mod picture;
 mod place;
+#[cfg(test)]
+#[path = "tests/presses.rs"]
+mod presses;
 pub mod prlinks;
 mod push_notes;
 mod queueorder;

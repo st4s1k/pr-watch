@@ -105,10 +105,15 @@ fn rerun_plan_and_session_start_handle_guards_and_rerun_twice_idempotently() {
     let (_, msg) = ChecksRule::rerun_plan(Some(&not_mine), "o#1", "o #1", "test", true)
         .err()
         .unwrap();
-    assert!(
-        msg.contains("is not one of your PRs with a red check"),
-        "{msg}"
-    );
+    assert!(msg.contains("is not one of your open PRs"), "{msg}");
+
+    let mut green = red(RUN);
+    green.checks.failing = 0;
+    green.checks.rows.clear();
+    let (_, msg) = ChecksRule::rerun_plan(Some(&green), "o#1", "o #1", "test", true)
+        .err()
+        .unwrap();
+    assert!(msg.contains("does not fail now"), "{msg}");
 
     let mut no_head = red(RUN);
     no_head.head = None;

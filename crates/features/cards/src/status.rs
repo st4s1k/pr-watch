@@ -3,6 +3,7 @@ use prw_core::githost::GitHost;
 use prw_core::table::Owner;
 use prw_pr::picture::Picture;
 use prw_pr::pr::def;
+use prw_pr::presses;
 use prw_settings::actions::interval_text;
 use prw_settings::file::ConfigFile;
 use prw_store::door;
@@ -92,7 +93,7 @@ const STAGES: [(&str, &[&str]); 5] = [
     ("PR", &["pr"]),
 ];
 
-struct Shown<'a> {
+pub(crate) struct Shown<'a> {
     card: &'a Card,
     host: &'a str,
     repo: &'a str,
@@ -100,7 +101,7 @@ struct Shown<'a> {
 }
 
 impl<'a> Shown<'a> {
-    fn new(card: &'a Card, host: &'a str, repo: &'a str) -> Self {
+    pub(crate) fn new(card: &'a Card, host: &'a str, repo: &'a str) -> Self {
         Self {
             card,
             host,
@@ -235,7 +236,7 @@ impl<'a> Shown<'a> {
         shown
     }
 
-    fn mine(&self, steps: &[Value], auto: bool, by_itself: bool) -> Value {
+    pub(crate) fn mine(&self, steps: &[Value], auto: bool, by_itself: bool) -> Value {
         let card = self.card;
         let pic = &card.pic;
         let mut card_json = self.facts();
@@ -250,6 +251,7 @@ impl<'a> Shown<'a> {
             })).collect::<Vec<_>>(),
             "merge": MergeLine::new(card).json(auto, card_json["url"].as_str().unwrap_or("")), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, pic.head_str(), pic.staged.hold_push),
             "conflict": card.push.conflict_part(pic.head_str()), "fork": pic.branch_state.fork,
+            "can": {"solve": presses::solve(card.state, pic).is_ok(), "rebase": presses::rebase_now(card.state, pic).is_ok()},
             "settle": card.items.settle(pic), "solve": null, "wait": card.merge.wait(pic.ticket.as_ref()),
             "fromReviewers": Team::new(card).json(), "steps": steps,
             "reviewers": ReviewersRow::of(card, clock::now()).json(),

@@ -524,7 +524,7 @@ fn failing_card(check: Value, more: Value) -> Value {
 
 fn red_test(more: Value) -> Value {
     let mut check = json!({"name": "test", "required": true, "url": "https://github.example/job/1",
-        "at": "2026-11-02T09:42:00Z", "run": "1"});
+        "at": "2026-11-02T09:42:00Z", "run": "1", "canRerun": true});
     if let Value::Object(fields) = more {
         for (key, value) in fields {
             check[key] = value;
@@ -557,7 +557,10 @@ fn a_failing_check_opens_to_its_line_rerun_owner_word_and_reading() {
         "orders#12 check:test 0"
     );
 
-    let optional = failing_card(red_test(json!({"required": false, "run": null})), json!({}));
+    let optional = failing_card(
+        red_test(json!({"required": false, "run": null, "canRerun": false})),
+        json!({}),
+    );
     let soft = &open_fold(&optional)["soft"]["rows"][0]["opens"];
     assert_eq!(soft["required"], false);
     assert_eq!(soft["rerun"]["state"], "", "no run to run again, no button");
@@ -697,7 +700,12 @@ fn any_other_change_is_said_as_it_is() {
 
 fn behind_card(kind: &str, behind: Value, more: Value) -> Value {
     let items = json!([point(8, kind, "behind · you", "you")]);
-    let mut shown = json!({"state": "behind_main"});
+    let can = if kind == "conflict" {
+        json!({"solve": true, "rebase": false})
+    } else {
+        json!({"solve": false, "rebase": true})
+    };
+    let mut shown = json!({"state": "behind_main", "can": can});
     shown["behindMain"] = behind;
     if let Value::Object(fields) = more {
         for (key, value) in fields {
@@ -818,7 +826,11 @@ fn rebase_now_says_what_it_does_and_when_it_cannot() {
         "Its private review runs now: rebase it once that is done"
     );
 
-    let fork = behind_card("behind", behind, json!({"fork": true}));
+    let fork = behind_card(
+        "behind",
+        behind,
+        json!({"fork": true, "can": {"solve": false, "rebase": false}}),
+    );
     assert!(
         behind_of(&fork, &json!({}), id)["now"].is_null(),
         "a fork's is not rebased here"

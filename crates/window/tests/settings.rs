@@ -1831,3 +1831,67 @@ fn narrow_list_and_section_header_have_no_collisions() {
     assert!(frame.contains_rect(back));
     assert!(frame.contains_rect(title));
 }
+
+#[test]
+fn clicking_a_checkbox_setting_label_flips_it_and_clicking_its_info_icon_does_not() {
+    let prw = Fake::new(world());
+    let sets = prw.sets.clone();
+    let mut h = harness("checkbox-label-click.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+
+    h.get_by_label("More about Notifications").click();
+    h.run_steps(4);
+    assert!(
+        sets.lock().unwrap().is_empty(),
+        "clicking info icon must not flip the checkbox"
+    );
+
+    h.get_by_role_and_label(egui::Role::Label, "Notifications")
+        .click();
+    h.run_steps(4);
+    assert_eq!(
+        *sets.lock().unwrap(),
+        vec![("notifications.on".to_string(), "false".to_string())]
+    );
+}
+
+#[test]
+fn general_settings_uses_info_icons_not_typed_i_and_shows_hover_text() {
+    let mut h = harness("settings-info-icons.json", Fake::new(world()));
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+
+    assert_eq!(
+        h.query_all_by_label("(i)").count(),
+        0,
+        "Settings must render no typed (i) labels"
+    );
+
+    let fields: Fields = serde_json::from_str(include_str!("worlds/settings-fields.json"))
+        .expect("valid settings fields world fixture");
+    for setting in fields.section("general") {
+        if setting.advanced || !setting.fold.is_empty() {
+            continue;
+        }
+        let icon_label = format!("More about {}", setting.name);
+        if setting.more.is_empty() {
+            assert!(
+                h.query_by_label(&icon_label).is_none(),
+                "row without more must have no info icon: {}",
+                setting.name
+            );
+        } else {
+            assert!(
+                h.query_by_label(&icon_label).is_some(),
+                "row with more must show info icon: {icon_label}"
+            );
+        }
+    }
+
+    h.get_by_label("More about Reduce animations");
+
+    h.get_by_label("More about Notifications").hover();
+    h.run_steps(4);
+    h.get_by_label("Off: only a critical error still notifies.");
+}

@@ -292,17 +292,53 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
 
 pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
     let t = theme::tokens(ui.ctx());
-    ui.scope(|ui| {
-        let w = &mut ui.style_mut().visuals.widgets;
-        w.inactive.bg_fill = t.bg;
-        w.inactive.bg_stroke = Stroke::new(1.0, t.raised_edge);
-        w.hovered.bg_fill = t.bg;
-        w.hovered.bg_stroke = Stroke::new(1.0, t.muted);
-        w.active.bg_fill = t.bg;
-        w.active.bg_stroke = Stroke::new(1.0, t.raised_edge);
-        ui.checkbox(on, words)
-    })
-    .inner
+    let enabled = ui.is_enabled();
+    let res = solid_when_disabled(ui, |ui| {
+        ui.scope(|ui| {
+            if words.is_empty() {
+                ui.spacing_mut().interact_size.x = ui.spacing().icon_width;
+            }
+            let disabled = disabled_look(t);
+            let fill = if !enabled {
+                disabled.fill
+            } else if theme::forced_hover(ui.ctx()) {
+                t.hover
+            } else {
+                t.bg
+            };
+            let hover_fill = if enabled { t.hover } else { disabled.fill };
+            let edge = if enabled {
+                t.raised_edge
+            } else {
+                disabled.edge
+            };
+            let tick = if enabled { t.green } else { disabled.ink };
+            let w = &mut ui.style_mut().visuals.widgets;
+            for (state, bg) in [
+                (&mut w.inactive, fill),
+                (&mut w.hovered, hover_fill),
+                (&mut w.active, hover_fill),
+                (&mut w.noninteractive, disabled.fill),
+            ] {
+                state.bg_fill = bg;
+                state.bg_stroke = Stroke::new(1.0, edge);
+                state.fg_stroke = Stroke::new(1.5, tick);
+            }
+            let label = if words.is_empty() {
+                RichText::new("")
+            } else {
+                let ink = if enabled { t.text } else { disabled.ink };
+                RichText::new(words).color(ink)
+            };
+            ui.checkbox(on, label)
+        })
+        .inner
+    });
+    if enabled {
+        res.on_hover_cursor(CursorIcon::PointingHand)
+    } else {
+        res
+    }
 }
 
 fn flat(style: &mut egui::Style, hovered: bool) {

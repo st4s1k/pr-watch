@@ -1,7 +1,7 @@
 use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settings::{SettingsAsk, SettingsState};
-use eframe::egui::{self, vec2, Context, Label, RichText, Sense, Ui};
+use eframe::egui::{self, vec2, Context, RichText, Sense, Ui};
 use num_traits::ToPrimitive;
 use prw_answers::look::Look;
 use prw_ui::controls::{self, Barred};
@@ -317,47 +317,83 @@ impl AppearanceSection<'_> {
     fn reduce_animations(ui: &mut Ui, shown: bool) -> Option<bool> {
         let t = theme::tokens(ui.ctx());
         let total = ui.available_width().max(260.0);
-        let left_w = (total - 240.0)
-            .clamp(
-                theme::KEY_LABEL_WIDTH,
-                (total * 0.62).max(theme::KEY_LABEL_WIDTH),
-            )
-            .min(total);
+        let right_reserve = ui.spacing().icon_width + theme::SECTION_GAP;
         let mut label_id = ui.scope_id();
+        let mut label_clicked = false;
         let mut on = shown;
-        let changed = ui
-            .horizontal(|ui| {
+        let box_changed = if let Some(left_w) =
+            crate::settings::Settings::field_row_split(total, right_reserve)
+        {
+            ui.horizontal(|ui| {
                 ui.allocate_ui_with_layout(
                     vec2(left_w, 0.0),
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| {
                         ui.set_min_width(left_w);
                         ui.horizontal(|ui| {
-                            label_id = ui
-                                .label(
-                                    RichText::new("Reduce animations")
-                                        .font(theme::semibold(theme::BODY))
-                                        .color(t.text),
-                                )
-                                .id;
-                            ui.add(
-                                Label::new(RichText::new("(i)").small().color(t.muted))
-                                    .sense(Sense::hover()),
-                            )
-                            .on_hover_text("Not set, it follows Reduce motion in macOS.");
+                            let label = crate::fieldssection::FieldsSection::checkbox_label(
+                                ui,
+                                "Reduce animations",
+                                true,
+                            );
+                            label_id = label.id;
+                            label_clicked = label.clicked();
+                            crate::fieldssection::FieldsSection::info_icon(
+                                ui,
+                                "Reduce animations",
+                                "Not set, it follows Reduce motion in macOS.",
+                            );
                         });
                         ui.label(RichText::new("Stills what moves in the window.").color(t.muted));
                     },
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    controls::checkbox(ui, &mut on, "")
-                        .labelled_by(label_id)
-                        .changed()
+                    let res = controls::checkbox(ui, &mut on, "");
+                    res.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::accesskit::Role::CheckBox,
+                            ui.is_enabled(),
+                            on,
+                            "Reduce animations",
+                        )
+                    });
+                    res.labelled_by(label_id).changed()
                 })
                 .inner
             })
-            .inner;
-        changed.then_some(on)
+            .inner
+        } else {
+            ui.horizontal(|ui| {
+                let label = crate::fieldssection::FieldsSection::checkbox_label(
+                    ui,
+                    "Reduce animations",
+                    true,
+                );
+                label_id = label.id;
+                label_clicked = label.clicked();
+                crate::fieldssection::FieldsSection::info_icon(
+                    ui,
+                    "Reduce animations",
+                    "Not set, it follows Reduce motion in macOS.",
+                );
+            });
+            ui.label(RichText::new("Stills what moves in the window.").color(t.muted));
+            ui.add_space(theme::ROW_GAP);
+            let res = controls::checkbox(ui, &mut on, "");
+            res.widget_info(|| {
+                egui::WidgetInfo::selected(
+                    egui::accesskit::Role::CheckBox,
+                    ui.is_enabled(),
+                    on,
+                    "Reduce animations",
+                )
+            });
+            res.labelled_by(label_id).changed()
+        };
+        if label_clicked && !box_changed {
+            on = !on;
+        }
+        (box_changed || label_clicked).then_some(on)
     }
 
     fn swatch(ui: &mut Ui, scheme: &Scheme) {

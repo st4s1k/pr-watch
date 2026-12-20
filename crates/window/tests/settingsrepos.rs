@@ -1047,7 +1047,8 @@ fn repos_tab_hides_repos_heading_and_keeps_info_mark_while_rules_and_search_keep
         &h,
         "Watched repos and their automatic review switches."
     ));
-    assert!(has(&h, "(i)"));
+    assert!(h.query_by_label("More about Repos").is_some());
+    assert!(!has(&h, "(i)"));
 
     h.state_mut().state.settings.repos_tab = ReposTab::Rules;
     h.run_steps(4);

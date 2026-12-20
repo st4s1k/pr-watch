@@ -13,6 +13,7 @@ use crate::tools::ToolKey;
 use eframe::egui::{self, Align, Label, Layout, RichText, Sense, Ui};
 use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
+use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
@@ -305,29 +306,80 @@ impl FieldsSection<'_> {
         }
     }
 
-    fn info_mark(ui: &mut Ui, more: &str) {
-        if !more.is_empty() {
-            let t = theme::tokens(ui.ctx());
-            ui.add(Label::new(RichText::new("(i)").small().color(t.muted)).sense(Sense::hover()))
-                .on_hover_text(more);
+    pub(crate) fn info_icon(ui: &mut Ui, name: &str, more: &str) {
+        if more.is_empty() {
+            return;
+        }
+        let t = theme::tokens(ui.ctx());
+        let (rect, res) = ui.allocate_exact_size(egui::Vec2::splat(theme::ICON), Sense::hover());
+        let hovered = res.hovered() || theme::forced_hover(ui.ctx());
+        if hovered {
+            ui.painter().rect_filled(rect, theme::corner(), t.hover);
+        }
+        let ink = if hovered { t.text } else { t.muted };
+        Icon::Info.paint(ui, rect, ink);
+        res.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::accesskit::Role::Image,
+                true,
+                format!("More about {name}"),
+            )
+        });
+        res.on_hover_text(more);
+    }
+
+    pub(crate) fn checkbox_label(ui: &mut Ui, name: &str, enabled: bool) -> egui::Response {
+        let t = theme::tokens(ui.ctx());
+        let bg = ui.painter().add(egui::Shape::Noop);
+        let sense = if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let res = ui.add(
+            Label::new(
+                RichText::new(name)
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+            )
+            .sense(sense),
+        );
+        if enabled && (res.hovered() || theme::forced_hover(ui.ctx())) {
+            ui.painter().set(
+                bg,
+                egui::Shape::rect_filled(
+                    res.rect.expand2(egui::vec2(2.0, 1.0)),
+                    theme::corner(),
+                    t.hover,
+                ),
+            );
+        }
+        if enabled {
+            res.on_hover_cursor(egui::CursorIcon::PointingHand)
+        } else {
+            res
         }
     }
 
-    fn name_with_info(ui: &mut Ui, name: &str, more: &str) -> egui::Response {
-        let t = theme::tokens(ui.ctx());
-        let label = ui.label(
-            RichText::new(name)
-                .font(theme::semibold(theme::BODY))
-                .color(t.text),
-        );
-        Self::info_mark(ui, more);
+    fn name_with_info(ui: &mut Ui, name: &str, more: &str, clickable: bool) -> egui::Response {
+        let label = if clickable {
+            Self::checkbox_label(ui, name, true)
+        } else {
+            let t = theme::tokens(ui.ctx());
+            ui.label(
+                RichText::new(name)
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+            )
+        };
+        Self::info_icon(ui, name, more);
         label
     }
 
-    fn help_with_info(ui: &mut Ui, help: &str, more: &str) {
+    fn help_with_info(ui: &mut Ui, name: &str, help: &str, more: &str) {
         ui.horizontal_wrapped(|ui| {
             Self::help(ui, help);
-            Self::info_mark(ui, more);
+            Self::info_icon(ui, name, more);
         });
     }
 
@@ -344,11 +396,11 @@ impl FieldsSection<'_> {
                     .iter()
                     .any(|part| part.kind == FieldKind::Repos);
             let label_id = if hide_heading {
-                Self::help_with_info(ui, &setting.help, &setting.more);
+                Self::help_with_info(ui, &setting.name, &setting.help, &setting.more);
                 ui.scope_id()
             } else {
                 let label = ui
-                    .horizontal(|ui| Self::name_with_info(ui, &setting.name, &setting.more))
+                    .horizontal(|ui| Self::name_with_info(ui, &setting.name, &setting.more, false))
                     .inner;
                 Self::help(ui, &setting.help);
                 label.id
@@ -367,6 +419,11 @@ impl FieldsSection<'_> {
             return;
         }
 
+        let lead_switch = setting
+            .parts
+            .first()
+            .filter(|part| part.kind == FieldKind::Switch && part.live);
+        let clickable = lead_switch.is_some();
         let total = ui.available_width();
         let right_reserve = if setting.parts.len() > 1 {
             280.0
@@ -376,10 +433,18 @@ impl FieldsSection<'_> {
             .is_some_and(|p| p.kind == FieldKind::Text)
         {
             theme::KIT_PREVIEW_MIN + theme::SECTION_GAP
+        } else if setting
+            .parts
+            .first()
+            .is_some_and(|p| p.kind == FieldKind::Switch)
+        {
+            ui.spacing().icon_width + theme::SECTION_GAP
         } else {
             210.0
         };
         let mut label_id = ui.scope_id();
+        let mut label_clicked = false;
+        let asks_before = asks.len();
         if let Some(left_w) = crate::settings::Settings::field_row_split(total, right_reserve) {
             ui.horizontal(|ui| {
                 ui.allocate_ui_with_layout(
@@ -388,7 +453,10 @@ impl FieldsSection<'_> {
                     |ui| {
                         ui.set_min_width(left_w);
                         ui.horizontal_wrapped(|ui| {
-                            label_id = Self::name_with_info(ui, &setting.name, &setting.more).id;
+                            let label =
+                                Self::name_with_info(ui, &setting.name, &setting.more, clickable);
+                            label_id = label.id;
+                            label_clicked = label.clicked();
                             if let [part] = setting.parts.as_slice() {
                                 self.section_link(ui, &part.key);
                             }
@@ -406,7 +474,9 @@ impl FieldsSection<'_> {
             });
         } else {
             ui.horizontal_wrapped(|ui| {
-                label_id = Self::name_with_info(ui, &setting.name, &setting.more).id;
+                let label = Self::name_with_info(ui, &setting.name, &setting.more, clickable);
+                label_id = label.id;
+                label_clicked = label.clicked();
                 if let [part] = setting.parts.as_slice() {
                     self.section_link(ui, &part.key);
                 }
@@ -420,6 +490,15 @@ impl FieldsSection<'_> {
                     self.part_row(ui, setting, part, label_id, asks, false);
                 }
             });
+        }
+        if label_clicked && asks.len() == asks_before {
+            if let Some(part) = lead_switch {
+                let on = self.shown(part) != "true";
+                asks.push(SettingsAsk::Set {
+                    key: part.key.clone(),
+                    value: on.to_string(),
+                });
+            }
         }
         for part in &setting.parts {
             self.settings.status(ui, &part.key);
@@ -592,10 +671,16 @@ impl FieldsSection<'_> {
         ui.add_enabled_ui(part.live, |ui| match part.kind {
             FieldKind::Switch => {
                 let mut on = self.shown(part) == "true";
-                if widgets::switch(ui, &mut on, &access)
-                    .labelled_by(label)
-                    .changed()
-                {
+                let res = controls::checkbox(ui, &mut on, "");
+                res.widget_info(|| {
+                    egui::WidgetInfo::selected(
+                        egui::accesskit::Role::CheckBox,
+                        ui.is_enabled(),
+                        on,
+                        access.as_ref(),
+                    )
+                });
+                if res.labelled_by(label).changed() {
                     asks.push(SettingsAsk::Set {
                         key: part.key.clone(),
                         value: on.to_string(),

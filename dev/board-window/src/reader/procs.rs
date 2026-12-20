@@ -1,4 +1,5 @@
 use super::shipping::ShipRun;
+use super::Kept;
 use crate::control::note_refusal;
 use crate::error::IoAt;
 use crate::Error;
@@ -97,7 +98,38 @@ pub fn panes() -> Result<Vec<(String, String)>, Error> {
     ))
 }
 
+pub fn panes_with(
+    kept: Option<&mut Kept>,
+    table: Result<&[Proc], &Error>,
+) -> Result<Vec<(String, String)>, Error> {
+    if crate::control::active_tmux() {
+        return panes_by("tmux");
+    }
+    let table = table.map_err(Error::again)?;
+    let dir = crate::cmds::devhome::DevHome::mac().join("h/sessions");
+    Ok(match kept {
+        Some(kept) => panes_from_meta_kept(kept, &dir, table),
+        None => panes_from_meta(&dir, table),
+    })
+}
+
 pub fn panes_from_meta(dir: &std::path::Path, table: &[Proc]) -> Vec<(String, String)> {
+    panes_from_meta_with(dir, table, |p| std::fs::read_to_string(p).ok())
+}
+
+pub fn panes_from_meta_kept(
+    kept: &mut Kept,
+    dir: &std::path::Path,
+    table: &[Proc],
+) -> Vec<(String, String)> {
+    panes_from_meta_with(dir, table, |p| kept.read(p))
+}
+
+fn panes_from_meta_with(
+    dir: &std::path::Path,
+    table: &[Proc],
+    mut read: impl FnMut(&std::path::Path) -> Option<String>,
+) -> Vec<(String, String)> {
     let alive: HashSet<&str> = table.iter().map(|p| p.pid.as_str()).collect();
     let mut found = Vec::new();
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -105,7 +137,7 @@ pub fn panes_from_meta(dir: &std::path::Path, table: &[Proc]) -> Vec<(String, St
         if !name.to_string_lossy().ends_with(".meta.json") {
             continue;
         }
-        let Ok(text) = std::fs::read_to_string(entry.path()) else {
+        let Some(text) = read(&entry.path()) else {
             continue;
         };
         let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {

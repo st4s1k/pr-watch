@@ -1,6 +1,7 @@
 use crate::common;
 use common::{ago, commit_files, git, tag_head, tagged_repo, Tools, World};
 use prw_dev::reader::log::PastLog;
+use prw_dev::reader::procs::{panes_from_meta_kept, Proc};
 use prw_dev::reader::{git_runs, Kept, Moment};
 use serde_json::json;
 use std::fs;
@@ -108,4 +109,38 @@ fn a_warm_read_spawns_no_git_until_a_ref_moves() {
     tag_head(&t, "v1.2.5");
     read();
     assert!(git_runs() > n, "a new tag asks git again");
+}
+
+#[test]
+fn panes_from_meta_kept_skips_unchanged_meta_files() {
+    let w = World::new("panes-meta-kept");
+    let dir = w.path().join("sessions");
+    fs::create_dir_all(&dir).unwrap();
+    let meta = dir.join("pr-watch-queue.meta.json");
+    fs::write(&meta, r#"{"name":"pr-watch-queue","pid":101}"#).unwrap();
+    let table = vec![
+        Proc {
+            pid: "101".into(),
+            ppid: "1".into(),
+            secs: 5,
+            command: "prw-dev run loop".into(),
+        },
+        Proc {
+            pid: "202".into(),
+            ppid: "1".into(),
+            secs: 5,
+            command: "prw-dev run loop".into(),
+        },
+    ];
+    let mut kept = Kept::default();
+    let first = panes_from_meta_kept(&mut kept, &dir, &table);
+    assert_eq!(first, vec![("pr-watch-queue".into(), "101".into())]);
+    let reads = kept.reads;
+    let second = panes_from_meta_kept(&mut kept, &dir, &table);
+    assert_eq!(second, first);
+    assert_eq!(kept.reads, reads, "unchanged meta file is not re-read");
+    fs::write(&meta, r#"{"name":"pr-watch-queue","pid":202,"v":1}"#).unwrap();
+    let third = panes_from_meta_kept(&mut kept, &dir, &table);
+    assert_eq!(third, vec![("pr-watch-queue".into(), "202".into())]);
+    assert_eq!(kept.reads, reads + 1);
 }

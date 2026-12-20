@@ -87,6 +87,14 @@ pub fn mac_unread(read: &Result<Vec<MacWait>, Error>) -> Option<String> {
 
 impl Moment {
     pub fn now(tools: &Path) -> Moment {
+        Self::now_with(tools, None)
+    }
+
+    pub fn now_kept(tools: &Path, kept: &mut Kept) -> Moment {
+        Self::now_with(tools, Some(kept))
+    }
+
+    fn now_with(tools: &Path, kept: Option<&mut Kept>) -> Moment {
         let env = |name| std::env::var_os(name).map(PathBuf::from);
         let user = env("HOME").unwrap_or_default();
         let config = env("CLAUDE_CONFIG_DIR");
@@ -99,7 +107,7 @@ impl Moment {
         };
         let panes = match env("PRW_PANES") {
             Some(file) => Ok(panes_of(&std::fs::read_to_string(file).unwrap_or_default())),
-            None => procs::panes(),
+            None => procs::panes_with(kept, table.as_deref()),
         };
         Moment {
             tools: tools.to_path_buf(),

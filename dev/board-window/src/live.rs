@@ -231,7 +231,7 @@ pub fn wakes(paths: &[PathBuf]) -> bool {
 pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
     guarded(|| {
         let mut read = json!({});
-        Moment::now(tools).overlay(kept, &mut read);
+        Moment::now_kept(tools, kept).overlay(kept, &mut read);
         let topics = crate::topics::open(tools);
         let digs = crate::loops::digs::Real::at(tools).in_order();
         let settle_flag = crate::settle::flag_modified(tools);

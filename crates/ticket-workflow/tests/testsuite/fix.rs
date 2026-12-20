@@ -2098,6 +2098,92 @@ pub(crate) mod fix_start_fails {
             w.sessions()
         );
     }
+
+    #[test]
+    fn a_branch_origin_moved_on_is_refused_not_pushed_over() {
+        let w = World::new(CONFIG);
+        let rem = remote(&w.s);
+        github(&w, &rem, &json!({}));
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        common::gitworld::keep_auto_push(&w.s, true);
+        let out = w.s.prw(&["checkout", "orders", "167"]);
+        assert_eq!(out.code, 0, "{}", out.err);
+        let folder = PathBuf::from(out.out.trim());
+        let theirs = rem.teammate_pushes(&w.s);
+        github(&w, &rem, &json!({"headRefOid": theirs}));
+        check(&w);
+        assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
+        std::fs::write(folder.join("b.txt"), "my fix\n").unwrap();
+        git(&w.s, &folder, &["add", "b.txt"]);
+        let run = prw(
+            &w,
+            T10,
+            &[
+                "fixes-staged",
+                "orders",
+                "167",
+                "--folder",
+                folder.to_str().unwrap(),
+            ],
+        );
+        crate::fix::pr_fix::refused(&run);
+        assert!(
+            run.err.contains("your branch and origin have diverged"),
+            "{}",
+            run.err
+        );
+        check(&w);
+        assert_eq!(rem.branch_head(&w.s), theirs);
+
+        let w2 = World::new(CONFIG);
+        let remote2 = remote(&w2.s);
+        github(&w2, &remote2, &json!({}));
+        assert_eq!(prw(&w2, T0, &["check", "--once"]).code, 0);
+        common::gitworld::keep_auto_push(&w2.s, true);
+        let out2 = w2.s.prw(&["checkout", "orders", "167"]);
+        assert_eq!(out2.code, 0, "{}", out2.err);
+        let folder2 = PathBuf::from(out2.out.trim());
+        git(
+            &w2.s,
+            &remote2.teammate,
+            &["checkout", "-q", common::gitworld::BRANCH],
+        );
+        git(
+            &w2.s,
+            &remote2.teammate,
+            &["commit", "-q", "--amend", "-m", "reworded"],
+        );
+        git(
+            &w2.s,
+            &remote2.teammate,
+            &["push", "-q", "--force", "origin", common::gitworld::BRANCH],
+        );
+        let reworded = remote2.branch_head(&w2.s);
+        github(&w2, &remote2, &json!({"headRefOid": reworded}));
+        check(&w2);
+        assert_eq!(kept(&w2.s, FIXING)["state"], "fixing");
+        std::fs::write(folder2.join("b.txt"), "my fix\n").unwrap();
+        git(&w2.s, &folder2, &["add", "b.txt"]);
+        let run2 = prw(
+            &w2,
+            T10,
+            &[
+                "fixes-staged",
+                "orders",
+                "167",
+                "--folder",
+                folder2.to_str().unwrap(),
+            ],
+        );
+        crate::fix::pr_fix::refused(&run2);
+        assert!(
+            run2.err.contains("your branch and origin have diverged"),
+            "{}",
+            run2.err
+        );
+        check(&w2);
+        assert_eq!(remote2.branch_head(&w2.s), reworded);
+    }
 }
 
 mod fix_start_stopped_rebase {

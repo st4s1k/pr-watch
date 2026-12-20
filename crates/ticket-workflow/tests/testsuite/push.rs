@@ -324,6 +324,81 @@ mod pushes {
         }
 
         #[test]
+        fn stage_with_a_folder_that_is_no_worktree_is_refused() {
+            let (w, _) = staged_world();
+            let checkout = stage(&w.s, "fix.txt", "the fix\n");
+            let plain = checkout.join("plain");
+            std::fs::create_dir_all(&plain).unwrap();
+            let run = w.s.prw(&[
+                "fixes-staged",
+                "orders",
+                "167",
+                "--folder",
+                plain.to_str().unwrap(),
+            ]);
+            assert_eq!(run.code, 1, "{}", run.err);
+            assert!(run.err.contains("is no worktree"), "{}", run.err);
+            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            assert!(prw_store::keep::Keep::on(&db)
+                .staged("orders#167")
+                .unwrap()
+                .is_none());
+        }
+
+        #[cfg(unix)]
+        #[test]
+        fn a_push_the_remote_refuses_keeps_its_words() {
+            use std::os::unix::fs::PermissionsExt;
+            let (w, remote) = staged_world();
+            let hooks = remote.dir.join("hooks");
+            std::fs::create_dir_all(&hooks).unwrap();
+            let hook = hooks.join("pre-receive");
+            std::fs::write(&hook, "#!/bin/sh\necho \"hook-denied-77\" >&2\nexit 1\n").unwrap();
+            let mut perms = std::fs::metadata(&hook).unwrap().permissions();
+            perms.set_mode(0o755);
+            std::fs::set_permissions(&hook, perms).unwrap();
+            stage(&w.s, "fix.txt", "the fix\n");
+            let run = w.s.prw(&["fixes-staged", "orders", "167", "--json"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+            assert_eq!(run.json()["outcome"], "push_refused");
+            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            let outcome = prw_store::pushoutcome::PushOutcome::of(&db, "orders#167")
+                .expect("PushOutcome kept");
+            assert_eq!(outcome.word, "push_refused");
+            assert!(outcome.why.contains("hook-denied-77"), "{outcome:?}");
+
+            let (w2, _) = staged_world();
+            stage(&w2.s, "fix.txt", "the fix\n");
+            let ok = w2.s.prw(&["fixes-staged", "orders", "167", "--json"]);
+            assert_eq!(ok.code, 0, "{}", ok.err);
+            assert_eq!(ok.json()["outcome"], "pushed");
+            let db2 = prw_store::store::open(&w2.s.state().join("pr-watch.db")).unwrap();
+            let why: String = db2
+                .read(|tx| {
+                    tx.query_row(
+                        "SELECT why FROM moves WHERE tbl = 'pr' AND key = 'orders#167' AND refused = 0 ORDER BY id DESC LIMIT 1",
+                        [],
+                        |row| row.get(0),
+                    )
+                })
+                .unwrap();
+            assert!(why.ends_with("done: pushed"), "{why:?}");
+        }
+
+        #[test]
+        fn a_refused_stage_keeps_push_refused_with_its_line() {
+            let (w, _) = staged_world();
+            assert_eq!(w.s.prw(&["checkout", "orders", "167"]).code, 0);
+            let run = w.s.prw(&["fixes-staged", "orders", "167"]);
+            assert_eq!(run.code, 1, "{}", run.err);
+            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            let outcome = prw_store::pushoutcome::PushOutcome::of(&db, "orders#167")
+                .expect("PushOutcome kept");
+            assert_eq!(outcome.word, "push_refused");
+            assert!(outcome.why.contains("nothing is staged"), "{outcome:?}");
+        }
+
+        #[test]
         fn a_network_cut_in_the_middle_of_a_push_never_pushes_or_comments_twice() {
             let (w, remote) = staged_world();
             assert_eq!(
@@ -1174,6 +1249,87 @@ mod pushes {
             assert_eq!(item_state(&w, "f1"), "pushed", "the review reads it next");
             assert_ne!(kept(&w.s, "orders#167")["state"], "fixing");
             assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
+        }
+
+        #[test]
+        fn a_local_fix_not_in_the_pushed_head_is_refused_and_posts_nothing() {
+            let (w, remote) = staged_world();
+            let job = kept(&w.s, "orders#167")["job"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            for (event, by, kind) in [
+                ("found", "app", Some("finding")),
+                ("agree", "session", None),
+                ("fixed", "session", None),
+            ] {
+                let mut item = vec![
+                    "state",
+                    "item",
+                    "orders#167",
+                    "f1",
+                    event,
+                    "--by",
+                    by,
+                    "--job",
+                    &job,
+                ];
+                if let Some(k) = kind {
+                    item.extend(["--kind", k]);
+                }
+                let run = w.s.prw(&item);
+                assert_eq!(run.code, 0, "{event}: {}", run.err);
+            }
+            let diff = w.folder("diff").join("f1.diff");
+            std::fs::write(
+                &diff,
+                "--- /dev/null\n+++ b/crates/app/src/x.rs\n@@ -0,0 +1 @@\n+x\n",
+            )
+            .unwrap();
+            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            prw_store::keep::Keep::on(&db)
+                .note_put(
+                    prw_pr::items::FIXED_AT,
+                    "orders#167/f1",
+                    diff.to_string_lossy().as_ref(),
+                )
+                .unwrap();
+            assert_eq!(
+                w.s.prw(&["reply", "orders", "167", "t-1", "Fixed."]).code,
+                0
+            );
+            let pr_open = node(
+                167,
+                "me",
+                TITLE,
+                &json!({"headRefOid": remote.head, "headRefName": BRANCH}),
+            );
+            w.s.world(
+                &json!({"answers": [
+                    common::ghworld::user("me"),
+                    common::ghworld::thread_quiet(),
+                    json!({
+                        "call": "POST graphql",
+                        "has": ["addPullRequestReviewThreadReply"],
+                        "body": {"data": {"addPullRequestReviewThreadReply": {"comment": {"id": "c-1"}}}}
+                    }),
+                    common::ghworld::open_list("acme/orders", &[167]),
+                    answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr_open)]).to_string()),
+                ]})
+                .to_string(),
+            );
+            assert_eq!(w.s.prw(&["checkout", "orders", "167"]).code, 0);
+            let run = w.s.prw(&["fixes-staged", "orders", "167"]);
+            assert_ne!(run.code, 0);
+            assert!(run.err.contains("nothing is staged"), "{}", run.err);
+            assert!(
+                !w.s.github_seen()
+                    .iter()
+                    .any(|call| call.contains("addPullRequestReviewThreadReply")),
+                "{:?}",
+                w.s.github_seen()
+            );
+            assert_eq!(item_state(&w, "f1"), "fixed_locally");
         }
 
         #[test]

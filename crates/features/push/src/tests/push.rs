@@ -432,3 +432,38 @@ fn a_push_that_lands_marks_the_clone_so_the_next_reads_fetch() {
     quietly(&mut world, git).unwrap();
     assert!(marked(&world));
 }
+
+#[test]
+fn decide_outcome_sets_done_pr_why_only_when_non_empty() {
+    let mut world = pushing("done-pr-why");
+    let job = world.job(KEY);
+    let snap = Push::outcome_snap(
+        &world.ctx(NOW),
+        KEY,
+        &job,
+        Some("aaaa111".parse().unwrap()),
+        Some("bbbb222".parse().unwrap()),
+    )
+    .unwrap();
+    let read = ReadAt::of(Some("aaaa111".parse().unwrap()), 0, snap).unwrap();
+
+    let pushed = PushRule::decide_outcome(&read, &Outcome::Pushed, KEY, NOW);
+    assert!(pushed.actions.iter().any(|action| matches!(
+        action,
+        PushAction::DonePr {
+            word: "pushed",
+            why: None,
+            ..
+        }
+    )));
+
+    let lost = PushRule::decide_outcome(&read, &Outcome::LeaseLost, KEY, NOW);
+    assert!(lost.actions.iter().any(|action| matches!(
+        action,
+        PushAction::DonePr {
+            word: "lease_lost",
+            why: Some(why),
+            ..
+        } if !why.is_empty()
+    )));
+}

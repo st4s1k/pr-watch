@@ -288,6 +288,26 @@ fn a_pipe_into_tail_or_head_whose_exit_is_used_is_refused() {
         "dev/board-window/target/release/prw-dev run status | tail -n 15 && echo ok"
     ))
     .is_none());
+    assert!(Guard::refusal(&bash(
+        "prw-dev run next bugs 2>/dev/null | head -20 || true; tail -3 a.log"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash("found=$(grep -rl foo . | head -1 || true)")).is_none());
+    assert!(Guard::refusal(&bash("df -h / | tail -1 && cargo nextest run")).is_none());
+    assert!(Guard::refusal(&bash("du -sh target | tail -1 && echo ok")).is_none());
+    assert!(Guard::refusal(&bash("git worktree list | head -50 && git count-objects")).is_none());
+    assert!(Guard::refusal(&bash(
+        "set -o pipefail; cargo check 2>&1 | tail -20 && echo ok"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash(
+        "setopt pipefail; cargo check 2>&1 | tail -20 && echo ok"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash(
+        "git worktree add -b x /tmp/x origin/main 2>&1 | tail -2 && echo ok"
+    ))
+    .is_some());
 }
 
 #[test]

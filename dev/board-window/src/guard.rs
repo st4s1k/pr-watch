@@ -118,15 +118,19 @@ fn rm_glob(cmd: &str) -> bool {
 
 fn pipe_exit(cmd: &str) -> bool {
     let re = lazy_regex::regex!(
-        r"\|\s*(?:tail|head)\b(?:[^;&|\n]|\d?>&\d)*(?:(&&)|(\|\|)\s*(\S*)|[;\n][^;&|\n]*\$\?)"
+        r#"\|\s*(?:tail|head)\b(?:[^;&|\n]|\d?>&\d)*(?:(&&)|(\|\|)\s*([^\s;&|)'"]*)|[;\n][^;&|\n]*\$\?)"#
     );
     re.captures_iter(cmd).any(|cap| {
         if cap.get(2).is_some() && matches!(cap.get(3).map(|m| m.as_str()), Some("true" | ":")) {
             return false;
         }
         let before = &cmd[..cap.get(0).map_or(0, |m| m.start())];
-        !is_read_only_pipe(before)
+        !has_pipefail(before) && !is_read_only_pipe(before)
     })
+}
+
+fn has_pipefail(before: &str) -> bool {
+    lazy_regex::regex!(r"(?:set\s+-[a-zA-Z]*o\s+pipefail|setopt\s+pipefail)\b").is_match(before)
 }
 
 fn is_read_only_pipe(before: &str) -> bool {
@@ -163,6 +167,8 @@ fn is_read_only_pipe(before: &str) -> bool {
             | "printf"
             | "jq"
             | "lsof"
+            | "df"
+            | "du"
     ) {
         return true;
     }
@@ -172,23 +178,14 @@ fn is_read_only_pipe(before: &str) -> bool {
         while i < rest.len() && rest[i].starts_with('-') {
             i += if matches!(rest[i], "-C" | "-c") { 2 } else { 1 };
         }
-        return matches!(
-            rest.get(i).copied(),
+        return match rest.get(i).copied() {
             Some(
-                "status"
-                    | "log"
-                    | "grep"
-                    | "tag"
-                    | "show"
-                    | "diff"
-                    | "branch"
-                    | "ls-tree"
-                    | "ls-files"
-                    | "ls-remote"
-                    | "rev-list"
-                    | "shortlog"
-            )
-        );
+                "status" | "log" | "grep" | "tag" | "show" | "diff" | "branch" | "ls-tree"
+                | "ls-files" | "ls-remote" | "rev-list" | "shortlog",
+            ) => true,
+            Some("worktree") => rest.get(i + 1).copied() == Some("list"),
+            _ => false,
+        };
     }
     if cmd == "tmux" {
         let rest: Vec<&str> = iter.map(String::as_str).collect();

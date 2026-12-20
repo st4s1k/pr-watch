@@ -39,20 +39,17 @@ impl<'a> Merge<'a> {
             let Some(pr) = PullRequest::read(ctx, &key)?.filter(PullRequest::is_merging) else {
                 continue;
             };
-            let version = pr.version();
-            let job = pr.into_kept().job;
+            let _ = pr;
             let pr_key: PrKey = key.parse()?;
             let name = pr_key.repo();
             if over.contains(name) {
                 continue;
             }
             let over_list: Vec<String> = over.iter().cloned().collect();
-            let turn = self
-                .one(ctx, &key, &job, version, &over_list)
-                .unwrap_or_else(|why| {
-                    log::action(&format!("{key}: {}", why.line));
-                    Turn::Waits
-                });
+            let turn = self.one(ctx, &key, &over_list).unwrap_or_else(|why| {
+                log::action(&format!("{key}: {}", why.line));
+                Turn::Waits
+            });
             if !matches!(turn, Turn::Refused) {
                 over.insert(name.to_string());
             }
@@ -83,14 +80,15 @@ impl<'a> Merge<'a> {
         }
     }
 
-    fn one(
-        &self,
-        ctx: &mut Ctx,
-        key: &str,
-        job: &str,
-        version: i64,
-        over_repos: &[String],
-    ) -> Result<Turn, Failure> {
+    fn one(&self, ctx: &mut Ctx, key: &str, over_repos: &[String]) -> Result<Turn, Failure> {
+        ctx.conn.end_read();
+        let Some(fresh) =
+            PullRequest::read(ctx, key)?.filter(|pr| pr.is_merging() && !pr.kept().parked)
+        else {
+            return Ok(Turn::Waits);
+        };
+        let version = fresh.version();
+        let job = fresh.into_kept().job;
         let pr_key: PrKey = key.parse()?;
         let (name, number) = (pr_key.repo(), pr_key.number());
         let settings = Settings::of(ctx.state_dir);

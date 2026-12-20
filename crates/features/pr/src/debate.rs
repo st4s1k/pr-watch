@@ -88,7 +88,14 @@ impl<'a> Debate<'a> {
     }
 
     pub fn forget(&self, conn: &mut Db) -> Result<(), Failure> {
-        keep::Keep::on(conn).note_del_under(UNREAD, &format!("{}/", self.pr))
+        let prefix = format!("{}/", self.pr);
+        if keep::Keep::on(conn)
+            .notes_under(UNREAD, &prefix)?
+            .is_empty()
+        {
+            return Ok(());
+        }
+        keep::Keep::on(conn).note_del_under(UNREAD, &prefix)
     }
 
     pub fn debating(&self, at: &impl Reads) -> Result<Vec<(String, bool)>, Failure> {

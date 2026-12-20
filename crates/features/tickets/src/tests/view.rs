@@ -1079,3 +1079,42 @@ fn words_owed_shows_on_row_now_and_enters_waiting_for_story_and_lone_tickets() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir_path);
 }
+
+#[test]
+fn answering_twenty_tickets_takes_at_most_two_read_locks() {
+    let dir_path = std::env::temp_dir().join(format!("prw-view-locks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir_path);
+    std::fs::create_dir_all(&dir_path).unwrap();
+    let dir = StateDir::new(&dir_path);
+    std::fs::write(dir.config(), "{}").unwrap();
+    let mut conn = prw_store::store::open(&dir.db()).unwrap();
+    let sprint = json!({"id": 1, "name": "Sprint 1", "state": "active"});
+    let rows: Vec<Value> = (1..=20)
+        .map(|n| {
+            json!({
+                "key": format!("ABC-{n}"),
+                "title": format!("Ticket {n}"),
+                "url": format!("https://jira.example/browse/ABC-{n}"),
+                "status": "In Progress",
+                "category": "indeterminate",
+                "mine": true,
+                "subtask": false,
+                "sprint": sprint
+            })
+        })
+        .collect();
+    Read::keep(
+        &mut conn,
+        &json!({"site": "https://jira.example", "at": "2026-12-10T10:00:00Z", "me": "Me",
+            "rows": rows, "sprints": true}),
+    );
+
+    let before = conn.read_locks();
+    let answer = Tab::answer(&dir, &conn, &signed_in());
+    let locks = conn.read_locks() - before;
+
+    assert_eq!(answer["count"], 20);
+    assert!(locks <= 2, "{locks} read locks");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir_path);
+}

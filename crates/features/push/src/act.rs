@@ -86,7 +86,9 @@ impl Act<'_> {
         push: &Push,
         key: &str,
     ) -> Result<Option<String>, Failure> {
-        let Some(pr) = PullRequest::read(ctx, key)?.filter(PullRequest::is_pushing) else {
+        let Some(pr) =
+            PullRequest::read(ctx, key)?.filter(|pr| pr.is_pushing() && !pr.kept().parked)
+        else {
             return Ok(None);
         };
         match push.held(ctx, state_dir, key) {
@@ -98,6 +100,10 @@ impl Act<'_> {
     }
 
     fn send(ctx: &mut Ctx, state_dir: &StateDir, push: &Push, key: &str) -> Result<(), Failure> {
+        if Self::ready(ctx, state_dir, push, key)?.is_none() {
+            return Ok(());
+        }
+        ctx.conn.end_read();
         let Some(job) = Self::ready(ctx, state_dir, push, key)? else {
             return Ok(());
         };

@@ -106,6 +106,17 @@ impl<'a> Checks<'a> {
             let Some(head) = picture.head.clone() else {
                 continue;
             };
+            ctx.conn.end_read();
+            if PullRequest::read(ctx, &key)?.is_none_or(|pr| pr.kept().parked) {
+                continue;
+            }
+            let picture = ctx.picture(&key)?;
+            if !ChecksRule::red(&picture)
+                || !picture.check_flags.rerun_due
+                || picture.check_flags.main_red
+            {
+                continue;
+            }
             let runs = match self.host.failed_runs(&repo, &head) {
                 Ok(runs) => runs,
                 Err(why) => {

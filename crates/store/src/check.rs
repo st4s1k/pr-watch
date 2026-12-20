@@ -67,7 +67,7 @@ impl<'a> Round<'a> {
     pub fn run(&mut self, place: Place) {
         let steps: Vec<Step> = self.registry.steps(place).collect();
         for step in steps {
-            step(self);
+            Db::read_step_in(self, |round| round.conn, |round| step(round));
         }
     }
 

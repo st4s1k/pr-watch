@@ -1105,6 +1105,7 @@ impl<'a> Start<'a> {
     }
 
     pub(crate) fn start_one_in(&self, lane: &impl CtxLane, key: &str, resuming: bool) -> bool {
+        let _ = lane.read(|ctx| ctx.conn.end_read());
         let started = if resuming {
             self.begin_resuming_in(lane, key)
         } else {

@@ -377,7 +377,11 @@ impl Checker {
         round.run(Place::Fix);
         let reviews = Self::said(round, Place::Reviews);
         let merge = Self::said(round, Place::Merge);
-        let queued = prw_reviews::Act::queued(&Ctx::of(round));
+        let queued = Db::read_step_in(
+            round,
+            |round| round.conn,
+            |round| prw_reviews::Act::queued(&Ctx::of(round)),
+        );
         let mut lines = Acts([rebase, reviews, merge, push]).lines(queued);
         lines.extend(
             answers
@@ -407,9 +411,14 @@ impl Checker {
         progress: &mut dyn FnMut(Progress),
     ) -> Result<(Repos, usize, Vec<Answer>), Failure> {
         let ran_at_read = ctx.reg.running();
-        let mut read = self.read(ctx, repos, kept_keys)?;
+        let mut read =
+            Db::read_step_in(ctx, |ctx| ctx.conn, |ctx| self.read(ctx, repos, kept_keys))?;
         progress(Progress::Read { repos: &read.timed });
-        let (names, answers) = self.cards(ctx, repos, &mut read, &ran_at_read)?;
+        let (names, answers) = Db::read_step_in(
+            ctx,
+            |ctx| ctx.conn,
+            |ctx| self.cards(ctx, repos, &mut read, &ran_at_read),
+        )?;
         progress(Progress::Cards {
             cards: read.found.len(),
         });

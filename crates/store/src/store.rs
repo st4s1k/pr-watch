@@ -22,16 +22,61 @@ static PROCESS_ROLE: OnceLock<Role> = OnceLock::new();
 pub struct Db {
     conn: Connection,
     locks: Cell<u64>,
+    step_depth: Cell<usize>,
+    step_open: Cell<bool>,
+    read_depth: Cell<usize>,
 }
 
 pub struct Rx<'a> {
     conn: &'a Connection,
     locks: &'a Cell<u64>,
+    step_depth: &'a Cell<usize>,
+    step_open: &'a Cell<bool>,
 }
 
 pub struct Tx<'a> {
     tx: Transaction<'a>,
     locks: &'a Cell<u64>,
+    step_depth: &'a Cell<usize>,
+    step_open: &'a Cell<bool>,
+}
+
+struct ReadGuard<'a>(&'a Db);
+
+impl<'a> ReadGuard<'a> {
+    fn enter(db: &'a Db) -> Self {
+        db.read_depth.set(db.read_depth.get() + 1);
+        ReadGuard(db)
+    }
+}
+
+impl Drop for ReadGuard<'_> {
+    fn drop(&mut self) {
+        self.0
+            .read_depth
+            .set(self.0.read_depth.get().saturating_sub(1));
+    }
+}
+
+struct StepGuard<'a> {
+    db: &'a Db,
+    finished: bool,
+}
+
+impl<'a> StepGuard<'a> {
+    fn enter(db: &'a Db) -> Self {
+        db.enter_read_step();
+        StepGuard {
+            db,
+            finished: false,
+        }
+    }
+}
+
+impl Drop for StepGuard<'_> {
+    fn drop(&mut self) {
+        self.db.leave_read_step(self.finished);
+    }
 }
 
 pub trait AsRx {
@@ -49,6 +94,8 @@ impl AsRx for Rx<'_> {
         Rx {
             conn: self.conn,
             locks: self.locks,
+            step_depth: self.step_depth,
+            step_open: self.step_open,
         }
     }
 }
@@ -62,6 +109,9 @@ impl AsRx for Tx<'_> {
 impl Rx<'_> {
     fn locked(&self) -> &Connection {
         if self.conn.is_autocommit() {
+            if self.step_depth.get() > 0 && self.conn.execute_batch("BEGIN DEFERRED").is_ok() {
+                self.step_open.set(true);
+            }
             self.locks.set(self.locks.get() + 1);
         }
         self.conn
@@ -126,6 +176,8 @@ impl Tx<'_> {
         Rx {
             conn: &self.tx,
             locks: self.locks,
+            step_depth: self.step_depth,
+            step_open: self.step_open,
         }
     }
 
@@ -158,13 +210,86 @@ impl Tx<'_> {
 }
 
 impl Db {
+    fn begin_step_read(&self) -> SqlResult<()> {
+        self.conn.execute_batch("BEGIN DEFERRED")?;
+        self.step_open.set(true);
+        self.took_lock();
+        Ok(())
+    }
+
+    fn commit_step_read(&self) -> SqlResult<()> {
+        self.step_open.set(false);
+        if !self.conn.is_autocommit() {
+            if let Err(err) = self.conn.execute_batch("COMMIT") {
+                let _ = self.conn.execute_batch("ROLLBACK");
+                return Err(err);
+            }
+        }
+        Ok(())
+    }
+
+    fn enter_read_step(&self) {
+        self.step_depth.set(self.step_depth.get() + 1);
+    }
+
+    fn leave_read_step(&self, commit: bool) {
+        let depth = self.step_depth.get().saturating_sub(1);
+        self.step_depth.set(depth);
+        if depth == 0 && self.step_open.get() {
+            self.step_open.set(false);
+            if !self.conn.is_autocommit() {
+                let sql = if commit { "COMMIT" } else { "ROLLBACK" };
+                if self.conn.execute_batch(sql).is_err() && commit {
+                    let _ = self.conn.execute_batch("ROLLBACK");
+                }
+            }
+        }
+    }
+
+    pub fn end_read(&self) {
+        if self.read_depth.get() == 0 && self.step_open.get() {
+            let _ = self.commit_step_read();
+        }
+    }
+
+    pub fn read_step<T>(&self, work: impl FnOnce() -> T) -> T {
+        let mut guard = StepGuard::enter(self);
+        let out = work();
+        guard.finished = true;
+        out
+    }
+
+    pub fn read_step_in<C, T>(
+        ctx: &mut C,
+        db: impl Fn(&C) -> &Db,
+        work: impl FnOnce(&mut C) -> T,
+    ) -> T {
+        db(ctx).enter_read_step();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(ctx)));
+        match result {
+            Ok(out) => {
+                db(ctx).leave_read_step(true);
+                out
+            }
+            Err(payload) => {
+                db(ctx).leave_read_step(false);
+                std::panic::resume_unwind(payload);
+            }
+        }
+    }
+
     pub fn write<T, E: From<SqlError>>(
         &self,
         work: impl FnOnce(&Tx<'_>) -> Result<T, E>,
     ) -> Result<T, E> {
+        if self.read_depth.get() == 0 && self.step_open.get() {
+            self.commit_step_read()?;
+        }
         let tx = Tx {
             tx: Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?,
             locks: &self.locks,
+            step_depth: &self.step_depth,
+            step_open: &self.step_open,
         };
         self.took_lock();
         let done = work(&tx)?;
@@ -177,10 +302,17 @@ impl Db {
         work: impl FnOnce(&Rx<'_>) -> Result<T, E>,
     ) -> Result<T, E> {
         if !self.conn.is_autocommit() {
+            let _guard = ReadGuard::enter(self);
+            return work(&self.rx());
+        }
+        if self.step_depth.get() > 0 {
+            self.begin_step_read()?;
+            let _guard = ReadGuard::enter(self);
             return work(&self.rx());
         }
         let scope = Transaction::new_unchecked(&self.conn, TransactionBehavior::Deferred)?;
         self.took_lock();
+        let _guard = ReadGuard::enter(self);
         let done = work(&self.rx())?;
         scope.commit()?;
         Ok(done)
@@ -190,6 +322,8 @@ impl Db {
         Rx {
             conn: &self.conn,
             locks: &self.locks,
+            step_depth: &self.step_depth,
+            step_open: &self.step_open,
         }
     }
 
@@ -227,6 +361,9 @@ impl From<Connection> for Db {
         Db {
             conn,
             locks: Cell::new(0),
+            step_depth: Cell::new(0),
+            step_open: Cell::new(false),
+            read_depth: Cell::new(0),
         }
     }
 }

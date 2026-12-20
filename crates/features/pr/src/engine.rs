@@ -162,6 +162,9 @@ impl StagedUnread {
     }
 
     pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
+        if keep::Keep::on(conn).note_get(STAGED_UNREAD, key)?.is_none() {
+            return Ok(());
+        }
         keep::Keep::on(conn).note_del(STAGED_UNREAD, key)
     }
 }

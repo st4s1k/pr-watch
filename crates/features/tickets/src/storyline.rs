@@ -62,6 +62,10 @@ impl StoryLine {
     }
 
     pub fn write(round: &mut Round) {
+        prw_store::store::Db::read_step_in(round, |round| round.conn, Self::write_in);
+    }
+
+    fn write_in(round: &mut Round) {
         let ctx = Ctx::of(round);
         let (state_dir, conn) = (ctx.state_dir, &*ctx.conn);
         let all = Pr::by_ticket(conn);

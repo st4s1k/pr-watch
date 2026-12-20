@@ -544,3 +544,61 @@ fn the_summary_says_manual_from_the_timing_that_decides_the_checks() {
     assert_eq!(manual("{}"), false);
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+#[test]
+fn reading_state_parts_for_ten_prs_takes_at_most_one_read_lock() {
+    let (state_dir, mut conn) = world("state-parts-locks");
+    fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}).to_string(),
+    )
+    .unwrap();
+    let registry = crate::checker::Checker::default_registry();
+    let settings = Settings::of(&state_dir);
+    for n in 1..=10 {
+        let key = format!("orders#{n}");
+        let pic = prw_pr::picture::Picture {
+            key: key.clone(),
+            mine: true,
+            head: format!("aaaa{n:04}").parse().ok(),
+            ..prw_pr::picture::Picture::default()
+        };
+        Keep::on(&conn)
+            .put_picture(
+                prw_pr::engine::PR,
+                &key,
+                1_000_000,
+                &serde_json::to_string(&pic).unwrap(),
+            )
+            .unwrap();
+        let mut ctx = prw_pr::engine::Ctx::new(&mut conn, &registry, &state_dir, &settings);
+        prw_pr::request::PullRequest::first_seen(
+            &mut ctx,
+            &key,
+            prw_pr::event::PrEvent::SeenOpen,
+            prw_pr::pr::Pr::InReview,
+        )
+        .unwrap();
+    }
+
+    let before = conn.read_locks();
+    let answer = CardRoutes::read_state_parts(
+        &state_dir,
+        &conn,
+        &registry,
+        &FakeParts::new(),
+        None,
+        None,
+        &|_| {},
+    )
+    .unwrap();
+    let locks = conn.read_locks() - before;
+
+    assert_eq!(
+        answer["myPrs"].as_array().map(Vec::len),
+        Some(10),
+        "{answer}"
+    );
+    assert!(locks <= 1, "{locks} read locks");
+    let _ = fs::remove_dir_all(&state_dir);
+}

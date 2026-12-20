@@ -70,3 +70,30 @@ fn merge_shell_merges_once_and_again_moves_refused_to_merging() {
     let (second, _) = Merge::again(&mut world.ctx(NOON), next);
     assert!(!second);
 }
+
+#[test]
+fn a_pause_saved_through_a_second_db_mid_step_stops_a_merge() {
+    let mut world = World::new("pause-mid-step");
+    world.pr(KEY, Pr::Merging, approved("a000167"));
+    let mut second = prw_store::store::open(&world.state_dir.db()).unwrap();
+    let mut host = MockGitHost::new();
+    host.expect_login().returning(|_| Ok("me".parse().unwrap()));
+    host.expect_merge().times(0);
+
+    let mut ctx = world.ctx(NOON);
+    prw_store::store::Db::read_step_in(
+        &mut ctx,
+        |ctx| ctx.conn,
+        |ctx| {
+            let _ = prw_pr::request::PullRequest::read(ctx, KEY).unwrap();
+            prw_store::door::ParkedLine {
+                tbl: prw_pr::engine::PR,
+                key: KEY,
+                line: "paused by you",
+            }
+            .park(&mut second)
+            .unwrap();
+            Merge::of(&host).run(ctx, &[]).unwrap();
+        },
+    );
+}

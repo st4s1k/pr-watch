@@ -159,6 +159,10 @@ impl Tab {
     }
 
     pub fn answer(state_dir: &StateDir, conn: &Db, board: &dyn TicketBoard) -> Value {
+        conn.read_step(|| Self::answer_inner(state_dir, conn, board))
+    }
+
+    fn answer_inner(state_dir: &StateDir, conn: &Db, board: &dyn TicketBoard) -> Value {
         let site = board.site();
         let signed = board.signed_in();
         let mut data = Read::kept(conn);

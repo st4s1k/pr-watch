@@ -464,3 +464,54 @@ fn a_failed_read_scope_leaves_no_transaction_open() {
     assert!(failed.is_err());
     assert!(wrote.is_ok(), "{wrote:?}");
 }
+
+#[test]
+fn a_read_step_takes_one_lock_before_and_after_a_write_and_joins_nested_reads() {
+    let folder = Folder::new("read-step");
+    let db = open(&folder.db()).unwrap();
+    let before = db.read_locks();
+
+    db.read_step(|| {
+        let keep = Keep::on(&db);
+        for n in 0..20 {
+            keep.serve_get(&format!("before-{n}")).unwrap();
+        }
+        db.read(|rx| Keep::on(rx).serve_get("nested")).unwrap();
+        let write_in_read: Result<(), SqlError> = db.read(|_| db.write(|_| Ok(())));
+        assert!(write_in_read.is_err());
+        keep.serve_put("mid", "written").unwrap();
+        for n in 0..20 {
+            keep.serve_get(&format!("after-{n}")).unwrap();
+        }
+        db.read(|rx| Keep::on(rx).serve_get("nested-after"))
+            .unwrap();
+    });
+
+    assert_eq!(db.read_locks() - before, 3);
+    assert!(db.raw().is_autocommit());
+}
+
+#[test]
+fn a_read_step_that_errors_or_panics_leaves_autocommit() {
+    let folder = Folder::new("read-step-err-panic");
+    let db = open(&folder.db()).unwrap();
+
+    let failed: Result<(), SqlError> = db.read_step(|| {
+        let _ = Keep::on(&db).serve_get("one");
+        db.rx()
+            .query_row("SELECT colour FROM nowhere", [], |_| Ok(()))
+    });
+    assert!(failed.is_err());
+    assert!(db.raw().is_autocommit());
+    Keep::on(&db).serve_put("after-err", "ok").unwrap();
+
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        db.read_step(|| {
+            let _ = Keep::on(&db).serve_get("two");
+            panic!("step failed");
+        });
+    }));
+    assert!(panicked.is_err());
+    assert!(db.raw().is_autocommit());
+    Keep::on(&db).serve_put("after-panic", "ok").unwrap();
+}

@@ -1,6 +1,7 @@
 use super::buildcosts::round;
 use super::lanes::{stamp_at, text};
 use super::ship::ShipTimes;
+use super::Kept;
 use crate::whole::Whole;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -306,6 +307,38 @@ impl Default for Usual {
             triage: 10.0,
         }
     }
+}
+
+#[derive(PartialEq, Eq)]
+pub(crate) struct LogEnd {
+    lines: usize,
+    last: Option<String>,
+    all: usize,
+    all_last: Option<String>,
+}
+
+impl LogEnd {
+    fn of(lines: &[String], all: &[String]) -> Self {
+        Self {
+            lines: lines.len(),
+            last: lines.last().cloned(),
+            all: all.len(),
+            all_last: all.last().cloned(),
+        }
+    }
+}
+
+pub fn kept_usuals(kept: &mut Kept, lane: &str, lines: &[String], all: &[String]) -> Usual {
+    let end = LogEnd::of(lines, all);
+    if let Some((was, usual)) = kept.usuals.get(lane) {
+        if *was == end {
+            return *usual;
+        }
+    }
+    kept.scanned += 1;
+    let usual = usuals(lines, all);
+    kept.usuals.insert(lane.to_string(), (end, usual));
+    usual
 }
 
 pub fn usuals(lines: &[String], all: &[String]) -> Usual {

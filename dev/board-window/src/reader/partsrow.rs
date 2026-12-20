@@ -1,7 +1,8 @@
 use super::donegit;
 use super::flight::hm;
+use super::kept::Mark;
 use super::lanes::{is_start, stamp_at, text};
-use super::parts::{self, head_of, parts_of, PartLine, PartMark};
+use super::parts::{self, head_of, parts_of, PartLine, PartMark, Parts};
 use super::ship::ShipTimes;
 use super::Kept;
 use crate::queue::text::slug_of;
@@ -129,7 +130,50 @@ impl PartsRow {
     }
 }
 
+const KEPT_MOST: usize = 256;
+
+#[derive(Default)]
+pub(crate) struct PartsKept {
+    md: HashMap<String, Option<(Parts, Vec<PartLine>)>>,
+    commits: HashMap<Vec<String>, (Vec<Mark>, Commits)>,
+}
+
+fn md_parts(kept: &mut Kept, md: &str) -> Option<(Parts, Vec<PartLine>)> {
+    if let Some(hit) = kept.parts.md.get(md) {
+        return hit.clone();
+    }
+    kept.parsed += 1;
+    let got = parts_of(md).map(|parts| (parts, parts::lines_of(md)));
+    if kept.parts.md.len() > KEPT_MOST {
+        kept.parts.md.clear();
+    }
+    kept.parts.md.insert(md.to_string(), got.clone());
+    got
+}
+
 fn part_commits(kept: &mut Kept, repo: &Path, title: &str, range: &str) -> Result<Commits, Error> {
+    let key = vec![
+        repo.to_string_lossy().into_owned(),
+        range.to_string(),
+        title.to_string(),
+    ];
+    let stamp = donegit::refs_stamp(repo, donegit::MAIN);
+    if let (Some(stamp), Some((was, hit))) = (&stamp, kept.parts.commits.get(&key)) {
+        if was == stamp {
+            return Ok(hit.clone());
+        }
+    }
+    let out = parse_commits(kept, repo, title, range)?;
+    if let Some(stamp) = stamp {
+        if kept.parts.commits.len() > KEPT_MOST {
+            kept.parts.commits.clear();
+        }
+        kept.parts.commits.insert(key, (stamp, out.clone()));
+    }
+    Ok(out)
+}
+
+fn parse_commits(kept: &mut Kept, repo: &Path, title: &str, range: &str) -> Result<Commits, Error> {
     let log = donegit::kept_git(
         kept,
         repo,
@@ -143,6 +187,7 @@ fn part_commits(kept: &mut Kept, repo: &Path, title: &str, range: &str) -> Resul
         ],
         "git log of the item's parts",
     )?;
+    kept.parsed += 1;
     let head = head_of(title);
     let mut out = Commits::new();
     let mut whole: HashSet<u32> = HashSet::new();
@@ -262,8 +307,7 @@ impl Where<'_> {
         now: Timestamp,
     ) -> Option<PartsRow> {
         let &PartsItem { id, md, title } = item;
-        let parts = parts_of(md)?;
-        let mut list = parts::lines_of(md);
+        let (parts, mut list) = md_parts(kept, md)?;
         let planned = plan_parts(kept, self.plans, self.lane, title);
         for p in &planned {
             if !list.iter().any(|l| l.n == p.n) {

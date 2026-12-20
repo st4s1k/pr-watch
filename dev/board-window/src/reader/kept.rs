@@ -3,7 +3,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use super::hang::{LogEnd, Usual};
 use super::listings::Listings;
+use super::partsrow::PartsKept;
 use super::transcripts::Places;
 
 pub(crate) type Mark = Option<(SystemTime, u64)>;
@@ -18,6 +20,8 @@ pub(crate) struct BackfillMark {
 pub struct Kept {
     files: HashMap<PathBuf, (Mark, Option<String>)>,
     pub reads: usize,
+    pub parsed: usize,
+    pub scanned: usize,
     pub listed: Listings,
     pub(crate) places: Places,
     pub(crate) asks: HashMap<String, String>,
@@ -25,6 +29,8 @@ pub struct Kept {
     pub(crate) shown: HashMap<String, Option<String>>,
     pub(crate) said: HashMap<Vec<String>, (Vec<Mark>, String)>,
     pub(crate) quota_backfill: Option<BackfillMark>,
+    pub(crate) usuals: HashMap<String, (LogEnd, Usual)>,
+    pub(crate) parts: PartsKept,
 }
 
 impl Kept {

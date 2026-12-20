@@ -409,7 +409,7 @@ pub fn read_agy(
         .unwrap_or_default();
     let job_keys = super::settings::JOBS.map(|(k, _, _)| k);
     let mut by = ByRunner::default();
-    let logs = kept.listed.brain(brain);
+    let logs = kept.listed.brain(brain, start);
     if brain.is_dir() {
         for found in logs.iter() {
             let (sid, log) = (found.sid.clone(), &found.log);

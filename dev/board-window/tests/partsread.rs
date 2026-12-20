@@ -632,3 +632,60 @@ fn a_first_plan_still_names_its_part_and_total() {
     let p = read_tip(&t, LIST, &shas[2], true);
     assert_eq!(p.words(false).0, "Part 3 of 5");
 }
+
+#[test]
+fn a_second_read_with_nothing_changed_parses_no_part_again() {
+    let t = Tools::new("parts-kept");
+    commit_at(
+        &t,
+        &ago(30),
+        "The oak table, part 1: legs",
+        &[("a.txt", "1")],
+    );
+    on_main(&t);
+    let repo = t.path().parent().unwrap();
+    let plans = t.path().join("state/plans");
+    let w = Where {
+        repo,
+        plans: &plans,
+        lane: "tools",
+        tip: "",
+        checks: false,
+    };
+    let oak = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
+    let elm = "Built in 2 parts: (1) the seat; (2) the back.\n";
+    let item = |md| PartsItem {
+        id: "oak-table",
+        md,
+        title: "The oak table: legs and top",
+    };
+    let now = at("2026-10-30 14:30");
+    let mut kept = Kept::default();
+    let first = w.queued(&mut kept, &item(oak), now);
+    let _ = w.queued(&mut kept, &item(elm), now);
+    let parsed = kept.parsed;
+    assert!(parsed > 0, "the first read parses");
+    let again = w.queued(&mut kept, &item(oak), now);
+    let _ = w.queued(&mut kept, &item(elm), now);
+    assert_eq!(kept.parsed, parsed, "nothing changed: no parse");
+    assert_eq!(again, first);
+    let fresh = w.queued(&mut Kept::default(), &item(oak), now);
+    assert_eq!(again, fresh, "a kept read reads as a fresh one");
+    let edited = format!("{oak}Part 2 built 2026-10-28: the top.\n");
+    let _ = w.queued(&mut kept, &item(&edited), now);
+    let one_item = kept.parsed - parsed;
+    assert!(one_item > 0, "an edited item parses again");
+    let top = commit_at(
+        &t,
+        &ago(10),
+        "The oak table, part 2: top",
+        &[("b.txt", "2")],
+    );
+    on_main(&t);
+    let moved = w.queued(&mut kept, &item(oak), now).unwrap();
+    assert!(
+        kept.parsed > parsed + one_item,
+        "a new main commit parses again"
+    );
+    assert_eq!(moved.list[1].commit, top[..7]);
+}

@@ -1,5 +1,5 @@
 use super::brainlog::BrainLog;
-use super::transcripts::agy_log_of;
+use super::transcripts::agy_log_at;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,6 +14,7 @@ pub struct Listings {
     open: bool,
     names: HashMap<PathBuf, Arc<[String]>>,
     brain: HashMap<PathBuf, Arc<[BrainLog]>>,
+    old: HashMap<PathBuf, HashMap<String, BrainLog>>,
 }
 
 impl Listings {
@@ -46,33 +47,48 @@ impl Listings {
         names
     }
 
-    pub fn brain(&mut self, dir: &Path) -> Arc<[BrainLog]> {
+    pub fn brain(&mut self, dir: &Path, since: i64) -> Arc<[BrainLog]> {
         if let Some(hit) = self.brain.get(dir) {
             return Arc::clone(hit);
         }
+        let mut old = self.old.remove(dir).unwrap_or_default();
+        let mut still = HashMap::new();
         let mut found = Vec::new();
         for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
             let sid = entry.file_name().to_string_lossy().to_string();
-            let Some(log) = agy_log_of(dir, &sid) else {
+            if let Some(was) = old.remove(&sid) {
+                found.push(was.clone());
+                still.insert(sid, was);
+                continue;
+            }
+            let Some(log) = agy_log_at(dir, &sid) else {
                 continue;
             };
             self.stats += 1;
             let Ok(meta) = fs::metadata(&log) else {
                 continue;
             };
+            if !meta.is_file() {
+                continue;
+            }
             let mtime = meta
                 .modified()
                 .ok()
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                 .and_then(|d| i64::try_from(d.as_secs()).ok())
                 .unwrap_or(0);
-            found.push(BrainLog {
+            let log = BrainLog {
                 sid,
                 log,
                 mtime,
                 len: meta.len(),
-            });
+            };
+            if log.mtime < since {
+                still.insert(log.sid.clone(), log.clone());
+            }
+            found.push(log);
         }
+        self.old.insert(dir.to_path_buf(), still);
         let found: Arc<[BrainLog]> = found.into();
         if self.open {
             self.brain.insert(dir.to_path_buf(), Arc::clone(&found));

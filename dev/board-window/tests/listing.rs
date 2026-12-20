@@ -61,6 +61,22 @@ fn the_shared_listing_changes_no_card() {
     }
 }
 
+#[test]
+fn a_second_read_with_kept_results_reads_as_a_fresh_one() {
+    for name in ["day", "lanes", "parked", "room"] {
+        let case = crowded(name);
+        let mut kept = Kept::default();
+        read_of(&case, &mut kept);
+        let again = read_of(&case, &mut kept);
+        let fresh = read_of(&case, &mut Kept::default());
+        assert_eq!(
+            serde_json::to_string(&again).unwrap(),
+            serde_json::to_string(&fresh).unwrap(),
+            "{name}"
+        );
+    }
+}
+
 fn pass<T>(kept: &mut Kept, read: impl FnOnce(&mut Kept) -> T) -> T {
     kept.listed.begin();
     let got = read(kept);
@@ -158,6 +174,51 @@ fn a_second_read_with_no_file_changed_opens_no_session_id_file() {
     fs::write(one.path(), "sid-groom\nsid-more\n").unwrap();
     assert_eq!(w.callers(&mut kept), 4);
     assert_eq!(kept.reads, opened + 1, "one changed file is one open");
+}
+
+fn old_folder(brain: &Path, sid: &str, at: std::time::SystemTime) {
+    let dir = brain.join(sid).join(".system_generated/logs");
+    fs::create_dir_all(&dir).unwrap();
+    let log = dir.join("transcript_full.jsonl");
+    fs::write(&log, "{}\n").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&log)
+        .unwrap()
+        .set_modified(at)
+        .unwrap();
+}
+
+#[test]
+fn a_second_read_stats_only_the_brain_logs_inside_the_window() {
+    let w = Week::new("brain-kept");
+    let brain = w.brain();
+    let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+    for i in 0..40 {
+        old_folder(&brain, &format!("sid-old-{i}"), old);
+    }
+    let db = w.tools.path().join("none.db");
+    let window = AgyWindow {
+        pool: Pool::Gemini,
+        start: w.start,
+        end: w.end,
+    };
+    let read = |kept: &mut Kept| {
+        pass(kept, |k| {
+            series::read_agy_rows(k, w.tools.path(), &brain, &db, window, &w.tz).len()
+        })
+    };
+    let mut kept = Kept::default();
+    assert_eq!(read(&mut kept), 3);
+    assert_eq!(kept.listed.stats, 43, "the first read stats each log once");
+    assert_eq!(read(&mut kept), 3);
+    assert_eq!(kept.listed.stats, 46, "old logs are not stat again");
+    old_folder(&brain, "sid-new", old);
+    assert_eq!(read(&mut kept), 3);
+    assert_eq!(kept.listed.stats, 50, "a new folder is one stat more");
+    fs::remove_dir_all(brain.join("sid-other")).unwrap();
+    assert_eq!(read(&mut kept), 2, "a gone folder counts no more");
+    assert_eq!(kept.listed.stats, 52);
 }
 
 #[test]

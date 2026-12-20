@@ -131,9 +131,12 @@ impl ProviderInfo {
     }
 
     pub fn brain_log_in(&self, brain: &Path, id: &ConversationId) -> Option<PathBuf> {
-        let rel = self.brain_log_rel?;
-        let log = brain.join(id.as_str()).join(rel);
-        log.is_file().then_some(log)
+        self.brain_log_at(brain, id).filter(|log| log.is_file())
+    }
+
+    pub fn brain_log_at(&self, brain: &Path, id: &ConversationId) -> Option<PathBuf> {
+        self.brain_log_rel
+            .map(|rel| brain.join(id.as_str()).join(rel))
     }
 
     pub fn log_dir_in(&self, home: &Path) -> Option<PathBuf> {

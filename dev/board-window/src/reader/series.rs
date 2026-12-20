@@ -212,7 +212,7 @@ pub fn read_agy_rows(
     let mut changed = false;
     let callers = agy_callers(kept, tools, prw_db, window.start, tz);
     let mut rows = Vec::new();
-    let logs = kept.listed.brain(brain);
+    let logs = kept.listed.brain(brain, window.start);
     if brain.is_dir() {
         let mut seen = HashSet::new();
         for found in logs.iter() {

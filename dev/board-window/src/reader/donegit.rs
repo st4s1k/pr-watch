@@ -203,7 +203,7 @@ pub(crate) const QUEUE: &[&str] = &[
 ];
 pub(crate) const MAIN: &[&str] = &["refs/remotes/origin/main", "packed-refs", "refs/tags"];
 
-fn refs_stamp(repo: &Path, paths: &[&str]) -> Option<Vec<Mark>> {
+pub(crate) fn refs_stamp(repo: &Path, paths: &[&str]) -> Option<Vec<Mark>> {
     let dir = common_dir(repo)?;
     Some(paths.iter().map(|p| mark(&dir.join(p))).collect())
 }

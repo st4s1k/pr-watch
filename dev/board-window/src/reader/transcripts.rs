@@ -124,6 +124,11 @@ pub fn agy_log_of(brain: &Path, sid: &str) -> Option<PathBuf> {
     Cli::Agy.provider().info().brain_log_in(brain, &id)
 }
 
+pub fn agy_log_at(brain: &Path, sid: &str) -> Option<PathBuf> {
+    let id = sid.parse().ok()?;
+    Cli::Agy.provider().info().brain_log_at(brain, &id)
+}
+
 pub fn agy_model_replies(text: &str) -> Vec<(i64, f64, Pool)> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();

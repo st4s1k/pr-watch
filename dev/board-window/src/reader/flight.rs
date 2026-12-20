@@ -405,7 +405,7 @@ fn earlier_try(c: &Ctx, item: &str) -> String {
 }
 
 fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
-    let u = hang::usuals(c.lines, c.with.log);
+    let u = hang::kept_usuals(kept, c.row.key, c.lines, c.with.log);
     let ship = c.runner.ship.as_ref();
     let (testing, rerun) = if c.row.key == "queue" {
         own_suites(c)?

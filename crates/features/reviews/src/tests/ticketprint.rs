@@ -1,8 +1,44 @@
 use super::*;
 use crate::sessionworld::{World, KEY};
 use prw_core::jira::ticket::{Person, Ticket};
+use prw_core::jira::Fail;
 use prw_core::ticketboard::{BatchItem, MockTicketBoard};
 use prw_pr::picture::Picture;
+
+fn mock_board() -> MockTicketBoard {
+    MockTicketBoard::new()
+}
+
+#[test]
+fn ticketprint_skips_403_keys_and_keeps_the_rest_of_the_batch() {
+    let mut board = mock_board();
+    board.expect_read_tickets().returning(|_, _| {
+        vec![
+            BatchItem {
+                key: "ORD-5".parse().unwrap(),
+                result: Err(Fail::Failed {
+                    status: Some(403),
+                    line: "HTTP 403: forbidden".into(),
+                }),
+            },
+            BatchItem {
+                key: "ORD-6".parse().unwrap(),
+                result: Ok(Some(Ticket {
+                    summary: "Readable".into(),
+                    description: Value::Null,
+                    comment_total: Some(0),
+                    ..Ticket::stub("ORD-6".parse().unwrap())
+                })),
+            },
+        ]
+    });
+    let world = World::new("print-403");
+    let own = OwnComments::of(&world.conn, "me-id");
+    let keys = vec!["ORD-5".parse().unwrap(), "ORD-6".parse().unwrap()];
+    let prints = TicketPrint::prints(&board, &keys, &own).unwrap();
+    assert!(!prints.contains_key("ORD-5"));
+    assert!(prints.contains_key("ORD-6"));
+}
 
 #[test]
 fn ticketprint_shell_takes_finishes_and_watches_edits_once() {
@@ -14,7 +50,7 @@ fn ticketprint_shell_takes_finishes_and_watches_edits_once() {
         ..Picture::default()
     });
     let mut seq = mockall::Sequence::new();
-    let mut board = MockTicketBoard::new();
+    let mut board = mock_board();
     board.expect_me().returning(|| {
         Ok(Person {
             account_id: "me-id".parse().ok(),

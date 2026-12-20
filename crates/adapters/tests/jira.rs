@@ -673,13 +673,27 @@ fn rest_board_reads_a_confluence_page_with_its_version_date_and_adf_text() {
 }
 
 #[test]
-fn rest_board_confluence_page_401_and_403_return_refused() {
-    for status in [401, 403] {
-        let fake = FakeJira::start(&[(
-            "GET /wiki/api/v2/pages/551122?body-format=atlas_doc_format",
-            &format!("{status} {{\"message\":\"denied\"}}"),
-        )]);
-        let err = board(&fake).confluence_page("551122").unwrap_err();
-        assert!(matches!(err, prw_core::jira::Fail::Refused(_)), "{err:?}");
-    }
+fn rest_board_confluence_page_401_returns_refused_and_403_returns_failed() {
+    let fake = FakeJira::start(&[(
+        "GET /wiki/api/v2/pages/551122?body-format=atlas_doc_format",
+        "401 {\"message\":\"denied\"}",
+    )]);
+    let err = board(&fake).confluence_page("551122").unwrap_err();
+    assert!(matches!(err, prw_core::jira::Fail::Refused(_)), "{err:?}");
+
+    let fake = FakeJira::start(&[(
+        "GET /wiki/api/v2/pages/551122?body-format=atlas_doc_format",
+        "403 {\"message\":\"denied\"}",
+    )]);
+    let err = board(&fake).confluence_page("551122").unwrap_err();
+    assert!(
+        matches!(
+            err,
+            prw_core::jira::Fail::Failed {
+                status: Some(403),
+                ..
+            }
+        ),
+        "{err:?}"
+    );
 }

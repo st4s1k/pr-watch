@@ -29,11 +29,8 @@ impl Issue {
 
 pub(crate) fn moment(text: &str) -> Option<DateTime<FixedOffset>> {
     let text = text.trim();
-    let plain = match (text.find('.'), text.rfind(['+', '-'])) {
-        (Some(dot), Some(zone)) if zone > dot => format!("{}{}", &text[..dot], &text[zone..]),
-        _ => text.to_string(),
-    };
-    DateTime::parse_from_str(&plain, "%Y-%m-%dT%H:%M:%S%z")
+    DateTime::parse_from_rfc3339(text)
+        .or_else(|_| DateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S%.f%z"))
         .or_else(|_| DateTime::parse_from_rfc2822(text))
         .ok()
 }

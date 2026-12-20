@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Jira replies, times and refusals
+
+- **Fixed** A Jira reply with the same text as another thread now posts to its own thread instead of being skipped.
+- **Fixed** `prw jira changes` now prints UTC times, and Jira comment times ending in `Z` now count as new comments.
+- **Fixed** A Jira 403 refusal now shows Jira's own message instead of asking you to sign in again, and no longer stops a batch.
+
 ### Simplified BundleMask::from_config
 
 - **Changed** Nothing changes for you. `BundleMask::from_config` now delegates each config section to a helper builder. Its cognitive complexity drops from 31 to 1.

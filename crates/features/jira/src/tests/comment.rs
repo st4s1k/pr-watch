@@ -312,3 +312,84 @@ fn a_sessions_status_comment_goes_into_the_apps_one() {
     );
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_reply_with_the_same_text_in_another_thread_is_posted() {
+    let there = vec![JiraComment::from_rest(&json!({
+        "id": "11",
+        "parentId": "10",
+        "author": {"accountId": "me-id"},
+        "body": doc(&[paragraph("Done.")]),
+    }))];
+    let mut board = board(there);
+    board
+        .expect_comment_by_id()
+        .with(eq(tk("PRJ-1")), eq("20"))
+        .returning(|_, _| Ok(JiraComment::from_rest(&json!({"id": "20"}))));
+    board
+        .expect_add_comment()
+        .with(
+            eq(tk("PRJ-1")),
+            eq(RichText::from(doc(&[paragraph("Done.")]))),
+            eq(Some(20)),
+        )
+        .times(1)
+        .returning(|_, _, _| {
+            Ok(JiraComment::from_rest(
+                &json!({"id": "21", "parentId": "20"}),
+            ))
+        });
+    let (state_dir, dir) = state();
+    let mut reply = comment(&board, &state_dir);
+    reply.reply_to = Some("20");
+    let said = reply.send(doc(&[paragraph("Done.")])).unwrap();
+    assert!(said.starts_with("200 21 "), "{said}");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_reply_with_the_same_text_in_the_same_thread_is_skipped() {
+    let there = vec![JiraComment::from_rest(&json!({
+        "id": "11",
+        "parentId": "10",
+        "author": {"accountId": "me-id"},
+        "body": doc(&[paragraph("Done.")]),
+    }))];
+    let mut board = board(there);
+    board
+        .expect_comment_by_id()
+        .with(eq(tk("PRJ-1")), eq("10"))
+        .returning(|_, _| Ok(JiraComment::from_rest(&json!({"id": "10"}))));
+    let (state_dir, dir) = state();
+    let mut reply = comment(&board, &state_dir);
+    reply.reply_to = Some("10");
+    let said = reply.send(doc(&[paragraph("Done.")])).unwrap();
+    assert!(said.starts_with("Already there 11 "), "{said}");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_top_level_comment_is_posted_when_a_thread_has_the_same_text() {
+    let there = vec![JiraComment::from_rest(&json!({
+        "id": "11",
+        "parentId": "10",
+        "author": {"accountId": "me-id"},
+        "body": doc(&[paragraph("Done.")]),
+    }))];
+    let mut board = board(there);
+    board
+        .expect_add_comment()
+        .with(
+            eq(tk("PRJ-1")),
+            eq(RichText::from(doc(&[paragraph("Done.")]))),
+            eq(None),
+        )
+        .times(1)
+        .returning(|_, _, _| Ok(JiraComment::from_rest(&json!({"id": "30"}))));
+    let (state_dir, dir) = state();
+    let said = comment(&board, &state_dir)
+        .send(doc(&[paragraph("Done.")]))
+        .unwrap();
+    assert!(said.starts_with("200 30 "), "{said}");
+    let _ = fs::remove_dir_all(dir);
+}

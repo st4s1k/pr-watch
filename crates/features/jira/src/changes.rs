@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, FixedOffset};
+use chrono::{DateTime, FixedOffset, Utc};
 use prw_core::jira::ticket::Person;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::failure::{usage, Failure, Reply};
@@ -100,6 +100,12 @@ impl Changes<'_> {
         }
     }
 
+    fn utc(when: DateTime<FixedOffset>) -> String {
+        when.with_timezone(&Utc)
+            .format("%Y-%m-%d %H:%M")
+            .to_string()
+    }
+
     fn changelog(
         &self,
         key: &TicketKey,
@@ -114,9 +120,7 @@ impl Changes<'_> {
                     continue;
                 }
             }
-            let stamp = when.map_or(String::new(), |when| {
-                when.format("%Y-%m-%d %H:%M").to_string()
-            });
+            let stamp = when.map_or(String::new(), Self::utc);
             for item in &history.items {
                 let field = item.field.as_str();
                 let head = format!("  {stamp}Z  {}  {field}", Self::who(&history.author, me));
@@ -177,7 +181,7 @@ impl Changes<'_> {
             let key = item.key;
             let found = match item.result {
                 Ok(found) => found,
-                Err(fail) if matches!(fail.status(), Some(400 | 404)) => None,
+                Err(fail) if matches!(fail.status(), Some(400 | 403 | 404)) => None,
                 Err(fail) => return Err(failure(fail)),
             };
             let Some(ticket) = found else {
@@ -198,13 +202,13 @@ impl Changes<'_> {
                     let _ = writeln!(
                         out,
                         "{key}  unchanged since {}Z ({source}) · {status}",
-                        base.format("%Y-%m-%d %H:%M")
+                        Self::utc(base)
                     );
                     continue;
                 }
             }
             let since = baseline.map_or("ever (no baseline)".to_string(), |base| {
-                format!("{}Z ({source})", base.format("%Y-%m-%d %H:%M"))
+                format!("{}Z ({source})", Self::utc(base))
             });
             let title: String = ticket.summary.chars().take(70).collect();
             let _ = writeln!(out, "{key}  CHANGED since {since} · now {status} · {title}");

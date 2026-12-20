@@ -17,6 +17,33 @@ fn a_jira_with_no_site_is_its_own_fail_and_points_to_settings() {
 }
 
 #[test]
+fn jira_403_is_failed_with_status_403_and_401_is_refused() {
+    let fake = testkit::FakeJira::start(&[
+        ("GET /denied", "403 {\"errorMessages\":[\"No permission\"]}"),
+        ("GET /unauth", "401 {\"errorMessages\":[\"Bad token\"]}"),
+    ]);
+    let jira = Jira::with_client(
+        &fake.url,
+        Login {
+            email: "a@b.c".into(),
+            token: "t".into(),
+        },
+        Jira::client().unwrap(),
+    );
+    let err403 = jira.get("/denied").unwrap_err();
+    match &err403 {
+        Fail::Failed {
+            status: Some(403),
+            line,
+        } => assert!(line.contains("No permission"), "{line}"),
+        other => panic!("expected Failed 403, got {other:?}"),
+    }
+    let err401 = jira.get("/unauth").unwrap_err();
+    assert!(matches!(err401, Fail::Refused(_)), "{err401:?}");
+    assert_eq!(err401.status(), Some(401));
+}
+
+#[test]
 fn jira_call_span_records_status_ok_and_why() {
     use std::io::{Read, Write};
     use std::net::TcpListener;

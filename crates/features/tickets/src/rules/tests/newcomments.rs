@@ -118,6 +118,22 @@ fn a_comment_before_first_sight_never_counts() {
 }
 
 #[test]
+fn a_comment_with_a_z_time_after_since_counts_as_new() {
+    let created = clock::stamp(T0 + 300).replace('Z', ".000Z");
+    let z_comment = Comment::from_rest(&json!({
+        "id": "15",
+        "created": created,
+        "author": {"accountId": "ana-id", "displayName": "Ana Lopes"},
+        "body": said("Checking in"),
+    }));
+    let decision = decide(&[z_comment], None);
+    assert_eq!(
+        decision.actions,
+        vec![Action::Say("PRJ-2: a new comment of Ana Lopes".into())]
+    );
+}
+
+#[test]
 fn due_comment_initializes_print_skips_unchanged_and_fetches_changed() {
     assert_eq!(
         DueComment {

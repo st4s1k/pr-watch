@@ -10,7 +10,12 @@ fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
 }
 
-fn board(updated: &'static str) -> MockTicketBoard {
+fn board_with(
+    updated: &'static str,
+    err_status: u16,
+    err_line: &'static str,
+    history: Vec<HistoryEntry>,
+) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board.expect_me().returning(|| {
         Ok(Person {
@@ -38,14 +43,27 @@ fn board(updated: &'static str) -> MockTicketBoard {
                 BatchItem {
                     key: tk("PRJ-2"),
                     result: Err(Fail::Failed {
-                        status: Some(404),
-                        line: "HTTP 404".into(),
+                        status: Some(err_status),
+                        line: err_line.into(),
                     }),
                 },
             ]
         });
-    board.expect_changelog().returning(|_| {
-        Ok(vec![HistoryEntry {
+    board
+        .expect_changelog()
+        .returning(move |_| Ok(history.clone()));
+    board
+        .expect_recent_comments()
+        .returning(|_, _| Ok(Vec::new()));
+    board
+}
+
+fn board(updated: &'static str) -> MockTicketBoard {
+    board_with(
+        updated,
+        404,
+        "HTTP 404",
+        vec![HistoryEntry {
             at: "2026-10-29T09:00:00.000+0000".into(),
             author: Person {
                 account_id: "me".parse().ok(),
@@ -56,12 +74,8 @@ fn board(updated: &'static str) -> MockTicketBoard {
                 from: Some("To Do".into()),
                 to: Some("In Progress".into()),
             }],
-        }])
-    });
-    board
-        .expect_recent_comments()
-        .returning(|_, _| Ok(Vec::new()));
-    board
+        }],
+    )
 }
 
 fn report(board: &MockTicketBoard, tickets: &Path, mark: bool) -> String {
@@ -99,6 +113,55 @@ fn a_ticket_is_changed_since_its_mark_only_when_jira_updated_it_later() {
         later.contains("CHANGED since 2026-10-28 10:00Z (last --mark)"),
         "{later}"
     );
+    let _ = fs::remove_dir_all(tickets);
+}
+
+#[test]
+fn changes_prints_utc_times_and_skips_403_keys() {
+    let tickets = std::env::temp_dir().join(format!("prw-changes-utc-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tickets);
+    let board = board_with(
+        "2026-12-17T14:00:00.000+0200",
+        403,
+        "HTTP 403: forbidden",
+        vec![
+            HistoryEntry {
+                at: "2026-12-17T14:00:00.000+0200".into(),
+                author: Person {
+                    account_id: "me".parse().ok(),
+                    ..Person::default()
+                },
+                items: vec![HistoryChange {
+                    field: "status".into(),
+                    from: Some("To Do".into()),
+                    to: Some("In Progress".into()),
+                }],
+            },
+            HistoryEntry {
+                at: "2026-12-17T15:30:00.000Z".into(),
+                author: Person {
+                    account_id: "me".parse().ok(),
+                    ..Person::default()
+                },
+                items: vec![HistoryChange {
+                    field: "status".into(),
+                    from: Some("In Progress".into()),
+                    to: Some("Done".into()),
+                }],
+            },
+        ],
+    );
+
+    let out = report(&board, &tickets, false);
+    assert!(
+        out.contains("2026-12-17 12:00Z  you  status: To Do -> In Progress"),
+        "{out}"
+    );
+    assert!(
+        out.contains("2026-12-17 15:30Z  you  status: In Progress -> Done"),
+        "{out}"
+    );
+    assert!(out.contains("PRJ-2  not found or no access"), "{out}");
     let _ = fs::remove_dir_all(tickets);
 }
 

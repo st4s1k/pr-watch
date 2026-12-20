@@ -84,12 +84,17 @@ impl Comment<'_> {
         conn: &Db,
         key: &TicketKey,
         body: &Value,
+        parent_id: Option<i64>,
     ) -> Result<Option<String>, Failure> {
         let me = self.board.me().map_err(failure)?.account_id;
         let there = self.board.comments(key).map_err(failure)?;
         let words = adf::plain(body);
+        let parent = parent_id.map(|id| id.to_string());
         let same = there.iter().find(|one| {
-            me.is_some() && one.author.account_id == me && one.text().trim() == words.trim()
+            me.is_some()
+                && one.author.account_id == me
+                && one.parent_id == parent
+                && one.text().trim() == words.trim()
         });
         if let Some(one) = same {
             return Ok(Some(format!("Already there {}\n", self.link(key, &one.id))));
@@ -141,7 +146,7 @@ impl Comment<'_> {
         let _turn = Status::turn(self.state_dir)?;
         let conn = store::open(&self.state_dir.db()).map_err(usage)?;
         if update.is_none() {
-            if let Some(said) = self.there_already(&conn, &key, &body)? {
+            if let Some(said) = self.there_already(&conn, &key, &body, parent_id)? {
                 return Ok(said);
             }
         }

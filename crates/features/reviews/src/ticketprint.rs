@@ -122,7 +122,7 @@ impl<'a> TicketPrint<'a> {
                     found.insert(ticket.key.to_string(), Self::print_of(&ticket, own));
                 }
                 Ok(None) => {}
-                Err(fail) if matches!(fail.status(), Some(400 | 404)) => {}
+                Err(fail) if matches!(fail.status(), Some(400 | 403 | 404)) => {}
                 Err(fail) => return Err(Error::Jira(fail)),
             }
         }

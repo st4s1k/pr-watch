@@ -232,7 +232,7 @@ impl Jira {
         if !detail.is_empty() {
             line = format!("{line}: {detail}");
         }
-        let fail = if code == 401 || code == 403 {
+        let fail = if code == 401 {
             Fail::Refused(format!("Jira refused the login ({line}): {LOGIN_HINT}"))
         } else {
             Fail::Failed {

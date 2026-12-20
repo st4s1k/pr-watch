@@ -196,6 +196,7 @@ fn a_story_read_allocates_little_however_big_the_tickets_read() {
     let conn = conn();
     let read = big_read("ORD-728: Orders");
     Claims(&conn).keep_read(&read).expect("keep the read");
+    Claims(&conn).story_of(&tk("ORD-300"));
 
     let before = ALLOCS.get();
     let mut story = None;
@@ -210,54 +211,6 @@ fn a_story_read_allocates_little_however_big_the_tickets_read() {
     assert!(
         used <= LOOKUP_ALLOC_BOUND,
         "expected at most {LOOKUP_ALLOC_BOUND} allocations for 20 story_of + 1 story_label calls, used {used}"
-    );
-}
-
-#[test]
-fn a_title_number_the_index_must_escape_is_still_read() {
-    let conn = conn();
-    let read = big_read("A\"B: Orders");
-    Claims(&conn).keep_read(&read).expect("keep the read");
-
-    let before = ALLOCS.get();
-    let mut story = None;
-    for _ in 0..20 {
-        story = Claims(&conn).story_of(&tk("ORD-2"));
-    }
-    let label = Claims(&conn).story_label(&tk("ORD-2"));
-    let used = ALLOCS.get() - before;
-
-    assert_eq!(label.as_deref(), Some("A\"B"));
-    assert_eq!(story, Some(tk("ORD-1")));
-    assert!(
-        used <= LOOKUP_ALLOC_BOUND,
-        "expected escaped label to stay on the index (at most {LOOKUP_ALLOC_BOUND} allocations), used {used}"
-    );
-}
-
-#[test]
-fn a_missing_stories_index_is_built_on_first_read() {
-    let conn = conn();
-    let read = big_read("ORD-728: Orders");
-    keep::Keep::on(&conn)
-        .serve_put(READ, &read.to_string())
-        .expect("keep tickets-read without index");
-
-    assert_eq!(Claims(&conn).story_of(&tk("ORD-300")), Some(tk("ORD-299")));
-
-    let before = ALLOCS.get();
-    let mut story = None;
-    for _ in 0..20 {
-        story = Claims(&conn).story_of(&tk("ORD-300"));
-    }
-    let label = Claims(&conn).story_label(&tk("ORD-300"));
-    let used = ALLOCS.get() - before;
-
-    assert_eq!(story, Some(tk("ORD-299")));
-    assert_eq!(label.as_deref(), Some("ORD-728"));
-    assert!(
-        used <= LOOKUP_ALLOC_BOUND,
-        "expected first read to backfill tickets-stories (at most {LOOKUP_ALLOC_BOUND} allocations), used {used}"
     );
 }
 
@@ -279,13 +232,6 @@ fn the_stories_of_a_whole_read_come_in_one_look_and_match_each_single_look() {
             "{key}"
         );
     }
-    keep::Keep::on(&conn)
-        .serve_put(STORIES, r#"[["ORD-9", "ORD-2", null]]"#)
-        .expect("the index");
-    assert_eq!(
-        Claims(&conn).stories().get("ORD-9").cloned(),
-        Some(tk("ORD-2"))
-    );
 }
 
 #[test]
@@ -325,4 +271,82 @@ fn a_kept_read_is_parsed_once_per_version_and_isolated_per_db() {
     assert!(!Arc::ptr_eq(&u1, &u2));
     assert_eq!(u1["rows"][0]["key"], "ORD-1");
     assert_eq!(read_parses(), 2);
+}
+
+fn one_story(story: &str, label: &str) -> Value {
+    json!({"rows": [{"key": "ORD-2", "subtask": true,
+        "parent": {"key": story, "title": format!("{label}: Orders")}}], "family": []})
+}
+
+#[test]
+fn many_lookups_after_one_kept_read_build_the_story_map_once() {
+    let conn = conn();
+    Claims(&conn)
+        .keep_read(&one_story("ORD-1", "ORD-728"))
+        .expect("keep the read");
+    reset_story_maps();
+    for _ in 0..20 {
+        assert_eq!(Claims(&conn).story_of(&tk("ORD-2")), Some(tk("ORD-1")));
+        assert_eq!(
+            Claims(&conn).story_label(&tk("ORD-2")).as_deref(),
+            Some("ORD-728")
+        );
+        assert_eq!(Claims(&conn).holder(&tk("ORD-2")), None);
+    }
+    assert_eq!(story_maps(), 1);
+}
+
+#[test]
+fn a_new_kept_read_rebuilds_the_story_map_for_the_next_lookup() {
+    let conn = conn();
+    Claims(&conn)
+        .keep_read(&one_story("ORD-1", "ORD-728"))
+        .expect("first");
+    assert_eq!(Claims(&conn).story_of(&tk("ORD-2")), Some(tk("ORD-1")));
+    Claims(&conn)
+        .keep_read(&one_story("ORD-9", "ORD-800"))
+        .expect("second");
+    reset_story_maps();
+    assert_eq!(Claims(&conn).story_of(&tk("ORD-2")), Some(tk("ORD-9")));
+    assert_eq!(
+        Claims(&conn).story_label(&tk("ORD-2")).as_deref(),
+        Some("ORD-800")
+    );
+    assert_eq!(story_maps(), 1);
+}
+
+#[test]
+fn two_dbs_keep_their_own_story_maps() {
+    let first = conn();
+    let second = conn();
+    Claims(&first)
+        .keep_read(&one_story("ORD-1", "ORD-728"))
+        .expect("first");
+    Claims(&second)
+        .keep_read(&one_story("ORD-7", "ORD-900"))
+        .expect("second");
+    reset_story_maps();
+    for _ in 0..3 {
+        assert_eq!(Claims(&first).story_of(&tk("ORD-2")), Some(tk("ORD-1")));
+        assert_eq!(Claims(&second).story_of(&tk("ORD-2")), Some(tk("ORD-7")));
+    }
+    assert_eq!(story_maps(), 2);
+}
+
+#[test]
+fn lookups_inside_a_read_share_the_story_map_too() {
+    let conn = conn();
+    Claims(&conn)
+        .keep_read(&one_story("ORD-1", "ORD-728"))
+        .expect("keep the read");
+    reset_story_maps();
+    conn.read(|rx| {
+        for _ in 0..5 {
+            assert_eq!(Claims::story_of_in(rx, &tk("ORD-2")), Some(tk("ORD-1")));
+        }
+        Ok::<_, Failure>(())
+    })
+    .expect("read");
+    assert_eq!(Claims(&conn).story_of(&tk("ORD-2")), Some(tk("ORD-1")));
+    assert_eq!(story_maps(), 1);
 }

@@ -11,6 +11,7 @@ pub mod checkouts;
 mod checkoutserror;
 pub mod claimed;
 pub mod daily;
+mod dbkey;
 pub mod decision;
 pub mod door;
 mod doormachine;

@@ -1,30 +1,28 @@
-use std::borrow::Cow;
 #[cfg(any(test, feature = "mocks"))]
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::dbkey::DbKey;
 use crate::keep::Keep;
-use crate::store::{AsRx, Db, DbKey};
-use prw_core::log::OrLog;
+use crate::store::{AsRx, Db};
 use prw_types::claim::Claim;
-use prw_types::failure::{usage, Failure};
+use prw_types::failure::Failure;
 use prw_types::ticketkey::TicketKey;
 
 pub const NOTE: &str = "ticket-claim";
 pub const READ: &str = "tickets-read";
 pub const READ_VERSION: &str = "tickets-read-version";
-pub const STORIES: &str = "tickets-stories";
 
 const MAX_CACHED_DBS: usize = 32;
 
 struct KeptRead {
     version: String,
     value: Arc<Value>,
+    stories: Arc<Stories>,
 }
 
 static KEPT_READS: OnceLock<Mutex<HashMap<DbKey, KeptRead>>> = OnceLock::new();
@@ -32,11 +30,22 @@ static KEPT_READS: OnceLock<Mutex<HashMap<DbKey, KeptRead>>> = OnceLock::new();
 #[cfg(any(test, feature = "mocks"))]
 thread_local! {
     static READ_PARSES: Cell<usize> = const { Cell::new(0) };
+    static STORY_MAPS: Cell<usize> = const { Cell::new(0) };
 }
 
 #[cfg(any(test, feature = "mocks"))]
 pub fn reset_read_parses() {
     READ_PARSES.set(0);
+}
+
+#[cfg(any(test, feature = "mocks"))]
+pub fn reset_story_maps() {
+    STORY_MAPS.set(0);
+}
+
+#[cfg(any(test, feature = "mocks"))]
+pub fn story_maps() -> usize {
+    STORY_MAPS.get()
 }
 
 #[cfg(any(test, feature = "mocks"))]
@@ -94,61 +103,12 @@ fn label_in(row: &Value) -> Option<String> {
         .filter(|label| !label.is_empty() && !label.contains(' '))
 }
 
-#[derive(Serialize)]
-#[serde(transparent)]
-struct Text<'a>(Cow<'a, str>);
-
-impl<'a> Text<'a> {
-    fn borrowed(text: &'a str) -> Self {
-        Self(Cow::Borrowed(text))
-    }
-
-    fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    fn into_owned(self) -> String {
-        self.0.into_owned()
-    }
-}
-
-impl<'de: 'a, 'a> Deserialize<'de> for Text<'a> {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Visit;
-        impl<'de> serde::de::Visitor<'de> for Visit {
-            type Value = Text<'de>;
-
-            fn expecting(&self, out: &mut std::fmt::Formatter) -> std::fmt::Result {
-                out.write_str("a string")
-            }
-
-            fn visit_borrowed_str<E>(self, text: &'de str) -> Result<Self::Value, E> {
-                Ok(Text(Cow::Borrowed(text)))
-            }
-
-            fn visit_str<E>(self, text: &str) -> Result<Self::Value, E> {
-                Ok(Text(Cow::Owned(text.to_string())))
-            }
-
-            fn visit_string<E>(self, text: String) -> Result<Self::Value, E> {
-                Ok(Text(Cow::Owned(text)))
-            }
-        }
-        deserializer.deserialize_str(Visit)
-    }
-}
-
-#[derive(Serialize, Deserialize)]
-struct Place<'a>(
-    #[serde(borrow)] Text<'a>,
-    #[serde(borrow)] Option<Text<'a>>,
-    #[serde(borrow)] Option<Text<'a>>,
-);
-
 struct Stories(BTreeMap<String, (Option<String>, Option<String>)>);
 
 impl Stories {
     fn of(read: &Value) -> Self {
+        #[cfg(any(test, feature = "mocks"))]
+        STORY_MAPS.set(STORY_MAPS.get() + 1);
         let mut stories = BTreeMap::new();
         for row in rows(read) {
             if let Some(key) = row["key"].as_str() {
@@ -161,32 +121,10 @@ impl Stories {
         Self(stories)
     }
 
-    fn places(&self) -> Vec<Place<'_>> {
-        self.0
-            .iter()
-            .map(|(key, (story, label))| {
-                Place(
-                    Text::borrowed(key),
-                    story.as_deref().map(Text::borrowed),
-                    label.as_deref().map(Text::borrowed),
-                )
-            })
-            .collect()
+    fn place(&self, key: &str) -> Option<(Option<TicketKey>, Option<String>)> {
+        let (story, label) = self.0.get(key)?;
+        Some((story.as_deref().and_then(|s| s.parse().ok()), label.clone()))
     }
-
-    fn encode(&self) -> Result<String, Failure> {
-        serde_json::to_string(&self.places())
-            .map_err(|err| usage(format!("tickets-stories: {err}")))
-    }
-
-    fn remove(mut self, key: &str) -> Option<(Option<String>, Option<String>)> {
-        self.0.remove(key)
-    }
-}
-
-struct PlaceFound {
-    place: Option<(Option<TicketKey>, Option<String>)>,
-    backfill: Option<String>,
 }
 
 pub struct Claims<'a>(pub &'a Db);
@@ -212,78 +150,42 @@ impl Claims<'_> {
     }
 
     fn story_of_in(conn: &impl AsRx, key: &TicketKey) -> Option<TicketKey> {
-        Self::place_in(conn, key).place?.0
+        Self::place_in(conn, key)?.0
     }
 
-    fn place_in(conn: &impl AsRx, key: &TicketKey) -> PlaceFound {
-        if let Some(Ok(places)) = Keep::on(conn)
-            .serve_get(STORIES)
-            .ok()
-            .flatten()
-            .as_deref()
-            .map(serde_json::from_str::<Vec<Place>>)
-        {
-            let found = places
-                .into_iter()
-                .find(|place| place.0.as_str() == key.as_str())
-                .map(|place| {
-                    (
-                        place.1.and_then(|s| s.as_str().parse().ok()),
-                        place.2.map(Text::into_owned),
-                    )
-                });
-            return PlaceFound {
-                place: found,
-                backfill: None,
-            };
-        }
-        let Some(read) = Keep::on(conn)
-            .serve_get(READ)
-            .ok()
-            .flatten()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        else {
-            return PlaceFound {
-                place: None,
-                backfill: None,
-            };
-        };
-        let stories = Stories::of(&read);
-        let backfill = stories.encode().ok();
-        let place = stories
-            .remove(key.as_str())
-            .map(|(story, label)| (story.and_then(|s| s.parse().ok()), label));
-        PlaceFound { place, backfill }
+    fn place_in(conn: &impl AsRx, key: &TicketKey) -> Option<(Option<TicketKey>, Option<String>)> {
+        Self::kept_read(conn)?.1.place(key.as_str())
     }
 
     pub fn keep_read(&self, read: &Value) -> Result<(), Failure> {
-        let index = Stories::of(read).encode()?;
         let text = read.to_string();
         let version = next_version();
-        Keep::on(self.0).serve_put_all(&[
-            (STORIES, &index),
-            (READ, &text),
-            (READ_VERSION, &version),
-        ])
+        Keep::on(self.0).serve_put_all(&[(READ, &text), (READ_VERSION, &version)])
     }
 
     pub fn read(&self) -> Option<Arc<Value>> {
-        let Some(version) = Keep::on(self.0).serve_get(READ_VERSION).ok().flatten() else {
-            let text = Keep::on(self.0).serve_get(READ).ok().flatten()?;
-            return parse_read(&text).map(Arc::new);
+        Some(Self::kept_read(self.0)?.0)
+    }
+
+    fn kept_read(conn: &impl AsRx) -> Option<(Arc<Value>, Arc<Stories>)> {
+        let keep = Keep::on(conn);
+        let Some(version) = keep.serve_get(READ_VERSION).ok().flatten() else {
+            let value = parse_read(&keep.serve_get(READ).ok().flatten()?)?;
+            let stories = Stories::of(&value);
+            return Some((Arc::new(value), Arc::new(stories)));
         };
-        let key = self.0.cache_key();
+        let key = conn.as_rx().cache_key();
         let cache = KEPT_READS.get_or_init(|| Mutex::new(HashMap::new()));
         let mut guard = cache
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(kept) = guard.get(&key) {
             if kept.version == version {
-                return Some(Arc::clone(&kept.value));
+                return Some((Arc::clone(&kept.value), Arc::clone(&kept.stories)));
             }
         }
-        let text = Keep::on(self.0).serve_get(READ).ok().flatten()?;
-        let value = Arc::new(parse_read(&text)?);
+        let value = Arc::new(parse_read(&keep.serve_get(READ).ok().flatten()?)?);
+        let stories = Arc::new(Stories::of(&value));
         if guard.len() >= MAX_CACHED_DBS && !guard.contains_key(&key) {
             guard.clear();
         }
@@ -292,19 +194,10 @@ impl Claims<'_> {
             KeptRead {
                 version,
                 value: Arc::clone(&value),
+                stories: Arc::clone(&stories),
             },
         );
-        Some(value)
-    }
-
-    fn place_of(&self, key: &TicketKey) -> Option<(Option<TicketKey>, Option<String>)> {
-        let found = Self::place_in(self.0, key);
-        if let Some(index) = found.backfill {
-            Keep::on(self.0)
-                .serve_put(STORIES, &index)
-                .or_log("stories index");
-        }
-        found.place
+        Some((value, stories))
     }
 
     pub fn kept(&self, key: &TicketKey) -> Option<Claim> {
@@ -327,36 +220,22 @@ impl Claims<'_> {
     }
 
     pub fn story_of(&self, key: &TicketKey) -> Option<TicketKey> {
-        self.place_of(key)?.0
+        Self::place_in(self.0, key)?.0
     }
 
     pub fn stories(&self) -> HashMap<String, TicketKey> {
-        let kept = Keep::on(self.0).serve_get(STORIES).ok().flatten();
-        let places: Vec<(String, Option<String>)> =
-            match kept.as_deref().map(serde_json::from_str::<Vec<Place>>) {
-                Some(Ok(places)) => places
-                    .into_iter()
-                    .map(|place| (place.0.into_owned(), place.1.map(Text::into_owned)))
-                    .collect(),
-                Some(Err(_)) | None => self
-                    .read()
-                    .map(|read| {
-                        Stories::of(&read)
-                            .0
-                            .into_iter()
-                            .map(|(key, (story, _))| (key, story))
-                            .collect()
-                    })
-                    .unwrap_or_default(),
-            };
-        places
-            .into_iter()
-            .filter_map(|(key, story)| Some((key, story?.parse().ok()?)))
+        let Some((_, stories)) = Self::kept_read(self.0) else {
+            return HashMap::new();
+        };
+        stories
+            .0
+            .iter()
+            .filter_map(|(key, (story, _))| Some((key.clone(), story.as_deref()?.parse().ok()?)))
             .collect()
     }
 
     pub fn story_label(&self, key: &TicketKey) -> Option<String> {
-        self.place_of(key)?.1
+        Self::place_in(self.0, key)?.1
     }
 
     pub fn holder(&self, key: &TicketKey) -> Option<TicketKey> {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket's story is looked up once per change
+
+- **Changed** The app now builds the map from each ticket to its story once after each Jira read, not once per ticket, so a big read takes less processor time on every round.
+
 ### Fixed running reviews disappearing from the status bar after a pause
 
 - **Fixed** Pausing one review while the next review started could leave the status bar showing no running reviews.

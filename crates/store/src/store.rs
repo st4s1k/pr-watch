@@ -1,4 +1,5 @@
 use crate::authorizer::{Authorizer, Role};
+use crate::dbkey::DbKey;
 use crate::StoreError;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -21,12 +22,6 @@ use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
 static PROCESS_ROLE: OnceLock<Role> = OnceLock::new();
 static NEXT_DB_ID: AtomicU64 = AtomicU64::new(1);
 
-#[derive(Clone, PartialEq, Eq, Hash)]
-pub(crate) enum DbKey {
-    File(PathBuf),
-    Memory(u64),
-}
-
 pub struct Db {
     id: u64,
     conn: Connection,
@@ -37,6 +32,7 @@ pub struct Db {
 }
 
 pub struct Rx<'a> {
+    id: u64,
     conn: &'a Connection,
     locks: &'a Cell<u64>,
     step_depth: &'a Cell<usize>,
@@ -44,6 +40,7 @@ pub struct Rx<'a> {
 }
 
 pub struct Tx<'a> {
+    id: u64,
     inner: Transaction<'a>,
     locks: &'a Cell<u64>,
     step_depth: &'a Cell<usize>,
@@ -101,6 +98,7 @@ impl AsRx for Db {
 impl AsRx for Rx<'_> {
     fn as_rx(&self) -> Rx<'_> {
         Rx {
+            id: self.id,
             conn: self.conn,
             locks: self.locks,
             step_depth: self.step_depth,
@@ -116,6 +114,10 @@ impl AsRx for Tx<'_> {
 }
 
 impl Rx<'_> {
+    pub(crate) fn cache_key(&self) -> DbKey {
+        DbKey::of(self.conn, self.id)
+    }
+
     fn locked(&self) -> &Connection {
         if self.conn.is_autocommit() {
             if self.step_depth.get() > 0 && self.conn.execute_batch("BEGIN DEFERRED").is_ok() {
@@ -183,6 +185,7 @@ impl Tx<'_> {
 
     pub fn rx(&self) -> Rx<'_> {
         Rx {
+            id: self.id,
             conn: &self.inner,
             locks: self.locks,
             step_depth: self.step_depth,
@@ -295,6 +298,7 @@ impl Db {
             self.commit_step_read()?;
         }
         let tx = Tx {
+            id: self.id,
             inner: Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?,
             locks: &self.locks,
             step_depth: &self.step_depth,
@@ -329,6 +333,7 @@ impl Db {
 
     pub fn rx(&self) -> Rx<'_> {
         Rx {
+            id: self.id,
             conn: &self.conn,
             locks: &self.locks,
             step_depth: &self.step_depth,
@@ -338,13 +343,6 @@ impl Db {
 
     pub fn path(&self) -> Option<&str> {
         self.conn.path()
-    }
-
-    pub(crate) fn cache_key(&self) -> DbKey {
-        match self.conn.path() {
-            Some(path) if !path.is_empty() => DbKey::File(PathBuf::from(path)),
-            _ => DbKey::Memory(self.id),
-        }
     }
 
     fn took_lock(&self) {

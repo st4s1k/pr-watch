@@ -670,10 +670,9 @@ pub(crate) mod pr_merge {
         s2.config(CONFIG);
         setup_behind(&s2);
         let db2 = prw_store::store::open(&s2.state().join("pr-watch.db")).unwrap();
-        prw_store::keep::Keep::on(&db2)
-            .serve_put(
-                prw_store::claimed::STORIES,
-                &json!([["ORD-5", "ORD-1", null]]).to_string(),
+        prw_store::claimed::Claims(&db2)
+            .keep_read(
+                &json!({"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}}], "family": []}),
             )
             .unwrap();
         assert_eq!(

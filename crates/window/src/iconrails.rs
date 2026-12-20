@@ -1,5 +1,5 @@
 use crate::app::App;
-use crate::errors::Severity;
+use crate::errors::{Severity, SeverityUi};
 use crate::mainview::MainView;
 use crate::slot::Slot;
 use crate::tool::Tool;

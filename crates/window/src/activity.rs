@@ -1,61 +1,19 @@
 use crate::prw::Prw;
-use crate::query::Query;
 use crate::reading::Reading;
-use crate::toolfeed::Presses;
-use prw_types::PrNumber;
+use crate::toolfeed::TypedPresses;
+pub use prw_answers::activity::{
+    ActivityAnswer, ActivityAsk, ActivityKind, ActivityRow, ModelLine, RowGo,
+};
 use prw_ui::icons::Icon;
 use prw_ui::theme::Tone;
-use serde::Deserialize;
-use serde_json::json;
-use std::collections::BTreeMap;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ActivityKind {
-    Guard,
-    Review,
-    Update,
-    Config,
-    Press,
-    Learned,
+pub trait ActivityKindUi {
+    fn icon(self) -> Icon;
+    fn tone(self) -> Tone;
 }
 
-impl ActivityKind {
-    pub const ALL: [ActivityKind; 6] = [
-        ActivityKind::Guard,
-        ActivityKind::Review,
-        ActivityKind::Update,
-        ActivityKind::Config,
-        ActivityKind::Press,
-        ActivityKind::Learned,
-    ];
-
-    pub fn of(key: &str) -> Option<ActivityKind> {
-        Self::ALL.into_iter().find(|kind| kind.key() == key)
-    }
-
-    pub fn key(self) -> &'static str {
-        match self {
-            ActivityKind::Guard => "guard",
-            ActivityKind::Review => "review",
-            ActivityKind::Update => "update",
-            ActivityKind::Config => "config",
-            ActivityKind::Press => "press",
-            ActivityKind::Learned => "learned",
-        }
-    }
-
-    pub fn word(self) -> &'static str {
-        match self {
-            ActivityKind::Guard => "Old Stale-main guard",
-            ActivityKind::Review => "Review passes",
-            ActivityKind::Update => "Updates",
-            ActivityKind::Config => "Settings changed",
-            ActivityKind::Press => "Your presses",
-            ActivityKind::Learned => "Learned rules",
-        }
-    }
-
-    pub fn icon(self) -> Icon {
+impl ActivityKindUi for ActivityKind {
+    fn icon(self) -> Icon {
         match self {
             ActivityKind::Guard => Icon::Cross,
             ActivityKind::Review => Icon::PullRequest,
@@ -66,149 +24,13 @@ impl ActivityKind {
         }
     }
 
-    pub fn tone(self) -> Tone {
+    fn tone(self) -> Tone {
         match self {
             ActivityKind::Guard => Tone::Muted,
             ActivityKind::Review | ActivityKind::Learned => Tone::Blue,
             ActivityKind::Update => Tone::Green,
             ActivityKind::Config | ActivityKind::Press => Tone::Plain,
         }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RowGo<'a> {
-    Open(&'a str),
-    Settings,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ActivityRow {
-    pub at: String,
-    pub kind: String,
-    pub repo: Option<String>,
-    pub number: Option<PrNumber>,
-    pub text: String,
-    pub detail: String,
-    pub url: Option<String>,
-    pub rev_id: Option<String>,
-    pub undone: bool,
-    pub repeat: bool,
-    pub promote_id: Option<String>,
-}
-
-impl ActivityRow {
-    pub fn kind(&self) -> Option<ActivityKind> {
-        ActivityKind::of(&self.kind)
-    }
-
-    pub fn go(&self) -> Option<RowGo<'_>> {
-        match (
-            self.url.as_deref().filter(|url| !url.is_empty()),
-            self.kind(),
-        ) {
-            (Some(url), _) => Some(RowGo::Open(url)),
-            (None, Some(ActivityKind::Config)) => Some(RowGo::Settings),
-            (None, _) => None,
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ModelLine {
-    pub label: String,
-    pub model: String,
-    pub facts: String,
-}
-
-fn default_true() -> bool {
-    true
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ActivityAnswer {
-    pub items: Vec<ActivityRow>,
-    pub page: usize,
-    pub pages: usize,
-    pub total: usize,
-    pub kinds: BTreeMap<String, usize>,
-    pub repos: Vec<String>,
-    pub models: Vec<ModelLine>,
-    #[serde(rename = "hasClaude", default = "default_true")]
-    pub has_claude: bool,
-}
-
-impl Default for ActivityAnswer {
-    fn default() -> Self {
-        Self {
-            items: Vec::new(),
-            page: 0,
-            pages: 0,
-            total: 0,
-            kinds: BTreeMap::new(),
-            repos: Vec::new(),
-            models: Vec::new(),
-            has_claude: true,
-        }
-    }
-}
-
-impl ActivityAnswer {
-    pub fn parse(body: &str) -> Result<ActivityAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
-    pub fn count(&self, kind: ActivityKind) -> usize {
-        self.kinds.get(kind.key()).copied().unwrap_or(0)
-    }
-
-    pub fn all(&self) -> usize {
-        self.kinds.values().sum()
-    }
-
-    pub fn listed(&self, picked: Option<ActivityKind>) -> Vec<ActivityKind> {
-        ActivityKind::ALL
-            .into_iter()
-            .filter(|kind| {
-                !matches!(*kind, ActivityKind::Guard | ActivityKind::Learned)
-                    || self.count(*kind) > 0
-                    || picked == Some(*kind)
-            })
-            .collect()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ActivityAsk {
-    pub kind: Option<ActivityKind>,
-    pub repo: Option<String>,
-    pub page: usize,
-}
-
-impl Default for ActivityAsk {
-    fn default() -> Self {
-        ActivityAsk {
-            kind: None,
-            repo: None,
-            page: 1,
-        }
-    }
-}
-
-impl ActivityAsk {
-    pub fn query(&self) -> String {
-        let mut parts = Vec::new();
-        if let Some(kind) = self.kind {
-            parts.push(format!("kind={}", kind.key()));
-        }
-        if let Some(repo) = &self.repo {
-            parts.push(format!("repo={}", Query::encoded(repo)));
-        }
-        parts.push(format!("page={}", self.page));
-        parts.join("&")
     }
 }
 
@@ -228,7 +50,7 @@ pub struct ActivityState {
     pub ask: ActivityAsk,
     pub models_open: bool,
     pub(crate) reading: Reading<ActivityAnswer>,
-    presses: Presses,
+    presses: TypedPresses<String>,
     was_shown: bool,
 }
 
@@ -238,7 +60,7 @@ impl Default for ActivityState {
             ask: ActivityAsk::default(),
             models_open: true,
             reading: Reading::new("Reading Activity"),
-            presses: Presses::default(),
+            presses: TypedPresses::default(),
             was_shown: false,
         }
     }
@@ -258,17 +80,14 @@ impl ActivityState {
     }
 
     pub fn undo_learned(&mut self, rev_id: &str, prw: &dyn Prw) {
-        let body = json!({"rev_id": rev_id});
-        self.presses.send("learned", || {
-            prw.tool_post("/api/activity/learned/undo".into(), body)
-        });
+        let rev_id = rev_id.to_string();
+        self.presses.send("learned", || prw.undo_learned(rev_id));
     }
 
     pub fn promote_learned(&mut self, rev_id: &str, accept: bool, prw: &dyn Prw) {
-        let body = json!({"rev_id": rev_id, "accept": accept});
-        self.presses.send("learned", || {
-            prw.tool_post("/api/activity/learned/promote".into(), body)
-        });
+        let rev_id = rev_id.to_string();
+        self.presses
+            .send("learned", || prw.promote_learned(rev_id, accept));
     }
 
     pub fn read(&mut self, prw: &dyn Prw) {
@@ -308,12 +127,15 @@ impl ActivityState {
         } else if self.reading.is_reading() {
             return;
         }
-        for (_, told) in self.presses.poll() {
-            if told.ok {
-                self.reading.set_failed(None);
-                self.read(prw);
-            } else {
-                self.reading.set_failed(Some(told.message()));
+        for (_, result) in self.presses.poll() {
+            match result {
+                Ok(_) => {
+                    self.reading.set_failed(None);
+                    self.read(prw);
+                }
+                Err(why) => {
+                    self.reading.set_failed(Some(why));
+                }
             }
         }
         self.reading

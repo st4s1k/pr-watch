@@ -1,29 +1,11 @@
-use crate::myprs::null_default;
 use crate::prw::Prw;
 use crate::reading::Reading;
-use crate::updateline::{Note, UpdateDialog};
+use crate::updateline::UpdateDialog;
 use eframe::egui::{Align, Context, Id, Layout, Modal, RichText, Ui};
+pub use prw_answers::whatsnew::WhatsNew;
 use prw_ui::theme::{self, semibold};
 use prw_ui::widgets;
-use serde::Deserialize;
 use std::sync::mpsc::Receiver;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct WhatsNew {
-    #[serde(deserialize_with = "null_default")]
-    pub ok: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub entries: Vec<Note>,
-    #[serde(deserialize_with = "null_default")]
-    pub message: String,
-}
-
-impl WhatsNew {
-    pub fn parse(body: &str) -> Result<WhatsNew, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
 
 pub struct WhatsNewState {
     version: String,

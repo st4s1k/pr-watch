@@ -1,3 +1,4 @@
+use prw_answers::logs::{LogLine, LogWhich, LogsAnswer, LogsAsk};
 use prw_core::config::Settings;
 use std::fs;
 
@@ -5,7 +6,7 @@ use prw_core::log;
 use prw_store::store::Db;
 use prw_types::settings;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use prw_errors::Occurrence;
 
@@ -30,6 +31,20 @@ pub struct Ask {
 }
 
 impl Ask {
+    pub fn of_typed(ask: &LogsAsk) -> Ask {
+        let (after, before) = match ask.which {
+            LogWhich::Last => (None, None),
+            LogWhich::After(n) => (Some(n), None),
+            LogWhich::Before(n) => (None, Some(n)),
+        };
+        Ask {
+            name: ask.name.key().to_string(),
+            after,
+            before,
+            limit: LIMIT,
+        }
+    }
+
     pub fn of(query: &std::collections::HashMap<String, String>) -> Option<Ask> {
         let number = |key: &str| {
             query
@@ -57,7 +72,12 @@ impl Ask {
         })
     }
 
-    pub fn answer(&self, state_dir: &StateDir, conn: &Db, now: i64) -> Result<Value, Error> {
+    pub fn answer_typed(
+        &self,
+        state_dir: &StateDir,
+        conn: &Db,
+        now: i64,
+    ) -> Result<LogsAnswer, Error> {
         if self.name == "errors" {
             return self.errors(state_dir, conn);
         }
@@ -66,11 +86,13 @@ impl Ask {
         let path = state_dir.log(log::EVENTS);
         let bytes = fs::read(&path).unwrap_or_default();
         let size = Self::offset_of(bytes.len());
-        let mut answer = json!({"name": "events", "file": "events.log", "path": path, "lines": [], "end": 0, "older": false});
+        let mut reset = false;
+        let mut total = None;
+        let mut older = false;
         let mut after = self.after;
         if after.is_some_and(|after| after > size) {
             after = None;
-            answer["reset"] = json!(true);
+            reset = true;
         }
         let start = after.unwrap_or(0);
         let stop = self
@@ -94,7 +116,7 @@ impl Ask {
             }
             offset += Self::offset_of(raw.len());
         }
-        answer["end"] = json!(start + Self::offset_of(whole.len()));
+        let mut end = start + Self::offset_of(whole.len());
         if after.is_none() {
             if found.len() <= self.limit {
                 let past: Vec<String> = LogFile {
@@ -115,32 +137,45 @@ impl Ask {
                 found = all;
             }
             if self.before.is_none() {
-                answer["total"] = json!(found.len());
+                total = Some(found.len());
             }
             if found.len() > self.limit {
                 found = found.split_off(found.len() - self.limit);
-                answer["older"] = json!(true);
+                older = true;
             }
         } else if found.len() > self.limit {
-            answer["end"] = json!(found[self.limit].0);
+            end = found[self.limit].0;
             found.truncate(self.limit);
         }
-        answer["lines"] = found
+        let lines = found
             .iter()
             .map(|(n, line)| {
                 let mut row = event(line, &repos);
-                row["n"] = json!(n);
+                row.n = *n;
                 row
             })
             .collect();
-        Ok(answer)
+        Ok(LogsAnswer {
+            name: "events".to_string(),
+            file: "events.log".to_string(),
+            path: path.display().to_string(),
+            lines,
+            end,
+            older,
+            total,
+            reset,
+        })
+    }
+
+    pub fn answer(&self, state_dir: &StateDir, conn: &Db, now: i64) -> Result<Value, Error> {
+        Ok(serde_json::to_value(self.answer_typed(state_dir, conn, now)?).unwrap_or(Value::Null))
     }
 
     fn offset_of(bytes: usize) -> i64 {
         i64::try_from(bytes).unwrap_or(i64::MAX)
     }
 
-    fn errors(&self, state_dir: &StateDir, conn: &Db) -> Result<Value, Error> {
+    fn errors(&self, state_dir: &StateDir, conn: &Db) -> Result<LogsAnswer, Error> {
         let all = Occurrence::history(conn, self.after.unwrap_or(0), usize::MAX >> 16)?;
         let mut rows: Vec<_> = all
             .iter()
@@ -154,14 +189,20 @@ impl Ask {
             rows.truncate(self.limit);
         }
         let end = rows.last().map_or(self.after.unwrap_or(0), |row| row.n);
-        Ok(json!({
-            "name": "errors", "file": "pr-watch.db", "path": state_dir.db(), "older": older, "total": total,
-            "end": end, "lines": rows.iter().map(|row| row.json()).collect::<Vec<_>>(),
-        }))
+        Ok(LogsAnswer {
+            name: "errors".to_string(),
+            file: "pr-watch.db".to_string(),
+            path: state_dir.db().display().to_string(),
+            older,
+            total: Some(total),
+            end,
+            lines: rows.iter().map(|row| row.log_line()).collect(),
+            reset: false,
+        })
     }
 }
 
-fn event(line: &str, repos: &[settings::Repo]) -> Value {
+fn event(line: &str, repos: &[settings::Repo]) -> LogLine {
     let (at, text) = line.split_once(' ').unwrap_or((line, ""));
     let parsed = text.split_once(": ").and_then(|(key, rest)| {
         let (repo, number) = key.split_once(" #")?;
@@ -182,5 +223,14 @@ fn event(line: &str, repos: &[settings::Repo]) -> Value {
         .iter()
         .find(|(words, _)| rest.starts_with(words))
         .map_or("update", |(_, kind)| kind);
-    json!({"at": at, "repo": repo, "number": number, "url": url, "kind": kind, "text": rest, "details": []})
+    LogLine {
+        at: at.to_string(),
+        repo: repo.map(String::from),
+        number,
+        url,
+        kind: kind.to_string(),
+        text: rest.to_string(),
+        details: Vec::new(),
+        ..LogLine::default()
+    }
 }

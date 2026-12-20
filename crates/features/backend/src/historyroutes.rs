@@ -1,12 +1,13 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
+use prw_answers::history::HistoryAnswer;
+use prw_answers::refusal::Refusal;
 use prw_cards::mineband::MineBand;
 use prw_core::config::Settings;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use serde_json::Value;
 
 use crate::cards::CardRoutes;
 use crate::error::Read;
@@ -17,16 +18,13 @@ use crate::runtime::AppRuntime;
 pub struct HistoryRoutes;
 
 impl HistoryRoutes {
-    pub fn history(
+    pub fn history_typed(
         state_dir: &StateDir,
         registry: &Registry,
         parts: &dyn BackendParts,
         runtime: Option<&AppRuntime>,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let open = ask
-            .get("open")
-            .is_some_and(|value| value == "1" || value == "true");
+        open: bool,
+    ) -> Result<HistoryAnswer, Refusal> {
         let now = clock::now();
         let open_keys: HashSet<String> =
             CardRoutes::read_state(state_dir, registry, parts, runtime)
@@ -49,7 +47,7 @@ impl HistoryRoutes {
         } else {
             Self::read_history(state_dir, parts, open, &open_keys, now)
         };
-        CardRoutes::answered(read)
+        read.map_err(|why| Refusal::failed(why.to_string()))
     }
 
     fn read_history_live(
@@ -58,7 +56,7 @@ impl HistoryRoutes {
         rt: &AppRuntime,
         open_keys: &HashSet<String>,
         now: i64,
-    ) -> Result<Value, Read> {
+    ) -> Result<HistoryAnswer, Read> {
         let conn = prw_store::store::Store::open_read(&state_dir.db())?;
         let round = prw_loop::Steps::new(state_dir).shown()["startedAt"]
             .as_str()
@@ -91,7 +89,7 @@ impl HistoryRoutes {
         }
         let links = prw_cards::prlinks::PrLinks(&conn).all()?;
         let read = prw_store::claimed::Claims(&conn).read();
-        Ok(prw_cards::historygroups::HistoryGroups::of(
+        Ok(prw_cards::historygroups::HistoryGroups::typed(
             &found,
             &links,
             read.as_ref(),
@@ -106,7 +104,7 @@ impl HistoryRoutes {
         open: bool,
         open_keys: &HashSet<String>,
         now: i64,
-    ) -> Result<Value, Read> {
+    ) -> Result<HistoryAnswer, Read> {
         let conn = prw_store::store::Store::open_read(&state_dir.db())?;
         Self::read_history_on(state_dir, &conn, parts, open, open_keys, now)
     }
@@ -118,7 +116,7 @@ impl HistoryRoutes {
         open: bool,
         open_keys: &HashSet<String>,
         now: i64,
-    ) -> Result<Value, Read> {
+    ) -> Result<HistoryAnswer, Read> {
         let round = prw_loop::Steps::new(state_dir).shown()["startedAt"]
             .as_str()
             .and_then(clock::parse)
@@ -141,7 +139,7 @@ impl HistoryRoutes {
         }
         let links = prw_cards::prlinks::PrLinks(conn).all()?;
         let read = prw_store::claimed::Claims(conn).read();
-        Ok(prw_cards::historygroups::HistoryGroups::of(
+        Ok(prw_cards::historygroups::HistoryGroups::typed(
             &found,
             &links,
             read.as_ref(),

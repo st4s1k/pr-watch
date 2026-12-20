@@ -417,14 +417,12 @@ async fn history_network_fetch_does_not_hold_db_writer_lock() {
     let sd_bg = state_dir.clone();
     let parts_bg = Arc::clone(&parts);
     let handle = std::thread::spawn(move || {
-        let mut ask = std::collections::HashMap::new();
-        ask.insert("open".into(), "true".into());
-        crate::historyroutes::HistoryRoutes::history(
+        crate::historyroutes::HistoryRoutes::history_typed(
             &sd_bg,
             &rt_bg.registry,
             &*parts_bg,
             Some(&rt_bg),
-            &ask,
+            true,
         )
     });
 
@@ -445,9 +443,8 @@ async fn history_network_fetch_does_not_hold_db_writer_lock() {
     assert!(write_res.is_ok());
 
     release_tx.send(()).unwrap();
-    let (code, body) = handle.join().unwrap();
-    assert_eq!(code, 200);
-    assert_eq!(body["count"].as_u64(), Some(1));
+    let answer = handle.join().unwrap().unwrap();
+    assert_eq!(answer.count, 1);
 
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);

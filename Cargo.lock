@@ -4898,6 +4898,7 @@ name = "prw-activity"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "prw-answers",
  "prw-core",
  "prw-errors",
  "prw-store",
@@ -4931,6 +4932,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "prw-answers"
+version = "0.1.0"
+dependencies = [
+ "prw-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "prw-app"
 version = "0.1.0"
 dependencies = [
@@ -4941,6 +4952,7 @@ dependencies = [
  "objc2-user-notifications 0.3.2",
  "prw-action",
  "prw-adapters",
+ "prw-answers",
  "prw-backend",
  "prw-chat",
  "prw-cli",
@@ -4970,6 +4982,7 @@ dependencies = [
  "notify",
  "prw-action",
  "prw-activity",
+ "prw-answers",
  "prw-cards",
  "prw-chat",
  "prw-core",
@@ -5009,6 +5022,7 @@ dependencies = [
  "num-traits",
  "proptest",
  "prw-action",
+ "prw-answers",
  "prw-core",
  "prw-pr",
  "prw-reviews",
@@ -5135,6 +5149,7 @@ name = "prw-errors"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "prw-answers",
  "prw-core",
  "prw-store",
  "prw-types",
@@ -5197,6 +5212,7 @@ dependencies = [
 name = "prw-health"
 version = "0.1.0"
 dependencies = [
+ "prw-answers",
  "prw-core",
  "prw-errors",
  "prw-loop",
@@ -5404,6 +5420,7 @@ dependencies = [
  "mockall",
  "proptest",
  "prw-action",
+ "prw-answers",
  "prw-core",
  "prw-errors",
  "prw-guard",
@@ -5533,6 +5550,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "mockall",
+ "prw-answers",
  "prw-core",
  "prw-errors",
  "prw-install",
@@ -5553,6 +5571,7 @@ dependencies = [
  "chrono",
  "mockall",
  "num-traits",
+ "prw-answers",
  "prw-core",
  "prw-errors",
  "prw-store",
@@ -5581,6 +5600,7 @@ dependencies = [
  "pollster 1.0.3",
  "proptest",
  "prw-action",
+ "prw-answers",
  "prw-core",
  "prw-dev",
  "prw-types",
@@ -6963,6 +6983,7 @@ dependencies = [
  "prw-action",
  "prw-activity",
  "prw-adapters",
+ "prw-answers",
  "prw-backend",
  "prw-cards",
  "prw-chat",

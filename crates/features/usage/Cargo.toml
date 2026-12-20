@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 chrono.workspace = true
 num-traits.workspace = true
+prw-answers.workspace = true
 prw-core.workspace = true
 prw-types.workspace = true
 prw-store.workspace = true

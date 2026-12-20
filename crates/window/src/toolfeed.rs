@@ -142,3 +142,141 @@ impl Presses {
         done
     }
 }
+
+pub struct TypedFeed<T> {
+    pub answer: Option<Arc<T>>,
+    pub failed: Option<String>,
+    reading: Option<Receiver<Result<T, String>>>,
+    again: bool,
+    asked: bool,
+}
+
+impl<T> Default for TypedFeed<T> {
+    fn default() -> Self {
+        TypedFeed {
+            answer: None,
+            failed: None,
+            reading: None,
+            again: false,
+            asked: false,
+        }
+    }
+}
+
+impl<T> TypedFeed<T> {
+    pub fn ensure(&mut self, read: impl FnOnce() -> Receiver<Result<T, String>>) {
+        if !self.asked {
+            self.asked = true;
+            self.reading = Some(read());
+        }
+    }
+
+    pub fn reread(&mut self, read: impl FnOnce() -> Receiver<Result<T, String>>) {
+        self.asked = true;
+        if self.reading.is_some() {
+            self.again = true;
+        } else {
+            self.reading = Some(read());
+        }
+    }
+
+    pub fn is_busy(&self) -> bool {
+        self.reading.is_some() || self.again
+    }
+
+    pub fn poll(&mut self, read: impl FnOnce() -> Receiver<Result<T, String>>) -> bool {
+        let mut landed = false;
+        if let Some(receiver) = &self.reading {
+            if let Some(outcome) = Reading::<Result<T, String>>::recv_raw(receiver) {
+                let result =
+                    outcome.unwrap_or_else(|| Err("Reading ended without an answer".into()));
+                self.reading = None;
+                landed = match result {
+                    Ok(answer) => {
+                        self.answer = Some(Arc::new(answer));
+                        self.failed = None;
+                        true
+                    }
+                    Err(why) => {
+                        self.failed = Some(why);
+                        false
+                    }
+                };
+            }
+        }
+        if self.reading.is_none() && std::mem::take(&mut self.again) {
+            self.reading = Some(read());
+        }
+        landed
+    }
+}
+
+pub struct TypedPresses<R> {
+    flying: Vec<(String, Receiver<Result<R, String>>)>,
+    says: BTreeMap<String, Said>,
+}
+
+impl<R> Default for TypedPresses<R> {
+    fn default() -> Self {
+        TypedPresses {
+            flying: Vec::new(),
+            says: BTreeMap::new(),
+        }
+    }
+}
+
+impl<R> TypedPresses<R> {
+    pub fn send(&mut self, key: &str, send: impl FnOnce() -> Receiver<Result<R, String>>) -> bool {
+        if self.is_flying(key) {
+            return false;
+        }
+        self.says.remove(key);
+        self.flying.push((key.to_string(), send()));
+        true
+    }
+
+    pub fn is_flying(&self, key: &str) -> bool {
+        self.flying.iter().any(|(kept, _)| kept == key)
+    }
+
+    pub fn is_busy(&self) -> bool {
+        !self.flying.is_empty()
+    }
+
+    pub fn said(&self, key: &str) -> Option<&Said> {
+        self.says.get(key)
+    }
+
+    pub fn forget(&mut self, key: &str) {
+        self.says.remove(key);
+    }
+}
+
+impl<R: ToString> TypedPresses<R> {
+    pub fn poll(&mut self) -> Vec<(String, Result<R, String>)> {
+        let mut done = Vec::new();
+        let mut flying = Vec::with_capacity(self.flying.len());
+        for (key, receiver) in std::mem::take(&mut self.flying) {
+            match Reading::<Result<R, String>>::recv_raw(&receiver) {
+                Some(Some(result)) => done.push((key, result)),
+                None => flying.push((key, receiver)),
+                Some(None) => done.push((key, Err("The press ended without an answer".into()))),
+            }
+        }
+        self.flying = flying;
+        for (key, result) in &done {
+            let said = match result {
+                Ok(value) => Said {
+                    ok: true,
+                    words: value.to_string(),
+                },
+                Err(why) => Said {
+                    ok: false,
+                    words: why.clone(),
+                },
+            };
+            self.says.insert(key.clone(), said);
+        }
+        done
+    }
+}

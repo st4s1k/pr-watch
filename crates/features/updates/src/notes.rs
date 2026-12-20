@@ -1,5 +1,6 @@
+use prw_answers::whatsnew::{Note, NotePart};
 use prw_types::version::Version;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 type Part = (String, Vec<String>);
 
@@ -84,7 +85,7 @@ impl Notes<'_> {
         }
     }
 
-    pub fn sections(&self) -> Vec<Value> {
+    pub fn notes(&self) -> Vec<Note> {
         let mut found: Vec<Open> = Vec::new();
         let mut open = false;
         for line in self.0.lines() {
@@ -112,14 +113,30 @@ impl Notes<'_> {
         }
         found
             .into_iter()
-            .map(|Open { start, lines, parts }| {
-                let parts: Vec<Value> = parts
-                    .into_iter()
-                    .map(|(title, lines)| json!({"title": title, "lines": lines}))
-                    .collect();
-                json!({"version": start.version, "date": start.date, "sha": start.sha, "title": start.title,
-                    "lines": lines, "parts": parts})
-            })
+            .map(
+                |Open {
+                     start,
+                     lines,
+                     parts,
+                 }| Note {
+                    version: start.version,
+                    date: start.date,
+                    sha: start.sha,
+                    title: start.title,
+                    lines,
+                    parts: parts
+                        .into_iter()
+                        .map(|(title, lines)| NotePart { title, lines })
+                        .collect(),
+                },
+            )
+            .collect()
+    }
+
+    pub fn sections(&self) -> Vec<Value> {
+        self.notes()
+            .into_iter()
+            .map(|note| serde_json::to_value(note).unwrap_or(Value::Null))
             .collect()
     }
 

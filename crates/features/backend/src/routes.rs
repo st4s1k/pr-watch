@@ -14,7 +14,6 @@ use crate::cards::CardRoutes;
 use crate::chatroutes::ChatRoutes;
 use crate::exportpress::ExportPress;
 use crate::fixpress::FixPress;
-use crate::historyroutes::HistoryRoutes;
 use crate::installpress::InstallPress;
 use crate::instructroutes::InstructRoutes;
 use crate::keepwrites::ServePut;
@@ -22,7 +21,6 @@ use crate::keyspress::KeyRoutes;
 use crate::maproutes::MapRoutes;
 use crate::mergepress::MergePress;
 use crate::parts::BackendParts;
-use crate::reports::Reports;
 use crate::repospress::RepoRoutes;
 use crate::runs::RunPicker;
 use crate::runtime::AppRuntime;
@@ -32,7 +30,6 @@ use crate::slices::Slices;
 use crate::tickets::TicketRoutes;
 use crate::toolspress::ToolRoutes;
 use crate::updatepress::UpdatePress;
-use crate::usagepress::UsagePress;
 use crate::welcomepress::WelcomeRoutes;
 
 type Keep = (&'static str, fn(&str) -> bool);
@@ -113,15 +110,7 @@ impl Backend {
     }
 
     pub fn get(runtime: &AppRuntime, path: &str) -> (u16, Value) {
-        let (route, ask) = Self::split_path(path);
-        Self::get_inner(
-            &runtime.state_dir,
-            &*runtime.parts,
-            &runtime.registry,
-            Some(runtime),
-            route,
-            &ask,
-        )
+        crate::readpath::ReadPath::get_live(runtime, path)
     }
 
     pub fn post(runtime: &Arc<AppRuntime>, path: &str, body: &Value) -> (u16, Value) {
@@ -183,7 +172,6 @@ impl Backend {
             "/api/queue" => CardRoutes::queue(state_dir, registry, parts, runtime),
             "/api/panel" => CardRoutes::panel(state_dir, registry, parts, runtime),
             "/api/merged" => CardRoutes::merged(state_dir, registry, parts, runtime, ask),
-            "/api/history" => HistoryRoutes::history(state_dir, registry, parts, runtime, ask),
             "/api/recent" => CardRoutes::recent(state_dir, registry, parts, runtime, ask),
             "/api/map" => MapRoutes::map(state_dir, registry, ask, Which::Pr),
             "/api/stages" => MapRoutes::stages(state_dir, registry, ask),
@@ -210,10 +198,6 @@ impl Backend {
             "/api/newticket/needed" => ChatRoutes::needed(state_dir, parts),
             "/api/chat" => ChatRoutes::read(state_dir, parts, ask),
             "/api/ticketchat" => ChatRoutes::ticket_chats(state_dir, parts, ask),
-            "/api/errors" => Reports::errors(state_dir),
-            "/api/health" => Reports::health(state_dir, registry, parts, ask),
-            "/api/activity" => Reports::activity(state_dir, ask),
-            "/api/logs" => Reports::logs_sheet(state_dir, ask),
             "/api/runs" => RunPicker::answer(state_dir, ask),
             "/api/did" => RunPicker::did(state_dir, ask),
             "/api/sessions" => SessionRoutes::list(state_dir, parts, ask),
@@ -226,8 +210,6 @@ impl Backend {
             "/api/repos/seen" => RepoRoutes::seen(state_dir, parts),
             "/api/welcome" => WelcomeRoutes::welcome(state_dir, parts),
             "/api/update/line" => UpdatePress::line(state_dir, parts),
-            "/api/whatsnew" => UpdatePress::whatsnew(parts, ask),
-            "/api/usage" => UsagePress::usage(state_dir, parts),
             _ if Self::has_post(route) => (
                 405,
                 json!({"error": "method not allowed", "message": "Use POST for this address."}),
@@ -294,9 +276,6 @@ impl Backend {
             "/api/newticket/discard" => Some(|rt, req| ChatRoutes::discard(rt, req)),
             "/api/newticket/needed/open" => Some(|rt, req| ChatRoutes::needed_open(rt, req)),
             "/api/newticket/needed/dismiss" => Some(|rt, req| ChatRoutes::needed_dismiss(rt, req)),
-            "/api/errors/acknowledge" => Some(|rt, req| Reports::acknowledge(rt, req)),
-            "/api/activity/learned/undo" => Some(|rt, req| Reports::learned_undo(rt, req)),
-            "/api/activity/learned/promote" => Some(|rt, req| Reports::learned_promote(rt, req)),
             "/api/repos/add" => Some(|rt, req| RepoRoutes::add(&rt.state_dir, req)),
             "/api/sessions/size" => Some(|rt, req| SessionRoutes::size(&*rt.parts, req)),
             "/api/sessions/keys" => Some(|rt, req| SessionRoutes::keys(&*rt.parts, req)),
@@ -348,14 +327,11 @@ impl Backend {
             "/api/update/plus" => {
                 Some(|rt, _| UpdatePress::install_plus(&rt.state_dir, &*rt.parts))
             }
-            "/api/usage/mine" => {
-                Some(|rt, req| UsagePress::open_mine(&rt.state_dir, &*rt.parts, req))
-            }
             _ => None,
         }
     }
 
-    fn has_post(route: &str) -> bool {
+    pub(crate) fn has_post(route: &str) -> bool {
         matches!(route, "/api/action" | "/api/setup/uninstall")
             || MergePress::has_route(route)
             || Self::post_ticket(route).is_some()

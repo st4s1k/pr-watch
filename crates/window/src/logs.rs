@@ -1,11 +1,9 @@
 use crate::errors::{Reveal, Severity};
 use crate::logdays::{Day, LogDays};
-use crate::logrow::LogRow;
 use crate::logspane::LogsGo;
 use crate::prw::Prw;
 use crate::reading::Reading;
-use prw_types::{clock, PrNumber};
-use serde::Deserialize;
+pub use prw_answers::logs::{LogLine, LogName, LogWhich as Which, LogsAnswer, LogsAsk};
 use std::collections::HashSet;
 use std::sync::mpsc::Receiver;
 
@@ -15,117 +13,15 @@ pub const SCROLLED_DOWN: f32 = 24.0;
 
 pub const ALL: &str = "All";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LogName {
-    Events,
-    Errors,
+trait LogNameExt {
+    fn filtered_by(self, line: &LogLine) -> Option<&str>;
 }
 
-impl LogName {
-    pub const ALL: [LogName; 2] = [LogName::Events, LogName::Errors];
-
-    pub fn key(self) -> &'static str {
-        match self {
-            LogName::Events => "events",
-            LogName::Errors => "errors",
-        }
-    }
-
-    pub fn word(self) -> &'static str {
-        match self {
-            LogName::Events => "Events",
-            LogName::Errors => "Errors",
-        }
-    }
-
+impl LogNameExt for LogName {
     fn filtered_by(self, line: &LogLine) -> Option<&str> {
         match self {
             LogName::Events => line.repo.as_deref(),
             LogName::Errors => Some(line.source.as_str()),
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct LogLine {
-    pub n: i64,
-    pub at: String,
-    pub repo: Option<String>,
-    pub number: Option<PrNumber>,
-    pub url: Option<String>,
-    pub kind: String,
-    pub text: String,
-    pub details: Vec<String>,
-    pub severity: String,
-    pub source: String,
-    pub message: String,
-    pub detail: Option<String>,
-}
-
-impl LogLine {
-    pub fn when<'a>(&'a self, now: i64, more: impl IntoIterator<Item = &'a str>) -> String {
-        let mut when = String::new();
-        let mut part = |part: &str| {
-            if part.is_empty() {
-                return;
-            }
-            if !when.is_empty() {
-                when.push_str(" · ");
-            }
-            when.push_str(part);
-        };
-        match clock::parse(&self.at) {
-            Some(secs) => {
-                part(&clock::local_time(secs));
-                part(&LogRow::ago(secs, now));
-            }
-            None => part(&self.at),
-        }
-        more.into_iter().for_each(part);
-        when
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct LogsAnswer {
-    pub name: String,
-    pub file: String,
-    pub path: String,
-    pub lines: Vec<LogLine>,
-    pub end: i64,
-    pub older: bool,
-    pub total: Option<usize>,
-    pub reset: bool,
-}
-
-impl LogsAnswer {
-    pub fn parse(body: &str) -> Result<LogsAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Which {
-    Last,
-    After(i64),
-    Before(i64),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LogsAsk {
-    pub name: LogName,
-    pub which: Which,
-}
-
-impl LogsAsk {
-    pub fn query(&self) -> String {
-        let name = self.name.key();
-        match self.which {
-            Which::Last => format!("name={name}"),
-            Which::After(end) => format!("name={name}&after={end}"),
-            Which::Before(n) => format!("name={name}&before={n}"),
         }
     }
 }

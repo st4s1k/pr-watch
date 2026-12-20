@@ -1,3 +1,5 @@
+use prw_answers::refusal::Refusal;
+use prw_answers::usage::UsageAnswer;
 use prw_core::config::Settings;
 use prw_sessions::mine::Mine;
 use prw_sessions::usage::SessionUsage;
@@ -5,62 +7,60 @@ use prw_store::store::Store;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
 
 use crate::parts::BackendParts;
+use crate::runtime::AppRuntime;
 
 pub struct UsagePress;
 
 impl UsagePress {
-    pub fn usage(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
-        match SessionUsage::answer_at(state_dir, parts.claude(), clock::now()) {
-            Ok(found) => (200, found),
-            Err(why) => (200, json!({"ok": false, "message": why.to_string()})),
-        }
-    }
-
-    pub fn open_mine(
+    pub fn usage_typed(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
-        request: &Value,
-    ) -> (u16, Value) {
-        let refuse = |code: u16, message: String| (code, json!({"ok": false, "message": message}));
-        let key = request["key"].as_str().unwrap_or_default();
-        let Some(pr) = key.parse::<PrKey>().ok().filter(|pr| !pr.repo().is_empty()) else {
-            return refuse(400, "no PR named".into());
-        };
+    ) -> Result<UsageAnswer, Refusal> {
+        SessionUsage::answer_typed(state_dir, parts.claude(), clock::now())
+            .map_err(|why| Refusal::failed(why.to_string()))
+    }
+
+    pub fn open_mine_typed(runtime: &AppRuntime, pr: &PrKey) -> Result<String, Refusal> {
+        if pr.repo().is_empty() {
+            return Err(Refusal::bad_input("no PR named"));
+        }
+        let key = pr.to_string();
         let name = pr.repo();
-        let prompt = Store::open_read(&state_dir.db())
+        let prompt = Store::open_read(&runtime.state_dir.db())
             .ok()
-            .and_then(|conn| prw_reviews::View::held_prompt(&conn, key));
+            .and_then(|conn| prw_reviews::View::held_prompt(&conn, &key));
         let Some(prompt) = prompt else {
-            return refuse(409, format!("{}: no limit holds it now", pr.shown()));
+            return Err(Refusal::conflict(format!(
+                "{}: no limit holds it now",
+                pr.shown()
+            )));
         };
-        let Some(repo) = Settings::of(state_dir)
+        let Some(repo) = Settings::of(&runtime.state_dir)
             .watched()
             .into_iter()
             .find(|repo| repo.name.as_str() == name)
         else {
-            return refuse(409, format!("{name} is no repo PR Watch watches"));
+            return Err(Refusal::conflict(format!(
+                "{name} is no repo PR Watch watches"
+            )));
         };
-        let folder = match repo.your_folder_or_why() {
-            Ok(folder) => folder,
-            Err(why) => return refuse(409, why.to_string()),
-        };
-        match Mine::of(
-            state_dir,
-            parts.sessions(),
-            parts.programs(),
+        let folder = repo
+            .your_folder_or_why()
+            .map_err(|why| Refusal::conflict(why.to_string()))?;
+        Mine::of(
+            &runtime.state_dir,
+            runtime.parts.sessions(),
+            runtime.parts.programs(),
             &folder,
             &prompt,
         )
-        .open(&pr)
-        {
-            Ok(_) => (
-                200,
-                json!({"ok": true, "message": format!("Your session on {} is open", pr.shown())}),
-            ),
-            Err(why) => refuse(409, why.into()),
-        }
+        .open(pr)
+        .map(|_| {
+            runtime.nudge();
+            format!("Your session on {} is open", pr.shown())
+        })
+        .map_err(Refusal::conflict)
     }
 }

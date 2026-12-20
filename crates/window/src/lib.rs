@@ -77,7 +77,7 @@ pub mod handsteps;
 pub mod health;
 pub mod heard;
 pub mod helplinks;
-pub mod history;
+pub use prw_answers::history;
 pub mod historystate;
 pub mod historyview;
 pub mod holdconditions;

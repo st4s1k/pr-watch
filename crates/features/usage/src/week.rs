@@ -1,9 +1,10 @@
 use num_traits::ToPrimitive;
+use prw_answers::activity::ModelLine;
 use prw_core::cli::Cli;
 use prw_types::whole::Whole;
 use std::path::{Path, PathBuf};
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::share::{kind_key, kind_label, kind_place, Pass};
 use crate::units;
@@ -20,7 +21,12 @@ pub struct Group<'a> {
 }
 
 impl<'a> Group<'a> {
-    pub fn lines(passes: &'a [Pass], logs: &[PathBuf], now: i64, allowed: &[Cli]) -> Vec<Value> {
+    pub fn lines_typed(
+        passes: &'a [Pass],
+        logs: &[PathBuf],
+        now: i64,
+        allowed: &[Cli],
+    ) -> Vec<ModelLine> {
         let since = now - DAYS * 86_400;
         let mut groups: Vec<Group> = Vec::new();
         for pass in passes
@@ -92,17 +98,29 @@ impl<'a> Group<'a> {
                     .map_or(0.0, |(_, sum)| *sum);
                 let used: Vec<f64> = group.used.iter().flatten().copied().collect();
                 let spent: f64 = used.iter().sum();
-                let units = (!used.is_empty()).then(|| {
-                    Whole::of((spent / used.len().to_f64().unwrap_or_default()).round())
-                });
+                let units = (!used.is_empty())
+                    .then(|| Whole::of((spent / used.len().to_f64().unwrap_or_default()).round()));
                 let share = (total > 0.0).then(|| Whole::of((spent * 100.0 / total).round()));
-                json!({
-                    "cli": group.cli.word(),
-                    "kind": group.kind, "label": kind_label(group.kind), "model": group.model,
-                    "passes": group.used.len(), "found": null, "missed": null, "units": units, "share": share,
-                    "facts": UsageWords::week_facts(group.used.len(), units, share),
-                })
+                ModelLine {
+                    cli: group.cli.word().to_string(),
+                    kind: group.kind.to_string(),
+                    label: kind_label(group.kind).to_string(),
+                    model: group.model.to_string(),
+                    passes: group.used.len(),
+                    found: None,
+                    missed: None,
+                    units,
+                    share,
+                    facts: UsageWords::week_facts(group.used.len(), units, share),
+                }
             })
+            .collect()
+    }
+
+    pub fn lines(passes: &'a [Pass], logs: &[PathBuf], now: i64, allowed: &[Cli]) -> Vec<Value> {
+        Self::lines_typed(passes, logs, now, allowed)
+            .into_iter()
+            .map(|line| serde_json::to_value(line).unwrap_or(Value::Null))
             .collect()
     }
 }

@@ -1,4 +1,9 @@
+use std::collections::BTreeMap;
+
 use num_traits::ToPrimitive;
+use prw_answers::usage::{
+    AgyMeter, UsageAnswer, UsageKind, UsageLimits, UsageMode, UsageProviders, UsageSource,
+};
 use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
@@ -8,8 +13,7 @@ use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_types::usagelimits::UsageChoices;
-use prw_types::whole::Whole;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::agy::{AgyAnswer, AgyPoolReading, SourceId};
 pub use crate::agy::{AgyUsage, RealAgyUsage};
@@ -20,18 +24,6 @@ use crate::series::Series;
 use crate::share::{Pass, Passes, Span};
 use crate::sourcechart::{SourceInput, SourceView};
 use crate::words::{UsageWords, SPEND};
-
-fn number(value: f64) -> Value {
-    if value.fract() == 0.0 && value.abs() < 1e12 {
-        json!(Whole::of(value))
-    } else {
-        json!(value)
-    }
-}
-
-fn set(value: Option<f64>) -> Value {
-    value.map_or(Value::Null, number)
-}
 
 pub struct Answer<'a> {
     conn: &'a mut Db,
@@ -66,25 +58,61 @@ impl<'a> Answer<'a> {
         }
     }
 
-    fn view(limits: &Limits, line: Option<f64>) -> Value {
+    fn view(limits: &Limits, line: Option<f64>) -> UsageLimits {
         let gap = limits.week.map_or_else(
             || limits.positive_gap(),
             |budget| Some(limits.gap_for(budget)),
         );
-        let resume = line
+        let resume_at = line
             .zip(gap)
             .map(|(line, gap)| ((line - gap).max(0.0) * 10.0).round() / 10.0);
-        json!({
-            "week": set(limits.week), "window": set(limits.window), "stop_week": set(limits.stop_week),
-            "stop_window": set(limits.stop_window), "resume": limits.resume, "gap": set(gap), "resumeAt": set(resume),
-            "mode": limits.mode.key(), "follow_line": limits.follow_line, "points": number(limits.points),
-            "keep_day": number(limits.keep_day), "pause_start": number(limits.pause_start),
-            "corner": number(limits.corner), "spend": number(limits.spend),
-            "spend_at": limits.spend_at, "spend_end": limits.spend_end,
-            "modes": Mode::ALL.iter().map(|m| json!({"key": m.key(), "label": m.label()})).collect::<Vec<_>>(),
-            "shares": UsageChoices::SHARES, "stops": UsageChoices::STOPS,
-            "gaps": UsageChoices::SHARES.iter().map(|budget| (budget.to_string(), number(limits::default_gap(budget.to_f64().unwrap_or_default())))).collect::<serde_json::Map<_, _>>(),
-        })
+        let gaps: BTreeMap<String, f64> = UsageChoices::SHARES
+            .iter()
+            .map(|budget| {
+                (
+                    budget.to_string(),
+                    limits::default_gap(budget.to_f64().unwrap_or_default()),
+                )
+            })
+            .collect();
+        let mut out = UsageLimits {
+            week: limits.week,
+            window: limits.window,
+            stop_week: limits.stop_week,
+            stop_window: limits.stop_window,
+            resume: limits.resume,
+            gap,
+            resume_at,
+            mode: limits.mode.key().to_string(),
+            follow_line: limits.follow_line,
+            points: limits.points,
+            keep_day: limits.keep_day,
+            pause_start: limits.pause_start,
+            corner: limits.corner,
+            spend: limits.spend,
+            spend_at: limits.spend_at,
+            spend_end: limits.spend_end,
+            modes: Mode::ALL
+                .iter()
+                .map(|m| UsageMode {
+                    key: m.key().to_string(),
+                    label: m.label().to_string(),
+                })
+                .collect(),
+            shares: UsageChoices::SHARES
+                .iter()
+                .filter_map(|v| u32::try_from(*v).ok())
+                .collect(),
+            stops: UsageChoices::STOPS
+                .iter()
+                .filter_map(|v| u32::try_from(*v).ok())
+                .collect(),
+            gaps,
+            share_words: Vec::new(),
+            stop_words: Vec::new(),
+        };
+        out.fill_words();
+        out
     }
 
     fn line_now(&self, limits: &Limits, found: &Reading) -> Option<f64> {
@@ -118,8 +146,8 @@ impl<'a> Answer<'a> {
 
     fn claude_section(
         &mut self,
-        base: &mut Value,
-        sources: &mut Vec<Value>,
+        base: &mut UsageAnswer,
+        sources: &mut Vec<UsageSource>,
         limits: &Limits,
         rows: &[crate::share::KindRow],
     ) -> Result<(), Failure> {
@@ -133,15 +161,15 @@ impl<'a> Answer<'a> {
             self.errors,
         )? {
             Current::Off => {
-                base["read"] = json!(false);
-                base["lines"] = json!(UsageWords::off_lines(rows));
+                base.read = false;
+                base.lines = UsageWords::off_lines(rows);
             }
             Current::Failed { since, why } => {
-                base["failed"] = json!(UsageWords::failed(since, &why, now));
-                base["kinds"] = json!(rows
+                base.failed = Some(UsageWords::failed(since, &why, now));
+                base.kinds = rows
                     .iter()
-                    .map(|row| UsageWords::kind_row(row, None))
-                    .collect::<Vec<_>>());
+                    .map(|row| UsageWords::kind_row_typed(row, None))
+                    .collect();
             }
             Current::Read(found) => {
                 let per_point = [
@@ -163,22 +191,22 @@ impl<'a> Answer<'a> {
                         .waiting
                         .map(|wait| UsageWords::waiting(wait, &found, now)),
                 ];
-                base["lines"] = json!(lines.into_iter().flatten().collect::<Vec<_>>());
-                let rows: Vec<_> = self
+                base.lines = lines.into_iter().flatten().collect();
+                let rows: Vec<UsageKind> = self
                     .passes
                     .by_kind(Span::Week.start_of(&found).unwrap_or(0))
                     .into_iter()
-                    .map(|(_, row)| UsageWords::kind_row(&row, per_point[0]))
+                    .map(|(_, row)| UsageWords::kind_row_typed(&row, per_point[0]))
                     .collect();
-                base["kinds"] = json!(rows);
-                base["limits"] = Self::view(limits, self.line_now(limits, &found));
-                base["head"] = json!(self.head(limits, &found, per_point));
+                base.kinds = rows;
+                base.limits = Self::view(limits, self.line_now(limits, &found));
+                base.head = self.head(limits, &found, per_point);
 
                 let snaps = Series::read_snaps(self.conn, SourceId::Claude)?;
                 let held_week = Held::source_week(self.conn, SourceId::Claude)?;
                 let claude_waits = Held::waits_line_for(self.conn, SourceId::Claude, now)?;
                 let plan_name = found.kind.as_deref().unwrap_or("");
-                sources.push(SourceView::json(&SourceInput {
+                sources.push(SourceView::typed(&SourceInput {
                     id: SourceId::Claude,
                     plan: plan_name,
                     week_used: found.week,
@@ -198,7 +226,7 @@ impl<'a> Answer<'a> {
         Ok(())
     }
 
-    pub fn json(mut self) -> Result<Value, Failure> {
+    pub fn typed(mut self) -> Result<UsageAnswer, Failure> {
         let (state_dir, now) = (self.state_dir, self.now);
         let used = Providers::new(state_dir).used_clis();
         let has_claude = used.contains(&Cli::Claude);
@@ -221,50 +249,57 @@ impl<'a> Answer<'a> {
         } else {
             String::new()
         };
-        let agy_meters: Vec<Value> = agy_groups
+        let agy_meters: Vec<AgyMeter> = agy_groups
             .iter()
             .flat_map(|group| {
                 let gname = group.name.clone();
                 group.buckets.iter().map(move |bucket| {
-                    let remaining = bucket.remaining_percent();
-                    let used = bucket.used_percent();
-                    json!({
-                        "group": gname,
-                        "id": bucket.id,
-                        "name": bucket.name,
-                        "window": bucket.window,
-                        "remainingPercent": remaining,
-                        "usedPercent": used,
-                        "resetTime": bucket.reset_time,
-                    })
+                    let remaining_percent = bucket.remaining_percent();
+                    let used_percent = bucket.used_percent();
+                    AgyMeter {
+                        group: gname.clone(),
+                        id: bucket.id.clone(),
+                        name: bucket.name.clone(),
+                        window: bucket.window.clone(),
+                        remaining_percent,
+                        used_percent,
+                        reset_time: bucket.reset_time.clone(),
+                    }
                 })
             })
             .collect();
-        let waits_line = Held::waits_line(self.conn, now)?;
-        let mut base = json!({
-            "ok": true,
-            "hasClaude": has_claude,
-            "hasAgy": has_agy,
-            "read": has_claude,
-            "lines": [],
-            "kinds": [],
-            "failed": null,
-            "spend": if has_claude { SPEND } else { "" },
-            "limits": Self::view(&limits, None),
-            "head": "",
-            "waits": waits_line,
-            "agyLine": agy_line,
-            "agyMeters": agy_meters,
-            "sources": []
-        });
+        let waits = Held::waits_line(self.conn, now)?;
+        let mut base = UsageAnswer {
+            ok: true,
+            providers: UsageProviders {
+                claude: has_claude,
+                agy: has_agy,
+            },
+            message: String::new(),
+            read: has_claude,
+            lines: Vec::new(),
+            kinds: Vec::new(),
+            failed: None,
+            spend: if has_claude {
+                SPEND.to_string()
+            } else {
+                String::new()
+            },
+            limits: Self::view(&limits, None),
+            head: String::new(),
+            waits,
+            agy_line,
+            agy_meters,
+            sources: Vec::new(),
+        };
         let mut sources = Vec::new();
         let week_rows = self.passes.by_kind(now - Span::Week.length());
         let rows: Vec<_> = week_rows.iter().map(|(_, row)| row.clone()).collect();
         if !rows.is_empty() {
-            base["kinds"] = json!(rows
+            base.kinds = rows
                 .iter()
-                .map(|row| UsageWords::kind_row(row, None))
-                .collect::<Vec<_>>());
+                .map(|row| UsageWords::kind_row_typed(row, None))
+                .collect();
         }
         if has_claude {
             self.claude_section(&mut base, &mut sources, &limits, &rows)?;
@@ -274,7 +309,7 @@ impl<'a> Answer<'a> {
                 let snaps = Series::read_snaps(self.conn, pool.source)?;
                 let held_week = Held::source_week(self.conn, pool.source)?;
                 let pool_waits = Held::waits_line_for(self.conn, pool.source, now)?;
-                sources.push(SourceView::json(&SourceInput {
+                sources.push(SourceView::typed(&SourceInput {
                     id: pool.source,
                     plan: "",
                     week_used: pool.week,
@@ -291,8 +326,12 @@ impl<'a> Answer<'a> {
                 }));
             }
         }
-        base["sources"] = json!(sources);
+        base.sources = sources;
         Ok(base)
+    }
+
+    pub fn json(self) -> Result<Value, Failure> {
+        Ok(serde_json::to_value(self.typed()?).unwrap_or(Value::Null))
     }
 }
 

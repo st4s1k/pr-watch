@@ -132,7 +132,7 @@ impl UsageWords {
         (!parts.is_empty()).then(|| format!("PR Watch: {}", parts.join(", ")))
     }
 
-    pub fn kind_row(row: &KindRow, per_point: Option<f64>) -> serde_json::Value {
+    pub fn kind_row_typed(row: &KindRow, per_point: Option<f64>) -> prw_answers::usage::UsageKind {
         let models = row.models.join(" / ");
         let facts = if models.is_empty() {
             Self::passes(row.passes)
@@ -142,7 +142,11 @@ impl UsageWords {
         let share = per_point.map_or(String::new(), |per_point| {
             format!("{} %", Self::percent(row.units / per_point))
         });
-        serde_json::json!({"label": row.label, "facts": facts, "share": share})
+        prw_answers::usage::UsageKind {
+            label: row.label.to_string(),
+            facts,
+            share,
+        }
     }
 
     pub fn off_lines(rows: &[KindRow]) -> Vec<String> {

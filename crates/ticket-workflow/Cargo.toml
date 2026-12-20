@@ -17,6 +17,7 @@ workspace = true
 [dependencies]
 prw-action.workspace = true
 prw-adapters.workspace = true
+prw-answers.workspace = true
 prw-cli.workspace = true
 prw-core.workspace = true
 prw-types.workspace = true

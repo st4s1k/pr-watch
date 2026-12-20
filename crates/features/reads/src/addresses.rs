@@ -150,6 +150,123 @@ pub const ADDRESSES: &[(&str, &str)] = &[
     ),
 ];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadAddress {
+    Summary,
+    Status,
+    CheckSteps,
+    Sessions,
+    Tickets,
+    TicketsGroups,
+    TicketsComments,
+    TicketsInstructions,
+    TicketsJiraMoves,
+    NewTicketNeeded,
+    Activity,
+    Errors,
+    Health,
+    Logs,
+    Runs,
+    Usage,
+    Config,
+    Presets,
+    Refs,
+    ConfigUndo,
+    MyPrs,
+    Map,
+    MapReview,
+    Stages,
+    Chat,
+    TicketChat,
+    NewTicketDraft,
+    TicketsDraft,
+    WhatsNew,
+    Reviews,
+    Queue,
+    Panel,
+    Merged,
+    History,
+    Recent,
+    Did,
+    SessionsScreen,
+    Settings,
+    SettingsFields,
+    SettingsRepos,
+    SettingsAiProvider,
+    SettingsAiProviderHow,
+    SettingsUndo,
+    Keys,
+    Ui,
+    ReposSeen,
+    Welcome,
+    UpdateLine,
+}
+
+impl ReadAddress {
+    pub const ALL: [ReadAddress; 48] = [
+        ReadAddress::Summary,
+        ReadAddress::Status,
+        ReadAddress::CheckSteps,
+        ReadAddress::Sessions,
+        ReadAddress::Tickets,
+        ReadAddress::TicketsGroups,
+        ReadAddress::TicketsComments,
+        ReadAddress::TicketsInstructions,
+        ReadAddress::TicketsJiraMoves,
+        ReadAddress::NewTicketNeeded,
+        ReadAddress::Activity,
+        ReadAddress::Errors,
+        ReadAddress::Health,
+        ReadAddress::Logs,
+        ReadAddress::Runs,
+        ReadAddress::Usage,
+        ReadAddress::Config,
+        ReadAddress::Presets,
+        ReadAddress::Refs,
+        ReadAddress::ConfigUndo,
+        ReadAddress::MyPrs,
+        ReadAddress::Map,
+        ReadAddress::MapReview,
+        ReadAddress::Stages,
+        ReadAddress::Chat,
+        ReadAddress::TicketChat,
+        ReadAddress::NewTicketDraft,
+        ReadAddress::TicketsDraft,
+        ReadAddress::WhatsNew,
+        ReadAddress::Reviews,
+        ReadAddress::Queue,
+        ReadAddress::Panel,
+        ReadAddress::Merged,
+        ReadAddress::History,
+        ReadAddress::Recent,
+        ReadAddress::Did,
+        ReadAddress::SessionsScreen,
+        ReadAddress::Settings,
+        ReadAddress::SettingsFields,
+        ReadAddress::SettingsRepos,
+        ReadAddress::SettingsAiProvider,
+        ReadAddress::SettingsAiProviderHow,
+        ReadAddress::SettingsUndo,
+        ReadAddress::Keys,
+        ReadAddress::Ui,
+        ReadAddress::ReposSeen,
+        ReadAddress::Welcome,
+        ReadAddress::UpdateLine,
+    ];
+
+    pub fn path(self) -> &'static str {
+        ADDRESSES[self as usize].0
+    }
+
+    pub fn what(self) -> &'static str {
+        ADDRESSES[self as usize].1
+    }
+
+    pub fn parse(route: &str) -> Option<ReadAddress> {
+        Self::ALL.into_iter().find(|one| one.path() == route)
+    }
+}
+
 pub struct Address<'a>(pub &'a str);
 
 impl Address<'_> {

@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use prw_answers::activity::ActivityRow;
 use prw_store::keep::{self, Keep};
 use prw_store::store::{AsRx, Db, Store, Tx};
 use prw_types::clock;
@@ -741,14 +742,14 @@ impl LearnedRules {
             .collect()
     }
 
-    pub fn activity_rows(state_dir: &StateDir, repos: &[Repo]) -> Vec<Value> {
+    pub fn activity_rows_typed(state_dir: &StateDir, repos: &[Repo]) -> Vec<ActivityRow> {
         let Ok(conn) = Store::open_read(&state_dir.db()) else {
             return Vec::new();
         };
-        Self::activity_rows_on(&conn, repos)
+        Self::activity_rows_on_typed(&conn, repos)
     }
 
-    pub fn activity_rows_on(conn: &Db, repos: &[Repo]) -> Vec<Value> {
+    pub fn activity_rows_on_typed(conn: &Db, repos: &[Repo]) -> Vec<ActivityRow> {
         let Ok(revs) = Self::revisions(conn) else {
             return Vec::new();
         };
@@ -769,20 +770,27 @@ impl LearnedRules {
                     .flatten()
                     .filter(|pending| !pending.resolved)
                     .map(|_| rev.rev_id.clone());
-                json!({
-                    "at": rev.at,
-                    "kind": "learned",
-                    "repo": repo,
-                    "number": number,
-                    "url": url,
-                    "text": rev.summary,
-                    "detail": rev.detail,
-                    "rev_id": rev_id,
-                    "undone": rev.undone,
-                    "repeat": rev.repeat,
-                    "promote_id": promote_id,
-                })
+                ActivityRow {
+                    at: rev.at,
+                    kind: "learned".to_string(),
+                    repo,
+                    number,
+                    url,
+                    text: rev.summary,
+                    detail: rev.detail,
+                    rev_id,
+                    undone: rev.undone,
+                    repeat: rev.repeat,
+                    promote_id,
+                }
             })
+            .collect()
+    }
+
+    pub fn activity_rows_on(conn: &Db, repos: &[Repo]) -> Vec<Value> {
+        Self::activity_rows_on_typed(conn, repos)
+            .into_iter()
+            .map(|row| serde_json::to_value(row).unwrap_or(Value::Null))
             .collect()
     }
 }

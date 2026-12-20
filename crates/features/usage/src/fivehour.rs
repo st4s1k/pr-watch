@@ -1,7 +1,7 @@
 use num_traits::ToPrimitive;
+use prw_answers::usage::FiveHourSeries;
 use prw_types::clock;
 use prw_types::usagesums::UsageSums;
-use serde_json::{json, Value};
 
 use crate::series::Snap;
 
@@ -19,15 +19,13 @@ impl FiveHourBuilder {
         UsageSums::climb(points, from, to)
     }
 
-    pub fn build(
+    pub fn build_typed(
         window: Option<f64>,
         window_reset: Option<i64>,
         snaps: &[Snap],
         now: i64,
-    ) -> Value {
-        let (Some(used), Some(end)) = (window, window_reset) else {
-            return Value::Null;
-        };
+    ) -> Option<FiveHourSeries> {
+        let (used, end) = (window?, window_reset?);
         let used = used.clamp(0.0, 100.0);
         let start = end - FIVE_HOURS;
         let clamped_now = now.clamp(start, end);
@@ -106,21 +104,21 @@ impl FiveHourBuilder {
         let summary = format!(
             "{used_whole:.0} % of 5h window used{split_words} · {pace_words} · Resets {reset_hm}"
         );
-        json!({
-            "start": start,
-            "end": end,
-            "nowH": now_h,
-            "used": used,
-            "paceNow": pace_now,
-            "startHm": start_hm,
-            "resetHm": reset_hm,
-            "ticks": ticks,
-            "usedPts": used_pts,
-            "prwatchPts": prwatch_pts,
-            "hasSplit": has_split,
-            "prwatchPct": prwatch_pct,
-            "sessionsPct": sessions_pct,
-            "summary": summary,
+        Some(FiveHourSeries {
+            start,
+            end,
+            now_h,
+            used,
+            pace_now,
+            start_hm,
+            reset_hm,
+            ticks,
+            used_pts,
+            prwatch_pts,
+            has_split,
+            prwatch_pct,
+            sessions_pct,
+            summary,
         })
     }
 }

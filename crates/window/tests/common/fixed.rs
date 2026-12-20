@@ -823,6 +823,16 @@ impl Prw for Fixed {
         std::sync::mpsc::channel().1
     }
 
+    fn undo_learned(&self, _rev_id: String) -> Receiver<Result<String, String>> {
+        self.log("POST /api/activity/learned/undo");
+        mpsc::channel().1
+    }
+
+    fn promote_learned(&self, _rev_id: String, _accept: bool) -> Receiver<Result<String, String>> {
+        self.log("POST /api/activity/learned/promote");
+        mpsc::channel().1
+    }
+
     fn health(&self, fresh: bool) -> Receiver<Result<Health, String>> {
         self.log(if fresh {
             "GET /api/health?fresh=1"

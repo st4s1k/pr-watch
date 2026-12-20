@@ -2,52 +2,17 @@ use crate::health::HealthState;
 use crate::logs::LogName;
 use crate::prw::Prw;
 use crate::reading::Reading;
+pub use prw_answers::errors::{Acknowledge, ErrorRow, ErrorsAnswer, Severity, Summary};
 use prw_ui::theme::Tone;
-use serde::Deserialize;
 use std::collections::HashSet;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Severity {
-    Critical,
-    Error,
-    Warning,
-    Info,
+pub trait SeverityUi {
+    fn tone(self) -> Tone;
+    fn pill(self) -> Tone;
 }
 
-impl Severity {
-    pub const ALL: [Severity; 4] = [
-        Severity::Critical,
-        Severity::Error,
-        Severity::Warning,
-        Severity::Info,
-    ];
-
-    pub fn of(text: &str) -> Severity {
-        Self::ALL
-            .into_iter()
-            .find(|severity| severity.key() == text)
-            .unwrap_or(Severity::Error)
-    }
-
-    pub fn key(self) -> &'static str {
-        match self {
-            Severity::Critical => "critical",
-            Severity::Error => "error",
-            Severity::Warning => "warning",
-            Severity::Info => "info",
-        }
-    }
-
-    pub fn word(self) -> &'static str {
-        match self {
-            Severity::Critical => "Critical",
-            Severity::Error => "Error",
-            Severity::Warning => "Warning",
-            Severity::Info => "Info",
-        }
-    }
-
-    pub fn tone(self) -> Tone {
+impl SeverityUi for Severity {
+    fn tone(self) -> Tone {
         match self {
             Severity::Critical | Severity::Error => Tone::Red,
             Severity::Warning => Tone::Amber,
@@ -55,89 +20,11 @@ impl Severity {
         }
     }
 
-    pub fn pill(self) -> Tone {
+    fn pill(self) -> Tone {
         match self {
             Severity::Critical | Severity::Error => Tone::Red,
             Severity::Warning => Tone::Amber,
             Severity::Info => Tone::Muted,
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct ErrorsAnswer {
-    pub summary: Summary,
-    pub errors: Vec<ErrorRow>,
-}
-
-impl ErrorsAnswer {
-    pub fn parse(body: &str) -> Result<ErrorsAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
-    pub fn sources(&self) -> Vec<&str> {
-        let mut sources: Vec<&str> = self.errors.iter().map(|row| row.source.as_str()).collect();
-        sources.sort_unstable();
-        sources.dedup();
-        sources
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Summary {
-    pub open: usize,
-    pub worst: Option<String>,
-}
-
-impl Summary {
-    pub fn worst(&self) -> Option<Severity> {
-        self.worst.as_deref().map(Severity::of)
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct ErrorRow {
-    pub id: String,
-    pub source: String,
-    pub severity: String,
-    pub message: String,
-    pub fix_hint: Option<String>,
-    pub link: Option<String>,
-    pub acknowledged: bool,
-    pub resolved: bool,
-    pub times: String,
-    pub text: String,
-}
-
-impl ErrorRow {
-    pub fn severity(&self) -> Severity {
-        Severity::of(&self.severity)
-    }
-
-    pub fn link_words(&self) -> Option<&str> {
-        let link = self.link.as_deref().filter(|link| !link.is_empty())?;
-        let bare = link
-            .strip_prefix("https://")
-            .or_else(|| link.strip_prefix("http://"))
-            .unwrap_or(link);
-        Some(bare.strip_suffix('/').unwrap_or(bare))
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Acknowledge {
-    All,
-    These(Vec<String>),
-}
-
-impl Acknowledge {
-    pub fn body(&self) -> serde_json::Value {
-        match self {
-            Acknowledge::All => serde_json::json!({"all": true}),
-            Acknowledge::These(ids) => serde_json::json!({"ids": ids}),
         }
     }
 }

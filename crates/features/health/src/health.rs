@@ -1,12 +1,13 @@
 use std::fmt::Write as _;
 use std::sync::Mutex;
 
+use prw_answers::health::{Check, Health as HealthAnswer, HealthProblem, HealthReport};
 use prw_core::githost::GitHost;
 use prw_core::sessions::Sessions;
 use prw_store::registry::Registry;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::changed::Changed;
 use crate::flow::Flow;
@@ -87,16 +88,16 @@ const RULES: [(&str, &str, &str); 15] = [
     ),
 ];
 
-fn red(problem: &Problem, name: &str, fix: &str) -> Value {
-    json!({
-        "id": problem.id,
-        "level": "red",
-        "name": name,
-        "text": problem.line(),
-        "fix": problem.fix.as_deref().unwrap_or(fix),
-        "signIn": problem.sign_in.as_deref().unwrap_or(""),
-        "command": problem.command.as_deref().unwrap_or(""),
-    })
+fn red(problem: &Problem, name: &str, fix: &str) -> Check {
+    Check {
+        id: problem.id.clone(),
+        level: "red".to_string(),
+        name: name.to_string(),
+        text: problem.line(),
+        fix: problem.fix.as_deref().unwrap_or(fix).to_string(),
+        sign_in: problem.sign_in.as_deref().unwrap_or("").to_string(),
+        command: problem.command.as_deref().unwrap_or("").to_string(),
+    }
 }
 
 pub struct Health {
@@ -117,16 +118,38 @@ impl Health {
         self.problems.is_empty()
     }
 
-    pub fn json(&self) -> Value {
-        json!({
-            "ok": true, "green": self.green(), "at": clock::stamp(self.at), "when": clock::when(self.at, clock::now()),
-            "checks": self.checks(),
-            "problems": self.problems.iter().map(|p| json!({"id": p.id, "text": p.text, "rule": p.rule(), "owner": p.owner(), "since": p.since.map(clock::stamp), "detail": p.detail, "line": p.line()})).collect::<Vec<_>>(),
-        })
+    pub fn typed(&self) -> HealthReport {
+        HealthReport {
+            ok: true,
+            green: self.green(),
+            health: HealthAnswer {
+                at: clock::stamp(self.at),
+                when: clock::when(self.at, clock::now()),
+                checks: self.checks(),
+                changed: None,
+            },
+            problems: self
+                .problems
+                .iter()
+                .map(|p| HealthProblem {
+                    id: p.id.clone(),
+                    text: p.text.clone(),
+                    rule: p.rule().to_string(),
+                    owner: p.owner().to_string(),
+                    since: p.since.map(clock::stamp),
+                    detail: p.detail.clone(),
+                    line: p.line(),
+                })
+                .collect(),
+        }
     }
 
-    fn checks(&self) -> Vec<Value> {
-        let mut shown: Vec<Value> = Vec::new();
+    pub fn json(&self) -> Value {
+        serde_json::to_value(self.typed()).unwrap_or(Value::Null)
+    }
+
+    fn checks(&self) -> Vec<Check> {
+        let mut shown: Vec<Check> = Vec::new();
         for one in &self.listed {
             let found: Vec<&Problem> = self.problems.iter().filter(|p| p.id == one.id).collect();
             if found.is_empty() {
@@ -140,15 +163,15 @@ impl Health {
                     ),
                     None => ("green", "ok", "", "", ""),
                 };
-                shown.push(json!({
-                    "id": one.id,
-                    "level": level,
-                    "name": one.name,
-                    "text": text,
-                    "fix": fix,
-                    "signIn": sign_in,
-                    "command": command,
-                }));
+                shown.push(Check {
+                    id: one.id.clone(),
+                    level: level.to_string(),
+                    name: one.name.clone(),
+                    text: text.to_string(),
+                    fix: fix.to_string(),
+                    sign_in: sign_in.to_string(),
+                    command: command.to_string(),
+                });
             }
             shown.extend(found.iter().map(|p| red(p, &one.name, &one.fix)));
         }
@@ -238,6 +261,31 @@ impl Health {
         }
     }
 
+    pub fn answer_typed(
+        state_dir: &StateDir,
+        registry: &Registry,
+        account: Result<&dyn GitHost, &str>,
+        sessions: &dyn Sessions,
+        update_warning: impl FnOnce(&StateDir) -> Option<String>,
+        fresh: bool,
+    ) -> HealthReport {
+        let before = LAST.lock().ok().and_then(|last| last.clone());
+        if let (false, Some(last)) = (fresh, &before) {
+            return last.clone();
+        }
+        let mut found = Self::check(state_dir, registry, account, sessions, update_warning).typed();
+        if let Ok(mut last) = LAST.lock() {
+            *last = Some(found.clone());
+        }
+        if let Some(before) = before {
+            found.health.changed = Some(Changed::between_checks(
+                &before.health.checks,
+                &found.health.checks,
+            ));
+        }
+        found
+    }
+
     pub fn answer(
         state_dir: &StateDir,
         registry: &Registry,
@@ -246,18 +294,15 @@ impl Health {
         update_warning: impl FnOnce(&StateDir) -> Option<String>,
         fresh: bool,
     ) -> Value {
-        let before = LAST.lock().ok().and_then(|last| last.clone());
-        if let (false, Some(last)) = (fresh, &before) {
-            return last.clone();
-        }
-        let mut found = Self::check(state_dir, registry, account, sessions, update_warning).json();
-        if let Ok(mut last) = LAST.lock() {
-            *last = Some(found.clone());
-        }
-        if let Some(before) = before {
-            found["changed"] = Changed::between(&before, &found).into();
-        }
-        found
+        serde_json::to_value(Self::answer_typed(
+            state_dir,
+            registry,
+            account,
+            sessions,
+            update_warning,
+            fresh,
+        ))
+        .unwrap_or(Value::Null)
     }
 
     pub fn clear_cache() {
@@ -267,4 +312,4 @@ impl Health {
     }
 }
 
-static LAST: Mutex<Option<Value>> = Mutex::new(None);
+static LAST: Mutex<Option<HealthReport>> = Mutex::new(None);

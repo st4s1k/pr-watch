@@ -2855,8 +2855,6 @@ mod json_answers {
 
     const POSTS: &[&str] = &[
         "/api/action",
-        "/api/activity/learned/promote",
-        "/api/activity/learned/undo",
         "/api/approve",
         "/api/chat/clear",
         "/api/chat/close",
@@ -2870,7 +2868,6 @@ mod json_answers {
         "/api/chat/widget/close",
         "/api/config",
         "/api/config/rollback",
-        "/api/errors/acknowledge",
         "/api/keys",
         "/api/merged/branch",
         "/api/merged/branches",
@@ -2919,7 +2916,6 @@ mod json_answers {
         "/api/tickets/unclaim",
         "/api/ui",
         "/api/update/check",
-        "/api/usage/mine",
         "/api/waits/after/clear",
         "/api/waits/clear",
         "/api/waits/met",
@@ -3053,21 +3049,44 @@ mod json_answers {
 
     #[test]
     fn every_get_the_server_registers_is_a_read_address_or_says_why_not() {
-        let mut listed: Vec<String> = prw_reads::addresses::ADDRESSES
-            .iter()
-            .map(|(path, _)| path.to_string())
-            .collect();
+        use prw_reads::addresses::{ReadAddress, ADDRESSES};
+
+        assert_eq!(ReadAddress::ALL.len(), ADDRESSES.len());
+        for (addr, (expected_path, expected_what)) in ReadAddress::ALL.iter().zip(ADDRESSES.iter())
+        {
+            assert_eq!(addr.path(), *expected_path);
+            assert_eq!(addr.what(), *expected_what);
+            assert_eq!(ReadAddress::parse(expected_path), Some(*addr));
+        }
+        let mut listed: Vec<String> = ADDRESSES.iter().map(|(path, _)| path.to_string()).collect();
         listed.sort();
         assert_eq!(
             listed.windows(2).find(|pair| pair[0] == pair[1]),
             None,
             "an address is listed twice"
         );
-        assert_eq!(
-            listed,
-            registered().0,
-            "ADDRESSES must name exactly the GET routes the server registers"
-        );
+        let moved = [
+            "/api/activity",
+            "/api/errors",
+            "/api/health",
+            "/api/history",
+            "/api/logs",
+            "/api/usage",
+            "/api/whatsnew",
+        ];
+        let remaining = registered().0;
+        for path in moved {
+            assert!(
+                !remaining.iter().any(|one| one == path),
+                "{path} must no longer be registered in routes.rs"
+            );
+        }
+        for path in &remaining {
+            assert!(
+                listed.contains(path),
+                "routes.rs registers unexpected GET {path}"
+            );
+        }
     }
 
     #[test]
@@ -3086,6 +3105,316 @@ mod json_answers {
                 );
             }
         }
+    }
+
+    fn with_recorded_world(run: impl FnOnce(&common::World, &Server)) {
+        use common::ghworld::user;
+        use common::usageworld::{plant_log, world, PATH, PLAN};
+        use common::World;
+        use prw_sessions::learned::{LearnedOp, LearnedRules};
+        use prw_store::store;
+        use prw_types::prkey::PrKey;
+        use prw_types::statedir::StateDir;
+        use testkit::FakeJira;
+
+        let w = World::new(
+            r#"{"me": "me", "check_interval": 0, "auto_review": {"on": true}, "repos": [{"repo": "acme/orders", "name": "orders"}], "usage": {"read": true, "week": 70, "window": 80, "mode": "calendar"}}"#,
+        );
+        world(&w);
+        let fake = FakeJira::start(&[(&format!("GET {PATH}"), PLAN)]);
+        let plan_addr = format!("{}{PATH}", fake.url);
+        plant_log(&w, "s-golden-1", 740);
+
+        let release = w.s.home().join("release");
+        std::fs::create_dir_all(&release).unwrap();
+        std::fs::write(release.join("VERSION"), "v1.0.0\n").unwrap();
+        std::fs::write(release.join("UPSTREAM"), "github.com/acme/pr-watch\n").unwrap();
+        std::fs::write(
+            release.join("CHANGELOG.md"),
+            "## v1.0.0 · 2026-11-01\n- **Added** First feature.\n\n### Details\n- **Fixed** A bug.\n\n## v0.9.0 · 2026-10-25\n- **Changed** Earlier work.\n",
+        )
+        .unwrap();
+
+        let state_dir = StateDir::new(w.s.state());
+        let conn = store::open(&state_dir.db()).unwrap();
+        let pr_key: PrKey = "orders#202".parse().unwrap();
+        let _ = LearnedRules::apply_ops(
+            &conn,
+            &state_dir,
+            &pr_key,
+            &[LearnedOp::Add {
+                text: "Keep SQL queries parameterized".into(),
+            }],
+            1_793_790_000,
+        )
+        .unwrap();
+        prw_store::keep::Keep::on(&conn)
+            .serve_put(
+                prw_cards::historyfind::FOUND_KEY,
+                &json!({
+                    "at": {"acme/orders": 1_793_790_000},
+                    "prs": [{
+                        "key": "orders#199",
+                        "title": "Earlier merged fix",
+                        "state": "MERGED",
+                        "day": "2026-11-01T10:00:00Z",
+                        "url": "https://github.com/acme/orders/pull/199"
+                    }]
+                })
+                .to_string(),
+            )
+            .unwrap();
+        drop(conn);
+
+        std::fs::create_dir_all(w.s.state().join("logs")).unwrap();
+        std::fs::write(
+            w.s.state().join("logs/events.log"),
+            "2026-11-04T11:50:00Z orders #202: comment from dana\n",
+        )
+        .unwrap();
+        std::fs::write(
+            w.s.state().join("logs/actions.log"),
+            "2026-11-04T11:51:00Z orders PR 202: background review finished; tmux review-orders-202 · https://github.com/acme/orders/pull/202#pullrequestreview-9\n",
+        )
+        .unwrap();
+        let err_report = w.s.prw_with(
+            &[
+                ("PRW_NOW", "2026-11-04T11:55:00Z"),
+                ("PRW_VERSION", "v1.0.0"),
+            ],
+            "",
+            &["report", "The push failed", "--pr", "orders", "202"],
+        );
+        assert_eq!(err_report.code, 0, "{}", err_report.err);
+
+        let notify = w.log("notified");
+        let open_log = w.log("opened");
+        let env = [
+            ("PRW_NOW", "2026-11-04T12:00:00Z"),
+            ("PRW_ZONE_OFFSET_MINUTES", "0"),
+            ("PRW_PLAN_ADDRESS", plan_addr.as_str()),
+            ("PRW_PLAN_TOKEN", "token"),
+            ("PRW_RELEASE_DIR", release.to_str().unwrap()),
+            ("PRW_NOTIFY_LOG", notify.to_str().unwrap()),
+            ("PRW_OPEN_LOG", open_log.to_str().unwrap()),
+        ];
+        let _ = user("me");
+        let server = Server::start(&w.s, &env);
+        run(&w, &server);
+        server.stop();
+        drop(fake);
+    }
+
+    #[test]
+    fn all_48_read_addresses_match_recorded_world_byte_for_byte() {
+        with_recorded_world(|w, server| {
+            let query_for = |addr: &str| -> String {
+                match addr {
+                    "/api/logs" => "/api/logs?name=events".into(),
+                    "/api/whatsnew" => "/api/whatsnew?at=v1.0.0".into(),
+                    "/api/history" => "/api/history?open=0".into(),
+                    "/api/map" | "/api/map/review" | "/api/stages" => {
+                        format!("{addr}?repo=orders&number=202")
+                    }
+                    "/api/runs" | "/api/did" => format!("{addr}?repo=orders&pr=202"),
+                    "/api/tickets/groups" | "/api/ticketchat" => format!("{addr}?keys=ORD-1"),
+                    "/api/tickets/comments" => "/api/tickets/comments?key=ORD-1".into(),
+                    "/api/tickets/draft" => "/api/tickets/draft?key=ORD-1&name=plan.md".into(),
+                    "/api/newticket/draft" => "/api/newticket/draft?chat=c1".into(),
+                    "/api/chat" => "/api/chat?id=c1&since=0".into(),
+                    "/api/sessions/screen" => "/api/sessions/screen?id=s1".into(),
+                    "/api/settings/ai-provider/how" => {
+                        "/api/settings/ai-provider/how?name=prw-pr-review".into()
+                    }
+                    _ => addr.into(),
+                }
+            };
+
+            let mut paths: Vec<String> = prw_reads::addresses::ADDRESSES
+                .iter()
+                .map(|(addr, _)| query_for(addr))
+                .collect();
+            paths.extend([
+                "/api/logs?name=errors".into(),
+                "/api/activity?kind=learned&repo=orders&page=1".into(),
+                "/api/health?fresh=1".into(),
+                "/api/whatsnew?since=v0.9.0".into(),
+                "/api/whatsnew?before=v1.0.0".into(),
+            ]);
+
+            let norm = |raw: &str| -> String {
+                let mut out = raw.to_string();
+                for (path, tag) in [
+                    (w.s.state(), "<STATE>"),
+                    (w.s.home(), "<HOME>"),
+                    (w.s.root().to_path_buf(), "<ROOT>"),
+                ] {
+                    if let Ok(canon) = std::fs::canonicalize(&path) {
+                        out = out.replace(canon.to_string_lossy().as_ref(), tag);
+                    }
+                    out = out.replace(path.to_string_lossy().as_ref(), tag);
+                }
+                if let Some(start) = out.find("settings/tokens/new?scopes=") {
+                    if let Some(desc_rel) = out[start..].find("&description=") {
+                        let val_start = start + desc_rel + "&description=".len();
+                        if let Some(val_end_rel) = out[val_start..].find('"') {
+                            out.replace_range(val_start..val_start + val_end_rel, "<MAC>");
+                        }
+                    }
+                }
+                out
+            };
+
+            let mut recorded = serde_json::Map::new();
+            for path in paths {
+                let reply = server.get(&path);
+                recorded.insert(path, json!({"code": reply.code, "body": norm(&reply.body)}));
+            }
+            let golden_path = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/testsuite/shapes/read_48_golden.json");
+            let got = serde_json::to_string_pretty(&Value::Object(recorded)).unwrap() + "\n";
+            if std::env::var_os("PRW_GOLDEN_WRITE").is_some() {
+                std::fs::write(&golden_path, &got).unwrap();
+            } else {
+                let expected = std::fs::read_to_string(&golden_path).unwrap();
+                assert_eq!(got, expected, "48 read addresses golden mismatch");
+            }
+        });
+    }
+
+    #[test]
+    fn part1_typed_answers_equal_recorded_window_structs() {
+        with_recorded_world(|_, server| {
+            let rt = &server.runtime;
+            assert_eq!(
+                prw_backend::usagepress::UsagePress::usage_typed(&rt.state_dir, &*rt.parts)
+                    .unwrap(),
+                prw_answers::usage::UsageAnswer::parse(&server.get("/api/usage").body).unwrap()
+            );
+            assert_eq!(
+                prw_backend::historyroutes::HistoryRoutes::history_typed(
+                    &rt.state_dir,
+                    &rt.registry,
+                    &*rt.parts,
+                    Some(rt),
+                    false,
+                )
+                .unwrap(),
+                prw_answers::history::HistoryAnswer::parse(&server.get("/api/history?open=0").body)
+                    .unwrap()
+            );
+            assert_eq!(
+                prw_backend::reports::Reports::logs_sheet_typed(
+                    &rt.state_dir,
+                    &prw_answers::logs::LogsAsk {
+                        name: prw_answers::logs::LogName::Events,
+                        which: prw_answers::logs::LogWhich::Last,
+                    },
+                )
+                .unwrap(),
+                prw_answers::logs::LogsAnswer::parse(&server.get("/api/logs?name=events").body)
+                    .unwrap()
+            );
+            assert_eq!(
+                prw_backend::reports::Reports::logs_sheet_typed(
+                    &rt.state_dir,
+                    &prw_answers::logs::LogsAsk {
+                        name: prw_answers::logs::LogName::Errors,
+                        which: prw_answers::logs::LogWhich::Last,
+                    },
+                )
+                .unwrap(),
+                prw_answers::logs::LogsAnswer::parse(&server.get("/api/logs?name=errors").body)
+                    .unwrap()
+            );
+            assert_eq!(
+                prw_backend::reports::Reports::activity_typed(
+                    &rt.state_dir,
+                    &prw_answers::activity::ActivityAsk::default(),
+                ),
+                prw_answers::activity::ActivityAnswer::parse(&server.get("/api/activity").body)
+                    .unwrap()
+            );
+            assert_eq!(
+                prw_backend::reports::Reports::activity_typed(
+                    &rt.state_dir,
+                    &prw_answers::activity::ActivityAsk {
+                        kind: Some(prw_answers::activity::ActivityKind::Learned),
+                        repo: Some("orders".into()),
+                        page: 1,
+                    },
+                ),
+                prw_answers::activity::ActivityAnswer::parse(
+                    &server
+                        .get("/api/activity?kind=learned&repo=orders&page=1")
+                        .body
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                prw_backend::reports::Reports::errors_typed(&rt.state_dir)
+                    .unwrap()
+                    .answer,
+                prw_answers::errors::ErrorsAnswer::parse(&server.get("/api/errors").body).unwrap()
+            );
+            assert_eq!(
+                prw_backend::reports::Reports::health_typed(
+                    &rt.state_dir,
+                    &rt.registry,
+                    &*rt.parts,
+                    false,
+                )
+                .health,
+                prw_answers::health::Health::parse(&server.get("/api/health").body).unwrap()
+            );
+            assert_eq!(
+                prw_backend::updatepress::UpdatePress::whatsnew_typed(
+                    &*rt.parts,
+                    &prw_answers::whatsnew::WhatsNewAsk::At("v1.0.0".into()),
+                ),
+                prw_answers::whatsnew::WhatsNew::parse(&server.get("/api/whatsnew?at=v1.0.0").body)
+                    .unwrap()
+            );
+        });
+    }
+
+    #[test]
+    fn part1_refusals_keep_their_words() {
+        use prw_answers::errors::Acknowledge;
+        use prw_answers::refusal::RefusalKind;
+        use prw_backend::reports::Reports;
+        use prw_backend::usagepress::UsagePress;
+        use prw_types::prkey::PrKey;
+        use prw_types::PrNumber;
+
+        with_recorded_world(|_, server| {
+            let rt = &server.runtime;
+            let no_pr =
+                UsagePress::open_mine_typed(rt, &PrKey::empty(PrNumber::default())).unwrap_err();
+            assert_eq!(no_pr.kind, RefusalKind::BadInput);
+            assert_eq!(no_pr.words, "no PR named");
+
+            let not_held =
+                UsagePress::open_mine_typed(rt, &"orders#203".parse().unwrap()).unwrap_err();
+            assert_eq!(not_held.kind, RefusalKind::Conflict);
+            assert_eq!(not_held.words, "orders #203: no limit holds it now");
+
+            let empty_undo = Reports::learned_undo_typed(rt, "   ").unwrap_err();
+            assert_eq!(empty_undo.kind, RefusalKind::BadInput);
+            assert_eq!(empty_undo.words, "rev_id is required");
+
+            let missing_undo = Reports::learned_undo_typed(rt, "no-such-rev").unwrap_err();
+            assert_eq!(missing_undo.kind, RefusalKind::BadInput);
+            assert_ne!(missing_undo.words, "");
+
+            let empty_promote = Reports::learned_promote_typed(rt, "", true).unwrap_err();
+            assert_eq!(empty_promote.kind, RefusalKind::BadInput);
+            assert_eq!(empty_promote.words, "rev_id is required");
+
+            let ack_none =
+                Reports::acknowledge_typed(rt, &Acknowledge::These(vec!["none".into()])).unwrap();
+            assert_eq!(ack_none.message.as_deref(), Some("Nothing to acknowledge"));
+        });
     }
 }
 

@@ -6,6 +6,7 @@ use eframe::egui::{
     self, text::LayoutJob, Context, Frame, Id, Margin, Modal, RichText, Role, ScrollArea, Sense,
     Ui, WidgetInfo,
 };
+pub use prw_answers::whatsnew::{Note, NotePart};
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, semibold};
@@ -21,26 +22,6 @@ pub enum Show {
     #[default]
     #[serde(other)]
     None,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct NotePart {
-    #[serde(deserialize_with = "null_default")]
-    pub title: String,
-    #[serde(deserialize_with = "null_default")]
-    pub lines: Vec<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Note {
-    #[serde(deserialize_with = "null_default")]
-    pub title: String,
-    #[serde(deserialize_with = "null_default")]
-    pub lines: Vec<String>,
-    #[serde(deserialize_with = "null_default")]
-    pub parts: Vec<NotePart>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

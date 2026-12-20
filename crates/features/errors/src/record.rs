@@ -1,3 +1,4 @@
+use prw_answers::errors::ErrorRow;
 use prw_core::config::Settings;
 use prw_core::log::OrLog;
 use prw_core::notify::Notice;
@@ -338,18 +339,38 @@ impl Record {
         }
         line
     }
-    pub fn json(&self) -> Value {
+    pub fn row(&self, now: i64) -> ErrorRow {
         let record = self;
-        json!({
-            "resolved": record.resolved(), "times": record.times(clock::now()),
-            "id": record.id, "source": record.source, "severity": record.severity, "message": record.message,
-            "detail": record.detail, "fixHint": record.fix_hint, "link": record.link, "repo": record.repo,
-            "pr": record.pr, "reporter": record.reporter, "count": record.count,
-            "firstSeen": clock::stamp(record.first_seen), "lastSeen": clock::stamp(record.last_seen),
-            "recoveredAt": stamp(record.recovered_at), "acknowledged": record.acknowledged(),
-            "acknowledgedAt": stamp(record.acknowledged_at), "back": record.back, "notice": record.notice,
-            "noticeAt": stamp(record.notice_at), "failingSince": stamp(record.failing_since), "version": record.version, "text": record.text(),
-        })
+        ErrorRow {
+            resolved: record.resolved(),
+            times: record.times(now),
+            id: record.id.clone(),
+            source: record.source.clone(),
+            severity: record.severity.clone(),
+            message: record.message.clone(),
+            detail: record.detail.clone(),
+            fix_hint: record.fix_hint.clone(),
+            link: record.link.clone(),
+            repo: record.repo.clone(),
+            pr: record.pr,
+            reporter: record.reporter.clone(),
+            count: record.count,
+            first_seen: clock::stamp(record.first_seen),
+            last_seen: clock::stamp(record.last_seen),
+            recovered_at: record.recovered_at.map(clock::stamp),
+            acknowledged: record.acknowledged(),
+            acknowledged_at: record.acknowledged_at.map(clock::stamp),
+            back: record.back,
+            notice: record.notice.clone(),
+            notice_at: record.notice_at.map(clock::stamp),
+            failing_since: record.failing_since.map(clock::stamp),
+            version: record.version.clone(),
+            text: record.text(),
+        }
+    }
+
+    pub fn json(&self) -> Value {
+        serde_json::to_value(self.row(clock::now())).unwrap_or(Value::Null)
     }
     pub fn notices(records: &[Self], since: i64) -> Vec<Value> {
         let mut found: Vec<&Self> = records

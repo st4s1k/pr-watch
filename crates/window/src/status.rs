@@ -1,4 +1,4 @@
-use crate::errors::Severity;
+use crate::errors::{Severity, SeverityUi};
 use crate::pane::Pane;
 use crate::state::State;
 use crate::ticketlist::TicketsState;

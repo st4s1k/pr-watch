@@ -136,6 +136,16 @@ impl<'a> Updates<'a> {
         })
     }
 
+    pub fn whats_new_typed(
+        ask: &prw_answers::whatsnew::WhatsNewAsk,
+        git: Option<&dyn Git>,
+    ) -> prw_answers::whatsnew::WhatsNew {
+        match Here::find() {
+            Ok(here) => WhatsNew::answer_typed(ask, &here, git),
+            Err(why) => WhatsNew::refused_typed(why.to_string()),
+        }
+    }
+
     pub fn whats_new(query: &HashMap<String, String>, git: Option<&dyn Git>) -> Value {
         match Here::find() {
             Ok(here) => WhatsNew::answer(query, &here, git),

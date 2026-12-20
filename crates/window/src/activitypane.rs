@@ -1,5 +1,5 @@
 use crate::activity::{
-    ActivityAnswer, ActivityGo, ActivityKind, ActivityRow, ActivityState, RowGo,
+    ActivityAnswer, ActivityGo, ActivityKind, ActivityKindUi, ActivityRow, ActivityState, RowGo,
 };
 use crate::logrow::LogRow;
 use crate::longlist::LongList;

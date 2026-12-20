@@ -13,6 +13,7 @@ pub mod gitlogin;
 pub mod inline;
 pub mod leave;
 pub mod loads;
+pub mod model;
 pub mod optid;
 pub mod outside;
 pub mod paths;

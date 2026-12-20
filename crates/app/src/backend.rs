@@ -5,6 +5,11 @@ use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 use prw_action::action::{ButtonWord, LoopButton};
+use prw_answers::whatsnew::WhatsNewAsk;
+use prw_backend::historyroutes::HistoryRoutes;
+use prw_backend::reports::Reports;
+use prw_backend::updatepress::UpdatePress;
+use prw_backend::usagepress::UsagePress;
 use prw_backend::{AppRuntime, Backend};
 use prw_sessions::page::Page;
 use prw_types::statedir::StateDir;
@@ -113,7 +118,7 @@ impl BackendPrw {
                 "/api/action",
                 json!({"action": "review-busy", "repo": repo, "pr": number, "how": how, "always": always}),
             ),
-            CardAction::HeldMine { key } => ("/api/usage/mine", json!({"key": key})),
+            CardAction::HeldMine { key } => ("", json!({"key": key})),
             CardAction::ReviewNow {
                 repo, number, auto, ..
             } => Self::word_press("review-now", &repo, number, auto),
@@ -459,7 +464,17 @@ impl Prw for BackendPrw {
     }
 
     fn usage(&self) -> Receiver<Result<UsageAnswer, String>> {
-        self.read("/api/usage".into(), "Usage", UsageAnswer::parse)
+        self.on_thread(|rt| {
+            Ok(
+                UsagePress::usage_typed(&rt.state_dir, &*rt.parts).unwrap_or_else(|r| {
+                    UsageAnswer {
+                        ok: false,
+                        message: r.words,
+                        ..UsageAnswer::default()
+                    }
+                }),
+            )
+        })
     }
 
     fn look(&self) -> Receiver<Result<Appearance, String>> {
@@ -494,11 +509,10 @@ impl Prw for BackendPrw {
     }
 
     fn history(&self, open: bool) -> Receiver<Result<HistoryAnswer, String>> {
-        self.read(
-            format!("/api/history?open={}", u8::from(open)),
-            "History",
-            HistoryAnswer::parse,
-        )
+        self.on_thread(move |rt| {
+            HistoryRoutes::history_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt), open)
+                .map_err(|r| r.words)
+        })
     }
 
     fn merged_press(&self, press: MergedPress) -> Receiver<Result<String, String>> {
@@ -554,11 +568,25 @@ impl Prw for BackendPrw {
     }
 
     fn whats_new(&self, version: String) -> Receiver<Result<WhatsNew, String>> {
-        let path = format!("/api/whatsnew?at={}", Query::encoded(&version));
-        self.read(path, "What's new", WhatsNew::parse)
+        self.on_thread(move |rt| {
+            Ok(UpdatePress::whatsnew_typed(
+                &*rt.parts,
+                &WhatsNewAsk::At(version),
+            ))
+        })
     }
 
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
+        if let CardAction::HeldMine { key } = action {
+            return self.on_thread(move |rt| {
+                let pr = key
+                    .parse::<prw_types::prkey::PrKey>()
+                    .ok()
+                    .filter(|pr| !pr.repo().is_empty())
+                    .ok_or_else(|| "no PR named".to_string())?;
+                UsagePress::open_mine_typed(rt, &pr).map_err(|r| r.words)
+            });
+        }
         let (path, body) = Self::request(action);
         self.post(path, body)
     }
@@ -713,30 +741,45 @@ impl Prw for BackendPrw {
     }
 
     fn errors(&self) -> Receiver<Result<ErrorsAnswer, String>> {
-        self.read("/api/errors".into(), "errors", ErrorsAnswer::parse)
+        self.on_thread(|rt| {
+            Reports::errors_typed(&rt.state_dir)
+                .map(|panel| panel.answer)
+                .map_err(|r| r.words)
+        })
     }
 
     fn acknowledge_errors(&self, which: Acknowledge) -> Receiver<Result<String, String>> {
-        self.post("/api/errors/acknowledge", which.body())
+        self.on_thread(move |rt| {
+            Reports::acknowledge_typed(rt, &which)
+                .map(|panel| panel.message.unwrap_or_default())
+                .map_err(|r| r.words)
+        })
     }
 
     fn health(&self, fresh: bool) -> Receiver<Result<Health, String>> {
-        let path = if fresh {
-            "/api/health?fresh=1"
-        } else {
-            "/api/health"
-        };
-        self.read(path.into(), "Health", Health::parse)
+        self.on_thread(move |rt| {
+            Ok(Reports::health_typed(&rt.state_dir, &rt.registry, &*rt.parts, fresh).health)
+        })
     }
 
     fn activity(&self, ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>> {
-        let path = format!("/api/activity?{}", ask.query());
-        self.read(path, "Activity", ActivityAnswer::parse)
+        self.on_thread(move |rt| Ok(Reports::activity_typed(&rt.state_dir, &ask)))
+    }
+
+    fn undo_learned(&self, rev_id: String) -> Receiver<Result<String, String>> {
+        self.on_thread(move |rt| Reports::learned_undo_typed(rt, &rev_id).map_err(|r| r.words))
+    }
+
+    fn promote_learned(&self, rev_id: String, accept: bool) -> Receiver<Result<String, String>> {
+        self.on_thread(move |rt| {
+            Reports::learned_promote_typed(rt, &rev_id, accept).map_err(|r| r.words)
+        })
     }
 
     fn logs(&self, ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>> {
-        let path = format!("/api/logs?{}", ask.query());
-        self.read(path, "Logs", LogsAnswer::parse)
+        self.on_thread(move |rt| {
+            Reports::logs_sheet_typed(&rt.state_dir, &ask).map_err(|r| r.words)
+        })
     }
 
     fn sessions(&self, page: usize) -> Receiver<Result<SessionsAnswer, String>> {

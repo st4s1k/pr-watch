@@ -1,8 +1,10 @@
 use num_traits::ToPrimitive;
+use prw_answers::usage::{DayHourRow, DaySeries, DayTotalsRow};
 use prw_types::clock::{self, DAY};
 use prw_types::usagesums::UsageSums;
 use prw_types::whole::Whole;
-use serde_json::{json, Value};
+#[cfg(test)]
+use serde_json::Value;
 
 use crate::limits::{Limits, Mode};
 use crate::series::Snap;
@@ -115,7 +117,7 @@ impl DayBuilder {
         span: &DaySpan,
         total_series: &[[f64; 2]],
         prw_series: &[[f64; 2]],
-    ) -> (Vec<Value>, Value) {
+    ) -> (Vec<DayHourRow>, DayTotalsRow) {
         let hour_count = ((span.end - span.start + 3599) / 3600).clamp(1, 24);
         let mut rows = Vec::with_capacity(usize::try_from(hour_count).unwrap_or(24));
         let (mut sum_t, mut sum_p, mut sum_s) = (0.0, 0.0, 0.0);
@@ -136,21 +138,21 @@ impl DayBuilder {
             max_t = max_t.max(dt);
             max_p = max_p.max(dp);
             max_s = max_s.max(ds);
-            rows.push(json!({
-                "hour": h,
-                "total": (dt * 100.0).round() / 100.0,
-                "prwatch": (dp * 100.0).round() / 100.0,
-                "sessions": (ds * 100.0).round() / 100.0,
-            }));
+            rows.push(DayHourRow {
+                hour: u8::try_from(h).unwrap_or(0),
+                total: (dt * 100.0).round() / 100.0,
+                prwatch: (dp * 100.0).round() / 100.0,
+                sessions: (ds * 100.0).round() / 100.0,
+            });
         }
-        let totals = json!({
-            "total": (sum_t * 10.0).round() / 10.0,
-            "prwatch": (sum_p * 10.0).round() / 10.0,
-            "sessions": (sum_s * 10.0).round() / 10.0,
-            "maxTotal": (max_t * 10.0).round() / 10.0,
-            "maxPrwatch": (max_p * 10.0).round() / 10.0,
-            "maxSessions": (max_s * 10.0).round() / 10.0,
-        });
+        let totals = DayTotalsRow {
+            total: (sum_t * 10.0).round() / 10.0,
+            prwatch: (sum_p * 10.0).round() / 10.0,
+            sessions: (sum_s * 10.0).round() / 10.0,
+            max_total: (max_t * 10.0).round() / 10.0,
+            max_prwatch: (max_p * 10.0).round() / 10.0,
+            max_sessions: (max_s * 10.0).round() / 10.0,
+        };
         (rows, totals)
     }
 
@@ -203,7 +205,85 @@ impl DayBuilder {
         }
     }
 
-    pub fn build(
+    fn one_day(
+        span: DaySpan,
+        week_start: i64,
+        now: i64,
+        total_pts: &[[f64; 2]],
+        prw_pts: &[[f64; 2]],
+        limits: &Limits,
+        follow_anchor: Option<[f64; 2]>,
+    ) -> DaySeries {
+        let week_reset = week_start + 7 * DAY;
+        let used = Self::clip_series(total_pts, span.from_x, span.to_x);
+        let prwatch = Self::clip_series(prw_pts, span.from_x, span.to_x);
+        let calendar = vec![[span.from_x, span.from_x], [span.to_x, span.to_x]];
+        let base = Self::interp(total_pts, span.from_x);
+        let allowed_val = UsageSums::allowed_day(base, span.from_x, span.to_x);
+        let allowed = vec![
+            [span.from_x, base],
+            [span.to_x, (base + allowed_val).min(100.0)],
+        ];
+        let GateCurves {
+            pause,
+            go_on,
+            steps,
+        } = Self::gate_curves(&span, now, week_reset, limits, follow_anchor);
+        let mut high = used
+            .iter()
+            .chain(pause.iter())
+            .map(|p| p[1])
+            .fold(base + 5.0, f64::max)
+            .min(100.0);
+        let low = used
+            .iter()
+            .chain(pause.iter())
+            .chain(go_on.iter())
+            .chain(allowed.iter())
+            .chain(steps.iter())
+            .map(|p| p[1])
+            .fold(base, f64::min);
+        let floor = ((low / 10.0).floor() * 10.0).max(0.0);
+        if high - floor < 5.0 {
+            high = (floor + 5.0).min(100.0);
+        }
+        let (hours, totals) = Self::hours_for(week_start, &span, total_pts, prw_pts);
+        let days_left =
+            Whole::of(((100.0 - span.from_x) / (span.to_x - span.from_x).max(1e-9)).round()).max(1);
+        let left = (100.0 - base).max(0.0);
+        let note = format!(
+            "The week allowed {allowed_val:.1} % that day: {left:.1} % left over {days_left} days."
+        );
+        DaySeries {
+            start: span.start,
+            end: span.end,
+            start_hour: span.start_hour,
+            start_min: span.start_min,
+            end_day: span.end_day,
+            end_hour: span.end_hour,
+            end_min: span.end_min,
+            label: span.label,
+            short: span.short,
+            today: span.today,
+            from: span.from_x,
+            to: span.to_x,
+            base: (base * 10.0).round() / 10.0,
+            floor: (floor * 10.0).round() / 10.0,
+            high: (high * 10.0).round() / 10.0,
+            used,
+            prwatch,
+            calendar,
+            allowed,
+            pause,
+            go_on,
+            steps,
+            hours,
+            totals,
+            note,
+        }
+    }
+
+    pub fn build_typed(
         week_start: i64,
         now: i64,
         snaps: &[Snap],
@@ -211,7 +291,7 @@ impl DayBuilder {
         prw_now: f64,
         limits: &Limits,
         follow_anchor: Option<[f64; 2]>,
-    ) -> Vec<Value> {
+    ) -> Vec<DaySeries> {
         let week_snaps: Vec<Snap> = snaps
             .iter()
             .copied()
@@ -230,79 +310,43 @@ impl DayBuilder {
             total_pts.push([x_now, used_now]);
             prw_pts.push([x_now, prw_now]);
         }
-        let week_reset = week_start + 7 * DAY;
-        let spans = Self::day_spans(week_start, now);
-        spans
+        Self::day_spans(week_start, now)
             .into_iter()
             .map(|span| {
-                let used = Self::clip_series(&total_pts, span.from_x, span.to_x);
-                let prwatch = Self::clip_series(&prw_pts, span.from_x, span.to_x);
-                let calendar = vec![[span.from_x, span.from_x], [span.to_x, span.to_x]];
-                let base = Self::interp(&total_pts, span.from_x);
-                let allowed_val = UsageSums::allowed_day(base, span.from_x, span.to_x);
-                let allowed = vec![
-                    [span.from_x, base],
-                    [span.to_x, (base + allowed_val).min(100.0)],
-                ];
-                let GateCurves {
-                    pause,
-                    go_on,
-                    steps,
-                } = Self::gate_curves(&span, now, week_reset, limits, follow_anchor);
-                let mut high = used
-                    .iter()
-                    .chain(pause.iter())
-                    .map(|p| p[1])
-                    .fold(base + 5.0, f64::max)
-                    .min(100.0);
-                let low = used
-                    .iter()
-                    .chain(pause.iter())
-                    .chain(go_on.iter())
-                    .chain(allowed.iter())
-                    .chain(steps.iter())
-                    .map(|p| p[1])
-                    .fold(base, f64::min);
-                let floor = ((low / 10.0).floor() * 10.0).max(0.0);
-                if high - floor < 5.0 {
-                    high = (floor + 5.0).min(100.0);
-                }
-                let (hours, totals) = Self::hours_for(week_start, &span, &total_pts, &prw_pts);
-                let days_left =
-                    Whole::of(((100.0 - span.from_x) / (span.to_x - span.from_x).max(1e-9)).round())
-                        .max(1);
-                let left = (100.0 - base).max(0.0);
-                let note = format!(
-                    "The week allowed {allowed_val:.1} % that day: {left:.1} % left over {days_left} days."
-                );
-                json!({
-                    "start": span.start,
-                    "end": span.end,
-                    "startHour": span.start_hour,
-                    "startMin": span.start_min,
-                    "endDay": span.end_day,
-                    "endHour": span.end_hour,
-                    "endMin": span.end_min,
-                    "label": span.label,
-                    "short": span.short,
-                    "today": span.today,
-                    "from": span.from_x,
-                    "to": span.to_x,
-                    "base": (base * 10.0).round() / 10.0,
-                    "floor": (floor * 10.0).round() / 10.0,
-                    "high": (high * 10.0).round() / 10.0,
-                    "used": used,
-                    "prwatch": prwatch,
-                    "calendar": calendar,
-                    "allowed": allowed,
-                    "pause": pause,
-                    "goOn": go_on,
-                    "steps": steps,
-                    "hours": hours,
-                    "totals": totals,
-                    "note": note,
-                })
+                Self::one_day(
+                    span,
+                    week_start,
+                    now,
+                    &total_pts,
+                    &prw_pts,
+                    limits,
+                    follow_anchor,
+                )
             })
             .collect()
+    }
+
+    #[cfg(test)]
+    pub fn build(
+        week_start: i64,
+        now: i64,
+        snaps: &[Snap],
+        used_now: f64,
+        prw_now: f64,
+        limits: &Limits,
+        follow_anchor: Option<[f64; 2]>,
+    ) -> Vec<Value> {
+        Self::build_typed(
+            week_start,
+            now,
+            snaps,
+            used_now,
+            prw_now,
+            limits,
+            follow_anchor,
+        )
+        .into_iter()
+        .map(|day| serde_json::to_value(day).unwrap_or(Value::Null))
+        .collect()
     }
 }

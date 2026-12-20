@@ -31,6 +31,7 @@ workspace = true
 eframe.workspace = true
 prw-action.workspace = true
 prw-adapters.workspace = true
+prw-answers.workspace = true
 prw-backend.workspace = true
 prw-chat.workspace = true
 prw-cli.workspace = true

@@ -172,13 +172,20 @@ pub(crate) mod errors_health {
         assert_eq!(notified(&s).len(), 1, "announced once");
 
         let id = listed["errors"][0]["id"].as_str().unwrap().to_string();
-        let acked = post(&server, "/api/errors/acknowledge", &json!({"ids": [id]}));
+        let acked = prw_backend::reports::Reports::acknowledge_typed(
+            &server.runtime,
+            &prw_answers::errors::Acknowledge::These(vec![id]),
+        )
+        .unwrap();
         assert_eq!(
-            acked["summary"],
-            json!({"open": 0, "worst": null}),
-            "{acked}"
+            acked.answer.summary,
+            prw_answers::errors::Summary {
+                open: 0,
+                worst: None
+            },
+            "{acked:?}"
         );
-        assert_eq!(acked["errors"][0]["acknowledged"], true);
+        assert!(acked.answer.errors[0].acknowledged);
         let open = s.prw(&["errors", "--json"]).json();
         assert_eq!(open["version"], 2);
         assert_eq!(open["errors"].as_array().unwrap().len(), 0);

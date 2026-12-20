@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use prw_types::statedir::StateDir;
@@ -77,8 +76,11 @@ impl UpdatePress {
         (code, answer)
     }
 
-    pub fn whatsnew(parts: &dyn BackendParts, ask: &HashMap<String, String>) -> (u16, Value) {
-        (200, prw_updates::Updates::whats_new(ask, parts.git()))
+    pub fn whatsnew_typed(
+        parts: &dyn BackendParts,
+        ask: &prw_answers::whatsnew::WhatsNewAsk,
+    ) -> prw_answers::whatsnew::WhatsNew {
+        prw_updates::Updates::whats_new_typed(ask, parts.git())
     }
 
     pub async fn follow(runtime: Arc<AppRuntime>, stop: CancellationToken) {

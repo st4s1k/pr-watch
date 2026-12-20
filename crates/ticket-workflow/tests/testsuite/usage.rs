@@ -236,20 +236,20 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     let mut kept: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
     kept["repos"][0]["folder"] = json!(yours.to_str().unwrap());
     fs::write(&config, kept.to_string()).unwrap();
-    let press = |key: &str| server.api("POST", "/api/usage/mine", &json!({ "key": key }));
-    assert_eq!(press("orders").code, 400, "no PR named");
-    let free = press("orders#203");
-    assert_eq!(free.code, 409, "no limit holds it: {}", free.body);
-    assert!(free.json()["message"]
-        .as_str()
-        .unwrap()
-        .contains("no limit holds it"));
-    let opened = press("orders#202");
-    assert_eq!(opened.code, 200, "{}", opened.body);
-    assert_eq!(
-        opened.json()["message"],
-        "Your session on orders #202 is open"
-    );
+    let press = |key: &str| {
+        let pr = key
+            .parse::<prw_types::prkey::PrKey>()
+            .unwrap_or_else(|_| prw_types::prkey::PrKey::empty(prw_types::PrNumber::default()));
+        prw_backend::usagepress::UsagePress::open_mine_typed(&server.runtime, &pr)
+    };
+    let bad = press("orders").unwrap_err();
+    assert_eq!(bad.kind, prw_answers::refusal::RefusalKind::BadInput);
+    assert_eq!(bad.words, "no PR named");
+    let free = press("orders#203").unwrap_err();
+    assert_eq!(free.kind, prw_answers::refusal::RefusalKind::Conflict);
+    assert!(free.words.contains("no limit holds it"), "{}", free.words);
+    let opened = press("orders#202").unwrap();
+    assert_eq!(opened, "Your session on orders #202 is open");
     let launched = w.launches("yours", 1).remove(0);
     let args = launched["args"].as_array().unwrap();
     let line = "Use the prw-pr-review skill on orders PR 202";
@@ -268,12 +268,9 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         .expect("a session of yours is up");
     assert_eq!(session["pr"], "orders#202");
     assert_eq!(session["folder"], yours.to_str().unwrap());
-    let again = press("orders#202");
-    assert_eq!(again.code, 409, "it runs already: {}", again.body);
-    assert!(again.json()["message"]
-        .as_str()
-        .unwrap()
-        .contains("runs already"));
+    let again = press("orders#202").unwrap_err();
+    assert_eq!(again.kind, prw_answers::refusal::RefusalKind::Conflict);
+    assert!(again.words.contains("runs already"), "{}", again.words);
     assert_eq!(
         api(&server, "/api/status")["repos"][0]["prs"][0]["queued"]["usageWait"]["limit"],
         "pace gate",

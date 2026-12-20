@@ -1,4 +1,5 @@
 use crate::Error;
+use prw_answers::usage::UsageAnswer;
 use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
@@ -19,11 +20,11 @@ use crate::record::Record;
 pub struct SessionUsage;
 
 impl SessionUsage {
-    pub fn answer_at(
+    pub fn answer_typed(
         state_dir: &StateDir,
         claude: &dyn Provider,
         now: i64,
-    ) -> Result<Value, Error> {
+    ) -> Result<UsageAnswer, Error> {
         let mut conn =
             store::open(&state_dir.db()).or_else(|_| Store::open_read(&state_dir.db()))?;
         let passes = Self::passes(&conn)?;
@@ -36,7 +37,18 @@ impl SessionUsage {
             &passes,
             &prw_errors::ErrorLog,
         )
-        .json()?)
+        .typed()?)
+    }
+
+    pub fn answer_at(
+        state_dir: &StateDir,
+        claude: &dyn Provider,
+        now: i64,
+    ) -> Result<Value, Error> {
+        Ok(
+            serde_json::to_value(Self::answer_typed(state_dir, claude, now)?)
+                .unwrap_or(Value::Null),
+        )
     }
 
     pub fn passes(conn: &Db) -> Result<Vec<Pass>, Failure> {

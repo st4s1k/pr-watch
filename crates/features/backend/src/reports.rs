@@ -1,7 +1,10 @@
-use std::collections::HashMap;
-
 use prw_activity::logs::Ask;
 use prw_activity::sheet::Sheet;
+use prw_answers::activity::{ActivityAnswer, ActivityAsk, ActivityKind, ModelLine};
+use prw_answers::errors::{Acknowledge, ErrorsAnswer, ErrorsPanel, Summary};
+use prw_answers::health::HealthReport;
+use prw_answers::logs::{LogsAnswer, LogsAsk};
+use prw_answers::refusal::Refusal;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
@@ -12,7 +15,6 @@ use prw_store::store::{Db, SqlResult, Store};
 use prw_store::DbChange;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
 
 use crate::error::Read;
 use crate::learnedwrite::{LearnedEdit, LearnedWrite};
@@ -22,79 +24,63 @@ use crate::runtime::AppRuntime;
 pub struct Reports;
 
 impl Reports {
-    fn failed(why: impl std::fmt::Display) -> (u16, Value) {
-        (
-            500,
-            json!({"ok": false, "error": "failed", "message": why.to_string()}),
-        )
+    fn panel_typed(state_dir: &StateDir, message: Option<String>) -> Result<ErrorsPanel, Refusal> {
+        let conn =
+            Store::open_read(&state_dir.db()).map_err(|why| Refusal::failed(why.to_string()))?;
+        let records = prw_errors::Record::list(&conn, true)
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        let (open, worst) = prw_errors::Record::summary(&records);
+        let now = clock::now();
+        let errors = records.iter().map(|record| record.row(now)).collect();
+        Ok(ErrorsPanel {
+            ok: true,
+            message,
+            answer: ErrorsAnswer {
+                summary: Summary {
+                    open,
+                    worst: worst.map(String::from),
+                },
+                errors,
+            },
+            path: state_dir.db().display().to_string(),
+        })
     }
 
-    fn panel(state_dir: &StateDir, message: Option<&str>) -> (u16, Value) {
-        let read = Store::open_read(&state_dir.db())
-            .map_err(Read::from)
-            .and_then(|conn| prw_errors::Record::list(&conn, true).map_err(Read::from));
-        match read {
-            Err(why) => Self::failed(why),
-            Ok(records) => {
-                let (open, worst) = prw_errors::Record::summary(&records);
-                (
-                    200,
-                    json!({
-                        "ok": true,
-                        "message": message,
-                        "summary": {"open": open, "worst": worst},
-                        "errors": records.iter().map(Record::json).collect::<Vec<_>>(),
-                        "path": state_dir.db(),
-                    }),
-                )
-            }
-        }
+    pub fn errors_typed(state_dir: &StateDir) -> Result<ErrorsPanel, Refusal> {
+        Self::panel_typed(state_dir, None)
     }
 
-    pub fn errors(state_dir: &StateDir) -> (u16, Value) {
-        Self::panel(state_dir, None)
+    pub fn acknowledge_typed(
+        runtime: &AppRuntime,
+        which: &Acknowledge,
+    ) -> Result<ErrorsPanel, Refusal> {
+        let ids = match which {
+            Acknowledge::All => None,
+            Acknowledge::These(ids) => Some(ids.clone()),
+        };
+        let done = runtime
+            .write_blocking(Acknowledged { ids })
+            .map_err(|why| Refusal::failed(why.to_string()))?
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        runtime.nudge();
+        let message = match done {
+            0 => "Nothing to acknowledge".to_string(),
+            1 => "Acknowledged 1 error".to_string(),
+            count => format!("Acknowledged {count} errors"),
+        };
+        Self::panel_typed(&runtime.state_dir, Some(message))
     }
 
-    pub fn acknowledge(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let ids: Option<Vec<String>> = request["ids"]
-            .as_array()
-            .filter(|ids| ids.iter().all(Value::is_string))
-            .map(|ids| {
-                ids.iter()
-                    .filter_map(|id| id.as_str().map(String::from))
-                    .collect()
-            });
-        if request["all"] != true && ids.is_none() {
-            return (
-                400,
-                json!({"ok": false, "message": "send {\"ids\": [...]} or {\"all\": true}"}),
-            );
-        }
-        let ids = if request["all"] == true { None } else { ids };
-        let done = runtime.write_blocking(Acknowledged { ids });
-        match done {
-            Err(why) => Self::failed(why),
-            Ok(Err(why)) => Self::failed(why),
-            Ok(Ok(0)) => Self::panel(&runtime.state_dir, Some("Nothing to acknowledge")),
-            Ok(Ok(1)) => Self::panel(&runtime.state_dir, Some("Acknowledged 1 error")),
-            Ok(Ok(done)) => Self::panel(
-                &runtime.state_dir,
-                Some(&format!("Acknowledged {done} errors")),
-            ),
-        }
-    }
-
-    pub fn health(
+    pub fn health_typed(
         state_dir: &StateDir,
         registry: &Registry,
         parts: &dyn BackendParts,
-        ask: &HashMap<String, String>,
-    ) -> (u16, Value) {
-        let fresh = ask.get("fresh").is_some_and(|v| v == "1");
+        fresh: bool,
+    ) -> HealthReport {
         if fresh {
             Providers::look_again();
         }
-        let found = prw_health::Health::answer(
+        prw_health::Health::answer_typed(
             state_dir,
             registry,
             parts.host_or(),
@@ -110,92 +96,97 @@ impl Reports {
                 .failure()
             },
             fresh,
-        );
-        (200, found)
+        )
     }
 
-    pub fn activity(state_dir: &StateDir, ask: &HashMap<String, String>) -> (u16, Value) {
-        let get = |name: &str| ask.get(name).map_or("", String::as_str);
+    pub(crate) fn activity_query(
+        state_dir: &StateDir,
+        kind: &str,
+        repo: &str,
+        page: &str,
+    ) -> ActivityAnswer {
         let now = clock::now();
         let used = Providers::new(state_dir).used_clis();
         let repos = Settings::of(state_dir).watched();
-        let learned = LearnedRules::activity_rows(state_dir, &repos);
-        let mut sheet = Sheet {
-            kind: get("kind"),
-            repo: get("repo"),
-            page: get("page"),
-        }
-        .answer_with(state_dir, now, &learned);
-        sheet["models"] = Self::models_of_week(state_dir, now, &used);
-        sheet["hasClaude"] = json!(used.contains(&Cli::Claude));
-        (200, sheet)
+        let learned = LearnedRules::activity_rows_typed(state_dir, &repos);
+        let mut sheet = Sheet { kind, repo, page }.answer_typed(state_dir, now, &learned);
+        sheet.models = Self::models_of_week(state_dir, now, &used);
+        sheet.has_claude = used.contains(&Cli::Claude);
+        sheet
     }
 
-    pub fn learned_undo(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let rev_id = request["rev_id"].as_str().unwrap_or("").trim().to_string();
+    pub fn activity_typed(state_dir: &StateDir, ask: &ActivityAsk) -> ActivityAnswer {
+        Self::activity_query(
+            state_dir,
+            ask.kind.map_or("", ActivityKind::key),
+            ask.repo.as_deref().unwrap_or(""),
+            &ask.page.to_string(),
+        )
+    }
+
+    pub fn learned_undo_typed(runtime: &AppRuntime, rev_id: &str) -> Result<String, Refusal> {
+        let rev_id = rev_id.trim().to_string();
         if rev_id.is_empty() {
-            return (400, json!({"ok": false, "message": "rev_id is required"}));
+            return Err(Refusal::bad_input("rev_id is required"));
         }
         match runtime.write_blocking(LearnedWrite {
             state_dir: runtime.state_dir.clone(),
             edit: LearnedEdit::Undo { rev_id },
         }) {
-            Ok(Ok(_)) => (
-                200,
-                json!({"ok": true, "message": "Undid learned rule change."}),
-            ),
-            Ok(Err(why)) => (400, json!({"ok": false, "message": why.line})),
-            Err(why) => Self::failed(why),
+            Ok(Ok(_)) => {
+                runtime.nudge();
+                Ok("Undid learned rule change.".into())
+            }
+            Ok(Err(why)) => Err(Refusal::bad_input(why.line)),
+            Err(why) => Err(Refusal::failed(why.to_string())),
         }
     }
 
-    pub fn learned_promote(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
-        let rev_id = request["rev_id"].as_str().unwrap_or("").trim().to_string();
+    pub fn learned_promote_typed(
+        runtime: &AppRuntime,
+        rev_id: &str,
+        accept: bool,
+    ) -> Result<String, Refusal> {
+        let rev_id = rev_id.trim().to_string();
         if rev_id.is_empty() {
-            return (400, json!({"ok": false, "message": "rev_id is required"}));
+            return Err(Refusal::bad_input("rev_id is required"));
         }
-        let accept = request["accept"] == true;
         match runtime.write_blocking(LearnedWrite {
             state_dir: runtime.state_dir.clone(),
             edit: LearnedEdit::Promote { rev_id, accept },
         }) {
-            Ok(Ok(Some(_))) => (
-                200,
-                json!({"ok": true, "message": "Moved rule to Every repo."}),
-            ),
-            Ok(Ok(None)) => (200, json!({"ok": true, "message": "Dismissed."})),
-            Ok(Err(why)) => (400, json!({"ok": false, "message": why.line})),
-            Err(why) => Self::failed(why),
+            Ok(Ok(Some(_))) => {
+                runtime.nudge();
+                Ok("Moved rule to Every repo.".into())
+            }
+            Ok(Ok(None)) => {
+                runtime.nudge();
+                Ok("Dismissed.".into())
+            }
+            Ok(Err(why)) => Err(Refusal::bad_input(why.line)),
+            Err(why) => Err(Refusal::failed(why.to_string())),
         }
     }
 
-    fn models_of_week(state_dir: &StateDir, now: i64, allowed: &[Cli]) -> Value {
+    fn models_of_week(state_dir: &StateDir, now: i64, allowed: &[Cli]) -> Vec<ModelLine> {
         let passes = Store::open_read(&state_dir.db())
             .ok()
             .and_then(|conn| prw_sessions::usage::SessionUsage::passes(&conn).ok())
             .unwrap_or_default();
-        json!(prw_usage::week::Group::lines(
-            &passes,
-            &prw_usage::units::all_logs(),
-            now,
-            allowed
-        ))
+        prw_usage::week::Group::lines_typed(&passes, &prw_usage::units::all_logs(), now, allowed)
     }
 
-    pub fn logs_sheet(state_dir: &StateDir, query: &HashMap<String, String>) -> (u16, Value) {
-        let Some(ask) = Ask::of(query) else {
-            return (
-                400,
-                json!({"error": "which log? name=events or errors, and after or before as a number"}),
-            );
-        };
-        let read = Store::open_read(&state_dir.db())
+    pub(crate) fn logs_sheet_ask(state_dir: &StateDir, ask: &Ask) -> Result<LogsAnswer, Refusal> {
+        let conn = Store::open_read(&state_dir.db())
             .map_err(Read::from)
-            .and_then(|conn| {
-                ask.answer(state_dir, &conn, clock::now())
-                    .map_err(Read::from)
-            });
-        read.map_or_else(Self::failed, |found| (200, found))
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        ask.answer_typed(state_dir, &conn, clock::now())
+            .map_err(Read::from)
+            .map_err(|why| Refusal::failed(why.to_string()))
+    }
+
+    pub fn logs_sheet_typed(state_dir: &StateDir, ask: &LogsAsk) -> Result<LogsAnswer, Refusal> {
+        Self::logs_sheet_ask(state_dir, &Ask::of_typed(ask))
     }
 }
 

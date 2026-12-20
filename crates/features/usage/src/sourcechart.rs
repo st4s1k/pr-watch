@@ -1,6 +1,11 @@
 use num_traits::ToPrimitive;
+use prw_answers::usage::{
+    AxisTagRow, KpiCalendar, KpiFiveHour, KpiRunsOut, KpiWeek, RunOutRow, SourceKpis, SpendBandRow,
+    SpendEndRow, UsageSource, WeekSeries,
+};
 use prw_types::clock::{self, DAY};
-use serde_json::{json, Value};
+#[cfg(test)]
+use serde_json::Value;
 
 use crate::agy::SourceId;
 use crate::day::DayBuilder;
@@ -35,17 +40,17 @@ impl SourceView {
         ((at - week_start).to_f64().unwrap_or_default() / WEEK_SECS * 100.0).clamp(0.0, 100.0)
     }
 
-    fn day_marks(week_start: i64) -> Vec<Value> {
+    fn day_marks(week_start: i64) -> Vec<(f64, String)> {
         let offset = clock::local_offset(week_start);
         let first = (week_start + offset).div_euclid(DAY);
-        let mut found = vec![json!([0.0, UsageWords::weekday(first)])];
+        let mut found = vec![(0.0, UsageWords::weekday(first).to_string())];
         for n in 1..8 {
             let x = Self::x_of(week_start, first * DAY - offset + n * DAY);
             if x > 0.0 && x < 100.0 {
-                found.push(json!([
+                found.push((
                     (x * 1000.0).round() / 1000.0,
-                    UsageWords::weekday(first + n)
-                ]));
+                    UsageWords::weekday(first + n).to_string(),
+                ));
             }
         }
         found
@@ -100,13 +105,13 @@ impl SourceView {
         limits: &Limits,
         follow_anchor: Option<[f64; 2]>,
         now: i64,
-    ) -> Value {
+    ) -> Option<SpendBandRow> {
         if limits.mode != Mode::Calendar || limits.follow_line || limits.spend <= 0.0 {
-            return Value::Null;
+            return None;
         }
         let spend_now = limits.spend_now(now);
         if spend_now <= 0.0 {
-            return Value::Null;
+            return None;
         }
         let x_now = Self::x_of(week_start, now);
         let end_ts = limits.spend_end.or(limits.spend_at);
@@ -144,21 +149,103 @@ impl SourceView {
         let end = end_ts
             .zip(x_end)
             .filter(|(_, x)| *x >= x_now && *x <= 100.0)
-            .map(|(ts, x)| {
-                json!({
-                    "x": x,
-                    "label": UsageWords::at(ts, now),
-                })
+            .map(|(ts, x)| SpendEndRow {
+                x,
+                label: UsageWords::at(ts, now),
             });
-        json!({
-            "base": base,
-            "top": top,
-            "label": format!("+{:.0} %", spend_now.round()),
-            "end": end,
+        Some(SpendBandRow {
+            base,
+            top,
+            label: format!("+{:.0} %", spend_now.round()),
+            end,
         })
     }
 
-    pub fn json(input: &SourceInput<'_>) -> Value {
+    fn zig_path(
+        input: &SourceInput<'_>,
+        week_start: i64,
+        cal_now: f64,
+        follow_anchor: Option<[f64; 2]>,
+        total_pts: &[[f64; 2]],
+        free_from: f64,
+    ) -> (Vec<[f64; 2]>, Option<f64>) {
+        let now = input.now;
+        let week_reset = input.week_reset;
+        let series_points: Vec<Point> = total_pts.iter().map(|&[x, y]| Point { x, y }).collect();
+        let Some(rate) = zigzag::usual_pace(&series_points) else {
+            return (Vec::new(), None);
+        };
+        let zig = match input.limits.mode {
+            Mode::Calendar => Zig::of(
+                &Start {
+                    at: Point {
+                        x: cal_now,
+                        y: input.week_used,
+                    },
+                    rate,
+                    held: input.held_week,
+                    rides: !input.limits.resume,
+                },
+                &Lines {
+                    pause: &|x| input.limits.pause_cal(x, now, follow_anchor, 0.0),
+                    go_on: &|x| {
+                        let drop = if input.limits.resume {
+                            input.limits.pace_gap()
+                        } else {
+                            0.0
+                        };
+                        input.limits.pause_cal(x, now, follow_anchor, drop)
+                    },
+                    budget: 100.0,
+                    free_from,
+                },
+            ),
+            Mode::Workdays => {
+                let cap_at = |x: f64| {
+                    let at = week_start + ((x / 100.0) * WEEK_SECS).round().to_i64().unwrap_or(0);
+                    (100.0 - input.limits.workdays_kept(at, week_reset)).max(0.0)
+                };
+                Zig::of(
+                    &Start {
+                        at: Point {
+                            x: cal_now,
+                            y: input.week_used,
+                        },
+                        rate,
+                        held: input.week_used >= cap_at(cal_now) - 1e-6,
+                        rides: false,
+                    },
+                    &Lines {
+                        pause: &cap_at,
+                        go_on: &cap_at,
+                        budget: 100.0,
+                        free_from,
+                    },
+                )
+            }
+            Mode::Whole => Zig::of(
+                &Start {
+                    at: Point {
+                        x: cal_now,
+                        y: input.week_used,
+                    },
+                    rate,
+                    held: false,
+                    rides: true,
+                },
+                &Lines {
+                    pause: &|_| 101.0,
+                    go_on: &|_| 101.0,
+                    budget: 100.0,
+                    free_from: 0.0,
+                },
+            ),
+        };
+        let path: Vec<[f64; 2]> = zig.path.into_iter().map(|p| [p.x, p.y]).collect();
+        (path, zig.out)
+    }
+
+    pub fn typed(input: &SourceInput<'_>) -> UsageSource {
         let now = input.now;
         let week_reset = input.week_reset;
         let week_start = week_reset - 7 * DAY;
@@ -217,89 +304,21 @@ impl SourceView {
             "muted"
         };
 
-        let series_points: Vec<Point> = total_pts.iter().map(|&[x, y]| Point { x, y }).collect();
-        let rate = zigzag::usual_pace(&series_points);
         let free_from = 100.0 - f64::from(limits::LAST_HOURS) * zigzag::HOUR;
-        let (zig_pts, run_out_x) = match rate {
-            Some(rate) => {
-                let zig = match input.limits.mode {
-                    Mode::Calendar => Zig::of(
-                        &Start {
-                            at: Point {
-                                x: cal_now,
-                                y: input.week_used,
-                            },
-                            rate,
-                            held: input.held_week,
-                            rides: !input.limits.resume,
-                        },
-                        &Lines {
-                            pause: &|x| input.limits.pause_cal(x, now, follow_anchor, 0.0),
-                            go_on: &|x| {
-                                let drop = if input.limits.resume {
-                                    input.limits.pace_gap()
-                                } else {
-                                    0.0
-                                };
-                                input.limits.pause_cal(x, now, follow_anchor, drop)
-                            },
-                            budget: 100.0,
-                            free_from,
-                        },
-                    ),
-                    Mode::Workdays => {
-                        let cap_at = |x: f64| {
-                            let at = week_start
-                                + ((x / 100.0) * WEEK_SECS).round().to_i64().unwrap_or(0);
-                            (100.0 - input.limits.workdays_kept(at, week_reset)).max(0.0)
-                        };
-                        Zig::of(
-                            &Start {
-                                at: Point {
-                                    x: cal_now,
-                                    y: input.week_used,
-                                },
-                                rate,
-                                held: input.week_used >= cap_at(cal_now) - 1e-6,
-                                rides: false,
-                            },
-                            &Lines {
-                                pause: &cap_at,
-                                go_on: &cap_at,
-                                budget: 100.0,
-                                free_from,
-                            },
-                        )
-                    }
-                    Mode::Whole => Zig::of(
-                        &Start {
-                            at: Point {
-                                x: cal_now,
-                                y: input.week_used,
-                            },
-                            rate,
-                            held: false,
-                            rides: true,
-                        },
-                        &Lines {
-                            pause: &|_| 101.0,
-                            go_on: &|_| 101.0,
-                            budget: 100.0,
-                            free_from: 0.0,
-                        },
-                    ),
-                };
-                let path: Vec<[f64; 2]> = zig.path.into_iter().map(|p| [p.x, p.y]).collect();
-                (path, zig.out)
-            }
-            None => (Vec::new(), None),
-        };
+        let (zig_pts, run_out_x) = Self::zig_path(
+            input,
+            week_start,
+            cal_now,
+            follow_anchor,
+            &total_pts,
+            free_from,
+        );
         let run_out = run_out_x.map(|x| {
             let at = week_start + ((x / 100.0) * WEEK_SECS).round().to_i64().unwrap_or(0);
-            json!({
-                "x": x,
-                "label": UsageWords::at(at, now),
-            })
+            RunOutRow {
+                x,
+                label: UsageWords::at(at, now),
+            }
         });
         let (runs_out_val, runs_out_tone) = if input.week_used >= 100.0 {
             ("Out".to_string(), "red")
@@ -334,30 +353,27 @@ impl SourceView {
         let steps = Self::week_steps(week_start, week_reset, input.limits);
         let spend = Self::spend_band(week_start, input.limits, follow_anchor, now);
 
-        let mut tags = vec![json!({
-            "words": format!("{:.0} %", input.week_used.round()),
-            "tone": week_tone,
-            "y": input.week_used,
-        })];
+        let mut tags = vec![AxisTagRow {
+            words: format!("{:.0} %", input.week_used.round()),
+            tone: week_tone.to_string(),
+            y: input.week_used,
+        }];
         if input.limits.mode == Mode::Calendar {
-            tags.push(json!({
-                "words": format!("Pause {:.0} %", pause_now.round()),
-                "tone": "amber",
-                "y": pause_now,
-            }));
+            tags.push(AxisTagRow {
+                words: format!("Pause {:.0} %", pause_now.round()),
+                tone: "amber".to_string(),
+                y: pause_now,
+            });
         }
 
-        let five_hour_kpi = input.window_used.map(|w| {
-            let note = input.window_reset.map_or_else(String::new, |r| {
+        let five_hour_kpi = input.window_used.map(|w| KpiFiveHour {
+            value: format!("{w:.0} %"),
+            note: input.window_reset.map_or_else(String::new, |r| {
                 format!("Resets {}", UsageWords::at(r, now))
-            });
-            json!({
-                "value": format!("{w:.0} %"),
-                "note": note,
-                "tone": "plain",
-            })
+            }),
+            tone: "plain".to_string(),
         });
-        let held_opt = (!input.held_line.is_empty()).then_some(input.held_line);
+        let held_opt = (!input.held_line.is_empty()).then(|| input.held_line.to_string());
         let mut summary_parts = vec![format!("{:.1} % week used", input.week_used)];
         if let Some(w) = input.window_used {
             summary_parts.push(format!("{w:.0} % 5h used"));
@@ -367,7 +383,7 @@ impl SourceView {
             summary_parts.push(format!("read {}", UsageWords::at(input.read_at, now)));
         }
 
-        let days = DayBuilder::build(
+        let days = DayBuilder::build_typed(
             week_start,
             now,
             &week_snaps,
@@ -377,55 +393,60 @@ impl SourceView {
             follow_anchor,
         );
         let five_hour =
-            FiveHourBuilder::build(input.window_used, input.window_reset, input.snaps, now);
+            FiveHourBuilder::build_typed(input.window_used, input.window_reset, input.snaps, now);
 
-        json!({
-            "id": input.id.key(),
-            "name": input.id.label(),
-            "plan": input.plan,
-            "readAt": input.read_at,
-            "summary": summary_parts.join(" · "),
-            "kpis": {
-                "fiveHour": five_hour_kpi,
-                "week": {
-                    "value": format!("{:.1} %", input.week_used),
-                    "note": format!("Resets {reset_words}"),
-                    "pace": pace_words,
-                    "paceTone": pace_tone,
-                    "held": held_opt,
-                    "heldTone": "amber",
+        UsageSource {
+            id: input.id.key().to_string(),
+            name: input.id.label().to_string(),
+            plan: input.plan.to_string(),
+            read_at: input.read_at,
+            summary: summary_parts.join(" · "),
+            kpis: SourceKpis {
+                five_hour: five_hour_kpi,
+                week: KpiWeek {
+                    value: format!("{:.1} %", input.week_used),
+                    note: format!("Resets {reset_words}"),
+                    pace: pace_words,
+                    pace_tone: pace_tone.to_string(),
+                    held: held_opt,
+                    held_tone: "amber".to_string(),
                 },
-                "calendar": {
-                    "value": format!("{cal_now:.1} %"),
-                    "note": "of the week gone",
+                calendar: KpiCalendar {
+                    value: format!("{cal_now:.1} %"),
+                    note: "of the week gone".to_string(),
                 },
-                "runsOut": {
-                    "value": runs_out_val,
-                    "tone": runs_out_tone,
-                    "note": "at this week's pace",
+                runs_out: KpiRunsOut {
+                    value: runs_out_val,
+                    tone: runs_out_tone.to_string(),
+                    note: "at this week's pace".to_string(),
                 },
             },
-            "week": {
-                "top": 104.0,
-                "weekTone": week_tone,
-                "weekStart": week_start,
-                "weekReset": week_reset,
-                "dayMarks": Self::day_marks(week_start),
-                "total": total_pts,
-                "prwatch": prw_pts,
-                "sessions": sess_pts,
-                "pause": pause_curve,
-                "goOn": go_on_curve,
-                "spend": spend,
-                "steps": steps,
-                "weekLine": week_line,
-                "zig": zig_pts,
-                "quietFrom": free_from,
-                "runOut": run_out,
-                "tags": tags,
+            week: WeekSeries {
+                top: 104.0,
+                week_tone: week_tone.to_string(),
+                week_start,
+                week_reset,
+                day_marks: Self::day_marks(week_start),
+                total: total_pts,
+                prwatch: prw_pts,
+                sessions: sess_pts,
+                pause: pause_curve,
+                go_on: go_on_curve,
+                spend,
+                steps,
+                week_line,
+                zig: zig_pts,
+                quiet_from: free_from,
+                run_out,
+                tags,
             },
-            "days": days,
-            "fiveHour": five_hour,
-        })
+            days,
+            five_hour,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn json(input: &SourceInput<'_>) -> Value {
+        serde_json::to_value(Self::typed(input)).unwrap_or(Value::Null)
     }
 }

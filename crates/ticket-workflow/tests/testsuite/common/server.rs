@@ -196,7 +196,7 @@ impl Server {
     }
 
     pub fn get(&self, path: &str) -> Reply {
-        let (code, value) = Backend::get(&self.runtime, path);
+        let (code, value) = prw_backend::readpath::ReadPath::get_live(&self.runtime, path);
         Reply {
             code,
             head: String::new(),

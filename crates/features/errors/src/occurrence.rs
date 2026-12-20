@@ -1,8 +1,9 @@
+use prw_answers::logs::LogLine;
 use prw_core::log::OrLog;
 use prw_store::store::{self, params, AsRx, SqlResult};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::Error;
 
@@ -51,10 +52,21 @@ impl Occurrence {
         }
     }
 
+    pub fn log_line(&self) -> LogLine {
+        LogLine {
+            n: self.n,
+            at: clock::stamp(self.at),
+            id: Some(self.id.clone()),
+            source: self.source.clone(),
+            severity: self.severity.clone(),
+            repo: self.repo.clone(),
+            message: self.message.clone(),
+            detail: self.detail.clone(),
+            ..LogLine::default()
+        }
+    }
+
     pub fn json(&self) -> Value {
-        json!({
-            "n": self.n, "at": clock::stamp(self.at), "id": self.id, "source": self.source, "severity": self.severity,
-            "repo": self.repo, "message": self.message, "detail": self.detail,
-        })
+        serde_json::to_value(self.log_line()).unwrap_or(Value::Null)
     }
 }

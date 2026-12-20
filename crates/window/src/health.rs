@@ -1,42 +1,17 @@
 use crate::prw::Prw;
 use crate::reading::Reading;
+pub use prw_answers::health::{Check, Health, Moved};
 use prw_ui::theme::Tone;
-use serde::Deserialize;
 use std::sync::mpsc::Receiver;
 
 const LIT_FOR: f64 = 4.0;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-pub struct Health {
-    #[serde(default)]
-    pub at: String,
-    #[serde(default)]
-    pub when: String,
-    pub checks: Vec<Check>,
-    #[serde(default)]
-    pub changed: Option<Vec<Moved>>,
+pub trait CheckUi {
+    fn tone(&self) -> Tone;
 }
 
-impl Health {
-    pub fn parse(body: &str) -> Result<Health, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Check {
-    pub id: String,
-    pub level: String,
-    pub name: String,
-    pub text: String,
-    pub fix: String,
-    pub sign_in: String,
-    pub command: String,
-}
-
-impl Check {
-    pub fn tone(&self) -> Tone {
+impl CheckUi for Check {
+    fn tone(&self) -> Tone {
         let levels = [
             ("green", Tone::Green),
             ("amber", Tone::Amber),
@@ -47,25 +22,6 @@ impl Check {
             .find_map(|(level, tone)| (self.level == level).then_some(tone))
             .unwrap_or(Tone::Muted)
     }
-
-    pub fn word(&self) -> &str {
-        let words = [("green", "OK"), ("amber", "Warning"), ("red", "Problem")];
-        words
-            .into_iter()
-            .find_map(|(level, word)| (self.level == level).then_some(word))
-            .unwrap_or(self.level.as_str())
-    }
-
-    pub fn fix_shown(&self) -> Option<&str> {
-        (self.level != "green" && !self.fix.is_empty()).then_some(self.fix.as_str())
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Moved {
-    pub id: String,
-    pub name: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

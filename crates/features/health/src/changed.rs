@@ -1,30 +1,47 @@
+use prw_answers::health::{Check, Moved};
+#[cfg(test)]
 use serde_json::{json, Value};
 
 pub(crate) struct Changed;
 
 impl Changed {
-    pub(crate) fn between(before: &Value, after: &Value) -> Vec<Value> {
-        let (was, now) = (Self::checks(before), Self::checks(after));
-        let colour = |checks: &[Value], id: &Value| {
-            checks
-                .iter()
-                .find(|check| check["id"] == *id)
-                .map(|check| check["level"].clone())
-        };
-        let moved = now
+    fn level_of<'a>(checks: &'a [Check], id: &str) -> Option<&'a str> {
+        checks
             .iter()
-            .filter(|check| colour(was, &check["id"]).as_ref() != Some(&check["level"]));
-        let gone = was
+            .find(|check| check.id == id)
+            .map(|check| check.level.as_str())
+    }
+
+    pub(crate) fn between_checks(before: &[Check], after: &[Check]) -> Vec<Moved> {
+        let moved = after
             .iter()
-            .filter(|check| colour(now, &check["id"]).is_none());
+            .filter(|check| Self::level_of(before, &check.id) != Some(check.level.as_str()));
+        let gone = before
+            .iter()
+            .filter(|check| Self::level_of(after, &check.id).is_none());
         moved
             .chain(gone)
-            .map(|check| json!({"id": check["id"], "name": check["name"]}))
+            .map(|check| Moved {
+                id: check.id.clone(),
+                name: check.name.clone(),
+            })
             .collect()
     }
 
-    fn checks(answer: &Value) -> &[Value] {
-        answer["checks"].as_array().map_or(&[], Vec::as_slice)
+    #[cfg(test)]
+    pub(crate) fn between(before: &Value, after: &Value) -> Vec<Value> {
+        let parse = |val: &Value| -> Vec<Check> {
+            val["checks"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|row| serde_json::from_value(row.clone()).ok())
+                .collect()
+        };
+        Self::between_checks(&parse(before), &parse(after))
+            .into_iter()
+            .map(|m| json!({"id": m.id, "name": m.name}))
+            .collect()
     }
 }
 

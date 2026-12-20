@@ -16,6 +16,7 @@ workspace = true
 
 [dependencies]
 flate2.workspace = true
+prw-answers.workspace = true
 prw-core.workspace = true
 prw-types.workspace = true
 prw-errors.workspace = true

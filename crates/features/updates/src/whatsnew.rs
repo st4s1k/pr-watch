@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
-use serde_json::{json, Value};
+use prw_answers::whatsnew::{Note, WhatsNew as WhatsNewAnswer, WhatsNewAsk};
+use serde_json::Value;
 
 use prw_core::git::Git;
 use prw_core::here::Here;
@@ -12,24 +13,16 @@ const PAGE: usize = 5;
 const SINCE_MOST: usize = 30;
 
 pub struct WhatsNew {
-    entries: Vec<Value>,
+    entries: Vec<Note>,
 }
 
 impl WhatsNew {
-    fn tag(entry: &Value) -> Option<&str> {
-        entry["version"].as_str()
-    }
-
-    fn title(entry: &Value) -> &str {
-        entry["title"].as_str().unwrap_or_default()
-    }
-
-    fn since(&self, seen: &str, running: &str, app: bool) -> Vec<Value> {
+    fn since(&self, seen: &str, running: &str, app: bool) -> Vec<Note> {
         let entries = &self.entries;
         let Some(low) = Version::lead(seen).and_then(Version::parse) else {
-            let own: Vec<Value> = entries
+            let own: Vec<Note> = entries
                 .iter()
-                .filter(|one| Self::tag(one) == Some(running))
+                .filter(|one| one.version.as_deref() == Some(running))
                 .take(1)
                 .cloned()
                 .collect();
@@ -42,58 +35,83 @@ impl WhatsNew {
         let high = Version::parse(running);
         entries
             .iter()
-            .filter(|entry| match Self::tag(entry).and_then(Version::parse) {
-                None => !app && Self::title(entry) == "Unreleased",
-                Some(key) => low < key && high.is_none_or(|high| key <= high),
-            })
+            .filter(
+                |entry| match entry.version.as_deref().and_then(Version::parse) {
+                    None => !app && entry.title == "Unreleased",
+                    Some(key) => low < key && high.is_none_or(|high| key <= high),
+                },
+            )
             .cloned()
             .collect()
     }
 
-    fn before(&self, from: &str) -> Vec<Value> {
+    fn before(&self, from: &str) -> Vec<Note> {
         let at = self
             .entries
             .iter()
-            .position(|one| Self::title(one) == from)
+            .position(|one| one.title == from)
             .map_or(self.entries.len(), |at| at + 1);
         self.entries[at..]
             .iter()
-            .filter(|one| Self::title(one) != "Unreleased")
+            .filter(|one| one.title != "Unreleased")
             .cloned()
             .collect()
     }
 
-    pub fn refused(message: impl Into<String>) -> Value {
-        json!({"ok": false, "entries": [], "more": false, "message": message.into()})
+    pub fn refused_typed(message: impl Into<String>) -> WhatsNewAnswer {
+        WhatsNewAnswer {
+            ok: false,
+            entries: Vec::new(),
+            more: false,
+            message: message.into(),
+        }
     }
 
-    pub fn answer(query: &HashMap<String, String>, here: &Here, git: Option<&dyn Git>) -> Value {
-        let Some(asked) = ["since", "at", "before"]
-            .into_iter()
-            .find(|key| query.contains_key(*key))
-        else {
-            return Self::refused("ask since, at or before");
-        };
+    pub fn refused(message: impl Into<String>) -> Value {
+        serde_json::to_value(Self::refused_typed(message)).unwrap_or(Value::Null)
+    }
+
+    pub fn answer_typed(ask: &WhatsNewAsk, here: &Here, git: Option<&dyn Git>) -> WhatsNewAnswer {
         let all = WhatsNew {
-            entries: Notes(&here.changelog()).sections(),
+            entries: Notes(&here.changelog()).notes(),
         };
-        let (running, wanted) = (here.version(git), query[asked].as_str());
-        let (found, most) = match asked {
-            "since" => (all.since(wanted, &running, here.app.is_some()), SINCE_MOST),
-            "at" => (
+        let running = here.version(git);
+        let (found, most) = match ask {
+            WhatsNewAsk::Since(wanted) => {
+                (all.since(wanted, &running, here.app.is_some()), SINCE_MOST)
+            }
+            WhatsNewAsk::At(wanted) => (
                 all.entries
                     .iter()
-                    .filter(|one| Self::tag(one) == Some(wanted))
+                    .filter(|one| one.version.as_deref() == Some(wanted.as_str()))
                     .cloned()
                     .collect(),
                 1,
             ),
-            _ => (all.before(wanted), PAGE),
+            WhatsNewAsk::Before(wanted) => (all.before(wanted), PAGE),
         };
-        let shown: Vec<Value> = found.into_iter().take(most).collect();
+        let shown: Vec<Note> = found.into_iter().take(most).collect();
         let more = shown
             .last()
-            .is_some_and(|last| !all.before(Self::title(last)).is_empty());
-        json!({"ok": true, "entries": shown, "more": more})
+            .is_some_and(|last| !all.before(&last.title).is_empty());
+        WhatsNewAnswer {
+            ok: true,
+            entries: shown,
+            more,
+            message: String::new(),
+        }
+    }
+
+    pub fn answer(query: &HashMap<String, String>, here: &Here, git: Option<&dyn Git>) -> Value {
+        let ask = if let Some(wanted) = query.get("since") {
+            WhatsNewAsk::Since(wanted.clone())
+        } else if let Some(wanted) = query.get("at") {
+            WhatsNewAsk::At(wanted.clone())
+        } else if let Some(wanted) = query.get("before") {
+            WhatsNewAsk::Before(wanted.clone())
+        } else {
+            return Self::refused("ask since, at or before");
+        };
+        serde_json::to_value(Self::answer_typed(&ask, here, git)).unwrap_or(Value::Null)
     }
 }

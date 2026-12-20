@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::fs;
 use std::sync::Arc;
 
@@ -21,7 +20,6 @@ use serde_json::json;
 
 use crate::parts::BackendParts;
 use crate::reports::Reports;
-use crate::routes::Backend;
 use crate::runtime::AppRuntime;
 
 struct FakeClock;
@@ -178,39 +176,25 @@ async fn learned_undo_promote_and_settings_routes_update_db_and_activity() {
         .await
         .unwrap();
 
-    let (status, sheet) = Reports::activity(&state_dir, &HashMap::new());
-    assert_eq!(status, 200);
-    let items = sheet["items"].as_array().unwrap();
-    assert_eq!(sheet["kinds"]["learned"], 2);
-    assert_eq!(items[0]["repeat"], true);
-    assert_eq!(items[0]["promote_id"], rev2.rev_id);
-    assert_eq!(items[1]["rev_id"], rev1.rev_id);
+    let sheet = Reports::activity_typed(&state_dir, &prw_answers::activity::ActivityAsk::default());
+    assert_eq!(sheet.kinds.get("learned"), Some(&2));
+    assert!(sheet.items[0].repeat);
+    assert_eq!(
+        sheet.items[0].promote_id.as_deref(),
+        Some(rev2.rev_id.as_str())
+    );
+    assert_eq!(sheet.items[1].rev_id.as_deref(), Some(rev1.rev_id.as_str()));
 
-    let (code, reply) = Backend::post_async(
-        &runtime,
-        "/api/activity/learned/promote",
-        &json!({"rev_id": rev2.rev_id, "accept": true}),
-    )
-    .await;
-    assert_eq!(code, 200, "{reply}");
+    let promoted = Reports::learned_promote_typed(&runtime, &rev2.rev_id, true);
+    assert!(promoted.is_ok(), "{promoted:?}");
     assert!(LearnedRules::all_path(&state_dir).exists());
 
-    let (code, _) = Backend::post_async(
-        &runtime,
-        "/api/activity/learned/undo",
-        &json!({"rev_id": rev1.rev_id}),
-    )
-    .await;
-    assert_eq!(code, 200);
-    let (code_again, _) = Backend::post_async(
-        &runtime,
-        "/api/activity/learned/undo",
-        &json!({"rev_id": rev1.rev_id}),
-    )
-    .await;
-    assert_eq!(code_again, 400);
+    let undone = Reports::learned_undo_typed(&runtime, &rev1.rev_id);
+    assert!(undone.is_ok(), "{undone:?}");
+    let again = Reports::learned_undo_typed(&runtime, &rev1.rev_id).unwrap_err();
+    assert_eq!(again.kind, prw_answers::refusal::RefusalKind::BadInput);
 
-    let (code, edited) = Backend::post_async(
+    let (code, edited) = crate::routes::Backend::post_async(
         &runtime,
         "/api/tickets/instructions/learned/edit",
         &json!({"scope": "api", "text": "- Validate all inputs\n"}),
@@ -220,7 +204,7 @@ async fn learned_undo_promote_and_settings_routes_update_db_and_activity() {
     assert_eq!(edited["learned"][1]["scope"], "api");
     assert_eq!(edited["learned"][1]["count"], 1);
 
-    let (code, removed) = Backend::post_async(
+    let (code, removed) = crate::routes::Backend::post_async(
         &runtime,
         "/api/tickets/instructions/learned/remove",
         &json!({"scope": "api"}),

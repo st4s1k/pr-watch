@@ -1,10 +1,11 @@
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
+use prw_answers::history::{HistoryAnswer, HistoryPr, HistorySprint, HistoryStory, HistoryTicket};
 use prw_store::claimed;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::prlinks::{Link, SprintPick, NO_SPRINT};
 
@@ -30,7 +31,7 @@ struct TicketMeta {
 #[derive(Clone)]
 struct PrEntry {
     raw_day: String,
-    json: Value,
+    pr: HistoryPr,
 }
 
 #[derive(Default)]
@@ -50,24 +51,21 @@ impl TicketBucket {
 
     fn sort_prs(&mut self) {
         self.prs.sort_by(|a, b| {
-            b.raw_day.cmp(&a.raw_day).then_with(|| {
-                b.json["key"]
-                    .as_str()
-                    .unwrap_or("")
-                    .cmp(a.json["key"].as_str().unwrap_or(""))
-            })
+            b.raw_day
+                .cmp(&a.raw_day)
+                .then_with(|| b.pr.key.cmp(&a.pr.key))
         });
     }
 
-    fn json(&self, meta: &HashMap<String, TicketMeta>) -> Value {
+    fn typed(&self, meta: &HashMap<String, TicketMeta>) -> HistoryTicket {
         let info = meta.get(&self.key);
-        let prs: Vec<&Value> = self.prs.iter().map(|pr| &pr.json).collect();
-        json!({
-            "key": self.key,
-            "title": info.map_or("", |one| one.title.as_str()),
-            "url": info.map_or("", |one| one.url.as_str()),
-            "prs": prs,
-        })
+        let prs: Vec<HistoryPr> = self.prs.iter().map(|pr| pr.pr.clone()).collect();
+        HistoryTicket {
+            key: self.key.clone(),
+            title: info.map_or(String::new(), |one| one.title.clone()),
+            url: info.map_or(String::new(), |one| one.url.clone()),
+            prs,
+        }
     }
 }
 
@@ -90,7 +88,7 @@ impl StoryBucket {
             .unwrap_or("")
     }
 
-    fn json(&mut self, meta: &HashMap<String, TicketMeta>) -> Value {
+    fn typed(&mut self, meta: &HashMap<String, TicketMeta>) -> HistoryStory {
         let mut tickets: Vec<&mut TicketBucket> = self.tickets.values_mut().collect();
         for ticket in &mut tickets {
             ticket.sort_prs();
@@ -98,17 +96,17 @@ impl StoryBucket {
         tickets.sort_by(|a, b| b.newest().cmp(a.newest()).then_with(|| a.key.cmp(&b.key)));
         let info = meta.get(&self.key);
         let count = tickets.iter().map(|ticket| ticket.prs.len()).sum::<usize>();
-        let tickets: Vec<Value> = tickets
+        let tickets: Vec<HistoryTicket> = tickets
             .into_iter()
-            .map(|ticket| ticket.json(meta))
+            .map(|ticket| ticket.typed(meta))
             .collect();
-        json!({
-            "key": self.key,
-            "title": info.map_or("", |one| one.title.as_str()),
-            "url": info.map_or("", |one| one.url.as_str()),
-            "count": count,
-            "tickets": tickets,
-        })
+        HistoryStory {
+            key: self.key.clone(),
+            title: info.map_or(String::new(), |one| one.title.clone()),
+            url: info.map_or(String::new(), |one| one.url.clone()),
+            count,
+            tickets,
+        }
     }
 }
 
@@ -156,7 +154,7 @@ impl SprintBucket {
         clock::weekday(&self.end).map_or_else(String::new, |day| format!("{prefix} {day}"))
     }
 
-    fn json(&mut self, meta: &HashMap<String, TicketMeta>) -> Value {
+    fn typed(&mut self, meta: &HashMap<String, TicketMeta>) -> HistorySprint {
         let mut story_keys: HashSet<String> = HashSet::new();
         for (_, story, _) in &self.items {
             if !story.is_empty() {
@@ -213,9 +211,9 @@ impl SprintBucket {
         let mut story_list: Vec<StoryBucket> = stories.into_values().collect();
         story_list.sort_by(|a, b| b.newest().cmp(a.newest()).then_with(|| a.key.cmp(&b.key)));
         let story_count: usize = story_list.iter().map(StoryBucket::count).sum();
-        let stories: Vec<Value> = story_list
+        let stories: Vec<HistoryStory> = story_list
             .iter_mut()
-            .map(|story| story.json(meta))
+            .map(|story| story.typed(meta))
             .collect();
 
         let mut ticket_list: Vec<TicketBucket> = tickets.into_values().collect();
@@ -224,42 +222,39 @@ impl SprintBucket {
         }
         ticket_list.sort_by(|a, b| b.newest().cmp(a.newest()).then_with(|| a.key.cmp(&b.key)));
         let ticket_count: usize = ticket_list.iter().map(|t| t.prs.len()).sum();
-        let tickets: Vec<Value> = ticket_list.iter().map(|t| t.json(meta)).collect();
+        let tickets: Vec<HistoryTicket> = ticket_list.iter().map(|t| t.typed(meta)).collect();
 
         prs.sort_by(|a, b| {
-            b.raw_day.cmp(&a.raw_day).then_with(|| {
-                b.json["key"]
-                    .as_str()
-                    .unwrap_or("")
-                    .cmp(a.json["key"].as_str().unwrap_or(""))
-            })
+            b.raw_day
+                .cmp(&a.raw_day)
+                .then_with(|| b.pr.key.cmp(&a.pr.key))
         });
         let pr_count = prs.len();
-        let prs: Vec<Value> = prs.into_iter().map(|pr| pr.json).collect();
+        let prs: Vec<HistoryPr> = prs.into_iter().map(|pr| pr.pr).collect();
         let count = story_count + ticket_count + pr_count;
-        json!({
-            "id": self.id,
-            "name": self.name,
-            "active": self.active,
-            "when": self.when(),
-            "count": count,
-            "stories": stories,
-            "tickets": tickets,
-            "prs": prs,
-        })
+        HistorySprint {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            active: self.active,
+            when: self.when(),
+            count,
+            stories,
+            tickets,
+            prs,
+        }
     }
 }
 
 pub struct HistoryGroups;
 
 impl HistoryGroups {
-    pub fn of(
+    pub fn typed(
         found: &Value,
         links: &[Link],
         read: Option<&Value>,
         open_keys: &HashSet<String>,
         now: i64,
-    ) -> Value {
+    ) -> HistoryAnswer {
         let searched = found["at"].as_object().is_some_and(|at| !at.is_empty());
         let link_map: HashMap<&str, &Link> =
             links.iter().map(|link| (link.pr.as_str(), link)).collect();
@@ -335,12 +330,22 @@ impl HistoryGroups {
 
         let mut list: Vec<SprintBucket> = sprints.into_values().collect();
         list.sort_by(SprintBucket::order);
-        let sprints: Vec<Value> = list.iter_mut().map(|s| s.json(&meta)).collect();
-        json!({
-            "searched": searched,
-            "count": total,
-            "sprints": sprints,
-        })
+        let sprints: Vec<HistorySprint> = list.iter_mut().map(|s| s.typed(&meta)).collect();
+        HistoryAnswer {
+            searched,
+            count: total,
+            sprints,
+        }
+    }
+
+    pub fn of(
+        found: &Value,
+        links: &[Link],
+        read: Option<&Value>,
+        open_keys: &HashSet<String>,
+        now: i64,
+    ) -> Value {
+        serde_json::to_value(Self::typed(found, links, read, open_keys, now)).unwrap_or(Value::Null)
     }
 
     fn is_open(open_keys: &HashSet<String>, key: &str) -> bool {
@@ -359,14 +364,14 @@ impl HistoryGroups {
         let day = clock::short_date(&raw_day, now).unwrap_or_else(|| raw_day.clone());
         PrEntry {
             raw_day,
-            json: json!({
-                "key": key,
-                "title": pr["title"].as_str().unwrap_or(""),
-                "state": pr["state"].as_str().unwrap_or(""),
-                "day": day,
-                "where": place,
-                "url": pr["url"].as_str().unwrap_or(""),
-            }),
+            pr: HistoryPr {
+                key: key.to_string(),
+                title: pr["title"].as_str().unwrap_or("").to_string(),
+                state: pr["state"].as_str().unwrap_or("").to_string(),
+                day,
+                place,
+                url: pr["url"].as_str().unwrap_or("").to_string(),
+            },
         }
     }
 

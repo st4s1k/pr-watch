@@ -528,6 +528,14 @@ pub trait Prw {
         never()
     }
 
+    fn undo_learned(&self, _rev_id: String) -> Receiver<Result<String, String>> {
+        never()
+    }
+
+    fn promote_learned(&self, _rev_id: String, _accept: bool) -> Receiver<Result<String, String>> {
+        never()
+    }
+
     fn logs(&self, _ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>> {
         never()
     }

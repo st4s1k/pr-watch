@@ -1,8 +1,9 @@
 use crate::copylink::CopyLink;
 use crate::errors::{
     Acknowledge, ErrorRow, ErrorsAnswer, ErrorsAsk, ErrorsState, Filter, Reveal, Severity,
+    SeverityUi,
 };
-use crate::health::{Check, Said};
+use crate::health::{Check, CheckUi, Said};
 use crate::helplinks::HelpLinks;
 use crate::logrow;
 use crate::longlist::LongList;

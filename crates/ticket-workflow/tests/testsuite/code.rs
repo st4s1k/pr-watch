@@ -3323,6 +3323,91 @@ let d = foo::MockBoard::new();
             "{named:?} name an old port: name `GitHost`"
         );
     }
+
+    #[test]
+    fn the_answers_crate_names_only_the_types_crate() {
+        let meta = metadata();
+        let deps = dependencies_of(&meta, "prw-answers").expect("prw-answers is in the workspace");
+        let wrong: Vec<&String> = deps
+            .iter()
+            .filter(|dep| dep.starts_with("prw-") && dep.as_str() != "prw-types")
+            .collect();
+        assert!(wrong.is_empty(), "prw-answers names {wrong:?}");
+    }
+}
+
+mod typed_calls {
+    const ALLOWED_API: [&str; 2] = [
+        "crates/features/reads/src/addresses.rs",
+        "crates/cli/src/read.rs",
+    ];
+    const ALLOWED_WINDOW_JSON: [&str; 5] = [
+        "crates/window/src/banner.rs",
+        "crates/window/src/foldbody.rs",
+        "crates/window/src/layout.rs",
+        "crates/window/src/providerrules.rs",
+        "crates/window/src/replies.rs",
+    ];
+    const MAX_API_STRINGS: usize = 278;
+    const MAX_WINDOW_JSON_PARSES: usize = 25;
+
+    fn count_api_strings(text: &str) -> usize {
+        let mut count = 0;
+        let mut rest = text;
+        while let Some(at) = rest.find("\"/api/") {
+            count += 1;
+            rest = &rest[at + 6..];
+        }
+        count
+    }
+
+    fn count_window_json_parses(text: &str) -> usize {
+        text.matches("serde_json::from_str").count()
+            + text.matches("serde_json::from_value").count()
+    }
+
+    #[test]
+    fn a_planted_api_route_and_window_parse_are_counted() {
+        assert_eq!(
+            count_api_strings(r#"let p = "/api/foo"; let q = "/api/bar";"#),
+            2
+        );
+        assert_eq!(
+            count_window_json_parses("serde_json::from_str::<T>(b); serde_json::from_value(v);"),
+            2
+        );
+    }
+
+    #[test]
+    fn api_route_strings_only_fall() {
+        let count: usize = super::code_shape::sources()
+            .into_iter()
+            .filter(|(_, path, _)| {
+                path.starts_with("crates/") && !ALLOWED_API.contains(&path.as_str())
+            })
+            .map(|(_, _, text)| count_api_strings(&text))
+            .sum();
+        assert!(
+            count <= MAX_API_STRINGS,
+            "found {count} \"/api/ strings outside reads/cli (max {MAX_API_STRINGS})"
+        );
+    }
+
+    #[test]
+    fn window_answer_json_parses_only_fall() {
+        let count: usize = super::code_shape::sources()
+            .into_iter()
+            .filter(|(_, path, _)| {
+                path.starts_with("crates/window/src/")
+                    && !ALLOWED_WINDOW_JSON.contains(&path.as_str())
+            })
+            .map(|(_, _, text)| count_window_json_parses(&text))
+            .sum();
+        assert!(
+            count <= MAX_WINDOW_JSON_PARSES,
+            "found {count} window answer JSON parses (max {MAX_WINDOW_JSON_PARSES})"
+        );
+    }
 }
 
 mod session_door {

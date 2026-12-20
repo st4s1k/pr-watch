@@ -4,8 +4,13 @@ use crate::panelgrip::PanelGrip;
 use crate::panelsizes::PanelSizes;
 use crate::slot::Slot;
 use crate::tool::Tool;
-use eframe::egui::{self, Frame, Panel, Ui};
-use prw_ui::theme;
+use eframe::egui::{self, Frame, Margin, Panel, Stroke, Ui};
+use prw_ui::{theme, widgets};
+
+pub struct SlotPanelsOut {
+    pub sizes: PanelSizes,
+    pub close_tool: Option<Tool>,
+}
 
 pub struct SlotPanels<'a, 'b> {
     pub frame: &'a FrameLayout,
@@ -13,16 +18,32 @@ pub struct SlotPanels<'a, 'b> {
 }
 
 impl SlotPanels<'_, '_> {
-    pub fn draw(&mut self, ui: &mut Ui) -> PanelSizes {
+    pub fn draw(&mut self, ui: &mut Ui) -> SlotPanelsOut {
         let middle = self.frame.middle_pane();
         let mut seen = self.frame.sizes;
+        let mut close_tool = None;
         self.bottom(ui, &mut seen);
-        self.sides(ui, &mut seen);
-        let t = theme::tokens(ui.ctx());
-        egui::CentralPanel::default()
-            .frame(Frame::new().fill(t.bg))
-            .show(ui, |ui| self.look.draw(ui, middle));
-        seen
+        if let Some(tool) = self.frame.filling_side() {
+            let t = theme::tokens(ui.ctx());
+            let fill = if tool == Tool::Repos { t.side } else { t.panel };
+            egui::CentralPanel::default()
+                .frame(Frame::new().fill(fill))
+                .show(ui, |ui| {
+                    if self.clip_filling_slot(ui, tool) {
+                        close_tool = Some(tool);
+                    }
+                });
+        } else {
+            self.sides(ui, &mut seen);
+            let t = theme::tokens(ui.ctx());
+            egui::CentralPanel::default()
+                .frame(Frame::new().fill(t.bg))
+                .show(ui, |ui| self.look.draw(ui, middle));
+        }
+        SlotPanelsOut {
+            sizes: seen,
+            close_tool,
+        }
     }
 
     fn bottom(&mut self, ui: &mut Ui, seen: &mut PanelSizes) {
@@ -127,6 +148,33 @@ impl SlotPanels<'_, '_> {
             .response
             .rect
             .width()
+    }
+
+    fn clip_filling_slot(&mut self, ui: &mut Ui, tool: Tool) -> bool {
+        let rect = ui.max_rect();
+        ui.allocate_rect(rect, egui::Sense::hover());
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(rect)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        child.shrink_clip_rect(rect);
+        let t = theme::tokens(child.ctx());
+        let fill = if tool == Tool::Repos { t.side } else { t.panel };
+        let bar = Frame::new()
+            .fill(fill)
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::ROW_MARGIN))
+            .show(&mut child, |ui| {
+                ui.set_width(ui.available_width());
+                widgets::back_link(ui, "Back").clicked()
+            });
+        child.painter().hline(
+            bar.response.rect.x_range(),
+            bar.response.rect.bottom(),
+            Stroke::new(theme::KIT_STROKE, t.edge),
+        );
+        self.look.tool_slot(&mut child, tool);
+        bar.inner
     }
 
     fn clip_slot(&mut self, ui: &mut Ui, tool: Tool) {

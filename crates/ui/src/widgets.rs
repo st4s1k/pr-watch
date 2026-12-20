@@ -567,6 +567,10 @@ pub fn link(ui: &mut Ui, text: &str, external: bool) -> Response {
     words(ui, text, external, Tone::Blue)
 }
 
+pub fn back_link(ui: &mut Ui, label: &str) -> Response {
+    link(ui, &format!("\u{2039} {label}"), false)
+}
+
 pub fn stop_link(ui: &mut Ui, text: &str) -> Response {
     words(ui, text, false, Tone::Red)
 }

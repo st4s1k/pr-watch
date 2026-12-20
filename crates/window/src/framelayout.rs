@@ -31,6 +31,7 @@ pub enum SideFit {
     #[default]
     Both,
     One,
+    Fill,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -371,6 +372,14 @@ impl FrameLayout {
         }
     }
 
+    pub fn filling_side(&self) -> Option<Tool> {
+        if self.side_fit != SideFit::Fill {
+            return None;
+        }
+        self.shown_in(Slot::LeftTop)
+            .or_else(|| self.shown_in(Slot::RightTop))
+    }
+
     pub fn on_screen(&self, pane: Pane) -> bool {
         if let Some(tool) = pane.tool() {
             Slot::ALL
@@ -381,9 +390,10 @@ impl FrameLayout {
         } else {
             #[cfg(feature = "dev")]
             if let Some(window) = pane.standalone() {
-                return self.windows.contains(&window) || self.middle_pane() == pane;
+                return self.windows.contains(&window)
+                    || (self.filling_side().is_none() && self.middle_pane() == pane);
             }
-            self.middle_pane() == pane
+            self.filling_side().is_none() && self.middle_pane() == pane
         }
     }
 
@@ -598,11 +608,21 @@ impl FrameLayout {
         focused: &mut Option<Pane>,
         pane_rects: &mut HashMap<Pane, Rect>,
     ) -> (Asked, Option<Pane>) {
-        self.side_fit = if ui.available_width() < theme::CENTER_MIN + 2.0 * theme::SIDE_MIN {
+        let avail = ui.available_width();
+        self.side_fit = if avail < theme::CENTER_MIN + 2.0 * theme::SIDE_MIN {
             SideFit::One
         } else {
             SideFit::Both
         };
+        let kept_side = self
+            .shown_in(Slot::LeftTop)
+            .or_else(|| self.shown_in(Slot::RightTop));
+        let need = kept_side.map_or(theme::SIDE_MIN, |tool| {
+            Look::title_need(ui.ctx(), tool.pane()).max(theme::SIDE_MIN)
+        });
+        if avail < theme::CENTER_MIN + need {
+            self.side_fit = SideFit::Fill;
+        }
         if let Some(pane) = *focused {
             if !self.on_screen(pane) {
                 *focused = None;
@@ -617,7 +637,7 @@ impl FrameLayout {
             asked: Asked::default(),
             view: self.view,
         };
-        let seen = SlotPanels {
+        let drawn = SlotPanels {
             frame: self,
             look: &mut look,
         }
@@ -627,7 +647,10 @@ impl FrameLayout {
             .filter(|&pane| ModalHost::show(ui.ctx(), pane, &mut look));
         #[cfg(feature = "dev")]
         WindowHosts::draw(ui.ctx(), &mut self.windows, &mut look);
-        self.sizes = seen;
+        self.sizes = drawn.sizes;
+        if let Some(tool) = drawn.close_tool {
+            self.toggle_tool_focused(focused, tool);
+        }
         (look.asked, close_modal)
     }
 }

@@ -13,6 +13,7 @@ use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::search::{Scope, Search};
 use prw_window::settings::Section;
+use prw_window::tool::Tool;
 
 const NARROW_WIDTHS: [f32; 2] = [480.0, 520.0];
 const HEIGHT: f32 = 900.0;
@@ -202,4 +203,151 @@ fn usage_pane_has_no_overlap_at_480_and_520_window() {
             }
         }
     }
+}
+
+fn has_back(harness: &Harness<'static, App>) -> bool {
+    harness.query_all_by_label("\u{2039} Back").next().is_some()
+}
+
+#[test]
+fn narrow_window_queue_in_right_top_fills_between_rails_with_back() {
+    for width in NARROW_WIDTHS {
+        let (prw, _) = Watching::new();
+        let mut harness = window_sized(
+            &format!("narrow-queue-{width}.json"),
+            prw,
+            vec2(width, HEIGHT),
+        );
+        let data = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+        let list_title = data.band.cards[0].title.clone();
+        harness.state_mut().state.my_prs = Some(data);
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().focus_pane(Pane::Queue);
+        harness.run_steps(6);
+
+        assert_clean(&harness, width);
+        assert!(has_back(&harness), "expected Back link at {width}");
+        assert!(
+            harness.query_all_by_label(&list_title).next().is_none(),
+            "center list text '{list_title}' should not be drawn while Queue fills at {width}"
+        );
+        let queue_rect = harness
+            .state()
+            .pane_rect(Pane::Queue)
+            .expect("Queue pane rect");
+        assert!(
+            queue_rect.width() >= width - 100.0,
+            "Queue rect {queue_rect:?} did not fill between rails at {width}"
+        );
+        assert!(harness.state().pane_rect(Pane::List).is_none());
+    }
+}
+
+#[test]
+fn narrow_window_repos_in_left_top_fills_between_rails_with_back() {
+    for width in NARROW_WIDTHS {
+        let (prw, _) = Watching::new();
+        let mut harness = window_sized(
+            &format!("narrow-repos-{width}.json"),
+            prw,
+            vec2(width, HEIGHT),
+        );
+        let data = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+        let list_title = data.band.cards[0].title.clone();
+        harness.state_mut().state.my_prs = Some(data);
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().focus_pane(Pane::Sidebar);
+        harness.run_steps(6);
+
+        assert_clean(&harness, width);
+        assert!(has_back(&harness), "expected Back link at {width}");
+        assert!(
+            harness.query_all_by_label(&list_title).next().is_none(),
+            "center list text '{list_title}' should not be drawn while Repos fills at {width}"
+        );
+        let repos_rect = harness
+            .state()
+            .pane_rect(Pane::Sidebar)
+            .expect("Repos pane rect");
+        assert!(
+            repos_rect.width() >= width - 100.0,
+            "Repos rect {repos_rect:?} did not fill between rails at {width}"
+        );
+    }
+}
+
+#[test]
+fn clicking_back_closes_filling_side_pane_and_restores_list() {
+    let (prw, _) = Watching::new();
+    let mut harness = window_sized("narrow-back-click.json", prw, vec2(520.0, HEIGHT));
+    let data = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let list_title = data.band.cards[0].title.clone();
+    harness.state_mut().state.my_prs = Some(data);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().focus_pane(Pane::Queue);
+    harness.run_steps(6);
+
+    assert!(has_back(&harness));
+    harness.get_by_label("\u{2039} Back").click();
+    harness.run_steps(6);
+
+    assert!(!has_back(&harness));
+    assert!(!harness.state().on_screen(Pane::Queue));
+    assert!(harness.state().on_screen(Pane::List));
+    harness.get_by_label(&list_title);
+    assert_clean(&harness, 520.0);
+}
+
+#[test]
+fn wide_window_docks_side_pane_beside_center_without_back() {
+    for width in [800.0_f32, 1200.0] {
+        let (prw, _) = Watching::new();
+        let mut harness = window_sized(
+            &format!("wide-queue-{width}.json"),
+            prw,
+            vec2(width, HEIGHT),
+        );
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().focus_pane(Pane::Queue);
+        harness.run_steps(6);
+
+        assert!(!has_back(&harness), "unexpected Back link at {width}");
+        let center = harness
+            .state()
+            .pane_rect(Pane::List)
+            .expect("List pane rect");
+        assert!(
+            center.width() + 0.5 >= theme::CENTER_MIN,
+            "center rect {center:?} narrower than CENTER_MIN at {width}"
+        );
+        assert!(harness.state().pane_rect(Pane::Queue).is_some());
+    }
+}
+
+#[test]
+fn side_pane_opened_at_520_docks_at_saved_width_after_resizing_to_1200() {
+    let (prw, _) = Watching::new();
+    let mut harness = window_sized("narrow-resize-1200.json", prw, vec2(520.0, HEIGHT));
+    harness.state_mut().close_pane(Pane::Detail);
+    let saved_right = 340.0;
+    harness.state_mut().frame.sizes.right = saved_right;
+    harness.state_mut().toggle_tool(Tool::ReviewQueue);
+    harness.run_steps(6);
+
+    assert!(has_back(&harness));
+    assert!((harness.state().frame.sizes.right - saved_right).abs() < 0.5);
+
+    harness.set_size(vec2(1200.0, HEIGHT));
+    harness.run_steps(6);
+
+    assert!(!has_back(&harness));
+    let queue_rect = harness
+        .state()
+        .pane_rect(Pane::Queue)
+        .expect("Queue pane rect at 1200");
+    assert!(
+        (queue_rect.width() - saved_right).abs() < 12.0,
+        "Queue width {} did not restore saved width {saved_right}",
+        queue_rect.width()
+    );
 }

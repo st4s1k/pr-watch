@@ -273,6 +273,7 @@ fn a_pr_stopped_twice_waits() {
             conn: &mut w.conn,
             registry: &w.reg,
             now,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork {
                 fix: false,
                 push: false,

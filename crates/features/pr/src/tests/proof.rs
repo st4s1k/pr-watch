@@ -368,6 +368,7 @@ impl SimWorld {
             state_dir: &self.state_dir,
             reg: &self.reg,
             now: self.now,
+            settings: prw_core::config::Settings::of(&self.state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: settings.auto_fix(),
                 push: settings.auto_push(),

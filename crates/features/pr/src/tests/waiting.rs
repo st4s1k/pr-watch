@@ -55,6 +55,7 @@ fn a_not_changed_reply_with_no_push_due_says_it_posts_at_the_next_check() {
             state_dir: &state_dir,
             reg: &reg,
             now: NOW,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,

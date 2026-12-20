@@ -26,6 +26,7 @@ const MERGED_KEEP: i64 = 86_400;
 const STAY_OPEN: i64 = 30;
 const SESSION_LIMIT: i64 = 30;
 
+#[derive(Clone)]
 pub struct Settings(Arc<serde_json::Value>);
 
 impl From<serde_json::Value> for Settings {

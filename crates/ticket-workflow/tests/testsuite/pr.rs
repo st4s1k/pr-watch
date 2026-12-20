@@ -1381,6 +1381,7 @@ fn last_read_status_json_parses() {
             state_dir: &state_dir,
             reg: &reg,
             now: t_read,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
         };
@@ -1458,6 +1459,7 @@ mod pr_type {
             state_dir: &state_dir,
             reg: &reg,
             now: 0,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,

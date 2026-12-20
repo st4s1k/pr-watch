@@ -1,6 +1,5 @@
 use std::fmt::Write as _;
 
-use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::table::Who;
 use prw_pr::call::REREAD_WHY;
@@ -47,7 +46,6 @@ impl Reread<'_> {
     }
 
     fn each(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        let state_dir = self.parts.state_dir;
         if let Some(kept) = door::Kept::read(ctx.conn, PR, key)? {
             if kept.parked && kept.why.ends_with(OLD_PARK) {
                 door::ParkedLine {
@@ -61,14 +59,13 @@ impl Reread<'_> {
         if Judge::watching(ctx.conn, key) {
             return Ok(());
         }
-        let settings = Settings::of(state_dir);
         let due = Said::due(
             ctx.conn,
             ctx.reg,
             PR,
             key,
             ctx.auto_work.fix,
-            &settings,
+            &ctx.settings,
             ctx.now,
         )?;
         let Some((kept, def)) = due else {

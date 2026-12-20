@@ -76,6 +76,7 @@ impl World {
             state_dir: &state_dir,
             reg: &self.ctx_reg,
             now: BEGAN + minutes * 60,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,

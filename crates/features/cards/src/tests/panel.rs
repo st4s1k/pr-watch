@@ -497,6 +497,7 @@ fn the_counts_agree() {
             state_dir: &state_dir,
             reg: &reg,
             now: now_ts,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
         };

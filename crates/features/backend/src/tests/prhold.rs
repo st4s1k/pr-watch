@@ -87,6 +87,7 @@ fn setup_stopped(name: &str, left: Pr) -> (std::path::PathBuf, store::Db, Regist
         state_dir: &dir,
         reg: &reg,
         now: 1_500,
+        settings: prw_core::config::Settings::of(&dir),
         auto_work: AutoWork {
             fix: true,
             push: true,
@@ -121,6 +122,7 @@ fn resume_calls_the_left_states_start_once() {
             state_dir: &dir,
             reg: &reg,
             now: 2_000,
+            settings: prw_core::config::Settings::of(&dir),
             auto_work: AutoWork {
                 fix: true,
                 push: true,
@@ -151,6 +153,7 @@ fn a_failed_start_leaves_it_stopped_and_says_why() {
         state_dir: &dir,
         reg: &reg,
         now: 2_000,
+        settings: prw_core::config::Settings::of(&dir),
         auto_work: AutoWork {
             fix: true,
             push: true,
@@ -247,6 +250,7 @@ fn stop_closes_only_the_session_of_the_state_it_left() {
         state_dir: &dir,
         reg: &reg,
         now: 1_500,
+        settings: prw_core::config::Settings::of(&dir),
         auto_work: AutoWork {
             fix: true,
             push: true,
@@ -367,6 +371,7 @@ fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
         state_dir: &dir,
         reg: &reg,
         now: 1_500,
+        settings: prw_core::config::Settings::of(&dir),
         auto_work: AutoWork {
             fix: true,
             push: true,
@@ -500,6 +505,7 @@ fn stop_from_reworking_moves_its_ticket_to_stopped() {
         state_dir: &dir,
         reg: &reg,
         now: 1_500,
+        settings: prw_core::config::Settings::of(&dir),
         auto_work: AutoWork {
             fix: true,
             push: true,
@@ -625,6 +631,7 @@ fn stop_from_reworking_still_stops_pr_when_ticket_is_in_pr_step() {
         state_dir: &dir,
         reg: &reg,
         now: 1_500,
+        settings: prw_core::config::Settings::of(&dir),
         auto_work: AutoWork {
             fix: true,
             push: true,

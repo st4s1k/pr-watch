@@ -38,12 +38,17 @@ fn approved(head: &str) -> Picture {
     }
 }
 
+fn host() -> MockGitHost {
+    let mut host = MockGitHost::new();
+    host.expect_login().returning(|_| Ok("me".parse().unwrap()));
+    host
+}
+
 #[test]
 fn merge_shell_merges_once_and_again_moves_refused_to_merging() {
     let mut world = World::new("merged-shell");
     world.pr(KEY, Pr::Merging, approved("a000167"));
-    let mut host = MockGitHost::new();
-    host.expect_login().returning(|_| Ok("me".parse().unwrap()));
+    let mut host = host();
     host.expect_merge()
         .withf(|repo, number, method, head| {
             repo.repo.as_str() == "acme/orders"
@@ -76,8 +81,7 @@ fn a_pause_saved_through_a_second_db_mid_step_stops_a_merge() {
     let mut world = World::new("pause-mid-step");
     world.pr(KEY, Pr::Merging, approved("a000167"));
     let mut second = prw_store::store::open(&world.state_dir.db()).unwrap();
-    let mut host = MockGitHost::new();
-    host.expect_login().returning(|_| Ok("me".parse().unwrap()));
+    let mut host = host();
     host.expect_merge().times(0);
 
     let mut ctx = world.ctx(NOON);

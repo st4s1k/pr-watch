@@ -411,6 +411,7 @@ impl TicketRun<'_> {
             reg,
             state_dir,
             now,
+            settings: prw_core::config::Settings::of(state_dir),
             auto_work: AutoWork {
                 fix: false,
                 push: false,

@@ -1833,6 +1833,7 @@ mod push_moved_mergeable {
             state_dir: &state_dir,
             reg: &reg,
             now: 0,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,

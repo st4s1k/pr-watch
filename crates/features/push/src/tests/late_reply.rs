@@ -40,6 +40,7 @@ fn check(world: &mut World, git: &MockGit, host: &MockGitHost, sessions: &MockSe
         conn: &mut world.conn,
         registry: &registry,
         now: NOW,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: AutoWork {
             fix: true,
             push: true,

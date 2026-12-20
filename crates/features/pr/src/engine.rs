@@ -202,6 +202,7 @@ pub struct Ctx<'a> {
     pub state_dir: &'a StateDir,
     pub reg: &'a Registry,
     pub now: i64,
+    pub settings: Settings,
     pub auto_work: AutoWork,
     pub auto_branch: AutoBranch,
 }
@@ -283,14 +284,9 @@ impl<'a> Ctx<'a> {
             state_dir,
             reg,
             now: clock::now(),
-            auto_work: AutoWork {
-                fix: settings.auto_fix(),
-                push: settings.auto_push(),
-            },
-            auto_branch: AutoBranch {
-                merge: settings.auto_merge(),
-                rebase: settings.auto_rebase(),
-            },
+            settings: settings.clone(),
+            auto_work: AutoWork::of(settings),
+            auto_branch: AutoBranch::of(settings),
         }
     }
 
@@ -300,6 +296,7 @@ impl<'a> Ctx<'a> {
             state_dir: round.state_dir,
             reg: round.registry,
             now: round.now,
+            settings: round.settings.clone(),
             auto_work: round.auto_work,
             auto_branch: round.auto_branch,
         }
@@ -316,6 +313,7 @@ impl<'a> Ctx<'a> {
             conn: self.conn,
             registry: self.reg,
             now: self.now,
+            settings: self.settings.clone(),
             auto_work: self.auto_work,
             auto_branch: self.auto_branch,
             repos,
@@ -361,6 +359,7 @@ impl Ctx<'_> {
             state_dir: self.state_dir,
             reg: self.reg,
             now: self.now,
+            settings: self.settings.clone(),
             auto_work: self.auto_work,
             auto_branch: self.auto_branch,
         }

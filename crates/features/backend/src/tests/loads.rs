@@ -196,6 +196,7 @@ impl World {
                 state_dir: &self.state_dir,
                 reg: &reg,
                 now: NOW,
+                settings: prw_core::config::Settings::of(&self.state_dir),
                 auto_work: prw_store::check::AutoWork::default(),
                 auto_branch: prw_store::check::AutoBranch::default(),
             };

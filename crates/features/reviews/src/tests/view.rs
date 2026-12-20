@@ -27,6 +27,7 @@ fn background(conn: &mut store::Db, reg: &Registry, dir: &std::path::Path) -> Va
         state_dir: &state_dir,
         reg,
         now: BEGAN,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: true,
             push: true,

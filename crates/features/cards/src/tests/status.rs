@@ -47,6 +47,7 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
             state_dir: &state_dir,
             reg: &reg,
             now,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
         };
@@ -137,6 +138,7 @@ fn status_json_uses_login_cache_without_calling_github_again() {
         state_dir: &state_dir,
         reg: &reg,
         now,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
     };
@@ -194,6 +196,7 @@ fn status_json_does_not_refresh_expired_or_untimestamped_login_cache() {
         state_dir: &state_dir,
         reg: &reg,
         now,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
     };
@@ -282,6 +285,7 @@ fn teammate_line(findings: u32) -> serde_json::Value {
         state_dir: &state_dir,
         reg: &reg,
         now,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
     };
@@ -354,6 +358,7 @@ fn dropped_after(level: &str, reviews: Vec<Review>) -> serde_json::Value {
         state_dir: &state_dir,
         reg: &reg,
         now,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
     };
@@ -567,6 +572,7 @@ fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it
             state_dir: &state_dir,
             reg: &reg,
             now: t_read,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
         };
@@ -801,6 +807,7 @@ fn a_repo_with_open_prs_and_no_note_reads_by_its_cards() {
         state_dir: &quiet.state_dir,
         reg: &quiet.reg,
         now: read,
+        settings: prw_core::config::Settings::of(&quiet.state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
     };

@@ -1184,6 +1184,7 @@ fn stop_from_each_stoppable_state_leads_to_stopped() {
             state_dir: &dir,
             reg: &reg,
             now: 2_000,
+            settings: prw_core::config::Settings::of(&dir),
             auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
@@ -1221,6 +1222,7 @@ fn stop_from_any_other_state_is_refused() {
             state_dir: &dir,
             reg: &reg,
             now: 2_000,
+            settings: prw_core::config::Settings::of(&dir),
             auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
@@ -1253,6 +1255,7 @@ fn resume_leads_back_to_the_state_it_left() {
             state_dir: &dir,
             reg: &reg,
             now: 2_000,
+            settings: prw_core::config::Settings::of(&dir),
             auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,

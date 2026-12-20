@@ -87,6 +87,7 @@ fn sweep(world: &mut World, guard: &OldGuard, found: &mut Vec<Picture>) {
         conn: &mut world.conn,
         registry: &world.reg,
         now: NOW,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,

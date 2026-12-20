@@ -60,6 +60,7 @@ impl World {
             state_dir: &state_dir,
             reg: &self.reg,
             now: BEGAN,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
@@ -124,6 +125,7 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
         state_dir: &state_dir,
         reg: &w.reg,
         now: BEGAN + 601,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: true,
             push: true,
@@ -159,6 +161,7 @@ impl World {
             state_dir,
             reg: &self.reg,
             now,
+            settings: prw_core::config::Settings::of(state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
@@ -177,6 +180,7 @@ impl World {
             state_dir: &state_dir,
             reg: &self.reg,
             now,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
@@ -409,6 +413,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         conn: &mut w.conn,
         registry: &w.reg,
         now: NOW + 3600,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: AutoWork {
             fix: true,
             push: true,
@@ -644,6 +649,7 @@ mod paused {
                 conn: &mut w.conn,
                 registry: &w.reg,
                 now: NOW + 60 * round,
+                settings: prw_core::config::Settings::of(&state_dir),
                 auto_work: AutoWork {
                     fix: false,
                     push: false,

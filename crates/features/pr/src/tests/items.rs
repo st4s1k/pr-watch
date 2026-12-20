@@ -39,6 +39,7 @@ fn a_word_for_an_item_another_pr_names_too_moves_only_this_prs() {
         state_dir: &state_dir,
         reg: &reg,
         now: 2,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,

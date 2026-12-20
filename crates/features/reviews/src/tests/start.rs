@@ -126,6 +126,7 @@ fn a_text_read_before_the_pr_has_a_head_reads_back() {
         state_dir: &state_dir,
         reg: &reg,
         now: 0,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
     };

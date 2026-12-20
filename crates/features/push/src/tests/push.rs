@@ -126,6 +126,7 @@ fn a_push_whose_outcome_is_not_kept_writes_nothing_to_readonly_db() {
         state_dir: &state_dir,
         reg: &reg,
         now: NOW,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: true,
             push: true,
@@ -205,6 +206,7 @@ fn a_pr_that_leaves_pushing_mid_push_still_cleans_up_after_push() {
             state_dir: &sd,
             reg: &reg,
             now: NOW,
+            settings: prw_core::config::Settings::of(&sd),
             auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,

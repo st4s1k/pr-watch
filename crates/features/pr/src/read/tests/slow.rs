@@ -179,6 +179,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_000,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
         };
@@ -248,6 +249,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_060,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
         };
@@ -326,6 +328,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_000,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
         };
@@ -380,6 +383,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_060,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
         };
@@ -432,6 +436,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_120,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
         };
@@ -491,6 +496,7 @@ fn three_repos_on_dead_host_make_one_failed_call_for_the_host() {
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_000,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
         };
@@ -539,6 +545,7 @@ fn slow_repo_is_excluded_from_branches_even_on_late_answer() {
             state_dir: &state_dir,
             reg: &reg,
             now: 1_800_000_000,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
         };
@@ -590,6 +597,7 @@ fn cached_teams_and_many_known_prs_on_dead_host_end_the_check_in_one_limit() {
             state_dir: &state_dir,
             reg: &reg,
             now,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
         };
@@ -636,6 +644,7 @@ fn cached_teams_and_many_known_prs_on_dead_host_end_the_check_in_one_limit() {
             state_dir: &state_dir,
             reg: &reg,
             now,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
         };

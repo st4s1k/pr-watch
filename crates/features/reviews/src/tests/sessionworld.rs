@@ -225,6 +225,7 @@ impl World {
             state_dir: &state_dir,
             reg: &self.reg,
             now: NOW,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,

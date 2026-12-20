@@ -352,6 +352,7 @@ impl World {
             state_dir: &state_dir,
             reg: &self.reg,
             now: self.now,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
@@ -721,6 +722,7 @@ fn resume_finishes_stuck_end_pass_without_me_in_config() {
         state_dir: &state_dir,
         reg: &w.reg,
         now: NOW + ABANDONED + 10,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
@@ -1043,6 +1045,7 @@ fn login_resolution_follows_account_presence() {
             state_dir: &state_dir,
             reg: &w.reg,
             now: NOW + ABANDONED + 10,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,

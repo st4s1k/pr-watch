@@ -373,6 +373,7 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
         state_dir: &state_dir,
         reg: &reg,
         now: 1,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: true,
             push: true,

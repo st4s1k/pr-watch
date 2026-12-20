@@ -112,6 +112,7 @@ mod your_call_rebase {
             state_dir,
             reg,
             now,
+            settings: prw_core::config::Settings::of(state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
@@ -325,6 +326,7 @@ fn state_after_made_draft(name: &str, mine: bool, held: bool) -> String {
         state_dir: &state_dir,
         reg: &reg,
         now: your_call_rebase::NOW + 30,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
@@ -382,6 +384,7 @@ fn an_open_pr_made_draft_moves_to_draft() {
         state_dir: &state_dir,
         reg: &reg,
         now: your_call_rebase::NOW + 30,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
@@ -423,6 +426,7 @@ fn a_moved_pr_stays_until_asked_again() {
             state_dir: &state_dir,
             reg: &reg,
             now: your_call_rebase::NOW + 30,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
@@ -461,6 +465,7 @@ fn a_moved_pr_stays_until_asked_again() {
             state_dir: &state_dir,
             reg: &reg,
             now: your_call_rebase::NOW + 40,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
@@ -507,6 +512,7 @@ fn moved_before_the_note(name: &str, asks: &[bool]) -> Vec<String> {
         state_dir: &state_dir,
         reg: &reg,
         now: your_call_rebase::NOW + 30,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
@@ -573,6 +579,7 @@ fn first_read(name: &str, draft: bool, marked: bool) -> (String, bool) {
         state_dir: &state_dir,
         reg: &reg,
         now: your_call_rebase::NOW,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
@@ -614,6 +621,7 @@ fn a_ready_pr_of_ours_is_first_seen_as_ready_to_merge() {
         state_dir: &state_dir,
         reg: &reg,
         now: your_call_rebase::NOW,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
@@ -675,6 +683,7 @@ fn legacy_waits_for_github_rows_migrate_cleanly_on_next_check() {
             state_dir: &state_dir,
             reg: &reg,
             now: your_call_rebase::NOW + 30,
+            settings: prw_core::config::Settings::of(&state_dir),
             auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,

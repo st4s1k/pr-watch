@@ -40,6 +40,7 @@ fn text_pass_start_lines_wraps_title_and_description() {
         state_dir: &state_dir,
         reg: &reg,
         now: 1_700_000_000,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
     };

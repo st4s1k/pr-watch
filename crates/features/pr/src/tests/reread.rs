@@ -70,6 +70,7 @@ fn read_with(
         state_dir: &state_dir,
         reg: &reg,
         now: BEGAN + 100 * 60,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: true,
             push: true,

@@ -137,7 +137,7 @@ impl<'a> Merge<'a> {
             version,
             MergeOutcomeSnap {
                 key: key.to_string(),
-                job: job.to_string(),
+                job,
                 is_merging: true,
             },
         )

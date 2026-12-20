@@ -1,5 +1,6 @@
 use crate::registry::Registry;
 use crate::store::Db;
+use prw_core::config::Settings;
 use prw_core::ticketboard::{RoundMe, RoundUpdated};
 use prw_types::commitsha::CommitSha;
 use prw_types::settings::Repo;
@@ -30,10 +31,28 @@ pub struct AutoWork {
     pub push: bool,
 }
 
+impl AutoWork {
+    pub fn of(settings: &Settings) -> AutoWork {
+        AutoWork {
+            fix: settings.auto_fix(),
+            push: settings.auto_push(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AutoBranch {
     pub merge: bool,
     pub rebase: bool,
+}
+
+impl AutoBranch {
+    pub fn of(settings: &Settings) -> AutoBranch {
+        AutoBranch {
+            merge: settings.auto_merge(),
+            rebase: settings.auto_rebase(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,6 +67,7 @@ pub struct Round<'a> {
     pub conn: &'a mut Db,
     pub registry: &'a Registry,
     pub now: i64,
+    pub settings: Settings,
     pub auto_work: AutoWork,
     pub auto_branch: AutoBranch,
     pub repos: &'a [Repo],

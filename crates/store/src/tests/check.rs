@@ -12,6 +12,7 @@ fn the_steps_of_a_place_run_in_the_order_they_registered_and_no_other_place_runs
         conn: &mut conn,
         registry: &registry,
         now: 0,
+        settings: prw_core::config::Settings::of(&StateDir::new(".")),
         auto_work: AutoWork {
             fix: true,
             push: true,
@@ -46,6 +47,7 @@ fn a_repo_this_check_could_not_read_is_not_read_well() {
         conn: &mut conn,
         registry: &Registry::default(),
         now: 0,
+        settings: prw_core::config::Settings::of(&StateDir::new(".")),
         auto_work: AutoWork {
             fix: true,
             push: true,
@@ -83,6 +85,7 @@ fn round_offline_reads_the_network_flag_not_the_words() {
             conn: &mut conn,
             registry: &registry,
             now: 0,
+            settings: prw_core::config::Settings::of(&StateDir::new(".")),
             auto_work: AutoWork::default(),
             auto_branch: AutoBranch::default(),
             repos: &[],

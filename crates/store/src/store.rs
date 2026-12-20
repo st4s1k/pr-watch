@@ -35,7 +35,7 @@ pub struct Rx<'a> {
 }
 
 pub struct Tx<'a> {
-    tx: Transaction<'a>,
+    inner: Transaction<'a>,
     locks: &'a Cell<u64>,
     step_depth: &'a Cell<usize>,
     step_open: &'a Cell<bool>,
@@ -165,16 +165,16 @@ impl Rx<'_> {
 
 impl Tx<'_> {
     pub fn exec<P: Params>(&self, sql: &str, params: P) -> SqlResult<usize> {
-        self.tx.execute(sql, params)
+        self.inner.execute(sql, params)
     }
 
     pub fn last_insert_rowid(&self) -> i64 {
-        self.tx.last_insert_rowid()
+        self.inner.last_insert_rowid()
     }
 
     pub fn rx(&self) -> Rx<'_> {
         Rx {
-            conn: &self.tx,
+            conn: &self.inner,
             locks: self.locks,
             step_depth: self.step_depth,
             step_open: self.step_open,
@@ -187,7 +187,7 @@ impl Tx<'_> {
         params: P,
         f: F,
     ) -> SqlResult<T> {
-        self.tx.query_row(sql, params, f)
+        self.inner.query_row(sql, params, f)
     }
 
     pub fn query_opt<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
@@ -196,7 +196,7 @@ impl Tx<'_> {
         params: P,
         f: F,
     ) -> SqlResult<Option<T>> {
-        self.tx.query_row(sql, params, f).optional()
+        self.inner.query_row(sql, params, f).optional()
     }
 
     pub fn query_map<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
@@ -286,14 +286,14 @@ impl Db {
             self.commit_step_read()?;
         }
         let tx = Tx {
-            tx: Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?,
+            inner: Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?,
             locks: &self.locks,
             step_depth: &self.step_depth,
             step_open: &self.step_open,
         };
         self.took_lock();
         let done = work(&tx)?;
-        tx.tx.commit()?;
+        tx.inner.commit()?;
         Ok(done)
     }
 

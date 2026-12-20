@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Less processor time on each check
+- **Fixed** Each check and page read now uses less processor time. A check holds one database read lock per step and
+  reads your settings once per round instead of once per pull request.
+
 ### A quiet check probes each repo lightly and reads only moved PRs in full
 
 - **Fixed** A quiet check reads GitHub faster because PR Watch sends one light probe query per repo. It reads

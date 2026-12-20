@@ -38,12 +38,13 @@ pub trait Reads {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Look<'a> {
     pub conn: &'a Db,
     pub state_dir: &'a StateDir,
     pub reg: &'a Registry,
     pub now: i64,
+    pub settings: Settings,
     pub auto_work: AutoWork,
     pub auto_branch: AutoBranch,
 }
@@ -71,14 +72,9 @@ impl<'a> Look<'a> {
             state_dir,
             reg,
             now,
-            auto_work: AutoWork {
-                fix: settings.auto_fix(),
-                push: settings.auto_push(),
-            },
-            auto_branch: AutoBranch {
-                merge: settings.auto_merge(),
-                rebase: settings.auto_rebase(),
-            },
+            settings: settings.clone(),
+            auto_work: AutoWork::of(settings),
+            auto_branch: AutoBranch::of(settings),
         }
     }
 
@@ -113,7 +109,7 @@ impl<'a> Look<'a> {
         picture.talk.debate_unread = debating.iter().any(|(_, unread)| *unread);
         picture.private_head = PrivateHead::get(self.conn, key)?.and_then(|sha| sha.parse().ok());
         picture.read_app_draft(self.conn);
-        let settings = Settings::of(self.state_dir);
+        let settings = &self.settings;
         picture.pass.active = Pass::is_active(self.conn, key)?;
         let own = keep::Keep::on(self.conn).switch(key, keep::AUTO_REVIEW)?;
         let auto = own.unwrap_or_else(|| {
@@ -185,10 +181,8 @@ impl<'a> Look<'a> {
                 Some(Pr::BehindMain | Pr::ConflictsWithMain | Pr::Reworking)
             )
         });
-        picture.merge_flags.rebase_lifts = self.auto_branch.rebase
-            && card_rebase
-            && Settings::of(self.state_dir).working_at(self.now)
-            && !stays;
+        picture.merge_flags.rebase_lifts =
+            self.auto_branch.rebase && card_rebase && self.settings.working_at(self.now) && !stays;
         Ok(())
     }
 

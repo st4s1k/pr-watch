@@ -62,12 +62,22 @@ struct KeptEntry {
 
 static KEPT: Mutex<Vec<KeptEntry>> = Mutex::new(Vec::new());
 
+#[cfg(any(test, feature = "mocks"))]
+static STATS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 pub struct ConfigKept;
 
 impl ConfigKept {
+    #[cfg(any(test, feature = "mocks"))]
+    pub fn stats() -> u64 {
+        STATS.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub fn read(state: &StateDir) -> Result<Arc<Value>, ConfigReadError> {
         let file = state.config();
         let now = SystemTime::now();
+        #[cfg(any(test, feature = "mocks"))]
+        STATS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let meta = fs::metadata(&file).map_err(ConfigReadError::Io)?;
         let marks = Marks::from_meta(&meta).map_err(ConfigReadError::Io)?;
         if let Some(value) = Self::kept(state, &marks) {

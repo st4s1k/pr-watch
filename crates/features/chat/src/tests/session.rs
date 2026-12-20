@@ -734,6 +734,7 @@ fn a_restart_found_late_in_a_check_round_has_the_time_it_ran() {
         conn: &mut w.conn,
         registry: &registry,
         now: NOW,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,

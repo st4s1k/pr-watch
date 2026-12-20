@@ -45,6 +45,7 @@ fn first_prompt_names_the_story_work_folder_with_decisions() {
         state_dir: &state_dir,
         reg: &reg,
         now: 1_700_000_000,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
     };
@@ -104,6 +105,7 @@ fn work_comment_later_and_merged_wrap_outside_text_and_keep_ids_outside() {
         state_dir: &state_dir,
         reg: &reg,
         now: 1_700_000_000,
+        settings: prw_core::config::Settings::of(&state_dir),
         auto_work: prw_store::check::AutoWork::default(),
         auto_branch: prw_store::check::AutoBranch::default(),
     };

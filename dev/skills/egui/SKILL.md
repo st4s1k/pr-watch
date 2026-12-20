@@ -24,15 +24,13 @@ Run this command first.
 $(git rev-parse --path-format=absolute --git-common-dir)/../dev/board-window/target/release/prw-dev run egui-version
 ```
 
-On STALE you refresh it yourself, then go on with your task; it never waits for the maintainer (the maintainer,
-2026-10-29, asking that the skill update itself: "maybe not with that gate, cause you can't run it autonomously"). Read each changed
+On STALE you refresh it yourself, then go on with your task; it never waits for the maintainer (on 2026-10-29, the maintainer removed the gate so the skill updates itself). Read each changed
 crate's source and CHANGELOG, fix `references/` and the line above, run `$(git rev-parse --path-format=absolute --git-common-dir)/../dev/board-window/target/release/prw-dev run egui-version --accept`, and commit the
 skill with your change. A stale reference is worse than none.
 
 ## Rules (the maintainer's, with why)
 
-1. **No bounce past the edge.** `ctx.global_style_mut(|s| s.spacing.scroll.kinetic.rubber_band = false)`.
-   The maintainer, 2026-10-29, on the first live window: "overscroll has this weird effect".
+1. **No bounce past the edge.** `ctx.global_style_mut(|s| s.spacing.scroll.kinetic.rubber_band = false)`. On 2026-10-29, seeing the first live window, the maintainer disliked the weird overscroll bounce effect.
 2. **Paint the background.** A bare `run_ui_native` Ui has no fill: paint `ui.visuals().panel_fill` over
    `ui.max_rect()` first, or use a central panel. Else an overscroll or a gap shows black.
 3. **Builds never open a window.** A build session writes the window's code and checks it compiles
@@ -47,8 +45,7 @@ skill with your change. A stale reference is worse than none.
    accent, one type scale), nothing styled per widget; egui's own components and the taken crates' (`references/crates.md`)
    before anything drawn by hand; the same component for the same job everywhere (a list with columns is always a
    `TableBuilder`, on/off is always the toggle). No terminal tricks: no text glyphs, brackets or `──` lines standing in
-   for a widget. The maintainer, 2026-10-29: "don't use terminal tricks now, you have a full-blow UI library", then
-   "make it as good looking and modern as possible, and use existing components for consistency and a natural feel".
+   for a widget. On 2026-10-29, the maintainer asked to avoid terminal tricks and use real, modern UI components consistently.
 7. **Nothing macOS-only.** No Mac paths, fonts or commands: the dev tools run on this Mac today, and the tests should
    run on Windows the day the maintainer works there (tools/board-window-windows, in Later).
 8. **Cargo is `$HOME/.cargo/bin/cargo`**, not whatever is on PATH. Run `cargo fmt`, `prw-dev run lints <crate

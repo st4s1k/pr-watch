@@ -6,8 +6,7 @@ metadata:
   skill-docs-version: "7"
 ---
 
-The maintainer (2026-11-03 18:44): "or make it a separate command / hook, that settle uses, cause settle has a certain
-responsibility attached to it". A big chat clears here with its topic still open; /settle ends by running this.
+On 2026-11-03, the maintainer asked for `/handover` to be its own command so `/settle` keeps its distinct role. A big chat clears here with its topic still open; `/settle` ends by running this.
 
 Write the topic file and the hand-over in programmer shorthand, since only the dev chat reads them back after a clear (DECISIONS "Text that only sessions read is written in programmer shorthand"). Keep the maintainer's words verbatim in the topic file and hand-over only (never in repo files). Run no writing check on shorthand.
 

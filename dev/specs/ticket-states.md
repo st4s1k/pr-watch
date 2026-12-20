@@ -1,10 +1,6 @@
 # A ticket's states: code moves the ticket, the AI only judges words
 
-The maintainer, 2026-10-15: "many rules can be automated given our workflow switches and stuff, and don't need AI
-decision making, for example parent ticket status change, subtasks need AI to decide if the ticket is for me or
-devops", "basically I want to not use ai where it is not necessary, and I want your opinions as well, you may see
-stuff that I missed", "make sure it's automated and not some prompting, I need robustness", then "yes write
-everything".
+On 2026-10-15, the maintainer decided code should run deterministic workflow moves like parent status updates. AI is kept for judgment calls, such as DevOps subtasks, and the full spec was approved.
 
 This spec is the one state machine for every ticket on My tickets: a story, a subtask or a lone ticket. Code moves a
 ticket from one state to the next. Code makes every Jira write, at the check, and tries again until it works. The AI
@@ -67,8 +63,7 @@ record keeps it. Then code acts:
 - "unsure": it asks you on My tickets.
 - A subtask assigned to someone else already is theirs: no AI turn, no write.
 - Your team's own rules for this (such as an [INFRA] subtask) come from Your instructions, never PR Watch's code:
-  the triage turn reads them (the maintainer, 2026-10-15: "these are too specific jira rules that should be covered
-  in my custom ticket-workflow").
+  the triage turn reads them (because project-specific Jira rules belong in the custom ticket-workflow, 2026-10-15).
 
 Start then takes your subtasks one at a time, blockers first, then Jira's rank. Only the one whose session runs moves
 to In Progress (T1). A subtask someone unassigns or takes later is left alone.
@@ -83,8 +78,7 @@ currentUser() OR (assignee was currentUser() AND status in (<the testing statuse
 
 **T5. Reassigned mid-work goes to Left.** When the story moves to someone else, the running subtask finishes, to its
 draft PR and what follows. Nothing new is assigned, started or moved. When the ticket in work moves to someone else,
-its session finishes too, as for a reassigned story (the maintainer, 2026-10-15: "finish, cause it's almost
-never possible to happen").
+its session finishes too, as for a reassigned story (decided on 2026-10-15 because reassignments rarely happen mid-work).
 
 **T6. Out of the sprint goes to Left.** A ticket out of the active sprint it was in at its start stops before the
 push, as today.
@@ -229,10 +223,6 @@ Suggested order: new item 1 goes in the bugs. Then come the pinned inbox 03, 04 
 
 ## Open questions for the maintainer
 
-Settled 2026-10-15: the statuses come from Jira itself (section 4), never a question; a reassigned subtask's session
-finishes (T5); the limits come from measured times (section 1's clock), and a wait on you or a teammate makes no
-Errors record; no draft PRs (the maintainer: "merging is author's responsibility and I am the author, so draft is
-redundant"): the PR opens ready, Draft PR and In review become one state, and Ready by itself goes; your team's Jira rules (which status when, which subtask is yours) live in Your instructions, not in PR Watch (T2,
-section 4).
+Settled 2026-10-15: the statuses come from Jira itself (section 4), never a question. A reassigned subtask's session finishes (T5). The limits come from measured times (section 1's clock). A wait on you or a teammate makes no Errors record. Draft PRs are dropped because authors own merging. The PR opens ready, Draft PR and In review merge into one state, and Ready goes. Your team's Jira rules (which status when, which subtask is yours) live in Your instructions, not in PR Watch (T2, section 4).
 
 1. Item 55: the session writes the words, and PR Watch posts them and moves the ticket. Yes?

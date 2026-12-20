@@ -1,9 +1,7 @@
 # My PRs card, calmer: one card per one-PR ticket, the steps under the title, one "Not ready" fold
 
 Why: a colleague who saw the app for the first time said the PR cards feel crowded. The maintainer saw a wide unused
-left gutter (the ticket card's 96 px "PRs" column). Approved 2026-10-22: "yes, queue it". Then 2026-10-22: "yes" to
-no Open in Jira in the ⋯ menu (round 9). Then 2026-10-22: "wide window: yes" (round 11). Then 2026-10-22: "I want
-a beautiful chat button on the PR card not hidden in a spoiler", then "yes" to the side chat (round 12).
+left gutter (the ticket card's 96 px "PRs" column). On 2026-10-22, they approved queuing the redesign. Later rounds removed Open in Jira (round 9), widened the window (round 11), and added side chat (round 12).
 
 Pictures:
 - Now: `~/.pr-watch-dev/mockups/specs/card-redesign-now.png` (v1.229.0, live data, 640 px and 1100 px): two titles, two step bars, eight
@@ -41,8 +39,7 @@ widens them all.
    is the title row plus the one status line below.
 3. No state sentence. The status line is a fold heading: "⌄ Not ready · 3 left before merge". "Not ready" is amber,
    the rest muted, the chevron amber to match. This is the one exception to "folds are blue". When nothing is left:
-   "Ready to merge · all clear" in green, the chevron green, nothing to open. The maintainer: "Not ready" followed by
-   one thing it waits for wrongly suggests it'll be ready after that one thing.
+   "Ready to merge · all clear" in green, the chevron green, nothing to open. The maintainer noted that naming one waiting item right after Not ready misleads readers into thinking nothing else blocks merge.
 4. Opened, it lists only what isn't green, one row each, with one right column saying who acts:
    - a session's name, which is its existing menu (Switch to / Tell again / Stop telling / Start a new fix session);
    - GitHub; a teammate; You.
@@ -73,10 +70,9 @@ widens them all.
    - Every fold's chevron keeps its exact x and y open and closed, turning in place around its own centre (the bug
      "A fold's chevron stays where it is when the fold opens."; if it ships first, this keeps it).
 9. Added 2026-10-22: no "Open in Jira" on the card. Not in the ⋯ menu, not on a no-PR ticket's bar: the ticket key
-   link already opens Jira (the ticket card's round 4 said the same: none anywhere). Confirmed: the maintainer,
-   2026-10-22: "yes".
+   link already opens Jira (the ticket card's round 4 said the same: none anywhere), confirmed on 2026-10-22.
 10. Added 2026-10-22: the "Review, chat and plan" fold becomes two things. The maintainer chose panel 3 of
-    `mockups/review-row/compare.png`: "I like it btw, compare.png 3".
+    `mockups/review-row/compare.png`.
     - A Review row: "Review", then the criteria count as the dropdown that opens the review ("AC 8 of 10 met · 1 out
       of scope ⌄"), then "What it did ›" at the right.
     - Under it, its own closed fold "Chat, plan and settled".
@@ -85,15 +81,13 @@ widens them all.
       row in the fold (its own, or its finding's). Panel 3's "· 1 partly" repeated the "AC 9 partly met" row.
     - The count is one line. Without "· 1 partly" it fits beside "What it did ›" at 520 px (panel 3 wrapped it).
       Narrower, "What it did ›" moves into the opened review, at the top right of the summary; the count never wraps.
-11. Added 2026-10-22: the page uses a wide window. The maintainer: "wide window: yes". Today the page stops at
+11. Added 2026-10-22: the page uses a wide window, approved on the same day. Today the page stops at
     1240 px (`ui/shell/shell.css` line 5, `#page`'s max-width), so on a wide window the cards sit in a column of
     about 750 px with empty space on both sides (`mockups/review-row/fold-open.png`: the card is about 620 px in a
     1100 px window). The values, Claude's choice: "The page's width" below.
     Also at 520 px a Settled row keeps "done" or "pushed" on its own line, never wrapped under (fold-open.png, right,
     shows them wrapping).
-12. Added 2026-10-22: the ticket's chat opens beside the card, from a Chat button in the bar or from "Ask ›" on the
-    row you read. The maintainer: "I want a beautiful chat button on the PR card not hidden in a spoiler", then "yes"
-    to `~/.pr-watch-dev/mockups/specs/side-chat-accepted.png` with one change (Ask always shows faint). Why: the maintainer measured that a
+12. Added 2026-10-22. The ticket's chat opens beside the card from a bar Chat button or row "Ask ›". This matches `~/.pr-watch-dev/mockups/specs/side-chat-accepted.png` with Ask shown faint. Why: the maintainer measured that a
     Chat button anywhere on the card sits 320 to 1,400 px from the criterion you decide on, and clicking it leaves
     what you read. Asking from the row itself, with the chat beside it, keeps both in sight. "The side chat" below.
     - The "Chat, plan and settled" fold is gone. Settled moves to the bottom of the opened Review as its own fold,
@@ -409,9 +403,7 @@ New entry:
   the dropdown that opens the review, "What it did ›" at the right; "Settled · N" its last fold), then the bar
   (Auto-fix, Auto-push, Chat, Review now, ⋯). The chat opens beside the card, never in it (round 12). The count names only met and out of scope: a partly or missed criterion is already a row. Why: a
   colleague who saw the app for the first time said the cards feel crowded, and the maintainer saw a wide unused
-  left gutter; the maintainer: "Not ready" followed by one thing it waits for wrongly suggests it'll be ready after
-  that one thing; "yes, queue it" (~/.pr-watch-dev/mockups/specs/card-redesign-accepted.png); the Review row: "I like it btw, compare.png 3"
-  (specs/review-row-accepted-*.png).
+  left gutter, noting that Not ready followed by one waiting item misleads readers about readiness. The redesign was queued (`~/.pr-watch-dev/mockups/specs/card-redesign-accepted.png`), using panel 3 for the Review row (`specs/review-row-accepted-*.png`).
 
 Changed:
 - "A My PRs card opens with "Ready" or "Not ready" and a checklist of its points…": add "Then (2026-10-22) the

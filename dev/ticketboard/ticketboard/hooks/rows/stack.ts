@@ -1,8 +1,6 @@
 // The branches card: every open PR of the story as a tree per repo and default branch, chains that share their start
 // sharing their lines; the root is the default branch by its real name, in blue, after its repo's name whenever the
-// card holds more than one repo, and a blank line parts one tree from the next (the maintainer, 2026-10-07: "would be
-// nice to have a separation between branches, or coloring, blue for main", "if we have multiple repos involved, mention
-// the name of the repo always"). Pure.
+// card holds more than one repo, and a blank line parts one tree from the next (requested on 2026-10-07: distinct colors, blue root for main, and repo names across multi-repo stacks). Pure.
 import type { Chain, StackNode, Subtask } from '../model.ts'
 import { prBtn, rowId, stateParts } from './prs.ts'
 import { card, fit, heading, plural, spread, T, tone, widthOf, type CardNode, type Row, type Seg } from './text.ts'

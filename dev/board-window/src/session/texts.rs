@@ -4,8 +4,7 @@ use prw_core::cli::Cli;
 use std::path::Path;
 
 pub const WORKFLOWS_NOTE: &str = "WORKFLOWS ON, overrides step 4's \"No Workflow tool\" for the review only (the \
-maintainer, 2026-10-06: \"yes and it should be a part of the dashboard session configuration alonside model, \
-effort, and workflows toggle\"; he turned it on in the dev board): run step 4's review as ONE workflow: 3 or 4 \
+maintainer, 2026-10-06: configured in the dev board alongside model and effort; turned on there): run step 4's review as ONE workflow: 3 or 4 \
 reviewers at once on the diff (correctness and edge cases; clean code and the house rules; docs; \
 tests), then one more that checks their findings against the code and keeps only the real ones. Fix what it \
 keeps (at most two rounds). No other workflow anywhere in your task.";
@@ -30,8 +29,8 @@ pub fn tools_of(label: &str) -> Option<&'static str> {
     }
 }
 
-pub const SCREEN_RULE: &str = "Nothing on the maintainer's screen (the maintainer, 2026-10-07, when a build's test \
-window appeared over the terminal: \"caught me off guard\"): no window and no app. No `open` (of a file, a folder, \
+pub const SCREEN_RULE: &str = "Nothing on the maintainer's screen (the maintainer, 2026-10-07: a build test window popped \
+over the terminal unexpectedly): no window and no app. No `open` (of a file, a folder, \
 a link or an app), no osascript that shows anything, no NSApplication or NSWindow (a Swift probe included). \
 Pictures only through headless egui_kittest renders (dev/skills/egui/SKILL.md); \
 a check that needs a real window is not run: write it down as a note for the maintainer instead. Temporary files \

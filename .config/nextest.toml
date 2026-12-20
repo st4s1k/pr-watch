@@ -1,4 +1,4 @@
-# cargo-nextest's one config (the maintainer, 2026-11-01: "Queue it, tools lane"): a time limit per test.
+# cargo-nextest's one config (requested by the maintainer on 2026-11-01 for the tools lane): a time limit per test.
 # Measured 2026-11-02, one full run on this Mac with 2 other runs going: the slowest test took 29 s. A test past 60 s is
 # called slow, and is stopped and named (TIMEOUT) after 3 of those, 180 s: six times the slowest.
 # Four test threads for every check, so two checks at once do not each take all 10 cores (2026-12-03).

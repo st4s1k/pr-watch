@@ -66,7 +66,7 @@ impl Doctor {
         format!(
             "Trouble in pr-watch's development flow: {said}. The log ({log}), its last 40 lines:\n{}\n\nYou are a fresh pr-watch \
              session started by the runners' watchdog. Nobody is watching: the maintainer wants the flow to go on by itself \
-             (\"I want to be out of the loop if possible\"; charter.md above). Read \
+             (charter.md above). Read \
              {t}/../docs/development/dev-tools.md, the commands' code ({t}/board-window/src/) and BUILDING.md's Rules for building, \
              then find why and settle it the way the maintainer would. Follow skills-prw/prw-diagnose/SKILL.md: failing command \
              first, root cause in code, test the shared assumption after two failed fixes. You may: end a hung process (kill <pid>); rebase a \

@@ -84,7 +84,7 @@ impl Failed {
             .collect();
         let text = format!(
             "**{title}** *({} · bug)* Found by the tests job on release {tag} ({at}), and each {RERAN_RED}. One build for \
-             the file (the maintainer, 2026-10-13: \"yes I want fast development\"): run each test alone, find why (the item that \
+             the file (the maintainer, 2026-10-13: fast development): run each test alone, find why (the item that \
              brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes \
              for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {}. {RULE}\n",
             if fs.len() > 3 { "M" } else { "S" },

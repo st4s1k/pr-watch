@@ -19,7 +19,7 @@ now and what is open.
   `version` in `ticketboard/.claude-plugin/plugin.json`, and add the version's entry to DECISIONS.md.
 - Never reinstall `ticketboard@ticket-tools` from the marketplace: it takes the name, and the linked copy stops loading.
 - Ticket board work is queued in the tools lane (`dev/queue/tools/`): the tools runner builds items for
-  `dev/ticketboard` with its own `check.sh` and version bump (the maintainer, 2026-10-13: "yes", once the board
+  `dev/ticketboard` with its own `check.sh` and version bump (approved on 2026-10-13 once the board
   installs from Setup's Extras). A small change you already understand may still be built by hand as below.
 - Live after `prw-dev run setup ticketboard`, which links the skill and points the marketplace here.
 - Commit each finished change on pr-watch's main: pull first, push right after. The runners push main too, so a
@@ -42,6 +42,5 @@ by WORK.md carrying a fact, change that table and the skill's instructions in th
 
 ## Other sessions
 
-- The pr-watch-dev sessions build the board, in this repo (the maintainer, 2026-10-13: "no need for another session,
-  given that we have the same repo"). The create-mod skill and the devboard are in dev/.
+- The pr-watch-dev sessions build the board, in this repo (decided on 2026-10-13 so work stays in the same session and repo). The create-mod skill and the devboard are in dev/.
 - Find sessions with ListAgents; show the maintainer a request before sending it (global CLAUDE.md).

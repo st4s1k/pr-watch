@@ -1,6 +1,6 @@
 // The Jira card's change probe (jira.ts): every 30 s one cheap search of the card's keys and the story's subtasks, only
 // their `updated`, never cached; a full read past the cache only when an `updated` or the set of keys differs from the last
-// one (the maintainer, 2026-11-05: "I don't want that 2 min sync is not fast enough, if you can optimize, please do")
+// one (optimized on 2026-11-05 because a 2-minute sync was too slow)
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'

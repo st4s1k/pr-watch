@@ -1,10 +1,7 @@
 # The review's lock shows its questions, its broad search and its limits (2026-10-09)
 
 Accepted: ~/.pr-watch-dev/mockups/specs/lockqa-accepted.png (as posted on api #92, review 48076, opened) and its exact markdown
-specs/lockqa-accepted.md. The maintainer: "I want to be able to communicate the AI algorithm and thinking for the
-author, for transparency, so that they would understand what is happening and why", then on #92: "something like
-that". Replaces the dropped "time chart and a log" item (parked/lockbody-log.item; its spec specs/lockbody-log.md
-is superseded): an action log shows keystrokes, not thinking, and grows with every review.
+specs/lockqa-accepted.md. The maintainer asked to show AI thinking and reasoning so PR authors see why. They approved `#92`'s example. Replaces the dropped "time chart and a log" item (parked/lockbody-log.item; specs/lockbody-log.md is superseded). An action log shows keystrokes, not thinking, and grows with every review.
 
 ## What the author sees
 
@@ -48,8 +45,7 @@ and the allowed list stay as they are (it is pr-watch's own script).
 skills/pr-review/SKILL.md (steps 3, 4, the verdict), a new bin/review-plan.py, bin/review-status.py
 (running_body(), final_body(): the new shape; the "What the review did" fold, actions_fold() and the per-step tables
 go from the lock), bin/reviewsteps.py (headline words), bin/reviewactions.py keeps card_did() for the dashboard
-only. DECISIONS.md: "A review shows on the PR what it did" becomes "the lock shows the review's questions, its broad
-search and its limits" (the maintainer, 2026-10-09). Private reviews (no lock) keep their card; the same questions
+only. DECISIONS.md: "A review shows on the PR what it did" now states that the lock shows the review's questions, its broad search, and its limits (2026-10-09). Private reviews (no lock) keep their card; the same questions
 can show there later (not this item).
 
 ## Tests

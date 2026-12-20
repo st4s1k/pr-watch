@@ -1,10 +1,8 @@
 # PR Watch's plugin architecture: a small core, features as plugins, tests per feature
 
-Queued 2026-10-06 (the foundation, step 1 below; the maintainer: "yes").
+Queued 2026-10-06 (the foundation, step 1 below, approved by the maintainer).
 
-The maintainer, 2026-10-06: "my goal is to improve development speed, remove coupling, independent components can be
-tested and developed independently and in parallel, like legos, and decrease testing time", "and make the code
-readable, with a beautifully simple and clear topology".
+On 2026-10-06, the maintainer aimed to speed up development and reduce coupling so components build in parallel. The code should stay clean, readable, and modular.
 
 ## Today
 
@@ -40,9 +38,7 @@ readable, with a beautifully simple and clear topology".
 
 ## Features are plugins, the host is small (the dev board's model; the textbook name: a plugin, or microkernel, architecture; core's adapters: ports and adapters)
 
-The maintainer: "you see that we don't have to retest the whole terminal code to test the dashboard? even though the
-dashboard is a part of the terminal, its modular, component, plugin". The dev board plugs into Claude Code through
-`on(event, hook)` and a typed `$`; its tests use Claude Code's test kit (stubs for `$`), never Claude Code itself.
+The maintainer noted that dashboard changes should not require retesting all terminal code because the dashboard is a modular plugin. The dev board plugs into Claude Code through `on(event, hook)` and a typed `$`; its tests use Claude Code's test kit (stubs for `$`), never Claude Code itself.
 PR Watch the same way:
 
 - **The host** (core + the watcher's cycle + the dashboard's shell) is small and offers hook points, each a written
@@ -56,9 +52,7 @@ PR Watch the same way:
 
 ## Add-ons: plugins on top of a plugin (2026-10-15)
 
-The maintainer, 2026-10-15: "should we have plugins within plugins? given that some of them like review consist of
-multiple parts, coming back to that lego analogy, composable features", then "yes" to: compose them, keep the folders
-flat. A big plugin such as reviews becomes a small base plus add-ons, each one job, each on or off on its own.
+On 2026-10-15, the maintainer asked whether plugins should compose sub-plugins for multi-part features like review, approving flat folders and composable modules. A big plugin such as reviews becomes a small base plus add-ons, each one job, each on or off on its own.
 
 - **A plugin may offer hook points of its own.** Its `api.py` has `POINTS`, each a written contract as core's are,
   named after it (`reviews.step`). The host takes them when the plugin registers. Core's `POINTS` keeps only the
@@ -109,12 +103,12 @@ host offered points, `NEEDS`, the layers test's rules and the kit's `fire`; "Mov
 
 Every step: no visible change; the tour, docs and the suite stay green; each item says the time its tests take.
 
-## Words (2026-10-06, the maintainer: "is there a better terminology than lego? a more proffessional one?", then "yes")
+## Words (2026-10-06, adopting a more professional name)
 
 Plugin architecture: the core, its hook points, features as plugins. Not "lego" in specs, items, ARCHITECTURE.md or
 DECISIONS from now on (the shipped v1.90.0 "Lego foundation" keeps its name in the changelog).
 
-## Typed contracts (the maintainer: "yes to all")
+## Typed contracts (approved by the maintainer)
 
 - Each move-out types its feature's contract as it moves: type hints on its api.py and its hook payloads; the first
   move-out sets up pyright (a fast Python type checker, run in the tests on this Mac only, never shipped).
@@ -122,7 +116,7 @@ DECISIONS from now on (the shipped v1.90.0 "Lego foundation" keeps its name in t
   in the tests; still no build step and no Node in what ships.
 - The data the dashboard gets from the server is described once; a test checks both sides against it.
 
-## The long run, per part (the maintainer: "for PR watch and for devboard and for dev tools I mean, in the long run")
+## The long run, per part (covering PR Watch, devboard, and dev tools)
 
 - PR Watch: stays Python (it runs on the Mac's own Python with nothing to install; TypeScript would mean shipping
   Node). Types come with the move-outs, as above.

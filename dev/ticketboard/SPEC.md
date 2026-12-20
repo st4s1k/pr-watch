@@ -1,10 +1,7 @@
 # Ticket board: the ticket-workflow skill as a Claude Code mod
 
 Built in a session opened in this folder, not in the pr-watch session: this is not
-PR Watch's domain. The maintainer: "I wish ticket workflow was a mod as well, to see the progress of the ticket
-implementation, also beautiful informative rich", then "I'm talking about ticket workflow skill as a mod", "I can be
-implementing multiple subtasks for the same parent ticket in the same session", "separate responsibilities, the
-devboard is for pr-watch development", "just create the thing I'll check it in terminal".
+PR Watch's domain. On 2026-10-07, the maintainer asked for an informative, rich ticket-workflow mod tracking progress and multi-subtask work in the terminal, separate from PR Watch's devboard.
 
 ## Look
 
@@ -65,14 +62,11 @@ tests answer from what the program recorded in the made-up worlds of `tests/fixt
   export `<KEY>.xml` under the tickets folder (`tickets_dir` of `~/.config/ticketboard/config.json`, else `~/tickets`),
   the story folder and its `WORK.md`.
 - **The contract:** WORK.md's shape belongs to the ticket-workflow skill; the section "What the board reads in
-  WORK.md" below lists every element the reader parses. Change the skill and the board together (the maintainer, 2026-10-06:
-  "ticketboard is tightly related to the ticket-workflow, you should work both in agreement and harmony, highly
-  integrated"). 0.9.0: the `## Acceptance` table (AC, What, Proven by `Class#method`, In) gives each AC its state:
+  WORK.md" below lists every element the reader parses. Change the skill and the board together (requested on 2026-10-06 so ticketboard and `ticket-workflow` stay tightly aligned). 0.9.0: the `## Acceptance` table (AC, What, Proven by `Class#method`, In) gives each AC its state:
   met, tested, CI running, failing, test not found, drafted, untested, ignored. `NFR <name>` rows are listed apart; a
   Proven by in plain words (a one-time check, a code reading) follows its subtask's PR, marked "not a test".
 - 0.9.5: the Branches card (was Stack) draws every open PR of the story, standalone or stacked, as one tree per repo
-  rooted at that repo's default branch by its real name (the maintainer: "one ticket can have multiple stacks of
-  branches", "I want to see the main branch name somewhere as the root").
+  rooted at that repo's default branch by its real name (requested so multiple branch stacks show the real default branch root).
 - WORK.md as the ticket-workflow skill writes it (its SKILL.md, step 6): title, the
   subtask table, build order, `## Done` / `## In progress` / `## Todo` with per-subtask `### ABC-…` checklists,
   blockers, `AC n` in todo items.
@@ -84,7 +78,7 @@ tests answer from what the program recorded in the made-up worlds of `tests/fixt
 - A subtask closed in Jira (its export's status) with no PR of its own open is done, every step: "closed in Jira"
   (0.34.0, a bug fixed under other tickets' PRs).
 - `gh` calls cached 30 s, at most one read at a time. Pane open: GitHub asked every 30 s with a countdown on the
-  second line ("refresh in 23 s", the maintainer asked for it), local files every 10 s; Refresh asks GitHub and Jira at once, past their caches.
+  second line ("refresh in 23 s"). The maintainer asked for this countdown. Local files are checked every 10 s; Refresh asks GitHub and Jira at once, past their caches.
 
 ### What the board reads in WORK.md
 

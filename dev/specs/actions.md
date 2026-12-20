@@ -38,8 +38,7 @@ Finished body (review-status.py --final; exactly this shape)
 Running body (the status loop, while a pass runs)
   headline, bar, "Waiting for" line, the steps table OPEN (as today); under it the same "What the review did" fold,
   FOLDED; inside it the running step's fold OPEN (`<details open>`), its title orange "working, 6 actions so far"; the
-  finished steps' folds folded, green. (The maintainer: "keep the main spoiler closed, but the inner current step
-  unfolded, this way it won't be noisy and the author can check if they want".)
+  finished steps' folds folded, green. The maintainer asked to keep the main spoiler closed and the current step unfolded to reduce noise while letting authors inspect progress.
 
 Per-step table
 - Columns "What it did | Why | ×" (was "Kind" until 2026-10-01, see specs/whycol.md). The why is what the review

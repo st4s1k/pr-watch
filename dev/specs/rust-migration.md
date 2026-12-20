@@ -9,8 +9,7 @@ with `prw attach`", "What people see is named PR Watch and PR Watch Session", "P
 priority of 2026-10-29), "Reuse what time has tested", "PR Watch has a plugin architecture", "Every chat can read
 everything the app knows" and "Everything PR Watch writes on the user's Mac has one owner and a lifetime".
 
-The maintainer, 2026-10-29: "historical consistency is not important, what is the fastest way to migrate to the new
-devboard and the new rust backend", then "yes to all five and the split".
+On 2026-10-29, the maintainer noted that historical consistency did not matter and asked for the fastest Rust and devboard migration. They approved all five picks and the split.
 
 Where we start (measured 2026-10-29): 68,000 lines of Python in `bin/` (662 files) and 5,000 in `dashboard/`; about
 100,000 lines of tests, and 364 of the 374 test files import the Python, so none of them can check `prw`. `prw` has one
@@ -111,8 +110,7 @@ crates/
   they run on all three systems: a fake gh that answers from a world file and logs each call, a fake claude that plays
   a script (it runs prw's words and fires the hooks), a fake Jira (an HTTP server inside the test), and git remotes as
   temp bare repos. Nothing reaches GitHub, Jira, Claude, the old app or your own settings.
-- **One outside test per irreversible act**, on top of the item's end-to-end test (the maintainer, 2026-10-30, quiz:
-  "Test each irreversible act (Recommended)"). The acts are the writes of rule 10 that cannot be taken back. Each act has
+- **One outside test per irreversible act**, on top of the item's end-to-end test (chosen by the maintainer on the 2026-10-30 quiz). The acts are the writes of rule 10 that cannot be taken back. Each act has
   its own test in `crates/prw/tests/`, in the item that does it, written first like the rest. It runs `prw` as a program in
   the sandbox, with real git on temp bare remotes and the fake gh and fake Jira logging every write. It checks both
   sides: the act happens once when it is allowed, and when it is refused the outside world stays as it was.
@@ -402,7 +400,7 @@ Source: Claude Code's page on cross-session messaging, read 2026-12-08.
 No run beside the old app comes first. The switch happens when the Rust items are done and their tests pass on this Mac;
 what breaks after it is fixed forward (DECISIONS 2b66712ac).
 
-**The controls list comes first** (the maintainer, 2026-10-30, quiz: "Controls list before switch (Recommended)"). The
+**The controls list comes first** (chosen by the maintainer on the 2026-10-30 quiz). The
 board's move to the egui window (6738a1013) silently lost the usage number boxes, found by chance. The page must not
 lose a control the same way. Before anything below, one agent pass reads today's page card by card and lists every
 control: each button, switch, input, menu and link, from `dashboard/` and its routes, with the address or action word it
@@ -454,8 +452,7 @@ rust-old-files deletes the files only after. prw reads presets, looks, the phone
 (presets.json, ui.json, config.json's phone_access with phone.json, instructions/), and keeps the clones at
 `<state folder>/checkouts/<repo>`.
 
-**The old app's files** (the maintainer, 2026-10-30, quiz "a new update with no perceivable change": "At the next
-update" and "Start empty"). The switch release deletes none of them, so going back works. The first update after it
+**The old app's files** (chosen on the 2026-10-30 quiz to clean up at the next update and start empty). The switch release deletes none of them, so going back works. The first update after it
 deletes them, once. It runs on the first start of a prw newer than the one that did the switch. So it works whichever
 release first carries the code. The switch release's notes say that older history stays in the old app's logs until
 then. The item rust-old-files (rust lane, after rust-switch) holds the full list: 93 names with the code that wrote
@@ -495,8 +492,7 @@ in a plan of their own, right after the switch.
 | skills/check-reference/refs.sh | rust-settings | `prw read refs <word>` |
 | skills/jira-ticket/jira-fetch.sh, jira-root.sh, jira-sync.sh, jira-desc-rest.sh | rust-tickets | `prw jira fetch`, `prw jira root`, `prw jira sync`, `prw jira text` |
 
-The skills' Python helpers go the same way (the maintainer's "no python", and Windows has no Python by default). None
-takes a site any more: it is config.json's jira_site.
+The skills' Python helpers go the same way, removing Python for Windows compatibility. None takes a site any more: it is config.json's jira_site.
 
 | Python helper | Item | Replaced by |
 |---|---|---|
@@ -573,11 +569,10 @@ state machine and rust-* items among them).
 
 ## Decided
 
-The maintainer, 2026-10-29 evening, "yes to all five and the split" (DECISIONS da7ab5c4f):
+On 2026-10-29 evening, the maintainer approved all five picks and the split (DECISIONS da7ab5c4f):
 
 1. A Rust item ships when cargo fmt, clippy and its tests pass on this Mac; Windows and Linux run after each release on main's
-   head, a red system becomes a fix item. (Later that night, "I wanna see as much progress as possible on mac first": a
-   red system is a line in queue.log and a dev board notification for now; the fix item waits behind `QUEUE_FIX_ITEMS`.)
+   head, a red system becomes a fix item. (Later that night, wanting maximum progress on Mac first, a red system is a line in queue.log and a dev board notification for now; the fix item waits behind `QUEUE_FIX_ITEMS`.)
 2. Python gets only the fixes you need now; a feature waits for its part in Rust.
 3. prw is built beside the old app: no Python caller switches to it, no fallback, no matching of the old words, log
    lines, exit codes or JSON beyond what the page reads; its own empty pr-watch.db, nothing imported.
@@ -647,8 +642,7 @@ The maintainer, 2026-10-30:
   rebase's force push, a merge, a GitHub comment or review post, a Jira write) has its own outside test on top of the
   item's end-to-end test ("Tests"). One agent pass lists every control of today's page, card by card, and checks each one
   in prw before the switch ("The switch"). Skipped, "Skip it": the switch with the writes off and one turned on per day,
-  and the smaller version, three switches off for one day. The maintainer: "the one switch per day on is going to impact
-  my work, if the auto-review is off or something, do I have to do it manually? how many swithces and how many days?"
+  and the smaller version, three switches off for one day. The maintainer asked whether keeping auto-review off during one switch per day would disrupt work and require manual action, and chose skipping it.
 - **The old app's files and prw's history:** quiz "a new update with no perceivable change": "At the next update" and
   "Start empty". The switch release leaves the old app's files where they are, so going back to the previous release
   works. The first update after the switch deletes them (rust-old-files). prw's history starts empty: a fresh

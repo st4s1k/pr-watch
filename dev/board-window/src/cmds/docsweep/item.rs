@@ -12,7 +12,7 @@ pub struct Drift {
 
 pub type PageLines = (String, Vec<String>);
 
-pub const CONFIRMED: &str = "Confirmed: the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\" (the daily docs sweep queues each page that drifted).";
+pub const CONFIRMED: &str = "Confirmed: the maintainer, 2026-10-13: periodic docs sweeps keep docs and images up to date (the daily docs sweep queues each page that drifted).";
 const OURS: [&str; 3] = [
     " still says ",
     " no longer matches the app",

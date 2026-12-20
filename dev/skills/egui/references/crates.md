@@ -8,7 +8,7 @@ Rule: take a crate only when its latest release depends on our egui minor (see V
 whole window to an old egui. Check with
 `curl -s -A pr-watch https://crates.io/api/v1/crates/<crate>/<version>/dependencies` (the egui and eframe `req`).
 
-## Taken (2026-10-29, the maintainer: "yes, add both")
+## Taken (2026-10-29, approved by the maintainer)
 
 | Crate | Version | egui | For |
 |---|---|---|---|

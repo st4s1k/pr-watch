@@ -849,7 +849,7 @@ fn the_prompts_are_nodes_word_for_word() {
     assert_eq!(Tree::item_note("/c/dev", "", ""), "");
     assert_eq!(
         PlanBuild::note("THE PLAN", "PARKED "),
-        "\n\nPLAN NOTE (the maintainer, 2026-10-15: \"those lower models can be good with a good plan\"): a plan session wrote this plan for your item. Build exactly this plan, test first, and read only what it names. A step that cannot work as written (a file or function that is not there, a test that cannot fail first, a change that breaks another test): end PARKED plan wrong: <why, in one line>. The plan:\n\nTHE PLAN"
+        "\n\nPLAN NOTE (the maintainer, 2026-10-15: smaller models build well from a clear plan): a plan session wrote this plan for your item. Build exactly this plan, test first, and read only what it names. A step that cannot work as written (a file or function that is not there, a test that cannot fail first, a change that breaks another test): end PARKED plan wrong: <why, in one line>. The plan:\n\nTHE PLAN"
     );
 }
 

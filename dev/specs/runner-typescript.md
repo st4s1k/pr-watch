@@ -1,9 +1,6 @@
 # The runner in TypeScript, in steps
 
-The maintainer, on the long run (specs/plugin-architecture.md): "for PR watch and for devboard and for dev tools I
-mean, in the long run". For the dev tools: the runner (run-queue.sh, with runner/common.sh, runner/stop.sh and
-runner/tools-runner.sh) moves to TypeScript while it runs, one part at a time, sharing one typed description of its
-state with the board.
+Applying the long-run plan (specs/plugin-architecture.md) across PR Watch, devboard, and dev tools: for the dev tools, the runner (`run-queue.sh`, with `runner/common.sh`, `runner/stop.sh` and `runner/tools-runner.sh`) moves to TypeScript while it runs, one part at a time, sharing one typed description of its state with the board.
 
 ## How a part moves
 
@@ -66,8 +63,7 @@ state with the board.
    triaging when it starts, so a node that died mid-batch loses nothing. `groom_week` without node is said once and
    tried at the runner's next pass; `.groomed` is written before the session, so one that dies is not run again that
    week. "Once a week" is now 7 full days (the bash's `find -mtime -7` rounds the days up: it groomed after 6).
-   Later on 2026-10-07 the maintainer made it once a day ("once a week is too slow", then "ok" to once a day): 24 h
-   between two groom sessions, the part `ts groom-week` renamed `ts groom-day`.
+   Later on 2026-10-07, after noting weekly grooming was too slow, the maintainer moved it to once a day, 24 h between two groom sessions, renaming `ts groom-week` to `ts groom-day`.
    errorwatch.py and groom.py stay Python; groom.py is executable now, as the groom prompt runs it. The two loops
    in node, the tests job and the errors loop, share `until_stop` (run-queue.sh) and `loopWorld` (waitsworld.mjs).
    A loop in node keeps the TypeScript it started with: a change to `runner/ts/` reaches the errors loop and the
@@ -94,7 +90,7 @@ state with the board.
    call (2) is not tried again. A park whose check still fails names the files that do not parse: it named
    runner/failed-tests.py's failures, never any in a parse log; that script is gone. A park with no build and no title
    parks nothing (an empty subject named the first item). park.py's title (a call missed when queuefile.py took it)
-   works again. The words of queue.log say "the check again in 30 min" and "log" where they said "the suite"; a fix
+   works again. The words of queue.log say "the check again in 30 min" and "log" where bash wrote "the suite"; a fix
    session with no result line parks with "(no result line)" (bash: "()"); with no release tag yet the next version
    is v0.1.0 (bash: ".1.0"). The fix and park folders are checked out by force: a file left changed there no longer
    stops the checkout (bash's fix session then worked on the wrong commit).

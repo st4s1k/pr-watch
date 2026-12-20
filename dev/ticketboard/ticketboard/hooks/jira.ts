@@ -5,8 +5,7 @@
 // The pace (the program's pace.rs): the probe comes 30 s after a change or a press, then after twice as long for each probe that finds
 // nothing new, up to 15 min for good; only the Pause button stops it, by hand (pause.ts). The counts below are for the 30 s pace.
 //
-// The timer is a probe, not a read (the maintainer, 2026-11-05: "I don't want that 2 min sync is not fast enough, if you
-// can optimize, please do"). Every 30 s one search asks Jira the `updated` of the card's tickets and of the story's
+// The timer is a probe, not a read (optimized on 2026-11-05 because a 2-minute sync was too slow). Every 30 s one search asks Jira the `updated` of the card's tickets and of the story's
 // subtasks, never from the cache. The same keys and times as at the last read: nothing more. Else one full read, past the
 // cache. So a change shows within 30 s + the read's 15 s, not up to 4 minutes (the 2-minute timer met a 2-minute cache
 // written a second after its tick: every other tick got the old answer).

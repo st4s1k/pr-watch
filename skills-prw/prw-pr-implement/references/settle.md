@@ -3,8 +3,7 @@
 Most questions a session meets have a rule. Settle each by its rule below and go on. Write each choice, with its
 reason, in your notes or the PR's description; your notes are `plan.md` for a choice, `$WORK/notes.md` for the rest.
 Ask your user with `ticket-workflow ask` only when no rule here answers it and it blocks: a wrong guess would change an API,
-data or money. The prw-pr-fix skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
-something, it should be rare, because most of the cases it asks can be robust good practice rules".
+data or money. The prw-pr-fix skill works by the same rules. Why: on 2026-10-13, the maintainer asked sessions to rely on good practice rules instead of asking routine questions.
 
 - **The shared rules:** read `references/rules.md` in this skill's folder: the rules both this skill and prw-pr-fix follow.
 - **A ticket that must be opened:** a change outside the ticket's criteria, or one in a repo PR Watch does not watch,
@@ -14,12 +13,10 @@ something, it should be rare, because most of the cases it asks can be robust go
   work. PR Watch shows "A ticket is needed" on My tickets and your user opens it there; you hear its key in one line.
   When the work an ask names goes into a PR of your own ticket, close the ask in the same step:
   `ticket-workflow ticket-needed-done $KEY <id> --why "<one line>"`; a wrong id lists the story's waiting asks.
-  Why: the maintainer, 2026-10-17: "the session should never handle ticket opening, ticket opening is for the ticket
-  opening functionality in a separate session".
+  Why: on 2026-10-17, the maintainer kept ticket creation out of build sessions, reserving it for dedicated ticket sessions.
 - **Never hand work to your user's own sessions.** No message to a session of theirs, no ask to push for you, no
   `ticket-workflow wait` on work a PR Watch session does: a change in another watched repo is `Also in:`, and its order is
-  `Merges first:`. Why: the maintainer, 2026-10-22, after a session sent half a ticket to their own session and set a
-  wait mark that only a hand could clear: "it should've been a ticket subtask or something auto flow".
+  `Merges first:`. Why: on 2026-10-22, after a session sent half a ticket to a personal session and set a manual wait mark, the maintainer noted cross-repo work belongs in automated subtasks or flow.
 
 ### A question for someone else
 
@@ -52,6 +49,4 @@ hour later.", "rules": [{"name": "ADR-012 Cancels", "link": "<permalink>", "says
 {"name": "ADR-019 Checked-in stays", "link": "<permalink>", "says": "A checked-in stay never changes."}], "today": "The
 code refunds the price and keeps the fee.", "choices": ["Refund the price and the fee.", "Keep the booking and refund
 nothing."], "pick": "a", "pickWhy": "a cancel undoes the booking.", "checked": "The story's notes and Jira comments."}`,
-`--blocks "AC 3, the cancel after check-in"`. Why: the maintainer, 2026-10-13: "there may be discrepancies found,
-inconsistencies, or missed stuff, clarifications for implementation, those allow the flow to stop and need a place to
-easily view them and copy them for people who make the architectural or design decisions to decide".
+`--blocks "AC 3, the cancel after check-in"`. Why: on 2026-10-13, the maintainer asked for a dedicated place to inspect and copy blocking implementation questions for architectural decision makers.

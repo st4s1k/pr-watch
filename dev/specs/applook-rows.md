@@ -1,8 +1,6 @@
 # One look across the app: rows on one surface
 
-The maintainer (2026-10-08): "my PRs header should be a whole app style consistency redesign"; on a trial that only
-tweaked today's page, "I don't like what I saw" (barely changed; the panels and cards; the headings); then, of two
-mockups, "I'd go with A".
+On 2026-10-08, the maintainer asked for a consistent redesign across the whole app, rejected a trial that barely changed today's page (only panels, cards, and headings), and picked mockup A.
 
 ## The accepted picture
 
@@ -34,14 +32,12 @@ changes the look matches its accepted mockup").
    surfaces, headings, switches and spacing.
 11. **No dark strip for a card's actions.** Review now, its level ("comments only"), Approve, ··· and the rest are
    plain blue links on the row's own surface, as in the card-structure picture's last line; no darker rounded box or
-   well around them, on any band (Your turn, Author's turn, Quiet, My PRs). The maintainer (2026-10-08), on Your
-   turn's cards: "hope this stupid dark card/line will go away with future UI improvements in the queue".
+   well around them, on any band (Your turn, Author's turn, Quiet, My PRs). On 2026-10-08, the maintainer asked to drop the dark strip on Your turn's cards in future queue UI work.
 
 ## Fonts: Ubuntu Sans titles, Noto Sans text
 
-The maintainer (2026-10-08), after comparing fonts on look A (`mockups/fontpairs/`: sheets `sheet` to `sheet4`, and
-`notointer` for Inter against Noto): "go with Ubuntu Sans" for titles, then "noto it is" for small text and text
-blocks. Titles (the app name, section headings, the big step line, dialog titles) use Ubuntu Sans; everything else
+On 2026-10-08, after comparing fonts on look A (`mockups/fontpairs/`: sheets `sheet` to `sheet4`, and
+`notointer` for Inter against Noto), the maintainer picked Ubuntu Sans for titles and Noto Sans for body text. Titles (the app name, section headings, the big step line, dialog titles) use Ubuntu Sans; everything else
 (rows, meta, buttons, tabs, settings, release notes, findings) uses Noto Sans. Both are variable fonts, weights 400
 to 700, one file per script. The app works offline, so it ships them from `specs/fonts/` into `dashboard/fonts/`:
 `ubuntu-sans-latin-variable.woff2` (31 KB) and `ubuntu-sans-cyrillic-variable.woff2` (22 KB) with `LICENCE.txt`
@@ -55,13 +51,13 @@ menu-bar panel keeps the system font (it is native and frozen).
 
 ## Flat, not 3D
 
-The maintainer, the same day, on mockup B (lifted cards, light and shadow): "3d is too oldschool". Surfaces are
+On the same day, the maintainer rejected mockup B (lifted cards, light and shadow) as too dated. Surfaces are
 flat: no drop shadows, no lifted cards, no top lights, no bevels, no gradients on surfaces. The only glows are the
 slim switch's (accepted) and the current step of Reviewing now, both as in the picture.
 
 ## Taken over from "PR Watch takes the dev board's look"
 
-That item (queued earlier, confirmed with "it's more than that") is replaced by this one. Kept, because they fit A:
+That item (queued earlier and confirmed on scope) is replaced by this one. Kept, because they fit A:
 regular weight by default (bold only for a title, a big number and the primary button); one primary button; colour
 only for state; text in three levels; a PR's tags as plain text with a coloured mark, never boxes inside boxes;
 numbers tabular and aligned; nothing moves with reduce motion. Dropped as 3D: the faint top light on every card, the
@@ -72,8 +68,7 @@ progress bars' moving stripes and glow, icons as tinted rings.
 Only the nine theme tokens (bg, panel, line, text, muted, green, blue, amber, red) differ per theme; every other
 shade is a `color-mix()` of them, as in the picture's extra.css, so every theme gets the look. The switch is drawn
 from the theme's tokens too (on: a gradient from the theme's green lightened to its green, with a soft glow of it; off:
-muted mixed into the panel), so a light theme gets a light off-track. The maintainer, 2026-10-08: "there are also
-other themes"; the look in Light, Ocean Breeze, Spring, Dark, Cosmic and Steampunk:
+muted mixed into the panel), so a light theme gets a light off-track. On 2026-10-08, the maintainer asked to cover other themes too. Look in Light, Ocean Breeze, Spring, Dark, Cosmic and Steampunk:
 `~/.pr-watch-dev/mockups/applook-themes/sheet/sheet.png` (one folder per theme beside it). Steampunk's
 "blue" is its brass, so its review step glows brass. The GitHub themes, when built, take the look the same way.
 

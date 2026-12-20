@@ -45,7 +45,7 @@ export function storyNodes(data: Data & { stories: StoryRow[] }, w: number, show
   const all = data.stories
   const open = all.filter((s) => !s.closed)
   const closed = all.filter((s) => s.closed)
-  // While Refresh reads, the corner says so, as the story card's does (the maintainer, 2026-10-08: "no reaction from it")
+  // While Refresh reads, the corner says so, as the story card's does (requested on 2026-10-08 when Refresh gave no feedback)
   // Folded, it says how many: "4 stories · 1 closed"
   const count = `${open.length} ${open.length === 1 ? 'story' : 'stories'}` + (closed.length ? ` · ${closed.length} closed` : '')
   const corner = checking ? [spin('spin-refresh'), T(' refreshing', { d: true })] : [T(fit(unfolded ? `${data.service} · branches and story folders` : count, w - 12), { d: true })]

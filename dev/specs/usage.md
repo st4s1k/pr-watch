@@ -1,4 +1,4 @@
-Queue item (WORK.md): **Reviews that use less: wait for a quiet PR, choose model and effort.** The maintainer: "is there a way to be more conservative on the token usage?", then, on waiting for a quiet PR: "that's debounce you're talking about right?" (yes).
+Queue item (WORK.md): **Reviews that use less: wait for a quiet PR, choose model and effort.** The maintainer asked how to use tokens more conservatively and chose debouncing reviews on quiet PRs.
 
 Seen on the maintainer's Mac: one PR got three background passes in about ten minutes (a push, then a resolved comment, then another push); each pass reads the whole PR again. The background sessions run at the account's default model with the highest effort (the tmux pane shows "thinking with xhigh effort").
 

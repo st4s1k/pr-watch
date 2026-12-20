@@ -1,9 +1,6 @@
 # My tickets, calmer: one click opens one card, its subtasks and comments inside
 
-Why: the same colleague's "crowded" as the PR card (specs/card-redesign.md), and on My tickets the maintainer found a
-click that opens two things, a label column that eats the width, a Jira part that repeats the key link, and a status
-taken from a subtask. Approved 2026-10-22: "yes". Then 2026-10-22: "yes" to everyone's comments, as in the mockup
-(round 5).
+Why: the same colleague's crowded feeling as on the PR card (specs/card-redesign.md), and on My tickets the maintainer found a click that opens two things, a label column that eats the width, a Jira part that repeats the key link, and a status taken from a subtask. On 2026-10-22, they approved the redesign and showing everyone's comments (round 5).
 
 Pictures:
 - Now: `~/.pr-watch-dev/mockups/specs/ticket-redesign-now.png` (v1.230.0, the release's own markup and CSS, 1100 px and 520 px): a story's
@@ -41,11 +38,8 @@ Scope: My tickets only (its rows, its card, `bin/tickets/card.py`'s words). My P
    it shows the comments nicely drawn and formatted"): one row "› Comments · N", quiet at rest, a soft rounded button
    surface on hover, the arrow turning. Opened: a thread with the author's name and initial, the time ("2 h ago",
    the full date on hover, linking to that comment in Jira), the body drawn from Jira's format, newest last, a long
-   comment folded after about 8 lines with "Show all". The story's spoiler holds only its own comments; each subtask
-   has its own ("subtasks can also have comments potentially"). Everyone's comments, as in the mockup, not only your
-   account's: the maintainer, 2026-10-22, "yes" (it replaces the 2026-10-19 rule).
-6. One rounded surface ("I hate this connection between title and content: the content is rounded, the title is a
-   rectangle"): an opened ticket's title row is the top of one rounded surface, the parts inside it, the same
+   has its own (subtasks can hold comments too). Everyone's comments, as in the mockup, not only your account's, approved on 2026-10-22 (it replaces the 2026-10-19 rule).
+6. One rounded surface (removing the square-title-on-rounded-content seam): an opened ticket's title row is the top of one rounded surface, the parts inside it, the same
    radius, one background, no inner box, no inset. An expanded subtask is one small rounded surface: its line plus
    its detail. Closed rows are flat lines.
 7. Flow: the Fully automatic switch with its ? help, as one line, no paragraph.
@@ -140,8 +134,7 @@ redraws while the page stays loaded, as folds do today.
   rules, emoji. Built as nodes, never as HTML text (no `innerHTML`); a node it does not know shows its text. Links
   open in a new tab.
 - A comment over about 8 lines folds there with "Show all"; pressed, it shows whole.
-- Which comments: everyone's, as in the mockup (the maintainer, 2026-10-22: "yes"; it replaces the 2026-10-19 rule
-  of your account's only). `jiracomments.py` drops its own-account filter (the `accountId == me` match, ~line 92);
+- Which comments: everyone's, as in the mockup (approved on 2026-10-22; it replaces the 2026-10-19 rule of your account's only). `jiracomments.py` drops its own-account filter (the `accountId == me` match, ~line 92);
   the author line names each one.
 - Read when the card opens, one call per key as today, so each subtask line's "· N comments" shows once the read is
   in; read only, nothing kept. A failed read: "Can't read Jira comments: <why>" in the spoiler's place.
@@ -225,12 +218,7 @@ New entry (part 1, completed by parts 2 and 3):
   (one line each, a click opens its detail on one small surface), Flow (Fully automatic, one line), Comments · N (a
   spoiler: a thread drawn from Jira's format, newest last). No Jira part and no Open in Jira: the key opens Jira;
   PR Watch walks Jira's path itself and says on the row only when Jira has none. Every text passes 4.5:1 in every
-  theme. Why: the maintainer, 2026-10-22: "it's confusing that my tickets title opens a panel and list of subtasks",
-  "this column eats up a lot of horizontal space", "do we need this whole section?", "why does it put it on me to
-  figure out how statuses work", "should be a spoiler, nice one, like a button on hover with an arrow ›, and when you
-  click it shows the comments nicely drawn and formatted", "subtasks can also have comments potentially", "I hate
-  this connection between title and content: the content is rounded, the title is a rectangle", then "yes"
-  (~/.pr-watch-dev/mockups/specs/ticket-redesign-accepted.png).
+  theme. Why: on 2026-10-22, clicking My tickets opened both a panel and subtasks, and the label column wasted width. The Jira section felt extra, statuses needed plain guidance, comments needed a hover spoiler button, and the rounded box mismatch had to go. Approved at `~/.pr-watch-dev/mockups/specs/ticket-redesign-accepted.png`.
 
 Changed:
 - "A ticket has a card, with or without a PR Watch session…" (was "A ticket PR Watch's session holds has a card"): its comments line is already changed (the dev session,

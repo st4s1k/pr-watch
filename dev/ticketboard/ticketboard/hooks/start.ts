@@ -1,10 +1,5 @@
-// Starting a ticket's workflow from the board, asked first (the maintainer, 2026-10-07: "what if I want to start working
-// on a ticket, it should trigger the ticket workflow", then "I want a confirmation dialog in this case, so that I won't
-// start a ticket workflow by accident on the wrong ticket"). Asked for: a Stories row with no branch yet, a key typed in
-// the Stories view's box, a key given to /ticketboard whose story has no folder or no branch yet (the maintainer,
-// 2026-10-09: "/ticketboard ABC-7387 doesn't ask me to start the workflow, just opens the board"). The pane asks, in
-// place of the board, until a button answers (2026-10-09: "maybe make the dialog with choices in the ticketboard view?";
-// rows/stories.ts draws it). Start names the session, shows the story ("Starting" until its export is saved), then runs
+// Starting a ticket's workflow from the board, asked first (requested on 2026-10-07 with a confirmation so workflow never starts accidentally). Asked for: a Stories row with no branch yet, a key typed in
+// the Stories view's box, a key given to /ticketboard whose story has no folder or no branch yet (requested on 2026-10-09 so /ticketboard KEY asks too). The pane asks, in place of the board, until a button answers (inline view choices requested on 2026-10-09; rows/stories.ts draws it). Start names the session, shows the story ("Starting" until its export is saved), then runs
 // /ticket-workflow start KEY, whose skill first checks what is already done; "Show the board only" shows it without the
 // skill. Only the person's answer starts the skill: the skill opens the board, and the board never starts the skill by
 // itself.
@@ -29,8 +24,7 @@ function offer($: EngineInterface, key: string) {
 }
 
 async function startWorkflow($: EngineInterface, key: string) {
-  // First the session's name, then the skill (the maintainer, 2026-10-07: "the rename should go before ticket workflow
-  // command, first thing"): both wait for an idle session, in order. With no story folder, the key until the number is read.
+  // First the session's name, then the skill (requested on 2026-10-07 so rename always runs first): both wait for an idle session, in order. With no story folder, the key until the number is read.
   const s = stories().find((x) => x.key === key)
   const { name } = await nameFor('/ticket-workflow start ' + key)
   if (name && name !== board.named) {

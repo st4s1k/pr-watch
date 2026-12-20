@@ -2,9 +2,7 @@
 
 Every runner session reads this first: watchdog doctors, builds, tools builds, errors triage.
 
-The maintainer (2026-10-08): "I want to be out of the loop if possible, I have a few levers of control, pause, model,
-effort, asking you to add items to the queue, but fixing is your responsibility, or rather orchestrators
-responisiblity, the main runner".
+On 2026-10-08, the maintainer asked to stay out of the loop, keeping only pause, model, effort, and queue choices while orchestrators handle fixes.
 
 - maintainer steers: what gets built (queue), how it looks/behaves (settled before queued), controls (pause, model, effort).
 - all else = runners', watchdog's, doctors': fix whatever breaks, stalls, fails, waits, without maintainer.
@@ -17,9 +15,7 @@ responisiblity, the main runner".
 
 ## What we build toward
 
-The maintainer (2026-10-27): "I want to make something beautiful, in usage, design, graphical and experiential,
-structural, architectural, and I believe that simplicity, order and rules are the keys to that goal". Check every plan,
-build, review, proposal against these 5; a change that breaks one says so + why.
+On 2026-10-27, the maintainer set simplicity, order, and rules as the key goals for making PR Watch clean and cohesive in usage, design, and structure. Check every plan, build, review, and proposal against these 5 principles, and explain any exception.
 
 1. **Simplicity.** Smallest thing that does the job: fewer files, words, controls, features. Finish before adding.
 2. **Order.** One owner per fact, file, state, control, word, look. Small pieces, one job each.

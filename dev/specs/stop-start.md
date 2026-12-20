@@ -1,8 +1,6 @@
 # Stop and Start: a clean end of everything, beside Pause
 
-The maintainer, 2026-10-07: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and
-sessions, different from pause ... Stop/Start would be a bit more agressive, terminal, still graceful", then "ok" to
-this.
+On 2026-10-07, the maintainer asked for a Stop button that shuts down devboard operations and sessions gracefully, distinct from Pause, and approved this design.
 
 ## What you see
 

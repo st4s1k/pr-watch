@@ -1,8 +1,6 @@
 # Each runner plans on Opus and builds on Sonnet
 
-The maintainer, 2026-10-15, after asking "how about opusplan for tests?" and "and tools": "I want you to optimize cause
-those lower models can be good with a good plan, and faster and cheaper", then "yes queue what you wrote higher" (the
-proposal below), then "choose apropriate efforts plz".
+On 2026-10-15, the maintainer approved queuing this split for tests and tools with chosen efforts. Smaller models build faster and cheaper from a strong plan.
 
 Why not opusplan itself: tested 2026-10-15, a headless `claude -p --permission-mode auto --model opusplan` session ran
 only on Sonnet 5.5. opusplan uses Opus only in plan mode, and the runners' sessions never enter it. So the split is

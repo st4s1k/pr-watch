@@ -1,14 +1,13 @@
 # With no dev session, PR Watch's own session fixes and pushes a PR's settled fixes
 
 DECISIONS: "Auto-push needs no dev session: the switch is your yes, and PR Watch's own session pushes when yours is
-not there" (2026-10-09, the maintainer: "go with your pick"). It replaces "pr-watch never commits or pushes" for this
+not there" (approved on 2026-10-09). It replaces "pr-watch never commits or pushes" for this
 case only.
 
 ## Why
 - 2026-10-08: a PR's dev session ended overnight; the log says "its PRs' cards ask which session is told next, and
   nothing is told meanwhile". A comment that came in then waited for the morning.
-- 2026-10-09: the maintainer asked "do we need a dev session when we have those turned on" (Auto-fix, Auto-push,
-  Auto-merge).
+- 2026-10-09: the maintainer asked whether a dev session is still needed when Auto-fix, Auto-push, and Auto-merge are on.
 
 ## Who fixes, in order (a PR with Auto-fix on)
 1. **The dev session** open and on the PR (today's pick: ticketsession, devtell): told as today. It fixes and pushes.
@@ -19,9 +18,7 @@ case only.
    Told on the card: "PR Watch's own session fixes this: no session of yours answered in 10 min."
 
 ## Its own skill: pr-fix, shipped with PR Watch, never the user's ticket-workflow
-The maintainer, 2026-10-09: "PR watch should use it's own version of ticket-workflow when fixing stuff, my current
-ticket workflow is hardly coupled with my filestructure and my local skills, a set of rules of where to look, what to
-check and so on, like a stripped down version of ticket-workflow".
+On 2026-10-09, the maintainer asked PR Watch to use its own stripped-down version of ticket-workflow decoupled from personal folders and local skills.
 `skills/pr-fix/SKILL.md`, shipped and installed like pr-review (its sibling: one reviews, one fixes). Neutral: no
 names, no paths of this Mac, no company; every place it looks comes from the config (`tickets_dir`, `reference_repos`,
 `jira_site`) or the repo itself. It leans on the shipped skills only: jira-ticket, check-reference, writing-std; and on PR Watch's own reads
@@ -54,7 +51,7 @@ What it says, in order:
    then the threads (fixpush THREADS).
 9. **Never.** Another branch or PR, the user's checkout, a merge, a Jira status, a new PR.
 10. **Writing.** Every comment and reply by writing-std.
-### Every PR Watch part it works with (the maintainer, 2026-10-09: "make sure to cover all relevant parts that exist in PR Watch, like jira, github description, comments, etc")
+### Every PR Watch part it works with (requested on 2026-10-09 to cover every relevant part in PR Watch such as Jira, GitHub descriptions, and comments)
 The skill names each part, what the session reads, what it may write, and the one command for it
 (`pr-watch-ctl.sh …` unless named). Nothing else is written anywhere.
 

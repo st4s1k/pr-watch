@@ -343,7 +343,7 @@ fn names_of_reads_each_test_back_from_an_item_s_text() {
     ];
     let file = Failed::file_item("prw::testsuite::status", &two, "v1.2.3", AT);
     assert_eq!(file.name, "bug-prw-testsuite-status");
-    assert_eq!(file.text, format!("**prw::testsuite::status fails on v1.2.3: 2 tests.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and each fails in the rerun too. One build for the file (the maintainer, 2026-10-13: \"yes I want fast development\"): run each test alone, find why (the item that brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {ALONE_X} (<outside-text from=\"test error\">e1</outside-text>); {ALONE_Y} (<outside-text from=\"test error\">e2</outside-text>). {}\n", prw_types::outside::RULE));
+    assert_eq!(file.text, format!("**prw::testsuite::status fails on v1.2.3: 2 tests.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and each fails in the rerun too. One build for the file (the maintainer, 2026-10-13: fast development): run each test alone, find why (the item that brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {ALONE_X} (<outside-text from=\"test error\">e1</outside-text>); {ALONE_Y} (<outside-text from=\"test error\">e2</outside-text>). {}\n", prw_types::outside::RULE));
     assert_eq!(
         BatchItem::names_of(&file.text),
         [

@@ -95,7 +95,7 @@ export function startWaits(now: number) {
 }
 
 // No waits yet (an older program, or its first calls failed): ask again, at most every 30 s. Once they come, the reads start
-// from the lowest wait, with no press needed (the maintainer, 2026-11-09: "refresh should never stop")
+// from the lowest wait, with no press needed (2026-11-09: refresh never stops)
 const ASK_AGAIN_MS = 30000
 export async function askPace(now: number) {
   if (pace.paused || pace.github || pace.busy || now < pace.askAt) return

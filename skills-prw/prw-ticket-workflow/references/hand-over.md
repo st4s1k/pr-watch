@@ -14,9 +14,7 @@
   holds PR Watch's push message for the whole PR**, so put a question for the user (a new Jira ticket, a scope call)
   to them first, and push only after PR Watch's message. A push PR Watch did not ask for only moves its review, and
   `post-replies` then has nothing to post: post those replies with `ticket-workflow review reply` yourself. Rebase and retarget pushes are PR
-  Watch's (§7). All of Jira stays this skill's. Why: the user: "the auto-fix, auto-rebase, auto-push, auto-merge from
-  PR-watch become obsolete if you always ask me permission"; a "your call" on a ticket request once held the push
-  message, and the drafted replies never went up.
+  Watch's (§7). All of Jira stays this skill's. Why: asking permission every time makes PR Watch's automatic fix, rebase, push, and merge useless. A "your call" on a ticket request once held the push message, and the drafted replies never went up.
 - **The stack pass, bottom PR first.** For each PR in the stack:
   1. Soft-reset: check out the branch, `git reset --soft <base>`. The base is `origin/main` for the bottom PR,
      otherwise the parent branch. The whole change is now staged. If `origin/main` moved past the branch's merge
@@ -77,8 +75,7 @@
   **Nothing merges into a branch other than `main`, and an approval on a stacked PR does not count.** The stack is
   merged one PR at a time: the bottom PR merges into `main`, then the next one is rebased onto `main`, retargeted,
   and gets its CI run and its review there. Do not hold a push because it may drop an approval on a stacked PR; PR
-  Watch asks the reviewer again (PR Watch DECISIONS, "Ask for reviewers"). Why: the user, "approves don't matter on non-into-main branches, cause it's gonna be merged one by one and rebased each
-  time".
+  Watch asks the reviewer again (PR Watch DECISIONS, "Ask for reviewers"). Why: approvals on non-main branches do not matter because PRs merge and rebase one by one.
 - **A PR that removes or renames a method breaks PRs merged just before it, without a conflict.** GitHub's
   "mergeable" only checks text: a PR merged first may add new callers of the removed method, and `main` stops
   compiling. Before it merges, rebase it on the latest `main` and compile everything, tests included, and say in
@@ -124,7 +121,7 @@
   `git cherry -v main <branch>` must print only `-` lines (squash merges need this; `git branch -d` refuses them),
   not checked out in any `git worktree list` entry, then `git branch -D <branch>` and say its old sha in the reply.
   GitHub deletes the remote branch on merge; delete it with `git push origin --delete` only when it is still there.
-  Why: a merged PR once left its local branch behind: "and about cleaning up branches that are merged?"
+  Why: a merged PR once left its local branch behind, and the maintainer asked to clean up merged branches automatically.
 - **Private review findings live on the My PRs page; the session hears them only when told.** After a push, PR
   Watch's private pass files its findings on the card. It sends them to the session on the PR's branch only with that PR's Auto-fix on, or
   when the person presses Send to my session. Answer a finding with `ticket-workflow settled <repo> <pr> <id> <outcome> "<why>"`.
@@ -137,9 +134,7 @@
   go up without them. Stage them and say so with `ticket-workflow fixes-staged <repo> <pr> [--note <file>]`: PR Watch
   folds them into the PR's one commit, pushes with a lease and posts the push note and the replies. Never push them
   yourself. With Auto-push off, the push waits for the user as any other.
-  Why: a PR once sat with its fix staged and settled, waiting for a "yes" after PR Watch said push, with Auto-fix,
-  Auto-push and Auto-merge on: "I expect it to be resolved by itself and yet something is stuck". The maintainer,
-  2026-10-27: "Yes, PR Watch pushes".
+  Why: a PR once sat with fixes staged and settled while Auto-fix, Auto-push, and Auto-merge were on, surprising the maintainer who expected automatic resolution. On 2026-10-27, the maintainer confirmed PR Watch pushes fixes.
 - **Every push to an open PR gets a PR comment: what changed and why.** Name the commit, then one numbered line
   per change, led by the problem it fixes, then what was run. Post it in the same step as the push, not when asked.
 - **A follow-up PR on a merged subtask opens with why it exists.** Name the earlier PR that merged, then what

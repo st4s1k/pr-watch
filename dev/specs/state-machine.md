@@ -1,20 +1,15 @@
 # Ticket state machine
 
-The maintainer, 2026-10-20: "I want a robust state machine", "each state has its own responsibility, like instead of
-auto-push agent to handle conflicts, as well as auto-fix", "one diagram, not many", "this PR diagram is a part of the
-whole ticket state diagram", "a deterministic list of sessions under the diagram", "sessions should have a relevant
-prefix <job>-<ticket>-<pr>", "I want this diagram in repo by the end with a readme ... somewhere in docs".
+On 2026-10-20, the maintainer asked for one state machine uniting ticket and PR flows. Each state owns one job, backed by deterministic `<job>-<ticket>-<pr>` sessions and a repo README.
 The picture as agreed: `dev/specs/ticket-state-machine.html` (published page: Ticket State Machine). The critic's and
 the rival's designs that shaped it: `dev/specs/state-machine-draft.md` (the rival's, mostly kept).
 
 ## The parts
 
-The maintainer, 2026-10-28: "a PR can have only one state at a time, and that state/session holds the ownership of
-the PR ... it is a flow, not a random set of states". DECISIONS: "A PR's state is kept and owned; facts are events;
-every move with no row is refused".
+On 2026-10-28, the maintainer established that a PR holds one state at a time, with that state's session owning it as an ordered flow. DECISIONS: "A PR's state is kept and owned; facts are events; every move with no row is refused".
 
 1. **The states, all kept.** Each ticket's session (starting, running, stopped(why), ended(why)), kept under the
-   ticket's own key, a subtask's too (the maintainer, 2026-10-27: "the subtask's own key"); each subtask's step (read,
+   ticket's own key, including subtasks (confirmed on 2026-10-27); each subtask's step (read,
    plan, planned, build, test, pr, finishing, moving_jira, your_call, done, left(why), over); the PR itself (Draft, In review, Fixing,
    Pushing, Behind main, ... Merged, Closed); each item of a PR: finding, comment, handed change, failing check,
    conflict. A question for you and a prompt to approve are flags on the step, not states. Nothing is worked out
@@ -97,7 +92,7 @@ ticket that leaves your read with a comment at New gets `answer` from the check.
 
 Names: `<ticket>-<repo>-<pr>-<job>`; no PR yet: no PR part; no ticket: no ticket part (`api-201-fix`); a second
 session for the same job adds its round (`ABC-11-api-201-fix-2`), a fix session Auto-fix starts again too. Ticket keys keep their case, the rest lower case.
-Sessions running under an old name keep it until they end (the maintainer, 2026-10-27: "Yes to both").
+Sessions running under an old name keep it until they end (approved on 2026-10-27).
 Each job session starts from a brief the app writes (the ticket in short, `plan.md`, the PR description, its own
 input) and ends by adding 3 to 5 lines to the PR's notes file, read first by the next. Its "Ends when" is its done:
 the outcome it reports, from which the table picks the next state.
@@ -106,23 +101,18 @@ The app's code, no AI: Starting, Waits its turn, Staged, Pushing (one commit, pu
 fix session wrote), Behind main (rebase when clean), Merging. The state that owns the PR holds its branch. A rebase
 runs only in Behind main, after the owner before it is done; it is never put ahead of staged fixes. A PR in Merge
 refused whose base moved leaves to Behind main (`main_moved`) or Conflicts with main (`conflicts`), at any refusal count.
-Three moves go to Your call without a session (the maintainer, 2026-11-05: "Starts and pushes (Recommended)"): Fixing to
+Three moves go to Your call without a session (approved on 2026-11-05): Fixing to
 Your call when the fix session did not start 3 times in a row (the reason: the last start's words), Pushing to
 Your call when GitHub refuses the push (the reason: git's `!` and `remote:` lines, the staged row stays), and Behind
 main (also Conflicts with main) to Your call at once when the PR's checkout holds unsaved changes left from an earlier
 session (the reason: that line, with Keep or Set aside on the card; the rebase does not try again until the owner
 sends the PR on). A push that fails on the network (offline, down, rate limit, login) is tried again at the next
 check; a lost lease goes back to In review; In review with no review coming follows the picture.
-No session pushes: it stages and reports "fixes staged"; PR Watch pushes with a lease (the maintainer, 2026-10-27:
-"Yes, PR Watch pushes"). A conflict gets its own conflict session that rebases and reports: Solve hands nothing into a
-running session, and your own PRs get no separate suggestion pass ("A conflict session replaces both"). "No orders
-mid-session" is for PR Watch's sessions: your own session is told the findings first, as today; after 10 min the fix
-session takes the job ("Yes, the rule is for PR Watch's sessions").
+No session pushes: it stages and reports "fixes staged"; PR Watch pushes with a lease (confirmed on 2026-10-27). A conflict gets its own conflict session that rebases and reports: Solve hands nothing into a running session, and your own PRs get no separate suggestion pass ("A conflict session replaces both"). "No orders mid-session" is for PR Watch's sessions: your own session is told the findings first, as today; after 10 min the fix session takes the job.
 
 ## Chat with the ticket session
 
-The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket session if something changed", then
-"yes, add it to the diagram and spec". The chat is the accepted chat part (WORK.md queue: New ticket chat, Part 0).
+On 2026-10-20, the maintainer asked to open a chat with a ticket's session when requirements change and added it to the diagram and spec. The chat is the accepted chat part (WORK.md queue: New ticket chat, Part 0).
 
 - From any state you can write to the ticket's session (1 and 2, one conversation). Running: the message goes in.
   Ended (Stopped, Done): the chat resumes the same conversation (`claude --resume`). Paused: it waits in the chat and
@@ -144,7 +134,7 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
   where another open PR has checks. It ends 30 minutes after PR Watch first read the head.
 - Rework is the build session's job, not the fix session's: it has your conversation and the plan. The fix session
   stays on findings and comments. Built in step 5, with the other owners: the Reworking state and the chat's event
-  "change asked" (the maintainer, 2026-10-27: "step 5, as the spec says").
+  "change asked" (scheduled for step 5 on 2026-10-27 as written).
 
 ## Rules on every state
 
@@ -153,12 +143,11 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
 - Paused, from any state, back where it was after: outside the working hours (automatic moves only), usage limit,
   network down, a crashed session (restarted once, then Stopped), a push refused because someone pushed meanwhile
   (back to In review).
-- Three moves to Your call are the app's own (the maintainer, 2026-11-05, "Starts and pushes"). Behind main to Your
+- Three moves to Your call are the app's own (approved on 2026-11-05). Behind main to Your
   call comes at once when the checkout holds unsaved changes left from an earlier session. Fixing to Your call
   comes when a fix session did not start 3 times in a row. A start that works clears the count. Fixing to Your call also
   comes, by the app, when two fix sessions PR Watch started have ended with work still open (`fixstarts`, `STARTS = 2`);
-  the card says it once, "2 fix sessions ended, 1 comment still open", with Start a fix session on that row (the
-  maintainer, 2026-11-08: "Yes, queue B"). The card says why, for
+  the card says it once, "2 fix sessions ended, 1 comment still open", with Start a fix session on that row (queued as option B on 2026-11-08). The card says why, for
   example "Unsaved changes left from an earlier session. Keep or Set aside". Pushing to Your call comes when git or
   GitHub refuses the push for a reason that is not the network. The staged row stays and the card shows git's text. A
   push that fails on the network (offline, down, rate limit, login) is tried again at the next check.
@@ -232,11 +221,10 @@ My PRs card and My tickets row show the same state name and owner ("Conflicts wi
 ## Steps, each shippable alone
 
 1. The tables, the door in log-only mode ("would refuse"), an error on every clash of owners (card, guard, handed
-   change, table), the docs page drawn from the tables. No waiting week, no counts (the maintainer, 2026-10-20: "a week
-   is too long dude, this is not production code it's a pet project", "we can analyze it as we use it").
+   change, table), the docs page drawn from the tables. No waiting week and no counts. That wait was dropped on 2026-10-20 because a week is too slow, and logs can be checked during use.
 2. (Dropped: the counts' reading. What step 1 logs is read as we go.) Shipped under this number on 2026-10-20
    (fb6ef9893): the session words through the door, and every click carries the page's version.
-3. The table decides the clicks (the maintainer, 2026-10-27: "step 3 = the table decides the clicks"): Start, Resume,
+3. The table decides the clicks (agreed on 2026-10-27): Start, Resume,
    Stop and Build it are each one move by you, with the page's version, written before they act; one with no row is
    refused with one line and nothing starts or stops. Build it moves Plan ready to Building. The answer is a message,
    not a move: checked for its version only. Queue item bugs/sm-step3.
@@ -266,7 +254,7 @@ My PRs card and My tickets row show the same state name and owner ("Conflicts wi
    7. The door refuses every move with no row, once the flow watch has gone 3 days with no "would refuse" line.
       Queue item sm-step4-7.
 5. One owner per job: the conflict and check sessions, the app's push, the new names, the reminders, the chat's
-   Reworking and the merge hold. Its goal (the maintainer, 2026-10-20, "yes"): no orders mid-session. Each session gets
+   Reworking and the merge hold. Its goal (approved on 2026-10-20): no orders mid-session. Each session gets
    one job when it starts (its findings and comments, a conflict, a failing check), reports done with its outcome
    ("fixes staged", "conflicts solved"), and PR Watch moves the state, pushes, and starts the next session; no "Push
    now", no handed command sent into a running session. Why: on 2026-10-20 most stalls of PRJ-1664's five PRs were

@@ -21,6 +21,6 @@ You dig into one pr-watch topic. Working folder = repo. Brief names topic's file
 - Pick that limits what a session reads/writes names each folder session uses today, read from its transcript or log. why: 2026-12-08 pick for media-library-prompt left out ticket folder, its block would have stopped the sorting turn.
 - Pick by who owns the action, not by what refused it. Find the DECISIONS entry owning this kind of action. Pick option that's correct, consistent, organic: that owner does it, like its other actions, through code that already does such actions. Widening a guard or relay = workaround. Example 2026-11-09: chat ask to add reviewers belongs to card chat (DECISIONS e5b15b6c2), not build session's guard.
 - Layout: Facts (paths, times), Cause, Queued items, Options, Pick (names owning DECISIONS entry), Questions for the maintainer.
-- Each option: pros + cons, 1 concrete example each. Pick argued + defended: why it beats each other option, what it costs. Maintainer decides from this text alone (maintainer, 2026-11-13 03:22: "well argumented and defended, with pros and cons covered, and given that info I can make a decision").
+- Each option: pros + cons, 1 concrete example each. Pick argued + defended: why it beats each other option, what it costs. Maintainer decides from this text alone (2026-11-13: needs well-defended pros and cons so the text settles the choice alone).
 - End w/ receipt in shorthand, 1 line each: topic file's path, the pick, each question's tag, what's left open.
 - End with `READY dig` as the final line.

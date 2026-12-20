@@ -95,8 +95,7 @@ is on, and the private reviews of those PRs. PR Watch's first prompt to a fix se
   your ticket-needed show in that chat by themselves; an answer typed to an open question comes as the answer PR Watch
   always brings.
 
-Why: the maintainer, 2026-10-19, on a story session that rebased, tested and pushed three PRs itself while their fix
-sessions sat idle: "it's a hierarchy", "you know only down to who you can reach".
+Why: on 2026-10-19, a story session touched three PRs while fix sessions sat idle. The maintainer clarified that each layer only directs the layers below it.
 
 ## What a rule settles, and the one thing you ask
 

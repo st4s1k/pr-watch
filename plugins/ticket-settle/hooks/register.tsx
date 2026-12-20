@@ -1,5 +1,5 @@
-// A ticket session clears itself (the maintainer, 2026-11-08: "settle for ticket-workflow is a separate thing, don't
-// keep all eggs in one basket"): shares no code, file or flag with the dev chat's /settle. The Settle section calls
+// A ticket session clears itself (kept separate from dev chat's /settle per the maintainer on 2026-11-08): shares no
+// code, file or flag with the dev chat's /settle. The Settle section calls
 // the tool `clear` once the hand-over is in WORK.md, or in a file of its own for a session with no ticket. The flag is
 // this module's memory, nothing on disk. At the turn's end the chat clears; at the start after the clear, one prompt
 // resumes the work. A session PR Watch started

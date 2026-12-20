@@ -13,8 +13,7 @@ mockup, in one picture, each at its real size with its name above it: "Built" on
 with its file and its width in CSS px.
 
 A build that changes the look writes this picture to tests/looks/ in its folder, which git ignores: it is never
-committed (ship-docs reads the pictures there and refuses one that shows a real word). The maintainer, 2026-10-08: "the styles don't match ... I like the mockup style it's cleaner,
-more modern". A picture at 144 dpi counts as a 2x shot (prw-dev run mock), one at 72 dpi or with no dpi as 1x;
+committed (ship-docs reads the pictures there and refuses one that shows a real word). On 2026-10-08, the maintainer asked to match the cleaner, more modern mockup style. A picture at 144 dpi counts as a 2x shot (prw-dev run mock), one at 72 dpi or with no dpi as 1x;
 --built-scale 2 or --mockup-scale 2 for a 2x shot with no dpi (some older mockups). Shot by headless
 Chrome (pictures/chrome.rs): no window.
 

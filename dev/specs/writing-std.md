@@ -1,11 +1,6 @@
 # writing-std: one skill with every writing standard, for everything written for people
 
-The maintainer (2026-10-07): "I want plain simple english universal rules applied to all things relating to
-communication, comments, tickets, descriptions, etc. it has to be easy to understand", then "and best practices
-from textstd applied where relevant", then "plain english might be a duplicate for simple message, can you make a
-writing-std skill containing all the standards and used where relevant", then "there's more than one
-standard, so how about we just call it writing-std" (the comparison sheet: `mockups/textstd/textstd.png`: Simplified Technical
-English, plain language ISO 24495, Microsoft and Google style, Diátaxis, a reading grade).
+On 2026-10-07, the maintainer asked for one universal `writing-std` skill combining plain English rules and relevant textstd practices for communication, comments, tickets, descriptions, and other user-facing writing (see `mockups/textstd/textstd.png` comparing Simplified Technical English, plain language ISO 24495, Microsoft and Google style, Diátaxis, and a reading grade).
 
 ## The skill
 
@@ -79,7 +74,7 @@ skill." Then it drops the generic rules it repeated, and keeps only its own: tem
 - The maintainer's own skills, outside the repository (done by the pr-watch-dev session once this ships):
   write-ticket, ticket-briefing, ticket-workflow (PR descriptions, push comments; it names simple-message in four
   places), sprint-refinement (one place).
-- The release notes. The maintainer, 2026-10-08: "release notes should use writing-std skill". In pr-watch-tools,
+- The release notes. On 2026-10-08, the maintainer asked for release notes to follow `writing-std`. In pr-watch-tools,
   runner/prompt.md step 5 has build sessions write the CHANGELOG section to the skill. runner/ship.py refuses the
   section while the installed `prw writing check` finds a sentence over 25 words. Past sections are not checked. Then the
   pr-watch-dev session adds one line to the note at the top of CHANGELOG.md: each entry is written to the
@@ -87,8 +82,7 @@ skill." Then it drops the generic rules it repeated, and keeps only its own: tem
 
 ## Displays: mods and what skills print
 
-The maintainer, the same day: "you can apply those standards to the mods as well and skills, their outputs or
-displays". Every text a mod draws (panes, bands, status lines, toasts, its /commands' output) and every line a
+On the same day, the maintainer extended those writing rules to mods, skills, and their outputs or displays. Every text a mod draws (panes, bands, status lines, toasts, its /commands' output) and every line a
 skill's script prints for a person (errors included) follows the rules for every text and the screen-text practices.
 
 - In this repository: the shipped skills' scripts (pr-review, jira-ticket, check-reference and the moved

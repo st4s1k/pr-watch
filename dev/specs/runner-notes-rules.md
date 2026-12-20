@@ -59,7 +59,7 @@ Changes on purpose. Step 1 reads the plan's ranges first. Reasons on WAITING and
 | Step 3. Build the smallest thing. An item in parts is written in one session, one commit per part, each with tests. | The runner reviews all commits once. |
 | Use the LSP tool for names and types. Compile and test once, after all parts are written. | Fewer compile rounds. |
 | Tests follow the TESTS part of the runner note, or BUILDING.md. | One owner for the test rules. |
-| A new skill is written with create-skill, then made like its siblings. | The maintainer asked "will the builder use create-skill?" (2026-10-09). |
+| A new skill is written with create-skill, then made like its siblings. | Requested on 2026-10-09 so builders use create-skill. |
 | A changed skill is checked with update-skill's audit before and after. Fix each new failure. Never start update-skill itself. | Only the maintainer can start it. |
 | A look item copies the mockup's CSS values as they are, without `cursor: pointer`. Use a theme token only where it has the same value. | A plain control has the arrow, and ship-docs refuses the hand. The maintainer likes the mockup style (2026-10-08). |
 | Shoot no picture for a look build. | The maintainer checks the look in the app (2026-10-23). |
@@ -76,7 +76,7 @@ Changes on purpose. Step 1 reads the plan's ranges first. Reasons on WAITING and
 | Add a DECISIONS rule if one was settled. | One owner for settled choices. |
 | One commit per part, plain message, no attribution, no push. An error record is named in the message. | The dev board's Errors card follows the fix under any title. |
 | Step 6. Keep usage low. Read only needed parts of big files. Leave dev/ and plugins/ alone. | The item changes PR Watch itself. |
-| To find a place beyond a named file, spawn a Haiku Explore agent and ask for file:line places. Open the places yourself. A plain name is a grep. Callers of a name are a grep or find-usages. Haiku never edits, judges, reviews or builds. | The maintainer: "Plan: Opus + Haiku (Search)" (2026-10-24). "Found nothing" proves nothing. |
+| To find a place beyond a named file, spawn a Haiku Explore agent and ask for file:line places. Open the places yourself. A plain name is a grep. Callers of a name are a grep or find-usages. Haiku never edits, judges, reviews or builds. | Opus plans and Haiku searches only, settled on 2026-10-24. "Found nothing" proves nothing. |
 | Step 7. The build rules, DECISIONS, CLAUDE.md and project memory apply. Tests use the fake gh. No company or personal strings in tracked files. | Tracked files go public. |
 | Step 8. A decision only the maintainer can make ends with WAITING and one short question, in shorthand. | The runner parks the item with that question. |
 | Clean code is part of done. One job per module. New code goes in its feature crate. The legacy index.html only shrinks. | The maintainer, 2026-10-03: keep everything modular, clean and SOLID. |
@@ -131,7 +131,7 @@ Changes on purpose. Step 1 reads the plan's ranges first. Docs and specs stay pl
 | Write the file once, after the last part you built. If a build before you built every part, commit nothing. | The runner puts the file in the queue after the merge. |
 | If you must stop early, the file holds the parts built so far. End READY with the last commit. | The next build resumes at the first unbuilt part. |
 | Step 6. A blocker only the maintainer can settle ends with PARKED and one shorthand line. Do not guess. | The runner parks the item with your words. |
-| Step 7. Keep usage low. To find a place beyond a named file, spawn a Haiku Explore agent. A plain name is a grep. Haiku never edits, judges, reviews or builds. | The maintainer: "Plan: Opus + Haiku (Search)" (2026-10-24). |
+| Step 7. Keep usage low. To find a place beyond a named file, spawn a Haiku Explore agent. A plain name is a grep. Haiku never edits, judges, reviews or builds. | Opus plans and Haiku searches only, settled on 2026-10-24. |
 | egui work reads the egui skill. | One owner for egui rules. |
 | End with one last line, READY with the sha and title, or PARKED with a shorthand reason. | The runner parses it. |
 
@@ -148,7 +148,7 @@ Changes on purpose. The plan is shorthand. It opens with a "Files read" list of 
 | Write the plan in shorthand. | The build session reads it, the maintainer does not (DECISIONS, 2026-12-09). |
 | Read the build rules, the item, its spec and the decisions it touches. Then read only the code the item names. | No long exploration. |
 | A plan that touches the dashboard or page templates reads the design system first. | Same look everywhere. |
-| To find a place beyond a named file, spawn a Haiku Explore agent. Open the places yourself. A plain name is a grep. Haiku never edits, judges, reviews or builds. | The maintainer: "Plan: Opus + Haiku (Search)" (2026-10-24). |
+| To find a place beyond a named file, spawn a Haiku Explore agent. Open the places yourself. A plain name is a grep. Haiku never edits, judges, reviews or builds. | Opus plans and Haiku searches only, settled on 2026-10-24. |
 | For a failing test, run that one test alone and find the cause with file:line. | The build needs the cause. |
 | Write the plan to the path the runner note gives, in about 60 lines at most, with exact names and no prose. | Short plans cost fewer tokens. |
 | The plan opens with "Files read", one `path:start-end` per file read. | The build reads those first and does not search again (2026-12-09). |

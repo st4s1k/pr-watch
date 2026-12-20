@@ -11,8 +11,7 @@ import { TICK_MS } from './timing.ts'
 // What a prompt names the session, asked of the program (names.rs): the story's name for a typed /ticket-workflow KEY, or
 // for the prompt PR Watch starts a session with; "" for any other prompt, outside a service repo, or when the program
 // has no `name` word yet (an older one). `started` says it was the start prompt. The prompt's source is the program's to
-// judge: only the person's own typed command counts (the maintainer, 2026-10-08: "your rename is still waiting for it's
-// turn even though it should've been the first thing to do in the session")
+// judge: only the person's own typed command counts (2026-10-08: rename runs immediately rather than queuing behind turns)
 export async function nameFor(prompt: string, source: string | null = 'user'): Promise<{ name: string; started: boolean }> {
   const none = { name: '', started: false }
   if (!board.service || !wire.call) return none
@@ -38,8 +37,7 @@ export async function remember($: EngineInterface, name: string) {
 }
 
 // The name due is set now, and the call returns once /rename has run (it waits for an idle session). Everything the plugin
-// says to the session waits for it (the maintainer, 2026-11-08: "the rename should always be the utmost first operation
-// executed"). One /rename at a time; a second caller waits for the one under way.
+// says to the session waits for it (2026-11-08: rename runs before everything else). One /rename at a time; a second caller waits for the one under way.
 let running: Promise<void> | null = null
 // A /rename is due or under way; it waits for an idle session, so a hook inside a turn must not wait for it
 export const renameWaits = () => Boolean(board.nameDue || running)

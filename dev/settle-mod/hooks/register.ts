@@ -1,5 +1,5 @@
 // After /settle the chat clears and sends "resume", inside Claude Code: no key is typed into a terminal, so a half
-// typed message stays in the box (the maintainer, 2026-11-05: "Now, in tools"; ~/.pr-watch-dev/topics/done/settle-types-into-draft.md).
+// typed message stays in the box (moved immediately to tools on 2026-11-05; ~/.pr-watch-dev/topics/done/settle-types-into-draft.md).
 // `prw-dev settle stop` decides (it takes /settle's flag once and prints clear; it also prints settle for a settled
 // topic, at each reply end while it stays settled (not at the end of its own /settle turn) and in the dev chat only, and the mod then runs /settle (a command: the host refuses a prompt that starts with /): it adds no rule of its own) and `settle resume` decides (it prints
 // resume once per clear of the dev chat, by the grant its start hook leaves, however many handlers ask:
@@ -38,8 +38,7 @@ export function register(on: On) {
     return next(e)
   })
 
-  // /topics: the list as one chat message, the text prw-dev prints (the maintainer, 2026-11-08: "gotta be a message in
-  // chat, not gray multiple lines"; Claude reading it is accepted)
+  // /topics: the list as one chat message, the text prw-dev prints (2026-11-08: one chat message rather than gray multiple lines; Claude reading it is accepted)
   on('command.run', { command: 'topics' }, async ($, e, next) => {
     if (!tools) return next(e)
     try {

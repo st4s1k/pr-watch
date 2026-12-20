@@ -51,14 +51,10 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 
 ### Tests
 
-- Every build follows the tests skill (`skills-prw/prw-tests/SKILL.md`) for the general rules; this section holds the
-  project's (the maintainer, 2026-10-13: "TDD"). A test that cannot fail first says why in the commit.
+- Every build follows the tests skill (`skills-prw/prw-tests/SKILL.md`) for the general rules. This section holds the project rules for test-first builds from 2026-10-13. A test that cannot fail first says why in the commit.
 - A devboard test finds a control by its card and row, never by a count or its place. An app test builds a session id
   through `Job::name()`, never as typed text.
-- A feature (lane app) ships fully covered (the maintainer, 2026-10-26: "no feature build goes untested (fully)"):
-  each behaviour and each "What you'll see" and "Expected" line gets a test: one test per behaviour, at the lowest
-  layer that shows it (the type, with its parts mocked through their traits); no test for words or looks. The runner
-  refuses the commit (a fix session follows) when it changes no test file.
+- Every feature in lane app ships fully tested, as decided on 2026-10-26. Each behaviour and each What you'll see and Expected line gets one test at the lowest layer with mocked traits, with no test for words or looks. The runner refuses the commit when it changes no test file, and a fix session follows.
 - A bug fix: a test that fails without the change, only for PR Watch's pushes, merges, replies and state; none for
   looks.
 - Run the tests you wrote alone (`cargo nextest run -p <crate> -E 'test(name)'`; `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run check` for the dev
@@ -69,7 +65,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   line). The app has no Python tests any more
   (`crates/prw/tests/testsuite/code.rs`, block `python_gone`, keeps it so).
 - Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
-  The runner's check does the same (`dev/board-window/src/testsjob/suite.rs`, `.config/nextest.toml`; the maintainer, 2026-11-05: "nextest everywhere").
+  The runner's check runs nextest everywhere (`dev/board-window/src/testsjob/suite.rs`, `.config/nextest.toml`, decided on 2026-11-05).
 - Running sessions go on calling the new `prw` after an update, so a word or flag a session was told to use stays
   (`crates/prw/tests/testsuite/sessions.rs`, block `session_surface`). A new word in a kind's table or a prompt or skill: add it to the
   fixture with `PRW_SURFACE_WRITE=1 cargo nextest run -p prw -E 'test(session_surface)'`. Removing one is a conscious

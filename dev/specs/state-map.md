@@ -72,8 +72,7 @@ The amber is the "Not ready" word's (`dashboard/ui/mineready/`). Every theme, fr
 - **To go** is worked out, not kept: the shortest way over the tables' rows from now to Merged, then Finishing and
   Done for a PR with a ticket; ties go by row order, so it is the same every time.
 - **Never a lit state the app did not go through.** When a PR's kept history starts after the PR opened, its list
-  shows one grey line at its top, "Kept from Oct 22", and nothing before it. Settled: the maintainer, 2026-10-21, "yes,
-  Kept from is fine".
+  shows one grey line at its top, "Kept from Oct 22", and nothing before it. Approved on 2026-10-21.
 
 ## Cases
 

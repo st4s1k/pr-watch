@@ -32,11 +32,10 @@ Nothing else is written anywhere.
   next message.
 - **A question to someone outside GitHub sets the wait mark.** Ask the architect, or anyone on Slack or Jira: run
   `ticket-workflow wait <repo> <pr> "<who>" "<what>"` at once, and `ticket-workflow unwait <repo> <pr>` when the answer is in. PR Watch's
-  ready check reads it. Why: the maintainer, 2026-10-19: "nothing to discuss with architector" before a PR is ready.
+  ready check reads it. Why: on 2026-10-19, the maintainer noted open architect discussions must wait before marking ready.
   A wait on your user passes who "you", and what as their move: where, what to do, then what happens, under 25
   words: `ticket-workflow wait <repo> <pr> "you" "In session api-ops-77, say push. When that ops PR merges, press Clear."`.
-  Their card says "Your go" and shows that move once. Why: the maintainer, 2026-10-22, on a card that waited for
-  their own name: "what should I do I DON'T UNDERSTAND".
+  Their card says "Your go" and shows that move once. Why: on 2026-10-22, seeing a card wait for their own name, the maintainer asked for clear next-step instructions.
   A hold with several things to check lists each on its own line after the first: `- <what> | <how to check> |
   <repo#n>`. The check is a command or a link, and the last two parts are optional. A condition with a PR is met
   once that PR merges. The card counts them and shows each one's state. Why: the maintainer, 2026-12-01, picked a
@@ -44,16 +43,12 @@ Nothing else is written anywhere.
 - **A turn that ends with work going or waiting says so.** A run, another session, a push, an answer, a lock:
   `ticket-workflow now <KEY or repo pr> "<doing>" --waits "<what>" --on "<who>"` before you end the turn (`--waits` and `--on`
   go together; leave both out when nothing waits), and `ticket-workflow now <KEY or repo pr> --clear` when it is over. Your
-  card shows the line. A hook sends a turn back once that ends with a background run going and no line. Why: the
-  maintainer, 2026-10-19, on a session whose window said it waited for another session's build and the page said
-  nothing: "should be a generalized fix".
+  card shows the line. A hook sends a turn back once that ends with a background run going and no line. Why: on 2026-10-19, seeing a session wait silently on another session, the maintainer asked for a generalized fix.
   A wait on PR Watch is no wait: say your result with your `ticket-workflow` word and end the turn; `--waits` is for a person or a
   run of your own. Why: the maintainer, 2026-11-12: a session that ended its turn to wait for PR Watch sat idle, and PR Watch
   waited for its result.
 - **A long wait in your turn hides PR Watch's next message.** A CI run, a teammate, a rebase check: start a background
-  helper agent that waits and reports, then end your turn, so your user's answer lands at once. Why: the
-  maintainer, 2026-10-16, on a session that missed their answer while it fixed five PRs: "implementation just has to
-  delegate better".
+  helper agent that waits and reports, then end your turn, so your user's answer lands at once. Why: on 2026-10-16, after a session missed their answer while waiting across five PRs, the maintainer asked implementations to delegate waits.
 - **PR Watch asks the repo's reviewers within about two minutes of the PR opening; you add no one.** Say
   `ticket-workflow pr-staged` only after the tests passed; it stops with "Stop:" when the ticket is no longer yours.
 - **You never run `git switch`, `git commit` or `git push`:** the guard refuses them. PR Watch branches, commits and

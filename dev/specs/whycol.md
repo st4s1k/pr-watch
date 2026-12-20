@@ -1,8 +1,6 @@
 # What the review did says why
 
-The maintainer (2026-10-01), on a PR's "What the review did" table: "it would be nice to see why the agent is
-performing these actions, not just that it is doing them", then "why do you think making the thinking transparent is
-bad?", then yes to: every row says why; the why is what the review wanted to know, never a verdict.
+On 2026-10-01, looking at a PR's "What the review did" table, the maintainer asked to show why the agent performs each action for transparency. Every row states what the review wanted to know, never a verdict.
 
 Today: `actions_table()` in bin/review-status.py prints "What it did | Kind | ×"; "What it did" is the Bash call's
 description, and the pr-review skill says to describe "what the command does ... never what it checks for or found".

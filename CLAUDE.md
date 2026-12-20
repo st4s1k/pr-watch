@@ -1,7 +1,6 @@
 # pr-watch
 
-Not loaded by themselves, to keep every session small (the maintainer, 2026-10-06: "ok" to cutting the 165 KB of
-WORK.md and DECISIONS.md that every session reread on every reply). Read before working here:
+Not loaded by themselves, to keep every session small, after cutting the 165 KB of WORK.md and DECISIONS.md that sessions reread on every reply (2026-10-06). Read before working here.
 
 - **BUILDING.md**: the rules for building; the queues
   live in `~/.pr-watch-dev/queue/{app,bugs,tests,tools}/` on the `queue` branch.

@@ -23,8 +23,7 @@ export type View = {
 }
 
 // The board as nodes: cards ({ k: 'card', key, rows }) laid out for innerWidth(cols), and loose rows (the buttons)
-// for cardWidth(cols). Story, then next, what to do, read first (the maintainer, 2026-10-08: "prettier, more modern,
-// better UI/UX"); planning (until done), subtasks, branches, acceptance, Jira, Slack, sessions; the buttons under
+// for cardWidth(cols). Story, then next, what to do, read first (redesigned on 2026-10-08 for cleaner UI/UX); planning (until done), subtasks, branches, acceptance, Jira, Slack, sessions; the buttons under
 // them. A click on a card's heading folds it to that line (fold.ts): the person's last choice for each card, in
 // view.fold, kept for every session; else open, but Jira and sessions are one line while nothing in them needs the person.
 export function board(data: Data | null, cols: number, opened: string[] = [], problem = '', view: View = {}): BoardNode[] {

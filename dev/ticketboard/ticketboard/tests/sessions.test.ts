@@ -1,6 +1,5 @@
 // The Sessions card's closed-terminals line. Which sessions run is the program's rule (crates/ticketboard sessions.rs),
-// agreed with pr-watch-dev 2026-10-10. The maintainer: "ticketboard shows 22 sessions in the session view, kinda useless,
-// some of them are obsolete, some of them have duplicate names"
+// agreed with pr-watch-dev 2026-10-10 after filtering out stale and duplicate closed-terminal sessions.
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import { BOARD, said } from './kit.ts'

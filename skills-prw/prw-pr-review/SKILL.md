@@ -33,9 +33,7 @@ to know if CI is green on this head". It is shown on the review's card under "Wh
 what it found: no verdict or suspicion as fact ("broken", "a bug", "leaks", "missing"); those come only as comments,
 after they are verified (a why that reads like one is dropped from the card). `pr-watch` commands need none. In a
 background session PR Watch refuses a description without " — to <why>".
-Why: the maintainer: "it would be nice to see why the agent is performing these actions, not just that it is doing
-them"; then "there's no why here": the rule stood only in §5, deep in this skill, and a session wrote none in 30
-descriptions.
+Why: the maintainer asked to explain why the agent performs each action rather than only listing the action. Later, seeing 30 descriptions written without reasons because the rule sat deep in §5, they flagged the missing why.
 
 **A PR Watch problem you notice is reported, never asked about.** One of its commands fails, says something wrong
 or does the wrong thing: report it in one call and go on, with no question to anyone:

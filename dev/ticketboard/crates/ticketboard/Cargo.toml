@@ -1,5 +1,5 @@
-# The ticket board's reader: its own crate and program, never shipped, not in the PR Watch workspace (the maintainer,
-# 2026-11-22: "I want this to be a separate tool, isolated, independent").
+# The ticket board's reader: its own standalone crate and program, never shipped, not in the PR Watch workspace
+# (kept separate and independent per the maintainer on 2026-11-22).
 [package]
 name = "ticketboard"
 description = "The ticket board's reader: probe, jira and jira-probe"

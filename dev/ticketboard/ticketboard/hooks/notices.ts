@@ -4,10 +4,9 @@
 // it arrived). The program decides what is news (news.rs, the board's `news`; moves.rs, the Jira news); this file keeps
 // the keys told, and the `known` the program gives back, and sends.
 // The CI part is built from the board as it is when sent, and a CI key is marked told when it is sent:
-// - a merged PR of the story (the maintainer, 2026-10-07: "ticketboard should notify session when a PR is merged"): a
+// - a merged PR of the story (added on 2026-10-07 so ticketboard notifies sessions when a PR merges): a
 //   PR seen open that a later read shows merged;
-// - a linked ticket's new status (2026-10-13: "any change in status of those tickets, even if they're not mine, should
-//   notify the session", then "the ticket workflow can update statuses of the tickets it works on, I'm interested in
+// - a linked ticket's new status (added on 2026-10-13 so dependency status changes notify the session even when unassigned): a
 //   tickets that are dependencies"): a ticket the story or a subtask links to in Jira, seen with one status and read
 //   later with another. The story and its subtasks are not told;
 // - a linked ticket's PR, in any repo (ABC-7833-pricing, 2026-10-13: a blocker's code merges in another team's repo and
@@ -61,7 +60,7 @@ export const storeKey = (data: Data | null) => (data && data.ok && data.repo ? d
 
 async function tell($: EngineInterface, text: string) {
   try {
-    await renameFirst($)                               // the name goes first (the maintainer, 2026-11-08: "the rename should always be the utmost first operation executed")
+    await renameFirst($)                               // the name goes first (2026-11-08: rename runs before everything else)
     const r = await $.prompt.submit({ text })
     if (r && r.drop) $.ui.toast('Claude did not get the notice "' + text + '" (' + r.drop + ').')
   } catch (err) {

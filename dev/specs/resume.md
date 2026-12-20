@@ -1,4 +1,4 @@
-Queue item (WORK.md): **Pause and Resume answer at once.** The maintainer: "I press resume, nothing happens ... and then it's resumed" (v1.9.6, 2026-09-29 00:3x local).
+Queue item (WORK.md): **Pause and Resume answer at once.** Fixed after pressing Resume showed a visible delay before UI state updated (v1.9.6, 2026-09-29).
 
 Today: the page's Pause/Resume (index.html pauseOrResume → act("resume") → POST /api/action → pr-watch-ctl.sh resume) renders the status the server returns; since "the next check counts from the end of the last one" the watcher runs on a 10 s tick and Resume no longer starts a check itself, and the status the server returns right after may still say paused (or the ctl step is slow), so nothing changes on the page until a later refresh.
 

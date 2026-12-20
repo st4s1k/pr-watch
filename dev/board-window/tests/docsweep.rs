@@ -146,9 +146,7 @@ fn a_drift_queues_one_item_for_its_page() {
         "{text}"
     );
     assert!(
-        text.contains(
-            "Confirmed: the maintainer, 2026-10-13: \"dont forget a docs sweep periodically"
-        ),
+        text.contains("Confirmed: the maintainer, 2026-10-13: periodic docs sweeps"),
         "{text}"
     );
     assert_eq!(
@@ -259,7 +257,7 @@ fn a_dev_page_goes_to_tools_only_when_named() {
 fn new_pages_fold_into_the_waiting_sweep_item() {
     let w = sweeping("fold-queue");
     let old = "**Docs sweep: README.md.** *(S · docs)*\nThe docs sweep of 2026-10-19 found these pages no longer match the app.\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n\
-Change only what drifted; the page's other words stay.\nConfirmed: the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep \"\nConfirmed: the maintainer, 2026-10-20: \"fold them\"\n";
+Change only what drifted; the page's other words stay.\nConfirmed: the maintainer, 2026-10-13: periodic docs sweeps keep docs and images up to date\nConfirmed: the maintainer, 2026-10-20: fold them\n";
     queued(&w, "docs-sweep-old", old, false);
     sweep(&w, &["begin"]);
     drift(&w, CARDS_PAGE, "Press Check", "Check now");
@@ -294,7 +292,10 @@ Change only what drifted; the page's other words stay.\nConfirmed: the maintaine
         text.contains(&format!("\n- {CARDS_PAGE}\n  - It still says Press Check;")),
         "{text}"
     );
-    assert!(text.contains("\"fold them\""), "{text}");
+    assert!(
+        text.contains("Confirmed: the maintainer, 2026-10-20: fold them"),
+        "{text}"
+    );
     assert_eq!(
         text.matches("Confirmed: the maintainer, 2026-10-13")
             .count(),
@@ -836,7 +837,7 @@ fn a_named_point_one_commit_after_the_last_sweep_is_not_the_same_point() {
 #[test]
 fn rewrite_item_skips_duplicate_sweep_and_item_keeps_scannable_rule() {
     let w = sweeping("rewrite-skip");
-    let rewrite = "**Rewrite docs/using/README.md into a scannable <250-line page** *(M · docs)*\nConfirmed: the maintainer, 2026-12-15: \"go\"\n";
+    let rewrite = "**Rewrite docs/using/README.md into a scannable <250-line page** *(M · docs)*\nConfirmed: the maintainer, 2026-12-15: approved\n";
     queued(
         &w,
         "rewrite-docs-using-readme-md-into-a-scan",

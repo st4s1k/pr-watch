@@ -1,9 +1,6 @@
 # The watchdog fixes whatever goes wrong, in every lane
 
-The maintainer (2026-10-08): "why is in flight red?", "yes" to a step far past its usual time showing as stuck, then "I
-want to be out of the loop if possible, I have a few levers of control, pause, model, effort, asking you to add items to
-the queue, but fixing is your responsibility, or rather orchestrators responisiblity, the main runner", then, on a rule
-limited to unsticking runners, "too narrow of a rule". Who does what: `runner/charter.md`.
+On 2026-10-08, noticing In flight turned red when a step ran too long, the maintainer approved showing overdue steps as stuck. They asked to stay out of the loop beyond pause, model, effort, and queue choices, delegating fixes to orchestrators rather than limiting recovery to unsticking runners. Who does what: `runner/charter.md`.
 
 ## The lanes and their trouble
 
@@ -55,8 +52,7 @@ tmux session and its own lines in queue.log, split as the dev board splits them)
 Each lane has at most 3 doctors (or starts) in 12 h (the lane's `tries` in `state/lane-<lane>.json`); the 4th is "left for the maintainer". The dev board's Stuck says each lane out of them in a line: "tests
 job: 3 of 3 doctors used, next free at 17:09" (its oldest try in the 12 h, plus 12 h), amber while that lane runs, red
 while the watchdog would see it gone (its tmux session ended, not turned off by you, not restarting, no step by hand
-running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes when a try ages out (the maintainer,
-2026-10-08: "yes, queue it"). queue.log says "left for the maintainer" once for each outage of a lane. It says that
+running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes when a try ages out (queued on 2026-10-08). queue.log says "left for the maintainer" once for each outage of a lane. It says that
 again only after the lane ran or restarted and then ran out of doctors again. If the Mac refuses a new process (os error
 35), the watchdog gives the try back and does no restart for 10 min (`state/.spawn-refused`).
 A doctor has no usage gate: the account's limit only, then again once it resets, not counted; at most 30 min
@@ -98,9 +94,7 @@ table is full, nothing can start until a reboot. `pressure.rs` counts the user's
 
 ## The flow look
 
-The watchdog also watches PR Watch's flow, not its runners (the maintainer, 2026-10-21: "a monitoring of some sort, to
-catch bugs in flow in time"). `flowlook.rs` runs after each look, at most once per 10 min (`state/flow.json`
-keeps the time). The signals are pure (`signal.rs`); no AI runs except the one short send.
+The watchdog also watches PR Watch's flow, not its runners (requested on 2026-10-21 to catch flow bugs early). `flowlook.rs` runs after each look, at most once per 10 min (`state/flow.json` keeps the time). The signals are pure (`signal.rs`); no AI runs except the one short send.
 
 The contract with PR Watch is two of its public words (`prw <word> --json`, version 1; the app item
 mac-wait-and-flow-watch-read-prw):
@@ -142,16 +136,7 @@ comes back. One row for each key: a new key keeps the time of its log line, else
 ## The three systems' run
 
 The watchdog starts `prw-dev run systems-day` after each release, at the first look after a new tag (`daily.rs`; `state/.watchdog-systems` keeps when it last started; its own Pause `systems` holds it)
-in tmux `pr-watch-systems`, with the Refactor lane's tag in queue.log, and never waits for it: the run on the github.com copy
-takes up to an hour when a machine is off (the maintainer, 2026-10-29: "yes to all five and the split": a Refactor item ships
-on this Mac's cargo, the other systems run after each release, on main's head). `board-window/src/cmds/systemsday.rs` fetches origin/main and
-runs `systems_check` on its head when it changed a file under `crates/` since the last run (`state/.systems-day` keeps
-that head; none yet: every file of `crates/`). A system that fails is one line, "systems <sha7>: fails on windows", which the
-dev board turns into one amber notification for each system and sha; one that does not answer is "systems <sha7>: no answer
-from linux (log …)" and nothing more. A fix item in the Bugs lane (S · bug, titled "windows fails on <sha7>.", queue-add
-`--force`) is queued for each red system only when `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` is on; it is off (the maintainer:
-"I wanna see as much progress as possible on mac first"). A run that dies keeps no head, so the next day runs it again; a
-second run on the same sha asks and queues nothing. A look that throws is one line, "watchdog: systems look failed (<why>)".
+in tmux `pr-watch-systems`, with the Refactor lane's tag in queue.log. It never waits for the run. Checking on the github.com copy takes up to an hour when a machine is off (decided on 2026-10-29 in the five picks and split). A Refactor item ships on this Mac's cargo, and other systems run after each release on main's head. `board-window/src/cmds/systemsday.rs` fetches origin/main and runs `systems_check` on its head when it changed a file under `crates/` since the last run (`state/.systems-day` keeps that head; none yet: every file of `crates/`). A system that fails is one line, "systems <sha7>: fails on windows", which the dev board turns into one amber notification for each system and sha; one that does not answer is "systems <sha7>: no answer from linux (log …)" and nothing more. A fix item in the Bugs lane (S · bug, titled "windows fails on <sha7>.", queue-add `--force`) is queued for each red system only when `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` is on. It stays off to keep Mac progress first. A run that dies keeps no head, so the next day runs it again; a second run on the same sha asks and queues nothing. A look that throws is one line, "watchdog: systems look failed (<why>)".
 
 ## The build files' net
 
@@ -192,8 +177,7 @@ in queue.log, and the watchdog tries again in 2 min.
 
 ## The Refactor lane's finder pass
 
-The watchdog starts `prw-dev run refactor-find` once a day (`state/.watchdog-finder` keeps when) in tmux `pr-watch-finder`
-(the maintainer, 2026-11-08 00:32, "go!" to the rename item that names it). `board-window/src/cmds/refactorfind.rs` does nothing while the
+The watchdog starts `prw-dev run refactor-find` once a day (`state/.watchdog-finder` keeps when) in tmux `pr-watch-finder` (approved on 2026-11-08 in the rename item). `board-window/src/cmds/refactorfind.rs` does nothing while the
 Refactor lane holds 3 items. Under 3, it fills the lane to 3 S items (a lane with 2 gets 1). Each item names its gain as a number.
 It reads five code-health measures and they take turns, the worst of each first.
 - Long functions and complex functions, from clippy.

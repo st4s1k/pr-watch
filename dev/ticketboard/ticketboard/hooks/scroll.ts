@@ -1,11 +1,9 @@
-// The Sessions card scrolls as devboard's lists do (the maintainer, 2026-10-08: "there are too many sessions on screen
-// add spoiler in the card and scrolling", then "yes, with the wheel too, like devboard"). ▲ ▼ select it and move it a
+// The Sessions card scrolls as devboard's lists do (added on 2026-10-08 with an ended spoiler and mouse-wheel scrolling). ▲ ▼ select it and move it a
 // page; "▸ N ended" unfolds the ended conversations. A click in it (its hit layer, hit.tsx) selects it, its edge blue:
 // then the wheel over it moves it a session a step, no faster than one every STEP_MS, and the arrow and page keys a
 // session or a page; at its ends it keeps them, so the pane does not scroll. A click elsewhere or another button lets
 // it go, and so does Escape (the next one closes the pane). With it not selected, the pane scrolls as usual. A click
-// anywhere off it lands on a hit layer too, the pane's own under everything (the maintainer: "clicking out of the card
-// should deselect same as devboard"); a layer holding the keyboard then moves the pane with the scroll keys.
+// anywhere off it lands on a hit layer too, the pane's own under everything (matching devboard by clicking outside to deselect); a layer holding the keyboard then moves the pane with the scroll keys.
 import type { EngineInterface, On } from 'claude-code'
 import { FOLD_KEY, headClick } from './fold.ts'
 import { board as layout, cardBox, height } from './lines.ts'

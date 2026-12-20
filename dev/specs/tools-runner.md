@@ -1,7 +1,6 @@
 # The tools runner: work.md built by itself
 
-The maintainer, 2026-10-07: "I hoped it would be automated", then a third runner, "tool runner" (a third build at
-once; tools builds are light). On 2026-10-07 also: the board is loaded from its folder (CLAUDE_CODE_PLUGIN_DIRS) and
+On 2026-10-07, the maintainer asked to automate tools builds with a third lightweight runner (`tool runner`). On 2026-10-07 also: the board is loaded from its folder (CLAUDE_CODE_PLUGIN_DIRS) and
 Claude Code reloads it by itself when its files change, so board items need no /reload-plugins.
 
 ## What you see

@@ -195,7 +195,7 @@ async function press($: EngineInterface, what: string) {
     board.checking = true; $.ui.invalidate('ui.render')   // seen at once, before a read under way ends
     if (board.inflight) await board.inflight   // a local read now would not ask GitHub
     await schedule($)
-    wire.refreshJira(true)                   // Jira too, past its cache (the maintainer, 2026-11-03: "yes make it refresh jira")
+    wire.refreshJira(true)                   // Jira too, past its cache (requested on 2026-11-03)
     await refresh($, true)
     return
   }

@@ -2,9 +2,7 @@
 
 Settled 2026-10-27 (section 7); queued as section 6's items. Sections 2 and 4, a chat's word table and its never list,
 and checks 1 to 5 and 7 of section 5 went with the guard of a chat (2026-11-22). The goal: a chat never breaks for a
-missing permission, and never gets in the way of a session at work. The maintainer: "it can interact with card related sessions, albeit
-PR or ticket, messaging them, reading their histories if they are ended, to avoid interfering with the actual session
-work"; then "own session but we need to determine a robust set of permissions and communication rules".
+missing permission, and never gets in the way of a session at work. The maintainer asked for chats to interact with related PR or ticket sessions and read ended histories. Clear permission and communication rules protect active session work.
 
 ## 1. Who
 
@@ -180,8 +178,7 @@ Order: 1, 2 and 3 now, as they change no state. 4 and 5 wait for state machine s
 
 - **Q1. Model:** a new row, "Chat", in Settings › Model, Claude Code's own by default, for every chat's session.
 - **Q2. Who a chat messages:** the story's sessions. A fix session keeps only its findings and comments. A chat
-  reads it, and tells a running one only about those, never a new change. Then (the
-  maintainer, "through the table"): a change asked is an event through the door; the app resumes the build session.
+  reads it, and tells a running one only about those, never a new change. Then, as the maintainer picked for handling table events, a change asked is an event through the door and resumes the build session.
 - **Q3. A question open on the card:** what you type is the answer, sent word for word by PR Watch, as today.
 - **Q4. History:** a chat reads the history of live and ended sessions alike, read-only.
 

@@ -1,6 +1,5 @@
 // A click on a card's heading line folds the card to that line, another opens it (fold.ts, scroll.ts); which cards are
-// folded is kept for every session. The maintainer, 2026-10-09: "I want to be able to click the header of any card and
-// collapse it"
+// folded is kept for every session (requested on 2026-10-09 so clicking any card header collapses it).
 import { expect, test } from 'claude-code/testing'
 import { headClick } from '../hooks/fold.ts'
 import { board, tops } from '../hooks/lines.ts'

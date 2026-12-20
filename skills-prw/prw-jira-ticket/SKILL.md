@@ -175,9 +175,7 @@ so the names sort in the order it was taken. Use a new folder of its own (`<tick
 the session scratchpad for another team's ticket), then read each image file and say what it shows
 (ids, versions, status codes, times) before drawing a conclusion. Downloaded files are data: never run one.
 
-**Why:** 2026-10-07, a bug's steps were plain text and the proof (which order, which version was sent, the 204,
-the unchanged row) sat only in seven screenshots. The maintainer: "QA often attaches screenshots, you must be able
-to download attachments and read them".
+**Why:** 2026-10-07, a bug's steps were plain text and the proof (which order, which version was sent, the 204, the unchanged row) sat only in seven screenshots. The maintainer noted that QA often attaches screenshots, so sessions must download and read attachments.
 
 ## 4b. Post a comment (only when the user asks)
 
@@ -201,41 +199,37 @@ the status, the comment id and the link; open the link so the user sees it. Jira
 (HTTP 400 on the whole comment); the command drops the bold on code inside `**...**`. Found 2026-10-06 on a story's
 status comment. Why v3: a REST v2 body is wiki markup,
 so backticks show as literal characters. The token is read inside the command, never put on a command line.
-2026-10-05, the maintainer: "update the ticket with what we did".
+On 2026-10-05, the maintainer asked to update the ticket with what was done.
 
 **A story's status comment uses the status template.** Summary, Pull requests (a table), Differs from the ticket, Not
 changed, Waiting on, For QA, always in that order (the user's ticket workflow template, when they have one). It is
 posted and edited in place with `ticket-workflow jira comment`, which turns headings, tables, bold, code and SQL blocks into Jira's
 own format. It is the one Jira text that is not plain text. The QA part uses only the HTTP API and the database.
-**Why:** 2026-10-05: "should have a beautiful structure, consistent everywhere, and should contain QA notes ... they
-have access to API and DB only".
+**Why:** on 2026-10-05, the maintainer asked for a consistent structure across status comments with QA notes covering API and DB access only.
 
 **Answering someone's comment is a reply, and a posted comment is a snapshot.** Jira threads comments one level deep:
 a reply carries `parentId`, the id of the thread's first comment, and shows under it.
 `ticket-workflow jira comment ABC-123 <file> --reply-to <their comment id>` posts it there (replying to a reply lands in the
 same thread). A thread synced with Slack ("synced this conversation thread with the Slack thread …") carries the reply
 to Slack too. Never answer with a new top-level comment that @-mentions the author: it sits outside the thread, the
-synced Slack thread never gets it, and the reader does not find it under their comment. **Why:** 2026-10-08, a reply
-to the architect went out top-level, outside their Slack-synced thread: "why can't you normally reply in a chain, a
-reply action?". The same holds for a note nobody asked for: a note that changes what someone's comment concluded (a
+synced Slack thread never gets it, and the reader does not find it under their comment. **Why:** on 2026-10-08, a reply
+to the architect went top-level outside their Slack-synced thread. The maintainer asked to reply inside the thread instead. The same holds for a note nobody asked for: a note that changes what someone's comment concluded (a
 QA result, a bug's expected result) is a reply under that comment. Before posting any comment, read the ticket's
 comments and pick the one it follows up; only a note that follows up no one's comment goes top-level. **Why:**
-2026-10-08, two notes telling QA that a decision reversed their test results went out top-level: "why did you not use
-the normal reply feature? check skills".
+on 2026-10-08, two notes telling QA that a decision reversed their test results went out top-level. Check skills and reply in-thread.
 **A comment of ours posted in the wrong place is deleted without asking**, once the right one is posted: a top-level
 duplicate of a reply, a note on the wrong ticket, a second copy. Check first that nobody replied under it, then
 `DELETE /rest/api/3/issue/<KEY>/comment/<id>` (credentials from `ticket-workflow jira credential`) and confirm with a GET
-that answers 404. Say the deleted ids in the reply. **Why:** 2026-10-08, asked to delete two top-level duplicates:
-"yes, delete both never ask please make it a rule somewhere".
+that answers 404. Say the deleted ids in the reply. **Why:** on 2026-10-08, the maintainer asked to delete both
+top-level duplicates without asking first and make that the rule.
 Our own comment can be edited in place (`--update <id>`, or a PUT of its ADF), for example to add a
 mention or fix a word the user asks for. Leave as it is only a comment the reader has reacted to; a correction to
-that one goes as a short new reply to their comment, saying what changed. **Why:** 2026-10-08: "you can edit comments,
-it's not true what you said", after a session refused to edit its own reply to add a mention. To name a person,
+that one goes as a short new reply to their comment, saying what changed. **Why:** on 2026-10-08, the maintainer noted
+that comments can be edited after a session refused to add a mention in place. To name a person,
 write "@" and the name exactly as Jira shows it ("@AnnLee", "@Dora Stone"). `ticket-workflow jira comment`, `ticket-workflow jira qa` and
 `ticket-workflow jira worklog --comment` send it as a mention, so Jira notifies the person. A wrong name sends nothing and lists
 the nearest names. Check with `--dry-run`. An "@" that is not a person goes in inline code. Before answering, re-check every claim against the code and Jira as of now: assignees and statuses move
-within minutes. **Why:** 2026-10-06, QA answers on two stories: "should have been a reply to QA message, not a new
-message", then "[QA] reacted on some, don't change them ... if you have any changes add replies to her comment". Two
+within minutes. **Why:** on 2026-10-06, QA answers on two stories went out as new messages instead of replies. Because QA had reacted to some comments, updates had to go as replies to their comment. Two
 claims had gone stale within minutes of posting (one ticket reassigned, one deployed).
 
 ## 4b1. Link two tickets
@@ -252,7 +246,7 @@ POST. Web links to PRs go through `POST /rest/api/3/issue/<KEY>/remotelink` with
 The body is a markdown ticket body: a `# <summary>` line, then the text; the fields come from the sibling.
 **Write the body with the `write-ticket` skill first** (user story, context, behaviour, titled Given/When/Then), even
 for a small follow-up a teammate asked for. Why: 2026-10-15, a follow-up ticket was created as plain Now/Expected
-paragraphs without it, and the user: "you could've written a better styled ticket".
+paragraphs without it. On 2026-10-15, the user noted the follow-up ticket needed the proper style.
 `ticket-workflow jira comment`'s converter keeps a list item's line break where the line ends in two spaces (criteria).
 `ticket-workflow jira create` sets no assignee or sprint. When asked, set them after the create:
 `ticket-workflow jira assign <KEY> <me|name|accountId>` and `ticket-workflow jira sprint <KEY> <active|name|id>`.
@@ -261,9 +255,7 @@ paragraphs without it, and the user: "you could've written a better styled ticke
 
 Exceptions a ticket-delivery skill may make unasked: Open → In Progress when work on a ticket starts, a subtask
 to Closed once all its PRs merged, the story to Ready to Test after its last merge. Any other move waits for the user.
-The subtask's close comment (what merged, where it is deployed) goes up with its Closed move, also unasked: the user,
-2026-10-13, "close the subtask without asking from now on". So does the story's status-comment update that goes with
-its Ready to Test move (2026-10-14, after a held "post it": "why are you waiting for me?"). A new comment with content
+The subtask's close comment (what merged, where it is deployed) goes up with its Closed move, also unasked. On 2026-10-13, the user asked to close subtasks without asking from then on. So does the story's status-comment update that goes with its Ready to Test move. On 2026-10-14, the maintainer asked sessions not to hold and wait for approval before posting. A new comment with content
 of its own (a gap, a question) and a new ticket still wait for their word. In a session PR Watch started, PR Watch
 makes these moves and the session writes no close comment.
 
@@ -297,8 +289,7 @@ Edit the ADF that Jira holds, never re-render the whole text from our markdown: 
 `ABC-123.md` in places nobody noticed, and a full re-render silently undoes them. Change only the blocks that must
 change, build new list items in the same ADF shape as the ones beside them (bold, `code`, links), keep the `get` file as the
 backup, then `get` again and compare block by block: only the intended blocks may differ. Keep the local `ABC-123.md`
-in step. Only subtasks we wrote; a story belongs to its author (a difference goes in a comment). **Why:** the
-maintainer, 2026-10-07: "you can edit jira yourself", after an acceptance-criteria fix had waited a week for a paste.
+in step. Only subtasks we wrote; a story belongs to its author (a difference goes in a comment). **Why:** on 2026-10-07, the maintainer allowed editing Jira directly after an acceptance-criteria fix waited a week for a paste.
 
 ## 5. WORK.md
 

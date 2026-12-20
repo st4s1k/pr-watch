@@ -3,45 +3,6 @@ use std::ops::Range;
 use std::path::Path;
 use std::process::Command;
 
-const SPEECH_VERBS: [&str; 17] = [
-    "said",
-    "asked",
-    "picked",
-    "wrote",
-    "replied",
-    "answered",
-    "told",
-    "confirmed",
-    "wanted",
-    "chose",
-    "noted",
-    "added",
-    "rejected",
-    "agreed",
-    "words",
-    "approved",
-    "word",
-];
-
-const INTRODUCERS: [&str; 16] = [
-    "decisions",
-    "see",
-    "item",
-    "entry",
-    "title",
-    "reads",
-    "sees",
-    "shows",
-    "showed",
-    "clicks",
-    "presses",
-    "prints",
-    "logs",
-    "named",
-    "called",
-    "marked",
-];
-
 const TO_MAINTAINER: [&str; 8] = [
     "told", "ask", "asked", "asking", "show", "shows", "showed", "telling",
 ];
@@ -210,19 +171,51 @@ impl Quotes {
     }
 
     fn mask_backticks(para: &str) -> String {
+        let bytes = para.as_bytes();
         let mut out = String::with_capacity(para.len());
-        let mut in_tick = false;
-        for ch in para.chars() {
-            if ch == '`' {
-                in_tick = !in_tick;
-                out.push(' ');
-            } else if in_tick && ch != '\n' {
-                out.push(' ');
+        let mut idx = 0usize;
+        while idx < bytes.len() {
+            if bytes[idx] == b'`' {
+                let run = Self::backtick_run(bytes, idx);
+                if let Some(close_end) = Self::find_closing_backticks(bytes, idx + run, run) {
+                    out.extend(para[idx..close_end].chars().map(|c| {
+                        if c == '\n' {
+                            '\n'
+                        } else {
+                            ' '
+                        }
+                    }));
+                    idx = close_end;
+                    continue;
+                }
+                out.push_str(&para[idx..idx + run]);
+                idx += run;
             } else {
-                out.push(ch);
+                let next = bytes[idx..]
+                    .iter()
+                    .position(|&b| b == b'`')
+                    .map_or(bytes.len(), |off| idx + off);
+                out.push_str(&para[idx..next]);
+                idx = next;
             }
         }
         out
+    }
+
+    fn backtick_run(bytes: &[u8], from: usize) -> usize {
+        bytes[from..].iter().take_while(|&&b| b == b'`').count()
+    }
+
+    fn find_closing_backticks(bytes: &[u8], mut pos: usize, run_len: usize) -> Option<usize> {
+        while let Some(off) = bytes[pos..].iter().position(|&b| b == b'`') {
+            pos += off;
+            let run = Self::backtick_run(bytes, pos);
+            if run == run_len {
+                return Some(pos + run);
+            }
+            pos += run;
+        }
+        None
     }
 
     fn quote_spans(text: &str) -> Vec<Range<usize>> {
@@ -296,7 +289,12 @@ impl Quotes {
             .rsplit(|c: char| !c.is_ascii_alphanumeric() && c != '_')
             .next()
             .unwrap_or_default();
-        INTRODUCERS.contains(&last)
+        Self::is_introducer(last)
+    }
+
+    fn is_introducer(word: &str) -> bool {
+        const WORDS: &str = "decisions see item entry title reads sees shows showed clicks presses prints logs named called marked";
+        WORDS.split(' ').any(|w| w == word)
     }
 
     fn spoken_to_maintainer(before: &str) -> bool {
@@ -411,6 +409,7 @@ impl Quotes {
             let cut = head.len() - 3;
             head = head[..cut].trim_end();
         }
+        head = head.trim_end_matches(['*', '_']).trim_end();
         if head.is_empty()
             || head.ends_with([':', ';', ',', '(', '.', '!', '?', '—', '–', '-'])
             || Self::ends_with_word(head, "and")
@@ -457,7 +456,14 @@ impl Quotes {
     }
 
     fn starts_with_context_sep(between: &str) -> bool {
-        between.trim_start().starts_with([',', '('])
+        let s = between.trim_start();
+        s.starts_with([',', '('])
+            || ["to", "on"].iter().any(|w| {
+                s.len() > w.len()
+                    && s.is_char_boundary(w.len())
+                    && s[..w.len()].eq_ignore_ascii_case(w)
+                    && !s[w.len()..].chars().next().is_some_and(Self::is_word_char)
+            })
     }
 
     fn followed_by_maintainer(after: &str) -> bool {
@@ -525,7 +531,7 @@ impl Quotes {
             .rsplit(|c: char| !Self::is_word_char(c))
             .next()
             .unwrap_or_default();
-        if SPEECH_VERBS.contains(&last) {
+        if Self::is_speech_verb(last) {
             let prefix = s[..s.len() - last.len()].trim();
             if Self::has_speech_subject(prefix) {
                 return true;
@@ -554,7 +560,7 @@ impl Quotes {
                         idx += 1;
                     }
                     let word = &before_with[start..idx];
-                    if SPEECH_VERBS.contains(&word)
+                    if Self::is_speech_verb(word)
                         && Self::has_speech_subject(before_with[..start].trim())
                     {
                         return true;
@@ -784,5 +790,10 @@ impl Quotes {
 
     fn is_word_char(c: char) -> bool {
         c.is_ascii_alphanumeric() || c == '_'
+    }
+
+    fn is_speech_verb(word: &str) -> bool {
+        const WORDS: &str = "said asked picked wrote replied answered told confirmed wanted chose noted added rejected agreed words approved word";
+        WORDS.split(' ').any(|w| w == word)
     }
 }

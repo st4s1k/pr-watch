@@ -1,6 +1,5 @@
-// A session that never opened the board shows no ticketboard status line and makes no scheduled reads (the maintainer,
-// 2026-11-08 12:24: "this message should be visible only in the session with a ticketboard open. Its per ticket board
-// backoff and pause, yet it shows the same message on every claude session"). Opened: the pane shown (/ticketboard, the
+// A session that never opened the board shows no ticketboard status line and makes no scheduled reads (2026-11-08:
+// backoff and pause status applies per board and stays hidden when closed). Opened: the pane shown (/ticketboard, the
 // open tool) or a story picked and kept for the session. The pause belongs to one board: $.store paused:<session id>.
 import { expect, test } from 'claude-code/testing'
 import { ghAsked, opened, settle, start, stubs, command } from './kit.ts'

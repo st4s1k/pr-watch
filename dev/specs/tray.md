@@ -1,4 +1,4 @@
-Queue item (WORK.md): **A panel from the menu-bar icon.** The maintainer asked for "a tray app with a view and some controls", and "it should follow the theme I picked (Steampunk for me), others their own". Today the menu-bar icon (NSStatusItem in app/PRWatch.swift, rebuildMenu()) opens a plain NSMenu.
+Queue item (WORK.md): **A panel from the menu-bar icon.** The maintainer asked for a tray popover with controls that follows each user's chosen theme. Today the menu-bar icon (NSStatusItem in app/PRWatch.swift, rebuildMenu()) opens a plain NSMenu.
 
 Approved mockup (keep to it), 380 px wide:
 - Head: the chip's state with its ring or hand icon and its real time (the same text renderChip() gives: "OK · checked 12 s ago · next in 48 s", "manual · last check Sat 14:41", "Paused since ..."), the title "PR Watch", and an open-the-dashboard icon button.

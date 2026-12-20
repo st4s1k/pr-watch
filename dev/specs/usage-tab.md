@@ -1,8 +1,6 @@
 # Usage tab: each user controls how much of their Claude plan PR Watch spends (draft 3, 2026-10-13)
 
-The maintainer, 2026-10-13: "I want a usage tab, with gate and stuff, useful, to control own usage, especially on lower
-subscriptions, I'm on a big plan, and I still run out, I want my fellow users to be
-able to control how much they want to spend on PR Watch of their usage".
+On 2026-10-13, the maintainer asked for a Usage tab with a gate so users can control how much of their plan PR Watch spends.
 Draft 1 went through a critic and a rival designer (2026-10-13); what changed is at the end.
 
 ## Settings → Usage (a tab after Reviews)
@@ -62,7 +60,7 @@ the reset, no retry. (Today nothing in bin/ handles it: a review stalls with the
 - The running pass that meets the limit, the 5 h room check counting running passes, no flapping, the read's failures,
   a forecast, "this Mac", counting since the plan's reset.
 
-## Draft 3 (the maintainer, 2026-10-13: "I'd rather configure % how much I leave for PR watch instead of myself")
+## Draft 3 (2026-10-13, configuring the percentage left for PR Watch directly)
 
 - The one control is **PR Watch may use: No limit · 5 · 10 · 20 · 30 · 50 % of your week** (a dropdown, Settings'
   own look; "No limit" on a new install, greyed until the read is on). It replaces "Leave for yourself".
@@ -74,7 +72,7 @@ the reset, no retry. (Today nothing in bin/ handles it: a review stalls with the
 - A held card: "Waits for its budget · Wed 10:20".
 - Mockup: mockups/usage-tab/usage-tab.png (A the budget at 20 %, B a new install, C a held card).
 
-## No flapping: room for the next pass (the maintainer, 2026-10-13: "how about hysteresis", then "yes")
+## No flapping: room for the next pass (2026-10-13, adding hysteresis)
 
 Replaces draft 2's "a hold ends only 2 points under its line" (on a 20 % budget the line climbs about 0.12 % an hour:
 2 points would be 17 h of waiting). A pass starts only when PR Watch's use, plus what the passes already running are

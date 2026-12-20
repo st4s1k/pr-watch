@@ -7,13 +7,7 @@ Four queue items, built in this order (each pinned right after the one before):
 3. Plan, Build and Ready: My tickets' flow runs by itself
 4. Your instructions: your own rules and skills on top of PR Watch's skill
 
-The maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and
-stuff, not much, enough to fit in a line, and I want a feature to start implementing it, so it will be really like
-ticket workflow, from PR Watch, another universal skill like pr-fix inspired by ticket-workflow", then "with toggles
-like auto-implement", then "that new flow should accept extensions, like prompts / skills, not sure, I'm
-brainstorming now, pasting a list of rules to follow and stuff, for example I could connect my ticket workflow skill
-to it, or select a MD file on my mac with rules and stuff", then "I'll leave it up to you to improve and brainstorm
-about it" and "feel free to use adversareal debating whenever you see fit".
+On 2026-10-09, the maintainer asked for an assigned Jira tasks view with sprint details and auto-implement toggles. They asked for a universal `pr-fix`-style flow like `ticket-workflow` with custom prompt, skill, or local rule hooks. They left room to brainstorm refinements and use adversarial debating freely.
 
 The design below came from a first draft (mockups/mytickets/), then a critic and a rival designer argued against it.
 What they changed: sprint as headings, a Plan step before the build, the PR always a draft, answers on the page, a

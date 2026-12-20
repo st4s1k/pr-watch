@@ -1,4 +1,4 @@
-# cargo-nextest's config for the devboard (the maintainer, 2026-11-05: "nextest everywhere"): run it with
+# cargo-nextest's config for the devboard (requested by the maintainer on 2026-11-05): run it with
 # `cargo nextest run` in dev/board-window/, plus `cargo test --doc` for doctests. Same limits as .config/nextest.toml.
 # One setup script (`day`) builds the shared day fixture once per run and exports `PRW_DAY_FIXTURE`,
 # plus a fresh temp `HOME` and `PR_WATCH_DEV_HOME` (keeping real `CARGO_HOME` and `RUSTUP_HOME`).

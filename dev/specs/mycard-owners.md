@@ -1,8 +1,6 @@
 # My PRs card, opened: whose move, where it stands, open items by owner
 
-The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little
-structure", then "yeah have a combat" (a critic and a rival designer argued over a first proposal,
-mockups/mycard-scan), then on the stage strip "doesn't look polished", and "now looks better" to the redrawn picture.
+On 2026-10-10, the maintainer found My PR cards text-heavy and hard to scan. They invited an adversarial design debate (`mockups/mycard-scan`), criticized the stage strip's polish, and approved the redrawn mockup.
 
 Picture: ~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png (source mockups/mycard-rival/: body.html, extra.css with the exact values;
 #195 with one stuck owner, #194 with three owners). Build to it. It keeps the card structure (memory card-structure,

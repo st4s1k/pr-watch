@@ -38,7 +38,7 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
 3. **Stage and say `fixes staged`; PR Watch pushes.** Never commit and never push yourself. Stage your fixes (`git add`),
    then say `fixes staged` ("The end of the fixes"). PR Watch folds them into the PR's one commit and
    pushes with a lease once the review read them and everything is settled. With Auto-push off they stay staged for your
-   user. Why: the maintainer, 2026-10-27, "Yes, PR Watch pushes": on 2026-10-20 a push word read one way stalled five PRs.
+   user. Why: on 2026-10-27, the maintainer confirmed PR Watch pushes fixes; on 2026-10-20 a push rule stalled five PRs.
 4. **Answer every message.** Take what PR Watch told you with `ticket-workflow ack $REPO $PR`. A reply or a word on each item
    follows within 10 minutes; past 20 the card turns red. A message that timed out never reaches you: before a
    settled word, reply or ack on an item you have not read, read it word for word with `ticket-workflow open $REPO $PR`, never
@@ -49,14 +49,12 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    posts, so write none yourself.
    A reply on GitHub is public: it never names a session, a folder or a tool. It says what changes ("Fixed in the next push")
    or why not. Why: the dev chat, 2026-11-06: a fix session posted "<session name> takes this one" on a PR.
-   A reply that names what someone else said or checked links that comment or review. Why: the maintainer, 2026-11-30,
-   on accounts#188's "Lena checked dev's issuer" with no link: "I see no reference link to lena's words".
+   A reply that names what someone else said or checked links that comment or review. Why: on 2026-11-30, seeing an unlinked note on `accounts#188`, the maintainer asked for reference links to teammates' words.
 6. **A long wait goes to a background agent.** A CI run, a teammate's answer, a rebase check: start a background
    helper agent that waits and reports, then end your turn. PR Watch's next message then lands at once.
    For a PR's checks the agent runs `ticket-workflow read checks $REPO $PR --watch` (Bash timeout 600000, again until it ends): Monitor and
    a sleep loop are refused. Why: the fix session on a PR, 2026-10-21, could not wait for CI to fill the description's line.
-   Why: the maintainer, 2026-10-16, on a session that missed their answer while it waited: "implementation just has
-   to delegate better".
+   Why: on 2026-10-16, after a session missed their answer while waiting, the maintainer asked implementations to delegate long waits.
 7. **A question to someone outside GitHub sets the wait mark.** Run `ticket-workflow wait <repo> <pr> "<who>" "<what>"`
    at once, and `ticket-workflow unwait <repo> <pr>` when the answer arrives. A wait on your user passes who `"you"`,
    and what as their move under 25 words: `ticket-workflow wait <repo> <pr> "you" "Press Chat on this card, paste the accounts rows. The fix session then fixes the record."`.

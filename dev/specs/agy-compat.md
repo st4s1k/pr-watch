@@ -644,7 +644,7 @@ The downside of my pick is that agy never loads a note by itself. It reads what 
 
 ## 4. Skills per stage and step
 
-The maintainer asked: "how do we adapt skills per stage / step? currently we use claude skills".
+The maintainer asked how we adapt per-stage skills when moving beyond Claude Code skills.
 
 The short answer has three lines.
 
@@ -1131,7 +1131,7 @@ The maintainer was away when this was written. Each pick is this plan's own, wit
 | 11 | Units weigh Opus, Fable, Sonnet and Haiku. What do Gemini models weigh? | My pick is weight 1.0 for every agy model, and agy units shown apart from the Claude week. | The two plans have their own meters. A made-up weight would lie. | agy units and Claude units cannot be compared. | the maintainer |
 | 12 | Where do the dev chat and its agents run after the Claude plan? | Dev chat (`pr-watch-dev`) runs in PR Watch (Dev)'s Chat pane (`crates/prw/src/devchat.rs`), picking Claude Code or Antigravity from the app's `Chat` provider rule and handing over on quota. | Built into the developer edition (2026-12-06) with no separate devboard window. | None. | resolved |
 | 13 | The pick sits in a Settings section named "Claude Code". | My pick is to keep the name for the trial, as the app item says. | No rename of routes, tests and docs for a trial. | Picking Antigravity under "Claude Code" reads oddly. | the maintainer |
-| 14 | One pick for all sessions, or one per kind? | My pick is one pick now. | The maintainer asked for "the cli", not a model per kind. The record holds the CLI, so a pick per kind is a small step later. | No side-by-side run of both CLIs on one day without flipping the pick. | the maintainer |
+| 14 | One pick for all sessions, or one per kind? | My pick is one pick now. | The maintainer asked for a single CLI picker rather than per-kind models. The record holds the CLI, so a pick per kind is a small step later. | No side-by-side run of both CLIs on one day without flipping the pick. | the maintainer |
 | 15 | The Orchestrator models in the app's model list | My pick is to list them as agy lists them, with agy's own planner and executor. | The devboard is trying planner and executor per size now. The app can copy what that trial finds. | No effort pick for an Orchestrator row in the app. | the build of A1 |
 
 ## 8. The cross-check with agy's own sweep

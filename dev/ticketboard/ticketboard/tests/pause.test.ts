@@ -1,8 +1,7 @@
 // The pace of the reads (the program's pace.rs, pause.ts): GitHub and Jira are asked after a wait that doubles for each read that
 // finds nothing changed, 30 s up to 15 min, and goes back to 30 s on a change or a press; nothing stops by itself, only
-// the Pause button, until Resume; the pause is kept in $.store for the board's own session (the maintainer, 2026-11-09:
-// "ticketboard refresh should never stop, just backoff, and as soon as changes happen, reset refresh timer to the lowest
-// interval again"; 2026-11-08: "its per ticket board backoff and pause").
+// the Pause button, until Resume; the pause is kept in $.store for the board's own session (2026-11-09: refresh backs
+// off without stopping and resets to lowest interval on changes; 2026-11-08: per-board backoff and pause).
 import { expect, test } from 'claude-code/testing'
 import { pausedLine } from '../hooks/text.ts'
 import { asks, called, ghAsked, has, hasNot, held, mount, opened, picked, settle, start, STAMPS, stubs, command, told } from './kit.ts'

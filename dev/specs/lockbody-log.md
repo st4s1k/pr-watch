@@ -1,9 +1,7 @@
 # The review's lock comment: a time chart of the steps and a log (2026-10-09)
 
 Accepted look: ~/.pr-watch-dev/mockups/specs/lockbody-accepted.png (the heading and the log; the chart: column I of mockups/lockbody/gen.py). Mockup source: mockups/lockbody (gen.py `i_()`,
-`log_g3()`, `logline()`; extra.css). The maintainer, on the running lock of a review (v1.132.10): "I don't completely
-like how it looks, plus there are those 'and more ...'"; then, after shapes A–G: "I like the log way, but I wish we
-could limit the height and have a scrollbar" (GitHub allows neither: a fold is the closest), then "let's try I".
+`log_g3()`, `logline()`; extra.css). On the running lock of a review (v1.132.10), the maintainer disliked the old formatting with "and more" truncations. After reviewing shapes A to G, they liked the log layout, asked for a height cap with scrolling or a fold, and picked shape I.
 
 ## What is wrong today
 
@@ -14,9 +12,7 @@ cuts each step at 15 rows with "and N more" (bin/reviewactions.py action_rows(),
 
 ## What you will see (running)
 
-1. **The heading** (the maintainer, 2026-10-09: "can we keep short title, the current state not sub, and below it
-   updated date sub", "can we make updated italic and state colored?", then "can updated time be top right aligned?
-   above the title"): first the time, small, italic, at the right, `<p align="right"><sub><i>Updated 11:38 UTC (14:38
+1. **The heading** (refined on 2026-10-09 to top-right italic timestamp above a short title and colored normal-size state): first the time, small, italic, at the right, `<p align="right"><sub><i>Updated 11:38 UTC (14:38
    GMT+3)</i></sub></p>` (GitHub keeps `align`); then the short title "### 🟡 Reviewing: step 3 of 6, Code"; then the
    current state in normal size, coloured as the running step's state is (orange; green when finished, red when
    stopped) through reviewsteps.coloured()'s math markup, its words escaped for it (words it cannot hold safely:
@@ -32,8 +28,7 @@ cuts each step at 15 rows with "and N more" (bin/reviewactions.py action_rows(),
    have not started: a row with no bar if mermaid allows it, else left out of the chart.
 3. **The steps, one line each**: "🟢 1. Lock · done, 3 actions · Holds the merge while the review runs" (state in its
    colour, what it does after it). A step with actions is a fold: done ones closed, the running one open.
-4. **Each step's log**, inside its fold, **newest first, one short line per action** (picked "J", the maintainer:
-   "there are some nasty wrappings", then "can we make the why italic"):
+4. **Each step's log**, inside its fold, **newest first, one short line per action** (option J, avoiding wrapped lines and italicizing the why):
    - "13:56 read CancellationWatch.java": the time in plain text (no code box); a file read shows only its name, a
      link to the file at the head the review reads (`https://<host>/<repo>/blob/<head>/<path>`), its path as the
      link's title.
@@ -45,8 +40,8 @@ cuts each step at 15 rows with "and N more" (bin/reviewactions.py action_rows(),
    - "×2" only when an action repeats; repeats of the same what and why merged as today.
    - **The newest 8 actions show; the rest sit in a fold under them, "9 older actions"**, opened in place. Nothing is
      cut.
-   - **No bookkeeping anywhere** (the maintainer, on the result posted to api #92: "bookkeeping notes are
-     redundant"): the app's own calls (lock, status, review notes, start and end of pass) are neither listed nor
+   - **No bookkeeping anywhere** (on 2026-10-09, the maintainer noted on api #92 that bookkeeping notes are
+     redundant): the app's own calls (lock, status, review notes, start and end of pass) are neither listed nor
      counted. A step's count and the fold's total count only the review's own actions; a step with only bookkeeping
      (Lock, Verdict) is a plain line, "🟢 1. Lock · done · Holds the merge while the review runs", no fold.
    - **Lines join with a newline only**: GitHub comments turn every newline into a line break, so "<br>\n" leaves a
@@ -72,7 +67,7 @@ actions_table(), actions_fold(), cell_text(); the rows need each action's time f
 (headline(), steps_table(), final_table(); the bar). card_did() and the dashboard's card stay as they are (the queued
 "What it did" panel item owns them). DECISIONS.md, "A review shows on the PR what it did": the table and the Why column
 become the chart and the log, and "one row for pr-watch's bookkeeping" goes: bookkeeping is neither shown nor counted
-(the maintainer, 2026-10-09: "let's try I", then "bookkeeping notes are redundant").
+(dropped on 2026-10-09 when picking shape I because bookkeeping notes are redundant).
 
 ## Tests
 

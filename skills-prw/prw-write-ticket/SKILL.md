@@ -254,8 +254,7 @@ or asks you in chat. Never run `ticket-workflow jira create` or `ticket-workflow
 - `... create` (or `... create anyway` when a similar ticket exists) and `... update`: create or update the ticket in
   Jira when your user asks in chat.
 
-Why: the maintainer, 2026-10-17: "too many controls, check write-ticket skill, it handles many parts, it should be
-used to autofill values".
+Why: on 2026-10-17, seeing too many fields, the maintainer asked to rely on `write-ticket` to fill values automatically.
 
 ## QA version
 

@@ -1,7 +1,6 @@
 # A folded row lights up a little under the mouse: My PRs' rows and the long lists' one-line rows
 
-The maintainer, 2026-10-09: "make the rows collapsed cards highlightable on hove a bit, mockup a browser example",
-then "go with your pick" (variant B). Mockup: ~/.pr-watch-dev/mockups/specs/rowhover-accepted.html (open it and hover; column B), shot
+On 2026-10-09, the maintainer asked for subtle hover highlighting on collapsed rows via a browser mockup, and picked variant B. Mockup: ~/.pr-watch-dev/mockups/specs/rowhover-accepted.html (open it and hover; column B), shot
 ~/.pr-watch-dev/mockups/specs/rowhover-accepted.png. Source: mockups/rowhover (body.html, extra.css).
 
 ## What you see
@@ -24,7 +23,7 @@ Where: ui/minerow/minerow.css (the row) and ui/hairline/ (the lines). Check the 
 (`.caret:focus-visible`) still shows with the new inset.
 
 ## The long lists' one-line rows (ui/bandfold/, `.onerow`)
-The maintainer, 2026-10-09: "yes, one-line rows too". They open a card on a click and already show a hand. Same
+On 2026-10-09, the maintainer extended hover highlighting to one-line rows too. They open a card on a click and already show a hand. Same
 wash, same 6 px inset and 8 px corners, same fading lines (`#prs > .band > … + .onerow::before` in ui/hairline/).
 They have no ›. Their ::before is the line, so the wash needs its own layer (an ::after behind the text, the row its
 own stacking context, as `.minecard > .top` does with z-index 0). Keyboard focus keeps its ring.

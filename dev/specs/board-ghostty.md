@@ -3,9 +3,7 @@
 Replaced (2026-10-29): the board is a window of its own now (specs/devboard.md), which draws the same chart; the rules and
 the maintainer's words below for what the chart shows still hold. The terminal parts (block bars, pictures) are gone.
 
-The maintainer, 2026-10-09, after moving to Ghostty: "are there any improvements to the devboard we can make now that
-we use ghostty? performance and UI", then "3" (block bars and the week as a chart) "but the question is what will
-happen in other terminal apps". Picture: ~/.pr-watch-dev/mockups/specs/board-ghostty.png (source mockups/board-ghostty/board-ghostty.html):
+On 2026-10-09, the maintainer switched to Ghostty and asked for UI and speed gains. They checked other terminal apps and picked option 3 (block bars and week chart). Picture: ~/.pr-watch-dev/mockups/specs/board-ghostty.png (source mockups/board-ghostty/board-ghostty.html):
 left today, middle block bars, right block bars and the chart. Build the right one.
 
 ## Which terminal
@@ -21,12 +19,10 @@ left today, middle block bars, right block bars and the chart. Build the right o
 - Every Raster bar: the In flight journey, the week, the 5-hour window, the tests job's bar. A bar is a row of lower
   half blocks (▄) on the track colour; the fill ends at half a cell (▖), not the mockup's 1/8 (no glyph does 1/8 at
   half height). The marks (the calendar) are a thin full-height line (▏) in the text colour, the gate's in amber.
-  The journey (the tests job's bar too) has no mark: its fill ends at now (2026-10-12, the maintainer, on a now
-  cell's thin line with empty space each side: "what is the now gap?").
+  The journey (the tests job's bar too) has no mark: its fill ends at now (2026-10-12, after the maintainer noticed an unexpected empty space beside the now cell's thin line).
 - The Usage card's week bar (`thin`, the Bar view's) reads like the 5-hour window's above it: each mark a whole cell
   (█) in its colour, the calendar white, the pause amber, the resume green, so the bar runs on at it with no gap and
-  the mark stands over it (the maintainer, 2026-10-14, on the Bar view's bar: "the segment bars are weird thin, but
-  with big space"). (The calm one-line week this once covered is gone: a calm week is a folded card, 2026-10-26.)
+  the mark stands over it (fixed on 2026-10-14 after thin spaced segments looked awkward on Bar view). (The calm one-line week this once covered is gone: a calm week is a folded card, 2026-10-26.)
 - Motion stays as it is (paint.ts / motion.ts: the light along a running stage, 8 frames a second): only the glyphs
   change.
 
@@ -53,51 +49,42 @@ left today, middle block bars, right block bars and the chart. Build the right o
   12:50") on a row above the chart, centred on its line, the later one a row up when they would touch. The days start
   at this Mac's midnight, not the reset's hour. Under the gate, each mark's line ("┇ runs out · …" in red, "┋ calendar
   catches up · …"), a blank line before each, then "no pause from …" last.
-- No catch-up after the run-out (the maintainer, 2026-10-14, on the Bar view's "runs out Fri 21:10 · catches up Sat
-  01:10": "maybe don't show when it catches up if it is after it runs out"): when the week runs out first, the catch-up
+- No catch-up after the run-out (requested on 2026-10-14 when Bar view showed a catch-up time past run-out). When the week runs out first, the catch-up
   is shown nowhere: no white line, ring, upright or time on the chart, no "┋ calendar catches up" line under the gate,
   no "catches up …" in the Bar view's words. When it comes first, or the week does not run out, all stay as before.
   One place decides it (`weekmarks.ts` marksOf), so every view follows.
-- The resume line (the maintainer, 2026-10-14: "the unpause line which will be below the pause line and configurable as
-  well", then "5"; `~/.pr-watch-dev/mockups/specs/usage-resume-accepted.png`): a green dashed line parallel to the pause line, gate.json's `gap`
+- The resume line (requested on 2026-10-14 with a default 5 % gap below the pause line; `~/.pr-watch-dev/mockups/specs/usage-resume-accepted.png`). It is a green dashed line parallel to the pause line, gate.json's `gap`
   (5 by default) under it. After a wait, builds go on only once the week fits under it (usage.py writes
   state/gate-held.json, written by the gate's answer; the board reads it): the week bounces between the two lines. Under the
   gate's line, "┇ [on]    5 % ▲▼  resume gap         resume 60 %", its mark green, its own box: the gap under the
-  pause points, up to them, and its own switch (the maintainer: "like 5% instead of 35% ... when I move the pause,
-  resume moves with it", "I'd rather make it a toggle instead of setting it to 0"; gate.json `"resume": false`, the
+  pause points, up to them, and its own switch. Setting a toggle instead of 0 keeps the 5 % gap relative to pause (gate.json `"resume": false`, the
   gap kept); off, "┇ [off]   5 % ▲▼  resume gap         builds go on at the pause line" (the layout: "The gate's
   rows" below). The pause box moves both lines, the gap kept. Whether builds wait
   is worked out again at every look (usage.py --gate before a build, and its minute read for the board) from the
   week's own course, the series' 15-minute points: walking them forward, a wait starts where the week is over the
   pause line and ends where it is at or under the resume line, with gate.json as it is now (a pause moved below the use
   waits until the resume line reaches it). Nothing is remembered between looks, so a crossing nobody saw still counts
-  (the maintainer, 2026-10-14: "I thought it was supposed to unpause in 8 hours": the line was crossed during a long
-  build; then "don't rely on crossing over event, it can be already crossed over"). The switch picks the
-  mode ("disable that fit check when resume is on"): on, the two lines alone, no build cost counted (usage.py --gate
+  (decided on 2026-10-14 after a long build crossed the line unobserved, rather than relying on crossing events). The switch picks the
+  mode (disabling the fit check when resume is on): on, the two lines alone, no build cost counted (usage.py --gate
   ignores --cost and --running); off, the fit check under the pause line, and only then the Day view's room line:
-  "next build fits · about 1.2 % · 35 min · under the pause line", "pause" in amber, its details giving by width. No vertical at the resume line's end: the week never runs down it
-  ("it will bounce between resume and pause").
-- The zig-zag (the maintainer, 2026-10-14, "A" and "B" of mockups/usage-zigzag and mockups/usage-dayzigzag, then "yes"
-  to the median; `hooks/zigzag.ts`; `~/.pr-watch-dev/mockups/specs/usage-zigzag-accepted.png`): from now the week climbs at this week's usual pace (the median of its 15-minute
-  steps with use; usage.py --series steps every 15 minutes, "for the day view it's more rough"), waits flat at the
+  "next build fits · about 1.2 % · 35 min · under the pause line", "pause" in amber, its details giving by width. No vertical at the resume line's end because the week bounces between resume and pause.
+- The zig-zag (approved on 2026-10-14 from options A and B of mockups/usage-zigzag and mockups/usage-dayzigzag, using the median; `hooks/zigzag.ts`; `~/.pr-watch-dev/mockups/specs/usage-zigzag-accepted.png`): from now the week climbs at this week's usual pace (the median of its 15-minute
+  steps with use; usage.py --series steps every 15 minutes, which stays rough for Day view), waits flat at the
   pause line until the resume line reaches it, climbs again; with no gap it rides the pause line, with the gate off and
   in the last 12 h it climbs straight on. The red line and its time sit where it reaches 100 % ("┇ runs out · at this
   week's usual pace, 1.5 % an hour: builds run about 6 h, then wait about 8 h": one turn, `turnOf`; "held to the pause
   line" with no gap or the switch off); the week chart draws it dotted in the week's tone. Where it rides the pause
   line (no gap, or the switch off) neither chart draws it: the amber line is that part, and the zig-zag over it only
-  hid it in the week's tone (the maintainer, 2026-10-14, the switch off: "I don't understand why are we still
-  rendering the zig-zag with resume off, it looks like a red line over the pause"; `rides`). Its climbs, its flat
+  hid it in the week's tone (fixed on 2026-10-14 when rendering it with resume off looked like a red line over pause; `rides`). Its climbs, its flat
   waits, the red upright and its time stay. The Day
   view draws it in place of the last 3 h's pace, with the resume line in green, both cut to the chart, a ring in the
   week's tone where builds pause and a green one where they go on, their times in the hour row; its line says "At this
   week's usual pace, 1.4 % an hour: builds pause about 05:00, wait about 8 h, go on about Wed 13:20." (a time past the
   day with its day) or, while builds wait now, when they go on (below). The catch-up
-  mark is thin and dashed as the uprights, in the text's white (the maintainer: "try making it white first"; its ring, its time and its ┋ too). Worked out again with the series, once a minute while the pane is open.
-- While builds wait now (the maintainer, 2026-10-14: "if I move the pause line lower, will there be a thin green line
-  from the usage line dot to the resume line? and a time estimate of how long will it take"): the zig-zag starts flat
+  mark is thin and dashed as the uprights, in white as the maintainer suggested (its ring, its time and its ┋ too). Worked out again with the series, once a minute while the pane is open.
+- While builds wait now (requested on 2026-10-14). It projects a flat wait to the resume line and estimates resume time. The zig-zag starts flat
   (`zigzag().waits`), and where that flat part ends builds go on (`back`: the resume line, or with no gap or the switch
-  off the pause line, which it then rides). The week chart draws that part thin, dashed and amber (as the uprights; then
-  "it should be red I think, logically, or yellow, communicating pause time"), a green ring where it ends and a thin green upright, its time ("Thu 07:50", to the nearest 10 minutes) in green on the
+  off the pause line, which it then rides). The week chart draws that part thin, dashed and amber or red/yellow to signal paused time, a green ring where it ends and a thin green upright, its time ("Thu 07:50", to the nearest 10 minutes) in green on the
   rows above the chart with the others (`weekmarks.ts`, mark `back`); the catch-up's white line starts at that ring.
   The Day view draws the same part amber and thin, its ring and hour-row time as before; its line says "Builds wait now,
   till about Thu 07:50 (in about 18 h).", the time green, its day only past the day; narrower, "Builds wait now, till
@@ -107,11 +94,7 @@ left today, middle block bars, right block bars and the chart. Build the right o
 - The calendar and gate lines under the card stay as they are, with their marks.
 
 ## Builds may use
-The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
-together somehow beautifully"; to two stacked dropdowns (`mockups/usage-modes`): "I don't understand how to use it";
-then "yes" to one sentence, `mockups/usage-onemode` (C). Before it (2026-10-14: "can you make this more structured, so
-that the controls don't move when I change value, it's just wrapped text that changes", then "yes build it") the gate
-had a row of controls per setting; the gate's switch, mode dropdown, resume row and keep row are now one row.
+On 2026-10-15, the maintainer asked for a dropdown grouping usage modes clearly, found stacked dropdowns (`mockups/usage-modes`) confusing, and approved one sentence in `mockups/usage-onemode` (C). Earlier on 2026-10-14, they asked to keep control positions fixed when wrapped text values change, and approved building it. Today the gate had a row of controls per setting; the gate's switch, mode dropdown, resume row and keep row are now one row.
 ```
 ┇ Builds may use all but my work days ▾
                         8 % ▲▼ for each work day left
@@ -135,23 +118,19 @@ had a row of controls per setting; the gate's switch, mode dropdown, resume row 
 - The charts draw the pause and resume lines as paths from 0 (`hooks/curve.ts`, the twin of `usage/curve.py`).
 - The menu: the whole week, all but my work days, up to the calendar (DECISIONS, 2026-11-30). No other mode is offered.
   An old gate.json still reads: `share` as work days, `line`, `budget`, `rate`, `auto` and `auto-daily` as the calendar.
-  Each row has its name and its effect now, in the maintainer's words ("they never wait", "8 % a work day", "40 % ahead at
+  Each row has its name and its effect now ("they never wait", "8 % a work day", "40 % ahead at
   most: pause at 89 %"). A pick writes `"mode"`. Every number stays, so a switch back finds them.
-- The pick sits beside the Week and Day pick, in both views (the maintainer, 2026-12-01: "there's no usage mode control in
-  day view, I have to switch back and forth from day view to week view").
+- The pick sits beside the Week and Day pick, in both views (requested on 2026-12-01 to avoid switching back to Week view to change modes).
 - Under the row everything else keeps its place: the calendar above, the legend rows and "no pause from …" under.
-- The box's number is an edit field (the maintainer, 2026-10-15: "all controls that have arrows for
-  incrementing/decrementing numbers should be editable <editable number only> % ^v"): a click on it, or a digit,
+- The box's number is an edit field (requested on 2026-10-15 for every numeric stepper control). A click on it, or a digit,
   starts an edit, the field blue and underlined with a block where the next digit goes; digits only, three at most,
   Backspace takes one back; Enter, Tab or the pointer leaving the box keeps it (within the box's range), Escape drops
   it (where the terminal hands Escape to the box: Claude Code keeps it to give the focus back); ▲ ▼ step from the
   typed number. Each press shows at once and is written to gate.json after a run of presses.
-- The charts follow a run of presses GATE_MS (0.3 s) after its last press, not once gate.json is written (the
-  maintainer, 2026-10-15: "it takes a couple of seconds to update the chart when changing a value").
+- The charts follow a run of presses GATE_MS (0.3 s) after its last press, not once gate.json is written. This was fixed on 2026-10-15 because values took seconds to update.
 
 ## The Day view on any day
-The maintainer, 2026-10-21: "I want to be able to hover on a day of the week, and zoom in on day view for that day"; to
-the mockup (`mockups/usage-modes`, panels 6, 7, 11): "all looks good".
+On 2026-10-21, the maintainer asked to hover any day on the week chart to zoom into Day view. They approved panels 6, 7, and 11 of `mockups/usage-modes`.
 - On the week chart the pointer on a day lights its column (the day from 08:00, the reset's hour, to 08:00) and a box
   of 3 lines opens under the days' names: "Tue 13 Oct  18.6 % · 3.8 % over the 14.8 % allowed" ("under" in green), who used
   how much that day, "click: zoom in on Tue". A click opens the Day view on it (`hooks/dayhit.tsx`, `input.ts`; the pick
@@ -168,9 +147,7 @@ the mockup (`mockups/usage-modes`, panels 6, 7, 11): "all looks good".
   sessions, PR Watch and all; "the week allowed 14.8 % that day: 89.0 % left over 6 days".
 
 ## The share you keep
-The maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my own use". Since 2026-12-02 the share
-is measured, not a fixed step (DECISIONS, "The usage gate has three modes", its "Changed 2026-12-02" paragraph). The
-maintainer: "adjust the limit for the PR Watch and My Sessions (like this one) usage dynamically".
+On 2026-10-15, the maintainer asked to reserve at least 20 % for their own work. Since 2026-12-02 the share is measured, not a fixed step (DECISIONS, "The usage gate has three modes", its "Changed 2026-12-02" paragraph), adjusting dynamically for PR Watch and personal sessions.
 - "all but my work days": `"mode": "workdays"`.
   - Own sessions are the dev chat and every session that is not a queue build. Their use is the week's use less the
     builds' use.
@@ -197,13 +174,10 @@ maintainer: "adjust the limit for the PR Watch and My Sessions (like this one) u
   "Week's line".
 
 ## The day as a chart (Ghostty)
-The maintainer, 2026-10-12, on the week chart: "can this chart have another view for the week - day, this way I could
-estimate visually when my usage runs out and the segments would be more granular with hours"; then "yes queue it" to
-`usage-day-accepted.png`.
+On 2026-10-12, the maintainer asked for an hourly Day chart so it is easier to estimate when usage runs out, and queued `usage-day-accepted.png`.
 - The card's "Week" becomes a dropdown, "Week ▾": Week, Day (`ui/Dropdown.tsx`), the pick kept across reloads in
   $.state (`hooks/listsio.ts`). Only where the week is a chart; elsewhere the card stays as it is.
-- Bar, its third pick (the maintainer, 2026-10-14: "I want to be able to switch between ghostty and regular view, if it
-  is possible to display some of the new info we added to the usage on the linear view would be nice", then "yes"):
+- Bar, its third pick (requested on 2026-10-14 to switch between Ghostty charts and the linear view while keeping the new usage estimates visible):
   the one-row bar, and under it, as under the bar in every other terminal, the chart's news in words: "runs out Fri
   20:30 · catches up Fri 13:30 · builds run about 6 h, wait about 8 h", the run-out time red, the catch-up's white
   (none after the run-out, above), the rest giving by width (`WeekChart.tsx` barWords); none without the week's hours. While builds wait, the line under
@@ -211,9 +185,7 @@ estimate visually when my usage runs out and the segments would be more granular
   a row too high: a helper named `h` hid JSX's own `h`, so the row was a bare string, which the box placing does not
   count. No .tsx file names anything `h` (`tests/test_jsxname.py`); the boxes are tested on their lines in every view.
 - While builds wait now, the Bar view (and the bar in every other terminal) says when they go on, in a row of its own
-  right under the bar, over the words row (the maintainer, 2026-10-14: "a bit unclear how this bar is supposed to
-  achieve resume ... is it when calendar reaches green? cause that bar only grows", then "yes build C" to
-  `mockups/bar-goon/bar-goon.png`): "builds wait · go on about 20:30, in about 8 h, when the green tick passes 66 %".
+  right under the bar, over the words row. Option C of `mockups/bar-goon/bar-goon.png` was approved on 2026-10-14 so the bar explains reaching the resume threshold. It reads "builds wait · go on about 20:30, in about 8 h, when the green tick passes 66 %".
   "builds wait" red, the time green and bold, the rest grey; the time has its day only when not today's ("Thu 07:50");
   66 % is the week used as the card shows it. The tick is the one the bar draws where builds go on: with the resume
   line off (or no gap) "the amber tick", at 0 points the calendar's "white tick". By width the tick's part gives
@@ -232,7 +204,7 @@ estimate visually when my usage runs out and the segments would be more granular
   days), a ring there with a dotted drop under it, and that time, to the nearest 10 minutes (as the gate's go-on
   time), centred under the ring in the hours row in the week's tone, in place of the hours it covers. The pace and
   that point start from the week with its tenths (the series' last point: usage.py adds what this Mac used since the
-  live whole % last went up; the maintainer, 2026-10-13: "can the extrapolated pause line time be more accurate?").
+  live whole % last went up; improved on 2026-10-13 for a more accurate pause-time extrapolation).
   Under the chart one line, the longest way that fits: "At the last 3 h's pace, builds pause at about 20:40.";
   against 100 %, "… the week runs out at about …"; not within the day, "… builds do not pause before 08:00." (the
   gate off: "… the week does not run out before 08:00."); past the line already, "Builds wait now: the week is past

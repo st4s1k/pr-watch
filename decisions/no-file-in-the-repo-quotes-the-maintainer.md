@@ -15,4 +15,4 @@ Why: the repo is public, and no session needs a quote or a personal fact to buil
 
 Was: the notes kept the maintainer's words as said ("Text that only sessions read is written in programmer shorthand, and every rule keeps its why (2026-12-09)"), and a new decision had a Why line with their quote (`AGENTS.md`).
 
-Then (2026-12-20): the pre-commit hook refuses any staged markdown line with a new quote of the maintainer. The commit-msg hook refuses one in a commit message. `prw-dev run strings` scans clean markdown folders for quotes of the maintainer. Both pre-commit and notes landing strip `originSessionId:` and `modified:` from `dev/memory/*.md` frontmatter.
+Then (2026-12-20): the pre-commit hook refuses any staged markdown line with a new quote of the maintainer. The commit-msg hook refuses one in a commit message. `prw-dev run strings` scans tracked markdown files outside test folders for quotes of the maintainer. Both pre-commit and notes landing strip `originSessionId:` and `modified:` from `dev/memory/*.md` frontmatter.

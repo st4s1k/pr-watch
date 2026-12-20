@@ -78,7 +78,7 @@ question round has it.
 - Say what you need back, such as a yes, a choice between two, a number, a name or a date.
 - To people outside the team who decide, such as the architect or Compliance, state the facts and the options. Do not
   recommend an answer in the message. The question file keeps `pick` and `pickWhy` for your own user to see, and they
-  are not sent. Why: the maintainer, "do not recommend".
+  are not sent. Why: the maintainer asked not to recommend an answer.
 - To your own user, give each question your recommended answer, worded so that one "yes" settles it: "I will keep the
   limit at 5 retries. Yes?"
 - Ask only what is unblocked now. A question that depends on another open answer waits for the next message.

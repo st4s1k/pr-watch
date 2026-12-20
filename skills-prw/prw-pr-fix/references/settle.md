@@ -6,8 +6,7 @@ when no rule here answers it and it blocks: a wrong guess would change an API, d
 answered from facts first, by "A reviewer's question" in the shared rules below: a question a fact answers is answered,
 never handed over. A comment takes "your
 call" by `ticket-workflow your-call`; a finding becomes it after 3 rounds. "Not in this PR" is `ticket-workflow settled <id> no-change` with the
-why. `ticket-workflow settled` is your word; the review's own word is `review settle`, not yours. The prw-pr-implement skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
-something, it should be rare, because most of the cases it asks can be robust good practice rules".
+why. `ticket-workflow settled` is your word; the review's own word is `review settle`, not yours. The prw-pr-implement skill works by the same rules. Why: on 2026-10-13, the maintainer asked sessions to follow solid practice rules instead of asking routine questions.
 
 - **The shared rules:** read `../prw-pr-implement/references/rules.md` beside this skill's folder, or `~/.pr-watch/skills/prw-pr-implement/references/rules.md` (not `~/.claude/skills/`): the rules prw-pr-implement follows too.
 

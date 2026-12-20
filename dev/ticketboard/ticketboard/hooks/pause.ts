@@ -1,9 +1,9 @@
-// The hand pause: the Pause / Resume button in the story card's head. The board never pauses by itself (the maintainer,
-// 2026-11-09: "ticketboard refresh should never stop, just backoff"; the program's pace.rs). Paused, the board makes no
+// The hand pause: the Pause / Resume button in the story card's head. The board never pauses by itself (2026-11-09:
+// refresh backs off instead of stopping; the program's pace.rs). Paused, the board makes no
 // Jira, GitHub, URL or local read: the timers in register.tsx, jira.ts and checks.ts look at idle() (state.ts). Resume reads
 // once at once and starts again at the lowest waits; opening the pane while paused reads once to show fresh data
 // (register.tsx). The pause belongs to this session's board: it is kept in $.store under paused:<session id> with by: 'hand',
-// for a reload or a resume (the maintainer, 2026-11-08: "its per ticket board backoff and pause"); a record without
+// for a reload or a resume (2026-11-08: backoff and pause apply per ticket board); a record without
 // by: 'hand' is 0.42.0's two-hour auto-pause and is dropped. A session whose board was never opened (board.active) has no pause.
 import type { EngineInterface, On } from 'claude-code'
 import { board, pace, PANE, press, sessionOf, settle, shown, startWaits, wire } from './state.ts'

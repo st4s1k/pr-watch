@@ -26,7 +26,7 @@ Ask in order. The first yes decides.
 ## When it goes wrong
 
 - Sonnet at high fails twice on the same thing: go to Opus at high, not Sonnet at max.
-- No max by default. It costs several times high for little more. A dev runner's session runs on the model and effort the devboard's Settings show, with no switch under the hood (the maintainer, 2026-11-26: "I chose the models in UI"). On Fable's limit it stops and waits for the reset. A dig never runs on Fable (2026-11-16). A dig that would need max runs on Opus at xhigh. A review has its own row (below).
+- No max by default. It costs several times high for little more. A dev runner runs on the model and effort shown in devboard Settings. No hidden switching occurs (2026-11-26, keeping model picks in the UI). On Fable's limit it stops and waits for the reset. A dig never runs on Fable (2026-11-16). A dig that would need max runs on Opus at xhigh. A review has its own row (below).
 - No Opus at low. Sonnet at medium is faster, cheaper and better.
 - Moving a session from Opus to Sonnet drops Opus's hidden thinking. Write the plan down first, in a file or in the
   conversation. PR Watch's restart at Build it keeps the conversation, so the plan stays.
@@ -98,7 +98,7 @@ count text alike; Haiku 5.5 counts about 30 % more than Haiku 4.5 did.
 
 ## In pr-watch
 
-Numbers decide which model a job gets, not distrust: the 2026-09-29 "I don't trust sonnet ... prove it's worth the hallucination risk" ended with "keep opus" only because small items cost about 0.1 % of a week on Opus; the 2026-10-15 tree moved builds to Sonnet on the maintainer's word that "those lower models can be good with a good plan". The plan/build split is judged once, by cost in %, time and parks against the week before (no week-long watch: pet project); or not at all.
+Numbers decide which model a job gets, not distrust. The 2026-09-29 review kept Opus only because small items cost about 0.1 % of a week on Opus. The 2026-10-15 tree moved builds to Sonnet because smaller models perform well with a solid plan. The plan/build split is judged once, by cost in %, time and parks against the week before (no week-long watch: pet project); or not at all.
 
 Each provider has best-fitting defaults per session kind (`ProviderInfo::default_for`, reading each provider's `DEFAULTS` and `fallback_default`), stored under `auto_review.models.<provider>.<kind>`.
 
@@ -127,8 +127,8 @@ Each provider has best-fitting defaults per session kind (`ProviderInfo::default
 
 The dev chat's agents ran on Opus by inheritance until 2026-10-24: 94 of them took 8.4 % of a week, mostly queue
 edits. A fork always runs on the chat's own model, so Sonnet work goes to a general-purpose agent with its model
-set (the maintainer, 2026-10-24: "Sonnet, Opus for hard ones").
+set (chosen on 2026-10-24: Sonnet for normal tasks, Opus for hard ones).
 
 Haiku measured 2026-10-24 on past cases with known answers, one small call each: sorting PR Watch's error records
 into bug or noise agreed 68 % (9 of 32 bugs called noise); telling a flaky test from a real failure by its log
-agreed 54 %, a coin flip (the rerun decides that, not the log). Neither job goes to Haiku. The Description-only pass (`description`) defaults to Haiku, low on Claude since v1.406.0. Elsewhere, Haiku's place is the search helper of runner plans and runner builds (ticket planning dropped 2026-10-24), and only for finding a place: "where is X" in this repo, answered with file:line (Agent tool, model "haiku", subagent_type Explore; the built-in Explore agent runs on the session's own model, not Haiku). Not for every caller or user of a name (grep or find-usages: Haiku cannot prove it found all), not for how things relate across repos or services (the session does that on its own model). The bug-runner build trial agreed 2026-10-15 is dropped (the maintainer, 2026-10-24, "Drop it"; it never started). The numbers: search and reading is 17 % of the runner's cost and 26 % of it led nowhere, so the saving is about 1-3 % of a week; ticket sessions 0.1-0.25 %; reviews 0.2-0.4 %, not done.
+agreed 54 %, a coin flip (the rerun decides that, not the log). Neither job goes to Haiku. The Description-only pass (`description`) defaults to Haiku, low on Claude since v1.406.0. Elsewhere, Haiku's place is the search helper of runner plans and runner builds (ticket planning dropped 2026-10-24), and only for finding a place: "where is X" in this repo, answered with file:line (Agent tool, model "haiku", subagent_type Explore; the built-in Explore agent runs on the session's own model, not Haiku). Not for every caller or user of a name (grep or find-usages: Haiku cannot prove it found all), not for how things relate across repos or services (the session does that on its own model). The bug-runner build trial agreed 2026-10-15 was dropped by the maintainer on 2026-10-24 before starting. The numbers: search and reading is 17 % of the runner's cost and 26 % of it led nowhere, so the saving is about 1-3 % of a week; ticket sessions 0.1-0.25 %; reviews 0.2-0.4 %, not done.

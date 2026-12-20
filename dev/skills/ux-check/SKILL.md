@@ -43,13 +43,10 @@ Write the table and the verdict by the `writing-std` skill, then run `prw writin
    finding. Every button and link must read as an action, not a tag or a status: it names what you get or where you
    go, and its shape and mark say it acts (writing-std's Screen text rule). A jump to another tab is a small button
    with the tab's own words and an SVG chevron ("My PRs ›"); ↗ is for what leaves the app; a popup that opens in
-   place has no mark ("Steps"). Plain text with no shape or mark ("Map", "On My PRs", "All steps") is a finding. The
-   maintainer, 2026-10-23: "is it a tag, or info label, or what", then "let's ditch the verb", "svg chevron: more
-   simplistic yet recognizable as some button that gets you somewhere". Details: `references/states-and-words.md`.
+   place has no mark ("Steps"). Plain text with no shape or mark ("Map", "On My PRs", "All steps") is a finding. On 2026-10-23, the maintainer dropped the verb and chose a simple SVG chevron so navigation buttons stay clear. Details in `references/states-and-words.md`.
    Then count words. Strike each word a glance does not need: a value its band or heading already says, a fact said
    twice in two lines, a unit the column makes plain, a word an icon carries (the word goes to the hover). A screen
-   that reads as a wall of text is a finding even when each line is true. The maintainer, 2026-12-03, on My tickets:
-   "it's too dense in text overall, I hoped UX would catch that".
+   that reads as a wall of text is a finding even when each line is true. On 2026-12-03, the maintainer noted My tickets had too much dense text and expected UX checks to catch that.
 6. **Look.** Judge the picture before the words. Open it at 1x in a light and a dark theme of each family (the
    component sheets, or render them). Each of these is a finding:
    - Parts: in a 3-second glance, can you name the parts? A head that is not taller, bolder or shaded against its
@@ -61,8 +58,7 @@ Write the table and the verdict by the `writing-std` skill, then run `prw writin
    - Alignment: columns line up row to row, and the left edge does not zigzag.
    - Relevance: a button on every row that the top tasks do not use goes to hover, a menu or Detail.
    - Same part, same look: one component with another height, corner or fill on another screen.
-   The maintainer, 2026-12-03, on Settings › Repos & rules in light: "just a blob of text for me, everything blends
-   in nothing discernable", then "this what ux skill was supposed to pick up on".
+   On 2026-12-03, Settings › Repos & rules blended into an unreadable text blob in light theme. The maintainer asked UX checks to catch that.
 7. **Laws.** Read `references/laws.md`. Pick the ones that bite on this path and answer their check question.
    For a new flow of several screens, also run the cognitive walkthrough in `references/walkthrough.md`.
 8. **Verdict.** Fill the table below, with the states grid, the word findings and the look findings under it. It goes into every

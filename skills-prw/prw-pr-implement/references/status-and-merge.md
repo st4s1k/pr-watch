@@ -44,7 +44,7 @@ When PR Watch tells you "<NEW> is created" for your ask, put it in the status co
 PR Watch's message "<KEY>'s PR #<n> merged" starts this, only with Finish in Jira on. Do the steps in order, then say
 done. A story has one QA note, and only the session of its last merge writes it: step 2 runs only
 when the message says "the last merge of the story". Any other merge says the note is not yours: edit no row,
-leave For QA as it is, run no `ticket-workflow jira qa` and give `step $KEY done` no `--words` (both refuse). Why: the maintainer, 2026-11-12: "No, one note".
+leave For QA as it is, run no `ticket-workflow jira qa` and give `step $KEY done` no `--words` (both refuse). Why: on 2026-11-12, the maintainer kept one QA note per story.
 
 1. **The PR's description made true.** `ticket-workflow pr-edit <repo#number> --body-file <file>`: no line left waiting on something done
    (such as "CI runs once #197 merges"), and the tests line names the PR's own CI run. Do the same for each of your

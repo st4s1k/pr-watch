@@ -1,7 +1,7 @@
 // The Jira card in two parts, each under its heading: what others changed since "mark read" (else since the story's
 // last Jira sync), one line each with who and when, the newest last; then the tickets with their title, status and
 // assignee, the closed links folded into one line. Every key opens it on Jira. With nothing new it is one line, until
-// opened (the maintainer, 2026-10-08: "I want this prettier, more modern, better UI/UX"). And the Slack card: the
+// opened (redesigned on 2026-10-08 for cleaner UI/UX). And the Slack card: the
 // thread links in the story's notes. Pure.
 import type { Jira, JiraTicket, LinkedPr, SlackLink, Tone } from '../model.ts'
 import { blank, fit, heading, label, link, pad, plural, spread, T, tone, widthOf, type Row, type Seg } from './text.ts'
@@ -39,9 +39,8 @@ export function jiraRows(jira: Jira | null | undefined, w: number, storyKey = ''
   return rows
 }
 
-// The tickets as a tree (the maintainer, 2026-10-07: "would like to see tickets and subtasks displayed in a tree"): the
-// story; its subtasks in order, closed ones too (the maintainer, 2026-11-05: "I thought they would be displayed just the
-// same but the status different"), each with the open tickets it links; then the open tickets the story links, grouped
+// The tickets as a tree (2026-10-07, showing tickets and subtasks in a tree): the
+// story; its subtasks in order, closed ones too (2026-11-05, showing closed subtasks with distinct dim status), each with the open tickets it links; then the open tickets the story links, grouped
 // under Jira's own word for the link, blockers first ("blocked by ABC-7043"), each over its PRs in any repo; the closed
 // links folded into the last line. Each line: the key (a link to Jira), its title, then status and assignee, each in one column for
 // the whole tree; a PR's line: its number (a link), repo and title, and one word for where it stands.

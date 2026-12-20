@@ -6,8 +6,7 @@ metadata:
   skill-docs-version: "7"
 ---
 
-The maintainer (2026-11-01): "we don't need to clear based on chat size, but based on topic lifecycle, then persist the
-decisions before clear". This settles the topic, then /handover saves it, the chat clears by itself and resumes.
+On 2026-11-01, the maintainer asked to clear by topic lifecycle rather than chat size, saving decisions before clearing. This settles the topic, then /handover saves it, the chat clears by itself and resumes.
 
 A new topic while this one is still open: no /settle (the maintainer, 2026-11-03). Write it as `~/.pr-watch-dev/topics/<name>.md` with "State: open (after <topic>)", their message word for word, and
 its pictures copied as /handover does. Say so in one line and go on with the open topic.
@@ -22,8 +21,7 @@ Settled topics are deleted outright by `settle save` (no `topics/done/` archival
 
 0. Settle as soon as the decision is written, before the item is queued. A topic with nothing to queue settles on
    its decision alone. A queueable topic writes its item with the `item` agent and settles in the same reply; the queue
-   tracks the build. The hand-over names the agent still running (the maintainer, 2026-11-13 03:30: "maybe you should
-   settle a topic before queueing it as well, if it is queueable, some are not"). Multi-step topics stay `State: open`
+   tracks the build. The hand-over names the agent still running (on 2026-11-13, the maintainer asked to settle queueable topics before queuing too). Multi-step topics stay `State: open`
    until their final item is queued, so benchmark and dig context is not lost.
 1. Before deleting a single-item topic (or the final item of a multi-step topic), verify:
    - All builder facts from the topic are in its queued item (`~/.pr-watch-dev/queue/<lane>/` and `items/`).

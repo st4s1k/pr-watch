@@ -1,6 +1,5 @@
-// The planning steps a session is seen doing, before WORK.md can say so (the maintainer, 2026-10-08: "isn't it kinda
-// out of sync?": the board said "Brief the ticket" while the session had checked the architecture and was surveying
-// the repo). Steps 2 to 4 leave no file until WORK.md is written, so loading the skill a step uses marks that step:
+// The planning steps a session is seen doing, before WORK.md can say so (fixed on 2026-10-08 after the board showed
+// "Brief the ticket" while the session had checked architecture and was surveying the repo). Steps 2 to 4 leave no file until WORK.md is written, so loading the skill a step uses marks that step:
 // check-architecture or check-reference the architecture, ticket-briefing the brief. Kept in $.store by story key, for
 // every session, so a reload or another session on the story sees it too; the reader takes it as `planned`.
 import type { On } from 'claude-code'

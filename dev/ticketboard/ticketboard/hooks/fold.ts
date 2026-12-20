@@ -1,5 +1,4 @@
-// A click on a card's heading line folds the card to that line, another opens it (the maintainer, 2026-10-09: "I don't
-// want show/hide I want to be able to click the header of any card and collapse it"). The heading is the card's top
+// A click on a card's heading line folds the card to that line, another opens it (requested on 2026-10-09 so clicking any card header collapses it instead of separate show/hide controls). The heading is the card's top
 // border and its first row, the one with the ▾ or ▸ (rows/text.ts); a button on it takes its own click first. The
 // click reaches scroll.ts, with every hit layer's; it folds or opens the card and keeps which cards are folded in
 // $.store, for every session and past a reload. Here: what a click does, and the folds read back at session start.

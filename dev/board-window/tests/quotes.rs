@@ -156,3 +156,38 @@ The comment says \"Rebased on main.\", then \"Diff is unchanged.\" The maintaine
 ";
     assert!(Quotes::hits(text).is_empty(), "{:?}", Quotes::hits(text));
 }
+
+#[test]
+fn multi_backtick_code_span_does_not_mask_following_quote() {
+    let text = "\
+Use tables and ```` ```sql ```` code blocks cleanly.
+On 2026-01-02, the maintainer: \"run the test suite\".
+";
+    assert_eq!(Quotes::hits(text), vec![2]);
+}
+
+#[test]
+fn maintainer_to_and_on_context_forms_are_flagged() {
+    let text = "\
+Then (2026-01-02), the maintainer to that session: \"only before the check\".
+
+Why, the maintainer on caching, 2026-01-02: \"do not cache errors\".
+
+Built with no maintainer to ask, reading \"missing\".
+
+Tested by the maintainer on 2026-01-02: \"ready\".
+";
+    assert_eq!(Quotes::hits(text), vec![1, 3]);
+}
+
+#[test]
+fn trailing_emphasis_after_sentence_end_does_not_hide_maintainer_quote() {
+    let text = "\
+Queue item: **Use actions instead of steps.** The maintainer, on the status table: \"what does steps mean here?\".
+
+_Done._ The maintainer, on retries: \"keep one retry\".
+
+Approved by **the maintainer** on 2026-01-02: \"ready\".
+";
+    assert_eq!(Quotes::hits(text), vec![1, 3]);
+}

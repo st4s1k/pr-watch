@@ -1767,7 +1767,7 @@ fn from_text_maps_each_line() {
     );
     assert!(odd.md.contains("Queued: 2026-10-28 12:00") && !odd.md.contains("Queued: 2026-10-27"));
     let open = conv(
-        "Confirmed: the maintainer, \"I want it but don't\ndecide the release\" (2026-10-23)\n",
+        "Confirmed: the maintainer, \"keep the step quiet until\nfinish time\" (2026-10-23)\n",
     );
     assert!(open.item.confirmed.is_empty() && open.notes.len() == 1);
     let body = from_text(

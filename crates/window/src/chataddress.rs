@@ -26,11 +26,70 @@ pub struct ChatAddress<'a>(pub &'a str);
 
 impl ChatAddress<'_> {
     pub fn path(&self) -> Option<PathBuf> {
-        let address = self.0.strip_prefix("file://").unwrap_or(self.0);
+        let decoded;
+        let address = match self.0.strip_prefix("file://") {
+            Some(rest) => {
+                decoded = Self::percent_decode(rest);
+                decoded.as_str()
+            }
+            None => self.0,
+        };
+        let address = Self::strip_line(address);
         if let Some(rest) = address.strip_prefix("~/") {
             return Computer::user_dir().map(|home| home.join(rest));
         }
         address.starts_with('/').then(|| PathBuf::from(address))
+    }
+
+    fn strip_line(address: &str) -> &str {
+        let Some((head, tail)) = address.rsplit_once(':') else {
+            return address;
+        };
+        if tail.is_empty() || !tail.bytes().all(|byte| byte.is_ascii_digit()) {
+            return address;
+        }
+        if let Some((before, line)) = head.rsplit_once(':') {
+            if !line.is_empty()
+                && line.bytes().all(|byte| byte.is_ascii_digit())
+                && !before.is_empty()
+            {
+                return before;
+            }
+        }
+        if head.is_empty() {
+            address
+        } else {
+            head
+        }
+    }
+
+    fn percent_decode(text: &str) -> String {
+        let bytes = text.as_bytes();
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut at = 0;
+        while at < bytes.len() {
+            if bytes[at] == b'%' && at + 2 < bytes.len() {
+                if let (Some(high), Some(low)) =
+                    (Self::hex(bytes[at + 1]), Self::hex(bytes[at + 2]))
+                {
+                    out.push((high << 4) | low);
+                    at += 3;
+                    continue;
+                }
+            }
+            out.push(bytes[at]);
+            at += 1;
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    fn hex(byte: u8) -> Option<u8> {
+        match byte {
+            b'0'..=b'9' => Some(byte - b'0'),
+            b'a'..=b'f' => Some(byte - b'a' + 10),
+            b'A'..=b'F' => Some(byte - b'A' + 10),
+            _ => None,
+        }
     }
 
     pub fn opens(&self) -> bool {

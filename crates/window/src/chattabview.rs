@@ -4,6 +4,7 @@ use crate::chatbox::{BoxGo, ChatBox};
 use crate::chatchips::Chips;
 use crate::chatmessage::{MessageGo, MessageView, NewDivider};
 use crate::chatpane::ChatGo;
+use crate::chatround::RoundState;
 use crate::chatstate::ChatState;
 use crate::draftrow::DraftRow;
 use crate::longlist::LongList;
@@ -117,7 +118,9 @@ impl ChatTabView<'_> {
             }
         }
         let picking = self.state.is_picking();
+        let box_id = self.state.box_id();
         let boxed = ChatBox {
+            id: box_id,
             picking,
             input: &mut self.state.input,
             off,
@@ -127,7 +130,7 @@ impl ChatTabView<'_> {
         }
         .show(ui);
         if std::mem::take(&mut self.state.focus) {
-            ui.memory_mut(|memory| memory.request_focus(ChatBox::id()));
+            ui.memory_mut(|memory| memory.request_focus(box_id));
         }
         match boxed {
             Some(BoxGo::Send) => *go = Some(ChatGo::Send),
@@ -217,6 +220,7 @@ impl ChatTabView<'_> {
                 run: false,
                 widget: None,
                 trace_open: false,
+                round: RoundState::Ready,
             };
             let _ = view.show(ui);
         }
@@ -283,12 +287,18 @@ impl ChatTabView<'_> {
             NewDivider::show(ui);
         }
         let closing = self.state.closing.contains(&message.n);
+        let round = if self.state.is_acting() {
+            RoundState::Acting
+        } else {
+            RoundState::Ready
+        };
         let view = MessageView {
             widget: self.state.surfaces.get(&message.n).filter(|_| !closing),
             message,
             last: last == Some(message.n),
             run: message.run && !fresh,
             trace_open: self.state.open_traces.contains(&message.n),
+            round,
         };
         match view.show(ui) {
             Some(MessageGo::Undo(n)) => *go = Some(ChatGo::Undo(n)),
@@ -311,11 +321,13 @@ impl ChatTabView<'_> {
                 *go = Some(ChatGo::Round(message.fields.key.clone(), marks));
             }
             Some(MessageGo::Reply) => {
-                ui.memory_mut(|memory| memory.request_focus(ChatBox::id()));
+                let box_id = self.state.box_id();
+                ui.memory_mut(|memory| memory.request_focus(box_id));
             }
             Some(MessageGo::Quote(words)) => {
                 self.state.input.quote(&words);
-                ui.memory_mut(|memory| memory.request_focus(ChatBox::id()));
+                let box_id = self.state.box_id();
+                ui.memory_mut(|memory| memory.request_focus(box_id));
             }
             Some(MessageGo::ToggleTrace) => self.state.toggle_trace(message.n),
             None => {}

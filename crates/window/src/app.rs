@@ -358,7 +358,7 @@ impl App {
             }
         }
         if let Some(chat) = self.state.chats.current_mut() {
-            ChatBox::copied(ctx, &mut chat.input, &*self.desk);
+            ChatBox::copied(ctx, chat.box_id(), &mut chat.input, &*self.desk);
         }
         self.state.chats.forget(ctx);
         self.timing.step("keys");

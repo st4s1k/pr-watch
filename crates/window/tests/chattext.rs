@@ -10,6 +10,7 @@ use prw_window::chatcopy::{ChatCopy, GalleyKind, RecordedGalley, RecordedSpan, T
 use prw_window::chatinput::{AddText, ChatInput, Row, BIGGEST, LONG};
 use prw_window::chatlinks::ChatLinksUi;
 use prw_window::chatmessage::{MessageGo, MessageView};
+use prw_window::chatround::RoundState;
 use prw_window::chattext::{Block, ChatText, ChatView, Span};
 use serde_json::json;
 
@@ -366,6 +367,7 @@ fn sized_bubble_harness(
                     run: false,
                     widget: None,
                     trace_open: false,
+                    round: RoundState::Ready,
                 };
                 if let Some(go) = view.show(ui) {
                     *last = Some(go);
@@ -849,6 +851,7 @@ fn compacted_message_draws_line_with_time() {
                 run: false,
                 widget: None,
                 trace_open: false,
+                round: RoundState::Ready,
             };
             view.show(ui);
         });

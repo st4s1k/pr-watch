@@ -125,6 +125,34 @@ fn a_click_opens_a_document_and_shows_a_program_in_finder() {
 }
 
 #[test]
+fn a_path_with_a_line_number_opens_its_document() {
+    let dir = sandbox("line");
+    let plan = file(&dir, "plan.md");
+    for address in [format!("{plan}:12"), format!("{plan}:12:4")] {
+        let (log, _) = logged(&address, &dir);
+        let value: serde_json::Value = serde_json::from_str(log.trim()).expect("one call");
+        assert_eq!(
+            (value["what"].as_str(), value["path"].as_str()),
+            (Some("open"), Some(plan.as_str())),
+            "{address}"
+        );
+    }
+}
+
+#[test]
+fn a_file_address_with_a_space_opens_its_document() {
+    let dir = sandbox("space");
+    let notes = file(&dir, "Team Notes.md");
+    std::env::set_var("HOME", &dir);
+    let (log, _) = logged("file://~/Team%20Notes.md", &dir);
+    let value: serde_json::Value = serde_json::from_str(log.trim()).expect("one call");
+    assert_eq!(
+        (value["what"].as_str(), value["path"].as_str()),
+        (Some("open"), Some(notes.as_str()))
+    );
+}
+
+#[test]
 fn a_web_link_still_goes_to_the_browser() {
     let dir = sandbox("web");
     let (log, urls) = logged("https://example.com/a", &dir);

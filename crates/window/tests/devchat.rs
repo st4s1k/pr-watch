@@ -662,10 +662,9 @@ fn discuss_button_on_waiting_topic_attaches_context_and_mockup_chips_without_ove
         posted(&seen, "/api/chat/say").is_empty(),
         "Discuss must not auto-send"
     );
+    let box_id = harness.state().state.chats.current().unwrap().box_id();
     assert!(
-        harness
-            .ctx
-            .memory(|memory| memory.has_focus(prw_window::chatbox::ChatBox::id())),
+        harness.ctx.memory(|memory| memory.has_focus(box_id)),
         "Dev chat composer should be focused"
     );
 

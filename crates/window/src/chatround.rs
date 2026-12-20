@@ -12,20 +12,27 @@ const RULE: f32 = 3.0;
 const SEND_ROOM: f32 = 64.0;
 const ANOTHER: &str = "Or type another answer\u{2026}";
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RoundState {
+    #[default]
+    Ready,
+    Acting,
+}
+
 pub trait RoundCardShow {
-    fn show(&self, ui: &mut Ui, key: &str) -> Option<MessageGo>;
+    fn show(&self, ui: &mut Ui, key: &str, state: RoundState) -> Option<MessageGo>;
 }
 
 impl RoundCardShow for RoundCard {
-    fn show(&self, ui: &mut Ui, key: &str) -> Option<MessageGo> {
-        RoundView(self).show(ui, key)
+    fn show(&self, ui: &mut Ui, key: &str, state: RoundState) -> Option<MessageGo> {
+        RoundView(self).show(ui, key, state)
     }
 }
 
 struct RoundView<'a>(&'a RoundCard);
 
 impl RoundView<'_> {
-    fn show(&self, ui: &mut Ui, key: &str) -> Option<MessageGo> {
+    fn show(&self, ui: &mut Ui, key: &str, state: RoundState) -> Option<MessageGo> {
         let t = theme::tokens(ui.ctx());
         let wide = (ui.available_width() - theme::SMALL_GAP * 2.0).max(0.0) * BUBBLE_SHARE;
         let (fill, edge) = if self.0.open {
@@ -44,7 +51,7 @@ impl RoundView<'_> {
             .show(ui, |ui| {
                 ui.set_width(wide);
                 if self.0.open {
-                    self.asking(ui, t, key)
+                    self.asking(ui, t, key, state)
                 } else {
                     self.settled(ui, t);
                     None
@@ -64,7 +71,7 @@ impl RoundView<'_> {
         }
     }
 
-    fn asking(&self, ui: &mut Ui, t: &Palette, key: &str) -> Option<MessageGo> {
+    fn asking(&self, ui: &mut Ui, t: &Palette, key: &str, state: RoundState) -> Option<MessageGo> {
         let open: Vec<&RoundItem> = self
             .0
             .items
@@ -97,7 +104,7 @@ impl RoundView<'_> {
                 Self::recommended(ui, t, item);
             }
             if !untouched {
-                Self::another(ui, item, &mut go);
+                Self::another(ui, item, state, &mut go);
             } else if !single && !item.recommended.is_empty() {
                 Self::accept(ui, item, &mut go);
             }
@@ -169,7 +176,7 @@ impl RoundView<'_> {
         }
     }
 
-    fn another(ui: &mut Ui, item: &RoundItem, go: &mut Option<MessageGo>) {
+    fn another(ui: &mut Ui, item: &RoundItem, state: RoundState, go: &mut Option<MessageGo>) {
         let id = Id::unique(("round", item.n, &item.text));
         let mut typed = ui
             .data_mut(|data| data.get_temp::<String>(id))
@@ -185,7 +192,7 @@ impl RoundView<'_> {
                     .desired_width(room),
             )
             .accessible_name(ANOTHER);
-            let ready = !typed.trim().is_empty();
+            let ready = state == RoundState::Ready && !typed.trim().is_empty();
             let sent = ui
                 .add_enabled_ui(ready, |ui| widgets::main_button(ui, "Send"))
                 .inner;

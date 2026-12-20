@@ -21,6 +21,7 @@ pub enum BoxGo {
 }
 
 pub struct ChatBox<'a> {
+    pub id: Id,
     pub input: &'a mut ChatInput,
     pub off: &'a str,
     pub busy: bool,
@@ -30,8 +31,8 @@ pub struct ChatBox<'a> {
 }
 
 impl ChatBox<'_> {
-    pub fn id() -> Id {
-        Id::unique("chat_box_field")
+    pub fn id(serial: u64) -> Id {
+        Id::unique(("chat_box_field", serial))
     }
 
     pub fn hint(off: &str) -> &str {
@@ -53,7 +54,7 @@ impl ChatBox<'_> {
                     self.adding(ui);
                 }
                 let mut go = self.rows(ui);
-                let id = Self::id();
+                let id = self.id;
                 let focused = ui.memory(|memory| memory.has_focus(id));
                 if focused {
                     let send = SendKey::take(ui, id);
@@ -85,7 +86,7 @@ impl ChatBox<'_> {
                 let hint = Self::hint(self.off);
                 let max_height = ui.text_style_height(&TextStyle::Body) * theme::COMPOSER_MAX_ROWS;
                 ScrollArea::vertical()
-                    .id_salt("chat_box_scroll")
+                    .id_salt((id, "scroll"))
                     .auto_shrink([false, true])
                     .max_height(max_height)
                     .show(ui, |ui| {
@@ -259,8 +260,8 @@ impl ChatBox<'_> {
         .clicked()
     }
 
-    pub fn copied(ctx: &Context, input: &mut ChatInput, desk: &dyn Desk) {
-        let focused = ctx.memory(|memory| memory.has_focus(Self::id()));
+    pub fn copied(ctx: &Context, id: Id, input: &mut ChatInput, desk: &dyn Desk) {
+        let focused = ctx.memory(|memory| memory.has_focus(id));
         let pasting = ctx.input(|frame| {
             frame
                 .events

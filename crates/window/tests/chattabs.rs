@@ -246,3 +246,25 @@ fn pressing_new_chat_twice_before_its_answer_sends_one_open_request() {
         "a second press while the first open is in flight sends nothing"
     );
 }
+
+#[test]
+fn undo_in_a_new_tab_never_brings_another_tabs_words() {
+    let (prw, _seen) = Watching::new();
+    let mut harness = dock(prw);
+    opened(&mut harness, ChatUse::ticket("SHOP-8600"));
+    harness.get_by_label("Message").click();
+    harness.run_steps(2);
+    harness
+        .get_by_label("Message")
+        .type_text("Close the void too");
+    harness.run_steps(8);
+    opened(&mut harness, ChatUse::clean());
+    harness.get_by_label("Message").click();
+    harness.run_steps(8);
+    harness.key_press_modifiers(eframe::egui::Modifiers::COMMAND, eframe::egui::Key::Z);
+    harness.run_steps(3);
+    let chats = &harness.state().state.chats;
+    assert_eq!(chats.picked, 1);
+    assert_eq!(chats.tabs[0].input.text, "Close the void too");
+    assert_eq!(chats.current().unwrap().input.text, "");
+}

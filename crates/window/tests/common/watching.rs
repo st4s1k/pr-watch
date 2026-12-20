@@ -1238,11 +1238,12 @@ impl Prw for Watching {
             "/api/tickets/mark",
             serde_json::json!({"key": key, "marks": marks}),
         );
-        let told = rx.recv().unwrap_or_else(|_| Told::failed("no answer"));
-        Self::answered(if told.ok {
-            Ok(told.message())
-        } else {
-            Err(told.message())
+        Self::map_rx(rx, |told| {
+            if told.ok {
+                Ok(told.message())
+            } else {
+                Err(told.message())
+            }
         })
     }
 

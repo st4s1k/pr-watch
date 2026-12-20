@@ -2,7 +2,7 @@ use crate::common;
 
 use crate::common::Told;
 use common::watching::{window, Seen, Watching};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
@@ -204,4 +204,38 @@ fn round_mark_blocks_concurrent_round_and_stop_until_settled() {
     );
     assert_eq!(prw.marks.lock().unwrap().len(), 1);
     assert!(prw.presses.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_typed_answer_sent_while_an_undo_waits_is_sent_or_kept() {
+    const FIELD: &str = "Or type another answer\u{2026}";
+    let (prw, seen) = Watching::new();
+    let body: Value = serde_json::from_str(PARTIAL).unwrap();
+    let prw = prw
+        .holding_tool_posts("/api/tickets/mark")
+        .tool_read_answers("/api/chat", vec![Told { ok: true, body }]);
+    let mut harness = window("chat-round-held.json", prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::clean());
+    harness.run_steps(10);
+    let mut chat = Chat { harness, seen };
+    chat.press("Undo");
+    chat.harness.get_by_label(FIELD).click();
+    chat.harness.run_steps(4);
+    chat.harness.get_by_label(FIELD).type_text("Keep both");
+    chat.harness.run_steps(4);
+    chat.harness
+        .query_all_by_label("Send")
+        .last()
+        .expect("the inline Send")
+        .click();
+    chat.harness.run_steps(6);
+    let marked = chat.marked();
+    let sent = marked.contains(&json!([{"n": 1, "text": "Keep both"}]));
+    let kept = chat.harness.get_by_label(FIELD).accesskit_node().value();
+    assert!(
+        sent || kept.as_deref() == Some("Keep both"),
+        "marked {marked:?}, the field holds {kept:?}"
+    );
 }

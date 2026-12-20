@@ -1,7 +1,7 @@
 use crate::chat::{Attached, AttachedUi, Form, Message, Source};
 use crate::chatactivity::ActivityView;
 use crate::chatcopy::ChatCopy;
-use crate::chatround::RoundCardShow;
+use crate::chatround::{RoundCardShow, RoundState};
 use crate::chatsurface::ChatSurface;
 use crate::chattext::{ChatText, ChatView};
 use eframe::egui::text_selection::LabelSelectionState;
@@ -87,6 +87,7 @@ pub struct MessageView<'a> {
     pub run: bool,
     pub widget: Option<&'a ChatSurface>,
     pub trace_open: bool,
+    pub round: RoundState,
 }
 
 impl MessageView<'_> {
@@ -109,7 +110,7 @@ impl MessageView<'_> {
             Form::Working => None,
             Form::Surface => widget.and_then(|shown| self.surface(ui, shown)),
             Form::Asks => match self.message.fields.round.as_ref().filter(|one| one.drawn()) {
-                Some(round) => round.show(ui, &self.message.fields.key),
+                Some(round) => round.show(ui, &self.message.fields.key, self.round),
                 None => self.traced_bubble(ui),
             },
             Form::Says | Form::Card => self.traced_bubble(ui),

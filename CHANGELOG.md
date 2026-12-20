@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Four chat controls work as shown
+
+- **Fixed** A typed round answer stays in the field while an earlier mark or undo finishes, so pressing **Send** no longer clears your text.
+- **Fixed** Pressing Cmd+Z in a new chat tab never brings back text typed in another tab, because each tab keeps its own input history.
+- **Fixed** Clicking a file path with a line number such as `~/notes/plan.md:12` opens that document instead of revealing a missing path.
+- **Fixed** Clicking a `file://` link with encoded spaces such as `file://~/Team%20Notes.md` decodes the address and opens the document.
+
 ### Spring theme: amber badges and one edge on picked rows
 
 - **Fixed** Badges that ask for you stay amber in the Spring theme, matching every other theme.

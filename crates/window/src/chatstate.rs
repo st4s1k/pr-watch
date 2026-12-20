@@ -1,4 +1,5 @@
 use crate::chat::{Attached, Fields, Message, Thread};
+use crate::chatbox::ChatBox;
 use crate::chatinput::{ChatInput, SlashCommand};
 use crate::chatlook::ChatLook;
 use crate::chatpane::ChatGo;
@@ -9,6 +10,7 @@ use crate::draftstate::DraftState;
 use crate::picturedialog::PictureDialog;
 use crate::prw::{Prw, ReadFileError};
 use crate::reading::Reading;
+use eframe::egui::Id;
 use prw_answers::chat::{ChatPress, ChatPressOutcome, ChatSend, ThreadAnswer, WidgetAction};
 use prw_answers::newticket::{AskPress, NeededHow, NeededOpened};
 use prw_ui::surface::Held;
@@ -16,11 +18,13 @@ use prw_ui::tabs::TabMark;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 const READ_EVERY: f64 = 3.0;
 const SENDING: &str = "Sending\u{2026}";
+static NEXT_SERIAL: AtomicU64 = AtomicU64::new(1);
 
 type PendingRead = (String, bool, Receiver<Result<Vec<u8>, ReadFileError>>);
 
@@ -207,6 +211,7 @@ impl Sending {
 }
 
 pub struct ChatState {
+    serial: u64,
     pub using: Option<ChatUse>,
     pub id: Option<String>,
     pub thread: Option<Arc<Thread>>,
@@ -239,6 +244,7 @@ pub struct ChatState {
 impl Default for ChatState {
     fn default() -> Self {
         ChatState {
+            serial: NEXT_SERIAL.fetch_add(1, Ordering::Relaxed),
             using: None,
             id: None,
             thread: None,
@@ -274,6 +280,10 @@ impl Default for ChatState {
 }
 
 impl ChatState {
+    pub fn box_id(&self) -> Id {
+        ChatBox::id(self.serial)
+    }
+
     pub fn toggle_trace(&mut self, n: i64) {
         if !self.open_traces.remove(&n) {
             self.open_traces.insert(n);
@@ -286,7 +296,7 @@ impl ChatState {
             .any(|pressing| matches!(pressing.doing, Doing::Send | Doing::Say))
     }
 
-    fn is_acting(&self) -> bool {
+    pub fn is_acting(&self) -> bool {
         self.pressing
             .iter()
             .any(|pressing| matches!(pressing.doing, Doing::Act(_)))

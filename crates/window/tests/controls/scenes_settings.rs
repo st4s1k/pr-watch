@@ -204,6 +204,14 @@ impl SettingsScenes {
                 ])
                 .pressing(Target::label("Darcula"))
                 .sends("POST /api/ui"),
+            Scene::of(
+                "Settings › Reduce animations",
+                Pane::Settings,
+                Worlds::appearance,
+            )
+            .after(&[Target::label("General")])
+            .pressing(Target::role(Role::CheckBox, "Reduce animations"))
+            .sends("POST /api/ui"),
             Scene::of("Sidebar › Add repo", Pane::Sidebar, Worlds::prs)
                 .after(&[Target::label("Add repo")])
                 .pressing(Target::label("acme/web"))

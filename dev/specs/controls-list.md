@@ -242,7 +242,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 ### The old Settings dialog (index.html), now /settings
 - Search settings (input), now Find on /settings · opens /settings · rust-install · test: settings_page · window: Settings › Search settings · sends GET /api/settings/fields?find
 - Section list (link), now the section links on /settings · opens /settings · rust-install · test: settings_page · window: Settings › Reviews
-- Theme tiles (button), now General then Theme · `POST /api/ui` · rust-serve · test: serve · window: Settings › Dark theme
+- Theme tiles (button), now General then Theme · `POST /api/ui` · rust-serve · test: serve · window: Settings › Dark theme · window: Settings › Reduce animations
 - Every field and Save (button), now Save of each section · `GET /api/config` `POST /api/config` · rust-settings · test: settings · window: Settings › Auto-fix · sends POST /api/settings/set auto_fix.on
 - Check (button), now Check of each section · `POST /api/config` · rust-settings · test: settings · window: Settings › Check GitHub access · sends POST /api/settings/github/access
 - Discard (button), now a section shows what is saved until Save · no request · rust-install · test: settings_page · window: dropped · DECISIONS "Settings checks each field with the rules Save applies"

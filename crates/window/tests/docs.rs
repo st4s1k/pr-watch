@@ -245,6 +245,7 @@ fn dress(harness: &mut Harness<'static, App>, mode: Mode, theme_id: &str) {
         mode,
         dark: theme_id.into(),
         light: theme_id.into(),
+        ..Appearance::default()
     };
     harness.state_mut().keep_look(look.clone());
     theme::install(&harness.ctx, look.shown(None).palette);

@@ -177,6 +177,7 @@ impl Stage {
             mode,
             dark: scheme.id.into(),
             light: scheme.id.into(),
+            ..Appearance::default()
         });
         let layout = self.layout_path(scheme);
         if let Some(dir) = layout.parent() {

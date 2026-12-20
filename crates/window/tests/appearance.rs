@@ -171,6 +171,7 @@ fn look(mode: Mode, dark: &str, light: &str) -> Appearance {
         mode,
         dark: dark.into(),
         light: light.into(),
+        motion: None,
     }
 }
 
@@ -416,14 +417,25 @@ fn an_answer_of_the_look_reads_with_its_missing_and_unknown_words_as_the_default
         r#"{"ui": {"mode": "light", "darkTheme": "darcula", "lightTheme": "gruvboxlight", "motion": "reduce"}}"#,
     )
     .unwrap();
-    assert_eq!(kept, look(Mode::Light, "darcula", "gruvboxlight"));
+    assert_eq!(
+        kept,
+        Appearance {
+            motion: Some(true),
+            ..look(Mode::Light, "darcula", "gruvboxlight")
+        }
+    );
+
+    let full = Appearance::parse(r#"{"ui": {"motion": "full"}}"#).unwrap();
+    assert_eq!(full.motion, Some(false));
+    assert_eq!(full.with_theme(true, "darcula").motion, Some(false));
+    assert_eq!(kept.with_theme(false, "latte").motion, Some(true));
 
     let nothing = Appearance::parse(r#"{"ui": {}}"#).unwrap();
     assert_eq!(nothing, Appearance::default());
     assert_eq!(nothing, look(Mode::System, "springnight", "spring"));
 
     let odd = Appearance::parse(
-        r#"{"ui": {"mode": "auto", "darkTheme": "latte", "lightTheme": "cosmic"}}"#,
+        r#"{"ui": {"mode": "auto", "darkTheme": "latte", "lightTheme": "cosmic", "motion": "fast"}}"#,
     )
     .unwrap();
     assert_eq!(
@@ -432,6 +444,90 @@ fn an_answer_of_the_look_reads_with_its_missing_and_unknown_words_as_the_default
         "a mode, a theme of the other side or a theme this window lacks is the default's"
     );
     assert!(Appearance::parse("<html>").is_err());
+}
+
+#[test]
+fn reduce_animations_checkbox_keeps_reduce_then_full() {
+    let mut window = open(
+        "reduce-animations.json",
+        Some(look(Mode::Dark, "springnight", "spring")),
+        Ok(ok()),
+        true,
+    );
+    window
+        .harness
+        .get_by_role_and_label(Role::CheckBox, "Reduce animations")
+        .click();
+    window.harness.run_steps(3);
+    assert_eq!(
+        window.keeps().last().map(Appearance::body),
+        Some(serde_json::json!({
+            "mode": "dark",
+            "darkTheme": "springnight",
+            "lightTheme": "spring",
+            "motion": "reduce",
+        }))
+    );
+
+    window
+        .harness
+        .get_by_role_and_label(Role::CheckBox, "Reduce animations")
+        .click();
+    window.harness.run_steps(3);
+    assert_eq!(
+        window.keeps().last().map(Appearance::body),
+        Some(serde_json::json!({
+            "mode": "dark",
+            "darkTheme": "springnight",
+            "lightTheme": "spring",
+            "motion": "full",
+        }))
+    );
+}
+
+#[test]
+fn apply_sets_reduced_motion_from_kept_value_or_system() {
+    let ctx = egui::Context::default();
+    theme::install(&ctx, &theme::SPRING_NIGHT);
+    let mut state = prw_window::appearance::AppearanceState::default();
+
+    state.look.motion = Some(true);
+    state.system_reduced_motion = false;
+    state.apply(&ctx);
+    assert!(theme::reduced_motion(&ctx));
+    assert_eq!(ctx.style_of(Theme::Dark).animation_time, 0.0);
+
+    state.look.motion = None;
+    state.system_reduced_motion = true;
+    state.apply(&ctx);
+    assert!(theme::reduced_motion(&ctx));
+
+    state.look.motion = Some(false);
+    state.system_reduced_motion = true;
+    state.apply(&ctx);
+    assert!(!theme::reduced_motion(&ctx));
+    assert!(ctx.style_of(Theme::Dark).animation_time > 0.0);
+}
+
+#[test]
+fn reduce_animations_general_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    for (name, mode) in [
+        ("general-dark.png", Mode::Dark),
+        ("general-light.png", Mode::Light),
+    ] {
+        let mut window = open(
+            name,
+            Some(look(mode, "springnight", "spring")),
+            Ok(ok()),
+            true,
+        );
+        let image = window.harness.render().expect("draw the window");
+        image.save(Path::new(&folder).join(name)).unwrap();
+    }
 }
 
 #[test]

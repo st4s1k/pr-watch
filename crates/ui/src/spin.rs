@@ -1,4 +1,5 @@
-use egui::{vec2, Color32, Pos2, Rect, Sense, Shape, Stroke, Ui};
+use crate::theme;
+use egui::{vec2, Align2, Color32, Pos2, Rect, Sense, Shape, Stroke, Ui};
 use num_traits::ToPrimitive;
 use std::time::Duration;
 
@@ -13,6 +14,16 @@ impl Spin {
     }
 
     pub fn paint(ui: &Ui, rect: Rect, colour: Color32) {
+        if theme::reduced_motion(ui.ctx()) {
+            ui.painter().text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                "\u{2026}",
+                theme::regular(rect.width().clamp(8.0, theme::BODY)),
+                colour,
+            );
+            return;
+        }
         let size = rect.width();
         let t = ui.input(|i| i.time);
         let start = (t * 3.0).to_f32().unwrap_or_default();

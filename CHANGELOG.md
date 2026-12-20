@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Reduce animations works in the window again
+- **Fixed** Settings › General has Reduce animations again, and the window obeys it. Nothing pulses or spins.
+  When not set, it follows Reduce motion in macOS.
+
 ### Round elapsed time when recording a review pass end
 
 - **Fixed** A review pass ending no longer drops up to a second from its recorded timestamp.

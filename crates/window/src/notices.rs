@@ -141,7 +141,7 @@ impl Notices<'_> {
                 },
                 |ui| {
                     if self.plus_installing {
-                        ui.add(eframe::egui::Spinner::new().size(theme::SPINNER_SMALL));
+                        prw_ui::spin::Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
                         ui.label(RichText::new("Installing PR Watch Plus\u{2026}").color(t.muted));
                     } else {
                         if widgets::link(ui, "Install PR Watch Plus", false).clicked() {

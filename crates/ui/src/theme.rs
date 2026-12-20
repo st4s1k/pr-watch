@@ -1179,6 +1179,10 @@ pub fn reduced_motion(ctx: &Context) -> bool {
 
 pub fn set_reduced_motion(ctx: &Context, on: bool) {
     ctx.data_mut(|d| d.insert_temp(reduced_motion_id(), on));
+    let anim = if on { 0.0 } else { 0.1 };
+    for theme in [Theme::Dark, Theme::Light] {
+        ctx.style_mut_of(theme, |s| s.animation_time = anim);
+    }
 }
 
 pub fn forced_hover(ctx: &Context) -> bool {
@@ -1216,6 +1220,7 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
     let dark = is_dark(p);
     let theme = if dark { Theme::Dark } else { Theme::Light };
     ctx.data_mut(|d| d.insert_temp(palette_id(), palette));
+    let reduced = reduced_motion(ctx);
     ctx.set_theme(theme);
     ctx.style_mut_of(theme, |s| {
         s.text_styles = [
@@ -1233,7 +1238,7 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
             (TextStyle::Heading, semibold(TITLE)),
         ]
         .into();
-        s.animation_time = 0.1;
+        s.animation_time = if reduced { 0.0 } else { 0.1 };
         s.interaction.selectable_labels = false;
         s.spacing.item_spacing = GAP;
         s.spacing.button_padding = egui::vec2(8.0, 2.0);

@@ -520,6 +520,7 @@ fn open_in(scheme: &Scheme, world: &str) -> Harness<'static, App> {
         mode: if scheme.dark { Mode::Dark } else { Mode::Light },
         dark: scheme.id.into(),
         light: scheme.id.into(),
+        ..Appearance::default()
     });
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join("topbar")

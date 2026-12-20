@@ -196,6 +196,10 @@ impl App {
             return;
         }
         self.timed("appearance", |app| {
+            app.state
+                .settings
+                .appearance
+                .refresh_system_motion(ui.ctx());
             app.state.settings.appearance.apply(ui.ctx());
         });
         let now = ui.ctx().input(|i| i.time);

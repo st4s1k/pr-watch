@@ -1,7 +1,7 @@
 use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settings::{SettingsAsk, SettingsState};
-use eframe::egui::{self, vec2, Context, RichText, Sense, Ui};
+use eframe::egui::{self, vec2, Context, Label, RichText, Sense, Ui};
 use num_traits::ToPrimitive;
 use prw_ui::controls::{self, Barred};
 use prw_ui::theme;
@@ -14,6 +14,7 @@ pub struct Appearance {
     pub mode: Mode,
     pub dark: String,
     pub light: String,
+    pub motion: Option<bool>,
 }
 
 impl Default for Appearance {
@@ -22,6 +23,7 @@ impl Default for Appearance {
             mode: Mode::System,
             dark: Scheme::default_for(true).id.into(),
             light: Scheme::default_for(false).id.into(),
+            motion: None,
         }
     }
 }
@@ -32,15 +34,35 @@ impl Appearance {
         let ui = &answer["ui"];
         let word = |key: &str| ui[key].as_str().unwrap_or_default();
         let kept = Appearance::default();
+        let motion = match word("motion") {
+            "reduce" => Some(true),
+            "full" => Some(false),
+            _ => None,
+        };
         Ok(Appearance {
             mode: Mode::from_word(word("mode")).unwrap_or(kept.mode),
             dark: Scheme::pick(word("darkTheme"), true).id.into(),
             light: Scheme::pick(word("lightTheme"), false).id.into(),
+            motion,
         })
     }
 
     pub fn body(&self) -> Value {
-        json!({"mode": self.mode.word(), "darkTheme": self.dark, "lightTheme": self.light})
+        let mut map = serde_json::Map::new();
+        map.insert("mode".into(), json!(self.mode.word()));
+        map.insert("darkTheme".into(), json!(self.dark));
+        map.insert("lightTheme".into(), json!(self.light));
+        if let Some(reduce) = self.motion {
+            map.insert(
+                "motion".into(),
+                json!(if reduce { "reduce" } else { "full" }),
+            );
+        }
+        Value::Object(map)
+    }
+
+    pub fn reduced_motion(&self, system: bool) -> bool {
+        self.motion.unwrap_or(system)
     }
 
     pub fn of_side(&self, dark: bool) -> &'static Scheme {
@@ -63,9 +85,21 @@ impl Appearance {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub fn system_reduced_motion() -> bool {
+    objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn system_reduced_motion() -> bool {
+    false
+}
+
 #[derive(Default)]
 pub struct AppearanceState {
     pub look: Appearance,
+    pub system_reduced_motion: bool,
+    was_focused: Option<bool>,
     loaded: bool,
     read_failed: Option<String>,
     refusal: Option<String>,
@@ -115,7 +149,19 @@ impl AppearanceState {
         }
     }
 
+    pub fn refresh_system_motion(&mut self, ctx: &Context) {
+        let focused = ctx.input(|i| i.viewport().focused);
+        if self.was_focused.is_none() || (focused == Some(true) && self.was_focused != Some(true)) {
+            self.system_reduced_motion = system_reduced_motion();
+        }
+        self.was_focused = Some(focused.unwrap_or(false));
+    }
+
     pub fn apply(&self, ctx: &Context) {
+        let reduced = self.look.reduced_motion(self.system_reduced_motion);
+        if theme::reduced_motion(ctx) != reduced {
+            theme::set_reduced_motion(ctx, reduced);
+        }
         if !self.loaded && self.keeping.is_none() {
             return;
         }
@@ -145,6 +191,7 @@ impl AppearanceSection<'_> {
         }
         let busy = state.keeping.is_some();
         let look = state.look.clone();
+        let system_motion = state.system_reduced_motion;
         ui.add_enabled_ui(!busy, |ui| {
             if let Some(mode) = Self::mode(ui, look.mode) {
                 asks.push(SettingsAsk::KeepLook(Appearance {
@@ -159,6 +206,13 @@ impl AppearanceSection<'_> {
                 }
                 ui.add_space(theme::ROW_GAP);
             }
+            if let Some(reduce) = Self::reduce_animations(ui, look.reduced_motion(system_motion)) {
+                asks.push(SettingsAsk::KeepLook(Appearance {
+                    motion: Some(reduce),
+                    ..look.clone()
+                }));
+            }
+            ui.add_space(theme::ROW_GAP);
         });
         ui.add_space(theme::SECTION_GAP);
         ui.label(
@@ -234,6 +288,52 @@ impl AppearanceSection<'_> {
         Scheme::of_side(dark)
             .find(|scheme| scheme.name == picked)
             .map(|scheme| scheme.id)
+    }
+
+    fn reduce_animations(ui: &mut Ui, shown: bool) -> Option<bool> {
+        let t = theme::tokens(ui.ctx());
+        let total = ui.available_width().max(260.0);
+        let left_w = (total - 240.0)
+            .clamp(
+                theme::KEY_LABEL_WIDTH,
+                (total * 0.62).max(theme::KEY_LABEL_WIDTH),
+            )
+            .min(total);
+        let mut label_id = ui.scope_id();
+        let mut on = shown;
+        let changed = ui
+            .horizontal(|ui| {
+                ui.allocate_ui_with_layout(
+                    vec2(left_w, 0.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        ui.set_min_width(left_w);
+                        ui.horizontal(|ui| {
+                            label_id = ui
+                                .label(
+                                    RichText::new("Reduce animations")
+                                        .font(theme::semibold(theme::BODY))
+                                        .color(t.text),
+                                )
+                                .id;
+                            ui.add(
+                                Label::new(RichText::new("(i)").small().color(t.muted))
+                                    .sense(Sense::hover()),
+                            )
+                            .on_hover_text("Not set, it follows Reduce motion in macOS.");
+                        });
+                        ui.label(RichText::new("Stills what moves in the window.").color(t.muted));
+                    },
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    controls::checkbox(ui, &mut on, "")
+                        .labelled_by(label_id)
+                        .changed()
+                })
+                .inner
+            })
+            .inner;
+        changed.then_some(on)
     }
 
     fn swatch(ui: &mut Ui, scheme: &Scheme) {

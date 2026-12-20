@@ -63,6 +63,7 @@ impl Drop for Sweep {
 }
 
 const WORK: &str = ".update-";
+const MAC_CONTENTS: &str = "Contents";
 
 pub fn download_verified(
     feed: &dyn ReleaseFeed,
@@ -301,7 +302,17 @@ impl AppSwap<'_> {
             json!({"installing": {"version": release.version, "app": true, "at": clock::stamp(clock::now())}}),
         );
         match self.system {
-            System::Mac | System::Linux => {
+            System::Mac => {
+                let old = self.system.old_dir(app);
+                Self::swap_in(
+                    &app.join(MAC_CONTENTS),
+                    &fresh.join(MAC_CONTENTS),
+                    &old,
+                    self.ops,
+                )?;
+                Ok(Some(old))
+            }
+            System::Linux => {
                 let old = self.system.old_dir(app);
                 Self::swap_in(app, &fresh, &old, self.ops)?;
                 Ok(Some(old))

@@ -99,6 +99,31 @@ fn the_download_asks_the_apps_upstream_host_and_repo() {
     assert_eq!(version(&here), "v1.1.0");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_mac_update_keeps_the_app_folder_and_swaps_only_its_contents() {
+    use std::os::unix::fs::MetadataExt;
+
+    let mut world = World::new("kept-folder");
+    let here = world.app("github.com/acme/pr-watch");
+    let app = here.app.clone().unwrap();
+    world.publishes("v1.1.0", None);
+    signed(&mut world);
+    let before = fs::metadata(&app).unwrap().ino();
+
+    let old = install(&world, &here)
+        .unwrap_or_else(|step| panic!("{step}"))
+        .expect("the old contents");
+
+    assert_eq!(fs::metadata(&app).unwrap().ino(), before);
+    assert_eq!(version(&here), "v1.1.0");
+    assert_eq!(
+        fs::read_to_string(old.join("Resources/pr-watch/VERSION")).unwrap(),
+        "v1.0.0"
+    );
+    assert!(!app.join("Contents/Contents").exists());
+}
+
 #[test]
 fn an_archive_whose_sha_differs_changes_nothing() {
     let mut world = World::new("sha");

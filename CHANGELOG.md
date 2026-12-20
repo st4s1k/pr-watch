@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### After an update on Mac the Dock shows PR Watch once
+
+- **Fixed** After an update on Mac the Dock showed PR Watch twice: your kept icon without a running dot, and the running app beside it.
+  An update now swaps only the files inside the app, so the Dock keeps one icon, the kept one, with its running dot.
+
 ### Parse the kept tickets read once per change
 
 - **Changed** The app now parses the kept Jira tickets read once after each update.

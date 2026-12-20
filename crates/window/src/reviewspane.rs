@@ -134,6 +134,14 @@ impl ReviewsPane<'_> {
         }
     }
 
+    pub fn needs_words(needs: usize) -> Option<String> {
+        match needs {
+            0 => None,
+            1 => Some("1 needs you".to_string()),
+            n => Some(format!("{n} need you")),
+        }
+    }
+
     fn band(&mut self, ui: &mut Ui, band: &ReviewBand, now: i64) -> Option<ReviewsGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -143,7 +151,7 @@ impl ReviewsPane<'_> {
         }
         let before = self.folds.open(&key, !band.folded);
         let mut open = before;
-        let needs = (band.needs > 0).then(|| format!("{} need you", band.needs));
+        let needs = Self::needs_words(band.needs);
         let said = format!("· {}", band.said);
         let note = FoldNote {
             lead: needs.as_deref().unwrap_or(""),

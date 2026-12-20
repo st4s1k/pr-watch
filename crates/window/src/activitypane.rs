@@ -214,7 +214,7 @@ impl ActivityPane<'_> {
         let promote_id = row.promote_id.as_deref().filter(|id| !id.is_empty());
         if undo_id.is_some() || promote_id.is_some() {
             ui.horizontal_wrapped(|ui| {
-                ui.add_space(theme::PAD + theme::ICON_BOX + theme::SMALL_GAP);
+                ui.add_space(LogRow::text_left());
                 if let Some(rev_id) = undo_id {
                     if widgets::link(ui, "Undo", false).clicked() {
                         action = Some(ActivityGo::UndoLearned(rev_id.to_string()));

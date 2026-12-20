@@ -265,5 +265,22 @@ fn the_pills_keep_their_order() {
         .iter()
         .map(|pill| pill["word"].as_str().unwrap())
         .collect();
-    assert_eq!(words, ["need you", "stopped", "clean"]);
+    assert_eq!(words, ["needs you", "stopped", "clean"]);
+}
+
+#[test]
+fn needs_you_uses_singular_at_one_and_plural_at_two() {
+    let one = pills(vec![shaped(Kind::Findings, true)]);
+    assert_eq!(
+        one["counts"],
+        json!([{"count": 1, "word": "needs you", "strong": true}])
+    );
+    let two = pills(vec![
+        shaped(Kind::Findings, true),
+        shaped(Kind::Findings, true),
+    ]);
+    assert_eq!(
+        two["counts"],
+        json!([{"count": 2, "word": "need you", "strong": true}])
+    );
 }

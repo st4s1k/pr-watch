@@ -56,7 +56,12 @@ impl MineBand {
                 None => calm.push((word, here)),
             }
         }
-        let all = std::iter::once(said(needing, "need you", true))
+        let need_word = if needing == 1 {
+            "needs you"
+        } else {
+            "need you"
+        };
+        let all = std::iter::once(said(needing, need_word, true))
             .chain(std::iter::once(said(stopped, "stopped", false)))
             .chain(
                 calm.into_iter()

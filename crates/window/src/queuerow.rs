@@ -65,6 +65,89 @@ impl QueueRowView<'_> {
         std::iter::once(said).chain(place.why().map(str::to_string))
     }
 
+    fn line_one(
+        &self,
+        ui: &Ui,
+        line_room: f32,
+    ) -> (
+        std::sync::Arc<eframe::egui::Galley>,
+        Option<std::sync::Arc<eframe::egui::Galley>>,
+        bool,
+    ) {
+        let t = theme::tokens(ui.ctx());
+        let row = self.row;
+        if row.title.is_empty() {
+            let what = ui.painter().layout(
+                row.what.clone(),
+                theme::semibold(theme::BODY),
+                t.text,
+                line_room,
+            );
+            return (what, None, false);
+        }
+        let what =
+            ui.painter()
+                .layout_no_wrap(row.what.clone(), theme::regular(theme::SMALL), t.muted);
+        let min_title = 40.0;
+        if line_room > what.size().x + theme::SMALL_GAP + min_title {
+            let title_room = line_room - what.size().x - theme::SMALL_GAP;
+            let title = widgets::truncated(
+                ui,
+                &row.title,
+                theme::semibold(theme::BODY),
+                t.text,
+                title_room,
+            );
+            let cut = title.elided;
+            (title, Some(what), cut)
+        } else {
+            let title = widgets::truncated(
+                ui,
+                &row.title,
+                theme::semibold(theme::BODY),
+                t.text,
+                line_room,
+            );
+            let cut = title.elided;
+            (title, None, cut)
+        }
+    }
+
+    fn paint_text(
+        &self,
+        ui: &Ui,
+        x: f32,
+        top: f32,
+        title_galley: std::sync::Arc<eframe::egui::Galley>,
+        what_galley: Option<std::sync::Arc<eframe::egui::Galley>>,
+        lines: Vec<std::sync::Arc<eframe::egui::Galley>>,
+    ) -> f32 {
+        let t = theme::tokens(ui.ctx());
+        let line_one_height = title_galley.size().y;
+        let title_width = title_galley.size().x;
+        let mut at = top + line_one_height;
+        ui.painter().galley(Pos2::new(x, top), title_galley, t.text);
+        if let Some(what_galley) = what_galley {
+            let wy = top + (line_one_height - what_galley.size().y) / 2.0;
+            ui.painter().galley(
+                Pos2::new(x + title_width + theme::SMALL_GAP, wy),
+                what_galley,
+                t.muted,
+            );
+        }
+        for (n, line) in lines.into_iter().enumerate() {
+            let next = at + line.size().y;
+            let colour = if n == 0 {
+                self.row.tone.tone().colour(t)
+            } else {
+                t.muted
+            };
+            ui.painter().galley(Pos2::new(x, at), line, colour);
+            at = next;
+        }
+        at
+    }
+
     pub fn show(&self, ui: &mut Ui) -> Painted {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -83,26 +166,23 @@ impl QueueRowView<'_> {
         } else {
             0.0
         };
-        let what = ui.painter().layout(
-            row.what.clone(),
-            theme::semibold(theme::BODY),
-            t.text,
-            room - reach,
-        );
+        let line_room = (room - reach).max(0.0);
+        let (title_galley, what_galley, title_cut) = self.line_one(ui, line_room);
         let small = |words: &str, colour| {
             ui.painter().layout(
                 words.to_string(),
                 theme::regular(theme::SMALL),
                 colour,
-                room - reach,
+                line_room,
             )
         };
         let mut lines = vec![small(&row.why, row.tone.tone().colour(t))];
         lines.extend(row.next.iter().map(|next| small(next, t.muted)));
         let lines_height: f32 = lines.iter().map(|galley| galley.size().y).sum();
         let held_height = if row.held.is_some() { theme::ROW } else { 0.0 };
+        let line_one_height = title_galley.size().y;
         let height =
-            (what.size().y + lines_height + held_height + 2.0 * theme::ROW_GAP).max(theme::ROW);
+            (line_one_height + lines_height + held_height + 2.0 * theme::ROW_GAP).max(theme::ROW);
         let opens = row.opens.is_some();
         let sense = if opens {
             Sense::click()
@@ -123,22 +203,11 @@ impl QueueRowView<'_> {
         let top = rect.top() + theme::ROW_GAP;
         let first = Pos2::new(
             rect.left() + theme::PAD + theme::QUEUE_MARK / 2.0,
-            top + what.size().y / 2.0,
+            top + line_one_height / 2.0,
         );
         self.mark(ui, first);
         let x = rect.left() + left;
-        let mut at = top + what.size().y;
-        ui.painter().galley(Pos2::new(x, top), what, t.text);
-        for (n, line) in lines.into_iter().enumerate() {
-            let next = at + line.size().y;
-            let colour = if n == 0 {
-                row.tone.tone().colour(t)
-            } else {
-                t.muted
-            };
-            ui.painter().galley(Pos2::new(x, at), line, colour);
-            at = next;
-        }
+        let at = self.paint_text(ui, x, top, title_galley, what_galley, lines);
         let mut painted = Painted {
             response,
             card: None,
@@ -160,6 +229,9 @@ impl QueueRowView<'_> {
         self.presses(ui, line_one(presses), &mut painted);
         let places = line_one(moves);
         self.places(ui, places, &mut painted);
+        if title_cut {
+            painted.response = painted.response.on_hover_text(&row.title);
+        }
         if opens {
             painted.response = painted.response.on_hover_cursor(CursorIcon::PointingHand);
         }

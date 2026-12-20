@@ -18,6 +18,10 @@ pub struct LogRow<'a> {
 }
 
 impl<'a> LogRow<'a> {
+    pub fn text_left() -> f32 {
+        theme::PAD + theme::ICON_BOX + theme::SMALL_GAP
+    }
+
     pub fn ago(secs: i64, now: i64) -> String {
         let age = now - secs;
         if age < JUST_NOW {

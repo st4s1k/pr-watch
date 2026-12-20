@@ -61,7 +61,7 @@ impl MergedLists {
         };
         let json = |list: &[&MergedRow]| list.iter().map(|row| row.json(now)).collect::<Vec<_>>();
         json!({
-            "heading": heading, "count": rows.len(), "rows": json(&shown), "older": json(&folded), "olderWord": fold,
+            "heading": heading, "count": shown.len(), "rows": json(&shown), "older": json(&folded), "olderWord": fold,
             "bulk": Self::bulk(rows),
         })
     }

@@ -443,7 +443,8 @@ impl ReviewQueue<'_> {
             ReviewGo::held(pr)
         };
         json!({
-            "key": line.key(), "repo": pr["repo"], "number": pr["number"], "mine": line.mine, "stub": line.stub,
+            "key": line.key(), "repo": pr["repo"], "number": pr["number"], "title": text(&pr["title"]),
+            "mine": line.mine, "stub": line.stub,
             "mark": mark, "place": line.place, "what": what, "why": self.why(line), "tone": tone, "next": line.next,
             "held": held, "presses": presses, "opens": opens, "move": order.moves(line),
         })
@@ -542,7 +543,7 @@ impl ReviewQueue<'_> {
         } else if background["active"] == false {
             format!("Nothing starts by itself: {why}")
         } else if truthy(&watcher["manual"]) {
-            "Manual: the next one starts at a Check now".to_string()
+            "Manual: Check now starts the next one".to_string()
         } else {
             String::new()
         };

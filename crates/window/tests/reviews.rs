@@ -1360,7 +1360,16 @@ fn in_review_counts_need_you_when_folded() {
     assert_ne!(
         with_needs.as_raw(),
         without_needs.as_raw(),
-        "folded In review renders the '1 need you' header note"
+        "folded In review renders the '1 needs you' header note"
+    );
+    assert_eq!(prw_window::reviewspane::ReviewsPane::needs_words(0), None);
+    assert_eq!(
+        prw_window::reviewspane::ReviewsPane::needs_words(1).as_deref(),
+        Some("1 needs you")
+    );
+    assert_eq!(
+        prw_window::reviewspane::ReviewsPane::needs_words(2).as_deref(),
+        Some("2 need you")
     );
 }
 

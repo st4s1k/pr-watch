@@ -111,6 +111,8 @@ pub struct QueueRow {
     #[serde(deserialize_with = "null_default")]
     pub number: prw_types::PrNumber,
     #[serde(deserialize_with = "null_default")]
+    pub title: String,
+    #[serde(deserialize_with = "null_default")]
     pub mine: bool,
     #[serde(deserialize_with = "null_default")]
     pub stub: bool,
@@ -136,7 +138,7 @@ pub struct QueueRow {
 
 impl QueueRow {
     pub fn label(&self) -> String {
-        let said = [self.what.as_str(), self.why.as_str()];
+        let said = [self.title.as_str(), self.what.as_str(), self.why.as_str()];
         let said = said.into_iter().chain(self.next.iter().map(String::as_str));
         said.filter(|part| !part.is_empty())
             .collect::<Vec<_>>()

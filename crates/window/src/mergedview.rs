@@ -43,12 +43,11 @@ impl MergedView<'_> {
                 .filter(|row| !state.is_removed(&row.key))
                 .collect(),
         );
-        let count = rows.len() + older.len();
-        if count == 0 {
+        if rows.is_empty() && older.is_empty() {
             return None;
         }
         ui.add_space(theme::TIGHT_GAP);
-        let mut go = self.heading(ui, count);
+        let mut go = self.heading(ui, rows.len());
         for row in &rows {
             go = self.entry(ui, row).or(go);
         }

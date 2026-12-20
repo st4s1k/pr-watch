@@ -2,7 +2,7 @@
   "band": {
     "count": 2,
     "counts": [
-      { "count": 1, "word": "need you", "strong": true },
+      { "count": 1, "word": "needs you", "strong": true },
       { "count": 1, "word": "clean", "strong": false }
     ],
     "cards": [

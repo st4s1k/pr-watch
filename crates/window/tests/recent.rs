@@ -145,6 +145,15 @@ fn the_pager_shows_only_past_one_page() {
     let harness = open("recent-pages.json", prw);
     harness.get_by_label("Page 1 of 3");
     harness.get_by_label("Older");
+    let newer = harness.get_by_label("Newer").rect();
+    let first = harness.get_by_label(NEW).rect();
+    let expected = first.min.x + prw_window::logrow::LogRow::text_left();
+    assert!(
+        (newer.min.x - expected).abs() <= 1.0,
+        "Newer left {} must match first row text left {}",
+        newer.min.x,
+        expected
+    );
 }
 
 #[test]

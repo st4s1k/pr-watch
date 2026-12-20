@@ -1,7 +1,7 @@
 {
   "prs": {
     "heading": "Merged today",
-    "count": 5,
+    "count": 4,
     "rows": [
       {
         "key": "web#75", "repo": "web", "number": 75, "title": "Keep the cart across sign-in",

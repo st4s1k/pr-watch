@@ -4230,3 +4230,65 @@ fn an_opened_finding_draws_its_fallback_under_its_fix_with_what_it_leaves_open()
         .query_by_label_contains("fallback, which leaves open")
         .is_none());
 }
+
+#[test]
+fn detail_does_not_repeat_the_ready_fold_state_in_the_head() {
+    let mut not_ready = opened_card();
+    not_ready.tip = None;
+    not_ready.fact = Some(prw_window::myprs::Fact {
+        ready: Some("not".into()),
+        left: Some(4),
+        ..prw_window::myprs::Fact::default()
+    });
+    if let Some(fold) = not_ready.fold.as_mut() {
+        fold.line.state = "not".into();
+        fold.line.left = Some(4);
+    }
+    let drawn = detail_of(not_ready, 520.0);
+    assert!(
+        drawn
+            .query_by_label("Not ready · 4 left before merge")
+            .is_none(),
+        "head must not repeat the Not ready fold state"
+    );
+    assert!(
+        drawn.query_by_label("Not ready").is_some(),
+        "Not ready fold head stays"
+    );
+
+    let mut review = opened_card();
+    review.tip = None;
+    review.fact = Some(prw_window::myprs::Fact {
+        ready: Some("review".into()),
+        say: "waiting for approval".into(),
+        ..prw_window::myprs::Fact::default()
+    });
+    if let Some(fold) = review.fold.as_mut() {
+        fold.line.state = "review".into();
+        fold.line.say = "waiting for approval".into();
+    }
+    let drawn = detail_of(review, 520.0);
+    assert!(
+        drawn
+            .query_by_label("Ready for review · waiting for approval")
+            .is_none(),
+        "head must not repeat the Ready for review fold state"
+    );
+    assert!(
+        drawn.query_by_label("Ready for review").is_some(),
+        "Ready for review fold head stays"
+    );
+}
+
+#[test]
+fn detail_owner_column_never_uses_lowercase_you() {
+    let world = MyPrs::parse(WORLD).expect("valid my-prs world");
+    for card in &world.band.cards {
+        if let Some(fold) = &card.fold {
+            for row in &fold.rows {
+                assert_ne!(row.owner.said, "you", "row {} has lowercase you", row.title);
+                assert_ne!(row.owner.name, "you", "row {} has lowercase you", row.title);
+            }
+        }
+    }
+}

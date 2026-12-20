@@ -7,7 +7,7 @@ use crate::prw::CardAction;
 use crate::queue::{QueueAnswer, QueueList, QueueOpens, QueueRow, QueueState};
 use crate::queuepress::{QueuePress, ORDER};
 use crate::queuerow::QueueRowView;
-use eframe::egui::{Frame, IdSalt, Margin, RichText, Stroke, Ui};
+use eframe::egui::{containers::Sides, Frame, IdSalt, Label, Margin, RichText, Stroke, Ui};
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -112,55 +112,64 @@ impl QueuePane<'_> {
             .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(&queue.title)
-                            .font(theme::semibold(theme::BODY))
-                            .color(t.text),
-                    );
-                    let workers = &queue.workers;
-                    let stepped = [
-                        (
-                            Icon::Minus,
-                            "one worker less",
-                            &workers.less,
-                            workers.n.saturating_sub(1),
-                        ),
-                        (Icon::Plus, "one more worker", &workers.more, workers.n + 1),
-                    ];
-                    for (at, (icon, what, step, to)) in stepped.into_iter().enumerate() {
-                        if at == 1 {
-                            let count = workers_place
-                                .picked()
-                                .unwrap_or_else(|| workers.n.to_string());
-                            widgets::pending(ui, setting, |ui| {
-                                ui.label(
-                                    RichText::new(count)
-                                        .font(theme::semibold(theme::BODY))
-                                        .color(t.text),
-                                )
-                            });
-                        }
-                        let name = format!("{}: {what}", queue.title);
-                        let pressed = ui
-                            .add_enabled_ui(step.on && !setting, |ui| {
-                                widgets::icon_button_tip(ui, icon, &name, &step.tip, false)
-                                    .clicked()
-                            })
-                            .inner;
-                        if pressed {
-                            let press = QueuePress::Workers {
-                                queue: queue.name.clone(),
-                                n: to,
-                                ack: false,
-                            };
-                            *go = Some(press.into());
-                        }
-                    }
-                    let said = RichText::new(&workers.words).color(t.muted);
-                    ui.label(said).on_hover_text(&workers.tip);
-                    workers_place.reason(ui);
-                });
+                Sides::new().shrink_left().truncate().show(
+                    ui,
+                    |ui| {
+                        let title = Label::new(
+                            RichText::new(&queue.title)
+                                .font(theme::semibold(theme::BODY))
+                                .color(t.text),
+                        )
+                        .truncate();
+                        ui.add(title).on_hover_text(&queue.title);
+                    },
+                    |ui| {
+                        ui.horizontal(|ui| {
+                            let workers = &queue.workers;
+                            let stepped = [
+                                (
+                                    Icon::Minus,
+                                    "one worker less",
+                                    &workers.less,
+                                    workers.n.saturating_sub(1),
+                                ),
+                                (Icon::Plus, "one more worker", &workers.more, workers.n + 1),
+                            ];
+                            for (at, (icon, what, step, to)) in stepped.into_iter().enumerate() {
+                                if at == 1 {
+                                    let count = workers_place
+                                        .picked()
+                                        .unwrap_or_else(|| workers.n.to_string());
+                                    widgets::pending(ui, setting, |ui| {
+                                        ui.label(
+                                            RichText::new(count)
+                                                .font(theme::semibold(theme::BODY))
+                                                .color(t.text),
+                                        )
+                                    });
+                                }
+                                let name = format!("{}: {what}", queue.title);
+                                let pressed = ui
+                                    .add_enabled_ui(step.on && !setting, |ui| {
+                                        widgets::icon_button_tip(ui, icon, &name, &step.tip, false)
+                                            .clicked()
+                                    })
+                                    .inner;
+                                if pressed {
+                                    let press = QueuePress::Workers {
+                                        queue: queue.name.clone(),
+                                        n: to,
+                                        ack: false,
+                                    };
+                                    *go = Some(press.into());
+                                }
+                            }
+                            let said = RichText::new(&workers.words).color(t.muted);
+                            ui.label(said).on_hover_text(&workers.tip);
+                            workers_place.reason(ui);
+                        });
+                    },
+                );
             });
         let rect = bar.response.rect;
         ui.painter().hline(

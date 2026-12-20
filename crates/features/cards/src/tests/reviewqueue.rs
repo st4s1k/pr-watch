@@ -529,14 +529,25 @@ fn notes(answer: &Value) -> Vec<String> {
 }
 
 #[test]
-fn manual_says_the_next_one_starts_at_a_check_now() {
+fn manual_says_check_now_starts_the_next_one() {
     let mut status = answer();
     status["watcher"]["manual"] = json!(true);
     with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
-    assert_eq!(
-        notes(&status),
-        ["Manual: the next one starts at a Check now"]
-    );
+    assert_eq!(notes(&status), ["Manual: Check now starts the next one"]);
+}
+
+#[test]
+fn a_row_carries_the_pr_title_and_a_stub_carries_empty_title() {
+    let mut status = answer();
+    let mut pr = running(77);
+    pr["title"] = json!("Keep the cart across sign-in");
+    with_theirs(&mut status, &[pr]);
+    status["background"]["running"] = json!(["web#88"]);
+    let rows = rows(&queue(&status, "prs"));
+    let named = rows.iter().find(|r| r["key"] == "web#77").unwrap();
+    let stub = rows.iter().find(|r| r["key"] == "web#88").unwrap();
+    assert_eq!(named["title"], "Keep the cart across sign-in", "{named}");
+    assert_eq!(stub["title"], "", "{stub}");
 }
 
 #[test]

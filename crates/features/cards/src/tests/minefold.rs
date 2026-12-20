@@ -279,6 +279,16 @@ fn a_ready_pr_has_no_rows() {
 }
 
 #[test]
+fn a_no_group_you_owner_says_capital_you() {
+    let items = json!([point(7, "push", "Fixes not pushed", "you")]);
+    let drawn = fold(&card(json!([]), items, json!({})));
+    let owner = &drawn["rows"][0]["owner"];
+    assert_eq!(owner["kind"], "you", "{owner}");
+    assert_eq!(owner["name"], "You", "{owner}");
+    assert_eq!(owner["said"], "You", "{owner}");
+}
+
+#[test]
 fn claimed_pr_names_session_and_hides_acts() {
     let claim = json!({
         "key": "API-12",

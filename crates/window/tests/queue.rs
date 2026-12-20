@@ -46,11 +46,12 @@ fn nth_link<'a>(
 }
 
 const RUNNING: &str =
-    "web #77 · 120 lines, Reviewing now · step 3 of 6 · since 14:15, Next: review again, after this pass";
-const PAUSED: &str = "web #75 · 310 lines, paused at 14:20 · goes on next, in its own session";
-const WAITS: &str = "web #78 · 45 lines, waits for its author until 15:10";
-const HELD: &str = "web #79 · 800 lines, Waits: week budget · Tue 23:30";
-const YOURS: &str = "api #5 · 40 lines, new push · private";
+    "Keep the cart across sign-in, web #77 · 120 lines, Reviewing now · step 3 of 6 · since 14:15, Next: review again, after this pass";
+const PAUSED: &str =
+    "Use the live price, web #75 · 310 lines, paused at 14:20 · goes on next, in its own session";
+const WAITS: &str = "Drop the cache, web #78 · 45 lines, waits for its author until 15:10";
+const HELD: &str = "Bump the client, web #79 · 800 lines, Waits: week budget · Tue 23:30";
+const YOURS: &str = "Fix the export, api #5 · 40 lines, new push · private";
 
 fn press(word: &str, number: u64) -> CardAction {
     CardAction::Press {
@@ -112,8 +113,46 @@ fn every_row_of_both_queues_draws_with_its_title_workers_and_notes() {
     for row in [RUNNING, PAUSED, WAITS, HELD, YOURS] {
         harness.get_by_label(row);
     }
-    harness.get_by_label("Manual: the next one starts at a Check now");
+    harness.get_by_label("Manual: Check now starts the next one");
     harness.get_by_label("4 of 10 passes today");
+}
+
+#[test]
+fn a_long_queue_title_truncates_and_keeps_the_stepper_inside_the_pane() {
+    let long_title = "PR reviews with a very long custom queue heading that must truncate cleanly before the workers stepper controls at every width";
+    for width in [1600.0_f32, 520.0_f32] {
+        let mut answer = queue_world();
+        answer.queues[0].title = long_title.into();
+        let (prw, _) = Watching::new();
+        let prw = prw.queue_answers(vec![Ok(answer)]);
+        let mut harness = common::watching::window_sized(
+            &format!("queue-long-{width}.json"),
+            prw,
+            eframe::egui::vec2(width, 700.0),
+        );
+        harness.state_mut().close_pane(Pane::List);
+        harness.state_mut().close_pane(Pane::Detail);
+        harness.state_mut().focus_pane(Pane::Queue);
+        harness.run_steps(6);
+        let more_name = format!("{long_title}: one more worker");
+        let less_name = format!("{long_title}: one worker less");
+        let more = harness.get_by_label(&more_name).rect();
+        let less = harness.get_by_label(&less_name).rect();
+        let title = harness
+            .get_by_role_and_label(Role::Label, long_title)
+            .rect();
+        assert!(
+            more.max.x <= width,
+            "at {width}: stepper right {} exceeds pane width {width}",
+            more.max.x
+        );
+        assert!(
+            title.max.x <= less.min.x + 1.0,
+            "at {width}: title right {} overlaps stepper left {}",
+            title.max.x,
+            less.min.x
+        );
+    }
 }
 
 #[cfg(feature = "plus")]

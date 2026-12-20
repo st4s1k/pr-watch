@@ -56,9 +56,25 @@ fn the_heading_says_today_while_something_merged_today() {
     let before = line("web", 70, "2026-11-22T10:00:00Z", "sam");
     let both = lists(&answer(&[today, before.clone()], &[]));
     assert_eq!(both["prs"]["heading"], "Merged today", "{both}");
-    assert_eq!(both["prs"]["count"], 2, "{both}");
+    assert_eq!(both["prs"]["count"], 1, "{both}");
     let only = lists(&answer(&[before], &[]));
     assert_eq!(only["prs"]["heading"], "Merged", "{only}");
+    assert_eq!(only["prs"]["count"], 1, "{only}");
+}
+
+#[test]
+fn merged_today_count_leaves_out_folded_yesterday_rows() {
+    let rows = vec![
+        line("web", 75, "2026-11-23T14:41:00Z", "sam"),
+        line("api", 149, "2026-11-23T11:20:00Z", "alex"),
+        line("web", 80, "2026-11-23T10:12:00Z", "sam"),
+        line("web", 81, "2026-11-23T09:30:00Z", "sam"),
+        line("web", 70, "2026-11-22T17:00:00Z", "sam"),
+    ];
+    let list = lists(&answer(&rows, &[]));
+    assert_eq!(list["prs"]["heading"], "Merged today", "{list}");
+    assert_eq!(list["prs"]["count"], 4, "{list}");
+    assert_eq!(list["prs"]["olderWord"], "1 more from yesterday", "{list}");
 }
 
 #[test]

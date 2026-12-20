@@ -720,6 +720,13 @@ impl Card {
         }
     }
 
+    pub fn has_ready_fact(&self) -> bool {
+        self.fact
+            .as_ref()
+            .and_then(|fact| fact.ready.as_deref())
+            .is_some_and(|ready| !ready.is_empty())
+    }
+
     pub fn fact_words(&self) -> Option<String> {
         let fact = self.fact.as_ref()?;
         if let Some(ready) = fact.ready.as_deref().filter(|r| !r.is_empty()) {

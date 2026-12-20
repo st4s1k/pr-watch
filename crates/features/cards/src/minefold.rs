@@ -387,9 +387,13 @@ impl<'a> MineFold<'a> {
         }
         let group = line.group.map(|at| &groups[at]);
         let tell = &self.pr["thread"]["tell"];
-        let name = group.map_or(line.owner.as_str(), |group| group.who.as_str());
-        let live = group.map_or("", |group| group.live.as_str());
         let you = group.map_or(line.owner == "you", |group| group.key == "you");
+        let name = match group {
+            Some(group) => group.who.as_str(),
+            None if you => "You",
+            None => line.owner.as_str(),
+        };
+        let live = group.map_or("", |group| group.live.as_str());
         let said = if live.is_empty() {
             name.to_string()
         } else {

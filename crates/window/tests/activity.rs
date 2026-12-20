@@ -185,6 +185,17 @@ fn older_asks_the_next_page() {
         }
     );
     assert!(harness.query_by_label("Page 2 of 3").is_some());
+    let newer = harness.get_by_label("Newer").rect();
+    let first = harness
+        .get_by_label("api #215: review pass, changes requested")
+        .rect();
+    let expected = first.min.x + prw_window::logrow::LogRow::text_left();
+    assert!(
+        (newer.min.x - expected).abs() <= 1.0,
+        "Newer left {} must match first row text left {}",
+        newer.min.x,
+        expected
+    );
     harness.get_by_label("Newer").click();
     harness.run_steps(6);
     assert_eq!(asked(&seen)[2], first_page(), "Newer goes back a page");

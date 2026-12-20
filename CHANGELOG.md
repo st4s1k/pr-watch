@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR reviews, My PRs and the review queue count and name things right
+
+- **Fixed** The "Merged today" heading now counts only pull requests merged today, leaving out rows folded under yesterday.
+- **Fixed** PR reviews and My PRs now say "1 needs you" for one pull request. The detail owner column now shows "You" everywhere.
+- **Fixed** Review queue rows now show each pull request title before its repo and size. Long queue headings shorten so the worker controls stay in view, and manual mode says `Manual: Check now starts the next one`.
+- **Fixed** My PRs detail now shows the ready state once in its fold. The pager in Recent, Activity and Sessions now lines up with row text.
+
 ### Less processor time on each check
 - **Fixed** Each check and page read now uses less processor time. A check holds one database read lock per step and
   reads your settings once per round instead of once per pull request.

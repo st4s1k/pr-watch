@@ -55,7 +55,7 @@ const OLDER: &str = "Rename a column";
 fn the_world_has_two_lists_a_line_can_delete_a_branch_of_or_not() {
     let world = merged_world();
     let theirs = world.prs.as_ref().unwrap();
-    assert_eq!((theirs.heading.as_str(), theirs.count), ("Merged today", 5));
+    assert_eq!((theirs.heading.as_str(), theirs.count), ("Merged today", 4));
     assert_eq!(theirs.older_word.as_deref(), Some("1 more from yesterday"));
     let can = |at: usize| theirs.rows[at].delete.as_ref().map(|delete| delete.can);
     assert_eq!(
@@ -83,7 +83,8 @@ fn your_merged_prs_close_my_prs_and_those_of_others_close_pr_reviews() {
 
     let (prw, _) = Watching::new();
     let harness = reviews_window("merged-reviews.json", prw);
-    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 5");
+    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 4");
+    harness.get_by_label("1 more from yesterday");
     harness.get_by_role_and_label(egui::Role::Link, CART);
     assert!(
         !shown(&harness, "Fix the export"),
@@ -199,7 +200,7 @@ fn the_cross_takes_a_line_off_at_once_and_sends_one_press() {
     harness.run_steps(4);
     assert!(!shown(&harness, CART), "gone before prw answers");
     assert_eq!(presses(&seen), [MergedPress::Remove(pr("web", 75))]);
-    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 4");
+    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 3");
 }
 
 #[test]
@@ -219,7 +220,7 @@ fn a_press_prw_took_leaves_the_line_off_after_the_read_that_follows() {
         seen.lock().unwrap().merged_reads.len() >= 2,
         "read again after the press"
     );
-    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 4");
+    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 3");
 }
 
 #[test]

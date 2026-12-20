@@ -90,8 +90,8 @@
               "part": "row local-1",
               "owner": {
                 "kind": "call",
-                "name": "you",
-                "said": "you",
+                "name": "You",
+                "said": "You",
                 "again": { "do": "pr-push", "words": "Push", "tip": "PR Watch pushes the staged fixes to the PR now" }
               }
             },

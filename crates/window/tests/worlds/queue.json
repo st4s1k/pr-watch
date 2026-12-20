@@ -14,7 +14,7 @@
       "bar": {"words": "PR reviews: 1 running, 2 workers", "tone": "blue"},
       "rows": [
         {
-          "key": "web#77", "repo": "web", "number": 77, "mine": false, "stub": false,
+          "key": "web#77", "repo": "web", "number": 77, "title": "Keep the cart across sign-in", "mine": false, "stub": false,
           "mark": "running", "place": "", "what": "web #77 · 120 lines",
           "why": "Reviewing now · step 3 of 6 · since 14:15", "tone": "muted",
           "next": ["Next: review again, after this pass"], "held": null,
@@ -26,7 +26,7 @@
           "opens": "reviews"
         },
         {
-          "key": "web#75", "repo": "web", "number": 75, "mine": false, "stub": false,
+          "key": "web#75", "repo": "web", "number": 75, "title": "Use the live price", "mine": false, "stub": false,
           "mark": "paused", "place": "", "what": "web #75 · 310 lines",
           "why": "paused at 14:20 · goes on next, in its own session", "tone": "amber",
           "next": [], "held": null,
@@ -38,14 +38,14 @@
           "opens": "reviews"
         },
         {
-          "key": "web#78", "repo": "web", "number": 78, "mine": false, "stub": false,
+          "key": "web#78", "repo": "web", "number": 78, "title": "Drop the cache", "mine": false, "stub": false,
           "mark": "place", "place": "1", "what": "web #78 · 45 lines",
           "why": "waits for its author until 15:10", "tone": "muted",
           "next": [], "held": null, "presses": [], "opens": "reviews",
           "move": {"up": false, "down": true}
         },
         {
-          "key": "web#79", "repo": "web", "number": 79, "mine": false, "stub": false,
+          "key": "web#79", "repo": "web", "number": 79, "title": "Bump the client", "mine": false, "stub": false,
           "mark": "place", "place": "2", "what": "web #79 · 800 lines",
           "why": "Waits: week budget · Tue 23:30", "tone": "muted",
           "next": [],
@@ -73,7 +73,7 @@
       "bar": {"words": "My PRs: 1 queued, 1 worker", "tone": "muted"},
       "rows": [
         {
-          "key": "api#5", "repo": "api", "number": 5, "mine": true, "stub": false,
+          "key": "api#5", "repo": "api", "number": 5, "title": "Fix the export", "mine": true, "stub": false,
           "mark": "place", "place": "1", "what": "api #5 · 40 lines",
           "why": "new push · private", "tone": "muted",
           "next": [], "held": null, "presses": [], "opens": "mine",
@@ -82,6 +82,6 @@
       ]
     }
   ],
-  "notes": ["Manual: the next one starts at a Check now", "4 of 10 passes today"],
+  "notes": ["Manual: Check now starts the next one", "4 of 10 passes today"],
   "placed": true
 }

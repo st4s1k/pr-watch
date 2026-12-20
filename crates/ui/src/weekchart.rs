@@ -334,21 +334,23 @@ impl WeekChart {
                         .width(1.0)
                         .style(LineStyle::Dashed { length: 4.0 }),
                 );
-                let (x, anchor) = if end.x > 74.0 {
-                    (end.x - 0.8, egui::Align2::RIGHT_CENTER)
-                } else {
-                    (end.x + 0.8, egui::Align2::LEFT_CENTER)
-                };
-                p.text(
-                    Text::new(
-                        "",
-                        PlotPoint::new(x, 34.0),
-                        RichText::new(&end.label)
-                            .font(semibold(SMALL))
-                            .color(t.amber),
-                    )
-                    .anchor(anchor),
-                );
+                if !end.label.is_empty() {
+                    let (x, anchor) = if end.x > 74.0 {
+                        (end.x - 0.8, egui::Align2::RIGHT_CENTER)
+                    } else {
+                        (end.x + 0.8, egui::Align2::LEFT_CENTER)
+                    };
+                    p.text(
+                        Text::new(
+                            "",
+                            PlotPoint::new(x, 34.0),
+                            RichText::new(&end.label)
+                                .font(semibold(SMALL))
+                                .color(t.amber),
+                        )
+                        .anchor(anchor),
+                    );
+                }
             }
         }
         if !plot.pause_line.is_empty() {

@@ -195,7 +195,7 @@ pub struct Lift {
     pub now_lift: f64,
     pub from_x: f64,
     pub end_x: Option<f64>,
-    pub end_label: Option<String>,
+    pub end_shown: bool,
 }
 
 impl Lift {
@@ -215,9 +215,9 @@ impl Lift {
         self.full * (1.0 - (x - end) / SLOPE_X)
     }
 
-    pub fn end_mark(&self) -> Option<(f64, String)> {
-        let (x, label) = (self.end_x?, self.end_label.as_ref()?);
-        (x >= self.from_x && x <= 100.0).then(|| (x, label.clone()))
+    pub fn end_mark(&self) -> Option<f64> {
+        let x = self.end_x?;
+        (self.end_shown && x >= self.from_x && x <= 100.0).then_some(x)
     }
 }
 
@@ -235,19 +235,13 @@ fn build_lift(
         return None;
     }
     let from_x = pace.x(pace.now.to_f64()?);
-    let (end_ms, end_label) = if let Some(end) = u.gate.spend_end {
-        (Some(end), None)
+    let (end_ms, end_shown) = if let Some(end) = u.gate.spend_end {
+        (Some(end), false)
     } else if u.gate.spend_until == "time" {
-        let label = u
-            .gate
-            .spend_at
-            .map(|at| format!("Spend now ends\n{}", when_hm(at, tz)));
-        (u.gate.spend_at, label)
+        (u.gate.spend_at, true)
     } else {
         let lane = until_lane(&u.gate.spend_until);
-        let (_, eta) = eta_for(lane);
-        let label = eta.map(|at| format!("Lane empty\nabout {}", when_hm(at, tz)));
-        (eta, label)
+        (eta_for(lane).1, true)
     };
     let end_x = end_ms.and_then(|ms| Some(pace.x(ms.to_f64()?)));
     Some(Lift {
@@ -255,7 +249,7 @@ fn build_lift(
         now_lift,
         from_x,
         end_x,
-        end_label,
+        end_shown,
     })
 }
 

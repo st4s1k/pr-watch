@@ -1,4 +1,4 @@
-use crate::controls::Controls;
+use crate::controls::{dot, Controls};
 use crate::curve::{pause_cal, shape_in};
 use crate::gate::{calendar_of, now_ms, points_of};
 use crate::gatewords::GateWords;
@@ -291,6 +291,14 @@ fn write_spend(
     b.press(format!("spend: {}", tenth(n)), cmd(&["gate-set", &args]));
 }
 
+fn amber_line(ui: &mut Ui, t: &theme::Palette, words: String) {
+    ui.end_row();
+    ui.horizontal(|ui| {
+        dot(ui, t.amber, true);
+        ui.add(Label::new(RichText::new(words).color(t.amber)).wrap());
+    });
+}
+
 fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
     let t = theme::tokens(ui.ctx());
     let now = now_ms(u, tz);
@@ -327,10 +335,7 @@ fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
     if slope {
         if let Some(end) = end_ms(&u.gate) {
             let gone = when_hm(end + SLOPE_MS, tz);
-            ui.add(
-                Label::new(RichText::new(format!("sloping back, gone at {gone}")).color(t.faint))
-                    .wrap(),
-            );
+            amber_line(ui, t, format!("sloping back, gone at {gone}"));
         }
         return;
     }
@@ -397,10 +402,10 @@ fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
     } else if active {
         let (count, eta) = lane_eta_snap(&b.snap, u, &until, tz);
         let status = match eta {
-            Some(at) => format!("{count} left, about {}", when_hm(at, tz)),
-            None => format!("{count} left"),
+            Some(at) => format!("Lane empty about {}, {count} items left", when_hm(at, tz)),
+            None => format!("{count} items left"),
         };
-        ui.add(Label::new(RichText::new(status).color(t.faint)).wrap());
+        amber_line(ui, t, status);
     }
     if let Some(why) = &s.bad {
         ui.add(Label::new(RichText::new(why).color(t.red)).wrap());

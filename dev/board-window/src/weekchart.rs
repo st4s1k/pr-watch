@@ -165,11 +165,9 @@ impl WeekChart {
         if v.is_null() {
             return None;
         }
-        let end = v["end"].as_object().and_then(|e| {
-            Some(RunOut {
-                x: e.get("x")?.as_f64()?,
-                label: e.get("label")?.as_str()?.to_string(),
-            })
+        let end = v["end"].as_f64().map(|x| RunOut {
+            x,
+            label: String::new(),
         });
         Some(SpendBand {
             base: Snapshot::points(&v["base"]),

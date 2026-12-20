@@ -396,7 +396,7 @@ fn spend_now_panels_and_pictures() {
         "legend swatch plus row label when active: {words:?}"
     );
     assert!(
-        words.iter().any(|w| w.starts_with("7 left")),
+        words.iter().any(|w| w.contains("7 items left")),
         "lane count: {words:?}"
     );
     let usage = card(&h, "USAGE").frame;
@@ -475,6 +475,116 @@ fn spend_now_panels_and_pictures() {
             "a time"
         ]
     );
+}
+
+type Dots = Vec<(eframe::egui::Pos2, f32, eframe::egui::Color32)>;
+
+fn status_line(h: &H, needle: &str) -> (common::Text, Dots) {
+    let (texts, dots) = common::texts_and_dots(h);
+    let found = texts
+        .into_iter()
+        .find(|t| t.words.contains(needle))
+        .unwrap_or_else(|| panic!("no text with {needle:?}"));
+    (found, dots)
+}
+
+fn assert_amber_line_under_controls(h: &H, needle: &str) -> String {
+    use prw_ui::theme::SPRING_NIGHT as T;
+    let (line, dots) = status_line(h, needle);
+    assert_eq!(line.colour, T.amber, "{}", line.words);
+    let label = common::texts_and_dots(h)
+        .0
+        .into_iter()
+        .find(|t| t.words == "Spend now")
+        .expect("the row label");
+    assert!(
+        line.rect.center().y > label.rect.center().y + 10.0,
+        "{:?} is not under the controls {:?}",
+        line.rect,
+        label.rect
+    );
+    assert!(
+        dots.iter().any(|(c, _, fill)| *fill == T.mark(T.amber)
+            && c.x < line.rect.left()
+            && line.rect.left() - c.x < 16.0
+            && (c.y - line.rect.center().y).abs() < 4.0),
+        "no amber dot before {:?}: {dots:?}",
+        line.words
+    );
+    line.words
+}
+
+fn pace_now(now_t: Option<i64>) -> i64 {
+    let _ = now_t;
+    let u = prw_dev::snapshot::Snapshot::usage_of(&read_in("calendar"));
+    u.pace_line
+        .as_ref()
+        .and_then(|p| p.now.parse::<jiff::civil::DateTime>().ok())
+        .and_then(|dt| dt.to_zoned(TimeZone::system()).ok())
+        .map_or_else(now, |z| z.timestamp().as_millisecond())
+}
+
+#[test]
+fn the_lane_status_sits_under_the_spend_row_in_amber_with_a_dot() {
+    let h = running(
+        spend_read(4.0, "tools", None, None, 7),
+        &Recorder::new(),
+        WIDE,
+    );
+    let words = assert_amber_line_under_controls(&h, "7 items left");
+    assert!(
+        words == "7 items left"
+            || (words.starts_with("Lane empty about ") && words.ends_with(", 7 items left")),
+        "{words}"
+    );
+    assert!(
+        !said(&h).iter().any(|w| w.contains("7 left")),
+        "{:?}",
+        said(&h)
+    );
+}
+
+#[test]
+fn the_sloping_status_takes_the_same_amber_line() {
+    let at = pace_now(None) - 4 * 3600 * 1000;
+    let h = running(
+        spend_read(4.0, "tools", None, Some(at), 0),
+        &Recorder::new(),
+        WIDE,
+    );
+    let words = assert_amber_line_under_controls(&h, "sloping back, gone at ");
+    assert!(words.starts_with("sloping back, gone at "), "{words}");
+}
+
+#[test]
+fn the_refusal_stays_red_and_the_chart_end_mark_carries_no_text() {
+    use prw_ui::theme::SPRING_NIGHT as T;
+    let mut h = running(
+        spend_read(0.0, "tools", None, None, 0),
+        &Recorder::new(),
+        WIDE,
+    );
+    h.get_by_label("Spend now up").click();
+    settle(&mut h);
+    let (line, _) = status_line(&h, "The tools lane is empty now.");
+    assert_eq!(line.colour, T.red);
+
+    let timed = spend_read(
+        4.0,
+        "time",
+        Some(pace_now(None) + 21 * 3600 * 1000),
+        None,
+        7,
+    );
+    assert!(
+        timed["usage"]["chart"]["limits"]["spend"]["end"]
+            .as_f64()
+            .is_some(),
+        "the time case keeps its end line, no text"
+    );
+    let lane = spend_read(4.0, "tools", None, None, 7);
+    let end = &lane["usage"]["chart"]["limits"]["spend"]["end"];
+    assert!(end.is_null() || end.as_f64().is_some(), "{end}");
 }
 
 #[test]
@@ -568,7 +678,7 @@ fn refused_empty_lane_clears_when_live_tick_reverts_active_spend() {
         said(&h)
     );
     assert!(
-        said(&h).iter().any(|w| w.starts_with("7 left")),
+        said(&h).iter().any(|w| w.contains("7 items left")),
         "active lane status returns once stale refusal clears: {:?}",
         said(&h)
     );

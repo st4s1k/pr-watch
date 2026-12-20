@@ -67,9 +67,7 @@ impl Limits {
         if top.len() < 2 {
             return Value::Null;
         }
-        let end = lift
-            .end_mark()
-            .map(|(at, label)| json!({ "x": at, "label": label }));
+        let end = lift.end_mark().map(|at| json!(at));
         json!({
             "base": base,
             "top": top,

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use prw_core::git::Git;
+use prw_core::git::{Failed, Git};
 use prw_types::settings::Repo;
 use prw_types::CommitSha;
 
@@ -22,22 +22,24 @@ impl<'a> Local<'a> {
             .resolve(&self.folder, &format!("refs/heads/{branch}"))
     }
 
-    fn checkouts(&self, branch: &str) -> Vec<PathBuf> {
+    fn checkouts(&self, branch: &str) -> Result<Vec<PathBuf>, Failed> {
         let reference = format!("refs/heads/{branch}");
-        self.git
-            .worktrees(&self.folder)
+        Ok(self
+            .git
+            .worktrees(&self.folder)?
             .into_iter()
             .filter(|(_, held)| held.as_deref() == Some(reference.as_str()))
             .map(|(place, _)| place)
-            .collect()
+            .collect())
     }
 
-    fn rebasing(&self, branch: &str) -> bool {
+    fn rebasing(&self, branch: &str) -> Result<bool, Failed> {
         let reference = format!("refs/heads/{branch}");
-        self.git
-            .worktrees(&self.folder)
+        Ok(self
+            .git
+            .worktrees(&self.folder)?
             .iter()
-            .any(|(place, _)| self.git.rebasing_branch(place).as_ref() == Some(&reference))
+            .any(|(place, _)| self.git.rebasing_branch(place).as_ref() == Some(&reference)))
     }
 
     fn dirty(&self, places: &[PathBuf]) -> bool {
@@ -61,19 +63,29 @@ impl<'a> Local<'a> {
                 ));
             }
         }
-        if local.dirty(&local.checkouts(branch)) {
-            return Some(format!("your checkout of {branch} has uncommitted changes"));
+        local.held(branch).unwrap_or_else(|why| {
+            Some(format!(
+                "your checkouts of {branch} could not be read: {why}"
+            ))
+        })
+    }
+
+    fn held(&self, branch: &str) -> Result<Option<String>, Failed> {
+        if self.dirty(&self.checkouts(branch)?) {
+            return Ok(Some(format!(
+                "your checkout of {branch} has uncommitted changes"
+            )));
         }
-        local
-            .rebasing(branch)
-            .then(|| format!("you are rebasing {branch} in your checkout"))
+        Ok(self
+            .rebasing(branch)?
+            .then(|| format!("you are rebasing {branch} in your checkout")))
     }
 
     fn untouched(&self, branch: &str, old: &str) -> Option<Vec<PathBuf>> {
-        let places = self.checkouts(branch);
+        let places = self.checkouts(branch).ok()?;
         (self.tip(branch).as_ref().map(CommitSha::as_str) == Some(old)
             && !self.dirty(&places)
-            && !self.rebasing(branch))
+            && matches!(self.rebasing(branch), Ok(false)))
         .then_some(places)
     }
 

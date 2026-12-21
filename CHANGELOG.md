@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A push by PR Watch leaves your local branch alone when git cannot list your checkouts
+
+- **Fixed** When git cannot list your checkouts of a branch, PR Watch holds its push and gives the reason. It asks git again at the next check. After its push, it leaves your local branch where it is. Before, it read the failure as "checked out nowhere" and moved the branch under your checkout, which then showed the whole push as uncommitted changes.
+
 ### A subtask's session is not told to write the story's QA note when PR Watch cannot read its tickets
 
 - **Fixed** After a subtask's PR merges, PR Watch tells its session how to finish only once it can read the story's tickets. Before, when they could not be read, the session was told "This is the last merge of the story: write its one QA note", even while another subtask was still open. Now it is told on the next check that reads them.

@@ -40,7 +40,7 @@ pub(crate) fn picture(head: &str) -> Picture {
 
 pub(crate) fn no_local_branch(git: &mut MockGit) {
     git.expect_resolve().returning(|_, _| None);
-    git.expect_worktrees().returning(|_| Vec::new());
+    git.expect_worktrees().returning(|_| Ok(Vec::new()));
 }
 
 pub(crate) fn still(state: PrState) -> MockGitHost {

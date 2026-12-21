@@ -111,6 +111,7 @@ fn the_worktrees_name_the_branch_each_holds() {
     let found: Vec<(PathBuf, Option<String>)> = repos
         .git
         .worktrees(&work)
+        .expect("the worktrees")
         .into_iter()
         .map(|(place, held)| (real(&place), held))
         .collect();
@@ -143,6 +144,7 @@ fn a_deleted_worktree_folder_is_omitted_from_worktrees() {
     let found: Vec<(PathBuf, Option<String>)> = repos
         .git
         .worktrees(&work)
+        .expect("the worktrees")
         .into_iter()
         .map(|(place, held)| (prw_types::hostpath::HostPath::canonical_or(&place), held))
         .collect();

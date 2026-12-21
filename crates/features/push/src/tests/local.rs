@@ -1,10 +1,19 @@
-use prw_core::git::MockGit;
+use prw_core::git::{Failed, MockGit};
 
 use crate::pushworld::{World, BRANCH};
 
 use super::*;
 
-fn yours_with(tip: &'static str, clean: bool, rebasing: Option<String>) -> MockGit {
+const UNREAD: &str = "unable to read the worktree list";
+
+type Listing = Result<Vec<(PathBuf, Option<String>)>, Failed>;
+
+fn yours_where(
+    tip: &'static str,
+    clean: bool,
+    rebasing: Option<String>,
+    places: impl Fn(&Path) -> Listing + Send + 'static,
+) -> MockGit {
     let mut git = MockGit::new();
     git.expect_resolve()
         .returning(move |_, name| match name.strip_prefix("refs/heads/") {
@@ -13,13 +22,22 @@ fn yours_with(tip: &'static str, clean: bool, rebasing: Option<String>) -> MockG
                 .then(|| "bbbb222".parse().ok())
                 .flatten(),
         });
-    git.expect_worktrees()
-        .returning(|dir| vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))]);
+    git.expect_worktrees().returning(places);
     git.expect_rebasing_branch()
         .returning(move |_| rebasing.clone());
     git.expect_clean().returning(move |_| clean);
     git.expect_is_ancestor().returning(|_, _, _| false);
     git
+}
+
+fn yours_with(tip: &'static str, clean: bool, rebasing: Option<String>) -> MockGit {
+    yours_where(tip, clean, rebasing, |dir| {
+        Ok(vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))])
+    })
+}
+
+fn unread(tip: &'static str) -> MockGit {
+    yours_where(tip, true, None, |_| Err(Failed::Said(UNREAD.into())))
 }
 
 fn yours(tip: &'static str, clean: bool) -> MockGit {
@@ -86,4 +104,39 @@ fn a_branch_mid_rebase_is_not_followed() {
     git.expect_reset_keep().times(0);
     let new = "bbbb222".parse().unwrap();
     assert!(!Local::follow(&git, &world.repo(), BRANCH, "aaaa111", &new));
+}
+
+#[test]
+fn a_branch_checked_out_nowhere_moves_to_the_pushed_head() {
+    let world = World::new("nowhere");
+    let mut git = yours_where("aaaa111", true, None, |_| Ok(Vec::new()));
+    git.expect_fetch_branch().times(1).returning(|_, _| Ok(()));
+    git.expect_reset_keep().times(0);
+    git.expect_move_branch()
+        .withf(|_, branch, new, old| {
+            branch == BRANCH && new.as_str() == "bbbb222" && old.as_str() == "aaaa111"
+        })
+        .times(1)
+        .returning(|_, _, _, _| true);
+    let new = "bbbb222".parse().unwrap();
+    assert!(Local::follow(&git, &world.repo(), BRANCH, "aaaa111", &new));
+}
+
+#[test]
+fn a_branch_whose_checkouts_git_could_not_list_is_not_followed() {
+    let world = World::new("unread-follow");
+    let mut git = unread("aaaa111");
+    git.expect_fetch_branch().returning(|_, _| Ok(()));
+    git.expect_move_branch().times(0);
+    git.expect_reset_keep().times(0);
+    let new = "bbbb222".parse().unwrap();
+    assert!(!Local::follow(&git, &world.repo(), BRANCH, "aaaa111", &new));
+}
+
+#[test]
+fn checkouts_git_could_not_list_hold_the_push_with_the_branch_and_the_reason() {
+    let world = World::new("unread-hold");
+    let held = problem(&world, &unread("read"), ["staged", "read"]).unwrap_or_default();
+    assert!(held.contains(BRANCH), "{held}");
+    assert!(held.contains(UNREAD), "{held}");
 }

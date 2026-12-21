@@ -314,6 +314,27 @@ fn rebase_open_is_an_error_when_git_fails_and_rebasing_reads_no() {
     assert!(!rebasing);
 }
 
+#[cfg(unix)]
+#[test]
+fn worktrees_is_an_error_when_git_fails() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
+
+    let dir = fresh_dir("prw-gitcli-worktrees-fail");
+    let script = dir.join("git");
+    std::fs::write(&script, "#!/bin/sh\nexit 1\n").unwrap();
+    let mut perms = std::fs::metadata(&script).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&script, perms).unwrap();
+
+    let git = GitCli::with_program(script, Duration::from_secs(10));
+    let listed = git.worktrees(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(listed.is_err(), "{listed:?}");
+}
+
 #[test]
 fn rebase_open_says_yes_in_a_stopped_rebase_and_no_after_the_abort() {
     use crate::gitcli::GitCli;

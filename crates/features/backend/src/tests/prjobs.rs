@@ -144,7 +144,7 @@ impl Parts {
         let mut git = MockGit::new();
         git.expect_resolve().returning(|_, _| None);
         git.expect_expanded_url().returning(|_| None);
-        git.expect_worktrees().returning(|_| Vec::new());
+        git.expect_worktrees().returning(|_| Ok(Vec::new()));
         git.expect_staged().returning(|_| Ok(false));
         git.expect_unsaved().returning(|_| Ok(false));
         git.expect_rebasing().return_const(false);

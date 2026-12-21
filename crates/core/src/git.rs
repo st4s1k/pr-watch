@@ -70,7 +70,7 @@ pub trait Git: Send + Sync {
     ) -> Result<String, Failed>;
     fn commit_lines(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed>;
     fn count(&self, dir: &Path, from: &str, to: &str) -> Result<u32, Failed>;
-    fn worktrees(&self, dir: &Path) -> Vec<(PathBuf, Option<String>)>;
+    fn worktrees(&self, dir: &Path) -> Result<Vec<(PathBuf, Option<String>)>, Failed>;
     fn rebasing(&self, dir: &Path) -> bool;
     fn rebase_open(&self, dir: &Path) -> Result<bool, Failed>;
     fn merging(&self, dir: &Path) -> bool;

@@ -19,7 +19,7 @@ fn stage_shell_stages_fixes_and_holds_when_checkout_is_dirty() {
     git.expect_staged().returning(|_| Ok(true));
     git.expect_resolve().returning(|_, _| None);
     git.expect_worktrees()
-        .returning(|dir| vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))]);
+        .returning(|dir| Ok(vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))]));
     git.expect_rebasing_branch().returning(|_| None);
     git.expect_clean().returning(|_| false);
     let mocks = crate::pushworld::Mocks {

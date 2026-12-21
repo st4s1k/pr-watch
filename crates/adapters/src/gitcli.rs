@@ -601,10 +601,8 @@ impl Git for GitCli {
             .map_err(|_| Failed::Said(format!("git counted {said:?}")))
     }
 
-    fn worktrees(&self, dir: &Path) -> Vec<(PathBuf, Option<String>)> {
-        let listing = self
-            .ask(dir, &["worktree", "list", "--porcelain"])
-            .unwrap_or_default();
+    fn worktrees(&self, dir: &Path) -> Result<Vec<(PathBuf, Option<String>)>, Failed> {
+        let listing = self.run_env(dir, &["worktree", "list", "--porcelain"], &[NO_LAZY_FETCH])?;
         let mut found: Vec<(PathBuf, Option<String>)> = Vec::new();
         let mut current: Option<(PathBuf, Option<String>)> = None;
         for line in listing.lines() {
@@ -624,7 +622,7 @@ impl Git for GitCli {
         if let Some(entry) = current {
             found.push(entry);
         }
-        found
+        Ok(found)
     }
 
     fn rebasing(&self, dir: &Path) -> bool {

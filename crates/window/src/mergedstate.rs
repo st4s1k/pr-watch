@@ -264,13 +264,31 @@ impl MergedState {
 
     fn take_answer(&mut self, prw: &dyn Prw) {
         let repo = self.repo.clone();
-        if self.reading.poll(|| prw.merged(repo)).is_some() {
-            let settled = std::mem::take(&mut self.settled);
-            self.removed.retain(|key| !settled.contains(key));
-            self.deleting.retain(|key| !settled.contains(key));
-            if std::mem::take(&mut self.settled_all) {
-                self.deleting_all.clear();
-            }
+        if self.reading.poll(|| prw.merged(repo)).is_none() {
+            return;
+        }
+        let settled = std::mem::take(&mut self.settled);
+        let listed: BTreeSet<String> = settled
+            .iter()
+            .filter(|key| self.row(key).is_some())
+            .cloned()
+            .collect();
+        let branch_there: BTreeSet<String> = settled
+            .iter()
+            .filter(|key| self.row(key).is_some_and(|row| !row.gone))
+            .cloned()
+            .collect();
+        self.removed
+            .retain(|key| !settled.contains(key) || listed.contains(key));
+        self.deleting
+            .retain(|key| !settled.contains(key) || branch_there.contains(key));
+        self.settled = settled
+            .into_iter()
+            .filter(|key| self.removed.contains(key) || self.deleting.contains(key))
+            .collect();
+        if self.settled_all && self.settled.is_disjoint(&self.deleting) {
+            self.settled_all = false;
+            self.deleting_all.clear();
         }
     }
 }

@@ -282,7 +282,7 @@ pub struct Watching {
     merged: Mutex<Queue<MergedAnswer>>,
     history: Mutex<Queue<HistoryAnswer>>,
     merged_press: Mutex<Queue<String>>,
-    merged_after: Mutex<Option<MergedAnswer>>,
+    merged_after: Mutex<Option<Queue<MergedAnswer>>>,
     recent: Mutex<Queue<RecentAnswer>>,
     sized: Mutex<ScreenSize>,
     sizes: SizeHolds,
@@ -438,7 +438,12 @@ impl Watching {
     }
 
     pub fn merged_after_press(self, answer: MergedAnswer) -> Self {
-        *self.merged_after.lock().unwrap() = Some(answer);
+        self.merged_after_presses(vec![answer])
+    }
+
+    pub fn merged_after_presses(self, answers: Vec<MergedAnswer>) -> Self {
+        let answers = answers.into_iter().map(Ok).collect();
+        *self.merged_after.lock().unwrap() = Some(Queue::new(answers, Ok(merged_world())));
         self
     }
 
@@ -892,11 +897,14 @@ impl Prw for Watching {
         seen.merged_reads.push(repo);
         let pressed = !seen.merged_presses.is_empty();
         drop(seen);
-        let after = self.merged_after.lock().unwrap().clone();
-        let answer = match after {
-            Some(after) if pressed => Ok(after),
-            _ => self.merged.lock().unwrap().take(),
-        };
+        let after = self
+            .merged_after
+            .lock()
+            .unwrap()
+            .as_mut()
+            .filter(|_| pressed)
+            .map(Queue::take);
+        let answer = after.unwrap_or_else(|| self.merged.lock().unwrap().take());
         Self::answered(answer)
     }
 

@@ -223,6 +223,114 @@ fn a_press_prw_took_leaves_the_line_off_after_the_read_that_follows() {
     harness.get_by_role_and_label(egui::Role::Heading, "Merged today 3");
 }
 
+fn without(key: &str) -> MergedAnswer {
+    let mut world = merged_world();
+    for list in [world.prs.as_mut(), world.mine.as_mut()].into_iter().flatten() {
+        list.rows.retain(|row| row.key != key);
+        list.older.retain(|row| row.key != key);
+    }
+    world
+}
+
+fn branch_gone(key: &str) -> MergedAnswer {
+    let mut world = merged_world();
+    for list in [world.prs.as_mut(), world.mine.as_mut()].into_iter().flatten() {
+        for row in list.rows.iter_mut().filter(|row| row.key == key) {
+            row.gone = true;
+            row.delete = None;
+        }
+    }
+    world
+}
+
+fn reads(seen: &Arc<Mutex<Seen>>) -> usize {
+    seen.lock().unwrap().merged_reads.len()
+}
+
+fn remove_cart(harness: &mut Harness<'static, App>) {
+    hover(harness, CART);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Remove web#75 from this page")
+        .click();
+    harness.run_steps(8);
+}
+
+fn read_again(harness: &mut Harness<'static, App>, seen: &Arc<Mutex<Seen>>) {
+    let before = reads(seen);
+    harness.state_mut().read_my_prs();
+    harness.run_steps(8);
+    assert!(reads(seen) > before, "the lists were read again");
+}
+
+#[test]
+fn a_removed_line_stays_off_while_the_read_after_the_press_still_holds_it() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.merged_after_presses(vec![merged_world()]);
+    let mut harness = reviews_window("merged-remove-stale.json", prw);
+    let before = reads(&seen);
+    remove_cart(&mut harness);
+    assert_eq!(presses(&seen), [MergedPress::Remove(pr("web", 75))]);
+    assert!(reads(&seen) > before, "read again after the press");
+    assert!(
+        !shown(&harness, CART),
+        "the read after the press still holds the line"
+    );
+    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 3");
+}
+
+#[test]
+fn a_removed_line_shows_again_only_after_a_read_without_it() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.merged_after_presses(vec![merged_world(), without("web#75"), merged_world()]);
+    let mut harness = reviews_window("merged-remove-then.json", prw);
+    remove_cart(&mut harness);
+    assert!(!shown(&harness, CART), "the stale read");
+    read_again(&mut harness, &seen);
+    assert!(!shown(&harness, CART), "the read without it");
+    read_again(&mut harness, &seen);
+    harness.get_by_label(CART);
+}
+
+#[test]
+fn clear_all_keeps_every_line_off_while_the_read_after_the_press_still_holds_them() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.merged_after_presses(vec![merged_world()]);
+    let mut harness = reviews_window("merged-clear-stale.json", prw);
+    let before = reads(&seen);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Clear all")
+        .click();
+    harness.run_steps(8);
+    assert_eq!(presses(&seen).len(), 1);
+    assert!(reads(&seen) > before, "read again after the press");
+    for title in [CART, PRICE, GONE, BUMP] {
+        assert!(!shown(&harness, title), "{title}");
+    }
+}
+
+#[test]
+fn a_deleted_branch_reads_deleting_until_a_read_shows_it_gone() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.merged_after_presses(vec![merged_world(), branch_gone("web#75")]);
+    let mut harness = reviews_window("merged-yes-stale.json", prw);
+    hover(&mut harness, CART);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Delete branch \u{b7} 2 new commits")
+        .click();
+    harness.run_steps(6);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Delete branch")
+        .click();
+    harness.run_steps(8);
+    assert_eq!(presses(&seen), [MergedPress::Branch(pr("web", 75))]);
+    hover(&mut harness, CART);
+    harness.get_by_role_and_label(egui::Role::Link, "Deleting\u{2026}");
+    read_again(&mut harness, &seen);
+    hover(&mut harness, CART);
+    assert!(harness.query_by_label("Deleting\u{2026}").is_none());
+    harness.get_by_label("web #75 \u{b7} by sam \u{b7} 14:41 \u{b7} branch deleted");
+}
+
 #[test]
 fn a_line_prw_refused_to_remove_comes_back_with_its_reason() {
     let (prw, _) = Watching::new();

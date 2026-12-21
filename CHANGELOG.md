@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A merged PR you removed from the list stays gone
+
+- **Fixed** A merged PR you take off with × or Clear all no longer comes back for a moment after the press. It stays off until the lists are read without it.
+- **Fixed** A branch you delete reads "Deleting…" until the lists show it deleted, instead of offering Delete branch again for a moment.
+
 ### A support bundle made while the settings file is broken still hides your names
 
 - **Fixed** A support bundle made while config.json does not parse leaves that file out, and hides your hosts, repos, logins and folders in the logs and the error list, using the last good settings the app runs on.

@@ -74,6 +74,81 @@ fn a_staged_devboard_file_rustfmt_would_change_is_not_formatted() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+struct StagedRepo {
+    root: PathBuf,
+}
+
+impl StagedRepo {
+    fn new(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!(
+            "prw-hook-staged-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("dev")).unwrap();
+        let repo = StagedRepo { root };
+        repo.git(&["init", "-q"]);
+        repo
+    }
+
+    fn git(&self, args: &[&str]) {
+        let mut cmd = Command::new("git");
+        cmd.arg("-C").arg(&self.root).args(args);
+        for (name, _) in std::env::vars() {
+            if name.starts_with("GIT_") {
+                cmd.env_remove(name);
+            }
+        }
+        assert!(cmd.status().unwrap().success());
+    }
+
+    fn write(&self, file: &str, text: &str) {
+        std::fs::write(self.root.join(file), text).unwrap();
+    }
+
+    fn stage(&self, file: &str, text: &str) {
+        self.write(file, text);
+        self.git(&["add", "--", file]);
+    }
+}
+
+impl Drop for StagedRepo {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+#[test]
+fn an_unformatted_staged_text_is_refused_though_the_file_on_disk_was_formatted_after() {
+    let repo = StagedRepo::new("disk-formatted");
+    repo.stage("dev/a.rs", "fn  a( ) {}\n");
+    repo.write("dev/a.rs", "fn a() {}\n");
+    assert!(!formatted(&repo.root));
+}
+
+#[test]
+fn a_formatted_staged_text_passes_though_the_file_on_disk_was_unformatted_after() {
+    let repo = StagedRepo::new("disk-unformatted");
+    repo.stage("dev/a.rs", "fn a() {}\n");
+    repo.write("dev/a.rs", "fn  a( ) {}\n");
+    assert!(formatted(&repo.root));
+}
+
+#[test]
+fn a_staged_file_declaring_a_module_with_no_file_is_judged_by_its_own_text() {
+    let repo = StagedRepo::new("missing-mod");
+    repo.stage("dev/a.rs", "mod b;\nfn a() {}\n");
+    assert!(formatted(&repo.root));
+}
+
+#[test]
+fn one_unformatted_file_among_two_staged_refuses_the_commit() {
+    let repo = StagedRepo::new("two-files");
+    repo.stage("dev/a.rs", "fn a() {}\n");
+    repo.stage("dev/b c.rs", "fn  b( ) {}\n");
+    assert!(!formatted(&repo.root));
+}
+
 #[test]
 fn merge_parts_combines_live_after_and_changed_safe_setup_files() {
     assert_eq!(

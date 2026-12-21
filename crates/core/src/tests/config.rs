@@ -1,4 +1,4 @@
-use super::Settings;
+use super::{built_repos, reset_built_repos, Settings};
 use crate::githost::MergeMethod;
 use crate::ConfigError;
 use prw_types::fresh_dir;
@@ -116,6 +116,54 @@ fn watched_ignores_top_level_me_and_resolves_login_per_host() {
     );
     assert_eq!(crate::login::Wrong::check(&account, &resolved[0]), Ok(()));
     assert_eq!(crate::login::Wrong::check(&account, &resolved[1]), Ok(()));
+}
+
+#[test]
+fn a_repo_looked_up_by_name_is_the_first_one_the_list_has_under_it() {
+    let settings = Settings::from(json!({
+        "github_host": "ghe.acme.test",
+        "repos": [
+            {"repo": "not a slug", "name": "api"},
+            {"repo": "not a slug", "name": "lost"},
+            {"repo": "acme/first", "name": "api", "folder": "/work/first"},
+            {"repo": "acme/second", "name": "api", "folder": "/work/second"},
+            {"repo": "acme/unnamed"},
+            {"repo": "acme/misnamed", "name": "not a name"},
+            {"repo": "corp/web", "name": "web", "host": "github.com"},
+            {"repo": "acme/pinned", "name": "pinned", "me": "pinned"},
+        ],
+    }));
+    for name in [
+        "api", "lost", "first", "unnamed", "misnamed", "web", "pinned", "unknown",
+    ] {
+        let name: RepoName = name.parse().unwrap();
+        let listed = settings
+            .watched()
+            .into_iter()
+            .find(|repo| repo.name == name);
+        assert_eq!(
+            format!("{:?}", settings.repo(&name)),
+            format!("{listed:?}"),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn looking_up_one_repo_builds_that_repo_alone() {
+    let settings = Settings::from(json!({"repos": [
+        {"repo": "acme/one"},
+        {"repo": "acme/two"},
+        {"repo": "acme/three"},
+        {"repo": "acme/four"},
+        {"repo": "acme/five"},
+    ]}));
+    let built = |name: &str| {
+        reset_built_repos();
+        let _ = settings.repo(&name.parse().unwrap());
+        built_repos()
+    };
+    assert_eq!([built("one"), built("five"), built("unknown")], [1, 1, 0]);
 }
 
 fn scratch_state(name: &str) -> StateDir {

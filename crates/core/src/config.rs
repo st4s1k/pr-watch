@@ -131,33 +131,43 @@ impl Settings {
     }
 
     pub fn watched(&self) -> Vec<Repo> {
-        let config = &self.0;
-        let text =
-            |value: &serde_json::Value, key: &str| value[key].as_str().unwrap_or("").to_string();
-        let host = text(config, "github_host");
-        config["repos"]
-            .as_array()
-            .into_iter()
-            .flatten()
+        self.entries()
             .filter_map(|entry| {
-                let repo: RepoSlug = entry["repo"].as_str()?.parse().ok()?;
-                let name = entry["name"]
-                    .as_str()
-                    .and_then(|s| s.parse::<RepoName>().ok())
-                    .unwrap_or_else(|| repo.short_name());
-                Some(Repo {
-                    name,
-                    host: Some(text(entry, "host"))
-                        .filter(|h| !h.is_empty())
-                        .unwrap_or_else(|| host.clone()),
-                    me: Some(text(entry, "me"))
-                        .filter(|m| !m.is_empty())
-                        .and_then(|raw| raw.parse::<prw_types::gitlogin::GitLogin>().ok()),
-                    folder: text(entry, "folder"),
-                    repo,
-                })
+                let (slug, name) = Self::named(entry)?;
+                Some(self.build(entry, slug, name))
             })
             .collect()
+    }
+
+    fn entries(&self) -> impl Iterator<Item = &serde_json::Value> {
+        self.0["repos"].as_array().into_iter().flatten()
+    }
+
+    fn named(entry: &serde_json::Value) -> Option<(RepoSlug, RepoName)> {
+        let slug: RepoSlug = entry["repo"].as_str()?.parse().ok()?;
+        let name = entry["name"]
+            .as_str()
+            .and_then(|s| s.parse::<RepoName>().ok())
+            .unwrap_or_else(|| slug.short_name());
+        Some((slug, name))
+    }
+
+    fn build(&self, entry: &serde_json::Value, repo: RepoSlug, name: RepoName) -> Repo {
+        #[cfg(test)]
+        BUILT_REPOS.set(BUILT_REPOS.get() + 1);
+        let text =
+            |value: &serde_json::Value, key: &str| value[key].as_str().unwrap_or("").to_string();
+        Repo {
+            name,
+            host: Some(text(entry, "host"))
+                .filter(|h| !h.is_empty())
+                .unwrap_or_else(|| text(&self.0, "github_host")),
+            me: Some(text(entry, "me"))
+                .filter(|m| !m.is_empty())
+                .and_then(|raw| raw.parse::<prw_types::gitlogin::GitLogin>().ok()),
+            folder: text(entry, "folder"),
+            repo,
+        }
     }
 
     pub fn auto_review(&self) -> bool {
@@ -326,7 +336,10 @@ impl Settings {
     }
 
     pub fn repo(&self, name: &RepoName) -> Option<Repo> {
-        self.watched().into_iter().find(|repo| repo.name == *name)
+        self.entries().find_map(|entry| {
+            let (slug, own) = Self::named(entry)?;
+            (own == *name).then(|| self.build(entry, slug, own))
+        })
     }
 
     pub fn repo_with_login(&self, name: &RepoName, account: Option<&dyn GitHost>) -> Option<Repo> {
@@ -498,6 +511,21 @@ impl Settings {
 }
 
 static LAST_GOOD: Mutex<Vec<(StateDir, Arc<serde_json::Value>)>> = Mutex::new(Vec::new());
+
+#[cfg(test)]
+thread_local! {
+    static BUILT_REPOS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn reset_built_repos() {
+    BUILT_REPOS.set(0);
+}
+
+#[cfg(test)]
+fn built_repos() -> usize {
+    BUILT_REPOS.get()
+}
 
 #[cfg(test)]
 #[path = "tests/config.rs"]

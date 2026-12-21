@@ -208,14 +208,6 @@ fn each_palettes_text_reads_on_its_ground() {
         check(
             &mut short,
             scheme.name,
-            "on_green on green",
-            p.on_green,
-            p.green,
-            4.5,
-        );
-        check(
-            &mut short,
-            scheme.name,
             "main_ink on main_fill",
             p.main_ink,
             p.main_fill,
@@ -312,26 +304,6 @@ fn each_palette_code_bg_differs_and_reads() {
             "{}: text on well is {well_contrast:.2}:1 (< 4.5:1)",
             scheme.name
         );
-    }
-}
-
-#[test]
-fn each_palettes_violet_side_bar_button_reads_at_rest_hover_and_pressed() {
-    for scheme in Scheme::ALL {
-        let (name, p) = (scheme.name, scheme.palette);
-        assert_ne!(p.violet_wash, p.side, "{name}: violet_wash == side");
-        assert_ne!(p.violet_press, p.violet_wash, "{name}: press == wash");
-        for (ground_name, ground) in [
-            ("side", p.side),
-            ("violet_wash", p.violet_wash),
-            ("violet_press", p.violet_press),
-        ] {
-            let got = theme::contrast(p.violet, ground);
-            assert!(
-                got >= 4.5,
-                "{name}: violet on {ground_name} is {got:.2}:1 (< 4.5:1)"
-            );
-        }
     }
 }
 
@@ -597,7 +569,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [44, 51, 55]),
             ("hair", [48, 56, 60]),
             ("raised_edge", [124, 135, 140]),
-            ("window_edge", [48, 56, 60]),
             ("selected", [45, 62, 47]),
             ("hover", [38, 43, 47]),
             ("text", [232, 237, 237]),
@@ -612,15 +583,12 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("builds", [108, 169, 248]),
             ("prwatch", [70, 196, 216]),
             ("sessions", [240, 137, 97]),
-            ("on_green", [13, 26, 8]),
             ("green_wash", [40, 61, 42]),
             ("green_edge", [58, 90, 58]),
             ("blue_wash", [31, 51, 69]),
             ("blue_edge", [47, 82, 114]),
             ("red_wash", [59, 28, 27]),
             ("red_edge", [138, 74, 71]),
-            ("violet_wash", [35, 35, 47]),
-            ("violet_press", [44, 43, 61]),
             ("hovered_fill", [52, 60, 66]),
             ("active_fill", [60, 69, 75]),
             ("active_weak", [60, 69, 75]),
@@ -648,7 +616,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [78, 82, 84]),
             ("hair", [78, 82, 84]),
             ("raised_edge", [140, 142, 143]),
-            ("window_edge", [78, 82, 84]),
             ("selected", [35, 59, 82]),
             ("hover", [69, 72, 74]),
             ("text", [216, 216, 216]),
@@ -663,15 +630,12 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("builds", [136, 190, 255]),
             ("prwatch", [124, 203, 237]),
             ("sessions", [245, 166, 98]),
-            ("on_green", [11, 20, 29]),
             ("green_wash", [55, 69, 57]),
             ("green_edge", [75, 112, 80]),
             ("blue_wash", [58, 67, 77]),
             ("blue_edge", [82, 105, 132]),
             ("red_wash", [77, 61, 61]),
             ("red_edge", [132, 90, 90]),
-            ("violet_wash", [61, 61, 67]),
-            ("violet_press", [71, 69, 78]),
             ("hovered_fill", [69, 72, 74]),
             ("active_fill", [77, 80, 82]),
             ("active_weak", [77, 80, 82]),
@@ -699,7 +663,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [84, 77, 72]),
             ("hair", [84, 77, 72]),
             ("raised_edge", [152, 141, 120]),
-            ("window_edge", [84, 77, 72]),
             ("selected", [47, 62, 56]),
             ("hover", [76, 70, 65]),
             ("text", [235, 219, 178]),
@@ -714,15 +677,12 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("builds", [163, 204, 189]),
             ("prwatch", [156, 208, 139]),
             ("sessions", [255, 156, 69]),
-            ("on_green", [11, 20, 29]),
             ("green_wash", [73, 72, 48]),
             ("green_edge", [110, 111, 51]),
             ("blue_wash", [68, 73, 70]),
             ("blue_edge", [97, 114, 107]),
             ("red_wash", [83, 65, 62]),
             ("red_edge", [136, 93, 86]),
-            ("violet_wash", [55, 50, 51]),
-            ("violet_press", [67, 58, 60]),
             ("hovered_fill", [76, 70, 65]),
             ("active_fill", [85, 78, 71]),
             ("active_weak", [85, 78, 71]),
@@ -750,7 +710,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [48, 54, 61]),
             ("hair", [48, 54, 61]),
             ("raised_edge", [112, 118, 125]),
-            ("window_edge", [48, 54, 61]),
             ("selected", [23, 43, 69]),
             ("hover", [45, 50, 57]),
             ("text", [230, 237, 243]),
@@ -765,15 +724,12 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("builds", [114, 182, 255]),
             ("prwatch", [75, 208, 218]),
             ("sessions", [238, 138, 74]),
-            ("on_green", [11, 20, 29]),
             ("green_wash", [23, 46, 35]),
             ("green_edge", [40, 94, 54]),
             ("blue_wash", [29, 43, 60]),
             ("blue_edge", [55, 86, 120]),
             ("red_wash", [52, 35, 39]),
             ("red_edge", [115, 65, 65]),
-            ("violet_wash", [35, 37, 52]),
-            ("violet_press", [45, 44, 65]),
             ("hovered_fill", [45, 50, 57]),
             ("active_fill", [55, 60, 67]),
             ("active_weak", [55, 60, 67]),
@@ -801,7 +757,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [82, 88, 112]),
             ("hair", [82, 88, 112]),
             ("raised_edge", [141, 148, 176]),
-            ("window_edge", [82, 88, 112]),
             ("selected", [45, 59, 87]),
             ("hover", [73, 78, 100]),
             ("text", [213, 222, 254]),
@@ -816,15 +771,12 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("builds", [173, 197, 255]),
             ("prwatch", [145, 214, 204]),
             ("sessions", [246, 177, 140]),
-            ("on_green", [11, 20, 29]),
             ("green_wash", [69, 79, 83]),
             ("green_edge", [103, 123, 104]),
             ("blue_wash", [68, 75, 100]),
             ("blue_edge", [101, 113, 148]),
             ("red_wash", [81, 71, 87]),
             ("red_edge", [135, 102, 114]),
-            ("violet_wash", [55, 55, 75]),
-            ("violet_press", [66, 63, 86]),
             ("hovered_fill", [73, 78, 100]),
             ("active_fill", [80, 86, 108]),
             ("active_weak", [80, 86, 108]),
@@ -852,7 +804,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [76, 81, 106]),
             ("hair", [76, 81, 106]),
             ("raised_edge", [138, 144, 172]),
-            ("window_edge", [76, 81, 106]),
             ("selected", [40, 55, 84]),
             ("hover", [67, 72, 94]),
             ("text", [213, 222, 253]),
@@ -867,15 +818,12 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("builds", [163, 192, 255]),
             ("prwatch", [146, 220, 209]),
             ("sessions", [247, 178, 140]),
-            ("on_green", [11, 20, 29]),
             ("green_wash", [58, 69, 74]),
             ("green_edge", [94, 117, 99]),
             ("blue_wash", [56, 63, 90]),
             ("blue_edge", [89, 103, 141]),
             ("red_wash", [71, 59, 77]),
             ("red_edge", [128, 92, 108]),
-            ("violet_wash", [44, 44, 64]),
-            ("violet_press", [55, 52, 76]),
             ("hovered_fill", [67, 72, 94]),
             ("active_fill", [75, 80, 103]),
             ("active_weak", [75, 80, 103]),
@@ -903,7 +851,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [73, 76, 97]),
             ("hair", [73, 76, 97]),
             ("raised_edge", [126, 131, 156]),
-            ("window_edge", [73, 76, 97]),
             ("selected", [36, 51, 80]),
             ("hover", [63, 65, 85]),
             ("text", [205, 214, 244]),
@@ -918,15 +865,12 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("builds", [150, 190, 255]),
             ("prwatch", [148, 226, 213]),
             ("sessions", [250, 179, 135]),
-            ("on_green", [11, 20, 29]),
             ("green_wash", [52, 62, 64]),
             ("green_edge", [87, 113, 94]),
             ("blue_wash", [49, 56, 79]),
             ("blue_edge", [80, 97, 134]),
             ("red_wash", [65, 50, 67]),
             ("red_edge", [121, 81, 102]),
-            ("violet_wash", [39, 36, 54]),
-            ("violet_press", [50, 45, 67]),
             ("hovered_fill", [63, 65, 85]),
             ("active_fill", [71, 73, 94]),
             ("active_weak", [71, 73, 94]),
@@ -954,7 +898,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("edge", [50, 63, 80]),
             ("hair", [50, 63, 80]),
             ("raised_edge", [120, 130, 143]),
-            ("window_edge", [50, 63, 80]),
             ("selected", [22, 51, 72]),
             ("hover", [48, 58, 72]),
             ("text", [224, 230, 237]),
@@ -969,15 +912,12 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("builds", [92, 201, 245]),
             ("prwatch", [64, 224, 208]),
             ("sessions", [255, 160, 122]),
-            ("on_green", [11, 20, 29]),
             ("green_wash", [23, 49, 38]),
             ("green_edge", [37, 97, 58]),
             ("blue_wash", [27, 49, 60]),
             ("blue_edge", [47, 96, 117]),
             ("red_wash", [53, 38, 42]),
             ("red_edge", [116, 66, 69]),
-            ("violet_wash", [42, 41, 51]),
-            ("violet_press", [53, 49, 62]),
             ("hovered_fill", [48, 58, 72]),
             ("active_fill", [58, 67, 80]),
             ("active_weak", [58, 67, 80]),
@@ -1037,7 +977,6 @@ fn dark_themes_keep_exact_tokens() {
         assert_eq!(p.pane_head, p.head, "{}: pane_head", scheme.name);
         assert_eq!(p.face, p.raised, "{}: face", scheme.name);
         assert_eq!(p.main_fill, p.green, "{}: main_fill", scheme.name);
-        assert_eq!(p.main_ink, p.on_green, "{}: main_ink", scheme.name);
         assert_eq!(p.power_fill, p.red_wash, "{}: power_fill", scheme.name);
         assert_eq!(p.power_edge, p.red_edge, "{}: power_edge", scheme.name);
         assert_eq!(p.chip_fill, p.raised, "{}: chip_fill", scheme.name);

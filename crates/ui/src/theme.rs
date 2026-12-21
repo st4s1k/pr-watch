@@ -99,7 +99,6 @@ pub struct Palette {
     pub edge: Color32,
     pub hair: Color32,
     pub raised_edge: Color32,
-    pub window_edge: Color32,
     pub selected: Color32,
     pub hover: Color32,
     pub text: Color32,
@@ -114,15 +113,12 @@ pub struct Palette {
     pub builds: Color32,
     pub prwatch: Color32,
     pub sessions: Color32,
-    pub on_green: Color32,
     pub green_wash: Color32,
     pub green_edge: Color32,
     pub blue_wash: Color32,
     pub blue_edge: Color32,
     pub red_wash: Color32,
     pub red_edge: Color32,
-    pub violet_wash: Color32,
-    pub violet_press: Color32,
     pub hovered_fill: Color32,
     pub active_fill: Color32,
     pub active_weak: Color32,
@@ -175,7 +171,6 @@ pub const SPRING_NIGHT: Palette = Palette {
     edge: Color32::from_rgb(0x2c, 0x33, 0x37),
     hair: Color32::from_rgb(0x30, 0x38, 0x3c),
     raised_edge: Color32::from_rgb(0x7c, 0x87, 0x8c),
-    window_edge: Color32::from_rgb(0x30, 0x38, 0x3c),
     selected: Color32::from_rgb(0x2d, 0x3e, 0x2f),
     hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
     text: Color32::from_rgb(0xe8, 0xed, 0xed),
@@ -190,15 +185,12 @@ pub const SPRING_NIGHT: Palette = Palette {
     builds: Color32::from_rgb(0x6c, 0xa9, 0xf8),
     prwatch: Color32::from_rgb(0x46, 0xc4, 0xd8),
     sessions: Color32::from_rgb(0xf0, 0x89, 0x61),
-    on_green: Color32::from_rgb(0x0d, 0x1a, 0x08),
     green_wash: Color32::from_rgb(0x28, 0x3d, 0x2a),
     green_edge: Color32::from_rgb(0x3a, 0x5a, 0x3a),
     blue_wash: Color32::from_rgb(0x1f, 0x33, 0x45),
     blue_edge: Color32::from_rgb(0x2f, 0x52, 0x72),
     red_wash: Color32::from_rgb(0x3b, 0x1c, 0x1b),
     red_edge: Color32::from_rgb(0x8a, 0x4a, 0x47),
-    violet_wash: Color32::from_rgb(0x23, 0x23, 0x2f),
-    violet_press: Color32::from_rgb(0x2c, 0x2b, 0x3d),
     hovered_fill: Color32::from_rgb(0x34, 0x3c, 0x42),
     active_fill: Color32::from_rgb(0x3c, 0x45, 0x4b),
     active_weak: Color32::from_rgb(0x3c, 0x45, 0x4b),
@@ -265,7 +257,6 @@ impl Palette {
             ("edge", self.edge),
             ("hair", self.hair),
             ("raised_edge", self.raised_edge),
-            ("window_edge", self.window_edge),
             ("selected", self.selected),
             ("hover", self.hover),
             ("text", self.text),
@@ -280,15 +271,12 @@ impl Palette {
             ("builds", self.builds),
             ("prwatch", self.prwatch),
             ("sessions", self.sessions),
-            ("on_green", self.on_green),
             ("green_wash", self.green_wash),
             ("green_edge", self.green_edge),
             ("blue_wash", self.blue_wash),
             ("blue_edge", self.blue_edge),
             ("red_wash", self.red_wash),
             ("red_edge", self.red_edge),
-            ("violet_wash", self.violet_wash),
-            ("violet_press", self.violet_press),
             ("hovered_fill", self.hovered_fill),
             ("active_fill", self.active_fill),
             ("active_weak", self.active_weak),
@@ -585,7 +573,6 @@ impl Palette {
         p.hair = r.line;
         p.raised_edge =
             derive_raised_edge(r.line, r.text, r.bg, r.panel, r.side, r.raised, r.selected);
-        p.window_edge = r.line;
         p.selected = r.selected;
         p.hover = fill;
         p.text = r.text;
@@ -600,15 +587,12 @@ impl Palette {
         p.builds = r.blue;
         p.prwatch = r.teal;
         p.sessions = r.orange;
-        p.on_green = on_const(r.green);
         p.green_wash = mix(r.bg, r.green, 16);
         p.green_edge = mix(r.bg, r.green, 42);
         p.blue_wash = mix(r.bg, r.blue, 16);
         p.blue_edge = mix(r.bg, r.blue, 42);
         p.red_wash = mix(r.bg, r.red, 16);
         p.red_edge = mix(r.bg, r.red, 42);
-        p.violet_wash = mix(r.side, r.violet, 8);
-        p.violet_press = mix(r.side, r.violet, 14);
         p.hovered_fill = fill;
         p.active_fill = press;
         p.active_weak = press;
@@ -653,8 +637,6 @@ impl Palette {
         p.green_wash = mix(r.panel, m.green, 14);
         p.blue_wash = mix(r.panel, m.blue, 14);
         p.red_wash = mix(r.panel, m.red, 12);
-        p.violet_wash = mix(r.side, r.violet, 6);
-        p.violet_press = mix(r.side, r.violet, 12);
         p.green_edge = mix(r.panel, m.green, 55);
         p.blue_edge = mix(r.panel, m.blue, 45);
         p.red_edge = mix(r.panel, m.red, 50);
@@ -703,7 +685,6 @@ impl Palette {
         p.active_weak = line;
         p.edge = line;
         p.hair = line;
-        p.window_edge = line;
         p.bar_line = line;
         p.raised_edge = hex(0x191e1e);
         p.guide = hex(0xa3b3b1);
@@ -722,7 +703,6 @@ impl Palette {
         p.violet = hex(0x733fcd);
         p.prwatch = hex(0x07727e);
         p.sessions = hex(0xad3d0d);
-        p.on_green = on_const(p.green);
         Self::spring_d2_controls(p)
     }
 
@@ -742,8 +722,6 @@ impl Palette {
         p.blue_edge = mix(white, p.blue_mark, 45);
         p.red_wash = mix(white, p.red_mark, 12);
         p.red_edge = mix(white, p.red_mark, 50);
-        p.violet_wash = mix(white, p.violet, 6);
-        p.violet_press = mix(white, p.violet, 12);
         p.chrome_hover = hex(0xe4eded);
         p.chrome_active = hex(0xdfebeb);
         p.brand = hex(0x6db33f);

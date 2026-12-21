@@ -233,6 +233,7 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
     );
 
     made_up_cargo(&home);
+    fs::create_dir_all(w.tmp.join("work/test/target")).unwrap();
     let held = format!("lock held by {}", std::process::id());
     let mut release = |nextest: &str, doc: &str| {
         fs::write(home.join("nextest"), nextest).unwrap();
@@ -278,6 +279,14 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
         "nobody held the lock: no wait is said"
     );
     let swept = fs::read_to_string(home.join("said")).unwrap_or_default();
+    let target = w.tmp.join("work/test/target").display().to_string();
+    let stamped = format!("sweep --stamp {target} {target}");
+    assert!(!swept.is_empty(), "the whole runs swept nothing");
+    assert_eq!(
+        swept.lines().collect::<Vec<_>>(),
+        [stamped.as_str(); 3],
+        "each whole run stamps the test folder's own target"
+    );
     let live = BuildsDisk::here().mount().display().to_string();
     assert!(
         !swept.contains(&live),

@@ -6,7 +6,6 @@ use prw_pr::item::ItemEvent;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
-use prw_push::fixes::Stage;
 use prw_types::prkey::PrKey;
 
 use crate::settled::{Close, Outcome, Place};
@@ -271,13 +270,14 @@ fn settled_and_staged(world: &mut World, mocks: &Mocks) {
     settled_fixed(world, mocks);
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
-    Stage::of(prw_push::PushParts {
+    prw_push::PushParts {
         git: &mocks.git,
         host: &mocks.host,
         sessions: &mocks.sessions,
         programs: &mocks.programs,
         resolve_login: false,
-    })
+    }
+    .stage()
     .run(&mut world.ctx(NOW), &state_dir, &pr, None, None, false)
     .unwrap();
 }

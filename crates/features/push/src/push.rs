@@ -89,11 +89,7 @@ pub const HOLD: &str = "pushhold";
 
 pub const LOST: &str = "pushlost";
 
-impl<'a> Push<'a> {
-    pub fn of(parts: PushParts<'a>) -> Push<'a> {
-        Push { parts }
-    }
-
+impl Push<'_> {
     pub fn held(
         &self,
         ctx: &mut Ctx,

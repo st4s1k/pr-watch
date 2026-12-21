@@ -103,10 +103,6 @@ impl ConversationUse {
             .sum()
     }
 
-    pub fn models(&self) -> Vec<&'static str> {
-        self.models_in(i64::MIN, None)
-    }
-
     pub fn models_in(&self, from: i64, to: Option<i64>) -> Vec<&'static str> {
         let mut counts: Vec<(&'static str, usize)> = Vec::new();
         for reply in self
@@ -127,10 +123,6 @@ impl ConversationUse {
     }
 }
 
-pub fn claude_dir() -> Option<PathBuf> {
-    Cli::claude_dir()
-}
-
 pub fn all_logs() -> Vec<PathBuf> {
     let mut out = Vec::new();
     for folder in SessionLog::claude_folders() {
@@ -144,14 +136,6 @@ pub fn all_logs() -> Vec<PathBuf> {
         }
     }
     out
-}
-
-pub fn models(path: &Path) -> Vec<&'static str> {
-    models_for(Cli::Claude, path)
-}
-
-pub fn models_for(cli: Cli, path: &Path) -> Vec<&'static str> {
-    ConversationUse::new(cli, path).models()
 }
 
 fn mark(path: &Path) -> Option<Mark> {

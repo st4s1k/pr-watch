@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
+use prw_core::cli::Cli;
 use prw_core::session::Kind;
 use prw_types::computer::Computer;
-use prw_usage::units;
 use serde_json::Value;
 
 use crate::record::Record;
@@ -22,7 +22,7 @@ pub struct Listed {
 
 impl Listed {
     fn folder() -> Option<PathBuf> {
-        units::claude_dir().map(|dir| dir.join("sessions"))
+        Cli::claude_dir().map(|dir| dir.join("sessions"))
     }
 
     fn read(file: &Value) -> Option<Listed> {

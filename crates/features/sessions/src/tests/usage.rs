@@ -67,7 +67,7 @@ fn restarted_session_keeps_its_first_part_from_since() {
     assert_eq!(passes[0].began, first_start);
     assert_eq!(passes[0].folder, "/work/restarted");
 
-    let resolved = Passes::of(&passes);
+    let resolved = Passes::of_since(&passes, i64::MIN);
     assert!((resolved.units_of(&passes[0]) - 200.0).abs() < 0.01);
 
     drop(conn);

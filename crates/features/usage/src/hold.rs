@@ -386,16 +386,6 @@ impl<'a> Hold<'a> {
         Ok(answer)
     }
 
-    pub fn check(
-        &self,
-        conn: &mut Db,
-        kind: &str,
-        now: i64,
-        passes: &[Pass],
-    ) -> Result<Option<Held>, Failure> {
-        self.check_for(conn, SourceId::Claude, kind, now, passes)
-    }
-
     #[cfg(test)]
     fn tell(&self, conn: &mut Db, held: &Held, now: i64) -> Result<(), Failure> {
         self.tell_in(&DirectDb::on(conn), held, now)

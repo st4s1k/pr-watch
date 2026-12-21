@@ -125,7 +125,7 @@ fn shared_conversation_counts_once_in_total_and_slices_per_session() {
         ended: None,
     };
     let list = [plan.clone(), build.clone()];
-    let passes = Passes::of(&list);
+    let passes = Passes::of_since(&list, i64::MIN);
 
     assert!((passes.total(week_start) - 420.0).abs() < 0.01);
     assert!((passes.units_of(&plan) - 300.0).abs() < 0.01);
@@ -206,7 +206,7 @@ fn conversation_use_includes_nested_helpers_even_when_only_helper_is_fresh() {
         live: true,
         ended: None,
     };
-    let passes = Passes::of(&[pass]);
+    let passes = Passes::of_since(&[pass], i64::MIN);
     assert!((passes.total(since) - 600.0).abs() < 0.01);
 
     let old_time = SystemTime::UNIX_EPOCH + Duration::from_secs(u64::try_from(now - 3600).unwrap());
@@ -268,7 +268,7 @@ fn span_learn_counts_helpers_and_overwrites_stale_value_at_ten_percent_only() {
         estimated: false,
         waiting: None,
     };
-    Span::learn(&mut conn, &nine).unwrap();
+    Span::save_learned(&mut conn, &Span::measure(&nine)).unwrap();
     assert_eq!(Span::Week.learned(&conn).unwrap(), Some(5.0));
 
     let ten = Reading {
@@ -278,7 +278,7 @@ fn span_learn_counts_helpers_and_overwrites_stale_value_at_ten_percent_only() {
         ..nine
     };
     let listed_before = prw_core::cli::log::SessionLog::folders_listed();
-    Span::learn(&mut conn, &ten).unwrap();
+    Span::save_learned(&mut conn, &Span::measure(&ten)).unwrap();
     assert_eq!(
         prw_core::cli::log::SessionLog::folders_listed() - listed_before,
         1

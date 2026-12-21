@@ -40,7 +40,7 @@ fn agy_transcript_counts_units_at_weight_one_and_names_the_model() {
     )
     .unwrap();
     let found = replies_for(Cli::Agy, &log);
-    let models = models_for(Cli::Agy, &log);
+    let models = ConversationUse::new(Cli::Agy, &log).models_in(i64::MIN, None);
     fs::remove_dir_all(&dir).unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].model, "Gemini 4 Neon");

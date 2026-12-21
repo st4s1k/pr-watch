@@ -105,8 +105,9 @@ fn with_the_read_off_nothing_waits_and_the_plan_is_not_read() {
     let mut w = World::new("unread", false);
     let (link, notifier) = (MockProvider::new(), MockNotifier::new());
 
-    let answer = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog).check(
+    let answer = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog).check_for(
         &mut w.conn,
+        SourceId::Claude,
         "review",
         NOW,
         &[],
@@ -122,8 +123,9 @@ fn a_plan_that_cannot_be_read_holds_nothing() {
     link.expect_plan().returning(|| Err(PlanError::NoNetwork));
     let notifier = MockNotifier::new();
 
-    let answer = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog).check(
+    let answer = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog).check_for(
         &mut w.conn,
+        SourceId::Claude,
         "review",
         NOW,
         &[],
@@ -143,9 +145,35 @@ fn waiting_reads_the_kept_wait_of_a_kind_only_until_it_ends() {
         )
         .unwrap();
 
-    assert!(Held::waiting(&w.conn, "fix", NOW).is_some());
-    assert!(Held::waiting(&w.conn, "plan", NOW).is_none());
-    assert!(Held::waiting(&w.conn, "fix", NOW + 601).is_none());
+    assert!(Held::waiting_for(&w.conn, SourceId::Claude, "fix", NOW).is_some());
+    assert!(Held::waiting_for(&w.conn, SourceId::Claude, "plan", NOW).is_none());
+    assert!(Held::waiting_for(&w.conn, SourceId::Claude, "fix", NOW + 601).is_none());
+}
+
+#[test]
+fn the_waits_line_names_the_soonest_wait_of_its_source_or_of_all() {
+    let mut w = World::new("waits-line", true);
+    Held::put_wait(&mut w.conn, SourceId::Claude, "fix", "week stop", NOW + 600).unwrap();
+    Held::put_wait(
+        &mut w.conn,
+        SourceId::AgyGemini,
+        "review",
+        "pool stop",
+        NOW + 300,
+    )
+    .unwrap();
+    let claude = UsageWords::waits("week stop", NOW + 600, NOW);
+    let gemini = UsageWords::waits("pool stop", NOW + 300, NOW);
+
+    assert_eq!(
+        Held::waits_line(&w.conn, Some(SourceId::Claude), NOW),
+        Ok(claude)
+    );
+    assert_eq!(
+        Held::waits_line(&w.conn, Some(SourceId::AgyGemini), NOW),
+        Ok(gemini.clone())
+    );
+    assert_eq!(Held::waits_line(&w.conn, None, NOW), Ok(gemini));
 }
 
 mod pace_gate {

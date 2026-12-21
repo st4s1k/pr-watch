@@ -193,7 +193,7 @@ impl<'a> Answer<'a> {
 
                 let snaps = Series::read_snaps(self.conn, SourceId::Claude)?;
                 let held_week = Held::source_week(self.conn, SourceId::Claude)?;
-                let claude_waits = Held::waits_line_for(self.conn, SourceId::Claude, now)?;
+                let claude_waits = Held::waits_line(self.conn, Some(SourceId::Claude), now)?;
                 let plan_name = found.kind.as_deref().unwrap_or("");
                 sources.push(SourceView::typed(&SourceInput {
                     id: SourceId::Claude,
@@ -225,7 +225,7 @@ impl<'a> Answer<'a> {
         for pool in AgyPoolReading::from_groups(agy_groups, now) {
             let snaps = Series::read_snaps(self.conn, pool.source)?;
             let held_week = Held::source_week(self.conn, pool.source)?;
-            let pool_waits = Held::waits_line_for(self.conn, pool.source, now)?;
+            let pool_waits = Held::waits_line(self.conn, Some(pool.source), now)?;
             sources.push(SourceView::typed(&SourceInput {
                 id: pool.source,
                 plan: "",
@@ -292,7 +292,7 @@ impl<'a> Answer<'a> {
                 })
             })
             .collect();
-        let waits = Held::waits_line(self.conn, now)?;
+        let waits = Held::waits_line(self.conn, None, now)?;
         let mut base = UsageAnswer {
             ok: true,
             providers: UsageProviders {

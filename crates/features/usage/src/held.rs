@@ -72,10 +72,6 @@ impl Held {
         (until > now).then(|| UsageWords::waits(limit, until, now))
     }
 
-    pub fn waiting(conn: &Db, kind: &str, now: i64) -> Option<String> {
-        Self::waiting_for(conn, SourceId::Claude, kind, now)
-    }
-
     fn key_belongs_to(key: &str, source: SourceId) -> bool {
         match source {
             SourceId::Claude => !key.contains(':'),
@@ -85,27 +81,12 @@ impl Held {
         }
     }
 
-    pub fn waits_line_for(conn: &Db, source: SourceId, now: i64) -> Result<String, Failure> {
+    pub fn waits_line(conn: &Db, source: Option<SourceId>, now: i64) -> Result<String, Failure> {
         let mut soonest: Option<(String, i64)> = None;
         for (key, text) in Keep::on(conn).notes(WAITS)? {
-            if !Self::key_belongs_to(&key, source) {
+            if source.is_some_and(|own| !Self::key_belongs_to(&key, own)) {
                 continue;
             }
-            let one: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-            if let (Some(limit), Some(until)) = (one["limit"].as_str(), one["until"].as_i64()) {
-                if until > now && soonest.as_ref().is_none_or(|(_, best)| until < *best) {
-                    soonest = Some((limit.to_string(), until));
-                }
-            }
-        }
-        Ok(soonest.map_or_else(String::new, |(limit, until)| {
-            UsageWords::waits(&limit, until, now)
-        }))
-    }
-
-    pub fn waits_line(conn: &Db, now: i64) -> Result<String, Failure> {
-        let mut soonest: Option<(String, i64)> = None;
-        for (_, text) in Keep::on(conn).notes(WAITS)? {
             let one: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
             if let (Some(limit), Some(until)) = (one["limit"].as_str(), one["until"].as_i64()) {
                 if until > now && soonest.as_ref().is_none_or(|(_, best)| until < *best) {

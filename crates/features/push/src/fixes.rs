@@ -76,11 +76,7 @@ pub struct Stage<'a> {
     pub(crate) parts: PushParts<'a>,
 }
 
-impl<'a> Stage<'a> {
-    pub fn of(parts: PushParts<'a>) -> Stage<'a> {
-        Stage { parts }
-    }
-
+impl Stage<'_> {
     pub fn run(
         &self,
         ctx: &mut Ctx,

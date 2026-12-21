@@ -142,10 +142,6 @@ impl Span {
         }
         Ok(())
     }
-
-    pub fn learn(conn: &mut Db, reading: &Reading) -> Result<(), Failure> {
-        Self::save_learned(conn, &Self::measure(reading))
-    }
 }
 
 struct Entry {
@@ -157,10 +153,6 @@ struct Entry {
 pub struct Passes(Vec<Entry>);
 
 impl Passes {
-    pub fn of(passes: &[Pass]) -> Passes {
-        Self::of_since(passes, i64::MIN)
-    }
-
     pub fn of_since(passes: &[Pass], since: i64) -> Passes {
         let ends = Pass::slice_ends(passes);
         let mut own_found: Vec<Option<PathBuf>> = Vec::new();

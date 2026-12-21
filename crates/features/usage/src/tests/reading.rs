@@ -111,7 +111,7 @@ mod waiting {
             state_dir,
             link,
             now,
-            &Passes::of(&[]),
+            &Passes::of_since(&[], i64::MIN),
             &prw_errors::ErrorLog,
         )
         .unwrap()

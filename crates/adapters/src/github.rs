@@ -31,6 +31,7 @@ pub use api::CONNECT_LIMIT;
 mod call;
 mod commentlist;
 mod compareanswer;
+mod deadline;
 mod endedpage;
 mod fields;
 mod linelist;
@@ -58,6 +59,7 @@ use account::AccountAnswer;
 use api::Api;
 use call::Call;
 use compareanswer::CompareAnswer;
+use deadline::Deadline;
 use endedpage::EndedPage;
 use linelist::LineList;
 use mainruns::MainRunsAnswer;
@@ -202,7 +204,7 @@ impl GithubApi {
         &self,
         repo: &Repo,
         mut after: Option<String>,
-        limit: Duration,
+        deadline: &Deadline,
     ) -> Result<Vec<PrNumber>, Error> {
         let mut all = Vec::new();
         for _ in 0..100 {
@@ -211,7 +213,8 @@ impl GithubApi {
                 "after".into(),
                 after.as_deref().map_or(Value::Null, Value::from),
             );
-            let out = self.graphql_within(repo, PrQuery::open_numbers(), extra, limit)?;
+            let out =
+                self.graphql_within(repo, PrQuery::open_numbers(), extra, deadline.next_call()?)?;
             let (page, next) =
                 PrAnswer::read_open_page(&out).map_err(|why| Self::garbled(repo, why))?;
             all.extend(page);
@@ -228,13 +231,13 @@ impl GithubApi {
         repo: &Repo,
         long: &[PrNumber],
         batch: &mut PrBatch,
-        limit: Duration,
+        deadline: &Deadline,
     ) -> Result<(), Error> {
         if long.is_empty() {
             return Ok(());
         }
         let query = PrQuery::of(long).reread().text();
-        let out = self.graphql_within(repo, &query, Map::new(), limit)?;
+        let out = self.graphql_within(repo, &query, Map::new(), deadline.next_call()?)?;
         let again = PrAnswer::read(&out)
             .map_err(|why| Self::garbled(repo, why))?
             .batch(long);
@@ -250,7 +253,7 @@ impl GithubApi {
         &self,
         repo: &Repo,
         mut runs: MainRunsAnswer,
-        limit: Duration,
+        deadline: &Deadline,
     ) -> Result<Vec<CheckRun>, Error> {
         for _ in 0..100 {
             let Some(cursor) = runs.next() else {
@@ -258,7 +261,8 @@ impl GithubApi {
             };
             let mut extra = Map::new();
             extra.insert("after".into(), cursor.into());
-            let out = self.graphql_within(repo, &PrQuery::runs_page(runs.oid()), extra, limit)?;
+            let query = PrQuery::runs_page(runs.oid());
+            let out = self.graphql_within(repo, &query, extra, deadline.next_call()?)?;
             let page = MainRunsAnswer::page(&out).map_err(|why| Self::garbled(repo, why))?;
             runs.add(page);
         }
@@ -457,7 +461,7 @@ impl GitHost for GithubApi {
     }
 
     fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<Vec<PrNumber>, Error> {
-        self.open_numbers_from(repo, None, limit)
+        self.open_numbers_from(repo, None, &Deadline::start(limit))
     }
 
     fn repo_document(
@@ -467,6 +471,7 @@ impl GitHost for GithubApi {
         ticket_keys: &[TicketKey],
         limit: Duration,
     ) -> Result<RepoDocument, Error> {
+        let deadline = Deadline::start(limit);
         let query = PrQuery::document(numbers, ticket_keys);
         let variables = PrQuery::document_variables(ticket_keys);
         let out = self.graphql_within(repo, &query, variables, limit)?;
@@ -479,11 +484,12 @@ impl GitHost for GithubApi {
         } = read
             .document(numbers, ticket_keys.len(), names)
             .map_err(|why| Self::garbled(repo, why))?;
-        self.read_long_threads(repo, &long, &mut doc.batch, limit)?;
-        doc.main_runs = MainRuns(runs.and_then(|first| self.main_runs_from(repo, first, limit)));
+        self.read_long_threads(repo, &long, &mut doc.batch, &deadline)?;
+        doc.main_runs =
+            MainRuns(runs.and_then(|first| self.main_runs_from(repo, first, &deadline)));
         if let Some(cursor) = next {
             doc.open
-                .extend(self.open_numbers_from(repo, Some(cursor), limit)?);
+                .extend(self.open_numbers_from(repo, Some(cursor), &deadline)?);
         }
         Ok(doc)
     }
@@ -495,6 +501,7 @@ impl GitHost for GithubApi {
         merged: &[PrNumber],
         limit: Duration,
     ) -> Result<RepoProbe, Error> {
+        let deadline = Deadline::start(limit);
         let query = PrQuery::probe(numbers, merged);
         let out = self.graphql_within(repo, &query, Map::new(), limit)?;
         let ProbeRead { mut probe, next } = PrAnswer::read(&out)
@@ -504,19 +511,21 @@ impl GitHost for GithubApi {
         if let Some(cursor) = next {
             probe
                 .open
-                .extend(self.open_numbers_from(repo, Some(cursor), limit)?);
+                .extend(self.open_numbers_from(repo, Some(cursor), &deadline)?);
         }
         Ok(probe)
     }
 
     fn prs(&self, repo: &Repo, numbers: &[PrNumber], limit: Duration) -> Result<PrBatch, Error> {
+        let deadline = Deadline::start(limit);
         let mut all = PrBatch::default();
         for chunk in numbers.chunks(PrBatch::SIZE) {
-            let out = self.graphql_within(repo, &PrQuery::of(chunk).text(), Map::new(), limit)?;
+            let query = PrQuery::of(chunk).text();
+            let out = self.graphql_within(repo, &query, Map::new(), deadline.next_call()?)?;
             let read = PrAnswer::read(&out).map_err(|why| Self::garbled(repo, why))?;
             let long = read.long_threads(chunk);
             let mut batch = read.batch(chunk);
-            self.read_long_threads(repo, &long, &mut batch, limit)?;
+            self.read_long_threads(repo, &long, &mut batch, &deadline)?;
             if all.main.is_empty() && !batch.main.is_empty() {
                 all.main = batch.main;
             }

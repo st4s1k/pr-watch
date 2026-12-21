@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A GitHub read made of several calls ends within its time limit
+
+- **Fixed** A repo read that needs more than one call to GitHub now gives each later call only the time the read has left.
+  Before, a batch of PRs read again for its long review threads, or a main with over 100 checks, could run past the limit and the check waited for an answer it then dropped.
+
 ### The window's update line reads what the page already read
 
 - **Changed** The update line no longer reads the update status again every 10 seconds in a thread of its own. It uses what the page read after the last change, so the window spends less processor time.

@@ -367,7 +367,7 @@ fn is_under_skills(expanded: &Path, resolved: &Path, cwd: &Path) -> bool {
         )
 }
 
-fn clean(path: &Path, cwd: &Path) -> PathBuf {
+pub(crate) fn clean(path: &Path, cwd: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for part in cwd.join(path).components() {
         match part {

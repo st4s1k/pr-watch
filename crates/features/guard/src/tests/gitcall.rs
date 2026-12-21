@@ -482,6 +482,55 @@ fn git_rm_and_git_mv_read_dot_dot_after_a_folder_link_as_git_does() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn git_rm_and_git_mv_read_agent_names_after_a_link_under_claude_as_git_does() {
+    let (s, folder) = world();
+    let skills = Path::new(&folder).join(".claude").join("skills");
+    std::fs::create_dir_all(&skills).unwrap();
+    let inside = Path::new(&folder).join("pages").join("deep");
+    let outside = Path::new(&folder).with_file_name("elsewhere").join("deep");
+    for (link, target) in [("in", &inside), ("out", &outside)] {
+        std::fs::create_dir_all(target).unwrap();
+        std::os::unix::fs::symlink(target, skills.join(link)).unwrap();
+    }
+    for link in ["in", "out"] {
+        let via = format!(".claude/skills/{link}/../..");
+        for (sub, commands) in [
+            (
+                "mv",
+                vec![
+                    format!("git mv {via}/settings.json moved.json"),
+                    format!("git mv a.rs {via}/settings.local.json"),
+                    format!("git mv settings.json {via}"),
+                    format!("git mv hook.sh {via}/hooks/hook.sh"),
+                ],
+            ),
+            (
+                "rm",
+                vec![
+                    format!("git rm --cached {via}/settings.json"),
+                    format!("git rm -r --cached {via}"),
+                    format!("git rm -r {via}/hooks"),
+                ],
+            ),
+        ] {
+            for kind in kinds_that_may(sub) {
+                let own = limits(kind, &folder, &[]);
+                for command in &commands {
+                    let out = bash(&s, &own, &folder, command);
+                    assert!(refused(&out), "{kind} {command}: {}", out.err);
+                    assert!(
+                        out.err.contains("read by the agent CLI"),
+                        "{kind} {command}: {}",
+                        out.err
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn git_mv_needs_a_source_and_a_plain_destination_as_mv_does() {
     let (s, folder) = world();

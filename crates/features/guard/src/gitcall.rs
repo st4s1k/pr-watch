@@ -195,14 +195,22 @@ impl<'a> GitCall<'a> {
         if word.glob_prefix.is_some() {
             return Err(Self::not_named(path));
         }
-        scoped.keep_agent_file(path)?;
-        scoped.keep_agent_folder(path)?;
+        for one in [Self::folded(scoped, path).as_str(), path] {
+            scoped.keep_agent_file(one)?;
+            scoped.keep_agent_folder(one)?;
+        }
         if scoped.limits.holds_own_folder(path, &scoped.cwd) {
             return Err(Error::Refused(format!(
                 "{path} holds your whole folder; git rm and git mv take only paths inside it"
             )));
         }
         Ok(())
+    }
+
+    fn folded(scoped: &ToolCall<'_>, path: &str) -> String {
+        crate::limits::clean(&crate::limits::expand(path), &scoped.cwd)
+            .to_string_lossy()
+            .into_owned()
     }
 
     fn mv(scoped: &ToolCall<'_>, rest: &[ShellWord]) -> Result<(), Error> {
@@ -218,6 +226,7 @@ impl<'a> GitCall<'a> {
         }
         for src in sources {
             Self::taken(scoped, src.word)?;
+            scoped.write_from(&Self::folded(scoped, &dest.word.text), src.word, true)?;
             scoped.write_from(&dest.word.text, src.word, true)?;
         }
         Ok(())

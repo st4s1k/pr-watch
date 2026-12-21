@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `jira changes --mark` no longer forgets every other ticket's mark when its file cannot be read
+
+- **Fixed** When the file that keeps each ticket's last mark is cut or edited by hand, `ticket-workflow jira changes` now stops and names the file, with the reason. It says to fix the file or delete it, and writes nothing. Before, it reported every ticket as changed since ever, and `--mark` wiped every other ticket's mark.
+
 ### A PR or ticket keeps one chat when the list of chats cannot be read
 
 - **Fixed** When PR Watch cannot read its list of chats, it no longer opens a second chat for a PR or ticket that has one. The message it was about to add is left out, and New ticket says its chat was not kept. Before, the second chat split the thread, and the chat button showed only one half.

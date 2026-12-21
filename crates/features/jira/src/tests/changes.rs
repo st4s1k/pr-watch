@@ -10,13 +10,17 @@ fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
 }
 
+fn no_calls() -> MockTicketBoard {
+    MockTicketBoard::new()
+}
+
 fn board_with(
     updated: &'static str,
     err_status: u16,
     err_line: &'static str,
     history: Vec<HistoryEntry>,
 ) -> MockTicketBoard {
-    let mut board = MockTicketBoard::new();
+    let mut board = no_calls();
     board.expect_me().returning(|| {
         Ok(Person {
             account_id: "me".parse().ok(),
@@ -113,6 +117,66 @@ fn a_ticket_is_changed_since_its_mark_only_when_jira_updated_it_later() {
         later.contains("CHANGED since 2026-10-28 10:00Z (last --mark)"),
         "{later}"
     );
+    let _ = fs::remove_dir_all(tickets);
+}
+
+fn cut_seen_file(name: &str) -> (PathBuf, String) {
+    let tickets = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tickets);
+    report(&board("2026-10-28T10:00:00.000+0000"), &tickets, true);
+    let path = Changes::seen_file(&tickets);
+    let whole = fs::read_to_string(&path).unwrap();
+    let cut = whole[..whole.len() / 2].to_string();
+    fs::write(&path, &cut).unwrap();
+    (tickets, cut)
+}
+
+#[test]
+fn a_seen_file_that_does_not_parse_stops_the_command_and_is_left_as_it_is() {
+    let (tickets, cut) = cut_seen_file("prw-changes-cut-mark");
+    let path = Changes::seen_file(&tickets);
+    let answer = Changes {
+        board: &board("2026-10-29T10:00:00.000+0000"),
+        tickets: &tickets,
+        keys: vec![tk("PRJ-1")],
+        mark: true,
+    }
+    .report();
+    let fail = answer.expect_err("a cut seen file must stop the command");
+    assert!(
+        fail.line.contains(&path.display().to_string()),
+        "{}",
+        fail.line
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), cut);
+    let _ = fs::remove_dir_all(tickets);
+}
+
+#[test]
+fn a_seen_file_that_does_not_parse_stops_the_command_without_mark_too() {
+    let (tickets, _) = cut_seen_file("prw-changes-cut-read");
+    let answer = Changes {
+        board: &board("2026-10-29T10:00:00.000+0000"),
+        tickets: &tickets,
+        keys: vec![tk("PRJ-1")],
+        mark: false,
+    }
+    .report();
+    assert!(answer.is_err(), "{answer:?}");
+    let _ = fs::remove_dir_all(tickets);
+}
+
+#[test]
+fn a_seen_file_that_does_not_parse_costs_no_jira_request() {
+    let (tickets, _) = cut_seen_file("prw-changes-cut-quiet");
+    let answer = Changes {
+        board: &no_calls(),
+        tickets: &tickets,
+        keys: vec![tk("PRJ-1")],
+        mark: true,
+    }
+    .report();
+    assert!(answer.is_err(), "{answer:?}");
     let _ = fs::remove_dir_all(tickets);
 }
 

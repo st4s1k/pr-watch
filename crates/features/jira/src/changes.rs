@@ -32,6 +32,21 @@ impl Changes<'_> {
         tickets.join(".jira-seen.json")
     }
 
+    fn marks(tickets: &Path) -> Result<BTreeMap<String, String>, Failure> {
+        let path = Self::seen_file(tickets);
+        let read = match fs::read_to_string(&path) {
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
+            read => read.map_err(|why| why.to_string()),
+        };
+        read.and_then(|text| serde_json::from_str(&text).map_err(|why| why.to_string()))
+            .map_err(|why| {
+                usage(format!(
+                    "{} could not be read: {why}: fix it or delete it to start the marks again",
+                    path.display()
+                ))
+            })
+    }
+
     fn export_updated(folder: &Path, key: &str) -> Option<(DateTime<FixedOffset>, String)> {
         for entry in fs::read_dir(folder).ok()?.flatten() {
             let path = entry.path();
@@ -170,11 +185,8 @@ impl Changes<'_> {
 
     fn report(&self) -> Reply {
         let (keys, tickets) = (&self.keys, self.tickets);
+        let mut seen = Self::marks(tickets)?;
         let me = self.board.me().map_err(failure)?.account_id;
-        let mut seen: BTreeMap<String, String> = fs::read_to_string(Self::seen_file(tickets))
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
         let batch = self.board.read_tickets(keys, TicketScope::Changes);
         let mut out = String::new();
         for item in batch {

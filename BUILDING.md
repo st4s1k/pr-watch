@@ -107,8 +107,8 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 
 ### Release
 
-- Every item that changes what the app ships puts its lines under `## Unreleased` at the top of `CHANGELOG.md` (`### Added`,
-  `### Changed` or `### Fixed`, as the last releases do). A test fix or a dev tool adds none and never cuts a release
+- Every item that changes what the app ships puts its lines under `## Unreleased` at the top of `CHANGELOG.md`, in the
+  form the top of that file gives (one `### <title>`, bullets starting with **Added**, **Changed** or **Fixed**). A test fix or a dev tool adds none and never cuts a release
   by itself; every cut skips when no shipped file changed since the last tag. Without that section nothing is released: the cut says
   "nothing to release" and the commit waits for the next item that has one. The cut moves the section to `changelog/vX.Y.Z.md`
   and leaves one line for it in `CHANGELOG.md`, under its month; an entry is still written under `## Unreleased`.

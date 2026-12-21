@@ -204,7 +204,7 @@ impl LoadPanel {
         ui.add_space(ROW_GAP);
         ui.label(
             RichText::new(format!(
-                "Load {:.0} on {} cores. Runners wait above {:.0}.",
+                "Load {:.1} on {} cores. Runners wait above {}.",
                 r.load[0], r.cores, r.limit
             ))
             .font(regular(BODY))

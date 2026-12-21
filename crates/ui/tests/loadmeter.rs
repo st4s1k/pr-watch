@@ -188,3 +188,45 @@ fn load_panel_footer_keeps_vertical_spacing_after_table() {
         "footer spacing collapsed: memory {memory:?}, disks {disks:?}"
     );
 }
+
+fn read_just_over_the_limit() -> Reading {
+    let texts = Texts {
+        ps: String::new(),
+        vm_stat: String::new(),
+        sysctl: String::new(),
+        df_main: String::new(),
+        df_builds: None,
+    };
+    Reading::parse([16.3, 15.0, 14.0], 8, 16.0, &texts, |_| false)
+}
+
+#[test]
+fn a_busy_panel_never_says_the_load_equals_the_limit() {
+    let panel = LoadPanel::without_builds(read_just_over_the_limit);
+    let mut h = Harness::builder()
+        .allow_missing_glyphs()
+        .with_size(vec2(700.0, 900.0))
+        .build_ui(move |ui| {
+            let at = draw(ui, Some(on_ten(4.0)), true);
+            panel.show(&at);
+        });
+    h.get_by_label("\u{b7} 10 cores").click();
+    h.run_steps(2);
+    let by = Instant::now();
+    while h.query_by_label("Memory").is_none() {
+        assert!(by.elapsed() < Duration::from_secs(5), "Memory never showed");
+        std::thread::sleep(Duration::from_millis(10));
+        h.run_steps(1);
+    }
+    assert!(h
+        .query_by_label_contains("Busy \u{b7} runners hold new work")
+        .is_some());
+    let node = h.get_by_label_contains("on 8 cores");
+    let line = node
+        .accesskit_node()
+        .label()
+        .filter(|words| !words.is_empty())
+        .or_else(|| node.accesskit_node().value())
+        .unwrap_or_default();
+    assert_eq!(line, "Load 16.3 on 8 cores. Runners wait above 16.");
+}

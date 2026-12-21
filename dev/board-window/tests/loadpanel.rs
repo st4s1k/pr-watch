@@ -167,7 +167,7 @@ fn the_answer_line_matches_load_above_near_and_under_the_limit() {
     press_meter(&mut busy);
     until(&mut busy, "Memory");
     busy.get_by_label("Busy \u{b7} runners hold new work");
-    busy.get_by_label("Load 29 on 10 cores. Runners wait above 20.");
+    busy.get_by_label("Load 29.0 on 10 cores. Runners wait above 20.");
     busy.get_by_label("Mostly: rustc fix, agy");
 
     let mut near = meter_with(read_near, 1400.0);

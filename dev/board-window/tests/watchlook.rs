@@ -1977,3 +1977,36 @@ fn a_dead_or_stale_ship_standing_does_not_set_the_waited_mark() {
     watchkit::look_once(&mut w);
     assert_eq!(w.mark("runner", "waited"), format!("{NOW}\n"));
 }
+
+fn ups(w: &Made) -> usize {
+    w.wrote
+        .iter()
+        .filter(|name| *name == ".watchdog-up")
+        .count()
+}
+
+#[test]
+fn a_high_process_count_holds_the_looks_back_but_the_heartbeat_still_beats_with_the_same_lanes() {
+    let mut w = Made {
+        stop_at: 2,
+        ..world()
+    };
+    w.set(".process-high", "high");
+    w.set(".watchdog-up", "pr-watch-queue\npr-watch-bugs\n");
+    watchkit::run_watch(&mut w);
+    assert_eq!(ups(&w), 1);
+    assert_eq!(w.file(".watchdog-up"), "pr-watch-queue\npr-watch-bugs\n");
+    assert!(w.started.is_empty() && w.tasks.is_empty());
+}
+
+#[test]
+fn a_high_process_count_with_no_heartbeat_yet_writes_one() {
+    let mut w = Made {
+        stop_at: 2,
+        ..world()
+    };
+    w.set(".process-high", "high");
+    watchkit::run_watch(&mut w);
+    assert_eq!(ups(&w), 1);
+    assert!(w.files.contains_key(".watchdog-up"));
+}

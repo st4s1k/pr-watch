@@ -115,6 +115,7 @@ pub struct Mode {
 
 pub struct Made {
     pub files: BTreeMap<String, String>,
+    pub wrote: Vec<String>,
     pub marks: BTreeMap<(String, String), String>,
     pub tmux: BTreeSet<String>,
     pub holds: Holds,
@@ -169,6 +170,7 @@ pub fn world() -> Made {
     .map(|(name, text)| (name.to_string(), text));
     Made {
         files: files.into(),
+        wrote: vec![],
         marks: BTreeMap::new(),
         tmux: ["pr-watch-tests".to_string()].into(),
         holds: Holds::default(),
@@ -340,7 +342,9 @@ impl WatchState for Roles {
         self.borrow().file(name)
     }
     fn write(&self, name: &str, text: &str) {
-        self.borrow_mut().set(name, text);
+        let mut w = self.borrow_mut();
+        w.wrote.push(name.into());
+        w.set(name, text);
     }
     fn there(&self, name: &str) -> bool {
         self.borrow().files.contains_key(name)

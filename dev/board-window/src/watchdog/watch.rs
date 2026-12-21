@@ -122,7 +122,9 @@ impl<'a> Watch<'a> {
                 let world = RealPressure::at(Path::new(&tools));
                 pressure::tick(self.state, &world);
             });
-            if !pressure::held(self.state) {
+            if pressure::held(self.state) {
+                self.state.write(UP, &self.state.read(UP));
+            } else {
                 self.work_looks();
             }
             self.guarded("orphan net", || self.health.orphan_net());

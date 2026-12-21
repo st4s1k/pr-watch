@@ -920,3 +920,155 @@ proptest! {
         prop_assert!(drawn.is_none());
     }
 }
+
+#[test]
+fn a_line_on_a_merged_pull_goes_only_when_it_says_nothing_but_review_words() {
+    let merged_in = lone(
+        mine("Done", true),
+        vec![pull("shop", 7, "ABC-12", merged("abc1234", Dev::In), true)],
+    );
+    let rows = row(&shop(7), "Merged (`abc1234`), in dev");
+    run(vec![
+        case(
+            "more than review words",
+            merged_in.clone(),
+            doc(
+                &rows,
+                &format!("- Review of {} by the design team.", shop(7)),
+                "Nothing.",
+            ),
+            None,
+        ),
+        case(
+            "no words at all",
+            merged_in,
+            doc(&rows, &format!("- {}.", shop(7)), "Nothing."),
+            None,
+        ),
+    ]);
+}
+
+fn teammate_over() -> StoryFacts {
+    story(
+        vec![
+            over_part("ABC-13", false),
+            part("ABC-14", "Done", "Ana", false, true),
+        ],
+        vec![],
+    )
+}
+
+#[test]
+fn a_line_of_a_part_that_became_over_goes() {
+    let before = story(
+        vec![
+            over_part("ABC-13", false),
+            part("ABC-14", "In Progress", "Ana", false, false),
+        ],
+        vec![],
+    );
+    run(vec![after(
+        "became over",
+        (before, teammate_over()),
+        doc(
+            "",
+            "- ABC-13: In Progress.\n- ABC-14 is with the design team.",
+            "Nothing.",
+        ),
+        Some(doc("", "- ABC-13: In Progress.", "Nothing.")),
+    )]);
+}
+
+#[test]
+fn a_line_in_the_drawn_form_of_an_over_part_goes_only_with_a_known_status_and_person() {
+    let kept = |line: &str| doc("", &format!("- ABC-13: In Progress.\n- {line}"), "Nothing.");
+    let gone = || Some(doc("", "- ABC-13: In Progress.", "Nothing."));
+    run(vec![
+        case(
+            "a known person",
+            teammate_over(),
+            kept("ABC-14, Ana: Blocked."),
+            gone(),
+        ),
+        case(
+            "nobody",
+            teammate_over(),
+            kept("ABC-14, nobody: Blocked."),
+            gone(),
+        ),
+        case(
+            "a person not known",
+            teammate_over(),
+            kept("ABC-14, Zed: Blocked."),
+            None,
+        ),
+        case(
+            "a status not known",
+            teammate_over(),
+            kept("ABC-14, Ana: Somewhere."),
+            None,
+        ),
+    ]);
+}
+
+#[test]
+fn a_line_naming_one_open_part_takes_its_current_status_and_owner() {
+    let facts = story(
+        vec![
+            over_part("ABC-13", false),
+            part("ABC-14", "Blocked", "Ben", false, false),
+        ],
+        vec![],
+    );
+    run(vec![case(
+        "swapped in place",
+        facts,
+        doc(
+            "",
+            "- ABC-13: In Progress.\n- ABC-14 is In Progress with Ana, waiting for design.",
+            "Nothing.",
+        ),
+        Some(doc(
+            "",
+            "- ABC-13: In Progress.\n- ABC-14 is Blocked with Ben, waiting for design.",
+            "Nothing.",
+        )),
+    )]);
+}
+
+#[test]
+fn a_wait_is_covered_only_by_a_line_naming_it_and_main_runs_never_by_other_words() {
+    let running = lone(
+        mine("Done", true),
+        vec![pull(
+            "shop",
+            7,
+            "ABC-12",
+            merged("abc1234", Dev::Waits),
+            true,
+        )],
+    );
+    let rows = row(&shop(7), "Merged (`abc1234`)");
+    run(vec![
+        case(
+            "a line naming nothing",
+            teammate_over(),
+            doc("", "Needs the design team's answer first.", "Nothing."),
+            Some(doc(
+                "",
+                "Needs the design team's answer first.\n\nABC-13: In Progress.",
+                "Nothing.",
+            )),
+        ),
+        case(
+            "other words on a running main",
+            running,
+            doc(&rows, &format!("{} waits on main.", shop(7)), "Nothing."),
+            Some(doc(
+                &row("shop#7", "Merged (abc1234)"),
+                "shop#7 waits on main.\n\nMain's run of shop#7.",
+                "Nothing.",
+            )),
+        ),
+    ]);
+}

@@ -49,7 +49,7 @@ fn a_run_home_sets_home_and_keeps_the_toolchain_homes_of_the_real_one() {
     };
     assert_eq!(get("HOME"), Some(home.dir().into()));
     assert_eq!(get("USERPROFILE"), Some(home.dir().into()));
-    assert_eq!(get("CARGO_HOME"), Some("/real/me/.cargo".into()));
+    assert_eq!(get("CARGO_HOME"), Some(real.join(".cargo").into()));
     assert_eq!(get("RUSTUP_HOME"), Some("/set/rustup".into()));
     let _ = fs::remove_dir_all(&temp);
 }

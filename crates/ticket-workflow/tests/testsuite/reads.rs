@@ -547,8 +547,10 @@ mod read_unlisted_repo {
             config,
             "[url \"{}\"]\n\tinsteadOf = https://github.com/acme/money-lib.git\n\
              [url \"{}\"]\n\tinsteadOf = https://github.com/acme/billing.git\n",
-            bare.display(),
-            home.join("no-such-remote.git").display()
+            prw_types::hostpath::HostPath::to_slashes(&bare.to_string_lossy()),
+            prw_types::hostpath::HostPath::to_slashes(
+                &home.join("no-such-remote.git").to_string_lossy()
+            )
         )
         .unwrap();
         (pinned, latest)

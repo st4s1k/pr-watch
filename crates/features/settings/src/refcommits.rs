@@ -322,7 +322,10 @@ impl<'a> RefCommits<'a> {
         }
         match git.changed(dir, since, &commit) {
             Ok(listed) => RefDiff::Files(listed.into_iter().collect()),
-            Err(_) => RefDiff::None,
+            Err(why) => {
+                prw_core::log::action(&format!("reference repo {name}: diff since {since} failed, every read file counts as changed: {why}"));
+                RefDiff::All
+            }
         }
     }
 

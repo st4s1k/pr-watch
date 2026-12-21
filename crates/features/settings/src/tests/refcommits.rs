@@ -155,6 +155,28 @@ fn a_since_commit_that_is_gone_counts_every_read_path() {
 }
 
 #[test]
+fn a_diff_that_fails_counts_every_read_path() {
+    let world = RefWorld::new("commits-diff-fails");
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+    world.save_refs(&json!({
+        &folder: {"name": "platform", "path": &folder, "kind": "git", "sha": "22222222222222"}
+    }));
+
+    let mut git = MockGit::new();
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_changed()
+        .returning(|_, _, _| Err(Failed::Said("timeout".into())));
+
+    let found = RefCommits::of(&world.state_dir, Some(&git)).changed(
+        "platform",
+        "11111111111111",
+        &["a.md".into(), "b.md".into()],
+    );
+    assert_eq!(found, vec!["a.md".to_string(), "b.md".to_string()]);
+}
+
+#[test]
 fn a_docs_folder_compares_each_files_hash() {
     let world = RefWorld::new("commits-docs");
     let folder = world.folder("notes");

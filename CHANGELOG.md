@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Shut down or Power on that cannot be saved says the choice comes back at the next start
+
+- **Fixed** When a Shut down or a Power on cannot be saved, its line now says what it did and why it was not saved.
+  It also says the old choice comes back at the next start of PR Watch. Before, it showed only the database error, which read as if nothing had happened.
+  When the next start does what you pressed anyway, the line says "shut down" or "powered on", as after a good save.
+
 ### Of two finished subtasks, the one merged later carries the story's move
 
 - **Fixed** When two of your subtasks of a story are finished at the story's status, the one merged later now carries the story's move. That is the same subtask that gets the QA note. Before, the move went with the higher ticket number, so the move and the QA note could hang on different subtasks.

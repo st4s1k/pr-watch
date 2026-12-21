@@ -76,6 +76,16 @@ fn the_room_time_is_the_last_gate_note_of_the_refusal() {
 }
 
 #[test]
+fn a_new_stamp_counts_unless_a_lane_other_than_tools_sees_only_files_it_ignores() {
+    let board = vec!["dev/board-window/src/board.rs".to_string()];
+    let nap = vec!["dev/board-window/src/loops/nap.rs".to_string()];
+    assert!(!Pass::stamp_counts("bugs", Some(&board)));
+    assert!(Pass::stamp_counts("bugs", Some(&nap)));
+    assert!(Pass::stamp_counts("tools", Some(&board)));
+    assert!(Pass::stamp_counts("bugs", None));
+}
+
+#[test]
 fn new_code_ignores_ui_only_diffs_for_non_tools_lanes() {
     let mut ui_only = FakePass {
         lane: "bugs",

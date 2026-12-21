@@ -250,16 +250,21 @@ impl Pass {
             return self.effective_code.clone();
         }
         self.last_stamp = stamp.clone();
-        if self.name() != "tools" {
-            if let Some(files) = self.code_diff() {
-                if !Nap::code_matters(self.name(), &files) {
-                    self.start_sha = Self::head_sha(&self.waits.ship.q.tools);
-                    return self.effective_code.clone();
-                }
-            }
+        let changed = if self.name() == "tools" {
+            None
+        } else {
+            self.code_diff()
+        };
+        if !Self::stamp_counts(self.name(), changed.as_deref()) {
+            self.start_sha = Self::head_sha(&self.waits.ship.q.tools);
+            return self.effective_code.clone();
         }
         self.effective_code = stamp;
         self.effective_code.clone()
+    }
+
+    pub fn stamp_counts(lane: &str, changed: Option<&[String]>) -> bool {
+        changed.is_none_or(|files| Nap::code_matters(lane, files))
     }
 
     pub fn restart_me(&mut self) {

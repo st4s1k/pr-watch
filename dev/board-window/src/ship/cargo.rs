@@ -110,6 +110,19 @@ impl Checks {
         }
     }
 
+    pub fn of_changed(files: Option<&[String]>) -> Checks {
+        match files {
+            Some(files) => Checks::of(files),
+            None => Checks {
+                app: true,
+                guard: true,
+                devboard: true,
+                crates: CRATES.to_vec(),
+                touched: Box::default(),
+            },
+        }
+    }
+
     fn touched(files: &[String]) -> Box<[String]> {
         let mut dirs = vec![];
         for path in files.iter().filter(|path| Cargo::is_rust(path)) {
@@ -202,16 +215,6 @@ fn shell_word(word: &str) -> String {
     }
 }
 
-fn cloud_checks() -> Checks {
-    Checks {
-        app: true,
-        guard: true,
-        devboard: true,
-        crates: CRATES.to_vec(),
-        touched: Box::default(),
-    }
-}
-
 fn dir_has_doctests(dir: &Path, in_src: bool) -> bool {
     let Ok(entries) = fs::read_dir(dir) else {
         return false;
@@ -286,7 +289,7 @@ impl Cargo<'_> {
     }
 
     pub fn cloud_steps() -> Vec<String> {
-        phases(&cloud_checks(), &Packages::default(), false)
+        phases(&Checks::of_changed(None), &Packages::default(), false)
             .into_iter()
             .flatten()
             .map(|(_, args)| {
@@ -408,8 +411,7 @@ impl Cargo<'_> {
         release: &dyn ShipRelease,
         sha: &str,
     ) -> Option<(Vec<String>, String)> {
-        let files = w.changed(sha);
-        let checks = Checks::of(&files);
+        let checks = Checks::of_changed(w.changed(sha).as_deref());
         if checks.is_empty() {
             return Some((vec![], String::new()));
         }

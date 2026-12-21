@@ -2887,3 +2887,97 @@ fn push_cargo_sets_cargo_check_kind_and_restores_push_stage() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+const EVERY_CHECK: &str =
+    "cargo dev/board-window dev/ticketboard/crates/ticketboard dev/cargo-slot abc1234def";
+const UNREAD: &str = "  git could not list the files abc1234 changed: every check runs";
+
+fn unread() -> Kit {
+    let mut w = kit();
+    w.unread_diffs = vec![SHA.into(), "fixed01".into()];
+    w
+}
+
+#[test]
+fn a_build_whose_changed_files_git_could_not_list_gets_every_check() {
+    let mut w = unread();
+    assert_eq!(
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.steps_of("cargo"), [EVERY_CHECK], "{:?}", w.steps);
+    assert_eq!(
+        w.said.iter().filter(|line| *line == UNREAD).count(),
+        1,
+        "{:?}",
+        w.said
+    );
+    assert!(said(&w, "  abc1234 passes cargo"), "{:?}", w.said);
+}
+
+#[test]
+fn a_build_whose_changed_files_git_could_not_list_is_not_pushed_when_its_check_fails() {
+    let mut w = unread();
+    w.cargos = vec![vec!["clippy".into()], vec!["clippy".into()]];
+    w.ends = vec![ended("READY fixed01 fix", "claude-opus-5-5")];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
+        Shipped::Parked
+    );
+    assert_eq!(
+        w.steps_of("cargo"),
+        [EVERY_CHECK, &EVERY_CHECK.replace("abc1234def", "fixed01")]
+    );
+    assert_eq!(w.steps_of("push"), Vec::<&str>::new());
+}
+
+#[test]
+fn the_cargo_check_of_a_build_whose_changed_files_git_could_not_list_runs_cargo() {
+    let mut w = unread();
+    assert_eq!(
+        shipkit::cargo_check(&mut w, SHA),
+        Some((vec![], String::new()))
+    );
+    assert_eq!(w.steps_of("cargo"), [EVERY_CHECK]);
+    assert!(said(&w, "  abc1234 runs cargo"), "{:?}", w.said);
+
+    let mut red = unread();
+    red.cargos = vec![vec!["clippy".into()]];
+    let (bad, log) = shipkit::cargo_check(&mut red, SHA).expect("a check ran");
+    assert_eq!(bad, ["clippy"]);
+    assert_ne!(log, "");
+}
+
+#[test]
+fn a_train_build_whose_changed_files_git_could_not_list_joins_the_train_and_says_so_once() {
+    let mut w = unread();
+    let train = FakeShipTrain::shipping("pushed999");
+    assert_eq!(
+        shipkit::ship_with_train(&mut w, &train, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(train.joined.borrow().as_slice(), [SHA], "{:?}", w.steps);
+    assert_eq!(
+        w.said.iter().filter(|line| *line == UNREAD).count(),
+        1,
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn every_check_is_the_app_the_guard_the_devboard_and_each_crate_with_no_crate_narrowing() {
+    let every = Checks::of_changed(None);
+    assert!(every.app && every.guard && every.devboard, "{every:?}");
+    assert_eq!(
+        every.crates,
+        [
+            "dev/board-window",
+            "dev/ticketboard/crates/ticketboard",
+            "dev/cargo-slot"
+        ]
+    );
+    assert!(every.touched.is_empty());
+    let files = vec![RUST_FILE.to_string()];
+    assert_eq!(Checks::of_changed(Some(&files)), Checks::of(&files));
+}

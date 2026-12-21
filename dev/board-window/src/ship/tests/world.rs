@@ -384,3 +384,49 @@ fn a_new_ship_takes_the_cargo_folder_every_other_check_takes() {
     let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", ""));
     assert_eq!(w.cargo, Cargo::home());
 }
+
+#[test]
+fn the_files_a_build_changed_are_none_when_git_cannot_list_them() {
+    let dir = std::env::temp_dir().join(format!("prw-changed-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let repo = dir.join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(args)
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}: {out:?}");
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    git(&["init", "-q"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "first"]);
+    let main = git(&["rev-parse", "HEAD"]);
+    git(&["update-ref", "refs/remotes/origin/main", &main]);
+    fs::write(repo.join("one.rs"), "fn one() {}\n").unwrap();
+    git(&["add", "one.rs"]);
+    git(&["commit", "-q", "-m", "one"]);
+    let one = git(&["rev-parse", "HEAD"]);
+    let w = Real::on(
+        Queue::new(
+            &dir.join("dev"),
+            repo.clone(),
+            PathBuf::from("/usr/bin/git"),
+            Duration::from_secs(60),
+        ),
+        Lane::of("", "", "", ""),
+    );
+    assert_eq!(w.changed("0123456789abcdef0123456789abcdef01234567"), None);
+    assert_eq!(w.changed(&one), Some(vec!["one.rs".to_string()]));
+    assert_eq!(w.changed(&main), Some(vec![]));
+    let _ = fs::remove_dir_all(&dir);
+}

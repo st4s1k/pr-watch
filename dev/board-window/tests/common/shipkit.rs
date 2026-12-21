@@ -1,4 +1,4 @@
-use prw_dev::ship::cargo::Checks;
+use prw_dev::ship::cargo::{Cargo, Checks};
 use prw_dev::ship::cicheck::{CiOutcome, RunCancelled};
 use prw_dev::ship::clock::Clock;
 use prw_dev::ship::covered::Covered;
@@ -79,6 +79,7 @@ pub struct Kit {
     pub not_last: Vec<String>,
     pub done_whys: Vec<String>,
     pub changed: Vec<String>,
+    pub unread_diffs: Vec<String>,
     pub changed_ranges: Vec<(String, Vec<String>)>,
     pub files: Vec<(String, String)>,
     pub parses: Vec<Parsed>,
@@ -185,6 +186,7 @@ pub fn kit() -> Kit {
         not_last: vec![],
         done_whys: vec![],
         changed: vec![],
+        unread_diffs: vec![],
         changed_ranges: vec![],
         files: vec![],
         parses: vec![],
@@ -287,6 +289,10 @@ pub fn ship_with_train(
     with_kit(w, |c| {
         Shipping::new(c, c, c, c, c, c).ship_with_train(train, lane, sha, given)
     })
+}
+
+pub fn cargo_check(w: &mut Kit, sha: &str) -> Option<(Vec<String>, String)> {
+    with_kit(w, |c| Cargo::check(c, c, c, sha))
 }
 
 pub fn covered_check(w: &mut Kit, lane: &str, sha: &str) -> Vec<String> {
@@ -925,8 +931,9 @@ impl ShipWorld for Roles {
     fn is_commit(&self, sha: &str) -> bool {
         !self.borrow().not_commits.iter().any(|word| word == sha)
     }
-    fn changed(&self, _sha: &str) -> Vec<String> {
-        self.borrow().changed.clone()
+    fn changed(&self, sha: &str) -> Option<Vec<String>> {
+        let w = self.borrow();
+        (!w.unread_diffs.iter().any(|unread| unread == sha)).then(|| w.changed.clone())
     }
     fn file_at(&self, _sha: &str, path: &str) -> Option<String> {
         self.borrow()

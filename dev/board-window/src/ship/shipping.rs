@@ -199,7 +199,7 @@ impl<'a> Shipping<'a> {
         }
         if skip
             || (!title.is_empty() && self.joins.joined(&title).is_some())
-            || Checks::of(&self.w.changed(sha)).is_empty()
+            || self.checks_of(sha).is_empty()
         {
             return self.finish_ship_checked(lane, sha, &title, seen.as_deref(), skip, None);
         }
@@ -364,6 +364,17 @@ impl<'a> Shipping<'a> {
         how
     }
 
+    fn checks_of(&self, sha: &str) -> Checks {
+        let changed = self.w.changed(sha);
+        if changed.is_none() {
+            self.release.say(&format!(
+                "  git could not list the files {} changed: every check runs",
+                short(sha)
+            ));
+        }
+        Checks::of_changed(changed.as_deref())
+    }
+
     fn parked_during_build(&self, sha: &str, title: &str) -> bool {
         let Some(slug) = Some(title)
             .filter(|t| !t.is_empty())
@@ -389,7 +400,7 @@ impl<'a> Shipping<'a> {
                 short(sha)
             ));
         } else {
-            let checks = Checks::of(&self.w.changed(sha));
+            let checks = self.checks_of(sha);
             if !checks.is_empty() {
                 let outcome = if self.no_ci.take() {
                     CiOutcome::Unavailable(String::new())

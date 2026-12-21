@@ -5,7 +5,7 @@ use super::Commit;
 
 pub trait ShipWorld {
     fn is_commit(&self, sha: &str) -> bool;
-    fn changed(&self, sha: &str) -> Vec<String>;
+    fn changed(&self, sha: &str) -> Option<Vec<String>>;
     fn file_at(&self, sha: &str, path: &str) -> Option<String>;
     fn parse(&self, path: &str, text: &str) -> Parsed;
     fn write(&self, path: &str, text: &str);

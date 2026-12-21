@@ -1408,12 +1408,15 @@ impl ShipWorld for Real {
                 .ok()
     }
 
-    fn changed(&self, sha: &str) -> Vec<String> {
-        self.out(&["diff", "--name-only", &format!("{MAIN}...{sha}")])
-            .lines()
-            .filter(|l| !l.is_empty())
-            .map(String::from)
-            .collect()
+    fn changed(&self, sha: &str) -> Option<Vec<String>> {
+        let diff = self.git(&["diff", "--name-only", &format!("{MAIN}...{sha}")]);
+        diff.ok().then(|| {
+            diff.stdout
+                .lines()
+                .filter(|l| !l.is_empty())
+                .map(String::from)
+                .collect()
+        })
     }
 
     fn file_at(&self, sha: &str, path: &str) -> Option<String> {

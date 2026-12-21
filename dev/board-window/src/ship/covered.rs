@@ -43,7 +43,7 @@ impl Covered {
             return vec![];
         }
         let build = short(sha);
-        let changed = w.changed(sha);
+        let changed = w.changed(sha).unwrap_or_default();
         let kept: Vec<String> = changed
             .into_iter()
             .filter(|f| w.file_at(sha, f).is_some())

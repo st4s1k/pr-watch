@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use super::*;
 use prw_core::errorreport::ErrorSeverity;
+use prw_types::fresh_dir;
 
 const NOON: i64 = 1_800_000_000;
 const DAY: i64 = 86_400;
@@ -39,9 +40,7 @@ fn an_error_with_no_recovery_began_when_it_was_first_seen() {
 
 #[test]
 fn a_report_sends_its_notice_through_the_set_notifier() {
-    let dir = std::env::temp_dir().join(format!("prw-report-notifier-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-report-notifier");
     let state_dir = StateDir::new(&dir);
     let notices = Arc::new(Mutex::new(Vec::new()));
     let kept = Arc::clone(&notices);

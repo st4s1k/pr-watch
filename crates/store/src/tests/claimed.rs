@@ -1,6 +1,7 @@
 use super::*;
 use crate::keep;
 use crate::store::{self, Db};
+use prw_types::fresh_dir;
 use serde_json::json;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -368,9 +369,7 @@ fn stored_text(conn: &Db) -> String {
 }
 
 fn file_db(name: &str) -> (std::path::PathBuf, Db) {
-    let dir = std::env::temp_dir().join(format!("prw-claimed-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("the test folder");
+    let dir = fresh_dir(&format!("prw-claimed-{name}"));
     let db = store::open(&dir.join("pr-watch.db")).expect("a file db");
     (dir, db)
 }

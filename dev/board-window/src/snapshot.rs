@@ -164,14 +164,14 @@ impl Default for Snapshot {
 fn done_of(r: &Value, key: &str) -> LaneDone {
     match &r["done"][key] {
         Value::Null => Err("not read".into()),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(e.to_string())),
+        v => LaneDone::deserialize(v).unwrap_or_else(|e| Err(e.to_string())),
     }
 }
 
 fn listed<T: DeserializeOwned>(r: &Value, what: &str, key: &str) -> Listed<T> {
     match &r[what][key] {
         Value::Null => Listed::default(),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Listed {
+        v => Listed::deserialize(v).unwrap_or_else(|e| Listed {
             rows: vec![],
             bad: vec![format!("{what}: {e}")],
         }),
@@ -181,7 +181,7 @@ fn listed<T: DeserializeOwned>(r: &Value, what: &str, key: &str) -> Listed<T> {
 fn made<T: DeserializeOwned>(v: &Value, what: &str) -> Result<T, Error> {
     match v {
         Value::Null => Err(Error::Unread("not read".into())),
-        v => serde_json::from_value::<Result<T, String>>(v.clone())
+        v => <Result<T, String>>::deserialize(v)
             .unwrap_or_else(|e| Err(format!("{what}: {e}")))
             .map_err(Error::Unread),
     }
@@ -261,7 +261,7 @@ fn health_of(r: &Value) -> Result<Option<Vec<Found>>, Error> {
 fn stuck_of(r: &Value) -> Result<Vec<StuckRow>, Error> {
     match &r["stuck"] {
         Value::Null => Ok(vec![]),
-        v => serde_json::from_value(v.clone()).map_err(|e| Error::Unread(format!("stuck: {e}"))),
+        v => Vec::deserialize(v).map_err(|e| Error::Unread(format!("stuck: {e}"))),
     }
 }
 
@@ -282,28 +282,28 @@ fn item_history_of(r: &Value) -> BTreeMap<Step, History> {
 fn quota_of(r: &Value) -> Option<Quota> {
     match &r["quota"] {
         Value::Null => None,
-        v => serde_json::from_value(v.clone()).ok(),
+        v => Quota::deserialize(v).ok(),
     }
 }
 
 fn shares_of(r: &Value) -> Shares {
     match &r["shares"] {
         Value::Null => Err("not read".into()),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("shares: {e}"))),
+        v => Shares::deserialize(v).unwrap_or_else(|e| Err(format!("shares: {e}"))),
     }
 }
 
 fn jobs_of(r: &Value) -> Vec<Job> {
     match &r["jobs"] {
         Value::Null => jobrows::defaults(),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|_| jobrows::defaults()),
+        v => Vec::deserialize(v).unwrap_or_else(|_| jobrows::defaults()),
     }
 }
 
 fn watchdog_of(r: &Value) -> Watchdog {
     match &r["watchdog"] {
         Value::Null => Watchdog::default(),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Watchdog {
+        v => Watchdog::deserialize(v).unwrap_or_else(|e| Watchdog {
             running: Err(format!("watchdog: {e}")),
             ..Watchdog::default()
         }),
@@ -313,7 +313,7 @@ fn watchdog_of(r: &Value) -> Watchdog {
 fn sessions_of(r: &Value) -> Sessions {
     match &r["sessions"] {
         Value::Null => Sessions::default(),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Sessions {
+        v => Sessions::deserialize(v).unwrap_or_else(|e| Sessions {
             bad: vec![format!("Sessions: {e}")],
             ..Sessions::default()
         }),
@@ -404,11 +404,11 @@ impl Snapshot {
         }
         let topics: Option<Vec<Topic>> = match &r["topics"] {
             Value::Null => None,
-            v => serde_json::from_value(v.clone()).ok(),
+            v => Vec::deserialize(v).ok(),
         };
         let digs: Option<Vec<Dig>> = match &r["digs"] {
             Value::Null => None,
-            v => serde_json::from_value(v.clone()).ok(),
+            v => Vec::deserialize(v).ok(),
         };
         Self::build(r, topics, digs, None)
     }
@@ -659,7 +659,7 @@ impl Snapshot {
     pub fn waiting_of(r: &Value) -> Waiting {
         match &r["waiting"] {
             Value::Null => Waiting::default(),
-            v => serde_json::from_value(v.clone()).unwrap_or_else(|e| {
+            v => Waiting::deserialize(v).unwrap_or_else(|e| {
                 let why = format!("waiting: {e}");
                 Waiting { needs: Err(why) }
             }),
@@ -686,7 +686,7 @@ impl Snapshot {
     pub fn pace_opt(r: &Value) -> Option<Usage> {
         match &r["pace"] {
             Value::Null => None,
-            v => Some(serde_json::from_value(v.clone()).unwrap_or_else(|e| Usage {
+            v => Some(Usage::deserialize(v).unwrap_or_else(|e| Usage {
                 line: Err(format!("pace: {e}")),
                 ..Usage::default()
             })),
@@ -698,7 +698,7 @@ impl Snapshot {
     }
 
     pub fn agy_series_of(r: &Value) -> Option<AgySplit> {
-        serde_json::from_value(r["agy_series"].clone()).ok()
+        AgySplit::deserialize(&r["agy_series"]).ok()
     }
 
     pub fn errors_of(r: &Value) -> Result<Errors, Error> {

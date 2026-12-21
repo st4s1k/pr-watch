@@ -641,7 +641,7 @@ fn a_queues_part_of_the_wrong_shape_keeps_its_words() {
     r["queues"]["queue"] = serde_json::json!({ "rows": "nope" });
     let s = Snapshot::of(&r);
     let queue = &s.lane("queue").unwrap().queue;
-    assert!(queue.rows.is_empty());
+    assert_eq!(queue.rows.len(), 0);
     assert_eq!(
         queue.bad,
         ["queues: invalid type: string \"nope\", expected a sequence"]

@@ -30,6 +30,7 @@ tracing.workspace = true
 mockall.workspace = true
 prw-answers.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }
+prw-pr = { workspace = true, features = ["mocks"] }
 prw-store = { workspace = true, features = ["mocks"] }
 prw-writing.workspace = true
 proptest.workspace = true

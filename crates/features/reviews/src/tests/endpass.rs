@@ -348,22 +348,7 @@ impl World {
             ..mocks.reviews(&state_dir, &self.sessions, &self.programs)
         };
         let end = parts.end_pass(&self.host, &close);
-        let mut ctx = Ctx {
-            conn: &mut self.conn,
-            state_dir: &state_dir,
-            reg: &self.reg,
-            now: self.now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut self.conn, &self.reg, &state_dir, self.now);
         act(&end, &mut ctx)
     }
 
@@ -709,22 +694,7 @@ fn resume_finishes_stuck_end_pass_without_me_in_config() {
         ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
     };
     let end = parts.end_pass(&w.host, &close);
-    let mut ctx = Ctx {
-        conn: &mut w.conn,
-        state_dir: &state_dir,
-        reg: &w.reg,
-        now: NOW + ABANDONED + 10,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut w.conn, &w.reg, &state_dir, NOW + ABANDONED + 10);
     end.resume(&mut ctx);
     assert_eq!(w.reviewed(), Some("a000301".into()));
 }
@@ -1033,22 +1003,7 @@ fn login_resolution_follows_account_presence() {
             ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
         };
         let end = parts.end_pass(&w.host, &close);
-        let mut ctx = Ctx {
-            conn: &mut w.conn,
-            state_dir: &state_dir,
-            reg: &w.reg,
-            now: NOW + ABANDONED + 10,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut w.conn, &w.reg, &state_dir, NOW + ABANDONED + 10);
         end.resume(&mut ctx);
     }
 }

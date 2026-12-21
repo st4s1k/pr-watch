@@ -35,16 +35,7 @@ fn text_pass_start_lines_wraps_title_and_description() {
         .unwrap();
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
-    let ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: 1_700_000_000,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork::default(),
-        auto_branch: prw_store::check::AutoBranch::default(),
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_700_000_000);
     let text = TextPass::start_lines(&ctx, "orders#7", &[]).unwrap();
     assert!(Outside::contains_only_wrapped(&text, INJECT), "{text}");
     assert_eq!(text.matches(INJECT).count(), 2, "{text}");

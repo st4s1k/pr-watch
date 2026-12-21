@@ -100,22 +100,7 @@ impl World {
             resolve_login: true,
             include_mine: false,
         };
-        let mut ctx = Ctx {
-            conn: &mut self.conn,
-            state_dir: &state_dir,
-            reg: &self.reg,
-            now: NOW,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut self.conn, &self.reg, &state_dir, NOW);
         PassWord::of(parts, None, Some("no git"), &args).run(&mut ctx, Ok(said))
     }
 }

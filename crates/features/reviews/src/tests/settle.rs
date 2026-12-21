@@ -55,22 +55,9 @@ impl World {
             .send(&mut self.conn, &self.reg, BEGAN)
             .unwrap();
         }
-        let mut ctx = Ctx {
-            conn: &mut self.conn,
-            state_dir: &state_dir,
-            reg: &self.reg,
-            now: BEGAN,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut self.conn, &self.reg, &state_dir, BEGAN);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
         ReviewPass::of(PR_KEY).queue(&mut ctx).unwrap();
         ReviewPass::of(PR_KEY)
             .advance(&mut ctx, PassEvent::Start, Who::App)
@@ -121,22 +108,9 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
     let mut w = World::new("never-began");
     w.setup_running_pass(0);
     let state_dir = StateDir::new(&w.dir);
-    let mut ctx = Ctx {
-        conn: &mut w.conn,
-        state_dir: &state_dir,
-        reg: &w.reg,
-        now: BEGAN + 601,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut w.conn, &w.reg, &state_dir, BEGAN + 601);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     let mocks = crate::sessionworld::Mocks::default();
     Act::settle(
         &mut ctx,
@@ -158,42 +132,17 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
 
 impl World {
     fn ctx_at<'a>(&'a mut self, state_dir: &'a StateDir, now: i64) -> Ctx<'a> {
-        Ctx {
-            conn: &mut self.conn,
-            state_dir,
-            reg: &self.reg,
-            now,
-            settings: prw_core::config::Settings::of(state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        }
+        let mut ctx = Ctx::at(&mut self.conn, &self.reg, state_dir, now);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
+        ctx
     }
 
     fn settle_at(&mut self, now: i64) {
         let state_dir = StateDir::new(&self.dir);
-        let mut ctx = Ctx {
-            conn: &mut self.conn,
-            state_dir: &state_dir,
-            reg: &self.reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut self.conn, &self.reg, &state_dir, now);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
         let mocks = crate::sessionworld::Mocks::default();
         Act::settle(
             &mut ctx,

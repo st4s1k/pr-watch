@@ -71,22 +71,14 @@ impl World {
 
     fn each(&mut self, tbl: &str, key: &str, minutes: i64) -> Option<String> {
         let state_dir = prw_types::statedir::StateDir::new(&self.dir);
-        let mut ctx = Ctx {
-            conn: &mut self.conn,
-            state_dir: &state_dir,
-            reg: &self.ctx_reg,
-            now: BEGAN + minutes * 60,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(
+            &mut self.conn,
+            &self.ctx_reg,
+            &state_dir,
+            BEGAN + minutes * 60,
+        );
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
         let settings = Settings::of(&state_dir);
         Reread::each(&mut ctx, &settings, tbl, key).unwrap();
         Said::said(ctx.conn, tbl, key, BEGAN)

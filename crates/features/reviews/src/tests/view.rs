@@ -22,22 +22,9 @@ fn send(conn: &mut store::Db, reg: &Registry, event: &str, by: &str, now: i64) {
 
 fn background(conn: &mut store::Db, reg: &Registry, dir: &std::path::Path) -> Value {
     let state_dir = StateDir::new(dir);
-    let mut ctx = Ctx {
-        conn,
-        state_dir: &state_dir,
-        reg,
-        now: BEGAN,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(conn, reg, &state_dir, BEGAN);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     let w = crate::sessionworld::World::new("view");
     View::write(
         &mut ctx,
@@ -147,22 +134,9 @@ fn a_pass_started_before_view_writes_is_not_overwritten_with_empty() {
     crate::register(&mut reg);
     send(&mut conn, &reg, "queue", "app", BEGAN);
     let state_dir = StateDir::new(&dir);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: BEGAN,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, BEGAN);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     let w = crate::sessionworld::World::new("view-race");
     let lane = RacyLane {
         ctx: std::cell::RefCell::new(&mut ctx),
@@ -214,22 +188,9 @@ fn view_write_holds_one_write_lock_for_its_read_and_write() {
     send(&mut conn, &reg, "start", "app", BEGAN);
     send(&mut conn, &reg, "pause", "you", BEGAN + 10);
     let state_dir = StateDir::new(&dir);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: BEGAN + 10,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, BEGAN + 10);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     let w = crate::sessionworld::World::new("view-lock");
     let lane = CountingLane {
         ctx: std::cell::RefCell::new(&mut ctx),
@@ -284,22 +245,9 @@ fn a_pause_before_view_writes_keeps_paused_on_the_card() {
     send(&mut conn, &reg, "queue", "app", BEGAN);
     send(&mut conn, &reg, "start", "app", BEGAN);
     let state_dir = StateDir::new(&dir);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: BEGAN + 10,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, BEGAN + 10);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     let w = crate::sessionworld::World::new("view-pause-race");
     let lane = PauseBeforeWrite {
         ctx: std::cell::RefCell::new(&mut ctx),

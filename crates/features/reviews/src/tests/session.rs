@@ -180,22 +180,7 @@ impl World {
             ..mocks.reviews(&state_dir, &self.sw.sessions, &self.sw.programs)
         };
         let words = parts.session_words(&self.host, &close);
-        let mut ctx = Ctx {
-            conn: &mut self.conn,
-            state_dir: &state_dir,
-            reg: &self.reg,
-            now: self.now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut self.conn, &self.reg, &state_dir, self.now);
         act(&words, &mut ctx)
     }
 

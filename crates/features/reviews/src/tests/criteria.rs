@@ -13,22 +13,9 @@ fn lines_of(name: &str, table: &Value) -> Vec<String> {
     prw_pr::register(&mut reg);
     crate::register(&mut reg);
     let state_dir = StateDir::new(&dir);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: 1_000_000,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_000_000);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     Criteria::keep_table(&mut ctx, PR_KEY, table).unwrap();
     let lines = Criteria::start_lines(&ctx, PR_KEY, "ORD-5", false);
     drop(std::fs::remove_dir_all(&dir));

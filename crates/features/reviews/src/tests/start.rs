@@ -121,16 +121,7 @@ fn a_text_read_before_the_pr_has_a_head_reads_back() {
         prw_store::registry::Registry::default(),
     );
     prw_pr::register(&mut reg);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: 0,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork::default(),
-        auto_branch: prw_store::check::AutoBranch::default(),
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 0);
     TextPass::begin(&mut ctx, "orders#7", false).unwrap();
     TextPass::finish(&mut ctx, "orders#7").unwrap();
     prw_store::keep::Keep::on(&conn)

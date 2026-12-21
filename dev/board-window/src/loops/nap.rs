@@ -95,11 +95,6 @@ impl Nap {
         if w.came() || w.code() == code {
             return false;
         }
-        if let Some(files) = w.code_diff() {
-            if !Self::code_matters(&w.lane_name(), &files) {
-                return false;
-            }
-        }
         w.standing_stop(Stop::Restart);
         w.say(NEW_CODE);
         w.restart_me();

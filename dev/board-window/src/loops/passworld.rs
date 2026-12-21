@@ -45,12 +45,6 @@ pub trait PassWorld {
     fn waiting(&mut self, why: &str);
     fn code(&mut self) -> String;
     fn restart_me(&mut self);
-    fn lane_name(&mut self) -> String {
-        String::new()
-    }
-    fn code_diff(&mut self) -> Option<Vec<String>> {
-        None
-    }
     fn standing_init(&mut self) {}
     fn standing_stage(&mut self, _stage: Stage, _item: &str) {}
     fn standing_wait(&mut self, _why: Option<WaitWhy>, _until: Option<i64>) {}

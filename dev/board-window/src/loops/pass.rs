@@ -211,11 +211,7 @@ impl Pass {
         self.waits.waiting(why);
     }
 
-    pub fn lane_name(&self) -> &str {
-        self.name()
-    }
-
-    pub fn code_diff(&mut self) -> Option<Vec<String>> {
+    fn code_diff(&mut self) -> Option<Vec<String>> {
         if self.start_sha.is_empty() {
             return None;
         }
@@ -382,12 +378,6 @@ impl<T: HasPass> PassWorld for T {
     }
     fn restart_me(&mut self) {
         self.pass().restart_me();
-    }
-    fn lane_name(&mut self) -> String {
-        self.pass().lane_name().to_string()
-    }
-    fn code_diff(&mut self) -> Option<Vec<String>> {
-        self.pass().code_diff()
     }
     fn standing_init(&mut self) {
         self.pass().standing_init();

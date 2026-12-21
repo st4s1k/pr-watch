@@ -5,9 +5,8 @@ use crate::control::Tmux;
 use jiff::Zoned;
 
 struct FakePass {
-    lane: &'static str,
     code: String,
-    diff: Option<Vec<String>>,
+    came: bool,
     restarted: bool,
     said: Vec<String>,
 }
@@ -18,7 +17,7 @@ impl PassWorld for FakePass {
     }
     fn sleep(&mut self, _: u64) {}
     fn came(&mut self) -> bool {
-        false
+        self.came
     }
     fn restart_held(&mut self) -> bool {
         false
@@ -59,12 +58,6 @@ impl PassWorld for FakePass {
     fn restart_me(&mut self) {
         self.restarted = true;
     }
-    fn lane_name(&mut self) -> String {
-        self.lane.to_string()
-    }
-    fn code_diff(&mut self) -> Option<Vec<String>> {
-        self.diff.clone()
-    }
 }
 
 #[test]
@@ -86,36 +79,33 @@ fn a_new_stamp_counts_unless_a_lane_other_than_tools_sees_only_files_it_ignores(
 }
 
 #[test]
-fn new_code_ignores_ui_only_diffs_for_non_tools_lanes() {
-    let mut ui_only = FakePass {
-        lane: "bugs",
+fn new_code_restarts_on_other_code_unless_the_stop_file_came() {
+    let mut changed = FakePass {
         code: "new".into(),
-        diff: Some(vec!["dev/board-window/src/board.rs".into()]),
+        came: false,
         restarted: false,
         said: vec![],
     };
-    assert!(!Nap::new_code(&mut ui_only, "old"));
-    assert!(!ui_only.restarted);
+    assert!(Nap::new_code(&mut changed, "old"));
+    assert!(changed.restarted);
 
-    let mut loop_change = FakePass {
-        lane: "bugs",
+    let mut same = FakePass {
         code: "new".into(),
-        diff: Some(vec!["dev/board-window/src/loops/nap.rs".into()]),
+        came: false,
         restarted: false,
         said: vec![],
     };
-    assert!(Nap::new_code(&mut loop_change, "old"));
-    assert!(loop_change.restarted);
+    assert!(!Nap::new_code(&mut same, "new"));
+    assert!(!same.restarted);
 
-    let mut tools_ui = FakePass {
-        lane: "tools",
+    let mut stopped = FakePass {
         code: "new".into(),
-        diff: Some(vec!["dev/board-window/src/board.rs".into()]),
+        came: true,
         restarted: false,
         said: vec![],
     };
-    assert!(Nap::new_code(&mut tools_ui, "old"));
-    assert!(tools_ui.restarted);
+    assert!(!Nap::new_code(&mut stopped, "old"));
+    assert!(!stopped.restarted);
 }
 
 fn up(names: &[&str]) -> Vec<String> {

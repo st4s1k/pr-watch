@@ -110,12 +110,6 @@ impl PassWorld for PassRef<'_> {
     fn restart_me(&mut self) {
         self.0.borrow_mut().restart_me();
     }
-    fn lane_name(&mut self) -> String {
-        self.0.borrow().lane_name().to_string()
-    }
-    fn code_diff(&mut self) -> Option<Vec<String>> {
-        self.0.borrow_mut().code_diff()
-    }
     fn standing_init(&mut self) {
         self.0.borrow_mut().standing_init();
     }

@@ -131,3 +131,22 @@ fn nested_spans_compute_non_overlapping_self_time() {
         ]
     );
 }
+
+#[test]
+fn start_spans_sum_by_their_step() {
+    let raw = [
+        r#"2026-12-21T10:00:00Z {"name":"session","ms":600000,"id":"1.1","label":"build","stage":"build","lane":"tools"}"#,
+        r#"2026-12-21T10:00:01Z {"name":"start","ms":180000,"id":"1.2","parent":"1.1","step":"quota"}"#,
+        r#"2026-12-21T10:00:04Z {"name":"start","ms":120000,"id":"1.3","parent":"1.1","step":"room","picked":"none"}"#,
+    ]
+    .join("\n");
+    let lines: Vec<Line> = raw.lines().filter_map(Line::parse).collect();
+    assert_eq!(
+        views(&lines).sums(),
+        [
+            "tools · session:build · 1 · 5.0 min · 0 failed",
+            "- · start:quota · 1 · 3.0 min · 0 failed",
+            "- · start:room · 1 · 2.0 min · 0 failed",
+        ]
+    );
+}

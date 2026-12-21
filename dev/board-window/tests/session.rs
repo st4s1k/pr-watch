@@ -4703,3 +4703,61 @@ fn claude_stage_args_and_end_are_unchanged() {
         Some(("sid-claude-1", false))
     );
 }
+
+fn room_world(no_room: bool) -> Fake {
+    Fake {
+        pick: Some(Source::Order),
+        order: Some(neon_sub_api()),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        no_room,
+        ..world(&[answered(READY)])
+    }
+}
+
+fn room_start(lines: &[prw_core::trace::Line]) -> &prw_core::trace::Line {
+    let rooms: Vec<_> = lines
+        .iter()
+        .filter(|line| line.name == "start" && line.fields["step"] == "room")
+        .collect();
+    let [room] = rooms.as_slice() else {
+        panic!("{lines:?}")
+    };
+    room
+}
+
+#[test]
+fn a_session_starts_room_check_writes_a_start_span_with_the_picked_source() {
+    let mut w = room_world(false);
+    let (end, lines) = traced("start-room", || {
+        run_session(&mut w, "Do it.", "build", Opts::default())
+    });
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(w.room_calls, 1);
+    let session = lines.iter().find(|line| line.name == "session").unwrap();
+    let room = room_start(&lines);
+    assert_eq!(room.fields["picked"], "Claude subscription");
+    assert_eq!(room.fields["picked"], session.fields["source"]);
+    assert_eq!(room.parent.as_deref(), Some(session.id.as_str()));
+}
+
+#[test]
+fn a_session_start_whose_gate_picks_nothing_writes_none() {
+    let mut w = room_world(true);
+    let (end, lines) = traced("start-room-none", || {
+        run_session(
+            &mut w,
+            "Do it.",
+            "build",
+            Opts {
+                no_source_wait: true,
+                ..Opts::default()
+            },
+        )
+    });
+    assert!(end.waits(), "{}", end.result);
+    assert_eq!(room_start(&lines).fields["picked"], "none");
+}

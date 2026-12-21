@@ -1,4 +1,4 @@
-use crate::common::{at, built, Tools};
+use crate::common::{at, built, traced, Tools};
 use jiff::Timestamp;
 use prw_dev::quota_read::QuotaRead;
 use prw_dev::reader::agy::AgyCatalog;
@@ -1893,4 +1893,40 @@ fn unready_subscription_respects_ready_flag_in_source_state() {
         },
     );
     assert!(end.waits(), "{:?}", end.result);
+}
+
+#[test]
+fn a_session_starts_quota_read_writes_one_start_span_and_the_forced_read_none() {
+    let body = "Gemini\t5-hour\t80%\t2026-12-05T17:00:00Z\nClaude\tWeek\t50%\t2026-12-10T07:00:00Z";
+    let w = QuotaWorld::new(
+        "start-span",
+        vec![
+            Step::Agy(Pool::Gemini, Way::Subscription),
+            Step::Subscription,
+        ],
+        vec![
+            ("", "ECONNRESET", "conv-1\n"),
+            (
+                "",
+                "AGY_ERROR: RESOURCE_EXHAUSTED (code 429): quota reached. Resets in 2h.",
+                "conv-1\n",
+            ),
+            ("READY abc1234 done\n", "", "claude-1\n"),
+        ],
+        body,
+    );
+    let (end, lines) = traced("start-quota", || {
+        Session::new(&w, &w, &w, &w, &w).run("Task", "build", Opts::default())
+    });
+    assert!(end.result.starts_with("READY "), "{}", end.result);
+    assert_eq!(*w.reads.borrow(), vec![false, true]);
+    let session = lines.iter().find(|line| line.name == "session").unwrap();
+    let quotas: Vec<_> = lines
+        .iter()
+        .filter(|line| line.name == "start" && line.fields["step"] == "quota")
+        .collect();
+    let [quota] = quotas.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!(quota.parent.as_deref(), Some(session.id.as_str()));
 }

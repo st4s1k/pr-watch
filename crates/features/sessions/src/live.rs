@@ -3,7 +3,6 @@ use std::path::Path;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::logentry::LogEntry;
 use prw_core::cli::logwho::LogWho;
-use prw_core::cli::Cli;
 
 use crate::doing::Call as DoingCall;
 use crate::event::Event;
@@ -28,10 +27,6 @@ impl Live {
             return Self::default();
         };
         Self::from_entries(&log.tail_entries(TAIL).unwrap_or_default(), record.began)
-    }
-
-    pub fn from_log(cli: Cli, text: &str, since: i64) -> Self {
-        Self::from_entries(&SessionLog::parse(cli, text), since)
     }
 
     pub fn from_entries(entries: &[LogEntry], since: i64) -> Self {

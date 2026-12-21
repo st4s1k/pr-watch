@@ -85,11 +85,6 @@ impl<'a> Round<'a> {
         EMPTY.get_or_init(HashMap::new)
     }
 
-    pub fn no_pictures() -> &'static dyn Any {
-        static EMPTY: () = ();
-        &EMPTY
-    }
-
     pub fn run(&mut self, place: Place) {
         let steps: Vec<Step> = self.registry.steps(place).collect();
         for step in steps {

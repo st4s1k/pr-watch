@@ -54,7 +54,7 @@ fn check(world: &mut World, git: &MockGit, host: &MockGitHost, sessions: &MockSe
         main_shas: Round::no_shas(),
         jira_me: None,
         jira_updated: None,
-        pictures: Round::no_pictures(),
+        pictures: &(),
         found: &mut found,
     };
     let mocks = Mocks::default();

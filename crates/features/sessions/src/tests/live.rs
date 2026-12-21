@@ -1,6 +1,7 @@
 use super::*;
 use crate::page::Page;
 use crate::record::Record;
+use prw_core::cli::Cli;
 use prw_core::session::Kind;
 use prw_types::clock;
 
@@ -12,9 +13,8 @@ fn reads_newest_tool_description_and_time_from_log() {
     ]
     .join("\n");
 
-    let live = Live::from_log(
-        Cli::Claude,
-        &log,
+    let live = Live::from_entries(
+        &SessionLog::parse(Cli::Claude, &log),
         clock::parse("2026-11-23T14:30:00Z").unwrap(),
     );
     assert_eq!(live.now, "Running the orders tests");
@@ -28,7 +28,7 @@ fn falls_back_to_doing_words_when_tool_has_no_description() {
     ]
     .join("\n");
 
-    let live = Live::from_log(Cli::Claude, &log, 0);
+    let live = Live::from_entries(&SessionLog::parse(Cli::Claude, &log), 0);
     assert_eq!(live.now, "editing upload.rs");
     assert_eq!(live.now_at, clock::parse("2026-11-23T14:45:20Z").unwrap());
 }
@@ -40,7 +40,7 @@ fn cuts_newest_assistant_sentence_at_eighty_chars_and_shortens_paths() {
     ]
     .join("\n");
 
-    let live = Live::from_log(Cli::Claude, &log, 0);
+    let live = Live::from_entries(&SessionLog::parse(Cli::Claude, &log), 0);
     assert!(live.said.contains("src/upload.rs"), "{}", live.said);
     assert!(!live.said.contains("/Users/dev"), "{}", live.said);
     assert!(

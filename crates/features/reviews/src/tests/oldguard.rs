@@ -91,7 +91,7 @@ fn sweep(world: &mut World, guard: &OldGuard, found: &mut Vec<Picture>) {
         main_shas: Round::no_shas(),
         jira_me: None,
         jira_updated: None,
-        pictures: Round::no_pictures(),
+        pictures: &(),
         found,
     };
     guard.sweep(&mut round);

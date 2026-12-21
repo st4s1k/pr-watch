@@ -56,10 +56,6 @@ impl Call {
         kept
     }
 
-    pub fn calls_in_for(cli: Cli, text: &str, count: usize, since: i64) -> Vec<Call> {
-        Self::from_entries(SessionLog::parse(cli, text), count, since)
-    }
-
     pub fn calls(path: &Path, count: usize, since: i64) -> Vec<Call> {
         Self::calls_for(Cli::Claude, path, count, since)
     }

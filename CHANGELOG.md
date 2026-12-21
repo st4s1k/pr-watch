@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A search in a package cache skips what it cannot read and says so
+
+- **Fixed** A search for text in a package cache folder skips a subfolder or file it cannot open, and still shows what it found. It ends with how many it could not read. Before, one such subfolder or file ended the whole search with no results.
+
 ### Got it and Keep reviews only say when they could not be saved
 
 - **Fixed** Got it on the AI provider note now says in red when the app could not save your choice. So does Keep reviews only on the Plus note. Before, the note went away and came back later without a word.

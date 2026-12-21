@@ -171,6 +171,109 @@ mod libfile_pom {
             refused.err
         );
     }
+
+    #[cfg(unix)]
+    fn platform(s: &Sandbox, poms: &[(&str, &str)]) -> std::path::PathBuf {
+        let platform = s.home().join(".m2/repository/acme/platform");
+        for (version, text) in poms {
+            let folder = platform.join(version);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join(format!("platform-{version}.pom")), text).unwrap();
+        }
+        platform
+    }
+
+    #[cfg(unix)]
+    fn set_mode(folder: &std::path::Path, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn locked(folder: &std::path::Path) -> bool {
+        set_mode(folder, 0o000);
+        if std::fs::read_dir(folder).is_ok() {
+            set_mode(folder, 0o755);
+            eprintln!("not run: this user is not refused by a file mode");
+            return false;
+        }
+        true
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_grep_skips_a_folder_it_cannot_read_and_counts_it_under_its_hits() {
+        let s = Sandbox::new(PRW);
+        let platform = platform(
+            &s,
+            &[
+                ("1.0", "<plugin>x</plugin>\n"),
+                ("2.0", "<plugin>x</plugin>\n"),
+            ],
+        );
+        let unreadable = platform.join("2.0");
+        if !locked(&unreadable) {
+            return;
+        }
+
+        let found = s.prw(&["libfile", platform.to_str().unwrap(), "--grep", "plugin"]);
+        set_mode(&unreadable, 0o755);
+
+        assert_eq!(found.code, 0, "{} {}", found.out, found.err);
+        assert!(found.out.contains("1.0/platform-1.0.pom"), "{}", found.out);
+        assert!(!found.out.contains("platform-2.0.pom"), "{}", found.out);
+        assert!(
+            found
+                .out
+                .ends_with("-- 1 folder or file could not be read\n"),
+            "{}",
+            found.out
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_grep_with_no_hit_says_what_it_could_not_read() {
+        let s = Sandbox::new(PRW);
+        let platform = platform(
+            &s,
+            &[
+                ("1.0", "<build>x</build>\n"),
+                ("2.0", "<plugin>x</plugin>\n"),
+            ],
+        );
+        let unreadable = platform.join("2.0");
+        if !locked(&unreadable) {
+            return;
+        }
+
+        let none = s.prw(&["libfile", platform.to_str().unwrap(), "--grep", "plugin"]);
+        set_mode(&unreadable, 0o755);
+
+        assert_eq!(none.code, 1, "{} {}", none.out, none.err);
+        assert!(none.err.contains("no file holds plugin"), "{}", none.err);
+        assert!(
+            none.err.contains("1 folder or file could not be read"),
+            "{}",
+            none.err
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_grep_of_a_folder_it_cannot_read_fails_whole() {
+        let s = Sandbox::new(PRW);
+        let platform = platform(&s, &[("1.0", "<plugin>x</plugin>\n")]);
+        if !locked(&platform) {
+            return;
+        }
+
+        let failed = s.prw(&["libfile", platform.to_str().unwrap(), "--grep", "plugin"]);
+        set_mode(&platform, 0o755);
+
+        assert_eq!(failed.code, 2, "{} {}", failed.out, failed.err);
+        assert!(failed.err.contains("could not be read"), "{}", failed.err);
+    }
 }
 
 mod guard_plain_reads {

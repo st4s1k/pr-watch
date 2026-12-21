@@ -91,6 +91,7 @@ struct Hits {
     names: Vec<String>,
     read: usize,
     capped: bool,
+    unread: usize,
 }
 
 impl Hits {
@@ -101,6 +102,14 @@ impl Hits {
         }
         self.read += 1;
         true
+    }
+
+    fn unread(&self) -> Option<String> {
+        match self.unread {
+            0 => None,
+            1 => Some("1 folder or file could not be read".to_string()),
+            n => Some(format!("{n} folders or files could not be read")),
+        }
     }
 
     fn said(mut self, shown: &str, query: &Query) -> Reply {
@@ -114,7 +123,11 @@ impl Hits {
             } else {
                 String::new()
             };
-            return Err(fail(1, format!("{what} in {shown}{more}")));
+            let unread = self
+                .unread()
+                .map(|unread| format!("; {unread}"))
+                .unwrap_or_default();
+            return Err(fail(1, format!("{what} in {shown}{more}{unread}")));
         }
         self.names.sort();
         let total = self.names.len();
@@ -132,6 +145,9 @@ impl Hits {
                 "-- stopped after {} files read: search a smaller folder",
                 self.read
             );
+        }
+        if let Some(unread) = self.unread() {
+            let _ = writeln!(out, "-- {unread}");
         }
         Ok(out)
     }
@@ -250,16 +266,26 @@ impl Grep<'_> {
             let name = format!("{prefix}{}", item.file_name().to_string_lossy());
             let kind = item.file_type()?;
             if kind.is_dir() {
-                self.in_folder(caches, &item.path(), &format!("{name}/"), hits)?;
+                if self
+                    .in_folder(caches, &item.path(), &format!("{name}/"), hits)
+                    .is_err()
+                {
+                    hits.unread += 1;
+                }
             } else if kind.is_file() && item.path().extension().is_some_and(|e| e == "jar") {
                 self.in_jar(&item.path(), &name, hits).ok();
             } else if kind.is_file()
                 && caches.reads_plain(dir, &name)
                 && self.wanted(&name)
                 && hits.spend()
-                && self.holds(&mut File::open(item.path())?)
             {
-                hits.names.push(name);
+                let Ok(mut file) = File::open(item.path()) else {
+                    hits.unread += 1;
+                    continue;
+                };
+                if self.holds(&mut file) {
+                    hits.names.push(name);
+                }
             }
         }
         Ok(())

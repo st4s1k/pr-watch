@@ -61,6 +61,22 @@ impl MergeDriver {
             .collect()
     }
 
+    fn one_per_title(sections: Vec<Section>) -> Vec<Section> {
+        let mut kept: Vec<Section> = Vec::new();
+        for section in sections {
+            let Some(first) = kept.iter_mut().find(|k| k.title == section.title) else {
+                kept.push(section);
+                continue;
+            };
+            for line in section.lines_missing_from(first) {
+                if !first.holds_all(&[line]) {
+                    first.body = format!("{}\n{line}\n\n", first.body.trim_end_matches('\n'));
+                }
+            }
+        }
+        kept
+    }
+
     pub fn changelog_merge(base: &str, ours: &str, theirs: &str) -> Result<String, Error> {
         let (ours, theirs) =
             if Self::unreleased_head(base).is_some() && Self::unreleased_head(theirs).is_none() {
@@ -68,9 +84,9 @@ impl MergeDriver {
             } else {
                 (ours, theirs)
             };
-        let known = Self::unreleased(base);
+        let known = Self::one_per_title(Self::unreleased(base));
         let mine = Self::unreleased(ours);
-        let theirs = Self::unreleased(theirs);
+        let theirs = Self::one_per_title(Self::unreleased(theirs));
         let mut added = String::new();
         let mut replaced: Vec<(&Range<usize>, String)> = Vec::new();
         for section in &theirs {

@@ -180,8 +180,7 @@ fn changelog_adds_a_title_theirs_holds_twice_once_with_every_line() {
 #[test]
 fn changelog_merges_a_title_theirs_holds_twice_with_a_wide_character_where_the_old_cut_fell() {
     let base = "## Unreleased\n\n### Fixed\n\n- abc\n\n## 1.0.0\n\n- old\n";
-    let theirs =
-        "## Unreleased\n\n### Fixed\n\n- abcdé\n\n### Fixed\n\n- c\n\n## 1.0.0\n\n- old\n";
+    let theirs = "## Unreleased\n\n### Fixed\n\n- abcdé\n\n### Fixed\n\n- c\n\n## 1.0.0\n\n- old\n";
     assert_eq!(
         MergeDriver::changelog_merge(base, base, theirs).unwrap(),
         "## Unreleased\n\n### Fixed\n\n- abcdé\n- c\n\n## 1.0.0\n\n- old\n"

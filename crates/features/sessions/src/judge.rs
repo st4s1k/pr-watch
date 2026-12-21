@@ -130,15 +130,6 @@ impl Judge<'_> {
         })
     }
 
-    pub fn wake(&mut self, session: &Record, sign: Sign, now: i64) -> Result<bool, Error> {
-        self.start(
-            session.id.as_str(),
-            &Judge::prompt(session, sign),
-            sign.word(),
-            now,
-        )
-    }
-
     pub fn wake_key(&mut self, look: &KeyLook, now: i64) -> Result<bool, Error> {
         self.start(look.key, &Judge::prompt_key(look), look.found, now)
     }

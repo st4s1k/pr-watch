@@ -400,6 +400,41 @@ fn a_cut_order_starts_the_session_again_once_and_names_the_reason() {
 }
 
 #[test]
+fn stop_on_a_chat_whose_session_died_stays_stopped() {
+    let mut w = cut("stop-dead", "its window closed");
+    line(&mut w, "you", "Do it here now");
+    let chat = Chat::get(&w.conn, &w.chat.id).unwrap();
+
+    ChatSession::stop(&mut w.conn, &chat, NOW + 30).unwrap();
+    ChatSession::sweep(
+        &w.state_dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut w.conn,
+        NOW + 60,
+    );
+
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "stopped");
+    assert_eq!(
+        w.said("status"),
+        ["Its session stopped. Your next message starts it again."]
+    );
+}
+
+#[test]
+fn stop_on_a_chat_that_never_started_writes_nothing() {
+    let mut w = World::new("stop-never");
+    let before = Chat::get(&w.conn, &w.chat.id).unwrap();
+
+    ChatSession::stop(&mut w.conn, &before, NOW).unwrap();
+
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, before.state);
+    assert_eq!(w.thread(), [] as [Value; 0]);
+}
+
+#[test]
 fn a_cut_working_line_starts_the_session_again_once() {
     let mut w = cut("cut-working", "idle too long");
     line(&mut w, "you", "Do it here now");

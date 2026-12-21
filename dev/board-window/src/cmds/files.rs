@@ -111,19 +111,6 @@ pub fn pretty(value: &Value) -> String {
     String::from_utf8(out).unwrap_or_default()
 }
 
-pub fn put(path: &Path, tmp: &Path, text: &str) -> Result<(), Error> {
-    fs::write(tmp, text).at(tmp.display().to_string())?;
-    fs::rename(tmp, path).at(path.display().to_string())
-}
-
-pub fn put_beside(path: &Path, text: &str) -> Result<(), Error> {
-    put(
-        path,
-        &PathBuf::from(format!("{}.tmp", path.display())),
-        text,
-    )
-}
-
 pub fn put_unique(path: &Path, text: &str) -> Result<(), Error> {
     let name = path
         .file_name()
@@ -131,7 +118,8 @@ pub fn put_unique(path: &Path, text: &str) -> Result<(), Error> {
         .unwrap_or_default();
     let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp = path.with_file_name(format!(".{name}.{}.{seq}.tmp", std::process::id()));
-    put(path, &tmp, text)
+    fs::write(&tmp, text).at(tmp.display().to_string())?;
+    fs::rename(&tmp, path).at(path.display().to_string())
 }
 
 pub fn object(path: &Path) -> Map<String, Value> {

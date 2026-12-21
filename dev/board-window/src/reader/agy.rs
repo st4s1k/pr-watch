@@ -1,6 +1,6 @@
 use super::sources::{Pool, Step, Way};
 use crate::cmds::devhome::DevHome;
-use crate::cmds::files::put_beside;
+use crate::cmds::files::put_unique;
 use crate::error::IoAt;
 use crate::session::agy::Agy;
 use crate::session::keychain::Keychain;
@@ -567,7 +567,7 @@ pub fn keep_read(tools: &Path, got: Result<AgyCatalog, Error>, now: i64) {
 
 pub fn mark_stale(state: &Path) {
     if let Some(cache) = cache_in(state) {
-        let _ = put_beside(
+        let _ = put_unique(
             &state.join(FILE),
             &json!(Cache { at: 0, ..cache }).to_string(),
         );

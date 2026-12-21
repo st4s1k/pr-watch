@@ -1,4 +1,4 @@
-use crate::cmds::files::{pretty, put_beside, with_lock};
+use crate::cmds::files::{pretty, put_unique, with_lock};
 use crate::error::Error;
 use crate::reader::sources::{Pool, Step, Way};
 use serde::{Deserialize, Serialize};
@@ -110,7 +110,7 @@ impl Masters {
     pub fn set(state: &Path, step: Step, on: bool) -> Result<(), Error> {
         with_lock(&state.join(LOCK), || {
             let next = Self::of(state).with(step, on);
-            put_beside(&state.join(FILE), &(pretty(&next.json()) + "\n"))?;
+            put_unique(&state.join(FILE), &(pretty(&next.json()) + "\n"))?;
             let _ = fs::remove_file(state.join("api-key.on"));
             let _ = fs::remove_file(state.join("antigravity.on"));
             Ok(())

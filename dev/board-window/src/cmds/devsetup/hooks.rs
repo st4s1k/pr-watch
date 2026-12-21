@@ -1,4 +1,5 @@
 use super::Setup;
+use crate::cmds::files::put_unique;
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::io::ErrorKind;
@@ -332,12 +333,8 @@ impl SessionHooks {
             s.say(there);
             return;
         }
-        let tmp = file.with_extension("json.tmp");
         let text = serde_json::to_string_pretty(&settings).unwrap_or_default() + "\n";
-        if fs::write(&tmp, text)
-            .and_then(|()| fs::rename(&tmp, file))
-            .is_err()
-        {
+        if put_unique(file, &text).is_err() {
             s.say(format!("not written to {}", file.display()));
             return;
         }

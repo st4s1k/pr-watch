@@ -1,5 +1,5 @@
 use super::devhome::DevHome;
-use super::files::put_beside;
+use super::files::put_unique;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -33,6 +33,6 @@ impl BrokenList {
         if !text.is_empty() {
             text.push('\n');
         }
-        let _ = put_beside(&self.path(system), &text);
+        let _ = put_unique(&self.path(system), &text);
     }
 }

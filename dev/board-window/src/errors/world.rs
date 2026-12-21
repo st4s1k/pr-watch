@@ -123,7 +123,7 @@ impl WatchWorld for Real {
     fn save_told(&mut self, told: &Told) {
         let path = self.ship.state(".errors-told.json");
         let _ = path.parent().map(fs::create_dir_all);
-        let _ = files::put_beside(
+        let _ = files::put_unique(
             &path,
             &py_json(&json!({"told": told.told, "sent": told.sent})),
         );
@@ -183,7 +183,7 @@ impl WatchWorld for Real {
     fn request_check(&mut self) {
         let path = self.ship.state(CHECK_NOW);
         let _ = path.parent().map(fs::create_dir_all);
-        let _ = files::put_beside(&path, &Store::at(&self.now()));
+        let _ = files::put_unique(&path, &Store::at(&self.now()));
     }
 
     fn print(&mut self, line: &str) {
@@ -243,7 +243,7 @@ impl ErrorsWorld for Real {
         let _ = fs::remove_file(self.ship.state(CHECK_NOW));
         let path = self.ship.state(CHECKED);
         let _ = path.parent().map(fs::create_dir_all);
-        let _ = files::put_beside(
+        let _ = files::put_unique(
             &path,
             &py_json(&json!({"at": Store::at(&self.now()), "new": count})),
         );

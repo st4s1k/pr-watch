@@ -1,4 +1,4 @@
-use super::files::{object, put_beside, say, who};
+use super::files::{object, put_unique, say, who};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::gaterule::{MODES, SPEND_LANES, SPEND_UNTILS};
@@ -109,7 +109,7 @@ impl GateSet {
         } else if replacing {
             gate.remove("spend_end");
         }
-        put_beside(&path, &Value::Object(gate.clone()).to_string())?;
+        put_unique(&path, &Value::Object(gate.clone()).to_string())?;
         Self::tell(tools, board, &was, &gate);
         Ok(String::new())
     }

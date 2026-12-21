@@ -3,7 +3,7 @@ pub mod engine;
 pub mod scorecard;
 
 use super::digadd::DigAdd;
-use super::files::{self, put_beside};
+use super::files::{self, put_unique};
 use super::queueadd;
 use super::refactorfind::read_answer;
 use super::trace::TraceViews;
@@ -179,11 +179,11 @@ pub fn open_topic(tools: &Path, topic: &str, text: &str) -> Result<(), Error> {
     fs::create_dir_all(&dir).at("topic folder")?;
     let file = dir.join(format!("{topic}.md"));
     let Ok(old) = fs::read_to_string(&file) else {
-        return put_beside(&file, text);
+        return put_unique(&file, text);
     };
     let closed = topics::read(tools, topic).is_some_and(|t| t.closed());
     if closed {
-        put_beside(&file, &reopened_topic(&old, text))?;
+        put_unique(&file, &reopened_topic(&old, text))?;
     }
     Ok(())
 }
@@ -329,7 +329,7 @@ fn read_latest_cargo_log(tools: &Path) -> String {
 
 fn stamp_tried(tools: &Path) {
     let stamp = DevHome::of(tools).join("state").join(OPTIMIZER_TRIED);
-    let _ = put_beside(&stamp, &format!("{}\n", Timestamp::now().as_second()));
+    let _ = put_unique(&stamp, &format!("{}\n", Timestamp::now().as_second()));
 }
 
 fn today() -> String {

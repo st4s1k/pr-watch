@@ -44,7 +44,12 @@ fn gate_set_writes_the_change_over_the_file() {
         json_of(&t.join("state/gate.json")),
         json!({"mode": "calendar", "keep": 3})
     );
-    assert!(!t.join("state/gate.json.tmp").exists());
+    assert!(
+        cmds::files::names(&t.join("state"))
+            .iter()
+            .all(|n| Path::new(n).extension().is_none_or(|e| e != "tmp")),
+        "a temp file is left in the state folder"
+    );
 }
 
 #[test]

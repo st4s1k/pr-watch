@@ -1,4 +1,4 @@
-use crate::cmds::files::{pretty, put_beside};
+use crate::cmds::files::{pretty, put_unique};
 use crate::reader::holds::iso;
 use crate::whole::Whole;
 use jiff::Zoned;
@@ -151,7 +151,7 @@ impl JobFile<'_> {
 
     fn write(&self, value: &Value) {
         let _ = self.path.parent().map(std::fs::create_dir_all);
-        let _ = put_beside(self.path, &pretty(value));
+        let _ = put_unique(self.path, &pretty(value));
     }
 
     pub fn write_step(&self, step: Step, tag: &str, detail: &str, now: &Zoned) {

@@ -1,5 +1,5 @@
 use super::all::All;
-use crate::cmds::files::put_beside;
+use crate::cmds::files::put_unique;
 use crate::error::IoAt;
 use crate::reader::items::{check, lanes, Item};
 use crate::Error;
@@ -70,7 +70,7 @@ impl Pairs {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir).at(dir.display().to_string())?;
         }
-        put_beside(path, text)
+        put_unique(path, text)
     }
 
     pub fn write(&self, state: &str, item: &Item) -> Result<String, Error> {

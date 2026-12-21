@@ -147,7 +147,14 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
             &"2 new queued, 5 maintainability".into()
         )
     );
-    assert!(!state.join("tests-job.json.tmp").exists());
+    assert!(
+        fs::read_dir(&state).unwrap().all(|e| !e
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .ends_with(".tmp")),
+        "a temp file is left in the state folder"
+    );
 
     assert_eq!(real.scanned_tag(), String::new());
     real.scanned("v1.2.3");

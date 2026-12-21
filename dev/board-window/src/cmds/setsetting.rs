@@ -1,4 +1,4 @@
-use super::files::{object, pretty, put_beside, say, who, with_lock};
+use super::files::{object, pretty, put_unique, say, who, with_lock};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::agy;
@@ -154,7 +154,7 @@ impl SetSetting {
         with_lock(&lock, || {
             let mut all = object(&file);
             let said = change(&mut all);
-            put_beside(&file, &(pretty(&Value::Object(all)) + "\n")).map(|()| said)
+            put_unique(&file, &(pretty(&Value::Object(all)) + "\n")).map(|()| said)
         })?
     }
 

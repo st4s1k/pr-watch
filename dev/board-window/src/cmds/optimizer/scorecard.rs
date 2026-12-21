@@ -1,4 +1,4 @@
-use crate::cmds::files::put_beside;
+use crate::cmds::files::put_unique;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -313,7 +313,7 @@ impl Scorecard {
             let _ = fs::create_dir_all(parent);
         }
         if let Ok(json) = serde_json::to_string_pretty(self) {
-            let _ = put_beside(path, &format!("{json}\n"));
+            let _ = put_unique(path, &format!("{json}\n"));
         }
     }
 

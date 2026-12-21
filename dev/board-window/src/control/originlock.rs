@@ -146,7 +146,7 @@ impl Origin {
     fn save(&self, s: Option<&LockFile>) {
         match s.and_then(|s| serde_json::to_string(s).ok()) {
             Some(text) => {
-                let _ = files::put_beside(&self.state_file(), &format!("{text}\n"));
+                let _ = files::put_unique(&self.state_file(), &format!("{text}\n"));
             }
             None => {
                 let _ = std::fs::remove_file(self.state_file());

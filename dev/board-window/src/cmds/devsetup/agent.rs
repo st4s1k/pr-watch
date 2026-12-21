@@ -1,5 +1,6 @@
 use super::Setup;
 use crate::cmds::devhome::DevHome;
+use crate::cmds::files::put_unique;
 use crate::program::{Program, PROGRAM};
 use crate::reader::procs::{ps, Proc};
 use std::fs;
@@ -227,11 +228,7 @@ impl LaunchAgent {
         }
         if !plist_matches {
             let _ = fs::create_dir_all(spec.file.parent().unwrap_or(spec.file));
-            let tmp = spec.file.with_extension("plist.tmp");
-            if fs::write(&tmp, spec.want)
-                .and_then(|()| fs::rename(&tmp, spec.file))
-                .is_err()
-            {
+            if put_unique(spec.file, spec.want).is_err() {
                 return EnsureOutcome {
                     said: format!("not written to {}", spec.file.display()),
                     need: None,

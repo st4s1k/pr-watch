@@ -11,7 +11,7 @@ use super::vendor::{Osv, VendorWorld, Vendored};
 use super::yielding::Yielding;
 use super::{JobWorld, TestsJob, TestsWorld};
 use crate::cmds::devhome::DevHome;
-use crate::cmds::files::{pretty, put_beside};
+use crate::cmds::files::{pretty, put_unique};
 use crate::cmds::limited;
 use crate::cmds::sonarissues::{all_issues, scan_error, Issue};
 use crate::cmds::sonarscan::{sonar_api, sonar_cli, sonar_text};
@@ -400,7 +400,7 @@ impl SonarWorld for Real {
     }
 
     fn save_seen(&mut self, seen: &Seen) {
-        let _ = put_beside(
+        let _ = put_unique(
             &self.ship.state(SEEN),
             &pretty(&json!({ "keys": seen.keys, "commit": seen.commit, "at": seen.at })),
         );

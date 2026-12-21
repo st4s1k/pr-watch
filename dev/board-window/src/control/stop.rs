@@ -277,7 +277,7 @@ impl StopAll<'_> {
         let mut job = files::object(&path);
         job.insert("state".into(), json!("off"));
         job.insert("at".into(), json!(at));
-        let _ = files::put_beside(&path, &files::pretty(&Value::Object(job)));
+        let _ = files::put_unique(&path, &files::pretty(&Value::Object(job)));
     }
 
     fn end_all(&self) {

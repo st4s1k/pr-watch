@@ -1,6 +1,6 @@
 use super::items::Priority;
 use super::Kept;
-use crate::cmds::files::put_beside;
+use crate::cmds::files::put_unique;
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
@@ -30,7 +30,7 @@ impl HandOrder {
 
     fn write(&self, state: &Path, lane: &str) -> Result<(), Error> {
         let text = serde_json::json!(self.0).to_string();
-        put_beside(&HandOrder::file(state, lane), &format!("{text}\n"))
+        put_unique(&HandOrder::file(state, lane), &format!("{text}\n"))
     }
 
     pub fn add(state: &Path, lane: &str, drop: Dropped) -> Result<(), Error> {

@@ -310,7 +310,7 @@ impl Orders {
 
     pub fn write(&self, state: &Path) -> std::io::Result<()> {
         let text = serde_json::to_string_pretty(&self.json()).unwrap_or_default() + "\n";
-        crate::cmds::files::put_beside(&state.join(FILE), &text)
+        crate::cmds::files::put_unique(&state.join(FILE), &text)
             .map_err(|why| std::io::Error::other(why.to_string()))
     }
 }

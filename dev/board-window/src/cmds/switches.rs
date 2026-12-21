@@ -1,4 +1,4 @@
-use super::files::{object, pretty, put_beside};
+use super::files::{object, pretty, put_unique};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::sources::{Step, Way};
@@ -33,7 +33,7 @@ impl Switches {
         if on && step == Step::Api {
             let (spent, sessions, _) = Self::old_credit(&state);
             let credit = json!({"since": Self::stamp(jiff::Timestamp::now()), "spent": spent, "sessions": sessions});
-            put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"))?;
+            put_unique(&state.join("api-credit.json"), &(pretty(&credit) + "\n"))?;
         }
         if on && matches!(step, Step::Agy(_, Way::Api)) {
             let _ = fs::remove_file(state.join("antigravity-off.json"));
@@ -93,7 +93,7 @@ impl Switches {
         {
             credit["used_up_at"] = used.clone();
         }
-        let _ = put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"));
+        let _ = put_unique(&state.join("api-credit.json"), &(pretty(&credit) + "\n"));
     }
 
     pub fn used_up(state: &Path, now: jiff::Timestamp) -> bool {
@@ -102,7 +102,7 @@ impl Switches {
         }
         let (spent, sessions, words) = Self::old_credit(state);
         let credit = json!({"since": words.get("since").cloned().unwrap_or(json!("")), "spent": spent, "sessions": sessions, "used_up_at": Self::stamp(now)});
-        let _ = put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"));
+        let _ = put_unique(&state.join("api-credit.json"), &(pretty(&credit) + "\n"));
         !words.contains_key("used_up_at")
     }
 
@@ -117,7 +117,7 @@ impl Switches {
 
     pub fn off_for_sign_in(state: &Path, step: Step, now: jiff::Timestamp) {
         let _ = Masters::set(state, step, false);
-        let _ = put_beside(
+        let _ = put_unique(
             &state.join("antigravity-off.json"),
             &(pretty(&json!({"at": Self::stamp(now)})) + "\n"),
         );

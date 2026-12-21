@@ -1,4 +1,5 @@
 use super::Setup;
+use crate::cmds::files::put_unique;
 use serde_json::{json, Value};
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -143,13 +144,9 @@ impl TicketBoard {
         if json == before {
             return s.say(format!("{f}: there"));
         }
-        let tmp = file.with_extension("json.tmp");
         let text = serde_json::to_string_pretty(&json).unwrap_or_default() + "\n";
         let _ = fs::create_dir_all(file.parent().unwrap_or(file));
-        if fs::write(&tmp, text)
-            .and_then(|()| fs::rename(&tmp, file))
-            .is_ok()
-        {
+        if put_unique(file, &text).is_ok() {
             s.say(format!("{f}: written"));
         } else {
             s.say(format!("{f}: not written"));

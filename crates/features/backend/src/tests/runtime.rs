@@ -25,7 +25,7 @@ use prw_store::applock::AppLock;
 use prw_store::asks::{Ask, AskRow};
 use prw_store::chat::Chat;
 use prw_store::keep::Keep;
-use prw_store::store::Db;
+use prw_store::store::{Db, Store};
 use prw_types::clocks::{Clock, Sleeping};
 use prw_types::leave::Leave;
 use prw_types::statedir::StateDir;
@@ -451,6 +451,7 @@ async fn finish_ask_failure_logs_and_quits() {
     let actions = fs::read_to_string(state_dir.log(log::ACTIONS)).unwrap_or_default();
     let _ = fs::remove_dir_all(&dir);
     assert!(actions.contains("save failed (finish ask)"), "{actions}");
+    assert!(!actions.contains("app: not started"), "{actions}");
 }
 
 struct Idle {
@@ -1115,4 +1116,35 @@ async fn chat_sweep_stale_chat_skipped() {
     lean.end().await;
     assert_eq!(after, "ended");
     assert_eq!(ended, 1, "a chat closed meanwhile was swept");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_database_from_a_newer_build_stops_the_start_and_the_actions_log_says_why() {
+    let dir = fresh_dir("prw-runtime-newer-db");
+    let state_dir = StateDir::new(&dir);
+    fs::write(state_dir.config(), "{}").unwrap();
+    Logs::new(&state_dir).init();
+    drop(Store::open_app(&state_dir).unwrap());
+    rusqlite::Connection::open(state_dir.db())
+        .unwrap()
+        .pragma_update(None, "user_version", 100_000)
+        .unwrap();
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+
+    let failed = AppRuntime::start_idle(state_dir.clone(), Arc::new(TestParts::new()), lock)
+        .await
+        .err();
+
+    let actions = fs::read_to_string(state_dir.log(log::ACTIONS)).unwrap_or_default();
+    let running = AppLock::is_running(&state_dir);
+    let _ = fs::remove_dir_all(&dir);
+    let why = failed.map(|failure| failure.line).unwrap_or_default();
+    assert!(why.contains("is from a newer PR Watch"), "{why}");
+    let said: Vec<&str> = actions
+        .lines()
+        .filter(|line| line.contains("app: not started: "))
+        .collect();
+    assert_eq!(said.len(), 1, "{actions}");
+    assert!(said[0].contains("is from a newer PR Watch"), "{actions}");
+    assert!(!running, "a failed start keeps the app's lock");
 }

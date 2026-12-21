@@ -198,13 +198,14 @@ impl Worker {
         self.ship_title();
         let mut ok = true;
         if let Some((file, me)) = &self.claims {
-            let _ = update_record(file, |record| {
+            let saved = update_record(file, |record| {
                 ok = !Self::taken_by(record, me, item)
                     && !Self::in_other_flight(file, record, me, item);
                 if ok {
                     record.insert(me.clone(), json!(self.held(item)));
                 }
             });
+            ok &= saved.is_ok();
         }
         if ok {
             self.building = item.to_string();

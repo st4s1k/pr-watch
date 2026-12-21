@@ -118,8 +118,13 @@ pub fn put_unique(path: &Path, text: &str) -> Result<(), Error> {
         .unwrap_or_default();
     let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp = path.with_file_name(format!(".{name}.{}.{seq}.tmp", std::process::id()));
-    fs::write(&tmp, text).at(tmp.display().to_string())?;
-    fs::rename(&tmp, path).at(path.display().to_string())
+    let written = fs::write(&tmp, text)
+        .at(tmp.display().to_string())
+        .and_then(|()| fs::rename(&tmp, path).at(path.display().to_string()));
+    if written.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    written
 }
 
 pub fn object(path: &Path) -> Map<String, Value> {

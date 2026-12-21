@@ -3306,7 +3306,7 @@ mod reviews_paused_stays {
     }
 
     #[test]
-    fn a_paused_review_whose_host_is_gone_goes_on_at_the_next_check() {
+    fn a_review_you_paused_whose_host_is_gone_stays_paused_and_goes_on_after_resume() {
         let w = paused();
         let host = w.session(review_id()).unwrap()["pid"].to_string();
         let killed = std::process::Command::new("kill")
@@ -3319,6 +3319,11 @@ mod reviews_paused_stays {
             "the host is gone"
         );
 
+        check(&w, T1);
+        assert_eq!(pass(&w), "paused");
+
+        let said = press(&w, T1, "review-resume");
+        assert_eq!(said["ok"], true, "{said}");
         check(&w, T1);
         assert_eq!(pass(&w), "running");
         let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();

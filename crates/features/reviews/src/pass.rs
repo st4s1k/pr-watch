@@ -22,6 +22,7 @@ use prw_types::loads::{Load, Loads};
 use crate::claim::Claim;
 use crate::closes::Close;
 use crate::plan::PlanLimit;
+use crate::queue::Entry;
 use crate::rules::pass::{
     PassRule, PassStartSnap, BY_HAND, NEWS_NOTE as NEWS, READ_NOTE as READ, RESUME_NOTE as RESUME,
 };
@@ -323,6 +324,18 @@ impl<'a> ReviewPass<'a> {
         Ok(keep::Keep::on(ctx.conn)
             .note_get(RESUME, self.key)?
             .is_some())
+    }
+
+    pub fn paused_by_you(&self, ctx: &Ctx) -> Result<bool, Failure> {
+        Ok(
+            MoveRow::newest(ctx.conn, PASS, self.key, PassEvent::Pause.as_str())?
+                .is_some_and(|moved| moved.by == Who::You.word()),
+        )
+    }
+
+    pub fn waits_to_try_again(&self, ctx: &Ctx) -> Result<bool, Failure> {
+        Ok(self.state(ctx)?.as_deref() == Some("queued")
+            && Entry::get(ctx.conn, self.key)?.is_some_and(|entry| entry.retry))
     }
 }
 

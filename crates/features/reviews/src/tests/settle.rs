@@ -470,6 +470,10 @@ mod paused {
     const ID: &str = "orders-301-review";
 
     fn paused(w: &mut World) {
+        paused_by(w, Who::App);
+    }
+
+    fn paused_by(w: &mut World, who: Who) {
         w.running(ID);
         w.live(ID, Kind::Review, "working", NOW - 60);
         w.picture(&Picture {
@@ -480,7 +484,7 @@ mod paused {
         Claim::take(&mut w.conn, KEY, &Claim::new(ID, "h301", "ann", NOW), false).unwrap();
         w.ctx(|_, _, _, ctx| {
             let pass = ReviewPass::of(KEY);
-            pass.advance(ctx, PassEvent::Pause, Who::App).unwrap();
+            pass.advance(ctx, PassEvent::Pause, who).unwrap();
             pass.resume_next(ctx, Some("")).unwrap();
             let hold = Hold {
                 reason: crate::netcut::REASON.into(),
@@ -824,5 +828,103 @@ mod paused {
         let runs = crate::runs::Runs::list(&w.conn, KEY).unwrap();
         assert_eq!(runs.len(), 2, "{runs:?}");
         assert!(quit_mid_review(&runs), "{runs:?}");
+    }
+
+    #[test]
+    fn a_review_paused_by_hand_whose_session_died_stays_paused_until_resume_then_goes_on() {
+        let mut w = World::new("hand-paused-died");
+        paused_by(&mut w, Who::You);
+        session_ended(&mut w);
+        settle(&mut w, NOW);
+
+        assert_eq!(state(&mut w), "paused");
+        assert_eq!(ended_head(&mut w), None);
+        assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1);
+
+        w.ctx(|_, _, _, ctx| {
+            ReviewPass::of(KEY)
+                .advance(ctx, PassEvent::Resume, Who::You)
+                .unwrap();
+        });
+        settle(&mut w, NOW + 60);
+
+        assert_eq!(state(&mut w), "queued");
+        assert_eq!(ended_head(&mut w), None);
+        let runs = crate::runs::Runs::list(&w.conn, KEY).unwrap();
+        assert_eq!(runs.len(), 1, "{runs:?}");
+        assert!(quit_mid_review(&runs), "{runs:?}");
+    }
+
+    #[test]
+    fn a_round_keeps_the_lock_of_a_review_that_waits_for_its_retry() {
+        use crate::lock::Lock;
+        use prw_core::config::Settings;
+        use prw_core::githost::Wrote;
+        let mut w = World::new("retry-keeps-lock");
+        w.watched();
+        let state_dir = w.state_dir();
+        Settings::put(&state_dir, &["me"], serde_json::json!("me")).unwrap();
+        Settings::put(
+            &state_dir,
+            &["auto_review", "background"],
+            serde_json::json!(false),
+        )
+        .unwrap();
+        paused(&mut w);
+        Lock {
+            id: "old-lock".into(),
+            session: ID.into(),
+            head: "abc1230".into(),
+            step: 3,
+            began: NOW - 600,
+            at: NOW - 60,
+            ..Lock::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        session_ended(&mut w);
+        let mut mocks = Mocks::default();
+        mocks.host.expect_review_off().returning(|_, _, _| false);
+        mocks
+            .host
+            .expect_edit_review()
+            .returning(|_, _, id, _| Wrote::Done(id.to_string()));
+        mocks
+            .host
+            .expect_dismiss()
+            .returning(|_, _, id, _| Wrote::Done(id.to_string()));
+        let mut found: () = ();
+        let mut round = Round {
+            state_dir: &state_dir,
+            conn: &mut w.conn,
+            registry: &w.reg,
+            now: NOW,
+            settings: Settings::of(&state_dir),
+            auto_work: AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+            repos: &[],
+            failed: &[],
+            main_shas: Round::no_shas(),
+            jira_me: None,
+            jira_updated: None,
+            pictures: Round::no_pictures(),
+            found: &mut found,
+        };
+        let parts = ReviewParts {
+            host: Some(&mocks.host),
+            include_mine: true,
+            ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
+        };
+        Act::run(&mut round, &parts);
+
+        assert_eq!(state(&mut w), "queued");
+        let lock = Lock::get(&w.conn, KEY).unwrap();
+        assert_eq!(lock.map(|lock| lock.id), Some("old-lock".to_string()));
     }
 }

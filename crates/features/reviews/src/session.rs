@@ -673,7 +673,11 @@ impl<'a> SessionWords<'a> {
         let running = ctx.reg.running();
         let mut tried = Vec::new();
         for (key, lock) in Lock::all(ctx.conn).unwrap_or_default() {
-            if running.contains(&key) {
+            if running.contains(&key)
+                || ReviewPass::of(&key)
+                    .waits_to_try_again(ctx)
+                    .unwrap_or_default()
+            {
                 continue;
             }
             let Some((repo, pr)) = self.watched(&settings, &key) else {

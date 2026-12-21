@@ -213,6 +213,10 @@ impl Act {
                     .as_ref()
                     .is_some_and(|session| session.state != "ended");
                 if !live {
+                    if state == "paused" && pass.paused_by_you(ctx)? && Self::reviewable(ctx, &key)
+                    {
+                        continue;
+                    }
                     let never_began = session
                         .as_ref()
                         .is_some_and(|session| session.event_at == 0);

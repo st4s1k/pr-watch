@@ -129,23 +129,38 @@ fn an_asked_item_with_a_pass_coming_is_not_moved() {
     assert_eq!(w.state("item", &key), "asked");
 }
 
-#[test]
-fn a_paused_pass_whose_session_ended_is_named_and_left_to_the_settle() {
-    let mut w = World::new("paused-ended");
+fn paused_with_its_session_ended(name: &str, by: &str) -> (Option<String>, String) {
+    let mut w = World::new(name);
     w.pr();
     w.send("pass", PR_KEY, "queue", "app");
     w.send("pass", PR_KEY, "start", "app");
-    w.send("pass", PR_KEY, "pause", "you");
+    w.send("pass", PR_KEY, "pause", by);
     w.session(Kind::Review, true);
     prw_store::keep::Keep::on(&w.conn)
         .note_put("pass-session", PR_KEY, "review-1")
         .unwrap();
     let said = w.each("pass", PR_KEY, 16);
+    (said, w.state("pass", PR_KEY))
+}
+
+#[test]
+fn a_pass_you_paused_whose_session_ended_says_it_waits_for_your_resume() {
+    let (said, state) = paused_with_its_session_ended("paused-ended-you", "you");
     assert_eq!(
         said.as_deref(),
-        Some("its session ended, the review's settle ends the pass")
+        Some("its session ended, it waits for your Resume")
     );
-    assert_eq!(w.state("pass", PR_KEY), "paused");
+    assert_eq!(state, "paused");
+}
+
+#[test]
+fn a_pass_the_app_paused_whose_session_ended_is_left_to_the_settle_to_send_on() {
+    let (said, state) = paused_with_its_session_ended("paused-ended-app", "app");
+    assert_eq!(
+        said.as_deref(),
+        Some("its session ended, the review's settle sends it on")
+    );
+    assert_eq!(state, "paused");
 }
 
 #[test]

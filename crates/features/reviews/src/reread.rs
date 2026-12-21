@@ -111,9 +111,11 @@ impl Reread {
             .session(ctx)?
             .is_some_and(|id| live.iter().any(|one| one.id.as_str() == id));
         if !alive {
-            return Ok(Self::said(
-                "its session ended, the review's settle ends the pass",
-            ));
+            return Ok(Self::said(if pass.paused_by_you(ctx)? {
+                "its session ended, it waits for your Resume"
+            } else {
+                "its session ended, the review's settle sends it on"
+            }));
         }
         let holds = Hold::kept(ctx.conn, key)?;
         let held = match Hold::latest(&holds).map(|hold| hold.reason.as_str()) {

@@ -138,13 +138,6 @@ impl Tickets {
             .find_map(|row| row.find(key))
     }
 
-    pub fn row_mut(&mut self, key: &str) -> Option<&mut TicketRow> {
-        self.groups
-            .iter_mut()
-            .flat_map(TicketGroup::all_rows_mut)
-            .find_map(|row| row.find_mut(key))
-    }
-
     pub fn place_of(&self, key: &str) -> Option<TicketPlace<'_>> {
         self.groups
             .iter()
@@ -181,12 +174,6 @@ impl TicketGroup {
         self.rows
             .iter()
             .chain(self.sprints.iter().flat_map(|sprint| &sprint.rows))
-    }
-
-    pub fn all_rows_mut(&mut self) -> impl Iterator<Item = &mut TicketRow> {
-        self.rows
-            .iter_mut()
-            .chain(self.sprints.iter_mut().flat_map(|sprint| &mut sprint.rows))
     }
 
     fn find_place<'a>(&'a self, fold: Option<&'a str>, key: &str) -> Option<TicketPlace<'a>> {
@@ -350,13 +337,6 @@ impl TicketRow {
             return Some(self);
         }
         self.subtasks.iter().find_map(|sub| sub.find(key))
-    }
-
-    fn find_mut(&mut self, key: &str) -> Option<&mut TicketRow> {
-        if self.key == key {
-            return Some(self);
-        }
-        self.subtasks.iter_mut().find_map(|sub| sub.find_mut(key))
     }
 
     fn collect<'a>(&'a self, rows: &mut Vec<&'a TicketRow>, kept: &mut HashSet<&'a str>) {

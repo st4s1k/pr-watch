@@ -111,10 +111,6 @@ impl<T> Reading<T> {
         self.answer.as_ref()
     }
 
-    pub fn answer_mut(&mut self) -> Option<&mut T> {
-        self.answer.as_mut()
-    }
-
     pub fn set_answer(&mut self, answer: Option<T>) {
         self.answer = answer;
     }

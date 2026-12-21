@@ -11,8 +11,6 @@ pub use crate::mineparts::{
 };
 use crate::wire::NullDefault;
 
-const META_ROOM: usize = 96;
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MyPrs {
@@ -591,10 +589,11 @@ impl Card {
     }
 
     pub fn meta(&self) -> String {
-        let mut meta = String::with_capacity(META_ROOM);
-        meta.push_str(&self.repo);
-        self.push_meta(&mut meta);
-        meta
+        let mut parts = self.lines_draft_age();
+        if !self.repo.is_empty() {
+            parts.insert(0, self.repo.clone());
+        }
+        parts.join(" · ")
     }
 
     pub fn link_words(&self) -> String {
@@ -610,15 +609,7 @@ impl Card {
                 parts.push(ticket.to_string());
             }
         }
-        if let Some(lines) = self.lines {
-            parts.push(format!("{lines} lines"));
-        }
-        if self.draft {
-            parts.push("draft".to_string());
-        }
-        if let Some(age) = self.age.as_deref().filter(|age| !age.is_empty()) {
-            parts.push(age.to_string());
-        }
+        parts.extend(self.lines_draft_age());
         if let Some(claim) = self.ticket_claim.as_ref().filter(|c| !c.closed.is_empty()) {
             parts.push(claim.closed.clone());
         }
@@ -629,23 +620,11 @@ impl Card {
         self.second_parts(in_group).join(" · ")
     }
 
-    fn push_meta(&self, line: &mut String) {
-        if let Some(lines) = self.lines {
-            Self::push_part(line, &format!("{lines} lines"));
-        }
-        if self.draft {
-            Self::push_part(line, "draft");
-        }
-        if let Some(age) = self.age.as_deref().filter(|age| !age.is_empty()) {
-            Self::push_part(line, age);
-        }
-    }
-
-    fn push_part(line: &mut String, part: &str) {
-        if !line.is_empty() {
-            line.push_str(" · ");
-        }
-        line.push_str(part);
+    fn lines_draft_age(&self) -> Vec<String> {
+        let lines = self.lines.map(|lines| format!("{lines} lines"));
+        let draft = self.draft.then(|| "draft".to_string());
+        let age = self.age.clone().filter(|age| !age.is_empty());
+        [lines, draft, age].into_iter().flatten().collect()
     }
 
     fn findings_count(&self) -> Option<usize> {

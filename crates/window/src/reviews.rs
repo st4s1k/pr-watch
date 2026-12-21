@@ -149,10 +149,6 @@ impl ReviewsState {
         self.reading.answer()
     }
 
-    pub fn answer_mut(&mut self) -> Option<&mut Reviews> {
-        self.reading.answer_mut()
-    }
-
     pub fn failed(&self) -> Option<&str> {
         self.reading.failed()
     }

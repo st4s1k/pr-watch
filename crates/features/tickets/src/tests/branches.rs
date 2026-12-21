@@ -1,4 +1,4 @@
-use super::{at_once, names, Branches};
+use super::{at_once, names, Branches, Listing};
 use prw_core::githost::MockGitHost;
 use prw_core::HostError;
 use prw_errors::Record;
@@ -50,26 +50,37 @@ fn look_records_one_branch_error_keeps_old_branches_and_recovers_when_readable()
             vec!["main".into()]
         })
     });
-    let lines = Branches {
+    let (lines, listing) = Branches {
         state_dir: &dir,
         branches: Some(&ok_branches),
     }
-    .look(&mut conn, &data);
+    .look_with(&mut conn, &data, None);
     assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(
         Branches::kept_for(&conn, "PRJ-12"),
         vec!["orders: feat/PRJ-12"]
+    );
+    assert_eq!(
+        listing,
+        Listing::Read {
+            named: [(
+                "PRJ-12".to_string(),
+                vec!["orders: feat/PRJ-12".to_string()]
+            )]
+            .into(),
+            failed: Vec::new(),
+        }
     );
 
     let mut failing = MockGitHost::new();
     failing
         .expect_branches()
         .returning(|_, _| Err(HostError::Said("down".into())));
-    let lines = Branches {
+    let (lines, listing) = Branches {
         state_dir: &dir,
         branches: Some(&failing),
     }
-    .look(&mut conn, &data);
+    .look_with(&mut conn, &data, None);
     assert!(
         lines[0].contains("origin cannot be read for 2 repos"),
         "{lines:?}"
@@ -79,6 +90,16 @@ fn look_records_one_branch_error_keeps_old_branches_and_recovers_when_readable()
         vec!["orders: feat/PRJ-12"],
         "previous branches stay on failure"
     );
+    let Listing::Read { named, failed } = &listing else {
+        panic!("the check read the listing: {listing:?}");
+    };
+    assert_eq!(
+        named.get("PRJ-12"),
+        Some(&Branches::kept_for(&conn, "PRJ-12"))
+    );
+    assert_eq!(failed.len(), 2, "{failed:?}");
+    assert!(failed[0].starts_with("orders: "), "{failed:?}");
+    assert!(failed[1].starts_with("billing: "), "{failed:?}");
     assert_eq!(Record::list(&conn, false).unwrap().len(), 1);
 
     let lines = Branches {
@@ -187,7 +208,7 @@ fn look_with_prefetched_queries_only_new_keys() {
         asked: &[k1.clone(), k2.clone()],
         by_repo: &by_repo,
     };
-    let lines = Branches {
+    let (lines, _) = Branches {
         state_dir: &dir,
         branches: Some(&none_needed),
     }
@@ -215,7 +236,7 @@ fn look_with_prefetched_queries_only_new_keys() {
         asked: &[k1],
         by_repo: &by_repo,
     };
-    let lines = Branches {
+    let (lines, _) = Branches {
         state_dir: &dir,
         branches: Some(&one_new),
     }

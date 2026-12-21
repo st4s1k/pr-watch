@@ -6,6 +6,7 @@ use std::collections::HashSet;
 
 use crate::children::Children;
 use crate::flowact::FlowAct;
+use crate::listing::Listing;
 use crate::localwork::LocalWork;
 use crate::mover::REOPENED;
 use crate::notmine::NotMine;
@@ -60,6 +61,7 @@ impl Flow<'_> {
             &live,
             rows,
             siblings,
+            &Listing::NotRead,
         )
     }
 
@@ -70,9 +72,10 @@ impl Flow<'_> {
         live: &[Record],
         rows: &[&Value],
         siblings: bool,
+        listing: &Listing,
     ) -> Vec<String> {
         let Self { run, reg, now } = *self;
-        let (state_dir, branches) = (run.state_dir, run.branches);
+        let state_dir = run.state_dir;
         let Some(table) = reg.table(TABLE) else {
             return Vec::new();
         };
@@ -136,7 +139,7 @@ impl Flow<'_> {
             }
             let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
             if free && facts.mine && !facts.claimed && !facts.done {
-                match ticket.found(state_dir, conn, &prs, branches, true) {
+                match ticket.found_in(conn, &prs, listing) {
                     Ok(found) => facts.on_it = found,
                     Err(why) => {
                         lines.push(format!("{key}: stays where it is: {why}"));
@@ -170,6 +173,7 @@ impl Flow<'_> {
             data,
             &prw_pr::pictureshelf::PictureShelf::new(),
             &live,
+            &Listing::NotRead,
         )
     }
 
@@ -179,6 +183,7 @@ impl Flow<'_> {
         data: &Value,
         shelf: &prw_pr::pictureshelf::PictureShelf,
         live: &[Record],
+        listing: &Listing,
     ) -> Vec<String> {
         let Self { run, reg, now } = *self;
         let TicketRun {
@@ -198,8 +203,8 @@ impl Flow<'_> {
         }
         .run_on(conn, shelf);
         lines.extend(run.owed_finish(conn));
-        lines.extend(self.pass_on(conn, shelf, live, &rows, false));
-        lines.extend(self.pass_on(conn, shelf, live, &rows, true));
+        lines.extend(self.pass_on(conn, shelf, live, &rows, false, listing));
+        lines.extend(self.pass_on(conn, shelf, live, &rows, true, listing));
         lines.extend(LocalWork::start_all_on(state_dir, conn, shelf, &rows, run));
         lines.extend(
             crate::stay::Stay {

@@ -265,13 +265,13 @@ impl Check<'_> {
         Columns::follow(state_dir, conn, board, data, now);
         Keys { state_dir, conn }.renew(data);
         prw_errors::Record::recovered(state_dir, SOURCE);
-        let mut lines = Branches {
+        let (mut lines, listing) = Branches {
             state_dir,
             branches,
         }
         .look_with(conn, data, branches_prefetched);
         let live = Record::live(conn).unwrap_or_default();
-        lines.extend(flow::Flow { run, reg, now }.follow_on(conn, data, shelf, &live));
+        lines.extend(flow::Flow { run, reg, now }.follow_on(conn, data, shelf, &live, &listing));
         lines.extend(self.stories(reg, conn, board, data, branches_prefetched, shelf));
         Others::close_done_on(state_dir, conn, data, shelf, &live);
         lines.extend(Moves { state_dir }.follow_on(reg, conn, run, data, now, shelf));

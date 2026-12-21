@@ -24,6 +24,7 @@ use crate::button::Button;
 use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::flow::TABLE;
+use crate::listing::Listing;
 use crate::onbase::OnBase;
 use crate::points::Story as StoryRows;
 use crate::prs::{self, Pr, TicketPrs};
@@ -362,13 +363,18 @@ impl Ticket {
         state_dir: &StateDir,
         branches: Option<&dyn GitHost>,
     ) -> Result<Option<String>, Error> {
+        self.named_on_origin(
+            Branches {
+                state_dir,
+                branches,
+            }
+            .naming(self.key()),
+        )
+    }
+
+    fn named_on_origin(&self, named: Result<Vec<String>, Error>) -> Result<Option<String>, Error> {
         let key = self.key();
-        let found = Branches {
-            state_dir,
-            branches,
-        }
-        .naming(key)
-        .map_err(|why| {
+        let found = named.map_err(|why| {
             Error::Refused(format!(
                 "{key}: its branches on origin cannot be read: {why}"
             ))
@@ -414,6 +420,31 @@ impl Ticket {
         branches: Option<&dyn GitHost>,
         own_pr_counts: bool,
     ) -> Result<Option<String>, Error> {
+        self.found_by(conn, prs, own_pr_counts, || {
+            Branches {
+                state_dir,
+                branches,
+            }
+            .naming(self.key())
+        })
+    }
+
+    pub(crate) fn found_in(
+        &self,
+        conn: &Db,
+        prs: &TicketPrs,
+        listing: &Listing,
+    ) -> Result<Option<String>, Error> {
+        self.found_by(conn, prs, true, || listing.naming(self.key()))
+    }
+
+    fn found_by(
+        &self,
+        conn: &Db,
+        prs: &TicketPrs,
+        own_pr_counts: bool,
+        on_origin: impl FnOnce() -> Result<Vec<String>, Error>,
+    ) -> Result<Option<String>, Error> {
         let key = self.key();
         let by_pr = if own_pr_counts {
             self.on_it_by_pr(conn, prs)
@@ -426,7 +457,7 @@ impl Ticket {
         if !prs.of(key).is_empty() || !(Button { conn, key }).no_session() {
             return Ok(None);
         }
-        self.on_origin(state_dir, branches)
+        self.named_on_origin(on_origin())
     }
 
     pub fn on_it(

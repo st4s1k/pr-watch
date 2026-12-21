@@ -438,4 +438,149 @@ mod reads {
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
     }
+    mod origin {
+        use super::*;
+        use crate::listing::Listing;
+        use std::collections::BTreeMap;
+
+        struct Watched {
+            path: std::path::PathBuf,
+            state_dir: StateDir,
+            conn: Db,
+            reg: Registry,
+        }
+
+        impl Watched {
+            fn new(name: &str) -> Self {
+                let path = std::env::temp_dir()
+                    .join(format!("prw-flow-origin-{name}-{}", std::process::id()));
+                let _ = std::fs::remove_dir_all(&path);
+                std::fs::create_dir_all(&path).unwrap();
+                let state_dir = StateDir::new(path.clone());
+                std::fs::write(
+                    state_dir.config(),
+                    json!({"me": "me", "repos": [
+                        {"repo": "acme/orders", "name": "orders"},
+                        {"repo": "acme/billing", "name": "billing"}
+                    ]})
+                    .to_string(),
+                )
+                .unwrap();
+                let conn = prw_store::store::open(&state_dir.db()).unwrap();
+                let mut reg = Registry::default();
+                reg.add(table_of::<Step>());
+                Self {
+                    path,
+                    state_dir,
+                    conn,
+                    reg,
+                }
+            }
+
+            fn follow(&mut self, key: &str, listing: &Listing) -> Vec<String> {
+                let rows = [json!({
+                    "key": key, "title": "t", "mine": true, "components": [],
+                    "status": "In Progress", "subtask": true, "parent": {"key": "PRJ-20"}
+                })];
+                let refs: Vec<&Value> = rows.iter().collect();
+                let shelf = prw_pr::pictureshelf::PictureShelf::new();
+                let Self {
+                    state_dir,
+                    conn,
+                    reg,
+                    ..
+                } = self;
+                with_flow(state_dir, reg, 1_000_010, |flow| {
+                    let mut lines = flow.pass_on(conn, &shelf, &[], &refs, false, listing);
+                    lines.extend(flow.pass_on(conn, &shelf, &[], &refs, true, listing));
+                    lines
+                })
+            }
+
+            fn step(&self, key: &str) -> Option<String> {
+                Ticket::of(&self.conn, key).kept_state().map(String::from)
+            }
+        }
+
+        impl Drop for Watched {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.path);
+            }
+        }
+
+        fn listed(named: &[(&str, &str)], failed: &[&str]) -> Listing {
+            let mut by_key: BTreeMap<String, Vec<String>> = BTreeMap::new();
+            for (key, line) in named {
+                by_key
+                    .entry((*key).to_string())
+                    .or_default()
+                    .push((*line).to_string());
+            }
+            Listing::Read {
+                named: by_key,
+                failed: failed.iter().map(|one| (*one).to_string()).collect(),
+            }
+        }
+
+        #[test]
+        fn a_waiting_subtask_named_by_a_branch_the_check_listed_goes_to_not_yours_with_no_host_to_ask(
+        ) {
+            let mut watched = Watched::new("waits");
+            go(&mut watched.conn, &watched.reg, "PRJ-21", &["wait"]);
+            let listing = listed(&[("PRJ-21", "orders: feat/PRJ-21-void")], &[]);
+
+            let lines = watched.follow("PRJ-21", &listing);
+
+            assert_eq!(watched.step("PRJ-21").as_deref(), Some("not_yours"));
+            assert_eq!(
+                lines,
+                ["PRJ-21: waits → not_yours: PRJ-21: someone is on it, a branch on origin names it (orders: feat/PRJ-21-void)"]
+            );
+        }
+
+        #[test]
+        fn a_ticket_not_yours_that_no_listed_branch_names_goes_back_to_plan_with_no_host_to_ask() {
+            let mut watched = Watched::new("nobody");
+            go(
+                &mut watched.conn,
+                &watched.reg,
+                "PRJ-22",
+                &["plan", "claimed"],
+            );
+            let listing = listed(&[("PRJ-9", "orders: feat/PRJ-9")], &[]);
+
+            let lines = watched.follow("PRJ-22", &listing);
+
+            assert_eq!(watched.step("PRJ-22").as_deref(), Some("plan"));
+            assert_eq!(
+                lines.first().map(String::as_str),
+                Some("PRJ-22: not_yours → plan: it is yours in Jira again"),
+                "{lines:?}"
+            );
+            assert!(
+                lines[1].starts_with(
+                    "PRJ-22: its plan did not start: PRJ-22: its branches on origin cannot be read"
+                ),
+                "the plan's start still asks GitHub itself: {lines:?}"
+            );
+        }
+
+        #[test]
+        fn a_listing_that_failed_this_check_keeps_the_ticket_where_it_is() {
+            let mut watched = Watched::new("failed");
+            go(
+                &mut watched.conn,
+                &watched.reg,
+                "PRJ-23",
+                &["plan", "claimed"],
+            );
+            let listing = listed(&[], &["billing: GitHub said no"]);
+
+            let lines = watched.follow("PRJ-23", &listing);
+
+            assert_eq!(watched.step("PRJ-23").as_deref(), Some("not_yours"));
+            let stays = "PRJ-23: stays where it is: PRJ-23: its branches on origin cannot be read: billing: GitHub said no";
+            assert_eq!(lines, [stays, stays]);
+        }
+    }
 }

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::Error;
 use prw_core::config::Settings;
@@ -12,6 +12,7 @@ use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 
+use crate::listing::Listing;
 use crate::read;
 
 const NOTE: &str = "ticket-branches";
@@ -85,7 +86,7 @@ impl Branches<'_> {
     }
 
     pub fn look(&self, conn: &mut Db, data: &Value) -> Vec<String> {
-        self.look_with(conn, data, None)
+        self.look_with(conn, data, None).0
     }
 
     pub fn look_with(
@@ -93,7 +94,7 @@ impl Branches<'_> {
         conn: &mut Db,
         data: &Value,
         prefetched: Option<&PrefetchedBranches<'_>>,
-    ) -> Vec<String> {
+    ) -> (Vec<String>, Listing) {
         let _part = tracing::info_span!(
             target: "spans",
             "check.part",
@@ -110,7 +111,7 @@ impl Branches<'_> {
         let tickets: Vec<TicketKey> = keys.iter().filter_map(|key| key.parse().ok()).collect();
         let before = Self::kept(conn);
         let mut lines = Vec::new();
-        let mut found: serde_json::Map<String, Value> = serde_json::Map::new();
+        let mut named: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut failed = Vec::new();
         let repos = Settings::of(state_dir).watched();
         let listings = at_once(&repos, |repo| {
@@ -140,29 +141,26 @@ impl Branches<'_> {
                 .and_then(|branches| branches.branches(repo, &tickets))
         });
         for (repo, listed) in repos.iter().zip(listings) {
-            let named = match listed {
+            let listed = match listed {
                 Ok(listed) => naming_any(repo.name.as_str(), &listed, &keys),
                 Err(why) => {
                     failed.push(format!("{}: {why}", repo.name));
                     had(&before, repo.name.as_str(), &keys)
                 }
             };
-            for (key, line) in named {
-                if let Some(list) = found.entry(key).or_insert_with(|| json!([])).as_array_mut() {
-                    list.push(json!(line));
-                }
+            for (key, line) in listed {
+                named.entry(key).or_default().push(line);
             }
         }
         lines.extend(self.tell(&failed));
-        if let Err(failure) =
-            keep::Keep::on(conn).note_put(NOTE, "all", &Value::Object(found).to_string())
+        if let Err(failure) = keep::Keep::on(conn).note_put(NOTE, "all", &json!(named).to_string())
         {
             lines.push(format!(
                 "the branches on origin are not kept: {}",
                 failure.line
             ));
         }
-        lines
+        (lines, Listing::Read { named, failed })
     }
 
     fn tell(&self, failed: &[String]) -> Option<String> {

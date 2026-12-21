@@ -48,6 +48,7 @@ pub use prw_sessions::{Instructions, InstructionsError};
 mod keptlines;
 mod left;
 mod lefthand;
+mod listing;
 mod localwork;
 pub use localwork::LocalWork;
 mod localworkerror;

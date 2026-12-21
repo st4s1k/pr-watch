@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check asks GitHub once for the branches that name your tickets
+
+- **Changed** A check now tells from the branches it has just listed whether someone is on a waiting ticket or one at Not yours.
+  Before, it asked GitHub again for each such ticket, twice per watched repo. A listing that failed still keeps the ticket where it is.
+
 ### Stop on a chat whose session already died stays a stop
 
 - **Fixed** Stop on a busy chat stops it, also when its session has just died. The chat says its session stopped,

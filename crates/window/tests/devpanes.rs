@@ -1469,10 +1469,10 @@ fn app_with_board(name: &str, board: Board) -> App {
 #[test]
 fn build_alerts_badge_prefers_open_errors_red_then_unread_notifications_amber() {
     use prw_ui::theme::Tone;
-    use prw_window::bars::Bars;
+    use prw_window::iconrails::IconRails;
 
-    let mut app = app_with_board("badge-alerts-errors.json", seeded_badge_board());
-    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildAlerts);
+    let app = app_with_board("badge-alerts-errors.json", seeded_badge_board());
+    let (label, badge) = IconRails::tool_label_and_badge_of(&app, Tool::BuildAlerts);
     assert_eq!(label, "Build alerts: 3 open errors");
     assert_eq!(badge, Some(("3".into(), Tone::Red)));
 
@@ -1488,19 +1488,16 @@ fn build_alerts_badge_prefers_open_errors_red_then_unread_notifications_amber() 
             "counts": { "came_back": 0, "handled_today": 0, "in_progress": 2, "done": 0, "flow": 0 }
         }
     });
-    let mut warn_app = app_with_board("badge-alerts-warn.json", Board::new(warn_read));
-    let (label, badge) = Bars { app: &mut warn_app }.tool_label_and_badge(Tool::BuildAlerts);
+    let warn_app = app_with_board("badge-alerts-warn.json", Board::new(warn_read));
+    let (label, badge) = IconRails::tool_label_and_badge_of(&warn_app, Tool::BuildAlerts);
     assert_eq!(label, "Build alerts: 2 open errors");
     assert_eq!(badge, Some(("2".into(), Tone::Red)));
 
     let mut notes_board = Board::new(board_fixture());
     notes_board.fail("Build failed once", 1);
     notes_board.fail("Ship failed once", 2);
-    let mut notes_app = app_with_board("badge-alerts-notes.json", notes_board);
-    let (label, badge) = Bars {
-        app: &mut notes_app,
-    }
-    .tool_label_and_badge(Tool::BuildAlerts);
+    let notes_app = app_with_board("badge-alerts-notes.json", notes_board);
+    let (label, badge) = IconRails::tool_label_and_badge_of(&notes_app, Tool::BuildAlerts);
     assert_eq!(label, "Build alerts: 2 unread notifications");
     assert_eq!(badge, Some(("2".into(), Tone::Amber)));
 
@@ -1509,8 +1506,8 @@ fn build_alerts_badge_prefers_open_errors_red_then_unread_notifications_amber() 
     seen_board
         .seen
         .mark(["failed:1:Build failed once".to_string()]);
-    let mut seen_app = app_with_board("badge-alerts-seen.json", seen_board);
-    let (label, badge) = Bars { app: &mut seen_app }.tool_label_and_badge(Tool::BuildAlerts);
+    let seen_app = app_with_board("badge-alerts-seen.json", seen_board);
+    let (label, badge) = IconRails::tool_label_and_badge_of(&seen_app, Tool::BuildAlerts);
     assert_eq!(label, "Build alerts");
     assert_eq!(badge, None);
 }
@@ -1518,10 +1515,10 @@ fn build_alerts_badge_prefers_open_errors_red_then_unread_notifications_amber() 
 #[test]
 fn build_activity_badge_prefers_faults_over_running_sessions_and_jobs() {
     use prw_ui::theme::Tone;
-    use prw_window::bars::Bars;
+    use prw_window::iconrails::IconRails;
 
-    let mut app = app_with_board("badge-activity.json", seeded_badge_board());
-    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildActivity);
+    let app = app_with_board("badge-activity.json", seeded_badge_board());
+    let (label, badge) = IconRails::tool_label_and_badge_of(&app, Tool::BuildActivity);
     assert_eq!(label, "Build activity: 3 faults");
     assert_eq!(badge, Some(("3".into(), Tone::Red)));
 
@@ -1534,8 +1531,8 @@ fn build_activity_badge_prefers_faults_over_running_sessions_and_jobs() {
         "bad": ["unreadable"],
         "ps": null
     });
-    let mut bad_app = app_with_board("badge-activity-bad-session.json", Board::new(bad_read));
-    let (label, badge) = Bars { app: &mut bad_app }.tool_label_and_badge(Tool::BuildActivity);
+    let bad_app = app_with_board("badge-activity-bad-session.json", Board::new(bad_read));
+    let (label, badge) = IconRails::tool_label_and_badge_of(&bad_app, Tool::BuildActivity);
     assert_eq!(label, "Build activity: 2 faults");
     assert_eq!(badge, Some(("2".into(), Tone::Red)));
 
@@ -1552,12 +1549,8 @@ fn build_activity_badge_prefers_faults_over_running_sessions_and_jobs() {
         "bad": [],
         "ps": null
     });
-    let mut run_sess_app =
-        app_with_board("badge-activity-sessions.json", Board::new(run_sess_read));
-    let (label, badge) = Bars {
-        app: &mut run_sess_app,
-    }
-    .tool_label_and_badge(Tool::BuildActivity);
+    let run_sess_app = app_with_board("badge-activity-sessions.json", Board::new(run_sess_read));
+    let (label, badge) = IconRails::tool_label_and_badge_of(&run_sess_app, Tool::BuildActivity);
     assert_eq!(label, "Build activity: 3 runner sessions");
     assert_eq!(badge, Some(("3".into(), Tone::Muted)));
 
@@ -1566,11 +1559,8 @@ fn build_activity_badge_prefers_faults_over_running_sessions_and_jobs() {
         job_row("groom", true, "Plain"),
         job_row("dig", true, "Good")
     ]);
-    let mut run_job_app = app_with_board("badge-activity-jobs.json", Board::new(run_job_read));
-    let (label, badge) = Bars {
-        app: &mut run_job_app,
-    }
-    .tool_label_and_badge(Tool::BuildActivity);
+    let run_job_app = app_with_board("badge-activity-jobs.json", Board::new(run_job_read));
+    let (label, badge) = IconRails::tool_label_and_badge_of(&run_job_app, Tool::BuildActivity);
     assert_eq!(label, "Build activity: 2 running jobs");
     assert_eq!(badge, Some(("2".into(), Tone::Muted)));
 }
@@ -1578,11 +1568,11 @@ fn build_activity_badge_prefers_faults_over_running_sessions_and_jobs() {
 #[test]
 fn lanes_view_badge_counts_parked_items() {
     use prw_ui::theme::Tone;
-    use prw_window::bars::Bars;
+    use prw_window::iconrails::IconRails;
     use prw_window::mainview::MainView;
 
-    let mut app = app_with_board("badge-lanes.json", seeded_badge_board());
-    let (label, badge) = Bars { app: &mut app }.view_label_and_badge(MainView::Lanes);
+    let app = app_with_board("badge-lanes.json", seeded_badge_board());
+    let (label, badge) = IconRails::view_label_and_badge_of(&app, MainView::Lanes);
     assert_eq!(label, "Lanes: 4 parked");
     assert_eq!(badge, Some(("4".into(), Tone::Red)));
 }
@@ -1590,49 +1580,49 @@ fn lanes_view_badge_counts_parked_items() {
 #[test]
 fn topics_badge_prefers_waiting_topics_over_running_digs() {
     use prw_ui::theme::Tone;
-    use prw_window::bars::Bars;
+    use prw_window::iconrails::IconRails;
 
-    let mut app = app_with_board("badge-topics.json", seeded_badge_board());
-    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Topics);
+    let app = app_with_board("badge-topics.json", seeded_badge_board());
+    let (label, badge) = IconRails::tool_label_and_badge_of(&app, Tool::Topics);
     assert_eq!(label, "Topics: 2 waiting");
     assert_eq!(badge, Some(("2".into(), Tone::Amber)));
 
     let mut digs_only = seeded_badge_board();
     digs_only.topics = Some(vec![]);
-    let mut digs_app = app_with_board("badge-topics-digs.json", digs_only);
-    let (label, badge) = Bars { app: &mut digs_app }.tool_label_and_badge(Tool::Topics);
+    let digs_app = app_with_board("badge-topics-digs.json", digs_only);
+    let (label, badge) = IconRails::tool_label_and_badge_of(&digs_app, Tool::Topics);
     assert_eq!(label, "Topics: 1 dig running");
     assert_eq!(badge, Some(("1".into(), Tone::Muted)));
 }
 
 #[test]
 fn unbadged_dev_tabs_never_show_a_badge() {
-    use prw_window::bars::Bars;
+    use prw_window::iconrails::IconRails;
     use prw_window::mainview::MainView;
 
-    let mut app = app_with_board("badge-none.json", seeded_badge_board());
+    let app = app_with_board("badge-none.json", seeded_badge_board());
     for tool in [Tool::BuildUsage, Tool::BuildSettings] {
-        let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(tool);
+        let (label, badge) = IconRails::tool_label_and_badge_of(&app, tool);
         assert_eq!(label, tool.pane().title(), "{tool:?}");
         assert_eq!(badge, None, "{tool:?}");
     }
-    let (label, badge) = Bars { app: &mut app }.view_label_and_badge(MainView::UiKit);
+    let (label, badge) = IconRails::view_label_and_badge_of(&app, MainView::UiKit);
     assert_eq!(label, "UI kit");
     assert_eq!(badge, None);
 }
 
 #[test]
 fn zero_counts_and_failed_reads_show_no_badge() {
-    use prw_window::bars::Bars;
+    use prw_window::iconrails::IconRails;
     use prw_window::mainview::MainView;
 
-    let mut empty = app_with_board("badge-zero.json", Board::new(board_fixture()));
+    let empty = app_with_board("badge-zero.json", Board::new(board_fixture()));
     for tool in DEV_TOOLS {
-        let (label, badge) = Bars { app: &mut empty }.tool_label_and_badge(tool);
+        let (label, badge) = IconRails::tool_label_and_badge_of(&empty, tool);
         assert_eq!(label, tool.pane().title(), "{tool:?}");
         assert_eq!(badge, None, "{tool:?}");
     }
-    let (label, badge) = Bars { app: &mut empty }.view_label_and_badge(MainView::Lanes);
+    let (label, badge) = IconRails::view_label_and_badge_of(&empty, MainView::Lanes);
     assert_eq!(label, "Lanes");
     assert_eq!(badge, None);
 
@@ -1642,13 +1632,13 @@ fn zero_counts_and_failed_reads_show_no_badge() {
         "jobs": { "Err": "cannot read jobs" },
         "sessions": null
     });
-    let mut failed = app_with_board("badge-err.json", Board::new(failed_read));
+    let failed = app_with_board("badge-err.json", Board::new(failed_read));
     for tool in DEV_TOOLS {
-        let (label, badge) = Bars { app: &mut failed }.tool_label_and_badge(tool);
+        let (label, badge) = IconRails::tool_label_and_badge_of(&failed, tool);
         assert_eq!(label, tool.pane().title(), "{tool:?}");
         assert_eq!(badge, None, "{tool:?}");
     }
-    let (label, badge) = Bars { app: &mut failed }.view_label_and_badge(MainView::Lanes);
+    let (label, badge) = IconRails::view_label_and_badge_of(&failed, MainView::Lanes);
     assert_eq!(label, "Lanes");
     assert_eq!(badge, None);
 }

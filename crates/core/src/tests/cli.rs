@@ -467,27 +467,28 @@ fn login_ends_words_follow_window_and_local_zone() {
 }
 
 #[test]
-fn claude_parse_account_label_formats_email_and_plan() {
+fn claude_parse_account_gives_a_label_of_email_and_plan() {
     assert_eq!(
-        super::claude::Claude::parse_account_label(
+        super::claude::Claude::parse_account(
             r#"{"loggedIn":true,"email":"lena@acme.test","subscriptionType":"pro"}"#
-        ),
+        )
+        .map(|(label, _)| label),
         Some("lena@acme.test · Pro plan".to_string())
     );
     assert_eq!(
-        super::claude::Claude::parse_account_label(
+        super::claude::Claude::parse_account(
             r#"{"loggedIn":true,"email":"lena@acme.test","subscriptionType":"Max plan"}"#
-        ),
+        )
+        .map(|(label, _)| label),
         Some("lena@acme.test · Max plan".to_string())
     );
     assert_eq!(
-        super::claude::Claude::parse_account_label(
-            r#"{"loggedIn":false,"email":"lena@acme.test"}"#
-        ),
+        super::claude::Claude::parse_account(r#"{"loggedIn":false,"email":"lena@acme.test"}"#)
+            .map(|(label, _)| label),
         None
     );
     assert_eq!(
-        super::claude::Claude::parse_account_label(r#"{"loggedIn":true}"#),
+        super::claude::Claude::parse_account(r#"{"loggedIn":true}"#).map(|(label, _)| label),
         Some("Signed in".to_string())
     );
 }

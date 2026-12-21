@@ -640,10 +640,6 @@ impl Record {
         Ok(on_tickets)
     }
 
-    pub fn last_build_on_ticket(conn: &impl AsRx, key: &str) -> Result<Option<Record>, Error> {
-        Self::last_build_on_ticket_since(conn, key, None)
-    }
-
     pub fn last_build_on_ticket_since(
         conn: &impl AsRx,
         key: &str,

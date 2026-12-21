@@ -4970,8 +4970,6 @@ dependencies = [
  "prw-core",
  "prw-dev",
  "prw-errors",
- "prw-pr",
- "prw-reviews",
  "prw-sessions",
  "prw-store",
  "prw-switch",

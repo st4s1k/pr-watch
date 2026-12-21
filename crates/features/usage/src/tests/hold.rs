@@ -342,7 +342,13 @@ mod pace_gate {
         let hold = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog).with_agy(&agy);
 
         let peeked = hold
-            .peek_for(&mut w.conn, SourceId::AgyClaude, "review", mid, &[])
+            .peek_for_in(
+                &DirectDb::on(&mut w.conn),
+                SourceId::AgyClaude,
+                "review",
+                mid,
+                &[],
+            )
             .unwrap();
         assert!(peeked.is_some());
         assert_eq!(

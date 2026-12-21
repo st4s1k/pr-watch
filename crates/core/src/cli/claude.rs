@@ -385,10 +385,6 @@ impl Claude {
         }
     }
 
-    pub fn parse_account_label(raw: &str) -> Option<String> {
-        Self::parse_account(raw).map(|(label, _)| label)
-    }
-
     fn content_text(content: &Value) -> String {
         match content {
             Value::String(text) => text.clone(),

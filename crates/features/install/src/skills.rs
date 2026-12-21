@@ -257,15 +257,6 @@ impl<'a> Skills<'a> {
         Ok(installed)
     }
 
-    pub fn link_session_only(&self, release: &Path) -> Result<usize, SkillsError> {
-        SessionSkills::new(self.state_dir)
-            .link(release)
-            .map_err(|why| SkillsError::Io {
-                step: "session skills are not linked",
-                why,
-            })
-    }
-
     pub fn remove_links(&self, dry: bool, which: Which) -> Vec<String> {
         let Some(folder) = claude::skills_folder() else {
             return Vec::new();

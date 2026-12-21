@@ -1,13 +1,10 @@
 use crate::app::App;
 use crate::iconrails::IconRails;
-use crate::mainview::MainView;
 use crate::notices::Notices;
 use crate::statusbar::StatusBar;
-use crate::tool::Tool;
 use crate::topbar::TopBar;
 use eframe::egui::{Color32, Frame, Panel, Stroke, Ui};
-use prw_ui::theme::{self, Tone};
-use std::borrow::Cow;
+use prw_ui::theme;
 
 pub struct Bars<'a> {
     pub app: &'a mut App,
@@ -76,17 +73,6 @@ impl Bars<'_> {
 
     pub fn right_icons(&mut self, ui: &mut Ui) {
         IconRails { app: self.app }.right(ui);
-    }
-
-    pub fn view_label_and_badge(
-        &self,
-        view: MainView,
-    ) -> (Cow<'static, str>, Option<(String, Tone)>) {
-        IconRails::view_label_and_badge_of(self.app, view)
-    }
-
-    pub fn tool_label_and_badge(&self, tool: Tool) -> (Cow<'static, str>, Option<(String, Tone)>) {
-        IconRails::tool_label_and_badge_of(self.app, tool)
     }
 
     pub fn status(&mut self, ui: &mut Ui) {

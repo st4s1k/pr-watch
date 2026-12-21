@@ -515,7 +515,9 @@ fn the_last_build_on_a_ticket_is_what_the_filter_over_all_rows_picked() {
             .filter(|one| one.key.to_string() == key && one.kind == Kind::Build)
             .max_by_key(|one| one.began);
         assert_eq!(
-            Record::last_build_on_ticket(&conn, key).unwrap().as_ref(),
+            Record::last_build_on_ticket_since(&conn, key, None)
+                .unwrap()
+                .as_ref(),
             wanted,
             "{key}"
         );

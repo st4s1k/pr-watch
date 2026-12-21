@@ -9,8 +9,8 @@ use egui_kittest::{
 };
 use prw_ui::theme::{self, Tone};
 use prw_window::app::App;
-use prw_window::bars::Bars;
 use prw_window::chatstate::ChatUse;
+use prw_window::iconrails::IconRails;
 use prw_window::mainview::MainView;
 use prw_window::menuaction::MenuAction;
 #[cfg(feature = "plus")]
@@ -586,18 +586,18 @@ fn standard_edition_has_no_dev_badges() {
         MainView::shown(true, true),
         &[MainView::Reviews, MainView::MyPrs, MainView::MyTickets]
     );
-    let mut harness = open();
-    let app = harness.state_mut();
+    let harness = open();
+    let app = harness.state();
     for tool in Tool::ALL {
         if matches!(tool, Tool::Sessions | Tool::Errors) {
             continue;
         }
-        let (label, badge) = Bars { app }.tool_label_and_badge(tool);
+        let (label, badge) = IconRails::tool_label_and_badge_of(app, tool);
         assert_eq!(label, tool.pane().title(), "{tool:?}");
         assert_eq!(badge, None, "{tool:?}");
     }
     for view in [MainView::Reviews, MainView::MyPrs] {
-        let (label, badge) = Bars { app }.view_label_and_badge(view);
+        let (label, badge) = IconRails::view_label_and_badge_of(app, view);
         assert_eq!(label, view.pane().title(), "{view:?}");
         assert_eq!(badge, None, "{view:?}");
     }
@@ -704,10 +704,8 @@ fn standard_tabs_keep_plain_stripe_labels_when_badged() {
     });
     harness.run_steps(4);
 
-    let (sessions_name, sessions_badge) = Bars {
-        app: harness.state_mut(),
-    }
-    .tool_label_and_badge(Tool::Sessions);
+    let (sessions_name, sessions_badge) =
+        IconRails::tool_label_and_badge_of(harness.state(), Tool::Sessions);
     assert!(sessions_badge.is_some());
     assert_ne!(sessions_name, "Sessions");
     let sessions_painted = painted_on(&harness, "Sessions");
@@ -720,10 +718,8 @@ fn standard_tabs_keep_plain_stripe_labels_when_badged() {
         "standard Sessions tab should not paint count label {sessions_name:?}"
     );
 
-    let (errors_name, errors_badge) = Bars {
-        app: harness.state_mut(),
-    }
-    .tool_label_and_badge(Tool::Errors);
+    let (errors_name, errors_badge) =
+        IconRails::tool_label_and_badge_of(harness.state(), Tool::Errors);
     assert!(errors_badge.is_some());
     assert_ne!(errors_name, "Errors");
     let errors_painted = painted_on(&harness, "Errors");
@@ -736,10 +732,8 @@ fn standard_tabs_keep_plain_stripe_labels_when_badged() {
         "standard Errors tab should not paint count label {errors_name:?}"
     );
 
-    let (tickets_name, tickets_badge) = Bars {
-        app: harness.state_mut(),
-    }
-    .view_label_and_badge(MainView::MyTickets);
+    let (tickets_name, tickets_badge) =
+        IconRails::view_label_and_badge_of(harness.state(), MainView::MyTickets);
     assert!(tickets_badge.is_some());
     assert_eq!(tickets_name, "My tickets: 2 waiting");
     let tickets_painted = painted_on(&harness, "My tickets");
@@ -814,8 +808,8 @@ fn build_alerts_uses_bell_icon() {
     assert_eq!(Tool::BuildAlerts.icon(), prw_ui::icons::Icon::Bell);
 }
 
-fn badge_of(app: &mut App, view: MainView) -> Option<(String, Tone)> {
-    Bars { app }.view_label_and_badge(view).1
+fn badge_of(app: &App, view: MainView) -> Option<(String, Tone)> {
+    IconRails::view_label_and_badge_of(app, view).1
 }
 
 #[test]

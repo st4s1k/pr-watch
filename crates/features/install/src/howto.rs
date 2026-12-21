@@ -1,5 +1,4 @@
 use prw_types::statedir::StateDir;
-use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -52,10 +51,6 @@ impl Sections {
             throughout: self.throughout.iter().map(section).collect(),
             edited: self.edited,
         }
-    }
-
-    pub fn view(&self, name: &str) -> Value {
-        serde_json::to_value(self.to_how(name)).unwrap_or(Value::Null)
     }
 
     fn body_of(text: &str) -> String {

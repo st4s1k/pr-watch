@@ -25,7 +25,7 @@ fn the_last_calls_come_with_their_results_and_a_refusal_is_told_from_an_error() 
         made("d", "pwd"),
     ]
     .join("\n");
-    let last = Call::calls_in(&text, 3, 0);
+    let last = Call::calls_in_for(Cli::Claude, &text, 3, 0);
     assert_eq!(last.len(), 3);
     assert_eq!((last[0].error, last[0].refused), (true, false));
     assert_eq!((last[1].error, last[1].refused), (true, true));
@@ -40,7 +40,7 @@ fn a_cut_first_line_is_skipped() {
         made("a", "ls"),
         came("a", "x", false)
     );
-    assert_eq!(Call::calls_in(&text, 20, 0).len(), 1);
+    assert_eq!(Call::calls_in_for(Cli::Claude, &text, 20, 0).len(), 1);
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn a_call_before_the_start_is_not_counted_and_each_line_has_its_time() {
     ]
     .join("\n");
     let since = clock::parse("2026-11-02T09:00:00Z").unwrap();
-    let kept = Call::calls_in(&text, 20, since);
+    let kept = Call::calls_in_for(Cli::Claude, &text, 20, since);
     assert_eq!(kept.len(), 1);
     assert!(kept[0].what.contains("pwd"), "{}", kept[0].what);
     assert_eq!(kept[0].at, clock::parse(after).unwrap());

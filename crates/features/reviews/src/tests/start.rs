@@ -996,7 +996,7 @@ mod parts {
                 ..mocks.reviews(state_dir, sessions, programs)
             }
             .start()
-            .begin_resuming(ctx, KEY)
+            .begin_as_in(&DirectCtx::on(ctx), KEY, true)
             .unwrap()
         });
 

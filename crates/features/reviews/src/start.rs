@@ -409,10 +409,6 @@ impl<'a> Start<'a> {
         self.begin_as_in(&DirectCtx::on(ctx), key, false)
     }
 
-    pub fn begin_resuming(&self, ctx: &mut Ctx, key: &str) -> Result<Option<String>, Error> {
-        self.begin_as_in(&DirectCtx::on(ctx), key, true)
-    }
-
     pub(crate) fn begin_in(&self, lane: &impl CtxLane, key: &str) -> Result<Option<String>, Error> {
         self.begin_as_in(lane, key, false)
     }

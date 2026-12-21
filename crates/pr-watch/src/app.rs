@@ -1,7 +1,6 @@
 use prw_action::action::{Action, Fix, Merge, Parsed, Read, Word};
 use prw_action::wire::{self, Args};
 use prw_cli::adapters::Adapters;
-use prw_cli::after::MergeAfterWord;
 use prw_cli::event::EventWord;
 use prw_cli::help::Help;
 use prw_cli::jira::JiraReads;
@@ -14,6 +13,7 @@ use prw_cli::waiting::WaitingWord;
 use prw_core::config::Settings;
 use prw_pr::engine::Ctx;
 use prw_reviews::{ReviewPass, SessionWords};
+use prw_sessions::afterword::AfterWord;
 use prw_store::registry::Registry;
 use prw_store::store::{self, Db, Store};
 use prw_store::Role;
@@ -276,7 +276,7 @@ impl ReviewApp {
 
     fn act_merge(&self, words: &[&str], said: Parsed<Merge>) -> Reply {
         match said? {
-            Merge::After { pr, key } => self.with_ctx(|ctx| MergeAfterWord::run(ctx, &pr, key)),
+            Merge::After { pr, key } => self.with_ctx(|ctx| AfterWord::run(ctx, &pr, key)),
             Merge::Wait { .. } | Merge::Unwait(_) | Merge::CheckCall { .. } => {
                 Err(Self::refused_unknown(words))
             }

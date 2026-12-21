@@ -1,8 +1,8 @@
 use prw_action::action::{Merge, Parsed};
 use prw_action::wire::Args;
-use prw_cli::after::MergeAfterWord;
 use prw_merge::checks::Checks;
 use prw_merge::waits::Waits;
+use prw_sessions::afterword::AfterWord;
 use prw_types::failure::Reply;
 
 use crate::app::App;
@@ -29,7 +29,7 @@ impl MergeWords<'_> {
             .map(|line| format!("{}\n", line.trim_end())),
             Merge::Unwait(pr) => Waits::unwait(&mut ctx, &pr),
             Merge::CheckCall { pr, why } => Checks::call(&mut ctx, &pr, why),
-            Merge::After { pr, key } => MergeAfterWord::run(&mut ctx, &pr, key),
+            Merge::After { pr, key } => AfterWord::run(&mut ctx, &pr, key),
         }
     }
 }

@@ -692,7 +692,7 @@ fn a_cancelled_start_gives_back_the_approval_its_lock_dropped() {
     w.read(dropped());
     w.lock_lands_off();
     w.approves(vec![done()]);
-    w.run(|words, ctx| words.cancel_start(ctx, &repo(), &pr(), "s1"));
+    w.run(|words, ctx| words.cancel_start_in(&DirectCtx::on(ctx), &repo(), &pr(), "s1"));
     assert!(!w.due());
 }
 

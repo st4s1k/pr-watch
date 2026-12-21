@@ -598,10 +598,6 @@ impl<'a> SessionWords<'a> {
         Ok(format!("{key}: released\n"))
     }
 
-    pub fn cancel_start(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) {
-        self.cancel_start_in(&DirectCtx::on(ctx), repo, pr, session);
-    }
-
     pub fn cancel_start_in(&self, lane: &impl CtxLane, repo: &Repo, pr: &PrKey, session: &str) {
         let key = pr.to_string();
         if let Ok(Some((lock, now))) = lane.read(|ctx| {

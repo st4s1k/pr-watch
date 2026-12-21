@@ -335,17 +335,6 @@ impl<'a> Hold<'a> {
         Ok(None)
     }
 
-    pub fn peek_for(
-        &self,
-        conn: &mut Db,
-        source: SourceId,
-        kind: &str,
-        now: i64,
-        passes: &[Pass],
-    ) -> Result<Option<Held>, Failure> {
-        self.peek_for_in(&DirectDb::on(conn), source, kind, now, passes)
-    }
-
     pub fn peek_for_in(
         &self,
         lane: &impl UsageLane,

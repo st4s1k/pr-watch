@@ -309,10 +309,10 @@ fn a_small_skill_you_deleted_stays_gone() {
 }
 
 #[test]
-fn link_session_only_links_only_missing_session_only_skills_present_in_release() {
+fn session_skills_link_only_the_missing_session_only_skills_present_in_release() {
     let (home, state, _one) = installed("link-session-only");
-    let linked = Skills::new(&state)
-        .link_session_only(&home.join("release"))
+    let linked = SessionSkills::new(&state)
+        .link(&home.join("release"))
         .unwrap();
     assert_eq!(linked, 1);
     assert!(SessionSkills::link_to(
@@ -328,8 +328,8 @@ fn link_session_only_links_only_missing_session_only_skills_present_in_release()
         "a session-only skill absent from release is skipped"
     );
     assert_eq!(
-        Skills::new(&state)
-            .link_session_only(&home.join("release"))
+        SessionSkills::new(&state)
+            .link(&home.join("release"))
             .unwrap(),
         0
     );

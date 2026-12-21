@@ -18,7 +18,7 @@ fn the_panel_counts_its_steps_and_rules_and_says_where_the_text_came_from() {
         installed: false,
         edited: false,
     };
-    let view = sections.view("prw-pr-review");
+    let view = serde_json::to_value(sections.to_how("prw-pr-review")).unwrap();
     assert_eq!(
         view["about"],
         "2 steps and 1 rule that apply throughout · from SKILL.md of the release"
@@ -39,7 +39,7 @@ fn a_text_with_no_steps_counts_only_its_rules() {
         edited: true,
     };
     assert_eq!(
-        sections.view("x")["about"],
+        serde_json::to_value(sections.to_how("x")).unwrap()["about"],
         "2 rules that apply throughout · from SKILL.md of your installed copy"
     );
 }

@@ -155,6 +155,13 @@ impl Limits {
         })
     }
 
+    pub(crate) fn holds_own_folder(&self, path: &str, cwd: &Path) -> bool {
+        let target = resolve(&expand(path), cwd);
+        self.folders
+            .iter()
+            .any(|folder| HostPath::is_under(folder, &target))
+    }
+
     pub fn is_tracked(&self, path: &str, cwd: &Path) -> bool {
         (self.tracked)(&resolve(&expand(path), cwd))
     }

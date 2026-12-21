@@ -175,7 +175,24 @@ impl<'a> GitCall<'a> {
 
     fn rm(scoped: &ToolCall<'_>, rest: &[ShellWord]) -> Result<(), Error> {
         for operand in RM_ROW.eval_summary(scoped, rest)?.positionals {
-            scoped.keep_agent_file(&operand.word.text)?;
+            Self::taken(scoped, operand.word)?;
+        }
+        Ok(())
+    }
+
+    fn taken(scoped: &ToolCall<'_>, word: &ShellWord) -> Result<(), Error> {
+        let path = word.text.as_str();
+        if word.glob_prefix.is_some() || path.contains(['*', '?', '[']) || path.starts_with(':') {
+            return Err(Error::Refused(format!(
+                "{path}: git rm and git mv name each path; leave out wildcards and : pathspecs"
+            )));
+        }
+        scoped.keep_agent_file(path)?;
+        scoped.keep_agent_folder(path)?;
+        if scoped.limits.holds_own_folder(path, &scoped.cwd) {
+            return Err(Error::Refused(format!(
+                "{path} holds your whole folder; git rm and git mv take only paths inside it"
+            )));
         }
         Ok(())
     }
@@ -192,7 +209,7 @@ impl<'a> GitCall<'a> {
             return Err(Error::Refused(MV_PLAIN_DEST.into()));
         }
         for src in sources {
-            scoped.keep_agent_file(&src.word.text)?;
+            Self::taken(scoped, src.word)?;
             scoped.write_from(&dest.word.text, src.word, true)?;
         }
         Ok(())

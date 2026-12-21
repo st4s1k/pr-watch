@@ -287,6 +287,14 @@ fn git_mv_and_git_rm_put_or_take_no_agent_settings_file() {
                 "git mv tools .claude",
                 "git mv hook.sh .claude/hooks/hook.sh",
                 "git mv .mcp.json old.json",
+                "git mv x.json ./.mcp.json",
+                "git mv x.json sub/../.mcp.json",
+                "git mv -f x.json .mcp.json",
+                "git mv -f .mcp.json old.json",
+                "git -C sub mv x.json ../.mcp.json",
+                "git -C sub mv ../.mcp.json old.json",
+                "git mv .claude old",
+                "git mv .agents/ old",
             ][..],
         ),
         (
@@ -295,6 +303,16 @@ fn git_mv_and_git_rm_put_or_take_no_agent_settings_file() {
                 "git rm .mcp.json",
                 "git rm --cached -q .claude/settings.json",
                 "git rm -r .gemini",
+                "git rm ./.mcp.json",
+                "git rm sub/../.mcp.json",
+                "git rm -f .mcp.json",
+                "git -C sub rm ../.mcp.json",
+                "git rm -r .claude",
+                "git rm -r .claude/",
+                "git rm -r .agents",
+                "git rm -r .claude-plugin",
+                "git rm -r .antigravity-plugin",
+                "git -C sub rm -r ../.claude",
             ][..],
         ),
     ] {
@@ -324,15 +342,102 @@ fn git_mv_and_git_rm_of_ordinary_files_still_pass() {
                 "git mv src/a.rs src/sub/",
                 "git mv -f a.rs b.rs",
                 "git mv notes.md .claude/CLAUDE.md",
+                "git mv docs/old.md docs/new.md",
+                "git -C sub mv a.rs b.rs",
             ][..],
         ),
-        ("rm", &["git rm old.rs", "git rm -r --cached docs/old"][..]),
+        (
+            "rm",
+            &[
+                "git rm old.rs",
+                "git rm -r --cached docs/old",
+                "git rm -- old.rs",
+                "git rm -r sub",
+                "git rm -r .claude/skills/old",
+                "git -C sub rm -r old",
+            ][..],
+        ),
     ] {
         for kind in kinds_that_may(sub) {
             let own = limits(kind, &folder, &[]);
             for command in commands {
                 let out = bash(&s, &own, &folder, command);
                 assert_eq!(out.code, 0, "{kind} {command}: {}", out.err);
+            }
+        }
+    }
+}
+
+#[test]
+fn git_mv_and_git_rm_name_each_path_without_wildcards_or_pathspecs() {
+    let (s, folder) = world();
+    for (sub, commands) in [
+        (
+            "mv",
+            &[
+                "git mv .mc* old/",
+                "git mv .claude/settings* old/",
+                "git mv '.mcp.*' old/",
+                "git mv .mcp.js? old.json",
+                "git mv ':(top).mcp.json' old.json",
+                "git mv :/.mcp.json old.json",
+            ][..],
+        ),
+        (
+            "rm",
+            &[
+                "git rm .claude/settings*",
+                "git rm .claude/*",
+                "git rm '.claude/*.json'",
+                "git rm \\*.json",
+                "git rm .mcp.js[o]n",
+                "git rm ':(top).mcp.json'",
+                "git rm :/.mcp.json",
+                "git rm -- ':(glob)**/.mcp.json'",
+            ][..],
+        ),
+    ] {
+        for kind in kinds_that_may(sub) {
+            let own = limits(kind, &folder, &[]);
+            for command in commands {
+                let out = bash(&s, &own, &folder, command);
+                assert!(refused(&out), "{kind} {command}: {}", out.err);
+                assert!(
+                    out.err.contains("name each path"),
+                    "{kind} {command}: {}",
+                    out.err
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn git_rm_and_git_mv_take_no_folder_that_holds_your_whole_folder() {
+    let (s, folder) = world();
+    for (sub, commands) in [
+        ("mv", &["git mv . old", "git mv ./ old"][..]),
+        (
+            "rm",
+            &[
+                "git rm -r .",
+                "git rm -r ./",
+                "git rm -r --cached .",
+                "git rm -r sub/..",
+                "git -C sub rm -r ..",
+            ][..],
+        ),
+    ] {
+        for kind in kinds_that_may(sub) {
+            let own = limits(kind, &folder, &[]);
+            for command in commands {
+                let out = bash(&s, &own, &folder, command);
+                assert!(refused(&out), "{kind} {command}: {}", out.err);
+                assert!(
+                    out.err.contains("holds your whole folder"),
+                    "{kind} {command}: {}",
+                    out.err
+                );
             }
         }
     }

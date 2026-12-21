@@ -238,26 +238,28 @@ impl<'a> ToolCall<'a> {
             || src.text.ends_with("/.")
             || src.text.ends_with("\\.");
         if dir_copy {
-            let own_pad = self
-                .limits
-                .scratchpad_folder(&self.cwd, self.session.as_ref())
-                .map(|pad| crate::limits::resolve(&pad, &self.cwd));
-            let dest_target = crate::limits::resolve(&crate::limits::expand(dest), &self.cwd);
-            if let Some(name) = Self::agent_parent_dir(&dest_target, own_pad.as_deref()) {
-                return Err(Error::KeptOff(format!(
-                    "{name} is read by the agent CLI at its start; PR Watch sets it"
-                )));
-            }
+            self.keep_agent_folder(dest)?;
             if let Some(ref full) = joined {
-                let joined_target = crate::limits::resolve(&crate::limits::expand(full), &self.cwd);
-                if let Some(name) = Self::agent_parent_dir(&joined_target, own_pad.as_deref()) {
-                    return Err(Error::KeptOff(format!(
-                        "{name} is read by the agent CLI at its start; PR Watch sets it"
-                    )));
-                }
+                self.keep_agent_folder(full)?;
             }
         }
         Ok(())
+    }
+
+    pub(crate) fn keep_agent_folder(&self, path: &str) -> Result<(), Error> {
+        let target = crate::limits::resolve(&crate::limits::expand(path), &self.cwd);
+        match Self::agent_parent_dir(&target, self.own_pad().as_deref()) {
+            Some(name) => Err(Error::KeptOff(format!(
+                "{name} is read by the agent CLI at its start; PR Watch sets it"
+            ))),
+            None => Ok(()),
+        }
+    }
+
+    fn own_pad(&self) -> Option<PathBuf> {
+        self.limits
+            .scratchpad_folder(&self.cwd, self.session.as_ref())
+            .map(|pad| crate::limits::resolve(&pad, &self.cwd))
     }
 
     pub(crate) fn write(&self, path: &str) -> Result<(), Error> {
@@ -310,12 +312,8 @@ impl<'a> ToolCall<'a> {
     }
 
     pub(crate) fn keep_agent_file(&self, path: &str) -> Result<(), Error> {
-        let (limits, cwd) = (self.limits, &self.cwd);
-        let target = crate::limits::resolve(&crate::limits::expand(path), cwd);
-        let own_pad = limits
-            .scratchpad_folder(cwd, self.session.as_ref())
-            .map(|pad| crate::limits::resolve(&pad, cwd));
-        match Self::agent_config(&target, own_pad.as_deref()) {
+        let target = crate::limits::resolve(&crate::limits::expand(path), &self.cwd);
+        match Self::agent_config(&target, self.own_pad().as_deref()) {
             Some(name) => Err(Error::KeptOff(format!(
                 "{name} is read by the agent CLI at its start; PR Watch sets it"
             ))),

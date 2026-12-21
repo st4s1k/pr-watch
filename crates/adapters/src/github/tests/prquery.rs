@@ -165,3 +165,22 @@ fn probe_of_ten_prs_costs_one_point_and_threads_do_not_multiply() {
     );
     assert!(points(&PrQuery::document(&ten, &[])) <= 6);
 }
+
+#[test]
+fn a_page_of_a_prs_checks_asks_its_head_by_number_and_reads_from_a_cursor() {
+    let query = PrQuery::checks_page(prw_types::PrNumber::new(7));
+    assert!(
+        query.contains("pullRequest(number: 7) { commits(last: 1)"),
+        "{query}"
+    );
+    assert!(query.contains("commit { oid statusCheckRollup"), "{query}");
+    assert!(
+        query.contains("contexts(first: 100, after: $after) { totalCount pageInfo"),
+        "{query}"
+    );
+    assert!(
+        query.contains("isRequired(pullRequestNumber: 7)"),
+        "{query}"
+    );
+    assert_eq!(depths(&query).last(), Some(&0), "{query}");
+}

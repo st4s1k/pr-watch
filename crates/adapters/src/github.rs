@@ -4,7 +4,7 @@ use std::time::Duration;
 use serde_json::{json, Map, Value};
 
 use crate::keychain::Keychain;
-use prw_core::githost::remotepr::Talk;
+use prw_core::githost::remotepr::{RemotePr, Talk};
 use prw_core::githost::{
     CheckRun, CommitAuthor, Compared, Detail, Edit, EndedPr, Facts, GitHost, HostComment,
     HostReview, Inline, Keyed, LineComment, MainRuns, MergeMethod, MergedReview, OpenPr, Posted,
@@ -29,6 +29,7 @@ mod answer;
 mod api;
 pub use api::CONNECT_LIMIT;
 mod call;
+mod checkspage;
 mod commentlist;
 mod compareanswer;
 mod deadline;
@@ -58,6 +59,7 @@ mod wrote;
 use account::AccountAnswer;
 use api::Api;
 use call::Call;
+use checkspage::ChecksPage;
 use compareanswer::CompareAnswer;
 use deadline::Deadline;
 use endedpage::EndedPage;
@@ -245,6 +247,38 @@ impl GithubApi {
             if let Some(at) = batch.prs.iter_mut().find(|old| old.key == one.key) {
                 *at = one;
             }
+        }
+        Ok(())
+    }
+
+    fn read_owed_checks(&self, repo: &Repo, batch: &mut PrBatch, deadline: &Deadline) {
+        for one in &mut batch.prs {
+            if let Ok(Some(pull)) = &mut one.result {
+                if let Err(why) = self.owed_checks(repo, one.key, pull, deadline) {
+                    one.result = Err(why);
+                }
+            }
+        }
+    }
+
+    fn owed_checks(
+        &self,
+        repo: &Repo,
+        number: PrNumber,
+        pull: &mut RemotePr,
+        deadline: &Deadline,
+    ) -> Result<(), Error> {
+        let query = PrQuery::checks_page(number);
+        let mut pages = 1;
+        while let Some(cursor) = pull.checks_owed() {
+            if pages == ChecksPage::MOST {
+                return Err(ChecksPage::too_many(number));
+            }
+            let mut extra = Map::new();
+            extra.insert("after".into(), cursor.into());
+            let out = self.graphql_within(repo, &query, extra, deadline.next_call()?)?;
+            ChecksPage::add(number, pull, &out)?;
+            pages += 1;
         }
         Ok(())
     }
@@ -485,6 +519,7 @@ impl GitHost for GithubApi {
             .document(numbers, ticket_keys.len(), names)
             .map_err(|why| Self::garbled(repo, why))?;
         self.read_long_threads(repo, &long, &mut doc.batch, &deadline)?;
+        self.read_owed_checks(repo, &mut doc.batch, &deadline);
         doc.main_runs =
             MainRuns(runs.and_then(|first| self.main_runs_from(repo, first, &deadline)));
         if let Some(cursor) = next {
@@ -526,6 +561,7 @@ impl GitHost for GithubApi {
             let long = read.long_threads(chunk);
             let mut batch = read.batch(chunk);
             self.read_long_threads(repo, &long, &mut batch, &deadline)?;
+            self.read_owed_checks(repo, &mut batch, &deadline);
             if all.main.is_empty() && !batch.main.is_empty() {
                 all.main = batch.main;
             }

@@ -131,9 +131,23 @@ impl<'a> PrQuery<'a> {
              reviewThreads(first: {threads}) {{ totalCount nodes {{ id isResolved isOutdated path line resolvedBy {{ login }} comments(first: 1) {{ totalCount nodes {{ \
              {AUTHOR} authorAssociation body url createdAt databaseId pullRequestReview {{ id }} }} }} \
              last: comments(last: 3) {{ totalCount nodes {{ databaseId {AUTHOR} authorAssociation body url createdAt }} }} }} }} \
-             commits(last: 1) {{ totalCount nodes {{ commit {{ statusCheckRollup {{ contexts(first: 100) {{ totalCount nodes {{ __typename \
+             commits(last: 1) {{ totalCount nodes {{ commit {{ {checks} }} }} }} }} ",
+            checks = Self::checks(number, "first: 100")
+        )
+    }
+
+    pub fn checks_page(number: PrNumber) -> String {
+        let checks = Self::checks(number, "first: 100, after: $after");
+        format!(
+            "query($owner: String!, $name: String!, $after: String) {{ repository(owner: $owner, name: $name) {{ pullRequest(number: {number}) {{ commits(last: 1) {{ nodes {{ commit {{ {checks} }} }} }} }} }} }}"
+        )
+    }
+
+    fn checks(number: PrNumber, window: &str) -> String {
+        format!(
+            "oid statusCheckRollup {{ contexts({window}) {{ totalCount {RUN_PAGE_INFO} nodes {{ __typename \
              ... on CheckRun {{ name detailsUrl startedAt completedAt status conclusion isRequired(pullRequestNumber: {number}) }} \
-             ... on StatusContext {{ context targetUrl description createdAt state isRequired(pullRequestNumber: {number}) }} }} }} }} }} }} }} }} "
+             ... on StatusContext {{ context targetUrl description createdAt state isRequired(pullRequestNumber: {number}) }} }} }} }}"
         )
     }
 }

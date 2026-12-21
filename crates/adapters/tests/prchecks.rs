@@ -149,3 +149,46 @@ fn a_pr_with_exactly_100_checks_takes_one_call() {
     assert_eq!(pull(&doc, 0).contexts().len(), 100);
     assert_eq!(seen.len(), 1, "{seen:?}");
 }
+
+#[test]
+fn a_pr_past_twenty_pages_of_checks_is_an_error_after_nineteen_more_calls() {
+    let endless = contexts(5000, Some("c2"), &passing(100));
+    let (doc, seen) = read(
+        &[
+            checks_page(1, HEAD, &endless),
+            document(&[(1, pr(1, &endless))]),
+        ],
+        &[1],
+    );
+    let why = doc.batch.prs[0]
+        .result
+        .as_ref()
+        .expect_err("more checks than are read");
+    assert!(
+        why.to_string()
+            .contains("PR 1 has more checks than are read"),
+        "{why}"
+    );
+    assert_eq!(seen.len(), 20, "{seen:?}");
+}
+
+#[test]
+fn a_batch_read_pages_the_checks_too() {
+    let last = contexts(101, None, &[check(100, "FAILURE")]);
+    let batch = json!({"call": "POST graphql",
+        "body": {"data": {"repository": {"defaultBranchRef": {"name": "main"}, "pr1": first_of_101()}}}});
+    let s = testkit::Sandbox::answering(&json!([checks_page(1, HEAD, &last), batch]));
+    let github = GithubApi::new();
+    let host: &dyn GitHost = &github;
+    let batch = host
+        .prs(&repo(), &[PrNumber::new(1)], Duration::from_secs(30))
+        .expect("the batch");
+    let pull = batch.prs[0]
+        .result
+        .as_ref()
+        .expect("the PR is read")
+        .as_ref()
+        .expect("the PR is there");
+    assert_eq!(pull.contexts().len(), 101);
+    assert_eq!(s.github_seen().len(), 2);
+}

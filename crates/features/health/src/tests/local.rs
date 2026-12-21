@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::fresh_dir;
 
 #[test]
 fn an_errors_line_says_since_when_it_came_back() {
@@ -99,9 +100,7 @@ fn background_problem_names_antigravity_and_its_sign_in_hint() {
 
 #[test]
 fn agy_telemetry_is_red_unless_settings_json_turns_it_off() {
-    let folder = std::env::temp_dir().join(format!("prw-health-tel-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir("prw-health-tel");
 
     let missing = Local::agy_telemetry_problem(Some(&folder)).expect("missing file is red");
     assert_eq!(missing.id, "telemetry");
@@ -480,9 +479,7 @@ fn kept_answer_ends_with_the_next_check_and_respects_state_dir_and_interval() {
 fn late_reads_states_past_24h_skips_end_states_and_unwatched_repos() {
     use prw_core::table::{Limit, Mover, Owner, StateDef, TableDef};
 
-    let base = std::env::temp_dir().join(format!("prw-health-late-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
-    fs::create_dir_all(&base).unwrap();
+    let base = fresh_dir("prw-health-late");
     let state_dir = StateDir::new(&base);
     fs::write(
         state_dir.config(),
@@ -545,9 +542,7 @@ fn sleep_does_not_count_for_stopped_checks_waits_or_missed() {
     use prw_core::table::{Expect, Limit, Mover, Owner, Row, StateDef, TableDef, Who};
     use prw_types::uncounted;
 
-    let base = std::env::temp_dir().join(format!("prw-health-sleep-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
-    fs::create_dir_all(&base).unwrap();
+    let base = fresh_dir("prw-health-sleep");
     let state_dir = StateDir::new(&base);
     fs::write(state_dir.config(), "{}").unwrap();
 

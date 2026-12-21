@@ -4,6 +4,7 @@ use prw_types::gitlogin::GitLogin;
 use prw_types::statedir::StateDir;
 
 use super::Remote;
+use prw_types::fresh_dir;
 
 fn problems(name: &str, repos: &str, account: &MockGitHost) -> Vec<(String, String)> {
     let folder = std::env::temp_dir().join(format!("prw-health-{}-{name}", std::process::id()));
@@ -101,9 +102,7 @@ fn with_no_repos_github_com_is_checked() {
 }
 
 fn check_json(name: &str, repos: &str, account: &MockGitHost) -> serde_json::Value {
-    let folder = std::env::temp_dir().join(format!("prw-health-gh-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).expect("a folder");
+    let folder = fresh_dir(&format!("prw-health-gh-{name}"));
     let state_dir = StateDir::new(&folder);
     let config = format!(r#"{{"me": "me", "repos": {repos}, "auto_review": {{"on": false}}}}"#);
     std::fs::write(state_dir.config(), config).expect("a config");

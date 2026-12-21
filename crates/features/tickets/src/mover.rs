@@ -72,7 +72,11 @@ impl Qa {
             if notes.iter().all(|note| *note == NOT_YET.to_lowercase()) {
                 return Ok(Qa::Empty(link));
             }
-            return Ok(if notes.iter().any(|note| note.starts_with("no")) {
+            let says_no = |note: &String| {
+                let word = note.split(|c: char| !c.is_alphabetic()).next();
+                matches!(word, Some("no" | "none" | "nothing" | "not"))
+            };
+            return Ok(if notes.iter().any(says_no) {
                 Qa::Cannot
             } else {
                 Qa::Can

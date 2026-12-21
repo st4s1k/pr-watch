@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A QA note that begins with a word like Note, Now or Notifications no longer closes the story
+
+- **Fixed** A QA note that starts with a word like Note, Now or Notifications no longer closes the story when its last PR merges. The story goes to the testers. Only a note whose first word is No, None, Nothing or Not says QA cannot test it, as before.
+
 ### A check with no changed ticket saves only the time of its Jira read
 
 - **Changed** A check in which none of your Jira tickets changed uses less CPU and writes less to disk. PR Watch now saves only the time of the read, instead of all your tickets again.

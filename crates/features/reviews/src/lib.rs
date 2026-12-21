@@ -51,6 +51,7 @@ mod reviewrules;
 mod rules;
 mod runs;
 mod screen;
+mod sentreview;
 mod session;
 #[cfg(test)]
 #[path = "tests/sessionworld.rs"]

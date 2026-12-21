@@ -7,16 +7,22 @@ use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 
-use crate::endreads::EndReads;
-use crate::floor::Floor;
 use crate::readback::ReadBack;
+use crate::sentreview::SentReview;
 
 pub(crate) struct Posting<'a> {
     pub(crate) host: &'a dyn GitHost,
     pub(crate) pause: &'a dyn Fn(Duration),
 }
 
-impl Posting<'_> {
+impl<'a> Posting<'a> {
+    pub(crate) fn of(host: &'a dyn GitHost) -> Self {
+        Self {
+            host,
+            pause: &ReadBack::sleep,
+        }
+    }
+
     pub(crate) fn send(
         &self,
         repo: &Repo,
@@ -33,7 +39,9 @@ impl Posting<'_> {
                 return Err(refused(moved));
             }
         }
-        match ReadBack::of(wrote, || self.found(repo, pr, head, body)) {
+        let sent = SentReview { head, body, inline };
+        let found = || sent.find(self.host, repo, pr);
+        match ReadBack::settled(wrote, found, self.pause) {
             ReadBack::Landed(id) => Ok(id),
             ReadBack::Missing(why) => Err(refused(format!(
                 "{pr}: not posted. GitHub did not answer ({why}), and nothing of it is on the PR: \
@@ -44,27 +52,6 @@ impl Posting<'_> {
             ))),
             ReadBack::Failed(why) => Err(refused(why.to_string())),
         }
-    }
-
-    fn found(
-        &self,
-        repo: &Repo,
-        pr: &PrKey,
-        head: &CommitSha,
-        body: &str,
-    ) -> Result<Option<String>, crate::Error> {
-        let reviews = self.host.reviews(repo, pr.number())?;
-        let any = Floor {
-            reviews: Some(0),
-            ..Floor::default()
-        };
-        Ok(any.review(
-            &reviews,
-            EndReads::me(repo),
-            head.as_str(),
-            ReviewEvent::Comment,
-            body,
-        ))
     }
 
     fn moved(&self, repo: &Repo, pr: &PrKey, head: &CommitSha) -> Option<String> {

@@ -1,9 +1,12 @@
+use std::time::Duration;
+
 use prw_core::githost::{Why, Wrote};
 use prw_core::HostError;
 use prw_types::clock;
-use std::time::Duration;
 
 use crate::Error;
+
+const SETTLE: Duration = Duration::from_secs(5);
 
 pub(crate) enum ReadBack {
     Landed(String),
@@ -22,6 +25,19 @@ impl ReadBack {
             Ok(None) => Self::Missing(why),
             Err(error) => Self::Unread(error),
         }
+    }
+
+    pub(crate) fn settled(
+        wrote: Wrote,
+        mut found: impl FnMut() -> Result<Option<String>, Error>,
+        pause: &dyn Fn(Duration),
+    ) -> Self {
+        let first = Self::of(wrote, &mut found);
+        let Self::Missing(why) = first else {
+            return first;
+        };
+        pause(SETTLE);
+        Self::of(Wrote::Unsure(why), found)
     }
 
     pub(crate) fn sleep(wait: Duration) {

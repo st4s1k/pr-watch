@@ -16,7 +16,7 @@ impl Floor {
         notes: Option<&[HostComment]>,
         me: &str,
     ) -> Floor {
-        let mine = |by: &Option<String>| by.as_deref() == Some(me);
+        let mine = |by: &Option<String>| Self::mine(by.as_deref(), me);
         Floor {
             reviews: self.reviews.or_else(|| {
                 reviews
@@ -40,7 +40,21 @@ impl Floor {
         event: ReviewEvent,
         body: &str,
     ) -> Option<String> {
-        let floor = self.reviews?;
+        let alike = self.alike(reviews, me, head, event, body);
+        Self::newest(alike.iter().map(|one| one.id))
+    }
+
+    pub(crate) fn alike<'r>(
+        &self,
+        reviews: &'r [HostReview],
+        me: &str,
+        head: &str,
+        event: ReviewEvent,
+        body: &str,
+    ) -> Vec<&'r HostReview> {
+        let Some(floor) = self.reviews else {
+            return Vec::new();
+        };
         let sent = Self::sent(body);
         let same = |one: &HostReview| match event {
             ReviewEvent::Approve => one.state == "APPROVED",
@@ -48,13 +62,11 @@ impl Floor {
                 one.state == "COMMENTED" && one.body.trim() == sent
             }
         };
-        Self::newest(
-            reviews
-                .iter()
-                .filter(|one| one.by.as_deref() == Some(me) && one.id > floor)
-                .filter(|one| one.commit == head && same(one))
-                .map(|one| one.id),
-        )
+        reviews
+            .iter()
+            .filter(|one| Self::mine(one.by.as_deref(), me) && one.id > floor)
+            .filter(|one| one.commit == head && same(one))
+            .collect()
     }
 
     pub(crate) fn note(&self, notes: &[HostComment], me: &str, body: &str) -> Option<String> {
@@ -63,10 +75,14 @@ impl Floor {
         Self::newest(
             notes
                 .iter()
-                .filter(|one| one.by.as_deref() == Some(me) && one.id > floor)
+                .filter(|one| Self::mine(one.by.as_deref(), me) && one.id > floor)
                 .filter(|one| one.body.trim() == sent)
                 .map(|one| one.id),
         )
+    }
+
+    fn mine(by: Option<&str>, me: &str) -> bool {
+        by.is_some_and(|by| by.eq_ignore_ascii_case(me))
     }
 
     fn sent(body: &str) -> String {

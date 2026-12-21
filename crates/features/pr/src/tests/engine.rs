@@ -335,9 +335,7 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
 
 #[test]
 fn a_test_context_keeps_its_now_and_every_flag_off_whatever_the_config_says() {
-    let path = std::env::temp_dir().join(format!("prw-engine-at-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-engine-at");
     let state_dir = StateDir::new(path.clone());
     std::fs::write(
         state_dir.config(),

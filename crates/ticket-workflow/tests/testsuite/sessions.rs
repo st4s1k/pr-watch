@@ -2307,8 +2307,8 @@ mod session_surface {
         fs::create_dir_all(&review_work).expect("a worktree");
         let review_folder = review_work.to_string_lossy().into_owned();
         let mut gone = Vec::new();
-        let mut helps: HashMap<(&str, &[String], &[String]), (i32, String)> = HashMap::new();
-        let mut guards: HashMap<(&str, &str, &[String]), (i32, String)> = HashMap::new();
+        let mut helps = HashMap::new();
+        let mut guards = HashMap::new();
         for entry in entries {
             let sb = sandbox_for(review, delivery, &entry.binary);
             let mut call: Vec<&str> = entry.words.iter().map(String::as_str).collect();

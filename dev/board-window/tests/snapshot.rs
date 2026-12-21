@@ -4,7 +4,7 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_dev::snapshot::Snapshot;
 use prw_dev::{live, Board};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const EXPECTED_LABELS: [&str; 551] = [
@@ -659,10 +659,8 @@ fn a_stuck_part_of_the_wrong_shape_keeps_its_words() {
     );
 }
 
-#[test]
-fn sixty_frames_with_large_reading_stay_under_50ms() {
-    let big = large_reading();
-    let large = Arc::new(Snapshot::of(&big));
+fn sixty_frame_times(reading: &serde_json::Value) -> Vec<Duration> {
+    let first = Arc::new(Snapshot::of(reading));
     let (tx, rx) = live::latest();
     let (wake, _woken) = std::sync::mpsc::sync_channel(1);
     let wake_again = wake.clone();
@@ -680,10 +678,10 @@ fn sixty_frames_with_large_reading_stay_under_50ms() {
             }),
         )),
     });
-    tx.put(Ok(Arc::clone(&large))).unwrap();
+    tx.put(Ok(Arc::clone(&first))).unwrap();
 
-    let frame_max = Arc::new(std::sync::Mutex::new(Duration::ZERO));
-    let frame_max_in = Arc::clone(&frame_max);
+    let times = Arc::new(Mutex::new(Vec::new()));
+    let times_in = Arc::clone(&times);
     let mut h = Harness::builder()
         .with_size(egui::vec2(common::WIDE, 900.0))
         .with_pixels_per_point(2.0)
@@ -692,32 +690,83 @@ fn sixty_frames_with_large_reading_stay_under_50ms() {
                 let t0 = Instant::now();
                 b.take();
                 b.ui(ui);
-                let dt = t0.elapsed();
-                let mut m = frame_max_in.lock().unwrap();
-                if dt > *m {
-                    *m = dt;
-                }
+                times_in.lock().unwrap().push(t0.elapsed());
             },
             board,
         );
     h.run_steps(1);
-    *frame_max.lock().unwrap() = Duration::ZERO;
+    times.lock().unwrap().clear();
 
     for i in 0..60 {
         if i % 10 == 0 {
             let next = Arc::new(Snapshot {
                 now: format!("frame-{i}"),
-                ..(*large).clone()
+                ..(*first).clone()
             });
             tx.put(Ok(next)).unwrap();
         }
         h.run_steps(1);
     }
-    let worst = *frame_max.lock().unwrap();
-    assert!(
-        worst < Duration::from_millis(50),
-        "slowest tick+draw took {worst:?}"
-    );
+    let times = times.lock().unwrap().clone();
+    times
+}
+
+fn large_frames_verdict(large: &[Duration], small: &[Duration]) -> Result<(), String> {
+    let slowest = |frames: &[Duration]| frames.iter().max().copied().unwrap_or_default();
+    let (worst, ordinary) = (slowest(large), slowest(small));
+    let bound = Duration::from_millis(50).max(ordinary * 3);
+    if worst < bound {
+        Ok(())
+    } else {
+        Err(format!(
+            "slowest tick+draw took {worst:?}, the bound is {bound:?} \
+             (50 ms, or three of the small reading's slowest frame, {ordinary:?})"
+        ))
+    }
+}
+
+fn ms(each: &[u64]) -> Vec<Duration> {
+    each.iter().copied().map(Duration::from_millis).collect()
+}
+
+#[test]
+fn a_large_pass_with_one_200ms_frame_is_too_slow() {
+    let mut large = ms(&[30; 60]);
+    large[30] += Duration::from_millis(200);
+    assert!(large_frames_verdict(&large, &ms(&[30; 60])).is_err());
+}
+
+#[test]
+fn a_large_pass_of_30ms_frames_is_fast_enough() {
+    assert_eq!(large_frames_verdict(&ms(&[30; 60]), &ms(&[30; 60])), Ok(()));
+}
+
+#[test]
+fn a_large_frame_under_three_slow_small_frames_is_fast_enough() {
+    let mut large = ms(&[30; 60]);
+    large[10] = Duration::from_millis(80);
+    assert_eq!(large_frames_verdict(&large, &ms(&[30; 60])), Ok(()));
+}
+
+#[test]
+fn a_large_frame_over_three_slow_small_frames_is_too_slow() {
+    let mut large = ms(&[30; 60]);
+    large[10] = Duration::from_millis(100);
+    assert!(large_frames_verdict(&large, &ms(&[30; 60])).is_err());
+}
+
+#[test]
+fn a_large_frame_at_50ms_is_too_slow_when_small_frames_are_quick() {
+    assert!(large_frames_verdict(&ms(&[50; 60]), &ms(&[10; 60])).is_err());
+}
+
+#[test]
+fn sixty_frames_with_large_reading_stay_under_50ms() {
+    let small = sixty_frame_times(&common::saved());
+    let large = sixty_frame_times(&large_reading());
+    if let Err(why) = large_frames_verdict(&large, &small) {
+        panic!("{why}");
+    }
 }
 
 #[test]

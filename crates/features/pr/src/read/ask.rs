@@ -13,6 +13,7 @@ const READ_SPAN: &str = "github.read";
 pub(super) struct Ask<'a> {
     host: &'a dyn GitHost,
     repo: &'a Repo,
+    given: Duration,
     limit: Duration,
     began: Instant,
     clock: Option<&'a dyn Clock>,
@@ -24,6 +25,7 @@ impl<'a> Ask<'a> {
         Ask {
             host,
             repo,
+            given: limit,
             limit,
             began: clock::begin(),
             clock: None,
@@ -70,7 +72,7 @@ impl<'a> Ask<'a> {
     pub fn timed_out(&self) -> Error {
         Error::TimedOut {
             repo: self.repo.name.to_string(),
-            limit: limit_text(self.limit),
+            limit: limit_text(self.given),
         }
     }
 

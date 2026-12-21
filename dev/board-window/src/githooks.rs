@@ -17,11 +17,11 @@ use crate::toolsland::notes::Notes;
 use crate::Error;
 use std::cell::Cell;
 use std::fmt::Write as _;
-use std::io::Read;
+use std::io::{Read, Write as _};
 use std::os::unix::fs::symlink;
 use std::os::unix::process::{parent_id, CommandExt};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 const HOOKS: [&str; 4] = ["commit-msg", "pre-commit", "pre-push", "post-merge"];
@@ -505,13 +505,14 @@ fn formatted(root: &Path) -> bool {
         "diff",
         "--cached",
         "--name-only",
+        "-z",
         "--diff-filter=ACMR",
         "--",
         "*.rs",
     ])
     .unwrap_or_default();
-    let files: Vec<PathBuf> = staged.lines().map(|f| root.join(f)).collect();
-    if files.is_empty() {
+    let names: Vec<&str> = staged.split('\0').filter(|f| !f.is_empty()).collect();
+    if names.is_empty() {
         return true;
     }
     let home = std::env::var("HOME").unwrap_or_default();
@@ -521,17 +522,47 @@ fn formatted(root: &Path) -> bool {
     } else {
         PathBuf::from("rustfmt")
     };
-    let out = Command::new(rustfmt)
-        .args(["--check", "--edition", "2021"])
-        .args(&files)
-        .output();
-    match out {
-        Ok(o) if o.status.code() == Some(1) => {
-            print!("{}", String::from_utf8_lossy(&o.stdout));
-            false
+    let mut clean = true;
+    for name in names {
+        let Some(text) = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .arg("show")
+            .arg(format!(":{name}"))
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+        else {
+            continue;
+        };
+        let Ok(mut child) = Command::new(&rustfmt)
+            .args(["--check", "--edition", "2021"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+        else {
+            return true;
+        };
+        let feeder = child.stdin.take().map(|mut input| {
+            std::thread::spawn(move || {
+                let _ = input.write_all(&text.stdout);
+            })
+        });
+        let diff = child.wait_with_output();
+        if let Some(feeder) = feeder {
+            let _ = feeder.join();
         }
-        _ => true,
+        let Ok(diff) = diff else {
+            return true;
+        };
+        if !diff.stdout.is_empty() {
+            println!("{name}");
+            print!("{}", String::from_utf8_lossy(&diff.stdout));
+            clean = false;
+        }
     }
+    clean
 }
 
 fn guarded_push_ref(remote_ref: &str) -> bool {

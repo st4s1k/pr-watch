@@ -80,10 +80,8 @@ struct StagedRepo {
 
 impl StagedRepo {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "prw-hook-staged-{name}-{}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("prw-hook-staged-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("dev")).unwrap();
         let repo = StagedRepo { root };
@@ -307,4 +305,11 @@ fn commit_msg_refuses_maintainer_quote_except_on_queue_branch() {
     assert_eq!(GitHooks::commit_msg_with(&msg_file, &strings, false), 0);
 
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_staged_file_rustfmt_cannot_parse_does_not_refuse_the_commit() {
+    let repo = StagedRepo::new("unparsable");
+    repo.stage("dev/a.rs", "fn a( {\n");
+    assert!(formatted(&repo.root));
 }

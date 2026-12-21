@@ -2,14 +2,13 @@ use std::time::Duration;
 
 use prw_core::spans::Spans;
 use prw_core::started::Started;
+use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
 use prw_window::frames::{Frames, Step};
 
 #[test]
 fn a_slow_frame_writes_one_line() {
-    let dir = std::env::temp_dir().join(format!("prw-frames-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-frames");
     let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
         Frames::after(Duration::from_millis(15), Duration::ZERO, None, None);
         Frames::after(
@@ -28,9 +27,7 @@ fn a_slow_frame_writes_one_line() {
 
 #[test]
 fn the_wait_between_logic_and_drawing_is_not_a_slow_frame() {
-    let dir = std::env::temp_dir().join(format!("prw-frames-gap-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-frames-gap");
     let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
         let mut frames = Frames::default();
         frames.begin();
@@ -44,9 +41,7 @@ fn the_wait_between_logic_and_drawing_is_not_a_slow_frame() {
 
 #[test]
 fn a_slow_step_inside_a_slow_frame_is_named_with_its_time() {
-    let dir = std::env::temp_dir().join(format!("prw-frames-step-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-frames-step");
     let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
         let mut frames = Frames::default();
         frames.begin();
@@ -76,9 +71,7 @@ fn first_then_second() -> String {
 
 #[test]
 fn a_slow_frame_carries_the_version_that_was_running_at_the_start() {
-    let dir = std::env::temp_dir().join(format!("prw-frames-version-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-frames-version");
     Started::keep(first_then_second);
     let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
         Started::keep(first_then_second);
@@ -105,12 +98,7 @@ fn written(
     slowest: Option<Step>,
     pane: Option<Step>,
 ) -> serde_json::Map<String, serde_json::Value> {
-    let dir = std::env::temp_dir().join(format!(
-        "prw-frames-pane-{}-{logic}-{ui}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-frames-pane-{logic}-{ui}"));
     let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
         Frames::after(
             Duration::from_millis(logic),

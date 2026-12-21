@@ -4,6 +4,7 @@ use eframe::egui::{Context, OutputCommand};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_core::OpenError;
+use prw_types::fresh_dir;
 use prw_window::app::App;
 use prw_window::chataddress::ChatAddress;
 use prw_window::chatstate::ChatUse;
@@ -13,10 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 fn sandbox(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("prw-chataddress-{name}-{}", std::process::id()));
-    std::fs::remove_dir_all(&dir).ok();
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    fresh_dir(&format!("prw-chataddress-{name}"))
 }
 
 fn file(dir: &Path, name: &str) -> String {

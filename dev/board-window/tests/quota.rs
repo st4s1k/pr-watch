@@ -954,6 +954,58 @@ fn quota_read_uses_home_local_bin_agy() {
     assert_eq!(fs::read_to_string(&log).unwrap().trim(), "-p /usage");
 }
 
+fn session_start_asks_agy_with_kept_quota_aged(name: &str, age: i64) -> (bool, Quota) {
+    let now: Timestamp = "2026-12-05T19:00:00Z".parse().unwrap();
+    let kept = Quota {
+        at: now.as_second() - age,
+        limits: vec![Limit {
+            family: "Gemini".into(),
+            span: Span::FiveHours,
+            left: Some(40.0),
+            refill: "2026-12-05T23:00:00Z".into(),
+        }],
+        error: None,
+    };
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("quota-kept-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let state = dir.join("state");
+    fs::create_dir_all(&state).unwrap();
+    fs::write(
+        state.join(quota::FILE),
+        serde_json::to_string(&kept).unwrap(),
+    )
+    .unwrap();
+    let mut asked = false;
+    let got = QuotaRead::refresh_with(&state, false, now, || {
+        asked = true;
+        Ok("Gemini\t5-hour\t100%\t2026-12-06T00:00:00Z\n".into())
+    });
+    let _ = fs::remove_dir_all(&dir);
+    (asked, got)
+}
+
+#[test]
+fn session_start_uses_a_kept_quota_90_s_old() {
+    let (asked, got) = session_start_asks_agy_with_kept_quota_aged("90", 90);
+    assert!(!asked, "a kept quota 90 s old must be used without asking agy");
+    assert_eq!(got.limits[0].left, Some(40.0));
+}
+
+#[test]
+fn session_start_uses_a_kept_quota_as_old_as_the_beat_lets_it_get() {
+    let (asked, got) = session_start_asks_agy_with_kept_quota_aged("260", 260);
+    assert!(!asked, "a kept quota 260 s old must be used without asking agy");
+    assert_eq!(got.limits[0].left, Some(40.0));
+}
+
+#[test]
+fn session_start_rereads_a_kept_quota_300_s_old() {
+    let (asked, got) = session_start_asks_agy_with_kept_quota_aged("300", 300);
+    assert!(asked, "a kept quota 300 s old must be read again");
+    assert_eq!(got.limits[0].left, Some(100.0));
+}
+
 #[test]
 fn refill_passing_while_waiting_rereads_quota_and_runs_signin_pool() {
     use prw_dev::session::quota::PoolQuota;

@@ -410,3 +410,43 @@ fn unclaim_and_reclaim_wire_pr_take_message_and_hold_restore() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn yield_refuses_a_story_from_the_kept_read_and_takes_a_lone_ticket() {
+    let rows = json!({"rows": [
+        {"key": "PRJ-1", "mine": true, "components": []},
+        {"key": "PRJ-2", "mine": false, "components": [], "parent": {"key": "PRJ-1"}},
+        {"key": "PRJ-5", "mine": true, "components": []},
+    ]});
+    let (path, dir, mut conn, reg) = env("yield-story", &rows);
+
+    let story = with_claims(&dir, 0, 0, |claims| {
+        claims.own(
+            &reg,
+            &mut conn,
+            "PRJ-1",
+            "local",
+            "Sign the form",
+            1_000_000,
+        )
+    });
+    assert!(
+        matches!(&story, Err(Error::Refused(why)) if why == "yield takes a subtask or a lone ticket"),
+        "{story:?}"
+    );
+    assert_eq!(Claims::held(&conn, "PRJ-1"), None);
+
+    let lone = with_claims(&dir, 0, 0, |claims| {
+        claims.own(
+            &reg,
+            &mut conn,
+            "PRJ-5",
+            "local",
+            "Sign the form",
+            1_000_000,
+        )
+    });
+    assert!(lone.is_ok(), "{lone:?}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

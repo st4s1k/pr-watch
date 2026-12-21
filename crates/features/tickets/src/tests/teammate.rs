@@ -632,3 +632,25 @@ fn the_answer_allocates_little_beyond_the_rows_it_shows() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn two_open_teammate_subtasks_name_the_lower_number_first_not_the_lower_text() {
+    let data = read_data(
+        &[story_row("PRJ-1", true, "In Progress", "indeterminate")],
+        &[
+            subtask_row("PRJ-10", "PRJ-1", "Sam Roe", false, "Open", "new"),
+            subtask_row("PRJ-9", "PRJ-1", "Alex Doe", false, "Open", "new"),
+        ],
+    );
+    let all = crate::read::all(&data);
+
+    let wait = TeammateWait::in_rows(&all, "PRJ-1").expect("a teammate wait");
+    assert_eq!(wait.key, "PRJ-9");
+    assert_eq!(wait.more, 1);
+    assert_eq!(
+        TeammateWait::by_story(&all)
+            .get("PRJ-1")
+            .map(|wait| wait.key.as_str()),
+        Some("PRJ-9")
+    );
+}

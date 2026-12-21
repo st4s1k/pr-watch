@@ -169,3 +169,79 @@ fn network_failures_show_amber_not_reached_rows_without_token_fix() {
     let json = check_json("signed-out", ORDERS, &signed_out);
     assert_eq!(row(&json, "login:github.com")["level"], "red");
 }
+
+fn login_rows(json: &serde_json::Value) -> Vec<String> {
+    json["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|row| row["id"].as_str())
+        .filter(|id| id.starts_with("login:"))
+        .map(String::from)
+        .collect()
+}
+
+fn signed_out() -> MockGitHost {
+    let mut account = host_login(|_| Ok(None));
+    account
+        .expect_quick_repo()
+        .returning(|_, _| Err(Failed::Said("read".into())));
+    account
+}
+
+const TWO_HOSTS: &str = r#"[{"repo": "acme/orders", "name": "orders"}, {"repo": "team/billing", "name": "billing", "host": "git.example.test"}]"#;
+
+const ONE_HOST: &str =
+    r#"[{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/billing", "name": "billing"}]"#;
+
+#[test]
+fn two_repos_on_two_hosts_check_each_host_once_in_name_order() {
+    assert_eq!(
+        problems("two-hosts", TWO_HOSTS, &signed_out()),
+        [
+            problem(
+                "login:git.example.test",
+                "Not signed in on git.example.test"
+            ),
+            problem("login:github.com", "Not signed in on github.com"),
+        ]
+    );
+    assert_eq!(
+        login_rows(&check_json(
+            "two-hosts-rows",
+            TWO_HOSTS,
+            &signed_in_everywhere()
+        )),
+        ["login:git.example.test", "login:github.com"]
+    );
+}
+
+#[test]
+fn two_repos_on_one_host_check_that_host_once() {
+    assert_eq!(
+        problems("one-host", ONE_HOST, &signed_out()),
+        [problem("login:github.com", "Not signed in on github.com")]
+    );
+    assert_eq!(
+        login_rows(&check_json(
+            "one-host-rows",
+            ONE_HOST,
+            &signed_in_everywhere()
+        )),
+        ["login:github.com"]
+    );
+}
+
+#[test]
+fn with_no_repos_the_one_login_row_is_github_com() {
+    assert_eq!(
+        login_rows(&check_json("no-repos-rows", "[]", &signed_in_everywhere())),
+        ["login:github.com"]
+    );
+}
+
+fn signed_in_everywhere() -> MockGitHost {
+    let mut account = signed_in();
+    account.expect_quick_repo().returning(|_, _| Ok(()));
+    account
+}

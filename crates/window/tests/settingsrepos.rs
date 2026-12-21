@@ -545,6 +545,19 @@ fn a_reference_rows_cross_sends_refs_drop_for_that_folder_only() {
 }
 
 #[test]
+fn a_refused_remove_of_a_reference_says_why() {
+    let (prw, _) = Watching::new();
+    let why = "Settings could not be saved";
+    let prw = prw
+        .tool_read_answers(ADDRESS, vec![three_references()])
+        .tool_post_answers(ADDRESS, vec![refused(why, &json!({}))]);
+    let mut harness = repos_window("refs-drop-refused.json", prw);
+    press(&mut harness, "Reference repos");
+    press(&mut harness, "Remove acme-platform");
+    assert!(has(&harness, why));
+}
+
+#[test]
 fn a_typed_folder_and_add_sends_refs_add_and_fetch_now_fetches() {
     let (prw, seen) = Watching::new();
     let mut harness = repos_window("refs-typed.json", prw);
@@ -564,6 +577,31 @@ fn a_typed_folder_and_add_sends_refs_add_and_fetch_now_fetches() {
         [
             json!({"do": "refs.add", "folder": "~/work/contracts"}),
             json!({"do": "refs.fetch"})
+        ]
+    );
+}
+
+#[test]
+fn a_cross_pressed_while_an_add_is_on_its_way_is_sent() {
+    let (prw, seen) = Watching::new();
+    let prw = prw
+        .tool_read_answers(ADDRESS, vec![three_references()])
+        .holding_tool_posts(ADDRESS);
+    let mut harness = repos_window("refs-drop-during-add.json", prw);
+    press(&mut harness, "Reference repos");
+    type_in(
+        &mut harness,
+        Role::TextInput,
+        "Add a reference: folder or Confluence page",
+        "~/work/contracts",
+    );
+    press_nth(&mut harness, "Add", 1);
+    press(&mut harness, "Remove acme-platform");
+    assert_eq!(
+        posts(&seen),
+        [
+            json!({"do": "refs.add", "folder": "~/work/contracts"}),
+            json!({"do": "refs.drop", "folder": "/Users/me/Workspace/acme-platform"})
         ]
     );
 }
@@ -975,6 +1013,29 @@ fn saving_rule_1_keeps_the_typed_texts_of_rule_10_and_up() {
     state.poll(&OkPrw);
     let kept: Vec<&str> = state.drafts.keys().map(String::as_str).collect();
     assert_eq!(kept, ["rule 10 who", "rule 11", "rule 2"]);
+}
+
+fn reference_sent(state: &mut prw_window::repostool::ReposState, what: &str, folder: &str) {
+    let ask = prw_window::tools::ToolAsk::reference(what, folder);
+    let prw_window::tools::ToolAsk::Repos { key, act } = ask else {
+        panic!("a reference is a press of the repos tool");
+    };
+    state.send(&key, act, &OkPrw);
+    state.poll(&OkPrw);
+}
+
+#[test]
+fn removing_a_reference_keeps_the_one_being_typed() {
+    let mut state = state_with_drafts(&["refs"]);
+    reference_sent(&mut state, "refs.drop", "/Users/me/Workspace/acme-platform");
+    assert!(state.drafts.contains_key("refs"));
+}
+
+#[test]
+fn an_added_reference_clears_the_box() {
+    let mut state = state_with_drafts(&["refs"]);
+    reference_sent(&mut state, "refs.add", "~/work/contracts");
+    assert!(!state.drafts.contains_key("refs"));
 }
 
 #[test]

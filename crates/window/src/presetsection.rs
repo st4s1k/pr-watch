@@ -320,6 +320,8 @@ impl PresetsSection<'_> {
             Added::Typed(folder) => asks.push(ToolAsk::reference("refs.add", &folder)),
             Added::Nothing => {}
         }
-        toolparts::said(ui, self.state.presses.said("refs").filter(|said| !said.ok));
+        for key in ["refs", "refs drop"] {
+            toolparts::said(ui, self.state.presses.said(key).filter(|said| !said.ok));
+        }
     }
 }

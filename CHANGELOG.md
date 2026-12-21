@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removing a reference keeps the one you are typing
+
+- **Fixed** In Settings › Repos, removing a reference repo no longer wipes the folder or page you are typing in the box below. A remove pressed while an add is on its way is now sent too. If it is refused, the reason shows under the box, and you can press again. Before, that press was dropped with no word.
+
 ### A ticket whose claim cannot be read counts as claimed
 
 - **Fixed** When PR Watch cannot read the claim on a ticket or its story, no session of PR Watch starts there, and the reason is shown. Before, a failed read counted as no claim, so a session could start on a ticket you had claimed.

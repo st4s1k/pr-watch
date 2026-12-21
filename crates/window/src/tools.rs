@@ -33,16 +33,13 @@ pub enum ToolAsk {
 
 impl ToolAsk {
     pub fn reference(what: &str, folder: &str) -> ToolAsk {
-        let act = match what {
-            "refs.drop" => ReposAct::RefsDrop {
-                folder: folder.into(),
-            },
-            _ => ReposAct::RefsAdd {
-                folder: folder.into(),
-            },
+        let folder = folder.into();
+        let (key, act) = match what {
+            "refs.drop" => ("refs drop", ReposAct::RefsDrop { folder }),
+            _ => ("refs", ReposAct::RefsAdd { folder }),
         };
         ToolAsk::Repos {
-            key: "refs".into(),
+            key: key.into(),
             act,
         }
     }

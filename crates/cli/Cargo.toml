@@ -26,3 +26,6 @@ prw-store.workspace = true
 prw-types.workspace = true
 prw-writing.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+prw-types = { workspace = true, features = ["mocks"] }

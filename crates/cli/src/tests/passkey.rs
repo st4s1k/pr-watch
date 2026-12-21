@@ -1,11 +1,10 @@
 use serde_json::json;
 
 use super::*;
+use prw_types::fresh_dir;
 
 fn state(name: &str) -> StateDir {
-    let folder = std::env::temp_dir().join(format!("prw-passkey-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir(&format!("prw-passkey-{name}"));
     let state_dir = StateDir::new(&folder);
     let config = json!({"repos": [{"repo": "acme/orders", "name": "orders", "folder": folder}]});
     std::fs::write(state_dir.config(), config.to_string()).unwrap();

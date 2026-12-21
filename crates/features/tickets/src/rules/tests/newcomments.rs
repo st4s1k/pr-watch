@@ -275,3 +275,15 @@ fn seen_updates_print_only_when_no_newer_comment_arrived() {
         }]
     );
 }
+
+#[test]
+fn your_comment_made_the_same_second_as_theirs_does_not_clear_it() {
+    let mine = comment("12", ("me-id", "Me"), T0 + 300, &said("Looking"));
+    let decision = decide(&[ana(T0 + 300), mine], Some(NewComment::New));
+    assert!(
+        !decision.changes.contains(&moved("answer")),
+        "{:?}",
+        decision.changes
+    );
+    assert_eq!(decision.actions, Vec::new());
+}

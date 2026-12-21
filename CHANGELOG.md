@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A paused review whose session died goes on next
+
+- **Fixed** A paused review whose session ended (a restart, a closed window) now goes back to the front of its queue and
+  starts again in a new session. Before, it was dropped and its PR counted as reviewed until a new push.
+- **Fixed** Its stop is kept with its reason, as for a running review. A second stop at the same head shows Stopped
+  and why each try stopped.
+
 ### On Windows a stopped command takes its child processes with it
 
 - **Fixed** On Windows, a check or git command stopped at its time limit, or halted with its check, now ends the programs it started too.

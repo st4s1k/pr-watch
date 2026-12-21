@@ -13,7 +13,7 @@ no line, or a file whose first heading differs from its line.
 
 ### The window fills by itself when its database could not be opened at the start
 
-- **Fixed** When the window's reader cannot open the database at the start, it tries again every second and fills the window as soon as it opens. Before, the window stayed empty until you started the app again. The log says why it could not open, once, and when it opened.
+- **Fixed** When the database cannot be opened as the app starts, the window tries again every second and fills as soon as it opens. Before, it stayed empty until you started the app again. The log says once why it could not open, and when it opened.
 
 ### When Jira's list of statuses cannot be read, the log says so, and another site's statuses stay out of the search
 

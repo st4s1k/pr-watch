@@ -88,3 +88,7 @@ impl Swap<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/swap.rs"]
+mod tests;

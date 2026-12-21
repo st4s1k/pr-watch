@@ -249,7 +249,7 @@ impl ReadCtx<'_> {
             A::Ui => Refusal::json_ok(&LookPress::read_typed(sd)),
             A::ReposSeen => Self::res(RepoRoutes::seen_typed(sd, parts)),
             A::Welcome => Self::res(WelcomeRoutes::welcome_typed(sd, parts)),
-            A::UpdateLine => Self::res(UpdatePress::line_typed(sd, parts)),
+            A::UpdateLine => Self::res(UpdatePress::line_typed(sd, parts, self.runtime)),
         }
     }
 

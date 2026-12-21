@@ -10,6 +10,7 @@ use crate::panel::PanelAnswer;
 use crate::queue::QueueAnswer;
 use crate::recent::Doer;
 use crate::reviews::Reviews;
+use crate::updateline::UpdateLine;
 use crate::updates::UpdateStatus;
 use crate::wire::NullDefault;
 
@@ -188,6 +189,7 @@ pub struct Slices {
     pub ui: Option<Look>,
     pub merged_source: Option<Value>,
     pub mine_keys: Option<Vec<String>>,
+    pub update_line: Option<UpdateLine>,
 }
 
 impl Slices {
@@ -208,6 +210,10 @@ impl Slices {
                 .clone()
                 .or_else(|| self.merged_source.clone()),
             mine_keys: next.mine_keys.clone().or_else(|| self.mine_keys.clone()),
+            update_line: next
+                .update_line
+                .clone()
+                .or_else(|| self.update_line.clone()),
         }
     }
 }

@@ -197,7 +197,9 @@ impl Prw for BackendPrw {
     }
 
     fn update_line(&self) -> Receiver<Result<UpdateLine, String>> {
-        self.on_thread(|rt| UpdatePress::line_typed(&rt.state_dir, &*rt.parts).map_err(|r| r.words))
+        self.on_thread(|rt| {
+            UpdatePress::line_typed(&rt.state_dir, &*rt.parts, Some(rt)).map_err(|r| r.words)
+        })
     }
 
     fn merged(&self, repo: Option<String>) -> Receiver<Result<MergedAnswer, String>> {

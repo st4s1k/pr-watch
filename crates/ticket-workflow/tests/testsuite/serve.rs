@@ -3720,8 +3720,12 @@ mod json_answers {
                 .unwrap()
             );
             assert_eq!(
-                prw_backend::updatepress::UpdatePress::line_typed(&rt.state_dir, &*rt.parts)
-                    .unwrap(),
+                prw_backend::updatepress::UpdatePress::line_typed(
+                    &rt.state_dir,
+                    &*rt.parts,
+                    Some(rt)
+                )
+                .unwrap(),
                 serde_json::from_str::<prw_answers::updateline::UpdateLine>(
                     &server.get("/api/update/line").body
                 )

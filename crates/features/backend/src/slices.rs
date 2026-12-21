@@ -243,6 +243,7 @@ impl Sent {
             ));
             found.merged_source = Some(state["merged"].clone());
             found.mine_keys = Some(MineBand::keys(&state));
+            found.update_line = Some(prw_updates::Line(&state["update"]).answer_typed());
             found.status = Some(Self::status_slice(&state, &update));
             found.timeline =
                 Self::decode_slice(&runtime.state_dir, "timeline", state["timeline"].take());

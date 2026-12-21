@@ -1,6 +1,7 @@
 use std::fs;
 use std::sync::Arc;
 
+use prw_answers::updateline::{Show, UpdateLine};
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
@@ -16,12 +17,13 @@ use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
-use super::{Sent, SliceStore};
+use super::{Sent, SliceStore, Slices};
 use crate::cards::tests::{EnvGuard, FakeParts};
 use crate::cards::CardRoutes;
 use crate::historyroutes::HistoryRoutes;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
+use crate::updatepress::UpdatePress;
 
 const NOW: &str = "2026-12-20T12:00:00Z";
 
@@ -89,6 +91,29 @@ impl World {
         Keep::on(&conn)
             .serve_put(prw_cards::historyfind::FOUND_KEY, &found.to_string())
             .unwrap();
+    }
+
+    fn release_with_an_update(&self) -> std::path::PathBuf {
+        let release = self.dir.join("release");
+        fs::create_dir_all(&release).unwrap();
+        fs::write(release.join("VERSION"), "v1.0.0\n").unwrap();
+        fs::write(release.join("UPSTREAM"), "github.com/acme/pr-watch\n").unwrap();
+        let kept = json!({
+            "checkedAt": "2026-12-20T11:00:00Z",
+            "releases": [{
+                "version": "v1.1.0",
+                "date": "2026-12-19",
+                "notes": "- **Added** A new list.",
+                "url": "https://github.com/acme/pr-watch/releases/tag/v1.1.0",
+                "archive": "https://github.com/acme/pr-watch/releases/download/v1.1.0/app.zip",
+                "sha": "0123abcd"
+            }]
+        });
+        let conn = store::open(&self.state_dir.db()).unwrap();
+        Keep::on(&conn)
+            .serve_put("update", &kept.to_string())
+            .unwrap();
+        release
     }
 
     fn change(&self) {
@@ -186,4 +211,76 @@ async fn one_database_change_builds_the_state_once_for_the_page_and_the_window_a
     .unwrap();
     assert_eq!(builds, 1);
     world.end(runtime).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_update_line_from_the_slice_equals_the_update_line_from_the_database() {
+    let world = World::build("update-line");
+    let release = world.release_with_an_update();
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &release);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here, asked) = (Arc::clone(&runtime), world.clone(), Arc::clone(&parts));
+    tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        let sd = here.state_dir.clone();
+        here.seed();
+        let from_db = UpdatePress::line_typed(&sd, &*asked, None).unwrap();
+        assert_eq!(from_db.show, Show::Button);
+        assert_eq!(from_db.words, "v1.1.0 available");
+        SliceStore::update(&rt.slices, &Sent::read(&rt));
+        let missing = StateDir::new(sd.join("no-database-here"));
+        let from_slice = UpdatePress::line_typed(&missing, &*asked, Some(&rt)).unwrap();
+        assert_eq!(from_slice, from_db);
+    })
+    .await
+    .unwrap();
+    world.end(runtime).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn before_any_page_read_the_update_line_is_read_from_the_database() {
+    let world = World::build("update-line-first");
+    let release = world.release_with_an_update();
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &release);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here, asked) = (Arc::clone(&runtime), world.clone(), Arc::clone(&parts));
+    tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        let sd = here.state_dir.clone();
+        here.seed();
+        assert_eq!(rt.slices.load().update_line, None);
+        let from_db = UpdatePress::line_typed(&sd, &*asked, None).unwrap();
+        let asked_with_runtime = UpdatePress::line_typed(&sd, &*asked, Some(&rt)).unwrap();
+        assert_eq!(asked_with_runtime, from_db);
+        assert_eq!(asked_with_runtime.show, Show::Button);
+    })
+    .await
+    .unwrap();
+    world.end(runtime).await;
+}
+
+#[test]
+fn an_icon_read_keeps_the_update_line_of_the_last_page_read() {
+    let line = UpdateLine {
+        show: Show::Button,
+        words: "v1.1.0 available".into(),
+        ..UpdateLine::default()
+    };
+    let page = Slices {
+        update_line: Some(line.clone()),
+        ..Slices::default()
+    };
+    let icon = Slices::default();
+    assert_eq!(page.merged(&icon).update_line, Some(line.clone()));
+    let newer = UpdateLine {
+        words: "v1.2.0 available".into(),
+        ..line
+    };
+    let next = Slices {
+        update_line: Some(newer.clone()),
+        ..Slices::default()
+    };
+    assert_eq!(page.merged(&next).update_line, Some(newer));
 }

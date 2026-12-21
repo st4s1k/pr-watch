@@ -39,7 +39,11 @@ impl UpdatePress {
     pub fn line_typed(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
+        runtime: Option<&AppRuntime>,
     ) -> Result<UpdateLine, Refusal> {
+        if let Some(line) = runtime.and_then(|rt| rt.slices.load().update_line.clone()) {
+            return Ok(line);
+        }
         Ok(prw_updates::Line(
             &prw_updates::Updates::of(
                 state_dir,

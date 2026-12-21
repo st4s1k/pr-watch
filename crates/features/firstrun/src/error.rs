@@ -8,14 +8,4 @@ pub enum Error {
     NotRunning(String),
     #[error(transparent)]
     Github(#[from] prw_core::HostError),
-    #[error("{0}")]
-    Settings(#[from] prw_settings::Error),
-    #[error("{0}")]
-    Skills(#[from] prw_install::SkillsError),
-    #[error("{0}")]
-    FirstCheck(String),
 }
-
-#[cfg(test)]
-#[path = "tests/error.rs"]
-mod tests;

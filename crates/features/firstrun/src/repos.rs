@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 use crate::Error;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
-use prw_settings::github;
 use prw_types::settings::Repo;
 use serde_json::{json, Value};
 
@@ -72,14 +71,6 @@ impl Seen {
             })
             .collect()
     }
-}
-
-pub fn unreadable(account: Result<&dyn GitHost, &str>, host: &str, repo: &str) -> Option<String> {
-    github::readable(account, host, repo)
-}
-
-pub fn login(account: Result<&dyn GitHost, &str>, host: &str) -> Result<String, Error> {
-    Ok(github::login_of(account, host)?)
 }
 
 #[cfg(test)]

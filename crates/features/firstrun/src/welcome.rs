@@ -11,7 +11,7 @@ use prw_core::ticketboard::TicketBoard;
 use prw_install::check::{Check, Item, State};
 use prw_types::statedir::StateDir;
 
-use crate::before;
+use crate::before::Before;
 use crate::providerprompt::ProviderPrompt;
 
 pub struct Missing {
@@ -25,15 +25,6 @@ pub struct Missing {
 }
 
 impl Missing {
-    pub fn read(
-        state_dir: &StateDir,
-        programs: &dyn Programs,
-        account: Option<&dyn GitHost>,
-        board: &dyn TicketBoard,
-    ) -> Missing {
-        Self::read_for(state_dir, programs, account, board, true)
-    }
-
     pub fn read_for(
         state_dir: &StateDir,
         programs: &dyn Programs,
@@ -105,7 +96,7 @@ impl Missing {
     }
 
     fn tool(key: &str, say: &str, link: &str, after: &str) -> Value {
-        let (title, button, _) = before::words(key);
+        let (title, button, _) = Before::words(key);
         let button = if after.is_empty() { button } else { "" };
         Self::row(key, title, say, button, link, after)
     }

@@ -93,7 +93,6 @@
     "prw-errors -> prw-types",
     "prw-firstrun -> prw-core",
     "prw-firstrun -> prw-install",
-    "prw-firstrun -> prw-settings",
     "prw-firstrun -> prw-types",
     "prw-fix -> prw-action",
     "prw-fix -> prw-cards",

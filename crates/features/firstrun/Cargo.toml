@@ -13,7 +13,6 @@ workspace = true
 prw-core.workspace = true
 prw-types.workspace = true
 prw-install.workspace = true
-prw-settings.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 

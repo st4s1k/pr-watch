@@ -5184,7 +5184,6 @@ dependencies = [
  "proptest",
  "prw-core",
  "prw-install",
- "prw-settings",
  "prw-types",
  "serde_json",
  "testkit",

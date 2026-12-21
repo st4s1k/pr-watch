@@ -24,6 +24,15 @@ const SUFFIX: &str = ".sock";
 const META_SUFFIX: &str = ".meta.json";
 
 pub const SOCKET_PATH_MAX: usize = 100;
+const PIPE_PREFIX: &str = r"\\.\pipe\pr-watch-";
+const PIPE_NAME_MAX: usize = 256;
+const HASH_DIGITS: usize = 16;
+
+fn fnv1a(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
 
 pub struct Endpoint<'a> {
     state: &'a StateDir,
@@ -49,12 +58,22 @@ impl<'a> Endpoint<'a> {
         if !cfg!(unix) || whole.as_os_str().len() <= SOCKET_PATH_MAX {
             return whole;
         }
-        let hash = id.bytes().fold(0xcbf2_9ce4_8422_2325u64, |hash, byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
-        });
+        let hash = fnv1a(id);
         let room = SOCKET_PATH_MAX.saturating_sub(folder.as_os_str().len() + 1 + SUFFIX.len() + 9);
         let start: String = id.chars().take(room).collect();
         folder.join(format!("{start}-{:08x}{SUFFIX}", hash & 0xffff_ffff))
+    }
+
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub fn pipe_name(&self, id: &str) -> String {
+        let hash = fnv1a(&format!("{}\0{id}", self.state.display()));
+        let room = PIPE_NAME_MAX - PIPE_PREFIX.len() - 1 - HASH_DIGITS;
+        let start: String = id
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .take(room)
+            .collect();
+        format!("{PIPE_PREFIX}{start}-{hash:0HASH_DIGITS$x}")
     }
 
     pub fn ids(&self) -> Vec<String> {

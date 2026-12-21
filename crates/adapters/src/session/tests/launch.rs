@@ -44,10 +44,7 @@ fn with_host_uses_explicit_file_and_rejects_missing_file() {
         Err(StartError::HostMissing(_))
     ));
     let expected = if cfg!(windows) {
-        state
-            .join("hosts")
-            .join(env!("CARGO_PKG_VERSION"))
-            .join(host_exe_name())
+        Launch::host_copy(&state.join("hosts"), &present).unwrap()
     } else {
         present.clone()
     };
@@ -57,6 +54,142 @@ fn with_host_uses_explicit_file_and_rejects_missing_file() {
     );
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+mod host_copy {
+    use super::*;
+    use std::fs;
+    use std::path::Path;
+    use std::time::{Duration, SystemTime};
+
+    const WHOLE: &[u8] = b"the whole host program";
+
+    fn world(name: &str) -> (PathBuf, PathBuf) {
+        let root =
+            std::env::temp_dir().join(format!("prw-host-copy-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let source = root.join(host_exe_name());
+        fs::write(&source, WHOLE).unwrap();
+        (root.join("hosts"), source)
+    }
+
+    fn at(seconds: u64) -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(seconds)
+    }
+
+    fn touch(path: &Path, when: SystemTime) {
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(when)
+            .unwrap();
+    }
+
+    fn modified(path: &Path) -> SystemTime {
+        fs::metadata(path).unwrap().modified().unwrap()
+    }
+
+    fn beside(copy: &Path) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(copy.parent().unwrap())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| Some(name.as_str()) != copy.file_name().and_then(|own| own.to_str()))
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn the_first_start_copies_the_host_whole_into_a_folder_named_by_the_version() {
+        let (hosts, source) = world("first");
+
+        let copy = Launch::host_copy(&hosts, &source).unwrap();
+
+        assert_ne!(copy, source);
+        assert!(copy.starts_with(&hosts), "{}", copy.display());
+        let folder = copy
+            .parent()
+            .unwrap()
+            .file_name()
+            .unwrap()
+            .to_string_lossy();
+        assert!(folder.starts_with(env!("CARGO_PKG_VERSION")), "{folder}");
+        assert_eq!(fs::read(&copy).unwrap(), WHOLE);
+        assert_eq!(beside(&copy), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_second_start_reuses_the_copy_and_writes_nothing() {
+        let (hosts, source) = world("second");
+        let first = Launch::host_copy(&hosts, &source).unwrap();
+        touch(&first, at(1_000_000));
+
+        let second = Launch::host_copy(&hosts, &source).unwrap();
+
+        assert_eq!(second, first);
+        assert_eq!(modified(&second), at(1_000_000));
+        assert_eq!(beside(&second), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_cut_copy_is_replaced_by_a_whole_one() {
+        let (hosts, source) = world("cut");
+        let copy = Launch::host_copy(&hosts, &source).unwrap();
+        fs::write(&copy, &WHOLE[..9]).unwrap();
+
+        let again = Launch::host_copy(&hosts, &source).unwrap();
+
+        assert_eq!(again, copy);
+        assert_eq!(fs::read(&again).unwrap(), WHOLE);
+        assert_eq!(beside(&again), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_rebuilt_host_of_another_length_gets_a_copy_of_its_own_and_the_old_copy_stays() {
+        let (hosts, source) = world("longer");
+        let old = Launch::host_copy(&hosts, &source).unwrap();
+        fs::write(&source, b"a rebuilt host program, longer than before").unwrap();
+
+        let new = Launch::host_copy(&hosts, &source).unwrap();
+
+        assert_ne!(new, old);
+        assert_eq!(
+            fs::read(&new).unwrap(),
+            b"a rebuilt host program, longer than before"
+        );
+        assert_eq!(fs::read(&old).unwrap(), WHOLE);
+        assert_eq!(beside(&new), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_rebuilt_host_of_the_same_length_and_a_new_time_gets_a_copy_of_its_own() {
+        let (hosts, source) = world("same-length");
+        touch(&source, at(2_000_000));
+        let old = Launch::host_copy(&hosts, &source).unwrap();
+        fs::write(&source, b"the whole HOST program").unwrap();
+        touch(&source, at(3_000_000));
+
+        let new = Launch::host_copy(&hosts, &source).unwrap();
+
+        assert_ne!(new, old);
+        assert_eq!(fs::read(&new).unwrap(), b"the whole HOST program");
+        assert_eq!(fs::read(&old).unwrap(), WHOLE);
+    }
+
+    #[test]
+    fn a_copy_that_cannot_be_replaced_fails_the_start_with_words_that_name_it() {
+        let (hosts, source) = world("in-the-way");
+        let copy = Launch::host_copy(&hosts, &source).unwrap();
+        fs::remove_file(&copy).unwrap();
+        fs::create_dir_all(copy.join("in-the-way")).unwrap();
+
+        let said = Launch::host_copy(&hosts, &source).unwrap_err().to_string();
+
+        assert!(said.contains(&copy.display().to_string()), "{said}");
+        assert_eq!(beside(&copy), Vec::<String>::new());
+    }
 }
 
 #[cfg(unix)]

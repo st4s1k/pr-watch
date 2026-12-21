@@ -27,7 +27,7 @@ impl<'a> Connector<'a> {
         Self { state }
     }
 
-    fn pipe_name(&self, id: &str) -> String {
+    fn old_pipe_name(&self, id: &str) -> String {
         let place: String = format!("{}-{id}", self.state.display())
             .chars()
             .map(|c| if c.is_alphanumeric() { c } else { '-' })
@@ -36,13 +36,27 @@ impl<'a> Connector<'a> {
     }
 
     pub async fn connect_async(&self, id: &str) -> io::Result<Box<dyn Duplex>> {
-        let name = self.pipe_name(id);
-        let busy = i32::try_from(ERROR_PIPE_BUSY).ok();
+        match Self::open(&Endpoint::new(self.state).pipe_name(id)).await {
+            Err(missing) if missing.kind() == io::ErrorKind::NotFound => {
+                match Self::open(&self.old_pipe_name(id)).await {
+                    Err(why) if !Self::busy(&why) => Err(missing),
+                    opened => opened,
+                }
+            }
+            opened => opened,
+        }
+    }
+
+    fn busy(why: &io::Error) -> bool {
+        why.raw_os_error() == i32::try_from(ERROR_PIPE_BUSY).ok()
+    }
+
+    async fn open(name: &str) -> io::Result<Box<dyn Duplex>> {
         let mut attempt = 0;
         loop {
-            match ClientOptions::new().open(&name) {
+            match ClientOptions::new().open(name) {
                 Ok(pipe) => return Ok(Box::new(pipe)),
-                Err(why) if why.raw_os_error() == busy && attempt < BUSY_ATTEMPTS => {
+                Err(why) if Self::busy(&why) && attempt < BUSY_ATTEMPTS => {
                     attempt += 1;
                     tokio::time::sleep(BUSY_PAUSE).await;
                 }
@@ -62,7 +76,7 @@ impl Listener {
     pub fn bind(state_dir: &StateDir, id: &str) -> io::Result<Listener> {
         let endpoint = Endpoint::new(state_dir);
         std::fs::create_dir_all(endpoint.folder())?;
-        let name = Connector::new(state_dir).pipe_name(id);
+        let name = endpoint.pipe_name(id);
         let next = server(&name, true)?;
         let marker = endpoint.marker(id);
         std::fs::write(&marker, "")?;

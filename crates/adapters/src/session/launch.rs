@@ -1,10 +1,10 @@
 use prw_types::sessionid::SessionId;
 use prw_types::statedir::StateDir;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use prw_core::session::env;
 use prw_core::session::last::LastScreens;
@@ -285,19 +285,50 @@ impl Launch<'_> {
         if !cfg!(windows) {
             return Ok(beside);
         }
-        let own = self.state.join("hosts").join(env!("CARGO_PKG_VERSION"));
+        Self::host_copy(&self.state.join("hosts"), &beside)
+    }
+
+    fn host_copy(folder: &Path, source: &Path) -> Result<PathBuf, StartError> {
+        let found = std::fs::metadata(source).map_err(|why| StartError::Io {
+            step: "the host program is not read",
+            why,
+        })?;
+        let made = found
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |since| since.as_nanos());
+        let own = folder.join(format!(
+            "{}-{}-{made}",
+            env!("CARGO_PKG_VERSION"),
+            found.len()
+        ));
         std::fs::create_dir_all(&own).map_err(|why| StartError::Io {
             step: "the host copy folder is not made",
             why,
         })?;
-        let copy = own.join(&name);
-        if !copy.exists() {
-            std::fs::copy(&beside, &copy).map_err(|why| StartError::Io {
-                step: "the host is not copied",
-                why,
-            })?;
+        let name = source.file_name().unwrap_or_default().to_string_lossy();
+        let copy = own.join(name.as_ref());
+        let whole = || {
+            std::fs::metadata(&copy).is_ok_and(|kept| kept.is_file() && kept.len() == found.len())
+        };
+        if whole() {
+            return Ok(copy);
         }
-        Ok(copy)
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_nanos());
+        let part = own.join(format!("{name}.{}-{stamp}.part", std::process::id()));
+        let written = std::fs::copy(source, &part).and_then(|_| std::fs::rename(&part, &copy));
+        let _ = std::fs::remove_file(&part);
+        match written {
+            Ok(()) => Ok(copy),
+            Err(_) if whole() => Ok(copy),
+            Err(why) => Err(StartError::Io {
+                step: "the host is not copied",
+                why: std::io::Error::new(why.kind(), format!("{}: {why}", copy.display())),
+            }),
+        }
     }
 }
 

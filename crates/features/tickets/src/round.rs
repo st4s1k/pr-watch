@@ -117,40 +117,6 @@ impl Round {
         Mirror { key, now }.round(conn, &card);
     }
 
-    pub fn press(
-        reg: &Registry,
-        conn: &mut Db,
-        run: &TicketRun<'_>,
-        key: &str,
-        asked: &[Value],
-        now: i64,
-    ) -> Result<String, Error> {
-        let (questions, kept) = Self::open(conn, key)
-            .ok_or_else(|| Error::Refused("It asks you nothing now".into()))?;
-        let marks = RoundPlan::marked(&questions, &kept, asked, Others::LONGEST)
-            .map_err(|err| map_err(&err))?;
-        let text = Question::asked(conn, key).unwrap_or_default();
-        if !RoundPlan::all_marked(&marks) {
-            keep::Keep::on(conn).note_put(
-                ROUND,
-                key,
-                &RoundPlan::kept_round(&text, &questions, &marks).to_string(),
-            )?;
-            Self::mirror(conn, key, now);
-            return Ok(String::new());
-        }
-        let cli = Ticket::of(conn, key).tell_cli(conn);
-        let told = answer_word(key, &RoundPlan::composed(&questions, &marks), cli);
-        keep::Keep::on(conn).note_put(
-            ROUND,
-            key,
-            &RoundPlan::kept_round(&text, &questions, &marks).to_string(),
-        )?;
-        run.tell(conn, key, &told).and_then(Heard::typed)?;
-        Question::answered(reg, conn, key, now)?;
-        Ok(String::new())
-    }
-
     pub fn press_in(
         reg: &Arc<Registry>,
         lane: &impl Lane,

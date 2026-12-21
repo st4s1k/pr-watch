@@ -100,9 +100,9 @@ fn round_press_and_mirror_wire_partial_refused_and_settled_sends() {
     assert_eq!(card(&conn)["open"], true);
 
     with_run(&dir, 1, |run| {
-        Round::press(
+        Round::press_in(
             &reg,
-            &mut conn,
+            &Direct::on(&mut conn),
             run,
             KEY,
             &[json!({"n": 0, "accept": true})],
@@ -112,9 +112,9 @@ fn round_press_and_mirror_wire_partial_refused_and_settled_sends() {
         assert_eq!(Round::shown(&conn, KEY).unwrap()["left"], 1);
         assert_eq!(card(&conn)["open"], true);
 
-        Round::press(
+        Round::press_in(
             &reg,
-            &mut conn,
+            &Direct::on(&mut conn),
             run,
             KEY,
             &[json!({"n": 1, "text": "In the orders table"})],
@@ -130,18 +130,18 @@ fn round_press_and_mirror_wire_partial_refused_and_settled_sends() {
 
     let (path, dir, mut conn, reg) = world("refused", false);
     with_run(&dir, 0, |run| {
-        Round::press(
+        Round::press_in(
             &reg,
-            &mut conn,
+            &Direct::on(&mut conn),
             run,
             KEY,
             &[json!({"n": 0, "accept": true})],
             120,
         )
         .unwrap();
-        assert!(Round::press(
+        assert!(Round::press_in(
             &reg,
-            &mut conn,
+            &Direct::on(&mut conn),
             run,
             KEY,
             &[json!({"n": 1, "text": "In the orders table"})],
@@ -154,6 +154,79 @@ fn round_press_and_mirror_wire_partial_refused_and_settled_sends() {
     let _ = std::fs::remove_dir_all(path);
 }
 
+struct AskedMeanwhile<'a> {
+    conn: std::cell::RefCell<&'a mut Db>,
+    reg: Arc<Registry>,
+    asked: std::cell::Cell<bool>,
+}
+
+impl prw_sessions::lane::Lane for AskedMeanwhile<'_> {
+    fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, prw_sessions::Error> {
+        Ok(job(&self.conn.borrow()))
+    }
+
+    fn write<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, prw_sessions::Error> {
+        let mut conn = self.conn.borrow_mut();
+        if !self.asked.replace(true) {
+            let words = Words {
+                session: SESSION,
+                key: KEY,
+            };
+            words
+                .unask(&self.reg, &mut conn, "a better question", 125)
+                .unwrap();
+            let (text, questions) = lines(&[One {
+                question: "Which table?".into(),
+                recommended: "orders".into(),
+                why: String::new(),
+            }])
+            .unwrap();
+            words
+                .ask(&self.reg, &mut conn, &text, &questions, 126)
+                .unwrap();
+        }
+        Ok(job(&mut conn))
+    }
+}
+
+#[test]
+fn marks_for_a_round_the_session_replaced_are_refused_and_the_new_round_stays() {
+    let (path, dir, mut conn, reg) = world("stale", true);
+    let old = Question::asked(&conn, KEY).unwrap();
+
+    let said = with_run(&dir, 0, |run| {
+        let lane = AskedMeanwhile {
+            conn: std::cell::RefCell::new(&mut conn),
+            reg: Arc::clone(&reg),
+            asked: std::cell::Cell::new(false),
+        };
+        Round::press_in(
+            &reg,
+            &lane,
+            run,
+            KEY,
+            &[
+                json!({"n": 0, "accept": true}),
+                json!({"n": 1, "text": "In the orders table"}),
+            ],
+            130,
+        )
+    });
+
+    assert!(matches!(said, Err(Error::Stale)));
+    let asked = Question::asked(&conn, KEY).unwrap();
+    assert_ne!(asked, old);
+    assert!(asked.contains("Which table?"));
+    let shown = Round::shown(&conn, KEY).unwrap();
+    assert_eq!(shown["left"], 1);
+    assert_eq!(card(&conn)["open"], true);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
 #[test]
 fn reply_at_prompt_keeps_round_open_and_sends_once_after_idle() {
     let (path, dir, mut conn, reg) = world("reply-prompt", true);
@@ -161,9 +234,9 @@ fn reply_at_prompt_keeps_round_open_and_sends_once_after_idle() {
         .unwrap();
 
     with_run(&dir, 1, |run| {
-        Round::press(
+        Round::press_in(
             &reg,
-            &mut conn,
+            &Direct::on(&mut conn),
             run,
             KEY,
             &[json!({"n": 0, "accept": true})],

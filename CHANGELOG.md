@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A Jira move through several statuses finds its way in a busy project
+
+- **Fixed** A move to a status Jira does not offer directly finds its way through the statuses in between. It does so also when one of them holds 100 tickets or more. Before, such a move could stop as stuck although Jira had a way.
+
 ### A search in a package cache skips what it cannot read and says so
 
 - **Fixed** A search for text in a package cache folder skips a subfolder or file it cannot open, and still shows what it found. It ends with how many it could not read. Before, one such subfolder or file ended the whole search with no results.

@@ -73,14 +73,14 @@ impl Transitions<'_> {
         let wanted: Vec<String> = statuses.iter().map(|name| plain(name)).collect();
         let mut samples: HashMap<String, TicketKey> = HashMap::new();
         collect_samples(&wanted, tickets, &mut samples);
-        if !kind.is_empty() {
-            let missing: Vec<String> = statuses
-                .iter()
-                .filter(|name| !samples.contains_key(&plain(name)))
-                .map(ToString::to_string)
-                .collect();
-            if !missing.is_empty() {
-                let any_type = board.status_samples(project, "", &missing)?;
+        for name in statuses {
+            let alone = [name.to_string()];
+            if !samples.contains_key(&plain(name)) {
+                let of_kind = board.status_samples(project, kind, &alone)?;
+                collect_samples(&wanted, of_kind, &mut samples);
+            }
+            if !kind.is_empty() && !samples.contains_key(&plain(name)) {
+                let any_type = board.status_samples(project, "", &alone)?;
                 collect_samples(&wanted, any_type, &mut samples);
             }
         }

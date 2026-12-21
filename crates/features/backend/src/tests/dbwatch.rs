@@ -627,10 +627,7 @@ impl NoDb {
             Arc::new(move || {
                 read_count.fetch_add(1, Ordering::SeqCst);
                 Slices {
-                    status: Some(StatusSlice {
-                        title: "came".into(),
-                        ..Default::default()
-                    }),
+                    mine_keys: Some(vec!["came".into()]),
                     ..Default::default()
                 }
             }),

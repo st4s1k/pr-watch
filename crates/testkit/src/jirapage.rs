@@ -13,17 +13,17 @@ pub(crate) struct JiraPage<'a> {
 
 struct Issues<'a> {
     found: &'a [&'a Value],
-    asked: Option<&'a [&'a str]>,
+    asked: Option<&'a [String]>,
 }
 
 struct Issue<'a> {
     whole: &'a Value,
-    asked: &'a [&'a str],
+    asked: &'a [String],
 }
 
 struct Fields<'a> {
     whole: &'a serde_json::Map<String, Value>,
-    asked: &'a [&'a str],
+    asked: &'a [String],
 }
 
 impl<'a> JiraPage<'a> {
@@ -31,7 +31,7 @@ impl<'a> JiraPage<'a> {
         found: &'a [&'a Value],
         from: usize,
         size: usize,
-        asked: Option<&'a [&'a str]>,
+        asked: Option<&'a [String]>,
     ) -> Self {
         let upto = (from + size).min(found.len());
         Self {
@@ -87,7 +87,7 @@ impl Serialize for Fields<'_> {
         serializer.collect_map(
             self.whole
                 .iter()
-                .filter(|(name, _)| self.asked.contains(&name.as_str())),
+                .filter(|(name, _)| self.asked.contains(name)),
         )
     }
 }

@@ -338,17 +338,8 @@ fn a_started_chat_whose_session_is_gone_stops_and_says_why_it_ended() {
     let mut w = World::new("gone");
     w.live("chat", "ended");
     ended_as(&w, "its window closed");
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
 
-    ChatSession::sweep(
-        &w.state_dir,
-        &sessions,
-        &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &mut w.conn,
-        NOW + 60,
-    );
+    swept(&mut w, &MockSessions::new(), NOW + 60);
 
     assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "stopped");
     assert_eq!(
@@ -406,15 +397,7 @@ fn stop_on_a_chat_whose_session_died_stays_stopped() {
     let chat = Chat::get(&w.conn, &w.chat.id).unwrap();
 
     ChatSession::stop(&mut w.conn, &chat, NOW + 30).unwrap();
-    ChatSession::sweep(
-        &w.state_dir,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &mut w.conn,
-        NOW + 60,
-    );
+    swept(&mut w, &MockSessions::new(), NOW + 60);
 
     assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "stopped");
     assert_eq!(

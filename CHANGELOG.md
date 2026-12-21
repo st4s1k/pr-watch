@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stop on a chat whose session already died stays a stop
+
+- **Fixed** Stop on a busy chat stops it, also when its session has just died. The chat says its session stopped,
+  and PR Watch no longer starts it again for your last message. Your next message starts it, as after any Stop.
+
 ### A busy repo keeps the PRs it read
 
 - **Fixed** A slow repo whose PRs moved no longer fails every check. The PRs it read show at once; the others keep their cards and wait for the next check.

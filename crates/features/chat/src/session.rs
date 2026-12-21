@@ -924,11 +924,15 @@ impl<'a> ChatSession<'a> {
     }
 
     pub fn stop(conn: &mut Db, chat: &Chat, now: i64) -> Result<(), Error> {
-        let Some(record) = Self::live(conn, chat) else {
-            return Ok(());
-        };
-        Record::set_state(conn, &record.id, Session::Ended)?;
-        prw_sessions::did::Done::clear(conn, record.id.as_str()).or_log("clear session turn");
+        match Self::live(conn, chat) {
+            Some(record) => {
+                Record::set_state(conn, &record.id, Session::Ended)?;
+                prw_sessions::did::Done::clear(conn, record.id.as_str())
+                    .or_log("clear session turn");
+            }
+            None if chat.state == "started" => {}
+            None => return Ok(()),
+        }
         Chat::set(conn, &chat.id, None, "stopped", "")?;
         Chat::status(
             conn,

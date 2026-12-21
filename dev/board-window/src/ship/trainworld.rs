@@ -431,6 +431,7 @@ impl TrainWorld for TrainReal<'_> {
     }
 
     fn write_result(&self, id: &str, result: &TrainResult) {
+        self.own.unmark(id);
         let dir = self.done_dir();
         let _ = fs::create_dir_all(&dir);
         let path = dir.join(format!("{}.json", Self::safe_id(id)));

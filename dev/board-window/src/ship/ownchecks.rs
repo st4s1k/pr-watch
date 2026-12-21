@@ -132,6 +132,11 @@ impl<'a> OwnReal<'a> {
     }
 
     pub(super) fn look(&self, car: &TrainCar) -> Option<Own> {
+        if car.pid == std::process::id() && self.mark(&car.id).exists() {
+            self.stop(car, Turn::Over);
+            self.forget(car);
+            return None;
+        }
         let turn = self.turn.replace(Turn::Over);
         let next = match turn {
             Turn::Going(going) if going.id == car.id => self.step(car, going),
@@ -142,14 +147,14 @@ impl<'a> OwnReal<'a> {
     }
 
     pub(super) fn end(&self, car: &TrainCar) {
-        if car.pid != std::process::id() {
-            return;
+        if car.pid == std::process::id() {
+            self.stop(car, Turn::New);
+            self.forget(car);
+        } else {
+            let mark = self.mark(&car.id);
+            let _ = mark.parent().map(fs::create_dir_all);
+            let _ = files::put_unique(&mark, "");
         }
-        if let Turn::Going(mut going) = self.turn.replace(Turn::New) {
-            going.run.cancel(&RealCi::from(self.real, &car.sha));
-            TryLock::free(&self.slot(going.branch));
-        }
-        self.forget(car);
     }
 
     pub(super) fn saved(&self, car: &TrainCar) -> Option<Own> {
@@ -160,6 +165,11 @@ impl<'a> OwnReal<'a> {
 
     pub(super) fn forget(&self, car: &TrainCar) {
         let _ = fs::remove_file(self.file(car));
+        self.unmark(&car.id);
+    }
+
+    pub(super) fn unmark(&self, id: &str) {
+        let _ = fs::remove_file(self.mark(id));
     }
 
     pub(super) fn alive(car: &TrainCar) -> bool {
@@ -175,6 +185,13 @@ impl<'a> OwnReal<'a> {
         let checks = Checks::of(&files);
         let wanted = !checks.is_empty() && RealCi::has_github_origin(self.real);
         wanted.then_some(checks)
+    }
+
+    fn stop(&self, car: &TrainCar, after: Turn) {
+        if let Turn::Going(mut going) = self.turn.replace(after) {
+            going.run.cancel(&RealCi::from(self.real, &car.sha));
+            TryLock::free(&self.slot(going.branch));
+        }
     }
 
     fn step(&self, car: &TrainCar, mut going: Box<Going>) -> Turn {
@@ -207,9 +224,17 @@ impl<'a> OwnReal<'a> {
     }
 
     fn file(&self, car: &TrainCar) -> PathBuf {
+        self.path(&car.id, "json")
+    }
+
+    fn mark(&self, id: &str) -> PathBuf {
+        self.path(id, "stop")
+    }
+
+    fn path(&self, id: &str, kind: &str) -> PathBuf {
         self.real
             .state("train-own")
-            .join(format!("{}.json", TrainReal::safe_id(&car.id)))
+            .join(format!("{}.{kind}", TrainReal::safe_id(id)))
     }
 
     fn slot(&self, branch: &str) -> PathBuf {

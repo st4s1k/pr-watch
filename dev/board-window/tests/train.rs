@@ -1632,11 +1632,10 @@ fn real_train_check_tip_keeps_ci_checked_after_clean_replay() {
     let mut foreign = car1.clone();
     foreign.pid = 1;
     train.own_end(&foreign);
-    assert_eq!(
-        train.own_of(&car1),
-        Some(Own::Green),
-        "a car of another process keeps its check"
-    );
+    let mark = w
+        .clone
+        .join(format!("dev/state/train-own/{}.stop", car1.id));
+    assert!(mark.exists(), "the leader leaves a stop mark for its ship");
     car1.pid = std::process::id();
     train.own_end(&car1);
     assert_eq!(train.own_of(&car1), None);
@@ -1654,6 +1653,51 @@ fn real_train_check_tip_keeps_ci_checked_after_clean_replay() {
         tip: tip1,
     }]);
     assert_eq!(check, Ok(TrainCheck::Green));
+}
+
+#[test]
+fn a_ship_ends_its_own_check_when_the_leader_of_another_process_takes_it_alone() {
+    let w = queueworld::ready("train-own-stop");
+    let base = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);
+    ci_checked(&w.clone, &base);
+    let ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    let train = TrainReal::of(&ship);
+    let car = TrainCar {
+        pid: std::process::id(),
+        ..real_car("", "app", &base, "A title", "", &base)
+    };
+    train.own_start(&car);
+    assert_eq!(train.own_of(&car), Some(Own::Green));
+    let leader = TrainCar {
+        pid: 1,
+        ..car.clone()
+    };
+    train.own_end(&leader);
+    assert_eq!(train.own_of(&car), None, "the ship ended its own check");
+    let own = w.clone.join("dev/state/train-own");
+    assert!(!own.join(format!("{}.json", car.id)).exists());
+    assert!(!own.join(format!("{}.stop", car.id)).exists());
+    train.own_start(&car);
+    assert_eq!(train.own_of(&car), None, "it starts nothing again");
+}
+
+#[test]
+fn the_trains_result_for_a_car_clears_its_stop_mark() {
+    let w = queueworld::ready("train-own-stop-result");
+    let ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    let train = TrainReal::of(&ship);
+    let own = w.clone.join("dev/state/train-own");
+    fs::create_dir_all(&own).unwrap();
+    let mark = own.join("app-1-abcdef0.stop");
+    fs::write(&mark, "").unwrap();
+    train.write_result(
+        "app-1-abcdef0",
+        &TrainResult::Shipped {
+            sha: "pushed1".into(),
+        },
+    );
+    assert!(!mark.exists(), "the mark never outlives its car");
+    assert!(train.read_result("app-1-abcdef0").is_some());
 }
 
 fn ci_checked(repo: &Path, sha: &str) {

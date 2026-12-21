@@ -119,7 +119,7 @@ impl Trouble {
             let word = Look::said(&hit.line).trim();
             let what = format!("stopped ({word})");
             if !state.read(LOGIN_FAILED).is_empty() {
-                l.start(sessions, "");
+                l.start(state, sessions, "");
                 state.say(&format!("watchdog: {} {what}: the login fails, no doctor; started again, it waits for the login", l.name));
                 return true;
             }
@@ -143,7 +143,7 @@ impl Trouble {
             let Cure::Done { words, sha } = cure else {
                 return true;
             };
-            l.start(sessions, &sha);
+            l.start(state, sessions, &sha);
             let first = if sha.is_empty() {
                 String::new()
             } else {
@@ -172,7 +172,7 @@ impl Trouble {
         let what = Look::outside(k.lines)
             .unwrap_or_else(|| format!("stopped with no word of its own{last}"));
         if Doctor::one_more(clock, state, l, &what) {
-            l.start(sessions, "");
+            l.start(state, sessions, "");
             state.say(&format!("watchdog: {} {what}: started it again", l.name));
         }
         true

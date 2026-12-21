@@ -115,27 +115,22 @@ impl Lane {
         )
     }
 
-    pub(crate) fn start(&self, sessions: &dyn Sessions, first: &str) {
-        if self.runner {
-            sessions.start_runner(self.tmux, first);
-        } else {
+    pub(crate) fn start(&self, state: &dyn WatchState, sessions: &dyn Sessions, first: &str) {
+        if !self.runner {
             sessions.start_loop(self.tmux);
+            return;
+        }
+        let id = LoopSessions::key_of(self.tmux);
+        let kept = state.holds().stopped.get(id).cloned();
+        sessions.start_runner(self.tmux, first);
+        if let Some(stop) = kept {
+            state.keep_stop(id, &stop);
         }
     }
 
     pub(crate) fn restart(&self, state: &dyn WatchState, sessions: &dyn Sessions, first: &str) {
-        let id = LoopSessions::key_of(self.tmux);
-        let kept = state
-            .holds()
-            .stopped
-            .get(id)
-            .cloned()
-            .filter(|_| self.runner);
         sessions.kill(self.tmux);
-        self.start(sessions, first);
-        if let Some(stop) = kept {
-            state.keep_stop(id, &stop);
-        }
+        self.start(state, sessions, first);
     }
 
     pub(crate) fn env(&self) -> String {

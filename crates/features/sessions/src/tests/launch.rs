@@ -7,6 +7,7 @@ use prw_core::cli::Cli;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
+use prw_types::fresh_dir;
 
 fn with_launcher<R>(state: &StateDir, run: impl FnOnce(&Launcher<'_>) -> R) -> R {
     let sessions = MockSessions::new();
@@ -232,9 +233,7 @@ fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_sessio
 
 #[test]
 fn a_session_that_cannot_start_writes_its_start_span_with_the_result() {
-    let dir = std::env::temp_dir().join(format!("prw-start-span-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-start-span");
     let blocked = dir.join("not-a-dir");
     std::fs::write(&blocked, "").unwrap();
     let state = StateDir::new(blocked.join("state"));

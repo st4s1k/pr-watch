@@ -15,10 +15,7 @@ struct PassSandbox {
 
 impl PassSandbox {
     fn new(name: &str) -> PassSandbox {
-        let path =
-            std::env::temp_dir().join(format!("prw-learnedpass-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = prw_types::fresh_dir(&format!("prw-learnedpass-{name}"));
         let state_dir = StateDir::new(&path);
         let conn = prw_store::store::open(&state_dir.db()).unwrap();
         PassSandbox {

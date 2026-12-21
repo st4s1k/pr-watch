@@ -4,15 +4,10 @@ use prw_store::store::params;
 
 use super::*;
 use crate::sessionkey::SessionKey;
+use prw_types::fresh_dir;
 
 fn owed(kind: Kind, step: &str) -> Option<String> {
-    let path = std::env::temp_dir().join(format!(
-        "prw-owed-{}-{}-{step}",
-        std::process::id(),
-        kind.word()
-    ));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir(&format!("prw-owed-{}-{step}", kind.word()));
     let conn = store::open(&path.join("state.db")).unwrap();
     conn.write(|tx| tx.exec(
         "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES ('step', 'PRJ-3', ?1, 1, 100, 'app', 'test')",

@@ -14,11 +14,10 @@ use crate::options::{Job, Options, Pass};
 use crate::record::Record;
 use crate::sessionfolder::SessionFolder;
 use crate::Session;
+use prw_types::fresh_dir;
 
 fn temp_state(tag: &str) -> (PathBuf, StateDir) {
-    let dir = std::env::temp_dir().join(format!("prw-sf-{tag}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-sf-{tag}"));
     let state = StateDir::new(dir.to_str().unwrap());
     (dir, state)
 }

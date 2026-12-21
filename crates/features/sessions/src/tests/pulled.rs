@@ -2,12 +2,11 @@ use super::*;
 use mockall::predicate::eq;
 use prw_core::git::MockGit;
 use prw_store::store;
+use prw_types::fresh_dir;
 use serde_json::json;
 
 fn world(name: &str) -> Db {
-    let dir = std::env::temp_dir().join(format!("prw-pulled-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-pulled-{name}"));
     let conn = store::open(&dir.join("pr-watch.db")).unwrap();
     keep::Keep::on(&conn)
         .note_put(

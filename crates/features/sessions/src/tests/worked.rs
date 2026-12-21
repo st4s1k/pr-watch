@@ -8,6 +8,7 @@ use prw_core::jira::ticket::{Ticket, TicketParent};
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::keep::Keep;
 use prw_store::store;
+use prw_types::fresh_dir;
 use prw_types::{clock, SessionId};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -24,13 +25,10 @@ struct World {
 
 impl World {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "prw-worked-{}-{}-{name}",
-            std::process::id(),
+        let root = fresh_dir(&format!(
+            "prw-worked-{}-{name}",
             RUN.fetch_add(1, Ordering::SeqCst)
         ));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).unwrap();
         std::env::set_var("CLAUDE_CONFIG_DIR", root.join("claude"));
         let state_dir = StateDir::new(&root);
         let conn = store::open(&state_dir.db()).unwrap();

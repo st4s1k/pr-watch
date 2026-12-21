@@ -1,10 +1,9 @@
 use super::*;
+use prw_types::fresh_dir;
 
 #[allow(clippy::disallowed_methods)]
 fn folder(name: &str) -> (PathBuf, StateDir) {
-    let path = std::env::temp_dir().join(format!("prw-seen-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir(&format!("prw-seen-{name}"));
     let state_dir = StateDir::new(&path);
     (path, state_dir)
 }

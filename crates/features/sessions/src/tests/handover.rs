@@ -6,6 +6,7 @@ use prw_core::session::Kind;
 
 use crate::handover::Handover;
 use crate::record::{Line, Record};
+use prw_types::fresh_dir;
 
 fn pick_of(cli: Cli) -> Pick {
     Pick {
@@ -38,9 +39,7 @@ fn starts_world(
     prw_types::statedir::StateDir,
     prw_store::store::Db,
 ) {
-    let dir = std::env::temp_dir().join(format!("prw-starts-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-starts-{name}"));
     let state = prw_types::statedir::StateDir::new(dir.join("state"));
     std::fs::create_dir_all(&state).unwrap();
     std::fs::write(state.config(), config).unwrap();
@@ -362,9 +361,7 @@ fn starts_on_with_switches_from_claude_to_agy_when_only_claude_wait_is_stored() 
     use prw_usage::agy::SourceId;
     use prw_usage::held::Held;
 
-    let dir = std::env::temp_dir().join(format!("prw-handover-wait-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-handover-wait");
     let state_dir = StateDir::new(&dir);
     prw_core::config::Settings::put(
         &state_dir,

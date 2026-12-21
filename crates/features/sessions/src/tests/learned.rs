@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::fresh_dir;
 use std::path::PathBuf;
 
 struct Sandbox {
@@ -9,9 +10,7 @@ struct Sandbox {
 
 impl Sandbox {
     fn new(name: &str) -> Sandbox {
-        let path = std::env::temp_dir().join(format!("prw-learned-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = fresh_dir(&format!("prw-learned-{name}"));
         let state_dir = StateDir::new(&path);
         let conn = prw_store::store::open(&state_dir.db()).unwrap();
         Sandbox {

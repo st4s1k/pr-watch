@@ -2,14 +2,13 @@ use super::*;
 use crate::record::Record;
 use prw_core::sessions::MockSessions;
 use prw_store::store;
+use prw_types::fresh_dir;
 use prw_types::SessionId;
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 
 fn state_dir(name: &str) -> StateDir {
-    let dir = std::env::temp_dir().join(format!("prw-rogue-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-rogue-{name}"));
     StateDir::new(&dir)
 }
 

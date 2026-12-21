@@ -1,11 +1,10 @@
 use super::*;
 use prw_core::sessions::MockSessions;
 use prw_store::store;
+use prw_types::fresh_dir;
 
 fn world(name: &str) -> Db {
-    let dir = std::env::temp_dir().join(format!("prw-view-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-view-{name}"));
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let sid: prw_types::SessionId = "fix-orders-167".parse().unwrap();
     let record = Record {

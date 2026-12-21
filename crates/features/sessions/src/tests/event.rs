@@ -12,18 +12,13 @@ use serde_json::{json, Value};
 use crate::did::{Done, DoneKind};
 use crate::event::{Event, ASKING};
 use crate::record::Record;
+use prw_types::fresh_dir;
 
 struct Dir(PathBuf);
 
 impl Dir {
     fn new(tag: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "prw-event-{tag}-{}-{}",
-            std::process::id(),
-            prw_types::clock::now()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-event-{tag}-{}", prw_types::clock::now()));
         Self(dir)
     }
 }

@@ -1,5 +1,6 @@
 use super::*;
 use prw_answers::instructions::InstructionAdd;
+use prw_types::fresh_dir;
 use serde_json::json;
 
 fn row(kind: &str, place: &str, value: impl Into<String>) -> InstructionAdd {
@@ -19,9 +20,7 @@ struct Home {
 impl Home {
     #[allow(clippy::disallowed_methods)]
     fn new(name: &str) -> Home {
-        let path = std::env::temp_dir().join(format!("prw-compose-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = fresh_dir(&format!("prw-compose-{name}"));
         std::env::set_var("HOME", &path);
         let state_dir = StateDir::new(path.join("state"));
         std::fs::create_dir_all(path.join("state")).unwrap();

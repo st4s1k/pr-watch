@@ -436,8 +436,16 @@ impl Drop for Sandbox {
 }
 
 impl Sandbox {
+    pub fn may_hold_sessions(&self) -> bool {
+        fs::read_dir(self.state().join("sessions"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|entry| entry.file_name().to_string_lossy().ends_with(".sock"))
+    }
+
     fn end_sessions(&self) {
-        if !self.prw.exists() || !self.state().exists() {
+        if !self.prw.exists() || !self.may_hold_sessions() {
             return;
         }
         let Ok(output) = self.prw_command(&["sessions", "--json"]).output() else {

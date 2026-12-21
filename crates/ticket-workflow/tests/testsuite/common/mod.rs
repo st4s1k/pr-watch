@@ -49,6 +49,9 @@ pub struct World {
 
 impl Drop for World {
     fn drop(&mut self) {
+        if !self.s.may_hold_sessions() {
+            return;
+        }
         for session in self.sessions() {
             self.s
                 .prw(&["send", session["id"].as_str().unwrap(), "quit"]);

@@ -2294,6 +2294,105 @@ mod nothing_real {
     }
 
     #[cfg(unix)]
+    struct Starts {
+        program: std::path::PathBuf,
+        log: std::path::PathBuf,
+    }
+
+    #[cfg(unix)]
+    impl Starts {
+        fn new(name: &str) -> Starts {
+            use std::os::unix::fs::PermissionsExt;
+            let id = format!("{name}-{}", std::process::id());
+            let folder = std::path::Path::new(PRW)
+                .parent()
+                .expect("the built folder");
+            let program = folder.join(format!("drop-probe-{id}"));
+            let log = std::env::temp_dir().join(format!("drop-probe-{id}.log"));
+            let _ = std::fs::remove_file(&log);
+            let script = format!(
+                "#!/bin/sh\necho \"$*\" >> '{}'\necho '{{\"sessions\": []}}'\n",
+                log.display()
+            );
+            std::fs::write(&program, script).expect("the probe program");
+            std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+                .expect("the probe runs");
+            Starts { program, log }
+        }
+
+        fn sandbox(&self) -> Sandbox {
+            Sandbox::new(self.program.to_str().expect("a plain path"))
+        }
+
+        fn seen(&self) -> Vec<String> {
+            std::fs::read_to_string(&self.log)
+                .unwrap_or_default()
+                .lines()
+                .map(String::from)
+                .collect()
+        }
+    }
+
+    #[cfg(unix)]
+    impl Drop for Starts {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.program);
+            let _ = std::fs::remove_file(&self.log);
+        }
+    }
+
+    #[cfg(unix)]
+    fn plant_host_file(s: &Sandbox) {
+        let folder = s.state().join("sessions");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("t1.sock"), "").unwrap();
+    }
+
+    #[cfg(unix)]
+    fn world(s: Sandbox) -> crate::common::World {
+        crate::common::World {
+            s,
+            now: std::cell::RefCell::new(String::new()),
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_sandbox_without_a_session_starts_no_program_at_its_end() {
+        let starts = Starts::new("sandbox-none");
+        drop(starts.sandbox());
+        assert_eq!(starts.seen(), Vec::<String>::new());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_world_without_a_session_starts_no_program_at_its_end() {
+        let starts = Starts::new("world-none");
+        drop(world(starts.sandbox()));
+        assert_eq!(starts.seen(), Vec::<String>::new());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_sandbox_with_a_session_host_file_lists_its_sessions_at_its_end() {
+        let starts = Starts::new("sandbox-host");
+        let s = starts.sandbox();
+        plant_host_file(&s);
+        drop(s);
+        assert_eq!(starts.seen(), ["sessions --json"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_world_with_a_session_host_file_lists_its_sessions_at_its_end() {
+        let starts = Starts::new("world-host");
+        let s = starts.sandbox();
+        plant_host_file(&s);
+        drop(world(s));
+        assert_eq!(starts.seen(), ["sessions --json", "sessions --json"]);
+    }
+
+    #[cfg(unix)]
     fn alive(pid: u64) -> bool {
         Command::new("kill")
             .args(["-0", &pid.to_string()])

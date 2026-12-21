@@ -225,6 +225,74 @@ fn finish_and_teammate_prompt_wire_session_send_and_owed_finish() {
     let _ = std::fs::remove_dir_all(path);
 }
 
+fn subtask_with_open_sibling(name: &str) -> (PathBuf, StateDir, Db) {
+    let (path, dir, mut conn, _reg) = setup(name, true);
+    let subtask = |key: &str, title: &str| json!({"key": key, "title": title, "mine": true, "category": "indeterminate", "components": [], "subtask": true, "parent": {"key": "PRJ-1"}});
+    Read::keep(
+        &mut conn,
+        Arc::new(json!({"rows": [subtask(KEY, "Fix it"), subtask("PRJ-3", "Tests only")]})),
+    );
+    keep::Keep::on(&conn)
+        .note_put("owes-finish", KEY, "1")
+        .unwrap();
+    (path, dir, conn)
+}
+
+#[test]
+fn a_subtask_is_not_told_to_finish_while_the_kept_tickets_cannot_be_read() {
+    let (path, dir, mut conn) = subtask_with_open_sibling("finish-unread");
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "serve", "serve_gone").unwrap();
+
+    let line = with_run(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions.expect_send().times(0);
+        },
+        |run| run.tell_to_finish(&mut conn, KEY),
+    );
+
+    let line = line.expect("a line says why the session was not told");
+    assert!(line.contains("was not told"), "{line}");
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "serve_gone", "serve").unwrap();
+    assert_eq!(
+        keep::Keep::on(&conn)
+            .note_get("owes-finish", KEY)
+            .unwrap()
+            .as_deref(),
+        Some("1")
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_subtask_with_an_open_sibling_is_told_the_qa_note_is_not_its_own() {
+    let (path, dir, mut conn) = subtask_with_open_sibling("finish-sibling");
+
+    let line = with_run(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(1)
+                .with(
+                    eq(SESSION.parse::<prw_types::SessionId>().unwrap()),
+                    function(|text: &str| text.contains("PRJ-3 is still open")),
+                )
+                .returning(|_, _| Ok(()));
+        },
+        |run| run.tell_to_finish(&mut conn, KEY),
+    );
+
+    assert!(line.is_some_and(|line| line.contains("told")));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
 #[test]
 fn a_failed_finish_send_keeps_the_note_and_tells_on_the_next_check() {
     let (path, dir, mut conn, reg) = setup("finish-err", true);

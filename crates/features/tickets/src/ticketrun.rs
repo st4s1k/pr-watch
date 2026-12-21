@@ -728,7 +728,10 @@ impl TicketRun<'_> {
         if !ticket.told(conn, self.state_dir) {
             return None;
         }
-        let read = Read::kept(conn);
+        let read = match Read::kept_checked(conn) {
+            Ok(read) => read,
+            Err(why) => return Some(FinishPlan::on_err(key, &why.to_string())),
+        };
         let rows = read::all(&read);
         let prs = Pr::by_ticket(conn);
         let delivered = LocalWork::delivered(self.state_dir, conn, &rows);

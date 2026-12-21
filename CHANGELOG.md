@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A subtask's session is not told to write the story's QA note when PR Watch cannot read its tickets
+
+- **Fixed** After a subtask's PR merges, PR Watch tells its session how to finish only once it can read the story's tickets. Before, when they could not be read, the session was told "This is the last merge of the story: write its one QA note", even while another subtask was still open. Now it is told on the next check that reads them.
+
 ### Stop and the dead-session check leave a review alone when its session cannot be read
 
 - **Fixed** When PR Watch cannot read a running review's session from its database, Stop now says so and changes nothing, and the check for dead review sessions skips that review until a read works. Before, Stop answered "stopped" while the review went on, and the check could call the live session dead, let go of its claims and queue the pass again beside it.

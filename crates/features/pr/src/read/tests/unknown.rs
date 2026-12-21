@@ -8,6 +8,7 @@ use crate::check::JiraStep;
 use crate::picture::Picture;
 use prw_core::githost::remotepr::RemotePr;
 use prw_core::githost::Keyed;
+use prw_core::reach::Reach;
 use prw_core::HostError;
 
 fn node_with(mergeable: &str) -> Value {
@@ -346,6 +347,124 @@ fn a_new_account_in_the_process_replaces_the_name_kept_for_the_commands() {
     let notes = LoginNote::on(&conn);
     assert_eq!(notes.name("github.com"), "new".parse().ok());
     assert_eq!(notes.time("github.com"), Some(now));
+}
+
+#[test]
+fn a_failed_login_read_uses_the_name_kept_before() {
+    use prw_core::githost::{MockGitHost, Unread};
+    use prw_core::login::LoginCache;
+    use prw_store::loginnote::LoginNote;
+    use prw_store::store;
+    use std::path::Path;
+
+    LoginCache::clear();
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let now = 1_800_000_000;
+    let kept_at = now - 2 * LoginCache::TTL;
+    LoginNote::on(&conn).keep("github.com", &"alice".parse().unwrap(), kept_at);
+    let mut host = MockGitHost::new();
+    host.expect_login().times(1).returning(|_| {
+        Err(Unread {
+            why: "HTTP 502: Bad Gateway".into(),
+            reach: Reach::Answered,
+        })
+    });
+
+    let read = Repos::resolve_logins(&conn, vec![login_repo()], Some(&host), now);
+
+    assert_eq!(
+        read[0].me.as_ref().map(prw_types::GitLogin::as_str),
+        Some("alice")
+    );
+    assert_eq!(LoginNote::on(&conn).time("github.com"), Some(kept_at));
+    assert_eq!(LoginCache::get("github.com", now), None);
+}
+
+#[test]
+fn a_failed_login_read_with_no_kept_name_fails_the_repo_and_says_the_login() {
+    let read = read_with_unread_login("prw-login-unread-answered", Reach::Answered);
+
+    assert!(
+        read.found.is_empty(),
+        "{:?}",
+        read.found.iter().map(|one| one.mine).collect::<Vec<_>>()
+    );
+    assert_eq!(read.failed.len(), 1, "{:?}", read.failed);
+    assert_eq!(read.failed[0].0, "orders");
+    assert!(read.failed[0].1.contains("login"), "{:?}", read.failed);
+    assert!(read.skipped.is_empty(), "{:?}", read.skipped);
+}
+
+#[test]
+fn a_failed_login_read_on_the_network_with_no_kept_name_waits_the_repo() {
+    let read = read_with_unread_login("prw-login-unread-offline", Reach::Offline);
+
+    assert_eq!(read.skipped.len(), 1, "{:?}", read.skipped);
+    assert_eq!(read.skipped[0].0, "orders");
+    assert!(read.skipped[0].1.contains("login"), "{:?}", read.skipped);
+    assert!(read.failed.is_empty(), "{:?}", read.failed);
+    assert!(read.found.is_empty(), "{:?}", read.found.len());
+}
+
+fn login_repo() -> prw_types::settings::Repo {
+    prw_types::settings::Repo {
+        repo: "acme/orders".parse().unwrap(),
+        name: "orders".parse().unwrap(),
+        host: String::new(),
+        me: None,
+        folder: String::new(),
+    }
+}
+
+fn read_with_unread_login(name: &str, reach: Reach) -> Repos {
+    use crate::engine::Ctx;
+    use prw_core::githost::{MockGitHost, PrBatch, RepoDocument, Unread};
+    use prw_core::login::LoginCache;
+    use prw_store::registry::Registry;
+    use prw_store::store;
+    use prw_types::statedir::StateDir;
+    use prw_types::PrNumber;
+
+    LoginCache::clear();
+    let dir = prw_types::fresh_dir(name);
+    let state_dir = StateDir::new(&dir);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let now = 1_800_000_000;
+    let mut host = MockGitHost::new();
+    host.expect_login().returning(move |_| {
+        Err(Unread {
+            why: "the login read went wrong".into(),
+            reach,
+        })
+    });
+    host.expect_unreachable().returning(|_| false);
+    host.expect_my_teams().returning(|_| Ok(Vec::new()));
+    host.expect_repo_document().returning(|_, _, _, _| {
+        Ok(RepoDocument {
+            open: vec![PrNumber::new(301)],
+            ..Default::default()
+        })
+    });
+    host.expect_prs().returning(|_, _, _| {
+        let pull = RemotePr::read(&Whole::pr()).expect("a whole node");
+        Ok(PrBatch {
+            main: "main".into(),
+            main_sha: None,
+            prs: vec![Keyed {
+                key: PrNumber::new(301),
+                result: Ok(Some(pull)),
+            }],
+        })
+    });
+
+    let repos = Repos::resolve_logins(&conn, vec![login_repo()], Some(&host), now);
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
+    let read =
+        Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    read
 }
 
 fn read_at(now: i64, head: &str, earlier: Option<&Picture>) -> Picture {

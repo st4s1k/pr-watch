@@ -855,7 +855,7 @@ async fn a_reopen_while_on_that_cannot_be_saved_says_powered_on_as_the_choice_is
 }
 
 #[tokio::test]
-async fn a_power_on_with_an_unreadable_database_says_powered_on_as_the_next_start_is_on() {
+async fn a_power_on_with_an_unreadable_database_warns_as_the_next_start_is_shut_down() {
     let dir = every_minute("power-on-unreadable");
     let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
     let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
@@ -864,7 +864,88 @@ async fn a_power_on_with_an_unreadable_database_says_powered_on_as_the_next_star
     break_db(&dir);
 
     let up = watcher.act(LoopButton::PowerOn).await;
-    assert_eq!(up, json!({"ok": true, "message": "powered on"}));
+    assert_eq!(up["ok"], false, "{up}");
+    let said = up["message"].as_str().unwrap();
+    assert!(said.starts_with("powered on, but not saved ("), "{said}");
+    assert!(
+        said.ends_with("PR Watch is shut down again after its next start"),
+        "{said}"
+    );
+    assert_eq!(watcher.status()["power"], "on");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+fn unreadable_power(name: &str, saved: Option<bool>) -> PathBuf {
+    let dir = every_minute(name);
+    let state_dir = StateDir::new(&dir);
+    match saved {
+        Some(on) => Power::of(&state_dir).set(on).unwrap(),
+        None => drop(store::open(&state_dir.db()).unwrap()),
+    }
+    TestDb::rename_table(&state_dir.db(), "serve", "serve_gone").unwrap();
+    dir
+}
+
+fn readable_again(dir: &Path) {
+    TestDb::rename_table(&dir.join("pr-watch.db"), "serve_gone", "serve").unwrap();
+}
+
+#[tokio::test]
+async fn a_start_that_cannot_read_the_power_state_stays_shut_down() {
+    let dir = unreadable_power("power-unread-start", None);
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+
+    assert_eq!(watcher.status()["power"], "shut down");
+    watcher.check().await;
+    assert_eq!(watcher.mark().begun, 0, "a check ran with the power unread");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_shut_down_read_late_keeps_it_shut_down() {
+    let dir = unreadable_power("power-unread-off", Some(false));
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+    readable_again(&dir);
+
+    watcher.power_again();
+    assert_eq!(watcher.status()["power"], "shut down");
+    watcher.check().await;
+    assert_eq!(watcher.mark().begun, 0, "a check ran while shut down");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn an_on_read_late_starts_the_checks_by_itself() {
+    for (name, saved) in [("power-unread-none", None), ("power-unread-on", Some(true))] {
+        let dir = unreadable_power(name, saved);
+        let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+        let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+        readable_again(&dir);
+
+        watcher.power_again();
+        assert_eq!(watcher.status()["power"], "on", "{name}");
+        watcher.check().await;
+        assert_eq!(watcher.mark().begun, 1, "{name}: no check began");
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_read_after_power_on_never_shuts_it_down_again() {
+    let dir = unreadable_power("power-unread-pressed", Some(false));
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+
+    let _ = watcher.act(LoopButton::PowerOn).await;
+    assert_eq!(watcher.status()["power"], "on");
+    readable_again(&dir);
+    watcher.power_again();
     assert_eq!(watcher.status()["power"], "on");
 
     std::fs::remove_dir_all(&dir).unwrap();

@@ -22,12 +22,19 @@ impl<'a> Power<'a> {
         Power { state_dir }
     }
 
+    pub fn read(&self) -> Result<bool, Failure> {
+        Ok(self.kept(KEY)?.is_some_and(|value| value == OFF))
+    }
+
     pub fn is_off(&self) -> bool {
-        self.kept(KEY).is_some_and(|value| value == OFF)
+        self.read().unwrap_or(true)
     }
 
     pub fn off_since(&self) -> Option<i64> {
-        self.kept(SINCE).and_then(|text| text.parse().ok())
+        self.kept(SINCE)
+            .ok()
+            .flatten()
+            .and_then(|text| text.parse().ok())
     }
 
     pub fn set(&self, on: bool) -> Result<(), Failure> {
@@ -40,13 +47,15 @@ impl<'a> Power<'a> {
 
     pub fn checking(&self, now: i64) -> bool {
         self.kept(CHECK)
+            .ok()
+            .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
             .is_some_and(|round| runs(&round, now))
     }
 
-    fn kept(&self, key: &str) -> Option<String> {
-        let conn = store::open(&self.state_dir.db()).ok()?;
-        keep::Keep::on(&conn).serve_get(key).ok().flatten()
+    fn kept(&self, key: &str) -> Result<Option<String>, Failure> {
+        let conn = store::open(&self.state_dir.db()).map_err(usage)?;
+        keep::Keep::on(&conn).serve_get(key)
     }
 }
 

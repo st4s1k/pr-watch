@@ -100,6 +100,7 @@ pub struct Watcher {
     gauge: Arc<Gauge>,
     logins: Arc<dyn Logins>,
     off: AtomicBool,
+    unread: AtomicBool,
     wake: Notify,
     mark: Mutex<Mark>,
     ended: watch::Sender<u64>,
@@ -117,8 +118,16 @@ impl Watcher {
         account: HostLookup,
         restart: Restart,
     ) -> Arc<Watcher> {
+        let read = Power::of(&state_dir).read();
+        if let Err(why) = &read {
+            log::action(&format!(
+                "power state not read ({}): PR Watch stays shut down until it can read it",
+                why.line
+            ));
+        }
         Arc::new(Watcher {
-            off: AtomicBool::new(Power::of(&state_dir).is_off()),
+            off: AtomicBool::new(read.as_ref().map_or(true, |off| *off)),
+            unread: AtomicBool::new(read.is_err()),
             state_dir,
             registry,
             checker,
@@ -165,6 +174,7 @@ impl Watcher {
             if self.stuck() {
                 continue;
             }
+            self.power_again();
             self.switched_on();
             if self.due() {
                 self.check().await;
@@ -175,6 +185,24 @@ impl Watcher {
                 () = self.wake.notified() => {}
                 () = self.clock.sleep(SLICE) => {}
             }
+        }
+    }
+
+    fn power_again(&self) {
+        if !self.unread.load(Ordering::SeqCst) {
+            return;
+        }
+        let Ok(off) = Power::of(&self.state_dir).read() else {
+            return;
+        };
+        let _mark = self.mark();
+        if self.unread.swap(false, Ordering::SeqCst) {
+            self.off.store(off, Ordering::SeqCst);
+            log::action(if off {
+                "power state read: PR Watch stays shut down"
+            } else {
+                "power state read: PR Watch is on and checks again"
+            });
         }
     }
 
@@ -418,6 +446,7 @@ impl Watcher {
             LoopButton::Shutdown => {
                 {
                     let mut mark = self.mark();
+                    self.unread.store(false, Ordering::SeqCst);
                     self.off.store(true, Ordering::SeqCst);
                     mark.asked = false;
                 }
@@ -436,7 +465,11 @@ impl Watcher {
     }
 
     fn power_on(&self) -> Value {
-        self.off.store(false, Ordering::SeqCst);
+        {
+            let _mark = self.mark();
+            self.unread.store(false, Ordering::SeqCst);
+            self.off.store(false, Ordering::SeqCst);
+        }
         let (timing, minutes) = self.timing();
         if schedule::starts_on_power_on(timing.mode(minutes)) {
             self.mark().asked = true;
@@ -452,7 +485,7 @@ impl Watcher {
     fn kept(&self, on: bool, said: &str, next: &str) -> Value {
         let power = Power::of(&self.state_dir);
         match power.set(on) {
-            Err(why) if power.is_off() == on => Self::answer(
+            Err(why) if power.read().map_or(true, |off| off == on) => Self::answer(
                 false,
                 &format!("{said}, but not saved ({}): {next}", why.line),
             ),

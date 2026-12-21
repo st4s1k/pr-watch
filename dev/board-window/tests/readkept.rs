@@ -1,5 +1,6 @@
 use crate::common;
 use common::{ago, commit_files, git, tag_head, tagged_repo, Tools, World};
+use jiff::Zoned;
 use prw_dev::reader::log::PastLog;
 use prw_dev::reader::procs::{panes_from_meta_kept, Proc};
 use prw_dev::reader::quota::{self, QuotaReading};
@@ -8,6 +9,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::Write;
 use std::process::Command;
 use std::sync::Arc;
 use std::time::Instant;
@@ -71,6 +73,49 @@ fn queue_log_with_its_archive_days() {
         kept.reads, first,
         "nothing changed: nothing read, nothing unzipped"
     );
+}
+
+#[test]
+#[ignore = "speed, run by hand"]
+fn the_queue_log_read_with_one_line_more_each_time() {
+    let w = World::new("reader-log-speed");
+    let state = w.path().join("state");
+    let archive = state.join("archive");
+    fs::create_dir_all(&archive).unwrap();
+    let line = |day: u32, n: usize| format!("2026-12-{day} 10:15 {n:>6} {}\n", "x".repeat(92));
+    let day_of = |day: u32, lines: usize| (0..lines).map(|n| line(day, n)).collect::<String>();
+    for day in 14..=20 {
+        let file = archive.join(format!("queue-2026-12-{day}.log"));
+        fs::write(&file, day_of(day, 2235)).unwrap();
+        if day < 20 {
+            assert!(Command::new("gzip").arg(&file).status().unwrap().success());
+        }
+    }
+    let path = state.join("queue.log");
+    fs::write(&path, day_of(21, 1359)).unwrap();
+    let now: Zoned = "2026-12-21T12:00:00+02:00[Europe/Athens]".parse().unwrap();
+    let log = PastLog { path: &path };
+    let mut kept = Kept::default();
+    let warm = log.lines(&mut kept, "2026-12-21");
+    let bytes: usize = warm.iter().map(|l| l.len() + 1).sum();
+    eprintln!("{} lines, {bytes} bytes", warm.len());
+    drop(warm);
+    let mut times = Vec::new();
+    for n in 0..20 {
+        fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap()
+            .write_all(line(21, 9000 + n).as_bytes())
+            .unwrap();
+        let start = Instant::now();
+        let lines = log.lines(&mut kept, "2026-12-21");
+        let card = PastLog::card(&lines, true, &now).unwrap();
+        times.push(start.elapsed());
+        assert_eq!(card.len(), 30);
+    }
+    times.sort();
+    eprintln!("middle of 20 reads: {:?}", (times[9] + times[10]) / 2);
 }
 
 #[test]

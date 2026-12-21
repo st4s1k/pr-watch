@@ -901,8 +901,8 @@ fn ticket_body_boxes_each_part_and_draws_dark_and_light_pictures() {
             boxes.iter().all(|rect| !rect.contains_rect(comments_head)),
             "{name}: Comments head must sit outside the boxes"
         );
-        let parent_box = boxes[1];
-        let reply_box = boxes[2];
+        let parent_box = boxes[2];
+        let reply_box = boxes[3];
         assert!(
             reply_box.left() > parent_box.left() + 10.0,
             "{name}: reply box ({reply_box:?}) must be indented under parent ({parent_box:?})"
@@ -914,6 +914,59 @@ fn ticket_body_boxes_each_part_and_draws_dark_and_light_pictures() {
             image.save(folder.join(name)).unwrap();
         }
     }
+}
+
+#[test]
+fn the_comments_fold_draws_the_newest_comment_above_the_oldest() {
+    let comments = vec![
+        sample_comment(
+            "1",
+            None,
+            "Lena Park",
+            "2026-12-08T23:13:45.123+0200",
+            "The oldest word on the export.",
+        ),
+        sample_comment(
+            "2",
+            None,
+            "Sam Rowe",
+            "2026-12-14T09:00:00.000+0200",
+            "A middle word on the export.",
+        ),
+        sample_comment(
+            "3",
+            None,
+            "Mara Quist",
+            "2026-12-15T16:20:00.000+0200",
+            "The newest word on the export.",
+        ),
+    ];
+    let harness = body_harness(
+        &theme::SPRING_NIGHT,
+        doc(&json!([text("Export retries create duplicate rows.")])),
+        comments,
+    );
+    let mut texts = Vec::new();
+    for clipped in &harness.output().shapes {
+        push_texts(&clipped.shape, &mut texts);
+    }
+    let top_of = |words: &str| {
+        texts
+            .iter()
+            .find(|shape| shape.galley.text() == words)
+            .unwrap_or_else(|| panic!("missing painted text {words:?}"))
+            .pos
+            .y
+    };
+
+    let newest = top_of("The newest word on the export.");
+    let middle = top_of("A middle word on the export.");
+    let oldest = top_of("The oldest word on the export.");
+
+    assert!(
+        newest < middle && middle < oldest,
+        "newest ({newest}) must sit above the middle one ({middle}), and that above the oldest ({oldest})"
+    );
 }
 
 #[test]

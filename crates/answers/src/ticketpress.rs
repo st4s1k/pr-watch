@@ -1,5 +1,7 @@
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
+use chrono::{DateTime, FixedOffset};
 use prw_types::StateVersion;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -59,6 +61,12 @@ impl Comment {
             .get(..16)
             .map_or_else(|| self.full.clone(), |day| day.replace('T', " "))
     }
+
+    fn instant(&self) -> Option<DateTime<FixedOffset>> {
+        DateTime::parse_from_rfc3339(&self.full)
+            .or_else(|_| DateTime::parse_from_str(&self.full, "%Y-%m-%dT%H:%M:%S%.f%z"))
+            .ok()
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,16 +90,30 @@ impl Comments {
                     .any(|row| &row.id == parent && row.parent.is_none())
             })
         };
-        own.iter()
+        let mut threads: Vec<_> = own
+            .iter()
             .filter(|one| first(one))
             .map(|one| {
-                let replies = own
+                let mut replies: Vec<&Comment> = own
                     .iter()
                     .filter(|reply| reply.parent.as_deref() == Some(one.id.as_str()))
                     .copied()
                     .collect();
-                (*one, replies)
+                replies.sort_by_cached_key(|reply| {
+                    let at = reply.instant();
+                    (at.is_none(), at)
+                });
+                let newest = std::iter::once(*one)
+                    .chain(replies.iter().copied())
+                    .filter_map(Comment::instant)
+                    .max();
+                (newest, *one, replies)
             })
+            .collect();
+        threads.sort_by_key(|(newest, _, _)| Reverse(*newest));
+        threads
+            .into_iter()
+            .map(|(_, one, replies)| (one, replies))
             .collect()
     }
 
@@ -207,3 +229,7 @@ pub struct TicketPressRefusal {
     pub refusal: crate::refusal::Refusal,
     pub answer: Box<Tickets>,
 }
+
+#[cfg(test)]
+#[path = "tests/ticketpress.rs"]
+mod tests;

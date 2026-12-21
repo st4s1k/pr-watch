@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket's Jira comments show the newest on top again
+
+- **Fixed** A ticket's Jira comments show the newest on top again, as Jira shows them; a thread with a new reply moves to the top.
+
 ### The Terminal keeps what you typed or pasted in the same moment as a clear or a copy
 
 - **Fixed** Text you type or paste in the Terminal now reaches the shell when a clear (Cmd+K) or a copy comes at the same moment. It arrives in the order you gave it. Before, the clear or the copy went through and the text was lost, with nothing to say so. This happened mostly while the window was slow.

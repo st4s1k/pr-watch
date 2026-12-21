@@ -574,3 +574,24 @@ fn a_blocked_move_keeps_its_last_flag_and_a_wait_only_while_the_wait_stands() {
     assert_eq!(state_after(false, &waits), None);
     assert_eq!(state_after(false, &asked), Some(json!("asked")));
 }
+
+#[test]
+fn an_error_kept_is_recovered_once_the_new_flag_has_none() {
+    let kept = json!({"column": "merged", "state": "failed", "error": true});
+    let recovered = |flag: Value| {
+        let turns = [("pr", Turn::Holds(flag))];
+        settle(Step::YourCall, Some(&kept), &turns)
+            .decide()
+            .recovered
+    };
+    assert!(recovered(json!({"state": "asked", "error": false})));
+    assert!(!recovered(json!({"state": "failed", "error": true})));
+}
+
+#[test]
+fn a_blocked_move_with_nothing_kept_does_not_go_on_in_jira() {
+    let turns = [("pr", Turn::Blocked { wait_stands: false })];
+    let settled = settle(Step::MovingJira, None, &turns).decide();
+    assert_eq!(settled.flag, None);
+    assert_eq!(settled.next, None);
+}

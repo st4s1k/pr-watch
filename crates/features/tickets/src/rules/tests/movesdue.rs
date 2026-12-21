@@ -248,3 +248,49 @@ fn done_ticket_with_steps_pressed_is_due_and_keeps_its_own_merge_and_story_moves
         words: ""
     }));
 }
+
+#[test]
+fn a_done_ticket_keeps_another_tickets_move_only_the_story_move_when_it_is_the_last() {
+    let due = |last: bool| Due {
+        key: "ABC-13",
+        step: Some(Step::Done),
+        column: Column::Merged,
+        owes: true,
+        done: DoneDue {
+            last,
+            pressed: false,
+            standin: false,
+        },
+    };
+    let owed = |issue: &str, point: &'static str| Owed {
+        issue: issue.into(),
+        point,
+        words: "Its PR merged",
+    };
+    assert!(due(true).keeps_owed(&owed("ABC-12", "story")));
+    assert!(!due(true).keeps_owed(&owed("ABC-12", "merge")));
+    assert!(!due(false).keeps_owed(&owed("ABC-12", "story")));
+    assert!(!due(true).keeps_owed(&owed("ABC-13", "story")));
+}
+
+#[test]
+fn a_step_moves_in_its_own_jira_column_and_not_yours_in_the_merged_one() {
+    assert_eq!(DuePlan::column_of(Step::Pr), Some(Column::PrOpened));
+    assert_eq!(DuePlan::column_of(Step::NotYours), Some(Column::Merged));
+    assert_eq!(DuePlan::column_of(Step::Waits), None);
+}
+
+#[test]
+fn a_ticket_at_its_pr_is_due_in_the_pr_column_only_while_it_owes_a_move() {
+    let mut owing = row("ABC-13", Some(Step::Pr), Some("ABC-12"), "In Review");
+    let plan = |rows: &[MoveRow<'static>]| {
+        DuePlan { rows, target: None }
+            .due()
+            .iter()
+            .map(|due| (due.key, due.column))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(plan(&[owing]), vec![("ABC-13", Column::PrOpened)]);
+    owing.owes = false;
+    assert_eq!(plan(&[owing]), Vec::new());
+}

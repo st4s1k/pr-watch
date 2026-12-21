@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A release made by hand shows its notes in the Update dialog
+
+- **Fixed** The Update dialog now shows the notes of a release you made by hand. Before, it showed none for that release.
+  The release body is the whole changelog file, which starts with its own version head. The dialog added a second head and read the empty first section.
+
 ### After an update the new app starts once the old one has quit
 
 - **Fixed** After an update, the Dock keeps one PR Watch icon, so you no longer restart the Dock.

@@ -142,7 +142,16 @@ impl Notes<'_> {
 
     pub fn of_release(version: &str, date: &str, body: &str) -> Value {
         let day = if date.is_empty() { "0000-00-00" } else { date };
-        Notes(&format!("## {version} · {day}\n{body}"))
+        let has_head = body
+            .lines()
+            .find(|line| !line.trim().is_empty())
+            .is_some_and(|line| Start::of(line).is_some());
+        let text = if has_head {
+            body.to_string()
+        } else {
+            format!("## {version} · {day}\n{body}")
+        };
+        Notes(&text)
             .sections()
             .into_iter()
             .next()

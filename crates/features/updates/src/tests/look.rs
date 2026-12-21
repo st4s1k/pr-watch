@@ -44,6 +44,29 @@ fn a_release_with_its_zip_and_sha_is_offered_as_the_update() {
 }
 
 #[test]
+fn a_release_whose_notes_are_its_changelog_file_shows_those_notes() {
+    let mut world = World::new("notes-file");
+    let here = world.app("github.com/acme/pr-watch");
+    let mut entry: serde_json::Value = serde_json::from_str(&releases()).unwrap();
+    entry[0]["published_at"] = json!("2026-12-17T00:00:00Z");
+    entry[0]["body"] =
+        json!("## v1.1.0 · 2026-12-17\n\n### Sharper cards\n- **Fixed** A card shows its repo.\n");
+    let payload = entry.to_string();
+    world
+        .feed
+        .expect_list()
+        .returning(move |_, _| Ok(payload.clone()));
+
+    let said = look(&world, &here).look_now();
+
+    let first = &said["update"]["changes"][0];
+    assert_eq!(
+        first["parts"][0]["lines"][0], "- **Fixed** A card shows its repo.",
+        "{first}"
+    );
+}
+
+#[test]
 fn with_auto_update_a_look_that_finds_a_release_says_to_install_it() {
     let mut world = World::new("install");
     world.config(r#"{"auto_update": true}"#);

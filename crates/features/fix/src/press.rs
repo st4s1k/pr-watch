@@ -38,6 +38,8 @@ pub type Said = (bool, String);
 
 pub(crate) const PUSH_SWITCH: &str = "auto_push";
 const HELD: &str = "send-held";
+const SENDING: &str = "send-held-sending";
+const SENDING_LASTS: i64 = 300;
 
 pub struct Sending {
     key: String,
@@ -109,7 +111,7 @@ impl Press {
 
     fn plan(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey, ids: &[&str]) -> Result<Sending, Refused> {
         let (key, toast) = Self::pr_of(ctx, state_dir, pr)
-            .map_err(|why| Refused::of(SendRefusal::PrGone, why.to_string()))?;
+            .map_err(|why| Refused::of(Self::pr_refusal(ctx, pr), why.to_string()))?;
         let picture = ctx.picture(&key).ok();
         let open = picture.as_ref().and_then(|pic| {
             Open::read(ctx, &key, pic).ok().map(|open| {
@@ -160,6 +162,17 @@ impl Press {
             ids: open.ids(),
             heard: open.heard(),
         })
+    }
+
+    fn pr_refusal(ctx: &Ctx, pr: &PrKey) -> SendRefusal {
+        let key = pr.to_string();
+        match PullRequest::read(ctx, &key) {
+            Ok(Some(pulled)) if pulled.is_open() && ctx.picture(&key).is_err() => {
+                SendRefusal::Unreadable
+            }
+            Ok(_) => SendRefusal::PrGone,
+            Err(_) => SendRefusal::Unreadable,
+        }
     }
 
     pub fn send_call(state_dir: &StateDir, sessions: &dyn Sessions, plan: &Sending) -> Dispatched {
@@ -218,30 +231,43 @@ impl Press {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
     ) -> Result<(), prw_types::failure::Failure> {
-        for (key, ids) in keep::Keep::on(ctx.conn).notes(HELD)? {
-            if ctx.reg.is_running(&key) {
+        for (key, _) in keep::Keep::on(ctx.conn).notes(HELD)? {
+            if ctx.reg.is_running(&key)
+                || !keep::Keep::on(ctx.conn).note_lease(SENDING, &key, ctx.now, SENDING_LASTS)?
+            {
                 continue;
             }
-            let Ok(pr) = key.parse::<PrKey>() else {
-                keep::Keep::on(ctx.conn).note_del(HELD, &key)?;
-                continue;
-            };
-            let ids: Vec<&str> = ids.split(',').filter(|id| !id.is_empty()).collect();
-            let plan = match Self::plan(ctx, state_dir, &pr, &ids) {
-                Ok(plan) => plan,
-                Err(refused) => {
-                    Self::held_refused(ctx, &key, refused)?;
-                    continue;
-                }
-            };
-            let dispatched = Self::send_call(state_dir, sessions, &plan);
-            if let Dispatched::Failed(line) = &dispatched {
-                log::action(&format!(
-                    "send to my session: kept for the next check: {line}"
-                ));
-            }
-            Self::send_keep(ctx, &plan, dispatched);
+            let tried = Self::resend_one(ctx, state_dir, sessions, &key);
+            keep::Keep::on(ctx.conn).note_del(SENDING, &key)?;
+            tried?;
         }
+        Ok(())
+    }
+
+    fn resend_one(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        key: &str,
+    ) -> Result<(), Failure> {
+        let Some(ids) = keep::Keep::on(ctx.conn).note_get(HELD, key)? else {
+            return Ok(());
+        };
+        let Ok(pr) = key.parse::<PrKey>() else {
+            return keep::Keep::on(ctx.conn).note_del(HELD, key);
+        };
+        let ids: Vec<&str> = ids.split(',').filter(|id| !id.is_empty()).collect();
+        let plan = match Self::plan(ctx, state_dir, &pr, &ids) {
+            Ok(plan) => plan,
+            Err(refused) => return Self::held_refused(ctx, key, refused),
+        };
+        let dispatched = Self::send_call(state_dir, sessions, &plan);
+        if let Dispatched::Failed(line) = &dispatched {
+            log::action(&format!(
+                "send to my session: kept for the next check: {line}"
+            ));
+        }
+        Self::send_keep(ctx, &plan, dispatched);
         Ok(())
     }
 

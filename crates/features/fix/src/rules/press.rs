@@ -70,7 +70,7 @@ pub enum SendRefusal {
 
 impl SendRefusal {
     pub fn passes(self) -> bool {
-        matches!(self, Self::Unreadable | Self::NoSession)
+        !matches!(self, Self::PrGone | Self::NothingOpen)
     }
 }
 

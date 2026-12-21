@@ -121,42 +121,126 @@ fn a_row_says_how_long_it_has_run() {
     assert_eq!(died.ran(now), "", "an ended one with no end says nothing");
 }
 
-#[test]
-fn the_pane_reads_with_each_round_and_every_5_s_while_shown() {
-    let (prw, seen) = Watching::new();
+fn read_ended_at(prw: &Watching, at: f64, shown: bool) -> SessionsState {
     let mut state = SessionsState::default();
-    state.read_round(&prw);
-    state.read_round(&prw);
-    assert_eq!(pages(&seen), [1], "a round while one runs asks nothing");
-    state.poll(&prw, 0.0, false);
-    assert_eq!(state.answer().map(|a| a.rows.len()), Some(5));
-    state.poll(&prw, 100.0, false);
-    assert_eq!(pages(&seen), [1], "not on screen: no read of its own");
-    state.poll(&prw, 100.0, true);
-    assert_eq!(pages(&seen), [1, 1], "on screen and due: a read");
-    state.poll(&prw, 101.0, true);
-    state.poll(&prw, 101.0 + SESSIONS_EVERY - 1.0, true);
-    assert_eq!(pages(&seen), [1, 1], "not due again yet");
-    state.poll(&prw, 101.0 + SESSIONS_EVERY, true);
-    assert_eq!(pages(&seen), [1, 1, 1], "every 5 s while it shows");
-    assert!(state.next_wait(101.0 + SESSIONS_EVERY, true).is_none());
-    state.poll(&prw, 200.0, true);
-    assert!(
-        state.next_wait(200.0, true).is_some_and(|wait| wait > 0.0),
-        "the next read is a wait away"
-    );
-    assert_eq!(state.next_wait(200.0, false), None, "nothing when hidden");
+    state.poll(prw, at, shown);
+    state.poll(prw, at, shown);
+    assert!(state.answer().is_some() && !state.is_listing());
+    state
 }
 
 #[test]
-fn a_my_prs_round_reads_the_sessions_for_the_status_bar() {
+fn the_open_pane_reads_every_5_s_and_a_round_adds_none() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-open-rounds.json", prw);
+    let start = harness.ctx.input(|i| i.time);
+    let rounds = seen.lock().unwrap().my_prs_reads;
+    let first = pages(&seen).len();
+    assert!(first >= 1, "the open pane read at once");
+    for second in 1..=30 {
+        harness.input_mut().time = Some(start + f64::from(second));
+        harness.state_mut().read_my_prs();
+        harness.run_steps(2);
+    }
+    assert!(
+        seen.lock().unwrap().my_prs_reads >= rounds + 20,
+        "a round ran nearly every second"
+    );
+    let reads = pages(&seen).len() - first;
+    assert!(
+        (5..=6).contains(&reads),
+        "a read every 5 s and none more in 30 s, got {reads}"
+    );
+
+    let (prw, seen) = Watching::new();
+    let mut state = read_ended_at(&prw, 0.0, true);
+    state.poll(&prw, SESSIONS_EVERY - 0.1, true);
+    assert_eq!(pages(&seen), [1], "not due yet");
+    state.poll(&prw, SESSIONS_EVERY, true);
+    assert_eq!(pages(&seen), [1, 1], "5 s after the last read ended");
+}
+
+#[test]
+fn with_the_pane_closed_a_round_reads_no_sessions() {
     let (prw, seen) = Watching::new();
     let mut harness = window("sessions-round.json", prw);
-    let first = pages(&seen).len();
-    assert!(first >= 1, "the first round read the sessions");
-    harness.state_mut().read_my_prs();
+    assert!(!harness.state().on_screen(Pane::Sessions));
+    let start = harness.ctx.input(|i| i.time);
+    assert_eq!(pages(&seen), [1], "one read at the start, for the count");
+    let rounds = seen.lock().unwrap().my_prs_reads;
+    for second in [10.5, 20.5, 29.0] {
+        harness.input_mut().time = Some(start + second);
+        harness.run_steps(4);
+    }
+    assert_eq!(
+        seen.lock().unwrap().my_prs_reads,
+        rounds + 2,
+        "the rounds at 10 s and 20 s ran"
+    );
+    assert_eq!(pages(&seen), [1], "the rounds read no sessions");
+    harness.input_mut().time = Some(start + 31.0);
     harness.run_steps(4);
-    assert_eq!(pages(&seen).len(), first + 1, "each round reads them once");
+    assert_eq!(pages(&seen), [1, 1], "30 s after the first read: one read");
+}
+
+#[test]
+fn with_the_pane_closed_the_sessions_are_read_every_30_s() {
+    let (prw, seen) = Watching::new();
+    let mut state = SessionsState::default();
+    state.poll(&prw, 0.0, false);
+    assert_eq!(pages(&seen), [1], "no answer yet: a read at once");
+    state.poll(&prw, 2.0, false);
+    assert_eq!(state.answer().map(|a| a.rogue), Some(1));
+    for at in [10.0, 20.0, 31.9] {
+        state.poll(&prw, at, false);
+    }
+    assert_eq!(pages(&seen), [1], "nothing before 30 s after it ended");
+    state.poll(&prw, 32.0, false);
+    assert_eq!(pages(&seen), [1, 1], "30 s after the read ended");
+}
+
+#[test]
+fn with_the_pane_closed_the_wait_runs_to_the_30_s_read() {
+    let (prw, _) = Watching::new();
+    let state = read_ended_at(&prw, 2.0, false);
+    assert_eq!(state.next_wait(12.0, false), Some(20.0));
+    assert_eq!(state.next_wait(40.0, false), Some(0.0));
+    assert_eq!(
+        state.next_wait(12.0, true),
+        Some(0.0),
+        "the open pane's 5 s"
+    );
+    let mut reading = SessionsState::default();
+    reading.poll(&prw, 0.0, false);
+    assert_eq!(
+        reading.next_wait(0.0, false),
+        None,
+        "no wait while a read runs"
+    );
+}
+
+#[test]
+fn opening_the_pane_reads_at_once_unless_the_last_read_is_under_5_s_old() {
+    let (prw, seen) = Watching::new();
+    let mut state = read_ended_at(&prw, 0.0, false);
+    state.poll(&prw, 12.0, true);
+    assert_eq!(pages(&seen), [1, 1], "opened 12 s after: a read at once");
+
+    let (prw, seen) = Watching::new();
+    let mut state = read_ended_at(&prw, 0.0, false);
+    state.poll(&prw, 2.0, true);
+    state.poll(&prw, 4.9, true);
+    assert_eq!(pages(&seen), [1], "opened 2 s after: no read yet");
+    state.poll(&prw, 5.0, true);
+    assert_eq!(pages(&seen), [1, 1], "the read comes at 5 s");
+}
+
+#[test]
+fn a_refresh_with_the_pane_closed_reads_at_once() {
+    let (prw, seen) = Watching::new();
+    let mut state = read_ended_at(&prw, 0.0, false);
+    state.refresh(&prw);
+    assert_eq!(pages(&seen), [1, 1], "a press reads at once");
 }
 
 #[test]

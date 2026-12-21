@@ -1,5 +1,5 @@
 use prw_dev::program::Program;
-use prw_dev::ship::cargo::{Checks, BOARD_CRATES};
+use prw_dev::ship::cargo::{Checks, BOARD_CRATES, BUILT_WITH_BOARD};
 use prw_dev::ship::packages::{Packages, DEV_FILTER};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -122,6 +122,36 @@ fn the_crates_that_make_the_devboard_tests_run_are_the_ones_it_depends_on() {
         }
     }
     let listed: BTreeSet<String> = BOARD_CRATES.iter().map(ToString::to_string).collect();
+    assert_eq!(listed, found);
+}
+
+#[test]
+fn the_app_crates_that_build_with_the_devboard_are_the_ones_that_depend_on_it() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .unwrap();
+    let board = root.join("dev/board-window");
+    let found: BTreeSet<String> = manifests(root, "Cargo.toml")
+        .into_iter()
+        .filter(|package| {
+            package["dependencies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|dep| {
+                    dep["path"]
+                        .as_str()
+                        .is_some_and(|dir| Path::new(dir) == board)
+                })
+        })
+        .map(|package| {
+            let manifest = Path::new(package["manifest_path"].as_str().unwrap());
+            let dir = manifest.parent().unwrap().strip_prefix(root).unwrap();
+            dir.display().to_string()
+        })
+        .collect();
+    let listed: BTreeSet<String> = BUILT_WITH_BOARD.iter().map(ToString::to_string).collect();
     assert_eq!(listed, found);
 }
 

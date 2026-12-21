@@ -426,6 +426,56 @@ fn main_moved_with_devboard_rust_runs_its_free_steps() {
     assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
 }
 
+fn moved_over(main_gained: &str, own: &str) -> Kit {
+    let mut w = moved(&[]);
+    w.changed_ranges = vec![
+        ("item..item'".into(), vec![main_gained.into()]),
+        ("origin/main...item'".into(), vec![own.into()]),
+    ];
+    w
+}
+
+#[test]
+fn a_window_change_replayed_over_new_devboard_code_is_checked_again() {
+    let mut w = moved_over("dev/board-window/src/x.rs", "crates/window/src/a.rs");
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full item'"]);
+}
+
+#[test]
+fn an_app_crate_change_replayed_over_new_devboard_code_is_checked_again() {
+    let mut w = moved_over("dev/board-window/src/x.rs", "crates/app/src/a.rs");
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full item'"]);
+}
+
+#[test]
+fn a_window_change_replayed_over_only_docs_is_not_checked_again() {
+    let mut w = moved_over("docs/a.md", "crates/window/src/a.rs");
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn an_app_change_that_does_not_build_with_the_devboard_replayed_over_its_code_is_not_checked_again()
+{
+    let mut w = moved_over("dev/board-window/src/x.rs", "crates/prw/src/help.rs");
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
 #[test]
 fn main_did_not_move_pushed_and_cargo_never_called() {
     let mut w = kit();

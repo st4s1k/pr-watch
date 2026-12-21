@@ -43,6 +43,7 @@ pub const BOARD_CRATES: [&str; 12] = [
     "crates/features/errors",
     "crates/features/writing",
 ];
+pub const BUILT_WITH_BOARD: [&str; 2] = ["crates/app", "crates/window"];
 const JOBS: &str = "4";
 const FMT: (&str, &[&str]) = ("fmt", &["fmt", "--check"]);
 const CLIPPY: (&str, &[&str]) = (Lints::STEP, &Lints::ARGS);
@@ -136,6 +137,14 @@ impl Checks {
             .iter()
             .chain(&BOARD_CRATES)
             .any(|dir| Checks::touches(dir, path))
+    }
+
+    pub(super) fn build_with_board(files: &[String]) -> bool {
+        files.iter().any(|path| {
+            BUILT_WITH_BOARD
+                .iter()
+                .any(|dir| Checks::touches(dir, path))
+        })
     }
 
     fn touches(dir: &str, path: &str) -> bool {

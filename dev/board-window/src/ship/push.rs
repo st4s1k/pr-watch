@@ -61,8 +61,10 @@ impl Push {
 
     pub(super) fn moved(git: &dyn Git, old: &str, new: &str) -> Checks {
         let delta = Checks::of(&git.changed_in(&format!("{old}..{new}")));
-        let mut own = Checks::of(&git.changed_in(&format!("{MAIN}...{new}")));
-        if delta.is_empty() || (!delta.app && !own.devboard && own.crates.is_empty()) {
+        let files = git.changed_in(&format!("{MAIN}...{new}"));
+        let mut own = Checks::of(&files);
+        let paired = delta.crates.contains(&BOARD_CRATE) && Checks::build_with_board(&files);
+        if delta.is_empty() || (!delta.app && !own.devboard && own.crates.is_empty() && !paired) {
             return Checks::default();
         }
         if own.devboard && delta.crates.contains(&BOARD_CRATE) && !own.crates.contains(&BOARD_CRATE)

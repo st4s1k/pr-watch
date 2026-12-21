@@ -10,6 +10,7 @@ use super::{Edition, Release};
 use crate::look::Look;
 use crate::migration::Migration;
 use crate::system::System;
+use prw_types::fresh_dir;
 
 fn release_entry(tag: &str, assets: &[&str]) -> serde_json::Value {
     let assets: Vec<_> = assets.iter().map(|name| json!({"name": name})).collect();
@@ -221,9 +222,7 @@ fn bridge_plus_user_picks_plus_zip() {
 
 #[test]
 fn uses_plus_features_true_on_config_and_db() {
-    let root = std::env::temp_dir().join(format!("prw-uses-plus-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = fresh_dir("prw-uses-plus");
     let state_dir = StateDir::new(&root);
 
     for (name, cfg) in [
@@ -324,9 +323,7 @@ fn uses_plus_features_true_on_config_and_db() {
 
 #[test]
 fn uses_plus_features_false_on_clean() {
-    let root = std::env::temp_dir().join(format!("prw-clean-plus-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = fresh_dir("prw-clean-plus");
     let state_dir = StateDir::new(&root);
     let db = store::open(&state_dir.db()).unwrap();
 

@@ -315,12 +315,22 @@ fn no_code_at_moving_jira(name: &str, key: &str, result: &str) -> (StateDir, Db,
 }
 
 fn no_code_board(status: &'static str, kind: &'static str) -> MockTicketBoard {
+    no_code_board_reading(status, kind, || {})
+}
+
+fn no_code_board_reading(
+    status: &'static str,
+    kind: &'static str,
+    on_read: impl Fn() + Clone + Send + 'static,
+) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board.expect_site().return_const("https://j.test");
     board.expect_check_login().returning(|| Ok(()));
-    board
-        .expect_read_ticket()
-        .returning(move |_, _| Ok(ticket_state(status, "indeterminate", kind)));
+    let on_ticket = on_read.clone();
+    board.expect_read_ticket().returning(move |_, _| {
+        on_ticket();
+        Ok(ticket_state(status, "indeterminate", kind))
+    });
     board.expect_transitions().returning(|_| {
         Ok(transition_list(&[
             ("21", "Ready to Test", "indeterminate"),
@@ -333,6 +343,7 @@ fn no_code_board(status: &'static str, kind: &'static str) -> MockTicketBoard {
         .returning(|_, _, _| Ok(Vec::new()));
     let body = prw_core::jira::adf::to_adf("#### Status\n\n#### For QA\nYes: open the cart.");
     board.expect_comments().returning(move |_| {
+        on_read();
         Ok(vec![Comment {
             id: "5".into(),
             body: body.clone(),
@@ -426,36 +437,10 @@ fn asked_then_follow_again(name: &str, meanwhile: fn(&Db)) -> (StateDir, Db, Val
 
     let db = state_dir.db();
     let answered = Arc::new(AtomicU32::new(0));
-    let mut second = MockTicketBoard::new();
-    second.expect_site().return_const("https://j.test");
-    second.expect_check_login().returning(|| Ok(()));
-    second.expect_transitions().returning(|_| {
-        Ok(transition_list(&[
-            ("21", "Ready to Test", "indeterminate"),
-            ("31", "Closed", "done"),
-        ]))
-    });
-    second
-        .expect_status_samples()
-        .returning(|_, _, _| Ok(Vec::new()));
-    let answer_once = move || {
+    let mut second = no_code_board_reading("In Progress", "Story", move || {
         if answered.fetch_add(1, Ordering::SeqCst) == 0 {
             meanwhile(&store::open(&db).unwrap());
         }
-    };
-    let on_read = answer_once.clone();
-    second.expect_read_ticket().returning(move |_, _| {
-        on_read();
-        Ok(ticket_state("In Progress", "indeterminate", "Story"))
-    });
-    let body = prw_core::jira::adf::to_adf("#### Status\n\n#### For QA\nYes: open the cart.");
-    second.expect_comments().returning(move |_| {
-        answer_once();
-        Ok(vec![Comment {
-            id: "5".into(),
-            body: body.clone(),
-            ..Comment::default()
-        }])
     });
     second.expect_move_ticket().times(0);
     with_claims(&state_dir, &second, |claims| {

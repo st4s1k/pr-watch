@@ -52,6 +52,6 @@ pub trait Git: DraftRelease + HandRefusal {
         Ok(CiOutcome::Unavailable(String::new()))
     }
     fn undoes_main(&self, _sha: &str) -> UndoesMain {
-        UndoesMain::empty()
+        UndoesMain::default()
     }
 }

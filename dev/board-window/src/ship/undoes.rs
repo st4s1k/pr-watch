@@ -30,10 +30,6 @@ struct RawEntry<'a> {
 }
 
 impl UndoesMain {
-    pub fn empty() -> Self {
-        Self { hits: Vec::new() }
-    }
-
     pub fn is_empty(&self) -> bool {
         self.hits.is_empty()
     }
@@ -78,7 +74,7 @@ impl UndoesMain {
         let changed_out = run(&["-c", "core.quotePath=false", "diff", "--name-only", &range]);
         let changed: Vec<&str> = changed_out.lines().filter(|l| !l.is_empty()).collect();
         if changed.is_empty() {
-            return Self::empty();
+            return Self::default();
         }
         let log_range = format!("{main_ref}..{sha}");
         let messages = run(&["log", "--format=%B", &log_range]);
@@ -103,7 +99,7 @@ impl UndoesMain {
             .filter(|path| !excluded.contains(*path))
             .collect();
         if paths.is_empty() {
-            return Self::empty();
+            return Self::default();
         }
         let mut diff_args = vec![
             "-c",
@@ -119,7 +115,7 @@ impl UndoesMain {
         diff_args.extend(paths.iter().copied());
         let diff_raw = run(&diff_args);
         if diff_raw.is_empty() {
-            return Self::empty();
+            return Self::default();
         }
         let older = format!("{main_ref}~{RECENT_COMMITS}");
         let window = if run(&["rev-parse", "--verify", "--quiet", &older]).is_empty() {
@@ -164,7 +160,7 @@ impl UndoesMain {
     pub fn from_history(diff_raw: &str, log_raw: &str, excluded: &HashSet<String>) -> Self {
         let pending = Self::parse_diff_raw(diff_raw, excluded);
         if pending.is_empty() {
-            return Self::empty();
+            return Self::default();
         }
         let mut found: HashMap<String, String> = HashMap::new();
         let mut current_sha = "";

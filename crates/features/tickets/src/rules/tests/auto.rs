@@ -138,11 +138,7 @@ fn plannable_excludes_parent_stories_and_outside_blockers() {
     outside_blocked.story = Some("PRJ-1");
     outside_blocked.blockers = vec!["PRJ-9"];
     let rows = vec![story, sub, same_story, outside_blocked];
-    let plan = AutoPlan {
-        rows: &rows,
-        enabled: true,
-        read_ok: true,
-    };
+    let plan = AutoPlan { rows: &rows };
     assert!(!plan.plannable(&rows[0]));
     assert!(plan.plannable(&rows[1]));
     assert!(plan.plannable(&rows[2]));
@@ -163,33 +159,7 @@ fn queue_filters_plannable_fresh_unblocked_and_idle_progress_tickets() {
     free_progress.category = AutoCategory::Progress;
     let rows = vec![todo, seen, blocked, busy_progress, free_progress];
 
-    assert_eq!(
-        AutoPlan {
-            rows: &rows,
-            enabled: true,
-            read_ok: true
-        }
-        .queue(),
-        vec!["PRJ-10", "PRJ-14"]
-    );
-    assert_eq!(
-        AutoPlan {
-            rows: &rows,
-            enabled: false,
-            read_ok: true
-        }
-        .queue(),
-        Vec::<String>::new()
-    );
-    assert_eq!(
-        AutoPlan {
-            rows: &rows,
-            enabled: true,
-            read_ok: false
-        }
-        .queue(),
-        Vec::<String>::new()
-    );
+    assert_eq!(AutoPlan { rows: &rows }.queue(), vec!["PRJ-10", "PRJ-14"]);
 }
 
 #[test]

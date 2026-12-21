@@ -186,12 +186,7 @@ impl Auto<'_> {
             check_nobody: true,
         };
         let snapshots = Self::rows_of(&reads, &rows);
-        AutoPlan {
-            rows: &snapshots,
-            enabled,
-            read_ok,
-        }
-        .queue()
+        AutoPlan { rows: &snapshots }.queue()
     }
 
     fn plan(
@@ -224,11 +219,7 @@ impl Auto<'_> {
             check_nobody: false,
         };
         let snapshots = Self::rows_of(&reads, &rows);
-        let plan = AutoPlan {
-            rows: &snapshots,
-            enabled: true,
-            read_ok: true,
-        };
+        let plan = AutoPlan { rows: &snapshots };
         let mut lines = Vec::new();
         for row in snapshots.iter().filter(|row| plan.plannable(row)) {
             let mut planned = Planned {

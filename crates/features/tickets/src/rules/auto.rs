@@ -28,8 +28,6 @@ pub struct AutoRow<'a> {
 
 pub struct AutoPlan<'a> {
     pub rows: &'a [AutoRow<'a>],
-    pub enabled: bool,
-    pub read_ok: bool,
 }
 
 impl AutoPlan<'_> {
@@ -78,9 +76,6 @@ impl AutoPlan<'_> {
     }
 
     pub fn queue(&self) -> Vec<String> {
-        if !Self::can_queue(self.enabled, self.read_ok) {
-            return Vec::new();
-        }
         self.rows
             .iter()
             .filter(|row| {

@@ -555,22 +555,9 @@ fn checked_beside(state_dir: &StateDir, typed: &std::sync::Arc<std::sync::atomic
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let mut reg = prw_store::registry::Registry::default();
     prw_pr::register(&mut reg);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir,
-        reg: &reg,
-        now: NOW,
-        settings: Settings::of(state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            rebase: false,
-            merge: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, state_dir, NOW);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     Press::resend(&mut ctx, state_dir, &mocks.sessions).unwrap();
 }
 

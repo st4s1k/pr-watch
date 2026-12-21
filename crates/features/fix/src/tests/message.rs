@@ -40,16 +40,7 @@ fn first_prompt_names_the_story_work_folder_with_decisions() {
         )
         .unwrap();
     let reg = prw_store::registry::Registry::default();
-    let ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: 1_700_000_000,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork::default(),
-        auto_branch: prw_store::check::AutoBranch::default(),
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_700_000_000);
     let picture = Picture {
         ticket: Some(key.clone()),
         ..Picture::default()
@@ -101,16 +92,7 @@ fn work_comment_later_and_merged_wrap_outside_text_and_keep_ids_outside() {
     std::fs::create_dir_all(dir.join("state")).unwrap();
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let reg = prw_store::registry::Registry::default();
-    let ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: 1_700_000_000,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork::default(),
-        auto_branch: prw_store::check::AutoBranch::default(),
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_700_000_000);
     let thread = Thread {
         id: "t-1".into(),
         by: "ana".into(),

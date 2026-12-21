@@ -62,6 +62,7 @@ fn a_conflict_solved_after_main_moved_pushes_nothing() {
     let rebasing = &mut mocks.git;
     rebasing.expect_rebasing().times(1).returning(|_| true);
     rebasing.expect_rebasing().returning(|_| false);
+    rebasing.expect_rebase_open().returning(|_| Ok(false));
     mocks
         .git
         .expect_fetch()
@@ -92,6 +93,7 @@ fn a_conflict_still_unsolved_names_its_files_and_pushes_nothing() {
     let mut mocks = Mocks::default();
     mocks.signed_in("me");
     mocks.git.expect_rebasing().returning(|_| true);
+    mocks.git.expect_rebase_open().returning(|_| Ok(true));
     mocks
         .git
         .expect_files()
@@ -110,6 +112,7 @@ fn a_solved_conflict_holds_the_rebase_turn_while_it_goes_on() {
     let mut mocks = Mocks::default();
     mocks.signed_in("me");
     mocks.git.expect_rebasing().returning(|_| true);
+    mocks.git.expect_rebase_open().returning(|_| Ok(true));
     let state_dir = world.state_dir.clone();
     mocks.git.expect_files().times(1).returning(move |_, _| {
         let turn = Turn::take(&state_dir, "orders#168", By::Check).unwrap();

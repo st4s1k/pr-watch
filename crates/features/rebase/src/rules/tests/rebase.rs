@@ -70,6 +70,7 @@ fn end_gate_requires_read_head_clears_stale_start_and_is_pure() {
         login_confirmed: true,
         skip_reason: None,
         target_ended_why: None,
+        rebase_open: Some(false),
     };
 
     let (dec_same, out_same) =
@@ -96,6 +97,7 @@ fn end_gate_requires_read_head_clears_stale_start_and_is_pure() {
         login_confirmed: true,
         skip_reason: Some(Skip::new("late", "skip".into())),
         target_ended_why: None,
+        rebase_open: Some(false),
     };
     let (dec_moved, out_moved) =
         RebaseRule::decide_end_gate(&end_read(moved_snap, "aaaa111"), "orders#1");
@@ -110,11 +112,34 @@ fn end_gate_requires_read_head_clears_stale_start_and_is_pure() {
         login_confirmed: true,
         skip_reason: None,
         target_ended_why: None,
+        rebase_open: Some(false),
     };
     let (dec_ready, out_ready) =
         RebaseRule::decide_end_gate(&end_read(ready_snap, "aaaa111"), "orders#1");
     assert_eq!(dec_ready.changes, Vec::new());
     assert_eq!(out_ready, EndGateOutcome::ReadyToPush);
+}
+
+#[test]
+fn end_gate_pushes_nothing_unless_git_said_the_rebase_ended() {
+    for kind in ["rebase", "conflict"] {
+        for open in [None, Some(true)] {
+            let snap = RebaseEndSnap {
+                kind: kind.into(),
+                git_head: Some("aaaa111".parse().unwrap()),
+                resolved_upstream: Some("eeee555".parse().unwrap()),
+                start_onto: "bbbb222".into(),
+                login_confirmed: false,
+                skip_reason: None,
+                target_ended_why: Some("merged".into()),
+                rebase_open: open,
+            };
+            let (decision, outcome) =
+                RebaseRule::decide_end_gate(&end_read(snap, "aaaa111"), "orders#1");
+            assert_eq!(outcome, EndGateOutcome::StillOpen, "{kind} {open:?}");
+            assert_eq!(decision.changes, Vec::new(), "{kind} {open:?}");
+        }
+    }
 }
 
 #[test]

@@ -22,14 +22,14 @@ impl Attempt {
     ) -> Result<Attempt, Error> {
         match git.rebase_onto(folder, upstream, since.map(String::from)) {
             Ok(()) => Ok(Attempt::Clean),
-            Err(_) if git.rebasing(folder) => Self::carry_on(git, folder),
+            Err(_) if Self::open(git, folder)? => Self::carry_on(git, folder),
             Err(why) => Err(Error::Git(said(why))),
         }
     }
 
     pub fn carry_on(git: &dyn Git, folder: &Path) -> Result<Attempt, Error> {
         for _ in 0..MOST {
-            if !git.rebasing(folder) {
+            if !Self::open(git, folder)? {
                 return Ok(Attempt::Clean);
             }
             let files = Stopped::at(folder, git).unmerged()?;
@@ -37,12 +37,16 @@ impl Attempt {
                 return Ok(Attempt::Stopped(files));
             }
             if let Err(why) = git.rebase_continue(folder) {
-                if git.rebasing(folder) && Stopped::at(folder, git).unmerged()?.is_empty() {
+                if Self::open(git, folder)? && Stopped::at(folder, git).unmerged()?.is_empty() {
                     return Err(Error::Git(said(why)));
                 }
             }
         }
         Err(Error::NotEnded)
+    }
+
+    fn open(git: &dyn Git, folder: &Path) -> Result<bool, Error> {
+        git.rebase_open(folder).map_err(|why| Error::Git(said(why)))
     }
 }
 

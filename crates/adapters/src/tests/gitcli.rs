@@ -301,3 +301,62 @@ fn gitcli_read_returns_exit_code_one_and_five_megabytes_whole() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(code, 1);
 }
+
+#[cfg(unix)]
+#[test]
+fn rebase_open_is_an_error_when_git_fails_and_rebasing_reads_no() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
+
+    let dir = std::env::temp_dir().join(format!("prw-gitcli-open-fails-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("git");
+    std::fs::write(&script, "#!/bin/sh\nexit 1\n").unwrap();
+    let mut perms = std::fs::metadata(&script).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&script, perms).unwrap();
+
+    let git = GitCli::with_program(script, Duration::from_secs(10));
+    let open = git.rebase_open(&dir);
+    let rebasing = git.rebasing(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(open.is_err(), "{open:?}");
+    assert!(!rebasing);
+}
+
+#[test]
+fn rebase_open_says_yes_in_a_stopped_rebase_and_no_after_the_abort() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+
+    let dir = std::env::temp_dir().join(format!("prw-gitcli-open-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let git = GitCli::find().unwrap();
+    let run = |args: &[&str]| git.run(&dir, args).unwrap();
+    run(&["init", "--quiet", "--initial-branch=main"]);
+    run(&["config", "user.email", "a@b.c"]);
+    run(&["config", "user.name", "a"]);
+    std::fs::write(dir.join("order.txt"), "one\n").unwrap();
+    run(&["add", "order.txt"]);
+    run(&["commit", "--quiet", "-m", "One"]);
+    run(&["checkout", "--quiet", "-b", "feature"]);
+    std::fs::write(dir.join("order.txt"), "feature\n").unwrap();
+    run(&["commit", "--quiet", "-am", "Feature"]);
+    run(&["checkout", "--quiet", "main"]);
+    std::fs::write(dir.join("order.txt"), "main\n").unwrap();
+    run(&["commit", "--quiet", "-am", "Main"]);
+    run(&["checkout", "--quiet", "feature"]);
+    let stopped = git.rebase_onto(&dir, "main", None);
+
+    let open = git.rebase_open(&dir);
+    run(&["rebase", "--abort"]);
+    let closed = git.rebase_open(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(stopped.is_err());
+    assert!(open.unwrap());
+    assert!(!closed.unwrap());
+}

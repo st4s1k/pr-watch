@@ -628,10 +628,17 @@ impl Git for GitCli {
     }
 
     fn rebasing(&self, dir: &Path) -> bool {
-        REBASE_STATES.iter().any(|name| {
-            self.run(dir, &["rev-parse", "--git-path", name])
-                .is_ok_and(|path| dir.join(path).exists())
-        })
+        self.rebase_open(dir).unwrap_or(false)
+    }
+
+    fn rebase_open(&self, dir: &Path) -> Result<bool, Failed> {
+        for name in REBASE_STATES {
+            let path = self.run(dir, &["rev-parse", "--git-path", name])?;
+            if dir.join(path).exists() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn merging(&self, dir: &Path) -> bool {

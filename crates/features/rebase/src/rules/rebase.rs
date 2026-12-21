@@ -27,11 +27,13 @@ pub struct RebaseEndSnap {
     pub login_confirmed: bool,
     pub skip_reason: Option<Skip>,
     pub target_ended_why: Option<String>,
+    pub rebase_open: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EndGateOutcome {
     AlreadyOnBase { head: CommitSha },
+    StillOpen,
     BaseMoved,
     NotSignedIn,
     Skipped(String),
@@ -79,6 +81,9 @@ impl RebaseRule {
         key: &str,
     ) -> (Decision<()>, EndGateOutcome) {
         let snap = &read.value;
+        if snap.rebase_open != Some(false) {
+            return (Decision::default(), EndGateOutcome::StillOpen);
+        }
         if snap.kind == "rebase" {
             if let Some(head) = &snap.git_head {
                 if head == &read.head {

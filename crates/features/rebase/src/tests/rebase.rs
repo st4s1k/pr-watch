@@ -60,6 +60,7 @@ fn rebased() -> Mocks {
 fn signed_in() -> Mocks {
     let mut mocks = Mocks::default();
     mocks.signed_in("me");
+    mocks.git.expect_rebase_open().returning(|_| Ok(false));
     mocks
         .git
         .expect_head()
@@ -225,6 +226,7 @@ fn nothing_is_pushed_while_gh_is_logged_in_as_someone_else() {
     world.started();
     let mut mocks = Mocks::default();
     mocks.signed_in("mallory");
+    mocks.git.expect_rebase_open().returning(|_| Ok(false));
     mocks
         .git
         .expect_head()
@@ -239,6 +241,49 @@ fn nothing_is_pushed_while_gh_is_logged_in_as_someone_else() {
         matches!(&ran, Ran::Waits(why) if why == "GitHub token does not post as you: nothing is pushed")
     );
     assert_eq!(world.state(KEY), Pr::BehindMain);
+}
+
+fn still_open(answer: fn() -> Result<bool, Failed>) -> Mocks {
+    let mut mocks = Mocks::default();
+    mocks.signed_in("me");
+    mocks.host.expect_state().return_const(PrState::Open);
+    mocks.git.expect_rebase_open().returning(move |_| answer());
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
+    mocks.git.expect_resolve().returning(|_, name| match name {
+        UPSTREAM => "aaaa111".parse().ok(),
+        _ => None,
+    });
+    mocks.git.expect_push_leased().times(0);
+    mocks
+}
+
+#[test]
+fn a_rebase_still_open_in_the_folder_is_never_pushed_and_waits() {
+    let open: [fn() -> Result<bool, Failed>; 2] = [
+        || Ok(true),
+        || Err(Failed::Said("fatal: cannot run git".into())),
+    ];
+    for (at, answer) in open.into_iter().enumerate() {
+        for kind in ["rebase", "conflict"] {
+            let mut world = World::behind(&format!("still-open-{at}-{kind}"));
+            world.started();
+            let mocks = still_open(answer);
+            let ran = ended(&mut world, &mocks, kind);
+            assert!(
+                matches!(&ran, Ran::Waits(why) if why == "git could not say the rebase ended: nothing is pushed"),
+                "{kind} {at}"
+            );
+            assert_eq!(world.state(KEY), Pr::BehindMain);
+            assert_eq!(
+                world.note("rebase-start", KEY).as_deref(),
+                Some(format!("0000111 aaaa111 {UPSTREAM}").as_str())
+            );
+            assert_eq!(world.note(FROM, KEY), None);
+        }
+    }
 }
 
 #[test]
@@ -267,6 +312,7 @@ fn a_clean_checkout_of_yours_follows_the_pushed_head() {
         .returning(move |_| vec![(held.clone(), Some(format!("refs/heads/{BRANCH}")))]);
     mocks.git.expect_clean().returning(|_| true);
     mocks.git.expect_rebasing_branch().returning(|_| None);
+    mocks.git.expect_rebase_open().returning(|_| Ok(false));
     mocks.git.expect_fetch_branch().returning(|_, _| Ok(()));
     mocks
         .git

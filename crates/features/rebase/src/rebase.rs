@@ -211,6 +211,7 @@ impl Rebase<'_> {
             login_confirmed: rebases.login(repo).confirmed(),
             skip_reason: None,
             target_ended_why: None,
+            rebase_open: git.rebase_open(folder).ok(),
         };
         let Some(read_at) = ReadAt::of(Some(from_head), version.unwrap_or(0), snap) else {
             let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
@@ -240,6 +241,12 @@ impl Rebase<'_> {
                 let why =
                     "the base moved while the conflict was solved; the next check rebases again";
                 return Self::parked_in(lane, key, job, "base moved", why, version);
+            }
+            EndGateOutcome::StillOpen => {
+                log::action(&format!("{key}: git could not say the rebase ended"));
+                return Ok(Ran::Waits(
+                    "git could not say the rebase ended: nothing is pushed".into(),
+                ));
             }
             EndGateOutcome::NotSignedIn => {
                 return Ok(Ran::Waits(

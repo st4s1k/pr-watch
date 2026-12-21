@@ -72,6 +72,7 @@ pub trait Git: Send + Sync {
     fn count(&self, dir: &Path, from: &str, to: &str) -> Result<u32, Failed>;
     fn worktrees(&self, dir: &Path) -> Vec<(PathBuf, Option<String>)>;
     fn rebasing(&self, dir: &Path) -> bool;
+    fn rebase_open(&self, dir: &Path) -> Result<bool, Failed>;
     fn merging(&self, dir: &Path) -> bool;
     fn rebasing_from(&self, dir: &Path) -> Option<String>;
     fn rebasing_branch(&self, dir: &Path) -> Option<String>;

@@ -352,12 +352,17 @@ fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsave
     let mut mocks = Mocks::default();
     let rebasing = Arc::new(AtomicBool::new(true));
     let seen = Arc::clone(&rebasing);
+    let open = Arc::clone(&rebasing);
     let on_abort = Arc::clone(&rebasing);
     let on_clash = Arc::clone(&rebasing);
     mocks
         .git
         .expect_rebasing()
         .returning(move |_| seen.load(Ordering::SeqCst));
+    mocks
+        .git
+        .expect_rebase_open()
+        .returning(move |_| Ok(open.load(Ordering::SeqCst)));
     mocks
         .git
         .expect_rebase_abort()

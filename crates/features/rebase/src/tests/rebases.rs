@@ -186,6 +186,11 @@ fn moving(stack: Stack) -> (Mocks, Arc<Stack>) {
         .expect_rebasing()
         .returning(move |at| seen.stopped_at(at));
     let seen = Arc::clone(&stack);
+    mocks
+        .git
+        .expect_rebase_open()
+        .returning(move |at| Ok(seen.stopped_at(at)));
+    let seen = Arc::clone(&stack);
     mocks.git.expect_rebase_continue().returning(move |at| {
         let layer = seen.layer_at(at).unwrap();
         seen.stopped.lock().unwrap().retain(|one| *one != layer.key);

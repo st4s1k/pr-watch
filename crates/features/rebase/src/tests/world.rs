@@ -135,6 +135,7 @@ impl Mocks {
             .expect_default_branch()
             .returning(|_| "main".into());
         self.git.expect_rebasing().returning(|_| false);
+        self.git.expect_rebase_open().returning(|_| Ok(false));
         self.git.expect_fetch().returning(|_, _| Ok(()));
         self.git.expect_has_commit().returning(|_, _| true);
         self.git

@@ -85,6 +85,69 @@ fn a_subtask_is_held_by_its_storys_claim_and_nobody_else_is() {
 }
 
 #[test]
+fn a_story_whose_claim_is_not_json_holds_its_subtask() {
+    let conn = conn();
+    let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}}], "family": []}"#;
+    keep::Keep::on(&conn)
+        .serve_put(READ, read)
+        .expect("the read");
+    keep::Keep::on(&conn)
+        .note_put(NOTE, "ORD-1", "{")
+        .expect("a damaged claim");
+
+    let line = Claims(&conn)
+        .held(&tk("ORD-5"))
+        .expect("a claim that cannot be read holds");
+
+    assert!(
+        line.starts_with("ORD-1's claim could not be read"),
+        "{line}"
+    );
+    assert!(line.ends_with("PR Watch's session stops here"), "{line}");
+    assert_eq!(Claims::held_in(&conn, &tk("ORD-5")), Some(line));
+    assert_eq!(Claims(&conn).holder(&tk("ORD-5")), Some(tk("ORD-1")));
+    assert_eq!(Claims(&conn).by(&tk("ORD-5")), None, "nobody is named");
+    assert_eq!(
+        Claims(&conn).held(&tk("ORD-9")),
+        None,
+        "another ticket is free"
+    );
+}
+
+#[test]
+fn a_ticket_is_held_while_the_read_of_its_claim_fails() {
+    let (dir, conn) = file_db("claim-read-fails");
+    let path = dir.join("pr-watch.db");
+    keep::Keep::on(&conn)
+        .note_put(NOTE, "ORD-1", r#"{"by": "you", "at": "t"}"#)
+        .expect("claim");
+
+    crate::testhelp::TestDb::rename_table(&path, "serve", "serve_gone").expect("break the notes");
+    let broken = Claims(&conn).held(&tk("ORD-1"));
+    crate::testhelp::TestDb::rename_table(&path, "serve_gone", "serve").expect("mend the notes");
+
+    let broken = broken.expect("a claim that cannot be read holds");
+    assert!(
+        broken.starts_with("ORD-1's claim could not be read"),
+        "{broken}"
+    );
+    assert!(broken.contains("no such table"), "the reason: {broken}");
+    assert_eq!(
+        Claims(&conn).held(&tk("ORD-1")).as_deref(),
+        Some("ORD-1 is claimed by you since t: PR Watch's session stops here")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_ticket_with_no_claim_note_is_free() {
+    let conn = conn();
+    assert_eq!(Claims(&conn).held(&tk("ORD-1")), None);
+    assert_eq!(Claims::held_in(&conn, &tk("ORD-1")), None);
+    assert_eq!(Claims(&conn).holder(&tk("ORD-1")), None);
+}
+
+#[test]
 fn a_task_under_an_epic_is_its_own_story() {
     let conn = conn();
     let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}},

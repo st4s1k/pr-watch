@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket whose claim cannot be read counts as claimed
+
+- **Fixed** When PR Watch cannot read the claim on a ticket or its story, no session of PR Watch starts there, and the reason is shown. Before, a failed read counted as no claim, so a session could start on a ticket you had claimed.
+
 ### PR Watch stays shut down when it cannot read whether you shut it down
 
 - **Fixed** When PR Watch starts and cannot read whether you shut it down, for example while its database is busy, it now stays shut down and reads again every few seconds until it can. Before, it counted as on: checks ran, reviews started and an update could install after you pressed Shut down. A Power on or Shut down you press meanwhile wins over that later read.

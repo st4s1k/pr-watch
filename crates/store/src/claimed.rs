@@ -10,7 +10,7 @@ use crate::dbkey::DbKey;
 use crate::keep::Keep;
 use crate::store::{AsRx, Db};
 use prw_types::claim::Claim;
-use prw_types::failure::Failure;
+use prw_types::failure::{refused, Failure};
 use prw_types::ticketkey::TicketKey;
 
 pub const NOTE: &str = "ticket-claim";
@@ -225,22 +225,42 @@ pub struct Claims<'a>(pub &'a Db);
 
 impl Claims<'_> {
     pub fn held_in(conn: &impl AsRx, key: &TicketKey) -> Option<String> {
-        let claimed = [Some(key.clone()), Self::story_of_in(conn, key)]
+        let (claimed, claim) = Self::holding_in(conn, key)?;
+        Some(match claim {
+            Ok(claim) => format!(
+                "{claimed} is claimed by {} since {}: PR Watch's session stops here",
+                claim.name(),
+                claim.at
+            ),
+            Err(why) => format!(
+                "{claimed}'s claim could not be read ({why}): PR Watch's session stops here"
+            ),
+        })
+    }
+
+    fn holding_in(
+        conn: &impl AsRx,
+        key: &TicketKey,
+    ) -> Option<(TicketKey, Result<Claim, Failure>)> {
+        [Some(key.clone()), Self::story_of_in(conn, key)]
             .into_iter()
             .flatten()
-            .find(|claimed| Self::kept_in(conn, claimed).is_some())?;
-        let claim = Self::kept_in(conn, &claimed)?;
-        Some(format!(
-            "{claimed} is claimed by {} since {}: PR Watch's session stops here",
-            claim.name(),
-            claim.at
-        ))
+            .find_map(|claimed| {
+                let claim = Self::note_in(conn, &claimed).transpose()?;
+                Some((claimed, claim))
+            })
+    }
+
+    fn note_in(conn: &impl AsRx, key: &TicketKey) -> Result<Option<Claim>, Failure> {
+        let Some(text) = Keep::on(conn).note_get(NOTE, key.as_str())? else {
+            return Ok(None);
+        };
+        let note = serde_json::from_str(&text).map_err(refused)?;
+        Ok(Some(Claim::read(&note)))
     }
 
     fn kept_in(conn: &impl AsRx, key: &TicketKey) -> Option<Claim> {
-        let note =
-            serde_json::from_str(&Keep::on(conn).note_get(NOTE, key.as_str()).ok().flatten()?);
-        note.ok().map(|note| Claim::read(&note))
+        Self::note_in(conn, key).ok().flatten()
     }
 
     fn story_of_in(conn: &impl AsRx, key: &TicketKey) -> Option<TicketKey> {
@@ -377,20 +397,11 @@ impl Claims<'_> {
     }
 
     pub fn holder(&self, key: &TicketKey) -> Option<TicketKey> {
-        [Some(key.clone()), self.story_of(key)]
-            .into_iter()
-            .flatten()
-            .find(|claimed| self.kept(claimed).is_some())
+        Self::holding_in(self.0, key).map(|(claimed, _)| claimed)
     }
 
     pub fn held(&self, key: &TicketKey) -> Option<String> {
-        let claimed = self.holder(key)?;
-        let claim = self.kept(&claimed)?;
-        Some(format!(
-            "{claimed} is claimed by {} since {}: PR Watch's session stops here",
-            claim.name(),
-            claim.at
-        ))
+        Self::held_in(self.0, key)
     }
 
     pub fn by(&self, key: &TicketKey) -> Option<String> {

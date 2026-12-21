@@ -59,6 +59,35 @@ pub enum UnsavedPressAction {
     StartSession,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SendRefusal {
+    PrGone,
+    Unreadable,
+    NothingOpen,
+    NoSession,
+    Stopped,
+}
+
+impl SendRefusal {
+    pub fn passes(self) -> bool {
+        matches!(self, Self::Unreadable | Self::NoSession)
+    }
+}
+
+pub struct Refused {
+    pub kind: SendRefusal,
+    pub said: Said,
+}
+
+impl Refused {
+    pub fn of(kind: SendRefusal, line: String) -> Self {
+        Self {
+            kind,
+            said: (false, line),
+        }
+    }
+}
+
 pub struct SendOpenSnap {
     pub picture_readable: bool,
     pub items_readable: bool,
@@ -206,26 +235,35 @@ impl PressRule {
         Some((decision, rebase))
     }
 
-    pub fn decide_send_gate(snap: &SendPlanSnap) -> Result<(), Said> {
+    pub fn decide_send_gate(snap: &SendPlanSnap) -> Result<(), Refused> {
         let toast = &snap.toast;
         if !snap.open.picture_readable {
-            return Err((false, format!("{toast}: its picture is not readable")));
+            return Err(Refused::of(
+                SendRefusal::Unreadable,
+                format!("{toast}: its picture is not readable"),
+            ));
         }
         if !snap.open.items_readable {
-            return Err((false, format!("{toast}: its items are not readable")));
+            return Err(Refused::of(
+                SendRefusal::Unreadable,
+                format!("{toast}: its items are not readable"),
+            ));
         }
         if snap.open.empty {
-            return Err((false, format!("{toast}: no open findings to send")));
+            return Err(Refused::of(
+                SendRefusal::NothingOpen,
+                format!("{toast}: no open findings to send"),
+            ));
         }
         let Some(id) = &snap.holder_id else {
-            return Err((
-                false,
+            return Err(Refused::of(
+                SendRefusal::NoSession,
                 format!("{toast}: no session on {} to tell", snap.waiting_on),
             ));
         };
         if snap.telling_stopped {
-            return Err((
-                false,
+            return Err(Refused::of(
+                SendRefusal::Stopped,
                 format!("{toast}: you stopped telling {id}: Tell again first"),
             ));
         }

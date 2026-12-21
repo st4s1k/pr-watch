@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A Send to my session that waits is kept until it is really sent
+
+- **Fixed** A send that waited for your busy session is no longer lost when the later try fails: it is kept for the next check and the log says why.
+- **Fixed** A waiting send is dropped, with a log line, once its findings are settled or the PR is closed.
+
 ### A review post GitHub did not answer is looked up before it is called "not posted"
 
 - **Fixed** When GitHub takes a review's comments but its answer is lost, `pr-watch review post` now reads the PR back.

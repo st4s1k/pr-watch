@@ -43,7 +43,8 @@ fn press_rules_cover_switches_unsaved_moves_and_send_gates() {
         telling_stopped: true,
     };
     let err = PressRule::decide_send_gate(&gate).unwrap_err();
-    assert!(err.1.contains("you stopped telling"), "{}", err.1);
+    assert_eq!(err.kind, SendRefusal::Stopped);
+    assert!(err.said.1.contains("you stopped telling"), "{}", err.said.1);
 
     assert!(PressRule::decide_card_switch(CardSwitchSnap {
         exists_and_mine: true,

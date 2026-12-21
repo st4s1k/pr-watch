@@ -10,7 +10,7 @@ use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use prw_core::githost::{Why, Wrote};
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_pr::engine::Ctx;
 use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
@@ -27,8 +27,8 @@ use crate::comments::{Comments, Posting};
 use crate::fixes::Fixes;
 use crate::message::Open;
 use crate::rules::press::{
-    CardSwitchSnap, PressRule, PushSwitchSnap, SendOpenSnap, SendPlanSnap, SentOnSnap, SwitchKind,
-    UnsavedPressAction,
+    CardSwitchSnap, PressRule, PushSwitchSnap, Refused, SendOpenSnap, SendPlanSnap, SendRefusal,
+    SentOnSnap, SwitchKind, UnsavedPressAction,
 };
 use crate::{tell, Error};
 use prw_push::post::Delivery;
@@ -104,8 +104,12 @@ impl Press {
         pr: &PrKey,
         ids: &[&str],
     ) -> Result<Sending, Said> {
-        let (key, toast) =
-            Self::pr_of(ctx, state_dir, pr).map_err(|why| (false, why.to_string()))?;
+        Self::plan(ctx, state_dir, pr, ids).map_err(|refused| refused.said)
+    }
+
+    fn plan(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey, ids: &[&str]) -> Result<Sending, Refused> {
+        let (key, toast) = Self::pr_of(ctx, state_dir, pr)
+            .map_err(|why| Refused::of(SendRefusal::PrGone, why.to_string()))?;
         let picture = ctx.picture(&key).ok();
         let open = picture.as_ref().and_then(|pic| {
             Open::read(ctx, &key, pic).ok().map(|open| {
@@ -141,7 +145,10 @@ impl Press {
             telling_stopped,
         })?;
         let (Some(picture), Some(open), Some(session)) = (picture, open, holder) else {
-            return Err((false, format!("{toast}: cannot send right now")));
+            return Err(Refused::of(
+                SendRefusal::Unreadable,
+                format!("{toast}: cannot send right now"),
+            ));
         };
         let folder = Some(&session.folder).filter(|f| !f.is_empty());
         let text = open.work(ctx, &key, &picture, folder.map(String::as_str));
@@ -215,13 +222,41 @@ impl Press {
             if ctx.reg.is_running(&key) {
                 continue;
             }
-            keep::Keep::on(ctx.conn).note_del(HELD, &key)?;
             let Ok(pr) = key.parse::<PrKey>() else {
+                keep::Keep::on(ctx.conn).note_del(HELD, &key)?;
                 continue;
             };
             let ids: Vec<&str> = ids.split(',').filter(|id| !id.is_empty()).collect();
-            Self::send(ctx, state_dir, sessions, &pr, &ids);
+            let plan = match Self::plan(ctx, state_dir, &pr, &ids) {
+                Ok(plan) => plan,
+                Err(refused) => {
+                    Self::held_refused(ctx, &key, refused)?;
+                    continue;
+                }
+            };
+            let dispatched = Self::send_call(state_dir, sessions, &plan);
+            if let Dispatched::Failed(line) = &dispatched {
+                log::action(&format!(
+                    "send to my session: kept for the next check: {line}"
+                ));
+            }
+            Self::send_keep(ctx, &plan, dispatched);
         }
+        Ok(())
+    }
+
+    fn held_refused(ctx: &Ctx, key: &str, refused: Refused) -> Result<(), Failure> {
+        let (_, line) = refused.said;
+        if refused.kind.passes() {
+            log::action(&format!(
+                "send to my session: kept for the next check: {line}"
+            ));
+            return Ok(());
+        }
+        keep::Keep::on(ctx.conn).note_del(HELD, key)?;
+        log::action(&format!(
+            "send to my session: dropped, nothing left to send: {line}"
+        ));
         Ok(())
     }
 

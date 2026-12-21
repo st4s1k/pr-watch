@@ -8,7 +8,7 @@ Build after the weekly usage reset (Mon 08:00), not on the last points of a week
 
 ## What it is
 
-Built into the developer edition of the app (`cargo build --release -p prw-app -p prw-host --features dev`, binary `pr-watch-app`). `prw-dev run dev-edition --open` or `/devboard` downloads and installs the newest release's PR-Watch-Dev DMG after checking its SHA-256. Six violet dev buttons sit below the app buttons on the right stripe. They are Dev chat, Build usage, Build activity, Build alerts, Topics, and Build settings. Each button shows a badge for live state counts. Lanes and UI kit are full-size main views on the left stripe. The top bar has a Dev tools switch and a compact Status, Done and Load strip. Dev chat (`pr-watch-dev`) opens in the app's Chat pane. `PR Watch (Dev).app` updates itself from each release's dev zip. Its Dock icon comes from `crates/window/assets/icon-dev.svg`. The terminal board it replaces
+Built into the developer edition of the app (`cargo build --release -p prw-app -p prw-host --features dev`, binary `pr-watch-app`). `prw-dev run dev-edition --open` or `/devboard` downloads and installs the newest release's PR-Watch-Dev DMG after checking its SHA-256. Six violet dev buttons sit below the app buttons on the right stripe. They are Dev chat, Build usage, Build activity, Build alerts, Topics, and Build settings. Each button shows a badge for live state counts. Lanes and UI kit are full-size main views on the left stripe. The top bar has a Dev tools switch and a compact strip with Status, a normal/away mode toggle, Done and Load. Dev chat (`pr-watch-dev`) opens in the app's Chat pane. `PR Watch (Dev).app` updates itself from each release's dev zip. Its Dock icon comes from `crates/window/assets/icon-dev.svg`. The terminal board it replaces
 ran inside the Claude session (17 to 90 % CPU and about 1 GB with it open) and drew its charts as pictures Claude Code
 placed and deleted itself (the leftover chart lines). The layout and every look are in `~/.pr-watch-dev/mockups/board-window/`
 (pictures and `ux-check.md`); how it opens, reads and acts is below ("The window").
@@ -55,7 +55,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `ps` read plus `vm_stat`, `sysctl` and `df` on a thread every 2 s while it is open, none while it is closed, and
   "Reading…" until the first answer (`loadpanel.rs`, `loadreading.rs`, `procs.rs`, `tests/loadpanel.rs`,
   `tests/procs.rs`, `tests/loadreading.rs`).
-- **Status** (placed on 2026-10-30 beside Done and Load, renamed from Nothing stuck to a clickable Status popup). In the top bar, left of Done and the load, one
+- **Status** (placed on 2026-10-30 beside Done and Load, renamed from Nothing stuck to a clickable Status popup). In the top bar, left of the normal/away mode toggle, Done and the load, one
   small flat button: a green check and "Status" when all is fine, an amber mark and "Status N" when N things want a look, a red
   mark when something is broken. Before the first read it is a plain "Status". A click opens a popup, one row per check with
   its state in words and colour: Stuck (the reader's rows, `reader/stuck.rs`), Watchdog (On with the doctors used in 12 h, or
@@ -66,7 +66,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   room (not by fixed widths), the load's "· N cores", then Done, then the load's cells, then the load, then Status
   (`StripFit` in `crates/window/src/status.rs`). The load reads "Load 3.2 · 10 cores" and its cells left to right.
 - **Done N** (the maintainer, 2026-11-13: top bar button, 13 pt green, since Mark all seen, read only): in the top bar, between
-  Status and the load. The bar reads Status, Done, Load from left to right, with no Live, week or time (since v1.406.0). N is the five lanes' done added up (`LaneHead::done_total`); "Done" is dim, N green above 0, grey at 0,
+  the normal/away mode toggle and the load. The bar reads Status, the normal/away mode toggle, Done and Load from left to right, with no Live, week or time. N is the five lanes' done added up (`LaneHead::done_total`); "Done" is dim, N green above 0, grey at 0,
   a red "?" when a lane's Done is not read. A click opens a read-only popup, one striped row per lane: "App features  2 done  since
   09:30" (a mark of today shows its time, another day its day and time, none "never marked")
   (`donebutton.rs`, `tests/donebutton.rs`).
@@ -268,7 +268,7 @@ On the Antigravity Gemini API row, amber: "Switched off today 14:25" and "An Ant
 While a source rests, its row's note says "Refused, <why>, back <time>" (for example "Refused, billing, back 22:45"). It says
 "rate limit" for a 429, and no reason when none is known. On another date it says "back Fri 6 Nov 22:45". On the key, with its switch on and no key in the
 keychain it says "No key in the keychain", and the source counts as off. An API key has no quota to read. For Antigravity sign-in pools, `QuotaRead::run_agy` runs `agy -p "/usage"`, and `UsageCard` follows the active Antigravity sign-in pool at the top of Usage. A runner picked on Antigravity that cannot run shows Antigravity, with no line under its row. Its Source hover says the runner waits until Antigravity is turned on or back from quota. By size sits under the table. A Source dropdown above it has the six sources in the order above (it opens on the source in use), and the table below shows the picked source's cells; the pick lives in the board's memory, not in a file. It has a Plan row, a Build row and a Review row, S M L XL across under the runners' columns. Each cell is a model picker over an effort picker. The model picker lists the models of the picked source: the Claude models for Claude subscription and Claude API credit, agy's `claude-` ids for the two Claude sources, and agy's `gemini-` ids for the two Gemini sources, with the Orchestrators on the Gemini subscription only. Review sets M, L and XL; S has no review (since v1.375.0). It is saved in sessions.json's
-`bySize` as `{<source word>: {plan:{…}, build:{…}, review:{…}}}`, each cell `{model, effort}` (`set-setting by-size <source word> <plan|build|review> <size> <model|effort> <value>`). An old bySize of `{plan, build, review}` on top is read as the Subscription table and moved to six tables at the first start. The By size hover on a runner says "By size, Claude subscription: ...". A runner off
+`bySize` as `{<source word>: {plan:{…}, build:{…}, review:{…}}}`, each cell `{model, effort}` (`set-setting by-size <source word> <plan|build|review> <size> <model|effort> <value>`). An old `bySize` of `{plan, build, review}` on top is read as the Subscription table. The By size hover on a runner says "By size, Claude subscription: ...". A runner off
 the subscription, on the API credit or an Antigravity step that runs, spends none of the Claude week, so its lane has no week line and leaves the gate's room (the filter is `off_subscription` in `room.rs`; the dev chat changed it from Antigravity alone on 2026-11-22).
 
 ## The menu bar icon (2026-11-14)

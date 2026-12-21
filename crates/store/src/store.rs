@@ -2,6 +2,8 @@ use crate::authorizer::{Authorizer, Role};
 use crate::statements::Statements;
 use crate::stepguard::StepGuard;
 use crate::stepshelf::StepShelf;
+#[cfg(any(test, feature = "mocks"))]
+use crate::template::Template;
 pub use crate::tx::{AsRx, Rx, Tx};
 use crate::tx::{NestedTx, TxInner};
 use crate::StoreError;
@@ -583,6 +585,23 @@ impl Store {
         }
         tx.commit()
     }
+
+    #[cfg(any(test, feature = "mocks"))]
+    fn lay_schema(path: &Path, conn: &mut Connection) -> SqlResult<()> {
+        if path != Path::new(":memory:") {
+            return Self::migrate(conn);
+        }
+        Template::copy_into(conn, || {
+            let mut template = Connection::open_in_memory()?;
+            Self::migrate(&mut template)?;
+            Ok(template)
+        })
+    }
+
+    #[cfg(not(any(test, feature = "mocks")))]
+    fn lay_schema(_path: &Path, conn: &mut Connection) -> SqlResult<()> {
+        Self::migrate(conn)
+    }
 }
 
 pub fn open(path: &Path) -> Result<Db, StoreError> {
@@ -640,7 +659,7 @@ fn open_app_at(path: &Path) -> Result<Db, StoreError> {
             known: SCHEMA,
         });
     }
-    Store::migrate(&mut conn).map_err(broken)?;
+    Store::lay_schema(path, &mut conn).map_err(broken)?;
     Authorizer::install(&mut conn, Role::App);
     Ok(Db::from(conn))
 }

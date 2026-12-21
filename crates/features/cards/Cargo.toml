@@ -30,6 +30,7 @@ prw-pr = { workspace = true, features = ["mocks"] }
 prw-rebase.workspace = true
 prw-reviews.workspace = true
 prw-sessions.workspace = true
+prw-store = { workspace = true, features = ["mocks"] }
 prw-tickets.workspace = true
 proptest.workspace = true
 regex.workspace = true

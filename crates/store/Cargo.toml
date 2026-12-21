@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-mocks = ["dep:mockall", "rusqlite/trace", "prw-types/mocks"]
+mocks = ["dep:mockall", "rusqlite/trace", "rusqlite/backup", "prw-types/mocks"]
 
 [lints]
 workspace = true
@@ -27,3 +27,4 @@ tracing.workspace = true
 [dev-dependencies]
 mockall.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }
+rusqlite = { workspace = true, features = ["backup"] }

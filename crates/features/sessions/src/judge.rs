@@ -101,22 +101,20 @@ pub struct Judge<'a> {
 }
 
 impl Judge<'_> {
-    fn looks(&self, id: &str, now: i64) -> Vec<i64> {
+    fn looks(&self, id: &str, now: i64) -> Result<Vec<i64>, Error> {
         Self::looks_of(self.conn, id, now)
     }
 
-    fn looks_of(conn: &Db, id: &str, now: i64) -> Vec<i64> {
+    fn looks_of(conn: &Db, id: &str, now: i64) -> Result<Vec<i64>, Error> {
         let kept: Vec<i64> = keep::Keep::on(conn)
-            .note_get(LOOKS, id)
-            .ok()
-            .flatten()
+            .note_get(LOOKS, id)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
-        kept.into_iter().filter(|at| now - at < WINDOW).collect()
+        Ok(kept.into_iter().filter(|at| now - at < WINDOW).collect())
     }
 
     pub fn spent(conn: &Db, id: &str, now: i64) -> bool {
-        Self::looks_of(conn, id, now).len() >= LIMIT
+        Self::looks_of(conn, id, now).is_ok_and(|kept| kept.len() >= LIMIT)
     }
 
     pub fn limit_words() -> String {
@@ -135,7 +133,7 @@ impl Judge<'_> {
     }
 
     fn start(&mut self, id: &str, text: &str, why: &str, now: i64) -> Result<bool, Error> {
-        let mut kept = self.looks(id, now);
+        let mut kept = self.looks(id, now)?;
         if kept.len() >= LIMIT {
             log::action(&format!(
                 "{id}: no look at it: {} already",
@@ -171,7 +169,7 @@ impl Judge<'_> {
         now: i64,
     ) -> Result<bool, Error> {
         let id = session.id.to_string();
-        let mut kept = lane.read(|db| Self::looks_of(db, &id, now))?;
+        let mut kept = lane.read(|db| Self::looks_of(db, &id, now))??;
         if kept.len() >= LIMIT {
             log::action(&format!(
                 "{id}: no look at it: {} already",

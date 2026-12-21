@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A stuck session gets no fourth look when its count of looks cannot be read
+
+- **Fixed** When PR Watch cannot read how many times it already looked at a stuck session or PR, it now starts no look, says why, and keeps the count as it was. Before, it took the failed read for no looks yet: it started one more paid look past the limit of 3 in 12 hours, then counted from zero again.
+
 ### Approve is refused when PR Watch cannot read whether a review runs or your change request stands
 
 - **Fixed** When PR Watch cannot read whether a review runs on the PR or your change request stands on it, Approve now refuses and says why. Nothing goes to GitHub. Before, a failed read counted as "no", and the approval was sent.

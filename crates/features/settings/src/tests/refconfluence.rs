@@ -1,6 +1,7 @@
 use std::fs;
 
 use prw_action::action::Refs;
+use prw_answers::repostool::{ReposAct, ReposPress, ReposPressOutcome};
 use prw_core::git::MockGit;
 use prw_core::jira::confluence::ConfluencePage;
 use prw_core::jira::Fail;
@@ -13,6 +14,7 @@ use crate::refs::{label, Kind};
 use crate::refsread::RefRead;
 use crate::refworld::RefWorld;
 use crate::repostool::ReposTool;
+use crate::repostooltyped::ReposToolTyped;
 
 const SITE: &str = "https://acme.atlassian.net";
 const URL: &str = "https://acme.atlassian.net/wiki/spaces/ENG/pages/123456/Architecture+Decisions";
@@ -80,31 +82,28 @@ fn fetch_maps_refused_token_to_settings_jira_words() {
     assert_eq!(why, REFUSED);
 }
 
+fn pressed(world: &RefWorld, board: &MockTicketBoard, act: ReposAct) -> ReposPressOutcome {
+    let tool = ReposTool::of(&world.state_dir, None, Err("no gh")).with_board(Some(board));
+    ReposToolTyped(&tool).press_typed(&ReposPress { stamp: None, act })
+}
+
 #[test]
 fn refs_add_accepts_readable_confluence_page_and_refuses_denied_token() {
     let world = RefWorld::new("confluence-add");
     configure_confluence(&world, &[]);
+    let add = || ReposAct::RefsAdd { folder: URL.into() };
 
     let refused_board = board_with(Err(Fail::Refused("HTTP 403".into())));
-    let (code, answer) = ReposTool::of(&world.state_dir, None, Err("no gh"))
-        .with_board(Some(&refused_board))
-        .press(&json!({"do": "refs.add", "folder": URL}));
-    assert_eq!(code, 400);
-    assert!(
-        answer["message"].as_str().unwrap_or("").contains(REFUSED),
-        "{answer}"
-    );
+    let outcome = pressed(&world, &refused_board, add());
+    assert_eq!(outcome.status, 400);
+    assert!(outcome.message.contains(REFUSED), "{outcome:?}");
 
     let ok_board = board_with(Ok(sample_page(12, "Keep services small.\n")));
-    let (code, answer) = ReposTool::of(&world.state_dir, None, Err("no gh"))
-        .with_board(Some(&ok_board))
-        .press(&json!({"do": "refs.add", "folder": URL}));
-    assert_eq!(code, 200, "{answer}");
+    let outcome = pressed(&world, &ok_board, add());
+    assert_eq!(outcome.status, 200, "{outcome:?}");
 
-    let (code, answer) = ReposTool::of(&world.state_dir, None, Err("no gh"))
-        .with_board(Some(&ok_board))
-        .press(&json!({"do": "refs.drop", "folder": URL}));
-    assert_eq!(code, 200, "{answer}");
+    let outcome = pressed(&world, &ok_board, ReposAct::RefsDrop { folder: URL.into() });
+    assert_eq!(outcome.status, 200, "{outcome:?}");
 }
 
 #[test]

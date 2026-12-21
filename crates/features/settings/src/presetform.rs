@@ -21,23 +21,6 @@ impl Editing {
             "title": self.title, "host": self.host, "jira_team": self.jira_team, "hours_from": self.hours_from,
             "hours_to": self.hours_to, "check_interval": self.check_interval, "repos": self.repos})
     }
-
-    pub fn of_json(sent: &Value) -> Editing {
-        let field = |key: &str| text(sent, key).to_string();
-        Editing {
-            heading: field("heading"),
-            was: field("was"),
-            base: field("base"),
-            carry: field("carry"),
-            title: field("title"),
-            host: field("host"),
-            jira_team: field("jira_team"),
-            hours_from: field("hours_from"),
-            hours_to: field("hours_to"),
-            check_interval: field("check_interval"),
-            repos: field("repos"),
-        }
-    }
 }
 
 pub fn text<'a>(value: &'a Value, key: &str) -> &'a str {

@@ -204,10 +204,6 @@ impl UndoView {
             why: preview["why"].as_str().unwrap_or("").into(),
         }
     }
-
-    pub fn view(preview: &Value) -> Value {
-        serde_json::to_value(Self::view_typed(preview)).unwrap_or(Value::Null)
-    }
 }
 
 #[cfg(test)]

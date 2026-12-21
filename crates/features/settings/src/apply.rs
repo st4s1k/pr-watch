@@ -92,18 +92,6 @@ impl<'a> Apply<'a> {
             .collect()
     }
 
-    pub fn apply(
-        &self,
-        raw: &Value,
-        check_only: bool,
-        by: Option<&str>,
-        git: Option<&dyn Git>,
-        account: Result<&dyn GitHost, &str>,
-    ) -> Value {
-        serde_json::to_value(self.apply_typed(raw, check_only, by, git, account))
-            .unwrap_or(Value::Null)
-    }
-
     pub fn apply_typed(
         &self,
         raw: &Value,
@@ -113,10 +101,6 @@ impl<'a> Apply<'a> {
         account: Result<&dyn GitHost, &str>,
     ) -> ConfigSaveOutcome {
         self.run_typed(raw, check_only, by, git, Some(account))
-    }
-
-    pub fn keep(&self, raw: &Value, by: &str, git: Option<&dyn Git>) -> Value {
-        serde_json::to_value(self.keep_typed(raw, by, git)).unwrap_or(Value::Null)
     }
 
     pub fn keep_typed(&self, raw: &Value, by: &str, git: Option<&dyn Git>) -> ConfigSaveOutcome {

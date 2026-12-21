@@ -1,4 +1,4 @@
-use prw_answers::repostool::{ReposAct, ReposPress};
+use prw_answers::repostool::ReposAct;
 use prw_core::environment::Environment;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
@@ -12,8 +12,6 @@ use crate::apply::Apply;
 use crate::error::Error;
 use crate::file::ConfigFile;
 use crate::level::same_group_name;
-use crate::presetform::Editing;
-use crate::repostooltyped::ReposToolTyped;
 use crate::rules::{self, Row as RuleRow};
 use crate::rulesview;
 
@@ -30,10 +28,6 @@ pub struct ReposTool<'a> {
 
 fn text(value: &Value) -> String {
     value.as_str().unwrap_or("").trim().to_string()
-}
-
-fn string(request: &Value, key: &str) -> String {
-    text(&request[key])
 }
 
 impl<'a> ReposTool<'a> {
@@ -54,18 +48,6 @@ impl<'a> ReposTool<'a> {
     pub fn with_board(mut self, board: Option<&'a dyn TicketBoard>) -> Self {
         self.board = board;
         self
-    }
-
-    pub fn answer(&self) -> Value {
-        ReposToolTyped(self)
-            .answer_typed()
-            .and_then(|answer| {
-                serde_json::to_value(answer).map_err(|why| crate::Error::Json {
-                    step: "settings repos encode",
-                    why,
-                })
-            })
-            .unwrap_or_else(|why| json!({"error": why.to_string()}))
     }
 
     fn assign_repos(form: &mut Value, was: &str, name: &str, wanted: Option<&Value>) {
@@ -159,38 +141,7 @@ impl<'a> ReposTool<'a> {
         grid
     }
 
-    pub fn press(&self, request: &Value) -> (u16, Value) {
-        let (stamp, raw) = ConfigFile::of(self.state_dir).read_or_empty_stamped();
-        let word = string(request, "do");
-        let Some(act) = Act::of(&word) else {
-            let done = refused(format!("not a press: {word}"));
-            return self.finished(done);
-        };
-        let seen = request["stamp"].as_str();
-        if act.acts_on_page() && seen.is_some_and(|seen| seen != stamp) {
-            return (409, self.said(false, CHANGED_OUTSIDE, &json!({})));
-        }
-        let done = match act {
-            Act::RepoSet => self.repo_set(&raw, request),
-            Act::RepoStop => self.repo_stop(&raw, request),
-            Act::RuleSave => self.rule_save(&raw, request),
-            Act::RuleDrop => self.rule_drop(&raw, request),
-            Act::RuleMove => self.rule_move(&raw, request),
-            Act::GroupSave => self.group_save(&raw, request),
-            Act::GroupDrop => self.group_drop(&raw, request),
-            Act::PresetOpen => return self.preset_open(request),
-            Act::PresetSave => return self.preset_save(request),
-            Act::PresetUse => return self.preset_use(&raw, request),
-            Act::PresetDelete => return self.preset_delete(request),
-            Act::RefsAdd => self.refs_add(&raw, request),
-            Act::RefsDrop => self.refs_drop(&raw, request),
-            Act::RefsFetch => return self.refs_fetch(),
-        };
-        self.finished(done)
-    }
-
-    pub(crate) fn acts_on_page(act: &prw_answers::repostool::ReposAct) -> bool {
-        use prw_answers::repostool::ReposAct;
+    pub(crate) fn acts_on_page(act: &ReposAct) -> bool {
         match act {
             ReposAct::RepoSet { .. }
             | ReposAct::RepoStop { .. }
@@ -207,17 +158,6 @@ impl<'a> ReposTool<'a> {
             | ReposAct::PresetDelete { .. }
             | ReposAct::RefsFetch => false,
         }
-    }
-
-    fn finished(&self, done: Done) -> (u16, Value) {
-        match done {
-            Ok(message) => (200, self.said(true, &message, &json!({}))),
-            Err((message, errors)) => (400, self.said(false, &message, &json!(errors))),
-        }
-    }
-
-    fn said(&self, ok: bool, message: &str, errors: &Value) -> Value {
-        json!({"ok": ok, "message": message, "errors": errors, "view": self.answer()})
     }
 
     pub(crate) fn save(
@@ -283,15 +223,6 @@ impl<'a> ReposTool<'a> {
         self.save(raw, &form, key == "host", &rekey)
     }
 
-    fn repo_set(&self, raw: &Value, request: &Value) -> Done {
-        self.repo_set_typed(
-            raw,
-            &string(request, "repo"),
-            &string(request, "key"),
-            &string(request, "value"),
-        )
-    }
-
     fn entry_of(raw: &Value, repo: &str) -> Option<usize> {
         raw["repos"]
             .as_array()?
@@ -308,10 +239,6 @@ impl<'a> ReposTool<'a> {
         .map(|_| format!("{repo} is no longer watched."))
     }
 
-    fn repo_stop(&self, raw: &Value, request: &Value) -> Done {
-        self.repo_stop_typed(raw, &string(request, "repo"))
-    }
-
     fn rules_saved(&self, raw: &Value, rows: &[RuleRow]) -> Done {
         let listed = rules::config_rules(rows, &raw["groups"]);
         let mut form = raw.clone();
@@ -324,11 +251,6 @@ impl<'a> ReposTool<'a> {
             listed.get(at).map(|(_, row)| format!("rules.{row}"))
         };
         self.save(raw, &form, false, &rekey)
-    }
-
-    fn asked_row(request: &Value) -> Option<usize> {
-        let row = request["n"].as_u64()?;
-        Some(usize::try_from(row).unwrap_or(usize::MAX))
     }
 
     pub(crate) fn rule_save_typed(&self, raw: &Value, save: &RuleSave<'_>) -> Done {
@@ -363,21 +285,6 @@ impl<'a> ReposTool<'a> {
         self.rules_saved(raw, &rows)
     }
 
-    fn rule_save(&self, raw: &Value, request: &Value) -> Done {
-        self.rule_save_typed(
-            raw,
-            &RuleSave {
-                asked: Self::asked_row(request),
-                repo: &string(request, "repo"),
-                who: &string(request, "who"),
-                level: &string(request, "level"),
-                auto_approve: &string(request, "auto_approve"),
-                suggest_conflicts: &string(request, "suggest_conflicts"),
-                investigate_checks: &string(request, "investigate_checks"),
-            },
-        )
-    }
-
     pub(crate) fn rule_drop_typed(&self, raw: &Value, n: Option<usize>) -> Done {
         let mut rows = rules::listed(raw);
         let Some(n) = n.filter(|n| *n < rows.len()) else {
@@ -386,10 +293,6 @@ impl<'a> ReposTool<'a> {
         rows.remove(n);
         self.rules_saved(raw, &rows)
             .map(|_| "The rule is removed.".into())
-    }
-
-    fn rule_drop(&self, raw: &Value, request: &Value) -> Done {
-        self.rule_drop_typed(raw, Self::asked_row(request))
     }
 
     pub(crate) fn rule_move_typed(&self, raw: &Value, n: Option<usize>, up: bool) -> Done {
@@ -407,14 +310,6 @@ impl<'a> ReposTool<'a> {
         }
         rows.swap(n, other);
         self.rules_saved(raw, &rows).map(|_| "Moved.".into())
-    }
-
-    fn rule_move(&self, raw: &Value, request: &Value) -> Done {
-        self.rule_move_typed(
-            raw,
-            Self::asked_row(request),
-            string(request, "dir") == "up",
-        )
     }
 
     pub(crate) fn group_save_typed(
@@ -463,27 +358,6 @@ impl<'a> ReposTool<'a> {
         self.save(raw, &form, false, &|_| None)
     }
 
-    fn group_save(&self, raw: &Value, request: &Value) -> Done {
-        let logins: Vec<String> = request["logins"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(text)
-            .collect();
-        let repos: Option<Vec<String>> = request
-            .get("repos")
-            .and_then(Value::as_array)
-            .map(|items| items.iter().map(text).collect());
-        self.group_save_typed(
-            raw,
-            &string(request, "was"),
-            &string(request, "name"),
-            &logins,
-            repos.as_deref(),
-            request["default"].as_bool(),
-        )
-    }
-
     pub(crate) fn group_drop_typed(&self, raw: &Value, name: &str) -> Done {
         let name = name.trim();
         let mut form = raw.clone();
@@ -494,10 +368,6 @@ impl<'a> ReposTool<'a> {
         Self::assign_default(&mut form, name, name, Some(false));
         self.save(raw, &form, false, &|_| None)
             .map(|_| format!("{name} is removed."))
-    }
-
-    fn group_drop(&self, raw: &Value, request: &Value) -> Done {
-        self.group_drop_typed(raw, &string(request, "name"))
     }
 
     pub(crate) fn refs_add_typed(&self, raw: &Value, folder: &str) -> Done {
@@ -511,10 +381,6 @@ impl<'a> ReposTool<'a> {
             form["reference_repos"] = json!(listed);
         })
         .map(|_| format!("{folder} is a reference now."))
-    }
-
-    fn refs_add(&self, raw: &Value, request: &Value) -> Done {
-        self.refs_add_typed(raw, &string(request, "folder"))
     }
 
     pub(crate) fn refs_drop_typed(&self, raw: &Value, folder: &str) -> Done {
@@ -536,58 +402,6 @@ impl<'a> ReposTool<'a> {
         })
         .map(|_| format!("{folder} is no longer a reference."))
     }
-
-    fn refs_drop(&self, raw: &Value, request: &Value) -> Done {
-        self.refs_drop_typed(raw, &string(request, "folder"))
-    }
-
-    fn outcome_reply(outcome: prw_answers::repostool::ReposPressOutcome) -> (u16, Value) {
-        let status = outcome.status;
-        (status, serde_json::to_value(outcome).unwrap_or(Value::Null))
-    }
-
-    fn refs_fetch(&self) -> (u16, Value) {
-        Self::outcome_reply(ReposToolTyped(self).press_typed(&ReposPress {
-            stamp: None,
-            act: ReposAct::RefsFetch,
-        }))
-    }
-
-    fn preset_open(&self, request: &Value) -> (u16, Value) {
-        Self::outcome_reply(ReposToolTyped(self).press_typed(&ReposPress {
-            stamp: None,
-            act: ReposAct::PresetOpen {
-                how: string(request, "how"),
-                title: string(request, "title"),
-            },
-        }))
-    }
-
-    fn preset_save(&self, request: &Value) -> (u16, Value) {
-        let editor = ReposToolTyped::editing_to_editor(&Editing::of_json(&request["editor"]));
-        Self::outcome_reply(ReposToolTyped(self).press_typed(&ReposPress {
-            stamp: None,
-            act: ReposAct::PresetSave { editor },
-        }))
-    }
-
-    fn preset_use(&self, _raw: &Value, request: &Value) -> (u16, Value) {
-        Self::outcome_reply(ReposToolTyped(self).press_typed(&ReposPress {
-            stamp: None,
-            act: ReposAct::PresetUse {
-                title: string(request, "title"),
-            },
-        }))
-    }
-
-    fn preset_delete(&self, request: &Value) -> (u16, Value) {
-        Self::outcome_reply(ReposToolTyped(self).press_typed(&ReposPress {
-            stamp: None,
-            act: ReposAct::PresetDelete {
-                title: string(request, "title"),
-            },
-        }))
-    }
 }
 
 pub(crate) struct RuleSave<'a> {
@@ -601,58 +415,6 @@ pub(crate) struct RuleSave<'a> {
 }
 
 pub(crate) type Done = Result<String, (String, BTreeMap<String, String>)>;
-
-#[derive(PartialEq)]
-enum Act {
-    RepoSet,
-    RepoStop,
-    RuleSave,
-    RuleDrop,
-    RuleMove,
-    GroupSave,
-    GroupDrop,
-    PresetOpen,
-    PresetSave,
-    PresetUse,
-    PresetDelete,
-    RefsAdd,
-    RefsDrop,
-    RefsFetch,
-}
-
-const OFF_PAGE: &[Act] = &[
-    Act::PresetOpen,
-    Act::PresetSave,
-    Act::PresetUse,
-    Act::PresetDelete,
-    Act::RefsFetch,
-];
-
-impl Act {
-    fn acts_on_page(&self) -> bool {
-        !OFF_PAGE.contains(self)
-    }
-
-    fn of(word: &str) -> Option<Act> {
-        Some(match word {
-            "repo.set" => Act::RepoSet,
-            "repo.stop" => Act::RepoStop,
-            "rule.save" => Act::RuleSave,
-            "rule.drop" => Act::RuleDrop,
-            "rule.move" => Act::RuleMove,
-            "group.save" => Act::GroupSave,
-            "group.drop" => Act::GroupDrop,
-            "preset.open" => Act::PresetOpen,
-            "preset.save" => Act::PresetSave,
-            "preset.use" => Act::PresetUse,
-            "preset.delete" => Act::PresetDelete,
-            "refs.add" => Act::RefsAdd,
-            "refs.drop" => Act::RefsDrop,
-            "refs.fetch" => Act::RefsFetch,
-            _ => return None,
-        })
-    }
-}
 
 enum Detail {
     AutoReview,

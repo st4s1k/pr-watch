@@ -9,8 +9,6 @@ use serde_json::{json, Value};
 struct AddResult {
     ok: bool,
     status: String,
-    added: Vec<String>,
-    present: Vec<String>,
     path: Option<String>,
     backup: Option<String>,
     message: Option<String>,
@@ -67,8 +65,6 @@ impl Permissions {
             return AddResult {
                 ok: false,
                 status: "failed: no home folder".into(),
-                added: Vec::new(),
-                present: Vec::new(),
                 path: None,
                 backup: None,
                 message: Some("Not added: no home folder".into()),
@@ -78,8 +74,6 @@ impl Permissions {
         let fail = |why: String| AddResult {
             ok: false,
             status: format!("failed: {why}"),
-            added: Vec::new(),
-            present: Vec::new(),
             path: Some(short_path.clone()),
             backup: None,
             message: Some(format!("Not added: {why}")),
@@ -115,17 +109,10 @@ impl Permissions {
             .filter(|rule| !have.contains(rule))
             .cloned()
             .collect();
-        let present: Vec<String> = wanted
-            .iter()
-            .filter(|rule| have.contains(rule))
-            .cloned()
-            .collect();
         if added.is_empty() {
             return AddResult {
                 ok: true,
                 status: "present".into(),
-                added,
-                present,
                 path: Some(short_path),
                 backup: None,
                 message: None,
@@ -142,8 +129,6 @@ impl Permissions {
         AddResult {
             ok: true,
             status: "added".into(),
-            added,
-            present,
             path: Some(short_path),
             backup,
             message: None,
@@ -163,29 +148,6 @@ impl Permissions {
         } else {
             Err(crate::Error::Refused(words))
         }
-    }
-
-    pub fn add(state_dir: &StateDir) -> Value {
-        let result = Self::apply(state_dir);
-        if !result.ok {
-            let mut body = json!({
-                "ok": false,
-                "status": result.status,
-                "message": result.message.unwrap_or_default(),
-            });
-            if let Some(path) = result.path {
-                body["path"] = json!(path);
-            }
-            return body;
-        }
-        json!({
-            "ok": true,
-            "status": result.status,
-            "added": result.added,
-            "present": result.present,
-            "path": result.path,
-            "backup": result.backup,
-        })
     }
 }
 

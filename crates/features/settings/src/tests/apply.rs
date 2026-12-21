@@ -295,17 +295,21 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
         })
     };
 
-    let refused = Apply::of(&state_dir).apply(&form(&inside), true, None, Some(&git), Ok(&account));
-    let said = refused["errors"]["reference_repos"]
-        .as_str()
+    let refused =
+        Apply::of(&state_dir).apply_typed(&form(&inside), true, None, Some(&git), Ok(&account));
+    let said = refused
+        .errors
+        .get("reference_repos")
+        .map(String::as_str)
         .unwrap_or_default();
     assert!(
         said.contains("not the top of a git repository (it is guides inside one)"),
-        "{refused}"
+        "{refused:?}"
     );
 
-    let taken = Apply::of(&state_dir).apply(&form(&plain), false, None, Some(&git), Ok(&account));
-    assert_eq!(taken["errors"]["reference_repos"], Value::Null, "{taken}");
+    let taken =
+        Apply::of(&state_dir).apply_typed(&form(&plain), false, None, Some(&git), Ok(&account));
+    assert_eq!(taken.errors.get("reference_repos"), None, "{taken:?}");
     let synced = RefCommits::of(&state_dir, Some(&git)).fetch_now();
     assert_eq!(synced["ok"], json!(true), "{synced}");
     let record: Value =

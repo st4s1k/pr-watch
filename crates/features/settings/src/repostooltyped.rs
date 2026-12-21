@@ -168,7 +168,7 @@ impl ReposToolTyped<'_> {
         }
     }
 
-    pub(crate) fn editing_to_editor(editing: &Editing) -> PresetEditor {
+    fn editing_to_editor(editing: &Editing) -> PresetEditor {
         PresetEditor {
             heading: editing.heading.clone(),
             was: editing.was.clone(),

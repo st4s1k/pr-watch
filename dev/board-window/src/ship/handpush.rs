@@ -8,6 +8,7 @@ use super::release::ShipRelease;
 use super::world::Real;
 use super::{short, MAIN};
 use crate::queue::Queue;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -24,6 +25,10 @@ pub struct Here {
 
 impl Here {
     pub fn git(&self) -> Command {
+        self.git_with(std::env::vars_os())
+    }
+
+    pub fn git_with(&self, vars: impl IntoIterator<Item = (OsString, OsString)>) -> Command {
         let mut git = Command::new("git");
         git.arg("-C")
             .arg(&self.dir)
@@ -31,7 +36,7 @@ impl Here {
             .env("GIT_TERMINAL_PROMPT", "0")
             .env_remove("GIT_CONFIG_COUNT")
             .env_remove("PRW_STATE_DIR");
-        for (key, _) in std::env::vars_os() {
+        for (key, _) in vars {
             if let Some(name) = key.to_str() {
                 if name.starts_with("GIT_CONFIG_KEY_") || name.starts_with("GIT_CONFIG_VALUE_") {
                     git.env_remove(name);

@@ -16,18 +16,21 @@ use std::process::Stdio;
 
 #[test]
 fn here_git_disables_terminal_prompt_and_strips_session_git_config() {
-    std::env::set_var("GIT_CONFIG_COUNT", "2");
-    std::env::set_var("GIT_CONFIG_KEY_0", "credential.helper");
-    std::env::set_var("GIT_CONFIG_VALUE_0", "");
-    std::env::set_var("GIT_CONFIG_KEY_1", "credential.helper");
-    std::env::set_var("GIT_CONFIG_VALUE_1", "!'/bin/prw' git-credential");
-    std::env::set_var("PRW_STATE_DIR", "/tmp/devchat");
+    let vars = [
+        ("GIT_CONFIG_COUNT", "2"),
+        ("GIT_CONFIG_KEY_0", "credential.helper"),
+        ("GIT_CONFIG_VALUE_0", ""),
+        ("GIT_CONFIG_KEY_1", "credential.helper"),
+        ("GIT_CONFIG_VALUE_1", "!'/bin/prw' git-credential"),
+        ("PRW_STATE_DIR", "/tmp/devchat"),
+    ]
+    .map(|(key, value)| (OsString::from(key), OsString::from(value)));
 
     let here = Here {
         dir: std::env::temp_dir(),
         tools: std::env::temp_dir(),
     };
-    let mut cmd = here.git();
+    let mut cmd = here.git_with(vars);
     let envs: HashMap<OsString, Option<OsString>> = cmd
         .get_envs()
         .map(|(k, v)| (k.to_os_string(), v.map(std::ffi::OsStr::to_os_string)))
@@ -62,16 +65,30 @@ fn here_git_disables_terminal_prompt_and_strips_session_git_config() {
         String::from_utf8_lossy(&out.stdout).trim(),
         "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
     );
+}
 
-    for key in [
-        "GIT_CONFIG_COUNT",
-        "GIT_CONFIG_KEY_0",
-        "GIT_CONFIG_VALUE_0",
-        "GIT_CONFIG_KEY_1",
-        "GIT_CONFIG_VALUE_1",
-        "PRW_STATE_DIR",
-    ] {
-        std::env::remove_var(key);
+#[test]
+fn here_git_without_a_list_still_disables_the_prompt_and_strips_count_and_state_dir() {
+    let here = Here {
+        dir: std::env::temp_dir(),
+        tools: std::env::temp_dir(),
+    };
+    let cmd = here.git();
+    let envs: HashMap<OsString, Option<OsString>> = cmd
+        .get_envs()
+        .map(|(k, v)| (k.to_os_string(), v.map(std::ffi::OsStr::to_os_string)))
+        .collect();
+
+    assert_eq!(
+        envs.get(&OsString::from("GIT_TERMINAL_PROMPT")),
+        Some(&Some(OsString::from("0")))
+    );
+    for key in ["GIT_CONFIG_COUNT", "PRW_STATE_DIR"] {
+        assert_eq!(
+            envs.get(&OsString::from(key)),
+            Some(&None),
+            "expected {key} to be removed"
+        );
     }
 }
 

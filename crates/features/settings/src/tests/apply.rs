@@ -531,3 +531,38 @@ fn two_texts_saved_at_the_same_moment_both_stay_saved() {
     assert_eq!(now["usage"]["window"], json!(5), "{now}");
     assert_eq!(now["jira_team"], json!("platform"), "{now}");
 }
+
+#[test]
+fn a_tickets_folder_that_cannot_be_created_is_refused_and_nothing_is_saved() {
+    let state_dir = world("tickets-dir-bad", &json!({"me": "me"}));
+    let bad = format!("{}/notes", state_dir.config().display());
+    let done = set_part(&state_dir, "tickets_dir", &json!(bad));
+    assert_eq!(done["ok"], json!(false), "{done}");
+    assert_eq!(
+        done["errors"]["tickets_dir"],
+        json!("cannot be created here")
+    );
+    assert!(saved(&state_dir).get("tickets_dir").is_none());
+}
+
+#[test]
+fn a_tickets_folder_that_can_be_created_is_saved() {
+    let state_dir = world("tickets-dir-good", &json!({"me": "me"}));
+    let home = state_dir.config().parent().unwrap().to_path_buf();
+    let good = format!("{}/tickets/new", home.display());
+    let done = set_part(&state_dir, "tickets_dir", &json!(good));
+    assert_eq!(done["ok"], json!(true), "{done}");
+    assert_eq!(saved(&state_dir)["tickets_dir"], json!(good));
+}
+
+#[test]
+fn an_empty_tickets_folder_clears_it() {
+    let state_dir = world("tickets-dir-empty", &json!({"me": "me"}));
+    let home = state_dir.config().parent().unwrap().to_path_buf();
+    let good = format!("{}/tickets", home.display());
+    set_part(&state_dir, "tickets_dir", &json!(good));
+    assert_eq!(saved(&state_dir)["tickets_dir"], json!(good));
+    let done = set_part(&state_dir, "tickets_dir", &json!(" "));
+    assert_eq!(done["ok"], json!(true), "{done}");
+    assert!(saved(&state_dir).get("tickets_dir").is_none());
+}

@@ -211,6 +211,10 @@ impl<'a> Apply<'a> {
             return json!({"ok": false, "errors": {key: "not a setting"}});
         }
         if let Some(part) = part.filter(|_| rule.is_none()) {
+            let typed = value.as_str().map(str::trim).unwrap_or_default();
+            if key == "tickets_dir" && !typed.is_empty() && !crate::check::creatable(typed) {
+                return json!({"ok": false, "errors": {key: "cannot be created here"}});
+            }
             return self.set_part(key, part, value, by);
         }
         if let Some(why) = self.file().broken() {

@@ -288,7 +288,7 @@ impl Form {
     }
 }
 
-fn creatable(path: &str) -> bool {
+pub(crate) fn creatable(path: &str) -> bool {
     let mut at = ConfigFile::expand(path);
     while !at.exists() {
         match at.parent() {

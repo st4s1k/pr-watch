@@ -8,7 +8,6 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::listed::Listed;
-use prw_sessions::messenger::Messenger;
 use prw_sessions::once::{self, Once};
 use prw_sessions::owner::{Looked, Owner};
 use prw_store::check::Round;
@@ -205,6 +204,16 @@ impl Held<'_> {
         else {
             return;
         };
+        let once = Once {
+            state_dir,
+            key,
+            ids: &ids,
+            one,
+            link,
+        };
+        if once.rests(ctx.conn, ctx.now) {
+            return;
+        }
         let shell = Shell {
             reg: ctx.reg,
             now: ctx.now,
@@ -213,7 +222,7 @@ impl Held<'_> {
             log::action(&format!("{key}: {}", ShellError::into_failure(why).line));
             return;
         }
-        if let Err(why) = Messenger::of(state_dir, link).send(one, &text) {
+        if let Err(why) = once.reach(ctx, &text) {
             log::action(&format!("{key}: {} was not reminded: {why}", one.name));
             for id in ids {
                 keep::Keep::on(ctx.conn)

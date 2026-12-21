@@ -82,3 +82,244 @@ fn marked_reuses_one_session_scan_across_open_prs() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+mod unreached {
+    use prw_core::cli::provider::Provider;
+    use prw_core::process::Failed;
+    use prw_pr::autofix;
+    use prw_pr::pr::Pr;
+    use prw_sessions::listed::Listed;
+    use prw_sessions::once::{Once, UNREACHED};
+    use prw_store::keep;
+    use prw_types::uncounted;
+
+    use crate::message::Open;
+    use crate::nudge::NUDGED;
+    use crate::world::{Mocks, World, KEY, NOW};
+
+    use super::super::{Held, SINCE, TOLD, WAIT};
+
+    const TEN_MINUTES: i64 = 10 * 60;
+
+    fn session(id: &str, socket: &str) -> Listed {
+        Listed {
+            pid: 7,
+            session: id.into(),
+            name: "orders".into(),
+            folder: "/work/orders".into(),
+            busy: false,
+            waiting: false,
+            socket: socket.into(),
+            started: 0,
+            updated: 0,
+        }
+    }
+
+    fn yours() -> Listed {
+        session("c-1", "/s/1.sock")
+    }
+
+    fn send(world: &mut World, one: &Listed, link: &dyn Provider, id: &str, now: i64) -> bool {
+        let state_dir = world.state_dir.clone();
+        let ids = [id.to_string()];
+        Once {
+            state_dir: &state_dir,
+            key: KEY,
+            ids: &ids,
+            one,
+            link,
+        }
+        .send(&mut world.ctx(now), "PR Watch: f-1 is open")
+    }
+
+    fn unreached(world: &World, one: &Listed) -> Option<(i64, i64)> {
+        Once::unreached(&world.conn, KEY, one).map(|kept| (kept.first, kept.last))
+    }
+
+    fn failing(runs: usize) -> Mocks {
+        let mut mocks = Mocks::default();
+        mocks
+            .claude
+            .expect_message()
+            .times(runs)
+            .returning(|_, _, _| Err(Failed::Said("no session listens there".into())));
+        mocks
+    }
+
+    fn open(world: &mut World) -> Open {
+        let picture = world.picture();
+        Open::read(&world.ctx(NOW), KEY, &picture).unwrap()
+    }
+
+    fn check(world: &mut World, link: &dyn Provider, now: i64) {
+        let picture = world.picture();
+        let open = open(world);
+        let state_dir = world.state_dir.clone();
+        let ctx = &mut world.ctx(now);
+        Held::hold(ctx, KEY, true, NOW).unwrap();
+        Held::tell(ctx, &state_dir, KEY, &picture, &open, &yours(), link);
+        Held::remind(ctx, &state_dir, KEY, None, &open.marks(), &yours(), link);
+    }
+
+    fn remind(world: &mut World, link: &dyn Provider, now: i64) {
+        let marks = open(world).marks();
+        let state_dir = world.state_dir.clone();
+        Held::remind(
+            &mut world.ctx(now),
+            &state_dir,
+            KEY,
+            None,
+            &marks,
+            &yours(),
+            link,
+        );
+    }
+
+    #[test]
+    fn three_checks_a_minute_apart_try_an_unreachable_session_once() {
+        let mut world = World::holding("unreached-checks", Pr::Fixing, crate::world::picture());
+        world.found("f-1");
+        let mocks = failing(1);
+
+        for minute in 0..3 {
+            check(&mut world, &mocks.claude, NOW + 60 * minute);
+        }
+
+        let mark = open(&mut world).marks().remove(0);
+        assert_eq!(world.note(TOLD, &format!("{KEY}/{mark}")), None);
+    }
+
+    #[test]
+    fn a_reminder_waits_after_a_failed_try_and_writes_no_nudged_note() {
+        let mut world = World::holding("unreached-remind", Pr::Fixing, crate::world::picture());
+        world.found("f-1");
+        let mark = open(&mut world).marks().remove(0);
+        keep::Keep::on(&world.conn)
+            .note_put(SINCE, KEY, &NOW.to_string())
+            .unwrap();
+        keep::Keep::on(&world.conn)
+            .note_put(TOLD, &format!("{KEY}/{mark}"), &NOW.to_string())
+            .unwrap();
+        keep::Keep::on(&world.conn)
+            .note_put(autofix::CLAIMED, KEY, "you")
+            .unwrap();
+        let mocks = failing(1);
+
+        remind(&mut world, &mocks.claude, NOW + WAIT);
+        remind(&mut world, &mocks.claude, NOW + WAIT + 60);
+
+        assert_eq!(world.note(NUDGED, &format!("{KEY}/{mark}")), None);
+    }
+
+    #[test]
+    fn a_session_that_could_not_be_told_is_not_tried_again_a_minute_later() {
+        let mut world = World::new("once-minute");
+        let mocks = failing(1);
+
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW));
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW + 60));
+
+        assert_eq!(world.note(TOLD, &format!("{KEY}/f-1")), None);
+    }
+
+    #[test]
+    fn ten_awake_minutes_after_a_failed_try_the_session_is_tried_again_and_a_delivery_clears_the_failure(
+    ) {
+        let mut world = World::new("once-ten");
+        let mut mocks = Mocks::default();
+        let mut tries = 0;
+        mocks
+            .claude
+            .expect_message()
+            .times(2)
+            .returning(move |_, _, _| {
+                tries += 1;
+                if tries == 1 {
+                    Err(Failed::TimedOut)
+                } else {
+                    Ok("SENT\n".into())
+                }
+            });
+        let later = NOW + TEN_MINUTES + 1;
+
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW));
+        assert_eq!(unreached(&world, &yours()), Some((NOW, NOW)));
+        assert!(send(&mut world, &yours(), &mocks.claude, "f-1", later));
+
+        assert_eq!(
+            world.note(TOLD, &format!("{KEY}/f-1")),
+            Some(later.to_string())
+        );
+        assert_eq!(world.note(UNREACHED, KEY), None);
+    }
+
+    #[test]
+    fn a_failed_try_to_another_session_does_not_stop_a_try_and_is_replaced() {
+        let mut world = World::new("once-other");
+        let mocks = failing(2);
+        let before = session("c-0", "/s/0.sock");
+
+        assert!(!send(&mut world, &before, &mocks.claude, "f-1", NOW));
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW + 60));
+
+        assert_eq!(unreached(&world, &yours()), Some((NOW + 60, NOW + 60)));
+        assert_eq!(unreached(&world, &before), None);
+    }
+
+    #[test]
+    fn a_failed_try_older_than_the_hold_does_not_stop_a_try_and_is_replaced() {
+        let mut world = World::new("once-hold");
+        let mocks = failing(2);
+
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW));
+        keep::Keep::on(&world.conn)
+            .note_put(SINCE, KEY, &(NOW + 30).to_string())
+            .unwrap();
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW + 60));
+
+        assert_eq!(unreached(&world, &yours()), Some((NOW + 60, NOW + 60)));
+    }
+
+    #[test]
+    fn failed_tries_keep_the_first_failure_and_move_the_last() {
+        let mut world = World::new("once-first");
+        let mocks = failing(2);
+        let later = NOW + TEN_MINUTES + 1;
+
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW));
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-2", later));
+
+        assert_eq!(unreached(&world, &yours()), Some((NOW, later)));
+    }
+
+    #[test]
+    fn a_session_with_no_socket_starts_no_run_and_counts_as_a_failed_delivery() {
+        let mut world = World::new("once-socket");
+        let mocks = failing(0);
+        let quiet = session("c-1", "");
+
+        assert!(!send(&mut world, &quiet, &mocks.claude, "f-1", NOW));
+
+        assert_eq!(unreached(&world, &quiet), Some((NOW, NOW)));
+    }
+
+    #[test]
+    fn a_sleep_after_a_failed_try_does_not_count_toward_the_wait() {
+        uncounted::reset();
+        let eight_hours = 8 * 3600;
+        uncounted::tick_at(NOW, std::time::Duration::from_secs(0));
+        uncounted::tick_at(NOW + eight_hours, std::time::Duration::from_secs(0));
+        let mut world = World::new("once-sleep");
+        let mocks = failing(1);
+
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW));
+        assert!(!send(
+            &mut world,
+            &yours(),
+            &mocks.claude,
+            "f-1",
+            NOW + eight_hours + 60
+        ));
+        uncounted::reset();
+    }
+}

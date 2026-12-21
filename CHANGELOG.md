@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session of yours that cannot be reached is tried again after 10 minutes
+
+- **Fixed** When PR Watch cannot reach your session that holds a PR's branch, it now waits 10 minutes before it tries again.
+  Before, every check started one more Claude run for that PR, and each could hold the check for up to 2 minutes.
+
 ### Ticking a By hand step never wipes the steps ticked before
 
 - **Fixed** On a merged PR's card, a tick on a By hand step now says it failed when the kept ticks cannot be read, and keeps them. Before, it said "checked" and dropped every earlier tick.

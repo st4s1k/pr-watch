@@ -163,7 +163,6 @@ impl<'a> Apply<'a> {
             .is_some_and(|saved| saved["phone_access"] == json!(true));
         Self::read_turned_on(saved.as_ref(), &mut clean);
         clean["phone_access"] = json!(phone_on);
-        let existed = self.state_dir.config().exists();
         let who = by.unwrap_or("dashboard: Settings");
         let saved_by = if by == Some(UNDO_BY) {
             self.file().save(&clean, true, who)
@@ -178,14 +177,6 @@ impl<'a> Apply<'a> {
                 ..ConfigSaveOutcome::default()
             };
         }
-        let applied = format!(
-            "config.json saved{}",
-            if existed {
-                " (previous version: config.json.bak)"
-            } else {
-                ""
-            }
-        );
         ConfigSaveOutcome {
             ok: true,
             errors: std::collections::BTreeMap::new(),
@@ -195,7 +186,6 @@ impl<'a> Apply<'a> {
                     "config".into(),
                     json!(self.file().read_raw().ok().flatten()),
                 ),
-                ("applied".into(), json!([applied])),
             ]),
             ..ConfigSaveOutcome::default()
         }
@@ -434,7 +424,6 @@ impl<'a> Apply<'a> {
     }
 
     fn written(&self, by: &str, change: impl FnOnce(&mut Value)) -> Value {
-        let existed = self.state_dir.config().exists();
         let saved = self.file().edit(true, by, |merged| {
             change(merged);
             Ok((true, ()))
@@ -442,15 +431,7 @@ impl<'a> Apply<'a> {
         if let Err(why) = saved {
             return json!({"ok": false, "errors": {"_": why.to_string()}});
         }
-        let applied = format!(
-            "config.json saved{}",
-            if existed {
-                " (previous version: config.json.bak)"
-            } else {
-                ""
-            }
-        );
-        json!({"ok": true, "errors": {}, "config": self.file().read_raw().ok().flatten(), "applied": [applied]})
+        json!({"ok": true, "errors": {}, "config": self.file().read_raw().ok().flatten()})
     }
 
     fn remove(raw: &mut Value, path: &[&str]) {

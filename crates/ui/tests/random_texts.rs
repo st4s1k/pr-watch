@@ -54,7 +54,6 @@ proptest! {
         let _ = procs.rest_by_cpu(3);
         let _ = procs.by_memory(3);
         let _ = procs.ours();
-        let _ = procs.rss_of("cargo");
     }
 
     #[test]

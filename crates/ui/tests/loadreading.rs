@@ -1,4 +1,4 @@
-use prw_ui::loadreading::{Reading, Texts, GB};
+use prw_ui::loadreading::{Reading, Texts};
 use prw_ui::memory::{Memory, Pressure};
 use prw_ui::space::Space;
 use prw_ui::whole::Whole;
@@ -90,10 +90,4 @@ fn the_reading_is_one_pass_over_the_texts() {
     assert_eq!(r.main.unwrap().free, 86815616 * 1024);
     assert!(r.builds.is_none());
     assert!(r.memory.is_some());
-}
-
-#[test]
-fn fseventsd_reads_the_memory_of_the_fseventsd_process() {
-    let big = Reading::parse([1.0; 3], 10, 20.0, &texts(3 * 1024 * 1024), |_| false);
-    assert_eq!(big.fseventsd(), 3 * GB);
 }

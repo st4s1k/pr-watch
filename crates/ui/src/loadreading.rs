@@ -5,7 +5,6 @@ use crate::space::Space;
 use num_traits::ToPrimitive;
 
 pub const GB: u64 = 1024 * 1024 * 1024;
-const FSEVENTSD: &str = "fseventsd";
 
 pub struct Texts {
     pub ps: String,
@@ -87,9 +86,5 @@ impl Reading {
 
     pub fn cpu_of_all(&self) -> f32 {
         self.procs.cpu() / self.cores.max(1).to_f32().unwrap_or(1.0)
-    }
-
-    pub fn fseventsd(&self) -> u64 {
-        self.procs.rss_of(FSEVENTSD)
     }
 }

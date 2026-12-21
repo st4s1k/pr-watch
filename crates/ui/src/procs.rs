@@ -148,14 +148,6 @@ impl Procs {
         std::iter::once(all).chain(rows).collect()
     }
 
-    pub fn rss_of(&self, name: &str) -> u64 {
-        self.rows
-            .iter()
-            .filter(|p| p.name == name)
-            .map(|p| p.rss)
-            .sum()
-    }
-
     fn grouped(&self, key: impl Fn(&Proc) -> Option<String>) -> Vec<Group> {
         let mut by: HashMap<String, Group> = HashMap::new();
         for p in &self.rows {

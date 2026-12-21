@@ -122,7 +122,14 @@ impl Changes<'_> {
                     None if report.seen.contains(repo) => vec![("opened".to_string(), false)],
                     None => vec![("first look".to_string(), false)],
                 };
+                let named = failing(picture).iter().any(|name| {
+                    said.iter()
+                        .any(|(text, _)| *text == format!("{name} failed"))
+                });
                 for event in news.iter().filter(|event| event.key == picture.key) {
+                    if event.kind == "red-check" && named {
+                        continue;
+                    }
                     let words = event
                         .text
                         .split_once(": ")

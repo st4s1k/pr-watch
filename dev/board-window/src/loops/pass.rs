@@ -117,7 +117,7 @@ impl Pass {
     }
 
     pub fn sleep(&mut self, seconds: u64) {
-        self.waits.sleep(seconds);
+        self.waits.nap(seconds);
     }
 
     pub fn came(&mut self) -> bool {

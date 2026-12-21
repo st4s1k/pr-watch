@@ -129,7 +129,7 @@ impl Waits {
                             .unwrap_or(&h.said),
                     );
                     standing::update_current(|s, now| s.set_wait(WaitWhy::Hold, None, now));
-                    clock.sleep(POLL);
+                    clock.nap(POLL);
                     continue;
                 }
                 state.waiting("");
@@ -149,7 +149,7 @@ impl Waits {
             });
             pause.get_or_insert_with(|| crate::pausespan::PauseSpan::of(&why).entered());
             said = why;
-            clock.sleep(LOOK);
+            clock.nap(LOOK);
         }
     }
 }

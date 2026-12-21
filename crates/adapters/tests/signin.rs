@@ -92,6 +92,7 @@ fn a_token_without_a_scopes_header_is_taken() {
 #[test]
 fn a_host_that_does_not_answer_says_so_and_saves_nothing() {
     let s = testkit::Sandbox::answering(&json!([]));
+    std::env::set_var("PRW_TIME_SCALE", "1000");
     s.world(&json!({"answers": [{"call": "GET user", "drop": true}]}).to_string());
 
     let refused = github().sign_in("ghe.example.com", "token-1");
@@ -103,6 +104,13 @@ fn a_host_that_does_not_answer_says_so_and_saves_nothing() {
     assert!(!s
         .github_tokens()
         .contains_key("pr-watch-github/ghe.example.com"));
+    assert_eq!(
+        s.github_seen()
+            .iter()
+            .filter(|line| *line == "GET user")
+            .count(),
+        4
+    );
 }
 
 #[test]

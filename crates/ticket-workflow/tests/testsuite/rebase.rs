@@ -1392,7 +1392,7 @@ mod act_rebase_patches {
                 "drop": true
             })],
         );
-        let offline = s.prw(&["check", "--once"]);
+        let offline = s.prw_with(&[("PRW_TIME_SCALE", "120")], "", &["check", "--once"]);
         assert_eq!(offline.code, 0, "{}", offline.err);
         assert_eq!(
             note(&s, "note:privreviewed:orders#167").as_deref(),

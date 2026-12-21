@@ -151,7 +151,7 @@ mod cards {
         w.s.world(&json!({"answers": [{"call": "", "drop": true}]}).to_string());
         *w.now.borrow_mut() = T1_5.into();
         let _ = w.run(
-            &[("PRW_ZONE_OFFSET_MINUTES", "0")],
+            &[("PRW_ZONE_OFFSET_MINUTES", "0"), ("PRW_TIME_SCALE", "120")],
             "",
             &["check", "--once"],
         );

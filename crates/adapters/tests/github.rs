@@ -903,6 +903,7 @@ mod github_owner_repo {
             {"call": "GET repos/acme/orders", "status": 404, "body": {"message": "Not Found"}},
             {"call": "GET repos/acme/away", "drop": true}
         ]));
+        std::env::set_var("PRW_TIME_SCALE", "1000");
         let github = GithubApi::new();
         assert_eq!(github.login("git.x.com"), Ok("me".parse().unwrap()));
         let refused = github
@@ -922,6 +923,13 @@ mod github_owner_repo {
             }]
         );
         assert_eq!(s.github_seen()[0], "GET user");
+        assert_eq!(
+            s.github_seen()
+                .iter()
+                .filter(|line| *line == "GET repos/acme/away")
+                .count(),
+            4
+        );
     }
 
     #[test]
@@ -2119,6 +2127,7 @@ mod github_owner_reviews {
 
     #[test]
     fn a_failed_read_again_fails_the_call_and_never_gives_a_cut_pr() {
+        std::env::set_var("PRW_TIME_SCALE", "1000");
         for failure in [
             json!({"status": 403, "body": {"message": "API rate limit exceeded"}}),
             json!({"drop": true}),

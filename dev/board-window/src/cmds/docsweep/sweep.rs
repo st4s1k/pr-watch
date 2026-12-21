@@ -24,7 +24,7 @@ pub trait SweepWorld {
     fn tools(&self) -> String;
     fn repo(&self) -> String;
     fn swept(&mut self, full: bool);
-    fn begin(&mut self, full: bool) -> Releases;
+    fn begin(&mut self, full: bool) -> Option<Releases>;
     fn queue(&mut self, finished: bool) -> String;
     fn session(&mut self, task: &str, label: &str) -> String;
     fn say(&mut self, line: &str);
@@ -80,7 +80,10 @@ End with exactly one last line: READY docs, or FAILED docs · <why>."
 
 pub fn docs_day(w: &mut dyn SweepWorld, full: bool) -> bool {
     w.swept(full);
-    let r = w.begin(full);
+    let Some(r) = w.begin(full) else {
+        w.say("docs sweep: not run, its record could not be started");
+        return false;
+    };
     let all = full || r.from.is_empty();
     if !all && r.from == r.upto {
         w.say(&format!("docs sweep: nothing released since {}", r.from));
@@ -164,18 +167,17 @@ impl SweepWorld for Real {
         let _ = fs::write(self.state(mark), "");
     }
 
-    fn begin(&mut self, full: bool) -> Releases {
+    fn begin(&mut self, full: bool) -> Option<Releases> {
         let words: &[&str] = if full {
             &["begin", "--full"]
         } else {
             &["begin"]
         };
-        let record: Value = serde_json::from_str(&self.record(words)).unwrap_or_default();
-        let word = |key: &str| record[key].as_str().unwrap_or("").to_string();
-        Releases {
-            from: word("from"),
-            upto: word("upto"),
-        }
+        let record: Value = serde_json::from_str(&self.record(words)).ok()?;
+        Some(Releases {
+            from: record["from"].as_str().unwrap_or("").to_string(),
+            upto: record["upto"].as_str()?.to_string(),
+        })
     }
 
     fn queue(&mut self, finished: bool) -> String {

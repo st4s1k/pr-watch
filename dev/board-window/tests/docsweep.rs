@@ -1,6 +1,6 @@
 use crate::queueworld;
 use prw_dev::cmds::docsweep::sweep::{
-    all_pages, docs_day, full_batches, start, sweep_prompt, Releases, SweepWorld, DOCS_SWEEP,
+    all_pages, docs_day, full_batches, real, start, sweep_prompt, Releases, SweepWorld, DOCS_SWEEP,
 };
 use prw_dev::cmds::told::Told;
 use prw_dev::cmds::{docsweep, queueadd, queuedir};
@@ -118,6 +118,27 @@ fn begin_starts_from_the_last_finished_sweep() {
     assert_eq!(
         sweep(&w, &["begin"]),
         r#"{"from": "v1.4.1", "upto": "v1.4.1"}"#
+    );
+}
+
+#[test]
+fn the_real_begin_answers_none_when_the_record_cannot_be_written() {
+    let w = sweeping("begin-fails");
+    fs::create_dir_all(w.q.tools.join("state/docsweep.json")).unwrap();
+    assert_eq!(real(&w.q).begin(false), None);
+    let told = docsweep::run_on(&w.q, &["begin".to_string()]);
+    assert_eq!((told.code, told.out.as_str()), (1, ""));
+}
+
+#[test]
+fn the_real_begin_of_a_first_sweep_is_some() {
+    let w = sweeping("begin-first");
+    assert_eq!(
+        real(&w.q).begin(false),
+        Some(Releases {
+            from: String::new(),
+            upto: "v1.3.1".into()
+        })
     );
 }
 
@@ -408,6 +429,7 @@ fn a_refused_add_puts_the_old_sweep_item_back() {
 
 struct Day {
     from: &'static str,
+    begin_fails: bool,
     result: &'static str,
     results: Vec<&'static str>,
     steps: Vec<String>,
@@ -417,6 +439,7 @@ struct Day {
 fn day() -> Day {
     Day {
         from: "v1.2.0",
+        begin_fails: false,
         result: "READY docs",
         results: vec![],
         steps: vec![],
@@ -435,12 +458,12 @@ impl SweepWorld for Day {
         self.steps
             .push(if all { "swept all" } else { "swept" }.into());
     }
-    fn begin(&mut self, _full: bool) -> Releases {
+    fn begin(&mut self, _full: bool) -> Option<Releases> {
         self.steps.push("begin".into());
-        Releases {
+        (!self.begin_fails).then(|| Releases {
             from: self.from.into(),
             upto: "v1.3.1".into(),
-        }
+        })
     }
     fn queue(&mut self, finished: bool) -> String {
         self.steps.push(
@@ -615,6 +638,24 @@ fn nothing_released_runs_no_session() {
             "queue"
         ]
     );
+}
+
+#[test]
+fn a_begin_that_failed_runs_no_session() {
+    for (full, swept) in [(false, "swept"), (true, "swept all")] {
+        let mut w = day();
+        w.begin_fails = true;
+        assert!(!docs_day(&mut w, full), "{:?}", w.steps);
+        assert_eq!(
+            w.steps,
+            [
+                swept,
+                "begin",
+                "say docs sweep: not run, its record could not be started"
+            ]
+        );
+        assert_eq!(w.tasks, Vec::<String>::new());
+    }
 }
 
 #[test]

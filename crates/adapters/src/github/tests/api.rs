@@ -686,6 +686,78 @@ fn read_retries_at_2_4_8_and_skips_4xx_graphql_and_writes() {
     assert_eq!(*waits.lock().unwrap(), [Duration::from_secs(2)]);
 }
 
+fn drop_all() -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+    use std::io::Read;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("port");
+    let addr = listener.local_addr().expect("addr");
+    let seen = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&seen);
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            count.fetch_add(1, Ordering::SeqCst);
+            let mut buf = [0u8; 512];
+            let _ = stream.read(&mut buf);
+        }
+    });
+    (format!("http://{addr}"), seen)
+}
+
+fn cut_off_read(limit: Duration) -> (bool, Vec<Duration>, serde_json::Value, usize) {
+    use std::sync::atomic::Ordering;
+    use std::sync::{Arc, Mutex};
+
+    use prw_core::spans::Spans;
+    use prw_types::statedir::StateDir;
+
+    let waits = Arc::new(Mutex::new(Vec::<Duration>::new()));
+    let record_waits = Arc::clone(&waits);
+    let s = testkit::Sandbox::answering(&json!([]));
+    let state = StateDir::new(s.state());
+    let (url, seen) = drop_all();
+    std::env::set_var("PRW_GITHUB_API", &url);
+    let api = Api::new()
+        .expect("the client")
+        .with_sleep(move |dur| record_waits.lock().unwrap().push(dur));
+    let (res, lines) = Spans::caught(&state, || api.read("github.com", "cut-off", limit));
+    let waited = waits.lock().unwrap().clone();
+    (
+        res.is_err(),
+        waited,
+        lines[0]["tries"].clone(),
+        seen.load(Ordering::SeqCst),
+    )
+}
+
+#[test]
+fn a_read_cut_off_under_a_10_s_limit_waits_2_and_4_s_and_gives_up_after_3_tries() {
+    let (failed, waits, tries, seen) = cut_off_read(Duration::from_secs(10));
+
+    assert!(failed);
+    assert_eq!(waits, [Duration::from_secs(2), Duration::from_secs(4)]);
+    assert_eq!(tries, 3);
+    assert_eq!(seen, 3);
+}
+
+#[test]
+fn a_read_cut_off_under_the_15_s_look_limit_waits_2_4_and_8_s_and_gives_up_after_4_tries() {
+    let (failed, waits, tries, seen) = cut_off_read(Duration::from_secs(15));
+
+    assert!(failed);
+    assert_eq!(
+        waits,
+        [
+            Duration::from_secs(2),
+            Duration::from_secs(4),
+            Duration::from_secs(8)
+        ]
+    );
+    assert_eq!(tries, 4);
+    assert_eq!(seen, 4);
+}
+
 #[test]
 fn a_host_that_is_away_gets_one_try_a_call_until_it_answers() {
     use std::sync::{Arc, Mutex};

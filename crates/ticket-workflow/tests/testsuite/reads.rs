@@ -274,6 +274,92 @@ mod libfile_pom {
         assert_eq!(failed.code, 2, "{} {}", failed.out, failed.err);
         assert!(failed.err.contains("could not be read"), "{}", failed.err);
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_find_skips_a_folder_it_cannot_read_and_counts_it_under_its_names() {
+        let s = Sandbox::new(PRW);
+        let platform = platform(&s, &[("1.0", "x\n"), ("2.0", "x\n")]);
+        let unreadable = platform.join("2.0");
+        if !locked(&unreadable) {
+            return;
+        }
+
+        let found = s.prw(&["libfile", platform.to_str().unwrap(), "--find", "platform"]);
+        set_mode(&unreadable, 0o755);
+
+        assert_eq!(found.code, 0, "{} {}", found.out, found.err);
+        assert!(found.out.contains("1.0/platform-1.0.pom"), "{}", found.out);
+        assert!(!found.out.contains("platform-2.0.pom"), "{}", found.out);
+        assert!(
+            found
+                .out
+                .ends_with("-- 1 folder or file could not be read\n"),
+            "{}",
+            found.out
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_find_with_no_hit_says_how_many_folders_and_jars_it_could_not_read() {
+        let s = Sandbox::new(PRW);
+        let platform = platform(&s, &[("1.0", "x\n"), ("2.0", "x\n")]);
+        std::fs::write(platform.join("1.0/broken.jar"), "not a zip\n").unwrap();
+        let unreadable = platform.join("2.0");
+        if !locked(&unreadable) {
+            return;
+        }
+
+        let none = s.prw(&[
+            "libfile",
+            platform.to_str().unwrap(),
+            "--find",
+            "platform-2.0",
+        ]);
+        set_mode(&unreadable, 0o755);
+
+        assert_eq!(none.code, 1, "{} {}", none.out, none.err);
+        assert!(
+            none.err.contains("no folder or entry holds platform-2.0"),
+            "{}",
+            none.err
+        );
+        assert!(
+            none.err
+                .trim_end()
+                .ends_with("; 2 folders or files could not be read"),
+            "{}",
+            none.err
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_find_and_a_grep_count_a_jar_they_cannot_open() {
+        let s = Sandbox::new(PRW);
+        let platform = platform(&s, &[("1.0", "<plugin>x</plugin>\n")]);
+        std::fs::write(platform.join("1.0/broken.jar"), "not a zip\n").unwrap();
+        let folder = platform.to_str().unwrap();
+
+        for (flag, word) in [("--find", "platform"), ("--grep", "plugin")] {
+            let found = s.prw(&["libfile", folder, flag, word]);
+
+            assert_eq!(found.code, 0, "{flag}: {} {}", found.out, found.err);
+            assert!(
+                found.out.contains("1.0/platform-1.0.pom"),
+                "{flag}: {}",
+                found.out
+            );
+            assert!(
+                found
+                    .out
+                    .ends_with("-- 1 folder or file could not be read\n"),
+                "{flag}: {}",
+                found.out
+            );
+        }
+    }
 }
 
 mod guard_plain_reads {

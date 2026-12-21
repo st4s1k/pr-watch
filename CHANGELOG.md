@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A search by name in a package cache says what it could not read
+
+- **Fixed** A search by name in a package cache folder now ends with how many folders and jars it could not read, as the search for text does. The search for text now counts a jar it cannot open too. Before, they were skipped without a word, so "not found" could mean "not looked at".
+
 ### Turning working hours on or off keeps times you just changed
 
 - **Fixed** Turning working hours on or off now keeps the times saved a moment before, from Settings or from `prw auto-review-hours`. Before, a switch that landed right after a change of times could put the old times back without a word.

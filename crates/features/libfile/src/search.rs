@@ -183,7 +183,7 @@ fn walk(
             if holds(&file) && subfolders(&item.path()).unwrap_or_default().is_empty() {
                 names.insert(shown.clone());
             }
-            walk(
+            if walk(
                 caches,
                 &item.path(),
                 &format!("{shown}/"),
@@ -191,7 +191,10 @@ fn walk(
                 hits,
                 names,
             )
-            .ok();
+            .is_err()
+            {
+                hits.unread += 1;
+            }
         } else if kind.is_file() && item.path().extension().is_some_and(|e| e == "jar") {
             if holds(&file) {
                 names.insert(shown.clone());
@@ -205,6 +208,8 @@ fn walk(
                             .filter(|entry| holds(entry))
                             .map(|entry| format!("{shown}!{entry}")),
                     );
+                } else {
+                    hits.unread += 1;
                 }
             }
         } else if kind.is_file() && caches.reads_plain(dir, &file) && holds(&file) {
@@ -273,7 +278,9 @@ impl Grep<'_> {
                     hits.unread += 1;
                 }
             } else if kind.is_file() && item.path().extension().is_some_and(|e| e == "jar") {
-                self.in_jar(&item.path(), &name, hits).ok();
+                if self.in_jar(&item.path(), &name, hits).is_err() {
+                    hits.unread += 1;
+                }
             } else if kind.is_file()
                 && caches.reads_plain(dir, &name)
                 && self.wanted(&name)

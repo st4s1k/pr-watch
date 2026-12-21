@@ -12,6 +12,7 @@ use prw_ui::theme::CONTROL_HIGH;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -283,12 +284,23 @@ pub fn error_label(row: &prw_dev::reader::errors::ErrorRow) -> String {
     )
 }
 
+static FRESH: AtomicUsize = AtomicUsize::new(0);
+
+pub fn fresh(root: &Path, kind: &str, name: &str) -> PathBuf {
+    let dir = root.join(format!(
+        "{kind}-{name}-{}-{}",
+        std::process::id(),
+        FRESH.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    dir
+}
+
 pub struct World(PathBuf);
 
 impl World {
     pub fn new(name: &str) -> World {
-        let dir = std::env::temp_dir().join(format!("board-window-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let dir = fresh(&std::env::temp_dir(), "board-window", name);
         for sub in ["state", "queue", "sessions"] {
             fs::create_dir_all(dir.join(sub)).unwrap();
         }
@@ -382,9 +394,7 @@ pub struct Tools(PathBuf);
 
 impl Tools {
     pub fn new(name: &str) -> Tools {
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-            .join(format!("tools-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let dir = fresh(Path::new(env!("CARGO_TARGET_TMPDIR")), "tools", name);
         fs::create_dir_all(dir.join("dev")).unwrap();
         let init = std::process::Command::new("git")
             .args(["init", "-q", "-b", "main"])

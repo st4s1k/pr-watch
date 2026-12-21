@@ -58,9 +58,7 @@ pub fn world(name: &str) -> World {
     for runner_env in ["QUEUE_BY", "LIFTED"] {
         std::env::remove_var(runner_env);
     }
-    let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("queuedir-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&tmp);
+    let tmp = crate::common::fresh(Path::new(env!("CARGO_TARGET_TMPDIR")), "queuedir", name);
     fs::create_dir_all(&tmp).unwrap();
     let tmp = fs::canonicalize(tmp).unwrap();
     let origin = tmp.join("origin.git");

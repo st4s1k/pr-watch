@@ -5,10 +5,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
-
-static MADE: AtomicUsize = AtomicUsize::new(0);
 
 pub fn source(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -25,10 +22,7 @@ pub struct Case {
 
 impl Case {
     pub fn new(name: &str) -> Case {
-        let tools = Tools::new(&format!(
-            "progress-{name}-{}",
-            MADE.fetch_add(1, Ordering::Relaxed)
-        ));
+        let tools = Tools::new(&format!("progress-{name}"));
         let dir = tools.path().parent().unwrap();
         prw_dev::dayfixture::DayFixture::build_case(&source(name), dir).unwrap();
         Case {

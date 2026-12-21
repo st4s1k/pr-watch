@@ -9,9 +9,7 @@ struct World(PathBuf);
 
 impl World {
     fn new(name: &str) -> World {
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-            .join(format!("topics-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let dir = crate::common::fresh(Path::new(env!("CARGO_TARGET_TMPDIR")), "topics", name);
         fs::create_dir_all(dir.join("dev/topics/done")).unwrap();
         fs::create_dir_all(dir.join("dev/state")).unwrap();
         fs::write(

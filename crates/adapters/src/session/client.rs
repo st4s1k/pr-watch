@@ -37,7 +37,7 @@ impl<'a> Client<'a> {
         Self { state, limit }
     }
 
-    #[cfg(all(test, unix))]
+    #[cfg(test)]
     fn runtimes_built() -> usize {
         BUILT.load(std::sync::atomic::Ordering::SeqCst)
     }
@@ -188,6 +188,6 @@ fn check_taken(id: &SessionId, answer: &Value) -> Result<(), ClientError> {
     Ok(())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 #[path = "tests/client.rs"]
 mod tests;

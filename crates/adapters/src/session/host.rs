@@ -183,7 +183,7 @@ impl<'a> Host<'a> {
                 }
             })?;
         let command = Self::command(&meta, carried);
-        let mut child = pair.slave.spawn_command(command).map_err(|why| {
+        let child = pair.slave.spawn_command(command).map_err(|why| {
             let text = why.to_string();
             if is_eagain_text(&text) {
                 HostError::ResourceBusy(text)
@@ -197,7 +197,7 @@ impl<'a> Host<'a> {
         let child_pid = child.process_id();
         let tree = child_pid.and_then(ProcessTree::attach);
         drop(pair.slave);
-        let mut output = pair
+        let output = pair
             .master
             .try_clone_reader()
             .map_err(|why| HostError::NoReader(why.to_string()))?;
@@ -225,53 +225,10 @@ impl<'a> Host<'a> {
         self.write_meta(meta.id.as_str(), child_pid);
 
         let (ended, mut ends) = channel::<()>(1);
-        let drawn = Arc::clone(&terminal);
-        std::thread::spawn(move || {
-            let mut chunk = [0u8; 8192];
-            let mut cursor = CursorReply::new();
-            while let Ok(n) = output.read(&mut chunk) {
-                if n == 0 {
-                    break;
-                }
-                if cfg!(windows) {
-                    for _ in 0..cursor.feed(&chunk[..n]) {
-                        let _ = keys_for_reader
-                            .try_send(Input::Keys(super::cursorreply::ANSWER.to_vec()));
-                    }
-                }
-                let mut terminal = lock(&drawn);
-                terminal.screen.process(&chunk[..n]);
-                terminal.tell(&Frame::new(Kind::Output, &chunk[..n]));
-            }
-            let _ = ended.blocking_send(());
-        });
-
-        #[cfg(windows)]
-        let status = {
-            let (status_tx, status_rx) = tokio::sync::oneshot::channel();
-            let wait_term = Arc::clone(&terminal);
-            std::thread::spawn(move || {
-                let status = child.wait().ok();
-                let _ = status_tx.send(status);
-                let master = lock(&wait_term).master.take();
-                drop(master);
-            });
-            accept_all(&mut listener, &mut ends, &terminal, &meta).await;
-            let status = status_rx.await.ok().flatten();
-            if let Some(tree) = &lock(&terminal).tree {
-                tree.terminate();
-            }
-            status
-        };
-        #[cfg(not(windows))]
-        let status = {
-            accept_all(&mut listener, &mut ends, &terminal, &meta).await;
-            let status = child.wait().ok();
-            if let Some(pid) = child_pid {
-                kill_pgid_force(pid);
-            }
-            status
-        };
+        Self::spawn_reader(output, Arc::clone(&terminal), keys_for_reader, ended);
+        let status =
+            Self::wait_child_end(child, &mut listener, &mut ends, &terminal, &meta, child_pid)
+                .await;
         let code = status
             .as_ref()
             .map_or(1, portable_pty::ExitStatus::exit_code);
@@ -296,6 +253,67 @@ impl<'a> Host<'a> {
         }
         listener.close();
         Ok(u8::try_from(code).unwrap_or(1))
+    }
+
+    fn spawn_reader(
+        mut output: Box<dyn Read + Send>,
+        drawn: Shared,
+        keys: std::sync::mpsc::SyncSender<Input>,
+        ended: Sender<()>,
+    ) {
+        std::thread::spawn(move || {
+            let mut chunk = [0u8; 8192];
+            let mut cursor = CursorReply::new();
+            while let Ok(n) = output.read(&mut chunk) {
+                if n == 0 {
+                    break;
+                }
+                if cfg!(windows) {
+                    for _ in 0..cursor.feed(&chunk[..n]) {
+                        let _ = keys.try_send(Input::Keys(super::cursorreply::ANSWER.to_vec()));
+                    }
+                }
+                let mut terminal = lock(&drawn);
+                terminal.screen.process(&chunk[..n]);
+                terminal.tell(&Frame::new(Kind::Output, &chunk[..n]));
+            }
+            let _ = ended.blocking_send(());
+        });
+    }
+
+    async fn wait_child_end(
+        mut child: Box<dyn portable_pty::Child + Send + Sync>,
+        listener: &mut Listener,
+        ends: &mut tokio::sync::mpsc::Receiver<()>,
+        terminal: &Shared,
+        meta: &Meta,
+        child_pid: Option<u32>,
+    ) -> Option<portable_pty::ExitStatus> {
+        #[cfg(windows)]
+        {
+            let _ = child_pid;
+            let (status_tx, status_rx) = tokio::sync::oneshot::channel();
+            let wait_term = Arc::clone(terminal);
+            std::thread::spawn(move || {
+                let status = child.wait().ok();
+                let _ = status_tx.send(status);
+                let master = lock(&wait_term).master.take();
+                drop(master);
+            });
+            accept_all(listener, ends, terminal, meta).await;
+            let status = status_rx.await.ok().flatten();
+            ProcessTree::terminate(lock(terminal).tree.as_ref());
+            status
+        }
+        #[cfg(not(windows))]
+        {
+            accept_all(listener, ends, terminal, meta).await;
+            let status = child.wait().ok();
+            if let Some(pid) = child_pid {
+                kill_pgid_force(pid);
+            }
+            status
+        }
     }
 
     fn meta_path(&self, id: &str) -> std::path::PathBuf {
@@ -348,9 +366,7 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
             }
             Kind::End => {
                 let mut terminal = lock(&terminal);
-                if let Some(tree) = &terminal.tree {
-                    tree.terminate();
-                }
+                ProcessTree::terminate(terminal.tree.as_ref());
                 if let Some(pid) = terminal.child_pid {
                     kill_pgid_term(pid);
                 }

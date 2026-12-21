@@ -20,13 +20,6 @@ impl PtyCommand {
         let mut overrides: HashSet<String> =
             carried.iter().map(|(name, _)| Self::key(name)).collect();
         overrides.insert(Self::key("TERM"));
-        if strip_marks {
-            for key in env::MARKS {
-                overrides.insert(Self::key(key));
-            }
-            overrides.insert(Self::key(launchd::ENV_FILE));
-            overrides.insert(Self::key(launchd::LABEL));
-        }
         for (name, value) in std::env::vars_os() {
             let name_str = name.to_string_lossy();
             if !overrides.contains(&Self::key(&name_str)) {
@@ -35,6 +28,13 @@ impl PtyCommand {
         }
         for (name, value) in carried {
             command.env(name, value);
+        }
+        if strip_marks {
+            for key in env::MARKS {
+                command.env_remove(key);
+            }
+            command.env_remove(launchd::ENV_FILE);
+            command.env_remove(launchd::LABEL);
         }
         if let Ok(folder) = std::env::current_dir() {
             command.cwd(folder);

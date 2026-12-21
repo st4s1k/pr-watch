@@ -1,9 +1,10 @@
 #![allow(clippy::disallowed_methods)]
 use super::*;
+use crate::session::endpoint::Listener;
 use crate::session::frame::{Frame, Kind, PROTOCOL};
-use std::os::unix::net::UnixListener;
 use std::sync::mpsc;
 use std::time::Duration;
+use tokio::io::AsyncWriteExt;
 
 fn folder(tag: &str) -> StateDir {
     let dir = std::env::temp_dir().join(format!("prw-sh-{tag}-{}", std::process::id()));
@@ -13,24 +14,40 @@ fn folder(tag: &str) -> StateDir {
 }
 
 fn host(dir: &StateDir, id: &str, answers: usize) -> mpsc::Receiver<(Kind, Vec<u8>)> {
-    let socket = UnixListener::bind(dir.join("sessions").join(format!("{id}.sock")))
-        .expect("the host listens");
+    let dir = dir.clone();
+    let id = id.to_string();
+    let (bound_tx, bound_rx) = mpsc::sync_channel(1);
     let (heard, asks) = mpsc::channel();
     std::thread::spawn(move || {
-        for _ in 0..answers {
-            let Ok((mut conn, _)) = socket.accept() else {
-                return;
-            };
-            let _ = Frame::read(&mut conn);
-            let _ = Frame::new(Kind::Hello, PROTOCOL.to_be_bytes()).write(&mut conn);
-            let Ok(Some(asked)) = Frame::read(&mut conn) else {
-                return;
-            };
-            let _ = heard.send((asked.kind, asked.body));
-            let _ = Frame::new(Kind::Reply, br#"{"id":"s1","attached":false}"#.to_vec())
-                .write(&mut conn);
-        }
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async move {
+            let mut listener = Listener::bind(&dir, &id).expect("the host listens");
+            let _ = bound_tx.send(());
+            for _ in 0..answers {
+                let Ok(mut conn) = listener.accept().await else {
+                    return;
+                };
+                let _ = Frame::read_async(&mut conn).await;
+                let _ = conn
+                    .write_all(&Frame::new(Kind::Hello, PROTOCOL.to_be_bytes()).bytes())
+                    .await;
+                let Ok(Some(asked)) = Frame::read_async(&mut conn).await else {
+                    return;
+                };
+                let _ = heard.send((asked.kind, asked.body));
+                let _ = conn
+                    .write_all(
+                        &Frame::new(Kind::Reply, br#"{"id":"s1","attached":false}"#.to_vec())
+                            .bytes(),
+                    )
+                    .await;
+            }
+        });
     });
+    bound_rx.recv().unwrap();
     asks
 }
 

@@ -1,24 +1,37 @@
 #![allow(clippy::disallowed_methods)]
 use super::*;
-use std::os::unix::net::UnixListener;
+use crate::session::endpoint::{Endpoint, Listener};
 use std::sync::mpsc;
+use tokio::io::AsyncWriteExt;
 
 fn older_host(dir: &StateDir, id: &str) {
-    std::fs::create_dir_all(dir.join("sessions")).unwrap();
-    let socket = UnixListener::bind(dir.join("sessions").join(format!("{id}.sock"))).unwrap();
+    let dir = dir.clone();
+    let id = id.to_string();
+    let (bound_tx, bound_rx) = mpsc::sync_channel(1);
     std::thread::spawn(move || {
-        let Ok((mut conn, _)) = socket.accept() else {
-            return;
-        };
-        let _ = Frame::read(&mut conn);
-        let _ = Frame::new(Kind::Hello, 1u32.to_be_bytes()).write(&mut conn);
-        while let Ok(Some(_)) = Frame::read(&mut conn) {}
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async move {
+            let mut listener = Listener::bind(&dir, &id).unwrap();
+            let _ = bound_tx.send(());
+            let Ok(mut conn) = listener.accept().await else {
+                return;
+            };
+            let _ = Frame::read_async(&mut conn).await;
+            let _ = conn
+                .write_all(&Frame::new(Kind::Hello, 1u32.to_be_bytes()).bytes())
+                .await;
+            while let Ok(Some(_)) = Frame::read_async(&mut conn).await {}
+        });
     });
+    bound_rx.recv().unwrap();
 }
 
 #[test]
 fn a_host_older_than_the_size_request_is_not_asked_and_says_so_at_once() {
-    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-cl-{}", std::process::id())));
+    let dir = fresh("old");
     older_host(&dir, "old");
     let (said, heard) = mpsc::channel();
     let asking = dir.clone();
@@ -40,10 +53,34 @@ fn a_host_older_than_the_size_request_is_not_asked_and_says_so_at_once() {
 
 #[test]
 fn a_silent_host_is_given_up_on_and_stays_listed() {
-    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-cs-{}", std::process::id())));
-    std::fs::create_dir_all(dir.join("sessions")).unwrap();
-    let marker = dir.join("sessions").join("mute.sock");
-    let _silent = UnixListener::bind(&marker).unwrap();
+    let dir = fresh("mute");
+    let (bound_tx, bound_rx) = mpsc::sync_channel(1);
+    let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
+    let bg_dir = dir.clone();
+    let server = std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async move {
+            let mut listener = Listener::bind(&bg_dir, "mute").unwrap();
+            let _ = bound_tx.send(());
+            let mut held = Vec::new();
+            let mut stop_rx = stop_rx;
+            loop {
+                tokio::select! {
+                    _ = &mut stop_rx => break,
+                    accepted = listener.accept() => {
+                        if let Ok(conn) = accepted {
+                            held.push(conn);
+                        }
+                    }
+                }
+            }
+        });
+    });
+    bound_rx.recv().unwrap();
+
     let (said, heard) = mpsc::channel();
     let asking = dir.clone();
     std::thread::spawn(move || {
@@ -53,7 +90,9 @@ fn a_silent_host_is_given_up_on_and_stays_listed() {
         let _ = said.send((sent, client.list().len()));
     });
     let answer = heard.recv_timeout(Duration::from_secs(60));
-    let listed = marker.exists();
+    let _ = stop_tx.send(());
+    let _ = server.join();
+    let listed = Endpoint::new(&dir).ids().contains(&"mute".to_string());
     let _ = std::fs::remove_dir_all(&dir);
     let (sent, live) = answer.expect("a silent host must not hold the client");
     assert_eq!(sent, Err("session mute: no answer in 200ms".to_string()));
@@ -63,20 +102,27 @@ fn a_silent_host_is_given_up_on_and_stays_listed() {
 
 #[test]
 fn a_host_that_hangs_up_keeps_its_socket_and_is_unlisted() {
-    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-ch-{}", std::process::id())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("sessions")).unwrap();
-    let marker = dir.join("sessions").join("hangup.sock");
-    let listener = UnixListener::bind(&marker).unwrap();
+    let dir = fresh("hangup");
+    let (bound_tx, bound_rx) = mpsc::sync_channel(1);
+    let bg_dir = dir.clone();
     let server = std::thread::spawn(move || {
-        if let Ok((conn, _)) = listener.accept() {
-            drop(conn);
-        }
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async move {
+            let mut listener = Listener::bind(&bg_dir, "hangup").unwrap();
+            let _ = bound_tx.send(());
+            if let Ok(conn) = listener.accept().await {
+                drop(conn);
+            }
+        });
     });
+    bound_rx.recv().unwrap();
 
     let live = Client::new(&dir).list();
     let _ = server.join();
-    let kept = marker.exists();
+    let kept = Endpoint::new(&dir).ids().contains(&"hangup".to_string());
     let _ = std::fs::remove_dir_all(&dir);
 
     assert_eq!(live, Vec::<Value>::new());
@@ -85,18 +131,14 @@ fn a_host_that_hangs_up_keeps_its_socket_and_is_unlisted() {
 
 #[test]
 fn a_dead_host_keeps_its_socket_and_a_new_bind_replaces_it() {
-    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-cd-{}", std::process::id())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("sessions")).unwrap();
-    let marker = dir.join("sessions").join("dead.sock");
-    let listener = UnixListener::bind(&marker).unwrap();
+    let dir = fresh("dead");
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let listener = rt.block_on(async { Listener::bind(&dir, "dead") }).unwrap();
     drop(listener);
 
     let live = Client::new(&dir).list();
-    let kept = marker.exists();
-    let rebound = tokio::runtime::Runtime::new()
-        .unwrap()
-        .block_on(async { super::super::endpoint::Listener::bind(&dir, "dead") });
+    let kept = Endpoint::new(&dir).ids().contains(&"dead".to_string());
+    let rebound = rt.block_on(async { Listener::bind(&dir, "dead") });
     let ok = rebound.is_ok();
     if let Ok(listener) = rebound {
         listener.close();
@@ -108,27 +150,55 @@ fn a_dead_host_keeps_its_socket_and_a_new_bind_replaces_it() {
     assert!(ok, "Listener::bind must replace a dead socket file");
 }
 
-fn reply_host(dir: &StateDir, id: &str, replies: Vec<String>) -> std::thread::JoinHandle<()> {
-    std::fs::create_dir_all(dir.join("sessions")).unwrap();
-    let socket = UnixListener::bind(dir.join("sessions").join(format!("{id}.sock"))).unwrap();
-    std::thread::spawn(move || {
-        for body in replies {
-            let Ok((mut conn, _)) = socket.accept() else {
-                return;
-            };
-            let _ = Frame::read(&mut conn);
-            let _ = Frame::hello().write(&mut conn);
-            let _ = Frame::read(&mut conn);
-            let _ = Frame::new(Kind::Reply, body).write(&mut conn);
-        }
-    })
+fn reply_host(
+    dir: &StateDir,
+    id: &str,
+    replies: Vec<String>,
+) -> (
+    std::thread::JoinHandle<()>,
+    tokio::sync::oneshot::Sender<()>,
+) {
+    let dir = dir.clone();
+    let id = id.to_string();
+    let (bound_tx, bound_rx) = mpsc::sync_channel(1);
+    let (stop_tx, mut stop_rx) = tokio::sync::oneshot::channel::<()>();
+    let handle = std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async move {
+            let mut listener = Listener::bind(&dir, &id).unwrap();
+            let _ = bound_tx.send(());
+            let mut tasks = Vec::new();
+            for body in replies {
+                let accepted = tokio::select! {
+                    _ = &mut stop_rx => break,
+                    accepted = listener.accept() => accepted,
+                };
+                let Ok(mut conn) = accepted else {
+                    break;
+                };
+                tasks.push(tokio::spawn(async move {
+                    let _ = Frame::read_async(&mut conn).await;
+                    let _ = conn.write_all(&Frame::hello().bytes()).await;
+                    let _ = Frame::read_async(&mut conn).await;
+                    let _ = conn.write_all(&Frame::new(Kind::Reply, body).bytes()).await;
+                }));
+            }
+            for task in tasks {
+                let _ = task.await;
+            }
+        });
+    });
+    bound_rx.recv().unwrap();
+    (handle, stop_tx)
 }
 
 #[test]
 fn refusal_reply_errors_and_old_host_reply_succeeds() {
-    let dir = StateDir::new(std::env::temp_dir().join(format!("prw-cr-{}", std::process::id())));
-    let _ = std::fs::remove_dir_all(&dir);
-    let server = reply_host(
+    let dir = fresh("ref");
+    let (server, stop) = reply_host(
         &dir,
         "ref",
         vec![
@@ -144,6 +214,7 @@ fn refusal_reply_errors_and_old_host_reply_succeeds() {
     let press_refused = client.press(&id, b"x");
     let send_old = client.send(&id, "hi");
     let press_old = client.press(&id, b"x");
+    let _ = stop.send(());
     let _ = server.join();
     let _ = std::fs::remove_dir_all(&dir);
 
@@ -173,12 +244,13 @@ fn answers(count: usize) -> Vec<String> {
 #[test]
 fn fifty_asks_build_the_ask_runtime_once() {
     let dir = fresh("once");
-    let server = reply_host(&dir, "busy", answers(50));
+    let (server, stop) = reply_host(&dir, "busy", answers(50));
     let id: prw_types::SessionId = "busy".parse().unwrap();
     let client = Client::new(&dir);
     let before = Client::runtimes_built();
     let answered = (0..50).filter(|_| client.info(&id).is_ok()).count();
     let built = Client::runtimes_built() - before;
+    let _ = stop.send(());
     let _ = server.join();
     let _ = std::fs::remove_dir_all(&dir);
 
@@ -189,7 +261,7 @@ fn fifty_asks_build_the_ask_runtime_once() {
 #[test]
 fn an_ask_from_inside_a_tokio_runtime_answers() {
     let dir = fresh("inside");
-    let server = reply_host(&dir, "nested", answers(2));
+    let (server, stop) = reply_host(&dir, "nested", answers(2));
     let id: prw_types::SessionId = "nested".parse().unwrap();
     let threaded = tokio::runtime::Runtime::new()
         .unwrap()
@@ -199,6 +271,7 @@ fn an_ask_from_inside_a_tokio_runtime_answers() {
         .build()
         .unwrap()
         .block_on(async { Client::new(&dir).info(&id) });
+    let _ = stop.send(());
     let _ = server.join();
     let _ = std::fs::remove_dir_all(&dir);
 
@@ -209,7 +282,7 @@ fn an_ask_from_inside_a_tokio_runtime_answers() {
 #[test]
 fn asks_from_several_threads_at_once_all_answer() {
     let dir = fresh("many");
-    let server = reply_host(&dir, "shared", answers(40));
+    let (server, stop) = reply_host(&dir, "shared", answers(40));
     let answered: usize = std::thread::scope(|scope| {
         let askers: Vec<_> = (0..8)
             .map(|_| {
@@ -222,6 +295,7 @@ fn asks_from_several_threads_at_once_all_answer() {
             .collect();
         askers.into_iter().map(|asker| asker.join().unwrap()).sum()
     });
+    let _ = stop.send(());
     let _ = server.join();
     let _ = std::fs::remove_dir_all(&dir);
 
@@ -231,8 +305,8 @@ fn asks_from_several_threads_at_once_all_answer() {
 #[test]
 fn a_gone_host_is_not_running() {
     let dir = fresh("gone");
-    std::fs::create_dir_all(dir.join("sessions")).unwrap();
-    drop(UnixListener::bind(dir.join("sessions").join("gone.sock")).unwrap());
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    drop(rt.block_on(async { Listener::bind(&dir, "gone") }).unwrap());
     let id: prw_types::SessionId = "gone".parse().unwrap();
     let answer = Client::new(&dir).info(&id);
     let _ = std::fs::remove_dir_all(&dir);
@@ -246,17 +320,26 @@ fn a_gone_host_is_not_running() {
 #[test]
 fn an_ask_past_its_limit_hangs_up_on_the_host() {
     let dir = fresh("hang");
-    std::fs::create_dir_all(dir.join("sessions")).unwrap();
-    let socket = UnixListener::bind(dir.join("sessions").join("slow.sock")).unwrap();
+    let (bound_tx, bound_rx) = mpsc::sync_channel(1);
     let (heard, closed) = mpsc::channel();
+    let bg_dir = dir.clone();
     std::thread::spawn(move || {
-        let Ok((mut conn, _)) = socket.accept() else {
-            return;
-        };
-        let _ = Frame::read(&mut conn);
-        let ended = matches!(Frame::read(&mut conn), Ok(None) | Err(_));
-        let _ = heard.send(ended);
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async move {
+            let mut listener = Listener::bind(&bg_dir, "slow").unwrap();
+            let _ = bound_tx.send(());
+            let Ok(mut conn) = listener.accept().await else {
+                return;
+            };
+            let _ = Frame::read_async(&mut conn).await;
+            let ended = matches!(Frame::read_async(&mut conn).await, Ok(None) | Err(_));
+            let _ = heard.send(ended);
+        });
     });
+    bound_rx.recv().unwrap();
     let id: prw_types::SessionId = "slow".parse().unwrap();
     let answer = Client::within(&dir, Duration::from_millis(200))
         .info(&id)

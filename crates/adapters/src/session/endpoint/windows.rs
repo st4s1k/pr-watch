@@ -3,9 +3,10 @@ use std::ffi::c_void;
 use std::io;
 use std::path::PathBuf;
 use std::ptr::null_mut;
+use std::time::Duration;
 
 use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeServer, ServerOptions};
-use windows_sys::Win32::Foundation::LocalFree;
+use windows_sys::Win32::Foundation::{LocalFree, ERROR_PIPE_BUSY};
 use windows_sys::Win32::Security::Authorization::{
     ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
 };
@@ -14,6 +15,8 @@ use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 use super::{Accept, Duplex, Endpoint};
 
 const YOUR_USER_ONLY: &str = "D:P(A;;GA;;;OW)";
+const BUSY_ATTEMPTS: usize = 400;
+const BUSY_PAUSE: Duration = Duration::from_millis(5);
 
 pub struct Connector<'a> {
     state: &'a StateDir,
@@ -32,11 +35,20 @@ impl<'a> Connector<'a> {
         format!(r"\\.\pipe\pr-watch-{place}")
     }
 
-    pub fn connect_async(&self, id: &str) -> std::future::Ready<io::Result<Box<dyn Duplex>>> {
-        std::future::ready(ClientOptions::new().open(self.pipe_name(id)).map(|pipe| {
-            let duplex: Box<dyn Duplex> = Box::new(pipe);
-            duplex
-        }))
+    pub async fn connect_async(&self, id: &str) -> io::Result<Box<dyn Duplex>> {
+        let name = self.pipe_name(id);
+        let busy = i32::try_from(ERROR_PIPE_BUSY).ok();
+        let mut attempt = 0;
+        loop {
+            match ClientOptions::new().open(&name) {
+                Ok(pipe) => return Ok(Box::new(pipe)),
+                Err(why) if why.raw_os_error() == busy && attempt < BUSY_ATTEMPTS => {
+                    attempt += 1;
+                    tokio::time::sleep(BUSY_PAUSE).await;
+                }
+                Err(why) => return Err(why),
+            }
+        }
     }
 }
 

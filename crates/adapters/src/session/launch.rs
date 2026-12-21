@@ -301,6 +301,6 @@ impl Launch<'_> {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 #[path = "tests/launch.rs"]
 mod tests;

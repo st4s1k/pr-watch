@@ -472,7 +472,6 @@ fn concurrent_messages_and_a_press_never_mix() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn host_stays_reachable_after_an_accept_error() {
     use crate::session::client::Client;
@@ -703,10 +702,10 @@ fn a_short_program_keeps_its_screen_exit_and_cleans_up() {
         last["how"]
     );
     assert!(!Host::new(&state).meta_path("short-ok").exists());
-    assert!(Endpoint::new(&state).ids().is_empty());
+    assert_eq!(Endpoint::new(&state).ids(), Vec::<String>::new());
 }
 
-#[ignore]
+#[ignore = "helper subprocess"]
 #[test]
 fn host_grandchild_sleeps() {
     let Some(pid_file) = std::env::var_os("PRW_TEST_GRANDCHILD_PID") else {
@@ -716,7 +715,7 @@ fn host_grandchild_sleeps() {
     std::thread::sleep(Duration::from_secs(30));
 }
 
-#[ignore]
+#[ignore = "helper subprocess"]
 #[test]
 fn host_spawns_sleeping_child() {
     use std::io::Write;
@@ -834,7 +833,7 @@ fn end_stops_a_program_and_its_child_process() {
     assert!(!still_alive, "grandchild process should be stopped on end");
 }
 
-#[ignore]
+#[ignore = "helper subprocess"]
 #[test]
 fn host_runs_from_custom_path() {
     use crate::session::hoststart::HostStart;
@@ -883,7 +882,12 @@ fn a_child_sees_the_hosts_path_before_the_registry() {
         .env("PRW_TEST_STATE_DIR", s.state())
         .env("FAKE_TTY_ARGS", &args_file)
         .env("FAKE_AGY_ANSWER", &answer_file)
-        .output()
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap()
+        .wait_with_output()
         .unwrap();
     assert!(
         output.status.success(),

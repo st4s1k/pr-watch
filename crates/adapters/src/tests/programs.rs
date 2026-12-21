@@ -39,7 +39,7 @@ fn verify_signature_team_of_and_mac_name_time_out_on_hanging_program() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[ignore]
+#[ignore = "helper subprocess"]
 #[test]
 fn bg_child_sleeps() {
     let Some(pid_file) = std::env::var_os("PRW_TEST_PID_FILE") else {
@@ -49,7 +49,7 @@ fn bg_child_sleeps() {
     std::thread::sleep(Duration::from_secs(30));
 }
 
-#[ignore]
+#[ignore = "helper subprocess"]
 #[test]
 fn bg_parent_spawns_prw() {
     let Some(empty_dir) = std::env::var_os("PRW_TEST_EMPTY_DIR") else {
@@ -61,7 +61,8 @@ fn bg_parent_spawns_prw() {
         "programs::tests::bg_child_sleeps".to_string(),
         "--ignored".to_string(),
     ];
-    let _child = HostPrograms.prw(Tool::TicketWorkflow, &args).unwrap();
+    let child = HostPrograms.prw(Tool::TicketWorkflow, &args).unwrap();
+    std::mem::forget(child);
 }
 
 fn kill_test_pid(pid: u32) {

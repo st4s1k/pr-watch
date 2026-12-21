@@ -74,6 +74,6 @@ impl Sessions for SessionHost {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 #[path = "tests/sessionhost.rs"]
 mod tests;

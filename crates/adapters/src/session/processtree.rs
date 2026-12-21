@@ -69,11 +69,15 @@ impl ProcessTree {
         }
     }
 
-    pub(crate) fn terminate(&self) {
+    pub(crate) fn terminate(tree: Option<&Self>) {
         #[cfg(windows)]
-        unsafe {
-            windows_sys::Win32::System::JobObjects::TerminateJobObject(self.job, 1);
+        if let Some(tree) = tree {
+            unsafe {
+                windows_sys::Win32::System::JobObjects::TerminateJobObject(tree.job, 1);
+            }
         }
+        #[cfg(not(windows))]
+        let _ = tree;
     }
 }
 

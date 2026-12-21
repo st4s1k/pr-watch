@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Windows sessions start, hear prompts, and end
+
+- **Fixed** On Windows, piped `pr-watch` and `ticket-workflow` commands finish right after starting a session while the session keeps running.
+- **Fixed** On Windows, sessions inherit your environment, answer cursor queries, and receive prompts. They also keep their last screen on exit and stop child processes when ended.
+- **Fixed** On Windows, Antigravity sign-in finishes after you paste the verification code.
+
 ### Checks keep their database connection
 
 - **Changed** PR Watch uses less CPU on each check because checks reuse one database connection instead of opening a

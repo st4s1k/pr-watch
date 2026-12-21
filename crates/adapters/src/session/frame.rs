@@ -1,6 +1,4 @@
 use std::io;
-#[cfg(all(test, unix))]
-use std::io::{Read, Write};
 
 use tokio::io::{AsyncRead, AsyncReadExt};
 
@@ -115,25 +113,6 @@ impl Frame {
         out.extend(u32::try_from(self.body.len()).unwrap_or(0).to_be_bytes());
         out.extend(&self.body);
         out
-    }
-
-    #[cfg(all(test, unix))]
-    pub fn write(&self, to: &mut impl Write) -> io::Result<()> {
-        to.write_all(&self.bytes())?;
-        to.flush()
-    }
-
-    #[cfg(all(test, unix))]
-    pub fn read(from: &mut impl Read) -> io::Result<Option<Frame>> {
-        let mut head = [0u8; 5];
-        match from.read_exact(&mut head) {
-            Ok(()) => {}
-            Err(why) if why.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
-            Err(why) => return Err(why),
-        }
-        let mut body = vec![0u8; length(head)?];
-        from.read_exact(&mut body)?;
-        Ok(Some(Frame::new(kind(head[0]), body)))
     }
 
     pub async fn read_async(from: &mut (impl AsyncRead + Unpin)) -> io::Result<Option<Frame>> {

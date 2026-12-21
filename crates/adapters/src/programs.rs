@@ -258,9 +258,7 @@ impl Programs for HostPrograms {
         let child_killer = Arc::new(Mutex::new(child.clone_killer()));
         let tree_kill = tree.as_ref().map(Arc::clone);
         let killer: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
-            if let Some(tree) = &tree_kill {
-                tree.terminate();
-            }
+            ProcessTree::terminate(tree_kill.as_deref());
             if let Ok(mut k) = child_killer.lock() {
                 let _ = k.kill();
             }
@@ -284,9 +282,7 @@ impl Programs for HostPrograms {
         let master = pair.master;
         let close = Box::new(move || {
             drop(master);
-            if let Some(tree) = &tree {
-                tree.terminate();
-            }
+            ProcessTree::terminate(tree.as_deref());
         });
         Ok(SpawnedPty::new(
             pty_reader, pty_writer, killer, try_wait, wait, close,

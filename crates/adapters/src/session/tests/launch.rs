@@ -1,10 +1,14 @@
 use super::*;
 use serde_json::json;
+#[cfg(unix)]
 use std::os::unix::process::ExitStatusExt;
 
 #[test]
 fn an_early_end_says_how_the_program_ended() {
+    #[cfg(unix)]
     let status = std::process::ExitStatus::from_raw(256);
+    #[cfg(windows)]
+    let status = std::os::windows::process::ExitStatusExt::from_raw(1);
     let said = ended_at_once(status, Some(&json!({"how": "Terminated by Hangup"}))).to_string();
     assert!(said.contains("Terminated by Hangup"), "{said}");
     assert!(ended_at_once(status, None)
@@ -12,6 +16,7 @@ fn an_early_end_says_how_the_program_ended() {
         .contains("kept no word"));
 }
 
+#[cfg(unix)]
 #[test]
 fn eagain_is_not_collapsed_to_host_ended_at_once() {
     let status = std::process::ExitStatus::from_raw(i32::from(EAGAIN_EXIT) << 8);
@@ -38,17 +43,23 @@ fn with_host_uses_explicit_file_and_rejects_missing_file() {
         Launch::new(&state).with_host(missing).host_exe(),
         Err(StartError::HostMissing(_))
     ));
+    let expected = if cfg!(windows) {
+        state
+            .join("hosts")
+            .join(env!("CARGO_PKG_VERSION"))
+            .join(host_exe_name())
+    } else {
+        present.clone()
+    };
     assert_eq!(
-        Launch::new(&state)
-            .with_host(present.clone())
-            .host_exe()
-            .unwrap(),
-        present
+        Launch::new(&state).with_host(present).host_exe().unwrap(),
+        expected
     );
 
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[cfg(unix)]
 mod through_launchd {
     use super::*;
     use crate::session::launchd::tests::{folder, Fake};
@@ -187,6 +198,7 @@ mod through_launchd {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn a_start_of_the_app_sweeps_old_launchd_files_and_a_direct_launch_sweeps_nothing() {
     use crate::session::launchd::tests::{folder, Fake};
@@ -219,6 +231,7 @@ fn a_start_of_the_app_sweeps_old_launchd_files_and_a_direct_launch_sweeps_nothin
     let _ = std::fs::remove_dir_all(root);
 }
 
+#[cfg(unix)]
 #[test]
 fn a_silent_host_is_killed_and_leaves_no_socket() {
     use std::os::unix::fs::PermissionsExt;
@@ -268,6 +281,7 @@ fn a_silent_host_is_killed_and_leaves_no_socket() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[cfg(unix)]
 #[test]
 fn a_socket_path_too_long_to_address_is_named_and_never_called_running() {
     let root = std::env::temp_dir().join(format!("prw-launch-long-{}", std::process::id()));

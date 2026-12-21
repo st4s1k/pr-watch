@@ -1,8 +1,7 @@
 use std::io::{Read, Write};
 use std::num::NonZeroU16;
 use std::path::Path;
-#[cfg(unix)]
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -3406,6 +3405,46 @@ mod session_host_reaped {
             dead_children()
         );
     }
+}
+
+#[test]
+fn a_piped_caller_that_starts_a_session_ends_while_the_session_runs_on() {
+    struct PipeCleanup<'a>(&'a Sandbox);
+    impl Drop for PipeCleanup<'_> {
+        fn drop(&mut self) {
+            let _ = self.0.prw(&["end", "pipe-stay"]);
+        }
+    }
+
+    let s = Sandbox::new(PRW);
+    let _cleanup = PipeCleanup(&s);
+    let tty = s.fake("fake-tty");
+    let mut command = s.command(Path::new(PRW));
+    command
+        .args(["host", "pipe-stay", "--", tty.to_str().unwrap()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let child = command.spawn().expect("piped caller spawns");
+    let (done_tx, done_rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = done_tx.send(child.wait_with_output());
+    });
+    let output = done_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("piped caller must finish within 10 s while session runs")
+        .expect("wait_with_output");
+    assert!(
+        output.status.success(),
+        "status={} stderr={}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let list = sessions(&s);
+    let has_session = list["sessions"]
+        .as_array()
+        .is_some_and(|items| items.iter().any(|item| item["id"] == "pipe-stay"));
+    assert!(has_session, "expected pipe-stay in sessions: {list}");
 }
 
 #[test]

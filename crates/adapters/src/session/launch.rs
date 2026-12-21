@@ -177,6 +177,7 @@ impl<'a> Launch<'a> {
             host.current_dir(dir);
         }
         detach(&mut host);
+        crate::handles::Handles::uninherit_std();
         let mut child = host.spawn().map_err(StartError::HostNotStarted)?;
         let ends = Instant::now() + self.ready;
         while Instant::now() < ends {

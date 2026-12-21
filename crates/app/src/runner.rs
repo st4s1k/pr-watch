@@ -50,6 +50,7 @@ impl Runner {
     }
 
     pub fn main() -> ExitCode {
+        prw_adapters::handles::Handles::uninherit_std();
         Adapters::init_notices();
         let mut args = std::env::args_os();
         let program = args.next();

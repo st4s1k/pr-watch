@@ -18,6 +18,7 @@ pub struct Start(pub Tool);
 
 impl Start {
     pub fn main(self, app: impl FnOnce(StateDir, &Args, &[String]) -> Reply) -> ExitCode {
+        prw_adapters::handles::Handles::uninherit_std();
         Binary::set(self.0.binary());
         Adapters::init_notices();
         let raw: Vec<String> = std::env::args_os()

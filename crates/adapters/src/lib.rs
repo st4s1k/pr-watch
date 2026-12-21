@@ -1,5 +1,6 @@
 pub mod gitcli;
 pub mod github;
+pub mod handles;
 pub mod jira;
 pub mod keychain;
 pub mod notify;

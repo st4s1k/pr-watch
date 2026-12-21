@@ -6,6 +6,7 @@ use prw_adapters::session::hoststart::HostStart;
 use prw_types::statedir::StateDir;
 
 fn main() -> ExitCode {
+    prw_adapters::handles::Handles::uninherit_std();
     let raw: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|arg| arg.to_string_lossy().into_owned())

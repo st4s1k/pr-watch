@@ -188,6 +188,7 @@ impl Programs for HostPrograms {
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0000_0208);
+        crate::handles::Handles::uninherit_std();
         command.spawn()
     }
 

@@ -38,3 +38,108 @@ fn verify_signature_team_of_and_mac_name_time_out_on_hanging_program() {
     assert_eq!(mac_name_with(bin, limit), fallback);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[ignore]
+#[test]
+fn bg_child_sleeps() {
+    let Some(pid_file) = std::env::var_os("PRW_TEST_PID_FILE") else {
+        return;
+    };
+    std::fs::write(pid_file, std::process::id().to_string()).unwrap();
+    std::thread::sleep(Duration::from_secs(30));
+}
+
+#[ignore]
+#[test]
+fn bg_parent_spawns_prw() {
+    let Some(empty_dir) = std::env::var_os("PRW_TEST_EMPTY_DIR") else {
+        return;
+    };
+    prw_core::session::start::use_program(PathBuf::from(empty_dir).join("self"));
+    let args = [
+        "--exact".to_string(),
+        "programs::tests::bg_child_sleeps".to_string(),
+        "--ignored".to_string(),
+    ];
+    let _child = HostPrograms.prw(Tool::TicketWorkflow, &args).unwrap();
+}
+
+fn kill_test_pid(pid: u32) {
+    #[cfg(unix)]
+    if let Ok(raw) = i32::try_from(pid) {
+        unsafe {
+            libc::kill(raw, libc::SIGKILL);
+        }
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, TerminateProcess, PROCESS_TERMINATE,
+        };
+        let handle = unsafe { OpenProcess(PROCESS_TERMINATE, 0, pid) };
+        if !handle.is_null() {
+            unsafe {
+                TerminateProcess(handle, 1);
+                CloseHandle(handle);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_piped_caller_of_programs_prw_ends_while_the_child_runs_on() {
+    use std::time::Instant;
+
+    let root = std::env::temp_dir().join(format!("prw-piped-prw-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let empty_dir = root.join("empty");
+    std::fs::create_dir_all(&empty_dir).unwrap();
+    let pid_file = root.join("child.pid");
+
+    let exe = std::env::current_exe().unwrap();
+    let child = Command::new(exe)
+        .args([
+            "--exact",
+            "programs::tests::bg_parent_spawns_prw",
+            "--ignored",
+        ])
+        .env("PRW_TEST_EMPTY_DIR", &empty_dir)
+        .env("PRW_TEST_PID_FILE", &pid_file)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let (done_tx, done_rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = done_tx.send(child.wait_with_output());
+    });
+    let output = done_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("piped parent must exit within 10 s")
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "status={} stderr={}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !pid_file.exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let pid: u32 = std::fs::read_to_string(&pid_file)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    let alive = prw_types::computer::Computer::alive(pid);
+    kill_test_pid(pid);
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(
+        alive,
+        "child spawned via Programs::prw should still be running"
+    );
+}

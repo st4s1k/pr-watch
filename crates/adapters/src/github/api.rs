@@ -447,12 +447,15 @@ impl Api {
                 return (Err(err), 1);
             }
         }
-        let began = Instant::now();
+        let mut spent = Duration::ZERO;
         let mut tries = 0u64;
         loop {
             tries += 1;
-            let left = limit.saturating_sub(began.elapsed());
-            match self.send(host, token, call, left, use_pause, resource) {
+            let left = limit.saturating_sub(spent);
+            let sent = Instant::now();
+            let result = self.send(host, token, call, left, use_pause, resource);
+            spent += sent.elapsed();
+            match result {
                 Ok(answer) => {
                     self.away().remove(Self::named(host));
                     return (Ok(answer), tries);
@@ -466,7 +469,7 @@ impl Api {
                     if !(call.retryable && network && !process::is_halted()) {
                         return (Err(err), tries);
                     }
-                    let left = limit.saturating_sub(began.elapsed());
+                    let left = limit.saturating_sub(spent);
                     let wait = usize::try_from(tries - 1)
                         .ok()
                         .and_then(|idx| RETRY_WAITS.get(idx))
@@ -476,6 +479,7 @@ impl Api {
                         return (Err(err), tries);
                     };
                     (self.sleep)(wait);
+                    spent += wait;
                 }
             }
         }

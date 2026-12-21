@@ -473,6 +473,7 @@ impl Idle {
         let runtime = AppRuntime::start_idle(state_dir, parts, lock)
             .await
             .unwrap();
+        Self::with_the_provider_note_kept(&runtime).await;
         let first = Arc::new(Notify::new());
         let applied = Arc::clone(&first);
         runtime.set_change_hook(Arc::new(move || applied.notify_one()));
@@ -494,6 +495,19 @@ impl Idle {
             watching,
             dir,
         }
+    }
+
+    async fn with_the_provider_note_kept(runtime: &Arc<AppRuntime>) {
+        let rt = Arc::clone(runtime);
+        tokio::task::spawn_blocking(move || {
+            rt.job_blocking_quiet(|db| {
+                Keep::on(db).serve_put("providers_seen", r#"{"seen":[],"dismissed":true}"#)
+            })
+        })
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
     }
 
     async fn pass(&self, span: Duration) {

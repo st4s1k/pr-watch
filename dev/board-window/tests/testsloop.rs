@@ -17,7 +17,6 @@ use prw_dev::testsjob::lock::Lock;
 use prw_dev::testsjob::sonarlook::{Scan, Seen, SonarWorld};
 use prw_dev::testsjob::state::{JobFile, Step};
 use prw_dev::testsjob::suite::Ran;
-use prw_dev::testsjob::vendor::{Osv, VendorWorld, Vendored};
 use prw_dev::testsjob::{JobWorld, Look, TestsJob, TestsWorld, NEW_CODE};
 use prw_dev::Error;
 use serde_json::json;
@@ -189,16 +188,6 @@ impl SonarWorld for Made {
     fn sonar_line(&mut self, _: &str) {}
 }
 
-impl VendorWorld for Made {
-    fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), Error> {
-        self.calls.push("vendor".to_string());
-        Ok((vec![], vec![]))
-    }
-    fn osv(&mut self, _: &str) -> Osv {
-        Osv::Missing
-    }
-}
-
 impl TestsWorld for Made {
     fn stopped(&mut self) -> bool {
         self.stopped
@@ -290,7 +279,7 @@ impl TestsWorld for Made {
 fn the_tests_job_runs_no_suite_of_its_own() {
     let mut w = made();
     assert!(matches!(w.look(), Look::Nap));
-    assert_eq!(w.calls, ["scanned v1.2.3", "vendor", "sonar"]);
+    assert_eq!(w.calls, ["scanned v1.2.3", "sonar"]);
     assert!(w.did("run").is_empty() && w.did("checkout").is_empty() && w.did("state").is_empty());
     w.calls.clear();
     assert!(matches!(w.look(), Look::Nap));
@@ -485,14 +474,7 @@ fn stop_pause_and_a_waiting_ticket_start_no_look() {
     let mut w = made();
     w.later = vec![wait()];
     assert!(matches!(w.look(), Look::Nap));
-    assert_eq!(
-        (
-            w.did("vendor").len(),
-            w.did("sonar").len(),
-            w.scanned.as_str()
-        ),
-        (1, 0, "v1.2.3")
-    );
+    assert_eq!((w.did("sonar").len(), w.scanned.as_str()), (0, "v1.2.3"));
 }
 
 #[test]

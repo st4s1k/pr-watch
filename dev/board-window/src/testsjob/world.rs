@@ -7,7 +7,6 @@ use super::slept::Slept;
 use super::sonarlook::{Scan, Seen, SonarWorld};
 use super::state::{JobFile, Step};
 use super::suite::Ran;
-use super::vendor::{Osv, VendorWorld, Vendored};
 use super::yielding::Yielding;
 use super::{JobWorld, TestsJob, TestsWorld};
 use crate::cmds::devhome::DevHome;
@@ -20,7 +19,6 @@ use crate::cmds::testsweep::TestSweep;
 use crate::control::holds::{Holds, ALL};
 use crate::control::id_of;
 use crate::control::runners::{LoopSessions, TESTS};
-use crate::error::IoAt;
 use crate::loops::cmd::LoopCmd;
 use crate::loops::pass::Pass;
 use crate::reader::testsjob::newest_release;
@@ -511,62 +509,6 @@ impl SonarWorld for Real {
             path: &self.ship.state("tests-job.json"),
         }
         .sonar_line(text);
-    }
-}
-
-impl VendorWorld for Real {
-    fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), Error> {
-        let dir = self.test().join("dashboard/vendor");
-        if !dir.exists() {
-            return Ok((vec![], vec![]));
-        }
-        let list =
-            fs::read_to_string(dir.join("VENDORED.json")).at("dashboard/vendor/VENDORED.json")?;
-        let listed = serde_json::from_str(&list)
-            .map_err(|e| Error::Unread(format!("dashboard/vendor/VENDORED.json: {e}")))?;
-        let files = fs::read_dir(&dir).at("dashboard/vendor")?;
-        Ok((
-            listed,
-            files
-                .flatten()
-                .filter_map(|entry| entry.file_name().into_string().ok())
-                .collect(),
-        ))
-    }
-
-    fn osv(&mut self, lock: &str) -> Osv {
-        let work = std::env::temp_dir().join(format!("osv-{}", std::process::id()));
-        let file = work.join("package-lock.json");
-        if let Err(why) = fs::create_dir_all(&work).and_then(|()| fs::write(&file, lock)) {
-            return Osv::Failed(format!("{}: {why}", file.display()));
-        }
-        let ran = Command::new("osv-scanner")
-            .args(["--format", "json", "-L"])
-            .arg(&file)
-            .stdin(Stdio::null())
-            .output();
-        let _ = fs::remove_dir_all(&work);
-        match ran {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Osv::Missing,
-            Err(e) => Osv::Failed(e.to_string()),
-            Ok(out) if matches!(out.status.code(), Some(0 | 1)) => {
-                Osv::Json(String::from_utf8_lossy(&out.stdout).to_string())
-            }
-            Ok(out) => {
-                let said = String::from_utf8_lossy(&out.stderr);
-                let exit = format!(
-                    "exit {}",
-                    out.status
-                        .code()
-                        .map_or("null".to_string(), |code| code.to_string())
-                );
-                Osv::Failed(
-                    said.lines()
-                        .find(|line| !line.trim().is_empty())
-                        .map_or(exit, String::from),
-                )
-            }
-        }
     }
 }
 

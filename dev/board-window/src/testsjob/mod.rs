@@ -7,7 +7,6 @@ pub mod slept;
 pub mod sonarlook;
 pub mod state;
 pub mod suite;
-pub mod vendor;
 pub mod world;
 pub mod yielding;
 
@@ -28,7 +27,6 @@ use sonarlook::{SonarLook, SonarWorld};
 use state::Step;
 use std::path::Path;
 use suite::{End, Ran, SuiteEnd};
-use vendor::{VendorLook, VendorWorld};
 use world::Real;
 
 pub const NAP: u64 = 120;
@@ -41,7 +39,7 @@ pub trait JobWorld {
     fn add(&mut self, item: &Item, lane: &str) -> (bool, String);
 }
 
-pub trait TestsWorld: BugWorld + SonarWorld + VendorWorld {
+pub trait TestsWorld: BugWorld + SonarWorld {
     fn stopped(&mut self) -> bool;
     fn paused(&mut self) -> bool;
     fn nap(&mut self, seconds: u64);
@@ -345,7 +343,6 @@ impl TestsJob {
     }
 
     fn scan(w: &mut dyn TestsWorld, tag: &str) {
-        VendorLook::run(w, tag);
         if w.mac_waits().unwrap_or_default().is_empty() {
             SonarLook::run(w, tag);
         }

@@ -4,7 +4,6 @@ use jiff::Zoned;
 use prw_dev::cmds::sonarissues::Issue;
 use prw_dev::testsjob::item::Item;
 use prw_dev::testsjob::sonarlook::{FalsePositive, Scan, Seen, SonarLook, SonarWorld};
-use prw_dev::testsjob::vendor::{Hole, Osv, VendorLook, VendorWorld, Vendored};
 use prw_dev::testsjob::JobWorld;
 use prw_dev::Error;
 
@@ -35,8 +34,6 @@ struct Made {
     messages: Vec<String>,
     refuse: Vec<&'static str>,
     no_mark: bool,
-    vendor: Result<(Vec<Vendored>, Vec<String>), String>,
-    osv: Option<Osv>,
     scans: usize,
     saved: Option<Seen>,
     added: Vec<(String, String, String)>,
@@ -59,8 +56,6 @@ fn made(seen: Option<&[&str]>, issues: Vec<Issue>) -> Made {
         messages: vec![],
         refuse: vec![],
         no_mark: false,
-        vendor: Ok((vec![], vec![])),
-        osv: None,
         scans: 0,
         saved: None,
         added: vec![],
@@ -126,16 +121,6 @@ impl SonarWorld for Made {
     }
     fn sonar_line(&mut self, text: &str) {
         self.line = text.to_string();
-    }
-}
-
-impl VendorWorld for Made {
-    fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), Error> {
-        self.vendor.clone().map_err(Error::Failed)
-    }
-    fn osv(&mut self, lock: &str) -> Osv {
-        assert!(lock.contains("\"node_modules/htmx.org\""), "{lock}");
-        self.osv.take().unwrap_or(Osv::Missing)
     }
 }
 
@@ -353,72 +338,4 @@ fn docker_down_is_a_line_and_no_stop() {
             true
         )
     );
-}
-
-#[test]
-fn a_hole_in_a_bundled_file_is_one_bug_item() {
-    let listed = vec![Vendored {
-        file: "htmx.min.js".into(),
-        package: "htmx.org".into(),
-        version: "1.9.0".into(),
-    }];
-    let files: Vec<String> = ["htmx.min.js", "extra.js", "LICENSE-htmx", "VENDORED.json"]
-        .iter()
-        .map(std::string::ToString::to_string)
-        .collect();
-    assert_eq!(Vendored::unlisted(&files, &listed), ["extra.js"]);
-    assert_eq!(Vendored::lock_of(&listed), "{\n \"lockfileVersion\": 3,\n \"packages\": {\n  \"node_modules/htmx.org\": {\n   \"version\": \"1.9.0\"\n  }\n }\n}");
-    let answer = r#"{"results":[{"packages":[{"package":{"name":"htmx.org","version":"1.9.0"},"vulnerabilities":[{"id":"GHSA-x","summary":"XSS in x.","affected":[{"ranges":[{"events":[{"introduced":"0"},{"fixed":"1.9.9"}]}]}]},{"id":"GHSA-y"}]}]}]}"#;
-    let holes = Hole::all_of(answer).unwrap();
-    assert_eq!(
-        (
-            holes.len(),
-            holes[1].fixed.as_str(),
-            holes[1].summary.as_str()
-        ),
-        (2, "none yet", "")
-    );
-
-    let mut w = made(None, vec![]);
-    (w.vendor, w.osv) = (
-        Ok((listed.clone(), files.clone())),
-        Some(Osv::Json(answer.to_string())),
-    );
-    VendorLook::run(&mut w, "v1.2.3");
-    assert_eq!(
-        w.said,
-        [
-            "osv v1.2.3: not in dashboard/vendor/VENDORED.json: extra.js",
-            "  osv v1.2.3: htmx.org 1.9.0 GHSA-x: bugs place 1 of 1",
-            "  osv v1.2.3: htmx.org 1.9.0 GHSA-y: bugs place 1 of 1"
-        ]
-    );
-    assert_eq!(
-        (w.added[0].0.as_str(), w.added[0].1.as_str()),
-        ("osv-htmx-org-1-9-0-GHSA-x", "bugs")
-    );
-    assert_eq!(w.added[0].2, "**htmx.org 1.9.0 has a known security hole (GHSA-x).** *(S · bug)* Found by the tests job on release v1.2.3: OSV-Scanner on dashboard/vendor/. XSS in x. Fixed in 1.9.9. Replace the bundled file and its line in dashboard/vendor/VENDORED.json.\n");
-
-    let look = |vendor: Result<(Vec<Vendored>, Vec<String>), String>, osv: Option<Osv>| {
-        let mut w = made(None, vec![]);
-        (w.vendor, w.osv) = (vendor, osv);
-        VendorLook::run(&mut w, "v1.2.3");
-        assert_eq!(w.added, []);
-        w.said
-    };
-    let there = || Ok((listed.clone(), vec!["htmx.min.js".to_string()]));
-    assert_eq!(
-        look(there(), None),
-        ["osv v1.2.3: OSV-Scanner is not installed, vendor files not checked"]
-    );
-    assert_eq!(
-        look(there(), Some(Osv::Failed("exit 127".into()))),
-        ["osv v1.2.3: failed, exit 127"]
-    );
-    assert_eq!(look(there(), Some(Osv::Json("no json".into()))).len(), 1);
-    assert_eq!(
-        look(Err("VENDORED.json: not read\nmore".into()), None),
-        ["osv v1.2.3: failed, VENDORED.json: not read"]
-    );
-    assert_eq!(look(Ok((vec![], vec![])), None), Vec::<String>::new());
 }

@@ -33,6 +33,7 @@ use crate::schedule::{self, Timing};
 use crate::steps::Steps;
 
 const SLICE: f64 = 5.0;
+const DAILY_AGAIN_SECS: i64 = 600;
 const LIMIT_SECS: u64 = 600;
 const UNWIND_SECS: u64 = 10;
 const ANSWER_SECS: u64 = 25;
@@ -68,6 +69,7 @@ struct Mark {
     last: Option<(i64, String, bool)>,
     paused: Option<Pause>,
     daily: String,
+    daily_failed: Option<i64>,
     told: String,
     stuck: bool,
     reviewing: Reviewing,
@@ -331,17 +333,31 @@ impl Watcher {
     }
 
     async fn daily(&self) {
-        let today = clock::day(self.clock.now());
-        if self.mark().daily == today {
+        let now = self.clock.now();
+        let today = clock::day(now);
+        if self.mark().daily == today || self.waits_after_failed(now) {
             return;
         }
         let (state_dir, registry) = (self.state_dir.clone(), Arc::clone(&self.registry));
         let (work, day) = (Arc::clone(&self.daily_work), today.clone());
         let work = tokio::task::spawn_blocking(move || work(&state_dir, &registry, &day));
         match self.bounded(work, "daily cleanup").await {
-            Ran::Done(Err(why)) => self.told_once(&today, why),
-            Ran::Done(Ok(())) | Ran::Panicked | Ran::Stopped(_) => self.mark().daily = today,
+            Ran::Done(Err(why)) => {
+                self.mark().daily_failed = Some(self.clock.now());
+                self.told_once(&today, why);
+            }
+            Ran::Done(Ok(())) | Ran::Panicked | Ran::Stopped(_) => {
+                let mut mark = self.mark();
+                mark.daily = today;
+                mark.daily_failed = None;
+            }
         }
+    }
+
+    fn waits_after_failed(&self, now: i64) -> bool {
+        self.mark()
+            .daily_failed
+            .is_some_and(|at| (0..DAILY_AGAIN_SECS).contains(&(now - at)))
     }
 
     fn told_once(&self, today: &str, why: Failure) {

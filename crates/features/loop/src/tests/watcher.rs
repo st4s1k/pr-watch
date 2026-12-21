@@ -444,7 +444,7 @@ fn told(dir: &Path) -> usize {
 }
 
 #[tokio::test]
-async fn a_failed_daily_cleanup_is_tried_again_at_each_tick_and_told_once_a_day() {
+async fn a_failed_daily_cleanup_is_tried_again_after_ten_minutes_and_told_once_a_day() {
     let dir = manual("daily-again");
     prw_core::log::Logs::new(&StateDir::new(&dir)).init();
     let clock = Arc::new(Stepped::at(OUTSIDE));
@@ -454,9 +454,17 @@ async fn a_failed_daily_cleanup_is_tried_again_at_each_tick_and_told_once_a_day(
 
     watcher.daily().await;
     watcher.daily().await;
-    assert_eq!(tries.count(), 2, "not tried again at the next tick");
-    assert_ne!(watcher.mark().daily, today);
+    assert_eq!(tries.count(), 1, "tried again at the next tick");
+    clock.sleep(599.0).await;
     watcher.daily().await;
+    assert_eq!(tries.count(), 1, "tried again before ten minutes");
+    clock.sleep(1.0).await;
+    watcher.daily().await;
+    assert_eq!(tries.count(), 2, "not tried again after ten minutes");
+    assert_ne!(watcher.mark().daily, today);
+    clock.sleep(600.0).await;
+    watcher.daily().await;
+    assert_eq!(tries.count(), 3);
     assert_eq!(watcher.mark().daily, today);
     watcher.daily().await;
     assert_eq!(tries.count(), 3);
@@ -467,6 +475,23 @@ async fn a_failed_daily_cleanup_is_tried_again_at_each_tick_and_told_once_a_day(
     watcher.daily().await;
     assert_eq!(tries.count(), 4);
     assert_eq!(told(&dir), 2, "not told again the next day");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_cleanup_that_failed_before_midnight_waits_its_ten_minutes_into_the_new_day() {
+    let dir = manual("daily-midnight");
+    let clock = Arc::new(Stepped::at("2026-11-02T23:55:00Z"));
+    let mut watcher = watcher(&dir, Arc::new(NoCheck), Arc::<Stepped>::clone(&clock));
+    let tries = Tries::on(&mut watcher, 1, false);
+
+    watcher.daily().await;
+    clock.sleep(300.0).await;
+    watcher.daily().await;
+    assert_eq!(tries.count(), 1, "tried again at midnight");
+    clock.sleep(300.0).await;
+    watcher.daily().await;
+    assert_eq!(tries.count(), 2, "not tried again ten minutes after");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

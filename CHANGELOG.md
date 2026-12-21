@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A daily cleanup that fails is tried again after 10 minutes, not every 5 seconds
+
+- **Changed** When the daily cleanup fails, as on a full disk or a locked file, PR Watch now waits 10 minutes before it tries again. Before, it tried again every 5 seconds, up to 17,280 times a day, each time redoing the work before the failing step. The actions log still says it once a day.
+
 ### A failed code search no longer starts a ticket in the wrong repo
 
 - **Fixed** When GitHub's code search fails for one repo, a new ticket is no longer started in the other repo just because that one answered. The session asks you for the repo instead, and the Activity log says which repo's search failed.

@@ -162,15 +162,6 @@ impl DocsPictures {
         Self::step_with(tools, &parsed, &WindowTests)
     }
 
-    pub fn step(tools: &Path, repo: &Path, scenes: &dyn Scenes) -> i32 {
-        let args = RunArgs {
-            repo: repo.to_path_buf(),
-            version: None,
-            force: false,
-        };
-        Self::step_with(tools, &args, scenes)
-    }
-
     pub fn step_with(tools: &Path, args: &RunArgs, scenes: &dyn Scenes) -> i32 {
         let began = Instant::now();
         let outcome = Self::run(args, scenes);

@@ -72,11 +72,7 @@ impl Folders {
     }
 
     fn step(&self, scenes: &dyn Scenes) -> Vec<(String, Tone, String)> {
-        assert_eq!(DocsPictures::step(&self.root, &self.repo, scenes), 0);
-        stuck::failed_marks(&self.root.join("state"))
-            .into_iter()
-            .map(|row| (row.key, row.tone, row.what))
-            .collect()
+        self.step_with(None, false, scenes)
     }
 
     fn step_with(

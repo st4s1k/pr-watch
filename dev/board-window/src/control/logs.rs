@@ -120,17 +120,7 @@ impl LogDay<'_> {
     fn move_log(state: &Path, archive: &Path, name: &str, to: &str) -> Result<(), Error> {
         let (from, to) = (state.join(name), archive.join(to));
         fs::create_dir_all(archive)?;
-        if to.exists() {
-            let text = fs::read(&from).at(name)?;
-            fs::OpenOptions::new()
-                .append(true)
-                .open(&to)
-                .and_then(|mut f| f.write_all(&text))
-                .at(to.display().to_string())?;
-            fs::remove_file(&from).at(name)?;
-        } else {
-            fs::rename(&from, &to).at(name)?;
-        }
+        fs::rename(&from, &to).at(name)?;
         fs::OpenOptions::new()
             .create(true)
             .append(true)

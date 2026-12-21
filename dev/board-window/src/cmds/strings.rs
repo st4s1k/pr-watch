@@ -8,14 +8,14 @@ use std::process::{Command, Output};
 use std::sync::OnceLock;
 
 pub const ARGS: &str = "[--staged]";
-pub const HELP: &str = "no personal or company strings in the repo's tracked files: the regexes in ~/.pr-watch-dev/strings.txt (one per line) searched with git grep, case-insensitive; a hit is printed as file:line:text and exits 1. It also finds four words in a row of a real ticket title and a real ticket number behind any prefix, read on this Mac from PR Watch's tickets_dir and db; a phone number (a plus sign and 10 to 13 digits, or 9 digits after a leading zero, that zero included); and quotes of the maintainer in tracked markdown files outside test folders. These hits name the file and line, never the text. --staged: the files as staged (the pre-commit hook), these only in the files that change. No words file: it says where to make it and fails. On another Mac the file is copied by hand.";
+pub const HELP: &str = "no personal or company strings in the repo's tracked files: the regexes in ~/.pr-watch-dev/strings.txt (one per line) searched with git grep, case-insensitive; a hit is printed as file:line:text and exits 1. It also finds four words in a row of a real ticket title and a real ticket number behind any prefix, read on this Mac from PR Watch's tickets_dir and db; a phone number (a plus sign and 10 to 13 digits, or 9 digits after a leading zero, that zero included); and quotes of the maintainer in tracked markdown files outside test folders. These hits name the file and line, never the text. A config or database of PR Watch that is there and cannot be read fails the check and names the file. --staged: the files as staged (the pre-commit hook), these only in the files that change. No words file: it says where to make it and fails. On another Mac the file is copied by hand.";
 
 const EXEMPT: [&str; 3] = [":!*.png", ":!*.ttf", ":!*Cargo.lock"];
 
 pub struct Strings {
     file: PathBuf,
     app: Option<PathBuf>,
-    tickets: OnceLock<RealTickets>,
+    tickets: OnceLock<Result<RealTickets, Error>>,
 }
 
 impl Strings {
@@ -53,13 +53,15 @@ impl Strings {
         }
     }
 
-    fn tickets(&self) -> &RealTickets {
-        self.tickets.get_or_init(|| {
-            self.app
-                .as_deref()
-                .map(RealTickets::read)
-                .unwrap_or_default()
-        })
+    fn tickets(&self) -> Result<&RealTickets, Error> {
+        self.tickets
+            .get_or_init(|| {
+                self.app
+                    .as_deref()
+                    .map_or_else(|| Ok(RealTickets::default()), RealTickets::read)
+            })
+            .as_ref()
+            .map_err(Error::again)
     }
 
     pub fn lines(text: &str) -> Vec<&str> {
@@ -109,7 +111,7 @@ impl Strings {
                 ));
             }
         }
-        if let Some((line, what)) = self.untold(text).first() {
+        if let Some((line, what)) = self.untold(text)?.first() {
             return Err(Error::Refused(format!(
                 "{what} in commit message, line {line} (prw-dev run strings)."
             )));
@@ -163,8 +165,8 @@ impl Strings {
         Self::said_by(&mut grep)
     }
 
-    fn untold(&self, text: &str) -> Vec<(usize, &'static str)> {
-        let mut hits = self.tickets().hits(text);
+    fn untold(&self, text: &str) -> Result<Vec<(usize, &'static str)>, Error> {
+        let mut hits = self.tickets()?.hits(text);
         hits.extend(
             text.lines()
                 .enumerate()
@@ -176,7 +178,7 @@ impl Strings {
                 })
                 .map(|(n, _)| (n + 1, "a phone number")),
         );
-        hits
+        Ok(hits)
     }
 
     fn find_untold(&self, repo: &Path, staged: bool) -> Result<String, Error> {
@@ -202,7 +204,7 @@ impl Strings {
                 while let Some((_, more)) = lines.next_if(|(next, _)| *next == file) {
                     text.push_str(more);
                 }
-                for (line, what) in self.untold(&text) {
+                for (line, what) in self.untold(&text)? {
                     let _ = writeln!(said, "{file}:{line}: {what}");
                 }
             }

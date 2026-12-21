@@ -1,8 +1,11 @@
+use crate::Error;
 use prw_store::store::Store;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 use std::collections::HashSet;
+use std::fmt::Display;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 const PIECE: usize = 4;
@@ -24,26 +27,39 @@ pub struct RealTickets {
 }
 
 impl RealTickets {
-    pub fn read(app: &Path) -> RealTickets {
+    pub fn read(app: &Path) -> Result<RealTickets, Error> {
         let mut real = RealTickets::default();
+        if !app.is_dir() {
+            return Ok(real);
+        }
         let app = StateDir::new(app);
-        for file in Self::exports(&app) {
+        for file in Self::exports(&app)? {
             if let Ok(bytes) = std::fs::read(&file) {
                 real.learn_export(&String::from_utf8_lossy(&bytes));
             }
         }
-        real.learn_db(&app.db());
-        real
+        real.learn_db(&app.db())?;
+        Ok(real)
     }
 
-    fn exports(app: &StateDir) -> Vec<PathBuf> {
-        let dir = std::fs::read_to_string(app.config())
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-            .and_then(|config| config["tickets_dir"].as_str().map(str::to_string))
-            .filter(|dir| !dir.is_empty());
+    fn unread(file: &Path, why: impl Display) -> Error {
+        Error::Failed(format!("strings: cannot read {}: {why}", file.display()))
+    }
+
+    fn exports(app: &StateDir) -> Result<Vec<PathBuf>, Error> {
+        let file = app.config();
+        let text = match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(Self::unread(&file, e)),
+        };
+        let config: Value = serde_json::from_str(&text).map_err(|e| Self::unread(&file, e))?;
+        let dir = config["tickets_dir"]
+            .as_str()
+            .filter(|dir| !dir.is_empty())
+            .map(str::to_string);
         let Some(dir) = dir else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
         let dir = match (dir.strip_prefix("~/"), std::env::var_os("HOME")) {
             (Some(rest), Some(home)) => Path::new(&home).join(rest),
@@ -60,7 +76,7 @@ impl RealTickets {
                 }
             }
         }
-        files
+        Ok(files)
     }
 
     fn learn_export(&mut self, xml: &str) {
@@ -84,31 +100,32 @@ impl RealTickets {
             .filter_map(move |rest| rest.split_once(close).map(|(inside, _)| inside))
     }
 
-    fn learn_db(&mut self, file: &Path) {
+    fn learn_db(&mut self, file: &Path) -> Result<(), Error> {
         if !file.is_file() {
-            return;
+            return Ok(());
         }
-        let Ok(db) = Store::open_read(file) else {
-            return;
+        let db = Store::open_read(file).map_err(|e| {
+            Self::unread(
+                file,
+                std::error::Error::source(&e).map_or(e.to_string(), ToString::to_string),
+            )
+        })?;
+        let texts = |sql| {
+            db.rx()
+                .query_map(sql, [], |row| row.get::<_, String>(0))
+                .map_err(|e| Self::unread(file, e))
         };
         for sql in READS {
-            for text in db
-                .rx()
-                .query_map(sql, [], |row| row.get::<_, String>(0))
-                .unwrap_or_default()
-            {
+            for text in texts(sql)? {
                 if let Ok(value) = serde_json::from_str(&text) {
                     self.learn_value(&value);
                 }
             }
         }
-        for key in db
-            .rx()
-            .query_map(LINKS, [], |row| row.get::<_, String>(0))
-            .unwrap_or_default()
-        {
+        for key in texts(LINKS)? {
             self.learn_key(&key);
         }
+        Ok(())
     }
 
     fn learn_value(&mut self, value: &Value) {

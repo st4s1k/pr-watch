@@ -6,6 +6,6 @@ pub trait Clock {
     fn sleep(&self, seconds: u64);
     fn now(&self) -> Timestamp;
     fn nap(&self, seconds: u64) {
-        self.sleep(seconds)
+        self.sleep(seconds);
     }
 }

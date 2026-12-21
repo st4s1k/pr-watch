@@ -34,7 +34,7 @@ writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch
 - **After the current items** (`prw-dev run stop` is the same): every runner is stopped in the holds (`state/holds.json`, by you) and ends after its item; the tests job
   and the errors loop end at their next pass (a suite or a triage that runs finishes first); the watchdog ends at its
   next look and starts nothing again. A loop that only waits (the usage gate, an empty Bugs list, Pause or the health
-  check before its next item) ends within 30 s (`nap` and `ready` with its STOP, runner/ts/waits.ts). Once every loop ended by itself, the same as
+  check before its next item) ends within about a second: its wait ends as soon as `state/holds.json` or `state/STOPPED` changes (`board-window/src/session/holdwake.rs`). Once every loop ended by itself, the same as
   Stop now.
 - Then: what a build left uncommitted in `../pr-watch-work/dev`, `../pr-watch-work/bugs`, `../pr-watch-work/fix`,
   `../pr-watch-work/bugfix`, each worker's folders (`refactor`, `refactor-2`, `bugs-3` and their fix folders) or the tools' worktree goes on a new branch `stopped/<folder>-<time>`, the folder left clean;

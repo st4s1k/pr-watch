@@ -1,7 +1,7 @@
 use crate::cause::Cause;
 use prw_answers::updateline::{Show, UpdateLine, UpdateText};
 use prw_answers::whatsnew::{Note, NotePart};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 pub struct Line<'a>(pub &'a Value);
 
@@ -48,14 +48,6 @@ impl Line<'_> {
             (false, _, _) | (true, true, true) => Show::None,
             (true, true, false) => Show::Line,
             (true, false, _) => Show::Button,
-        }
-    }
-
-    fn show(&self, reasons: &[String]) -> &'static str {
-        match self.show_kind(reasons) {
-            Show::Line => "line",
-            Show::Button => "button",
-            Show::None => "none",
         }
     }
 
@@ -121,20 +113,6 @@ impl Line<'_> {
         notes
     }
 
-    fn notes(&self) -> Vec<Value> {
-        self.note_parts_data()
-            .into_iter()
-            .map(|note| {
-                let parts: Vec<Value> = note
-                    .parts
-                    .into_iter()
-                    .map(|part| json!({"title": part.title, "lines": part.lines}))
-                    .collect();
-                json!({"title": note.title, "lines": note.lines, "parts": parts})
-            })
-            .collect()
-    }
-
     pub fn answer_typed(&self) -> UpdateLine {
         let reasons = self.reasons();
         let show = self.show_kind(&reasons);
@@ -158,16 +136,6 @@ impl Line<'_> {
                 notes: self.note_parts_data(),
             },
         }
-    }
-
-    pub fn answer(&self) -> Value {
-        let reasons = self.reasons();
-        let show = self.show(&reasons);
-        let why = reasons.first().filter(|_| show == "line").cloned();
-        json!({"show": show, "words": format!("{} available", self.release()), "why": why,
-            "migrateToPlus": self.0["migrateToPlus"] == true,
-            "dialog": {"sub": format!("{} \u{2192} {} \u{b7} the newest release on {}", self.text("version"), self.release(), self.text("ref")),
-                "warnings": reasons, "notes": self.notes()}})
     }
 }
 

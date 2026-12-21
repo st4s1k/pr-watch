@@ -23,10 +23,11 @@ fn the_default_gap_is_the_climb_of_eight_hours() {
 
 #[test]
 fn the_line_reaches_a_need_at_the_first_moment_it_can() {
-    let at = until_line(20.0, 0, WEEK, 4.0);
+    let reaches = |need: f64| first(|at| budget_at(20.0, 0, WEEK, at) >= need, 0, WEEK);
+    let at = reaches(4.0).unwrap();
     assert!((budget_at(20.0, 0, WEEK, at) - 4.0).abs() < 0.01);
     assert!(budget_at(20.0, 0, WEEK, at - 60) < 4.0);
-    assert_eq!(until_line(20.0, 0, WEEK, 50.0), WEEK, "never: the reset");
+    assert_eq!(reaches(50.0), None, "never: no moment before the reset");
 }
 
 #[test]

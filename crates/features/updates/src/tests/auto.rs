@@ -143,9 +143,9 @@ fn bridge_auto_update_defers_to_update_dialog_instead_of_silent_install() {
     assert_eq!(result["action"], "deferred", "{result}");
     assert!(!world.folder.join("Apps/PR Watch Plus.app").exists());
     assert!(crate::saved::Saved(&world.state_dir).read()["autoTried"].is_null());
-    let line = crate::line::Line(&look.status()).answer();
-    assert_eq!(line["show"], "button", "{line}");
-    assert_eq!(line["migrateToPlus"], true, "{line}");
+    let line = crate::line::Line(&look.status()).answer_typed();
+    assert_eq!(line.show, prw_answers::updateline::Show::Button, "{line:?}");
+    assert!(line.migrate_to_plus, "{line:?}");
 }
 
 struct ReadOnlyAutoOps;

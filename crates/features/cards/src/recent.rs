@@ -41,10 +41,6 @@ impl Recent {
         format!("{}: {from} → {} ({})", row.key, word(&row.to), row.by)
     }
 
-    pub fn page(timeline: &Value, repo: Option<&str>, page: usize) -> Value {
-        serde_json::to_value(Self::page_typed(timeline, repo, page)).unwrap_or(Value::Null)
-    }
-
     pub fn page_entries(
         timeline: &[TimelineEntry],
         repo: Option<&str>,

@@ -18,15 +18,6 @@ impl Labels {
         ("shortcuts", "Shortcuts"),
     ];
 
-    pub const BASE: [(&'static str, &'static str); 6] = [
-        ("general", "General"),
-        ("accounts", "Accounts"),
-        ("repos", "Repos & rules"),
-        ("reviews", "Reviews"),
-        ("claude", "AI provider"),
-        ("shortcuts", "Shortcuts"),
-    ];
-
     pub fn resolve(key: &str) -> Option<Redirect> {
         let redirect = match key {
             "general" | "checking" | "updates" | "appearance" => Redirect {

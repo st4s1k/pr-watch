@@ -3,7 +3,7 @@ use prw_core::cli::usagegroup::UsageGroup;
 use prw_core::plan::Plan;
 use prw_store::keep;
 use prw_store::store;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::*;
 use prw_types::fresh_dir;
@@ -52,7 +52,8 @@ fn lines_of(name: &str, read: Plan, prep: impl FnOnce(&StateDir, &Db)) -> Vec<St
         &[],
         &prw_errors::ErrorLog,
     )
-    .json()
+    .typed()
+    .map(json)
     .unwrap();
 
     drop(conn);
@@ -73,6 +74,9 @@ fn learned(conn: &Db) {
     }
 }
 
+fn json(answer: UsageAnswer) -> Value {
+    serde_json::to_value(answer).unwrap()
+}
 #[test]
 fn the_tab_shows_only_the_limits_the_plan_has_with_its_name() {
     let week = "Your whole week: 37 % used · resets Sun 00:00";
@@ -162,7 +166,8 @@ fn agy_only_omits_claude_read_and_spend_and_claude_only_omits_agy_meters() {
         &[],
         &prw_errors::ErrorLog,
     )
-    .json()
+    .typed()
+    .map(json)
     .unwrap();
 
     Providers::clear_cache();
@@ -183,7 +188,8 @@ fn agy_only_omits_claude_read_and_spend_and_claude_only_omits_agy_meters() {
         &[],
         &prw_errors::ErrorLog,
     )
-    .json()
+    .typed()
+    .map(json)
     .unwrap();
 
     match prev_path {
@@ -301,7 +307,8 @@ fn agy_only_emits_sources_with_kpis_week_day_5h_and_caller_split() {
         &[],
         &prw_errors::ErrorLog,
     )
-    .json()
+    .typed()
+    .map(json)
     .unwrap();
 
     match prev_path {
@@ -599,7 +606,8 @@ fn dual_provider_source_hold_pill_matches_held_source_only() {
         &[],
         &prw_errors::ErrorLog,
     )
-    .json()
+    .typed()
+    .map(json)
     .unwrap();
     let sources1 = tab1["sources"].as_array().unwrap();
     assert_eq!(sources1.len(), 2, "{tab1}");
@@ -626,7 +634,8 @@ fn dual_provider_source_hold_pill_matches_held_source_only() {
         &[],
         &prw_errors::ErrorLog,
     )
-    .json()
+    .typed()
+    .map(json)
     .unwrap();
     let sources2 = tab2["sources"].as_array().unwrap();
     let claude2 = sources2.iter().find(|s| s["id"] == "claude").unwrap();

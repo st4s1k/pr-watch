@@ -113,7 +113,7 @@ fn any_other_failure_keeps_its_own_line() {
 fn a_jira_that_could_not_be_built_says_why() {
     let fail = Fail::NoLogin("no Jira login saved".into());
     assert_eq!(
-        JiraLogin::who(Err(&fail)),
+        JiraLogin::answered(Err(&fail)),
         (false, "no Jira login saved".into())
     );
 }

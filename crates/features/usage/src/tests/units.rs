@@ -41,13 +41,11 @@ fn agy_transcript_counts_units_at_weight_one_and_names_the_model() {
     .unwrap();
     let found = replies_for(Cli::Agy, &log);
     let models = models_for(Cli::Agy, &log);
-    let total = since_for(Cli::Agy, &log, 0);
     fs::remove_dir_all(&dir).unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].model, "Gemini 4 Neon");
     assert!((found[0].units - 2050.0).abs() < 0.01);
     assert_eq!(models, ["Gemini 4 Neon"]);
-    assert!((total - 2050.0).abs() < 0.01);
 }
 
 #[test]

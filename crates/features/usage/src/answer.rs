@@ -13,7 +13,6 @@ use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_types::usagelimits::UsageChoices;
-use serde_json::Value;
 
 use crate::agy::{AgyAnswer, AgyPoolReading, SourceId};
 pub use crate::agy::{AgyUsage, RealAgyUsage};
@@ -343,10 +342,6 @@ impl<'a> Answer<'a> {
         }
         base.sources = sources;
         Ok(base)
-    }
-
-    pub fn json(self) -> Result<Value, Failure> {
-        Ok(serde_json::to_value(self.typed()?).unwrap_or(Value::Null))
     }
 }
 

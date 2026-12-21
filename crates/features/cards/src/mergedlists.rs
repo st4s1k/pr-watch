@@ -15,10 +15,6 @@ fn kept_because(state: &str) -> Option<&'static str> {
 pub struct MergedLists;
 
 impl MergedLists {
-    pub fn window(answer: &Value, repo: Option<&str>, now: i64) -> Value {
-        serde_json::to_value(Self::window_typed(answer, repo, now)).unwrap_or(Value::Null)
-    }
-
     pub fn window_typed(answer: &Value, repo: Option<&str>, now: i64) -> MergedAnswer {
         Self::of_typed(&answer["merged"], repo, now)
     }

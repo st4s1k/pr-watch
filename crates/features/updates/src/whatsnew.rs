@@ -1,7 +1,4 @@
-use std::collections::HashMap;
-
 use prw_answers::whatsnew::{Note, WhatsNew as WhatsNewAnswer, WhatsNewAsk};
-use serde_json::Value;
 
 use prw_core::git::Git;
 use prw_core::here::Here;
@@ -67,10 +64,6 @@ impl WhatsNew {
         }
     }
 
-    pub fn refused(message: impl Into<String>) -> Value {
-        serde_json::to_value(Self::refused_typed(message)).unwrap_or(Value::Null)
-    }
-
     pub fn answer_typed(ask: &WhatsNewAsk, here: &Here, git: Option<&dyn Git>) -> WhatsNewAnswer {
         let all = WhatsNew {
             entries: Notes(&here.changelog()).notes(),
@@ -100,18 +93,5 @@ impl WhatsNew {
             more,
             message: String::new(),
         }
-    }
-
-    pub fn answer(query: &HashMap<String, String>, here: &Here, git: Option<&dyn Git>) -> Value {
-        let ask = if let Some(wanted) = query.get("since") {
-            WhatsNewAsk::Since(wanted.clone())
-        } else if let Some(wanted) = query.get("at") {
-            WhatsNewAsk::At(wanted.clone())
-        } else if let Some(wanted) = query.get("before") {
-            WhatsNewAsk::Before(wanted.clone())
-        } else {
-            return Self::refused("ask since, at or before");
-        };
-        serde_json::to_value(Self::answer_typed(&ask, here, git)).unwrap_or(Value::Null)
     }
 }

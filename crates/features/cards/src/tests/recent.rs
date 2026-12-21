@@ -4,6 +4,10 @@ use serde_json::{json, Value};
 
 use super::Recent;
 
+fn paged(timeline: &Value, repo: Option<&str>, page: usize) -> Value {
+    serde_json::to_value(Recent::page_typed(timeline, repo, page)).unwrap()
+}
+
 fn state(id: &'static str, word: &'static str) -> StateDef {
     StateDef {
         id,
@@ -63,7 +67,7 @@ fn texts(page: &Value) -> Vec<&str> {
 
 #[test]
 fn five_a_page_newest_first_with_the_count_of_pages() {
-    let page = Recent::page(&timeline(12), None, 1);
+    let page = paged(&timeline(12), None, 1);
     assert_eq!(texts(&page).len(), 5, "{page}");
     assert_eq!(texts(&page)[0], "api#1: new head");
     assert_eq!(
@@ -74,21 +78,21 @@ fn five_a_page_newest_first_with_the_count_of_pages() {
         ),
         (Some(1), Some(3), Some(12))
     );
-    let second = Recent::page(&timeline(12), None, 2);
+    let second = paged(&timeline(12), None, 2);
     assert_eq!(texts(&second)[0], "web#6: new head", "{second}");
 }
 
 #[test]
 fn a_page_past_the_end_gives_the_last_and_page_zero_the_first() {
-    let last = Recent::page(&timeline(12), None, 9);
+    let last = paged(&timeline(12), None, 9);
     assert_eq!(last["page"], 3, "{last}");
     assert_eq!(texts(&last), ["api#11: new head", "web#12: new head"]);
-    assert_eq!(Recent::page(&timeline(12), None, 0)["page"], 1);
+    assert_eq!(paged(&timeline(12), None, 0)["page"], 1);
 }
 
 #[test]
 fn with_no_line_it_is_one_empty_page() {
-    let page = Recent::page(&json!([]), None, 3);
+    let page = paged(&json!([]), None, 3);
     assert_eq!(
         (page["page"].as_u64(), page["pages"].as_u64()),
         (Some(1), Some(1)),
@@ -102,7 +106,7 @@ fn the_repo_picked_narrows_the_lines_by_repo_or_by_the_name_that_starts_the_text
     let mut lines = timeline(6);
     lines[1] =
         json!({"at": "2026-11-23T14:00:00Z", "kind": "other", "text": "web held it", "repo": null});
-    let page = Recent::page(&lines, Some("web"), 1);
+    let page = paged(&lines, Some("web"), 1);
     assert_eq!(page["total"], 3, "{page}");
     assert!(texts(&page).contains(&"web held it"), "{page}");
     assert!(
@@ -117,7 +121,7 @@ fn a_files_path_is_cut_to_the_files_name_and_the_whole_text_is_kept() {
         {"at": "2026-11-23T14:00:00Z", "kind": "reply", "text": "api#3: reply on src/main/java/Foo.java from lena", "repo": "api"},
         {"at": "2026-11-23T13:00:00Z", "kind": "new", "text": "acme/api#4: new PR", "repo": "api"},
     ]);
-    let page = Recent::page(&lines, None, 1);
+    let page = paged(&lines, None, 1);
     let first = &page["items"][0];
     assert_eq!(
         first["what"], "api#3: reply on Foo.java from lena",
@@ -141,7 +145,7 @@ fn a_line_keeps_its_kind_its_address_and_who_did_it() {
         "at": "2026-11-23T14:00:00Z", "kind": "new", "text": "api#3: new PR", "repo": "api",
         "url": "https://github.com/acme/api/pull/3", "author": {"login": "lena", "name": "Lena Kim", "said": false},
     }]);
-    let item = &Recent::page(&lines, None, 1)["items"][0];
+    let item = &paged(&lines, None, 1)["items"][0];
     assert_eq!(item["kind"], "new");
     assert_eq!(item["url"], "https://github.com/acme/api/pull/3");
     assert_eq!(item["author"]["name"], "Lena Kim");

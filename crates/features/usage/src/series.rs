@@ -150,27 +150,6 @@ impl Series {
         WEEK.put(conn, &json!(points))
     }
 
-    pub fn keep(
-        conn: &mut Db,
-        state_dir: &StateDir,
-        now: i64,
-        passes: &[Pass],
-    ) -> Result<(), Failure> {
-        let Some(last) = Reading::last(conn, state_dir)? else {
-            return Ok(());
-        };
-        let Some(per_point) = Span::Week.learned(conn)? else {
-            return Ok(());
-        };
-        let mut reset = last.week_reset;
-        while reset <= now {
-            reset += Span::Week.length();
-        }
-        let start = reset - Span::Week.length();
-        let used = Passes::of_since(passes, start).total(start) / per_point;
-        Self::keep_week(conn, start, now, used)
-    }
-
     pub fn keep_all(
         conn: &mut Db,
         state_dir: &StateDir,

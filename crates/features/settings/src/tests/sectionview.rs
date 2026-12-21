@@ -526,7 +526,6 @@ fn effort_choices_filter_by_selected_model() {
 fn labels_has_eight_sections_in_plus_and_six_in_base_with_legacy_redirects() {
     use crate::labels::{Labels, Redirect};
     assert_eq!(Labels::ALL.len(), 8);
-    assert_eq!(Labels::BASE.len(), 6);
     assert_eq!(
         Labels::resolve("automation"),
         Some(Redirect {

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use prw_answers::updateline::{UpdateApplyAnswer, UpdateCheckAnswer};
@@ -146,10 +146,6 @@ impl<'a> Updates<'a> {
         }
     }
 
-    pub fn install_plus(&self, how: How) -> Value {
-        serde_json::to_value(self.install_plus_typed(how)).unwrap_or(Value::Null)
-    }
-
     pub fn merge_installed(&self) -> Value {
         Apply::merge_installed(self.state_dir, self.git)
     }
@@ -174,13 +170,6 @@ impl<'a> Updates<'a> {
         match Here::find() {
             Ok(here) => WhatsNew::answer_typed(ask, &here, git),
             Err(why) => WhatsNew::refused_typed(why.to_string()),
-        }
-    }
-
-    pub fn whats_new(query: &HashMap<String, String>, git: Option<&dyn Git>) -> Value {
-        match Here::find() {
-            Ok(here) => WhatsNew::answer(query, &here, git),
-            Err(why) => WhatsNew::refused(why.to_string()),
         }
     }
 

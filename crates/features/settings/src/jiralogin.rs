@@ -25,10 +25,6 @@ impl JiraLogin {
             .map_or("HTTP 401".into(), |code| format!("HTTP {code}"))
     }
 
-    pub fn who(me: Result<&Person, &Fail>) -> (bool, String) {
-        Self::answered(me)
-    }
-
     fn answered(me: Result<&Person, &Fail>) -> (bool, String) {
         match me {
             Ok(person) => Self::said(true, format!("Connected as {}", person.label())),

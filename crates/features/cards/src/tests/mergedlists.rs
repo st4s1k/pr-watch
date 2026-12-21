@@ -29,8 +29,12 @@ fn answer(prs: &[Value], mine: &[Value]) -> Value {
     json!({"merged": {"prs": prs, "mine": mine}})
 }
 
+fn window(answer: &Value, repo: Option<&str>) -> Value {
+    serde_json::to_value(MergedLists::window_typed(answer, repo, now())).unwrap()
+}
+
 fn lists(answer: &Value) -> Value {
-    MergedLists::window(answer, None, now())
+    window(answer, None)
 }
 
 fn titles(rows: &Value) -> Vec<&str> {
@@ -293,7 +297,7 @@ fn the_repo_picked_narrows_both_lists() {
         ],
         &[line("api", 358, "2026-11-23T13:02:00Z", "me")],
     );
-    let list = MergedLists::window(&answer, Some("web"), now());
+    let list = window(&answer, Some("web"));
     assert_eq!(titles(&list["prs"]["rows"]), ["Title 75"], "{list}");
     assert!(list["mine"].is_null(), "no line of yours in web: {list}");
     assert_eq!(list["prs"]["count"], 1, "{list}");

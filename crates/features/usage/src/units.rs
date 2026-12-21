@@ -146,16 +146,6 @@ pub fn all_logs() -> Vec<PathBuf> {
     out
 }
 
-pub fn log_in<'a>(logs: &'a [PathBuf], id: &str) -> Option<&'a PathBuf> {
-    let name = format!("{id}.jsonl");
-    logs.iter().find(|path| {
-        path.file_name().is_some_and(|file| *file == *name)
-            && !path
-                .components()
-                .any(|part| part.as_os_str() == "subagents")
-    })
-}
-
 pub fn models(path: &Path) -> Vec<&'static str> {
     models_for(Cli::Claude, path)
 }
@@ -321,14 +311,6 @@ pub fn since<'a>(paths: impl IntoIterator<Item = &'a PathBuf>, since: i64) -> f6
     paths
         .into_iter()
         .flat_map(|path| replies(path))
-        .filter(|reply| reply.at >= since)
-        .map(|reply| reply.units)
-        .sum()
-}
-
-pub fn since_for(cli: Cli, path: &Path, since: i64) -> f64 {
-    replies_for(cli, path)
-        .into_iter()
         .filter(|reply| reply.at >= since)
         .map(|reply| reply.units)
         .sum()

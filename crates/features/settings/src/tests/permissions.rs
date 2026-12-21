@@ -1,23 +1,26 @@
 use super::Permissions;
-use serde_json::json;
 
 #[test]
 fn what_add_answered_is_told_in_a_line() {
-    let added = json!({"status": "added", "path": "~/.claude/settings.json", "backup": "~/.claude/settings.json.bak"});
     assert_eq!(
-        Permissions::said(&added),
+        Permissions::said_parts(
+            "added",
+            "~/.claude/settings.json",
+            Some("~/.claude/settings.json.bak"),
+            "Not added."
+        ),
         "Added to ~/.claude/settings.json. The file before: ~/.claude/settings.json.bak."
     );
     assert_eq!(
-        Permissions::said(&json!({"status": "added", "path": "~/s.json", "backup": null})),
+        Permissions::said_parts("added", "~/s.json", None, "Not added."),
         "Added to ~/s.json."
     );
     assert_eq!(
-        Permissions::said(&json!({"status": "present"})),
+        Permissions::said_parts("present", "~/.claude/settings.json", None, "Not added."),
         "The rules are already there."
     );
     assert_eq!(
-        Permissions::said(&json!({"status": "failed: x", "message": "Not added: x"})),
+        Permissions::said_parts("failed: x", "~/.claude/settings.json", None, "Not added: x"),
         "Not added: x"
     );
 }

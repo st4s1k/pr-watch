@@ -47,15 +47,6 @@ impl Permissions {
         }
     }
 
-    pub fn said(done: &Value) -> String {
-        Self::said_parts(
-            done["status"].as_str().unwrap_or(""),
-            done["path"].as_str().unwrap_or("~/.claude/settings.json"),
-            done["backup"].as_str(),
-            done["message"].as_str().unwrap_or("Not added."),
-        )
-    }
-
     fn apply(state_dir: &StateDir) -> AddResult {
         let wanted: Vec<String> = Self::rules()
             .iter()

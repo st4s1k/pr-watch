@@ -312,15 +312,6 @@ fn first(test: impl Fn(i64) -> bool, low: i64, high: i64) -> Option<i64> {
     Some(low + Whole::of(far.ceil()))
 }
 
-pub fn until_line(budget: f64, start: i64, reset: i64, need: f64) -> i64 {
-    first(
-        |at| budget_at(budget, start, reset, at) >= need,
-        start,
-        reset,
-    )
-    .unwrap_or(reset)
-}
-
 #[cfg(test)]
 #[path = "tests/limits.rs"]
 mod tests;

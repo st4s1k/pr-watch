@@ -179,16 +179,6 @@ pub struct ScreenSize {
     pub rows: u16,
 }
 
-impl ScreenSize {
-    pub fn parse_was(body: &str) -> Result<Self, serde_json::Error> {
-        #[derive(Deserialize)]
-        struct Sized {
-            was: ScreenSize,
-        }
-        serde_json::from_str::<Sized>(body).map(|sized| sized.was)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ExportTarget {
     pub session: String,

@@ -20,6 +20,7 @@ use prw_store::store::{Db, Store};
 use prw_store::DbChange;
 use prw_types::clock;
 use prw_types::failure::Failure;
+use prw_types::hostpath::HostPath;
 use prw_types::leave::Leave;
 use prw_types::statedir::StateDir;
 use serde_json::json;
@@ -333,7 +334,7 @@ impl AppRuntime {
             let began = clock::begin();
             let result = handle.write(change).await;
             Slow::note(
-                &format!("DB job at {}:{}", loc.file(), loc.line()),
+                &slow_job_place(loc.file(), loc.line()),
                 Duration::from_secs_f64(clock::elapsed(began)),
             );
             result
@@ -354,7 +355,7 @@ impl AppRuntime {
         let began = clock::begin();
         let result = handle.write_blocking(change);
         Slow::note(
-            &format!("DB job at {}:{}", loc.file(), loc.line()),
+            &slow_job_place(loc.file(), loc.line()),
             Duration::from_secs_f64(clock::elapsed(began)),
         );
         result
@@ -541,6 +542,10 @@ impl AppRuntime {
         }
         log::action(&format!("app: stopped ({reason})"));
     }
+}
+
+fn slow_job_place(file: &str, line: u32) -> String {
+    format!("DB job at {}:{line}", HostPath::to_slashes(file))
 }
 
 #[cfg(test)]

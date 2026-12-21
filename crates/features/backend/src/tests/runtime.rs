@@ -28,7 +28,7 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
-use super::AppRuntime;
+use super::{slow_job_place, AppRuntime};
 use crate::error::Write;
 use crate::lane::LaneJob;
 use crate::parts::BackendParts;
@@ -584,6 +584,14 @@ async fn a_slow_job_names_the_line_that_wrote_it() {
     };
     assert_eq!(named("src/tests/runtime.rs:"), 3, "{actions}");
     assert_eq!(named("backend/src/runtime.rs:"), 0, "{actions}");
+}
+
+#[test]
+fn slow_job_place_normalizes_windows_backslashes() {
+    assert_eq!(
+        slow_job_place(r"crates\features\backend\src\tests\runtime.rs", 399),
+        "DB job at crates/features/backend/src/tests/runtime.rs:399"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

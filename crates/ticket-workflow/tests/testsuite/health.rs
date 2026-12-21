@@ -529,6 +529,14 @@ mod health_stream {
             "{session:?}"
         );
         assert!(card.reason.is_some(), "{session:?}");
+        let row = wait_slice(&server, |slices| {
+            let row = slices.reviews.as_ref()?.row_of("orders#201")?;
+            row.words
+                .contains("reading the ticket")
+                .then(|| row.clone())
+        });
+        assert!(row.words.starts_with("Step 2 "), "{row:?}");
+        assert!(row.words.ends_with(" · reading the ticket"), "{row:?}");
 
         prw(&w, "", &["report", "something broke"]);
         let errors = wait_slice(&server, |slices| {

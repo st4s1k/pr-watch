@@ -324,3 +324,68 @@ async fn the_errors_summary_from_the_slice_equals_the_errors_summary_from_the_da
     .unwrap();
     world.end(runtime).await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_change_no_loaded_slice_carries_is_no_diff() {
+    let world = World::build("unloaded-change");
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here) = (Arc::clone(&runtime), world.clone());
+    tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        here.seed();
+        let first = Sent::read(&rt);
+        fs::write(
+            here.state_dir.config(),
+            json!({
+                "repos": [{"repo": "acme/orders", "name": "orders"}],
+                "title": "Team watch"
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let second = Sent::read(&rt);
+        assert_eq!(first.my_prs, second.my_prs);
+        assert_eq!(first.reviews, second.reviews);
+        assert_eq!(first.queue, second.queue);
+        assert_eq!(first.panel, second.panel);
+        assert_eq!(first.ui, second.ui);
+        assert_eq!(first.timeline, second.timeline);
+        assert_eq!(first.merged_source, second.merged_source);
+        assert_eq!(first.mine_keys, second.mine_keys);
+        assert_eq!(first.errors, second.errors);
+        assert_eq!(first.update_line, second.update_line);
+        assert!(first.my_prs.is_some(), "the read built the page");
+        let mut sent = Sent(first);
+        assert!(!sent.diff(&second));
+    })
+    .await
+    .unwrap();
+    world.end(runtime).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_config_that_does_not_parse_shows_its_problem_in_the_panel_slice() {
+    let world = World::build("config-problem");
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here) = (Arc::clone(&runtime), world.clone());
+    tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        here.seed();
+        let good = Sent::read(&rt).panel.expect("a panel");
+        assert_eq!(good.banner, None);
+        fs::write(here.state_dir.config(), "{\"repos\": [").unwrap();
+        let bad = Sent::read(&rt).panel.expect("a panel");
+        let banner = bad.banner.expect("a banner");
+        assert!(
+            banner.text.starts_with("config.json does not parse"),
+            "{banner:?}"
+        );
+    })
+    .await
+    .unwrap();
+    world.end(runtime).await;
+}

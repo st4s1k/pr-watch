@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use prw_core::githost::remotepr::{RemotePr, Talk};
 use prw_core::githost::{
@@ -19,6 +19,7 @@ use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::keep::{Keep, NAMES_KEPT};
 use prw_store::registry::Registry;
 use prw_store::store;
+use prw_types::clocks::{Clock, Sleeping};
 use prw_types::commitsha::CommitSha;
 use prw_types::reposlug::RepoSlug;
 use prw_types::settings;
@@ -564,14 +565,172 @@ impl Sandbox {
         keys: &[TicketKey],
         finish: bool,
     ) -> Repos {
+        self.read_clocked(now, host, repos, keys, finish, None)
+    }
+
+    fn read_clocked(
+        &mut self,
+        now: i64,
+        host: &dyn GitHost,
+        repos: &[settings::Repo],
+        keys: &[TicketKey],
+        finish: bool,
+        clock: Option<&dyn Clock>,
+    ) -> Repos {
         let state_dir = self.state_dir.clone();
         let mut ctx = self.ctx(now);
         let mut read =
-            Repos::read_with_clock(&mut ctx, &state_dir, repos, Some(host), keys, None).unwrap();
+            Repos::read_with_clock(&mut ctx, &state_dir, repos, Some(host), keys, clock).unwrap();
         if finish {
             read.finish(&mut ctx, repos);
         }
         read
+    }
+
+    fn read_and_keep(&mut self, now: i64, host: &dyn GitHost, repos: &[settings::Repo]) -> Repos {
+        let read = self.read(now, host, repos, &[], true);
+        let mut ctx = self.ctx(now);
+        Pictures::of(&read.found)
+            .apply_beside(&mut ctx, &HashSet::new())
+            .unwrap();
+        read
+    }
+
+    fn sign_of(&self, number: u64) -> Option<String> {
+        Keep::on(&self.conn)
+            .note_get(PR_SIGN, &format!("orders#{number}"))
+            .unwrap()
+    }
+
+    fn stamp(&self) -> RepoStamp {
+        let text = Keep::on(&self.conn)
+            .note_get(REPO_PROBE, "orders")
+            .unwrap()
+            .unwrap();
+        serde_json::from_str(&text).unwrap()
+    }
+}
+
+struct StepClock {
+    base: Instant,
+    at_ms: Mutex<u64>,
+    begun: Mutex<Vec<(Instant, u64)>>,
+}
+
+impl StepClock {
+    fn new() -> Self {
+        Self {
+            base: prw_types::clock::begin(),
+            at_ms: Mutex::new(0),
+            begun: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn advance(&self, by: Duration) {
+        *self.at_ms.lock().unwrap() += u64::try_from(by.as_millis()).unwrap();
+    }
+}
+
+impl Clock for StepClock {
+    fn now(&self) -> i64 {
+        1_800_000_000
+    }
+
+    fn begin(&self) -> Instant {
+        let mut begun = self.begun.lock().unwrap();
+        let at = self.base + Duration::from_nanos(u64::try_from(begun.len()).unwrap());
+        begun.push((at, *self.at_ms.lock().unwrap()));
+        at
+    }
+
+    fn elapsed(&self, since: Instant) -> f64 {
+        let now = *self.at_ms.lock().unwrap();
+        let begun = self.begun.lock().unwrap();
+        begun
+            .iter()
+            .find(|(at, _)| *at == since)
+            .map_or(0.0, |(_, from)| {
+                Duration::from_millis(now - from).as_secs_f64()
+            })
+    }
+
+    fn sleep(&self, _secs: f64) -> Sleeping {
+        Box::pin(std::future::ready(()))
+    }
+}
+
+struct MovedRepo {
+    old: Vec<PrSign>,
+    moved: Vec<PrSign>,
+    main_runs: MainRunsSign,
+}
+
+impl MovedRepo {
+    fn seed(sb: &mut Sandbox, now: i64, count: u64) -> MovedRepo {
+        cache_teams(&sb.conn, now, &[]);
+        let old: Vec<PrSign> = (1..=count).map(base_sign).collect();
+        for sign in &old {
+            seed_open_pr(
+                sb,
+                now,
+                &base_picture(sign.number.get(), "ann"),
+                &sign.fingerprint(),
+            );
+        }
+        let main_runs = base_main_runs();
+        seed_warm_repo(
+            &sb.conn,
+            "orders",
+            &RepoStamp {
+                pushed_at: Some("2026-12-20T00:00:00Z".into()),
+                open: old.iter().map(|sign| sign.number).collect(),
+                ticket_keys: Vec::new(),
+                branches: Vec::new(),
+                main_runs: main_runs.fingerprint(),
+                teams: Some(Vec::new()),
+                force_full: false,
+            },
+            "2026-12-19T23:59:00Z",
+        );
+        let moved = old
+            .iter()
+            .map(|sign| PrSign {
+                updated_at: "2026-12-20T02:00:00Z".into(),
+                ..sign.clone()
+            })
+            .collect();
+        MovedRepo {
+            old,
+            moved,
+            main_runs,
+        }
+    }
+
+    fn probe(signs: &[PrSign], main_runs: &MainRunsSign) -> RepoProbe {
+        RepoProbe {
+            main: "main".into(),
+            main_sha: MAIN_OID.parse().ok(),
+            pushed_at: "2026-12-20T00:00:00Z".into(),
+            open: signs.iter().map(|sign| sign.number).collect(),
+            main_runs: main_runs.clone(),
+            prs: signs
+                .iter()
+                .map(|sign| (sign.number, sign.clone()))
+                .collect(),
+            merged_heads: HashMap::new(),
+        }
+    }
+
+    fn answered(&self) -> RepoProbe {
+        Self::probe(&self.moved, &self.main_runs)
+    }
+
+    fn read_batch(numbers: &[PrNumber]) -> PrBatch {
+        let nodes: Vec<Value> = numbers
+            .iter()
+            .map(|number| pr_node(number.get(), &format!("Read {}", number.get())))
+            .collect();
+        batch_of(&nodes)
     }
 }
 
@@ -1004,7 +1163,8 @@ fn forced_conditions_read_full_despite_equal_sign() {
 }
 
 #[test]
-fn cold_start_skips_probe_and_failures_preserve_fingerprints() {
+fn cold_start_skips_probe_and_failures_preserve_fingerprints_and_a_timed_out_probe_keeps_the_stamp_true(
+) {
     let mut sb = Sandbox::new("cold-fail");
     let now = 1_800_000_000;
     let repos = [orders()];
@@ -1060,22 +1220,42 @@ fn cold_start_skips_probe_and_failures_preserve_fingerprints() {
             .unwrap(),
     )
     .unwrap();
-    assert!(after_fail.force_full);
+    assert!(!after_fail.force_full);
 
-    let recover_host = ProbeHost::default().with_doc(|_, _, _, _| {
-        Ok(RepoDocument {
-            open: vec![PrNumber::new(7)],
-            batch: batch_of(&[pr_node(7, "Recovered")]),
-            branches: Vec::new(),
-            main_runs: MainRuns(Ok(Vec::new())),
+    let main_runs = base_main_runs();
+    let still = s7.clone();
+    let quiet_runs = main_runs.clone();
+    let recover_host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            let mut prs = HashMap::new();
+            prs.insert(PrNumber::new(7), still.clone());
+            Ok(RepoProbe {
+                main: "main".into(),
+                main_sha: MAIN_OID.parse().ok(),
+                pushed_at: "2026-12-20T00:00:00Z".into(),
+                open: vec![PrNumber::new(7)],
+                main_runs: quiet_runs.clone(),
+                prs,
+                merged_heads: HashMap::new(),
+            })
         })
-    });
+        .with_doc(|_, numbers, _, _| {
+            Ok(RepoDocument {
+                open: vec![PrNumber::new(7)],
+                batch: if numbers.is_empty() {
+                    PrBatch::default()
+                } else {
+                    batch_of(&[pr_node(7, "Recovered")])
+                },
+                branches: Vec::new(),
+                main_runs: MainRuns(Ok(Vec::new())),
+            })
+        });
     let _ = sb.read(now + 120, &recover_host, &repos, &[], true);
-    assert_eq!(recover_host.probe_calls(), 0);
+    assert_eq!(recover_host.probe_calls(), 1);
     assert_eq!(recover_host.doc_calls(), 1);
     assert_eq!(recover_host.prs_calls(), 0);
 
-    let main_runs = base_main_runs();
     seed_warm_repo(
         &sb.conn,
         "orders",
@@ -1151,7 +1331,12 @@ fn cold_read_after_probe_failure_clears_stale_pr_sign() {
         "2026-12-19T23:59:00Z",
     );
 
-    let fail_probe = ProbeHost::default().with_probe(|_, _, _, _| Err(HostError::TimedOut));
+    let fail_probe = ProbeHost::default().with_probe(|_, _, _, _| {
+        Err(HostError::Garbled {
+            what: "probe".into(),
+            why: serde_json::from_str::<u8>("").unwrap_err(),
+        })
+    });
     let _ = sb.read(now + 60, &fail_probe, &repos, &[], false);
 
     let mid_cold = ProbeHost::default().with_doc(|_, _, _, _| {
@@ -1511,4 +1696,241 @@ fn main_runs_and_branches_are_gated_by_probe_signs() {
         let ci = Main::of("orders").ci(&sb.conn).unwrap();
         assert_eq!(ci["state"], "red");
     }
+}
+
+#[test]
+fn a_cut_followup_keeps_the_batches_that_finished() {
+    let mut sb = Sandbox::new("cut-followup");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 14);
+    let probed = repo.answered();
+    let cut = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let cut_prs = std::sync::Arc::clone(&cut);
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_prs(move |_, numbers, _| {
+            if numbers.len() == PrBatch::SIZE {
+                return Ok(MovedRepo::read_batch(numbers));
+            }
+            cut_prs.lock().unwrap().extend_from_slice(numbers);
+            Err(HostError::TimedOut)
+        });
+
+    let read = sb.read_and_keep(now, &host, &repos);
+
+    let cut = cut.lock().unwrap().clone();
+    assert_eq!(host.prs_calls(), 2);
+    assert_eq!(cut.len(), 4);
+    assert!(read.failed.is_empty(), "{:?}", read.failed);
+    assert!(read.slow.is_empty(), "{:?}", read.slow);
+    let row = read.timed.iter().find(|row| row.name == "orders").unwrap();
+    assert!(row.error.is_none() && row.skipped.is_none());
+    for (old, moved) in repo.old.iter().zip(&repo.moved) {
+        let kept = if cut.contains(&old.number) {
+            old
+        } else {
+            moved
+        };
+        assert_eq!(sb.sign_of(old.number.get()), Some(kept.fingerprint()));
+    }
+    let waiting: Vec<PrNumber> = read
+        .unread
+        .iter()
+        .filter(|(name, _, why)| name == "orders" && why.contains(&HostError::TimedOut.to_string()))
+        .map(|(_, number, _)| *number)
+        .collect();
+    assert_eq!(waiting, cut);
+    assert_eq!(read.found.len(), 14);
+    let finished = repo
+        .moved
+        .iter()
+        .find(|sign| !cut.contains(&sign.number))
+        .unwrap()
+        .number;
+    assert!(read.found.iter().any(
+        |picture| picture.key == format!("orders#{}", finished.get())
+            && picture.title == format!("Read {}", finished.get())
+    ));
+
+    let probed = repo.answered();
+    let next = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
+    let _ = sb.read_and_keep(now + 60, &next, &repos);
+    assert_eq!(next.doc_calls(), 0);
+    assert_eq!(next.prs_calls(), 1);
+    assert_eq!(next.last_prs(), cut);
+}
+
+#[test]
+fn followups_get_their_own_time_after_a_slow_probe() {
+    let mut sb = Sandbox::new("own-time");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 1);
+    let clock = std::sync::Arc::new(StepClock::new());
+    let given = std::sync::Arc::new(Mutex::new(None));
+    let probed = repo.answered();
+    let at_probe = std::sync::Arc::clone(&clock);
+    let at_prs = std::sync::Arc::clone(&clock);
+    let given_prs = std::sync::Arc::clone(&given);
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            at_probe.advance(Duration::from_secs(7));
+            Ok(probed.clone())
+        })
+        .with_prs(move |_, numbers, left| {
+            *given_prs.lock().unwrap() = Some(left);
+            let needs = Duration::from_secs(3);
+            if left < needs {
+                at_prs.advance(left);
+                return Err(HostError::TimedOut);
+            }
+            at_prs.advance(needs);
+            Ok(MovedRepo::read_batch(numbers))
+        });
+
+    let read = sb.read_clocked(now, &host, &repos, &[], true, Some(clock.as_ref()));
+
+    assert_eq!(*given.lock().unwrap(), Some(Duration::from_secs(7)));
+    assert!(read.slow.is_empty(), "{:?}", read.slow);
+    assert!(read.unread.is_empty(), "{:?}", read.unread);
+    let read_one = read.found.iter().find(|p| p.key == "orders#1").unwrap();
+    assert_eq!(read_one.title, "Read 1");
+    assert_eq!(sb.sign_of(1), Some(repo.moved[0].fingerprint()));
+}
+
+#[test]
+fn a_failed_doc_job_asks_main_runs_again_next_check() {
+    let mut sb = Sandbox::new("doc-fails");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 12);
+    let mut main_moved = repo.main_runs.clone();
+    main_moved.oid = MAIN_OID_TWO.into();
+    let probed = MovedRepo::probe(&repo.moved, &main_moved);
+    let cut = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let cut_doc = std::sync::Arc::clone(&cut);
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_doc(move |_, numbers, _, _| {
+            cut_doc.lock().unwrap().extend_from_slice(numbers);
+            Err(HostError::Said("HTTP 502".into()))
+        })
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
+
+    let read = sb.read_and_keep(now, &host, &repos);
+
+    let cut = cut.lock().unwrap().clone();
+    assert_eq!(cut.len(), PrBatch::SIZE);
+    assert_eq!(host.doc_calls(), 1);
+    assert_eq!(host.prs_calls(), 1);
+    assert!(read.failed.is_empty(), "{:?}", read.failed);
+    assert!(read.slow.is_empty(), "{:?}", read.slow);
+    assert_eq!(sb.stamp().main_runs, repo.main_runs.fingerprint());
+    for (old, moved) in repo.old.iter().zip(&repo.moved) {
+        let kept = if cut.contains(&old.number) {
+            old
+        } else {
+            moved
+        };
+        assert_eq!(sb.sign_of(old.number.get()), Some(kept.fingerprint()));
+    }
+    let waiting: Vec<PrNumber> = read.unread.iter().map(|(_, number, _)| *number).collect();
+    assert_eq!(waiting, cut);
+
+    let probed = MovedRepo::probe(&repo.moved, &main_moved);
+    let next = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_doc(|_, numbers, _, _| {
+            Ok(RepoDocument {
+                open: numbers.to_vec(),
+                batch: MovedRepo::read_batch(numbers),
+                branches: Vec::new(),
+                main_runs: MainRuns(Ok(Vec::new())),
+            })
+        });
+    let _ = sb.read_and_keep(now + 60, &next, &repos);
+    assert_eq!(next.doc_calls(), 1);
+    assert_eq!(next.prs_calls(), 0);
+    assert_eq!(sb.stamp().main_runs, main_moved.fingerprint());
+}
+
+#[test]
+fn a_timed_out_probe_keeps_the_repo_warm() {
+    let mut sb = Sandbox::new("probe-timeout-warm");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 1);
+    let late = ProbeHost::default().with_probe(|_, _, _, _| Err(HostError::TimedOut));
+
+    let _ = sb.read(now, &late, &repos, &[], false);
+
+    assert!(!sb.stamp().force_full);
+    let quiet = MovedRepo::probe(&repo.old, &repo.main_runs);
+    let next = ProbeHost::default().with_probe(move |_, _, _, _| Ok(quiet.clone()));
+    let _ = sb.read(now + 60, &next, &repos, &[], true);
+    assert_eq!(next.probe_calls(), 1);
+    assert_eq!(next.doc_calls(), 0);
+}
+
+#[test]
+fn a_garbled_probe_still_reads_cold_next_check() {
+    let mut sb = Sandbox::new("probe-garbled-cold");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let _ = MovedRepo::seed(&mut sb, now, 1);
+    let garbled = ProbeHost::default().with_probe(|_, _, _, _| {
+        Err(HostError::Garbled {
+            what: "probe".into(),
+            why: serde_json::from_str::<u8>("").unwrap_err(),
+        })
+    });
+
+    let _ = sb.read(now, &garbled, &repos, &[], true);
+
+    assert!(sb.stamp().force_full);
+    let cold = ProbeHost::default().with_doc(|_, numbers, _, _| {
+        Ok(RepoDocument {
+            open: numbers.to_vec(),
+            batch: MovedRepo::read_batch(numbers),
+            branches: Vec::new(),
+            main_runs: MainRuns(Ok(Vec::new())),
+        })
+    });
+    let _ = sb.read(now + 60, &cold, &repos, &[], true);
+    assert_eq!(cold.probe_calls(), 0);
+    assert_eq!(cold.doc_calls(), 1);
+}
+
+#[test]
+fn a_probe_that_never_answers_still_ends_the_repo_at_its_limit() {
+    let mut sb = Sandbox::new("probe-never");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let _ = MovedRepo::seed(&mut sb, now, 1);
+    let clock = std::sync::Arc::new(StepClock::new());
+    let given = std::sync::Arc::new(Mutex::new(None));
+    let waits = std::sync::Arc::clone(&clock);
+    let given_probe = std::sync::Arc::clone(&given);
+    let host = ProbeHost::default().with_probe(move |_, _, _, left| {
+        *given_probe.lock().unwrap() = Some(left);
+        waits.advance(left);
+        Err(HostError::TimedOut)
+    });
+
+    let read = sb.read_clocked(now, &host, &repos, &[], true, Some(clock.as_ref()));
+
+    assert_eq!(
+        *given.lock().unwrap(),
+        Some(Duration::from_secs(super::LIMIT_SECS))
+    );
+    assert_eq!(host.doc_calls() + host.prs_calls(), 0);
+    assert_eq!(read.slow.len(), 1, "{:?}", read.slow);
+    assert_eq!(read.slow[0].0, "orders");
+    assert!(read
+        .unread
+        .iter()
+        .any(|(name, number, _)| name == "orders" && number.get() == 1));
 }

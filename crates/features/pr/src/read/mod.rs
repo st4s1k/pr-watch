@@ -45,6 +45,8 @@ use self::probe::{ProbeCache, RepoProbeCache, PR_SIGN, REPO_PROBE};
 use self::repo::{Got, Timed};
 
 pub const LIMIT_SECS: u64 = 8;
+pub(super) const PROBE_AND_FOLLOWUPS_WITHIN_ROUND_SECS: u64 = 14;
+pub(super) const FOLLOWUPS_AT_LEAST_SECS: u64 = 4;
 pub(super) const REPOS_AT_ONCE: usize = 12;
 const CACHE_TTL: i64 = 3600;
 pub(super) const TEAMS_NOTE: &str = "github_teams";
@@ -369,7 +371,7 @@ impl Repos {
             calls: took.calls,
         };
         if self.is_gone(repo) {
-            return self.add_gone(ctx, repo, known, took.probe_failed, one);
+            return self.add_gone(ctx, repo, known, took.read_cold_next, one);
         }
         match read {
             Ok(got) => {
@@ -382,7 +384,7 @@ impl Repos {
                 }
             }
             Err(err @ Error::TimedOut { .. }) => {
-                if took.probe_failed {
+                if took.read_cold_next {
                     ProbeCache::mark_force_full(ctx.conn, repo.name.as_str());
                 }
                 let why = err.to_string();
@@ -408,7 +410,7 @@ impl Repos {
                 one.skipped = Some(why);
             }
             Err(error) => {
-                if took.probe_failed {
+                if took.read_cold_next {
                     ProbeCache::mark_force_full(ctx.conn, repo.name.as_str());
                 }
                 Faillog::of(repo.name.as_str()).clear_slow(ctx.conn);
@@ -458,10 +460,10 @@ impl Repos {
         ctx: &mut Ctx,
         repo: &settings::Repo,
         known: &[prw_types::PrNumber],
-        probe_failed: bool,
+        read_cold_next: bool,
         mut one: RepoRead,
     ) {
-        if probe_failed {
+        if read_cold_next {
             ProbeCache::mark_force_full(ctx.conn, repo.name.as_str());
         }
         let why = Servers::why(repo.host_or_default());

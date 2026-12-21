@@ -37,11 +37,28 @@ impl<'a> Ask<'a> {
         self
     }
 
+    pub fn restart(&mut self, limit: Duration) {
+        self.limit = limit;
+        self.began = self.clock.map_or_else(clock::begin, Clock::begin);
+    }
+
     pub fn elapsed(&self) -> Duration {
-        self.clock.map_or_else(
-            || self.began.elapsed(),
-            |clock| Duration::from_secs_f64(clock.elapsed(self.began).max(0.0)),
+        Self::since(self.clock, self.began)
+    }
+
+    fn since(clock: Option<&dyn Clock>, began: Instant) -> Duration {
+        clock.map_or_else(
+            || began.elapsed(),
+            |clock| Duration::from_secs_f64(clock.elapsed(began).max(0.0)),
         )
+    }
+
+    fn in_time<T>(answer: Result<T, HostError>, late: bool) -> Result<T, HostError> {
+        if late {
+            answer.and(Err(HostError::TimedOut))
+        } else {
+            answer
+        }
     }
 
     pub fn expired(&self) -> bool {
@@ -93,6 +110,15 @@ impl<'a> Ask<'a> {
             .collect()
     }
 
+    pub fn timed_bounded<I: Sync, T: Send>(
+        &mut self,
+        max_at_once: usize,
+        items: &[(String, I)],
+        read: impl Fn(&dyn GitHost, &Repo, &I, Duration) -> Result<T, HostError> + Sync,
+    ) -> Vec<Result<T, Error>> {
+        self.timed_pool(max_at_once, false, items, read)
+    }
+
     fn timed_pool<I: Sync, T: Send>(
         &mut self,
         max_at_once: usize,
@@ -114,6 +140,7 @@ impl<'a> Ask<'a> {
                 end: clock::wall_ms(),
                 tries: 1,
             });
+            let answer = Self::in_time(answer, !stop_on_err && self.expired());
             return vec![answer.map_err(|error| self.failed(error))];
         }
         let (host, repo, limit, began, clock) =
@@ -141,13 +168,11 @@ impl<'a> Ask<'a> {
                                 let Some((name, item)) = items.get(at) else {
                                     break;
                                 };
-                                let elapsed = clock.map_or_else(
-                                    || began.elapsed(),
-                                    |clock| Duration::from_secs_f64(clock.elapsed(began).max(0.0)),
-                                );
-                                let left = limit.saturating_sub(elapsed);
+                                let left = limit.saturating_sub(Self::since(clock, began));
                                 let start = clock::wall_ms();
                                 let answer = read(host, repo, item, left);
+                                let late = !stop_on_err && Self::since(clock, began) >= limit;
+                                let answer = Self::in_time(answer, late);
                                 let call = Call {
                                     name: name.clone(),
                                     start,

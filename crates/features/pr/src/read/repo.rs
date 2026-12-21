@@ -5,7 +5,7 @@ use crate::check::Call;
 use crate::compare::KeptCompare;
 use crate::picture::Picture;
 use prw_core::githost::remotepr::RemotePr;
-use prw_core::githost::{GitHost, Keyed, MainRuns, Note, Outdated, PrBatch, RepoProbe};
+use prw_core::githost::{GitHost, Keyed, MainRuns, Note, Outdated, PrBatch, PrSign, RepoProbe};
 use prw_core::log;
 use prw_core::HostError;
 use prw_types::clock;
@@ -20,7 +20,8 @@ use super::ask::Ask;
 use super::behind::Behind;
 use super::hostgate::ProbeGuard;
 use super::node::Node;
-use super::probe::{ProbePlan, RepoProbeCache, RepoStamp};
+use super::probe::{ProbePlan, RepoProbeCache, RepoStamp, ReusedPr};
+use super::{FOLLOWUPS_AT_LEAST_SECS, PROBE_AND_FOLLOWUPS_WITHIN_ROUND_SECS};
 use crate::Error;
 
 const PR_BATCHES_AT_ONCE: usize = 3;
@@ -30,7 +31,7 @@ pub struct Timed {
     pub start: i64,
     pub end: i64,
     pub calls: Vec<Call>,
-    pub probe_failed: bool,
+    pub read_cold_next: bool,
 }
 
 #[derive(Default)]
@@ -109,6 +110,14 @@ enum WarmOut {
     Doc(prw_core::githost::RepoDocument),
     Prs(PrBatch),
     Branches(Vec<String>),
+}
+
+#[derive(Default)]
+struct WarmFetch {
+    branches: Option<Vec<String>>,
+    main_runs: Option<MainRuns>,
+    batches: Vec<PrBatch>,
+    cut: Vec<(PrNumber, String)>,
 }
 
 struct ColdFetch {
@@ -206,7 +215,7 @@ impl<'a> Repo<'a> {
             ..Timed::default()
         };
         let done = match self.probe_cache.filter(|cache| cache.is_warm()) {
-            Some(cache) => self.read_warm(known, cache, &mut ask, probe, &mut timed.probe_failed),
+            Some(cache) => self.read_warm(known, cache, &mut ask, probe, &mut timed.read_cold_next),
             None => self.read_cold(known, &mut ask, probe),
         };
         timed.end = clock::wall_ms();
@@ -359,7 +368,10 @@ impl<'a> Repo<'a> {
         got.branches = branches;
         got.main_runs = main_runs;
         self.take_batches(batches, None, &mut got, &mut ran, &mut main_branch);
-        self.finish_behind(&mut got, &ran, &main_branch, ask)?;
+        self.finish_behind(&mut got, &ran, &main_branch, ask);
+        if ask.expired() {
+            return Err(ask.timed_out());
+        }
         got.next_stamp = Some(RepoStamp {
             pushed_at: None,
             open: RepoStamp::sorted_open(&open),
@@ -378,7 +390,7 @@ impl<'a> Repo<'a> {
         cache: &RepoProbeCache,
         ask: &mut Ask<'_>,
         probe_guard: &mut Option<ProbeGuard<'_>>,
-        probe_failed: &mut bool,
+        read_cold_next: &mut bool,
     ) -> Result<Got, Error> {
         let known_deduped = Self::dedup(known, &[]);
         let merged_deduped = Self::dedup(self.merged, &known_deduped);
@@ -387,8 +399,9 @@ impl<'a> Repo<'a> {
             &merged_deduped,
             ask,
             probe_guard,
-            probe_failed,
+            read_cold_next,
         )?;
+        ask.restart(self.followup_limit(ask.elapsed()));
         let plan = ProbePlan::of(
             cache,
             &probed,
@@ -397,34 +410,68 @@ impl<'a> Repo<'a> {
             self.ticket_keys,
             self.teams,
         );
-        let (branches, main_runs, batches) = self.fetch_warm_followups(&plan, ask)?;
+        let fetch = self.fetch_warm_followups(&plan, ask);
+        let stamp = cache.stamp.clone().unwrap_or_default();
+        let main_runs_cut = plan.need_main_runs && fetch.main_runs.is_none();
+        let branches_cut = fetch.branches.is_none();
         let mut got = Got {
             main_sha: probed.main_sha.clone(),
-            branches,
-            main_runs,
-            main_runs_unchanged: !plan.need_main_runs,
+            branches: fetch.branches.unwrap_or_else(|| stamp.branches.clone()),
+            main_runs_unchanged: fetch.main_runs.is_none(),
+            main_runs: fetch.main_runs.unwrap_or_default(),
             ..Got::default()
         };
         let mut ran = Vec::new();
         let mut main_branch = probed.main.clone();
-        Self::reuse_pictures(&plan, cache, &main_branch, &mut got, &mut ran);
-        self.take_batches(batches, Some(&probed), &mut got, &mut ran, &mut main_branch);
-        self.finish_behind(&mut got, &ran, &main_branch, ask)?;
+        let kept_cut: Vec<ReusedPr> = fetch
+            .cut
+            .iter()
+            .map(|(number, _)| ReusedPr {
+                number: *number,
+                ran: probed.prs.get(number).map(PrSign::ran).unwrap_or_default(),
+            })
+            .collect();
+        got.cut = fetch.cut;
+        Self::reuse_pictures(&plan.reused, cache, &main_branch, &mut got, &mut ran);
+        Self::reuse_pictures(&kept_cut, cache, &main_branch, &mut got, &mut ran);
+        self.take_batches(
+            fetch.batches,
+            Some(&probed),
+            &mut got,
+            &mut ran,
+            &mut main_branch,
+        );
+        self.finish_behind(&mut got, &ran, &main_branch, ask);
         let next_teams = if got.cut.is_empty() {
             RepoStamp::sorted_teams(self.teams)
         } else {
-            cache.stamp.as_ref().and_then(|s| s.teams.clone())
+            stamp.teams.clone()
         };
-        got.next_stamp = Some(RepoStamp {
-            pushed_at: Some(probed.pushed_at),
+        let mut next = RepoStamp {
+            pushed_at: Some(probed.pushed_at.clone()),
             open: RepoStamp::sorted_open(&probed.open),
             ticket_keys: RepoStamp::sorted_keys(self.ticket_keys),
             branches: got.branches.clone(),
             main_runs: probed.main_runs.fingerprint(),
             teams: next_teams,
             force_full: false,
-        });
+        };
+        if main_runs_cut {
+            next = next.main_runs_of(&stamp);
+        }
+        if branches_cut {
+            next = next.branches_of(&stamp);
+        }
+        got.next_stamp = Some(next);
         Ok(got)
+    }
+
+    fn followup_limit(&self, probe_took: Duration) -> Duration {
+        let within_round = Duration::from_secs(PROBE_AND_FOLLOWUPS_WITHIN_ROUND_SECS);
+        let at_least = Duration::from_secs(FOLLOWUPS_AT_LEAST_SECS).min(self.limit);
+        self.limit
+            .min(within_round.saturating_sub(probe_took))
+            .max(at_least)
     }
 
     fn run_probe(
@@ -432,7 +479,7 @@ impl<'a> Repo<'a> {
         merged: &[PrNumber],
         ask: &mut Ask<'_>,
         probe_guard: &mut Option<ProbeGuard<'_>>,
-        probe_failed: &mut bool,
+        read_cold_next: &mut bool,
     ) -> Result<RepoProbe, Error> {
         let out = ask.timed("probe".to_string(), |host, repo, left| {
             host.repo_probe(repo, known, merged, left)
@@ -443,14 +490,13 @@ impl<'a> Repo<'a> {
                     guard.mark_alive();
                 }
                 if ask.expired() {
-                    *probe_failed = true;
                     return Err(ask.timed_out());
                 }
                 Ok(probed)
             }
             Err(err) => {
-                *probe_failed = true;
                 if !err.is_network() && !matches!(err, Error::TimedOut { .. }) {
+                    *read_cold_next = true;
                     if let Some(guard) = probe_guard.take() {
                         guard.mark_alive();
                     }
@@ -460,13 +506,13 @@ impl<'a> Repo<'a> {
         }
     }
 
-    fn fetch_warm_followups(
-        &self,
-        plan: &ProbePlan,
-        ask: &mut Ask<'_>,
-    ) -> Result<(Vec<String>, MainRuns, Vec<PrBatch>), Error> {
+    fn fetch_warm_followups(&self, plan: &ProbePlan, ask: &mut Ask<'_>) -> WarmFetch {
+        let mut fetch = WarmFetch {
+            branches: (!plan.need_branches).then(|| plan.kept_branches.clone()),
+            ..WarmFetch::default()
+        };
         if !plan.need_main_runs && !plan.need_branches && plan.need_full.is_empty() {
-            return Ok((plan.kept_branches.clone(), MainRuns::default(), Vec::new()));
+            return fetch;
         }
         let chunks: Vec<&[PrNumber]> = plan.need_full.chunks(PrBatch::SIZE).collect();
         let mut jobs: Vec<(String, WarmJob<'_>)> = Vec::new();
@@ -490,7 +536,7 @@ impl<'a> Repo<'a> {
                 WarmJob::Prs(chunk),
             ));
         }
-        let outs = ask.timed_bounded_fail_fast(
+        let outs = ask.timed_bounded(
             PR_BATCHES_AT_ONCE,
             &jobs,
             |host, repo, job, left| match job {
@@ -502,37 +548,38 @@ impl<'a> Repo<'a> {
                     .branches_within(repo, keys, left)
                     .map(WarmOut::Branches),
             },
-        )?;
-        if ask.expired() {
-            return Err(ask.timed_out());
-        }
-        let mut branches = plan.kept_branches.clone();
-        let mut main_runs = MainRuns::default();
-        let mut batches = Vec::new();
-        for item in outs {
-            match item {
-                WarmOut::Doc(doc) => {
+        );
+        for ((_, job), out) in jobs.iter().zip(outs) {
+            match (job, out) {
+                (_, Ok(WarmOut::Doc(doc))) => {
                     if plan.need_branches {
-                        branches = doc.branches;
+                        fetch.branches = Some(doc.branches);
                     }
-                    main_runs = doc.main_runs;
-                    batches.push(doc.batch);
+                    fetch.main_runs = Some(doc.main_runs);
+                    fetch.batches.push(doc.batch);
                 }
-                WarmOut::Prs(batch) => batches.push(batch),
-                WarmOut::Branches(found) => branches = found,
+                (_, Ok(WarmOut::Prs(batch))) => fetch.batches.push(batch),
+                (_, Ok(WarmOut::Branches(found))) => fetch.branches = Some(found),
+                (WarmJob::Doc(numbers, _) | WarmJob::Prs(numbers), Err(error)) => {
+                    let why = error.to_string();
+                    fetch
+                        .cut
+                        .extend(numbers.iter().map(|number| (*number, why.clone())));
+                }
+                (WarmJob::Branches(_), Err(_)) => {}
             }
         }
-        Ok((branches, main_runs, batches))
+        fetch
     }
 
     fn reuse_pictures(
-        plan: &ProbePlan,
+        reused: &[ReusedPr],
         cache: &RepoProbeCache,
         main_branch: &str,
         got: &mut Got,
         ran: &mut Vec<Vec<String>>,
     ) {
-        for reused in &plan.reused {
+        for reused in reused {
             let Some(kept) = cache.pictures.get(&reused.number) else {
                 continue;
             };
@@ -601,7 +648,7 @@ impl<'a> Repo<'a> {
         ran: &[Vec<String>],
         main_branch: &str,
         ask: &mut Ask<'_>,
-    ) -> Result<(), Error> {
+    ) {
         let main_tip = got
             .main_sha
             .as_ref()
@@ -612,15 +659,10 @@ impl<'a> Repo<'a> {
             behind = behind.with_kept(kept);
         }
         behind.fill_missing(ran);
-        if ask.expired() {
-            return Err(ask.timed_out());
-        }
-        behind.fill_tips(main_tip, ask);
-        if ask.expired() {
-            return Err(ask.timed_out());
+        if !ask.expired() {
+            behind.fill_tips(main_tip, ask);
         }
         got.pictures = behind.into_pictures();
-        Ok(())
     }
 }
 

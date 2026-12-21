@@ -52,6 +52,25 @@ impl RepoStamp {
         out.dedup();
         out
     }
+
+    #[must_use]
+    pub fn main_runs_of(self, kept: &RepoStamp) -> RepoStamp {
+        RepoStamp {
+            main_runs: kept.main_runs.clone(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn branches_of(self, kept: &RepoStamp) -> RepoStamp {
+        RepoStamp {
+            pushed_at: kept.pushed_at.clone(),
+            open: kept.open.clone(),
+            ticket_keys: kept.ticket_keys.clone(),
+            branches: kept.branches.clone(),
+            ..self
+        }
+    }
 }
 
 #[derive(Clone, Default)]

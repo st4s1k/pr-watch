@@ -275,6 +275,7 @@ impl Triage {
                 now,
                 shelf: &shelf,
             },
+            true,
         )
     }
 
@@ -292,7 +293,29 @@ impl Triage {
             notifier: run.notifier,
             sorting: run.sorting,
         };
-        Self::follow_with(&parts, conn, board, &TriageRead { data, now, shelf })
+        Self::follow_with(&parts, conn, board, &TriageRead { data, now, shelf }, true)
+    }
+
+    pub fn finish_on(
+        run: &crate::ticketrun::TicketRun<'_>,
+        conn: &mut Db,
+        board: &dyn TicketBoard,
+        data: &Value,
+        now: i64,
+    ) -> Vec<String> {
+        let parts = TriageParts {
+            state_dir: run.state_dir,
+            claude: run.claude,
+            notifier: run.notifier,
+            sorting: run.sorting,
+        };
+        let shelf = prw_pr::pictureshelf::PictureShelf::new();
+        let input = TriageRead {
+            data,
+            now,
+            shelf: &shelf,
+        };
+        Self::follow_with(&parts, conn, board, &input, false)
     }
 
     fn start_next(
@@ -346,6 +369,7 @@ impl Triage {
         conn: &mut Db,
         board: &dyn TicketBoard,
         input: &TriageRead<'_>,
+        next_check: bool,
     ) -> Vec<String> {
         let TriageRead { data, now, shelf } = *input;
         let state_dir = parts.state_dir;
@@ -360,7 +384,7 @@ impl Triage {
             }
         }
         let prs = TicketPrs::read_on(conn, shelf);
-        if !parts.sorting.busy() {
+        if next_check && !parts.sorting.busy() {
             if let Err(why) = Self::start_next(parts, conn, &prs, input) {
                 failure = failure.or(Some(why.to_string()));
             }

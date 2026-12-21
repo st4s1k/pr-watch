@@ -71,7 +71,7 @@ impl Sorting {
         self.under.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(crate) fn busy(&self) -> bool {
+    pub fn busy(&self) -> bool {
         self.held().is_some()
     }
 
@@ -108,8 +108,7 @@ impl Sorting {
         })
     }
 
-    #[cfg(test)]
-    pub(crate) fn settle(&self) {
+    pub fn settle(&self) {
         if let Some(one) = self.held().as_mut() {
             let got = one.reply.recv().unwrap_or_else(|_| Ok(String::new()));
             let (sent, reply) = mpsc::sync_channel(1);

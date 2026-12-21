@@ -19,7 +19,9 @@ use serde_json::{json, Value};
 
 use super::{Triage, TriageParts};
 use crate::prs::TicketPrs;
+use crate::runparts::RunParts;
 use crate::sorting::Sorting;
+use crate::ticketrun::TicketRun;
 use prw_types::fresh_dir;
 
 static RUN: AtomicU32 = AtomicU32::new(0);
@@ -70,6 +72,13 @@ fn data(family: &[Value]) -> Value {
     json!({"meId": "me-id", "rows": [story()], "family": family})
 }
 
+#[derive(Clone, Copy)]
+enum Door {
+    Follow,
+    App,
+    Last,
+}
+
 struct Sorter {
     claude: Arc<MockProvider>,
     sorting: Sorting,
@@ -95,15 +104,42 @@ impl Sorter {
         read: &Value,
         setup_board: impl FnOnce(&mut MockTicketBoard),
     ) -> Vec<String> {
+        self.through(state_dir, conn, read, Door::Follow, setup_board)
+    }
+
+    fn through(
+        &self,
+        state_dir: &StateDir,
+        conn: &mut Db,
+        read: &Value,
+        door: Door,
+        setup_board: impl FnOnce(&mut MockTicketBoard),
+    ) -> Vec<String> {
         let mut board = MockTicketBoard::new();
         setup_board(&mut board);
-        let parts = TriageParts {
-            state_dir,
+        let held = RunParts::new();
+        let run = TicketRun {
             claude: &*self.claude,
-            notifier: &self.notifier,
             sorting: &self.sorting,
+            notifier: &self.notifier,
+            ..held.run(state_dir, Some(&board))
         };
-        Triage::follow(&parts, conn, &board, read, NOW)
+        match door {
+            Door::Follow => {
+                let parts = TriageParts {
+                    state_dir,
+                    claude: &*self.claude,
+                    notifier: &self.notifier,
+                    sorting: &self.sorting,
+                };
+                Triage::follow(&parts, conn, &board, read, NOW)
+            }
+            Door::App => {
+                let shelf = prw_pr::pictureshelf::PictureShelf::new();
+                Triage::follow_on(&run, conn, &board, read, NOW, &shelf)
+            }
+            Door::Last => Triage::finish_on(&run, conn, &board, read, NOW),
+        }
     }
 
     fn two_checks(
@@ -452,6 +488,115 @@ fn one_sorting_turn_at_a_time() {
     sorter.sorting.settle();
     assert!(!sorter.sorting.busy());
     assert_eq!(calls.load(Ordering::SeqCst), 1);
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_check_with_no_next_check_uses_the_answer_it_waited_for() {
+    let (state_dir, mut conn) = world("last-check");
+    let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", "")]);
+    let sorter = Sorter::new(|claude| {
+        claude.expect_turn().times(1).returning(|_| {
+            Ok(r#"{"PRJ-11": {"for": "you", "after": []},
+                "PRJ-12": {"for": "other", "who": "devops", "after": ["PRJ-11"]}}"#
+                .into())
+        });
+    });
+    let started = sorter.through(&state_dir, &mut conn, &read, Door::App, |_| {});
+    assert!(started.is_empty(), "{started:?}");
+    assert!(sorter.sorting.busy());
+    sorter.sorting.settle();
+    let lines = sorter.through(&state_dir, &mut conn, &read, Door::Last, |board| {
+        board
+            .expect_read_ticket()
+            .times(1)
+            .returning(|_, _| Ok(Ticket::stub("PRJ-11".parse().unwrap())));
+        board
+            .expect_assign_ticket()
+            .with(
+                eq("PRJ-11".parse::<prw_types::TicketKey>().unwrap()),
+                mockall::predicate::always(),
+            )
+            .times(1)
+            .returning(|_, _| Ok(()));
+    });
+    assert_eq!(sorted_lines(&lines), 1, "{lines:?}");
+    assert!(
+        lines.contains(&"PRJ-11: assigned to you".to_string()),
+        "{lines:?}"
+    );
+    assert_eq!(Triage::kept(&conn)["PRJ-11"]["for"], "you");
+    assert_eq!(Triage::kept(&conn)["PRJ-12"]["who"], "devops");
+    assert_eq!(Triage::after(&conn)["PRJ-12"], ["PRJ-11"]);
+    assert!(!sorter.sorting.busy());
+    assert!(prw_errors::Record::list(&conn, false).unwrap().is_empty());
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_check_with_no_next_check_starts_no_second_turn() {
+    let (state_dir, mut conn) = world("last-check-two-stories");
+    let mut second = story();
+    second["key"] = json!("PRJ-2");
+    let mut other = sub("PRJ-21", "");
+    other["parent"] = json!({"key": "PRJ-2", "title": "Add the gift flag to orders"});
+    let read =
+        json!({"meId": "me-id", "rows": [story(), second], "family": [sub("PRJ-11", ""), other]});
+    let calls = Arc::new(AtomicU32::new(0));
+    let counted = Arc::clone(&calls);
+    let sorter = Sorter::new(|claude| {
+        claude.expect_turn().returning(move |turn| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Ok(if turn.prompt.contains("- PRJ-11:") {
+                r#"{"PRJ-11": {"for": "unsure"}}"#.into()
+            } else {
+                r#"{"PRJ-21": {"for": "unsure"}}"#.into()
+            })
+        });
+    });
+    sorter.through(&state_dir, &mut conn, &read, Door::App, |_| {});
+    sorter.sorting.settle();
+    let lines = sorter.through(&state_dir, &mut conn, &read, Door::Last, |_| {});
+    assert_eq!(sorted_lines(&lines), 1, "{lines:?}");
+    assert!(!sorter.sorting.busy());
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    sorter.through(&state_dir, &mut conn, &read, Door::App, |_| {});
+    assert!(
+        sorter.sorting.busy(),
+        "the app's follow starts the next turn"
+    );
+    sorter.sorting.settle();
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_check_with_no_next_check_warns_of_a_failed_sort_and_starts_no_retry() {
+    let (state_dir, mut conn) = world("last-check-failed");
+    let read = data(&[sub("PRJ-11", "")]);
+    let sorter = Sorter::new(|claude| {
+        claude
+            .expect_turn()
+            .times(1)
+            .returning(|_| Err(TurnError::Said("the model is busy".into())));
+    });
+    sorter.through(&state_dir, &mut conn, &read, Door::App, |_| {});
+    sorter.sorting.settle();
+    let lines = sorter.through(&state_dir, &mut conn, &read, Door::Last, |_| {});
+    assert_eq!(sorted_lines(&lines), 0, "{lines:?}");
+    assert_eq!(Triage::kept(&conn), json!({}));
+    let records = prw_errors::Record::list(&conn, false).unwrap();
+    assert_eq!(records.len(), 1, "{records:?}");
+    assert_eq!(
+        records[0].message,
+        "My tickets' sorting of a story's subtasks failed"
+    );
+    assert_eq!(records[0].detail.as_deref(), Some("the model is busy"));
+    assert_eq!(
+        records[0].fix_hint.as_deref(),
+        Some("My tickets sorts again at the next read of Jira.")
+    );
+    assert!(!sorter.sorting.busy());
     let _ = fs::remove_dir_all(&state_dir);
 }
 

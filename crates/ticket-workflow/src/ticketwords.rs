@@ -61,6 +61,26 @@ impl TicketWords<'_> {
         }
     }
 
+    pub(crate) fn sorted_after_check(&self) -> Result<(), Failure> {
+        let adapters = self.app.adapters();
+        let sorting = prw_backend::BackendParts::sorting(adapters);
+        if !sorting.busy() {
+            return Ok(());
+        }
+        sorting.settle();
+        let mut conn = self.app.open()?;
+        let board = adapters.board();
+        let data = prw_tickets::Check::read_kept(&conn).tickets;
+        prw_tickets::Triage::finish_on(
+            &self.ticket_run(Some(board)),
+            &mut conn,
+            board,
+            &data,
+            clock::now(),
+        );
+        Ok(())
+    }
+
     pub fn claims(&self) -> Reply {
         let conn = self.app.open()?;
         let records = Record::all(&conn).map_err(usage)?;

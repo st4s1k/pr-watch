@@ -655,6 +655,72 @@ mod subtasks {
         kept(w, key)["state"].as_str().unwrap_or("").to_string()
     }
 
+    fn nobodys(key: &str) -> Value {
+        let mut one = sub(key, ("To Do", "new"), "PRJ-1");
+        one["fields"]["assignee"] = Value::Null;
+        one
+    }
+
+    #[test]
+    fn one_check_once_sorts_a_new_storys_subtasks_and_assigns_yours() {
+        use common::jiraworld::{base, page, start, SEARCH};
+
+        let story = ticket("PRJ-1", "The story");
+        let family = [nobodys("PRJ-11"), nobodys("PRJ-12")];
+        let mut routes = base(&[]);
+        routes.extend([
+            (
+                format!("{SEARCH} ~assignee = currentUser()"),
+                page(std::slice::from_ref(&story)),
+            ),
+            (format!("{SEARCH} ~parent in ("), page(&family)),
+            (
+                "GET /rest/api/3/issue/PRJ-11?fields=assignee".into(),
+                json!({"key": "PRJ-11", "fields": {"assignee": null}}).to_string(),
+            ),
+            (
+                "PUT /rest/api/3/issue/PRJ-11/assignee".into(),
+                String::new(),
+            ),
+        ]);
+        let jira = start(&routes);
+        let w = world(&jira);
+        let answer = w.log("sorting-answer");
+        std::fs::write(
+            &answer,
+            r#"{"PRJ-11": {"for": "you", "after": []},
+                "PRJ-12": {"for": "other", "who": "devops", "after": ["PRJ-11"]}}"#,
+        )
+        .unwrap();
+        let (args, log) = (w.log("sort-args"), w.log("sort"));
+        let mut env = common::tag_env(&args, &log).to_vec();
+        env.push(("FAKE_CLAUDE_ANSWER", answer.to_str().unwrap()));
+        let began = std::time::Instant::now();
+        let run = w.run(&env, "", &["check", "--once", "--json"]);
+        let waited = began.elapsed().as_secs_f64();
+        assert_eq!(run.code, 0, "{}", run.err);
+        eprintln!("the one-shot check took {waited:.2} s");
+        let turns = std::fs::read_to_string(&args)
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|one| one["args"][0] == "-p")
+            .count();
+        assert_eq!(turns, 1, "one sorting turn");
+        assert!(
+            row(&w, "PRJ-12").to_string().contains("For devops"),
+            "{}",
+            row(&w, "PRJ-12")
+        );
+        let assigned: Vec<String> = jira
+            .writes()
+            .into_iter()
+            .map(|one| format!("{} {}", one.method, one.path))
+            .filter(|one| one.ends_with("/assignee"))
+            .collect();
+        assert_eq!(assigned, ["PUT /rest/api/3/issue/PRJ-11/assignee"]);
+    }
+
     #[test]
     fn the_next_subtask_starts_once_the_one_before_has_its_pr_open() {
         let mine = [

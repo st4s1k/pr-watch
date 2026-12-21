@@ -161,6 +161,7 @@ pub use storymap::StoryMap;
 pub use storystart::StoryStart;
 pub use ticket::STALE;
 pub use ticketrun::TicketRun;
+pub use triage::Triage;
 pub use view::Tab;
 pub use words::Words;
 

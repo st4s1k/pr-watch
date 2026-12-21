@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `ticket-workflow check --once` sorts a new story's subtasks again
+
+- **Fixed** `ticket-workflow check --once` waits for the sorting of a new story's subtasks that it started, keeps the new order and assigns your subtasks. Before, it ended without the answer, and the next run asked the model again.
+
 ### A PR with more than 100 checks has all of them read
 
 - **Fixed** A PR with more than 100 checks now has all of them read, up to 2,000. Before, only the first 100 counted: a failing required check past them never showed, and the row could say ready. If the rest cannot be read, the PR keeps its last card until the next check.

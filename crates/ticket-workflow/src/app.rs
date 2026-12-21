@@ -299,6 +299,7 @@ impl App {
         let checker = Checker::new(self.state_dir.clone(), Arc::clone(&self.registry), parts);
         let report = checker.check(&mut |_| {})?;
         log::action(report.summary().trim_end());
+        TicketWords { app: self, args }.sorted_after_check()?;
         Ok(if args.json() {
             wire::json(report.json())
         } else {

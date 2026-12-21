@@ -289,12 +289,12 @@ impl<'a> Run<'a> {
             self.forget_next(built, item, text, "the part before it was parked");
             return true;
         }
+        if same && self.queue.item_text(item).is_empty() {
+            self.held = false;
+            self.forget_next(built, item, text, "its item is no longer queued");
+            return true;
+        }
         if self.held {
-            if same && self.queue.item_text(item).is_empty() {
-                self.held = false;
-                self.forget_next(built, item, text, "the part before it was parked by hand");
-                return true;
-            }
             self.held = false;
             let kept = if lifted {
                 built.to_string()

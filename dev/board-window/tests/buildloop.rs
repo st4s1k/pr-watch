@@ -2742,6 +2742,41 @@ fn a_parked_parts_next_part_is_dropped_and_parked_once() {
 }
 
 #[test]
+fn a_next_part_is_dropped_when_the_ship_before_it_takes_its_item_out_of_the_queue() {
+    let mut w = two_part_kit(
+        vec![
+            ready("p1", "Parts."),
+            ready("p2", "Parts."),
+            ready("n1", "Next."),
+        ],
+        &[],
+    );
+    w.on_shipped = Some(|k| {
+        k.part_files.clear();
+        k.raw_work = Some(vec![pick("Next.", "plain")]);
+    });
+    w.stop_after = 3;
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(!w.has("ship p2"), "{:?}", w.steps);
+    assert!(
+        w.says("  p2 dropped: its item is no longer queued"),
+        "{:?}",
+        w.said
+    );
+    assert!(
+        w.dropped.contains(&("Parts.".to_string(), 2)),
+        "{:?}",
+        w.dropped
+    );
+    assert!(w.has("ship n1") && w.count("park") == 0, "{:?}", w.steps);
+    assert!(
+        !w.says("stopping: two items parked in a row"),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
 fn a_held_parts_next_part_is_kept_not_shipped() {
     let mut w = two_part_kit(
         vec![ready("p1", "Parts."), ready("p2", "Parts.")],

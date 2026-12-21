@@ -57,6 +57,7 @@ doctest = false
 regex.workspace = true
 prw-cards = { workspace = true, features = ["mocks"] }
 prw-core = { workspace = true, features = ["mocks"] }
+prw-pr = { workspace = true, features = ["mocks"] }
 prw-store = { workspace = true, features = ["mocks"] }
 testkit = { path = "../../testkit" }
 tokio = { workspace = true, features = ["test-util"] }

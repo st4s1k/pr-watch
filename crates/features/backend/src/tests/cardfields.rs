@@ -44,16 +44,7 @@ fn state() -> Value {
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
     let now = clock::now();
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork::default(),
-        auto_branch: prw_store::check::AutoBranch::default(),
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     for (key, mine, author, to) in [
         ("orders#1", true, "me", Pr::InReview),
         ("orders#2", false, "ann", Pr::InReview),

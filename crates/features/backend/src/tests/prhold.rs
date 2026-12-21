@@ -4,7 +4,6 @@ use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::pr::{Pr, STOPPABLE};
 use prw_pr::request::PullRequest;
-use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::door::Call;
 use prw_store::registry::Registry;
 use prw_store::store;
@@ -104,22 +103,9 @@ fn setup_stopped(name: &str, left: Pr) -> (std::path::PathBuf, store::Db, Regist
         .unwrap();
     }
     let dir = StateDir::new(&path);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &dir,
-        reg: &reg,
-        now: 1_500,
-        settings: prw_core::config::Settings::of(&dir),
-        auto_work: AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &dir, 1_500);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     PullRequest::read(&ctx, KEY)
         .unwrap()
         .unwrap()
@@ -140,22 +126,9 @@ fn resume_calls_the_left_states_start_once() {
         assert!(STOPPABLE.contains(&left));
         let (path, mut conn, reg) = setup_stopped(left.id(), left);
         let dir = StateDir::new(&path);
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &dir,
-            reg: &reg,
-            now: 2_000,
-            settings: prw_core::config::Settings::of(&dir),
-            auto_work: AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &dir, 2_000);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
         let starters = FakeStarters::ok("started");
         let (ok, msg) = PrHold::resume_with(&prw_pr::lane::DirectCtx::on(&mut ctx), KEY, &starters);
         assert!(ok, "{left:?}: {msg}");
@@ -172,22 +145,9 @@ fn resume_calls_the_left_states_start_once() {
 fn a_failed_start_leaves_it_stopped_and_says_why() {
     let (path, mut conn, reg) = setup_stopped("fail", Pr::Fixing);
     let dir = StateDir::new(&path);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &dir,
-        reg: &reg,
-        now: 2_000,
-        settings: prw_core::config::Settings::of(&dir),
-        auto_work: AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &dir, 2_000);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     let starters = FakeStarters::err("the branch is gone");
     let (ok, msg) = PrHold::resume_with(&prw_pr::lane::DirectCtx::on(&mut ctx), KEY, &starters);
     assert!(!ok);
@@ -255,22 +215,9 @@ fn stop_closes_only_the_session_of_the_state_it_left() {
 
     let (sessions, programs) = stop_mocks("fix-1");
     let end = End::of(&dir, &sessions, &programs);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &dir,
-        reg: &reg,
-        now: 1_500,
-        settings: prw_core::config::Settings::of(&dir),
-        auto_work: AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &dir, 1_500);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     let pr: PrKey = KEY.parse().unwrap();
     let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);
     assert!(ok, "{msg}");
@@ -363,22 +310,9 @@ fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
 
     let (sessions, programs) = stop_mocks("build-orders");
     let end = End::of(&dir, &sessions, &programs);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &dir,
-        reg: &reg,
-        now: 1_500,
-        settings: prw_core::config::Settings::of(&dir),
-        auto_work: AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &dir, 1_500);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     let pr: PrKey = KEY.parse().unwrap();
     let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);
     assert!(ok, "{msg}");
@@ -484,22 +418,9 @@ fn stop_from_reworking_moves_its_ticket_to_stopped() {
 
     let (sessions, programs) = stop_mocks("build-5");
     let end = End::of(&dir, &sessions, &programs);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &dir,
-        reg: &reg,
-        now: 1_500,
-        settings: prw_core::config::Settings::of(&dir),
-        auto_work: AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &dir, 1_500);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     let pr: PrKey = KEY.parse().unwrap();
     let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);
     assert!(ok, "{msg}");
@@ -597,22 +518,9 @@ fn stop_from_reworking_still_stops_pr_when_ticket_is_in_pr_step() {
 
     let (sessions, programs) = stop_mocks("build-6");
     let end = End::of(&dir, &sessions, &programs);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &dir,
-        reg: &reg,
-        now: 1_500,
-        settings: prw_core::config::Settings::of(&dir),
-        auto_work: AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &dir, 1_500);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     let pr: PrKey = KEY.parse().unwrap();
     let (ok, msg) = PrHold::stop_in(&prw_pr::lane::DirectCtx::on(&mut ctx), &pr, &end);
     assert!(ok, "{msg}");

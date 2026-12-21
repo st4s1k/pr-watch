@@ -69,16 +69,7 @@ impl World {
             Keep::on(&conn)
                 .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
                 .unwrap();
-            let mut ctx = Ctx {
-                conn: &mut conn,
-                state_dir: &self.state_dir,
-                reg: &reg,
-                now,
-                settings: prw_core::config::Settings::of(&self.state_dir),
-                auto_work: prw_store::check::AutoWork::default(),
-                auto_branch: prw_store::check::AutoBranch::default(),
-                pictures: prw_pr::pictureshelf::PictureShelf::new(),
-            };
+            let mut ctx = Ctx::at(&mut conn, &reg, &self.state_dir, now);
             PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
             let pr = PullRequest::load(&ctx, key).unwrap();
             pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();

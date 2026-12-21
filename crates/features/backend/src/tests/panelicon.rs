@@ -50,16 +50,7 @@ fn add_pr(
     Keep::on(conn)
         .put_picture(PR, key, NOW, &serde_json::to_string(pic).unwrap())
         .unwrap();
-    let mut ctx = Ctx {
-        conn,
-        state_dir,
-        reg,
-        now: NOW,
-        settings: prw_core::config::Settings::of(state_dir),
-        auto_work: prw_store::check::AutoWork::default(),
-        auto_branch: prw_store::check::AutoBranch::default(),
-        pictures: PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(conn, reg, state_dir, NOW);
     PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
     let pr = PullRequest::load(&ctx, key).unwrap();
     if state != Pr::Draft {

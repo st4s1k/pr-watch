@@ -505,6 +505,26 @@ fn the_state_file_after_each_step() {
 }
 
 #[test]
+fn a_running_card_younger_than_3_hours_says_a_suite_runs() {
+    let running = JobFile::next(
+        &json!({}),
+        Step::Running,
+        "main abc1234",
+        "nightly",
+        &at(14, 0, 0),
+    );
+    assert!(JobFile::suite_runs(&running, &at(14, 10, 0)));
+    let passed = JobFile::next(&running, Step::Passed, "main abc1234", "", &at(14, 10, 0));
+    assert!(!JobFile::suite_runs(&passed, &at(14, 10, 0)));
+    assert!(!JobFile::suite_runs(&running, &at(18, 0, 0)));
+    assert!(!JobFile::suite_runs(
+        &json!({"state": "running"}),
+        &at(14, 10, 0)
+    ));
+    assert!(!JobFile::suite_runs(&Value::Null, &at(14, 10, 0)));
+}
+
+#[test]
 fn a_test_fixed_after_the_run_is_not_queued() {
     let mut w = Made::default();
     w.fixed

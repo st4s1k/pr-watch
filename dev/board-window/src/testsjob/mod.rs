@@ -75,6 +75,7 @@ pub trait TestsWorld: BugWorld + SonarWorld + VendorWorld {
         String::new()
     }
     fn mark_actions_run(&mut self, _id: &str) {}
+    fn suite_runs(&mut self) -> bool;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -132,7 +133,9 @@ impl TestsJob {
             standing::update_current(|s, now| s.set_wait(WaitWhy::Paused, None, now));
             return Look::Nap;
         }
-        Self::read_actions(w);
+        if !w.suite_runs() {
+            Self::read_actions(w);
+        }
         let tag = w.newest_tag();
         if tag.is_empty() || tag == w.scanned_tag() {
             standing::update_current(|s, now| s.set_stage(Stage::Idle, "", now));

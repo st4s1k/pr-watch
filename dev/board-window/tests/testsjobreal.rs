@@ -190,6 +190,17 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
     );
 }
 
+#[test]
+fn the_card_says_a_suite_runs_until_it_passes() {
+    let w = ready("tests-suite-runs");
+    let mut real = real_of(&w);
+    assert!(!real.suite_runs());
+    real.tests_job(Step::Running, "main abc1234", "nightly");
+    assert!(real.suite_runs());
+    real.tests_job(Step::Passed, "main abc1234", "");
+    assert!(!real.suite_runs());
+}
+
 fn made_up_cargo(home: &Path) {
     let (lock, ends) = (
         home.join("prw-test.lock").display().to_string(),

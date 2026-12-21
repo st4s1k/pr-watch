@@ -81,6 +81,7 @@ struct Made {
     actions_suite_result: Option<ActionsSuite>,
     actions_run: Option<ActionsRun>,
     seen_actions: String,
+    suite_runs: bool,
 }
 
 fn made() -> Made {
@@ -104,6 +105,7 @@ fn made() -> Made {
         actions_suite_result: None,
         actions_run: None,
         seen_actions: String::new(),
+        suite_runs: false,
     }
 }
 
@@ -277,6 +279,9 @@ impl TestsWorld for Made {
     fn mark_actions_run(&mut self, id: &str) {
         self.calls.push(format!("mark_actions {id}"));
         self.seen_actions = id.to_string();
+    }
+    fn suite_runs(&mut self) -> bool {
+        self.suite_runs
     }
 }
 
@@ -722,6 +727,44 @@ fn look_queues_bugs_from_new_actions_run_once() {
     assert_eq!(passed["queued"], json!([]));
     assert_eq!(passed["pages"], json!(null));
     assert_eq!(passed["minutes"], json!(0));
+}
+
+#[test]
+fn a_finished_run_waits_while_a_lane_suite_runs_and_is_read_at_a_later_look() {
+    let mut w = made();
+    w.scanned = "v1.2.3".into();
+    w.actions_run = Some(ActionsRun {
+        id: "9001".into(),
+        sha: SHA.into(),
+        passed: false,
+        incomplete: false,
+        tests: Some(50),
+        failed: vec!["FAIL prw::testsuite::status::the_x: left is not right".into()],
+        log: LOG.into(),
+    });
+    w.suite_runs = true;
+    assert!(matches!(w.look(), Look::Nap));
+    assert_eq!(w.did("state"), Vec::<&str>::new());
+    assert_eq!(w.did("add"), Vec::<&str>::new());
+    assert_eq!(w.seen_actions, "");
+    assert_eq!(w.said, Vec::<String>::new());
+
+    w.suite_runs = false;
+    assert!(matches!(w.look(), Look::Nap));
+    assert_eq!(w.seen_actions, "9001");
+    assert_eq!(w.did("add"), ["add bug-prw-testsuite-status-the-x tests"]);
+    assert_eq!(
+        w.did("state"),
+        [
+            "state running main abc1234 nightly",
+            "state failed main abc1234",
+            "state failed main abc1234 prw::testsuite::status::the_x",
+            "state queued main abc1234 prw::testsuite::status::the_x",
+        ]
+    );
+    assert!(matches!(w.look(), Look::Nap));
+    assert_eq!(w.did("add").len(), 1);
+    assert_eq!(w.did("state").len(), 4);
 }
 
 #[test]

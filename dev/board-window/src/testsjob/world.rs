@@ -372,6 +372,14 @@ impl TestsWorld for Real {
     fn mark_actions_run(&mut self, id: &str) {
         self.set_mark(SEEN_FILE, id);
     }
+
+    fn suite_runs(&mut self) -> bool {
+        let now = self.now();
+        JobFile {
+            path: &self.ship.state("tests-job.json"),
+        }
+        .running(&now)
+    }
 }
 
 impl SonarWorld for Real {

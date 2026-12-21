@@ -1,10 +1,12 @@
 use crate::cmds::files::{pretty, put_unique};
 use crate::reader::holds::iso;
 use crate::whole::Whole;
-use jiff::Zoned;
+use jiff::{SignedDuration, Zoned};
 use num_traits::ToPrimitive;
 use serde_json::{json, Map, Value};
 use std::path::Path;
+
+const LONGEST_SUITE: SignedDuration = SignedDuration::from_hours(3);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Step {
@@ -140,6 +142,16 @@ impl JobFile<'_> {
             file.insert("lastDone".to_string(), done);
         }
         Value::Object(file)
+    }
+
+    pub fn suite_runs(raw: &Value, now: &Zoned) -> bool {
+        let since = raw["since"].as_str().and_then(iso);
+        raw["state"].as_str() == Some(Step::Running.as_str())
+            && since.is_some_and(|since| now.timestamp().duration_since(since) < LONGEST_SUITE)
+    }
+
+    pub fn running(&self, now: &Zoned) -> bool {
+        Self::suite_runs(&self.read(), now)
     }
 
     fn read(&self) -> Value {

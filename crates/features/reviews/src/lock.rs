@@ -1,3 +1,4 @@
+use prw_core::log;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
@@ -61,6 +62,15 @@ impl Lock {
 
     pub fn del(conn: &mut Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(LOCK, key)
+    }
+
+    pub(crate) fn read_or_keep<T>(key: &str, what: &str, read: Result<T, Failure>) -> Option<T> {
+        read.inspect_err(|why| {
+            log::action(&format!(
+                "{key}: review lock kept this round, its {what} could not be read: {why}"
+            ));
+        })
+        .ok()
     }
 
     pub fn record_stop(conn: &mut Db, key: &str, cause: StopCause) -> Result<(), Failure> {

@@ -670,19 +670,20 @@ impl<'a> SessionWords<'a> {
         let mut tried = Vec::new();
         for (key, lock) in Lock::all(ctx.conn).unwrap_or_default() {
             if running.contains(&key)
-                || ReviewPass::of(&key)
-                    .waits_to_try_again(ctx)
-                    .unwrap_or_default()
+                || Lock::read_or_keep(&key, "retry", ReviewPass::of(&key).waits_to_try_again(ctx))
+                    .unwrap_or(true)
             {
                 continue;
             }
             let Some((repo, pr)) = self.watched(&settings, &key) else {
                 continue;
             };
-            let live = Claim::held(ctx.conn, &key, ctx.now)
-                .ok()
-                .flatten()
-                .is_some_and(|claim| claim.session == lock.session);
+            let Some(held) =
+                Lock::read_or_keep(&key, "claim", Claim::held(ctx.conn, &key, ctx.now))
+            else {
+                continue;
+            };
+            let live = held.is_some_and(|claim| claim.session == lock.session);
             if live && !ReviewPass::of(&key).end_pending(ctx) {
                 let mut lock = lock;
                 if ctx.now - lock.at >= lock::REFRESH {

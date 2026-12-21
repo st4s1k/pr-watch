@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A running review keeps its lock when PR Watch cannot read who holds it
+
+- **Fixed** When PR Watch cannot read whether a review still holds its PR, it now leaves the "Reviewing" lock on GitHub as it is and looks again at the next check. Before, a busy database or a damaged record made it mark a running review "stopped early" and dismiss its lock.
+
 ### A check that crashes before it begins no longer shows the check before it as ended just now
 
 - **Fixed** When a check crashes before its first step, the panel keeps the last check's real end time and its steps. Before, "Last check" ran up to the crash, and the next check after hours counted from it.

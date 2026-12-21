@@ -133,6 +133,17 @@ impl World {
             .returning(move |_, _| Ok(list.clone()));
     }
 
+    fn swept_lock(&mut self) {
+        self.facts("ann");
+        self.read(vec![lock_review()]);
+        std::fs::write(
+            StateDir::new(&self.dir).config(),
+            r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+        )
+        .unwrap();
+        self.host.expect_review_off().returning(|_, _, _| false);
+    }
+
     fn lock_lands_off(&mut self) {
         self.host.expect_review_off().returning(|_, _, _| false);
         self.host
@@ -153,10 +164,10 @@ impl World {
             .returning(move |_, _, _| said[next.fetch_add(1, Ordering::SeqCst) as usize].clone());
     }
 
-    fn sweep(&mut self) {
-        self.run(|words, ctx| {
-            words.sweep(ctx);
-        });
+    fn sweep(&mut self) -> usize {
+        let mut off = 0;
+        self.run(|words, ctx| off = words.sweep(ctx));
+        off
     }
 
     fn due(&self) -> bool {
@@ -505,6 +516,70 @@ fn a_sweep_takes_off_a_lock_whose_claim_is_gone_once() {
         .returning(|_, _, _, _| Wrote::Done(String::new()));
     assert!(w.run(|words, ctx| words.sweep(ctx) == 1));
     assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
+}
+
+#[test]
+fn a_sweep_keeps_a_lock_whose_claim_cannot_be_read() {
+    let mut w = World::new().locked("9001");
+    w.swept_lock();
+    keep::Keep::on(&w.conn)
+        .note_put("review-claim", KEY, "{")
+        .unwrap();
+    w.host.expect_edit_review().times(0);
+    w.host.expect_dismiss().times(0);
+    let (off, said) = log::captured(|| w.sweep());
+    assert_eq!(off, 0);
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_some());
+    assert!(
+        said.iter().any(|line| line.starts_with(KEY)
+            && line.contains("lock kept")
+            && line.contains("review-claim")),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_kept_lock_comes_off_at_the_next_round_once_its_claim_is_truly_gone() {
+    let mut w = World::new().locked("9001");
+    w.swept_lock();
+    keep::Keep::on(&w.conn)
+        .note_put("review-claim", KEY, "{")
+        .unwrap();
+    w.host
+        .expect_edit_review()
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done("9001".into()));
+    w.host
+        .expect_dismiss()
+        .withf(|_, _, id, _| id == "9001")
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    assert_eq!(w.sweep(), 0);
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_some());
+    keep::Keep::on(&w.conn)
+        .note_del("review-claim", KEY)
+        .unwrap();
+    assert_eq!(w.sweep(), 1);
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
+}
+
+#[test]
+fn a_sweep_keeps_a_lock_whose_retry_cannot_be_read() {
+    let mut w = World::new().locked("9001");
+    w.swept_lock();
+    w.host.expect_edit_review().times(0);
+    w.host.expect_dismiss().times(0);
+    let db = StateDir::new(&w.dir).db();
+    prw_store::testhelp::TestDb::rename_table(&db, "states", "states_gone").unwrap();
+    let (off, said) = log::captured(|| w.sweep());
+    prw_store::testhelp::TestDb::rename_table(&db, "states_gone", "states").unwrap();
+    assert_eq!(off, 0);
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_some());
+    assert!(
+        said.iter()
+            .any(|line| line.starts_with(KEY) && line.contains("lock kept")),
+        "{said:?}"
+    );
 }
 
 #[test]

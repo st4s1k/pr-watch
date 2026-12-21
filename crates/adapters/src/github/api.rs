@@ -257,31 +257,8 @@ impl Api {
     }
 
     fn post_graphql(&self, host: &str, token: Option<&str>, call: &Call) -> Result<String, Failed> {
-        let limit = Self::limit(call);
-        let what = format!("{} {}", call.method, endpoint(&call.path));
-        let span = tracing::info_span!(
-            target: "spans",
-            "github.call",
-            what = what.as_str(),
-            status = tracing::field::Empty,
-            ok = tracing::field::Empty,
-            why = tracing::field::Empty,
-            tries = tracing::field::Empty,
-            left = tracing::field::Empty
-        )
-        .entered();
-        let (result, tries) = self.send_with_retry(host, token, call, limit, true);
-        span.record("tries", tries);
-        let answer = match result {
-            Ok(answer) => answer,
-            Err(err) => {
-                if let Some(left) = err.left {
-                    span.record("left", left);
-                }
-                Self::record_span(&span, err.status, false, Some(err.why));
-                return Err(err.failed);
-            }
-        };
+        let (span, answer) = self.sent(host, token, call, true);
+        let answer = answer?;
         let status = answer.status;
         if let Some(messages) = Self::graphql_errors(&answer.body) {
             if Self::is_good_status(status) {
@@ -337,6 +314,20 @@ impl Api {
         call: &Call,
         use_pause: bool,
     ) -> Result<Answer, Failed> {
+        let (span, answer) = self.sent(host, token, call, use_pause);
+        let answer = answer?;
+        let good = Self::is_good_status(answer.status);
+        Self::record_span(&span, Some(answer.status), good, (!good).then_some("http"));
+        Ok(answer)
+    }
+
+    fn sent(
+        &self,
+        host: &str,
+        token: Option<&str>,
+        call: &Call,
+        use_pause: bool,
+    ) -> (tracing::span::EnteredSpan, Result<Answer, Failed>) {
         let limit = Self::limit(call);
         let what = format!("{} {}", call.method, endpoint(&call.path));
         let span = tracing::info_span!(
@@ -347,15 +338,15 @@ impl Api {
             ok = tracing::field::Empty,
             why = tracing::field::Empty,
             tries = tracing::field::Empty,
-            left = tracing::field::Empty
+            left = tracing::field::Empty,
+            bytes = tracing::field::Empty
         )
         .entered();
         let (result, tries) = self.send_with_retry(host, token, call, limit, use_pause);
         span.record("tries", tries);
-        match result {
+        let answer = match result {
             Ok(answer) => {
-                let good = Self::is_good_status(answer.status);
-                Self::record_span(&span, Some(answer.status), good, (!good).then_some("http"));
+                span.record("bytes", answer.body.len());
                 Ok(answer)
             }
             Err(err) => {
@@ -365,7 +356,8 @@ impl Api {
                 Self::record_span(&span, err.status, false, Some(err.why));
                 Err(err.failed)
             }
-        }
+        };
+        (span, answer)
     }
 
     fn named(host: &str) -> &str {

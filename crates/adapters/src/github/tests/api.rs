@@ -1326,3 +1326,56 @@ fn permission_403_with_remaining_quota_sets_no_pause() {
     assert!(api.read("github.com", "repos/acme/secret", LIMIT).is_err());
     assert_eq!(s.github_seen().len(), 2);
 }
+
+#[test]
+fn github_call_span_records_the_answer_size_only_when_an_answer_came() {
+    use prw_core::spans::Spans;
+    use prw_types::statedir::StateDir;
+
+    let data = r#"{"data":{"viewer":{"login":"me"}}}"#;
+    let refused = r#"{"errors":[{"message":"bad node"}]}"#;
+    let s = testkit::Sandbox::answering(&json!([]));
+    let state = StateDir::new(s.state());
+    let (port, _seen) = listening(vec![
+        (String::new(), data.into()),
+        (String::new(), refused.into()),
+    ]);
+    std::env::set_var("PRW_GITHUB_API", format!("http://127.0.0.1:{port}"));
+    let api = Api::new().expect("the client");
+    let ((), lines) = Spans::caught(&state, || {
+        let _ = api.graphql(
+            "github.com",
+            "query { viewer { login } }",
+            &json!({}),
+            LIMIT,
+        );
+        let _ = api.graphql(
+            "github.com",
+            "query { viewer { login } }",
+            &json!({}),
+            LIMIT,
+        );
+    });
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines[0]["span"], "github.call");
+    assert_eq!(lines[0]["ok"], true);
+    assert_eq!(lines[0]["bytes"], data.len());
+    assert_eq!(lines[1]["why"], "graphql");
+    assert_eq!(lines[1]["bytes"], refused.len());
+
+    std::env::set_var("PRW_GITHUB_API", "http://127.0.0.1:1");
+    let api = Api::new().expect("the client").with_sleep(|_| {});
+    let ((), unanswered) = Spans::caught(&state, || {
+        let _ = api.graphql(
+            "github.com",
+            "query { viewer { login } }",
+            &json!({}),
+            LIMIT,
+        );
+    });
+    std::env::remove_var("PRW_GITHUB_API");
+    let last = unanswered.last().expect("the unanswered call's line");
+    assert_eq!(last["span"], "github.call");
+    assert_eq!(last["ok"], false);
+    assert!(last.get("bytes").is_none(), "{last:?}");
+}

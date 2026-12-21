@@ -12,6 +12,7 @@ use prw_core::githost::{
     RunFilter, RunJob, SignInRefused, Standing, Summary, Thread, ThreadSign, ThreadTalk, Unread,
     VisibleRepo, WorkflowRun, Wrote,
 };
+use prw_core::spans::Spans;
 use prw_core::table::Who;
 use prw_core::tokens::TokenPlace;
 use prw_core::HostError;
@@ -2465,4 +2466,74 @@ fn a_push_to_main_reads_each_open_pr_in_full_once() {
     }
 
     assert_eq!(read_in_full.load(Ordering::SeqCst), 24);
+}
+
+fn read_lines(lines: &[serde_json::Map<String, Value>]) -> Vec<&serde_json::Map<String, Value>> {
+    lines
+        .iter()
+        .filter(|line| line["span"] == "github.read")
+        .collect()
+}
+
+#[test]
+fn each_read_of_a_warm_repo_writes_a_line_with_its_repo_and_name() {
+    let mut sb = Sandbox::new("read-lines");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 1);
+    let probed = repo.answered();
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
+    let state = sb.state_dir.clone();
+
+    let (read, lines) = Spans::caught(&state, || sb.read(now, &host, &repos, &[], true));
+
+    let row = read.timed.iter().find(|row| row.name == "orders").unwrap();
+    let names: Vec<&str> = row.calls.iter().map(|call| call.name.as_str()).collect();
+    assert_eq!(names.len(), 2, "{names:?}");
+    let reads = read_lines(&lines);
+    let written: Vec<&str> = reads
+        .iter()
+        .map(|line| line["read"].as_str().unwrap())
+        .collect();
+    assert_eq!(written, names);
+    for line in reads {
+        assert_eq!(line["repo"], repos[0].name.to_string(), "{line:?}");
+        assert_eq!(line["ok"], true, "{line:?}");
+        assert!(line.get("why").is_none(), "{line:?}");
+        assert!(line["ms"].as_f64().is_some(), "{line:?}");
+    }
+}
+
+#[test]
+fn a_read_that_timed_out_or_failed_says_which_without_the_error_text() {
+    let cases = [
+        (HostError::TimedOut, "timeout"),
+        (
+            HostError::Said("HTTP 502 from acme/orders".into()),
+            "failed",
+        ),
+    ];
+    for (error, why) in cases {
+        let mut sb = Sandbox::new(&format!("read-line-{why}"));
+        let now = 1_800_000_000;
+        let repos = [orders()];
+        let _ = MovedRepo::seed(&mut sb, now, 1);
+        let answer = Mutex::new(Some(error));
+        let host = ProbeHost::default()
+            .with_probe(move |_, _, _, _| Err(answer.lock().unwrap().take().unwrap()));
+        let state = sb.state_dir.clone();
+
+        let (_, lines) = Spans::caught(&state, || sb.read(now, &host, &repos, &[], true));
+
+        let reads = read_lines(&lines);
+        assert_eq!(reads.len(), 1, "{why}: {lines:?}");
+        assert_eq!(reads[0]["read"], "probe", "{why}");
+        assert_eq!(reads[0]["repo"], repos[0].name.to_string(), "{why}");
+        assert_eq!(reads[0]["ok"], false, "{why}");
+        assert_eq!(reads[0]["why"], why);
+        let raw = serde_json::to_string(&reads).unwrap();
+        assert!(!raw.contains("502"), "{raw}");
+    }
 }

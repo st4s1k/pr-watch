@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The span log says which repo and which read each GitHub call of a check was
+
+- **Added** Each GitHub read of a check writes a `github.read` line to the span log: its repo, its name as the check panel shows it ("probe", "PRs 11–20"), its time, and whether it answered, timed out or failed.
+- **Added** Each `github.call` line also says how big GitHub's answer was, in bytes, when one came.
+
 ### The tickets list reads faster
 
 - **Fixed** Reading My tickets costs about a sixth of the time it did: with 1,000 tickets, about 0.2 s instead of 1 s.

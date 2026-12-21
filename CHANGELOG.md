@@ -9,47 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Docs match the v1.453.0 merged cards and Terminal changes
-
-- **Changed** Nothing changes in the app. Updated `docs/using/cards/README.md` and `docs/using/README.md` to match v1.453.0.
-- **Changed** The cards doc now describes the foldable **Merged today** band, the author and merger text, and the indented `#number · Left for you` row.
-- **Changed** The dashboard doc now explains how **+** and **New in folder** list PR checkouts, Settings repos, and **Home** in the **Terminal** pane.
-
-### Docs match the v1.451.0 and v1.452.0 window and settings changes
-
-- **Changed** Nothing changes in the app. Updated twelve documentation and skill pages to match v1.451.0 and v1.452.0.
-- **Changed** The header, logs, and how-it-works docs now match the **Update** button, the **Log** dropdown, and `logs/dashboard.log`.
-- **Changed** The configuration docs now list **Reduce animations**, the **Advanced** fold in Reviews, and the Settings checkboxes.
-- **Changed** The `prw-write-ticket` skill now says PR Watch creates or edits tickets directly, without mentioning a local server.
-
-### Build each pull request look once per check round
-
-- **Changed** Checks use less CPU because PR Watch now builds each pull request's full look once per round instead of rebuilding it at every step.
-  The cached look refreshes as soon as any write changes that pull request or another connection updates the database.
-
-### Windows process checks, skill links, rebase lock owner, and PR stages label
-
-- **Fixed** On Windows, PR Watch now detects when a program or session has ended. A stuck press or finished session clears at the next check instead of waiting for a timeout.
-- **Fixed** On Windows, skills now link with directory junctions, so installing them works without admin rights or Developer Mode. A second install reports up to date, and uninstall removes only PR Watch's own links.
-- **Fixed** On Windows, PR Watch now reads the rebase lock owner while another rebase runs, so a stopped rebase still shows.
-- **Fixed** In the PR stages picture, the "newer fix" label now clears the Pushing box with Windows fonts.
-
-### Less CPU during each check
-
-- **Changed** Each check now reads the live sessions once instead of once per ticket, and reuses prepared SQL statements for multi-row reads.
-
-### Faster Jira ticket list checks
-
-- **Changed** A check uses less CPU when reading your Jira ticket list. PR Watch moves ticket data without copying it and fetches a ticket's description only when the ticket changed.
-
-### The Windows session connection frees its memory
-
-- **Fixed** On Windows, a long-running PR Watch no longer grows a little with each session connection.
-
 ## 2026-12
 
+- [v1.454.0](changelog/v1.454.0.md) · 2026-12-21 · Docs match the v1.453.0 merged cards and Terminal changes; Docs match the v1.451.0 and v1.452.0 window and settings changes; Build each pull request look once per check round; Windows process checks, skill links, rebase lock owner, and PR stages label; Less CPU during each check; Faster Jira ticket list checks; The Windows session connection frees its memory
 - [v1.453.0](changelog/v1.453.0.md) · 2026-12-21 · Tests read answer bodies with serde_json; The clock uses chrono instead of its own calendar; Merged today rows name the author and merger, hand steps sit under their PR, and the band folds; Deleted unused helper functions; The Terminal opens in each PR's own folder; Less CPU while the window is out of sight; Five crates drop a dependency they never use; A Pause pressed while a check runs stays paused; Settings uses checkboxes and info icons
 - [v1.452.0](changelog/v1.452.0.md) · 2026-12-21 · Settings says plainly when it cannot read your appearance, and Shortcuts names each view; Docs updated for Health placement and Clear this chat; Settings under 700 px shows the section list first; Faster Jira ticket follow with many tickets; A slow window alert names the pane that took the time; Clear in a chat asks before it wipes the thread; Quicker reads from the local store; Settings shows the right sections, aligned columns, blue links and clear hints
 - [v1.451.0](changelog/v1.451.0.md) · 2026-12-20 · A ticket's story is looked up once per change; Fixed running reviews disappearing from the status bar after a pause; A check with many PRs reads the settings once for the cards; A Dock click opens a hidden window; Fixed Jira refusing status comment updates with HTTP 400; Narrow windows keep text clear and let open side panes fill the space; The tickets answer copies less; A Settings save that lands during a repos press stays saved; After an update on Mac the Dock shows PR Watch once; Parse the kept tickets read once per change; Side panes and Usage look alike, line up and mark external links; Docs sweep for the user guides; Faster checks by reading each PR picture once; Top bar fit, one Check now button, and clearer update notes; Built cards state once per store change; PRs built on yours also move after a fix or conflict push and at a later check; A whole Settings form saved beside another save keeps both

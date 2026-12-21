@@ -246,9 +246,18 @@ fn the_list_holds_no_more_names_than_the_total() {
 #[test]
 fn a_plan_names_the_size_of_each_part_in_its_heading() {
     let plan = "shared\n## Part 1 (S): a\nA\n### Part 2 (XL): b\n## Part 3: c\n## Part 4 (huge): d";
+    let sizes: Vec<(u32, String)> = plan_parts(plan)
+        .into_iter()
+        .map(|p| (p.n, p.size))
+        .collect();
     assert_eq!(
-        plan_sizes(plan),
-        HashMap::from([(1, "S".to_string()), (2, "XL".to_string())])
+        sizes,
+        vec![
+            (1, "S".to_string()),
+            (2, "XL".to_string()),
+            (3, String::new()),
+            (4, String::new()),
+        ]
     );
 }
 

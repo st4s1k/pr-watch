@@ -537,14 +537,6 @@ pub fn plan_parts(plan: &str) -> Vec<PlanPart> {
         .collect()
 }
 
-pub fn plan_sizes(plan: &str) -> HashMap<u32, String> {
-    plan_parts(plan)
-        .into_iter()
-        .filter(|p| !p.size.is_empty())
-        .map(|p| (p.n, p.size))
-        .collect()
-}
-
 pub fn built_words(md: &str, n: u32) -> Option<String> {
     built_lines_of(md)
         .remove(&n)

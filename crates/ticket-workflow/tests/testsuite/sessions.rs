@@ -2080,6 +2080,7 @@ mod session_skills {
 }
 
 mod session_surface {
+    use std::collections::HashMap;
     use std::fs;
     use std::path::{Path, PathBuf};
 
@@ -2306,6 +2307,8 @@ mod session_surface {
         fs::create_dir_all(&review_work).expect("a worktree");
         let review_folder = review_work.to_string_lossy().into_owned();
         let mut gone = Vec::new();
+        let mut helps: HashMap<(&str, &[String], &[String]), (i32, String)> = HashMap::new();
+        let mut guards: HashMap<(&str, &str, &[String]), (i32, String)> = HashMap::new();
         for entry in entries {
             let sb = sandbox_for(review, delivery, &entry.binary);
             let mut call: Vec<&str> = entry.words.iter().map(String::as_str).collect();
@@ -2313,9 +2316,14 @@ mod session_surface {
                 call.extend([flag.as_str(), "x"]);
             }
             call.push("--help");
-            let help = sb.prw(&call);
-            if help.code != 0 {
-                gone.push(format!("{}: {}", entry.line(), help.err.trim()));
+            let (code, err) = helps
+                .entry((&entry.binary, &entry.words, &entry.flags))
+                .or_insert_with(|| {
+                    let help = sb.prw(&call);
+                    (help.code, help.err)
+                });
+            if *code != 0 {
+                gone.push(format!("{}: {}", entry.line(), err.trim()));
             }
             if KINDS.contains(&entry.source.as_str()) {
                 let kind_folder = if entry.binary == "pr-watch" {
@@ -2333,13 +2341,18 @@ mod session_surface {
                     operand(&entry.words)
                 );
                 let hook = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": kind_folder, "session_id": "s1"});
-                let run = sb.prw_with(&[], &hook.to_string(), &["guard", &limits]);
-                if run.code != 0 {
+                let (code, err) = guards
+                    .entry((&entry.source, &entry.binary, &entry.words))
+                    .or_insert_with(|| {
+                        let run = sb.prw_with(&[], &hook.to_string(), &["guard", &limits]);
+                        (run.code, run.err)
+                    });
+                if *code != 0 {
                     gone.push(format!(
                         "{}: the guard of a {} session refuses it: {}",
                         entry.line(),
                         entry.source,
-                        run.err.trim()
+                        err.trim()
                     ));
                 }
             }
@@ -2391,13 +2404,10 @@ delete its line from tests/testsuite/shapes/session_surface.txt and say so in th
     fn session_surface_fails_on_a_word_removed_from_a_scratch_copy() {
         let s = Sandbox::new(PRW);
         let review = review_sandbox();
-        let mut scratch = fixture();
-        scratch.push(Entry::parse(
-            "fix ticket-workflow a-word-the-release-removed",
-        ));
-        scratch.push(Entry::parse(
-            "fix ticket-workflow ack --a-flag-the-release-removed",
-        ));
+        let scratch = [
+            Entry::parse("fix ticket-workflow a-word-the-release-removed"),
+            Entry::parse("fix ticket-workflow ack --a-flag-the-release-removed"),
+        ];
         let gone = broken(&review, &s, &scratch);
         assert_eq!(
             gone.len(),

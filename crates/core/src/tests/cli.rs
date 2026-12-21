@@ -1293,15 +1293,15 @@ fn claude_own_temp_root_for_matches_every_system_and_override() {
 
 #[test]
 fn a_path_given_through_a_link_is_under_the_temp_root() {
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     use prw_types::System;
 
     use crate::cli::claude::Claude;
 
-    let mac_links = |path: &Path| match path.strip_prefix("/tmp") {
-        Ok(rest) => Path::new("/private/tmp").join(rest),
-        Err(_) => path.to_path_buf(),
+    let mac_links = |path: &Path| match path.to_string_lossy().strip_prefix("/tmp") {
+        Some(rest) => PathBuf::from(format!("/private/tmp{rest}")),
+        None => path.to_path_buf(),
     };
     let mac_temp = Path::new("/private/var/folders/xy/T");
     let under = |path: &str| {

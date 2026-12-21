@@ -198,20 +198,22 @@ impl Pr {
         }
     }
 
-    pub(crate) fn leave_fixing(&self, ctx: &mut Ctx, why: &str) -> Vec<Record> {
-        let named = self.key();
-        let Ok(Some(card)) = PullRequest::read(ctx, &named) else {
+    pub(crate) fn leave_fixing(
+        &self,
+        ctx: &mut Ctx,
+        card: Option<&PullRequest>,
+        live: &[Record],
+        why: &str,
+    ) -> Vec<Record> {
+        let Some(card) = card.filter(|card| card.is_fixing()) else {
             return Vec::new();
         };
-        if !card.is_fixing() {
-            return Vec::new();
-        }
+        let named = self.key();
         card.enter(ctx, PrState::YourCall, Who::App, why)
             .or_log("move pr to your call");
-        Record::live(ctx.conn)
-            .unwrap_or_default()
-            .into_iter()
+        live.iter()
             .filter(|session| session.pr == named && session.kind == Kind::Fix)
+            .cloned()
             .collect()
     }
 

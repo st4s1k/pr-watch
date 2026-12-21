@@ -263,14 +263,13 @@ fn go(conn: &mut Db, reg: &Registry, key: &str, events: &[&str]) {
     }
 }
 
-#[test]
-fn claim_stops_story_subtask_leaves_done_and_moves_fixing_pr() {
+fn story_with_fixing_pr(name: &str, pr_state: &str) -> (PathBuf, StateDir, Db, Registry) {
     let rows = json!({"rows": [
         {"key": "PRJ-1", "mine": true, "components": []},
         {"key": "PRJ-2", "mine": true, "components": [], "parent": {"key": "PRJ-1"}},
         {"key": "PRJ-3", "mine": true, "components": [], "parent": {"key": "PRJ-1"}},
     ]});
-    let (path, dir, mut conn, reg) = env("story", &rows);
+    let (path, dir, mut conn, reg) = env(name, &rows);
     go(
         &mut conn,
         &reg,
@@ -309,9 +308,15 @@ fn claim_stops_story_subtask_leaves_done_and_moves_fixing_pr() {
         )
         .unwrap();
     conn.write(|tx| tx.exec(
-        "INSERT INTO states (tbl, key, state, version, since, by, why, owner_job) VALUES (?1, 'orders#167', 'fixing', 1, 1000000, 'app', 'finding', 'fix-1')",
-        prw_store::store::params![PR],
+        "INSERT INTO states (tbl, key, state, version, since, by, why, owner_job) VALUES (?1, 'orders#167', ?2, 1, 1000000, 'app', 'finding', 'fix-1')",
+        prw_store::store::params![PR, pr_state],
     )).unwrap();
+    (path, dir, conn, reg)
+}
+
+#[test]
+fn claim_stops_story_subtask_leaves_done_and_moves_fixing_pr() {
+    let (path, dir, mut conn, reg) = story_with_fixing_pr("story", "fixing");
 
     with_claims(&dir, 1, 0, |claims| {
         claims
@@ -327,6 +332,92 @@ fn claim_stops_story_subtask_leaves_done_and_moves_fixing_pr() {
             .state,
         "your_call"
     );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn claim_that_cannot_read_the_sessions_keeps_no_claim_and_moves_nothing() {
+    let (path, dir, mut conn, reg) = story_with_fixing_pr("unread-sessions", "fixing");
+    let before = Ticket::of(&conn, "PRJ-3").kept_state().map(String::from);
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
+
+    let claimed = with_claims(&dir, 0, 0, |claims| {
+        claims.claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_010)
+    });
+
+    assert!(claimed.is_err(), "{claimed:?}");
+    assert_eq!(Claims::held(&conn, "PRJ-1"), None);
+    assert_eq!(
+        Ticket::of(&conn, "PRJ-3").kept_state().map(String::from),
+        before
+    );
+    assert_eq!(
+        prw_store::door::Kept::read(&conn, PR, "orders#167")
+            .unwrap()
+            .unwrap()
+            .state,
+        "fixing"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn claim_that_cannot_read_a_prs_card_answers_an_error() {
+    let (path, dir, mut conn, reg) = story_with_fixing_pr("unread-card", "no_such_state");
+
+    let claimed = with_claims(&dir, 0, 0, |claims| {
+        claims.claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_010)
+    });
+
+    let said = claimed.unwrap_err().to_string();
+    assert!(
+        said.contains("orders#167") && said.contains("no_such_state"),
+        "{said}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+fn build_session_live(conn: &Db) -> bool {
+    Record::live(conn)
+        .unwrap()
+        .iter()
+        .any(|one| one.id.as_str() == "PRJ-3-build")
+}
+
+#[test]
+fn claim_that_cannot_read_a_prs_card_writes_nothing_and_a_later_claim_closes_the_build() {
+    let (path, dir, mut conn, reg) = story_with_fixing_pr("unread-card-retry", "no_such_state");
+    let before = Ticket::of(&conn, "PRJ-3").kept_state().map(String::from);
+
+    let first = with_claims(&dir, 0, 0, |claims| {
+        claims.claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_010)
+    });
+
+    assert!(first.is_err(), "{first:?}");
+    assert_eq!(Claims::held(&conn, "PRJ-1"), None);
+    assert_eq!(
+        Ticket::of(&conn, "PRJ-3").kept_state().map(String::from),
+        before
+    );
+    assert!(build_session_live(&conn));
+
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE states SET state = 'fixing' WHERE tbl = ?1 AND key = 'orders#167'",
+            prw_store::store::params![PR],
+        )
+    })
+    .unwrap();
+    let second = with_claims(&dir, 1, 0, |claims| {
+        claims.claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_020)
+    });
+
+    assert!(second.is_ok(), "{second:?}");
+    assert!(Claims::held(&conn, "PRJ-1").is_some());
+    assert_eq!(Ticket::of(&conn, "PRJ-3").kept_state(), Some("not_yours"));
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

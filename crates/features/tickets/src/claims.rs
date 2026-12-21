@@ -5,6 +5,7 @@ use prw_core::log::{self, OrLog};
 use prw_core::table::Who;
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
+use prw_pr::request::PullRequest;
 use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::listed::Listed;
 use prw_sessions::messenger::Messenger;
@@ -224,27 +225,8 @@ impl Claims<'_> {
         if claimed::Claims(conn).kept(&ticket).is_some() {
             return Err(Error::Stale);
         }
-        keep::Keep::on(conn).note_put(claimed::NOTE, key, &claim.note().to_string())?;
+        let live = Record::live(conn)?;
         let reached = Self::reach(conn, key);
-        for one in &reached {
-            autofix::FixOwner::clear_taken(conn, one)?;
-        }
-        let rows = Read::kept(conn);
-        let rows = read::all(&rows);
-        let steps = Ticket::with_steps(conn, &rows);
-        let why = ClaimMessage::claim_why(key, claim.own());
-        let mut closing = Vec::new();
-        let at_work = reached
-            .iter()
-            .filter_map(|one| steps.get(one))
-            .filter(|ticket| ticket.takes(reg, StepEvent::Claimed, BY));
-        for ticket in at_work {
-            if let Ok(Moved::Moved { .. }) =
-                ticket.advance(conn, reg, StepEvent::Claimed, &why, BY, now)
-            {
-                closing.extend(ticket.sessions(conn));
-            }
-        }
         let all_prs = Pr::by_ticket(conn);
         let mut ctx = Ctx {
             conn,
@@ -256,11 +238,41 @@ impl Claims<'_> {
             auto_branch: prw_store::check::AutoBranch::default(),
             pictures: prw_pr::pictureshelf::PictureShelf::new(),
         };
-        for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
-            if pr.open() {
-                autofix::FixOwner::clear_taken(ctx.conn, &pr.key())?;
-                closing.extend(pr.leave_fixing(&mut ctx, &ClaimMessage::claimed_why(key)));
+        let cards = reached
+            .iter()
+            .filter_map(|one| all_prs.get(one))
+            .flatten()
+            .filter(|pr| pr.open())
+            .map(|pr| Ok((pr, PullRequest::read(&ctx, &pr.key())?)))
+            .collect::<Result<Vec<_>, Error>>()?;
+        keep::Keep::on(ctx.conn).note_put(claimed::NOTE, key, &claim.note().to_string())?;
+        for one in &reached {
+            autofix::FixOwner::clear_taken(ctx.conn, one)?;
+        }
+        let rows = Read::kept(ctx.conn);
+        let rows = read::all(&rows);
+        let steps = Ticket::with_steps(ctx.conn, &rows);
+        let why = ClaimMessage::claim_why(key, claim.own());
+        let mut closing = Vec::new();
+        let at_work = reached
+            .iter()
+            .filter_map(|one| steps.get(one))
+            .filter(|ticket| ticket.takes(reg, StepEvent::Claimed, BY));
+        for ticket in at_work {
+            if let Ok(Moved::Moved { .. }) =
+                ticket.advance(ctx.conn, reg, StepEvent::Claimed, &why, BY, now)
+            {
+                closing.extend(Ticket::sessions_in(&live, ticket.key()));
             }
+        }
+        for (pr, card) in &cards {
+            autofix::FixOwner::clear_taken(ctx.conn, &pr.key())?;
+            closing.extend(pr.leave_fixing(
+                &mut ctx,
+                card.as_ref(),
+                &live,
+                &ClaimMessage::claimed_why(key),
+            ));
         }
         Ok(closing)
     }

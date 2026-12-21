@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Claiming a ticket stops when PR Watch cannot read its sessions
+
+- **Fixed** When PR Watch cannot read its list of sessions, or the state of one of the ticket's PRs, claiming the ticket now stops with the reason. It keeps no claim and changes nothing, so a later claim works. Before, the claim was kept but closed none of PR Watch's sessions, so they went on building and pushing on the ticket you took.
+
 ### A push by PR Watch leaves your local branch alone when git cannot list your checkouts
 
 - **Fixed** When git cannot list your checkouts of a branch, PR Watch holds its push and gives the reason. It asks git again at the next check. After its push, it leaves your local branch where it is. Before, it read the failure as "checked out nowhere" and moved the branch under your checkout, which then showed the whole push as uncommitted changes.

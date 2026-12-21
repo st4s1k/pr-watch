@@ -21,7 +21,7 @@ use prw_core::tokens::TokenPlace;
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
 
-const BASE_FIELDS: [&str; 10] = [
+const BASE_FIELDS: [&str; 9] = [
     "summary",
     "status",
     "issuetype",
@@ -29,7 +29,6 @@ const BASE_FIELDS: [&str; 10] = [
     "parent",
     "issuelinks",
     "components",
-    "description",
     "assignee",
     "updated",
 ];
@@ -157,10 +156,7 @@ impl RestBoard {
             let mut page = jira.search(&body, number)?;
             let next_token = page["nextPageToken"].as_str().map(String::from);
             let is_last = page["isLast"].as_bool().unwrap_or(false);
-            let Value::Array(listed) = page
-                .get_mut("issues")
-                .map(Value::take)
-                .unwrap_or(Value::Null)
+            let Value::Array(listed) = page.get_mut("issues").map_or(Value::Null, Value::take)
             else {
                 return Err(Fail::Failed {
                     status: None,
@@ -190,11 +186,7 @@ impl RestBoard {
     }
 
     fn parse_page_issues(page: &mut Value) -> Result<Vec<Ticket>, Fail> {
-        let Value::Array(listed) = page
-            .get_mut("issues")
-            .map(Value::take)
-            .unwrap_or(Value::Null)
-        else {
+        let Value::Array(listed) = page.get_mut("issues").map_or(Value::Null, Value::take) else {
             return Ok(Vec::new());
         };
         listed
@@ -605,6 +597,30 @@ impl TicketBoard for RestBoard {
             all.extend(Self::issues(&jira, &jql, &ids)?);
         }
         Ok(all)
+    }
+
+    fn descriptions(&self, keys: &[TicketKey]) -> Result<HashMap<TicketKey, Value>, Fail> {
+        if keys.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let jira = self.jira()?;
+        let mut by_key = HashMap::with_capacity(keys.len());
+        for chunk in keys.chunks(CHUNK) {
+            let issues = Self::search_pages(&jira, &Self::key_list_jql(chunk), &["description"])?;
+            for mut raw in issues {
+                let Some(key) = raw["key"]
+                    .as_str()
+                    .and_then(|one| one.parse::<TicketKey>().ok())
+                else {
+                    continue;
+                };
+                let description = raw["fields"]
+                    .get_mut("description")
+                    .map_or(Value::Null, Value::take);
+                by_key.insert(key, description);
+            }
+        }
+        Ok(by_key)
     }
 
     fn search_text(&self, query: &str, max_results: usize) -> Result<Vec<Ticket>, Fail> {

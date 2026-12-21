@@ -408,6 +408,9 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         .return_const("https://j.test".to_string());
     board.expect_all_statuses().returning(|| Ok(Vec::new()));
     board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
     board.expect_me().times(1).returning(|| {
         Ok(Person {
             account_id: "me".parse().ok(),
@@ -778,6 +781,9 @@ fn slow_jira_does_not_block_read_cards_or_act() {
         .return_const("https://j.test".to_string());
     board.expect_all_statuses().returning(|| Ok(Vec::new()));
     board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
     board.expect_me().returning(|| {
         Ok(Person {
             account_id: "me".parse().ok(),

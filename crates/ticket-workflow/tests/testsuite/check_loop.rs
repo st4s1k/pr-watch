@@ -2085,6 +2085,7 @@ mod jira_calls {
     use super::common::jiraworld::{calls_by_kind, check, sandbox, Desk};
     use serde_json::json;
 
+    const LIGHT_PAGE: usize = 100;
     const HEAVY_PAGE: usize = 50;
     const STORIES_A_CHECK: usize = 10;
 
@@ -2106,7 +2107,8 @@ mod jira_calls {
                 .map(|(_, n)| n)
                 .sum::<usize>()
         };
-        let mine_pages = desk.issues.len().div_ceil(HEAVY_PAGE);
+        let mine_pages = desk.issues.len().div_ceil(LIGHT_PAGE);
+        let description_pages = desk.issues.len().div_ceil(HEAVY_PAGE);
         let fixed = [
             "myself",
             "field",
@@ -2118,7 +2120,7 @@ mod jira_calls {
         ]
         .len();
         assert!(
-            total <= mine_pages + fixed + STORIES_A_CHECK,
+            total <= mine_pages + description_pages + fixed + STORIES_A_CHECK,
             "{total} calls: {counted:#?}"
         );
         assert!(of("GET /rest/api/3/field") <= 1, "{counted:#?}");

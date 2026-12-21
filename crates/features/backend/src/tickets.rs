@@ -58,7 +58,7 @@ impl TicketRoutes {
                 run: &run,
                 now: clock_now,
             };
-            if let Some(fetched) = check.fetch_now(&kept, runtime.parts.board()) {
+            if let Some(fetched) = check.fetch_now(kept, runtime.parts.board()) {
                 let got = TicketsFetched {
                     state_dir: runtime.state_dir.clone(),
                     now: clock_now,

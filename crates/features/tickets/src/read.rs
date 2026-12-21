@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
 #[cfg(test)]
@@ -169,12 +169,82 @@ pub(crate) fn row_scans() -> usize {
     ROW_SCANS.get()
 }
 
+enum KeptDescriptions<'a> {
+    Owned(HashMap<String, (String, Value)>),
+    Shared(HashMap<&'a str, (&'a str, &'a Value)>),
+}
+
+impl<'a> KeptDescriptions<'a> {
+    fn from_slot(slot: &'a mut Result<Value, Arc<Value>>) -> Self {
+        match slot {
+            Ok(owned) => {
+                let mut map = HashMap::new();
+                for section in ["rows", "family"] {
+                    let Some(rows) = owned.get_mut(section).and_then(Value::as_array_mut) else {
+                        continue;
+                    };
+                    for row in rows {
+                        let key = row["key"].as_str().unwrap_or("");
+                        let updated = row["updated"].as_str().unwrap_or("");
+                        if key.is_empty() || updated.is_empty() || row["descriptionDoc"].is_null() {
+                            continue;
+                        }
+                        let key = key.to_string();
+                        let updated = updated.to_string();
+                        let desc = row
+                            .get_mut("descriptionDoc")
+                            .map_or(Value::Null, Value::take);
+                        map.entry(key).or_insert((updated, desc));
+                    }
+                }
+                Self::Owned(map)
+            }
+            Err(shared) => {
+                let mut map = HashMap::new();
+                for row in prw_store::claimed::rows(shared) {
+                    let Some(key) = row["key"].as_str().filter(|one| !one.is_empty()) else {
+                        continue;
+                    };
+                    let Some(updated) = row["updated"].as_str().filter(|one| !one.is_empty())
+                    else {
+                        continue;
+                    };
+                    let desc = &row["descriptionDoc"];
+                    if desc.is_null() {
+                        continue;
+                    }
+                    map.entry(key).or_insert((updated, desc));
+                }
+                Self::Shared(map)
+            }
+        }
+    }
+
+    fn take_if_same(&mut self, key: &str, updated: &str) -> Option<Value> {
+        if updated.is_empty() {
+            return None;
+        }
+        match self {
+            Self::Owned(map) => {
+                let matches = map.get(key).is_some_and(|(kept, _)| kept == updated);
+                matches
+                    .then(|| map.remove(key).map(|(_, desc)| desc))
+                    .flatten()
+            }
+            Self::Shared(map) => map
+                .get(key)
+                .filter(|(kept, _)| *kept == updated)
+                .map(|(_, desc)| (*desc).clone()),
+        }
+    }
+}
+
 pub struct Read;
 
 impl Read {
     pub fn fetch(
         board: &dyn TicketBoard,
-        kept: &Value,
+        kept: Arc<Value>,
         now: i64,
         testing: &Testing,
     ) -> Result<Value, Fail> {
@@ -183,11 +253,16 @@ impl Read {
 
     pub fn fetch_with(
         board: &dyn TicketBoard,
-        kept: &Value,
+        kept: Arc<Value>,
         now: i64,
         testing: &Testing,
         me: Option<&RoundMe>,
     ) -> Result<Value, Fail> {
+        let mut kept_slot = Arc::try_unwrap(kept);
+        let had = match &kept_slot {
+            Ok(one) => one["rows"].as_array().map_or(0, Vec::len),
+            Err(shared) => shared["rows"].as_array().map_or(0, Vec::len),
+        };
         let me = match me {
             Some(cached) => cached.get(board)?,
             None => board.me()?,
@@ -195,7 +270,7 @@ impl Read {
         let me_id = me.account_id.as_ref();
         let site = board.site();
         let list = board.my_tickets(testing)?;
-        let mine: Vec<Value> = list
+        let mut mine: Vec<Value> = list
             .tickets
             .into_iter()
             .map(|ticket| {
@@ -206,18 +281,19 @@ impl Read {
             })
             .collect();
         let parents = Self::parents_of(&mine);
-        let family = if parents.is_empty() {
+        let mut family = if parents.is_empty() {
             Vec::new()
         } else {
             Self::family_of(&site, me_id, &mine, board.subtasks_of(&parents)?)
         };
-        let had = kept["rows"].as_array().map_or(0, Vec::len);
         if had > 0 && mine.is_empty() {
             return Err(Fail::Failed {
                 status: None,
                 line: format!("Jira answered with no tickets, after a read of {had}"),
             });
         }
+        let mut kept_descs = KeptDescriptions::from_slot(&mut kept_slot);
+        Self::fill_descriptions(board, &mut kept_descs, &mut mine, &mut family)?;
         Ok(json!({
             "site": site,
             "at": clock::stamp(now),
@@ -228,6 +304,48 @@ impl Read {
             "sprints": list.has_sprints,
             "points": list.has_points
         }))
+    }
+
+    fn fill_descriptions(
+        board: &dyn TicketBoard,
+        kept: &mut KeptDescriptions<'_>,
+        mine: &mut [Value],
+        family: &mut [Value],
+    ) -> Result<(), Fail> {
+        let mut needed: Vec<TicketKey> = Vec::new();
+        let mut seen: HashSet<TicketKey> = HashSet::new();
+        for row in mine.iter_mut().chain(family.iter_mut()) {
+            if !row["descriptionDoc"].is_null() {
+                continue;
+            }
+            let key = row["key"].as_str().unwrap_or("");
+            let updated = row["updated"].as_str().unwrap_or("");
+            if let Some(desc) = kept.take_if_same(key, updated) {
+                row["descriptionDoc"] = desc;
+            } else if let Ok(parsed) = key.parse::<TicketKey>() {
+                if seen.insert(parsed.clone()) {
+                    needed.push(parsed);
+                }
+            }
+        }
+        if needed.is_empty() {
+            return Ok(());
+        }
+        let mut fetched = board.descriptions(&needed)?;
+        for row in mine.iter_mut().chain(family.iter_mut()) {
+            if !row["descriptionDoc"].is_null() {
+                continue;
+            }
+            if let Some(parsed) = row["key"]
+                .as_str()
+                .and_then(|one| one.parse::<TicketKey>().ok())
+            {
+                if let Some(desc) = fetched.remove(&parsed) {
+                    row["descriptionDoc"] = desc;
+                }
+            }
+        }
+        Ok(())
     }
 
     fn parents_of(mine: &[Value]) -> Vec<TicketKey> {

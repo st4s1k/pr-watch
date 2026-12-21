@@ -32,6 +32,7 @@ pub fn base(mine: &[Value]) -> Vec<(String, String)> {
         ("GET /rest/api/3/myself".into(), r#"{"accountId": "me-id", "displayName": "Me"}"#.into()),
         ("GET /rest/api/3/field".into(), r#"[{"id": "customfield_10020", "name": "Sprint"}, {"id": "customfield_10016", "name": "Story Points"}]"#.into()),
         ("GET /rest/api/3/project/PRJ/statuses".into(), r#"[{"statuses": [{"id": "1", "name": "To Do", "statusCategory": {"key": "new"}}, {"id": "2", "name": "In Progress", "statusCategory": {"key": "indeterminate"}}, {"id": "3", "name": "Pending", "statusCategory": {"key": "indeterminate"}}, {"id": "4", "name": "Ready to Test", "statusCategory": {"key": "indeterminate"}}, {"id": "5", "name": "Verified on Dev", "statusCategory": {"key": "indeterminate"}}, {"id": "6", "name": "Closed", "statusCategory": {"key": "done"}}, {"id": "9", "name": "Blocked", "statusCategory": {"key": "indeterminate"}}]}]"#.into()),
+        (format!("{SEARCH} ~\"fields\":[\"description\"]"), page(mine)),
         (SEARCH.into(), page(mine)),
         (SEARCH.into(), page(&[])),
     ]
@@ -132,7 +133,7 @@ impl Desk {
 
     pub fn routes(&self) -> Vec<(String, String)> {
         let mut routes = base(&[]);
-        routes.retain(|(route, _)| route != SEARCH);
+        routes.retain(|(route, _)| !route.starts_with(SEARCH));
         routes.extend(board());
         for one in &self.issues {
             let key = one["key"].as_str().unwrap_or_default();

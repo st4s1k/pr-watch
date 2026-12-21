@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::jira::confluence::ConfluencePage;
 use crate::jira::metadata::{
     BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, JiraCredential, LinkTypeSpec, StatusSpec,
@@ -8,6 +10,7 @@ use crate::jira::{Fail, WorklogEntry, Wrote};
 use crate::tokens::TokenPlace;
 use prw_types::accountid::AccountId;
 use prw_types::ticketkey::TicketKey;
+use serde_json::Value;
 
 pub mod batch;
 pub mod capability;
@@ -94,6 +97,10 @@ pub trait TicketBoard: Send + Sync {
     }
     fn my_tickets(&self, testing_statuses: &[String]) -> Result<TicketList, Fail>;
     fn subtasks_of(&self, parent_keys: &[TicketKey]) -> Result<Vec<Ticket>, Fail>;
+    fn descriptions(&self, keys: &[TicketKey]) -> Result<HashMap<TicketKey, Value>, Fail> {
+        let _ = keys;
+        Ok(HashMap::new())
+    }
     fn search_text(&self, query: &str, max_results: usize) -> Result<Vec<Ticket>, Fail>;
     fn board_tickets(
         &self,

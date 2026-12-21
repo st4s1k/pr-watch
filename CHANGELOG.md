@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Faster Jira ticket list checks
+
+- **Changed** A check uses less CPU when reading your Jira ticket list. PR Watch moves ticket data without copying it and fetches a ticket's description only when the ticket changed.
+
 ### The Windows session connection frees its memory
 
 - **Fixed** On Windows, a long-running PR Watch no longer grows a little with each session connection.

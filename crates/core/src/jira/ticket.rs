@@ -255,6 +255,15 @@ impl Ticket {
             })?,
         };
         let fields = &mut raw["fields"];
+        let raw_fields = if keep_raw {
+            fields.clone()
+        } else {
+            Value::Null
+        };
+        let description = fields
+            .get_mut("description")
+            .map_or(Value::Null, Value::take);
+        let fields = &*fields;
         let parent_value = &fields["parent"];
         let parent = parent_value["key"]
             .as_str()
@@ -300,7 +309,55 @@ impl Ticket {
             .flatten()
             .filter_map(TicketLink::from_rest)
             .collect();
-        let subtasks = fields["subtasks"]
+        let subtasks = Self::parse_subtasks(fields);
+        let attachments = Self::parse_attachments(fields);
+        Ok(Self {
+            key,
+            summary: fields["summary"].as_str().unwrap_or("").to_string(),
+            status: TicketStatus {
+                name: fields["status"]["name"].as_str().unwrap_or("").to_string(),
+                category: fields["status"]["statusCategory"]["key"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string(),
+            },
+            issue_type: IssueType {
+                name: fields["issuetype"]["name"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string(),
+                subtask: fields["issuetype"]["subtask"].as_bool().unwrap_or(false),
+            },
+            project: fields["project"]["key"].as_str().unwrap_or("").to_string(),
+            priority: fields["priority"]["name"]
+                .as_str()
+                .unwrap_or("")
+                .to_string(),
+            assignee: fields["assignee"]
+                .is_object()
+                .then(|| Person::from_rest(&fields["assignee"])),
+            parent,
+            labels,
+            components,
+            sprints,
+            points,
+            description,
+            updated: fields["updated"].as_str().unwrap_or("").to_string(),
+            comments,
+            comment_total: fields["comment"]["total"].as_i64(),
+            links,
+            subtasks,
+            attachments,
+            raw_fields,
+        })
+    }
+
+    pub fn description_text(&self) -> String {
+        adf::plain(&self.description)
+    }
+
+    fn parse_subtasks(fields: &Value) -> Vec<SubtaskRef> {
+        fields["subtasks"]
             .as_array()
             .into_iter()
             .flatten()
@@ -310,8 +367,11 @@ impl Ticket {
                     summary: sub["fields"]["summary"].as_str().unwrap_or("").to_string(),
                 })
             })
-            .collect();
-        let attachments = fields["attachment"]
+            .collect()
+    }
+
+    fn parse_attachments(fields: &Value) -> Vec<Attachment> {
+        fields["attachment"]
             .as_array()
             .into_iter()
             .flatten()
@@ -325,67 +385,7 @@ impl Ticket {
                     .to_string(),
                 created: file["created"].as_str().unwrap_or("").to_string(),
             })
-            .collect();
-        let summary = fields["summary"].as_str().unwrap_or("").to_string();
-        let status = TicketStatus {
-            name: fields["status"]["name"].as_str().unwrap_or("").to_string(),
-            category: fields["status"]["statusCategory"]["key"]
-                .as_str()
-                .unwrap_or("")
-                .to_string(),
-        };
-        let issue_type = IssueType {
-            name: fields["issuetype"]["name"]
-                .as_str()
-                .unwrap_or("")
-                .to_string(),
-            subtask: fields["issuetype"]["subtask"].as_bool().unwrap_or(false),
-        };
-        let project = fields["project"]["key"].as_str().unwrap_or("").to_string();
-        let priority = fields["priority"]["name"]
-            .as_str()
-            .unwrap_or("")
-            .to_string();
-        let assignee = fields["assignee"]
-            .is_object()
-            .then(|| Person::from_rest(&fields["assignee"]));
-        let updated = fields["updated"].as_str().unwrap_or("").to_string();
-        let comment_total = fields["comment"]["total"].as_i64();
-        let raw_fields = if keep_raw {
-            fields.clone()
-        } else {
-            Value::Null
-        };
-        let description = fields
-            .get_mut("description")
-            .map(Value::take)
-            .unwrap_or(Value::Null);
-        Ok(Self {
-            key,
-            summary,
-            status,
-            issue_type,
-            project,
-            priority,
-            assignee,
-            parent,
-            labels,
-            components,
-            sprints,
-            points,
-            description,
-            updated,
-            comments,
-            comment_total,
-            links,
-            subtasks,
-            attachments,
-            raw_fields,
-        })
-    }
-
-    pub fn description_text(&self) -> String {
-        adf::plain(&self.description)
+            .collect()
     }
 }
 

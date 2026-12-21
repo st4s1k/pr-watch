@@ -366,3 +366,81 @@ fn my_tickets_reads_two_pages_with_descriptions_in_order() {
     assert_eq!(list.tickets[1].key.as_str(), "PRJ-2");
     assert_eq!(list.tickets[1].description, doc_two);
 }
+
+#[test]
+fn list_reads_omit_description_field_while_print_batch_keeps_it() {
+    let search = json!({"issues": [sample_issue("PRJ-1", "One")], "isLast": true}).to_string();
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/field", "[]"),
+        ("POST /rest/api/3/search/jql", &search),
+    ]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+    let key = tk("PRJ-1");
+
+    board.my_tickets(&[]).unwrap();
+    board.subtasks_of(std::slice::from_ref(&key)).unwrap();
+    board.read_tickets(std::slice::from_ref(&key), TicketScope::Print);
+
+    let bodies: Vec<Value> = jira
+        .seen()
+        .into_iter()
+        .filter(|req| req.path == "/rest/api/3/search/jql")
+        .map(|req| serde_json::from_str(&req.body).unwrap())
+        .collect();
+    assert_eq!(bodies.len(), 3);
+    for list_body in &bodies[..2] {
+        let fields = list_body["fields"].as_array().unwrap();
+        assert!(
+            !fields.iter().any(|one| one == "description"),
+            "list read should not ask for description: {fields:?}"
+        );
+    }
+    let print_fields = bodies[2]["fields"].as_array().unwrap();
+    assert!(
+        print_fields.iter().any(|one| one == "description"),
+        "print read must keep description: {print_fields:?}"
+    );
+}
+
+#[test]
+fn descriptions_fetches_only_description_field_by_key_and_skips_empty_input() {
+    let doc_one = json!({
+        "type": "doc",
+        "version": 1,
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Alpha"}]}]
+    });
+    let doc_two = json!({
+        "type": "doc",
+        "version": 1,
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Beta"}]}]
+    });
+    let page1 = json!({
+        "issues": [{"key": "PRJ-1", "fields": {"description": doc_one}}],
+        "nextPageToken": "tok-2",
+        "isLast": false
+    })
+    .to_string();
+    let page2 = json!({
+        "issues": [{"key": "PRJ-2", "fields": {"description": doc_two}}],
+        "isLast": true
+    })
+    .to_string();
+    let jira = FakeJira::start(&[
+        ("POST /rest/api/3/search/jql ~tok-2", &page2),
+        ("POST /rest/api/3/search/jql", &page1),
+    ]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+
+    assert!(board.descriptions(&[]).unwrap().is_empty());
+    assert!(jira.seen().is_empty());
+
+    let got = board.descriptions(&[tk("PRJ-1"), tk("PRJ-2")]).unwrap();
+    assert_eq!(got.get(&tk("PRJ-1")), Some(&doc_one));
+    assert_eq!(got.get(&tk("PRJ-2")), Some(&doc_two));
+
+    let seen = jira.seen();
+    assert_eq!(seen.len(), 2);
+    let body: Value = serde_json::from_str(&seen[0].body).unwrap();
+    assert_eq!(body["fields"], json!(["description"]));
+    assert_eq!(body["jql"], json!("key in (PRJ-1, PRJ-2)"));
+}

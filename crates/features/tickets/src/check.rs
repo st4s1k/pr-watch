@@ -115,7 +115,7 @@ impl Check<'_> {
 
     pub fn fetch_for_round(
         state_dir: &StateDir,
-        kept: &Kept,
+        kept: Kept,
         board: &dyn TicketBoard,
         me: Option<&RoundMe>,
         updated: Option<&RoundUpdated>,
@@ -130,7 +130,7 @@ impl Check<'_> {
         .entered();
         let began = clock::begin();
         let (testing, statuses) = Testing::fetch(state_dir, &kept.statuses, board, now);
-        let result = Read::fetch_with(board, &kept.tickets, now, &testing, me);
+        let result = Read::fetch_with(board, kept.tickets, now, &testing, me);
         if let (Ok(data), Some(slot)) = (&result, updated) {
             let map = data["rows"]
                 .as_array()
@@ -176,7 +176,7 @@ impl Check<'_> {
         )
         .entered();
         let testing = Testing::read(self.run.state_dir, conn, board);
-        match Read::fetch_with(board, &Read::kept(conn), self.now, &testing, me) {
+        match Read::fetch_with(board, Read::kept(conn), self.now, &testing, me) {
             Ok(data) => Ok((data, clock::elapsed(began))),
             Err(fail) => Err(self.failed_read(conn, &fail, began)),
         }
@@ -395,7 +395,7 @@ impl Check<'_> {
         )
     }
 
-    pub fn fetch_now(&self, kept: &Kept, board: &dyn TicketBoard) -> Option<Fetched> {
+    pub fn fetch_now(&self, kept: Kept, board: &dyn TicketBoard) -> Option<Fetched> {
         let _part = tracing::info_span!(
             target: "spans",
             "check.part",
@@ -409,7 +409,7 @@ impl Check<'_> {
         }
         let (testing, statuses) =
             Testing::fetch(self.run.state_dir, &kept.statuses, board, self.now);
-        let result = Read::fetch(board, &kept.tickets, self.now, &testing);
+        let result = Read::fetch(board, kept.tickets, self.now, &testing);
         Some(Fetched {
             statuses,
             result,
@@ -439,4 +439,4 @@ impl Check<'_> {
 
 #[cfg(test)]
 #[path = "tests/check.rs"]
-mod tests;
+pub(crate) mod tests;

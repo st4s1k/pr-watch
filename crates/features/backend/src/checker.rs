@@ -463,7 +463,6 @@ impl Checker {
                 Ok(()) => {
                     let board = self.parts.board();
                     let state_dir = &self.state_dir;
-                    let kept_ref = &kept;
                     let me_ref = &round_me;
                     let updated_ref = &round_updated;
                     let dispatch = dispatch.clone();
@@ -471,7 +470,7 @@ impl Checker {
                         tracing::dispatcher::with_default(&dispatch, || {
                             prw_tickets::Check::fetch_for_round(
                                 state_dir,
-                                kept_ref,
+                                kept,
                                 board,
                                 Some(me_ref),
                                 Some(updated_ref),

@@ -82,7 +82,6 @@ fn fetch_builds_golden_rows_and_family_from_owned_tickets() {
     use prw_core::jira::ticket::{
         LinkSide, Person, Sprint, TicketLink, TicketList, TicketParent, TicketStatus,
     };
-    use prw_core::ticketboard::MockTicketBoard;
 
     let story_doc = json!({
         "type": "doc",
@@ -148,7 +147,7 @@ fn fetch_builds_golden_rows_and_family_from_owned_tickets() {
     sub.updated = "2026-12-10T10:00:00.000+0000".into();
     sub.description = sub_doc.clone();
 
-    let mut board = MockTicketBoard::new();
+    let mut board = crate::check::tests::mock_board();
     board
         .expect_site()
         .return_const("https://j.test".to_string());
@@ -173,7 +172,13 @@ fn fetch_builds_golden_rows_and_family_from_owned_tickets() {
         .expect_subtasks_of()
         .returning(move |_| Ok(vec![sub_copy.clone()]));
 
-    let got = Read::fetch(&board, &Value::Null, 1_762_074_000, &Testing::default()).unwrap();
+    let got = Read::fetch(
+        &board,
+        std::sync::Arc::new(Value::Null),
+        1_762_074_000,
+        &Testing::default(),
+    )
+    .unwrap();
     let expected_row = json!({
         "key": "PRJ-10",
         "title": "Main story",
@@ -219,4 +224,213 @@ fn fetch_builds_golden_rows_and_family_from_owned_tickets() {
 
     let owned_family = Read::family_of("https://j.test", None, &[expected_row], vec![sub]);
     assert_eq!(owned_family, vec![expected_family]);
+}
+
+#[test]
+fn descriptions_are_reused_when_updated_matches_and_fetched_only_for_changed_or_new_tickets() {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+
+    use crate::testing::Testing;
+    use prw_core::jira::ticket::{Person, TicketList, TicketParent, TicketStatus};
+    use prw_types::TicketKey;
+
+    let doc = |text: &str| {
+        json!({
+            "type": "doc",
+            "version": 1,
+            "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}]
+        })
+    };
+    let story = |key: &str, updated: &str| {
+        let mut one = Ticket::stub(key.parse().unwrap());
+        one.summary = format!("Story {key}");
+        one.status = TicketStatus {
+            name: "In Progress".into(),
+            category: "indeterminate".into(),
+        };
+        one.issue_type = IssueType {
+            name: "Story".into(),
+            subtask: false,
+        };
+        one.updated = updated.into();
+        one
+    };
+    let sub = |key: &str, parent: &str, updated: &str| {
+        let mut one = Ticket::stub(key.parse().unwrap());
+        one.summary = format!("Sub {key}");
+        one.status = TicketStatus {
+            name: "To Do".into(),
+            category: "new".into(),
+        };
+        one.issue_type = IssueType {
+            name: "Sub-task".into(),
+            subtask: true,
+        };
+        one.parent = Some(TicketParent {
+            key: parent.parse().unwrap(),
+            summary: format!("Story {parent}"),
+        });
+        one.updated = updated.into();
+        one
+    };
+
+    let asks: Arc<Mutex<Vec<Vec<String>>>> = Arc::new(Mutex::new(Vec::new()));
+    let round = Arc::new(Mutex::new(1usize));
+    let mut board = crate::check::tests::mock_board();
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-1".parse().ok(),
+            display_name: "Ada".into(),
+            active: true,
+            ..Person::default()
+        })
+    });
+    let round_mine = Arc::clone(&round);
+    board.expect_my_tickets().returning(move |_| {
+        let tickets = match *round_mine.lock().unwrap() {
+            1 | 2 => vec![story("PRJ-1", "2026-12-10T10:00:00Z")],
+            _ => vec![
+                story("PRJ-1", "2026-12-10T12:00:00Z"),
+                story("PRJ-3", "2026-12-10T12:05:00Z"),
+            ],
+        };
+        Ok(TicketList {
+            tickets,
+            ..TicketList::default()
+        })
+    });
+    board
+        .expect_subtasks_of()
+        .returning(move |_| Ok(vec![sub("PRJ-2", "PRJ-1", "2026-12-10T10:00:00Z")]));
+    let asks_ref = Arc::clone(&asks);
+    let round_desc = Arc::clone(&round);
+    board.expect_descriptions().returning(move |keys| {
+        asks_ref
+            .lock()
+            .unwrap()
+            .push(keys.iter().map(|one| one.as_str().to_string()).collect());
+        let step = *round_desc.lock().unwrap();
+        let mut map: HashMap<TicketKey, Value> = HashMap::new();
+        for key in keys {
+            map.insert(key.clone(), doc(&format!("{key}-v{step}")));
+        }
+        Ok(map)
+    });
+
+    let first = Read::fetch(&board, Arc::new(Value::Null), 1_000, &Testing::default()).unwrap();
+    assert_eq!(first["rows"][0]["descriptionDoc"], doc("PRJ-1-v1"));
+    assert_eq!(first["family"][0]["descriptionDoc"], doc("PRJ-2-v1"));
+    assert_eq!(
+        *asks.lock().unwrap(),
+        vec![vec!["PRJ-1".to_string(), "PRJ-2".to_string()]]
+    );
+
+    *round.lock().unwrap() = 2;
+    let second = Read::fetch(&board, Arc::new(first), 2_000, &Testing::default()).unwrap();
+    assert_eq!(second["rows"][0]["descriptionDoc"], doc("PRJ-1-v1"));
+    assert_eq!(second["family"][0]["descriptionDoc"], doc("PRJ-2-v1"));
+    assert_eq!(asks.lock().unwrap().len(), 1);
+
+    *round.lock().unwrap() = 3;
+    let third = Read::fetch(&board, Arc::new(second), 3_000, &Testing::default()).unwrap();
+    assert_eq!(third["rows"][0]["descriptionDoc"], doc("PRJ-1-v3"));
+    assert_eq!(third["rows"][1]["descriptionDoc"], doc("PRJ-3-v3"));
+    assert_eq!(third["family"][0]["descriptionDoc"], doc("PRJ-2-v1"));
+    assert_eq!(
+        asks.lock().unwrap()[1],
+        vec!["PRJ-1".to_string(), "PRJ-3".to_string()]
+    );
+}
+
+#[test]
+fn kept_row_with_null_description_is_asked_and_description_failure_propagates() {
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
+    use crate::testing::Testing;
+    use prw_core::jira::ticket::{Person, TicketList, TicketStatus};
+    use prw_core::jira::Fail;
+
+    let mut ticket = Ticket::stub("PRJ-9".parse().unwrap());
+    ticket.status = TicketStatus {
+        name: "To Do".into(),
+        category: "new".into(),
+    };
+    ticket.issue_type = IssueType {
+        name: "Story".into(),
+        subtask: false,
+    };
+    ticket.updated = "2026-12-10T10:00:00Z".into();
+
+    let old_kept = json!({
+        "rows": [{
+            "key": "PRJ-9",
+            "updated": "2026-12-10T10:00:00Z",
+            "descriptionDoc": null
+        }],
+        "family": []
+    });
+    let filled_doc = json!({"type": "doc", "version": 1, "content": []});
+
+    let mut ok_board = crate::check::tests::mock_board();
+    ok_board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    ok_board.expect_me().returning(|| Ok(Person::default()));
+    let ticket_ok = ticket.clone();
+    ok_board.expect_my_tickets().returning(move |_| {
+        Ok(TicketList {
+            tickets: vec![ticket_ok.clone()],
+            ..TicketList::default()
+        })
+    });
+    ok_board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    let filled_copy = filled_doc.clone();
+    ok_board
+        .expect_descriptions()
+        .times(1)
+        .returning(move |keys| {
+            let mut map = HashMap::new();
+            for key in keys {
+                map.insert(key.clone(), filled_copy.clone());
+            }
+            Ok(map)
+        });
+
+    let got = Read::fetch(
+        &ok_board,
+        Arc::new(old_kept.clone()),
+        1_000,
+        &Testing::default(),
+    )
+    .unwrap();
+    assert_eq!(got["rows"][0]["descriptionDoc"], filled_doc);
+
+    let mut fail_board = crate::check::tests::mock_board();
+    fail_board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    fail_board.expect_me().returning(|| Ok(Person::default()));
+    fail_board.expect_my_tickets().returning(move |_| {
+        Ok(TicketList {
+            tickets: vec![ticket.clone()],
+            ..TicketList::default()
+        })
+    });
+    fail_board
+        .expect_subtasks_of()
+        .returning(|_| Ok(Vec::new()));
+    fail_board.expect_descriptions().returning(|_| {
+        Err(Fail::Failed {
+            status: Some(503),
+            line: "Jira down".into(),
+        })
+    });
+
+    let err = Read::fetch(&fail_board, Arc::new(old_kept), 1_000, &Testing::default()).unwrap_err();
+    assert_eq!(err.status(), Some(503));
 }

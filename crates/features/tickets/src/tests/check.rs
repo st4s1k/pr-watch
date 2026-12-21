@@ -42,7 +42,7 @@ fn with_check<R>(state_dir: &StateDir, now: i64, run: impl FnOnce(&Check<'_>) ->
     with_check_sessions(state_dir, now, |_| {}, run)
 }
 
-fn mock_board() -> MockTicketBoard {
+pub(crate) fn mock_board() -> MockTicketBoard {
     MockTicketBoard::new()
 }
 
@@ -169,11 +169,14 @@ fn fetch_now_reads_jira_without_writing_and_apply_fetched_saves_and_closes_done_
         })
     });
     board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
 
     let kept = Check::read_kept(&conn);
     assert!(!Check::is_young(&kept, now));
     with_check(&state_dir, now, |check| {
-        let fetched = check.fetch_now(&kept, &board).expect("fetched");
+        let fetched = check.fetch_now(kept, &board).expect("fetched");
         assert_eq!(Read::kept(&conn)["rows"], Value::Null);
         check.apply_fetched(&mut conn, fetched);
     });
@@ -217,7 +220,7 @@ fn round_me_calls_myself_once_across_reads_and_again_next_round() {
     assert_eq!(p1.display_name, "Me");
     let data = Read::fetch_with(
         &board,
-        &Value::Null,
+        std::sync::Arc::new(Value::Null),
         1_000_000,
         &Testing::default(),
         Some(&round_one),
@@ -445,6 +448,9 @@ fn one_jira_check_over_five_stories_and_fifteen_prs_parses_each_picture_once() {
     });
     board.expect_comments().returning(|_| Ok(Vec::new()));
     board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
 
     crate::prs::reset_picture_parses();
     let step = with_check_sessions(

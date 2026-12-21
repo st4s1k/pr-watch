@@ -481,3 +481,16 @@ async fn out_of_sight_a_commit_runs_only_the_icon_reader_until_the_window_is_see
     assert_eq!(rig.reads(), base + 1);
     rig.end().await;
 }
+
+#[tokio::test(start_paused = true)]
+async fn looking_after_a_full_net_read_without_an_icon_reader_does_not_read_again() {
+    let rig = Rig::start("seen-after-net", false).await;
+    let base = rig.reads();
+    rig.commit();
+    rig.pass(Duration::from_secs(31)).await;
+    assert_eq!(rig.reads(), base + 1);
+    rig.eyes.mark();
+    rig.pass(Duration::from_millis(300)).await;
+    assert_eq!(rig.reads(), base + 1);
+    rig.end().await;
+}

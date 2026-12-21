@@ -98,9 +98,12 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
         })
     });
     board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
 
     let testing = Testing::read(&state_dir, &mut conn, &board);
-    let data = Read::fetch(&board, &Value::Null, 1_762_074_000, &testing).unwrap();
+    let data = Read::fetch(&board, Arc::new(Value::Null), 1_762_074_000, &testing).unwrap();
     assert_eq!(
         asked.lock().unwrap()[0],
         vec!["In Testing", "Verify", "Ready for QA"]
@@ -147,7 +150,7 @@ fn without_a_testing_status_the_search_is_plain() {
     });
 
     let testing = Testing::read(&state_dir, &mut conn, &board);
-    Read::fetch(&board, &Value::Null, 1_762_074_000, &testing).unwrap();
+    Read::fetch(&board, Arc::new(Value::Null), 1_762_074_000, &testing).unwrap();
     assert_eq!(asked.lock().unwrap()[0], Vec::<String>::new());
     let _ = fs::remove_dir_all(&dir);
 }

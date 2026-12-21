@@ -277,7 +277,7 @@ impl DbWatch {
                 }
                 () = Self::net(icon_at) => {
                     icon_at = None;
-                    if self.looks_away() {
+                    if self.looks_away() && self.read_icon.is_some() {
                         read = Some(ReadKind::Icon);
                     } else {
                         full_owed = false;

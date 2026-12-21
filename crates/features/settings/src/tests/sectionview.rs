@@ -2,6 +2,7 @@ use super::SectionView;
 use crate::standins::StandIns;
 use prw_core::cli::Cli;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::fs;
@@ -12,10 +13,7 @@ fn answer(name: &str, config: &Value) -> Value {
 
 fn answer_with_clis(name: &str, config: &Value, clis: &[Cli]) -> Value {
     let _standins = StandIns::signed_in(clis);
-    let folder =
-        std::env::temp_dir().join(format!("prw-sectionview-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir(&format!("prw-sectionview-{name}"));
     let state_dir = StateDir::new(folder);
     fs::write(state_dir.config(), config.to_string()).unwrap();
     let mut board = MockTicketBoard::new();
@@ -234,9 +232,7 @@ fn reference_repos_follows_repos_outside_advanced() {
 #[cfg(feature = "plus")]
 fn with_jira(config: &Value, statuses: &[&str]) -> Value {
     let _standins = StandIns::both_signed_in();
-    let folder = std::env::temp_dir().join(format!("prw-sectionview-jira-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir("prw-sectionview-jira");
     let state_dir = StateDir::new(folder);
     fs::write(state_dir.config(), config.to_string()).unwrap();
     let names: Vec<String> = statuses
@@ -291,9 +287,7 @@ fn a_status_the_project_no_longer_has_stays_as_gone_and_none_read_leaves_only_th
 #[test]
 fn a_search_keeps_the_settings_whose_name_help_or_part_labels_have_every_word() {
     let _standins = StandIns::both_signed_in();
-    let folder = std::env::temp_dir().join(format!("prw-sectionview-find-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir("prw-sectionview-find");
     let state_dir = StateDir::new(folder);
     fs::write(state_dir.config(), "{}").unwrap();
     let all = SectionView::of(&state_dir).answer_found(false, &[], "merge squash");
@@ -633,9 +627,7 @@ fn every_setting_has_concise_one_line_subtitle_and_search_finds_folded_and_cavea
         );
     }
     let _standins = StandIns::both_signed_in();
-    let folder = std::env::temp_dir().join(format!("prw-sectionview-folds-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir("prw-sectionview-folds");
     let state_dir = StateDir::new(folder);
     fs::write(state_dir.config(), "{}").unwrap();
     let model_hit = SectionView::of(&state_dir).answer_found(true, &[], "full review");

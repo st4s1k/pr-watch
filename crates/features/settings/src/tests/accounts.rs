@@ -11,6 +11,7 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::Accounts;
+use prw_types::fresh_dir;
 
 fn programs() -> MockPrograms {
     let mut programs = MockPrograms::new();
@@ -23,9 +24,7 @@ fn programs() -> MockPrograms {
 #[test]
 fn github_lists_one_row_per_repo_host() {
     let _standins = crate::standins::StandIns::signed_out();
-    let dir = std::env::temp_dir().join(format!("prw-accounts-hosts-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-accounts-hosts");
 
     let state_dir = StateDir::new(&dir);
     fs::write(
@@ -248,9 +247,7 @@ fn a_program_that_says_signed_out_keeps_its_sign_in_button() {
 
 #[test]
 fn the_answer_carries_the_stamp_of_the_file_it_was_read_from() {
-    let dir = std::env::temp_dir().join(format!("prw-accounts-stamp-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-accounts-stamp");
     let state_dir = StateDir::new(&dir);
     fs::write(
         state_dir.config(),

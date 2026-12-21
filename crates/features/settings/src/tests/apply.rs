@@ -2,14 +2,13 @@ use super::{Apply, READ_STARTS_WITH};
 use crate::refcommits::RefCommits;
 use prw_core::git::{Failed, MockGit};
 use prw_core::githost::MockGitHost;
+use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::fs;
 
 fn world(name: &str, config: &Value) -> StateDir {
-    let folder = std::env::temp_dir().join(format!("prw-usageset-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir(&format!("prw-usageset-{name}"));
     let state_dir = StateDir::new(folder);
     fs::write(state_dir.config(), config.to_string()).unwrap();
     state_dir

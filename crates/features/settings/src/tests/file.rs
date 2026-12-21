@@ -7,15 +7,14 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::ConfigFile;
+use prw_types::fresh_dir;
 
 pub(crate) fn on_next_lock(hook: impl FnOnce() + 'static) {
     ConfigLock::on_next_acquire(hook);
 }
 
 fn world(name: &str, config: &serde_json::Value) -> StateDir {
-    let dir = std::env::temp_dir().join(format!("prw-file-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-file-{name}"));
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), config.to_string()).unwrap();
     state_dir
@@ -223,9 +222,7 @@ fn two_threads_changing_different_keys_at_once_keep_both() {
 
 #[test]
 fn a_form_saved_where_no_file_exists_is_written_whole() {
-    let dir = std::env::temp_dir().join(format!("prw-file-nofile-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-file-nofile");
     let state_dir = StateDir::new(&dir);
     let form = json!({"me": "ann", "jira_team": "platform"});
     ConfigFile::of(&state_dir)

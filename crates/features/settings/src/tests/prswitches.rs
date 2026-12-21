@@ -8,11 +8,10 @@ use std::fs;
 
 use super::PrSwitches;
 use crate::Error;
+use prw_types::fresh_dir;
 
 fn world(name: &str) -> StateDir {
-    let folder = std::env::temp_dir().join(format!("prw-prswitches-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir(&format!("prw-prswitches-{name}"));
     let state_dir = StateDir::new(folder);
     let config = json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]});
     fs::write(state_dir.config(), config.to_string()).unwrap();
@@ -129,9 +128,7 @@ fn a_repo_that_is_not_watched_is_named_and_github_is_not_asked() {
 
 #[test]
 fn pr_switches_without_me_in_config_uses_gh_login() {
-    let folder = std::env::temp_dir().join(format!("prw-prswitches-no-me-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir("prw-prswitches-no-me");
     let state_dir = StateDir::new(folder);
     fs::write(
         state_dir.config(),

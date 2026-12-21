@@ -7,6 +7,7 @@ use prw_core::tokens::TokenPlace;
 use prw_types::statedir::StateDir;
 
 use super::JiraLogin;
+use prw_types::fresh_dir;
 
 fn mock_board() -> MockTicketBoard {
     MockTicketBoard::new()
@@ -18,13 +19,10 @@ fn tested(
     answer: Option<fn() -> Result<Person, Fail>>,
 ) -> (bool, String) {
     static RUNS: AtomicUsize = AtomicUsize::new(0);
-    let root = std::env::temp_dir().join(format!(
-        "prw-jiralogin-{}-{}",
-        std::process::id(),
+    let root = fresh_dir(&format!(
+        "prw-jiralogin-{}",
         RUNS.fetch_add(1, Ordering::Relaxed)
     ));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
     let state_dir = StateDir::new(root.clone());
     if let Some(kept) = kept {
         std::fs::write(

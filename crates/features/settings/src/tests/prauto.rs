@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use super::PrAuto;
+use prw_types::fresh_dir;
 
 const KEY: &str = "orders#7";
 
@@ -16,9 +17,7 @@ struct World {
 
 impl World {
     fn new(name: &str, config: &Value) -> World {
-        let folder = std::env::temp_dir().join(format!("prw-prauto-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&folder);
-        fs::create_dir_all(&folder).unwrap();
+        let folder = fresh_dir(&format!("prw-prauto-{name}"));
         let world = World {
             state_dir: StateDir::new(folder),
             conn: store::open(Path::new(":memory:")).unwrap(),

@@ -415,11 +415,13 @@ fn a_fetch_that_always_finds_the_ref_locked_gives_up_after_three_tries() {
 #[cfg(unix)]
 #[test]
 fn a_fetch_that_fails_for_another_reason_is_not_tried_again() {
+    use prw_core::git::Failed;
+
     let (fetched, calls) = fetch_that_fails(
-        "prw-gitcli-fetch-unreachable",
+        "prw-gitcli-fetch-no-remote-ref",
         99,
-        "fatal: unable to access 'https://example.test/repo.git/': Could not resolve host: example.test",
+        "fatal: couldn't find remote ref refs/heads/main",
     );
-    assert!(fetched.is_err(), "{fetched:?}");
+    assert!(matches!(&fetched, Err(Failed::Said(_))), "{fetched:?}");
     assert_eq!(calls, 1);
 }

@@ -132,7 +132,7 @@ pub enum Act {
 
 pub struct Shot {
     pub id: &'static str,
-    pub picture: Option<RgbaImage>,
+    pub picture: RgbaImage,
 }
 
 #[derive(Clone, Copy)]
@@ -224,7 +224,7 @@ impl Stage {
         Ok(())
     }
 
-    pub fn shots(&self, scheme: &Scheme, render: bool) -> Result<Vec<Shot>, String> {
+    pub fn shots(&self, scheme: &Scheme) -> Result<Vec<Shot>, String> {
         let mut harness = self.open(scheme);
         if theme::tokens(&harness.ctx) != scheme.palette {
             return Err(format!(
@@ -235,17 +235,10 @@ impl Stage {
         let mut shots = Vec::new();
         for act in self.acts {
             match act {
-                Act::Cut(cut) if render => shots.push(Shot {
+                Act::Cut(cut) => shots.push(Shot {
                     id: cut.id,
-                    picture: Some(cut.picture(&mut harness)?),
+                    picture: cut.picture(&mut harness)?,
                 }),
-                Act::Cut(cut) => {
-                    cut.frame(&harness)?;
-                    shots.push(Shot {
-                        id: cut.id,
-                        picture: None,
-                    });
-                }
                 Act::Click(_) | Act::Hover(_) => self.step(&mut harness, *act)?,
             }
         }

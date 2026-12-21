@@ -97,7 +97,9 @@ mod style_sheets {
     }
 
     fn cover_stage(name: &str) {
-        let folder = std::env::var_os("PRW_PICTURES");
+        let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+            return;
+        };
         let stage = Stages::all()
             .into_iter()
             .find(|stage| stage.name == name)
@@ -105,16 +107,13 @@ mod style_sheets {
         let mut cells: BTreeMap<&str, Vec<Cell>> = BTreeMap::new();
         let mut failed = Vec::new();
         for scheme in Scheme::ALL {
-            match stage.shots(scheme, folder.is_some()) {
+            match stage.shots(scheme) {
                 Ok(shots) => {
                     for shot in shots {
-                        let cut = cells.entry(shot.id).or_default();
-                        if let Some(picture) = shot.picture {
-                            cut.push(Cell {
-                                dark: scheme.dark,
-                                picture,
-                            });
-                        }
+                        cells.entry(shot.id).or_default().push(Cell {
+                            dark: scheme.dark,
+                            picture: shot.picture,
+                        });
                     }
                 }
                 Err(err) => failed.push(format!("{name} in {}: {err}", scheme.name)),
@@ -122,9 +121,7 @@ mod style_sheets {
         }
         assert!(failed.is_empty(), "{}", failed.join("\n"));
         for (id, cut) in &cells {
-            if !cut.is_empty() {
-                save(folder.as_ref(), id, &Picture::of(cut));
-            }
+            save(Some(&folder), id, &Picture::of(cut));
         }
     }
 

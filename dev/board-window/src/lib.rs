@@ -106,6 +106,7 @@ pub mod ship;
 pub mod snapshot;
 pub use prw_ui::space;
 pub mod spend;
+pub mod stagedrust;
 pub mod stalewait;
 pub mod standing;
 pub mod testsjob;

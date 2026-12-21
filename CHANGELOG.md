@@ -14,7 +14,7 @@ no line, or a file whose first heading differs from its line.
 ### A guarded session can no longer put or remove an agent settings file with git mv or git rm
 
 - **Fixed** A session's `git mv` and `git rm` are now held to the guard's rule on agent settings files, as Write and `mv` already were. They can no longer put, move or remove `.mcp.json`, `.claude/settings*.json`, `.claude/hooks/`, `.gemini/` or the other files an agent CLI loads.
-- **Fixed** `git rm` and `git mv` also refuse the folders `.claude`, `.agents`, `.claude-plugin` and `.antigravity-plugin`, and any path that holds the session's whole folder, such as `.` or `sub/..`.
+- **Fixed** `git rm` and `git mv` also refuse the folders `.claude`, `.agents`, `.claude-plugin` and `.antigravity-plugin`, and any path that holds the session's whole folder, such as `.` or `sub/..`. They refuse a path that starts with `~`, as git takes `~` as a folder name, not your home.
 - **Changed** `git rm` refuses a path with `*`, `?`, `[`, `\` or a leading `:`, even in quotes, because git reads those as patterns. A file whose name holds one, such as `pages/[id].tsx`, can no longer be removed by a session.
 
 ### A session ends when its program ends, also when something it started still holds the terminal

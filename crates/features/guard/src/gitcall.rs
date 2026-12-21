@@ -195,6 +195,7 @@ impl<'a> GitCall<'a> {
         if word.glob_prefix.is_some() {
             return Err(Self::not_named(path));
         }
+        Self::not_home(path)?;
         for one in [Self::folded(scoped, path).as_str(), path] {
             scoped.keep_agent_file(one)?;
             scoped.keep_agent_folder(one)?;
@@ -205,6 +206,16 @@ impl<'a> GitCall<'a> {
             )));
         }
         Ok(())
+    }
+
+    fn not_home(path: &str) -> Result<(), Error> {
+        if path.starts_with('~') {
+            Err(Error::Refused(format!(
+                "{path}: git takes ~ as a folder name, not your home; name the path from your folder"
+            )))
+        } else {
+            Ok(())
+        }
     }
 
     fn folded(scoped: &ToolCall<'_>, path: &str) -> String {
@@ -224,6 +235,7 @@ impl<'a> GitCall<'a> {
         if dest.word.glob_prefix.is_some() {
             return Err(Error::Refused(MV_PLAIN_DEST.into()));
         }
+        Self::not_home(&dest.word.text)?;
         for src in sources {
             Self::taken(scoped, src.word)?;
             scoped.write_from(&Self::folded(scoped, &dest.word.text), src.word, true)?;

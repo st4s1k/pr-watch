@@ -345,6 +345,8 @@ fn git_mv_and_git_rm_of_ordinary_files_still_pass() {
                 "git mv notes.md .claude/CLAUDE.md",
                 "git mv docs/old.md docs/new.md",
                 "git -C sub mv a.rs b.rs",
+                "git mv notes~ notes.md",
+                "git mv a.rs docs/~old/a.rs",
                 "git mv 'pages/[id].tsx' 'pages/[slug].tsx'",
                 "git mv '.mcp.*' old/",
                 "git mv ':(top).mcp.json' old.json",
@@ -360,6 +362,7 @@ fn git_mv_and_git_rm_of_ordinary_files_still_pass() {
                 "git rm -r sub",
                 "git rm -r .claude/skills/old",
                 "git -C sub rm -r old",
+                "git rm -r docs/~old",
             ][..],
         ),
     ] {
@@ -526,6 +529,47 @@ fn git_rm_and_git_mv_read_agent_names_after_a_link_under_claude_as_git_does() {
                         out.err
                     );
                 }
+            }
+        }
+    }
+}
+
+#[test]
+fn git_rm_and_git_mv_take_no_path_that_starts_with_a_tilde() {
+    let (s, folder) = world();
+    for (sub, commands) in [
+        (
+            "mv",
+            &[
+                "git mv '~/..' old",
+                "git mv '~' old",
+                "git mv '~/a.rs' b.rs",
+                "git mv a.rs '~'",
+                "git mv a.rs '~/b.rs'",
+                "git mv a.rs ~/b.rs",
+            ][..],
+        ),
+        (
+            "rm",
+            &[
+                "git rm -r --cached '~/..'",
+                "git rm -r '~'",
+                "git rm '~/a.rs'",
+                "git rm ~/a.rs",
+                "git rm -- '~/.claude/settings.json'",
+            ][..],
+        ),
+    ] {
+        for kind in kinds_that_may(sub) {
+            let own = limits(kind, &folder, &[]);
+            for command in commands {
+                let out = bash(&s, &own, &folder, command);
+                assert!(refused(&out), "{kind} {command}: {}", out.err);
+                assert!(
+                    out.err.contains("git takes ~ as a folder name"),
+                    "{kind} {command}: {}",
+                    out.err
+                );
             }
         }
     }

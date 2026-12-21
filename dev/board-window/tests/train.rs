@@ -222,10 +222,7 @@ impl TrainWorld for FakeTrain {
         if self.watch == Watch::Off {
             return Ok(self.verdict(&ids));
         }
-        let red_alone = stacked.len() >= 2
-            && ids
-                .iter()
-                .any(|id| matches!(self.own.borrow().get(id), Some(Own::Red(_))));
+        let red_alone = self.a_car_is_red_alone(stacked);
         if red_alone && self.watch == Watch::CancelsOnRed {
             self.cancelled.set(self.cancelled.get() + 1);
             return Err(RunCancelled);
@@ -2084,4 +2081,74 @@ fn real_train_lands_proven_car_on_main_tip_before_bisect_and_skips_after_main_mo
     let fresh_main = train.fetch_main();
     assert_eq!(fresh_main, moved);
     assert!(train.proven_on(&fresh_main, &[]).is_none());
+}
+
+#[test]
+fn real_train_proves_a_waiting_car_only_when_its_own_check_is_green() {
+    let w = queueworld::ready("train-proven-green");
+    let main = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);
+    let wt = w.tmp.join("wt-wait");
+    queueworld::git(
+        &w.clone,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            wt.to_str().unwrap(),
+            &main,
+        ],
+    );
+    let sha = commit_file(
+        &wt,
+        "crates/core/src/wait.rs",
+        "pub fn wait() {}\n",
+        "Waits",
+    );
+    let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.work = w.tmp.join("work");
+    ship.loud = false;
+    let train = TrainReal::of(&ship);
+    let waiting = TrainCar {
+        pid: std::process::id(),
+        ..real_car("", "app", &sha, "Waits", "", &main)
+    };
+    train.enqueue(&waiting);
+    let own_dir = w.clone.join("dev/state/train-own");
+    fs::create_dir_all(&own_dir).unwrap();
+    let saved = own_dir.join(format!("{}.json", waiting.id));
+    let checks = json!({"app": true, "guard": false, "devboard": false, "crates": []});
+    let red = json!({"Red": {"bad": ["wait"], "log": "/t/wait.log", "checks": checks}});
+
+    fs::write(&saved, "\"Running\"").unwrap();
+    assert_eq!(train.proven_on(&main, &[]).map(|s| s.car.id), None);
+    fs::write(&saved, red.to_string()).unwrap();
+    assert_eq!(train.proven_on(&main, &[]).map(|s| s.car.id), None);
+    fs::remove_file(&saved).unwrap();
+    assert_eq!(train.proven_on(&main, &[]).map(|s| s.car.id), None);
+    fs::write(&saved, "\"Green\"").unwrap();
+    assert_eq!(
+        train.proven_on(&main, &[]).map(|s| s.car.id),
+        Some(waiting.id)
+    );
+}
+
+#[test]
+fn a_red_car_is_red_alone_only_with_another_car_stacked() {
+    let w = FakeTrain::new(1_000);
+    w.own.borrow_mut().extend([
+        ("c1".to_string(), red_alone("c1")),
+        ("c2".to_string(), Own::Running),
+        ("c3".to_string(), Own::Green),
+    ]);
+    let stacked: Vec<StackedCar> = four_cars()
+        .into_iter()
+        .map(|car| StackedCar {
+            tip: car.sha.clone(),
+            car,
+        })
+        .collect();
+    assert!(!w.a_car_is_red_alone(&stacked[..1]));
+    assert!(w.a_car_is_red_alone(&stacked[..2]));
+    assert!(!w.a_car_is_red_alone(&stacked[1..]));
 }

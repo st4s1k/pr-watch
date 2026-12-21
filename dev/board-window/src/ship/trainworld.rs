@@ -504,12 +504,7 @@ impl TrainWorld for TrainReal<'_> {
     }
 
     fn check_tip(&self, stacked: &[StackedCar]) -> Result<TrainCheck, RunCancelled> {
-        self.checked(stacked, &|| {
-            stacked.len() >= 2
-                && stacked
-                    .iter()
-                    .any(|item| matches!(self.own_of(&item.car), Some(Own::Red(_))))
-        })
+        self.checked(stacked, &|| self.a_car_is_red_alone(stacked))
     }
 
     fn push_tip(&self, stacked: &[StackedCar]) -> Landed {

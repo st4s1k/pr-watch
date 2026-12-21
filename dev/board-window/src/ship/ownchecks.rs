@@ -31,6 +31,12 @@ pub trait OwnChecks {
     fn take_out(&self, _car: &TrainCar) -> bool {
         false
     }
+    fn a_car_is_red_alone(&self, stacked: &[StackedCar]) -> bool {
+        stacked.len() >= 2
+            && stacked
+                .iter()
+                .any(|item| matches!(self.own_of(&item.car), Some(Own::Red(_))))
+    }
     fn proven_on(&self, main: &str, stacked: &[StackedCar]) -> Option<StackedCar>;
 }
 

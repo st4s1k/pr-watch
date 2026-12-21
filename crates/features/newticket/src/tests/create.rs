@@ -541,3 +541,116 @@ fn an_update_pressed_again_after_someone_else_changed_the_ticket_says_changed_in
     assert_eq!(again["ok"], false, "{again}");
     assert_eq!(again["changedInJira"], true, "{again}");
 }
+
+fn lost() -> Fail {
+    Fail::Network {
+        reach: prw_core::reach::Reach::Lost,
+        line: format!("no answer from {SITE}: operation timed out"),
+    }
+}
+
+fn yours_already(key: &str, summary: &str) -> prw_core::jira::ticket::Ticket {
+    prw_core::jira::ticket::Ticket::from_rest(
+        json!({"key": key, "fields": {"summary": summary, "parent": {"key": "PRJ-2121"}}}),
+        None,
+        &[],
+        false,
+    )
+    .unwrap()
+}
+
+fn answering(answers: Vec<Result<prw_types::TicketKey, Fail>>) -> MockTicketBoard {
+    let mut board = screen_board();
+    let answers = std::sync::Mutex::new(answers.into_iter());
+    board
+        .expect_create_ticket()
+        .returning(move |_| answers.lock().unwrap().next().expect("one create too many"));
+    board
+}
+
+fn parent() -> Option<prw_types::TicketKey> {
+    Some("PRJ-2121".parse().unwrap())
+}
+
+#[test]
+fn create_pressed_again_after_a_lost_answer_takes_the_ticket_jira_made() {
+    let mut w = World::new("create-lost-found");
+    let mut board = answering(vec![Err(lost())]);
+    board
+        .expect_recent_created()
+        .with(eq("PRJ"), eq(parent()))
+        .times(1)
+        .returning(|_, _| Ok(vec![yours_already("PRJ-2290", "A task")]));
+    w.titled(&board);
+
+    let first = w.press(&board);
+    let again = w.press(&board);
+
+    assert_eq!(
+        first["message"],
+        format!("Jira did not answer well (no answer from {SITE}: operation timed out). The draft is kept: try again in a minute."),
+        "{first}"
+    );
+    assert_eq!(again["ok"], true, "{again}");
+    assert_eq!(again["key"], "PRJ-2290");
+    assert_eq!(again["link"], format!("{SITE}/browse/PRJ-2290"));
+    assert!(w
+        .rows("status")
+        .iter()
+        .any(|one| one["text"].as_str().unwrap().contains("PRJ-2290 created")));
+}
+
+#[test]
+fn create_pressed_again_after_a_lost_answer_posts_when_jira_made_nothing() {
+    let mut w = World::new("create-lost-none");
+    let mut board = answering(vec![Err(lost()), Ok(made())]);
+    board
+        .expect_recent_created()
+        .times(1)
+        .returning(|_, _| Ok(vec![yours_already("PRJ-2290", "Another task")]));
+    w.titled(&board);
+
+    w.press(&board);
+    let again = w.press(&board);
+
+    assert_eq!(again["ok"], true, "{again}");
+    assert_eq!(again["key"], "PRJ-2300");
+}
+
+#[test]
+fn a_first_create_never_takes_a_ticket_of_yours_with_the_same_summary() {
+    let mut w = World::new("create-first-no-look");
+    let mut board = answering(vec![Ok(made())]);
+    board.expect_recent_created().times(0);
+    w.titled(&board);
+
+    let pressed = w.press(&board);
+
+    assert_eq!(pressed["ok"], true, "{pressed}");
+    assert_eq!(pressed["key"], "PRJ-2300");
+}
+
+#[test]
+fn a_look_that_fails_after_a_lost_answer_keeps_the_draft_and_looks_again() {
+    let mut w = World::new("create-lost-look-fails");
+    let mut board = answering(vec![Err(lost())]);
+    let looks = std::sync::Mutex::new(
+        vec![Err(lost()), Ok(vec![yours_already("PRJ-2290", "A task")])].into_iter(),
+    );
+    board
+        .expect_recent_created()
+        .times(2)
+        .returning(move |_, _| looks.lock().unwrap().next().unwrap());
+    w.titled(&board);
+
+    w.press(&board);
+    let failed = w.press(&board);
+    let again = w.press(&board);
+
+    assert_eq!(
+        failed["message"],
+        format!("Jira did not answer well (no answer from {SITE}: operation timed out). The draft is kept: try again in a minute."),
+        "{failed}"
+    );
+    assert_eq!(again["key"], "PRJ-2290", "{again}");
+}

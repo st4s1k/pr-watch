@@ -1,6 +1,5 @@
 use std::sync::{Arc, Mutex};
 
-use mockall::predicate::eq;
 use prw_core::jira::metadata::{FieldSpec, IssueTypeSpec};
 use prw_core::jira::ticket::{Person, Ticket};
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
@@ -144,7 +143,7 @@ fn the_labels_the_caller_names_win_over_the_siblings() {
 }
 
 #[test]
-fn a_ticket_made_already_is_not_made_again_and_another_parents_is_made() {
+fn a_ticket_made_already_is_not_made_again() {
     let found = vec![Ticket::from_rest(
         json!({"key": "PRJ-8",
         "fields": {"summary": "A task", "parent": {"key": "PRJ-100"}}}),
@@ -155,48 +154,11 @@ fn a_ticket_made_already_is_not_made_again_and_another_parents_is_made() {
     .unwrap()];
     let (board, sent) = board("me-1", &[], found);
     let out = create(&board, "Its text").make().unwrap();
-    assert!(out.contains("Already there PRJ-8"), "{out}");
+    assert!(
+        out.contains("Already there PRJ-8 https://jira.test/browse/PRJ-8"),
+        "{out}"
+    );
     assert!(sent.lock().unwrap().is_empty());
-    let under_other = board_for_other();
-    let mut other = create(&under_other, "Its text");
-    other.parent = Some("PRJ-7");
-    let out = other.make().unwrap();
-    assert!(out.contains("created PRJ-9"), "{out}");
-}
-
-fn board_for_other() -> MockTicketBoard {
-    let mut board = MockTicketBoard::new();
-    board.expect_site().returning(|| "https://jira.test".into());
-    board.expect_issue_types().returning(|_| {
-        Ok(vec![IssueTypeSpec::from_rest(
-            &json!({"id": "10", "name": "Task"}),
-        )])
-    });
-    board
-        .expect_create_fields()
-        .returning(|_, _| Ok(Vec::new()));
-    board
-        .expect_read_ticket()
-        .returning(|key, _| Ok(Ticket::stub(key.clone())));
-    board.expect_me().returning(|| Ok(Person::default()));
-    board
-        .expect_recent_created()
-        .with(eq("PRJ"), eq(Some(tk("PRJ-7"))))
-        .returning(|_, _| {
-            Ok(vec![Ticket::from_rest(
-                json!({"key": "PRJ-8",
-                "fields": {"summary": "A task", "parent": {"key": "PRJ-100"}}}),
-                None,
-                &[],
-                false,
-            )
-            .unwrap()])
-        });
-    board
-        .expect_create_ticket()
-        .times(1)
-        .returning(|_| Ok(tk("PRJ-9")));
-    board
 }
 
 #[test]

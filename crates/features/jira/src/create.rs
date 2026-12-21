@@ -2,14 +2,15 @@ use prw_types::binary::Binary;
 use std::fmt::Write as _;
 
 use prw_action::wire::Args;
+use prw_core::jira::adf;
 use prw_core::jira::metadata::FieldSpec;
-use prw_core::jira::{adf, Fail};
 use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::failure::{usage, Failure, Reply};
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 
+use crate::madealready::MadeAlready;
 use crate::wiki::Wiki;
 use crate::{failure, Word};
 
@@ -203,19 +204,6 @@ impl Create<'_> {
             .ok_or_else(|| usage(format!("{} jira create needs {name}", Binary::name())))
     }
 
-    fn made_already(&self, parent: Option<&TicketKey>) -> Result<Option<TicketKey>, Fail> {
-        let (project, summary) = (&self.project, &self.summary);
-        let found = self.board.recent_created(project, parent.cloned())?;
-        Ok(found
-            .into_iter()
-            .find(|one| {
-                one.summary == summary.as_str()
-                    && parent
-                        .is_none_or(|key| one.parent.as_ref().is_none_or(|got| &got.key == key))
-            })
-            .map(|one| one.key))
-    }
-
     pub(crate) fn run(word: &Word, file: &str) -> Reply {
         let args = word.args();
         let (project, kind, sibling) = (
@@ -299,7 +287,10 @@ impl Create<'_> {
             let _ = writeln!(out, "{}", shown.chars().take(4000).collect::<String>());
             return Ok(out);
         }
-        if let Some(key) = self.made_already(parent.as_ref()).map_err(failure)? {
+        let made = MadeAlready::new(self.board)
+            .find(project, parent.as_ref(), summary)
+            .map_err(failure)?;
+        if let Some(key) = made {
             let _ = writeln!(
                 out,
                 "Already there {key} {}/browse/{key}",

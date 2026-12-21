@@ -4,6 +4,7 @@ use prw_core::jira::{adf, Fail};
 use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
+use prw_core::reach::Reach;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
@@ -459,13 +460,51 @@ impl<L: Lane> Press<'_, L> {
             ));
         }
         let yours = draft["fields"]["assignee"] == "me";
+        if let Some(key) = self.made_before(found, &fields)? {
+            return Ok((key, yours));
+        }
         self.board
             .create_ticket(&TicketFields::from(fields))
             .map(|key| (key, yours))
             .map_err(|fail| {
+                if Self::unanswered(&fail) {
+                    self.keep("unanswered create note", |one| {
+                        one["unanswered"] = json!(true);
+                    });
+                }
                 Self::refused_assignee(found, &fail)
                     .unwrap_or_else(|| self.failed(&fail, "the new ticket"))
             })
+    }
+
+    fn unanswered(fail: &Fail) -> bool {
+        matches!(
+            fail,
+            Fail::Network {
+                reach: Reach::Lost,
+                ..
+            } | Fail::Failed { status: None, .. }
+        )
+    }
+
+    fn made_before(
+        &self,
+        found: &Value,
+        fields: &Value,
+    ) -> Result<Option<TicketKey>, (u16, Value)> {
+        if found["unanswered"] != true {
+            return Ok(None);
+        }
+        let parent: Option<TicketKey> = fields["parent"]["key"]
+            .as_str()
+            .and_then(|key| key.parse().ok());
+        prw_jira::MadeAlready::new(self.board)
+            .find(
+                fields["project"]["key"].as_str().unwrap_or(""),
+                parent.as_ref(),
+                fields["summary"].as_str().unwrap_or(""),
+            )
+            .map_err(|fail| self.failed(&fail, "the new ticket"))
     }
 
     fn finished(&self, shown: Shown) -> Option<i64> {

@@ -5,6 +5,7 @@ use prw_core::session::Kind;
 use common::chatworld::{
     chat, get, jira_with_create, of_kind, open_started, serve_at, story, thread,
 };
+use common::jiraworld::{issue, page, SEARCH};
 use common::ticketworld::{say, stage, world_of, T0};
 use common::World;
 use serde_json::{json, Value};
@@ -619,6 +620,35 @@ fn a_failed_create_tells_the_session_nothing() {
         .json();
     assert_eq!(made["ok"], false, "{made}");
     assert_eq!(typed_lines(&w, "is created in Jira"), 0);
+    server.stop();
+}
+
+#[test]
+fn create_pressed_again_after_a_lost_answer_takes_the_ticket_jira_made() {
+    let found = page(&[issue(
+        "PRJ-2290",
+        "A task",
+        "Sub-task",
+        ("To Do", "new"),
+        None,
+    )]);
+    let lookup = format!("{SEARCH} ~created >= -10m");
+    let (w, jira) = setup_people(&[("POST /rest/api/3/issue", "drop"), (&lookup, &found)]);
+    let server = serve_at(&w, "nt", T0);
+    let (id, session) = started_chat(&w, &server);
+    titled_draft(&w, &id, session);
+    let create = prw_answers::newticket::DraftPress::Create { anyway: false };
+
+    let lost = server.draft_press(&id, None, &create).json();
+    let again = server.draft_press(&id, None, &create).json();
+
+    assert_eq!(lost["ok"], false, "{lost}");
+    assert_eq!(again["key"], "PRJ-2290", "{again}");
+    let posts = jira
+        .writes()
+        .into_iter()
+        .filter(|one| one.path == "/rest/api/3/issue");
+    assert_eq!(posts.count(), 1, "never a second ticket");
     server.stop();
 }
 

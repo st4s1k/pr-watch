@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### With the window in view, a burst of changes is read twice, not at every change
+
+- **Changed** With the window in view, a change is read once no new change has come for a quarter of a second, and at most once every 2 seconds. The last change is always read, and a press still reads at once.
+
 ### The window's merged lists and history read what the page already read
 
 - **Changed** The merged lists and the history no longer build the whole state again from the database. They use what the page read after the last change, so one change builds the state once instead of three times.

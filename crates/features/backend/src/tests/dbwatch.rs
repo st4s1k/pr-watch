@@ -320,6 +320,16 @@ impl Rig {
         }
     }
 
+    async fn watch(&self, span: Duration) {
+        let mut left = span;
+        while !left.is_zero() {
+            let step = left.min(Duration::from_millis(100));
+            self.eyes.mark();
+            self.pass(step).await;
+            left -= step;
+        }
+    }
+
     fn commit(&self) {
         Asks::on(&self.cli)
             .enqueue(Ask::Status, &json!({}), "2026-12-17T00:00:00Z")
@@ -383,7 +393,7 @@ async fn out_of_sight_with_no_check_a_commit_waits_for_the_30_seconds_too() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn in_sight_every_commit_reads() {
+async fn in_sight_commits_seconds_apart_each_read() {
     let rig = Rig::start("seen", false).await;
     let base = rig.reads();
     for round in 1..=3 {
@@ -391,7 +401,64 @@ async fn in_sight_every_commit_reads() {
         rig.commit();
         rig.pass(SECOND).await;
         assert_eq!(rig.reads(), base + round);
+        rig.pass(2 * SECOND).await;
     }
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn in_sight_a_burst_of_commits_100_ms_apart_for_3_seconds_reads_twice() {
+    let rig = Rig::start("burst", false).await;
+    let base = rig.reads();
+    for _ in 0..30 {
+        rig.eyes.mark();
+        rig.commit();
+        rig.pass(Duration::from_millis(100)).await;
+    }
+    assert_eq!(rig.reads(), base + 1, "reads during the burst");
+    rig.watch(3 * SECOND).await;
+    assert_eq!(
+        rig.reads(),
+        base + 2,
+        "the last commit is read after the burst"
+    );
+    rig.watch(10 * SECOND).await;
+    assert_eq!(rig.reads(), base + 2);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn in_sight_a_press_in_a_burst_reads_at_once() {
+    let rig = Rig::start("burst-press", false).await;
+    let base = rig.reads();
+    for _ in 0..5 {
+        rig.eyes.mark();
+        rig.commit();
+        rig.pass(Duration::from_millis(100)).await;
+    }
+    assert_eq!(rig.reads(), base);
+    rig.press.notify_one();
+    rig.pass(Duration::from_millis(100)).await;
+    assert_eq!(rig.reads(), base + 1);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn in_sight_a_commit_soon_after_a_read_is_still_read_two_seconds_after_it() {
+    let rig = Rig::start("trailing", false).await;
+    let base = rig.reads();
+    rig.eyes.mark();
+    rig.commit();
+    rig.pass(Duration::from_millis(500)).await;
+    assert_eq!(rig.reads(), base + 1);
+    rig.eyes.mark();
+    rig.commit();
+    rig.pass(Duration::from_millis(500)).await;
+    assert_eq!(rig.reads(), base + 1);
+    rig.watch(2 * SECOND).await;
+    assert_eq!(rig.reads(), base + 2);
+    rig.watch(10 * SECOND).await;
+    assert_eq!(rig.reads(), base + 2);
     rig.end().await;
 }
 
@@ -451,7 +518,7 @@ async fn a_read_in_flight_when_a_commit_comes_out_of_sight_is_not_followed_by_an
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_job_end_without_a_commit_waits_out_of_sight_and_reads_at_once_in_sight() {
+async fn a_job_end_without_a_commit_waits_out_of_sight_and_reads_after_a_quiet_moment_in_sight() {
     let rig = Rig::start("job", false).await;
     let base = rig.reads();
     rig.news.notify_one();
@@ -461,6 +528,8 @@ async fn a_job_end_without_a_commit_waits_out_of_sight_and_reads_at_once_in_sigh
     assert_eq!(rig.reads(), base + 1);
     rig.eyes.mark();
     rig.news.notify_one();
+    rig.pass(Duration::from_millis(200)).await;
+    assert_eq!(rig.reads(), base + 1);
     rig.pass(Duration::from_millis(300)).await;
     assert_eq!(rig.reads(), base + 2);
     rig.end().await;
@@ -511,7 +580,7 @@ fn each_page_read_writes_one_page_read_span_with_its_time_cpu_kind_and_cause() {
                 let rig = Rig::start("page-read", false).await;
                 rig.eyes.mark();
                 rig.news.notify_one();
-                rig.pass(Duration::from_millis(300)).await;
+                rig.pass(Duration::from_millis(500)).await;
                 rig.end().await;
             });
     });

@@ -42,6 +42,7 @@ mod pictureshelf;
 mod presslane;
 mod prhold;
 pub mod prjobs;
+mod quietread;
 pub mod readpath;
 pub mod reports;
 pub mod repospress;

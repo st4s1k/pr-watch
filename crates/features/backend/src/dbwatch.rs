@@ -15,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::dataversion::DataVersion;
 use crate::eyes::Eyes;
+use crate::quietread::QuietRead;
 use crate::slices::{Sent, SliceStore};
 
 const POLL: Duration = Duration::from_millis(200);
@@ -262,9 +263,9 @@ impl DbWatch {
         }
     }
 
-    async fn net(old: Option<Instant>) {
-        match old {
-            Some(at) => tokio::time::sleep_until(at + NET).await,
+    async fn until(at: Option<Instant>) {
+        match at {
+            Some(at) => tokio::time::sleep_until(at).await,
             None => std::future::pending().await,
         }
     }
@@ -287,6 +288,7 @@ impl DbWatch {
         let mut slice_dirty: Option<PageRead> = None;
         let mut full_owed = false;
         let mut icon_at: Option<Instant> = None;
+        let mut quiet = QuietRead::default();
 
         let mut tick = tokio::time::interval(POLL);
         tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
@@ -309,7 +311,7 @@ impl DbWatch {
                         if !self.run_asks(&stop).await {
                             return;
                         }
-                        read = self.changed(&mut full_owed, &mut icon_at).map(|kind| kind.by("change"));
+                        self.changed(&mut full_owed, &mut icon_at, &mut quiet, "change");
                     }
                 }
                 () = self.external_wake.notified() => {
@@ -319,25 +321,38 @@ impl DbWatch {
                     }
                     full_owed = false;
                     icon_at = None;
+                    quiet.covered();
                     read = Some(ReadKind::Full.by("nudge"));
                 }
                 () = self.news.notified() => {
-                    read = self.changed(&mut full_owed, &mut icon_at).map(|kind| kind.by("news"));
+                    self.changed(&mut full_owed, &mut icon_at, &mut quiet, "news");
                 }
                 () = self.looked() => {
                     if self.eyes.as_ref().is_some_and(Eyes::is_seen) && full_owed {
                         full_owed = false;
                         icon_at = None;
+                        quiet.covered();
                         read = Some(ReadKind::Full.by("looked"));
                     }
                 }
-                () = Self::net(icon_at) => {
+                () = Self::until(icon_at.map(|at| at + NET)) => {
                     icon_at = None;
                     if self.looks_away() && self.read_icon.is_some() {
                         read = Some(ReadKind::Icon.by("net"));
                     } else {
                         full_owed = false;
+                        quiet.covered();
                         read = Some(ReadKind::Full.by("net"));
+                    }
+                }
+                () = Self::until(quiet.due()) => {
+                    if self.looks_away() {
+                        quiet.covered();
+                        self.owe(&mut full_owed, &mut icon_at);
+                    } else {
+                        full_owed = false;
+                        icon_at = None;
+                        read = Some(ReadKind::Full.by(quiet.read(Instant::now())));
                     }
                 }
             }
@@ -347,16 +362,24 @@ impl DbWatch {
         }
     }
 
-    fn changed(&self, full_owed: &mut bool, icon_at: &mut Option<Instant>) -> Option<ReadKind> {
-        if !self.looks_away() {
-            *full_owed = false;
-            *icon_at = None;
-            return Some(ReadKind::Full);
+    fn changed(
+        &self,
+        full_owed: &mut bool,
+        icon_at: &mut Option<Instant>,
+        quiet: &mut QuietRead,
+        why: &'static str,
+    ) {
+        if self.looks_away() {
+            self.owe(full_owed, icon_at);
+        } else {
+            quiet.changed(Instant::now(), why);
         }
+    }
+
+    fn owe(&self, full_owed: &mut bool, icon_at: &mut Option<Instant>) {
         *full_owed = true;
         icon_at.get_or_insert_with(Instant::now);
         (self.repaint)();
-        None
     }
 }
 

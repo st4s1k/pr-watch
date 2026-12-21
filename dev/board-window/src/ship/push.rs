@@ -13,6 +13,8 @@ use crate::reader::items::lanes;
 use std::path::Path;
 
 const REPLAYS: u32 = 3;
+const ROOT_MANIFESTS: [&str; 2] = ["Cargo.toml", "Cargo.lock"];
+const BOARD_GUARD: &str = "crates/ticket-workflow/tests/testsuite/code.rs";
 
 pub struct Broke {
     pub sha: String,
@@ -60,11 +62,21 @@ impl Push {
     }
 
     pub(super) fn moved(git: &dyn Git, old: &str, new: &str) -> Checks {
-        let delta = Checks::of(&git.changed_in(&format!("{old}..{new}")));
+        let gained = git.changed_in(&format!("{old}..{new}"));
+        let delta = Checks::of(&gained);
         let files = git.changed_in(&format!("{MAIN}...{new}"));
         let mut own = Checks::of(&files);
         let paired = delta.crates.contains(&BOARD_CRATE) && Checks::build_with_board(&files);
         if delta.is_empty() || (!delta.app && !own.devboard && own.crates.is_empty() && !paired) {
+            return Checks::default();
+        }
+        let gained_any = |paths: &[&str]| gained.iter().any(|path| paths.contains(&path.as_str()));
+        let board_unmoved = !delta.devboard
+            && delta.crates.is_empty()
+            && !Checks::build_with_board(&gained)
+            && !gained_any(&ROOT_MANIFESTS)
+            && !gained_any(&[BOARD_GUARD]);
+        if !own.app && board_unmoved {
             return Checks::default();
         }
         if own.devboard && delta.crates.contains(&BOARD_CRATE) && !own.crates.contains(&BOARD_CRATE)

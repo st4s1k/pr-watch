@@ -477,6 +477,80 @@ fn an_app_change_that_does_not_build_with_the_devboard_replayed_over_its_code_is
 }
 
 #[test]
+fn a_devboard_change_replayed_over_app_code_it_does_not_build_is_not_checked_again() {
+    let mut w = moved_over("crates/prw/src/help.rs", "dev/board-window/src/x.rs");
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn a_devboard_change_replayed_over_a_crate_it_builds_is_checked_again() {
+    let mut w = moved_over("crates/ui/src/a.rs", "dev/board-window/src/x.rs");
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
+}
+
+#[test]
+fn a_devboard_change_replayed_over_new_window_code_is_checked_again() {
+    let mut w = moved_over("crates/window/src/a.rs", "dev/board-window/src/x.rs");
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
+}
+
+#[test]
+fn a_devboard_change_replayed_over_a_new_root_manifest_is_checked_again() {
+    let mut w = moved_over("Cargo.toml", "dev/board-window/src/x.rs");
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
+}
+
+#[test]
+fn a_devboard_change_replayed_over_a_new_code_guard_is_checked_again() {
+    let mut w = moved_over(
+        "crates/ticket-workflow/tests/testsuite/code.rs",
+        "dev/board-window/src/x.rs",
+    );
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
+}
+
+#[test]
+fn a_devboard_and_app_change_replayed_over_other_app_code_is_checked_again() {
+    let mut w = moved_over("crates/prw/src/b.rs", "dev/board-window/src/x.rs");
+    w.changed_ranges[1].1.push("crates/prw/src/help.rs".into());
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
+}
+
+#[test]
+fn a_dev_crate_change_replayed_over_new_code_of_that_crate_is_checked_again() {
+    let mut w = moved_over("dev/cargo-slot/src/b.rs", "dev/cargo-slot/src/a.rs");
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full dev/cargo-slot item'"]);
+}
+
+#[test]
 fn main_did_not_move_pushed_and_cargo_never_called() {
     let mut w = kit();
     w.changed = vec!["crates/prw/src/help.rs".into()];

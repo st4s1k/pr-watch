@@ -135,6 +135,25 @@ fn the_rows_come_in_the_order_git_sign_in_repo_jira() {
 }
 
 #[test]
+fn a_missing_git_gives_the_git_row_with_its_words_and_the_fix_link() {
+    let items = vec![
+        item("git", State::Missing, "https://git-scm.com/downloads"),
+        item("login", State::Ok, ""),
+    ];
+    let found = missing(items, 1, false);
+    let rows = rows(&found);
+    assert_eq!(keys(&found), ["git"]);
+    assert_eq!(rows[0]["title"], json!("git is not installed"));
+    assert_eq!(rows[0]["button"], json!("Install git"));
+    assert_eq!(
+        rows[0]["say"],
+        json!("PR Watch uses git to read your code.")
+    );
+    assert_eq!(rows[0]["link"], json!("https://git-scm.com/downloads"));
+    assert_eq!(rows[0]["after"], json!(""));
+}
+
+#[test]
 fn an_optional_tool_is_never_a_row() {
     let mut items = ready();
     items.push(item("claude", State::Optional, "https://claude.com"));

@@ -295,7 +295,10 @@ mod guard_plain_reads {
         let (s, folder) = world();
         for kind in KINDS {
             let lim = limits(kind, &folder, &[]);
-            let in_folder = format!("git -C {folder} branch -a");
+            let in_folder = format!(
+                "git -C {} branch -a",
+                prw_types::hostpath::HostPath::to_slashes(&folder)
+            );
             for command in [
                 "git branch",
                 "git branch -a",

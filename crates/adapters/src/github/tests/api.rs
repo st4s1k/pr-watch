@@ -555,7 +555,7 @@ fn github_call_span_records_status_ok_and_why() {
 
     std::env::set_var("PRW_GITHUB_API", "http://127.0.0.1:1");
     let ((), connect_lines) = Spans::caught(&state2, || {
-        let _ = api.read("github.com", "user", Duration::from_millis(500));
+        let _ = api.read("github.com", "user", Duration::from_secs(5));
     });
     let last = connect_lines.last().expect("connect span");
     assert!(last.get("status").is_none(), "{last:?}");

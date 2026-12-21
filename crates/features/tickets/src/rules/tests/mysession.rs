@@ -64,3 +64,18 @@ fn prompt_refusal_and_release_follow_flags() {
     assert!(MySessionPlan::should_release_claim(true));
     assert!(!MySessionPlan::should_release_claim(false));
 }
+
+#[test]
+fn the_already_running_refusal_names_the_menu_item_your_session_row_offers() {
+    let menu = MySessionPlan::menu(true, false, RowVisibility::Open, "PRJ-1", Some("s1"), None);
+    let label = menu[0]["label"].as_str().unwrap();
+    let refusal = MySessionPlan::already_running_refusal();
+    assert!(
+        refusal.starts_with("Your session on it runs already"),
+        "{refusal}"
+    );
+    assert!(
+        refusal.contains(&format!("{label} is in its row's menu")),
+        "{refusal}"
+    );
+}

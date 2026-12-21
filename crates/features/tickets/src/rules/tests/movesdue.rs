@@ -341,3 +341,14 @@ fn of_two_finished_subtasks_standing_alike_exactly_one_is_the_last() {
     ];
     assert_eq!(due_keys(&rows).len(), 1);
 }
+
+#[test]
+fn a_stuck_move_asks_only_at_your_call_and_a_wait_never_asks() {
+    let stuck = json!({"column": Column::Merged.word(), "state": "stuck", "point": "hand", "said": "Jira has no way\nfrom Blocked"});
+    let line = MoveLine::of(&stuck, Some(Step::MovingJira)).unwrap();
+    assert_eq!(line["ask"], Value::Null);
+    let waits = json!({"column": Column::Merged.word(), "state": "waits", "point": "story", "said": "Waits for PRJ-2 to finish."});
+    let line = MoveLine::of(&waits, Some(Step::YourCall)).unwrap();
+    assert_eq!(line["ask"], Value::Null);
+    assert_eq!(line["waits"], true);
+}

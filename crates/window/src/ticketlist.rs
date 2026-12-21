@@ -20,7 +20,7 @@ use crate::ticketchats::TicketChats;
 use crate::ticketcolumns::Columns;
 use crate::ticketrow::{PrRow, RowFlags, RowLook, RowView};
 use crate::tickets::{TicketGroup, TicketRow, Tickets, TicketsRead};
-use eframe::egui::{self, text::LayoutJob, Frame, IdSalt, Margin, Rect, RichText, TextFormat, Ui};
+use eframe::egui::{self, text::LayoutJob, IdSalt, Rect, TextFormat, Ui};
 use prw_types::StateVersion;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, FoldNote};
@@ -370,7 +370,7 @@ impl MyTickets<'_> {
         match &self.state.answer {
             Some(answer) if !answer.note.is_empty() => PaneHead::line(ui, &answer.note, t.muted),
             None if self.state.failed.is_none() => {
-                PaneHead::line(ui, "Reading My tickets…", t.muted)
+                PaneHead::line(ui, "Reading My tickets…", t.muted);
             }
             _ => {}
         }

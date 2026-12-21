@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use crate::release::Release;
 use prw_types::paths;
@@ -78,6 +78,127 @@ impl<'a> SessionSkills<'a> {
 
     #[cfg(windows)]
     pub fn symlink(to: &Path, at: &Path) -> std::io::Result<()> {
-        std::os::windows::fs::symlink_dir(to, at)
+        let target = Self::clean_path(to);
+        if is_network_path(&target) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "Windows skill links need a state folder on a local disk, not a network path",
+            ));
+        }
+        junction::create(&target, at)
+    }
+
+    pub fn is_link(path: &Path) -> bool {
+        let symlink = fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink());
+        #[cfg(windows)]
+        {
+            symlink || junction::exists(path).unwrap_or(false)
+        }
+        #[cfg(not(windows))]
+        {
+            symlink
+        }
+    }
+
+    pub fn link_target(path: &Path) -> std::io::Result<Option<PathBuf>> {
+        if !Self::is_link(path) {
+            return Ok(None);
+        }
+        #[cfg(windows)]
+        let raw = if junction::exists(path).unwrap_or(false) {
+            junction::get_target(path)?
+        } else {
+            fs::read_link(path)?
+        };
+        #[cfg(not(windows))]
+        let raw = fs::read_link(path)?;
+        let full = if raw.is_absolute() {
+            raw
+        } else {
+            path.parent().map_or(raw.clone(), |parent| parent.join(raw))
+        };
+        Ok(Some(Self::clean_path(&full)))
+    }
+
+    pub fn clean_path(path: &Path) -> PathBuf {
+        let base = strip_verbatim(path);
+        let full = if base.is_absolute() {
+            base
+        } else if let Ok(cwd) = std::env::current_dir() {
+            cwd.join(base)
+        } else {
+            base
+        };
+        let mut out = PathBuf::new();
+        for part in full.components() {
+            match part {
+                Component::CurDir => {}
+                Component::ParentDir => {
+                    out.pop();
+                }
+                other => out.push(other.as_os_str()),
+            }
+        }
+        out
+    }
+
+    pub fn same_path(a: &Path, b: &Path) -> bool {
+        Self::key(a) == Self::key(b)
+    }
+
+    pub fn link_to(at: &Path, expected: &Path) -> bool {
+        Self::link_target(at)
+            .ok()
+            .flatten()
+            .is_some_and(|to| Self::same_path(&to, expected))
+    }
+
+    pub fn link_under(at: &Path, root: &Path) -> Option<PathBuf> {
+        let to = Self::link_target(at).ok().flatten()?;
+        Self::key(&to).starts_with(Self::key(root)).then_some(to)
+    }
+
+    fn key(path: &Path) -> PathBuf {
+        let clean = Self::clean_path(path);
+        #[cfg(windows)]
+        {
+            PathBuf::from(clean.to_string_lossy().to_ascii_lowercase())
+        }
+        #[cfg(not(windows))]
+        {
+            clean
+        }
     }
 }
+
+#[cfg(windows)]
+fn strip_verbatim(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{rest}"))
+    } else if let Some(rest) = text.strip_prefix(r"\\?\") {
+        PathBuf::from(rest)
+    } else {
+        path.to_path_buf()
+    }
+}
+
+#[cfg(not(windows))]
+fn strip_verbatim(path: &Path) -> PathBuf {
+    path.to_path_buf()
+}
+
+#[cfg(windows)]
+fn is_network_path(path: &Path) -> bool {
+    use std::path::Prefix;
+
+    matches!(
+        path.components().next(),
+        Some(Component::Prefix(prefix))
+            if matches!(prefix.kind(), Prefix::UNC(_, _) | Prefix::VerbatimUNC(_, _))
+    )
+}
+
+#[cfg(test)]
+#[path = "tests/sessionskills.rs"]
+mod tests;

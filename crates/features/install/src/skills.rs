@@ -97,7 +97,7 @@ impl<'a> Skills<'a> {
             );
             if let Some(folder) = &folder {
                 let at = folder.join(plain);
-                let duplicate = fs::read_link(&at).is_ok_and(|to| to.starts_with(&copies))
+                let duplicate = SessionSkills::link_under(&at, &copies).is_some()
                     && fs::symlink_metadata(folder.join(&current)).is_ok();
                 if duplicate {
                     if !dry {
@@ -115,7 +115,7 @@ impl<'a> Skills<'a> {
             let Ok(meta) = fs::symlink_metadata(&old) else {
                 continue;
             };
-            if meta.file_type().is_symlink() {
+            if SessionSkills::is_link(&old) {
                 if !dry {
                     Skill::unlink(&old).map_err(was.error("the forwarding link is not removed"))?;
                 }
@@ -136,7 +136,7 @@ impl<'a> Skills<'a> {
         if let Some(folder) = claude::skills_folder() {
             for name in paths::SESSION_ONLY {
                 let at = folder.join(name);
-                if fs::read_link(&at).ok().as_deref() == Some(copies.join(name).as_path()) {
+                if SessionSkills::link_to(&at, &copies.join(name)) {
                     found.push((
                         format!("skill {name}: link removed (a session-only skill)"),
                         at,
@@ -147,7 +147,7 @@ impl<'a> Skills<'a> {
         let plugin = self.state_dir.session_skills().join("skills");
         for entry in fs::read_dir(&plugin).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let ours = fs::read_link(entry.path()).is_ok_and(|to| to.starts_with(&copies));
+            let ours = SessionSkills::link_under(&entry.path(), &copies).is_some();
             if ours && !paths::SESSION_ONLY.iter().any(|only| *only == name) {
                 found.push((
                     format!("skill {name}: plugin link removed (not a session-only skill)"),
@@ -190,7 +190,7 @@ impl<'a> Skills<'a> {
                 .chain([state_dir.session_skills().join("skills").join(plain)]);
             let mut unlinked = false;
             for at in earlier {
-                if fs::read_link(&at).ok().as_deref() == Some(old.as_path()) {
+                if SessionSkills::link_to(&at, &old) {
                     Skill::unlink(&at).map_err(&fail)?;
                     unlinked = true;
                 }

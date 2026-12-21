@@ -1,4 +1,4 @@
-use std::fs::{self, File, OpenOptions};
+use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, SyncSender};
@@ -77,11 +77,6 @@ impl AppLock {
         let mut lock = fd_lock::RwLock::new(file);
         let running = matches!(lock.try_write(), Err(why) if why.kind() == ErrorKind::WouldBlock);
         running
-    }
-
-    pub fn pid(state_dir: &StateDir) -> Option<u32> {
-        let raw = fs::read_to_string(state_dir.app_lock()).ok()?;
-        raw.trim().parse().ok()
     }
 
     pub fn holder_pid(&self) -> u32 {

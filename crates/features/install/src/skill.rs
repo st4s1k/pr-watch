@@ -61,17 +61,17 @@ impl<'a> Skill<'a> {
 
     pub fn state(&self) -> Result<Link, SkillsError> {
         let target = self.link_path()?;
-        let Ok(meta) = fs::symlink_metadata(&target) else {
+        if fs::symlink_metadata(&target).is_err() {
             return Ok(Link::Missing);
-        };
-        if !meta.file_type().is_symlink() {
-            return Ok(Link::Folder);
         }
-        let to = fs::read_link(&target).map_err(|why| SkillsError::File {
+        let Some(to) = SessionSkills::link_target(&target).map_err(|why| SkillsError::File {
             path: target.clone(),
             why,
-        })?;
-        Ok(if to == self.copy_dir() {
+        })?
+        else {
+            return Ok(Link::Folder);
+        };
+        Ok(if SessionSkills::same_path(&to, &self.copy_dir()) {
             Link::Copy
         } else {
             Link::Elsewhere(to)

@@ -19,8 +19,8 @@ static STEP: Layout = Layout {
         place("pr", 1140.0, 166.0, 120.0, 56.0),
         place("not_yours", 70.0, 320.0, 170.0, 56.0),
         place("waits", 260.0, 440.0, 210.0, 56.0),
-        place("finishing", 960.0, 330.0, 150.0, 56.0),
-        place("local", 740.0, 330.0, 150.0, 56.0),
+        place("finishing", 960.0, 338.0, 150.0, 56.0),
+        place("local", 740.0, 338.0, 150.0, 56.0),
         place("moving_jira", 850.0, 450.0, 150.0, 56.0),
         place("your_call", 850.0, 560.0, 150.0, 56.0),
         place("over", 540.0, 450.0, 150.0, 56.0),
@@ -33,7 +33,7 @@ static STEP: Layout = Layout {
             x: 80.0,
             y: 148.0,
             w: 1200.0,
-            h: 94.0,
+            h: 98.0,
         },
         members: &["read", "plan", "plan_ready", "build", "test", "pr"],
         out: true,
@@ -51,10 +51,10 @@ static STEP: Layout = Layout {
                 Pt { x: 358.0, y: 222.0 },
                 Pt { x: 358.0, y: 236.0 },
                 Pt { x: 508.0, y: 236.0 },
-                Pt { x: 508.0, y: 294.0 },
+                Pt { x: 508.0, y: 298.0 },
                 Pt {
                     x: 1186.0,
-                    y: 294.0,
+                    y: 298.0,
                 },
                 Pt {
                     x: 1186.0,
@@ -67,10 +67,10 @@ static STEP: Layout = Layout {
             to: "pr",
             points: &[
                 Pt { x: 526.0, y: 222.0 },
-                Pt { x: 526.0, y: 276.0 },
+                Pt { x: 526.0, y: 280.0 },
                 Pt {
                     x: 1174.0,
-                    y: 276.0,
+                    y: 280.0,
                 },
                 Pt {
                     x: 1174.0,
@@ -83,10 +83,10 @@ static STEP: Layout = Layout {
             to: "pr",
             points: &[
                 Pt { x: 685.0, y: 222.0 },
-                Pt { x: 685.0, y: 240.0 },
+                Pt { x: 685.0, y: 244.0 },
                 Pt {
                     x: 1144.0,
-                    y: 240.0,
+                    y: 244.0,
                 },
                 Pt {
                     x: 1144.0,
@@ -104,9 +104,9 @@ static STEP: Layout = Layout {
                 },
                 Pt {
                     x: 1160.0,
-                    y: 258.0,
+                    y: 262.0,
                 },
-                Pt { x: 670.0, y: 258.0 },
+                Pt { x: 670.0, y: 262.0 },
                 Pt { x: 670.0, y: 222.0 },
             ],
         },
@@ -120,9 +120,9 @@ static STEP: Layout = Layout {
                 },
                 Pt {
                     x: 1200.0,
-                    y: 310.0,
+                    y: 316.0,
                 },
-                Pt { x: 615.0, y: 310.0 },
+                Pt { x: 615.0, y: 316.0 },
                 Pt { x: 615.0, y: 450.0 },
             ],
         },
@@ -206,15 +206,15 @@ static STEP: Layout = Layout {
                 },
                 Pt {
                     x: 1214.0,
-                    y: 326.0,
+                    y: 334.0,
                 },
                 Pt {
                     x: 1035.0,
-                    y: 326.0,
+                    y: 334.0,
                 },
                 Pt {
                     x: 1035.0,
-                    y: 330.0,
+                    y: 338.0,
                 },
             ],
         },
@@ -238,11 +238,11 @@ static STEP: Layout = Layout {
             points: &[
                 Pt {
                     x: 1110.0,
-                    y: 358.0,
+                    y: 366.0,
                 },
                 Pt {
                     x: 1210.0,
-                    y: 358.0,
+                    y: 366.0,
                 },
                 Pt {
                     x: 1210.0,
@@ -256,13 +256,13 @@ static STEP: Layout = Layout {
             points: &[
                 Pt {
                     x: 1000.0,
-                    y: 330.0,
+                    y: 338.0,
                 },
                 Pt {
                     x: 1000.0,
-                    y: 326.0,
+                    y: 334.0,
                 },
-                Pt { x: 645.0, y: 326.0 },
+                Pt { x: 645.0, y: 334.0 },
                 Pt { x: 645.0, y: 450.0 },
             ],
         },
@@ -270,8 +270,8 @@ static STEP: Layout = Layout {
             from: "local",
             to: "over",
             points: &[
-                Pt { x: 740.0, y: 358.0 },
-                Pt { x: 675.0, y: 358.0 },
+                Pt { x: 740.0, y: 366.0 },
+                Pt { x: 675.0, y: 366.0 },
                 Pt { x: 675.0, y: 450.0 },
             ],
         },

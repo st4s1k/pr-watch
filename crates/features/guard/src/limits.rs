@@ -323,7 +323,7 @@ fn with_links(folder: &Path) -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_symlink()))
+        .filter(|entry| prw_core::sessionskills::SessionSkills::is_link(&entry.path()))
         .filter_map(|entry| entry.path().canonicalize().ok());
     std::iter::once(folder.to_path_buf()).chain(links).collect()
 }

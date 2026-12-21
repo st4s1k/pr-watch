@@ -13,7 +13,6 @@ fn acquires_writes_pid_reports_running_and_releases_on_drop() {
         .unwrap()
         .expect("first lock");
     assert!(AppLock::is_running(&state));
-    assert_eq!(AppLock::pid(&state), Some(std::process::id()));
     assert_eq!(lock.holder_pid(), std::process::id());
     #[cfg(unix)]
     {

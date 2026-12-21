@@ -1,5 +1,42 @@
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 use super::*;
+
+#[test]
+fn alive_is_true_for_the_current_process() {
+    assert!(Computer::alive(std::process::id()));
+}
+
+#[test]
+#[allow(clippy::disallowed_methods)]
+fn alive_is_false_for_a_child_that_ended() {
+    #[cfg(unix)]
+    let mut child = std::process::Command::new("sh")
+        .args(["-c", "exit 0"])
+        .spawn()
+        .unwrap();
+    #[cfg(windows)]
+    let mut child = std::process::Command::new("cmd")
+        .args(["/C", "exit", "0"])
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    let status = child.wait().unwrap();
+    assert!(status.success());
+    assert!(!Computer::alive(pid));
+}
+
+#[test]
+#[cfg(windows)]
+#[allow(clippy::disallowed_methods)]
+fn alive_is_false_for_a_child_that_ended_with_code_259() {
+    let mut child = std::process::Command::new("cmd")
+        .args(["/C", "exit", "259"])
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    let status = child.wait().unwrap();
+    assert_eq!(status.code(), Some(259));
+    assert!(!Computer::alive(pid));
+}
 
 #[test]
 #[cfg(any(target_os = "macos", target_os = "linux"))]

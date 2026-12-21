@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Windows process checks, skill links, rebase lock owner, and PR stages label
+
+- **Fixed** On Windows, PR Watch now detects when a program or session has ended. A stuck press or finished session clears at the next check instead of waiting for a timeout.
+- **Fixed** On Windows, skills now link with directory junctions, so installing them works without admin rights or Developer Mode. A second install reports up to date, and uninstall removes only PR Watch's own links.
+- **Fixed** On Windows, PR Watch now reads the rebase lock owner while another rebase runs, so a stopped rebase still shows.
+- **Fixed** In the PR stages picture, the "newer fix" label now clears the Pushing box with Windows fonts.
+
 ### Less CPU during each check
 
 - **Changed** Each check now reads the live sessions once instead of once per ticket, and reuses prepared SQL statements for multi-row reads.

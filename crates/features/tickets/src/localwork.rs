@@ -124,8 +124,9 @@ impl LocalWork {
             .map(|entry| {
                 let path = entry.path();
                 let name = entry.file_name().to_string_lossy().into_owned();
-                let target = std::fs::read_link(&path)
+                let target = prw_core::sessionskills::SessionSkills::link_target(&path)
                     .ok()
+                    .flatten()
                     .map(|to| to.display().to_string())
                     .unwrap_or_default();
                 let has_md = path.join("SKILL.md").is_file();

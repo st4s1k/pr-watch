@@ -205,16 +205,6 @@ impl LoopSessions<'_> {
         }
     }
 
-    fn lane_runs_whole(&self, name: &str) -> bool {
-        let w = self.w;
-        let workers = LaneWorker::of_tmux(name)
-            .filter(|b| BUILD_LANES.contains(&b.row.0))
-            .map_or(1, |b| {
-                LaneWorker::workers_of(&w.read("sessions.json"), b.row.0)
-            });
-        w.tmux.has(name) && (2..=workers).all(|n| w.tmux.has(&LaneWorker::tmux(name, n)))
-    }
-
     fn tag_of_tmux(tmux: &str) -> String {
         LANES
             .iter()
@@ -230,7 +220,6 @@ impl LoopSessions<'_> {
         };
         let key = Self::key_of(name);
         if w.by != Who::Autoscale
-            && self.lane_runs_whole(name)
             && Holds::read(&w.dir())
                 .stopped
                 .get(key)

@@ -8,6 +8,7 @@ use crate::queue::pictures;
 use crate::reader::items::Priority;
 use crate::reader::parked::ParkedRow;
 use crate::reader::queue::QueueRow;
+use crate::reader::runner::State;
 use crate::reader::testsjob::{JobState, Outcome};
 use crate::run::{cmd, now_iso, Cmd};
 use crate::snapshot::{Lane, Snapshot};
@@ -250,7 +251,10 @@ impl LaneCmd {
         let runner = crate::settings::owner(own);
         let set = |workers: u32| cmd(&["set-setting", runner, "workers", &workers.to_string()]);
         let mut steps = set(count + 1);
-        if l.runner.as_ref().is_ok_and(|r| r.running) {
+        if l.runner
+            .as_ref()
+            .is_ok_and(|r| r.running && r.state != State::Stopping)
+        {
             steps.extend(cmd(&[&format!("start-{}", l.key)]));
         }
         if auto_scale {

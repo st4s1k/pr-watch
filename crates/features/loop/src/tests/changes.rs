@@ -183,3 +183,116 @@ fn a_cut_pr_with_its_kept_card_shows_once_as_not_read() {
         [(2, "no change"), (1, "not read: GitHub's read is cut")]
     );
 }
+
+fn one_pr(before: Picture, found: Picture) -> Report {
+    Report {
+        repos: 1,
+        calls: 0,
+        names: 0,
+        read: Vec::new(),
+        unread: Vec::new(),
+        seen: ["orders".to_string()].into(),
+        failed: Vec::new(),
+        slow: Vec::new(),
+        stuck: Vec::new(),
+        worked: Vec::new(),
+        prs: Vec::new(),
+        found: vec![Picture {
+            key: "orders#1".into(),
+            ..found
+        }],
+        before: [(
+            "orders#1".to_string(),
+            Picture {
+                key: "orders#1".into(),
+                ..before
+            },
+        )]
+        .into(),
+        jira: prw_tickets::Step {
+            state: "done",
+            summary: String::new(),
+            lines: Vec::new(),
+            seconds: 0.0,
+        },
+        main: Vec::new(),
+        gone_servers: Vec::new(),
+    }
+}
+
+fn told(report: &Report, news: &[Event]) -> Vec<String> {
+    Changes::of(report, news)[0]["said"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["text"].as_str().unwrap().to_string())
+        .collect()
+}
+
+fn news(kind: &'static str, text: &str) -> [Event; 1] {
+    [Event {
+        kind,
+        key: "orders#1".into(),
+        text: text.into(),
+    }]
+}
+
+#[test]
+fn an_approval_the_event_also_names_is_said_once() {
+    let report = one_pr(
+        Picture::default(),
+        Picture {
+            approvals: 1,
+            ..Picture::default()
+        },
+    );
+
+    let said = told(&report, &news("approval", "orders #1: approved"));
+
+    assert_eq!(said, ["approved"]);
+}
+
+#[test]
+fn a_merge_the_event_names_says_merged_in_place_of_closed_or_merged() {
+    let report = one_pr(
+        Picture::default(),
+        Picture {
+            merged: true,
+            ..Picture::default()
+        },
+    );
+
+    let said = told(&report, &news("merge", "orders #1: merged"));
+
+    assert_eq!(said, ["merged"]);
+}
+
+#[test]
+fn a_close_the_event_names_says_closed_in_place_of_closed_or_merged() {
+    let report = one_pr(
+        Picture::default(),
+        Picture {
+            closed: true,
+            ..Picture::default()
+        },
+    );
+
+    let said = told(&report, &news("closed", "orders #1: closed"));
+
+    assert_eq!(said, ["closed"]);
+}
+
+#[test]
+fn a_merge_with_no_event_still_says_closed_or_merged() {
+    let report = one_pr(
+        Picture::default(),
+        Picture {
+            merged: true,
+            ..Picture::default()
+        },
+    );
+
+    let said = told(&report, &[]);
+
+    assert_eq!(said, ["closed or merged"]);
+}

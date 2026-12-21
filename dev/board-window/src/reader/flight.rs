@@ -1,4 +1,4 @@
-use super::buildcosts::{self, Built};
+use super::buildcosts::Built;
 use super::building::{self, Building, Session};
 use super::estimate::{CostUnit, Estimate};
 use super::fold::Fold;
@@ -14,6 +14,7 @@ use super::planstep::{self, Plan};
 use super::priorityneeds;
 use super::procs::Proc;
 use super::runner::Runner;
+use super::sessionlog::SessionLog;
 use super::sessions::{Cost, Sessions};
 use super::ship::ShipTimes;
 use super::shipped::{own_suites, shipped};
@@ -638,14 +639,14 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
         .iter()
         .find(|(k, _)| *k == c.row.key)
         .and_then(|(_, m)| *m);
-    let expected = buildcosts::minutes_of(c.with.built, sized.0, sized.1)
+    let expected = Estimate::minutes_of(c.with.built, sized.0, sized.1)
         .or(usual_build)
         .filter(|m| *m != 0.0)
         .unwrap_or(30.0);
     let began = since_resume(c.lines, c.row.key == "queue", c.with.log)
         .unwrap_or_else(|| hang::since(c.now, b.seconds));
     let now = c.now.to_zoned(TimeZone::system());
-    let plan_expected = buildcosts::plan_minutes(kept, c.with.tools, sized.0);
+    let plan_expected = SessionLog::plan_minutes(kept, c.with.tools, sized.0);
     let (plan, build, left, marked) = match b.stage {
         Session::Plan => {
             let session = c.with.sessions.runner.iter().find(|s| s.pid == b.pid);

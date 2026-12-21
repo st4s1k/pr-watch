@@ -1,7 +1,7 @@
-use super::buildcosts;
 use super::items::same_title;
 use super::lanes::{is_start, stamp_at};
 use super::models;
+use super::sessionlog::SessionLog;
 use super::sessions::RunnerSession;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
@@ -90,7 +90,7 @@ fn ran_on(kept: &mut Kept, answer: &Path) -> String {
 }
 
 fn ended(kept: &mut Kept, answer: &Path) -> Option<Plan> {
-    let (from, to) = buildcosts::span(answer)?;
+    let (from, to) = SessionLog::span(answer)?;
     let ready = kept
         .read(answer)
         .unwrap_or_default()
@@ -144,7 +144,7 @@ pub fn seen(
             let (its_lane, title) = lane_and_title(&said)?;
             let answer = answers.join(name.trim_end_matches(".item"));
             let in_time = began.is_none_or(|began| {
-                buildcosts::span(&answer)
+                SessionLog::span(&answer)
                     .is_some_and(|(from, _)| from + SignedDuration::from_secs(59) >= began)
             });
             (its_lane == lane && same_title(title, item) && in_time).then_some(answer)

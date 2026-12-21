@@ -1,6 +1,6 @@
-use super::buildcosts::round;
 use super::hang::{hours_minutes, usually};
 use super::planstep::Plan;
+use super::prices::Prices;
 use super::shipping::{Ship, StageState};
 use super::stagelog::Opens;
 use super::when::When;
@@ -271,7 +271,7 @@ pub fn plan_stage(plan: Plan, expected: f64, now: &Zoned) -> Stage {
             agy,
             live,
         } => {
-            let minutes = round(to.duration_since(from).as_secs_f64() / 60.0, 0);
+            let minutes = Prices::round(to.duration_since(from).as_secs_f64() / 60.0, 0);
             let (from, to) = (When::said(from, now), When::said(to, now));
             planned(minutes, (&from, &to), &on, &sid, ready, agy, live)
         }

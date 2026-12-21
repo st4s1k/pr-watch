@@ -1,19 +1,12 @@
-use super::building::Building;
-use super::estimate::Estimate;
 pub use super::estimate::{PriceOn, RowEstimate};
-use super::itemcosts::Costs;
 use super::items::{self, same_title, Item};
-use super::prices::Prices;
-use super::queue::QueueRow;
 use super::quotabackfill::QuotaBackfill;
 use super::sessionlog::SessionLog;
 pub(super) use super::sessionlog::SessionSpan;
-use super::settings::{BySizes, LaneSet};
 use super::sources::Step;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use jiff::Timestamp;
-use prw_core::cli::logtokens::LogTokens;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -87,45 +80,6 @@ pub(super) struct Entry {
     pub(super) quota_version: u8,
     #[serde(flatten)]
     pub(super) extra: BTreeMap<String, Value>,
-}
-
-pub fn usd_of(model: &str, input: f64, cache_read: f64, output: f64) -> Option<f64> {
-    Prices::usd_of(model, input, cache_read, output)
-}
-
-pub fn usd_of_tokens(t: &LogTokens) -> Option<f64> {
-    Prices::usd_of_tokens(t)
-}
-
-pub fn infer_source(
-    name: &str,
-    answer: &Path,
-    ready: &str,
-    saved_source: &str,
-    saved_model: &str,
-) -> Step {
-    SessionLog::infer_source(name, answer, ready, saved_source, saved_model)
-}
-
-pub(crate) fn round(x: f64, digits: i32) -> f64 {
-    Prices::round(x, digits)
-}
-
-pub(crate) fn window_pct(cost: f64, unit: f64) -> f64 {
-    Prices::window_pct(cost, unit)
-}
-
-#[cfg(test)]
-pub(super) fn began_of(name: &str) -> Option<Timestamp> {
-    SessionLog::began_of(name)
-}
-
-pub(super) fn span(answer: &Path) -> Option<(Timestamp, Timestamp)> {
-    SessionLog::span(answer)
-}
-
-pub(super) fn plan_minutes(kept: &mut Kept, tools: &Path, size: &str) -> f64 {
-    SessionLog::plan_minutes(kept, tools, size)
 }
 
 pub(super) fn item_of(kept: &mut Kept, tools: &Path, lane: &str, title: &str) -> Option<Item> {
@@ -350,47 +304,4 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
         .iter()
         .filter_map(|n| store.get(n).and_then(|e| built(n, e)))
         .collect()
-}
-
-pub fn ratio(item: &str, other: &str) -> f64 {
-    Prices::ratio(item, other)
-}
-
-pub fn expected(
-    builds: &[Built],
-    source: Step,
-    size: &str,
-    kind: &str,
-    by: (&str, &str),
-) -> Option<f64> {
-    Estimate::expected(builds, source, size, kind, by)
-}
-
-pub fn minutes_of(builds: &[Built], size: &str, kind: &str) -> Option<f64> {
-    Estimate::minutes_of(builds, size, kind)
-}
-
-pub fn estimate_for(
-    on: &PriceOn,
-    resolved: &super::settings::ResolvedBuild,
-    size: &str,
-    kind: &str,
-) -> RowEstimate {
-    Estimate::estimate_for(on, resolved, size, kind)
-}
-
-pub fn price_on(rows: &mut [QueueRow], on: &PriceOn) {
-    Estimate::price_on(rows, on);
-}
-
-pub fn price(
-    rows: &mut [QueueRow],
-    built: &[Built],
-    items: &Costs,
-    usual: Option<f64>,
-    unit: Option<f64>,
-    building: Option<&Building>,
-    set: (&LaneSet, &BySizes),
-) {
-    Estimate::price(rows, built, items, usual, unit, building, set);
 }

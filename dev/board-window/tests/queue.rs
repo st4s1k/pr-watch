@@ -5,8 +5,9 @@ use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, Queryable};
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
-use prw_dev::reader::buildcosts::{expected, minutes_of, price, ratio, Built};
+use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::building::{Building, Session};
+use prw_dev::reader::estimate::Estimate;
 use prw_dev::reader::items::{Kind, Listed, Priority, Size};
 use prw_dev::reader::queue::{self, Prices, QueueRow};
 use prw_dev::reader::runner::{Runner, State};
@@ -403,7 +404,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
         built(5.0, "M", "feature", Some(50.0)),
     ];
     assert_eq!(
-        expected(
+        Estimate::expected(
             &all,
             prw_dev::reader::sources::Step::Subscription,
             "S",
@@ -414,7 +415,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
         "the middle of its size and kind"
     );
     assert_eq!(
-        expected(
+        Estimate::expected(
             &all,
             prw_dev::reader::sources::Step::Subscription,
             "S",
@@ -425,7 +426,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
         "no S docs build: its size"
     );
     assert_eq!(
-        expected(
+        Estimate::expected(
             &all,
             prw_dev::reader::sources::Step::Subscription,
             "M",
@@ -436,7 +437,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
         "no M bug build: its size"
     );
     assert_eq!(
-        expected(
+        Estimate::expected(
             &all,
             prw_dev::reader::sources::Step::Subscription,
             "L",
@@ -446,14 +447,14 @@ fn three_s_bug_builds_give_their_middle_cost() {
         Some(2.5),
         "no L build at all: all builds"
     );
-    assert_eq!(minutes_of(&all, "S", "bug"), Some(20.0));
+    assert_eq!(Estimate::minutes_of(&all, "S", "bug"), Some(20.0));
     assert_eq!(
-        minutes_of(&all, "L", "bug"),
+        Estimate::minutes_of(&all, "L", "bug"),
         None,
         "never of all builds: an M is not an S"
     );
     assert_eq!(
-        expected(
+        Estimate::expected(
             &[],
             prw_dev::reader::sources::Step::Subscription,
             "S",
@@ -1190,7 +1191,7 @@ fn expected_takes_the_item_s_model_and_effort_first() {
         by_model(8.0, "opus", "high"),
     ];
     let of = |by| {
-        expected(
+        Estimate::expected(
             &all,
             prw_dev::reader::sources::Step::Subscription,
             "S",
@@ -1206,7 +1207,7 @@ fn expected_takes_the_item_s_model_and_effort_first() {
 #[test]
 fn builds_of_another_model_are_priced_by_the_ratio() {
     let of = |b: &Built| {
-        expected(
+        Estimate::expected(
             std::slice::from_ref(b),
             prw_dev::reader::sources::Step::Subscription,
             "S",
@@ -1216,8 +1217,11 @@ fn builds_of_another_model_are_priced_by_the_ratio() {
     };
     assert_eq!(of(&by_model(2.0, "sonnet", "high")), Some(4.0));
     assert_eq!(of(&by_model(2.0, "", "")), Some(2.0));
-    assert_eq!(ratio("opus", "sonnet"), 2.0);
-    assert_eq!(ratio("x", "sonnet"), 1.0);
+    assert_eq!(
+        prw_dev::reader::prices::Prices::ratio("opus", "sonnet"),
+        2.0
+    );
+    assert_eq!(prw_dev::reader::prices::Prices::ratio("x", "sonnet"), 1.0);
 }
 
 #[test]
@@ -1232,7 +1236,7 @@ fn a_changed_lane_model_reprices_the_row() {
     }];
     for (model, cost) in [("sonnet", 2.0), ("opus", 4.0)] {
         set.build.model = Ok(model.into());
-        price(&mut rows, &all, &NONE, None, None, None, (&set, &sizes));
+        Estimate::price(&mut rows, &all, &NONE, None, None, None, (&set, &sizes));
         assert_eq!(rows[0].cost, Some(cost), "{model}");
     }
 }
@@ -1327,7 +1331,7 @@ fn a_stray_content_list_is_ignored_and_the_text_comes_from_the_items_own_file() 
 
 #[test]
 fn queue_table_shows_model_effort_and_estimates_for_each_source() {
-    use prw_dev::reader::buildcosts::{price_on, PriceOn};
+    use prw_dev::reader::buildcosts::PriceOn;
     use prw_dev::reader::estimate::{CostUnit, Estimate};
     use prw_dev::reader::settings::{RunsWhere, Settings, Source};
     use prw_dev::reader::sources::{Pool, Step, Way};
@@ -1363,7 +1367,7 @@ fn queue_table_shows_model_effort_and_estimates_for_each_source() {
             ..QueueRow::default()
         },
     ];
-    price_on(
+    Estimate::price_on(
         &mut rows,
         &PriceOn {
             built: &built_rows,
@@ -1461,7 +1465,7 @@ fn queue_table_shows_model_effort_and_estimates_for_each_source() {
         kind: Some(Kind::Feature),
         ..QueueRow::default()
     }];
-    price_on(
+    Estimate::price_on(
         &mut cloud_rows,
         &PriceOn {
             built: &built_rows,
@@ -1487,7 +1491,7 @@ fn queue_table_shows_model_effort_and_estimates_for_each_source() {
 
 #[test]
 fn queue_table_shows_unknown_with_hover_when_size_missing_or_settings_unread() {
-    use prw_dev::reader::buildcosts::{price_on, PriceOn};
+    use prw_dev::reader::buildcosts::PriceOn;
     use prw_dev::reader::settings::Settings;
 
     let set = Settings::default();
@@ -1498,7 +1502,7 @@ fn queue_table_shows_unknown_with_hover_when_size_missing_or_settings_unread() {
         kind: Some(Kind::Feature),
         ..QueueRow::default()
     }];
-    price_on(
+    Estimate::price_on(
         &mut no_size,
         &PriceOn {
             built: &[],
@@ -1529,7 +1533,7 @@ fn queue_table_shows_unknown_with_hover_when_size_missing_or_settings_unread() {
         kind: Some(Kind::Feature),
         ..QueueRow::default()
     }];
-    price_on(
+    Estimate::price_on(
         &mut bad_rows,
         &PriceOn {
             built: &[],

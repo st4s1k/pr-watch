@@ -1,4 +1,4 @@
-use super::buildcosts::{self, PriceOn};
+use super::buildcosts::PriceOn;
 use super::estimate::Estimate;
 use super::items::{folder, lanes, titles, Item, Kind, Listed, Size};
 use super::queue::Prices;
@@ -183,7 +183,7 @@ pub fn price(lanes: &mut [(&'static str, Listed<ParkedRow>)], prices: &Prices, n
                 Ok(resolved) => {
                     let size = row.size.map_or("", Size::word);
                     let kind = row.kind.as_ref().map_or("", Kind::word);
-                    let priced = buildcosts::estimate_for(&on, &resolved, size, kind);
+                    let priced = Estimate::estimate_for(&on, &resolved, size, kind);
                     row.model = Some(resolved.model);
                     row.effort = Some(resolved.effort);
                     row.estimate = Some(priced.estimate);

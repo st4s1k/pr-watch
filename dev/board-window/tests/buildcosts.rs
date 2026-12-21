@@ -2,6 +2,7 @@ use crate::common;
 use common::{at, built, Tools};
 use jiff::Timestamp;
 use prw_dev::reader::buildcosts::{self, Built};
+use prw_dev::reader::estimate::Estimate;
 use prw_dev::reader::Kept;
 use serde_json::{json, Value};
 use std::fs;
@@ -352,15 +353,15 @@ fn expected_ignores_builds_from_other_sources() {
         ..built(4.0, "S", "bug", None)
     }];
     assert_eq!(
-        buildcosts::expected(&all, agy_gemini, "S", "bug", ("gemini-4-neon", "high")),
+        Estimate::expected(&all, agy_gemini, "S", "bug", ("gemini-4-neon", "high")),
         None
     );
     assert_eq!(
-        buildcosts::expected(&all, Step::Api, "S", "bug", ("gemini-4-neon", "high")),
+        Estimate::expected(&all, Step::Api, "S", "bug", ("gemini-4-neon", "high")),
         None
     );
     assert_eq!(
-        buildcosts::expected(
+        Estimate::expected(
             &all,
             Step::Subscription,
             "S",
@@ -390,11 +391,11 @@ fn expected_scales_by_list_price_within_one_source() {
         },
     ];
     assert_eq!(
-        buildcosts::expected(&all, agy_gemini, "S", "bug", ("gemini-4-argon", "high")),
+        Estimate::expected(&all, agy_gemini, "S", "bug", ("gemini-4-argon", "high")),
         Some(4.0)
     );
     assert_eq!(
-        buildcosts::expected(&all, Step::Subscription, "S", "bug", ("opus", "high")),
+        Estimate::expected(&all, Step::Subscription, "S", "bug", ("opus", "high")),
         Some(6.0)
     );
 }
@@ -418,7 +419,7 @@ fn source_with_no_builds_returns_none_and_row_says_no_estimate_yet() {
         },
     );
     assert_eq!(
-        buildcosts::expected(&built_sub, agy_claude, "S", "bug", ("", "")),
+        Estimate::expected(&built_sub, agy_claude, "S", "bug", ("", "")),
         None
     );
     assert_eq!(

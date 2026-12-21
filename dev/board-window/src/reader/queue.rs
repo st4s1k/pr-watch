@@ -1,4 +1,4 @@
-use super::buildcosts::{price_on, Built, PriceOn};
+use super::buildcosts::{Built, PriceOn};
 use super::estimate::Estimate;
 use super::handorder::HandOrder;
 use super::holds::{PAUSE_ROWS, RUNNERS};
@@ -506,7 +506,7 @@ pub fn read(
                 &lifts,
                 now,
             );
-            price_on(
+            Estimate::price_on(
                 &mut listed.rows,
                 &PriceOn {
                     built: prices.built,
@@ -557,7 +557,7 @@ pub fn read(
             }) {
                 r.part = next_part(&r.title, &r.md);
             }
-            price_on(
+            Estimate::price_on(
                 &mut listed.rows,
                 &PriceOn {
                     built: prices.built,

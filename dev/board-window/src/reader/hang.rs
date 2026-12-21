@@ -1,5 +1,5 @@
-use super::buildcosts::round;
 use super::lanes::{stamp_at, text};
+use super::prices::Prices;
 use super::ship::ShipTimes;
 use super::Kept;
 use crate::whole::Whole;
@@ -202,7 +202,7 @@ fn middle(xs: &[f64], none: f64) -> f64 {
     if xs.is_empty() {
         none
     } else {
-        round(ShipTimes::median(&xs[xs.len().saturating_sub(10)..]), 1)
+        Prices::round(ShipTimes::median(&xs[xs.len().saturating_sub(10)..]), 1)
     }
 }
 

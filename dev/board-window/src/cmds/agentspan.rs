@@ -1,6 +1,6 @@
 use super::devhome::DevHome;
 use crate::devchat::DevChat;
-use crate::reader::buildcosts::usd_of_tokens;
+use crate::reader::prices::Prices;
 use crate::whole::Whole;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::logentry::LogEntry;
@@ -38,7 +38,7 @@ impl TokenSum {
             sum.output += Whole::of(tokens.output);
             sum.cache_read += Whole::of(tokens.cache_read);
             sum.cache_write += Whole::of(tokens.cache_creation);
-            if let Some(usd) = usd_of_tokens(tokens) {
+            if let Some(usd) = Prices::usd_of_tokens(tokens) {
                 *sum.usd.get_or_insert(0.0) += usd;
             }
         }

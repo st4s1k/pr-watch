@@ -1,6 +1,6 @@
-use crate::reader::buildcosts;
 use crate::reader::estimate::{CostUnit, Estimate};
 use crate::reader::itemcosts::{ChartRow, History};
+use crate::reader::prices::Prices;
 use crate::usage::{legend, Swatch};
 use eframe::egui::{self, Color32, Id, RichText, Ui};
 use egui_plot::{
@@ -74,8 +74,8 @@ fn axis_marks(unit: CostUnit) -> Vec<(f64, String)> {
 
 fn format_value(x: f64, unit: CostUnit) -> String {
     match unit {
-        CostUnit::ClaudeWeekPct => format!("{} %", buildcosts::round(x, 2)),
-        CostUnit::Dollars => format!("${:.2}", buildcosts::round(x, 2)),
+        CostUnit::ClaudeWeekPct => format!("{} %", Prices::round(x, 2)),
+        CostUnit::Dollars => format!("${:.2}", Prices::round(x, 2)),
         CostUnit::QuotaPct => format!("{} %", Estimate::whole_or_tenth(x)),
         CostUnit::Tokens => Estimate::format_tokens(x),
     }

@@ -1,4 +1,4 @@
-use super::buildcosts::{self, Built};
+use super::buildcosts::Built;
 use super::flight::{hm, By, Flight, InFlight};
 use super::hang::hours_minutes;
 use super::holds::{iso, tools_paused_at};
@@ -8,6 +8,7 @@ use super::laststep::LastStep;
 use super::partsrow::{self, PartsItem};
 use super::planstep::{self, Plan};
 use super::priorityneeds;
+use super::sessionlog::SessionLog;
 use super::sessions::{Cost, Sessions};
 use super::shipping::StageState;
 use super::stages::{self, Stage, StageName};
@@ -400,7 +401,7 @@ pub fn read(
         if planning {
             all[0] = stages::waits_plan(all[0].weight);
         }
-        let expected = buildcosts::plan_minutes(kept, tools, size);
+        let expected = SessionLog::plan_minutes(kept, tools, size);
         let now = now.to_zoned(TimeZone::system());
         all.insert(0, stages::plan_stage(plan, expected, &now));
     }

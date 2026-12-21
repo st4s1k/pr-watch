@@ -216,10 +216,6 @@ fn measured(x: Option<f64>) -> Option<f64> {
     x.filter(|u| *u > 0.0)
 }
 
-pub fn error_pct(estimate: Option<f64>, real: Option<f64>) -> Option<f64> {
-    Estimate::error_pct(estimate, real)
-}
-
 fn pct(units: Option<f64>, stored: Option<f64>, unit: Option<f64>) -> Option<f64> {
     match unit.filter(|u| *u > 0.0) {
         Some(u) => measured(units).map(|x| Prices::round(x / u, 2)),
@@ -316,8 +312,8 @@ pub fn history_for(rec: &Costs, source: Step, unit: Option<f64>) -> History {
         .map(|(id, r)| {
             let values = row_values(r, cost_unit, unit);
             let error = match cost_unit {
-                CostUnit::ClaudeWeekPct => error_pct(r.estimate_units, r.real_units),
-                _ => error_pct(values.estimate, values.real),
+                CostUnit::ClaudeWeekPct => Estimate::error_pct(r.estimate_units, r.real_units),
+                _ => Estimate::error_pct(values.estimate, values.real),
             };
             ChartRow {
                 id: (*id).clone(),

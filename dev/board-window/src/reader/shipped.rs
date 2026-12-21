@@ -1,4 +1,3 @@
-use super::buildcosts;
 use super::buildspan;
 use super::donegit::{git, kept_git, shown_at, MAIN};
 use super::flight::{hm, item_file, units, Ctx, Flight, ItemFile};
@@ -10,6 +9,7 @@ use super::lanes::stamp_at;
 use super::parts;
 use super::partsrow::{self, PartsItem, Where};
 use super::planstep;
+use super::prices::Prices;
 use super::procs;
 use super::runners::{self, Rerun};
 use super::ship::ShipTimes;
@@ -34,7 +34,7 @@ pub(super) struct Testing {
 }
 
 pub(super) fn testing_stage(t: &Testing) -> Stage {
-    let expected = super::buildcosts::round(t.expected.unwrap_or(35.0 * 60.0) / 60.0, 0);
+    let expected = Prices::round(t.expected.unwrap_or(35.0 * 60.0) / 60.0, 0);
     let minutes = t.secs / 60;
     let ends = if t.ends.is_empty() {
         String::new()
@@ -91,7 +91,7 @@ pub(super) fn own_suites(c: &Ctx) -> Result<(Option<Testing>, Option<Rerun>), Er
     let last = &all[all.len().saturating_sub(3)..];
     let mean = (!last.is_empty())
         .then(|| last.iter().sum::<f64>() / last.len().to_f64().unwrap_or_default());
-    let expected = mean.map(|m| buildcosts::round(m, 0) + 90.0);
+    let expected = mean.map(|m| Prices::round(m, 0) + 90.0);
     let ends = mean.map_or(String::new(), |m| {
         let ran = full.secs.to_f64().unwrap_or_default();
         hm(c.now + SignedDuration::from_secs_f64((m - ran).max(0.0) + 90.0))
@@ -217,7 +217,7 @@ pub(super) fn shipped(
     let span = buildspan::span(kept, &repo, c.lines, &commit, at, &title);
     let item = span.item.clone().unwrap_or_else(|| title.clone());
     let took = span.from.zip(span.to).map(|(from, to)| {
-        buildcosts::round(
+        Prices::round(
             (to.as_millisecond() - from.as_millisecond())
                 .to_f64()
                 .unwrap_or_default()

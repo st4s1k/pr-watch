@@ -352,10 +352,10 @@ fn history_keeps_the_last_30_shipped_oldest_first_and_leaves_out_unshipped() {
 #[test]
 fn error_is_real_minus_estimate_over_estimate_in_units() {
     assert_eq!(
-        error_pct(Some(0.10), Some(0.15)).map(f64::round),
+        Estimate::error_pct(Some(0.10), Some(0.15)).map(f64::round),
         Some(50.0)
     );
-    assert_eq!(error_pct(Some(0.2), Some(0.1)), Some(-50.0));
+    assert_eq!(Estimate::error_pct(Some(0.2), Some(0.1)), Some(-50.0));
     let rec = with(vec![
         ("a".into(), units("S", 1, Some(0.1), Some(0.15))),
         ("b".into(), units("S", 2, Some(0.2), Some(0.1))),
@@ -384,8 +384,8 @@ fn a_row_not_measured_has_an_estimate_no_real_no_error_and_moves_no_median() {
 
 #[test]
 fn a_missing_estimate_has_no_error() {
-    assert_eq!(error_pct(None, Some(1.0)), None);
-    assert_eq!(error_pct(Some(0.0), Some(1.0)), None);
+    assert_eq!(Estimate::error_pct(None, Some(1.0)), None);
+    assert_eq!(Estimate::error_pct(Some(0.0), Some(1.0)), None);
 }
 
 #[test]
@@ -478,7 +478,7 @@ fn four_shipped_l_items_use_at_least_their_real_median() {
     }];
     assert_eq!(
         estimate(&rec, &built, Step::Subscription, "L", "bug", ("", "")),
-        Some(buildcosts::round(3.905, 2))
+        Some(Prices::round(3.905, 2))
     );
 }
 
@@ -915,7 +915,7 @@ fn three_small_agy_builds_across_one_percent_boundary_get_proportional_quota_pct
             format!("{raw_tokens}\n"),
         )
         .unwrap();
-        let began = buildcosts::began_of(name).unwrap().as_second();
+        let began = SessionLog::began_of(name).unwrap().as_second();
         t0 = t0.min(began);
         let ended = Timestamp::from_second(began + dur).unwrap();
         let file = std::fs::File::options().write(true).open(&answer).unwrap();
@@ -1003,5 +1003,5 @@ fn pool_unit_ignores_downward_api_jitter_and_resets() {
         },
     ];
     let unit = quota::pool_unit(&history, Pool::Gemini, &spans);
-    assert_eq!(unit.map(|u| buildcosts::round(u, 4)), Some(1.0));
+    assert_eq!(unit.map(|u| Prices::round(u, 4)), Some(1.0));
 }

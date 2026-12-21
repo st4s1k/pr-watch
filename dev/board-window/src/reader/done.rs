@@ -1,4 +1,4 @@
-use super::buildcosts::{self, Built, PriceOn};
+use super::buildcosts::{Built, PriceOn};
 use super::cloudcompare::Compare;
 use super::donegit::{in_lane, live_on_main, queue_commits, shown_at, Commit, Live};
 use super::estimate::{CostUnit, Estimate};
@@ -428,7 +428,7 @@ fn real_from_item(ic: &ItemCost, unit: Option<f64>) -> Option<RealCost> {
             let pct = ic.real_pct.or_else(|| {
                 ic.real_units
                     .zip(unit)
-                    .map(|(u, w)| buildcosts::window_pct(u, w))
+                    .map(|(u, w)| super::prices::Prices::window_pct(u, w))
             })?;
             Some(RealCost {
                 cost: Estimate {
@@ -485,7 +485,7 @@ fn real_from_built(matched: &[&Built], unit: Option<f64>) -> Option<RealCost> {
     match step {
         Step::Subscription => {
             let total: f64 = same.iter().map(|b| b.units).sum();
-            let pct = unit.map(|w| buildcosts::window_pct(total, w))?;
+            let pct = unit.map(|w| super::prices::Prices::window_pct(total, w))?;
             Some(RealCost {
                 cost: Estimate {
                     source: step,
@@ -509,7 +509,7 @@ fn real_from_built(matched: &[&Built], unit: Option<f64>) -> Option<RealCost> {
                 cost: Estimate {
                     source: s,
                     unit: CostUnit::Dollars,
-                    value: Some(buildcosts::round(total, 4)),
+                    value: Some(super::prices::Prices::round(total, 4)),
                     has_fallback: false,
                 },
                 hover: None,
@@ -531,7 +531,7 @@ fn real_from_built(matched: &[&Built], unit: Option<f64>) -> Option<RealCost> {
                     cost: Estimate {
                         source: step,
                         unit: CostUnit::QuotaPct,
-                        value: Some(buildcosts::round(total_quota, 2)),
+                        value: Some(super::prices::Prices::round(total_quota, 2)),
                         has_fallback: false,
                     },
                     hover: (total_tokens > 0.0).then(|| Estimate::format_tokens(total_tokens)),
@@ -558,7 +558,7 @@ fn real_from_log(matched: &[&LogBuild], unit: Option<f64>) -> Option<RealCost> {
             cost: Estimate {
                 source: Step::Api,
                 unit: CostUnit::Dollars,
-                value: Some(buildcosts::round(usd, 4)),
+                value: Some(super::prices::Prices::round(usd, 4)),
                 has_fallback: false,
             },
             hover: None,
@@ -584,7 +584,7 @@ fn real_from_log(matched: &[&LogBuild], unit: Option<f64>) -> Option<RealCost> {
     }
     if matched.iter().any(|l| l.units.is_some()) {
         let total: f64 = matched.iter().filter_map(|l| l.units).sum();
-        let pct = unit.map(|w| buildcosts::window_pct(total, w))?;
+        let pct = unit.map(|w| super::prices::Prices::window_pct(total, w))?;
         return Some(RealCost {
             cost: Estimate {
                 source: Step::Subscription,
@@ -692,7 +692,7 @@ pub fn price(lanes: &mut [(&'static str, LaneDone)], prices: &Prices, now: Times
             };
             match resolved {
                 Ok(resolved) => {
-                    let priced = buildcosts::estimate_for(&on, &resolved, &row.size, &row.kind);
+                    let priced = Estimate::estimate_for(&on, &resolved, &row.size, &row.kind);
                     row.model = logged_by
                         .as_ref()
                         .map(|(m, _)| m.clone())

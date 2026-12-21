@@ -3,7 +3,7 @@ use jiff::Timestamp;
 use prw_dev::quota_read::QuotaRead;
 use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::buildcosts::{self, Built, PriceOn};
-use prw_dev::reader::estimate::CostUnit;
+use prw_dev::reader::estimate::{CostUnit, Estimate};
 use prw_dev::reader::itemcosts;
 use prw_dev::reader::items::{Kind, Size};
 use prw_dev::reader::queue::QueueRow;
@@ -464,7 +464,7 @@ fn signin_estimate_uses_bracketed_quota_pct_and_falls_back_to_tokens() {
         ..QueueRow::default()
     }];
     let empty_costs = BTreeMap::new();
-    buildcosts::price_on(
+    Estimate::price_on(
         &mut rows,
         &PriceOn {
             built: &all,
@@ -494,7 +494,7 @@ fn signin_estimate_uses_bracketed_quota_pct_and_falls_back_to_tokens() {
         kind: Some(Kind::Bug),
         ..QueueRow::default()
     }];
-    buildcosts::price_on(
+    Estimate::price_on(
         &mut fallback_rows,
         &PriceOn {
             built: &unbracketed,
@@ -799,7 +799,7 @@ fn exhausted_signin_pool_writes_rest_and_falls_through_in_chain_settings_and_gat
         ..QueueRow::default()
     }];
     let empty_costs = BTreeMap::new();
-    buildcosts::price_on(
+    Estimate::price_on(
         &mut rows,
         &PriceOn {
             built: &[],

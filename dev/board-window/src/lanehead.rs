@@ -2,10 +2,10 @@ use crate::cards::Head;
 use crate::gatewords::GateWords;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
-use crate::reader::buildcosts;
 use crate::reader::estimate::{CostUnit, Estimate, SourceTotal};
 use crate::reader::flight::{Flight, InFlight};
 use crate::reader::items::Priority;
+use crate::reader::prices::Prices;
 use crate::reader::queue::QueueRow;
 use crate::reader::runner::State;
 use crate::reader::shipping::StageState;
@@ -160,7 +160,7 @@ impl LaneHead {
                     let value = if sum > 0.0 && sum < 0.1 {
                         "under 0.1\u{a0}%".to_string()
                     } else {
-                        format!("≈ {}\u{a0}%", buildcosts::round(sum, 1))
+                        format!("≈ {}\u{a0}%", Prices::round(sum, 1))
                     };
                     out.push(SourceTotal {
                         source: step,
@@ -186,7 +186,7 @@ impl LaneHead {
                     } else {
                         let sum: f64 = vals.iter().sum();
                         (
-                            format!("≈ ${:.2}", buildcosts::round(sum, 2)),
+                            format!("≈ ${:.2}", Prices::round(sum, 2)),
                             step.short_name().to_string(),
                         )
                     };

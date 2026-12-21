@@ -29,8 +29,6 @@ static SHIP: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(&format!(r"/{PROGRAM} run ship ([0-9a-f]{{7,40}})\b")).ok());
 static TOOLS_LAND: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(&format!(r"/{PROGRAM} run tools-land\b")).ok());
-static HEALTH_CHECK: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"prw-dev run health-check\b"));
 static STEP: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^\d\d:\d\d "));
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -293,10 +291,6 @@ impl<'a> Look<'a> {
 
     fn step_of(&self, label: &str) -> Option<Timestamp> {
         self.steps.get(label).copied().flatten()
-    }
-
-    pub fn is_health_check(command: &str) -> bool {
-        HEALTH_CHECK.is_match(command)
     }
 
     pub fn life_of(&self, s: &Stuck) -> Option<Timestamp> {

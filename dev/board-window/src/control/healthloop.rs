@@ -17,11 +17,11 @@ use std::time::Duration;
 const EVERY: Duration = Duration::from_secs(30);
 
 pub(crate) struct HealthLoop<'a> {
-    pub(crate) tools: &'a Path,
+    tools: &'a Path,
 }
 
 impl HealthLoop<'_> {
-    pub(crate) fn command(&self) -> Command {
+    fn command(&self) -> Command {
         let mut check = Program::part(self.tools);
         check.arg("health-check");
         check
@@ -82,7 +82,3 @@ impl HealthLoop<'_> {
 pub fn main(tools: &Path) -> i32 {
     HealthLoop { tools }.run()
 }
-
-#[cfg(test)]
-#[path = "tests/healthloop.rs"]
-mod tests;

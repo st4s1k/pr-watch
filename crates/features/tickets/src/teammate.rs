@@ -5,6 +5,7 @@ use prw_store::store::Db;
 use serde_json::Value;
 
 use crate::read::{self, Read};
+use crate::rules::standin::key_order;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct TeammateWait {
@@ -13,16 +14,6 @@ pub(crate) struct TeammateWait {
     pub(crate) status: String,
     pub(crate) url: String,
     pub(crate) more: usize,
-}
-
-fn key_order(key: &str) -> (&str, u64, &str) {
-    match key.rsplit_once('-') {
-        Some((prefix, num)) => match num.parse::<u64>() {
-            Ok(n) => (prefix, n, key),
-            Err(_) => (key, 0, key),
-        },
-        None => (key, 0, key),
-    }
 }
 
 impl TeammateWait {

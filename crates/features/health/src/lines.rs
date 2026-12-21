@@ -6,6 +6,7 @@ use prw_core::config::Settings;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
+use crate::github::Remote;
 use crate::local::Local;
 use crate::problem::Problem;
 
@@ -56,15 +57,7 @@ impl Line {
         )];
         if !problems.iter().any(|p| p.rule() == "github") {
             let repos = settings.watched();
-            let mut hosts: Vec<&str> = repos
-                .iter()
-                .map(prw_types::settings::Repo::host_or_default)
-                .collect();
-            if hosts.is_empty() {
-                hosts.push("github.com");
-            }
-            hosts.sort_unstable();
-            hosts.dedup();
+            let hosts = Remote::hosts(&repos);
             for host in &hosts {
                 lines.push(
                     Line::new(

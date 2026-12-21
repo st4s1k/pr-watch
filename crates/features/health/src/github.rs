@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::process::Failed;
+use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use crate::problem::Problem;
@@ -36,6 +37,16 @@ pub(crate) struct Remote<'a> {
 }
 
 impl Remote<'_> {
+    pub(crate) fn hosts(repos: &[Repo]) -> Vec<&str> {
+        let mut hosts: Vec<&str> = repos.iter().map(Repo::host_or_default).collect();
+        if hosts.is_empty() {
+            hosts.push("github.com");
+        }
+        hosts.sort_unstable();
+        hosts.dedup();
+        hosts
+    }
+
     #[cfg(test)]
     pub(crate) fn problems(&self) -> Vec<Problem> {
         self.look().problems
@@ -44,15 +55,7 @@ impl Remote<'_> {
     pub(crate) fn look(&self) -> RemoteLook {
         let account = self.account;
         let repos = Settings::of(self.state_dir).watched();
-        let mut hosts: Vec<&str> = repos
-            .iter()
-            .map(prw_types::settings::Repo::host_or_default)
-            .collect();
-        if hosts.is_empty() {
-            hosts.push("github.com");
-        }
-        hosts.sort_unstable();
-        hosts.dedup();
+        let hosts = Self::hosts(&repos);
         let mut found = Vec::new();
         let mut unreached = HashSet::new();
         let mut out = Vec::new();

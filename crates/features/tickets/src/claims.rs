@@ -31,6 +31,18 @@ use crate::ticketrun::TicketRun;
 
 const BY: Who = Who::You;
 
+fn reach_rows<'a>(rows: &[&'a Value]) -> Vec<ReachRow<'a>> {
+    rows.iter()
+        .filter_map(|row| {
+            Some(ReachRow {
+                key: row["key"].as_str()?,
+                parent: row["parent"]["key"].as_str(),
+                mine: row["mine"] == true,
+            })
+        })
+        .collect()
+}
+
 struct ListedClaim<'a> {
     key: String,
     named: String,
@@ -54,17 +66,7 @@ impl Claims<'_> {
     pub(crate) fn reach(conn: &Db, key: &str) -> Vec<String> {
         let data = Read::kept(conn);
         let rows = read::all(&data);
-        let snapshots: Vec<ReachRow<'_>> = rows
-            .iter()
-            .filter_map(|row| {
-                Some(ReachRow {
-                    key: row["key"].as_str()?,
-                    parent: row["parent"]["key"].as_str(),
-                    mine: row["mine"] == true,
-                })
-            })
-            .collect();
-        ReachPlan::reach(&snapshots, key)
+        ReachPlan::reach(&reach_rows(&rows), key)
     }
 
     pub fn claim(
@@ -111,17 +113,7 @@ impl Claims<'_> {
         let story = lane.read(|conn| {
             let data = Read::kept(conn);
             let rows = read::all(&data);
-            let snapshots: Vec<ReachRow<'_>> = rows
-                .iter()
-                .filter_map(|row| {
-                    Some(ReachRow {
-                        key: row["key"].as_str()?,
-                        parent: row["parent"]["key"].as_str(),
-                        mine: row["mine"] == true,
-                    })
-                })
-                .collect();
-            ReachPlan::has_children(&snapshots, key)
+            ReachPlan::has_children(&reach_rows(&rows), key)
         })?;
         if let Err(OwnErr::IsStory) = OwnGuard::validate_story(story) {
             return Err(Error::Refused(

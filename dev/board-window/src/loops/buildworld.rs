@@ -22,7 +22,6 @@ use crate::queue::joined::Joined;
 use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
 use crate::queue::ran::Ran;
-use crate::queue::text::slug_of;
 use crate::reader::cloudcompare::Compare;
 use crate::reader::doctors::LANES;
 use crate::reader::hang;
@@ -655,15 +654,6 @@ impl ParkedBuilds for Real {
     }
 
     fn drop_parked(&self, title: &str) {
-        let kept = self.out(&[
-            "rev-parse",
-            "--verify",
-            "--quiet",
-            &format!("refs/parked/{}", slug_of(title)),
-        ]);
-        if !kept.is_empty() {
-            self.out(&["update-ref", "-d", &format!("refs/parked-from/{kept}")]);
-        }
         self.ship.borrow().drop_parked_ref(title);
     }
 

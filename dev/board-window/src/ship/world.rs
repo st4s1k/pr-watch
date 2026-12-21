@@ -557,8 +557,12 @@ impl Real {
     }
 
     pub fn drop_parked_ref(&self, title: &str) {
-        let slug = slug_of(title);
-        self.git(&["update-ref", "-d", &format!("refs/parked/{slug}")]);
+        let parked = format!("refs/parked/{}", slug_of(title));
+        let kept = self.out(&["rev-parse", "--verify", "--quiet", &parked]);
+        if !kept.is_empty() {
+            self.git(&["update-ref", "-d", &format!("refs/parked-from/{kept}")]);
+        }
+        self.git(&["update-ref", "-d", &parked]);
     }
 
     fn all_parts_committed(&self, title: &str, sha: &str, total: u32) -> bool {
@@ -951,7 +955,11 @@ impl ShipQueue for Real {
                                 let _ = fs::rename(&kept, &part);
                                 None
                             }
-                            _ => Some(note),
+                            Err(why) => {
+                                self.say(&format!("  {why}"));
+                                Some(note)
+                            }
+                            Ok(_) => Some(note),
                         }
                     });
                     let Some(note) = parked else {

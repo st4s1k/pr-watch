@@ -107,6 +107,7 @@ pub struct Fake {
     pub macs: VecDeque<bool>,
     pub waits: Vec<String>,
     pub order: Option<Vec<Step>>,
+    pub reorder: Option<(usize, Vec<Step>)>,
     pub pinned: Option<Step>,
     pub cells: Vec<(Step, &'static str)>,
     pub catalog: Option<AgyCatalog>,
@@ -174,6 +175,7 @@ pub fn world(runs: &[Run]) -> Fake {
         macs: VecDeque::new(),
         waits: vec![],
         order: None,
+        reorder: None,
         pinned: None,
         cells: vec![],
         catalog: None,
@@ -407,7 +409,12 @@ impl SessionConfig for Roles {
 impl SessionSources for Roles {
     fn order(&self, stage: &str) -> StageOrder {
         let w = self.borrow();
-        let steps = w.order.clone().unwrap_or_else(|| {
+        let reordered = w
+            .reorder
+            .as_ref()
+            .filter(|(after, _)| w.slept.len() >= *after)
+            .map(|(_, steps)| steps.clone());
+        let steps = reordered.or_else(|| w.order.clone()).unwrap_or_else(|| {
             if Chain::stage(stage) == "plan" {
                 vec![Step::Api, Step::Subscription]
             } else {

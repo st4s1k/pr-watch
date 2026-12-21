@@ -153,6 +153,7 @@ struct WalkChain {
     order: Vec<Step>,
     cells: Vec<(Step, Settings)>,
     rev_cells: Vec<(Step, Settings)>,
+    size: String,
     listed: AgyCatalog,
     base_set: Settings,
     base_review: Option<Settings>,
@@ -518,30 +519,11 @@ impl<'a> Session<'a> {
             self.sources.pick(stage),
             self.sources.masters(),
         );
-        let mut cell_steps = order.clone();
-        if let Some(pin) = pinned {
-            if !cell_steps.contains(&pin) {
-                cell_steps.push(pin);
-            }
-        }
-        let cells: Vec<(Step, Settings)> = cell_steps
-            .iter()
-            .filter_map(|step| Some((*step, self.sources.settings_of(step, stage, &opts.size)?)))
-            .collect();
-        let rev_cells: Vec<(Step, Settings)> = if has_review {
-            cell_steps
-                .iter()
-                .filter_map(|step| {
-                    Some((*step, self.sources.settings_of(step, "review", &opts.size)?))
-                })
-                .collect()
-        } else {
-            vec![]
-        };
         let mut chain = WalkChain {
             order,
-            cells,
-            rev_cells,
+            cells: vec![],
+            rev_cells: vec![],
+            size: opts.size.clone(),
             listed,
             base_set: base.clone(),
             base_review,
@@ -563,6 +545,7 @@ impl<'a> Session<'a> {
             agy_retried: false,
             deaf_tries: 0,
         };
+        self.add_cells(&mut chain, stage);
         if masters.any_agy() {
             for step in Chain::api_agy(&chain.src(), masters) {
                 let held = self.sources.agy_key(&step);
@@ -662,11 +645,7 @@ impl<'a> Session<'a> {
                 chain.start_at = at;
                 return Ok(at);
             }
-            let live = self.sources.masters();
-            let live_pin = self.sources.order(stage).pinned;
-            if live != chain.masters || live_pin != chain.walk.pinned {
-                chain.masters = live;
-                chain.walk.pinned = live_pin;
+            if self.look_again(chain, stage) {
                 chain.steps = self.rechain(chain);
                 chain.quota.fresh_walk();
                 chain.picked = None;
@@ -755,8 +734,7 @@ impl<'a> Session<'a> {
         standing::update_current(|s, now| s.set_wait(wait_why, wait_until, now));
         self.clock.sleep(ROOM_LOOK);
         if chain.walk.waits(chain.masters) {
-            chain.masters = self.sources.masters();
-            chain.walk.pinned = self.sources.order(stage).pinned;
+            self.look_again(chain, stage);
             chain.steps = self.rechain(chain);
         }
         chain.quota.fresh_walk();
@@ -764,6 +742,46 @@ impl<'a> Session<'a> {
         chain.start_at = 0;
         chain.tried = vec![false; chain.steps.len()];
         Ok(())
+    }
+
+    fn look_again(&self, chain: &mut WalkChain, stage: &str) -> bool {
+        let masters = self.sources.masters();
+        let order = self.sources.order(stage);
+        let changed = masters != chain.masters
+            || order.pinned != chain.walk.pinned
+            || order.steps != chain.order;
+        chain.masters = masters;
+        chain.walk.pinned = order.pinned;
+        chain.order = order.steps;
+        if changed {
+            self.add_cells(chain, stage);
+        }
+        changed
+    }
+
+    fn add_cells(&self, chain: &mut WalkChain, stage: &str) {
+        let steps: Vec<Step> = chain
+            .order
+            .iter()
+            .copied()
+            .chain(chain.walk.pinned)
+            .collect();
+        for step in steps {
+            self.add_cell(&mut chain.cells, step, stage, &chain.size);
+            if chain.base_review.is_some() {
+                self.add_cell(&mut chain.rev_cells, step, "review", &chain.size);
+            }
+        }
+    }
+
+    fn add_cell(&self, cells: &mut Vec<(Step, Settings)>, step: Step, stage: &str, size: &str) {
+        if cells.iter().all(|(own, _)| *own != step) {
+            cells.extend(
+                self.sources
+                    .settings_of(&step, stage, size)
+                    .map(|cell| (step, cell)),
+            );
+        }
     }
 
     fn advance(

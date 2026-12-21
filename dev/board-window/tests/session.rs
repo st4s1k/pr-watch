@@ -3782,6 +3782,101 @@ fn an_order_runner_waits_while_the_subscription_is_off_then_runs() {
 }
 
 #[test]
+fn a_waiting_order_runner_walks_the_order_changed_during_its_wait() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription]),
+        reorder: Some((1, vec![Step::Api, Step::Subscription])),
+        on: [Masters::NONE.with(Step::Api, true)].into(),
+        api_ready: true,
+        item_parked: |_, _, sleeps| sleeps >= 3,
+        ..world(&[answered(READY)])
+    };
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "build",
+        Opts {
+            item: "item-1".into(),
+            ..Opts::default()
+        },
+    );
+    assert_eq!(end.result, "READY abc1234 build", "{:?}", w.said);
+    assert_eq!(bins(&w), ["api"]);
+    assert_eq!(w.slept.len(), 1);
+}
+
+#[test]
+fn a_step_an_order_brings_during_the_wait_runs_on_its_own_model_and_effort() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription]),
+        reorder: Some((1, vec![Step::Api, Step::Subscription])),
+        cells: vec![(Step::Api, "sonnet high off")],
+        on: [Masters::NONE.with(Step::Api, true)].into(),
+        api_ready: true,
+        item_parked: |_, _, sleeps| sleeps >= 3,
+        ..world(&[answered(READY)])
+    };
+    run_session(
+        &mut w,
+        "Do it.",
+        "build",
+        Opts {
+            item: "item-1".into(),
+            ..Opts::default()
+        },
+    );
+    assert_eq!(bins(&w), ["api"], "{:?}", w.said);
+    assert_eq!(
+        (
+            after(&w.calls[0], "--model"),
+            after(&w.calls[0], "--effort")
+        ),
+        (Some("sonnet"), Some("high"))
+    );
+}
+
+#[test]
+fn a_pinned_session_keeps_waiting_for_its_pin_when_the_order_changes() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        pinned: Some(Step::Api),
+        order: Some(vec![Step::Subscription]),
+        reorder: Some((1, sessionkit::neon_order())),
+        agy: true,
+        on: [Masters::SUBSCRIPTION.with(GEMINI_SUB, true)].into(),
+        item_parked: |_, _, sleeps| sleeps >= 3,
+        ..world(&[answered(READY)])
+    };
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "build",
+        Opts {
+            item: "item-1".into(),
+            ..Opts::default()
+        },
+    );
+    assert!(end.stopped, "{end:?} {:?}", w.said);
+    assert!(w.calls.is_empty(), "{:?}", bins(&w));
+    assert_eq!(
+        w.said
+            .iter()
+            .filter(|l| l.contains("Claude API credit is pinned and off"))
+            .count(),
+        1,
+        "{:?}",
+        w.said
+    );
+    assert!(
+        w.said.iter().all(|l| !l.contains("no step left to run")),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
 fn a_doctor_waits_while_every_source_is_off() {
     let mut w = Fake {
         pick: Some(Source::Order),

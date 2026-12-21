@@ -13,7 +13,7 @@ no line, or a file whose first heading differs from its line.
 
 ### The status bar's error count costs no read of its own while the Errors pane is closed
 
-- **Changed** With the Errors pane closed, the window no longer reads the whole error list every 10 s just to count it. The status bar takes the count and colour from the page's own read.
+- **Changed** With the Errors pane closed, the window no longer reads the whole error list every 10 s just to count it. The window uses less CPU while it is in view, and the status bar's count and colour work as before.
   Opening the pane still reads every row at once.
 
 ### A story's wait mark goes when your last PR on the story closes

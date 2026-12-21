@@ -8,6 +8,7 @@ use crate::cli::standing::Standing;
 use crate::cli::Cli;
 use crate::config::Settings;
 use crate::session::Kind;
+use prw_types::fresh_dir;
 use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 
@@ -164,9 +165,7 @@ fn default_picks_first_signed_in_provider_and_falls_back_when_rule_signed_out() 
 
 #[test]
 fn the_agy_models_file_is_read_again_only_after_it_changed() {
-    let dir = std::env::temp_dir().join(format!("prw-agy-models-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-agy-models");
     let state = StateDir::new(&dir);
     let file = dir.join(Models::CACHE_FILE);
     let one = json!([{"id": "gemini-4-neon", "name": "Neon", "efforts": ["low"]}]);

@@ -2,6 +2,7 @@ use super::busy::Busy;
 use super::disk::Disk;
 use super::{TargetSweep, World, IDLE};
 use crate::cmds::devhome::DevHome;
+use crate::cmds::devsetup::Setup;
 use crate::cmds::files::say;
 use crate::ship::lane::Lane;
 use std::path::{Path, PathBuf};
@@ -60,13 +61,6 @@ impl Worktrees {
             .ok()
     }
 
-    fn git_stdout(dir: &Path, args: &[&str]) -> Option<String> {
-        let out = Self::git(dir, args)?;
-        out.status
-            .success()
-            .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
-    }
-
     fn is_safe_to_prune(clone: &Path, folder: &Path) -> bool {
         let Some(sym) = Self::git(folder, &["symbolic-ref", "-q", "HEAD"]) else {
             return false;
@@ -74,18 +68,18 @@ impl Worktrees {
         if sym.status.success() {
             return false;
         }
-        let Some(sha) = Self::git_stdout(folder, &["rev-parse", "--verify", "-q", "HEAD"])
-            .filter(|s| !s.is_empty())
+        let Some(sha) =
+            Setup::git(folder, &["rev-parse", "--verify", "-q", "HEAD"]).filter(|s| !s.is_empty())
         else {
             return false;
         };
-        let Some(status) = Self::git_stdout(folder, &["status", "--porcelain"]) else {
+        let Some(status) = Setup::git(folder, &["status", "--porcelain"]) else {
             return false;
         };
         if !status.is_empty() {
             return false;
         }
-        let Some(branches) = Self::git_stdout(clone, &["branch", "-a", "--contains", &sha]) else {
+        let Some(branches) = Setup::git(clone, &["branch", "-a", "--contains", &sha]) else {
             return false;
         };
         branches.lines().any(|line| {
@@ -113,13 +107,13 @@ impl Worktrees {
     }
 
     pub fn waits_clean(folder: &Path, commits: &[String]) -> bool {
-        let Some(head) = Self::git_stdout(folder, &["rev-parse", "HEAD"]) else {
+        let Some(head) = Setup::git(folder, &["rev-parse", "HEAD"]) else {
             return false;
         };
         let waits = commits.iter().any(|sha| {
             !sha.is_empty() && (head.starts_with(sha.as_str()) || sha.starts_with(&head))
         });
-        waits && Self::git_stdout(folder, &["status", "--porcelain"]).is_some_and(|s| s.is_empty())
+        waits && Setup::git(folder, &["status", "--porcelain"]).is_some_and(|s| s.is_empty())
     }
 
     pub fn prune_at(

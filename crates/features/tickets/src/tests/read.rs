@@ -435,3 +435,101 @@ fn kept_row_with_null_description_is_asked_and_description_failure_propagates() 
     let err = Read::fetch(&fail_board, Arc::new(old_kept), 1_000, &Testing::default()).unwrap_err();
     assert_eq!(err.status(), Some(503));
 }
+
+const LONG_TEXT: &str = "forty letters of one description's words";
+
+fn long_doc() -> Value {
+    json!({
+        "type": "doc",
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": LONG_TEXT}]}]
+    })
+}
+
+fn text_at(doc: &Value) -> *const u8 {
+    doc["content"][0]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .as_ptr()
+}
+
+fn story_ticket(key: &str, updated: &str) -> Ticket {
+    use prw_core::jira::ticket::TicketStatus;
+    let mut one = Ticket::stub(key.parse().unwrap());
+    one.status = TicketStatus {
+        name: "In Progress".into(),
+        category: "indeterminate".into(),
+    };
+    one.issue_type = IssueType {
+        name: "Story".into(),
+        subtask: false,
+    };
+    one.updated = updated.into();
+    one
+}
+
+fn board_of(mine: Vec<Ticket>, family: Vec<Ticket>) -> prw_core::ticketboard::MockTicketBoard {
+    use prw_core::jira::ticket::{Person, TicketList};
+    let mut board = crate::check::tests::mock_board();
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_me().returning(|| Ok(Person::default()));
+    board.expect_my_tickets().return_once(move |_| {
+        Ok(TicketList {
+            tickets: mine,
+            ..TicketList::default()
+        })
+    });
+    board.expect_subtasks_of().return_once(move |_| Ok(family));
+    board.expect_descriptions().never();
+    board
+}
+
+#[test]
+fn a_row_holds_its_tickets_description_moved_not_copied() {
+    let mut ticket = Ticket::stub("PRJ-1".parse().unwrap());
+    ticket.description = long_doc();
+    let before = text_at(&ticket.description);
+
+    let one = super::row("https://j.test", ticket, None);
+
+    assert_eq!(one["descriptionDoc"], long_doc());
+    assert_eq!(text_at(&one["descriptionDoc"]), before);
+}
+
+#[test]
+fn a_kept_description_reaches_the_answers_row_moved_not_copied() {
+    use crate::testing::Testing;
+
+    let updated = "2026-12-10T10:00:00Z";
+    let kept = Arc::new(json!({
+        "rows": [{"key": "PRJ-1", "updated": updated, "descriptionDoc": long_doc()}],
+        "family": []
+    }));
+    let before = text_at(&kept["rows"][0]["descriptionDoc"]);
+    let board = board_of(vec![story_ticket("PRJ-1", updated)], Vec::new());
+
+    let got = Read::fetch(&board, kept, 1_000, &Testing::default()).unwrap();
+
+    assert_eq!(got["rows"][0]["descriptionDoc"], long_doc());
+    assert_eq!(text_at(&got["rows"][0]["descriptionDoc"]), before);
+}
+
+#[test]
+fn a_subtasks_description_reaches_the_answers_family_moved_not_copied() {
+    use crate::testing::Testing;
+
+    let mut story = story_ticket("PRJ-1", "2026-12-10T10:00:00Z");
+    story.description = json!({"type": "doc", "content": []});
+    let mut child = subtask("PRJ-2");
+    child.updated = "2026-12-10T10:00:00Z".into();
+    child.description = long_doc();
+    let before = text_at(&child.description);
+    let board = board_of(vec![story], vec![child]);
+
+    let got = Read::fetch(&board, Arc::new(Value::Null), 1_000, &Testing::default()).unwrap();
+
+    assert_eq!(got["family"][0]["key"], "PRJ-2");
+    assert_eq!(got["family"][0]["descriptionDoc"], long_doc());
+    assert_eq!(text_at(&got["family"][0]["descriptionDoc"]), before);
+}

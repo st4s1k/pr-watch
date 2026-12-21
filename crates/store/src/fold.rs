@@ -105,12 +105,6 @@ pub(crate) const PR_TABLES: &[PrTable] = &[
         delete: false,
         copy_on_merge: true,
     },
-    PrTable {
-        table: "pr_links",
-        key: PrKey::Pr,
-        delete: false,
-        copy_on_merge: true,
-    },
 ];
 
 pub struct Fold<'t> {

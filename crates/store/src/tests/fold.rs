@@ -195,6 +195,10 @@ const NOT_PR_KEYED: &[(&str, &str)] = &[
         "key is an error dedup key and pr is an integer PR number",
     ),
     ("memory", "key is a memory entry name"),
+    (
+        "pr_links",
+        "History writes and reads a link under the owner/repo key of GitHub's search, never under the repo's short name",
+    ),
 ];
 
 #[test]

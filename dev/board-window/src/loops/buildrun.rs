@@ -470,8 +470,11 @@ impl<'a> Run<'a> {
                 return Err(STOPPING);
             }
             self.base.clear();
-            let lane = self.queue.lane();
-            return Err(if Nap::idle(self.pass, On::idle_words(&lane), code) {
+            let (lane, queue) = (self.queue.lane(), self.queue);
+            let mut stir =
+                |_: &mut _| !queue.work_at(&from).is_empty() || queue.first_lifted().is_some();
+            let stopped = Nap::idle(self.pass, On::idle_words(&lane), code, &mut stir);
+            return Err(if stopped {
                 Next::End(LoopEnd::Stopped)
             } else {
                 Next::Again

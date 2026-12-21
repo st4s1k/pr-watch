@@ -15,6 +15,7 @@ use prw_dev::reader::parts::Parts;
 use prw_dev::reader::settings::RunsWhere;
 use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
+use prw_dev::session::waits::LOOK;
 use prw_dev::session::End;
 use prw_dev::ship::Replayed;
 use std::cell::RefCell;
@@ -94,6 +95,7 @@ struct Kit {
     refused: String,
     stopping: bool,
     restart_looks: u32,
+    stop_at_slept: Option<u64>,
     flags: LoopFlags,
     over: Option<u32>,
     wait: String,
@@ -144,6 +146,18 @@ fn ready(sha: &str, title: &str) -> End {
 
 fn next<T>(looks: &mut Vec<T>) -> Option<T> {
     (!looks.is_empty()).then(|| looks.remove(0))
+}
+
+const NAP_READS: usize = (IDLE_WAIT / LOOK) as usize;
+
+fn napping<'a>(items: &[&'a str]) -> Vec<&'a str> {
+    items
+        .iter()
+        .flat_map(|&item| {
+            let naps = if item.is_empty() { NAP_READS } else { 0 };
+            std::iter::once(item).chain(std::iter::repeat_n("", naps))
+        })
+        .collect()
 }
 
 fn pick(title: &str, body: &str) -> Pick {
@@ -242,7 +256,11 @@ impl PassWorld for PassKit<'_> {
         self.0.borrow_mut().said.push(line.into());
     }
     fn sleep(&mut self, seconds: u64) {
-        self.0.borrow_mut().slept += seconds;
+        let mut w = self.0.borrow_mut();
+        w.slept += seconds;
+        if w.stop_at_slept.is_some_and(|at| w.slept >= at) {
+            w.stopping = true;
+        }
     }
     fn came(&mut self) -> bool {
         self.0.borrow().stopping
@@ -722,26 +740,23 @@ fn run(w: &mut Kit) -> LoopEnd {
 
 #[test]
 fn an_item_is_built_on_main_and_shipped_beside_the_next_pass() {
-    let mut w = kit("", &["First.", ""], vec![ready("sha1", "First.")]);
+    let mut w = kit("", &napping(&["First.", ""]), vec![ready("sha1", "First.")]);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(
-        w.steps,
-        [
-            "dev tree",
-            "groom",
-            "base main0",
-            "keep",
-            "sweep stamp",
-            "session build",
-            "sweep used",
-            "ship sha1",
-            "groom",
-            "base sha1",
-            "groom",
-            "base main0",
-            "unstop"
-        ]
-    );
+    let built = [
+        "dev tree",
+        "groom",
+        "base main0",
+        "keep",
+        "sweep stamp",
+        "session build",
+        "sweep used",
+        "ship sha1",
+        "groom",
+        "base sha1",
+    ];
+    let nap = ["base sha1"; NAP_READS];
+    let end = ["groom", "base main0", "unstop"];
+    assert_eq!(w.steps, [&built[..], &nap, &end].concat());
     assert_eq!(
         w.said,
         [
@@ -993,7 +1008,7 @@ fn a_build_cut_off_is_the_same_item_again_later_set_aside_each_time() {
         cut(|end| end.offline = true),
         ready("a", "x"),
     ];
-    let mut w = kit("", &["A.", "A.", "A.", "A.", "A.", ""], sessions);
+    let mut w = kit("", &napping(&["A.", "A.", "A.", "A.", "A.", ""]), sessions);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     let said = [
         "  the account's usage limit: the same item again at 20:51 (the limit resets 20:50)",
@@ -1013,7 +1028,11 @@ fn a_build_cut_off_is_the_same_item_again_later_set_aside_each_time() {
 fn cut_off_by_the_login_it_builds_again_with_no_wait() {
     let mut login = ended("", "opus");
     login.cutoff.login = true;
-    let mut w = kit("", &["A.", "A.", ""], vec![login, ready("a", "x")]);
+    let mut w = kit(
+        "",
+        &napping(&["A.", "A.", ""]),
+        vec![login, ready("a", "x")],
+    );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(
         w.said_like(&["  the"]),
@@ -1025,8 +1044,52 @@ fn cut_off_by_the_login_it_builds_again_with_no_wait() {
 }
 
 #[test]
+fn an_idle_lane_starts_an_item_queued_during_its_nap_at_the_next_look() {
+    let mut w = kit("", &["", "", "B.", "B."], vec![ready("sha1", "B.")]);
+    w.stop_after = 1;
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["B."]);
+    assert_eq!(w.slept, LOOK);
+    assert_eq!(
+        w.said_like(&["no features"]),
+        ["no features queued: waiting for one"]
+    );
+}
+
+#[test]
+fn an_idle_lane_with_an_empty_queue_reads_it_once_a_look() {
+    let empty = vec![""; 1 + (IDLE_WAIT / LOOK) as usize];
+    let mut w = kit("", &empty, vec![]);
+    w.stop_at_slept = Some(IDLE_WAIT);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.slept, IDLE_WAIT);
+    assert_eq!(w.count("base main0"), empty.len());
+    assert_eq!(
+        w.said_like(&["no features"]),
+        ["no features queued: waiting for one"]
+    );
+    assert!(w.tasks.is_empty());
+}
+
+#[test]
+fn a_stop_during_the_idle_nap_ends_it_at_once() {
+    let mut w = kit("", &[""; 20], vec![]);
+    w.stop_at_slept = Some(3 * LOOK);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.slept, 3 * LOOK);
+    assert_eq!(
+        w.said,
+        [
+            "no features queued: waiting for one",
+            "STOP file: the wait ends",
+            "stopped (STOP file)"
+        ]
+    );
+}
+
+#[test]
 fn the_usage_gate_holds_the_next_build() {
-    let mut w = kit("", &[""], vec![]);
+    let mut w = kit("", &napping(&[""]), vec![]);
     w.gates = vec![false];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(
@@ -1070,11 +1133,21 @@ fn a_commit_to_ship_first_is_said_and_the_first_item_builds_on_it() {
 fn cut_off_by_the_usage_limit_the_next_try_builds_on_the_same_base() {
     let mut limited = ended("", "opus");
     limited.limited = true;
-    let mut w = kit("", &["A.", "A.", ""], vec![limited, ready("a", "x")]);
+    let mut w = kit(
+        "",
+        &napping(&["A.", "A.", ""]),
+        vec![limited, ready("a", "x")],
+    );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
+    let nap = ["base a"; NAP_READS];
     assert_eq!(
         w.starting("base"),
-        ["base main0", "base main0", "base a", "base main0"]
+        [
+            &["base main0", "base main0", "base a"][..],
+            &nap,
+            &["base main0"]
+        ]
+        .concat()
     );
     assert!(w.tasks[1].contains("build on commit main0, not origin/main"));
 }
@@ -1385,7 +1458,7 @@ fn passes_that_drop_tests_items_are_no_build_tries() {
 
 #[test]
 fn the_feature_runner_starts_nothing_while_bugs_are_queued() {
-    let mut w = kit("", &["First.", ""], vec![ready("sha1", "x")]);
+    let mut w = kit("", &napping(&["First.", ""]), vec![ready("sha1", "x")]);
     w.bug_counts = vec![3, 3, 0];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(
@@ -1428,7 +1501,7 @@ fn a_ship_held_for_bugs_is_shipped_again_not_built_again() {
         (vec!["First.", ""], vec![0, 2, 0]),
         (vec!["First.", "", ""], vec![]),
     ] {
-        let mut w = kit("", &items, vec![ready("sha1", "x")]);
+        let mut w = kit("", &napping(&items), vec![ready("sha1", "x")]);
         (w.ships, w.bug_counts) = (vec!["held".into(), "shipped".into()], bugs);
         assert_eq!(run(&mut w), LoopEnd::Stopped);
         assert_eq!(w.starting("ship"), ["ship sha1", "ship sha1"]);

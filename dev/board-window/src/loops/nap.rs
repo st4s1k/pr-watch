@@ -31,13 +31,18 @@ impl Nap {
         }
     }
 
-    pub fn idle(w: &mut dyn PassWorld, words: &str, code: &str) -> bool {
+    pub fn idle<'w>(
+        w: &mut (dyn PassWorld + 'w),
+        words: &str,
+        code: &str,
+        stir: &mut dyn FnMut(&mut (dyn PassWorld + 'w)) -> bool,
+    ) -> bool {
         if !w.idle() {
             w.say(words);
         }
         w.set_idle(true);
         w.standing_stage(Stage::Idle, "");
-        Self::stop(w, IDLE_WAIT, &mut |_| false);
+        Self::stop(w, IDLE_WAIT, stir);
         Self::new_code(w, code)
     }
 

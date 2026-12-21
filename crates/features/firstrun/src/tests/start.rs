@@ -3,6 +3,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::Ask;
+use prw_types::fresh_dir;
 
 fn signed_in_on(wanted: &'static str) -> MockGitHost {
     let mut account = MockGitHost::new();
@@ -19,9 +20,7 @@ fn signed_in_on(wanted: &'static str) -> MockGitHost {
 
 #[test]
 fn start_writes_per_repo_host_without_top_level_github_host_or_me() {
-    let dir = std::env::temp_dir().join(format!("prw-firstrun-start-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-firstrun-start");
     let state_dir = StateDir::new(&dir);
 
     let account = signed_in_on("ghe.acme.test");
@@ -65,9 +64,7 @@ fn a_watched_repo_ticked_again_keeps_its_settings_when_github_spells_it_in_capit
 
 #[test]
 fn a_first_run_saved_while_a_usage_key_is_saved_at_the_same_moment_keeps_both() {
-    let dir = std::env::temp_dir().join(format!("prw-firstrun-race-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-firstrun-race");
     std::fs::write(dir.join("config.json"), json!({"me": "octo"}).to_string()).unwrap();
     let state_dir = StateDir::new(&dir);
     let (paused, paused_rx) = std::sync::mpsc::sync_channel(1);

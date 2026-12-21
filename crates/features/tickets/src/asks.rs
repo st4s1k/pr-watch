@@ -29,15 +29,19 @@ impl Asks {
     }
 
     pub fn all(conn: &impl AsRx) -> Vec<Value> {
-        conn.as_rx()
-            .query_map("SELECT data FROM ticket_asks ORDER BY rowid", [], |row| {
+        let rx = conn.as_rx();
+        let all = || {
+            rx.query_map("SELECT data FROM ticket_asks ORDER BY rowid", [], |row| {
                 row.get::<_, String>(0)
             })
             .map(|rows| {
                 rows.into_iter()
                     .filter_map(|data| serde_json::from_str(&data).ok())
-                    .collect()
+                    .collect::<Vec<Value>>()
             })
+        };
+        rx.shelved("ticket_asks", all, Vec::clone)
+            .unwrap_or_else(all)
             .unwrap_or_default()
     }
 

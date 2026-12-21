@@ -1,6 +1,9 @@
+use std::collections::HashMap;
+
 use crate::keep::{self, Say};
+pub use crate::moverow::MoveRow;
 use crate::registry::Registry;
-use crate::store::{broken, params, AsRx, Db, Row, Rx, SqlResult, Tx};
+use crate::store::{broken, params, AsRx, Db, Rx, SqlResult, Tx};
 use prw_core::log;
 use prw_core::state::State;
 use prw_core::table::{TableDef, Who};
@@ -59,21 +62,6 @@ pub struct KeyState {
     pub parked: bool,
     pub job: String,
     pub waiting: String,
-}
-
-#[derive(Serialize)]
-pub struct MoveRow {
-    pub id: i64,
-    pub tbl: String,
-    pub key: String,
-    pub event: String,
-    pub from: String,
-    pub to: String,
-    pub by: String,
-    pub at: String,
-    pub why: String,
-    pub version: i64,
-    pub refused: bool,
 }
 
 #[must_use = "a sent move tells its line once the transaction commits"]
@@ -358,8 +346,9 @@ impl KeyState {
                 },
             )
             .map_err(broken)?;
+        let mut waiting = Self::waiting(&rx).map_err(broken)?;
         for state in &mut states {
-            state.waiting = Self::waiting_of(&rx, &state.key).map_err(broken)?;
+            state.waiting = waiting.remove(&state.key).unwrap_or_default();
             let by_hand = state.tbl == "step"
                 && state.state == "done"
                 && keep::note_get_rx(&rx, LEFT_BY_HAND, &state.key)
@@ -373,19 +362,29 @@ impl KeyState {
         Ok(states)
     }
 
-    fn waiting_of(rx: &Rx<'_>, key: &str) -> SqlResult<String> {
-        let lines = rx.query_map(
-            "SELECT job, outcome FROM dones WHERE key = ?1 AND taken = 0 ORDER BY at, job",
-            [key],
+    fn waiting(rx: &Rx<'_>) -> SqlResult<HashMap<String, String>> {
+        let rows: Vec<(String, String)> = rx.query_map(
+            "SELECT key, job, outcome FROM dones WHERE taken = 0 ORDER BY at, job",
+            [],
             |row| {
-                Ok(format!(
-                    "done {} of {} waits for its turn",
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(0)?
+                Ok((
+                    row.get(0)?,
+                    format!(
+                        "done {} of {} waits for its turn",
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(1)?
+                    ),
                 ))
             },
         )?;
-        Ok(lines.join("; "))
+        let mut lines: HashMap<String, Vec<String>> = HashMap::new();
+        for (key, line) in rows {
+            lines.entry(key).or_default().push(line);
+        }
+        Ok(lines
+            .into_iter()
+            .map(|(key, lines)| (key, lines.join("; ")))
+            .collect())
     }
 }
 
@@ -402,8 +401,9 @@ pub struct Kept {
 
 impl Kept {
     pub fn read(conn: &impl AsRx, tbl: &str, key: &str) -> Result<Option<Kept>, Failure> {
-        conn.as_rx()
-            .query_opt(
+        let rx = conn.as_rx();
+        Self::shelved(&rx, tbl, |rows| rows.get(key).cloned()).unwrap_or_else(|| {
+            rx.query_opt(
                 "SELECT state, version, since, owner_job, parked, why, parked_at FROM states WHERE tbl = ?1 AND key = ?2",
                 params![tbl, key],
                 |row| {
@@ -419,6 +419,19 @@ impl Kept {
                 },
             )
             .map_err(broken)
+        })
+    }
+
+    pub(crate) fn shelved<T>(
+        rx: &Rx<'_>,
+        tbl: &str,
+        pick: impl FnOnce(&HashMap<String, Kept>) -> T,
+    ) -> Option<Result<T, Failure>> {
+        rx.shelved(
+            &format!("states:{tbl}"),
+            || Kept::table(rx, tbl).map(|rows| rows.into_iter().collect()),
+            pick,
+        )
     }
 
     pub fn table(conn: &impl AsRx, tbl: &str) -> Result<Vec<(String, Kept)>, Failure> {
@@ -594,118 +607,6 @@ impl Refused<'_> {
             tracing::info!(target: log::STATE_MACHINE, "{tbl}: {changed} unparked: a refused {event} parked them");
         }
         Ok(changed)
-    }
-}
-
-const MOVE_COLUMNS: &str = "id, tbl, key, event, frm, \"to\", \"by\", at, why, version, refused";
-
-fn move_row(row: &Row) -> SqlResult<MoveRow> {
-    Ok(MoveRow {
-        id: row.get(0)?,
-        tbl: row.get(1)?,
-        key: row.get(2)?,
-        event: row.get(3)?,
-        from: row.get(4)?,
-        to: row.get(5)?,
-        by: row.get(6)?,
-        at: clock::stamp(row.get(7)?),
-        why: row.get(8)?,
-        version: row.get(9)?,
-        refused: row.get::<_, i64>(10)? != 0,
-    })
-}
-
-impl MoveRow {
-    pub fn since(conn: &impl AsRx, since: i64) -> Result<Vec<MoveRow>, Failure> {
-        conn.as_rx()
-            .query_map(
-                &format!("SELECT {MOVE_COLUMNS} FROM moves WHERE at >= ?1 ORDER BY id"),
-                [since],
-                move_row,
-            )
-            .map_err(broken)
-    }
-
-    pub fn last(conn: &impl AsRx, tbl: &str, key: &str) -> Result<Option<MoveRow>, Failure> {
-        conn.as_rx()
-            .query_opt(
-                &format!(
-                    "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
-                 ORDER BY id DESC LIMIT 1"
-                ),
-                [tbl, key],
-                move_row,
-            )
-            .map_err(broken)
-    }
-
-    pub fn newest(
-        conn: &impl AsRx,
-        tbl: &str,
-        key: &str,
-        event: &str,
-    ) -> Result<Option<MoveRow>, Failure> {
-        conn.as_rx()
-            .query_opt(
-                &format!(
-                    "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND event = ?3 AND refused = 0
-                 ORDER BY id DESC LIMIT 1"
-                ),
-                [tbl, key, event],
-                move_row,
-            )
-            .map_err(broken)
-    }
-
-    pub fn recent(
-        conn: &impl AsRx,
-        tbl: &str,
-        key: &str,
-        count: usize,
-    ) -> Result<Vec<MoveRow>, Failure> {
-        let mut moves = conn
-            .as_rx()
-            .query_map(
-                &format!(
-                    "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
-                 ORDER BY id DESC LIMIT ?3"
-                ),
-                params![tbl, key, i64::try_from(count).unwrap_or(i64::MAX)],
-                move_row,
-            )
-            .map_err(broken)?;
-        moves.reverse();
-        Ok(moves)
-    }
-
-    pub fn entries(conn: &impl AsRx, tbl: &str, key: &str, to: &str) -> Result<u64, Failure> {
-        conn.as_rx()
-            .query_row(
-                "SELECT COUNT(*) FROM moves WHERE tbl = ?1 AND key = ?2 AND \"to\" = ?3 AND refused = 0",
-                params![tbl, key, to],
-                |row| row.get::<_, i64>(0),
-            )
-            .map(|count| u64::try_from(count).unwrap_or(0))
-            .map_err(broken)
-    }
-
-    pub fn after_last(
-        conn: &impl AsRx,
-        tbl: &str,
-        key: &str,
-        event: &str,
-    ) -> Result<Vec<MoveRow>, Failure> {
-        conn.as_rx()
-            .query_map(
-                &format!(
-                    "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
-                     AND id > COALESCE((SELECT MAX(id) FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0 AND event = ?3), 0)
-                     ORDER BY id"
-                ),
-                [tbl, key, event],
-                move_row,
-            )
-            .map_err(broken)
     }
 }
 

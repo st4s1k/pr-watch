@@ -1,6 +1,7 @@
 use std::collections::HashMap;
+use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use prw_settings::file::ConfigFile;
 use prw_store::store::Db;
@@ -8,6 +9,7 @@ use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::dataversion::DataVersion;
+use crate::flight::Flight;
 
 #[derive(Clone, PartialEq, Eq)]
 struct StateMark {
@@ -19,6 +21,13 @@ struct CachedEntry {
     watcher: DataVersion,
     mark: Option<StateMark>,
     value: Option<Value>,
+    building: Option<(StateMark, Arc<Flight>)>,
+}
+
+enum Asked {
+    Kept(Value),
+    Wait(Arc<Flight>),
+    Build(StateMark, Arc<Flight>),
 }
 
 pub struct StateCache;
@@ -35,7 +44,7 @@ impl StateCache {
             .map(PathBuf::from)
     }
 
-    fn current_mark(path: &PathBuf, state_dir: &StateDir) -> Option<(StateMark, Option<Value>)> {
+    fn ask(path: &PathBuf, state_dir: &StateDir) -> Option<Asked> {
         let config_stamp = ConfigFile::of(state_dir).stamp();
         let mut table = Self::table()
             .lock()
@@ -48,31 +57,48 @@ impl StateCache {
                 watcher,
                 mark: None,
                 value: None,
+                building: None,
             })
         };
         let mark = StateMark {
             data_version: entry.watcher.now(),
             config_stamp,
         };
-        let hit = if entry.mark.as_ref() == Some(&mark) {
-            entry.value.clone()
-        } else {
-            None
-        };
-        Some((mark, hit))
+        if let Some(value) = entry
+            .value
+            .as_ref()
+            .filter(|_| entry.mark.as_ref() == Some(&mark))
+        {
+            return Some(Asked::Kept(value.clone()));
+        }
+        if let Some((_, flight)) = entry.building.as_ref().filter(|(built, _)| *built == mark) {
+            return Some(Asked::Wait(Arc::clone(flight)));
+        }
+        let flight = Arc::new(Flight::default());
+        entry.building = Some((mark.clone(), Arc::clone(&flight)));
+        Some(Asked::Build(mark, flight))
     }
 
-    fn store(path: &PathBuf, mark: StateMark, value: Value) {
-        let mut table = Self::table()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(entry) = table.get_mut(path) else {
-            return;
-        };
-        if entry.watcher.now() == mark.data_version {
-            entry.mark = Some(mark);
-            entry.value = Some(value);
+    fn land(path: &PathBuf, mark: StateMark, flight: &Arc<Flight>, value: Option<&Value>) {
+        {
+            let mut table = Self::table()
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(entry) = table.get_mut(path) {
+                if entry
+                    .building
+                    .as_ref()
+                    .is_some_and(|(_, building)| Arc::ptr_eq(building, flight))
+                {
+                    entry.building = None;
+                }
+                if let Some(value) = value.filter(|_| entry.watcher.now() == mark.data_version) {
+                    entry.mark = Some(mark);
+                    entry.value = Some(value.clone());
+                }
+            }
         }
+        flight.land(value.cloned());
     }
 
     pub fn get_or_build<E>(
@@ -83,14 +109,26 @@ impl StateCache {
         let Some(path) = Self::db_path(conn) else {
             return build();
         };
-        let Some((mark, hit)) = Self::current_mark(&path, state_dir) else {
-            return build();
-        };
-        if let Some(value) = hit {
-            return Ok(value);
+        match Self::ask(&path, state_dir) {
+            None => build(),
+            Some(Asked::Kept(value)) => Ok(value),
+            Some(Asked::Wait(flight)) => match flight.wait() {
+                Some(value) => Ok(value),
+                None => build(),
+            },
+            Some(Asked::Build(mark, flight)) => {
+                let built = catch_unwind(AssertUnwindSafe(build));
+                let value = match &built {
+                    Ok(Ok(value)) => Some(value),
+                    _ => None,
+                };
+                Self::land(&path, mark, &flight, value);
+                built.unwrap_or_else(|panic| resume_unwind(panic))
+            }
         }
-        let built = build()?;
-        Self::store(&path, mark, built.clone());
-        Ok(built)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/statecache.rs"]
+mod tests;

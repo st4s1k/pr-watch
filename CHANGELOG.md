@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A page read asks the database once for what each card needs
+
+- **Changed** The window's page read now reads each table once instead of once per card: about 60 database reads a read, whatever the number of PRs, where 60 PRs took over 7,000.
+- **Changed** A second page read that starts while the same page is being built waits for that build instead of building it again.
+- **Changed** The Agy model list is read from its file again only after the file changed.
+
 ### The QA note, a status line and a By hand check go only into your own status comment
 
 - **Fixed** The QA note, a row or line of the status comment, and a By hand check now go only into your own status comment. Before, a newer comment by a teammate that started with "Status" got the edit, or the edit failed.

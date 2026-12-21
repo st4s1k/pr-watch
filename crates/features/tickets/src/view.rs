@@ -230,6 +230,15 @@ impl Tab {
         board: &dyn TicketBoard,
         asked: &[&str],
     ) -> Value {
+        conn.read_step(|| Self::groups_of_inner(state_dir, conn, board, asked))
+    }
+
+    fn groups_of_inner(
+        state_dir: &StateDir,
+        conn: &Db,
+        board: &dyn TicketBoard,
+        asked: &[&str],
+    ) -> Value {
         let site = board.site();
         let signed = board.signed_in();
         let all_steps: HashMap<String, Ticket> =
@@ -259,9 +268,9 @@ impl Tab {
             data = Read::empty();
         }
         let all = read::all(&data);
-        let rows_list = data["rows"].as_array().cloned().unwrap_or_default();
+        let rows_list: &[Value] = data["rows"].as_array().map_or(&[], Vec::as_slice);
         let all_keys: HashSet<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
-        let units = Self::units(&rows_list, &Children::of(&all), &all_keys);
+        let units = Self::units(rows_list, &Children::of(&all), &all_keys);
         let mut story_of: HashMap<&str, &str> = HashMap::new();
         for unit in &units {
             let story = unit.head["key"].as_str().unwrap_or("");
@@ -324,18 +333,21 @@ impl Tab {
         keys.extend(carded.iter().cloned());
         let mut tickets = serde_json::Map::new();
         for key in keys {
+            if tickets.contains_key(&key) {
+                continue;
+            }
             let listed = story_of.contains_key(key.as_str());
             let story = story_of
                 .get(key.as_str())
                 .map_or_else(|| key.clone(), |story| (*story).to_string());
-            let head = lines.get(&key).cloned().unwrap_or(Value::Null);
+            let mut head = lines.remove(&key).unwrap_or(Value::Null);
             let version = all_steps
                 .get(&key)
                 .filter(|_| all_keys.contains(key.as_str()))
                 .map_or_else(|| "0".to_string(), |ticket| ticket.version().to_string());
             let group = json!({"key": key, "story": story, "title": head["title"].as_str().unwrap_or(""),
                 "url": head["url"].as_str().map_or(format!("{site}/browse/{key}"), String::from),
-                "now": head["now"], "card": head["card"], "running": carded.contains(&key),
+                "now": head["now"].take(), "card": head["card"].take(), "running": carded.contains(&key),
                 "version": version, "listed": listed});
             tickets.insert(key, group);
         }

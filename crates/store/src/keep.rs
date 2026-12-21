@@ -1,8 +1,11 @@
-use crate::store::{broken, params, AsRx, Db, SqlError, SqlResult, Tx};
-use rusqlite::types::Type;
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use crate::store::{broken, params, AsRx, Db, Rx, Tx};
 
 pub use crate::keepreply::{Replies, Reply, Standing};
+pub use crate::readfailing::ReadFailing;
 pub use crate::say::{table as say_table, Say, SayEvent, SayMove};
+pub use crate::staged::Staged;
 use prw_types::clock;
 use prw_types::commitsha::CommitSha;
 use prw_types::failure::Failure;
@@ -12,13 +15,6 @@ pub enum Done {
     New,
     Waiting,
     Taken,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Staged {
-    pub folder: String,
-    pub head: Option<CommitSha>,
-    pub read: Option<CommitSha>,
 }
 
 pub fn items_like(pr: &str) -> String {
@@ -38,8 +34,10 @@ const NOTE_LAST_UNDER: &str =
     "SELECT name FROM serve WHERE name >= ?1 AND name < ?1 || char(1114111) ORDER BY name DESC LIMIT 1";
 const NOTE_DEL_UNDER: &str = "DELETE FROM serve WHERE name >= ?1 AND name < ?1 || char(1114111)";
 
+const NOTE: &str = "note:";
+
 fn note_name(kind: &str, key: &str) -> String {
-    format!("note:{kind}:{key}")
+    format!("{NOTE}{kind}:{key}")
 }
 
 fn put_serve(tx: &Tx<'_>, name: &str, value: &str) -> Result<(), Failure> {
@@ -93,24 +91,59 @@ pub(crate) fn note_get_rx(
 }
 
 pub(crate) fn serve_get_rx(rx: &impl AsRx, name: &str) -> Result<Option<String>, Failure> {
-    rx.as_rx()
-        .query_opt("SELECT value FROM serve WHERE name = ?1", [name], |row| {
+    let rx = rx.as_rx();
+    let one = || {
+        rx.query_opt("SELECT value FROM serve WHERE name = ?1", [name], |row| {
             row.get(0)
         })
         .map_err(broken)
+    };
+    let shelved = if name.starts_with(NOTE) {
+        rx.shelved(
+            NOTE,
+            || all_notes_rx(&rx),
+            |notes: &BTreeMap<String, String>| notes.get(name).cloned(),
+        )
+    } else {
+        rx.shelved(&format!("serve:{name}"), one, Option::clone)
+    };
+    shelved.unwrap_or_else(one)
+}
+
+fn all_notes_rx(rx: &Rx<'_>) -> Result<BTreeMap<String, String>, Failure> {
+    rx.query_map(NOTES_UNDER, [NOTE], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })
+    .map(|rows| rows.into_iter().collect())
+    .map_err(broken)
+}
+
+fn notes_under_rx(rx: &impl AsRx, prefix: &str) -> Result<Vec<(String, String)>, Failure> {
+    let rx = rx.as_rx();
+    rx.shelved(
+        NOTE,
+        || all_notes_rx(&rx),
+        |notes: &BTreeMap<String, String>| {
+            notes
+                .range(prefix.to_string()..)
+                .take_while(|(name, _)| name.starts_with(prefix))
+                .map(|(name, value)| (name.clone(), value.clone()))
+                .collect()
+        },
+    )
+    .unwrap_or_else(|| {
+        rx.query_map(NOTES_UNDER, [prefix], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(broken)
+    })
 }
 
 pub(crate) fn notes_rx(rx: &impl AsRx, kind: &str) -> Result<Vec<(String, String)>, Failure> {
-    let (kind_len, prefix) = (note_name(kind, "").len(), note_name(kind, ""));
-    let found: Vec<(String, String)> = rx
-        .as_rx()
-        .query_map(NOTES_UNDER, [prefix], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })
-        .map_err(broken)?;
-    Ok(found
+    let prefix = note_name(kind, "");
+    Ok(notes_under_rx(rx, &prefix)?
         .into_iter()
-        .map(|(name, value)| (name[kind_len..].to_string(), value))
+        .map(|(name, value)| (name[prefix.len()..].to_string(), value))
         .collect())
 }
 
@@ -120,46 +153,6 @@ pub const READ_WELL: &str = "read-well";
 pub const AUTO_REVIEW: &str = "auto_review";
 pub const READ_TRIED: &str = "read-tried";
 pub const SERVER_GONE: &str = "server-gone";
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ReadFailing {
-    pub since: i64,
-    pub logged: i64,
-    pub network: bool,
-    pub why: String,
-}
-
-impl ReadFailing {
-    pub fn parse(text: &str) -> Option<ReadFailing> {
-        let mut parts = text.splitn(3, '|');
-        let since = parts.next()?.parse().ok()?;
-        let logged = parts.next()?.parse().ok()?;
-        let rest = parts.next()?;
-        let (network, why) = if let Some(why) = rest.strip_prefix("net:1|") {
-            (true, why)
-        } else if let Some(why) = rest.strip_prefix("net:0|") {
-            (false, why)
-        } else {
-            (prw_core::reach::says_network(rest), rest)
-        };
-        Some(ReadFailing {
-            since,
-            logged,
-            network,
-            why: why.to_string(),
-        })
-    }
-
-    pub fn encode(&self) -> String {
-        format!(
-            "{}|{}|net:{}|{}",
-            self.since,
-            self.logged,
-            u8::from(self.network),
-            self.why
-        )
-    }
-}
 
 pub struct Keep<'a, C: AsRx = Db> {
     db: &'a C,
@@ -171,13 +164,41 @@ impl<'a, C: AsRx> Keep<'a, C> {
     }
 
     pub fn picture(&self, tbl: &str, key: &str) -> Result<Option<String>, Failure> {
-        self.db
-            .as_rx()
-            .query_opt(
-                "SELECT facts FROM pictures WHERE tbl = ?1 AND key = ?2",
+        self.picture_part(tbl, key, "facts", |(facts, _)| facts.clone())
+    }
+
+    fn picture_part<T: rusqlite::types::FromSql>(
+        &self,
+        tbl: &str,
+        key: &str,
+        column: &str,
+        part: impl FnOnce(&(String, i64)) -> T,
+    ) -> Result<Option<T>, Failure> {
+        let rx = self.db.as_rx();
+        rx.shelved(
+            &format!("pictures:{tbl}"),
+            || self.pictures(tbl),
+            |pictures: &HashMap<String, (String, i64)>| pictures.get(key).map(part),
+        )
+        .unwrap_or_else(|| {
+            rx.query_opt(
+                &format!("SELECT {column} FROM pictures WHERE tbl = ?1 AND key = ?2"),
                 params![tbl, key],
                 |row| row.get(0),
             )
+            .map_err(broken)
+        })
+    }
+
+    fn pictures(&self, tbl: &str) -> Result<HashMap<String, (String, i64)>, Failure> {
+        self.db
+            .as_rx()
+            .query_map(
+                "SELECT key, facts, at FROM pictures WHERE tbl = ?1",
+                [tbl],
+                |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))),
+            )
+            .map(|rows| rows.into_iter().collect())
             .map_err(broken)
     }
 
@@ -193,14 +214,7 @@ impl<'a, C: AsRx> Keep<'a, C> {
     }
 
     pub fn picture_at(&self, tbl: &str, key: &str) -> Result<Option<i64>, Failure> {
-        self.db
-            .as_rx()
-            .query_opt(
-                "SELECT at FROM pictures WHERE tbl = ?1 AND key = ?2",
-                params![tbl, key],
-                |row| row.get(0),
-            )
-            .map_err(broken)
+        self.picture_part(tbl, key, "at", |(_, at)| *at)
     }
 
     pub fn done_state(&self, key: &str, job: &str) -> Result<Done, Failure> {
@@ -232,11 +246,21 @@ impl<'a, C: AsRx> Keep<'a, C> {
     }
 
     pub fn change_open(&self, key: &str) -> Result<bool, Failure> {
-        self.db
-            .as_rx()
-            .query_opt("SELECT 1 FROM changes WHERE key = ?1", [key], |_| Ok(()))
-            .map(|found| found.is_some())
-            .map_err(broken)
+        let rx = self.db.as_rx();
+        rx.shelved(
+            "changes",
+            || {
+                rx.query_map("SELECT key FROM changes", [], |row| row.get(0))
+                    .map(|keys| keys.into_iter().collect())
+                    .map_err(broken)
+            },
+            |open: &HashSet<String>| open.contains(key),
+        )
+        .unwrap_or_else(|| {
+            rx.query_opt("SELECT 1 FROM changes WHERE key = ?1", [key], |_| Ok(()))
+                .map(|found| found.is_some())
+                .map_err(broken)
+        })
     }
 
     pub fn item_owners(&self, item: &str) -> Result<Vec<String>, Failure> {
@@ -251,37 +275,92 @@ impl<'a, C: AsRx> Keep<'a, C> {
     }
 
     pub fn items_of(&self, pr: &str) -> Result<Vec<(String, String)>, Failure> {
-        self.db
-            .as_rx()
-            .query_map(
+        let rx = self.db.as_rx();
+        rx.shelved(
+            "items",
+            || self.all_items(),
+            |items: &HashMap<String, Vec<(String, String)>>| {
+                items.get(pr).cloned().unwrap_or_default()
+            },
+        )
+        .unwrap_or_else(|| {
+            rx.query_map(
                 "SELECT item, kind FROM items WHERE pr = ?1 ORDER BY rowid",
                 [pr],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .map_err(broken)
+        })
+    }
+
+    fn all_items(&self) -> Result<HashMap<String, Vec<(String, String)>>, Failure> {
+        let rows: Vec<(String, String, String)> = self
+            .db
+            .as_rx()
+            .query_map(
+                "SELECT pr, item, kind FROM items ORDER BY rowid",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .map_err(broken)?;
+        let mut items: HashMap<String, Vec<(String, String)>> = HashMap::new();
+        for (pr, item, kind) in rows {
+            items.entry(pr).or_default().push((item, kind));
+        }
+        Ok(items)
     }
 
     pub fn items_in(&self, pr: &str, state: &str) -> Result<usize, Failure> {
-        self.db
-            .as_rx()
-            .query_row(
+        let rx = self.db.as_rx();
+        let under = format!("{pr}/");
+        crate::door::Kept::shelved(&rx, "item", |items| {
+            items
+                .iter()
+                .filter(|(key, kept)| {
+                    kept.state == state
+                        && key
+                            .as_bytes()
+                            .get(..under.len())
+                            .is_some_and(|head| head.eq_ignore_ascii_case(under.as_bytes()))
+                })
+                .count()
+        })
+        .unwrap_or_else(|| {
+            rx.query_row(
                 "SELECT COUNT(*) FROM states WHERE tbl = 'item' AND key LIKE ?1 ESCAPE '\\' AND state = ?2",
                 params![items_like(pr), state],
                 |row| row.get::<_, i64>(0),
             )
             .map(|count| usize::try_from(count).unwrap_or(0))
             .map_err(broken)
+        })
     }
 
     pub fn name_of(
         &self,
         login: &prw_types::gitlogin::GitLogin,
     ) -> Result<Option<String>, Failure> {
-        self.db
-            .as_rx()
-            .query_opt("SELECT name FROM names WHERE login = ?1", [login], |row| {
+        let rx = self.db.as_rx();
+        rx.shelved(
+            "names",
+            || self.all_names(),
+            |names: &HashMap<String, String>| names.get(login.as_str()).cloned(),
+        )
+        .unwrap_or_else(|| {
+            rx.query_opt("SELECT name FROM names WHERE login = ?1", [login], |row| {
                 row.get(0)
             })
+            .map_err(broken)
+        })
+    }
+
+    fn all_names(&self) -> Result<HashMap<String, String>, Failure> {
+        self.db
+            .as_rx()
+            .query_map("SELECT login, name FROM names", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .map(|rows| rows.into_iter().collect())
             .map_err(broken)
     }
 
@@ -290,43 +369,68 @@ impl<'a, C: AsRx> Keep<'a, C> {
     }
 
     pub fn staged(&self, key: &str) -> Result<Option<Staged>, Failure> {
-        let parse = |text: String, col: usize| -> SqlResult<Option<CommitSha>> {
-            if text.is_empty() {
-                Ok(None)
-            } else {
-                text.parse().map(Some).map_err(|why| {
-                    SqlError::FromSqlConversionFailure(col, Type::Text, Box::new(why))
-                })
-            }
-        };
-        self.db
-            .as_rx()
-            .query_opt(
+        let rx = self.db.as_rx();
+        rx.shelved(
+            "staged",
+            || self.all_staged(),
+            |staged: &HashMap<String, Staged>| staged.get(key).cloned(),
+        )
+        .unwrap_or_else(|| {
+            rx.query_opt(
                 "SELECT folder, head, read FROM staged WHERE key = ?1",
                 [key],
-                |row| {
-                    let head = parse(row.get(1)?, 1)?;
-                    let read = parse(row.get(2)?, 2)?;
-                    Ok(Staged {
-                        folder: row.get(0)?,
-                        read: read.or_else(|| head.clone()),
-                        head,
-                    })
-                },
+                |row| Staged::of_row(row, 0),
             )
+            .map_err(broken)
+        })
+    }
+
+    fn all_staged(&self) -> Result<HashMap<String, Staged>, Failure> {
+        self.db
+            .as_rx()
+            .query_map("SELECT key, folder, head, read FROM staged", [], |row| {
+                Ok((row.get(0)?, Staged::of_row(row, 1)?))
+            })
+            .map(|rows| rows.into_iter().collect())
             .map_err(broken)
     }
 
     pub fn ended_fixes(&self, pr: &str) -> Result<Vec<(SessionId, i64)>, Failure> {
-        self.db
-            .as_rx()
-            .query_map(
+        let rx = self.db.as_rx();
+        rx.shelved(
+            "ended_fixes",
+            || self.all_ended_fixes(),
+            |fixes: &HashMap<String, Vec<(SessionId, i64)>>| {
+                fixes.get(pr).cloned().unwrap_or_default()
+            },
+        )
+        .unwrap_or_else(|| {
+            rx.query_map(
                 "SELECT id, MAX(event_at, began) FROM sessions
                  WHERE state = 'ended' AND kind = 'fix' AND pr = ?1 ORDER BY began DESC, id",
                 [pr],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .map_err(broken)
+        })
+    }
+
+    fn all_ended_fixes(&self) -> Result<HashMap<String, Vec<(SessionId, i64)>>, Failure> {
+        let rows: Vec<(String, SessionId, i64)> = self
+            .db
+            .as_rx()
+            .query_map(
+                "SELECT pr, id, MAX(event_at, began) FROM sessions
+                 WHERE state = 'ended' AND kind = 'fix' ORDER BY began DESC, id",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .map_err(broken)?;
+        let mut fixes: HashMap<String, Vec<(SessionId, i64)>> = HashMap::new();
+        for (pr, id, ended_at) in rows {
+            fixes.entry(pr).or_default().push((id, ended_at));
+        }
+        Ok(fixes)
     }
 
     pub fn session_lives(&self, kind: &str, ticket: &str, pr: &str) -> Result<bool, Failure> {
@@ -387,15 +491,38 @@ impl<'a, C: AsRx> Keep<'a, C> {
     }
 
     pub fn switch(&self, key: &str, name: &str) -> Result<Option<bool>, Failure> {
-        self.db
-            .as_rx()
-            .query_opt(
+        let rx = self.db.as_rx();
+        rx.shelved(
+            "switches",
+            || self.all_switches(),
+            |switches: &HashMap<String, HashMap<String, bool>>| {
+                switches.get(key).and_then(|named| named.get(name)).copied()
+            },
+        )
+        .unwrap_or_else(|| {
+            rx.query_opt(
                 "SELECT value FROM switches WHERE key = ?1 AND name = ?2",
                 params![key, name],
                 |row| row.get::<_, i64>(0),
             )
             .map(|found| found.map(|value| value != 0))
             .map_err(broken)
+        })
+    }
+
+    fn all_switches(&self) -> Result<HashMap<String, HashMap<String, bool>>, Failure> {
+        let rows: Vec<(String, String, i64)> = self
+            .db
+            .as_rx()
+            .query_map("SELECT key, name, value FROM switches", [], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .map_err(broken)?;
+        let mut found: HashMap<String, HashMap<String, bool>> = HashMap::new();
+        for (key, name, value) in rows {
+            found.entry(key).or_default().insert(name, value != 0);
+        }
+        Ok(found)
     }
 
     pub fn note_get(&self, kind: &str, key: &str) -> Result<Option<String>, Failure> {
@@ -407,15 +534,8 @@ impl<'a, C: AsRx> Keep<'a, C> {
     }
 
     pub fn notes_under(&self, kind: &str, under: &str) -> Result<Vec<(String, String)>, Failure> {
-        let (kind_len, prefix) = (note_name(kind, "").len(), note_name(kind, under));
-        let found: Vec<(String, String)> = self
-            .db
-            .as_rx()
-            .query_map(NOTES_UNDER, [prefix], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            })
-            .map_err(broken)?;
-        Ok(found
+        let kind_len = note_name(kind, "").len();
+        Ok(notes_under_rx(self.db, &note_name(kind, under))?
             .into_iter()
             .map(|(name, value)| (name[kind_len..].to_string(), value))
             .collect())

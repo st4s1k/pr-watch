@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-mocks = ["dep:mockall"]
+mocks = ["dep:mockall", "rusqlite/trace", "prw-types/mocks"]
 
 [lints]
 workspace = true

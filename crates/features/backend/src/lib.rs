@@ -20,6 +20,7 @@ mod errorslice;
 pub mod exportpress;
 pub mod eyes;
 pub mod fixpress;
+mod flight;
 pub mod historyroutes;
 mod historywrites;
 pub mod inflight;

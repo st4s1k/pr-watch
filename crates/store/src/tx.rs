@@ -1,8 +1,10 @@
-use std::cell::Cell;
+use std::any::Any;
+use std::cell::{Cell, RefCell};
 
 use rusqlite::{Connection, OptionalExtension, Params, Result as SqlResult, Row, Transaction};
 
 use crate::dbkey::DbKey;
+use crate::stepshelf::StepShelf;
 
 pub struct Rx<'a> {
     id: u64,
@@ -10,6 +12,7 @@ pub struct Rx<'a> {
     locks: &'a Cell<u64>,
     step_depth: &'a Cell<usize>,
     step_open: &'a Cell<bool>,
+    shelf: Option<&'a RefCell<StepShelf>>,
 }
 
 impl<'a> Rx<'a> {
@@ -26,7 +29,41 @@ impl<'a> Rx<'a> {
             locks,
             step_depth,
             step_open,
+            shelf: None,
         }
+    }
+
+    pub(crate) fn with_shelf(self, shelf: &'a RefCell<StepShelf>) -> Self {
+        Self {
+            shelf: Some(shelf),
+            ..self
+        }
+    }
+
+    fn shelf(&self) -> Option<&'a RefCell<StepShelf>> {
+        let shelf = self.shelf.filter(|shelf| shelf.borrow().is_open())?;
+        if self.conn.is_autocommit() {
+            shelf.borrow_mut().clear();
+        }
+        self.locked();
+        self.step_open.get().then_some(shelf)
+    }
+
+    pub fn shelved<M: Any + Send, T, E>(
+        &self,
+        slot: &str,
+        load: impl FnOnce() -> Result<M, E>,
+        pick: impl FnOnce(&M) -> T,
+    ) -> Option<Result<T, E>> {
+        let shelf = self.shelf()?;
+        if !shelf.borrow().has(slot) {
+            match load() {
+                Ok(rows) => shelf.borrow_mut().put(slot, rows),
+                Err(why) => return Some(Err(why)),
+            }
+        }
+        let kept = shelf.borrow();
+        kept.get::<M>(slot).map(|rows| Ok(pick(rows)))
     }
 
     pub(crate) fn cache_key(&self) -> DbKey {
@@ -73,8 +110,12 @@ impl<'a> Rx<'a> {
     }
 
     pub fn data_version(&self) -> SqlResult<i64> {
-        self.locked()
-            .query_row("PRAGMA data_version", [], |row| row.get(0))
+        let read = || {
+            self.locked()
+                .query_row("PRAGMA data_version", [], |row| row.get(0))
+        };
+        self.shelved("data_version", read, |version: &i64| *version)
+            .unwrap_or_else(read)
     }
 }
 
@@ -90,6 +131,7 @@ impl AsRx for Rx<'_> {
             locks: self.locks,
             step_depth: self.step_depth,
             step_open: self.step_open,
+            shelf: self.shelf,
         }
     }
 }

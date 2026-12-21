@@ -6,6 +6,7 @@ use serde_json::json;
 
 use crate::cli::model::Model;
 use crate::cli::modelflags::ModelFlags;
+use crate::cli::modelsfile::ModelsFile;
 use crate::cli::runson::RunsOn;
 use crate::cli::Cli;
 use crate::log::OrLog;
@@ -110,16 +111,10 @@ impl Models {
     pub fn of(cli: Cli, state_dir: &StateDir) -> Models {
         match cli {
             Cli::Claude => Self::claude(),
-            Cli::Agy => {
-                let path = state_dir.join(Self::CACHE_FILE);
-                let kept: Option<Vec<Model>> = fs::read_to_string(path)
-                    .ok()
-                    .and_then(|text| serde_json::from_str(&text).ok())
-                    .filter(|list: &Vec<Model>| !list.is_empty());
-                Models {
-                    models: kept.unwrap_or_else(Self::fallback_agy),
-                }
-            }
+            Cli::Agy => Models {
+                models: ModelsFile::read(&state_dir.join(Self::CACHE_FILE))
+                    .unwrap_or_else(Self::fallback_agy),
+            },
         }
     }
 

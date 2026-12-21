@@ -133,16 +133,23 @@ impl Sent {
             .filter_map(Value::as_str)
             .map(str::to_string)
             .collect();
-        let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
-        let others = list(&state["repos"]).into_iter().flat_map(|repo| {
-            let name = repo["name"].as_str().unwrap_or_default().to_string();
-            list(&repo["prs"])
-                .into_iter()
-                .map(move |pr| (name.clone(), pr))
-        });
-        let mine = list(&state["myPrs"])
+        let others = state["repos"]
+            .as_array()
             .into_iter()
-            .map(|pr| (pr["repo"].as_str().unwrap_or_default().to_string(), pr));
+            .flatten()
+            .flat_map(|repo| {
+                let name = repo["name"].as_str().unwrap_or_default();
+                repo["prs"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(move |pr| (name, pr))
+            });
+        let mine = state["myPrs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|pr| (pr["repo"].as_str().unwrap_or_default(), pr));
         let mut cards = BTreeMap::new();
         for (repo, pr) in others.chain(mine) {
             let number = prw_types::PrNumber::new(pr["number"].as_u64().unwrap_or(0));
@@ -208,7 +215,7 @@ impl Sent {
         };
         found.errors = ErrorSlice::of(&conn).read(now);
         found.ui = Some(LookPress::look_on_typed(&conn));
-        if let Ok((state, update)) = CardRoutes::state_on_with_update(runtime, &conn) {
+        if let Ok((mut state, update)) = CardRoutes::state_on_with_update(runtime, &conn) {
             found.session = Some(Self::session(&state));
             let my_prs_raw = CardRoutes::my_prs_from(
                 &runtime.state_dir,
@@ -234,11 +241,11 @@ impl Sent {
                 now,
                 cfg!(feature = "plus"),
             ));
-            found.timeline =
-                Self::decode_slice(&runtime.state_dir, "timeline", state["timeline"].clone());
             found.merged_source = Some(state["merged"].clone());
             found.mine_keys = Some(MineBand::keys(&state));
             found.status = Some(Self::status_slice(&state, &update));
+            found.timeline =
+                Self::decode_slice(&runtime.state_dir, "timeline", state["timeline"].take());
         }
         found
     }

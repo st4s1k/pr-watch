@@ -24,6 +24,7 @@ pub use prw_types::model;
 pub mod modeldefault;
 pub mod modelflags;
 pub mod models;
+mod modelsfile;
 pub mod noanswer;
 pub mod ownpath;
 pub mod pick;

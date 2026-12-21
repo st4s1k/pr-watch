@@ -8,6 +8,7 @@ use crate::cli::standing::Standing;
 use crate::cli::Cli;
 use crate::config::Settings;
 use crate::session::Kind;
+use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 
 fn only(signed: Cli) -> impl Fn(Cli) -> Standing {
@@ -159,6 +160,33 @@ fn default_picks_first_signed_in_provider_and_falls_back_when_rule_signed_out() 
         Cli::Claude
     );
     assert_eq!(Cli::default_for(&saved_agy, &|_| Standing::Out), Cli::Agy);
+}
+
+#[test]
+fn the_agy_models_file_is_read_again_only_after_it_changed() {
+    let dir = std::env::temp_dir().join(format!("prw-agy-models-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = StateDir::new(&dir);
+    let file = dir.join(Models::CACHE_FILE);
+    let one = json!([{"id": "gemini-4-neon", "name": "Neon", "efforts": ["low"]}]);
+    std::fs::write(&file, one.to_string()).unwrap();
+    Loads::reset();
+    let first = Models::of(Cli::Agy, &state);
+    let again = Models::of(Cli::Agy, &state);
+    let reads_unchanged = Loads::count(Load::Models);
+    let two = json!([
+        {"id": "gemini-4-neon", "name": "Neon", "efforts": ["low"]},
+        {"id": "gemini-4-carbon", "name": "Carbon", "efforts": ["high"]}
+    ]);
+    std::fs::write(&file, two.to_string()).unwrap();
+    let changed = Models::of(Cli::Agy, &state);
+    let reads = Loads::count(Load::Models);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(first, again);
+    assert_eq!(first.items().len(), 1);
+    assert_eq!(changed.items().len(), 2);
+    assert_eq!((reads_unchanged, reads), (1, 2));
 }
 
 #[test]

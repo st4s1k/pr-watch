@@ -1,4 +1,7 @@
 use crate::authorizer::{Authorizer, Role};
+use crate::statements::Statements;
+use crate::stepguard::StepGuard;
+use crate::stepshelf::StepShelf;
 pub use crate::tx::{AsRx, Rx, Tx};
 use crate::tx::{NestedTx, TxInner};
 use crate::StoreError;
@@ -47,6 +50,7 @@ pub struct Db {
     read_depth: Cell<usize>,
     write_depth: Cell<usize>,
     writes: RefCell<WriteClock>,
+    shelf: RefCell<StepShelf>,
 }
 
 struct ReadGuard<'a>(&'a Db);
@@ -66,27 +70,6 @@ impl Drop for ReadGuard<'_> {
     }
 }
 
-struct StepGuard<'a> {
-    db: &'a Db,
-    finished: bool,
-}
-
-impl<'a> StepGuard<'a> {
-    fn enter(db: &'a Db) -> Self {
-        db.enter_read_step();
-        StepGuard {
-            db,
-            finished: false,
-        }
-    }
-}
-
-impl Drop for StepGuard<'_> {
-    fn drop(&mut self) {
-        self.db.leave_read_step(self.finished);
-    }
-}
-
 impl AsRx for Db {
     fn as_rx(&self) -> Rx<'_> {
         self.rx()
@@ -103,6 +86,7 @@ impl Db {
 
     fn commit_step_read(&self) -> SqlResult<()> {
         self.step_open.set(false);
+        self.shelf.borrow_mut().clear();
         if !self.conn.is_autocommit() {
             if let Err(err) = self.conn.execute_batch("COMMIT") {
                 let _ = self.conn.execute_batch("ROLLBACK");
@@ -112,11 +96,11 @@ impl Db {
         Ok(())
     }
 
-    fn enter_read_step(&self) {
+    pub(crate) fn enter_read_step(&self) {
         self.step_depth.set(self.step_depth.get() + 1);
     }
 
-    fn leave_read_step(&self, commit: bool) {
+    pub(crate) fn leave_read_step(&self, commit: bool) {
         let depth = self.step_depth.get().saturating_sub(1);
         self.step_depth.set(depth);
         if depth == 0 && self.step_open.get() {
@@ -261,6 +245,10 @@ impl Db {
         Ok(done)
     }
 
+    pub(crate) fn shelf(&self) -> &RefCell<StepShelf> {
+        &self.shelf
+    }
+
     pub fn rx(&self) -> Rx<'_> {
         Rx::new(
             self.id,
@@ -269,6 +257,7 @@ impl Db {
             &self.step_depth,
             &self.step_open,
         )
+        .with_shelf(&self.shelf)
     }
 
     pub fn path(&self) -> Option<&str> {
@@ -359,8 +348,9 @@ impl Db {
 const STATEMENT_CACHE_CAPACITY: usize = 64;
 
 impl From<Connection> for Db {
-    fn from(conn: Connection) -> Db {
+    fn from(mut conn: Connection) -> Db {
         conn.set_prepared_statement_cache_capacity(STATEMENT_CACHE_CAPACITY);
+        Statements::counted(&mut conn);
         let accounted_changes = conn.total_changes();
         Db {
             id: NEXT_DB_ID.fetch_add(1, Ordering::Relaxed),
@@ -375,6 +365,7 @@ impl From<Connection> for Db {
                 global_gen: 0,
                 by_key: HashMap::new(),
             }),
+            shelf: RefCell::new(StepShelf::default()),
         }
     }
 }

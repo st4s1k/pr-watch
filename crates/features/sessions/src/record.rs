@@ -10,11 +10,12 @@ use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::GitError;
 use prw_store::pass::Pass;
-use prw_store::store::{params, AsRx, Db, Row, SqlError, SqlResult, SqlType};
+use prw_store::store::{params, AsRx, Db, Row, Rx, SqlError, SqlResult, SqlType};
 use prw_types::loads::{Load, Loads};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, ConversationId, SessionId, TicketKey};
+use std::collections::{HashMap, HashSet};
 
 use crate::debt::Debt;
 use crate::launch::Launcher;
@@ -479,9 +480,10 @@ impl Record {
     }
 
     pub fn live(conn: &impl AsRx) -> Result<Vec<Record>, Error> {
-        Loads::note(Load::Live);
-        conn.as_rx()
-            .query_map(
+        let rx = conn.as_rx();
+        let all = || {
+            Loads::note(Load::Live);
+            rx.query_map(
                 &format!(
                     "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' ORDER BY since, id"
                 ),
@@ -489,6 +491,9 @@ impl Record {
                 Self::read,
             )
             .map_err(Error::Db)
+        };
+        rx.shelved("sessions:live", all, Vec::clone)
+            .unwrap_or_else(all)
     }
 
     pub fn of_pr(conn: &impl AsRx, pr: &str) -> Result<Option<Record>, Error> {
@@ -538,15 +543,26 @@ impl Record {
     }
 
     pub fn worker_of_pr(conn: &impl AsRx, pr: &str) -> Result<Option<Record>, Error> {
-        conn.as_rx()
-            .query_opt(
-                &format!(
-                    "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind NOT IN ('review', 'chat')"
-                ),
-                [pr],
-                Self::read,
-            )
-            .map_err(Error::Db)
+        let rx = conn.as_rx();
+        if let Some(live) = rx.shelved(
+            "sessions:live",
+            || Self::live(&rx),
+            |live: &Vec<Record>| {
+                live.iter()
+                    .find(|one| one.pr == pr && !matches!(one.kind, Kind::Review | Kind::Chat))
+                    .cloned()
+            },
+        ) {
+            return live;
+        }
+        rx.query_opt(
+            &format!(
+                "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind NOT IN ('review', 'chat')"
+            ),
+            [pr],
+            Self::read,
+        )
+        .map_err(Error::Db)
     }
 
     pub fn get(conn: &impl AsRx, id: &SessionId) -> Result<Option<Record>, Error> {
@@ -580,16 +596,48 @@ impl Record {
         since: Option<i64>,
     ) -> Result<Option<Record>, Error> {
         let [first, second, third] = Kind::ON_TICKET;
-        conn.as_rx()
-            .query_opt(
+        let since = since.unwrap_or(i64::MIN);
+        let rx = conn.as_rx();
+        rx.shelved(
+            "sessions:on_ticket",
+            || Self::on_tickets(&rx),
+            |on_tickets: &HashMap<String, Vec<Record>>| {
+                on_tickets
+                    .get(key)
+                    .and_then(|found| found.iter().find(|one| one.began >= since))
+                    .cloned()
+            },
+        )
+        .unwrap_or_else(|| {
+            rx.query_opt(
                 &format!(
                     "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN (?2, ?3, ?4) AND began >= ?5
                      ORDER BY kind = ?6 DESC, began DESC, id DESC LIMIT 1"
                 ),
-                params![key, first, second, third, since.unwrap_or(i64::MIN), Kind::Build],
+                params![key, first, second, third, since, Kind::Build],
                 Self::read,
             )
             .map_err(Error::Db)
+        })
+    }
+
+    fn on_tickets(rx: &Rx<'_>) -> Result<HashMap<String, Vec<Record>>, Error> {
+        let [first, second, third] = Kind::ON_TICKET;
+        let found = rx
+            .query_map(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE kind IN (?1, ?2, ?3)
+                     ORDER BY kind = ?4 DESC, began DESC, id DESC"
+                ),
+                params![first, second, third, Kind::Build],
+                |row| Ok((row.get::<_, String>(2)?, Self::read(row)?)),
+            )
+            .map_err(Error::Db)?;
+        let mut on_tickets: HashMap<String, Vec<Record>> = HashMap::new();
+        for (key, one) in found {
+            on_tickets.entry(key).or_default().push(one);
+        }
+        Ok(on_tickets)
     }
 
     pub fn last_build_on_ticket(conn: &impl AsRx, key: &str) -> Result<Option<Record>, Error> {
@@ -614,13 +662,29 @@ impl Record {
     }
 
     pub fn has_ticket_session(conn: &impl AsRx, key: &str) -> Result<bool, Error> {
-        conn.as_rx()
-            .query_row(
+        let rx = conn.as_rx();
+        let kinds = params![Kind::Plan, Kind::Build, Kind::Mine];
+        rx.shelved(
+            "sessions:ticket_keys",
+            || {
+                rx.query_map(
+                    "SELECT DISTINCT key FROM sessions WHERE kind IN (?1, ?2, ?3)",
+                    kinds,
+                    |row| row.get::<_, String>(0),
+                )
+                .map(|keys| keys.into_iter().collect())
+                .map_err(Error::Db)
+            },
+            |keys: &HashSet<String>| keys.contains(key),
+        )
+        .unwrap_or_else(|| {
+            rx.query_row(
                 "SELECT EXISTS (SELECT 1 FROM sessions WHERE key = ?1 AND kind IN (?2, ?3, ?4))",
                 params![key, Kind::Plan, Kind::Build, Kind::Mine],
                 |row| row.get(0),
             )
             .map_err(Error::Db)
+        })
     }
 
     pub fn solving(conn: &impl AsRx) -> Result<Vec<Record>, Error> {
@@ -665,14 +729,30 @@ impl Record {
     }
 
     pub fn done_since(&self, conn: &impl AsRx) -> Result<bool, Error> {
-        conn.as_rx()
-            .query_opt(
+        let rx = conn.as_rx();
+        rx.shelved(
+            "dones:last",
+            || {
+                rx.query_map("SELECT job, MAX(at) FROM dones GROUP BY job", [], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+                })
+                .map(|rows| rows.into_iter().collect())
+                .map_err(Error::Db)
+            },
+            |last: &HashMap<String, i64>| {
+                last.get(self.id.as_str())
+                    .is_some_and(|at| *at >= self.began)
+            },
+        )
+        .unwrap_or_else(|| {
+            rx.query_opt(
                 "SELECT 1 FROM dones WHERE job = ?1 AND at >= ?2",
                 params![self.id, self.began],
                 |_| Ok(()),
             )
             .map(|found| found.is_some())
             .map_err(Error::Db)
+        })
     }
 
     pub fn retarget(conn: &mut Db, id: &SessionId, kind: Kind, folder: &str) -> Result<(), Error> {

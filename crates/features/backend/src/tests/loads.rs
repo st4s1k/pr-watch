@@ -243,7 +243,7 @@ impl World {
     }
 }
 
-async fn counts_of_reads(name: &str, size: Size, reads: usize) -> Vec<[usize; 7]> {
+async fn counts_of_reads(name: &str, size: Size, reads: usize) -> Vec<[usize; 9]> {
     let world = World::build(name, size);
     let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
     let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();
@@ -285,6 +285,77 @@ async fn a_page_read_loads_the_sessions_as_often_at_four_times_the_size() {
 async fn a_page_read_lists_the_open_keys_as_often_at_four_times_the_size() {
     let (small, large) = counts_at_two_sizes(Load::OpenKeys).await;
     assert_eq!(small, large);
+}
+
+async fn statements_of_a_read(name: &str, size: Size) -> usize {
+    let world = World::build(name, size);
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::signed_in_at(SITE));
+    let runtime = AppRuntime::start_idle(world.state_dir.clone(), parts, lock)
+        .await
+        .unwrap();
+    let reading = Arc::clone(&runtime);
+    let statements = tokio::task::spawn_blocking(move || {
+        Loads::reset();
+        let slices = Sent::read(&reading);
+        assert!(slices.status.is_some());
+        Loads::count(Load::Statements)
+    })
+    .await
+    .unwrap();
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&world.dir);
+    statements
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_read_runs_as_many_statements_at_ten_times_the_prs() {
+    let small = statements_of_a_read("statements-small", Size::SMALL).await;
+    let large = statements_of_a_read("statements-large", Size::SMALL.times(10)).await;
+    assert_eq!(large, small, "60 PRs: {small}, 600 PRs: {large}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_state_built_in_one_read_step_is_the_state_built_read_by_read() {
+    let world = World::build("same-state", Size::SMALL);
+    let conn = store::open(&world.state_dir.db()).unwrap();
+    let keep = Keep::on(&conn);
+    keep.note_put(prw_pr::engine::PASS_MARK, "harbor#2", "{}")
+        .unwrap();
+    keep.note_put("said", "harbor#4/t1", "your call: look")
+        .unwrap();
+    keep.put_switch("harbor#6", "auto_fix", true).unwrap();
+    keep.put_names(&[("sam".parse().unwrap(), "Sam Stone".into())], NOW)
+        .unwrap();
+    keep.put_change("harbor#8", "asked", NOW).unwrap();
+    keep.put_item("harbor#10", "harbor#10/f1", "finding")
+        .unwrap();
+    keep.put_done("harbor#12", "fix-1", "pushed", false, NOW)
+        .unwrap();
+    drop(conn);
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::signed_in_at(SITE));
+    let runtime = AppRuntime::start_idle(world.state_dir.clone(), parts, lock)
+        .await
+        .unwrap();
+    let reading = Arc::clone(&runtime);
+    let (stepped, one_by_one) = tokio::task::spawn_blocking(move || {
+        let conn = reading.reader().unwrap();
+        let build = || {
+            prw_cards::Status::of(&reading.state_dir, &conn, &reading.registry)
+                .json(NOW, reading.parts.host(), &|_| Vec::new())
+                .unwrap()
+        };
+        let stepped = conn.read_step(build);
+        (stepped, build())
+    })
+    .await
+    .unwrap();
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&world.dir);
+    assert_eq!(stepped, one_by_one);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

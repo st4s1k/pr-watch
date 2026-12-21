@@ -120,7 +120,11 @@ impl Branches<'_> {
                 if let Some(held) = pref.by_repo.get(repo.name.as_str()) {
                     let missing: Vec<TicketKey> = tickets
                         .iter()
-                        .filter(|key| !pref.asked.contains(key))
+                        .filter(|key| {
+                            #[cfg(test)]
+                            count_asked_check(state_dir);
+                            !pref.asked.contains(key)
+                        })
                         .cloned()
                         .collect();
                     if missing.is_empty() {
@@ -183,6 +187,29 @@ impl Branches<'_> {
         let why: Vec<String> = failed.iter().map(|one| Message(one).one_line()).collect();
         Some(format!("{what}: {}", why.join("; ")))
     }
+}
+
+#[cfg(test)]
+static ASKED_CHECKS: std::sync::Mutex<BTreeMap<std::path::PathBuf, usize>> =
+    std::sync::Mutex::new(BTreeMap::new());
+
+#[cfg(test)]
+fn count_asked_check(state_dir: &StateDir) {
+    *ASKED_CHECKS
+        .lock()
+        .unwrap()
+        .entry(state_dir.db())
+        .or_default() += 1;
+}
+
+#[cfg(test)]
+pub(crate) fn asked_checks(state_dir: &StateDir) -> usize {
+    ASKED_CHECKS
+        .lock()
+        .unwrap()
+        .get(&state_dir.db())
+        .copied()
+        .unwrap_or(0)
 }
 
 fn at_once<T: Send>(

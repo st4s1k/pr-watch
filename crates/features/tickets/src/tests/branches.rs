@@ -166,6 +166,19 @@ fn look_lists_all_repos_at_once() {
     assert_eq!(names, ["orders", "billing"]);
 }
 
+fn asked_for(
+    keys: Vec<prw_types::TicketKey>,
+    times: usize,
+    found: fn(&prw_types::settings::Repo) -> Vec<String>,
+) -> MockGitHost {
+    let mut host = MockGitHost::new();
+    host.expect_branches()
+        .withf(move |_, asked| asked == keys.as_slice())
+        .times(times)
+        .returning(move |repo, _| Ok(found(repo)));
+    host
+}
+
 #[test]
 fn look_with_prefetched_queries_only_new_keys() {
     use prw_types::TicketKey;
@@ -196,18 +209,13 @@ fn look_with_prefetched_queries_only_new_keys() {
     by_repo.insert("orders".to_string(), vec!["feat/PRJ-1".into()]);
     by_repo.insert("billing".to_string(), vec!["main".into()]);
 
-    let mut host = MockGitHost::new();
-    let expected_k2 = k2.clone();
-    host.expect_branches()
-        .withf(move |_, keys| keys == [expected_k2.clone()])
-        .times(2)
-        .returning(|repo, _| {
-            Ok(if repo.name.as_str() == "billing" {
-                vec!["fix/PRJ-2".into()]
-            } else {
-                Vec::new()
-            })
-        });
+    let host = asked_for(vec![k2.clone()], 2, |repo| {
+        if repo.name.as_str() == "billing" {
+            vec!["fix/PRJ-2".into()]
+        } else {
+            Vec::new()
+        }
+    });
     let pref = super::PrefetchedBranches {
         asked: &[k1.clone(), k2.clone()],
         by_repo: &by_repo,
@@ -359,6 +367,107 @@ fn a_repo_the_checks_read_missed_is_not_asked_again_and_keeps_its_last_branches(
 
     drop(conn);
     let _ = std::fs::remove_dir_all(root);
+}
+
+struct ManyRepos {
+    root: std::path::PathBuf,
+    dir: StateDir,
+    keys: Vec<prw_types::TicketKey>,
+    by_repo: std::collections::HashMap<String, Vec<String>>,
+}
+
+impl ManyRepos {
+    fn new(name: &str, repos: usize, tickets: usize) -> ManyRepos {
+        let root = prw_types::fresh_dir(name);
+        let dir = StateDir::new(&root);
+        let names: Vec<String> = (0..repos).map(|at| format!("repo{at}")).collect();
+        let listed: Vec<_> = names
+            .iter()
+            .map(|name| json!({"repo": format!("acme/{name}"), "name": name}))
+            .collect();
+        std::fs::write(dir.config(), json!({ "repos": listed }).to_string()).unwrap();
+        let keys = (0..tickets)
+            .map(|at| format!("PRJ-{}", (at * 37) % 1000 + 1).parse().unwrap())
+            .collect();
+        let by_repo = names
+            .into_iter()
+            .map(|name| (name, vec!["main".to_string()]))
+            .collect();
+        ManyRepos {
+            root,
+            dir,
+            keys,
+            by_repo,
+        }
+    }
+
+    fn data(&self) -> serde_json::Value {
+        let rows: Vec<_> = self
+            .keys
+            .iter()
+            .map(|key| json!({"key": key.to_string(), "category": "new"}))
+            .collect();
+        json!({ "rows": rows })
+    }
+
+    fn look(&self, host: Option<&MockGitHost>, asked: &[prw_types::TicketKey]) -> Vec<String> {
+        let mut conn = store::open(&self.dir.db()).unwrap();
+        let pref = super::PrefetchedBranches {
+            asked,
+            by_repo: &self.by_repo,
+        };
+        Branches {
+            state_dir: &self.dir,
+            branches: host.map(|host| host as &dyn prw_core::githost::GitHost),
+        }
+        .look_with(&mut conn, &self.data(), Some(&pref))
+        .0
+    }
+}
+
+impl Drop for ManyRepos {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+#[test]
+fn the_asked_keys_are_compared_once_per_ticket_whatever_the_repos() {
+    let world = ManyRepos::new("prw-branches-once", 50, 200);
+
+    let lines = world.look(None, &world.keys);
+
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(super::asked_checks(&world.dir), 200);
+}
+
+#[test]
+fn every_repo_is_asked_once_for_the_tickets_not_asked_before_in_the_read_order() {
+    let world = ManyRepos::new("prw-branches-once-new", 50, 200);
+    let fresh: Vec<prw_types::TicketKey> = [
+        world.keys[150].clone(),
+        world.keys[7].clone(),
+        world.keys[42].clone(),
+    ]
+    .into_iter()
+    .collect();
+    let asked: Vec<prw_types::TicketKey> = world
+        .keys
+        .iter()
+        .filter(|key| !fresh.contains(key))
+        .cloned()
+        .collect();
+    let in_read_order = vec![
+        world.keys[7].clone(),
+        world.keys[42].clone(),
+        world.keys[150].clone(),
+    ];
+    let three_new = asked_for(in_read_order, 50, |_| Vec::new());
+
+    let lines = world.look(Some(&three_new), &asked);
+
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(super::asked_checks(&world.dir), 200);
 }
 
 mod random_texts {

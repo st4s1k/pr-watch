@@ -3,8 +3,12 @@ use crate::common;
 use common::watching::{cards_world, window, Seen, Watching};
 use eframe::egui::{Key, Role};
 use egui_kittest::{kittest::Queryable, Harness};
+use prw_types::prkey::{PrKey, PrNumber};
 use prw_window::app::App;
+use prw_window::did::{DidPanel, DidPicker, DidStep, DidView, NOW};
 use prw_window::pane::Pane;
+use prw_window::prw::Prw;
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
 
 const FIRST_ROW: &str = "Cancel an order once its refund clears, #212, Lena asked you for a review";
@@ -169,4 +173,94 @@ fn close_escape_and_a_press_outside_close_the_panel() {
     harness.key_press(Key::Escape);
     harness.run_steps(4);
     assert!(!has(&harness, "What the review did"));
+}
+
+const EARLIER: &str = "2026-01-05T10:00:00Z";
+
+#[derive(Default)]
+struct Held {
+    runs: Mutex<Vec<SyncSender<Result<DidPicker, String>>>>,
+    panels: Mutex<Vec<SyncSender<Result<DidPanel, String>>>>,
+}
+
+impl Held {
+    fn answer(&self, outcome: Result<DidPanel, String>) {
+        let sender = self.panels.lock().unwrap().remove(0);
+        let _ = sender.send(outcome);
+    }
+}
+
+impl Prw for Held {
+    fn did_runs(&self, _pr: PrKey) -> Receiver<Result<DidPicker, String>> {
+        let (send, receive) = sync_channel(1);
+        self.runs.lock().unwrap().push(send);
+        receive
+    }
+
+    fn did_panel(&self, _pr: PrKey, _at: String) -> Receiver<Result<DidPanel, String>> {
+        let (send, receive) = sync_channel(1);
+        self.panels.lock().unwrap().push(send);
+        receive
+    }
+}
+
+fn running() -> DidPanel {
+    DidPanel {
+        running: true,
+        at: "2026-01-06T08:00:00Z".into(),
+        steps: vec![DidStep {
+            name: "Code".into(),
+            says: "reads the lock".into(),
+            ..DidStep::default()
+        }],
+        ..DidPanel::default()
+    }
+}
+
+fn earlier() -> DidPanel {
+    DidPanel {
+        at: EARLIER.into(),
+        summary: vec!["nothing new".into()],
+        ..DidPanel::default()
+    }
+}
+
+fn view_over(prw: &Held, panel: DidPanel) -> DidView {
+    let pr = PrKey::new("api".parse().unwrap(), PrNumber::new(81));
+    DidView::open(prw, &pr, panel)
+}
+
+#[test]
+fn going_back_to_now_drops_the_earlier_runs_read() {
+    let prw = Held::default();
+    let mut view = view_over(&prw, running());
+    view.choose(&prw, EARLIER);
+    view.choose(&prw, NOW);
+    prw.answer(Ok(earlier()));
+    view.poll(&prw);
+    assert_eq!(view.at, NOW, "the last press asked for the running review");
+    assert_eq!(view.panel, running(), "the live steps stay shown");
+}
+
+#[test]
+fn a_failed_earlier_read_after_going_back_to_now_says_nothing() {
+    let prw = Held::default();
+    let mut view = view_over(&prw, running());
+    view.choose(&prw, EARLIER);
+    view.choose(&prw, NOW);
+    prw.answer(Err("no such run".into()));
+    view.poll(&prw);
+    assert_eq!(view.failed, None, "a read nobody waits for says nothing");
+    assert_eq!(view.at, NOW);
+}
+
+#[test]
+fn a_pick_of_an_earlier_run_still_shows_it() {
+    let prw = Held::default();
+    let mut view = view_over(&prw, running());
+    view.choose(&prw, EARLIER);
+    prw.answer(Ok(earlier()));
+    view.poll(&prw);
+    assert_eq!(view.at, EARLIER);
+    assert_eq!(view.panel, earlier());
 }

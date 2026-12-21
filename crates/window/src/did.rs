@@ -70,6 +70,7 @@ impl DidView {
             return;
         }
         if at == NOW {
+            self.choosing = None;
             if let Some(live) = self.live.clone() {
                 self.show(live, NOW);
             }

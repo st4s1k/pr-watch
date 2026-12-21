@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### What it did stays on the running review when you go back to it before an earlier run loads
+
+- **Fixed** In What it did, picking "now · running" while an earlier run still loads now keeps the live review shown. Before, that earlier run replaced it once it loaded, or its error showed.
+
 ### Claiming a ticket stops when PR Watch cannot read its sessions
 
 - **Fixed** When PR Watch cannot read its list of sessions, or the state of one of the ticket's PRs, claiming the ticket now stops with the reason. It keeps no claim and changes nothing, so a later claim works. Before, the claim was kept but closed none of PR Watch's sessions, so they went on building and pushing on the ticket you took.

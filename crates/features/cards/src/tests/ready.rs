@@ -7,6 +7,7 @@ use serde_json::Value;
 use super::Ready;
 use crate::card::Card;
 use crate::onecard::card;
+use prw_types::fresh_dir;
 
 fn points(card: &Card, number: u64) -> Vec<Value> {
     let ready = Ready::new(card).json();
@@ -361,12 +362,7 @@ struct StagedRow {
 
 impl StagedRow {
     fn new(global: bool, own: bool) -> StagedRow {
-        let dir = std::env::temp_dir().join(format!(
-            "prw-cards-pushwho-{}-{global}-{own}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-cards-pushwho-{global}-{own}"));
         let state_dir = prw_types::statedir::StateDir::new(&dir);
         prw_core::config::Settings::put(
             &state_dir,

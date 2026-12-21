@@ -18,6 +18,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::status::Status;
+use prw_types::fresh_dir;
 
 pub(crate) const KEY: &str = "orders#7";
 
@@ -60,10 +61,7 @@ pub(crate) struct Stored {
 impl Stored {
     pub(crate) fn new() -> Self {
         let run = RUNS.fetch_add(1, Ordering::Relaxed);
-        let dir =
-            std::env::temp_dir().join(format!("prw-cards-stored-{}-{run}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-cards-stored-{run}"));
         let state_dir = StateDir::new(&dir);
         std::fs::write(
             state_dir.config(),

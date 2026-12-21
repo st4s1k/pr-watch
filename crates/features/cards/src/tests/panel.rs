@@ -2,6 +2,7 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use super::Panel;
+use prw_types::fresh_dir;
 
 fn now() -> i64 {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
@@ -470,9 +471,7 @@ fn the_counts_agree() {
     use prw_store::registry::Registry;
     use prw_store::{keep, store};
 
-    let dir = std::env::temp_dir().join(format!("prw-cards-counts-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-cards-counts");
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),

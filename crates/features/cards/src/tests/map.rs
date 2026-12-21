@@ -1,11 +1,10 @@
 use super::*;
 use crate::stages::Stages;
+use prw_types::fresh_dir;
 
 #[test]
 fn stages_only_marks_session_state_running_while_its_session_lives() {
-    let dir = std::env::temp_dir().join(format!("prw-card-map-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-card-map");
     let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
@@ -43,9 +42,7 @@ fn stages_only_marks_session_state_running_while_its_session_lives() {
 #[test]
 fn stages_now_words_shows_concrete_wait_context_without_state_owner_stutter() {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    let dir = std::env::temp_dir().join(format!("prw-card-map-waits-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-card-map-waits");
     let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
@@ -131,9 +128,7 @@ fn stages_now_words_shows_concrete_wait_context_without_state_owner_stutter() {
 
 #[test]
 fn historical_waits_for_github_moves_render_with_readable_label() {
-    let dir = std::env::temp_dir().join(format!("prw-card-map-legacy-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-card-map-legacy");
     let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);

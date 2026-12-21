@@ -13,12 +13,11 @@ use serde_json::json;
 
 use super::{Shown, Status};
 use crate::onecard::card;
+use prw_types::fresh_dir;
 
 #[test]
 fn merged_by_you_uses_gh_login_without_me_in_config() {
-    let dir = std::env::temp_dir().join(format!("prw-cards-status-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-cards-status");
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),
@@ -73,9 +72,7 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
 
 #[test]
 fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatched() {
-    let dir = std::env::temp_dir().join(format!("prw-cards-unwatched-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-cards-unwatched");
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     let both = json!({"repos": [
         {"repo": "acme/orders", "name": "orders", "me": "ann"},
@@ -201,9 +198,7 @@ fn a_reviewed_pr_sends_its_stored_summary() {
 #[test]
 fn status_json_uses_login_cache_without_calling_github_again() {
     prw_core::login::LoginCache::clear();
-    let dir = std::env::temp_dir().join(format!("prw-cards-cache-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-cards-cache");
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),
@@ -250,9 +245,7 @@ fn status_json_uses_login_cache_without_calling_github_again() {
 
 #[test]
 fn status_json_does_not_refresh_expired_or_untimestamped_login_cache() {
-    let dir = std::env::temp_dir().join(format!("prw-cards-status-ttl-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-cards-status-ttl");
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     let host = "ghe.status.test";
     std::fs::write(
@@ -331,12 +324,7 @@ fn status_json_does_not_refresh_expired_or_untimestamped_login_cache() {
 }
 
 fn teammate_line(findings: u32) -> serde_json::Value {
-    let dir = std::env::temp_dir().join(format!(
-        "prw-cards-findings-{}-{findings}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-cards-findings-{findings}"));
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),
@@ -390,13 +378,7 @@ fn dropped_on_card(level: &str) -> serde_json::Value {
 }
 
 fn dropped_after(level: &str, reviews: Vec<Review>) -> serde_json::Value {
-    let dir = std::env::temp_dir().join(format!(
-        "prw-cards-dropped-{}-{level}-{}",
-        std::process::id(),
-        reviews.len()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-cards-dropped-{level}-{}", reviews.len()));
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),
@@ -569,9 +551,7 @@ fn a_private_review_of_a_pr_with_no_ticket_says_so() {
 
 #[test]
 fn a_config_that_does_not_parse_is_in_the_state_until_it_is_fixed() {
-    let dir = std::env::temp_dir().join(format!("prw-cards-config-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-cards-config");
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     let conn = store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();
@@ -600,9 +580,7 @@ fn a_config_that_does_not_parse_is_in_the_state_until_it_is_fixed() {
 
 #[test]
 fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it() {
-    let dir = std::env::temp_dir().join(format!("prw-cards-lastread-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-cards-lastread");
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),
@@ -728,9 +706,7 @@ struct Quiet {
 
 impl Quiet {
     fn with(name: &str, repos: &[&str]) -> Self {
-        let dir = std::env::temp_dir().join(format!("prw-cards-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-cards-{name}"));
         let state_dir = prw_types::statedir::StateDir::new(&dir);
         let listed: Vec<_> = repos
             .iter()
@@ -868,9 +844,7 @@ fn a_repo_with_open_prs_and_no_note_reads_by_its_cards() {
 #[test]
 fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    let dir = std::env::temp_dir().join(format!("prw-cards-gone-banner-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-cards-gone-banner");
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),

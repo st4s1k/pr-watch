@@ -1,10 +1,9 @@
 use super::*;
+use prw_types::fresh_dir;
 
 #[test]
 fn ended_fixes_reads_only_ended_fix_sessions_for_that_pr() {
-    let dir = std::env::temp_dir().join(format!("prw-card-fixes-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-card-fixes");
     let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     for (id, kind, pr, state, began, event_at) in [
         (
@@ -74,9 +73,7 @@ fn a_decided_blocking_question_does_not_wait_for_a_decision() {
 
 #[test]
 fn all_in_drops_cards_of_unwatched_repos() {
-    let dir = std::env::temp_dir().join(format!("prw-card-watched-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-card-watched");
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),
@@ -116,9 +113,7 @@ fn all_in_drops_cards_of_unwatched_repos() {
 }
 
 fn settings_reads_building_cards_for(prs: usize) -> u64 {
-    let dir = std::env::temp_dir().join(format!("prw-card-reads-{prs}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-card-reads-{prs}"));
     let state_dir = prw_types::statedir::StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),

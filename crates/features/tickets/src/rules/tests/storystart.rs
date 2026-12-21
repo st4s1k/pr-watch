@@ -117,3 +117,19 @@ fn turn_marks_first_subtask_without_before() {
     let turn = StoryPlan::turn(1, None, false, None);
     assert_eq!(turn["place"], "1st");
 }
+
+#[test]
+fn only_the_second_turn_is_next_and_only_once_the_first_has_started() {
+    let started = [
+        child("PRJ-2", Some("read")),
+        child("PRJ-3", Some("waits")),
+        child("PRJ-4", Some("waits")),
+    ];
+    let shown = StoryPlan::shown(false, &["PRJ-2", "PRJ-3", "PRJ-4"], &started);
+    assert_eq!(shown.turns[1].turn["place"], "next");
+    assert_eq!(shown.turns[2].turn["place"], "3rd");
+
+    let idle = [child("PRJ-2", None), child("PRJ-3", Some("waits"))];
+    let shown = StoryPlan::shown(false, &["PRJ-2", "PRJ-3"], &idle);
+    assert_eq!(shown.turns[1].turn["place"], "2nd");
+}

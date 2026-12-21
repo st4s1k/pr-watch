@@ -479,10 +479,14 @@ impl Drop for QuitAtEnd<'_> {
     }
 }
 
-fn serve_with_update(up: &Setup, wrong: bool) -> Server {
+fn serve_release(up: &Setup, wrong: bool) -> Server {
     let s = &up.w.s;
     gh_world(s, &put_archive(&s.root().join("assets"), wrong));
-    let server = Server::start(s, &up.env());
+    Server::start(s, &up.env())
+}
+
+fn serve_with_update(up: &Setup, wrong: bool) -> Server {
+    let server = serve_release(up, wrong);
     assert_eq!(server.update_check().code, 200);
     server
 }
@@ -524,7 +528,18 @@ fn nothing_restarts_when_the_swap_is_refused() {
 fn the_window_reads_the_update_line_from_prw_serve() {
     let up = Setup::new(CONFIG);
     let _quit = QuitAtEnd(&up);
-    let server = serve_with_update(&up, false);
+    let server = serve_release(&up, false);
+    let first_read_in = || server.runtime.slices.load().update_line.is_some();
+    assert!(
+        common::wait(first_read_in),
+        "the first page read never came in"
+    );
+    assert_eq!(server.update_check().code, 200);
+    assert!(
+        common::wait(|| server.page("/api/update/line").json()["show"] == "button"),
+        "the line never followed the check: {}",
+        server.page("/api/update/line").body
+    );
 
     let line = server.page("/api/update/line");
     assert_eq!(line.code, 200, "{}", line.body);

@@ -9,11 +9,10 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::StateCache;
+use prw_types::fresh_dir;
 
 fn state_dir(name: &str) -> StateDir {
-    let dir = std::env::temp_dir().join(format!("prw-statecache-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-statecache-{name}"));
     let state_dir = StateDir::new(&dir);
     drop(store::open(&state_dir.db()).unwrap());
     state_dir

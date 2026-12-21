@@ -63,7 +63,10 @@ impl Pauses<'_> {
         files
             .iter()
             .filter(|f| lane.is_empty() || own(f))
-            .filter_map(|f| std::fs::read_to_string(f).ok()?.trim().parse().ok())
+            .filter_map(|f| {
+                let pid = std::fs::read_to_string(f).ok()?.trim().parse().ok()?;
+                self.w.ends.ours(f, pid).then_some(pid)
+            })
             .collect()
     }
 

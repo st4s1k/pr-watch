@@ -851,6 +851,7 @@ impl Sessions for Real {
                     let _ = live.kill();
                     let _ = live.wait();
                     self.say(&outside.line(label, claude.id()));
+                    let _ = fs::remove_file(&pid);
                     std::process::exit(outside.code());
                 }
                 ram = peak.map_or(0, RamPeak::finish);

@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 pub trait Ends {
     fn alive(&self, pid: i32) -> bool;
+    fn ours(&self, file: &Path, pid: i32) -> bool;
     fn sessions(&self) -> Vec<i32>;
     fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Option<(String, bool)>;
     fn free_origin(&self);
@@ -61,6 +62,9 @@ impl RealEnds<'_> {
 impl Ends for RealEnds<'_> {
     fn alive(&self, pid: i32) -> bool {
         files::alive(pid)
+    }
+    fn ours(&self, file: &Path, pid: i32) -> bool {
+        Self::still_ours(file, pid)
     }
     fn sessions(&self) -> Vec<i32> {
         let mut files: Vec<PathBuf> = std::fs::read_dir(DevHome::of(self.tools).join("sessions"))

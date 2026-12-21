@@ -1444,6 +1444,15 @@ fn a_runner_ended_from_outside_ends_its_session_and_all_below_it_and_says_so() {
         assert_eq!(code, Some(128 + signal), "{name}");
         assert!(gone(own), "{name}: the session lives");
         assert!(gone(kid), "{name}: what the session started lives");
+        let left: Vec<PathBuf> = fs::read_dir(h.tools.join("sessions"))
+            .map(|d| d.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default();
+        assert!(
+            !left
+                .iter()
+                .any(|f| f.extension().is_some_and(|e| e == "pid")),
+            "{name}: a session's number is left behind: {left:?}"
+        );
         let log = h.log();
         assert!(
             log.contains(&format!(

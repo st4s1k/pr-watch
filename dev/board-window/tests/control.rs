@@ -74,6 +74,9 @@ impl Ends for FakeEnds<'_> {
     fn alive(&self, pid: i32) -> bool {
         self.0.living.borrow().contains(&pid)
     }
+    fn ours(&self, _file: &Path, pid: i32) -> bool {
+        self.0.living.borrow().contains(&pid)
+    }
     fn sessions(&self) -> Vec<i32> {
         self.0.sessions.borrow().clone()
     }
@@ -243,6 +246,7 @@ fn pause_writes_when_ends_each_session_and_resume_takes_it_away() {
     let lab = Lab::new("pause", &[]);
     lab.session("a", 111, "bugs");
     lab.session("b", 222, "tools");
+    lab.living.borrow_mut().extend([111, 222]);
     let Told { code, out, .. } = lab.run_at(at(18, 2), Who::Board, &["pause"]);
     assert_eq!((code, out.as_str()), (0, "paused\n"));
     assert_eq!(
@@ -279,10 +283,34 @@ fn pause_writes_when_ends_each_session_and_resume_takes_it_away() {
 }
 
 #[test]
+fn a_pause_leaves_alone_the_number_of_a_session_that_no_longer_runs() {
+    let lab = Lab::new("pause-dead", &[]);
+    lab.session("a", 333, "bugs");
+    let Told { code, out, .. } = lab.run(&["pause"]);
+    assert_eq!((code, out.as_str()), (0, "paused\n"));
+    assert!(lab.ended.borrow().is_empty(), "{:?}", lab.ended.borrow());
+    assert_eq!(
+        lab.holds()["paused"]["all"],
+        json!({"at": "2026-10-07T18:02:00", "why": ""})
+    );
+}
+
+#[test]
+fn a_runners_pause_ends_only_its_sessions_that_still_run() {
+    let lab = Lab::new("own-dead", &[]);
+    lab.session("a", 111, "bugs");
+    lab.session("c", 333, "bugs");
+    lab.living.borrow_mut().insert(111);
+    lab.run(&["pause", "bugs"]);
+    assert_eq!(*lab.ended.borrow(), vec![111]);
+}
+
+#[test]
 fn a_runners_pause_ends_only_its_own_session() {
     let lab = Lab::new("own", &[]);
     lab.session("a", 111, "bugs");
     lab.session("b", 222, "tools");
+    lab.living.borrow_mut().extend([111, 222]);
     let Told { code, out, .. } = lab.run(&["pause", "bugs"]);
     assert_eq!((code, out.as_str()), (0, "the bug runner paused\n"));
     assert_eq!(*lab.ended.borrow(), vec![111]);
@@ -374,6 +402,7 @@ fn a_runners_resume_under_the_top_pause_pauses_the_others_on_their_own() {
 fn a_jobs_pause_writes_its_hold_and_ends_no_session() {
     let lab = Lab::new("job-pause", &[]);
     lab.session("a", 111, "bugs");
+    lab.living.borrow_mut().extend([111]);
     let Told { code, out, .. } = lab.run(&["pause", "groom"]);
     assert_eq!((code, out.as_str()), (0, "Groom paused\n"));
     assert_eq!(

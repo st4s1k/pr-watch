@@ -20,6 +20,7 @@ use crate::pending::{Control, Flight, Intent, Listed};
 use crate::profile::{MemProfileStore, ProfileStore};
 use crate::queue::QueueAnswer;
 use crate::queuepress::{QueuePress, QueuePressUi};
+use crate::reading::Reading;
 use crate::rebaseask::RebaseFacts;
 use crate::recent::{RecentAnswer, RecentAsk};
 use crate::reviewnow::Pressed;
@@ -486,10 +487,9 @@ pub trait Prw {
     }
 
     fn errors_summary(&self) -> Receiver<Result<Summary, String>> {
-        match self.errors().try_recv() {
-            Ok(answer) => no_answer(answer.map(|answer| answer.summary)),
-            Err(_) => never(),
-        }
+        Reading::recv(&self.errors(), "Reading Errors").map_or_else(never, |answer| {
+            no_answer(answer.map(|answer| answer.summary))
+        })
     }
 
     fn acknowledge_errors(&self, _which: Acknowledge) -> Receiver<Result<String, String>> {

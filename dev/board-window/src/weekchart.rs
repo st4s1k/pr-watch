@@ -1,4 +1,5 @@
 use crate::dayview::DayView;
+use crate::fivehour::FiveHour;
 use crate::gatebox::tenth;
 use crate::limitmarks::LimitMarks;
 use crate::limits::Limits;
@@ -53,6 +54,13 @@ impl WeekChart {
         }
         if !Self::chart(u)["limits"]["ring"].is_null() {
             all.push(Swatch::ring("Builds go on", t.green));
+        }
+        let tz = Self::zone(u);
+        if FiveHour::of(u, &tz)
+            .and_then(|fh| fh.week_limit(u, &tz))
+            .is_some()
+        {
+            all.push(Swatch::line("5h limit", t.violet));
         }
         if !Self::series(u, "extra").is_empty() {
             all.push(Swatch::line(Self::extra_name(u), t.violet));
@@ -244,6 +252,8 @@ impl WeekChart {
         let extra_label = (!extra.is_empty()).then(|| {
             Self::cap(u).map_or_else(|| Self::when(u, 100.0), |c| format!("{} cap", money(c)))
         });
+        let tz = Self::zone(u);
+        let five_h_limit = FiveHour::of(u, &tz).and_then(|fh| fh.week_limit(u, &tz));
         let plot = WeekPlot {
             id: "week",
             top: Limits::top(u),
@@ -276,6 +286,7 @@ impl WeekChart {
                 x,
                 label: Self::when(u, x),
             }),
+            five_h_limit,
             lit_line: Limits::lit(ui.ctx()),
             tags: LimitMarks::tags(u, t),
         };

@@ -1,6 +1,7 @@
 use crate::clock::Clock;
 use crate::curve::WEEK_MS;
 use crate::gate::{pace_ms, At};
+use crate::paths::Paths;
 use crate::reader::usage::Usage;
 use crate::whole::Whole;
 use eframe::egui::{RichText, Ui};
@@ -10,6 +11,7 @@ use num_traits::ToPrimitive;
 use prw_types::usagesums::UsageSums;
 use prw_ui::fivehourchart::{FiveHourChart, FiveHourPlot};
 use prw_ui::theme::{self, semibold, Tone, BODY};
+use prw_ui::weekchart::WindowLimit;
 
 const FIVE_HOURS_MS: i64 = 5 * 3600 * 1000;
 const HOUR_MS: i64 = 3600 * 1000;
@@ -22,6 +24,18 @@ pub struct DayClip {
     pub x1: f64,
     pub left_in: bool,
     pub right_in: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DayLadder {
+    pub points: Vec<At>,
+    pub label: String,
+}
+
+struct WinSpan {
+    x_start: f64,
+    x_end: f64,
+    y_start: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -249,6 +263,87 @@ impl FiveHour {
             x1,
             left_in: self.start_ms >= day_start_ms,
             right_in: self.end_ms <= day_end_ms,
+        })
+    }
+
+    pub fn cap_5h(u: &Usage) -> Option<f64> {
+        if u.line().is_none_or(|l| l.no_window) {
+            return None;
+        }
+        let win = u.window_unit.filter(|v| *v > 0.0)?;
+        let week = u.week_unit.filter(|v| *v > 0.0)?;
+        Some(100.0 * win / week)
+    }
+
+    fn win_span(&self, u: &Usage, tz: &TimeZone) -> Option<WinSpan> {
+        let s = u.series()?;
+        let week_start = Clock::iso(&s.start, tz)?;
+        let x_start = (self.start_ms - week_start).to_f64()? / WEEK_MS * 100.0;
+        let x_end = (self.end_ms - week_start).to_f64()? / WEEK_MS * 100.0;
+        let y_start = if x_start <= 0.0 {
+            0.0
+        } else if s.points.is_empty() {
+            u.used()?
+        } else {
+            Paths(&s.points).height_at(x_start)
+        };
+        Some(WinSpan {
+            x_start,
+            x_end,
+            y_start,
+        })
+    }
+
+    pub fn week_limit(&self, u: &Usage, tz: &TimeZone) -> Option<WindowLimit> {
+        let cap = Self::cap_5h(u)?;
+        let span = self.win_span(u, tz)?;
+        let x0 = span.x_start.clamp(0.0, 100.0);
+        let x1 = span.x_end.clamp(0.0, 100.0);
+        if x1 <= x0 {
+            return None;
+        }
+        let y = (span.y_start + cap).min(100.0);
+        Some(WindowLimit {
+            x0,
+            x1,
+            y,
+            label: format!("5h limit \u{b7} {:.0} %", y.round()),
+        })
+    }
+
+    pub fn day_ladder(
+        &self,
+        u: &Usage,
+        tz: &TimeZone,
+        day_start_ms: i64,
+        day_from: f64,
+        day_to: f64,
+        base: f64,
+    ) -> Option<DayLadder> {
+        let cap = Self::cap_5h(u)?;
+        let clip = self.day_clip(day_start_ms, day_from, day_to)?;
+        let span = self.win_span(u, tz)?;
+        let day_end_ms = day_start_ms + DAY_MS;
+        let day_ms_f = DAY_MS.to_f64()?;
+        let to_x = |ms: i64| {
+            day_from + (ms - day_start_ms).to_f64().unwrap_or(0.0) / day_ms_f * (day_to - day_from)
+        };
+        let y0_week = (span.y_start + cap).min(100.0);
+        let y0_day = y0_week - base;
+        let mut points = vec![[clip.x0, y0_day], [clip.x1, y0_day]];
+        let mut t = self.end_ms;
+        let mut y_week = y0_week;
+        while t < day_end_ms {
+            let next_t = (t + FIVE_HOURS_MS).min(day_end_ms);
+            let next_y = (y_week + cap).min(100.0);
+            points.push([to_x(t), next_y - base]);
+            points.push([to_x(next_t), next_y - base]);
+            t = next_t;
+            y_week = next_y;
+        }
+        Some(DayLadder {
+            points,
+            label: format!("5h limit \u{b7} {:.0} %", y0_week.round()),
         })
     }
 

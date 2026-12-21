@@ -1,5 +1,5 @@
 use crate::dayscale::{DayScale, DaySteps};
-use crate::fivehour::FiveHour;
+use crate::fivehour::{DayLadder, FiveHour};
 use crate::limits::Limits;
 use crate::reader::usage::Usage;
 use crate::snapshot::Snapshot;
@@ -57,6 +57,7 @@ impl DayView {
         prev: Option<&str>,
         next: Option<&str>,
         active_5h: Option<DayClip>,
+        ladder: Option<&DayLadder>,
     ) -> DayOutcome {
         let tok = theme::tokens(ui.ctx());
         let id = format!("day-chart-{}", Self::start(d));
@@ -142,6 +143,8 @@ impl DayView {
             hours: &hours,
             totals: None,
             active_5h,
+            five_h_ladder: ladder.map_or(&[], |l| l.points.as_slice()),
+            five_h_label: ladder.map(|l| l.label.as_str()),
             lit_line: lit.as_deref(),
             show_gate_legend: false,
             note: "",
@@ -166,7 +169,8 @@ impl DayView {
             return;
         };
         let d = &days[i];
-        let five = FiveHour::of(u, &WeekChart::zone(u));
+        let tz = WeekChart::zone(u);
+        let five = FiveHour::of(u, &tz);
         let clip = five.as_ref().and_then(|fh| {
             fh.day_clip(
                 Self::start(d),
@@ -181,6 +185,16 @@ impl DayView {
                 used: fh.used,
             })
         });
+        let ladder = five.as_ref().and_then(|fh| {
+            fh.day_ladder(
+                u,
+                &tz,
+                Self::start(d),
+                Snapshot::num(d, "from"),
+                Snapshot::num(d, "to"),
+                Snapshot::num(d, "base"),
+            )
+        });
         ui.horizontal_wrapped(|ui| UsageCard::chart_pick(ui, b, five.is_some()));
         ui.horizontal_wrapped(|ui| UsageCard::mode_pick(ui, b, u));
         let short = |day: &Value| {
@@ -191,7 +205,15 @@ impl DayView {
         };
         let prev = i.checked_sub(1).map(|j| short(&days[j]));
         let next = days.get(i + 1).map(short);
-        let out = Self::draw_chart(ui, u, d, prev.as_deref(), next.as_deref(), clip);
+        let out = Self::draw_chart(
+            ui,
+            u,
+            d,
+            prev.as_deref(),
+            next.as_deref(),
+            clip,
+            ladder.as_ref(),
+        );
         if out.prev_clicked {
             if let Some(j) = i.checked_sub(1) {
                 b.day = Some(Self::start(&days[j]));
@@ -355,7 +377,8 @@ impl DayView {
 
     #[cfg(test)]
     fn chart(ui: &mut Ui, u: &Usage, d: &Value) -> DayOutcome {
-        let five = FiveHour::of(u, &WeekChart::zone(u));
+        let tz = WeekChart::zone(u);
+        let five = FiveHour::of(u, &tz);
         let clip = five.as_ref().and_then(|fh| {
             fh.day_clip(
                 Self::start(d),
@@ -370,7 +393,17 @@ impl DayView {
                 used: fh.used,
             })
         });
-        Self::draw_chart(ui, u, d, None, None, clip)
+        let ladder = five.as_ref().and_then(|fh| {
+            fh.day_ladder(
+                u,
+                &tz,
+                Self::start(d),
+                Snapshot::num(d, "from"),
+                Snapshot::num(d, "to"),
+                Snapshot::num(d, "base"),
+            )
+        });
+        Self::draw_chart(ui, u, d, None, None, clip, ladder.as_ref())
     }
 }
 

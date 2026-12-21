@@ -70,6 +70,8 @@ pub struct DayPlot<'a> {
     pub hours: &'a [DayHour],
     pub totals: Option<DayTotals>,
     pub active_5h: Option<DayClip>,
+    pub five_h_ladder: &'a [[f64; 2]],
+    pub five_h_label: Option<&'a str>,
     pub lit_line: Option<&'a str>,
     pub show_gate_legend: bool,
     pub note: &'a str,

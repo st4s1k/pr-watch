@@ -195,6 +195,7 @@ impl SourceChartView<'_> {
                             x: r.x,
                             label: r.label.clone(),
                         }),
+                        five_h_limit: None,
                         lit_line: self.lit_line.map(str::to_string),
                         tags: week
                             .tags
@@ -409,6 +410,8 @@ impl SourceChartView<'_> {
                 max_sessions: day.totals.max_sessions,
             }),
             active_5h,
+            five_h_ladder: &[],
+            five_h_label: None,
             lit_line: self.lit_line,
             show_gate_legend: true,
             note: &day.note,

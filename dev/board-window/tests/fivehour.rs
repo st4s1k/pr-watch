@@ -256,3 +256,103 @@ fn board_restores_5h_chart_selection() {
     b.restore(&store);
     assert_eq!(b.picks.get("chart").map(String::as_str), Some("5h"));
 }
+
+#[test]
+fn cap_5h_and_ladder_math_step_every_5h_and_clamp_at_100() {
+    let tz = TimeZone::get("UTC").unwrap();
+    let base_usage = |with_5h: bool, week_unit: Option<f64>, window_unit: Option<f64>| {
+        let mut u: Usage = serde_json::from_value(claude_read(with_5h)["usage"].clone()).unwrap();
+        u.week_unit = week_unit;
+        u.window_unit = window_unit;
+        u
+    };
+
+    assert_eq!(
+        prw_dev::fivehour::FiveHour::cap_5h(&base_usage(true, None, Some(20.0))),
+        None
+    );
+    assert_eq!(
+        prw_dev::fivehour::FiveHour::cap_5h(&base_usage(true, Some(100.0), None)),
+        None
+    );
+    assert_eq!(
+        prw_dev::fivehour::FiveHour::cap_5h(&base_usage(true, Some(0.0), Some(20.0))),
+        None
+    );
+    assert_eq!(
+        prw_dev::fivehour::FiveHour::cap_5h(&base_usage(true, Some(100.0), Some(0.0))),
+        None
+    );
+    assert_eq!(
+        prw_dev::fivehour::FiveHour::cap_5h(&base_usage(false, Some(100.0), Some(20.0))),
+        None
+    );
+
+    let u = base_usage(true, Some(100.0), Some(20.0));
+    let cap = prw_dev::fivehour::FiveHour::cap_5h(&u).expect("cap_5h");
+    assert!((cap - 20.0).abs() < 1e-9);
+
+    let fh = prw_dev::fivehour::FiveHour::of(&u, &tz).expect("5h");
+    let lim = fh.week_limit(&u, &tz).expect("week_limit");
+    let day_start: Timestamp = "2026-12-10T07:00:00Z".parse().unwrap();
+    let ladder = fh
+        .day_ladder(&u, &tz, day_start.as_millisecond(), 71.4, 85.7, 42.0)
+        .expect("day_ladder");
+    assert_eq!(ladder.label, lim.label);
+    let y0_week = lim.y;
+    assert!((ladder.points[0][1] - (y0_week - 42.0)).abs() < 1e-6);
+    assert_eq!(ladder.points[0][1], ladder.points[1][1]);
+    assert!(
+        ladder.points.len() >= 6,
+        "multiple 5h rungs: {:?}",
+        ladder.points
+    );
+    assert!(
+        (ladder.points[2][1] - ((y0_week + 20.0).min(100.0) - 42.0)).abs() < 1e-6,
+        "second rung steps by +cap: {:?}",
+        ladder.points
+    );
+    let last_y = ladder.points.last().unwrap()[1];
+    assert!(
+        last_y <= 100.0 - 42.0 + 1e-6,
+        "ladder clamps at 100 % weekly: {last_y}"
+    );
+    assert!(
+        (last_y - (100.0 - 42.0)).abs() < 1e-6,
+        "final rung clamps at 100 %: {:?}",
+        ladder.points
+    );
+}
+
+#[test]
+fn week_and_day_render_5h_limit_in_dark_and_light_and_hide_without_units() {
+    let tz = TimeZone::get("UTC").unwrap();
+    let with_units = |base: serde_json::Value| {
+        let mut r = base;
+        r["usage"]["week_unit"] = json!(100.0);
+        r["usage"]["window_unit"] = json!(18.0);
+        Chart::fill_in(&mut r, &tz);
+        r
+    };
+
+    for palette in [&SPRING_NIGHT, &LIGHT] {
+        let mut h = harness(with_units(claude_read(true)), palette, "Week");
+        assert!(h.query_by_label("5h limit").is_some());
+        assert!(h.query_by_label_contains("5h limit · ").is_some());
+
+        h.get_by_label("Day").click();
+        h.run_ok();
+        assert!(h.query_by_label("5h limit").is_some());
+        assert!(h.query_by_label_contains("5h limit · ").is_some());
+        assert!(h.query_by_label("Active 5h · 20 %").is_some());
+    }
+
+    let mut no_units = harness(claude_read(true), &SPRING_NIGHT, "Week");
+    assert!(no_units.query_by_label("5h limit").is_none());
+    assert!(no_units.query_by_label_contains("5h limit · ").is_none());
+
+    no_units.get_by_label("Day").click();
+    no_units.run_ok();
+    assert!(no_units.query_by_label("5h limit").is_none());
+    assert!(no_units.query_by_label_contains("5h limit · ").is_none());
+}

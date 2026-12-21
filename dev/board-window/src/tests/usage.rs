@@ -735,6 +735,7 @@ fn narrow_card_keeps_left_axis_tag_inside_card() {
                     ahead: vec![],
                     wait_dot: None,
                     run_out: None,
+                    five_h_limit: None,
                     lit_line: None,
                     tags: vec![AxisTag {
                         words: "7.7 % until 07:00".into(),

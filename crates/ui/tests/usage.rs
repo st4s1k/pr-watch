@@ -3,7 +3,7 @@ use egui::{vec2, Context, FontDefinitions, FontFamily, Rect};
 use egui_kittest::kittest::Queryable;
 use prw_ui::theme::{install, Tone, SEMIBOLD, SPRING_NIGHT};
 use prw_ui::usage::{figures, Figure, FigurePill};
-use prw_ui::weekchart::{AxisTag, RunOut, SpendBand, WeekChart, WeekPlot};
+use prw_ui::weekchart::{AxisTag, RunOut, SpendBand, WeekChart, WeekPlot, WindowLimit};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -124,6 +124,7 @@ fn week_plot_draws_series_and_reports_hover() {
                     x: 85.0,
                     label: "Sun 06:00".into(),
                 }),
+                five_h_limit: None,
                 lit_line: None,
                 tags: vec![AxisTag {
                     words: "20 %".into(),
@@ -188,6 +189,7 @@ fn week_plot_restores_the_prior_text_color_override() {
             ahead: vec![],
             wait_dot: None,
             run_out: None,
+            five_h_limit: None,
             lit_line: None,
             tags: vec![],
         };
@@ -233,6 +235,7 @@ fn the_axis_fits_the_widest_tag() {
                 ahead: vec![],
                 wait_dot: None,
                 run_out: None,
+                five_h_limit: None,
                 lit_line: None,
                 tags: vec![AxisTag {
                     words: "2.3 % until 07:00".into(),
@@ -281,6 +284,7 @@ fn the_week_floor_label_stays_and_clears_the_first_day() {
                 ahead: vec![],
                 wait_dot: None,
                 run_out: None,
+                five_h_limit: None,
                 lit_line: None,
                 tags: vec![],
             };
@@ -341,6 +345,7 @@ fn picture_case_plot(id: &'static str) -> WeekPlot {
         ahead: vec![],
         wait_dot: None,
         run_out: None,
+        five_h_limit: None,
         lit_line: None,
         tags: vec![
             AxisTag {
@@ -648,6 +653,8 @@ fn chart_pick_day_chart_five_hour_chart_and_gate_controls_render_collision_free_
                         right_in: true,
                         used: 44.0,
                     }),
+                    five_h_ladder: &[],
+                    five_h_label: None,
                     lit_line: None,
                     show_gate_legend: true,
                     note: "The week allowed 14.0 % that day.",
@@ -770,6 +777,8 @@ fn partial_day_renders_only_its_hours_starting_from_start_hour() {
                     max_sessions: 0.6,
                 }),
                 active_5h: None,
+                five_h_ladder: &[],
+                five_h_label: None,
                 lit_line: None,
                 show_gate_legend: true,
                 note: "Partial day.",
@@ -844,6 +853,8 @@ fn day_chart_builds_band_legend_and_hover_are_optional() {
                     hours: &hours,
                     totals: None,
                     active_5h: None,
+                    five_h_ladder: &[],
+                    five_h_label: None,
                     lit_line: None,
                     show_gate_legend: false,
                     note: "",
@@ -930,6 +941,8 @@ fn day_chart_builds_stop_extra_cross_and_room_follow_inputs() {
                     hours: &[],
                     totals: None,
                     active_5h: None,
+                    five_h_ladder: &[],
+                    five_h_label: None,
                     lit_line: None,
                     show_gate_legend: false,
                     note: "",
@@ -989,6 +1002,8 @@ fn day_chart_scales_to_calendar_and_allowed_on_fresh_week() {
                 hours: &[],
                 totals: None,
                 active_5h: None,
+                five_h_ladder: &[],
+                five_h_label: None,
                 lit_line: None,
                 show_gate_legend: false,
                 note: "",
@@ -1051,6 +1066,8 @@ fn day_chart_active_5h_label_sits_above_plot_and_clamps_inside_width() {
                     right_in: true,
                     used: 18.0,
                 }),
+                five_h_ladder: &[],
+                five_h_label: None,
                 lit_line: None,
                 show_gate_legend: false,
                 note: "",
@@ -1125,6 +1142,8 @@ fn day_chart_heading_whole_hour_ticks_strip_and_hover_keep_real_minutes() {
                 hours: &hours,
                 totals: None,
                 active_5h: None,
+                five_h_ladder: &[],
+                five_h_label: None,
                 lit_line: None,
                 show_gate_legend: false,
                 note: "",
@@ -1263,6 +1282,8 @@ fn day_chart_back_link_does_not_overlap_nav_when_narrow() {
                 hours: &hours,
                 totals: None,
                 active_5h: None,
+                five_h_ladder: &[],
+                five_h_label: None,
                 lit_line: None,
                 show_gate_legend: false,
                 note: "",
@@ -1309,6 +1330,7 @@ fn steps_hover_brightens_week_line_when_staircase_is_empty() {
         ahead: vec![],
         wait_dot: None,
         run_out: None,
+        five_h_limit: None,
         lit_line: None,
         tags: vec![],
     };
@@ -1345,6 +1367,7 @@ fn steps_hover_brightens_week_line_when_staircase_is_empty() {
         ahead: vec![],
         wait_dot: None,
         run_out: None,
+        five_h_limit: None,
         lit_line: Some("steps".into()),
         tags: vec![],
     });
@@ -1525,6 +1548,8 @@ fn week_and_day_charts_give_pause_violet_and_at_this_pace_muted_matching_legends
                 hours: &[],
                 totals: None,
                 active_5h: None,
+                five_h_ladder: &[],
+                five_h_label: None,
                 lit_line: None,
                 show_gate_legend: true,
                 note: "",
@@ -1540,4 +1565,68 @@ fn week_and_day_charts_give_pause_violet_and_at_this_pace_muted_matching_legends
         day_colours.contains(&SPRING_NIGHT.violet.to_array()),
         "Day chart Pause line and legend must use t.violet"
     );
+}
+
+#[test]
+fn week_chart_5h_limit_label_avoids_pause_and_stays_in_frame() {
+    use prw_ui::themes::LIGHT;
+
+    for palette in [&SPRING_NIGHT, &LIGHT] {
+        let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+        let plot_rect_out = Rc::clone(&plot_rect);
+        let mut h = prw_ui::kit_harness::builder(palette, set_up)
+            .with_size(vec2(640.0, 260.0))
+            .build_ui(move |ui| {
+                let plot = WeekPlot {
+                    id: "week-5h-limit",
+                    top: 104.0,
+                    week_colour: palette.amber,
+                    day_marks: vec![(14.3, "Tue"), (28.6, "Wed"), (42.9, "Thu")],
+                    lit_day: None,
+                    staircase: vec![],
+                    plan_lines: vec![],
+                    week_line: vec![[38.0, 38.0], [100.0, 100.0]],
+                    quiet_from: None,
+                    free_at: None,
+                    pause_line: vec![[0.0, 10.0], [45.0, 50.0]],
+                    go_on_line: vec![[0.0, 7.0], [45.0, 47.0]],
+                    spend: None,
+                    ring: None,
+                    extra: vec![],
+                    extra_label: None,
+                    allowed: None,
+                    prwatch: vec![[0.0, 0.0], [38.0, 8.0]],
+                    builds: vec![[0.0, 0.0], [38.0, 15.0]],
+                    used: vec![[0.0, 0.0], [38.0, 38.0]],
+                    ahead: vec![],
+                    wait_dot: None,
+                    run_out: None,
+                    five_h_limit: Some(WindowLimit {
+                        x0: 36.0,
+                        x1: 39.0,
+                        y: 46.0,
+                        label: "5h limit · 46 %".into(),
+                    }),
+                    lit_line: None,
+                    tags: vec![AxisTag {
+                        words: "44.5 %".into(),
+                        colour: palette.amber,
+                        y: 44.5,
+                    }],
+                };
+                let shown = WeekChart::show(ui, &plot);
+                plot_rect_out.set(shown.response.rect);
+            });
+        h.run_steps(2);
+        let label = h.get_by_label("5h limit · 46 %").rect();
+        let frame = plot_rect.get();
+        assert!(
+            label.min.x >= frame.min.x && label.max.x <= frame.max.x,
+            "5h limit label {label:?} must stay horizontally inside frame {frame:?}"
+        );
+        assert!(
+            label.min.y >= frame.min.y && label.max.y <= frame.max.y,
+            "5h limit label {label:?} must stay vertically inside frame {frame:?}"
+        );
+    }
 }

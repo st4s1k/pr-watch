@@ -73,6 +73,12 @@ impl DayChart {
                     .iter()
                     .map(|p| p[1])
                     .fold(f64::NEG_INFINITY, f64::max),
+            )
+            .max(
+                plot.five_h_ladder
+                    .iter()
+                    .map(|p| p[1])
+                    .fold(f64::NEG_INFINITY, f64::max),
             );
         let tall = high - floor;
         let strip = tall * STRIP;
@@ -177,6 +183,9 @@ impl DayChart {
             }
             if plot.active_5h.is_some() {
                 marks.push(Swatch::band("Active 5h", t.violet));
+            }
+            if !plot.five_h_ladder.is_empty() {
+                marks.push(Swatch::line("5h limit", t.violet));
             }
             if !zig_runs.is_empty() {
                 marks.push(Swatch::dotted(
@@ -419,6 +428,14 @@ impl DayChart {
                     .style(LineStyle::Dashed { length: 4.0 }),
             );
         }
+        if !plot.five_h_ladder.is_empty() {
+            p.line(
+                line(plot.five_h_ladder.to_vec())
+                    .allow_band(false)
+                    .color(t.violet)
+                    .width(1.5),
+            );
+        }
         Self::draw_marks(p, t, plot, extra_runs);
         let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
         if let Some(at) = at.filter(|at| (g.from..=g.to).contains(&at.x)) {
@@ -551,6 +568,39 @@ impl DayChart {
                     egui::Label::new(RichText::new(words).font(semibold(SMALL)).color(t.violet))
                         .selectable(false),
                 );
+        }
+        if let (Some(clip), Some(label)) = (plot.active_5h, plot.five_h_label) {
+            if let Some(&[_, y0_day]) = plot.five_h_ladder.first() {
+                let x0 = tr
+                    .position_from_point(&PlotPoint::new(clip.x0, g.floor))
+                    .x
+                    .clamp(plot_left, plot_right);
+                let x1 = tr
+                    .position_from_point(&PlotPoint::new(clip.x1, g.floor))
+                    .x
+                    .clamp(plot_left, plot_right);
+                let rung_y = tr.position_from_point(&PlotPoint::new(clip.x0, y0_day)).y;
+                let size = ui.fonts_mut(|f| {
+                    f.layout_no_wrap(label.to_string(), semibold(SMALL), t.violet)
+                        .size()
+                });
+                let max_x = (plot_right - size.x).max(plot_left);
+                let x = (x0.midpoint(x1) - size.x / 2.0).clamp(plot_left, max_x);
+                let above_y = rung_y - size.y - 3.0;
+                let y = if above_y >= tr.frame().top() + 2.0 {
+                    above_y
+                } else {
+                    rung_y + 3.0
+                };
+                let label_rect = Rect::from_min_size(Pos2::new(x, y), size);
+                ui.new_child(egui::UiBuilder::new().max_rect(label_rect))
+                    .add(
+                        egui::Label::new(
+                            RichText::new(label).font(semibold(SMALL)).color(t.violet),
+                        )
+                        .selectable(false),
+                    );
+            }
         }
         (y_floor_px, y_strip_px)
     }

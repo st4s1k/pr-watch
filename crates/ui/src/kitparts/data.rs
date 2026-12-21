@@ -382,6 +382,7 @@ impl Part for WeekChartPart {
                 x: 82.0,
                 label: "Sun 18:00".into(),
             }),
+            five_h_limit: None,
             lit_line: None,
             tags: vec![AxisTag {
                 words: format!("{used_pct:.0} %"),
@@ -755,6 +756,8 @@ impl Part for DayChartPart {
                 max_sessions: 1.2,
             }),
             active_5h: None,
+            five_h_ladder: &[],
+            five_h_label: None,
             lit_line: None,
             show_gate_legend: true,
             note: "The week allowed 15.0 % that day.",

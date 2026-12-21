@@ -37,10 +37,7 @@ fn unsure_picture_moves_nothing_and_running_decide_twice_after_move_is_empty() {
     });
     assert_eq!(
         first.decision.actions,
-        vec![
-            PictureAction::Entered(Pr::Merging),
-            PictureAction::TakeWaiting
-        ]
+        vec![PictureAction::Entered(Pr::Merging)]
     );
     assert!(matches!(first.decision.changes[0], Change::Move(_)));
 
@@ -166,10 +163,7 @@ fn a_draft_that_left_draft_moves_to_where_a_new_pr_would_start() {
     unreviewed.reviewed_now = Some(false);
     assert_eq!(
         settle(&unreviewed),
-        vec![
-            PictureAction::Entered(Pr::InReview),
-            PictureAction::TakeWaiting
-        ]
+        vec![PictureAction::Entered(Pr::InReview)]
     );
 
     let mut pending = mine();
@@ -177,10 +171,7 @@ fn a_draft_that_left_draft_moves_to_where_a_new_pr_would_start() {
     pending.checks.pending = 1;
     assert_eq!(
         settle(&pending),
-        vec![
-            PictureAction::Entered(Pr::ChecksRunning),
-            PictureAction::TakeWaiting
-        ]
+        vec![PictureAction::Entered(Pr::ChecksRunning)]
     );
 }
 
@@ -200,10 +191,7 @@ fn a_closed_pr_seen_open_again_reopens_in_review_and_clears_no_held_note() {
     });
     assert_eq!(
         verdict.decision.actions,
-        vec![
-            PictureAction::Entered(Pr::InReview),
-            PictureAction::TakeWaiting
-        ]
+        vec![PictureAction::Entered(Pr::InReview)]
     );
     let [Change::Move(moved)] = verdict.decision.changes.as_slice() else {
         panic!("{:?}", verdict.decision.changes);

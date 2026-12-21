@@ -506,6 +506,23 @@ fn pre_change_picture_sqlite_rows_roundtrip_ticket() {
 }
 
 #[test]
+fn an_old_stored_picture_that_still_holds_a_ticket_status_loads() {
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .put_picture(
+            "pr",
+            "orders#7",
+            1,
+            r#"{"key":"orders#7","title":"Add the order list","ticket":"PRJ-7","ticket_status":""}"#,
+        )
+        .unwrap();
+    let loaded = Picture::kept(&conn, "orders#7").unwrap();
+    assert_eq!(loaded.key, "orders#7");
+    assert_eq!(loaded.title, "Add the order list");
+    assert_eq!(loaded.ticket, "PRJ-7".parse().ok());
+}
+
+#[test]
 fn opened_stores_a_typed_ticket_key_on_the_new_picture() {
     let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
     let ticket: TicketKey = "PRJ-1".parse().unwrap();

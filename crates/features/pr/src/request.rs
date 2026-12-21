@@ -322,10 +322,6 @@ impl PullRequest {
         self.enter(ctx, Pr::Fixing, who, why)
     }
 
-    pub fn check_again(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
-        self.enter(ctx, Pr::CheckFailing, who, why)
-    }
-
     pub fn fall_behind(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
         self.enter(ctx, Pr::BehindMain, who, why)
     }

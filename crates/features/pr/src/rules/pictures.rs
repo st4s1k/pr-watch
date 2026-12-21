@@ -44,7 +44,6 @@ impl CheckMove {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PictureAction {
     Entered(Pr),
-    TakeWaiting,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,7 +65,6 @@ pub struct PictureSnap<'a> {
 #[derive(Debug, PartialEq)]
 pub struct SettleVerdict {
     pub decision: Decision<PictureAction>,
-    pub state: &'static str,
     pub waits: Waits,
 }
 
@@ -163,13 +161,8 @@ impl PicturesRule {
                 read: snap.version,
             }));
             decision.actions.push(PictureAction::Entered(to));
-            decision.actions.push(PictureAction::TakeWaiting);
         }
-        SettleVerdict {
-            decision,
-            state: state.id(),
-            waits,
-        }
+        SettleVerdict { decision, waits }
     }
 
     pub fn reopened(picture: &Picture) -> Pr {

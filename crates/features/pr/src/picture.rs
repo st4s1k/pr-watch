@@ -450,7 +450,6 @@ pub struct Picture {
     #[serde(default)]
     pub compared: Option<crate::compare::KeptCompare>,
     pub base_pr: prw_types::PrNumber,
-    pub ticket_status: String,
     #[serde(skip)]
     pub handed: u32,
     #[serde(skip)]
@@ -706,24 +705,6 @@ impl Picture {
         now: i64,
         drafted: bool,
     ) -> Result<(), Failure> {
-        Self::opened_on(
-            conn,
-            &crate::pictureshelf::PictureShelf::new(),
-            key,
-            ticket,
-            now,
-            drafted,
-        )
-    }
-
-    pub fn opened_on(
-        conn: &mut Db,
-        shelf: &crate::pictureshelf::PictureShelf,
-        key: &str,
-        ticket: &TicketKey,
-        now: i64,
-        drafted: bool,
-    ) -> Result<(), Failure> {
         let unseen = keep::Keep::on(conn).picture(PR, key)?.is_none();
         if drafted || unseen {
             keep::Keep::on(conn).note_put(APP_DRAFT, key, "1")?;
@@ -743,7 +724,6 @@ impl Picture {
         };
         let kept = serde_json::to_string(&picture).map_err(|why| refused(why.to_string()))?;
         keep::Keep::on(conn).put_picture(PR, key, now, &kept)?;
-        shelf.replace(key, picture);
         Ok(())
     }
 

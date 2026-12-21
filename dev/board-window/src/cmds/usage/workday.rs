@@ -17,12 +17,7 @@ const DAYS: i64 = 28;
 const WORK_DAYS: i64 = 5;
 const DONE: f64 = 0.9;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Workday {
-    pub day: f64,
-    pub weekend: f64,
-    pub end: f64,
-}
+pub struct Workday;
 
 impl Workday {
     fn local_day(ms: i64, tz: &TimeZone) -> i64 {
@@ -34,39 +29,6 @@ impl Workday {
 
     fn weekday(day: i64) -> i64 {
         (day + 3).rem_euclid(7)
-    }
-
-    fn counts(day: i64, weekend: bool) -> bool {
-        (Workday::weekday(day) < WORK_DAYS) != weekend
-    }
-
-    pub fn average(
-        rows: &[Row],
-        runners: &Runners,
-        per_pct: f64,
-        weekend: bool,
-        now: i64,
-        tz: &TimeZone,
-    ) -> Option<f64> {
-        let today = Workday::local_day(now, tz);
-        let seen: Vec<(&Row, i64)> = rows
-            .iter()
-            .map(|r| (r, Workday::local_day(r.at, tz)))
-            .filter(|(_, d)| today - DAYS <= *d && *d < today)
-            .collect();
-        if seen.is_empty() || per_pct == 0.0 {
-            return None;
-        }
-        let begin = seen.iter().map(|(_, d)| *d).min()?;
-        let days = (0..today - begin)
-            .filter(|i| Workday::counts(begin + i, weekend))
-            .count();
-        let spent: f64 = seen
-            .iter()
-            .filter(|(r, d)| Workday::counts(*d, weekend) && !runners.has(&r.path))
-            .map(|(r, _)| r.units)
-            .sum();
-        (days > 0).then(|| spent / per_pct / days.to_f64().unwrap_or_default())
     }
 
     pub fn end_hour(rows: &[Row], runners: &Runners, now: i64, tz: &TimeZone) -> Option<f64> {
@@ -110,29 +72,20 @@ impl Workday {
     fn learned(
         today: &str,
         kept: Option<&Value>,
-        compute: impl FnOnce() -> (Option<f64>, Option<f64>, Option<f64>),
+        compute: impl FnOnce() -> Option<f64>,
         write: impl FnOnce(Value),
-    ) -> (Option<f64>, Option<f64>, f64) {
-        let known = |f: &Value, key: &str| f.get(key).is_some_and(|d| d.is_number() || d.is_null());
-        if let Some(file) =
-            kept.filter(|f| f["date"] == json!(today) && known(f, "day") && known(f, "weekend"))
-        {
-            return (
-                file["day"].as_f64(),
-                file["weekend"].as_f64(),
-                file["end"].as_f64().unwrap_or(DAY_END),
-            );
+    ) -> f64 {
+        if let Some(file) = kept.filter(|f| f["date"] == json!(today)) {
+            return file["end"].as_f64().unwrap_or(DAY_END);
         }
-        let (day, weekend, end) = compute();
-        if day.is_some() || weekend.is_some() || end.is_some() {
-            write(
-                json!({"date": today, "day": day, "weekend": weekend, "end": end.unwrap_or(DAY_END)}),
-            );
+        let end = compute();
+        if let Some(end) = end {
+            write(json!({"date": today, "end": end}));
         }
-        (day, weekend, end.unwrap_or(DAY_END))
+        end.unwrap_or(DAY_END)
     }
 
-    pub fn now(w: &World, now: i64) -> Workday {
+    pub fn end(w: &World, now: i64) -> f64 {
         let file = w.usage("usage-workday.json");
         let today = Timestamp::from_millisecond(now)
             .map(|t| t.to_zoned(w.tz.clone()).strftime("%Y-%m-%d").to_string())
@@ -140,28 +93,11 @@ impl Workday {
         let compute = || {
             let runners = Runners::of(w, now - DAYS * DAY);
             let rows = Logs::new(w).since(now - (DAYS + 1) * DAY);
-            let per_pct = w
-                .json(&w.usage("usage-calibration.json"))
-                .and_then(|c| c["week_per_pct"].as_f64())
-                .filter(|p| *p != 0.0);
-            let mean = |weekend| {
-                per_pct.and_then(|p| Workday::average(&rows, &runners, p, weekend, now, &w.tz))
-            };
-            (
-                mean(false),
-                mean(true),
-                Workday::end_hour(&rows, &runners, now, &w.tz),
-            )
+            Workday::end_hour(&rows, &runners, now, &w.tz)
         };
-        let (day, weekend, end) = Workday::learned(&today, w.json(&file).as_ref(), compute, |v| {
+        Workday::learned(&today, w.json(&file).as_ref(), compute, |v| {
             w.put(&file, &v);
-        });
-        let keep = Gate::default().keep_day;
-        Workday {
-            day: day.unwrap_or(keep),
-            weekend: weekend.unwrap_or(keep),
-            end,
-        }
+        })
     }
 }
 
@@ -208,7 +144,7 @@ impl Reserve {
 
     pub fn now(w: &World, rows: &[Row], used: f64, reset: i64, now: i64, g: &Gate) -> Reserve {
         let own = used - Builds::now(w, rows, used, reset, now);
-        Reserve::of(own, now, reset, g.keep_day, Workday::now(w, now).end, &w.tz)
+        Reserve::of(own, now, reset, g.keep_day, Workday::end(w, now), &w.tz)
     }
 
     pub fn pool(now: i64, reset: i64, keep_day: f64, end: f64, tz: &TimeZone) -> Reserve {

@@ -110,46 +110,52 @@ fn the_resume_line_is_5_under_by_default() {
 #[test]
 fn the_work_day_is_learned_once_a_day() {
     let c = Case::new("figures-workday");
-    c.write(
-        "usage",
-        "usage-calibration.json",
-        &json!({"week_per_pct": 10000.0}),
-    );
     c.write("state", "gate.json", &json!({"mode": "workdays"}));
     let noon = |back: i64| now() - 2 * HOUR - back * DAY;
     let weekend = |back: i64| matches!(said(noon(back), "%a").as_str(), "Sat" | "Sun");
-    let own: Vec<(i64, f64)> = (1..=28)
-        .map(|b| (noon(b), if weekend(b) { 50000.0 } else { 10000.0 }))
-        .collect();
+    let own: Vec<(i64, f64)> = (1..=28).map(|b| (noon(b), 10000.0)).collect();
     c.runner("r1", now() - 5 * DAY, "build");
     c.log(
         "-Users-x-pr-watch",
         "me",
-        &[own.clone(), vec![(noon(29), 90000.0), (now(), 90000.0)]].concat(),
+        &[own, vec![(noon(29), 90000.0), (now(), 90000.0)]].concat(),
     );
     c.log("-Users-x-pr-watch", "r1", &[(noon(2), 90000.0)]);
     c.reading(50.0, now() + 7 * DAY / 2, Value::Null);
     c.gate(&[]);
     let file = c.read("usage", "usage-workday.json");
     assert_eq!(file["date"], json!(today()));
-    near(&file["day"], 1.0);
-    near(&file["weekend"], 5.0);
     near(&file["end"], 12.0);
-    c.log("-Users-x-pr-watch", "me", &[(noon(3), 99999.0)]);
-    c.gate(&[]);
-    near(&c.read("usage", "usage-workday.json")["day"], 1.0);
-    c.write(
-        "usage",
-        "usage-workday.json",
-        &json!({"date": "2000-01-01", "day": 9.0, "weekend": 9.0}),
+    let workday = (1..=28).find(|b| !weekend(*b)).unwrap();
+    c.log(
+        "-Users-x-pr-watch",
+        "late",
+        &[(noon(workday) + 10 * HOUR, 90000.0)],
     );
     c.gate(&[]);
-    assert!(
-        c.read("usage", "usage-workday.json")["day"]
-            .as_f64()
-            .unwrap()
-            < 9.0,
-        "another day: again"
+    near(&c.read("usage", "usage-workday.json")["end"], 12.0);
+    let old = json!({"date": "2000-01-01", "end": 3.0});
+    c.write("usage", "usage-workday.json", &old);
+    c.gate(&[]);
+    let moved = c.read("usage", "usage-workday.json")["end"]
+        .as_f64()
+        .unwrap();
+    assert!(moved > 12.0, "the late row moves a new end: {moved}");
+    c.log("-Users-x-pr-watch", "late", &[]);
+    c.write("usage", "usage-workday.json", &old);
+    c.gate(&[]);
+    let again = c.read("usage", "usage-workday.json");
+    assert_eq!(again["date"], json!(today()), "another day: again");
+    near(&again["end"], 12.0);
+    let before = json!({"date": today(), "day": 9.0, "weekend": 9.0, "end": 7.0});
+    c.write("usage", "usage-workday.json", &before);
+    c.gate(&[]);
+    assert_eq!(c.read("usage", "usage-workday.json"), before);
+    near(&ok(&c, now())["reserve"]["end"], 7.0);
+    assert_eq!(
+        file.as_object().unwrap().keys().collect::<Vec<_>>(),
+        ["date", "end"],
+        "only the end hour is kept"
     );
 }
 

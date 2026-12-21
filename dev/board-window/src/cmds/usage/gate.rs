@@ -64,7 +64,7 @@ impl Ask<'_> {
         let r = if self.claude {
             Reserve::now(w, &self.week.rows, used, reset, now, self.g)
         } else {
-            let end = Workday::now(w, now).end;
+            let end = Workday::end(w, now);
             Reserve::pool(now, reset, self.g.keep_day, end, &w.tz)
         };
         let (kept, said) = (r.kept, r.words());

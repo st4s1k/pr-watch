@@ -2,6 +2,7 @@ use crate::common::{click, running, saved, settle, wait_for, Tools, WIDE};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, Queryable};
 use prw_dev::cmds::setsetting::SetSetting;
+use prw_dev::reader::items::Listed;
 use prw_dev::reader::settings;
 use prw_dev::reader::Kept;
 use prw_dev::watchdog::autoscale::{
@@ -26,6 +27,7 @@ fn idle_lane(id: &str) -> LaneSnapshot {
         workers: 1,
         buildable_waiting: 0,
         in_flight: 0,
+        unread: false,
     }
 }
 
@@ -81,6 +83,75 @@ fn set_setting_auto_scale_workers_and_settings_read() {
     )
     .unwrap();
     assert!(!read().auto_scale_workers);
+}
+
+#[test]
+fn a_lane_whose_queue_could_not_be_read_keeps_its_workers() {
+    let lane = LaneSnapshot {
+        workers: 3,
+        buildable_waiting: 0,
+        unread: true,
+        ..idle_lane("bugs")
+    };
+    let decision = AutoScale::decide(&base_snapshot(vec![lane]), 0);
+    assert_eq!(decision.actions, []);
+}
+
+#[test]
+fn a_lane_whose_queue_was_read_and_is_empty_loses_one_worker() {
+    let lane = LaneSnapshot {
+        workers: 3,
+        buildable_waiting: 0,
+        unread: false,
+        ..idle_lane("bugs")
+    };
+    let decision = AutoScale::decide(&base_snapshot(vec![lane]), 0);
+    assert_eq!(
+        decision.actions,
+        [ScaleAction::Down {
+            lane: lane_info("bugs"),
+            workers: 2,
+            reason: DownReason::QueueDropped,
+        }]
+    );
+}
+
+#[test]
+fn a_queue_is_unread_only_when_its_read_has_a_bad_line() {
+    let read = |rows: &[&str], bad: &[&str]| {
+        AutoScale::unread(&Listed {
+            rows: rows.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            bad: bad.iter().map(ToString::to_string).collect(),
+        })
+    };
+    assert!(read(&[], &["bugs: cannot list: Permission denied"]));
+    assert!(read(&["an item"], &["bugs/b.json: cannot read the file"]));
+    assert!(!read(&["an item"], &[]));
+    assert!(!read(&[], &[]));
+}
+
+#[test]
+fn the_snapshot_says_which_lane_has_a_queue_folder_it_could_not_list() {
+    let t = Tools::new("autoscale-unread-folder");
+    t.file("queue/bugs", "a file where the folder would be");
+    t.item("tools", "one", json!({}));
+    let sessions = NoSessions;
+    let snap = RealAutoScale::at(t.path(), &sessions).snapshot().unwrap();
+    let seen: Vec<(&str, u32, bool)> = snap
+        .lanes
+        .iter()
+        .map(|l| (l.info.id, l.buildable_waiting, l.unread))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("bugs", 0, true),
+            ("tests", 0, false),
+            ("app", 0, false),
+            ("tools", 1, false),
+            ("refactor", 0, false),
+        ]
+    );
 }
 
 #[test]

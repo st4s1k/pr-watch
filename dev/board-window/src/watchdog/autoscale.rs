@@ -6,6 +6,7 @@ use crate::cmds::setsetting::SetSetting;
 use crate::control::World as ControlWorld;
 use crate::diskfull::DiskFull;
 use crate::progress::Progress;
+use crate::reader::items::Listed;
 use crate::reader::settings::Settings;
 use crate::rowstate::RowState;
 use crate::ship::world::Real as Ship;
@@ -81,6 +82,7 @@ pub struct LaneSnapshot {
     pub workers: u32,
     pub buildable_waiting: u32,
     pub in_flight: u32,
+    pub unread: bool,
 }
 
 impl LaneSnapshot {
@@ -190,7 +192,7 @@ impl AutoScale {
         lanes.sort_by_key(|l| Self::priority_rank(l.info.id));
         let mut actions = Vec::new();
         for lane in &mut lanes {
-            if lane.workers > 1 && lane.buildable_waiting < lane.workers {
+            if !lane.unread && lane.workers > 1 && lane.buildable_waiting < lane.workers {
                 lane.workers -= 1;
                 actions.push(ScaleAction::Down {
                     lane: lane.info,
@@ -319,6 +321,10 @@ impl AutoScale {
         })
     }
 
+    pub fn unread<T>(queue: &Listed<T>) -> bool {
+        !queue.bad.is_empty()
+    }
+
     pub fn read_load() -> (f64, usize) {
         let mut one = [0.0f64; 1];
         let got = unsafe { libc::getloadavg(one.as_mut_ptr(), 1) };
@@ -385,6 +391,7 @@ impl ScaleWorld for RealAutoScale<'_> {
                     workers,
                     buildable_waiting,
                     in_flight,
+                    unread: found.is_some_and(|l| AutoScale::unread(&l.queue)),
                 }
             })
             .collect();

@@ -205,6 +205,7 @@ fn a_failed_read_keeps_the_board_and_says_so_until_a_read_works() {
 fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_once() {
     use std::sync::{Arc, Mutex};
     let mut h = common::drawn_from(Board::new(json!({})), 1100.0);
+    h.run_steps(12);
     let soonest = Arc::new(Mutex::new(Duration::MAX));
     let seen = Arc::clone(&soonest);
     h.ctx.set_request_repaint_callback(move |i| {
@@ -218,6 +219,7 @@ fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_o
         "an idle board asks for a frame"
     );
     let mut busy = common::board(1100.0);
+    busy.run_steps(12);
     let turning = Arc::new(Mutex::new(Duration::MAX));
     let seen = Arc::clone(&turning);
     busy.ctx.set_request_repaint_callback(move |i| {

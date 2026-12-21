@@ -279,7 +279,7 @@ impl MergedView<'_> {
             }
             None => theme::ROW * 2.0 - theme::TIGHT_GAP,
         };
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click());
         let hot = ui.rect_contains_pointer(rect) || theme::forced_hover(ui.ctx());
         if hot {
             ui.painter().rect_filled(rect, 0.0, t.hover);

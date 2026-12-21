@@ -637,3 +637,70 @@ fn welcome_token_step_keeps_stacked_label_and_main_fill_save() {
         "welcome Save must keep main_fill"
     );
 }
+
+const MANY_ROWS: &str = include_str!("worlds/welcome-many-rows.json");
+
+fn harness_sized(layout: PathBuf, prw: Lacking, size: egui::Vec2) -> Harness<'static, App> {
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(size)
+            .with_accessibility_check(true)
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(6);
+    harness
+}
+
+fn modal_of(world: &str, name: &str, size: egui::Vec2) -> (Harness<'static, App>, egui::Rect) {
+    let (prw, _) = Lacking::new(vec![Ok(welcome(world))]);
+    let harness = harness_sized(fresh(name), prw, size);
+    let modal = harness.state().pane_rect(Pane::Welcome).unwrap();
+    (harness, modal)
+}
+
+fn bar_inside(harness: &Harness<'static, App>, modal: egui::Rect) -> bool {
+    harness.output().shapes.iter().any(|clipped| {
+        let egui::Shape::Rect(shape) = &clipped.shape else {
+            return false;
+        };
+        let rect = shape.rect;
+        shape.fill != egui::Color32::TRANSPARENT
+            && rect.width() <= 12.0
+            && rect.height() >= 40.0
+            && rect.right() <= modal.right() + 1.0
+            && rect.left() >= modal.right() - 20.0
+            && rect.top() >= modal.top()
+            && rect.bottom() <= modal.bottom() + 1.0
+    })
+}
+
+#[test]
+fn welcome_grows_for_many_rows_and_scrolls_when_capped() {
+    let edge = prw_ui::theme::MODAL_EDGE;
+    let (tall, modal) = modal_of(MANY_ROWS, "many-tall.json", egui::vec2(1400.0, 900.0));
+    assert!(modal.height() > 520.0, "grows past 520: {modal:?}");
+    assert!(modal.height() <= 900.0 - 2.0 * edge + 0.5, "{modal:?}");
+    let last = tall.get_by_role_and_label(Role::Link, "Open Settings › Jira");
+    assert!(
+        modal.contains_rect(last.rect()),
+        "last row in view: {:?} in {modal:?}",
+        last.rect()
+    );
+
+    let (mut short, modal) = modal_of(MANY_ROWS, "many-short.json", egui::vec2(1400.0, 520.0));
+    assert!(modal.height() <= 520.0 - 2.0 * edge + 0.5, "{modal:?}");
+    assert!(bar_inside(&short, modal), "bar shows at rest in {modal:?}");
+    short
+        .get_by_role_and_label(Role::Link, "Open Settings › Jira")
+        .scroll_to_me();
+    short.run_steps(4);
+    let modal = short.state().pane_rect(Pane::Welcome).unwrap();
+    let last = short.get_by_role_and_label(Role::Link, "Open Settings › Jira");
+    assert!(modal.contains_rect(last.rect()), "reached by scrolling");
+}
+
+#[test]
+fn few_rows_keep_the_floor_height_and_no_bar() {
+    let (harness, modal) = modal_of(ALL_MISSING, "few-tall.json", egui::vec2(1400.0, 900.0));
+    assert!((modal.height() - 520.0).abs() < 0.5, "{modal:?}");
+    assert!(!bar_inside(&harness, modal), "no bar when rows fit");
+}

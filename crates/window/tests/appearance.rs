@@ -660,3 +660,91 @@ fn repos_list_and_detail_paint_distinct_surfaces_in_light_and_dark_themes() {
         }
     }
 }
+
+fn bars(harness: &Harness<'static, App>, modal: egui::Rect) -> Vec<egui::Rect> {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Rect(shape)
+                if shape.fill != egui::Color32::TRANSPARENT
+                    && shape.rect.width() <= 12.0
+                    && shape.rect.height() >= 40.0
+                    && shape.rect.right() <= modal.right() + 1.0
+                    && shape.rect.left() >= modal.right() - 24.0 =>
+            {
+                Some(shape.rect)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_scroll_bar_keeps_its_lane_clear_of_the_controls_and_the_close_mark() {
+    let keeps = Arc::new(Mutex::new(Vec::new()));
+    let prw = Looking {
+        read: Some(look(Mode::Dark, "springnight", "spring")),
+        reply: Ok(ok()),
+        keeps,
+        held: None,
+    };
+    let layout = layout("scroll-lane.json");
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1000.0, 400.0))
+            .with_render_cursor(false)
+            .build_eframe(move |_cc| {
+                let mut app = App::new(layout, Box::new(prw));
+                app.focus_pane(Pane::Settings);
+                app.state.settings.section = Section::General;
+                app
+            });
+    harness.run_steps(6);
+    let modal = harness.state().pane_rect(Pane::Settings).unwrap();
+    let close = harness.get_by_role_and_label(Role::Button, "Close").rect();
+    let resting = bars(&harness, modal);
+    assert!(!resting.is_empty(), "no bar at rest in {modal:?}");
+    let spot = resting[0].center();
+    harness.hover_at(spot);
+    harness.run_steps(8);
+    let hovered = bars(&harness, modal);
+    assert!(
+        hovered.iter().any(|bar| bar.width() > resting[0].width()),
+        "the bar widens on hover: {resting:?} then {hovered:?}"
+    );
+    let left = hovered
+        .iter()
+        .map(egui::Rect::left)
+        .fold(f32::MAX, f32::min);
+    let top = hovered.iter().map(egui::Rect::top).fold(f32::MAX, f32::min);
+    assert!(
+        top >= close.bottom(),
+        "bar {top} starts under the close mark {close:?}"
+    );
+    let pad = harness.ctx.global_style().spacing.button_padding.x;
+    let controls = [Role::CheckBox, Role::TextInput, Role::ComboBox]
+        .into_iter()
+        .flat_map(|role| {
+            harness
+                .query_all_by_role(role)
+                .map(move |node| (role, node.rect()))
+        })
+        .filter(|(_, rect)| {
+            modal.contains_rect(*rect)
+                && rect.top() >= close.bottom()
+                && rect.top() < modal.bottom()
+        });
+    for (role, rect) in controls {
+        let right = if role == Role::ComboBox {
+            rect.right() - pad
+        } else {
+            rect.right()
+        };
+        assert!(
+            right <= left + 0.5,
+            "control {role:?} {rect:?} (edge {right}) runs under the bar at {left}"
+        );
+    }
+}

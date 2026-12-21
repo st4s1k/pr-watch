@@ -7,8 +7,7 @@ use crate::usage::{
 use crate::usagechart::SourceChartView;
 use crate::usagegate::UsageGate;
 use eframe::egui::{
-    containers::Sides, scroll_area::ScrollBarVisibility, style::ScrollStyle, Frame, Margin,
-    RichText, ScrollArea, Ui,
+    containers::Sides, scroll_area::ScrollBarVisibility, Frame, Margin, RichText, ScrollArea, Ui,
 };
 use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
@@ -50,7 +49,6 @@ impl UsagePane<'_> {
             })
             .show(ui, |ui| self.first_row(ui, &mut go));
         ui.add_space(theme::ROW_GAP);
-        ui.spacing_mut().scroll = ScrollStyle::solid();
         ScrollArea::vertical()
             .id_salt("usage_scroll")
             .scroll_bar_visibility(ScrollBarVisibility::AlwaysVisible)

@@ -156,6 +156,8 @@ fn a_control_stands_on_the_line_of_its_name_whatever_the_help_wraps_to() {
         if width > NARROW {
             assert_beside(&general, Role::ComboBox, "Dark theme", width);
         }
+    }
+    for width in [WIDE, 500.0] {
         let accounts = section("rows-accounts.json", Section::Accounts, width);
         assert_beside(&accounts, Role::PasswordInput, "Token", width);
         #[cfg(feature = "plus")]

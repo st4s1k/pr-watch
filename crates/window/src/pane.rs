@@ -143,6 +143,10 @@ impl Pane {
         }
     }
 
+    pub fn modal_grows(self) -> bool {
+        matches!(self, Pane::Welcome)
+    }
+
     pub fn modal_size(self) -> Option<Vec2> {
         match self {
             Pane::Settings => Some(theme::SETTINGS_MODAL),

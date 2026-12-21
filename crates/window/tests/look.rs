@@ -384,7 +384,7 @@ pub(crate) const TALL_SIZE: eframe::egui::Vec2 = eframe::egui::vec2(1600.0, 1200
 pub(crate) fn tall_bottom(
     set_up: impl FnOnce(&mut App) + 'static,
 ) -> impl FnOnce(&mut App) + 'static {
-    move |app| {
+    |app| {
         app.frame.sizes.bottom = PanelSizes::bottom_limit(TALL_SIZE.y);
         set_up(app);
     }
@@ -798,12 +798,16 @@ fn settings_keys_conflict_picture() {
 }
 
 fn welcome_window(name: &str, rows: &str) -> Harness<'static, App> {
+    welcome_window_at(name, rows, eframe::egui::vec2(1600.0, 900.0))
+}
+
+fn welcome_window_at(name: &str, rows: &str, size: eframe::egui::Vec2) -> Harness<'static, App> {
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_file(&layout);
     let rows: Welcome = serde_json::from_str(rows).expect("valid welcome world fixture");
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-            .with_size(eframe::egui::vec2(1600.0, 900.0))
+            .with_size(size)
             .with_render_cursor(false)
             .build_eframe(move |_cc| {
                 let mut app = App::new(
@@ -1731,4 +1735,72 @@ mod developer {
         std::fs::create_dir_all(&folder).unwrap();
         stacked.save(Path::new(&folder).join("ui-kit.png")).unwrap();
     }
+}
+
+#[test]
+fn welcome_many_rows_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut harness = welcome_window_at(
+        "look-welcome-many-rows.json",
+        include_str!("worlds/welcome-many-rows.json"),
+        eframe::egui::vec2(640.0, 520.0),
+    );
+    harness.run_steps(4);
+    save_picture(&mut harness, Path::new(&folder), "welcome-many-rows.png");
+}
+
+fn settings_bar_shot(picture: &str) {
+    sized_shot(
+        picture,
+        Pane::Settings,
+        eframe::egui::vec2(1600.0, 700.0),
+        move |app| {
+            app.state.settings.section = Section::General;
+        },
+        |harness| {
+            let modal = harness.state().pane_rect(Pane::Settings).unwrap();
+            harness.hover_at(eframe::egui::pos2(modal.right() - 18.0, modal.center().y));
+            harness.run_steps(6);
+        },
+    );
+}
+
+#[test]
+fn settings_scroll_bar_hover_picture() {
+    settings_bar_shot("settings-scroll-bar-dark.png");
+}
+
+#[test]
+fn settings_scroll_bar_hover_light_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    prw_types::clock::fix("2026-11-23T14:46:00Z");
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-settings-bar-light.json");
+    let _ = std::fs::remove_file(&layout);
+    let light_palette = prw_ui::themes::Scheme::pick("spring", false).palette;
+    let mut light = prw_ui::kit_harness::builder(light_palette, crate::common::setup)
+        .with_size(eframe::egui::vec2(1600.0, 700.0))
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(
+                layout,
+                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+            );
+            app.focus_pane(Pane::Settings);
+            app.state.settings.section = Section::General;
+            app
+        });
+    light.run_steps(8);
+    let modal = light.state().pane_rect(Pane::Settings).unwrap();
+    light.hover_at(eframe::egui::pos2(modal.right() - 18.0, modal.center().y));
+    light.run_steps(12);
+    save_picture(
+        &mut light,
+        Path::new(&folder),
+        "settings-scroll-bar-light.png",
+    );
 }

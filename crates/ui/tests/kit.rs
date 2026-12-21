@@ -845,3 +845,26 @@ fn the_kit_five_hour_error_card_says_96() {
         "96 % of 5h window used · Resets 14:00"
     );
 }
+
+#[test]
+fn scroll_bar_handle_holds_3_to_1_in_all_themes_at_rest_hover_and_drag() {
+    let opacities = [
+        ("rest", theme::SCROLL_HANDLE_REST),
+        ("hover", theme::SCROLL_HANDLE_ACTIVE),
+        ("drag", theme::SCROLL_HANDLE_DRAG),
+    ];
+    for scheme in prw_ui::themes::Scheme::ALL {
+        let p = scheme.palette;
+        for (state, opacity) in opacities {
+            let handle = theme::over(p.text.gamma_multiply(opacity), p.bg);
+            for (ground, name) in [(p.bg, "bg"), (p.panel, "panel")] {
+                let ratio = theme::contrast(theme::over(handle, ground), ground);
+                assert!(
+                    ratio >= 3.0,
+                    "{} {state} handle on {name}: {ratio:.2}",
+                    scheme.name
+                );
+            }
+        }
+    }
+}

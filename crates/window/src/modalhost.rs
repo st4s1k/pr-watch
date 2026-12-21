@@ -11,7 +11,14 @@ impl ModalHost {
         let Some(want) = pane.modal_size() else {
             return false;
         };
-        let size = want.min(Dialog::room(ctx).max(Vec2::ZERO));
+        let max_size = Dialog::room(ctx).max(Vec2::ZERO);
+        let floor = want.min(max_size);
+        let size = if pane.modal_grows() {
+            let need = Self::content_height(ctx, pane).unwrap_or(floor.y);
+            Vec2::new(floor.x, need.clamp(floor.y, max_size.y))
+        } else {
+            floor
+        };
         let ground = theme::dialog_frame(&ctx.global_style()).fill(theme::tokens(ctx).bg);
         let modal = Dialog::modal(ctx, Id::unique(("prw-modal", pane))).frame(ground);
         let modal = modal.show(ctx, |ui| {
@@ -30,5 +37,22 @@ impl ModalHost {
         let cmd_w =
             modal.is_top_modal && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::W));
         modal.inner || modal.should_close() || cmd_w
+    }
+
+    pub fn record_content_height(ctx: &Context, pane: Pane, height: f32) {
+        let height = height.ceil();
+        let known = Self::content_height(ctx, pane);
+        if known.is_none_or(|known| (known - height).abs() > 0.5) {
+            ctx.data_mut(|data| data.insert_temp(Self::height_key(pane), height));
+            ctx.request_repaint();
+        }
+    }
+
+    fn content_height(ctx: &Context, pane: Pane) -> Option<f32> {
+        ctx.data(|data| data.get_temp(Self::height_key(pane)))
+    }
+
+    fn height_key(pane: Pane) -> Id {
+        Id::unique(("prw-modal-content-height", pane))
     }
 }

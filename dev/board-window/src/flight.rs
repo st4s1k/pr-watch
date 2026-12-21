@@ -297,6 +297,11 @@ impl FlightPart {
 
     fn parts_list(ui: &mut Ui, b: &mut Board, p: &PartsRow, web: &str, labels: f32) {
         let tok = theme::tokens(ui.ctx());
+        if prw_ui::density::Density::of_ui(ui).is_compact() {
+            ui.label(RichText::new("Parts").color(tok.muted));
+            crate::partslist::parts(ui, b, p, web);
+            return;
+        }
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             let name = egui::vec2(labels + theme::WIDE_GAP, crate::cards::TITLE_HIGH);

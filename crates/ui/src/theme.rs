@@ -954,7 +954,14 @@ pub const PANEL_GAP: f32 = 6.0;
 pub const PANEL_EDGE: f32 = 8.0;
 pub const MODAL_EDGE: f32 = 24.0;
 pub const DIALOG_PAD: i8 = 18;
-pub const SETTINGS_MODAL: egui::Vec2 = egui::vec2(960.0, 680.0);
+pub const SCROLL_BAR: f32 = 8.0;
+pub const SCROLL_BAR_THIN: f32 = 4.0;
+pub const SCROLL_BAR_INNER: f32 = 4.0;
+pub const SCROLL_BAR_OUTER: f32 = 2.0;
+pub const SCROLL_HANDLE_REST: f32 = 0.6;
+pub const SCROLL_HANDLE_ACTIVE: f32 = 0.72;
+pub const SCROLL_HANDLE_DRAG: f32 = 0.85;
+pub const SETTINGS_MODAL: egui::Vec2 = egui::vec2(980.0, 680.0);
 pub const WELCOME_MODAL: egui::Vec2 = egui::vec2(640.0, 520.0);
 pub const USAGE_MODAL: egui::Vec2 = egui::vec2(860.0, 740.0);
 pub const UI_KIT_WINDOW: egui::Vec2 = egui::vec2(1040.0, 760.0);
@@ -1190,7 +1197,21 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         s.spacing.button_padding = egui::vec2(8.0, 2.0);
         s.spacing.interact_size = egui::vec2(ROW, ROW);
         s.spacing.menu_margin = egui::Margin::same(4);
-        s.spacing.scroll = egui::style::ScrollStyle::floating();
+        s.spacing.scroll = egui::style::ScrollStyle {
+            bar_width: SCROLL_BAR,
+            floating_width: SCROLL_BAR_THIN,
+            bar_inner_margin: SCROLL_BAR_INNER,
+            bar_outer_margin: SCROLL_BAR_OUTER,
+            floating_allocated_width: SCROLL_BAR + SCROLL_BAR_INNER + SCROLL_BAR_OUTER,
+            foreground_color: true,
+            dormant_background_opacity: 0.0,
+            active_background_opacity: 0.25,
+            interact_background_opacity: 0.45,
+            dormant_handle_opacity: SCROLL_HANDLE_REST,
+            active_handle_opacity: SCROLL_HANDLE_ACTIVE,
+            interact_handle_opacity: SCROLL_HANDLE_DRAG,
+            ..egui::style::ScrollStyle::floating()
+        };
         s.spacing.scroll.kinetic.rubber_band = false;
 
         let v = &mut s.visuals;

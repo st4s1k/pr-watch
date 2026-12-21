@@ -1,0 +1,76 @@
+{
+  "rows": [
+    {
+      "key": "tool-1",
+      "title": "Sample tool 1 is not installed",
+      "say": "PR Watch uses sample tool 1 to read your code.",
+      "button": "Install sample tool 1",
+      "link": "https://example.com/tool-1",
+      "after": ""
+    },
+    {
+      "key": "tool-2",
+      "title": "Sample tool 2 is not installed",
+      "say": "PR Watch uses sample tool 2 to read your code.",
+      "button": "Install sample tool 2",
+      "link": "https://example.com/tool-2",
+      "after": ""
+    },
+    {
+      "key": "tool-3",
+      "title": "Sample tool 3 is not installed",
+      "say": "PR Watch uses sample tool 3 to read your code.",
+      "button": "Install sample tool 3",
+      "link": "https://example.com/tool-3",
+      "after": ""
+    },
+    {
+      "key": "tool-4",
+      "title": "Sample tool 4 is not installed",
+      "say": "PR Watch uses sample tool 4 to read your code.",
+      "button": "Install sample tool 4",
+      "link": "https://example.com/tool-4",
+      "after": ""
+    },
+    {
+      "key": "tool-5",
+      "title": "Sample tool 5 is not installed",
+      "say": "PR Watch uses sample tool 5 to read your code.",
+      "button": "Install sample tool 5",
+      "link": "https://example.com/tool-5",
+      "after": ""
+    },
+    {
+      "key": "tool-6",
+      "title": "Sample tool 6 is not installed",
+      "say": "PR Watch uses sample tool 6 to read your code.",
+      "button": "Install sample tool 6",
+      "link": "https://example.com/tool-6",
+      "after": ""
+    },
+    {
+      "key": "tool-7",
+      "title": "Sample tool 7 is not installed",
+      "say": "PR Watch uses sample tool 7 to read your code.",
+      "button": "Install sample tool 7",
+      "link": "https://example.com/tool-7",
+      "after": ""
+    },
+    {
+      "key": "tool-8",
+      "title": "Sample tool 8 is not installed",
+      "say": "PR Watch uses sample tool 8 to read your code.",
+      "button": "Install sample tool 8",
+      "link": "https://example.com/tool-8",
+      "after": ""
+    },
+    {
+      "key": "jira",
+      "title": "Jira: no login saved",
+      "say": "Tickets stay hidden until you save your Jira login.",
+      "button": "Open Settings › Jira",
+      "link": "",
+      "after": ""
+    }
+  ]
+}

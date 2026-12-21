@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The scroll bar keeps its own lane and Welcome grows to the window
+
+- **Fixed** The scroll bar now keeps a lane of its own: it no longer covers checkboxes, fields or the close ×, and its handle is a quiet grey instead of full-strength text.
+- **Fixed** Welcome now grows with its rows up to the window height and shows a scroll bar when they run past it, so the last row is always reachable.
+
 ### Aligned opened PR points and kept facts whole
 
 - **Fixed** Opened PR points, clear lines, and heads-up notes now align under their fold. Whole facts stay together, PR keys show a space, and Stages matches Chat.

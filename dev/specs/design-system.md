@@ -131,7 +131,7 @@ Controls
 - `menu`: an open menu or combo list.
 - `text-field`: a one-line field with its hint.
 - `tooltip`: the hover text.
-- `scroll-bar`: a list taller than its pane.
+- `scroll-bar`: a list taller than its pane. One look app-wide, built once in theme.rs: a fixed lane (8 px bar + 4 inner + 2 outer margin) that controls never enter, thin at rest and wide on hover, a quiet text-tinted handle whose edge holds 3:1 against the pane in every theme at rest, hover and drag.
 
 Folds and rows
 

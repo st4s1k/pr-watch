@@ -1,3 +1,5 @@
+use crate::modalhost::ModalHost;
+use crate::pane::Pane;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settings::{Section, SettingsAsk};
@@ -129,13 +131,15 @@ impl WelcomePane<'_> {
             .fill(t.bg)
             .inner_margin(theme::KIT_MARGIN)
             .show(ui, |ui| {
+                let top = ui.cursor().top();
                 ui.label(
                     RichText::new("Welcome to PR Watch")
                         .font(theme::semibold(theme::PAGE_TITLE))
                         .color(t.text),
                 );
                 ui.add_space(theme::ROW_GAP);
-                ScrollArea::vertical()
+                let head = ui.cursor().top() - top;
+                let shown = ScrollArea::vertical()
                     .id_salt("welcome_scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
@@ -162,6 +166,11 @@ impl WelcomePane<'_> {
                             }
                         }
                     });
+                ModalHost::record_content_height(
+                    ui.ctx(),
+                    Pane::Welcome,
+                    head + shown.content_size.y + 2.0 * f32::from(theme::KIT_MARGIN),
+                );
             });
         pressed
     }

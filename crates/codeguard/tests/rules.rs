@@ -348,3 +348,28 @@ fn the_code_rules_run_in_this_test_program() {
         "crates/codeguard/tests/all.rs is missing `mod code;`: no code rule would run"
     );
 }
+
+fn scroll_style_files(dir: &Path, root: &Path, found: &mut Vec<String>) {
+    for e in fs::read_dir(dir).unwrap().flatten() {
+        let path = e.path();
+        if path.is_dir() {
+            if e.file_name() != "tests" && e.file_name() != "target" {
+                scroll_style_files(&path, root, found);
+            }
+        } else if path.extension().is_some_and(|e| e == "rs")
+            && fs::read_to_string(&path).unwrap().contains("ScrollStyle")
+        {
+            found.push(rel_path(root, &path));
+        }
+    }
+}
+
+#[test]
+fn one_scroll_style_is_built_in_the_theme_alone() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut found = vec![];
+    for part in ["crates", "dev/board-window/src"] {
+        scroll_style_files(&root.join(part), &root, &mut found);
+    }
+    assert_eq!(found, ["crates/ui/src/theme.rs"]);
+}

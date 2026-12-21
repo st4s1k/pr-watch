@@ -188,6 +188,27 @@ fn commit_msg_rejects_a_real_title_or_number_without_telling_it() {
 }
 
 #[test]
+fn check_text_fails_naming_the_config_when_it_cannot_be_read() {
+    let dir = std::env::temp_dir().join(format!("prw-strings-badconfig-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let app = dir.join("app");
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(app.join("config.json"), "{ not json").unwrap();
+    let words = dir.join("strings.txt");
+    std::fs::write(&words, "secretcorp\n").unwrap();
+    let strings = Strings::at(&words).with_tickets(&app);
+
+    let said = strings.check_text("clean words").unwrap_err().to_string();
+    assert!(said.starts_with("strings: cannot read "), "{said}");
+    assert!(
+        said.contains(&app.join("config.json").display().to_string()),
+        "{said}"
+    );
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn check_commits_output_rejects_matching_strings() {
     let dir = std::env::temp_dir().join(format!("prw-push-strings-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

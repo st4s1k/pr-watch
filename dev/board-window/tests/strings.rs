@@ -283,6 +283,69 @@ fn the_apps_db_gives_titles_too_but_not_findings_nor_titles_about_pr_watch() {
     );
 }
 
+impl World {
+    fn with_app_file(self, name: &str, bytes: &[u8]) -> World {
+        std::fs::create_dir_all(&self.app).unwrap();
+        std::fs::write(self.app.join(name), bytes).unwrap();
+        self
+    }
+}
+
+#[test]
+fn a_config_that_is_no_json_fails_and_names_the_file() {
+    let w = world("badconfig", WORDS).with_app_file("config.json", b"{ not json");
+    w.put("a.md", "clean\n");
+    w.add();
+    let (code, said) = w.run(&[]);
+    assert_eq!(code, 1, "{said}");
+    assert!(said.contains("strings: cannot read "), "{said}");
+    assert!(
+        said.contains(&w.app.join("config.json").display().to_string()),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_database_that_does_not_open_fails_and_names_the_file() {
+    for (name, bytes) in [("garbage", &b"not a database"[..]), ("empty", &b""[..])] {
+        let w = world(&format!("baddb{name}"), WORDS).with_app_file("pr-watch.db", bytes);
+        w.put("a.md", "clean\n");
+        w.add();
+        let (code, said) = w.run(&[]);
+        assert_eq!(code, 1, "{name}: {said}");
+        assert!(said.contains("strings: cannot read "), "{name}: {said}");
+        assert!(
+            said.contains(&w.app.join("pr-watch.db").display().to_string()),
+            "{name}: {said}"
+        );
+    }
+}
+
+#[test]
+fn staged_fails_too_when_the_config_cannot_be_read() {
+    let w = world("badconfigstaged", WORDS).with_app_file("config.json", b"{ not json");
+    w.put("a.md", "clean\n");
+    w.add();
+    let (code, said) = w.run(&["--staged"]);
+    assert_eq!(code, 1, "{said}");
+    assert!(said.contains("strings: cannot read "), "{said}");
+}
+
+#[test]
+fn no_app_folder_or_an_empty_one_passes_quietly() {
+    let w = world("noapp", WORDS);
+    w.put("a.md", "clean\n");
+    w.add();
+    assert!(!w.app.exists());
+    assert_eq!(w.run(&[]), (0, String::new()), "no app folder");
+    std::fs::create_dir_all(&w.app).unwrap();
+    assert_eq!(
+        w.run(&[]),
+        (0, String::new()),
+        "an app folder with no config and no database"
+    );
+}
+
 #[test]
 fn staged_reads_titles_in_the_index_of_the_files_that_change() {
     let w = world("titlestaged", WORDS).with_tickets();

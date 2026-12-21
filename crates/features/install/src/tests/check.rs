@@ -7,6 +7,7 @@ use prw_types::statedir::StateDir;
 
 use super::{Check, Item, State};
 use prw_core::githost::GitHost;
+use prw_types::fresh_dir;
 
 #[test]
 fn found_tool_reports_ok_with_version_and_path() {
@@ -144,9 +145,7 @@ fn the_report_names_a_signed_out_account_with_install_fix() {
 
 #[test]
 fn check_lists_antigravity_when_sessions_use_it() {
-    let dir = std::env::temp_dir().join(format!("prw-install-agy-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-install-agy");
     let state_dir = StateDir::new(&dir);
     std::fs::write(state_dir.config(), r#"{"sessions": {"cli": "agy"}}"#).unwrap();
     let programs = tools_found();

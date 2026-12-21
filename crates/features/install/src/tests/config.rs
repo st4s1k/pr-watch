@@ -2,12 +2,11 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::Config;
+use prw_types::fresh_dir;
 
 #[test]
 fn an_install_saved_while_a_text_is_saved_at_the_same_moment_keeps_both() {
-    let dir = std::env::temp_dir().join(format!("prw-install-race-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-install-race");
     let state_dir = StateDir::new(&dir);
     let (paused, paused_rx) = std::sync::mpsc::sync_channel(1);
     let (go, go_rx) = std::sync::mpsc::sync_channel(1);

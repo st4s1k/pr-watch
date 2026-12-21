@@ -574,8 +574,7 @@ fn snapshot_cards_match_recorded_world() {
     assert_eq!(labels, EXPECTED_LABELS);
 }
 
-#[test]
-fn sixty_frames_with_large_reading_stay_under_50ms() {
+fn large_reading() -> serde_json::Value {
     let mut big = common::saved();
     let log_line = "2026-12-17 12:00:00 [queue] built example item for trace performance check in pr-watch devboard live reader\n";
     let logs: Vec<&str> = std::iter::repeat_n(log_line, 120_000).collect();
@@ -603,7 +602,66 @@ fn sixty_frames_with_large_reading_stay_under_50ms() {
     big["quota_history"] = serde_json::json!(quota_rows);
     let bytes = serde_json::to_vec(&big).unwrap().len();
     assert!(bytes >= 14_000_000, "expected ~15 MB reading, got {bytes}");
+    big
+}
 
+fn middle_time_of(reading: &serde_json::Value) -> Duration {
+    let mut times: Vec<Duration> = (0..20)
+        .map(|_| {
+            let t0 = Instant::now();
+            std::hint::black_box(Snapshot::of(std::hint::black_box(reading)));
+            t0.elapsed()
+        })
+        .collect();
+    times.sort_unstable();
+    times[times.len() / 2]
+}
+
+#[test]
+fn snapshot_of_prints_its_middle_time_on_large_and_small_readings() {
+    let large = middle_time_of(&large_reading());
+    let small = middle_time_of(&common::saved());
+    println!("Snapshot::of middle of 20: large reading {large:?}, recorded world {small:?}");
+}
+
+#[test]
+fn a_done_part_of_the_wrong_shape_keeps_its_words() {
+    let mut r = common::saved();
+    r["done"]["queue"] = serde_json::json!({ "Ok": "nope" });
+    let s = Snapshot::of(&r);
+    assert_eq!(
+        s.lane("queue").unwrap().done,
+        Err("invalid type: string \"nope\", expected a sequence".to_string())
+    );
+}
+
+#[test]
+fn a_queues_part_of_the_wrong_shape_keeps_its_words() {
+    let mut r = common::saved();
+    r["queues"]["queue"] = serde_json::json!({ "rows": "nope" });
+    let s = Snapshot::of(&r);
+    let queue = &s.lane("queue").unwrap().queue;
+    assert!(queue.rows.is_empty());
+    assert_eq!(
+        queue.bad,
+        ["queues: invalid type: string \"nope\", expected a sequence"]
+    );
+}
+
+#[test]
+fn a_stuck_part_of_the_wrong_shape_keeps_its_words() {
+    let mut r = common::saved();
+    r["stuck"] = serde_json::json!({ "key": "x" });
+    let s = Snapshot::of(&r);
+    assert_eq!(
+        s.stuck.as_ref().as_ref().map_err(ToString::to_string).err(),
+        Some("stuck: invalid type: map, expected a sequence".to_string())
+    );
+}
+
+#[test]
+fn sixty_frames_with_large_reading_stay_under_50ms() {
+    let big = large_reading();
     let large = Arc::new(Snapshot::of(&big));
     let (tx, rx) = live::latest();
     let (wake, _woken) = std::sync::mpsc::sync_channel(1);

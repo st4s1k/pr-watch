@@ -19,6 +19,7 @@ use super::trylock::TryLock;
 use super::world::{Real, CLEAN_IGNORED};
 use super::MAIN;
 use crate::cmds::devhome::DevHome;
+use crate::cmds::files;
 use crate::cmds::lanemark::LaneMark;
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
@@ -279,14 +280,6 @@ impl<'a> TrainReal<'a> {
             .collect()
     }
 
-    pub(super) fn atomic_write(path: &Path, text: &str) {
-        let _ = path.parent().map(fs::create_dir_all);
-        let tmp = PathBuf::from(format!("{}.tmp.{}", path.display(), std::process::id()));
-        if fs::write(&tmp, text).is_ok() {
-            let _ = fs::rename(&tmp, path);
-        }
-    }
-
     fn prepare_train_tree(&self, base: &str) -> bool {
         let dir = self.train_tree();
         if !dir.is_dir() {
@@ -411,7 +404,7 @@ impl TrainWorld for TrainReal<'_> {
         let _ = fs::create_dir_all(&dir);
         let path = dir.join(Self::car_file_name(car));
         if let Ok(json) = serde_json::to_string(car) {
-            Self::atomic_write(&path, &format!("{json}\n"));
+            let _ = files::put_unique(&path, &format!("{json}\n"));
         }
     }
 
@@ -438,9 +431,11 @@ impl TrainWorld for TrainReal<'_> {
     }
 
     fn write_result(&self, id: &str, result: &TrainResult) {
-        let path = self.done_dir().join(format!("{}.json", Self::safe_id(id)));
+        let dir = self.done_dir();
+        let _ = fs::create_dir_all(&dir);
+        let path = dir.join(format!("{}.json", Self::safe_id(id)));
         if let Ok(json) = serde_json::to_string(&SavedResult::from_result(result)) {
-            Self::atomic_write(&path, &format!("{json}\n"));
+            let _ = files::put_unique(&path, &format!("{json}\n"));
         }
     }
 

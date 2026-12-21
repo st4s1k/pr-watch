@@ -199,8 +199,10 @@ impl<'a> OwnReal<'a> {
     }
 
     fn save(&self, car: &TrainCar, own: &Own) {
+        let path = self.file(car);
+        let _ = path.parent().map(fs::create_dir_all);
         if let Ok(json) = serde_json::to_string(&SavedOwn::from_own(own)) {
-            TrainReal::atomic_write(&self.file(car), &format!("{json}\n"));
+            let _ = files::put_unique(&path, &format!("{json}\n"));
         }
     }
 

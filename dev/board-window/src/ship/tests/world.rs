@@ -211,3 +211,76 @@ fn the_release_cut_waits_for_its_slot_before_it_checks_out_its_commit() {
         "the cut moved the release folder while it waited for its slot"
     );
 }
+
+fn flight_world(name: &str) -> (PathBuf, Real) {
+    let dir = std::env::temp_dir().join(format!("prw-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("dev/state")).unwrap();
+    let w = Real::on(Queue::at(&dir.join("dev")), Lane::of("", "", "", ""));
+    (dir, w)
+}
+
+fn flight_of(sha: &str) -> Flight {
+    Flight {
+        titles: vec![format!("Ship {sha}")],
+        sha: sha.into(),
+        subject: format!("The subject of {sha}"),
+        ..Flight::default()
+    }
+}
+
+#[test]
+fn a_lanes_flight_file_is_never_read_half_written() {
+    let (dir, w) = flight_world("flight-whole");
+    let file = dir.join("dev/state/shipping-app.json");
+    let records = [flight_of("aaaa111"), flight_of("bbbb222")];
+    let writer = std::thread::spawn(move || {
+        for turn in 0..2_000 {
+            w.set_flight("app", Some(&records[turn % 2]));
+        }
+    });
+    let (mut reads, mut torn) = (0, Vec::new());
+    while !writer.is_finished() {
+        let Ok(text) = fs::read_to_string(&file) else {
+            continue;
+        };
+        reads += 1;
+        if serde_json::from_str::<Flight>(&text).is_err() {
+            torn.push(text);
+        }
+    }
+    writer.join().unwrap();
+    let _ = fs::remove_dir_all(&dir);
+    assert!(reads > 0, "the reader never found the file");
+    assert!(
+        torn.is_empty(),
+        "{} of {reads} reads found no flight: {:?}",
+        torn.len(),
+        torn.first()
+    );
+}
+
+#[test]
+fn a_flight_is_written_as_one_line_with_no_temp_file_left_and_none_removes_it() {
+    let (dir, w) = flight_world("flight-gone");
+    let state = dir.join("dev/state");
+    let file = state.join("shipping-app.json");
+    let record = flight_of("cccc333");
+    w.set_flight("app", Some(&flight_of("dddd444")));
+    w.set_flight("app", Some(&record));
+    let names: Vec<String> = fs::read_dir(&state)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
+        .collect();
+    let text = fs::read_to_string(&file).unwrap();
+    assert_eq!(names, ["shipping-app.json"]);
+    assert_eq!(
+        text,
+        format!("{}\n", serde_json::to_string(&record).unwrap())
+    );
+    assert_eq!(w.flight("app"), Some(record));
+    w.set_flight("app", None);
+    let gone = !file.exists() && w.flight("app").is_none();
+    let _ = fs::remove_dir_all(&dir);
+    assert!(gone, "the flight file stays after it is cleared");
+}

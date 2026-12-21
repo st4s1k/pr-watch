@@ -1523,6 +1523,15 @@ fn real_train_boards_only_the_cars_it_takes_out_itself_and_none_that_is_red_alon
     for car in [&left, &good, &red, &dead, &late] {
         train.enqueue(car);
     }
+    let queued: Vec<String> = fs::read_dir(state.join("train"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
+        .collect();
+    assert_eq!(queued.len(), 5, "{queued:?}");
+    assert!(
+        queued.iter().all(|name| name.ends_with(".json")),
+        "{queued:?}"
+    );
     let file = |car: &TrainCar| state.join(format!("train-own/{}.json", car.id));
     fs::create_dir_all(state.join("train-own")).unwrap();
     let checks = json!({"app": true, "guard": false, "devboard": false, "crates": []});

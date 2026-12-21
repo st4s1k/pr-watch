@@ -35,14 +35,18 @@ pub struct ProviderRulesSection<'a> {
 
 impl ProviderRulesSection<'_> {
     pub fn has_rules(settings: &SettingsState) -> bool {
+        !Self::rules(settings).is_empty()
+    }
+
+    fn rules(settings: &SettingsState) -> Vec<ProviderRule> {
         let saved_raw = settings.saved_value("sessions.provider_rules");
-        let rules: Vec<ProviderRule> = settings
+        settings
             .drafts
             .get("sessions.provider_rules")
             .and_then(|s| serde_json::from_str(s).ok())
-            .or_else(|| serde_json::from_str(saved_raw).ok())
-            .unwrap_or_default();
-        !rules.is_empty()
+            .unwrap_or_else(|| {
+                ProviderRule::read(&serde_json::from_str(saved_raw).unwrap_or_default())
+            })
     }
 
     fn draw_row(
@@ -176,17 +180,7 @@ impl ProviderRulesSection<'_> {
 
     pub fn ui(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         let t = theme::tokens(ui.ctx());
-        let saved_raw = self
-            .settings
-            .saved_value("sessions.provider_rules")
-            .to_string();
-        let mut rules: Vec<ProviderRule> = self
-            .settings
-            .drafts
-            .get("sessions.provider_rules")
-            .and_then(|s| serde_json::from_str(s).ok())
-            .or_else(|| serde_json::from_str(&saved_raw).ok())
-            .unwrap_or_default();
+        let mut rules = Self::rules(self.settings);
 
         let both_signed_in = self.claude_signed_in && self.agy_signed_in;
         if !both_signed_in && rules.is_empty() {

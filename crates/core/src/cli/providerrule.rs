@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::config::Settings;
 use crate::session::Kind;
@@ -16,11 +17,16 @@ pub struct ProviderRule {
 
 impl ProviderRule {
     pub fn list(settings: &Settings) -> Vec<ProviderRule> {
-        settings
-            .setting("sessions")
-            .get("provider_rules")
-            .and_then(|value| serde_json::from_value(value.clone()).ok())
-            .unwrap_or_default()
+        Self::read(&settings.setting("sessions")["provider_rules"])
+    }
+
+    pub fn read(value: &Value) -> Vec<ProviderRule> {
+        value
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|rule| serde_json::from_value(rule.clone()).ok())
+            .collect()
     }
 
     pub fn kind(&self) -> Option<Kind> {

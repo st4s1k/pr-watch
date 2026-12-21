@@ -616,6 +616,19 @@ fn pressing_escape_discards_a_typed_working_hour_and_switching_sends_nothing() {
 }
 
 #[test]
+fn saved_provider_rules_with_one_unreadable_rule_still_show_the_good_one() {
+    let mut state = prw_window::settings::SettingsState::new();
+    state.fields.answer = Some(Arc::new(fields_world()));
+    state.fields.patch(
+        "sessions.provider_rules",
+        r#"[{"session":"review","cli":"agy","effort":3},{"session":"build","cli":"agy"}]"#,
+    );
+    assert!(prw_window::providerrules::ProviderRulesSection::has_rules(
+        &state
+    ));
+}
+
+#[test]
 fn a_second_provider_rule_change_made_while_the_first_saves_is_saved_too() {
     let (prw, seen) = Watching::new();
     let mut state = prw_window::settings::SettingsState::new();

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One AI provider rule that cannot be read no longer switches off every other rule
+
+- **Fixed** A rule in config.json with a field of the wrong type, like an effort typed as a number, is now left out alone. The other rules still pick the program and model for their sessions, and Settings shows them. Before, every rule was dropped without a word, and a save in Settings could overwrite the good ones.
+
 ### A ticket with no description in Jira is not asked for it again at every check
 
 - **Fixed** A ticket whose description is empty in Jira is asked for it once. Before, every check asked Jira again, one more search for each 100 such tickets, so checks took longer. A change to the ticket still reads its description again.

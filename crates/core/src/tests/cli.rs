@@ -63,6 +63,60 @@ fn provider_rule_matches_session_kind_and_leaves_other_kinds_on_default() {
     assert_eq!(build_legacy.model, "gemini-4-neon");
 }
 
+fn one_unreadable_rule() -> Settings {
+    Settings::from(json!({
+        "sessions": {
+            "cli": "claude",
+            "provider_rules": [
+                {"session": "review", "cli": "agy", "model": null},
+                {"session": "build", "cli": "agy", "model": "gemini-4-neon"}
+            ]
+        }
+    }))
+}
+
+#[test]
+fn one_unreadable_provider_rule_leaves_the_others_running() {
+    let settings = one_unreadable_rule();
+    let build = Pick::resolve(&settings, Kind::Build, &|_| Standing::In);
+    assert_eq!(build.cli, Cli::Agy);
+    assert_eq!(build.model, "gemini-4-neon");
+    let review = Pick::resolve(&settings, Kind::Review, &|_| Standing::In);
+    assert_eq!(review.cli, Cli::Claude);
+    assert_eq!(review.model, "");
+}
+
+#[test]
+fn provider_rule_list_keeps_each_readable_rule_in_the_files_order() {
+    let kept = ProviderRule::list(&one_unreadable_rule());
+    assert_eq!(
+        kept,
+        [ProviderRule {
+            session: "build".into(),
+            cli: "agy".into(),
+            model: "gemini-4-neon".into(),
+            effort: String::new(),
+        }]
+    );
+
+    let nonsense = Settings::from(json!({"sessions": {"provider_rules": "nonsense"}}));
+    assert_eq!(ProviderRule::list(&nonsense), Vec::<ProviderRule>::new());
+
+    let good = Settings::from(json!({
+        "sessions": {
+            "provider_rules": [
+                {"session": "plan", "cli": "agy", "effort": "high"},
+                {"session": "fix", "cli": "claude", "model": "opus"}
+            ]
+        }
+    }));
+    let sessions: Vec<String> = ProviderRule::list(&good)
+        .into_iter()
+        .map(|rule| rule.session)
+        .collect();
+    assert_eq!(sessions, ["plan", "fix"]);
+}
+
 #[test]
 fn provider_rule_validation_rejects_unknown_mine_and_duplicate_kinds() {
     for bad in ["", "any", "mine", "bogus"] {

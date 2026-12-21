@@ -206,6 +206,7 @@ pub struct Seen {
     pub tool_reads: Vec<String>,
     pub tool_posts: Vec<(String, serde_json::Value)>,
     pub held_tools: Vec<Sender<Told>>,
+    pub held_reads: Vec<Sender<Told>>,
     pub finds: Vec<String>,
     pub added: Vec<String>,
     pub lags: Vec<(String, String, i64)>,
@@ -274,6 +275,7 @@ pub struct Watching {
     sizes: SizeHolds,
     open_errors: usize,
     holding_tool: Option<String>,
+    holding_read: Option<String>,
     holds: ReadHolds,
     holding_queue_press: bool,
     checking: bool,
@@ -316,6 +318,7 @@ impl Watching {
             sizes: SizeHolds::default(),
             open_errors: 2,
             holding_tool: None,
+            holding_read: None,
             holds: ReadHolds::default(),
             holding_queue_press: false,
             checking: false,
@@ -533,6 +536,11 @@ impl Watching {
         self
     }
 
+    pub fn holding_tool_reads(mut self, path: &str) -> Self {
+        self.holding_read = Some(path.to_string());
+        self
+    }
+
     pub fn answering_checks(mut self) -> Self {
         self.checking = true;
         self
@@ -704,6 +712,11 @@ impl Watching {
         let mut key = path.split('?').next().unwrap_or_default().to_string();
         if path.contains("&at=") {
             key.push_str("?at");
+        }
+        if self.holding_read.as_deref() == Some(key.as_str()) {
+            let (send, receive) = mpsc::channel();
+            self.seen.lock().unwrap().held_reads.push(send);
+            return receive;
         }
         let mut all = self.tool_reads.lock().unwrap();
         let queue = all

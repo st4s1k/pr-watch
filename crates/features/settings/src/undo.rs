@@ -166,7 +166,7 @@ impl<'a> Undo<'a> {
         if mark.is_some_and(|given| given != Self::mark(now_text.as_deref(), back_text.as_deref()))
         {
             return Self::fail_outcome(
-                "Settings changed since Undo opened: nothing restored. Open it again.",
+                "Settings changed since Undo opened: nothing restored. The list shows what Undo changes back now.",
             );
         }
         let Ok(previous) = serde_json::from_slice::<Value>(back) else {

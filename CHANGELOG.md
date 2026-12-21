@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A refused Undo last save shows the new list, so the next press can work
+
+- **Fixed** When Undo last save is refused because settings changed, the dialog now reads the list again and shows what Undo changes back now. The next press works. Before, it kept the old list and every press was refused, until you closed and opened it again.
+
 ### Escape on a refused setting takes its red line away with the typed value
 
 - **Fixed** In Settings, pressing Escape in a field whose value was refused now brings back the saved value and takes the refusal's red line away with it. Before, the line stayed under the field until you typed in it again.

@@ -48,7 +48,7 @@ impl UndoDialog {
                     ui.label(RichText::new("Reading…").color(t.muted));
                 }
             }
-            return Self::foot(ui, None, false, None);
+            return Self::foot(ui, None, false, false, None);
         };
         if !list.can() {
             ui.label(RichText::new("Nothing to undo").font(semibold(theme::HEADING)));
@@ -60,7 +60,7 @@ impl UndoDialog {
             };
             ui.label(RichText::new(why).color(t.muted));
             ui.add_space(theme::SECTION_GAP);
-            return Self::foot(ui, None, false, None);
+            return Self::foot(ui, None, false, false, None);
         }
         ui.label(RichText::new("Undo the last save?").font(semibold(theme::HEADING)));
         ui.add_space(theme::ROW_GAP);
@@ -98,11 +98,18 @@ impl UndoDialog {
             ui,
             Some(&list.mark),
             state.is_undoing(),
+            state.is_reading(),
             state.refused().map(|s| s.words.as_str()),
         )
     }
 
-    fn foot(ui: &mut Ui, mark: Option<&str>, undoing: bool, refused: Option<&str>) -> Answer {
+    fn foot(
+        ui: &mut Ui,
+        mark: Option<&str>,
+        undoing: bool,
+        reading: bool,
+        refused: Option<&str>,
+    ) -> Answer {
         let t = theme::tokens(ui.ctx());
         if let Some(why) = refused {
             ui.label(RichText::new(why).color(t.red));
@@ -113,7 +120,7 @@ impl UndoDialog {
         } else {
             "Undo these changes"
         })
-        .enabled(!undoing);
+        .enabled(!undoing && !reading);
         let presses: &[Press] = if mark.is_some() {
             std::slice::from_ref(&undo)
         } else {

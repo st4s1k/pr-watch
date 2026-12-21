@@ -37,12 +37,18 @@ impl UndoState {
         self.presses.is_flying(BACK)
     }
 
+    pub fn is_reading(&self) -> bool {
+        self.feed.is_busy()
+    }
+
     pub fn poll(&mut self, prw: &dyn Prw) {
         self.feed.poll(|| prw.undo_list());
         for (_, result) in self.presses.poll() {
             if result.is_ok() {
                 self.open = false;
                 self.undone = true;
+            } else {
+                self.feed.reread(|| prw.undo_list());
             }
         }
     }

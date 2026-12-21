@@ -521,14 +521,106 @@ fn a_refused_undo_stays_open_and_says_why() {
     let prw = prw.tool_post_answers(
         "/api/config/rollback",
         vec![refused(
-            "Settings changed since Undo opened: nothing restored. Open it again.",
+            "Settings changed since Undo opened: nothing restored. The list shows what Undo changes back now.",
         )],
     );
     let mut harness = settings_window("tools-undo-refused.json", Section::General, prw);
     press(&mut harness, "Undo last save");
     press(&mut harness, "Undo these changes");
-    harness.get_by_label("Settings changed since Undo opened: nothing restored. Open it again.");
+    harness.get_by_label("Settings changed since Undo opened: nothing restored. The list shows what Undo changes back now.");
     harness.get_by_label("Undo the last save?");
+}
+
+const UNDO_REFUSED: &str =
+    "Settings changed since Undo opened: nothing restored. The list shows what Undo changes back now.";
+
+fn undo_world() -> Value {
+    serde_json::from_str(common::watching::UNDO_WORLD).unwrap()
+}
+
+fn undo_world_now() -> Value {
+    json!({
+        "rows": [
+            {"section": "Notifications", "label": "Sound", "what": "off → on", "key": "notify_sound"}
+        ],
+        "at": "2026-11-24 09:30:00",
+        "by": "Settings",
+        "mark": "fedcba9876543210",
+        "broken": "",
+        "why": ""
+    })
+}
+
+fn rollback(mark: &str) -> (String, Value) {
+    ("/api/config/rollback".to_string(), json!({"mark": mark}))
+}
+
+#[test]
+fn a_refused_undo_reads_the_list_again_and_the_next_press_sends_the_new_mark() {
+    let (prw, seen) = Watching::new();
+    let prw = prw
+        .tool_read_answers(
+            "/api/settings/undo",
+            vec![done(undo_world()), done(undo_world_now())],
+        )
+        .tool_post_answers(
+            "/api/config/rollback",
+            vec![
+                refused(UNDO_REFUSED),
+                done(json!({"ok": true, "message": "previous config restored"})),
+            ],
+        );
+    let mut harness = settings_window("tools-undo-again.json", Section::General, prw);
+    press(&mut harness, "Undo last save");
+    assert_eq!(reads(&seen, "/api/settings/undo"), 1);
+    press(&mut harness, "Undo these changes");
+    harness.run_steps(4);
+    assert_eq!(
+        reads(&seen, "/api/settings/undo"),
+        2,
+        "the list is read again"
+    );
+    harness.get_by_label("Undo the last save?");
+    harness.get_by_label(UNDO_REFUSED);
+    harness.get_by_label("Notifications · Sound");
+    assert!(harness
+        .query_by_label("Checking · Check PRs every")
+        .is_none());
+    press(&mut harness, "Undo these changes");
+    assert_eq!(
+        posts(&seen),
+        [rollback("0123456789abcdef"), rollback("fedcba9876543210")]
+    );
+    harness.run_steps(4);
+    assert!(harness.query_by_label("Undo the last save?").is_none());
+}
+
+#[test]
+fn while_the_list_is_read_again_after_a_refused_undo_undo_these_changes_sends_nothing() {
+    let (prw, seen) = Watching::new();
+    let prw = prw
+        .tool_post_answers("/api/config/rollback", vec![refused(UNDO_REFUSED)])
+        .holding_tool_reads("/api/settings/undo");
+    let mut harness = settings_window("tools-undo-rereading.json", Section::General, prw);
+    press(&mut harness, "Undo last save");
+    let first = seen.lock().unwrap().held_reads.remove(0);
+    first.send(done(undo_world())).unwrap();
+    harness.run_steps(4);
+    press(&mut harness, "Undo these changes");
+    harness.run_steps(4);
+    assert_eq!(
+        seen.lock().unwrap().held_reads.len(),
+        1,
+        "the list is read again"
+    );
+    harness.get_by_label(UNDO_REFUSED);
+    assert!(harness
+        .get_by_label("Undo these changes")
+        .accesskit_node()
+        .is_disabled());
+    harness.get_by_label("Undo these changes").click();
+    harness.run_steps(4);
+    assert_eq!(posts(&seen), [rollback("0123456789abcdef")]);
 }
 
 #[test]

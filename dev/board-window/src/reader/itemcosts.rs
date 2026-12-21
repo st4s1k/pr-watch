@@ -412,8 +412,6 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Arc<Costs> {
     kept.parsed(&file(tools)).unwrap_or_default()
 }
 
-/// The costs to change and save: read through a `Kept` of their own, dropped first, so the
-/// value comes out without a copy.
 pub fn owned(tools: &Path) -> Costs {
     let mut own = Kept::default();
     let rec = read(&mut own, tools);

@@ -70,8 +70,6 @@ impl Kept {
         text
     }
 
-    /// The file parsed straight into `T`, kept until its mark changes: an unchanged file is
-    /// parsed once, and a missing or broken one answers `None` until it changes.
     pub fn parsed<T: DeserializeOwned + Send + Sync + 'static>(
         &mut self,
         path: &Path,

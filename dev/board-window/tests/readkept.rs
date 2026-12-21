@@ -221,7 +221,6 @@ fn releases_row(n: usize) -> Value {
         .collect::<Vec<_>>())
 }
 
-/// Writes `name` under state/ with rows from `row` until its text is about `size` bytes.
 fn big(w: &World, name: &str, size: usize, row: impl Fn(usize) -> (String, Value), list: bool) {
     let (mut rows, mut map, mut len, mut n) = (vec![], serde_json::Map::new(), 2, 0);
     while len < size {

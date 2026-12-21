@@ -319,9 +319,8 @@ fn a_failing_devboard_fmt_stops_before_clippy() {
     );
     program(
         &cargo,
-        "#!/bin/sh\necho \"$*\" >> \"$CALLS\"\nif [ \"$1\" = fmt ]; then exit 1; fi\necho ok\n",
+        "#!/bin/sh\necho \"$*\" >> \"${0%/*}/calls.txt\"\nif [ \"$1\" = fmt ]; then exit 1; fi\necho ok\n",
     );
-    std::env::set_var("CALLS", &calls);
     let bad = Cargo {
         root: &dir,
         log: &log,
@@ -354,8 +353,10 @@ fn the_guard_alone_runs_its_tests_under_the_lock() {
         dir.join("sessions/cargo-abc1234.log"),
         dir.join("calls.txt"),
     );
-    program(&cargo, "#!/bin/sh\necho \"$*\" >> \"$CALLS\"\necho ok\n");
-    std::env::set_var("CALLS", &calls);
+    program(
+        &cargo,
+        "#!/bin/sh\necho \"$*\" >> \"${0%/*}/calls.txt\"\necho ok\n",
+    );
     let mut locked = 0;
     let bad = Cargo {
         root: &dir,
@@ -1027,7 +1028,7 @@ fn program(path: &Path, text: &str) {
 }
 
 const CARGO: &str = r#"#!/bin/sh
-echo "$*" >> "$CALLS"
+echo "$*" >> "${0%/*}/calls.txt"
 case "$*" in "nextest run --no-fail-fast -E not "*)
   echo "        FAIL [   0.9s] ( 3/9) prw::jobs a_job_fails"
   exit 100
@@ -1121,7 +1122,6 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
         dir.join("calls.txt"),
     );
     program(&cargo, CARGO);
-    std::env::set_var("CALLS", &calls);
     let (mut flakes, mut locked) = (vec![], 0);
     let bad = Cargo {
         root: &dir,
@@ -1218,10 +1218,10 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
 }
 
 const LOST_CARGO: &str = r#"#!/bin/sh
-echo "$*" >> "$CALLS"
+echo "$*" >> "${0%/*}/calls.txt"
 case "$*" in "nextest run --no-fail-fast -E not "*)
-  n=$(grep -c '^nextest run --no-fail-fast -E not ' "$CALLS")
-  if [ "$n" = 1 ] || [ -n "$ALWAYS" ]; then
+  n=$(grep -c '^nextest run --no-fail-fast -E not ' "${0%/*}/calls.txt")
+  if [ "$n" = 1 ] || [ -e "${0%/*}/always" ]; then
     echo "        FAIL [   0.0s] (1/9) prw-cards reviewrow::tests::x"
     echo "  error: [double-spawn] failed to exec: No such file or directory"
     exit 100
@@ -1239,7 +1239,6 @@ fn a_run_that_lost_its_binary_runs_again_whole_and_names_no_flake() {
         dir.join("calls.txt"),
     );
     program(&cargo, LOST_CARGO);
-    std::env::set_var("CALLS", &calls);
     let mut flakes = vec![];
     let bad = Cargo {
         root: &dir,
@@ -1259,7 +1258,7 @@ fn a_run_that_lost_its_binary_runs_again_whole_and_names_no_flake() {
     assert_eq!(ran.lines().filter(|l| *l == APP_TEST).count(), 2, "{ran}");
 
     fs::remove_file(&calls).unwrap();
-    std::env::set_var("ALWAYS", "1");
+    fs::write(dir.join("always"), "").unwrap();
     let mut flakes = vec![];
     let bad = Cargo {
         root: &dir,
@@ -1281,10 +1280,10 @@ fn a_run_that_lost_its_binary_runs_again_whole_and_names_no_flake() {
 }
 
 const STOPPED_CARGO: &str = r#"#!/bin/sh
-echo "$*" >> "$CALLS"
+echo "$*" >> "${0%/*}/calls.txt"
 case "$*" in "nextest run --no-fail-fast -E not "*)
-  n=$(grep -c '^nextest run --no-fail-fast -E not ' "$CALLS")
-  if [ "$n" = 1 ] || [ -n "$ALWAYS" ]; then
+  n=$(grep -c '^nextest run --no-fail-fast -E not ' "${0%/*}/calls.txt")
+  if [ "$n" = 1 ] || [ -e "${0%/*}/always" ]; then
     echo "  Cancelling due to signal: 1 tests still running"
     echo "     SIGTERM [   0.5s] ( 1/9) prw::testsuite newticket::the_x"
     exit 100
@@ -1302,7 +1301,6 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
         dir.join("calls.txt"),
     );
     program(&cargo, STOPPED_CARGO);
-    std::env::set_var("CALLS", &calls);
     let mut flakes = vec![];
     let bad = Cargo {
         root: &dir,
@@ -1341,7 +1339,7 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
     );
 
     fs::remove_file(&calls).unwrap();
-    std::env::set_var("ALWAYS", "1");
+    fs::write(dir.join("always"), "").unwrap();
     let mut flakes = vec![];
     let bad = Cargo {
         root: &dir,
@@ -2034,8 +2032,10 @@ fn the_devboard_tests_run_after_the_other_steps() {
         dir.join("sessions/cargo-abc1234.log"),
         dir.join("calls.txt"),
     );
-    program(&cargo, "#!/bin/sh\necho \"$*\" >> \"$CALLS\"\necho ok\n");
-    std::env::set_var("CALLS", &calls);
+    program(
+        &cargo,
+        "#!/bin/sh\necho \"$*\" >> \"${0%/*}/calls.txt\"\necho ok\n",
+    );
     let bad = Cargo {
         root: &dir,
         log: &log,

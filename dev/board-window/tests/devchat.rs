@@ -150,7 +150,7 @@ fn the_chat_room_speaks_only_in_the_dev_chat() {
         .as_str()
         .unwrap();
     assert!(
-        note.starts_with("week: used 47.0 %") && note.contains("room "),
+        note.starts_with("now ") && note.contains(" · week: used 47.0 %") && note.contains("room "),
         "{note}"
     );
     assert_eq!(w.prw(&["run", "chat-room"], &worker), "");
@@ -212,4 +212,35 @@ fn first_words_tells_dev_chat_to_queue_one_fix_bugs_without_asking() {
         assert!(words.contains("1-fix bugs queue at once"), "{words}");
         assert!(words.contains("UI previews"), "{words}");
     }
+}
+
+#[test]
+fn first_words_week_line_starts_with_the_local_time_now() {
+    use prw_core::cli::Cli;
+    let w = World::new("first-words-time-now");
+    let home = w.0.join("dev");
+    let reset = Timestamp::now() + jiff::SignedDuration::from_hours(48);
+    fs::create_dir_all(home.join("usage")).unwrap();
+    fs::write(
+        home.join("usage/usage-live.json"),
+        json!({
+            "week": 47.0,
+            "week_reset": reset.to_string(),
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let before = jiff::Zoned::now().strftime("%H:%M").to_string();
+    let claude_words = DevChat::first_words_for(&w.0, &home, Cli::Claude);
+    let after = jiff::Zoned::now().strftime("%H:%M").to_string();
+    let week_line = claude_words
+        .lines()
+        .find(|line| line.contains("week: used 47.0 %"))
+        .expect("week line");
+    assert!(
+        week_line.starts_with(&format!("now {before} · week: used 47.0 %"))
+            || week_line.starts_with(&format!("now {after} · week: used 47.0 %")),
+        "{week_line} (expected {before} or {after})"
+    );
 }

@@ -38,6 +38,7 @@ impl ChatRoom {
         let when = Self::until_words(w, until, now);
         let cal = w.json(&w.usage("usage-calibration.json"));
         Some(Self::room_words(
+            &w.said(now, "%H:%M"),
             used,
             &l,
             room,
@@ -68,6 +69,7 @@ impl ChatRoom {
     }
 
     pub fn room_words(
+        time: &str,
         used: f64,
         line: &Line,
         room: f64,
@@ -81,7 +83,7 @@ impl ChatRoom {
             "start agents only within room."
         };
         format!(
-            "week: used {used:.1} %, line {:.1} % now +{:.1} %/day to {reset}, room {room:.1} % until {when} (all work). {rule}{}",
+            "now {time} · week: used {used:.1} %, line {:.1} % now +{:.1} %/day to {reset}, room {room:.1} % until {when} (all work). {rule}{}",
             line.y0,
             line.per_day(),
             Self::agents_words(room, price),

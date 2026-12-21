@@ -169,6 +169,7 @@ impl DevChat {
                 .ok()
                 .map(|t| t.to_zoned(tz.clone()).strftime("%A %H:%M").to_string())
                 .unwrap_or_default();
+            let now_str = now.to_zoned(tz.clone()).strftime("%H:%M").to_string();
             let reset_str = reset.to_zoned(tz).strftime("%A %H:%M").to_string();
             let price = fs::read_to_string(usage.join("usage-calibration.json"))
                 .ok()
@@ -176,7 +177,7 @@ impl DevChat {
                 .as_ref()
                 .and_then(ChatRoom::price);
             return Some(ChatRoom::room_words(
-                used, &line, room, &when, &reset_str, price,
+                &now_str, used, &line, room, &when, &reset_str, price,
             ));
         }
         None

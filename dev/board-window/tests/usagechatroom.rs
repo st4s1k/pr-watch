@@ -19,8 +19,30 @@ fn the_room_is_the_line_s_climb_to_the_next_seven() {
     let (per_day, room) = (53.0 / 113.0 * 24.0, 53.0 * 17.0 / 113.0);
     assert_eq!(
         said.as_deref(),
-        Some(format!("week: used 47.0 %, line 47.0 % now +{per_day:.1} %/day to Monday 07:00, room {room:.1} % until tomorrow 07:00 (all work). start agents only within room.").as_str())
+        Some(format!("now 14:00 · week: used 47.0 %, line 47.0 % now +{per_day:.1} %/day to Monday 07:00, room {room:.1} % until tomorrow 07:00 (all work). start agents only within room.").as_str())
     );
+}
+
+#[test]
+fn the_week_line_starts_with_the_local_time_now() {
+    let c = Case::new("chatroom-time-now");
+    let at_2033 = "2026-07-15T20:33:00+02:00"
+        .parse::<jiff::Timestamp>()
+        .unwrap()
+        .as_millisecond();
+    c.write(
+        "usage",
+        "usage-live.json",
+        &serde_json::json!({
+            "at": usagecase::iso(at_2033),
+            "window": 10.0,
+            "window_reset": usagecase::iso(at_2033 + usagecase::HOUR),
+            "week": 47.0,
+            "week_reset": usagecase::iso(reset()),
+        }),
+    );
+    let said = ChatRoom::words(&c.world(|| Ok(Value::Null)), at_2033).unwrap();
+    assert!(said.starts_with("now 20:33 · week: used 47.0 %"), "{said}");
 }
 
 #[test]

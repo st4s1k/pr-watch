@@ -39,3 +39,10 @@ dev chat does not stop it, so the file is set at once. A refused "/mode normal" 
 input. It shows an error only if it is refused again. The mod commit is `56868cc` in `~/Workspace/mods/mode-indicator`.
 Why this change: on 2026-11-24 `/mode normal` was typed after the dev chat had stopped, and the mod refused it. The dev
 chat added this line.
+Then (2026-12-21, 18:38): a mode change while the dev chat works now reaches that turn as words. The band sends them
+with `wait: false`, and the turn reads them at its next step, like typed text. A press on the band and a change only
+the mode file shows, such as the devboard's Away, both count. Each change sends one note. Away with Remote Control off
+asks the chat to end the turn, so the queued /remote-control runs. Normal asks it to run the mode skill. The mod
+commits are `c590319` and `ffc97a1` in `~/Workspace/mods/mode-indicator`. Why this change: on 2026-12-21 Remote Control
+waited 96 s behind a 321 s turn. The chat never heard of the change, and the maintainer asked for mod messages to reach
+a working chat. The dev chat added this line.

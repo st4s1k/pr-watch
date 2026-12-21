@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A push to main no longer reads every open PR twice
+
+- **Changed** A push to main no longer makes the next two checks read every open PR of that repo in full. The cards take GitHub's merge answer from the light probe instead.
+  The first check after this update reads each open PR in full once.
+
 ### A page read asks the database once for what each card needs
 
 - **Changed** The window's page read now reads each table once instead of once per card: about 60 database reads a read, whatever the number of PRs, where 60 PRs took over 7,000.

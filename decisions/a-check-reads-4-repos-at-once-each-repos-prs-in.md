@@ -43,3 +43,9 @@ fails only when no follow-up read answered. A probe that times out keeps the rep
 used still makes the next check read it cold. Why: on v1.454.0, 342 of 4,511 repo reads hit the 8 s limit, 278 of
 462 failed calls were follow-ups left with what the probe had not used, and the slowest repo failed 16 checks in a
 row. The queue item a-slow-repo-keeps-what-it-read.
+
+Then (2026-12-21): a PR whose probe moved only in mergeable or merge state is not read in full. Its card takes
+both from the probe. An unsure card is still read in full at the next check. Why: when main moves, GitHub answers
+UNKNOWN on both for every open PR on it, then the old answers again. So each push read every open PR in full twice.
+On v1.454.0, the slowest repo had 24 open PRs, all UNKNOWN at the first probe after a push. The next probe gave the
+same answers as before. The queue item e-pr-sign-base-move.

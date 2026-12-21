@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A support bundle made while the settings file is broken still hides your names
+
+- **Fixed** A support bundle made while config.json does not parse hides your hosts, repos, logins and folders, using the last good settings.
+  With no last good settings, the broken file is left out of the bundle.
+
 ### A GitHub read made of several calls ends within its time limit
 
 - **Fixed** A repo read that needs more than one call to GitHub now gives each later call only the time the read has left.

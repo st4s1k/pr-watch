@@ -19,6 +19,15 @@ pub struct Bundle<'a> {
 }
 
 impl Bundle<'_> {
+    const CONFIG_LEFT_OUT: &str =
+        "config.json does not parse and no backup could be read: left out";
+
+    fn object(text: &str) -> Option<Value> {
+        serde_json::from_str::<Value>(text)
+            .ok()
+            .filter(Value::is_object)
+    }
+
     pub fn make(&self, now: i64) -> Result<PathBuf, Error> {
         self.make_for(now, prw_types::computer::Computer::user_dir().as_deref())
     }
@@ -31,13 +40,21 @@ impl Bundle<'_> {
         let file = folder.join(format!("pr-watch-support-{name}.zip"));
         let mut zip = zip::ZipWriter::new(File::create(&file).map_err(Error::NotBundled)?);
         let raw_config = fs::read_to_string(state_dir.config()).unwrap_or_default();
-        let cfg = serde_json::from_str::<Value>(&raw_config).unwrap_or(Value::Null);
-        let mut mask = BundleMask::from_config(&cfg, home);
+        let names = Self::object(&raw_config).or_else(|| {
+            let backup = state_dir.config().with_extension("json.bak");
+            Self::object(&fs::read_to_string(backup).unwrap_or_default())
+        });
+        let mut mask = BundleMask::from_config(names.as_ref().unwrap_or(&Value::Null), home);
+        let config_text = if names.is_none() && !raw_config.trim().is_empty() {
+            Self::CONFIG_LEFT_OUT.to_string()
+        } else {
+            mask.json_text(&raw_config, true)
+        };
         let mut add = |name: &str, text: &str| -> Result<(), Error> {
             zip.start_file(name, SimpleFileOptions::default())?;
             zip.write_all(text.as_bytes()).map_err(Error::NotBundled)
         };
-        add("config.json", &mask.json_text(&raw_config, true))?;
+        add("config.json", &config_text)?;
         for entry in fs::read_dir(state_dir.logs())
             .into_iter()
             .flatten()

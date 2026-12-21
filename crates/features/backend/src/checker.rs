@@ -414,7 +414,7 @@ impl Checker {
                 round.conn,
                 self.parts.board(),
                 prw_tickets::RoundContext {
-                    prefetched: Some(jira_prefetched),
+                    prefetched: jira_prefetched,
                     branches: Some(&prefetched_branches),
                     me: Some(&round_me),
                     pictures: Some(&shelf),
@@ -536,19 +536,10 @@ impl Checker {
         let round_updated = prw_core::ticketboard::RoundUpdated::new();
         let kept = prw_tickets::Check::read_kept(ctx.conn);
         let kept_keys = prw_tickets::Branches::open_keys(&kept.tickets);
-        let initial_jira = match self.parts.board().check_login() {
-            Ok(()) => {
-                progress(Progress::JiraStarted);
-                Ok(())
-            }
-            Err(prw_core::jira::Fail::NoSite(_)) => {
-                Err(prw_tickets::RoundFetch::Skipped("not set up"))
-            }
-            Err(prw_core::jira::Fail::NoLogin(_)) => Err(prw_tickets::RoundFetch::Skipped(
-                "no Jira login: paste a token in Settings › Jira",
-            )),
-            Err(fail) => Err(prw_tickets::RoundFetch::Failed { fail, seconds: 0.0 }),
-        };
+        let initial_jira = prw_tickets::Check::login_for_round(self.parts.board());
+        if initial_jira.is_ok() {
+            progress(Progress::JiraStarted);
+        }
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
         let (step, fetched) = std::thread::scope(|scope| {
             let jira_task = match initial_jira {

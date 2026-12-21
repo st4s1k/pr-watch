@@ -53,6 +53,36 @@ fn with_check<R>(state_dir: &StateDir, now: i64, run: impl FnOnce(&Check<'_>) ->
     with_check_sessions(state_dir, now, |_| {}, run)
 }
 
+fn run_as_the_app_does(
+    check: &Check<'_>,
+    reg: &Registry,
+    conn: &mut Db,
+    board: &dyn TicketBoard,
+) -> JiraStep {
+    let prefetched = match Check::login_for_round(board) {
+        Err(stop) => stop,
+        Ok(()) => Check::fetch_for_round(
+            check.run.state_dir,
+            Check::read_kept(conn),
+            board,
+            None,
+            None,
+            check.now,
+        ),
+    };
+    check.run_with(
+        reg,
+        conn,
+        board,
+        RoundContext {
+            prefetched,
+            branches: None,
+            me: None,
+            pictures: None,
+        },
+    )
+}
+
 pub(crate) fn mock_board() -> MockTicketBoard {
     MockTicketBoard::new()
 }
@@ -101,7 +131,7 @@ fn run_wires_skipped_login_failed_read_and_drops_old_owes() {
     });
 
     let skipped = with_check(&state_dir, now, |check| {
-        check.run(&Registry::default(), &mut conn, &board)
+        run_as_the_app_does(check, &Registry::default(), &mut conn, &board)
     });
     assert_eq!(skipped.summary, "not set up");
     let kept: Vec<String> = prw_store::keep::Keep::on(&conn)
@@ -113,7 +143,7 @@ fn run_wires_skipped_login_failed_read_and_drops_old_owes() {
     assert_eq!(kept, ["PRJ-3-orders-build"]);
 
     let failed = with_check(&state_dir, now, |check| {
-        check.run(&Registry::default(), &mut conn, &board)
+        run_as_the_app_does(check, &Registry::default(), &mut conn, &board)
     });
     assert_eq!(failed.state, "failed");
     assert!(failed.lines[0].0.contains("no list of issues"));
@@ -187,7 +217,7 @@ fn fetch_now_reads_jira_without_writing_and_apply_fetched_saves_and_closes_done_
     with_check(&state_dir, now, |check| {
         let fetched = check.fetch_now(kept, &board).expect("fetched");
         assert_eq!(Read::kept(&conn)["rows"], Value::Null);
-        check.apply_fetched(&mut conn, fetched);
+        Check::apply_fetched_at(check.run.state_dir, check.now, &mut conn, fetched);
     });
 
     let saved = Check::read_kept(&conn);
@@ -466,7 +496,7 @@ fn one_jira_check_over_five_stories_and_fifteen_prs_parses_each_picture_once() {
         |sessions| {
             sessions.expect_list().returning(Vec::new);
         },
-        |check| check.run(&reg, &mut conn, &board),
+        |check| run_as_the_app_does(check, &reg, &mut conn, &board),
     );
     assert_eq!(step.state, "done");
     assert_eq!(crate::prs::picture_parses(), 15);
@@ -649,7 +679,7 @@ fn a_check_round_reads_its_own_kept_tickets_read_without_parsing_it() {
         |sessions| {
             sessions.expect_list().returning(Vec::new);
         },
-        |check| check.run(&reg, &mut conn, &board),
+        |check| run_as_the_app_does(check, &reg, &mut conn, &board),
     );
 
     assert_eq!(step.state, "done");
@@ -657,4 +687,35 @@ fn a_check_round_reads_its_own_kept_tickets_read_without_parsing_it() {
     assert_eq!(Read::kept(&conn)["rows"].as_array().map(Vec::len), Some(3));
     assert_eq!(crate::read::kept_parses(), 0);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn login_for_round_skips_without_site_or_login_and_fails_on_any_other_answer() {
+    let answer = |login: Result<(), Fail>| {
+        let mut board = mock_board();
+        board.expect_check_login().return_once(move || login);
+        Check::login_for_round(&board)
+    };
+    assert!(matches!(
+        answer(Err(Fail::NoSite("any".into()))),
+        Err(RoundFetch::Skipped("not set up"))
+    ));
+    assert!(matches!(
+        answer(Err(Fail::NoLogin("any".into()))),
+        Err(RoundFetch::Skipped(
+            "no Jira login: paste a token in Settings › Jira"
+        ))
+    ));
+    let refused = Fail::Failed {
+        status: Some(500),
+        line: "boom".into(),
+    };
+    match answer(Err(refused.clone())) {
+        Err(RoundFetch::Failed { fail, seconds }) => {
+            assert_eq!(fail, refused);
+            assert!(seconds.abs() < f64::EPSILON);
+        }
+        _ => panic!("a login check that fails for another reason must fail the step"),
+    }
+    assert!(matches!(answer(Ok(())), Ok(())));
 }

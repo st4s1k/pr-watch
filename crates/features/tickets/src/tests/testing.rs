@@ -8,7 +8,16 @@ use prw_store::store;
 
 use super::*;
 use crate::read::Read;
+use prw_types::clock;
 use prw_types::fresh_dir;
+
+fn fetch_and_keep(state_dir: &StateDir, conn: &Db, board: &dyn TicketBoard) -> Testing {
+    let (testing, put) = Testing::fetch(state_dir, &Testing::kept(conn), board, clock::now());
+    if let Some(put) = put {
+        Testing::keep(conn, &put);
+    }
+    testing
+}
 
 #[test]
 fn a_status_is_testing_by_its_words_or_by_settings() {
@@ -30,7 +39,7 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
         json!({"tickets": {"testing_statuses": "Verify, Nowhere"}}).to_string(),
     )
     .unwrap();
-    let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
 
     let asked = Arc::new(Mutex::new(Vec::<Vec<String>>::new()));
     let asked_ref = Arc::clone(&asked);
@@ -101,7 +110,7 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
         .expect_descriptions()
         .returning(|_| Ok(std::collections::HashMap::new()));
 
-    let testing = Testing::read(&state_dir, &mut conn, &board);
+    let testing = fetch_and_keep(&state_dir, &conn, &board);
     let data = Read::fetch(&board, Arc::new(Value::Null), 1_762_074_000, &testing).unwrap();
     assert_eq!(
         asked.lock().unwrap()[0],
@@ -117,7 +126,7 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
 fn without_a_testing_status_the_search_is_plain() {
     let dir = fresh_dir("prw-testing-plain");
     let state_dir = StateDir::new(&dir);
-    let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
 
     let mut board = MockTicketBoard::new();
     board
@@ -146,7 +155,7 @@ fn without_a_testing_status_the_search_is_plain() {
         Ok(TicketList::default())
     });
 
-    let testing = Testing::read(&state_dir, &mut conn, &board);
+    let testing = fetch_and_keep(&state_dir, &conn, &board);
     Read::fetch(&board, Arc::new(Value::Null), 1_762_074_000, &testing).unwrap();
     assert_eq!(asked.lock().unwrap()[0], Vec::<String>::new());
     let _ = fs::remove_dir_all(&dir);

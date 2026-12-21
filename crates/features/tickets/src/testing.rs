@@ -3,7 +3,6 @@ use prw_core::ticketboard::TicketBoard;
 use prw_jira::HandOver;
 use prw_store::keep;
 use prw_store::store::Db;
-use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -78,15 +77,6 @@ impl Testing {
 
     pub fn given(state_dir: &StateDir) -> Self {
         Self(HandOver::given(state_dir))
-    }
-
-    pub fn read(state_dir: &StateDir, conn: &mut Db, board: &dyn TicketBoard) -> Self {
-        let kept = Self::kept(conn);
-        let (testing, put) = Self::fetch(state_dir, &kept, board, clock::now());
-        if let Some(put) = put {
-            Self::keep(conn, &put);
-        }
-        testing
     }
 
     pub fn named(&self, name: &str) -> bool {

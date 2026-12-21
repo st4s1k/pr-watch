@@ -69,9 +69,8 @@ pub struct Fetched {
     began: Instant,
 }
 
-#[derive(Default)]
 pub struct RoundContext<'a> {
-    pub prefetched: Option<RoundFetch>,
+    pub prefetched: RoundFetch,
     pub branches: Option<&'a PrefetchedBranches<'a>>,
     pub me: Option<&'a RoundMe>,
     pub pictures: Option<&'a prw_pr::pictureshelf::PictureShelf>,
@@ -83,10 +82,6 @@ pub struct Check<'a> {
 }
 
 impl Check<'_> {
-    fn failed_read(&self, conn: &mut Db, fail: &Fail, began: Instant) -> JiraStep {
-        self.failed_read_after(conn, fail, clock::elapsed(began))
-    }
-
     fn failed_read_after(&self, conn: &mut Db, fail: &Fail, seconds: f64) -> JiraStep {
         Self::failed_read_at(self.run.state_dir, self.now, conn, fail, seconds)
     }
@@ -111,6 +106,15 @@ impl Check<'_> {
             action.report(state_dir);
         }
         failed.step()
+    }
+
+    pub fn login_for_round(board: &dyn TicketBoard) -> Result<(), RoundFetch> {
+        board
+            .check_login()
+            .map_err(|fail| match LoginCheck::skip_reason(&fail) {
+                Some(reason) => RoundFetch::Skipped(reason),
+                None => RoundFetch::Failed { fail, seconds: 0.0 },
+            })
     }
 
     pub fn fetch_for_round(
@@ -151,37 +155,6 @@ impl Check<'_> {
         }
     }
 
-    pub fn run(&self, reg: &Registry, conn: &mut Db, board: &dyn TicketBoard) -> JiraStep {
-        self.run_with(reg, conn, board, RoundContext::default())
-    }
-
-    fn read_here(
-        &self,
-        conn: &mut Db,
-        board: &dyn TicketBoard,
-        me: Option<&RoundMe>,
-    ) -> Result<(Arc<Value>, f64), JiraStep> {
-        let began = clock::begin();
-        if let Err(fail) = board.check_login() {
-            return Err(match LoginCheck::skip_reason(&fail) {
-                Some(reason) => JiraStep::skipped(reason),
-                None => self.failed_read(conn, &fail, began),
-            });
-        }
-        let _part = tracing::info_span!(
-            target: "spans",
-            "check.part",
-            step = "jira",
-            part = "jira_fetch"
-        )
-        .entered();
-        let testing = Testing::read(self.run.state_dir, conn, board);
-        match Read::fetch_with(board, Read::kept(conn), self.now, &testing, me) {
-            Ok(data) => Ok((Arc::new(data), clock::elapsed(began))),
-            Err(fail) => Err(self.failed_read(conn, &fail, began)),
-        }
-    }
-
     pub fn run_with(
         &self,
         reg: &Registry,
@@ -192,15 +165,15 @@ impl Check<'_> {
         let Self { now, .. } = *self;
         Worked::of(self.run.state_dir).drop_lapsed(conn, now);
         let (data, fetch_seconds) = match round.prefetched {
-            Some(RoundFetch::Skipped(why)) => return JiraStep::skipped(why),
-            Some(RoundFetch::Failed { fail, seconds }) => {
+            RoundFetch::Skipped(why) => return JiraStep::skipped(why),
+            RoundFetch::Failed { fail, seconds } => {
                 return self.failed_read_after(conn, &fail, seconds);
             }
-            Some(RoundFetch::Done {
+            RoundFetch::Done {
                 statuses,
                 result,
                 seconds,
-            }) => {
+            } => {
                 if let Some(put) = statuses {
                     Testing::keep(conn, &put);
                 }
@@ -209,10 +182,6 @@ impl Check<'_> {
                     Err(fail) => return self.failed_read_after(conn, &fail, seconds),
                 }
             }
-            None => match self.read_here(conn, board, round.me) {
-                Ok(read) => read,
-                Err(step) => return step,
-            },
         };
         let own_shelf = prw_pr::pictureshelf::PictureShelf::new();
         let shelf = round.pictures.unwrap_or(&own_shelf);
@@ -421,10 +390,6 @@ impl Check<'_> {
             result,
             began,
         })
-    }
-
-    pub fn apply_fetched(&self, conn: &mut Db, fetched: Fetched) {
-        Self::apply_fetched_at(self.run.state_dir, self.now, conn, fetched);
     }
 
     pub fn apply_fetched_at(state_dir: &StateDir, now: i64, conn: &mut Db, fetched: Fetched) {

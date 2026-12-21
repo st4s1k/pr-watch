@@ -202,3 +202,91 @@ fn round_over_three_open_prs_builds_each_look_once() {
         "expected 3 Look::build calls for 3 PRs in a steady round, got {builds}"
     );
 }
+
+#[test]
+fn a_deploy_read_keeps_the_chips_of_your_shown_merged_pr_only() {
+    let mut sb = RoundBox::new("deploys-kept");
+    std::fs::write(
+        sb.state_dir.config(),
+        json!({
+            "me": "me",
+            "max_review_workers": 0,
+            "repos": [{
+                "name": "orders",
+                "repo": "acme/orders",
+                "host": "github.com",
+                "environments": [{
+                    "name": "dev",
+                    "repo": "acme/deploys",
+                    "file": "orders/dev.yaml",
+                    "pattern": r"tag: (\S+)"
+                }]
+            }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let now = 1_800_000_000;
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    for (key, mine, author, merge) in [
+        ("orders#1", true, "me", "abc1231"),
+        ("orders#2", false, "sam", "abc1232"),
+    ] {
+        let pic = Picture {
+            key: key.into(),
+            mine,
+            author: author.into(),
+            merged: true,
+            merged_by: author.into(),
+            merge_commit: merge.parse().ok(),
+            ..Picture::default()
+        };
+        let mut ctx = Ctx::at(&mut sb.conn, &reg, &sb.state_dir, now);
+        Keep::on(ctx.conn)
+            .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
+            .unwrap();
+        PullRequest::first_seen(&mut ctx, key, PrEvent::SeenOpen, Pr::InReview).unwrap();
+        let pr = PullRequest::load(&ctx, key).unwrap();
+        pr.enter(&mut ctx, Pr::Merged, prw_core::table::Who::Check, "merged")
+            .unwrap();
+    }
+
+    let mut host = MockGitHost::new();
+    host.expect_file_since()
+        .returning(|_, _, _, _| Ok((Some("e1".into()), "image:\n  tag: v9\n".into())));
+    host.expect_behind().times(1).returning(|_, _, _, _| {
+        Ok(prw_core::githost::Compared {
+            behind: 0,
+            base: "abcdef1".parse().unwrap(),
+        })
+    });
+    let host = std::sync::Arc::new(host);
+    reg.add_step(prw_store::check::Place::Cards, move |round| {
+        prw_cards::DeployRead::run(round, Some(host.as_ref()), Some(host.as_ref()));
+    });
+    {
+        let mut ctx = Ctx::at(&mut sb.conn, &reg, &sb.state_dir, now + 60);
+        let mut found = Vec::new();
+        ctx.round(&[], &[], &mut found)
+            .run(prw_store::check::Place::Cards);
+    }
+
+    let kept = prw_store::memory::Memory::on(&sb.conn)
+        .get("deploys")
+        .unwrap()
+        .unwrap();
+    let kept: serde_json::Value = serde_json::from_str(&kept).unwrap();
+    assert_eq!(
+        kept,
+        json!({
+            "files": {
+                r"github.com acme/deploys orders/dev.yaml tag: (\S+)":
+                    {"etag": "e1", "revision": "v9", "why": ""}
+            },
+            "prs": {
+                "orders#1": [{"name": "dev", "state": "yes", "why": "", "revision": "v9"}]
+            }
+        })
+    );
+}

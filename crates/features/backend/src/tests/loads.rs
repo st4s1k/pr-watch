@@ -427,6 +427,36 @@ async fn a_page_read_runs_as_many_statements_for_five_answered_threads_of_a_pr_a
     );
 }
 
+fn statements_of_a_deploy_read(name: &str, size: Size) -> usize {
+    let world = World::build(name, size);
+    let mut conn = store::open(&world.state_dir.db()).unwrap();
+    let host = Arc::new(prw_core::githost::MockGitHost::new());
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    prw_tickets::register(&mut reg);
+    reg.add_step(prw_store::check::Place::Cards, move |round| {
+        prw_cards::DeployRead::run(round, Some(host.as_ref()), Some(host.as_ref()));
+    });
+    let statements = {
+        let mut ctx = Ctx::at(&mut conn, &reg, &world.state_dir, NOW);
+        let mut found = Vec::new();
+        let mut round = ctx.round(&[], &[], &mut found);
+        Loads::reset();
+        round.run(prw_store::check::Place::Cards);
+        Loads::count(Load::Statements)
+    };
+    drop(conn);
+    let _ = fs::remove_dir_all(&world.dir);
+    statements
+}
+
+#[test]
+fn a_deploy_read_runs_as_many_statements_at_ten_times_the_prs() {
+    let small = statements_of_a_deploy_read("deploy-small", Size::SMALL);
+    let large = statements_of_a_deploy_read("deploy-large", Size::SMALL.times(10));
+    assert_eq!(large, small, "60 PRs: {small}, 600 PRs: {large}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_state_built_in_one_read_step_is_the_state_built_read_by_read() {
     let world = World::build("same-state", Size::SMALL);

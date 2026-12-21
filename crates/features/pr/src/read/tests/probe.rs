@@ -2071,14 +2071,19 @@ fn a_failed_login_read_uses_the_name_kept_before() {
 
 #[test]
 fn a_failed_login_read_with_no_kept_name_fails_the_repo_and_says_the_login() {
-    let (read, doc_calls) = read_with_unread_login("login-unread-answered", Reach::Answered);
+    let host = one_pr_host().with_login(Unread {
+        why: "the login read went wrong".into(),
+        reach: Reach::Answered,
+    });
+
+    let read = read_with_login("login-unread-answered", &host);
 
     assert!(
         read.found.is_empty(),
         "{:?}",
         read.found.iter().map(|one| one.mine).collect::<Vec<_>>()
     );
-    assert_eq!(doc_calls, 0);
+    assert_eq!(host.doc_calls(), 0);
     assert_eq!(read.failed.len(), 1, "{:?}", read.failed);
     assert_eq!(read.failed[0].0, "orders");
     assert!(read.failed[0].1.contains("login"), "{:?}", read.failed);
@@ -2086,14 +2091,25 @@ fn a_failed_login_read_with_no_kept_name_fails_the_repo_and_says_the_login() {
 }
 
 #[test]
-fn a_failed_login_read_on_the_network_with_no_kept_name_waits_the_repo() {
-    let (read, doc_calls) = read_with_unread_login("login-unread-offline", Reach::Offline);
+fn a_login_read_that_fails_on_the_network_leaves_the_repo_read_so_a_dead_host_waits() {
+    let host = ProbeHost::default()
+        .with_login(Unread {
+            why: "could not resolve host: api.github.com".into(),
+            reach: Reach::Offline,
+        })
+        .with_doc(|_, _, _, _| {
+            Err(HostError::Unreached {
+                reach: Reach::Offline,
+                why: "could not resolve host: api.github.com".into(),
+            })
+        });
 
+    let read = read_with_login("login-unread-offline", &host);
+
+    assert_eq!(host.doc_calls(), 1);
     assert!(read.found.is_empty(), "{:?}", read.found.len());
-    assert_eq!(doc_calls, 0);
     assert_eq!(read.skipped.len(), 1, "{:?}", read.skipped);
     assert_eq!(read.skipped[0].0, "orders");
-    assert!(read.skipped[0].1.contains("login"), "{:?}", read.skipped);
     assert!(read.failed.is_empty(), "{:?}", read.failed);
 }
 
@@ -2104,15 +2120,8 @@ fn nobodys_orders() -> settings::Repo {
     }
 }
 
-fn read_with_unread_login(name: &str, reach: Reach) -> (Repos, usize) {
-    LoginCache::clear();
-    let mut sb = Sandbox::new(name);
-    let now = 1_800_000_000;
-    let host = ProbeHost::default()
-        .with_login(Unread {
-            why: "the login read went wrong".into(),
-            reach,
-        })
+fn one_pr_host() -> ProbeHost {
+    ProbeHost::default()
         .with_doc(|_, _, _, _| {
             Ok(RepoDocument {
                 open: vec![PrNumber::new(301)],
@@ -2129,13 +2138,17 @@ fn read_with_unread_login(name: &str, reach: Reach) -> (Repos, usize) {
                     result: Ok(Some(pull)),
                 }],
             })
-        });
+        })
+}
 
-    let logins = Repos::resolve_logins(&sb.conn, vec![nobodys_orders()], Some(&host), now);
+fn read_with_login(name: &str, host: &ProbeHost) -> Repos {
+    LoginCache::clear();
+    let mut sb = Sandbox::new(name);
+    let now = 1_800_000_000;
+    let logins = Repos::resolve_logins(&sb.conn, vec![nobodys_orders()], Some(host), now);
     let state_dir = sb.state_dir.clone();
     let mut ctx = sb.ctx(now);
-    let read = Repos::read_with_keys(&mut ctx, &state_dir, &logins, Some(&host), &[]).unwrap();
-    (read, host.doc_calls())
+    Repos::read_with_keys(&mut ctx, &state_dir, &logins, Some(host), &[]).unwrap()
 }
 
 #[test]

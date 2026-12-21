@@ -288,6 +288,7 @@ impl Repos {
                                     "{host}: your GitHub login could not be read ({}); the name kept before, {kept}, is used",
                                     why.why
                                 )),
+                                None if why.reach.is_network() => {}
                                 None => {
                                     unread.insert(host.clone(), why);
                                 }

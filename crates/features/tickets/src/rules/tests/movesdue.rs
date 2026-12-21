@@ -294,3 +294,50 @@ fn a_ticket_at_its_pr_is_due_in_the_pr_column_only_while_it_owes_a_move() {
     owing.owes = false;
     assert_eq!(plan(&[owing]), Vec::new());
 }
+
+#[test]
+fn a_ticket_with_no_step_is_due_only_once_it_owes_a_move_and_is_finished() {
+    let due = |owes: bool, finished: bool| {
+        let mut one = row("ABC-13", None, Some("ABC-12"), "In Progress");
+        one.owes = owes;
+        one.finished = finished;
+        DuePlan {
+            rows: &[one],
+            target: None,
+        }
+        .due()
+        .len()
+    };
+    assert_eq!(due(true, true), 1);
+    assert_eq!(due(true, false), 0);
+    assert_eq!(due(false, true), 0);
+}
+
+fn due_keys(rows: &[MoveRow<'static>]) -> Vec<&'static str> {
+    DuePlan { rows, target: None }
+        .due()
+        .iter()
+        .filter(|due| due.done.last)
+        .map(|due| due.key)
+        .collect()
+}
+
+#[test]
+fn a_done_subtask_is_not_the_last_while_a_sibling_still_works() {
+    for working in [Step::Local, Step::MovingJira, Step::YourCall, Step::Over] {
+        let rows = [
+            row("PRJ-1", Some(Step::Done), Some("PRJ-9"), "Pending"),
+            row("PRJ-2", Some(working), Some("PRJ-9"), "In Progress"),
+        ];
+        assert_eq!(due_keys(&rows), Vec::<&str>::new(), "{working:?}");
+    }
+}
+
+#[test]
+fn of_two_finished_subtasks_standing_alike_exactly_one_is_the_last() {
+    let rows = [
+        row("PRJ-1", Some(Step::Done), Some("PRJ-9"), "Pending"),
+        row("PRJ-2", Some(Step::Done), Some("PRJ-9"), "Pending"),
+    ];
+    assert_eq!(due_keys(&rows).len(), 1);
+}

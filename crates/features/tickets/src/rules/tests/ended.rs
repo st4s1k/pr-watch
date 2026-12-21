@@ -256,3 +256,9 @@ fn step_can_end_matches_session_steps_only() {
     assert!(!EndedEligibility::step_can_end(Some(Step::Done)));
     assert!(!EndedEligibility::step_can_end(None));
 }
+
+#[test]
+fn an_ended_session_error_is_kept_apart_for_each_ticket_under_the_note_name() {
+    assert_eq!(source(KEY), "session-ended:PRJ-7");
+    assert_ne!(source(KEY), source("PRJ-8"));
+}

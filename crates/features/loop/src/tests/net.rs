@@ -1,8 +1,10 @@
 use mockall::predicate::eq;
-use prw_core::githost::MockGitHost;
+use prw_core::githost::{GitHost, MockGitHost};
 use prw_types::statedir::StateDir;
 
 use super::Place;
+use crate::logins::LiveLogins;
+use crate::probes::Probes;
 use prw_types::fresh_dir;
 
 fn watching(name: &str) -> StateDir {
@@ -17,6 +19,14 @@ fn watching(name: &str) -> StateDir {
     StateDir::new(dir)
 }
 
+fn probing(account: Option<&dyn GitHost>, probe_github: bool) -> Probes<'_> {
+    Probes {
+        account,
+        probe_github,
+        logins: &LiveLogins,
+    }
+}
+
 #[test]
 fn one_unreachable_github_host_of_two_does_not_pause_and_all_gone_pauses() {
     let mut one_gone = MockGitHost::default();
@@ -24,12 +34,12 @@ fn one_unreachable_github_host_of_two_does_not_pause_and_all_gone_pauses() {
         .expect_unreachable()
         .returning(|host| host == "git.corp.test");
     let state = watching("one-gone");
-    assert_eq!(Place::waiting_for(&state, Some(&one_gone), true), None);
+    assert_eq!(Place::waiting_for(&state, &probing(Some(&one_gone), true)), None);
 
     let mut both_gone = MockGitHost::default();
     both_gone.expect_unreachable().returning(|_| true);
     assert_eq!(
-        Place::waiting_for(&state, Some(&both_gone), true),
+        Place::waiting_for(&state, &probing(Some(&both_gone), true)),
         Some(Place::GitHub)
     );
     assert_eq!(Place::GitHub.text(), "paused: can't reach GitHub");
@@ -68,7 +78,7 @@ fn waiting_for_skips_rate_limit_unless_probing() {
     let mut account = MockGitHost::default();
     account.expect_unreachable().times(0);
     let state = watching("skip-probe");
-    assert_eq!(Place::waiting_for(&state, Some(&account), false), None);
+    assert_eq!(Place::waiting_for(&state, &probing(Some(&account), false)), None);
 }
 
 #[test]
@@ -113,11 +123,14 @@ fn a_sign_in_check_that_gets_no_answer_while_the_servers_are_gone_still_pauses_t
     std::env::set_var("PRW_PLACES", &bin);
     std::env::set_var("PRW_CLAUDE_URL", "http://127.0.0.1:1/");
     Providers::clear_cache();
-    assert_eq!(Place::waiting_for(&state, None, false), None);
+    assert_eq!(Place::waiting_for(&state, &probing(None, false)), None);
 
     std::fs::write(&claude, "#!/bin/sh\nexit 1\n").unwrap();
     Providers::look_again();
 
-    assert_eq!(Place::waiting_for(&state, None, false), Some(Place::Claude));
+    assert_eq!(
+        Place::waiting_for(&state, &probing(None, false)),
+        Some(Place::Claude)
+    );
     Providers::clear_cache();
 }

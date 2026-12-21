@@ -5,6 +5,7 @@ use prw_core::sessions::MockSessions;
 use prw_sessions::record::Record;
 use prw_store::chat::Chat;
 use prw_store::store::{self, Db};
+use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -20,9 +21,7 @@ pub(crate) struct World {
 
 impl World {
     pub fn new(name: &str) -> World {
-        let dir = std::env::temp_dir().join(format!("prw-chat-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-chat-{name}"));
         let state_dir = StateDir::new(&dir);
         let mut conn = store::open(&state_dir.db()).unwrap();
         let chat = Chat::open_record(&mut conn, &json!({}), NOW).unwrap();

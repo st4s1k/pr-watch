@@ -10,6 +10,7 @@ use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 
 use crate::words::{ChatWord, Flags};
+use prw_types::fresh_dir;
 
 const CREATE: &str = r#"{"version":"1.0","createSurface":{"surfaceId":"draft","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","components":[{"id":"root","component":"Column","children":["title","create"]},{"id":"title","component":"Text","text":{"@path":"/title"}},{"id":"create","component":"Button","child":"create_label","action":{"event":{"name":"create","context":{"key":"PRJ-1"}}}},{"id":"create_label","component":"Text","text":"Create it"}],"dataModel":{"title":"Add the gift flag"}}}"#;
 const RETITLE: &str = r#"{"version":"1.0","updateDataModel":{"surfaceId":"draft","path":"/title","value":"Add the gift flag to orders"}}"#;
@@ -24,9 +25,7 @@ struct Room {
 
 impl Room {
     fn new(tag: &str) -> Room {
-        let dir = std::env::temp_dir().join(format!("prw-widget-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-widget-{tag}"));
         let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
         let chat = Chat::open_record(&mut conn, &json!({}), 100).unwrap();
         Room { dir, conn, chat }

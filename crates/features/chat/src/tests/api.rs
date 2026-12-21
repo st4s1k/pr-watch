@@ -12,13 +12,12 @@ use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store;
+use prw_types::fresh_dir;
 use serde_json::{json, Value};
 
 #[test]
 fn clear_ends_the_session_and_opens_a_clean_chat_and_the_old_thread_stays_kept() {
-    let dir = std::env::temp_dir().join(format!("prw-chat-clear-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-chat-clear");
     let state_dir = StateDir::new(&dir);
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
@@ -157,9 +156,7 @@ fn ask_model(w: &mut World, model: &str, effort: &str) -> Result<ChatPressOutcom
 
 #[test]
 fn a_refused_undo_keeps_its_button_and_a_gone_one_loses_it() {
-    let dir = std::env::temp_dir().join(format!("prw-chat-undo-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-chat-undo");
     let state_dir = StateDir::new(&dir);
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();

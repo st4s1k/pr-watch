@@ -1,6 +1,7 @@
 use super::*;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store;
+use prw_types::fresh_dir;
 use std::sync::Arc;
 
 fn board() -> MockTicketBoard {
@@ -11,9 +12,7 @@ fn board() -> MockTicketBoard {
 
 #[test]
 fn the_read_says_waits_unread_and_the_sessions_name_before_its_start() {
-    let dir = std::env::temp_dir().join(format!("prw-chat-view-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-chat-view");
     let state_dir = StateDir::new(&dir);
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let chat = Chat::open_record(&mut conn, &json!({"key": "PRJ-7"}), 100).unwrap();
@@ -46,9 +45,7 @@ fn the_read_says_waits_unread_and_the_sessions_name_before_its_start() {
 
 #[test]
 fn the_ticket_chats_give_the_newest_message_number() {
-    let dir = std::env::temp_dir().join(format!("prw-chat-view-last-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-chat-view-last");
     let state_dir = StateDir::new(&dir);
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let chat = Chat::open_record(&mut conn, &json!({"key": "PRJ-7"}), 100).unwrap();
@@ -81,9 +78,7 @@ fn the_ticket_chats_give_the_newest_message_number() {
 
 #[test]
 fn a_questions_chat_leaves_the_ticket_row_to_the_tickets_own_chat() {
-    let dir = std::env::temp_dir().join(format!("prw-chat-view-question-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-chat-view-question");
     let state_dir = StateDir::new(&dir);
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let own = Chat::open_record(&mut conn, &json!({"key": "PRJ-7"}), 100).unwrap();
@@ -112,9 +107,7 @@ fn a_questions_chat_leaves_the_ticket_row_to_the_tickets_own_chat() {
 
 #[test]
 fn the_links_hold_the_projects_of_the_kept_tickets_read_and_none_before_one() {
-    let dir = std::env::temp_dir().join(format!("prw-chat-view-links-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-chat-view-links");
     let state_dir = StateDir::new(&dir);
     let conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let board = board();
@@ -131,9 +124,7 @@ fn the_links_hold_the_projects_of_the_kept_tickets_read_and_none_before_one() {
 
 #[test]
 fn live_read_includes_turn_activity_while_busy_and_omits_it_when_idle() {
-    let dir = std::env::temp_dir().join(format!("prw-chat-view-activity-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-chat-view-activity");
     let state_dir = StateDir::new(&dir);
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let chat = Chat::open_record(&mut conn, &json!({"key": "PRJ-8"}), 100).unwrap();

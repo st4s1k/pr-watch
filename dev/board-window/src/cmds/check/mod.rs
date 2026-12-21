@@ -10,7 +10,7 @@ use super::devsetup::Setup;
 use super::files::{age_of, names};
 use super::limited;
 use super::strings::Strings;
-use crate::ship::cargo::Cargo;
+use crate::ship::cargo::{Cargo, Checks};
 use crate::ship::hold::{Slot, Step};
 use crate::ship::leftovers::Leftovers;
 use crate::ship::process::Process;
@@ -33,6 +33,7 @@ const NEW_PYTHON: &str =
     "new Python in dev/: write it in Rust (DECISIONS: Rust for everything but UI):";
 
 static KILLED: AtomicBool = AtomicBool::new(false);
+static UNLISTED_SAID: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn killed(_: libc::c_int) {
     KILLED.store(true, Ordering::SeqCst);
@@ -174,14 +175,22 @@ impl Check {
         ))
     }
 
-    fn changed_files(tools: &Path) -> Vec<String> {
-        let listed =
-            Setup::git(tools, &["diff", "--name-only", "origin/main...HEAD"]).unwrap_or_default();
-        listed.lines().map(String::from).collect()
+    fn changed_files(tools: &Path) -> Option<Vec<String>> {
+        let Some(listed) = Setup::git(tools, &["diff", "--name-only", "origin/main...HEAD"]) else {
+            if !UNLISTED_SAID.swap(true, Ordering::SeqCst) {
+                println!("      git could not list the changed files: every step runs");
+            }
+            return None;
+        };
+        Some(listed.lines().map(String::from).collect())
     }
 
     fn changed(tools: &Path, wanted: impl Fn(&str) -> bool) -> bool {
-        Self::changed_files(tools).iter().any(|path| wanted(path))
+        Self::changed_files(tools).is_none_or(|files| files.iter().any(|path| wanted(path)))
+    }
+
+    fn changed_crates(tools: &Path) -> Vec<&'static str> {
+        Checks::of_changed(Self::changed_files(tools).as_deref()).crates
     }
 
     fn tsc_version() -> String {

@@ -174,7 +174,7 @@ impl WindowTests {
     }
 
     fn when_devpanes_changed(tools: &Path, run: impl FnOnce() -> (bool, String)) -> (bool, String) {
-        if Self::runs_devpanes(&Check::changed_files(tools)) {
+        if Check::changed_files(tools).is_none_or(|files| Self::runs_devpanes(&files)) {
             run()
         } else {
             (true, String::new())

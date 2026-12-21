@@ -1,6 +1,5 @@
 use super::Check;
 use crate::program::Program;
-use crate::ship::cargo::Checks;
 use crate::ship::lints::Lints;
 use std::path::Path;
 use std::process::Command;
@@ -10,7 +9,7 @@ pub struct LintTests;
 impl LintTests {
     pub fn run(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
         let mut bad: Vec<String> = vec![];
-        for dir in Checks::of(&Check::changed_files(tools)).crates {
+        for dir in Check::changed_crates(tools) {
             let folder = tools.join("..").join(dir);
             let mut cargo = Command::new(Program::cargo_of_env());
             cargo

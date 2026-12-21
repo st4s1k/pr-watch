@@ -196,6 +196,7 @@ impl Made {
 #[test]
 fn every_part_runs_unless_some_are_named() {
     let m = made("parts");
+    committed(&m, "dev/scripts/x.sh");
     let (settle, root) = (m.settle(), m.root.display().to_string());
     let r = m.run(&["--no-update"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
@@ -406,6 +407,7 @@ fn a_clone_with_no_types_gets_the_repos_copy() {
 #[test]
 fn a_test_that_fails_then_passes_alone_is_named_in_flaky_log() {
     let m = made("flaky");
+    committed(&m, "dev/scripts/x.sh");
     let asked = m.root.join("asked");
     let r = m.run(
         &["--no-update", "window"],
@@ -420,7 +422,8 @@ fn a_test_that_fails_then_passes_alone_is_named_in_flaky_log() {
         read(&asked)
     );
     let line =
-        regex::Regex::new(r"^\d{4}-\d\d-\d\d \d\d:\d\d unknown prw-dev::live::a_flake\n$").unwrap();
+        regex::Regex::new(r"^\d{4}-\d\d-\d\d \d\d:\d\d [0-9a-f]{7} prw-dev::live::a_flake\n$")
+            .unwrap();
     assert!(line.is_match(&read(&m.flaky)), "{}", read(&m.flaky));
     assert!(
         r.calls
@@ -586,6 +589,62 @@ fn a_commit_that_changes_only_scripts_does_not() {
 }
 
 #[test]
+fn a_clone_where_git_cannot_list_the_changed_files_runs_every_step_and_says_so() {
+    let m = made("unlisted");
+    committed(&m, "dev/scripts/x.sh");
+    let gone = Command::new("git")
+        .arg("-C")
+        .arg(m.root.join(".."))
+        .args(["update-ref", "-d", "refs/remotes/origin/main"])
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .status()
+        .unwrap();
+    assert!(gone.success());
+    let r = m.run(&["--no-update", "window"], &[]);
+    assert_eq!(r.code, Some(0), "{}", r.out);
+    let root = m.root.display();
+    let mut wanted = vec![
+        format!("cargo nextest run --no-fail-fast --manifest-path {root}/../Cargo.toml -p ticket-workflow --test testsuite -E test(/^code::/)"),
+        format!("cargo nextest run --no-fail-fast --manifest-path {root}/../Cargo.toml -p prw-ui --test all --no-tests=fail -E test(/^rules::/)"),
+        format!("cargo nextest run --no-fail-fast --manifest-path {root}/../Cargo.toml -p prw-window --features dev --test all -E test(/^devpanes::/)"),
+        format!("cargo nextest run --manifest-path {root}/ticketboard/crates/ticketboard/Cargo.toml"),
+    ];
+    for dir in [
+        "dev/board-window",
+        "dev/ticketboard/crates/ticketboard",
+        "dev/cargo-slot",
+    ] {
+        wanted.push(format!(
+            "cargo fmt --check --manifest-path {root}/../{dir}/Cargo.toml"
+        ));
+        wanted.push(format!(
+            "cargo clippy --all-targets --message-format=json --manifest-path {root}/../{dir}/Cargo.toml"
+        ));
+    }
+    for call in &wanted {
+        assert!(r.calls.contains(call), "{call}\n{:?}", r.calls);
+    }
+    assert_eq!(
+        r.out
+            .matches("      git could not list the changed files: every step runs\n")
+            .count(),
+        1,
+        "{}",
+        r.out
+    );
+
+    let bad = m.run(&["--no-update", "window"], &[("FAIL_TICKETBOARD", "1")]);
+    assert_eq!(bad.code, Some(1), "{}", bad.out);
+    assert!(
+        bad.out.contains("FAIL  window\n") && bad.out.contains("ticketboard failed"),
+        "{}",
+        bad.out
+    );
+}
+
+#[test]
 fn a_commit_that_changes_the_ticket_board_runs_its_tests_and_a_failure_fails_the_window() {
     let m = made("ticketboard");
     committed(&m, "dev/ticketboard/crates/ticketboard/src/x.rs");
@@ -679,6 +738,7 @@ fn tests_and_plugin_skip_when_claude_is_not_installed() {
 #[test]
 fn the_window_part_cleans_day_fixtures_and_still_catches_other_leftovers() {
     let m = made("day-fixture");
+    committed(&m, "dev/scripts/x.sh");
     let r = m.run(&["--no-update", "window"], &[("DAY_FIXTURE", "1")]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     assert!(!r.out.contains("left behind"), "{}", r.out);

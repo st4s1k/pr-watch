@@ -236,6 +236,10 @@ fn hooks_write_an_empty_settings_file_as_a_missing_one() {
 
 #[test]
 fn board_links_each_skill_and_merges_a_stale_copy() {
+    if Command::new("rsync").arg("--version").output().is_err() {
+        eprintln!("not run: no rsync on PATH, and setup merges a stale skill copy with rsync (apt-get install rsync)");
+        return;
+    }
     let (top, repo) = clone("skills");
     let t = repo.join("dev");
     fs::create_dir_all(t.join("devboard")).unwrap();

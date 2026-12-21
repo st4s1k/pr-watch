@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check that crashes before it begins no longer shows the check before it as ended just now
+
+- **Fixed** When a check crashes before its first step, the panel keeps the last check's real end time and its steps. Before, "Last check" ran up to the crash, and the next check after hours counted from it.
+
 ### A ticket stuck at Your call asks Jira for a way once in 15 minutes, not at every check
 
 - **Changed** A ticket whose Jira move found no way asks Jira again at most once in 15 minutes, instead of at every check. Checks make fewer Jira calls. A way Jira offers again now shows within 15 minutes, not at the next check.

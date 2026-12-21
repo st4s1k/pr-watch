@@ -14,6 +14,57 @@ fn a_check_the_loop_began_runs_for_the_power_until_the_loop_ends_it() {
 }
 
 #[test]
+fn a_failure_after_the_round_ended_keeps_its_end_and_its_steps() {
+    let dir = StateDir::new(
+        std::env::temp_dir().join(format!("prw-ended-failed-{}", std::process::id())),
+    );
+    let began = clock::parse("2026-10-30T08:00:00Z").unwrap();
+    Steps::new(&dir).begin(began);
+    Steps::new(&dir).failed("stopped", began + 30);
+    Steps::new(&dir).failed("a check panicked", began + 500);
+    let round = Steps::new(&dir).shown();
+    assert_eq!(round["endedAt"], "2026-10-30T08:00:30Z");
+    let summaries: Vec<&Value> = round["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| &one["summary"])
+        .collect();
+    assert_eq!(
+        summaries,
+        [&json!("stopped"), &json!(""), &json!(""), &json!("")]
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_pause_after_the_round_ended_keeps_its_failed_step_and_its_end() {
+    let dir = StateDir::new(
+        std::env::temp_dir().join(format!("prw-ended-paused-{}", std::process::id())),
+    );
+    let began = clock::parse("2026-10-30T08:00:00Z").unwrap();
+    Steps::new(&dir).begin(began);
+    Steps::new(&dir).failed("stopped", began + 30);
+    Steps::new(&dir).paused("no network", began + 500);
+    let round = Steps::new(&dir).shown();
+    assert_eq!(round["endedAt"], "2026-10-30T08:00:30Z");
+    assert_eq!(round["steps"][0]["state"], "failed");
+    assert_eq!(round["steps"][0]["summary"], "stopped");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_failure_with_no_round_on_file_writes_nothing() {
+    let dir =
+        StateDir::new(std::env::temp_dir().join(format!("prw-no-round-{}", std::process::id())));
+    let began = clock::parse("2026-10-30T08:00:00Z").unwrap();
+    Steps::new(&dir).failed("a check panicked", began);
+    let conn = store::open(&dir.db()).unwrap();
+    assert_eq!(keep::Keep::on(&conn).serve_get(KEY).unwrap(), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_jira_row_still_running_two_minutes_after_the_check_kept_the_last_read() {
     let row = |ended: &str| json!({"endedAt": ended, "steps": [{"key": "jira", "state": "running", "summary": ""}]});
     let began = clock::parse("2026-10-30T08:00:00Z").unwrap();

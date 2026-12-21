@@ -284,6 +284,9 @@ impl<'a> Steps<'a> {
 
     fn finish_as(&self, state: &str, why: &str, ended: i64, clear_failed: bool) {
         let mut round = self.shown();
+        if !round.get("endedAt").is_some_and(Value::is_null) {
+            return;
+        }
         for one in round["steps"].as_array_mut().into_iter().flatten() {
             let running = one["state"] == "running";
             if running || (clear_failed && one["state"] == "failed") {

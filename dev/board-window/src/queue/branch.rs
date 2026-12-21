@@ -3,7 +3,7 @@ use super::BRANCH;
 use crate::cmds::files;
 use crate::github::Github;
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -201,7 +201,14 @@ impl Branch {
     }
 
     pub fn ensure(&self) -> bool {
+        let aside = self.root.with_file_name("queue.before");
         if self.root.join(".git").exists() {
+            if aside.exists() {
+                self.say(&format!(
+                    "queue.before is left at {}: its items are not in the queue",
+                    aside.display()
+                ));
+            }
             return true;
         }
         let remote_name = self.queue_remote();
@@ -222,7 +229,6 @@ impl Branch {
             return false;
         }
         let _ = fs::create_dir_all(self.root.parent().unwrap_or(&self.root));
-        let aside = self.root.with_file_name("queue.before");
         let left = format!(
             "queue.before is left from an earlier set-up at {}",
             aside.display()
@@ -246,8 +252,15 @@ impl Branch {
         ]);
         if moved {
             if added.ok() {
-                Branch::copy_dir(&aside, &self.root);
-                let _ = fs::remove_dir_all(&aside);
+                match Branch::copy_dir(&aside, &self.root) {
+                    Ok(()) => {
+                        let _ = fs::remove_dir_all(&aside);
+                    }
+                    Err(e) => self.say(&format!(
+                        "could not copy queue.before into the queue folder ({e}): its items stay at {}",
+                        aside.display()
+                    )),
+                }
             } else {
                 let _ = fs::remove_dir_all(&self.root);
                 let _ = fs::rename(&aside, &self.root);
@@ -354,15 +367,20 @@ impl Branch {
             .collect()
     }
 
-    fn copy_dir(from: &Path, to: &Path) {
-        let _ = fs::create_dir_all(to);
-        for entry in fs::read_dir(from).into_iter().flatten().flatten() {
-            let (src, dst) = (entry.path(), to.join(entry.file_name()));
-            if src.is_dir() {
-                Branch::copy_dir(&src, &dst);
-            } else {
-                let _ = fs::copy(&src, &dst);
-            }
+    fn copy_dir(from: &Path, to: &Path) -> io::Result<()> {
+        fs::create_dir_all(to)?;
+        let mut first = Ok(());
+        for entry in fs::read_dir(from)? {
+            let copied = entry.and_then(|entry| {
+                let (src, dst) = (entry.path(), to.join(entry.file_name()));
+                if src.is_dir() {
+                    Branch::copy_dir(&src, &dst)
+                } else {
+                    fs::copy(&src, &dst).map(|_| ())
+                }
+            });
+            first = first.and(copied);
         }
+        first
     }
 }

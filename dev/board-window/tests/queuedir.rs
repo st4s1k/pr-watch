@@ -204,6 +204,47 @@ fn ensure_moves_a_plain_folder_into_the_worktree() {
     assert!(!aside.exists());
 }
 
+#[cfg(unix)]
+#[test]
+fn ensure_keeps_queue_before_when_an_item_could_not_be_copied() {
+    let w = world("ensure-copy-fails");
+    let root = &w.q.pairs.root;
+    let aside = root.with_file_name("queue.before");
+    fs::create_dir_all(root).unwrap();
+    fs::write(root.join("local.json"), "a local item").unwrap();
+    std::os::unix::fs::symlink("nowhere", root.join("gone.json")).unwrap();
+    assert_eq!(
+        call(&w.q, &["ensure"]),
+        Ok("ensure: queue branch ready".to_string())
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("local.json")).ok().as_deref(),
+        Some("a local item")
+    );
+    assert!(aside.is_dir());
+    assert!(fs::symlink_metadata(aside.join("gone.json")).is_ok());
+    assert!(log(&w.q).contains("could not copy queue.before"));
+}
+
+#[test]
+fn ensure_says_when_a_queue_before_is_left_beside_a_worktree() {
+    let w = ready("ensure-left-beside");
+    let root = &w.q.pairs.root;
+    let aside = root.with_file_name("queue.before");
+    fs::create_dir_all(&aside).unwrap();
+    fs::write(aside.join("old.json"), "an old item").unwrap();
+    assert_eq!(
+        call(&w.q, &["ensure"]),
+        Ok("ensure: queue branch ready".to_string())
+    );
+    assert!(!root.join("old.json").exists());
+    assert_eq!(
+        fs::read_to_string(aside.join("old.json")).ok().as_deref(),
+        Some("an old item")
+    );
+    assert!(log(&w.q).contains("queue.before is left at"));
+}
+
 #[test]
 fn done_moves_the_pair_in_one_commit() {
     let w = ready("done-moves");

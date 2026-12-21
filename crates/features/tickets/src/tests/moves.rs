@@ -10,6 +10,7 @@ use prw_core::table::Who;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_sessions::lane::Direct;
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -739,4 +740,65 @@ fn the_pr_move_waits_for_a_draft_just_opened_by_pr_staged() {
         .unwrap();
     };
     assert_eq!(pr_owed_count("pr-just-opened", opened), 0);
+}
+
+#[test]
+fn only_a_finished_subtask_at_done_reads_its_merge_time() {
+    let (state_dir, mut conn, reg) = world("merge-times", &json!({"me": "me"}));
+    let merged_and_moved = [
+        StepEvent::Plan,
+        StepEvent::Written,
+        StepEvent::BuildIt,
+        StepEvent::Test,
+        StepEvent::PrOpened,
+        StepEvent::Merged,
+        StepEvent::Delivered,
+        StepEvent::InJira,
+    ];
+    set_step(&mut conn, &reg, "ABC-9", &merged_and_moved);
+    set_step(&mut conn, &reg, "ABC-10", &merged_and_moved);
+    set_step(
+        &mut conn,
+        &reg,
+        "ABC-11",
+        &[
+            StepEvent::Plan,
+            StepEvent::Written,
+            StepEvent::BuildIt,
+            StepEvent::Test,
+            StepEvent::PrOpened,
+            StepEvent::Merged,
+            StepEvent::ByHand,
+        ],
+    );
+    add_pr_as(&conn, 9, "ABC-9", "merged", false);
+    add_pr_as(&conn, 10, "ABC-10", "merged", false);
+    add_pr_as(&conn, 11, "ABC-11", "merged", false);
+    let read = json!({"rows": [
+        issue_row("ABC-1", "In Progress", "indeterminate", None),
+        issue_row("ABC-9", "Ready to Test", "indeterminate", Some("ABC-1")),
+        issue_row("ABC-10", "Ready to Test", "indeterminate", Some("ABC-1")),
+        issue_row("ABC-11", "In Progress", "indeterminate", Some("ABC-1")),
+    ]});
+    let round = Round::new(
+        &read,
+        read::all(&read),
+        Pr::by_ticket_as(&conn, false),
+        Pr::merged_notes(&conn),
+    );
+    let shelf = PictureShelf::new();
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    let rows = moves.move_rows(&conn, &round, &shelf);
+    let of = |key: &str| *rows.iter().find(|row| row.key == key).unwrap();
+    assert_eq!(of("ABC-11").step, Some(Step::Local));
+    assert!(of("ABC-11").finished);
+    assert_eq!(of("ABC-11").merged_at, None);
+    assert_eq!(of("ABC-1").merged_at, None);
+    assert_eq!(of("ABC-9").step, Some(Step::Done));
+    assert!(of("ABC-9").merged_at.is_some());
+    assert!(of("ABC-10").merged_at.is_some());
+    assert_eq!(shelf.parses(), 2);
+    let _ = fs::remove_dir_all(&state_dir);
 }

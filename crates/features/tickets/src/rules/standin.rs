@@ -103,25 +103,16 @@ pub(crate) fn key_order(key: &str) -> (&str, u64, &str) {
     }
 }
 
+pub(crate) fn finish_order(merged_at: Option<i64>, key: &str) -> (Option<i64>, (&str, u64, &str)) {
+    (merged_at, key_order(key))
+}
+
 pub fn last_own(own: &[OwnSubtask]) -> Option<&str> {
-    let standing = own
-        .iter()
-        .filter(|sub| sub.finished && matches!(sub.place, Place::At | Place::Past))
-        .max_by(|a, b| {
-            a.merged_at
-                .cmp(&b.merged_at)
-                .then_with(|| key_order(&a.key).cmp(&key_order(&b.key)))
-        });
-    if let Some(sub) = standing {
-        return Some(sub.key.as_str());
-    }
-    own.iter()
-        .filter(|sub| sub.finished)
-        .max_by(|a, b| {
-            a.merged_at
-                .cmp(&b.merged_at)
-                .then_with(|| key_order(&a.key).cmp(&key_order(&b.key)))
-        })
+    let finished = || own.iter().filter(|sub| sub.finished);
+    finished()
+        .filter(|sub| matches!(sub.place, Place::At | Place::Past))
+        .max_by_key(|sub| finish_order(sub.merged_at, &sub.key))
+        .or_else(|| finished().max_by_key(|sub| finish_order(sub.merged_at, &sub.key)))
         .map(|sub| sub.key.as_str())
 }
 

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Of two finished subtasks, the one merged later carries the story's move
+
+- **Fixed** When two of your subtasks of a story are finished at the story's status, the one merged later now carries the story's move. That is the same subtask that gets the QA note. Before, the move went with the higher ticket number, so the move and the QA note could hang on different subtasks.
+
 ### End session no longer closes a running fix or build when its state cannot be read
 
 - **Fixed** Sometimes PR Watch cannot read whether a session's job is still open, for example while its database is busy. End session now refuses then and says why. The session's row on the Sessions page offers Stop, which asks first. Before, End session closed a fix, conflict, check, plan or build session that was still working, and its row offered End session.

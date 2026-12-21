@@ -6,6 +6,7 @@ use prw_core::jira::Fail;
 use prw_core::log::{self, OrLog};
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_sessions::lane::Lane;
 use prw_store::claimed::story_in;
 use prw_store::keep;
@@ -168,10 +169,25 @@ impl Moves<'_> {
         written.unwrap_or(false)
     }
 
-    fn due<'r>(&self, conn: &Db, round: &'r Round, target: Option<&str>) -> Vec<Due<'r>> {
+    fn due<'r>(
+        &self,
+        conn: &Db,
+        round: &'r Round,
+        target: Option<&str>,
+        shelf: &PictureShelf,
+    ) -> Vec<Due<'r>> {
+        let rows = self.move_rows(conn, round, shelf);
+        DuePlan {
+            rows: &rows,
+            target,
+        }
+        .due()
+    }
+
+    fn move_rows<'r>(&self, conn: &Db, round: &'r Round, shelf: &PictureShelf) -> Vec<MoveRow<'r>> {
         let theirs = points::foreign(round.read);
         let steps = Ticket::with_steps(conn, &round.rows);
-        let snapshots: Vec<MoveRow<'_>> = round
+        round
             .rows
             .iter()
             .filter_map(|row| {
@@ -182,25 +198,26 @@ impl Moves<'_> {
                 let step = steps.get(key).and_then(Ticket::step);
                 let finished = round.finished(key);
                 let done_check = DuePlan::needs_left_by_hand(step, owes, finished);
+                let story = round.story_of(key);
+                let compared = step == Some(Step::Done) && finished && story.is_some();
                 Some(MoveRow {
                     key,
                     owes,
                     step,
                     finished,
-                    story: round.story_of(key),
+                    story,
                     hand: DoneHand {
                         left: done_check && LeftByHand::left(self.state_dir, conn, key).is_some(),
                         pressed: done_check && Steps::pressed(conn, key),
                     },
                     status: row["status"].as_str().unwrap_or(""),
+                    merged_at: compared
+                        .then(|| round.prs.get(key))
+                        .flatten()
+                        .and_then(|prs| Pr::newest_merge_on(conn, shelf, prs)),
                 })
             })
-            .collect();
-        DuePlan {
-            rows: &snapshots,
-            target,
-        }
-        .due()
+            .collect()
     }
 
     pub fn follow_on(
@@ -248,7 +265,7 @@ impl Moves<'_> {
             .top(),
             now,
         };
-        let due = self.due(conn, &round, story_status(&wanted));
+        let due = self.due(conn, &round, story_status(&wanted), shelf);
         for (name, _) in keep::Keep::on(conn).notes(KIND).unwrap_or_default() {
             if !due.iter().any(|one| one.key == name) {
                 self.clear(conn, &name);

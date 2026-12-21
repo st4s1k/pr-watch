@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 
 use crate::mover::{PAST, STUCK};
 use crate::path;
-use crate::rules::standin::key_order;
+use crate::rules::standin::finish_order;
 use crate::standing::{stuck, Owed};
 use crate::step::{Column, Step};
 
@@ -22,6 +22,7 @@ pub struct MoveRow<'a> {
     pub story: Option<&'a str>,
     pub hand: DoneHand,
     pub status: &'a str,
+    pub merged_at: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -122,12 +123,11 @@ impl<'r> DuePlan<'_, 'r, '_> {
     }
 
     fn last_of(&self, key: &str, story: &str) -> bool {
+        let this = self.rows.iter().find(|row| row.key == key);
         let key_at = self.target.is_some_and(|status| {
-            self.rows
-                .iter()
-                .find(|row| row.key == key)
-                .is_some_and(|row| path::plain(row.status) == path::plain(status))
+            this.is_some_and(|row| path::plain(row.status) == path::plain(status))
         });
+        let merged_at = this.and_then(|row| row.merged_at);
         self.rows
             .iter()
             .filter(|other| other.key != key && other.story == Some(story))
@@ -143,7 +143,9 @@ impl<'r> DuePlan<'_, 'r, '_> {
                     match (key_at, other_at) {
                         (true, false) => true,
                         (false, true) => false,
-                        _ => key_order(other.key) < key_order(key),
+                        _ => {
+                            finish_order(other.merged_at, other.key) < finish_order(merged_at, key)
+                        }
                     }
                 }
                 _ => true,

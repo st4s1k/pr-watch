@@ -1,7 +1,9 @@
 use super::*;
 use crate::mover::Qa;
 use crate::rules::moves::{Fact, Known, Need, Owing, Row, Turn};
+use crate::rules::movesdue::{DoneHand, DuePlan, MoveRow};
 use crate::standing::Owed;
+use crate::step::Step;
 
 fn sub(key: &str, finished: bool, merged_at: Option<i64>, place: Place) -> OwnSubtask {
     OwnSubtask {
@@ -417,5 +419,58 @@ fn two_own_subtasks_finished_together_at_the_target_name_the_higher_number_last(
             sub(higher, true, Some(500), Place::At),
         ];
         assert_eq!(last_own(&own), Some(higher), "{lower} and {higher}");
+    }
+}
+
+struct Finish {
+    key: &'static str,
+    merged_at: Option<i64>,
+}
+
+fn finish(key: &'static str, merged_at: Option<i64>) -> Finish {
+    Finish { key, merged_at }
+}
+
+#[test]
+fn the_stand_in_and_the_storys_move_name_the_same_last_subtask() {
+    for (pair, last) in [
+        (
+            [finish("ABC-9", Some(200)), finish("ABC-10", Some(100))],
+            "ABC-9",
+        ),
+        (
+            [finish("ABC-9", Some(500)), finish("ABC-10", Some(500))],
+            "ABC-10",
+        ),
+        ([finish("ABC-9", None), finish("ABC-10", None)], "ABC-10"),
+    ] {
+        let own: Vec<OwnSubtask> = pair
+            .iter()
+            .map(|one| sub(one.key, true, one.merged_at, Place::At))
+            .collect();
+        let rows: Vec<MoveRow<'static>> = pair
+            .iter()
+            .map(|one| MoveRow {
+                key: one.key,
+                owes: true,
+                step: Some(Step::Done),
+                finished: true,
+                story: Some("ABC-1"),
+                hand: DoneHand::default(),
+                status: "Ready to Test",
+                merged_at: one.merged_at,
+            })
+            .collect();
+        let moved: Vec<&str> = DuePlan {
+            rows: &rows,
+            target: Some("Ready to Test"),
+        }
+        .due()
+        .iter()
+        .filter(|due| due.done.last)
+        .map(|due| due.key)
+        .collect();
+        assert_eq!(last_own(&own), Some(last), "stand-in, {last}");
+        assert_eq!(moved, vec![last], "story's move, {last}");
     }
 }

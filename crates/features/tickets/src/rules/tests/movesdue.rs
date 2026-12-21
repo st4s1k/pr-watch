@@ -14,6 +14,14 @@ fn row(
         story,
         hand: DoneHand::default(),
         status,
+        merged_at: None,
+    }
+}
+
+fn merged(row: MoveRow<'static>, at: Option<i64>) -> MoveRow<'static> {
+    MoveRow {
+        merged_at: at,
+        ..row
     }
 }
 
@@ -353,24 +361,76 @@ fn a_stuck_move_asks_only_at_your_call_and_a_wait_never_asks() {
     assert_eq!(line["waits"], true);
 }
 
+fn lasts<'r>(plan: &DuePlan<'_, 'r, '_>) -> Vec<&'r str> {
+    plan.due()
+        .iter()
+        .filter(|due| due.done.last)
+        .map(|due| due.key)
+        .collect()
+}
+
 fn last_of_two_finished_together(lower: &'static str, higher: &'static str) {
+    for at in [None, Some(100)] {
+        let rows = vec![
+            merged(
+                row(lower, Some(Step::Done), Some("ABC-1"), "Ready to Test"),
+                at,
+            ),
+            merged(
+                row(higher, Some(Step::Done), Some("ABC-1"), "Ready to Test"),
+                at,
+            ),
+        ];
+        let plan = DuePlan {
+            rows: &rows,
+            target: Some("Ready to Test"),
+        };
+        assert!(plan.last_of(higher, "ABC-1"), "{at:?}");
+        assert!(!plan.last_of(lower, "ABC-1"), "{at:?}");
+        assert_eq!(lasts(&plan), vec![higher], "{at:?}");
+    }
+}
+
+#[test]
+fn of_two_subtasks_finished_at_the_target_the_one_merged_later_is_the_storys_last() {
     let rows = vec![
-        row(lower, Some(Step::Done), Some("ABC-1"), "Ready to Test"),
-        row(higher, Some(Step::Done), Some("ABC-1"), "Ready to Test"),
+        merged(
+            row("ABC-9", Some(Step::Done), Some("ABC-1"), "Ready to Test"),
+            Some(200),
+        ),
+        merged(
+            row("ABC-10", Some(Step::Done), Some("ABC-1"), "Ready to Test"),
+            Some(100),
+        ),
     ];
     let plan = DuePlan {
         rows: &rows,
         target: Some("Ready to Test"),
     };
-    assert!(plan.last_of(higher, "ABC-1"));
-    assert!(!plan.last_of(lower, "ABC-1"));
-    let lasts: Vec<&str> = plan
-        .due()
-        .iter()
-        .filter(|due| due.done.last)
-        .map(|due| due.key)
-        .collect();
-    assert_eq!(lasts, vec![higher]);
+    assert!(plan.last_of("ABC-9", "ABC-1"));
+    assert!(!plan.last_of("ABC-10", "ABC-1"));
+    assert_eq!(lasts(&plan), vec!["ABC-9"]);
+}
+
+#[test]
+fn a_subtask_at_the_target_stays_the_storys_last_over_one_merged_later_elsewhere() {
+    let rows = vec![
+        merged(
+            row("ABC-9", Some(Step::Done), Some("ABC-1"), "Ready to Test"),
+            Some(100),
+        ),
+        merged(
+            row("ABC-10", Some(Step::Done), Some("ABC-1"), "Pending"),
+            Some(200),
+        ),
+    ];
+    let plan = DuePlan {
+        rows: &rows,
+        target: Some("Ready to Test"),
+    };
+    assert!(plan.last_of("ABC-9", "ABC-1"));
+    assert!(!plan.last_of("ABC-10", "ABC-1"));
+    assert_eq!(lasts(&plan), vec!["ABC-9"]);
 }
 
 #[test]

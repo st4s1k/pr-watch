@@ -302,6 +302,34 @@ async fn a_stop_with_no_stopped_check_frees_the_lock() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_write_after_the_stop_answers_closed_at_once() {
+    let dir = std::env::temp_dir().join(format!("prw-runtime-closed-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    fs::write(state_dir.config(), "{}").unwrap();
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(TestParts::new());
+    let runtime = AppRuntime::start(state_dir, parts, lock, None, None)
+        .await
+        .unwrap();
+    runtime.shutdown("test").await;
+
+    let stopped = Arc::clone(&runtime);
+    let answer = tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::task::spawn_blocking(move || stopped.job_blocking(|_| 7)),
+    )
+    .await;
+
+    assert!(
+        matches!(answer, Ok(Ok(Err(Write::Closed)))),
+        "the write after the stop answered {answer:?}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn finish_ask_failure_logs_and_quits() {
     let dir = std::env::temp_dir().join(format!("prw-runtime-ask-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);

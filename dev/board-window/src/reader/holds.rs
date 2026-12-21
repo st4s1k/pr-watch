@@ -252,10 +252,9 @@ struct PausedBy {
 
 type Paused = BTreeMap<String, PausedBy>;
 
-fn paused(kept: &mut Kept, state: &Path, moved: bool, bad: &mut Vec<String>) -> Paused {
+fn paused(kept: &mut Kept, state: &Path, bad: &mut Vec<String>) -> Paused {
     let mut paused = Paused::new();
-    let mut text = |name: &str| kept.read(&state.join(name));
-    if let Some(file) = text("holds.json") {
+    if let Some(file) = kept.read(&state.join("holds.json")) {
         match serde_json::from_str::<Value>(&file) {
             Err(e) => bad.push(format!("state/holds.json does not parse: {e}")),
             Ok(json) => {
@@ -291,29 +290,11 @@ fn paused(kept: &mut Kept, state: &Path, moved: bool, bad: &mut Vec<String>) -> 
             }
         }
     }
-    if let Some(t) = text("PAUSED") {
-        paused.entry(ALL.into()).or_insert(PausedBy {
-            since: t.trim().into(),
-            why: String::new(),
-            file: "state/PAUSED".into(),
-        });
-    }
-    for (id, name) in PAUSE_ROWS {
-        let file = format!("PAUSED-{}", if moved { id } else { name });
-        if let Some(t) = text(&file) {
-            paused.entry(id.into()).or_insert(PausedBy {
-                since: t.trim().into(),
-                why: String::new(),
-                file: format!("state/{file}"),
-            });
-        }
-    }
     paused
 }
 
 pub(crate) fn tools_paused_at(kept: &mut Kept, state: &Path) -> Option<jiff::Timestamp> {
-    let moved = kept.read(&state.join(".lane-ids")).is_some();
-    let held = paused(kept, state, moved, &mut vec![]);
+    let held = paused(kept, state, &mut vec![]);
     [ALL, "tools"]
         .iter()
         .filter_map(|id| iso(&held.get(*id)?.since))
@@ -471,15 +452,6 @@ fn stops(kept: &mut Kept, state: &Path) -> (BTreeMap<String, String>, Vec<String
                 by_you.push((*name).to_string());
             }
         }
-        let file = if *name == "queue" {
-            "STOP".to_string()
-        } else {
-            format!("STOP-{name}")
-        };
-        if kept.read(&state.join(file)).is_some() && !out.contains_key(*name) {
-            out.insert((*name).to_string(), String::new());
-            by_you.push((*name).to_string());
-        }
     }
     (out, by_you)
 }
@@ -529,18 +501,6 @@ fn freeze(kept: &mut Kept, state: &Path) -> BTreeMap<String, Vec<String>> {
 
 pub(crate) const OFF_WHY: &str = "switched off: start turns it on";
 
-const OFF_FILES: [(&str, &str); 9] = [
-    ("app", "pr-watch-queue"),
-    ("bugs", "pr-watch-bugs"),
-    ("tests", "pr-watch-testfix"),
-    ("tools", "pr-watch-tools-runner"),
-    ("refactor", "pr-watch-refactor"),
-    ("suite", "pr-watch-tests"),
-    ("errors", "pr-watch-errors"),
-    ("health", "pr-watch-health"),
-    ("watchdog", "pr-watch-watchdog"),
-];
-
 fn off(kept: &mut Kept, state: &Path) -> Vec<String> {
     let json = kept.json(&state.join("holds.json"));
     let mut out: Vec<String> = record(json.as_ref().and_then(|j| j.get("waiting")))
@@ -548,12 +508,6 @@ fn off(kept: &mut Kept, state: &Path) -> Vec<String> {
         .filter(|(_, why)| why.as_str() == Some(OFF_WHY))
         .map(|(id, _)| id)
         .collect();
-    for (id, tmux) in OFF_FILES {
-        if !out.iter().any(|o| o == id) && kept.read(&state.join(format!(".off-{tmux}"))).is_some()
-        {
-            out.push(id.to_string());
-        }
-    }
     out.sort();
     out
 }
@@ -588,7 +542,7 @@ pub fn read(kept: &mut Kept, state: &Path) -> Holds {
 pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
     let moved = kept.read(&state.join(".lane-ids")).is_some();
     let mut bad = vec![];
-    let held = paused(kept, state, moved, &mut bad);
+    let held = paused(kept, state, &mut bad);
     let lanes = PAUSE_ROWS
         .iter()
         .filter_map(|(id, name)| {

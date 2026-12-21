@@ -513,6 +513,21 @@ fn stop_after_writes_the_stop_and_takes_the_restart_mark_away() {
 }
 
 #[test]
+fn a_stop_file_of_before_is_no_hold_and_stop_and_start_leave_it_alone() {
+    let lab = Lab::new("old-stop-file", &[]);
+    lab.put("STOP-bugs", "kept\n");
+    lab.run(&["stop-bugs"]);
+    assert!(lab.holds()["stopped"].get("bugs").is_some());
+    lab.run(&["start-bugs"]);
+    assert!(lab.holds()["stopped"].get("bugs").is_none());
+    assert_eq!(
+        fs::read_to_string(lab.state("STOP-bugs")).unwrap(),
+        "kept\n",
+        "the tools no longer know the old name"
+    );
+}
+
+#[test]
 fn start_one_starts_that_runner_alone_with_its_stop_gone() {
     let lab = Lab::new("start", &[]);
     lab.put(
@@ -698,7 +713,7 @@ fn turn_off_marks_the_loop_off_and_ends_it() {
 }
 
 #[test]
-fn set_hold_keeps_both_of_two_writers_and_deletes_the_old_file() {
+fn set_hold_keeps_both_of_two_writers_and_resume_clears_the_top_pause() {
     let lab = Lab::new("writers", &[]);
     let state = lab.t.join("state");
     std::thread::scope(|s| {
@@ -713,9 +728,7 @@ fn set_hold_keeps_both_of_two_writers_and_deletes_the_old_file() {
     });
     assert_eq!(lab.holds()["waiting"].as_object().unwrap().len(), 40);
     Holds::set(&state, Kind::Paused, "all", &json!("2026-10-07T17:00:00"));
-    lab.put("PAUSED", "2026-10-07T17:00:00\n");
     lab.run(&["resume"]);
-    assert!(!lab.state("PAUSED").exists());
     assert!(lab.holds()["paused"].get("all").is_none());
 }
 
@@ -1022,17 +1035,6 @@ fn start_ends_a_stop_first_and_keeps_every_pause() {
         "{}",
         lab.log()
     );
-    let old = Lab::new("start-old-stop", &[]);
-    old.put("STOP-bugs", "");
-    old.put(
-        "STOPPED",
-        "2026-10-07T18:02:00 after\nended 2026-10-07T18:03:00\n",
-    );
-    old.run(&["start"]);
-    assert!(
-        !old.state("STOP-bugs").exists(),
-        "an old stop file goes with the Start"
-    );
 }
 
 #[test]
@@ -1164,9 +1166,6 @@ fn restart_leaves_a_runner_you_stopped_and_keeps_one_an_earlier_restart_marked()
         stopped_by_you(),
         "its own stop is not turned into the restart's"
     );
-    let old = Lab::new("restart-old-stop", &["pr-watch-bugs"]);
-    old.put("STOP-bugs", "");
-    assert_eq!(old.run(&["restart"]).out, "stays stopped: pr-watch-bugs\n");
     let all = Lab::new(
         "restart-all-stopped",
         &["pr-watch-tests", "pr-watch-bugs", "pr-watch-tools-runner"],
@@ -1244,11 +1243,6 @@ fn restart_starts_the_loops_again_never_one_gone_or_turned_off() {
             doctor.t.display()
         )]
     );
-    let old = Lab::new("loops-old-off", &["pr-watch-bugs", "pr-watch-watchdog"]);
-    old.put(".off-pr-watch-watchdog", "");
-    old.put(".off-pr-watch-tests", "");
-    old.run(&["restart"]);
-    assert_eq!(old.started(), vec!["pr-watch-restart"], "{:?}", old.calls());
 }
 
 #[test]

@@ -288,13 +288,16 @@ fn an_empty_queue_stops_with_no_fault() {
 }
 
 #[test]
-fn a_stop_file_reads_stopping() {
+fn a_stop_in_holds_json_reads_stopping() {
     let t = Tools::new("stopfile");
     t.file(
         "state/holds.json",
-        &json!({"stopped": {"bugs": {"at": "2026-10-30 09:00", "why": ""}}}).to_string(),
+        &json!({"stopped": {
+            "bugs": {"at": "2026-10-30 09:00", "why": ""},
+            "refactor": {"at": "2026-10-30 09:00", "why": "", "by": "you"}
+        }})
+        .to_string(),
     );
-    t.file("state/STOP-refactor", "");
     let mut case = Case::new(&format!(
         "{BOTH}  500     1    10:00 /x/board-window/target/release/prw-dev run loop\n"
     ));
@@ -303,7 +306,7 @@ fn a_stop_file_reads_stopping() {
     assert_eq!(
         case.held.stops.keys().collect::<Vec<_>>(),
         ["bugs", "refactor"],
-        "holds.json by id, the old STOP-<state> file too"
+        "holds.json by id"
     );
     let all = case.read(
         &t,

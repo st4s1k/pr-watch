@@ -7,7 +7,6 @@ use std::path::Path;
 
 pub const ALL: &str = "all";
 pub const WATCHDOG_KEY: &str = "watchdog";
-const WATCHDOG_TMUX: &str = "pr-watch-watchdog";
 pub(crate) use crate::reader::holds::OFF_WHY;
 const RUNNERS: usize = 5;
 
@@ -24,35 +23,6 @@ impl Kind {
             Kind::Paused => "paused",
             Kind::Stopped => "stopped",
             Kind::Waiting => "waiting",
-        }
-    }
-
-    pub fn old_names(self, key: &str, moved: bool) -> Vec<String> {
-        match self {
-            Kind::Paused if key == ALL => vec!["PAUSED".into()],
-            Kind::Paused => LANES
-                .iter()
-                .filter(|l| l.0 == key)
-                .map(|l| format!("PAUSED-{}", if moved { l.0 } else { l.1 }))
-                .collect(),
-            Kind::Stopped => LANES
-                .iter()
-                .take(RUNNERS)
-                .filter(|l| l.0 == key)
-                .map(|l| {
-                    if l.0 == "app" {
-                        "STOP".to_string()
-                    } else {
-                        format!("STOP-{}", l.1)
-                    }
-                })
-                .collect(),
-            Kind::Waiting if key == WATCHDOG_KEY => vec![format!(".off-{WATCHDOG_TMUX}")],
-            Kind::Waiting => LANES
-                .iter()
-                .filter(|l| l.0 == key)
-                .map(|l| format!(".off-{}", l.4))
-                .collect(),
         }
     }
 }
@@ -200,21 +170,12 @@ impl Holds {
     }
 
     pub fn set(state: &Path, kind: Kind, key: &str, value: &Value) {
-        let old = kind.old_names(key, state.join(".lane-ids").exists());
         let now: Option<Value> = match kind {
             Kind::Paused => Self::read(state).paused.get(key).map(Pause::value),
             Kind::Waiting => Self::read(state).waiting.get(key).map(|v| json!(v)),
             Kind::Stopped => Self::read(state).stopped.get(key).map(Stop::value),
         };
         let away = value.is_null();
-        let drop_old = || {
-            for name in &old {
-                let _ = std::fs::remove_file(state.join(name));
-            }
-        };
-        if away {
-            drop_old();
-        }
         if (away && now.is_none()) || now.as_ref() == Some(value) {
             return;
         }
@@ -233,9 +194,6 @@ impl Holds {
                 }
             }
         });
-        if !away {
-            drop_old();
-        }
     }
 
     pub fn set_text(state: &Path, kind: Kind, key: &str, text: &str) {

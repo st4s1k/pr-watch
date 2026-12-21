@@ -22,10 +22,6 @@ impl Restarts<'_> {
             .waiting
             .get(key)
             .is_some_and(|why| why == OFF_WHY)
-            || Kind::Waiting
-                .old_names(key, true)
-                .iter()
-                .any(|n| w.there(n))
     }
 
     pub(crate) fn doctor_pattern(tools: &std::path::Path) -> String {
@@ -124,10 +120,7 @@ impl Restarts<'_> {
         if found.is_empty() {
             return lines(&["no runner runs: prw-dev run start starts them".to_string()]);
         }
-        let stopped = |id: &str| {
-            Holds::read(&w.dir()).held(w.there(STOPPED), id).held == "stopped"
-                || Kind::Stopped.old_names(id, true).iter().any(|n| w.there(n))
-        };
+        let stopped = |id: &str| Holds::read(&w.dir()).held(w.there(STOPPED), id).held == "stopped";
         let stays = |r: &(String, &str)| stopped(r.1) && !w.there(&format!("{MARK}{}", r.0));
         let (stay, again): (Vec<_>, Vec<_>) = found.into_iter().partition(stays);
         self.ask_restart(&Self::names(&again));

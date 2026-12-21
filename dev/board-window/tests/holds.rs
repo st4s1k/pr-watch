@@ -25,9 +25,21 @@ fn a_paused_entry_that_is_no_time_is_red() {
     assert!(why.starts_with("state/holds.json"), "{why}");
     assert!(why.contains("\"yesterday-ish\""), "{why}");
     assert_eq!(h.lanes["tools"], Ok(at("10-30 05:30")));
-    t.file("state/PAUSED-testfix", "later\n");
-    let why = read_in(&t).lanes["testfix"].clone().unwrap_err();
-    assert!(why.starts_with("state/PAUSED-testfix"), "{why}");
+}
+
+#[test]
+fn the_files_of_before_hold_nothing() {
+    let t = Tools::new("holds-old-files");
+    t.file("state/holds.json", "{}");
+    t.file("state/PAUSED", "2026-10-30T05:30:00\n");
+    t.file("state/STOP-bugs", "");
+    t.file("state/.off-pr-watch-errors", "");
+    let h = read_in(&t);
+    assert_eq!(h.pause, None, "nothing paused on top");
+    assert!(h.lanes.is_empty(), "no lane paused: {:?}", h.lanes);
+    assert!(h.stops.is_empty(), "nothing stopped: {:?}", h.stops);
+    assert!(h.stop_by_you.is_empty(), "{:?}", h.stop_by_you);
+    assert!(h.off.is_empty(), "nothing off: {:?}", h.off);
 }
 
 #[test]
@@ -64,24 +76,6 @@ fn a_health_json_older_than_5_min_pauses_nothing() {
     assert_eq!(
         (pause.by, pause.since, pause.waiting_for),
         (By::Network, Ok(at("06:10")), vec!["GitHub".to_string()])
-    );
-}
-
-#[test]
-fn a_paused_file_and_holds_json_pause_bugs_once() {
-    let t = Tools::new("holds-once");
-    t.file(
-        "state/holds.json",
-        r#"{"paused": {"bugs": "2026-10-30T05:30:00"}}"#,
-    );
-    t.file("state/PAUSED-bugs", "2026-10-30T05:45:00\n");
-    t.file("state/PAUSED-tests", "");
-    let h = read_in(&t);
-    assert_eq!(h.lanes.keys().collect::<Vec<_>>(), ["bugs", "tests"]);
-    assert_eq!(h.lanes["bugs"], Ok(at("10-30 05:30")), "holds.json first");
-    assert!(
-        h.lanes["tests"].as_ref().is_ok_and(|s| s.len() == 5),
-        "an empty file is now"
     );
 }
 
@@ -185,13 +179,12 @@ fn pause_resume_and_pause_here_show_at_once() {
 }
 
 #[test]
-fn a_lane_or_the_watchdog_you_switched_off_is_in_off_by_holds_json_or_the_old_mark() {
+fn a_lane_or_the_watchdog_you_switched_off_is_in_off_by_holds_json() {
     let t = Tools::new("holds-off");
     t.file("state/holds.json", r#"{"waiting": {"suite": "switched off: start turns it on", "bugs": "Build waits for room", "watchdog": "switched off: start turns it on"}}"#);
-    t.file("state/.off-pr-watch-errors", "");
     assert_eq!(
         read_in(&t).off,
-        ["errors", "suite", "watchdog"],
+        ["suite", "watchdog"],
         "another wait is no switch"
     );
     let none = Tools::new("holds-off-none");

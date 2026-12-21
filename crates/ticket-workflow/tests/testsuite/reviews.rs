@@ -148,12 +148,21 @@ mod cards {
             "API Error: Unable to connect to API (ConnectionRefused)",
         ]);
         std::thread::sleep(std::time::Duration::from_millis(500));
+        let before = w.s.github_seen().len();
         w.s.world(&json!({"answers": [{"call": "", "drop": true}]}).to_string());
         *w.now.borrow_mut() = T1_5.into();
         let _ = w.run(
             &[("PRW_ZONE_OFFSET_MINUTES", "0"), ("PRW_TIME_SCALE", "120")],
             "",
             &["check", "--once"],
+        );
+        assert_eq!(
+            w.s.github_seen()[before..]
+                .iter()
+                .filter(|line| *line == "GET user/teams?per_page=100")
+                .count(),
+            4,
+            "the dropped read is tried again"
         );
         let server = serve(&w, T1_5);
         let paused = card(&status(&server), 201)["background"]["paused"].clone();

@@ -1,5 +1,6 @@
 use crate::controls::dot;
 use crate::loadmeter;
+use crate::modebutton::ModeButton;
 use crate::restart;
 use crate::status;
 use crate::widths::Widths;
@@ -30,9 +31,13 @@ impl RightParts {
     const TIME: u8 = 1 << 1;
     const CORES: u8 = 1 << 2;
     const FOLLOWS: u8 = 1 << 3;
+    const MODE: u8 = 1 << 4;
 
-    fn from_fit(show_done: bool, fitted: [bool; 4]) -> Self {
+    fn from_fit(show_mode: bool, show_done: bool, fitted: [bool; 4]) -> Self {
         let mut bits = 0;
+        if show_mode {
+            bits |= Self::MODE;
+        }
         if show_done {
             bits |= Self::DONE;
         }
@@ -59,6 +64,7 @@ struct RightKey {
     words: &'static str,
     now: String,
     status_w: u32,
+    mode_w: u32,
     done_w: u32,
     week_w: u32,
     restart_w: u32,
@@ -140,6 +146,9 @@ impl Header {
             + WEEK_FALLBACK_W
             + status::width(ui, b)
             + SIDES;
+        let mode = ModeButton::width(ui, b) + BETWEEN;
+        let show_mode = fixed + mode <= ui.available_width();
+        let fixed = if show_mode { fixed + mode } else { fixed };
         let done = crate::donebutton::width(ui, b) + BETWEEN;
         let show_done = fixed + done <= ui.available_width();
         let fixed = if show_done { fixed + done } else { fixed };
@@ -153,7 +162,7 @@ impl Header {
         let subtitle = fitted[2];
         let (words, colour) = Self::status_words(b, t);
         let right_args = RightArgs {
-            parts: RightParts::from_fit(show_done, fitted),
+            parts: RightParts::from_fit(show_mode, show_done, fitted),
             words,
             colour,
             now: &now,
@@ -209,8 +218,14 @@ impl Header {
 
     fn right_plan(ui: &Ui, b: &Board, args: &RightArgs<'_>) -> (f32, RightKey) {
         let ctx = ui.ctx();
+        let show_mode = args.parts.has(RightParts::MODE);
         let show_done = args.parts.has(RightParts::DONE);
         let status_w = status::width(ui, b);
+        let mode_w = if show_mode {
+            ModeButton::width(ui, b)
+        } else {
+            0.0
+        };
         let done_w = if show_done {
             crate::donebutton::width(ui, b)
         } else {
@@ -235,15 +250,12 @@ impl Header {
         } else {
             0.0
         };
-        let between_spaces = if show_done {
-            3.0 * BETWEEN
-        } else {
-            2.0 * BETWEEN
-        };
+        let between_spaces = f32::from(2 + u8::from(show_mode) + u8::from(show_done)) * BETWEEN;
         let est_right_w = SplitRow::sum_w(
             ui,
             &[
-                status_w, done_w, week_w, load_w, restart_w, DOT_W, state_w, now_w, follows_w,
+                status_w, mode_w, done_w, week_w, load_w, restart_w, DOT_W, state_w, now_w,
+                follows_w,
             ],
         ) + between_spaces
             + theme::ROW_GAP;
@@ -252,6 +264,7 @@ impl Header {
             words: args.words,
             now: args.now.to_owned(),
             status_w: status_w.to_bits(),
+            mode_w: mode_w.to_bits(),
             done_w: done_w.to_bits(),
             week_w: week_w.to_bits(),
             restart_w: restart_w.to_bits(),
@@ -272,6 +285,10 @@ impl Header {
     fn draw_right(ui: &mut Ui, b: &mut Board, args: &RightArgs<'_>, t: &theme::Palette) -> f32 {
         status::show(ui, b);
         ui.add_space(BETWEEN);
+        if args.parts.has(RightParts::MODE) {
+            ModeButton::show(ui, b, false);
+            ui.add_space(BETWEEN);
+        }
         if args.parts.has(RightParts::DONE) {
             crate::donebutton::show(ui, b);
             ui.add_space(BETWEEN);

@@ -277,18 +277,14 @@ impl TopBar<'_> {
         #[cfg(feature = "dev")]
         self.dev_switch(ui, fit.dev);
         #[cfg(feature = "dev")]
-        let dev = self
-            .app
-            .frame
-            .dev_tools_on()
-            .then_some(&self.app.state.dev_panes);
+        let dev_on = self.app.frame.dev_tools_on();
         #[cfg(feature = "dev")]
         {
-            Self::top_strip(ui, &self.app.state, count, tone, fit, dev)
+            Self::top_strip(ui, &mut self.app.state, count, tone, fit, dev_on)
         }
         #[cfg(not(feature = "dev"))]
         {
-            Self::top_strip(ui, &self.app.state, count, tone, fit)
+            Self::top_strip(ui, &mut self.app.state, count, tone, fit)
         }
     }
 
@@ -326,6 +322,17 @@ impl TopBar<'_> {
                 },
                 |(_, w)| w,
             )
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_strip_widths(&self, ui: &Ui) -> (f32, f32) {
+        if self.app.frame.dev_tools_on() && self.app.state.dev_panes.has_board_read() {
+            return (
+                self.app.state.dev_panes.done_width(ui) + theme::WIDE_GAP,
+                self.app.state.dev_panes.mode_width(ui) + theme::WIDE_GAP,
+            );
+        }
+        (0.0, 0.0)
     }
 
     fn strip_fit(
@@ -402,13 +409,9 @@ impl TopBar<'_> {
         let chip_max_w = (room - interval_w - check_w - icons_w - chip_overhead).max(80.0);
         let chip_w = raw_chip_w.min(chip_max_w) + chip_overhead;
         #[cfg(feature = "dev")]
-        let done_w = if self.app.frame.dev_tools_on() && self.app.state.dev_panes.has_board_read() {
-            self.app.state.dev_panes.done_width(ui) + theme::WIDE_GAP
-        } else {
-            0.0
-        };
+        let (done_w, mode_w) = self.dev_strip_widths(ui);
         #[cfg(not(feature = "dev"))]
-        let done_w = 0.0;
+        let (done_w, mode_w) = (0.0, 0.0);
         let update_w = self
             .app
             .state
@@ -426,6 +429,7 @@ impl TopBar<'_> {
             load_cells: prw_ui::loadmeter::cells_width() + gap,
             load_cores: prw_ui::loadmeter::cores_width(ui.ctx()),
             done: done_w,
+            mode: mode_w,
             update: update_w,
         };
         (crate::status::StripFit::fit(room, widths), chip_max_w)
@@ -452,13 +456,13 @@ impl TopBar<'_> {
 
     fn top_strip(
         ui: &mut Ui,
-        state: &crate::state::State,
+        state: &mut crate::state::State,
         count: usize,
         tone: Tone,
         fit: crate::status::StripFit,
-        #[cfg(feature = "dev")] dev: Option<&crate::devpanes::DevPanes>,
+        #[cfg(feature = "dev")] dev_on: bool,
     ) -> Option<Pane> {
-        if !fit.status && !fit.load.text && !fit.done {
+        if !fit.status && !fit.load.text && !fit.done && !fit.dev.mode {
             return None;
         }
         ui.separator();
@@ -472,7 +476,7 @@ impl TopBar<'_> {
             let (show_builds, read_reading): (
                 bool,
                 fn() -> prw_ui::loadreading::Reading,
-            ) = if dev.is_some() {
+            ) = if dev_on {
                 (true, crate::devpanes::DevPanes::load_reading)
             } else {
                 (false, Self::standard_load_reading)
@@ -483,7 +487,10 @@ impl TopBar<'_> {
                 fn() -> prw_ui::loadreading::Reading,
             ) = (false, Self::standard_load_reading);
             #[cfg(feature = "dev")]
-            let limit = dev.and_then(|d| d.board()).and_then(|b| b.snap.load_limit);
+            let limit = dev_on
+                .then_some(&state.dev_panes)
+                .and_then(|d| d.board())
+                .and_then(|b| b.snap.load_limit);
             #[cfg(not(feature = "dev"))]
             let limit = None;
             prw_ui::loadmeter::show_with(
@@ -499,22 +506,28 @@ impl TopBar<'_> {
             );
         }
         #[cfg(feature = "dev")]
-        if fit.done {
-            if let Some(dev_panes) = dev.filter(|d| d.has_board_read()) {
-                if fit.load.text {
-                    ui.add_space(theme::WIDE_GAP);
-                }
-                dev_panes.draw_done(ui);
+        if fit.done && dev_on && state.dev_panes.has_board_read() {
+            if fit.load.text {
+                ui.add_space(theme::WIDE_GAP);
             }
+            state.dev_panes.draw_done(ui);
+        }
+        #[cfg(feature = "dev")]
+        if fit.dev.mode && dev_on && state.dev_panes.has_board_read() {
+            if fit.load.text || fit.done {
+                ui.add_space(theme::WIDE_GAP);
+            }
+            state.dev_panes.draw_mode(ui);
         }
         if !fit.status {
             return None;
         }
-        if fit.load.text || fit.done {
+        if fit.load.text || fit.done || fit.dev.mode {
             ui.add_space(theme::WIDE_GAP);
         }
         #[cfg(feature = "dev")]
-        if let Some(dev_panes) = dev.filter(|d| d.has_board_read()) {
+        if dev_on && state.dev_panes.has_board_read() {
+            let dev_panes = &state.dev_panes;
             let mut draw_dev = |ui: &mut Ui| dev_panes.draw_status_rows(ui);
             return crate::status::StatusButton::show(ui, state, count, tone, Some(&mut draw_dev));
         }

@@ -152,6 +152,7 @@ pub struct Snapshot {
     pub digs: Arc<Option<Vec<Dig>>>,
     pub settle_flag: Option<SystemTime>,
     pub load_limit: Option<f32>,
+    pub away: bool,
 }
 
 impl Default for Snapshot {
@@ -393,6 +394,7 @@ impl Snapshot {
             digs: Arc::new(None),
             settle_flag: None,
             load_limit: None,
+            away: false,
         }
     }
 
@@ -496,6 +498,7 @@ impl Snapshot {
             digs: Arc::new(digs),
             settle_flag,
             load_limit: None,
+            away: r["away"].as_bool().unwrap_or(false),
         }
     }
 
@@ -551,6 +554,7 @@ impl Snapshot {
             && self.has_pace == other.has_pace
             && self.settle_flag == other.settle_flag
             && self.load_limit.map(f32::to_bits) == other.load_limit.map(f32::to_bits)
+            && self.away == other.away
             && same_arc(&self.holds, &other.holds)
             && same_arc(&self.settings, &other.settings)
             && same_arc(&self.watchdog, &other.watchdog)

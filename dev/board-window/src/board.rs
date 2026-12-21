@@ -50,6 +50,7 @@ pub struct Board {
     pub topics: Option<Vec<topics::Topic>>,
     pub digs: Option<Vec<crate::loops::digs::Dig>>,
     pub tools: Option<PathBuf>,
+    pub away_file: Option<PathBuf>,
     pub web: String,
     pub suite: Option<Result<SuiteLog, Error>>,
     pub check: Option<checklog::Open>,
@@ -193,6 +194,7 @@ impl Board {
             topics: None,
             digs: None,
             tools: None,
+            away_file: None,
             web: String::new(),
             suite: None,
             check: None,
@@ -220,6 +222,22 @@ impl Board {
 
     pub fn snap(&self) -> &Snapshot {
         &self.snap
+    }
+
+    pub fn toggle_away(&mut self, ctx: &egui::Context) {
+        let next = !self.snap.away;
+        let away = match &self.away_file {
+            Some(file) => crate::away::Away { file: file.clone() },
+            None => crate::away::Away::here(),
+        };
+        if away
+            .set_mode(crate::modebutton::ModeButton::label(next))
+            .is_ok()
+        {
+            Arc::make_mut(&mut self.base).away = next;
+            Arc::make_mut(&mut self.snap).away = next;
+            ctx.request_repaint();
+        }
     }
 
     pub fn keep_seen(&mut self, tools: &Path) {

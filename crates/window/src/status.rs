@@ -32,6 +32,7 @@ pub struct StripWidths {
     pub load_cells: f32,
     pub load_cores: f32,
     pub done: f32,
+    pub mode: f32,
     pub update: f32,
 }
 
@@ -39,6 +40,7 @@ pub struct StripWidths {
 pub struct DevFit {
     pub switch: bool,
     pub label: bool,
+    pub mode: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -99,6 +101,14 @@ impl StripFit {
             if used + w.done <= room {
                 used += w.done;
                 out.done = true;
+            } else {
+                return out;
+            }
+        }
+        if w.mode > 0.0 {
+            if used + w.mode <= room {
+                used += w.mode;
+                out.dev.mode = true;
             } else {
                 return out;
             }

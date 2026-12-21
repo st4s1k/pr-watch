@@ -337,6 +337,21 @@ impl DevPanes {
         }
     }
 
+    pub fn mode_width(&self, ui: &Ui) -> f32 {
+        self.board
+            .as_ref()
+            .filter(|b| !b.snap().is_empty())
+            .map_or(0.0, |board| {
+                prw_dev::modebutton::ModeButton::width(ui, board)
+            })
+    }
+
+    pub fn draw_mode(&mut self, ui: &mut Ui) {
+        if let Some(board) = &mut self.board {
+            prw_dev::modebutton::ModeButton::show(ui, board, true);
+        }
+    }
+
     pub fn load_reading() -> prw_ui::loadreading::Reading {
         prw_dev::buildsdisk::BuildsDisk::reading()
     }

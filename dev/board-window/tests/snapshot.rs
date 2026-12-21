@@ -7,7 +7,7 @@ use prw_dev::{live, Board};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-const EXPECTED_LABELS: [&str; 548] = [
+const EXPECTED_LABELS: [&str; 549] = [
     "#",
     "#",
     "#",
@@ -508,6 +508,7 @@ const EXPECTED_LABELS: [&str; 548] = [
     "groom effort",
     "groom model",
     "jobs source",
+    "normal",
     "optimizer effort",
     "optimizer model",
     "queue-add effort",

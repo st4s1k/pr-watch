@@ -112,6 +112,7 @@ mod look;
 mod mdtable;
 mod mergedrivers;
 mod mode;
+mod modebutton;
 mod no_gh;
 mod nonode;
 mod noslices;

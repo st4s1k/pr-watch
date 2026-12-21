@@ -190,6 +190,7 @@ fn strip_fit_drops_cores_update_done_cells_load_then_status() {
         load_cells: 40.0,
         load_cores: 70.0,
         done: 60.0,
+        mode: 0.0,
         update: 120.0,
     };
     assert_eq!(
@@ -199,6 +200,7 @@ fn strip_fit_drops_cores_update_done_cells_load_then_status() {
             dev: DevFit {
                 switch: true,
                 label: true,
+                mode: false,
             },
             load: LoadFit {
                 text: true,
@@ -216,6 +218,7 @@ fn strip_fit_drops_cores_update_done_cells_load_then_status() {
             dev: DevFit {
                 switch: true,
                 label: true,
+                mode: false,
             },
             load: LoadFit {
                 text: true,
@@ -233,6 +236,7 @@ fn strip_fit_drops_cores_update_done_cells_load_then_status() {
             dev: DevFit {
                 switch: true,
                 label: true,
+                mode: false,
             },
             load: LoadFit {
                 text: true,
@@ -250,6 +254,7 @@ fn strip_fit_drops_cores_update_done_cells_load_then_status() {
             dev: DevFit {
                 switch: true,
                 label: true,
+                mode: false,
             },
             load: LoadFit {
                 text: true,
@@ -267,6 +272,7 @@ fn strip_fit_drops_cores_update_done_cells_load_then_status() {
             dev: DevFit {
                 switch: true,
                 label: true,
+                mode: false,
             },
             load: LoadFit {
                 text: true,
@@ -284,6 +290,7 @@ fn strip_fit_drops_cores_update_done_cells_load_then_status() {
             dev: DevFit {
                 switch: true,
                 label: false,
+                mode: false,
             },
             load: LoadFit {
                 text: true,
@@ -301,6 +308,7 @@ fn strip_fit_drops_cores_update_done_cells_load_then_status() {
             dev: DevFit {
                 switch: true,
                 label: false,
+                mode: false,
             },
             load: LoadFit::default(),
             done: false,
@@ -318,6 +326,25 @@ fn strip_fit_drops_cores_update_done_cells_load_then_status() {
         }
     );
     assert_eq!(StripFit::fit(590.0, w), StripFit::default());
+}
+
+#[test]
+fn strip_fit_accounts_for_mode_width() {
+    let w = StripWidths {
+        fixed: 500.0,
+        strip_sep: 12.0,
+        status: 80.0,
+        dev_switch: 34.0,
+        dev_label: 60.0,
+        load_text: 70.0,
+        load_cells: 40.0,
+        load_cores: 70.0,
+        done: 60.0,
+        mode: 50.0,
+        update: 0.0,
+    };
+    assert!(StripFit::fit(920.0, w).dev.mode);
+    assert!(!StripFit::fit(860.0, w).dev.mode);
 }
 
 fn open_with_problems(name: &str, width: f32) -> Harness<'static, App> {

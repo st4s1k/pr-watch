@@ -196,27 +196,9 @@ fn look_with_prefetched_queries_only_new_keys() {
     by_repo.insert("orders".to_string(), vec!["feat/PRJ-1".into()]);
     by_repo.insert("billing".to_string(), vec!["main".into()]);
 
-    let mut none_needed = MockGitHost::new();
-    none_needed.expect_branches().times(0);
-    let pref = super::PrefetchedBranches {
-        asked: &[k1.clone(), k2.clone()],
-        by_repo: &by_repo,
-    };
-    let (lines, _) = Branches {
-        state_dir: &dir,
-        branches: Some(&none_needed),
-    }
-    .look_with(&mut conn, &data, Some(&pref));
-    assert!(lines.is_empty(), "{lines:?}");
-    assert_eq!(
-        Branches::kept_for(&conn, "PRJ-1"),
-        vec!["orders: feat/PRJ-1"]
-    );
-
-    let mut one_new = MockGitHost::new();
+    let mut host = MockGitHost::new();
     let expected_k2 = k2.clone();
-    one_new
-        .expect_branches()
+    host.expect_branches()
         .withf(move |_, keys| keys == [expected_k2.clone()])
         .times(2)
         .returning(|repo, _| {
@@ -226,13 +208,28 @@ fn look_with_prefetched_queries_only_new_keys() {
                 Vec::new()
             })
         });
+    let pref = super::PrefetchedBranches {
+        asked: &[k1.clone(), k2.clone()],
+        by_repo: &by_repo,
+    };
+    let (lines, _) = Branches {
+        state_dir: &dir,
+        branches: Some(&host),
+    }
+    .look_with(&mut conn, &data, Some(&pref));
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(
+        Branches::kept_for(&conn, "PRJ-1"),
+        vec!["orders: feat/PRJ-1"]
+    );
+
     let partial = super::PrefetchedBranches {
         asked: &[k1],
         by_repo: &by_repo,
     };
     let (lines, _) = Branches {
         state_dir: &dir,
-        branches: Some(&one_new),
+        branches: Some(&host),
     }
     .look_with(&mut conn, &data, Some(&partial));
     assert!(lines.is_empty(), "{lines:?}");
@@ -249,8 +246,24 @@ fn look_with_prefetched_queries_only_new_keys() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-fn two_repos(label: &str) -> (std::path::PathBuf, StateDir) {
-    let root = std::env::temp_dir().join(format!("prw-branches-{label}-{}", std::process::id()));
+fn lines_of(pairs: &[(&str, &[&str])]) -> std::collections::BTreeMap<String, Vec<String>> {
+    pairs
+        .iter()
+        .map(|(key, lines)| {
+            (
+                (*key).to_string(),
+                lines.iter().map(|line| (*line).to_string()).collect(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_repo_the_checks_read_missed_is_not_asked_again_and_keeps_its_last_branches() {
+    use prw_types::TicketKey;
+    use std::collections::HashMap;
+
+    let root = std::env::temp_dir().join(format!("prw-branches-unread-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let dir = StateDir::new(&root);
@@ -265,67 +278,48 @@ fn two_repos(label: &str) -> (std::path::PathBuf, StateDir) {
         .to_string(),
     )
     .unwrap();
-    (root, dir)
-}
-
-fn lines_of(pairs: &[(&str, &[&str])]) -> std::collections::BTreeMap<String, Vec<String>> {
-    pairs
-        .iter()
-        .map(|(key, lines)| {
-            (
-                (*key).to_string(),
-                lines.iter().map(|line| (*line).to_string()).collect(),
-            )
-        })
-        .collect()
-}
-
-#[test]
-fn a_repo_the_check_could_not_read_is_not_asked_again_and_keeps_its_branches() {
-    use prw_types::TicketKey;
-    use std::collections::HashMap;
-
-    let (root, dir) = two_repos("unread");
     let mut conn = store::open(&dir.db()).unwrap();
     let data = json!({"rows": [
         {"key": "PRJ-1", "category": "new"},
         {"key": "PRJ-2", "category": "new"}
     ]});
     let asked: Vec<TicketKey> = vec!["PRJ-1".parse().unwrap(), "PRJ-2".parse().unwrap()];
-
-    let mut last_check = MockGitHost::new();
-    last_check.expect_branches().returning(|repo, _| {
-        Ok(if repo.name.as_str() == "orders" {
-            vec!["feat/PRJ-1".into()]
-        } else {
-            vec!["fix/PRJ-2".into()]
-        })
-    });
-    Branches {
-        state_dir: &dir,
-        branches: Some(&last_check),
+    let mut host = MockGitHost::new();
+    for (name, branch) in [("orders", "feat/PRJ-1"), ("billing", "fix/PRJ-2")] {
+        host.expect_branches()
+            .withf(move |repo, _| repo.name.as_str() == name)
+            .times(1)
+            .returning(move |_, _| Ok(vec![branch.to_string()]));
     }
-    .look_with(&mut conn, &data, None);
+    let branches = Branches {
+        state_dir: &dir,
+        branches: Some(&host),
+    };
 
-    let mut only_orders = HashMap::new();
-    only_orders.insert(
+    let (lines, listing) = branches.look_with(&mut conn, &data, None);
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(
+        listing,
+        Listing::Read {
+            named: lines_of(&[
+                ("PRJ-1", &["orders: feat/PRJ-1"]),
+                ("PRJ-2", &["billing: fix/PRJ-2"]),
+            ]),
+            failed: Vec::new(),
+        },
+        "without the check's read every repo is asked once"
+    );
+
+    let mut by_repo = HashMap::new();
+    by_repo.insert(
         "orders".to_string(),
         vec!["feat/PRJ-1".to_string(), "feat/PRJ-2".to_string()],
     );
-    let mut never = MockGitHost::new();
-    never.expect_branches().times(0);
-    let (lines, listing) = Branches {
-        state_dir: &dir,
-        branches: Some(&never),
-    }
-    .look_with(
-        &mut conn,
-        &data,
-        Some(&super::PrefetchedBranches {
-            asked: &asked,
-            by_repo: &only_orders,
-        }),
-    );
+    let only_orders = super::PrefetchedBranches {
+        asked: &asked,
+        by_repo: &by_repo,
+    };
+    let (lines, listing) = branches.look_with(&mut conn, &data, Some(&only_orders));
     assert_eq!(
         listing,
         Listing::Read {
@@ -334,7 +328,8 @@ fn a_repo_the_check_could_not_read_is_not_asked_again_and_keeps_its_branches() {
                 ("PRJ-2", &["orders: feat/PRJ-2", "billing: fix/PRJ-2"]),
             ]),
             failed: vec![format!("billing: {}", HostError::TimedOut)],
-        }
+        },
+        "billing is not asked again: it keeps its branches and is named as not read"
     );
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(
@@ -342,20 +337,12 @@ fn a_repo_the_check_could_not_read_is_not_asked_again_and_keeps_its_branches() {
         "{lines:?}"
     );
 
-    let mut both = only_orders.clone();
-    both.insert("billing".to_string(), vec!["fix/PRJ-2-retry".to_string()]);
-    let (lines, listing) = Branches {
-        state_dir: &dir,
-        branches: Some(&never),
-    }
-    .look_with(
-        &mut conn,
-        &data,
-        Some(&super::PrefetchedBranches {
-            asked: &asked,
-            by_repo: &both,
-        }),
-    );
+    by_repo.insert("billing".to_string(), vec!["fix/PRJ-2-retry".to_string()]);
+    let both = super::PrefetchedBranches {
+        asked: &asked,
+        by_repo: &by_repo,
+    };
+    let (lines, listing) = branches.look_with(&mut conn, &data, Some(&both));
     assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(
         listing,
@@ -365,39 +352,10 @@ fn a_repo_the_check_could_not_read_is_not_asked_again_and_keeps_its_branches() {
                 ("PRJ-2", &["orders: feat/PRJ-2", "billing: fix/PRJ-2-retry"]),
             ]),
             failed: Vec::new(),
-        }
+        },
+        "billing read again by the check replaces its kept branches"
     );
     assert_eq!(Record::list(&conn, false).unwrap().len(), 0);
-
-    drop(conn);
-    let _ = std::fs::remove_dir_all(root);
-}
-
-#[test]
-fn without_the_checks_read_every_repo_is_asked_once() {
-    let (root, dir) = two_repos("unprefetched");
-    let mut conn = store::open(&dir.db()).unwrap();
-    let data = json!({"rows": [{"key": "PRJ-1", "category": "new"}]});
-    let mut host = MockGitHost::new();
-    for name in ["orders", "billing"] {
-        host.expect_branches()
-            .withf(move |repo, _| repo.name.as_str() == name)
-            .times(1)
-            .returning(move |_, _| Ok(vec![format!("{name}/PRJ-1")]));
-    }
-    let (lines, listing) = Branches {
-        state_dir: &dir,
-        branches: Some(&host),
-    }
-    .look_with(&mut conn, &data, None);
-    assert!(lines.is_empty(), "{lines:?}");
-    assert_eq!(
-        listing,
-        Listing::Read {
-            named: lines_of(&[("PRJ-1", &["orders: orders/PRJ-1", "billing: billing/PRJ-1"])]),
-            failed: Vec::new(),
-        }
-    );
 
     drop(conn);
     let _ = std::fs::remove_dir_all(root);

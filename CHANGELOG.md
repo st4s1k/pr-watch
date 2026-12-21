@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Sorting a story's subtasks no longer holds a check
+
+- **Fixed** A check that asks the model to sort a new story's subtasks goes on at once, instead of waiting up to 3 minutes for the answer.
+  The next check uses the answer: it shows the new order and assigns your subtasks then.
+
 ### A PR keeps its behind-main count when a check runs out of GitHub time
 
 - **Fixed** A PR read in a check that ran out of GitHub time keeps its count of commits behind main. Before, it showed as not behind for that one check: its card lost the behind block and the panel's behind flag went off, then both came back at the next check. A PR with a new push still starts at 0 until it is compared.

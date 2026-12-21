@@ -33,6 +33,7 @@ use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::posting::Posting;
 use crate::queue::Entry;
+use crate::readback::ReadBack;
 use crate::rebaseline::RebaseLine;
 use crate::runs::Runs;
 use crate::standing::Standing;
@@ -498,7 +499,11 @@ impl<'a> SessionWords<'a> {
             .head
             .parse()
             .map_err(|why: prw_types::commitsha::BadCommitSha| refused(why.to_string()))?;
-        let id = Posting { host: self.host }.send(repo, pr, &head, body, &inline)?;
+        let id = Posting {
+            host: self.host,
+            pause: &ReadBack::sleep,
+        }
+        .send(repo, pr, &head, body, &inline)?;
         let findings = if inline.is_empty() && !body.trim().is_empty() {
             1
         } else {

@@ -1,3 +1,6 @@
+use std::cell::RefCell;
+use std::time::Duration;
+
 use super::*;
 use crate::checkspass::ChecksPass;
 use crate::conflictpass::ConflictPass;
@@ -37,12 +40,25 @@ fn earlier(world: &World, key: &str, left: &str) {
 }
 
 fn replace(world: &mut World, key: &str, host: Option<&MockGitHost>) -> Result<String, Failure> {
+    post(world, key, host, &repo()).0
+}
+
+fn post(
+    world: &mut World,
+    key: &str,
+    host: Option<&MockGitHost>,
+    repo: &Repo,
+) -> (Result<String, Failure>, Vec<Duration>) {
     let pr: PrKey = KEY.parse().unwrap();
-    world.ctx(|state_dir, sessions, programs, ctx| {
+    let waits = RefCell::new(Vec::new());
+    let pause = |wait| waits.borrow_mut().push(wait);
+    let said = world.ctx(|state_dir, sessions, programs, ctx| {
         let close = Close::of(state_dir, sessions, programs);
-        let post = ShortPost::of(state_dir, host.map(|host| host as &dyn GitHost), &close);
-        post.replace(kind(key), ctx, &repo(), &pr, BODY)
-    })
+        let host = host.map(|host| host as &dyn GitHost);
+        let post = ShortPost::of(state_dir, host, &pause, &close);
+        post.replace(kind(key), ctx, repo, &pr, BODY)
+    });
+    (said, waits.into_inner())
 }
 
 fn replaces_the_one_before(key: &str, noun: &str) {
@@ -77,7 +93,7 @@ fn a_stopped_pass_posts_nothing(key: &str, end: End, noun: &str) {
     let pr: PrKey = KEY.parse().unwrap();
     let refused = world.ctx(|state_dir, sessions, programs, ctx| {
         let close = Close::of(state_dir, sessions, programs);
-        let post = ShortPost::of(state_dir, Some(&host), &close);
+        let post = ShortPost::of(state_dir, Some(&host), &|_| {}, &close);
         end(ctx, &post, &repo(), &pr, "a-session", true).unwrap_err()
     });
     assert!(
@@ -189,17 +205,19 @@ fn a_comment_github_did_not_answer_that_is_not_on_the_pr_keeps_the_earlier_one()
         .times(1)
         .returning(|_, _, _| Wrote::Unsure(Why("timed out".into())));
     host.expect_conversation()
-        .times(1)
+        .times(2)
         .returning(|_, _| Ok(vec![comment(7001, "me", BODY)]));
     host.expect_delete_comment().times(0);
 
-    let refused = replace(&mut world, "conflict", Some(&host)).unwrap_err();
+    let (said, waits) = post(&mut world, "conflict", Some(&host), &repo());
 
+    let refused = said.unwrap_err();
     assert!(
         refused.line.contains("nothing of it is on the PR"),
         "{}",
         refused.line
     );
+    assert_eq!(waits, [Duration::from_secs(5)]);
     assert_eq!(kept_id(&world, "conflict").as_deref(), Some("7001"));
 }
 
@@ -230,6 +248,69 @@ fn a_comment_github_did_not_answer_and_a_failed_read_says_to_check_the_pr_first(
         .returning(|_, _| Err(prw_core::HostError::TimedOut));
 
     let refused = replace(&mut world, "conflict", Some(&host)).unwrap_err();
+
+    assert!(
+        refused
+            .line
+            .contains("GitHub did not answer; check the PR before posting again"),
+        "{}",
+        refused.line
+    );
+    assert_eq!(kept_id(&world, "conflict"), None);
+}
+
+fn unsure_note(host: &mut MockGitHost) {
+    host.expect_note()
+        .times(1)
+        .returning(|_, _, _| Wrote::Unsure(Why("timed out".into())));
+}
+
+#[test]
+fn a_comment_github_was_still_writing_is_found_by_the_second_read() {
+    let mut world = World::new("replace-unsure-late");
+    let mut host = logged_in("me");
+    unsure_note(&mut host);
+    let mut reads = vec![Ok(vec![comment(7003, "me", BODY)]), Ok(Vec::new())];
+    host.expect_conversation()
+        .times(2)
+        .returning(move |_, _| reads.pop().expect("one answer per read"));
+
+    let (said, waits) = post(&mut world, "conflict", Some(&host), &repo());
+
+    let said = said.unwrap();
+    assert!(said.contains("posted as one PR comment (7003)"), "{said}");
+    assert_eq!(waits, [Duration::from_secs(5)]);
+    assert_eq!(kept_id(&world, "conflict").as_deref(), Some("7003"));
+}
+
+#[test]
+fn a_comment_github_did_not_answer_is_found_whatever_the_case_of_the_login() {
+    let mut world = World::new("replace-unsure-case");
+    let mut host = logged_in("me");
+    unsure_note(&mut host);
+    host.expect_conversation()
+        .times(1)
+        .returning(|_, _| Ok(vec![comment(7003, "Me", BODY)]));
+
+    let said = replace(&mut world, "conflict", Some(&host)).unwrap();
+
+    assert!(said.contains("posted as one PR comment (7003)"), "{said}");
+}
+
+#[test]
+fn a_comment_github_did_not_answer_with_your_login_unknown_says_to_check_the_pr_first() {
+    let mut world = World::new("replace-unsure-nobody");
+    let mut host = logged_in("me");
+    unsure_note(&mut host);
+    host.expect_conversation()
+        .times(0..=2)
+        .returning(|_, _| Ok(vec![comment(7003, "me", BODY)]));
+    let mut nobody = repo();
+    nobody.me = None;
+
+    let refused = post(&mut world, "conflict", Some(&host), &nobody)
+        .0
+        .unwrap_err();
 
     assert!(
         refused

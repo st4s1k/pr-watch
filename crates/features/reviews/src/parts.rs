@@ -12,6 +12,7 @@ use crate::closes::Close;
 use crate::endpass::EndPass;
 use crate::mine::PrivateReview;
 use crate::press::Press;
+use crate::readback::ReadBack;
 use crate::session::SessionWords;
 use crate::shortpost::ShortPost;
 use crate::start::Start;
@@ -96,6 +97,7 @@ impl<'a> ReviewParts<'a> {
         ShortPost {
             state_dir: self.state_dir,
             host: self.host,
+            pause: &ReadBack::sleep,
             close,
         }
     }

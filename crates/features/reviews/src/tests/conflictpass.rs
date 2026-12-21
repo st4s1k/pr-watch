@@ -50,7 +50,7 @@ fn end(w: &mut World, none: bool) -> Result<String, Failure> {
     let host = Mocks::default().host;
     w.ctx(|state_dir, sessions, programs, ctx| {
         let close = Close::of(state_dir, sessions, programs);
-        let post = ShortPost::of(state_dir, Some(&host), &close);
+        let post = ShortPost::of(state_dir, Some(&host), &|_| {}, &close);
         ConflictPass::end(ctx, &post, &orders(), &pr, "s1", none)
     })
 }

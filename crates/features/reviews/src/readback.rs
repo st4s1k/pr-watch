@@ -1,5 +1,7 @@
 use prw_core::githost::{Why, Wrote};
 use prw_core::HostError;
+use prw_types::clock;
+use std::time::Duration;
 
 use crate::Error;
 
@@ -20,6 +22,10 @@ impl ReadBack {
             Ok(None) => Self::Missing(why),
             Err(error) => Self::Unread(error),
         }
+    }
+
+    pub(crate) fn sleep(wait: Duration) {
+        std::thread::sleep(clock::real(wait.as_secs_f64()));
     }
 
     pub(crate) fn landed(self) -> Result<String, Error> {

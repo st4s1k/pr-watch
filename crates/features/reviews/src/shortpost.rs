@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::table::Who;
@@ -22,6 +24,7 @@ use crate::view::View;
 pub struct ShortPost<'a> {
     pub(crate) state_dir: &'a StateDir,
     pub(crate) host: Option<&'a dyn GitHost>,
+    pub(crate) pause: &'a dyn Fn(Duration),
     pub(crate) close: &'a Close<'a>,
 }
 
@@ -29,11 +32,13 @@ impl<'a> ShortPost<'a> {
     pub fn of(
         state_dir: &'a StateDir,
         host: Option<&'a dyn GitHost>,
+        pause: &'a dyn Fn(Duration),
         close: &'a Close<'a>,
     ) -> Self {
         Self {
             state_dir,
             host,
+            pause,
             close,
         }
     }

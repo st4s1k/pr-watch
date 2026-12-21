@@ -154,6 +154,7 @@ fn a_pr() -> MockGitHost {
     reads.expect_line_comments().returning(|_, _| {
         Ok(vec![LineComment {
             id: 0,
+            review: 0,
             path: "a.rs".into(),
             line: 12,
             by: "bob".into(),
@@ -340,6 +341,7 @@ fn runs_run_jobs_run_log_comments_and_repo_comments_format_output() {
     reads.expect_repo_comments().returning(|_, _| {
         Ok(vec![LineComment {
             id: 0,
+            review: 0,
             path: "a.rs".into(),
             line: 9,
             by: "bob".into(),
@@ -404,6 +406,7 @@ fn pr_and_comments_print_non_zero_comment_ids() {
     reads.expect_line_comments().returning(|_, _| {
         Ok(vec![LineComment {
             id: 44,
+            review: 0,
             path: "a.rs".into(),
             line: 12,
             by: "bob".into(),
@@ -413,6 +416,7 @@ fn pr_and_comments_print_non_zero_comment_ids() {
     reads.expect_repo_comments().returning(|_, _| {
         Ok(vec![LineComment {
             id: 44,
+            review: 0,
             path: "a.rs".into(),
             line: 12,
             by: "bob".into(),

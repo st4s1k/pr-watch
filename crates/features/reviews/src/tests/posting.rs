@@ -1,5 +1,9 @@
+use std::cell::RefCell;
+use std::ops::RangeInclusive;
+use std::time::Duration;
+
 use prw_core::githost::MockGitHost;
-use prw_core::githost::{Facts, HostReview, Why, Wrote};
+use prw_core::githost::{Facts, HostReview, Inline, LineComment, Why, Wrote};
 use prw_core::HostError;
 use prw_types::footer::Footer;
 
@@ -7,35 +11,70 @@ use super::*;
 
 const HEAD: &str = "aaaa111aaaa111";
 const GONE: &str = "gh: end commit oid is not part of the pull request";
+const LOST: &str = "timed out";
 
-fn send(wrote: Wrote, host: MockGitHost) -> Result<String, String> {
-    send_text(wrote, host, "a finding")
+struct Sent {
+    me: Option<&'static str>,
+    body: &'static str,
+    inline: Vec<Inline>,
 }
 
-fn send_text(wrote: Wrote, mut host: MockGitHost, body: &str) -> Result<String, String> {
-    let repo = Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: String::new(),
-        me: "me".parse().ok(),
-        folder: String::new(),
-    };
-    host.expect_review()
-        .times(1)
-        .return_once(move |_, _, _, _, _, _| wrote);
-    Posting { host: &host }
+impl Sent {
+    fn text() -> Sent {
+        Sent {
+            me: Some("me"),
+            body: "a finding",
+            inline: Vec::new(),
+        }
+    }
+
+    fn inline_only() -> Sent {
+        Sent {
+            me: Some("me"),
+            body: "",
+            inline: vec![Inline {
+                path: "a.rs".into(),
+                line: 3,
+                body: "a finding".into(),
+            }],
+        }
+    }
+
+    fn post(&self, wrote: Wrote, mut host: MockGitHost) -> (Result<String, String>, Vec<Duration>) {
+        let repo = Repo {
+            repo: "acme/orders".parse().unwrap(),
+            name: "orders".parse().unwrap(),
+            host: String::new(),
+            me: self.me.and_then(|me| me.parse().ok()),
+            folder: String::new(),
+        };
+        host.expect_review()
+            .times(1)
+            .return_once(move |_, _, _, _, _, _| wrote);
+        let waits = RefCell::new(Vec::new());
+        let pause = |wait| waits.borrow_mut().push(wait);
+        let said = Posting {
+            host: &host,
+            pause: &pause,
+        }
         .send(
             &repo,
             &PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(7)),
             &HEAD.parse().unwrap(),
-            body,
-            &[],
+            self.body,
+            &self.inline,
         )
-        .map_err(|why| why.line)
+        .map_err(|why| why.line);
+        (said, waits.into_inner())
+    }
 }
 
-fn untouched() -> MockGitHost {
-    MockGitHost::new()
+fn send(wrote: Wrote, host: MockGitHost) -> Result<String, String> {
+    Sent::text().post(wrote, host).0
+}
+
+fn unsure() -> Wrote {
+    Wrote::Unsure(Why(LOST.into()))
 }
 
 fn moved_to(head: &str, status: &str) -> MockGitHost {
@@ -56,7 +95,7 @@ fn now_at(head: &str) -> MockGitHost {
         base: "main".into(),
         default_branch: "main".into(),
     };
-    let mut host = untouched();
+    let mut host = MockGitHost::new();
     host.expect_facts()
         .times(1)
         .return_once(move |_, _| Ok(facts));
@@ -103,13 +142,11 @@ fn a_post_refused_after_a_plain_push_passes_githubs_words_on() {
 
 #[test]
 fn a_post_that_lands_reads_no_facts() {
-    let mut host = untouched();
+    let mut host = reads_back(Vec::new());
     host.expect_facts().times(0);
 
     assert_eq!(send(Wrote::Done("7".into()), host), Ok("7".into()));
 }
-
-const LOST: &str = "timed out";
 
 fn review(id: u64, by: &str, commit: &str, body: &str) -> HostReview {
     HostReview {
@@ -117,52 +154,144 @@ fn review(id: u64, by: &str, commit: &str, body: &str) -> HostReview {
         by: Some(by.into()),
         state: "COMMENTED".into(),
         commit: commit.into(),
-        body: Footer::Short.add(body),
+        body: if body.is_empty() {
+            String::new()
+        } else {
+            Footer::Short.add(body)
+        },
         ..HostReview::default()
     }
 }
 
-fn reads_back(listed: Result<Vec<HostReview>, HostError>) -> MockGitHost {
-    let mut host = untouched();
+fn reads_back(answers: Vec<Result<Vec<HostReview>, HostError>>) -> MockGitHost {
+    let reads = answers.len();
+    reading(answers, reads..=reads)
+}
+
+fn reading(
+    answers: Vec<Result<Vec<HostReview>, HostError>>,
+    reads: RangeInclusive<usize>,
+) -> MockGitHost {
+    let mut host = MockGitHost::new();
+    let mut answers = answers.into_iter();
     host.expect_reviews()
         .withf(|_, number| *number == prw_types::PrNumber::new(7))
-        .times(1)
-        .return_once(move |_, _| listed);
+        .times(reads)
+        .returning(move |_, _| answers.next().expect("one answer per read"));
     host
+}
+
+fn holding(mut host: MockGitHost, comments: Vec<LineComment>) -> MockGitHost {
+    host.expect_line_comments()
+        .withf(|_, number| *number == prw_types::PrNumber::new(7))
+        .returning(move |_, _| Ok(comments.clone()));
+    host
+}
+
+fn inline(review: u64, body: &str) -> LineComment {
+    LineComment {
+        id: review * 10,
+        review,
+        path: "a.rs".into(),
+        line: 3,
+        by: "me".into(),
+        body: Footer::Inline.add(body),
+    }
+}
+
+fn twice(listed: Vec<HostReview>) -> Vec<Result<Vec<HostReview>, HostError>> {
+    vec![Ok(listed.clone()), Ok(listed)]
 }
 
 #[test]
 fn a_post_github_did_not_answer_that_landed_is_posted_with_its_id() {
-    let host = reads_back(Ok(vec![
-        review(40, "them", HEAD, "a finding"),
-        review(41, "me", "bbbb222bbbb222", "a finding"),
-        review(42, "me", HEAD, "another finding"),
-        review(43, "me", HEAD, "a finding"),
-    ]));
+    let host = holding(
+        reads_back(vec![Ok(vec![
+            review(40, "them", HEAD, "a finding"),
+            review(41, "me", "bbbb222bbbb222", "a finding"),
+            review(42, "me", HEAD, "another finding"),
+            review(43, "me", HEAD, "a finding"),
+        ])]),
+        vec![inline(42, "a note")],
+    );
 
-    assert_eq!(send(Wrote::Unsure(Why(LOST.into())), host), Ok("43".into()));
+    assert_eq!(
+        Sent::text().post(unsure(), host),
+        (Ok("43".into()), Vec::new())
+    );
 }
 
 #[test]
-fn a_post_github_did_not_answer_that_is_not_on_the_pr_says_posting_again_is_safe() {
-    let host = reads_back(Ok(vec![
+fn a_post_github_did_not_answer_is_found_whatever_the_case_of_the_login() {
+    let host = holding(
+        reads_back(vec![Ok(vec![review(43, "Me", HEAD, "a finding")])]),
+        Vec::new(),
+    );
+
+    assert_eq!(Sent::text().post(unsure(), host).0, Ok("43".into()));
+}
+
+#[test]
+fn a_post_github_did_not_answer_that_is_not_on_the_pr_after_two_reads_says_posting_again_is_safe() {
+    let host = reads_back(twice(vec![
         review(41, "me", "bbbb222bbbb222", "a finding"),
         review(42, "me", HEAD, "another finding"),
         review(43, "them", HEAD, "a finding"),
     ]));
 
-    let why = send(Wrote::Unsure(Why(LOST.into())), host).unwrap_err();
+    let (said, waits) = Sent::text().post(unsure(), host);
 
+    let why = said.unwrap_err();
     assert!(why.contains("GitHub did not answer"), "{why}");
     assert!(why.contains("nothing of it is on the PR"), "{why}");
     assert!(why.contains("posting again is safe"), "{why}");
+    assert_eq!(waits, [Duration::from_secs(5)]);
+}
+
+#[test]
+fn a_post_github_was_still_writing_is_found_by_the_second_read() {
+    let host = holding(
+        reads_back(vec![
+            Ok(vec![review(42, "me", HEAD, "another finding")]),
+            Ok(vec![
+                review(42, "me", HEAD, "another finding"),
+                review(43, "me", HEAD, "a finding"),
+            ]),
+        ]),
+        Vec::new(),
+    );
+
+    assert_eq!(
+        Sent::text().post(unsure(), host),
+        (Ok("43".into()), vec![Duration::from_secs(5)])
+    );
 }
 
 #[test]
 fn a_post_github_did_not_answer_and_a_failed_read_says_to_check_the_pr_first() {
-    let host = reads_back(Err(HostError::TimedOut));
+    let host = reads_back(vec![Err(HostError::TimedOut)]);
 
-    let why = send(Wrote::Unsure(Why(LOST.into())), host).unwrap_err();
+    let (said, waits) = Sent::text().post(unsure(), host);
+
+    let why = said.unwrap_err();
+    assert!(
+        why.contains("GitHub did not answer; check the PR before posting again"),
+        "{why}"
+    );
+    assert!(!why.contains("posting again is safe"), "{why}");
+    assert_eq!(waits, []);
+}
+
+#[test]
+fn a_post_github_did_not_answer_with_your_login_unknown_says_to_check_the_pr_first() {
+    let host = holding(
+        reading(vec![Ok(vec![review(43, "me", HEAD, "a finding")])], 0..=1),
+        Vec::new(),
+    );
+    let mut sent = Sent::text();
+    sent.me = None;
+
+    let why = sent.post(unsure(), host).0.unwrap_err();
 
     assert!(
         why.contains("GitHub did not answer; check the PR before posting again"),
@@ -173,9 +302,7 @@ fn a_post_github_did_not_answer_and_a_failed_read_says_to_check_the_pr_first() {
 
 #[test]
 fn a_post_that_never_left_is_refused_as_before_and_reads_nothing() {
-    let mut host = untouched();
-    host.expect_reviews().times(0);
-    host.expect_facts().times(0);
+    let host = reads_back(Vec::new());
 
     assert_eq!(
         send(Wrote::Unreached(Why("cannot reach GitHub".into())), host),
@@ -184,13 +311,44 @@ fn a_post_that_never_left_is_refused_as_before_and_reads_nothing() {
 }
 
 #[test]
-fn a_post_of_inline_comments_alone_github_did_not_answer_is_found_by_its_empty_body() {
-    let mut inline_only = review(43, "me", HEAD, "");
-    inline_only.body = String::new();
-    let host = reads_back(Ok(vec![review(42, "me", HEAD, "a finding"), inline_only]));
+fn a_post_of_inline_comments_alone_github_did_not_answer_is_found_by_its_comments() {
+    let host = holding(
+        reads_back(vec![Ok(vec![
+            review(42, "me", HEAD, "a finding"),
+            review(43, "me", HEAD, ""),
+        ])]),
+        vec![inline(43, "a finding")],
+    );
 
-    assert_eq!(
-        send_text(Wrote::Unsure(Why(LOST.into())), host, ""),
-        Ok("43".into())
+    assert_eq!(Sent::inline_only().post(unsure(), host).0, Ok("43".into()));
+}
+
+#[test]
+fn an_earlier_review_of_other_inline_comments_at_the_head_is_not_taken_for_this_post() {
+    let host = holding(
+        reads_back(twice(vec![review(42, "me", HEAD, "")])),
+        vec![inline(42, "an older finding")],
+    );
+
+    let why = Sent::inline_only().post(unsure(), host).0.unwrap_err();
+
+    assert!(why.contains("nothing of it is on the PR"), "{why}");
+}
+
+#[test]
+fn two_reviews_at_the_head_with_the_same_inline_comments_say_to_check_the_pr_first() {
+    let host = holding(
+        reads_back(vec![Ok(vec![
+            review(42, "me", HEAD, ""),
+            review(43, "me", HEAD, ""),
+        ])]),
+        vec![inline(42, "a finding"), inline(43, "a finding")],
+    );
+
+    let why = Sent::inline_only().post(unsure(), host).0.unwrap_err();
+
+    assert!(
+        why.contains("GitHub did not answer; check the PR before posting again"),
+        "{why}"
     );
 }

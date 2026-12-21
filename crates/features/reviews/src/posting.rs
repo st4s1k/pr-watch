@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use prw_core::githost::GitHost;
 use prw_core::githost::{Inline, ReviewEvent, Wrote};
 use prw_types::commitsha::CommitSha;
@@ -11,6 +13,7 @@ use crate::readback::ReadBack;
 
 pub(crate) struct Posting<'a> {
     pub(crate) host: &'a dyn GitHost,
+    pub(crate) pause: &'a dyn Fn(Duration),
 }
 
 impl Posting<'_> {

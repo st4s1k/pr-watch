@@ -988,14 +988,20 @@ fn session_start_asks_agy_with_kept_quota_aged(name: &str, age: i64) -> (bool, Q
 #[test]
 fn session_start_uses_a_kept_quota_90_s_old() {
     let (asked, got) = session_start_asks_agy_with_kept_quota_aged("90", 90);
-    assert!(!asked, "a kept quota 90 s old must be used without asking agy");
+    assert!(
+        !asked,
+        "a kept quota 90 s old must be used without asking agy"
+    );
     assert_eq!(got.limits[0].left, Some(40.0));
 }
 
 #[test]
 fn session_start_uses_a_kept_quota_as_old_as_the_beat_lets_it_get() {
     let (asked, got) = session_start_asks_agy_with_kept_quota_aged("260", 260);
-    assert!(!asked, "a kept quota 260 s old must be used without asking agy");
+    assert!(
+        !asked,
+        "a kept quota 260 s old must be used without asking agy"
+    );
     assert_eq!(got.limits[0].left, Some(40.0));
 }
 

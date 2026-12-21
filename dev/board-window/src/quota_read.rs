@@ -8,8 +8,8 @@ use std::process::{Command, Stdio};
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
-pub const FRESH: i64 = 60;
 pub const BEAT: i64 = 180;
+pub const FRESH: i64 = BEAT + 120;
 const TIMEOUT: Duration = Duration::from_secs(20);
 
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());

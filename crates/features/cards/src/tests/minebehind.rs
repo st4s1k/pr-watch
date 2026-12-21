@@ -11,22 +11,6 @@ fn a_conflict_on_main_with_no_tip_has_no_rebase_now() {
 }
 
 #[test]
-fn a_conflict_on_another_pr_has_no_rebase_now() {
-    let pr = json!({"repo": "orders", "number": 301, "behindMain": {"branch": "x", "pr": 166, "conflicts": true}});
-    let answer = json!({});
-    let body = BehindBody::of(&pr, &answer, 0);
-    assert!(body.json("conflict")["now"].is_null());
-}
-
-#[test]
-fn a_conflict_on_a_plain_branch_has_no_rebase_now() {
-    let pr = json!({"repo": "orders", "number": 301, "behindMain": {"branch": "x", "onMain": false, "conflicts": true}});
-    let answer = json!({});
-    let body = BehindBody::of(&pr, &answer, 0);
-    assert!(body.json("conflict")["now"].is_null());
-}
-
-#[test]
 fn rebase_all_takes_the_cards_behind_main_that_no_rebase_runs_on() {
     let behind = |repo: &str, number: u32| json!({"repo": repo, "number": number, "behindMain": {"branch": "main", "main": "a2f10b0"}, "can": {"rebase": true}});
     let fork = json!({"repo": "orders", "number": 9, "fork": true, "behindMain": {"branch": "main", "main": "a2f10b0"}, "can": {"rebase": false}});

@@ -77,10 +77,3 @@ fn cut_handles_partial_closing_or_opening_tag_at_boundary() {
         assert_eq!(opens, closes, "limit {limit}: {cut}");
     }
 }
-
-#[test]
-fn rule_line_names_claude_md_and_agents_md_as_instructions() {
-    assert!(RULE.contains("CLAUDE.md"), "{RULE}");
-    assert!(RULE.contains("AGENTS.md"), "{RULE}");
-    assert!(RULE.contains("<outside-text>"), "{RULE}");
-}

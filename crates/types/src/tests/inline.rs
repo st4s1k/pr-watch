@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::{inline, Inline};
+use super::inline;
 
 #[test]
 fn criterion_with_backticks_gives_three_pieces() {
@@ -13,5 +13,4 @@ fn criterion_with_backticks_gives_three_pieces() {
             json!({"kind": "text", "text": " adds it"}),
         ]
     );
-    assert_eq!(Inline::pieces("plain `x`"), inline("plain `x`"));
 }

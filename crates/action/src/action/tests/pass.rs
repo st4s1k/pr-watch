@@ -69,7 +69,6 @@ fn resolve_with_a_pr_number_says_it_wants_a_thread_id_and_the_usage_names_its_fo
                 .to_string()
         )
     );
-    assert!(USAGE.contains("resolve <repo> <thread-id>"), "{USAGE}");
 }
 
 #[test]

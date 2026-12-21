@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use testkit::Whole;
 
 use super::hostgate::{HostGate, Turn};
-use super::{Repos, TeamsByHost, LIMIT_SECS};
+use super::{limit, Repos, TeamsByHost};
 use crate::engine::{Ctx, PR};
 use crate::event::PrEvent;
 use crate::pictures::Pictures;
@@ -143,7 +143,7 @@ fn cache_teams(conn: &store::Db, now: i64) {
 
 #[test]
 fn real_limit_is_eight_seconds() {
-    assert_eq!(LIMIT_SECS, 8);
+    assert_eq!(limit(), Duration::from_secs(8));
 }
 
 #[test]

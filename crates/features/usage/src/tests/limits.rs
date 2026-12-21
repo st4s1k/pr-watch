@@ -48,7 +48,11 @@ fn mode_parses_keys_and_legacy_aliases_and_defaults_to_whole() {
     assert_eq!(Mode::of("calendar"), Some(Mode::Calendar));
     assert_eq!(Mode::of("share"), Some(Mode::Workdays));
     assert_eq!(Mode::of("budget"), Some(Mode::Calendar));
-    assert_eq!(Limits::default().mode, Mode::Whole);
+    assert_eq!(Limits::of(&serde_json::json!({})).mode, Mode::Whole);
+    assert_eq!(
+        Limits::of(&serde_json::json!({"mode": "nonsense"})).mode,
+        Mode::Whole
+    );
 }
 
 #[test]

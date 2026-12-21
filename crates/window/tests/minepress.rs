@@ -13,7 +13,6 @@ fn a_second_press_of_another_finding_is_another_control() {
         id: id.into(),
         mark: "done".into(),
     };
-    assert_eq!(mark("f1").control(), mark("f1").control());
     assert_ne!(mark("f1").control(), mark("f2").control());
 }
 

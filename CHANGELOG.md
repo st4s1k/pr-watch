@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your PRs on a GitHub server that answers again stay yours when your login there cannot be read
+
+- **Fixed** When a GitHub server that could not be reached answers again and PR Watch cannot read your login there, it now uses the name it kept for you before. With no such name, the server's repos are not read and say "your GitHub login on <server> could not be read", as on a server that was never away. Before, they were read with no login, so for that check your PRs there showed as a teammate's, and nothing said why.
+
 ### A ticket's draft that could not be read is read again when you close and open its fold
 
 - **Fixed** When a ticket's draft could not be read, closing its fold and opening it again now reads the draft once more. Before, the red error stayed in the fold until you restarted the app.

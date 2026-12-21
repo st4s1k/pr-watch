@@ -9,6 +9,7 @@ mod probe;
 mod repo;
 mod servers;
 
+use logins::Login;
 pub use logins::Logins;
 pub use node::Node;
 pub use servers::Servers;
@@ -276,24 +277,18 @@ impl Repos {
                     if Servers::known_gone(conn, &host).is_some() {
                         return None;
                     }
-                    match prw_core::login::LoginCache::resolve(&host, account?, now) {
-                        Ok(fetched) => {
+                    let read = prw_core::login::LoginCache::resolve(&host, account?, now);
+                    match Login::choose(&host, read, || notes.name(&host)) {
+                        Login::Read(fetched) => {
                             notes.keep(&host, &fetched, now);
                             Some(fetched)
                         }
-                        Err(why) => {
-                            let kept = notes.name(&host);
-                            match &kept {
-                                Some(kept) => log::action(&format!(
-                                    "{host}: your GitHub login could not be read ({}); the name kept before, {kept}, is used",
-                                    why.why
-                                )),
-                                None if why.reach.is_network() => {}
-                                None => {
-                                    unread.insert(host.clone(), why);
-                                }
+                        Login::Kept(kept) => Some(kept),
+                        Login::Unread(why) => {
+                            if !why.reach.is_network() {
+                                unread.insert(host.clone(), why);
                             }
-                            kept
+                            None
                         }
                     }
                 });

@@ -12,6 +12,7 @@ use prw_store::store::Db;
 use prw_types::settings;
 
 use super::hostgate::{HostGate, Turn};
+use super::logins::Login;
 use super::probe::RepoProbeCache;
 use super::repo::{Got, Repo, Timed};
 use super::servers::Servers;
@@ -39,6 +40,7 @@ struct RecoveredHost {
 
 struct CachedHost {
     login: Option<prw_types::GitLogin>,
+    kept: Option<prw_types::GitLogin>,
     teams: Option<Vec<String>>,
 }
 
@@ -153,9 +155,13 @@ impl<'a> Batch<'a> {
         if repo.me.is_some() {
             return None;
         }
+        let login = self.unread_logins.get(repo.host_or_default())?;
+        Some(Self::login_failed(at, repo, login))
+    }
+
+    fn login_failed(at: usize, repo: &settings::Repo, login: &Unread) -> IndexedRead {
         let server = repo.host_or_default();
-        let login = self.unread_logins.get(server)?;
-        Some(IndexedRead {
+        IndexedRead {
             at,
             timed: Timed::default(),
             got: Err(Error::Failed {
@@ -167,7 +173,7 @@ impl<'a> Batch<'a> {
                 reach: login.reach,
                 network: login.reach.is_network(),
             }),
-        })
+        }
     }
 
     fn load_cached(
@@ -181,8 +187,9 @@ impl<'a> Batch<'a> {
             .map(|server| {
                 let login = prw_core::login::LoginCache::get(server, now)
                     .or_else(|| LoginNote::on(conn).fresh(server, now).map(|(_, kept)| kept));
+                let kept = LoginNote::on(conn).name(server);
                 let teams = Repos::cached_teams(conn, server, now);
-                (server.clone(), CachedHost { login, teams })
+                (server.clone(), CachedHost { login, kept, teams })
             })
             .collect()
     }
@@ -209,15 +216,28 @@ impl<'a> Batch<'a> {
         }
         let cached_host = cached.get(&server);
         let cached_login = cached_host.and_then(|c| c.login.clone());
+        let kept = cached_host.and_then(|c| c.kept.clone());
         let cached_teams = cached_host.and_then(|c| c.teams.clone());
         let need_login =
             cached_login.is_none() && indices.iter().any(|&at| self.repos[at].me.is_none());
-        let fetched_login = if need_login {
-            prw_core::login::LoginCache::resolve(&server, self.host, self.now).ok()
+        let mut fetched_login = None;
+        let mut unread = None;
+        let login = if need_login {
+            let read = prw_core::login::LoginCache::resolve(&server, self.host, self.now);
+            match Login::choose(&server, read, || kept) {
+                Login::Read(fetched) => {
+                    fetched_login = Some(fetched.clone());
+                    Some(fetched)
+                }
+                Login::Kept(kept) => Some(kept),
+                Login::Unread(why) => {
+                    unread = Some(why);
+                    None
+                }
+            }
         } else {
-            None
+            cached_login
         };
-        let login = cached_login.or_else(|| fetched_login.clone());
         let fetched_teams = if cached_teams.is_none() {
             self.host.my_teams(&self.repos[indices[0]]).ok()
         } else {
@@ -228,6 +248,10 @@ impl<'a> Batch<'a> {
         for at in indices {
             let mut repo = self.repos[at].clone();
             if repo.me.is_none() {
+                if let Some(why) = &unread {
+                    reads.push(Self::login_failed(at, &repo, why));
+                    continue;
+                }
                 repo.me.clone_from(&login);
             }
             let mut probe = None;

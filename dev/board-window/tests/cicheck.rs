@@ -1,7 +1,7 @@
 use prw_dev::cmds::systemsrun::COPY;
 use prw_dev::error::Error;
 use prw_dev::errors::runner::RunnerErrors;
-use prw_dev::ship::cargo::{Cargo, GUARD_TESTS, RULES_TESTS};
+use prw_dev::ship::cargo::{Cargo, BOARD_CRATES, GUARD_TESTS, RULES_TESTS};
 use prw_dev::ship::cicheck::{
     CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, RunCancelled, FIND_POLL_SECS,
     FIND_SECS, OWN_BRANCHES, POLL_SECS, PUSH_TRIES, PUSH_WAIT_SECS, RUNNER_TRIES, RUNNER_WAIT_SECS,
@@ -716,6 +716,54 @@ fn a_change_of_only_the_small_crates_starts_no_half_of_the_tests() {
     let linux = workflow("linux-check.yml");
     let (head, _) = job(&linux, "dev").split_once("    steps:\n").unwrap();
     assert!(!head.contains("if:"), "the dev job always runs: {head}");
+}
+
+const HOST_CRATE: &str = "crates/host";
+
+fn app_crates() -> Vec<String> {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut dirs = vec![];
+    for parent in ["crates", "crates/features"] {
+        for entry in std::fs::read_dir(repo.join(parent)).unwrap() {
+            let path = entry.unwrap().path();
+            if path.join("Cargo.toml").is_file() {
+                let name = path.file_name().unwrap().to_str().unwrap();
+                dirs.push(format!("{parent}/{name}"));
+            }
+        }
+    }
+    dirs.sort();
+    dirs
+}
+
+#[test]
+fn a_change_of_a_crate_the_board_builds_with_starts_the_boards_checks() {
+    for dir in BOARD_CRATES.iter().chain(&[HOST_CRATE]) {
+        assert_eq!(
+            started_by(&[&format!("{dir}/src/lib.rs")]),
+            ["linux", "board"],
+            "{dir}"
+        );
+    }
+}
+
+#[test]
+fn a_change_of_a_crate_the_board_does_not_build_with_starts_only_linux() {
+    let others: Vec<String> = app_crates()
+        .into_iter()
+        .filter(|dir| dir != HOST_CRATE && !BOARD_CRATES.contains(&dir.as_str()))
+        .collect();
+    assert!(
+        others.contains(&"crates/features/chat".to_string()),
+        "{others:?}"
+    );
+    for dir in &others {
+        assert_eq!(
+            started_by(&[&format!("{dir}/src/lib.rs")]),
+            ["linux"],
+            "{dir}"
+        );
+    }
 }
 
 #[test]

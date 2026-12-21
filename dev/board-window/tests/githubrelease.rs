@@ -1,7 +1,7 @@
 use prw_dev::cmds::githubrelease::{
     expected_assets, find_release_with_sleep, upload_assets_with_sleep, Repo,
 };
-use prw_dev::github::Github;
+use prw_dev::github::{Github, Pages};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::fs;
@@ -646,9 +646,13 @@ fn a_next_page_on_another_address_is_asked_without_the_token() {
     std::env::set_var("PRW_GITHUB_API", &own);
     std::env::set_var("PRW_SECURITY_COMMAND", &security);
 
-    let pages = Github::new()
-        .get_pages("github.com", "things", Duration::from_secs(5))
-        .unwrap();
+    let pages = match Github::new()
+        .get_pages_checked("github.com", "things", Duration::from_secs(5))
+        .unwrap()
+    {
+        Pages::Ok(pages) => pages,
+        Pages::Denied(status) => panic!("denied: HTTP {status}"),
+    };
 
     other_server.join().unwrap();
     own_server.join().unwrap();

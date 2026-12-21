@@ -1,4 +1,4 @@
-use prw_dev::github::Github;
+use prw_dev::github::{Github, Pages};
 use reqwest::Method;
 use serde_json::json;
 use std::io::{Read, Write};
@@ -127,13 +127,17 @@ fn github_client_uses_keychain_token_and_rest_api() {
     let gh = Github::new();
     assert!(gh.signed_in("github.com"));
 
-    let pages = gh
-        .get_pages(
+    let pages = match gh
+        .get_pages_checked(
             "github.com",
             "repos/o/r/releases?per_page=100",
             Duration::from_secs(5),
         )
-        .unwrap();
+        .unwrap()
+    {
+        Pages::Ok(pages) => pages,
+        Pages::Denied(status) => panic!("denied: HTTP {status}"),
+    };
     let tags: Vec<&str> = pages
         .iter()
         .filter_map(|v| v["tag_name"].as_str())

@@ -159,27 +159,6 @@ impl Github {
             .map_err(|why| Error::Failed(format!("GitHub {url}: {why}")))
     }
 
-    pub fn get_pages(
-        &self,
-        host: &str,
-        path: &str,
-        timeout: Duration,
-    ) -> Result<Vec<Value>, Error> {
-        match self.fetch_pages(host, path, timeout, false)? {
-            Pages::Ok(all) => Ok(all),
-            Pages::Denied(code) => Err(Error::Failed(format!("GitHub {path}: HTTP {code}"))),
-        }
-    }
-
-    pub fn get_pages_checked(
-        &self,
-        host: &str,
-        path: &str,
-        timeout: Duration,
-    ) -> Result<Pages, Error> {
-        self.fetch_pages(host, path, timeout, true)
-    }
-
     pub fn find_in_pages<F>(
         &self,
         host: &str,
@@ -222,12 +201,11 @@ impl Github {
         Ok(None)
     }
 
-    fn fetch_pages(
+    pub fn get_pages_checked(
         &self,
         host: &str,
         path: &str,
         timeout: Duration,
-        allow_denied: bool,
     ) -> Result<Pages, Error> {
         let mut all = Vec::new();
         let mut current = Self::url(host, path);
@@ -237,12 +215,10 @@ impl Github {
                 .header("Accept", "application/vnd.github+json")
                 .send()
                 .map_err(|why| Error::Failed(format!("GitHub {current}: {why}")))?;
-            if allow_denied
-                && matches!(
-                    resp.status(),
-                    reqwest::StatusCode::FORBIDDEN | reqwest::StatusCode::NOT_FOUND
-                )
-            {
+            if matches!(
+                resp.status(),
+                reqwest::StatusCode::FORBIDDEN | reqwest::StatusCode::NOT_FOUND
+            ) {
                 return Ok(Pages::Denied(resp.status().as_u16()));
             }
             if !resp.status().is_success() {

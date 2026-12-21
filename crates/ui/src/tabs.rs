@@ -155,10 +155,6 @@ impl TabStrip<'_> {
         self.show_inner(ui, TabLabels::CHAT, 0.0, |_| {}, add_enabled)
     }
 
-    pub fn show_with(&self, ui: &mut Ui, labels: TabLabels<'_>) -> Option<TabGo> {
-        self.show_with_extra(ui, labels, 0.0, |_| {})
-    }
-
     pub fn show_with_extra(
         &self,
         ui: &mut Ui,

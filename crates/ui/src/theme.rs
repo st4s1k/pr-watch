@@ -121,7 +121,6 @@ pub struct Palette {
     pub red_edge: Color32,
     pub hovered_fill: Color32,
     pub active_fill: Color32,
-    pub active_weak: Color32,
     pub knob: Color32,
     pub on_chrome: Color32,
     pub on_chrome_muted: Color32,
@@ -135,7 +134,6 @@ pub struct Palette {
     pub green_mark: Color32,
     pub red_mark: Color32,
     pub violet_mark: Color32,
-    pub builds_mark: Color32,
     pub prwatch_mark: Color32,
     pub sessions_mark: Color32,
     pub brand: Color32,
@@ -193,7 +191,6 @@ pub const SPRING_NIGHT: Palette = Palette {
     red_edge: Color32::from_rgb(0x8a, 0x4a, 0x47),
     hovered_fill: Color32::from_rgb(0x34, 0x3c, 0x42),
     active_fill: Color32::from_rgb(0x3c, 0x45, 0x4b),
-    active_weak: Color32::from_rgb(0x3c, 0x45, 0x4b),
     knob: Color32::from_rgb(0xff, 0xff, 0xff),
     on_chrome: Color32::from_rgb(0xe8, 0xed, 0xed),
     on_chrome_muted: Color32::from_rgb(0xad, 0xb8, 0xbb),
@@ -207,7 +204,6 @@ pub const SPRING_NIGHT: Palette = Palette {
     green_mark: Color32::from_rgb(0x86, 0xd6, 0x6a),
     red_mark: Color32::from_rgb(0xff, 0x8a, 0x80),
     violet_mark: Color32::from_rgb(0xb4, 0x9a, 0xff),
-    builds_mark: Color32::from_rgb(0x6c, 0xa9, 0xf8),
     prwatch_mark: Color32::from_rgb(0x46, 0xc4, 0xd8),
     sessions_mark: Color32::from_rgb(0xf0, 0x89, 0x61),
     brand: Color32::from_rgb(0x86, 0xd6, 0x6a),
@@ -279,7 +275,6 @@ impl Palette {
             ("red_edge", self.red_edge),
             ("hovered_fill", self.hovered_fill),
             ("active_fill", self.active_fill),
-            ("active_weak", self.active_weak),
             ("knob", self.knob),
             ("on_chrome", self.on_chrome),
             ("on_chrome_muted", self.on_chrome_muted),
@@ -289,7 +284,7 @@ impl Palette {
         ]
     }
 
-    fn named_marks(&self) -> [(&'static str, Color32); 10] {
+    fn named_marks(&self) -> [(&'static str, Color32); 9] {
         [
             ("band_hover", self.band_hover),
             ("picked", self.picked),
@@ -298,7 +293,6 @@ impl Palette {
             ("green_mark", self.green_mark),
             ("red_mark", self.red_mark),
             ("violet_mark", self.violet_mark),
-            ("builds_mark", self.builds_mark),
             ("prwatch_mark", self.prwatch_mark),
             ("sessions_mark", self.sessions_mark),
         ]
@@ -595,7 +589,6 @@ impl Palette {
         p.red_edge = mix(r.bg, r.red, 42);
         p.hovered_fill = fill;
         p.active_fill = press;
-        p.active_weak = press;
         p.knob = hex(0xff_ff_ff);
         p.on_chrome = on_chrome;
         p.on_chrome_muted = on_chrome_muted;
@@ -609,7 +602,6 @@ impl Palette {
         p.green_mark = r.green;
         p.red_mark = r.red;
         p.violet_mark = r.violet;
-        p.builds_mark = r.blue;
         p.prwatch_mark = r.teal;
         p.sessions_mark = r.orange;
         Self::from_roles_controls(p, r)
@@ -627,7 +619,6 @@ impl Palette {
         p.hover = hover;
         p.hovered_fill = hover;
         p.active_fill = press;
-        p.active_weak = press;
         p.band_hover = mix(r.bg, r.line, 50);
         p.picked = press;
         if luma(r.chrome) >= 128_000 {
@@ -645,7 +636,6 @@ impl Palette {
         p.green_mark = m.green;
         p.red_mark = m.red;
         p.violet_mark = m.violet;
-        p.builds_mark = m.blue;
         p.prwatch_mark = m.teal;
         p.sessions_mark = m.orange;
         p.focus = r.text;
@@ -682,7 +672,6 @@ impl Palette {
         p.band_hover = p.hover;
         p.hovered_fill = third;
         p.active_fill = line;
-        p.active_weak = line;
         p.edge = line;
         p.hair = line;
         p.bar_line = line;
@@ -709,7 +698,6 @@ impl Palette {
     const fn spring_d2_controls(mut p: Palette) -> Palette {
         let white = hex(0xffffff);
         p.blue_mark = hex(0x4090e2);
-        p.builds_mark = p.blue_mark;
         p.amber_mark = hex(0xc07724);
         p.green_mark = hex(0x53981e);
         p.red_mark = hex(0xe75746);

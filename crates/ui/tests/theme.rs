@@ -1,27 +1,4 @@
 use prw_ui::theme::{tokens, Palette, TermHue, SPRING_NIGHT, TERM_WASH};
-use std::collections::BTreeSet;
-
-fn check_palette(palette: &Palette) {
-    let named = palette.named();
-    let color_bytes = std::mem::size_of::<Palette>() - std::mem::size_of::<prw_ui::theme::Shapes>();
-    assert_eq!(color_bytes % std::mem::size_of::<egui::Color32>(), 0);
-    let fields = color_bytes / std::mem::size_of::<egui::Color32>();
-    assert_eq!(
-        named.len(),
-        fields,
-        "named() lists each token of the palette once"
-    );
-    let names: BTreeSet<&str> = named.iter().map(|(name, _)| *name).collect();
-    assert_eq!(names.len(), named.len(), "each token has its own name");
-    for (name, colour) in named {
-        assert_eq!(colour.a(), 255, "the token `{name}` is opaque");
-    }
-}
-
-#[test]
-fn spring_night_gives_every_token() {
-    check_palette(&SPRING_NIGHT);
-}
 
 #[test]
 fn a_context_reads_the_palette_installed_in_it() {

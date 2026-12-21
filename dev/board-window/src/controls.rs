@@ -117,7 +117,7 @@ impl Controls {
                 v.widgets.noninteractive.bg_stroke = egui::Stroke::NONE;
                 v.widgets.hovered.weak_bg_fill = t.hovered_fill;
                 v.widgets.hovered.bg_stroke = egui::Stroke::NONE;
-                v.widgets.active.weak_bg_fill = t.active_weak;
+                v.widgets.active.weak_bg_fill = t.active_fill;
                 v.widgets.active.bg_stroke = egui::Stroke::NONE;
                 let face = prw_ui::controls::image_button(
                     icon.image(ICON).tint(t.muted),

@@ -136,11 +136,6 @@ impl UsagePane<'_> {
         )
     }
 
-    fn help(ui: &mut Ui, words: &str) {
-        let t = theme::tokens(ui.ctx());
-        ui.label(RichText::new(words).color(t.muted));
-    }
-
     fn tone(word: &str) -> Tone {
         match word {
             "red" => Tone::Red,
@@ -162,7 +157,7 @@ impl UsagePane<'_> {
                 *go = Some(UsageGo::Save(UsageKey::Read, on.to_string()));
             }
         });
-        Self::help(
+        crate::toolparts::muted(
             ui,
             "With your Claude Code login on this Mac, the numbers /usage shows. Read only; nothing is sent anywhere else.",
         );

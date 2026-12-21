@@ -591,7 +591,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("red_edge", [138, 74, 71]),
             ("hovered_fill", [52, 60, 66]),
             ("active_fill", [60, 69, 75]),
-            ("active_weak", [60, 69, 75]),
             ("knob", [255, 255, 255]),
             ("on_chrome", [232, 237, 237]),
             ("on_chrome_muted", [173, 184, 187]),
@@ -638,7 +637,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("red_edge", [132, 90, 90]),
             ("hovered_fill", [69, 72, 74]),
             ("active_fill", [77, 80, 82]),
-            ("active_weak", [77, 80, 82]),
             ("knob", [255, 255, 255]),
             ("on_chrome", [216, 216, 216]),
             ("on_chrome_muted", [192, 196, 201]),
@@ -685,7 +683,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("red_edge", [136, 93, 86]),
             ("hovered_fill", [76, 70, 65]),
             ("active_fill", [85, 78, 71]),
-            ("active_weak", [85, 78, 71]),
             ("knob", [255, 255, 255]),
             ("on_chrome", [235, 219, 178]),
             ("on_chrome_muted", [210, 195, 170]),
@@ -732,7 +729,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("red_edge", [115, 65, 65]),
             ("hovered_fill", [45, 50, 57]),
             ("active_fill", [55, 60, 67]),
-            ("active_weak", [55, 60, 67]),
             ("knob", [255, 255, 255]),
             ("on_chrome", [230, 237, 243]),
             ("on_chrome_muted", [163, 172, 183]),
@@ -779,7 +775,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("red_edge", [135, 102, 114]),
             ("hovered_fill", [73, 78, 100]),
             ("active_fill", [80, 86, 108]),
-            ("active_weak", [80, 86, 108]),
             ("knob", [255, 255, 255]),
             ("on_chrome", [213, 222, 254]),
             ("on_chrome_muted", [200, 209, 239]),
@@ -826,7 +821,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("red_edge", [128, 92, 108]),
             ("hovered_fill", [67, 72, 94]),
             ("active_fill", [75, 80, 103]),
-            ("active_weak", [75, 80, 103]),
             ("knob", [255, 255, 255]),
             ("on_chrome", [213, 222, 253]),
             ("on_chrome_muted", [197, 206, 239]),
@@ -873,7 +867,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("red_edge", [121, 81, 102]),
             ("hovered_fill", [63, 65, 85]),
             ("active_fill", [71, 73, 94]),
-            ("active_weak", [71, 73, 94]),
             ("knob", [255, 255, 255]),
             ("on_chrome", [205, 214, 244]),
             ("on_chrome_muted", [190, 198, 226]),
@@ -920,7 +913,6 @@ const DARK_SNAPSHOT: &[ThemeSnap] = &[
             ("red_edge", [116, 66, 69]),
             ("hovered_fill", [48, 58, 72]),
             ("active_fill", [58, 67, 80]),
-            ("active_weak", [58, 67, 80]),
             ("knob", [255, 255, 255]),
             ("on_chrome", [224, 230, 237]),
             ("on_chrome_muted", [180, 194, 201]),
@@ -959,7 +951,6 @@ fn dark_themes_keep_exact_tokens() {
         assert_eq!(p.green_mark, p.green, "{}: green_mark", scheme.name);
         assert_eq!(p.red_mark, p.red, "{}: red_mark", scheme.name);
         assert_eq!(p.violet_mark, p.violet, "{}: violet_mark", scheme.name);
-        assert_eq!(p.builds_mark, p.builds, "{}: builds_mark", scheme.name);
         assert_eq!(p.prwatch_mark, p.prwatch, "{}: prwatch_mark", scheme.name);
         assert_eq!(
             p.sessions_mark, p.sessions,

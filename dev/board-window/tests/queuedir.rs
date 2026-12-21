@@ -140,6 +140,71 @@ fn ensure_takes_origins_branch() {
 }
 
 #[test]
+fn ensure_keeps_a_live_folder_when_an_old_queue_before_is_left() {
+    let w = world("ensure-left-live");
+    let root = &w.q.pairs.root;
+    let aside = root.with_file_name("queue.before");
+    fs::create_dir_all(root).unwrap();
+    fs::write(root.join("live.json"), "the live item").unwrap();
+    fs::create_dir_all(&aside).unwrap();
+    fs::write(aside.join("old.json"), "an old item").unwrap();
+    assert_ne!(
+        call(&w.q, &["ensure"]),
+        Ok("ensure: queue branch ready".to_string())
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("live.json")).ok().as_deref(),
+        Some("the live item")
+    );
+    assert!(!root.join("old.json").exists());
+    assert_eq!(
+        fs::read_to_string(aside.join("old.json")).ok().as_deref(),
+        Some("an old item")
+    );
+    assert!(log(&w.q).contains(&aside.display().to_string()));
+}
+
+#[test]
+fn ensure_leaves_an_old_queue_before_out_of_a_new_worktree() {
+    let w = world("ensure-left-missing");
+    let root = &w.q.pairs.root;
+    let aside = root.with_file_name("queue.before");
+    assert!(!root.exists());
+    fs::create_dir_all(&aside).unwrap();
+    fs::write(aside.join("old.json"), "an old item").unwrap();
+    assert_eq!(
+        call(&w.q, &["ensure"]),
+        Ok("ensure: queue branch ready".to_string())
+    );
+    assert_eq!(git(root, &["rev-parse", "--abbrev-ref", "HEAD"]), "queue");
+    assert!(!root.join("old.json").exists());
+    assert_eq!(
+        fs::read_to_string(aside.join("old.json")).ok().as_deref(),
+        Some("an old item")
+    );
+    assert!(log(&w.q).contains(&aside.display().to_string()));
+}
+
+#[test]
+fn ensure_moves_a_plain_folder_into_the_worktree() {
+    let w = world("ensure-plain");
+    let root = &w.q.pairs.root;
+    let aside = root.with_file_name("queue.before");
+    fs::create_dir_all(root).unwrap();
+    fs::write(root.join("local.json"), "a local item").unwrap();
+    assert_eq!(
+        call(&w.q, &["ensure"]),
+        Ok("ensure: queue branch ready".to_string())
+    );
+    assert_eq!(git(root, &["rev-parse", "--abbrev-ref", "HEAD"]), "queue");
+    assert_eq!(
+        fs::read_to_string(root.join("local.json")).ok().as_deref(),
+        Some("a local item")
+    );
+    assert!(!aside.exists());
+}
+
+#[test]
 fn done_moves_the_pair_in_one_commit() {
     let w = ready("done-moves");
     add(&w.q, "one", "One thing.");

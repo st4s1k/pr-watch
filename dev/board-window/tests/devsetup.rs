@@ -170,6 +170,22 @@ fn hooks_leave_a_settings_file_cut_short_as_it_is_and_go_on() {
 }
 
 #[test]
+fn hooks_list_a_settings_file_they_leave_alone_under_still_needed() {
+    let (top, repo) = clone("still-needed");
+    let file = repo.join(".claude/settings.local.json");
+    write(&file, "{,");
+    let ran = setup(&top, &repo, "hooks", &[]);
+    assert_eq!(read(&file), "{,");
+    let text = said(&ran);
+    let (_, needed) = text
+        .split_once("Still needed on this Mac")
+        .unwrap_or_else(|| panic!("no Still needed:\n{text}"));
+    let line = format!("  not written to {}: it does not parse (", file.display());
+    assert!(needed.lines().any(|l| l.starts_with(&line)), "{text}");
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
 fn hooks_leave_an_agy_file_cut_short_as_it_is_and_still_write_the_settings() {
     let (top, repo) = clone("agy-cut-short");
     let agy = repo.join(".agents/hooks.json");

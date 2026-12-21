@@ -296,7 +296,7 @@ impl SessionHooks {
         );
     }
 
-    fn read(s: &Setup, file: &Path) -> Option<Value> {
+    fn read(s: &mut Setup, file: &Path) -> Option<Value> {
         let why = match fs::read_to_string(file) {
             Err(e) if e.kind() == ErrorKind::NotFound => return Some(json!({})),
             Err(e) => format!("it cannot be read ({e})"),
@@ -307,7 +307,9 @@ impl SessionHooks {
                 Err(e) => format!("it does not parse ({e})"),
             },
         };
-        s.say(format!("not written to {}: {why}", file.display()));
+        let line = format!("not written to {}: {why}", file.display());
+        s.say(&line);
+        s.need(line);
         None
     }
 

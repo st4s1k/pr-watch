@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 
-use serde_json::{json, Value};
+use prw_answers::tickets::{TicketGroup, TicketRow};
+use serde_json::json;
 
 use super::{Groups, Unit};
 use crate::statusfolds::Folds;
+use crate::typed::Typed;
 
 #[test]
 fn place_classifies_sprint_and_progress_states() {
@@ -74,20 +76,25 @@ fn build_handles_flat_and_sprint_modes_with_waiting_and_older_sprints() {
             subtasks: vec![],
         })
         .collect();
-    let lines: HashMap<String, Value> = rows
+    let lines: HashMap<String, TicketRow> = rows
         .iter()
         .map(|r| {
             let key = r["key"].as_str().unwrap();
             let tone = if key == "T-1" { "you" } else { "run" };
             (
                 key.to_string(),
-                json!({"key": key, "now": {"tone": tone, "text": "status"}}),
+                Typed::of(json!({"key": key, "now": {"tone": tone, "text": "status"}})),
             )
         })
         .collect();
 
-    let sprint_out = Groups::build(&units, &lines, &json!({"sprints": true}), &Folds::none());
-    let sprint_ids: Vec<&str> = sprint_out.iter().filter_map(|g| g["id"].as_str()).collect();
+    let sprint_out = Groups::build(
+        &units,
+        lines.clone(),
+        &json!({"sprints": true}),
+        &Folds::none(),
+    );
+    let sprint_ids: Vec<&str> = sprint_out.iter().map(|g| g.id.as_str()).collect();
     assert_eq!(
         sprint_ids,
         [
@@ -102,16 +109,16 @@ fn build_handles_flat_and_sprint_modes_with_waiting_and_older_sprints() {
     );
     assert_eq!(Groups::waiting(&sprint_out), 1);
 
-    let flat_out = Groups::build(&units, &lines, &json!({"sprints": false}), &Folds::none());
-    let flat_ids: Vec<&str> = flat_out.iter().filter_map(|g| g["id"].as_str()).collect();
+    let flat_out = Groups::build(&units, lines, &json!({"sprints": false}), &Folds::none());
+    let flat_ids: Vec<&str> = flat_out.iter().map(|g| g.id.as_str()).collect();
     assert_eq!(flat_ids, ["waiting", "open", "done"]);
     assert_eq!(Groups::waiting(&flat_out), 1);
 
     let empty = Groups::build(
         &[],
-        &HashMap::new(),
+        HashMap::new(),
         &json!({"sprints": true}),
         &Folds::none(),
     );
-    assert_eq!(empty, Vec::<Value>::new());
+    assert_eq!(empty, Vec::<TicketGroup>::new());
 }

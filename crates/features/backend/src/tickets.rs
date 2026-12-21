@@ -22,9 +22,12 @@ impl TicketRoutes {
     pub fn tab_typed(state_dir: &StateDir, parts: &dyn BackendParts) -> Result<Tickets, Refusal> {
         let conn =
             Store::open_read(&state_dir.db()).map_err(|why| Refusal::failed(why.to_string()))?;
-        let mut answer = prw_tickets::Tab::answer(state_dir, &conn, parts.board());
-        answer["checking"] = json!(Power::of(state_dir).checking(clock::now()));
-        serde_json::from_value(answer).map_err(|why| Refusal::failed(why.to_string()))
+        let tickets = prw_tickets::Tab::tickets(state_dir, &conn, parts.board())
+            .map_err(|why| Refusal::failed(why.to_string()))?;
+        Ok(Tickets {
+            checking: Power::of(state_dir).checking(clock::now()),
+            ..tickets
+        })
     }
 
     fn reading<'a>(

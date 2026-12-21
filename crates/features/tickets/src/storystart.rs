@@ -3,12 +3,12 @@ use crate::Error;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use prw_answers::tickets::TicketRow;
 use prw_core::table::Who;
 use prw_sessions::lane::Lane;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::StateVersion;
-use serde_json::{json, Value};
 
 use crate::autofix::AutoFix;
 use crate::buildstart::BuildStart;
@@ -20,6 +20,7 @@ use crate::read;
 use crate::rules::storystart::{StopSubtask, StoryChild, StoryPlan, StoryStartChoice};
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
+use crate::typed::Typed;
 
 pub struct StoryStart<'a> {
     pub run: &'a TicketRun<'a>,
@@ -170,7 +171,7 @@ impl StoryStart<'_> {
         steps: &HashMap<String, Ticket>,
         needs: &Needs,
         story: &str,
-        lines: &mut HashMap<String, Value>,
+        lines: &mut HashMap<String, TicketRow>,
     ) {
         let turns = needs.turns(children, story);
         let snapshots = Self::child_snapshots(&turns, children, steps, |key| {
@@ -180,17 +181,17 @@ impl StoryStart<'_> {
         let shown = StoryPlan::shown(story_done, &turns, &snapshots);
         for item in shown.turns {
             if let Some(line) = lines.get_mut(&item.key) {
-                line["turn"] = item.turn;
+                line.turn = Some(item.turn);
             }
         }
         let Some(head) = lines.get_mut(story) else {
             return;
         };
         if shown.stop {
-            head["stop"] = json!(true);
+            head.stop = true;
         }
         if shown.start_button {
-            head["button"] = Button::labeled("Start");
+            head.button = Some(Typed::of(Button::labeled("Start")));
         }
     }
 }

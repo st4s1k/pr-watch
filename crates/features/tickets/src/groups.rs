@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 
+use prw_answers::tickets::{OwnerLine, TicketGroup, TicketRow};
 use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::read;
+use crate::typed::Typed;
 use crate::{path, statusfolds::Folds};
 
 pub(crate) const WAITING: &str = "waiting";
@@ -50,78 +52,89 @@ impl Groups {
         text.as_str().and_then(clock::weekday)
     }
 
-    fn group(id: &str, title: &str, count: usize, note: &str, rows: &[Value]) -> Value {
-        json!({"id": id, "title": title, "count": count.to_string(), "note": note, "rows": rows,
-            "fold": true, "open": false})
+    fn group(id: &str, title: &str, count: usize, note: &str, rows: Vec<TicketRow>) -> TicketGroup {
+        TicketGroup {
+            id: id.to_string(),
+            title: title.to_string(),
+            count: count.to_string(),
+            note: note.to_string(),
+            fold: true,
+            open: false,
+            rows,
+            sprints: Vec::new(),
+        }
     }
 
-    fn opened(mut group: Value) -> Value {
-        group["open"] = json!(true);
+    fn opened(mut group: TicketGroup) -> TicketGroup {
+        group.open = true;
         group
     }
 
-    fn count(units: &[&Unit], lines: &HashMap<String, Value>, done: bool) -> usize {
+    fn key(row: &Value) -> &str {
+        row["key"].as_str().unwrap_or("")
+    }
+
+    fn count(units: &[&Unit], lines: &HashMap<String, TicketRow>, done: bool) -> usize {
         units
             .iter()
             .flat_map(|unit| std::iter::once(unit.head).chain(unit.subtasks.iter().copied()))
             .filter(|row| {
-                lines[row["key"].as_str().unwrap_or("")]["theirs"] != true
+                !lines.get(Self::key(row)).is_some_and(|line| line.theirs)
                     && read::done(row) == done
             })
             .count()
     }
 
-    fn drawn(unit: &Unit, lines: &HashMap<String, Value>) -> Value {
-        let mut story = lines[unit.head["key"].as_str().unwrap_or("")].clone();
-        if !unit.subtasks.is_empty() {
-            let subs: Vec<Value> = unit
-                .subtasks
-                .iter()
-                .map(|row| lines[row["key"].as_str().unwrap_or("")].clone())
-                .collect();
-            story["subtasks"] = json!(subs);
-        }
+    fn take(lines: &mut HashMap<String, TicketRow>, row: &Value) -> TicketRow {
+        lines.remove(Self::key(row)).unwrap_or_default()
+    }
+
+    fn drawn(unit: &Unit, lines: &mut HashMap<String, TicketRow>) -> TicketRow {
+        let mut story = Self::take(lines, unit.head);
+        story.subtasks = unit
+            .subtasks
+            .iter()
+            .map(|row| Self::take(lines, row))
+            .collect();
         story
     }
 
-    fn drawn_all(units: &[&Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
+    fn drawn_all(units: &[&Unit], lines: &mut HashMap<String, TicketRow>) -> Vec<TicketRow> {
         units.iter().map(|unit| Self::drawn(unit, lines)).collect()
     }
 
-    fn waits(unit: &Unit, lines: &HashMap<String, Value>) -> bool {
+    fn waits(unit: &Unit, lines: &HashMap<String, TicketRow>) -> bool {
         lines
-            .get(unit.head["key"].as_str().unwrap_or(""))
-            .is_some_and(|line| match line["now"].as_object() {
-                Some(now) if !now.is_empty() => now.get("tone").is_some_and(|tone| tone == "you"),
-                _ => line["card"]["tone"] == "you",
+            .get(Self::key(unit.head))
+            .is_some_and(|line| match &line.now {
+                Some(now) => now.tone == "you",
+                None => line.card.as_ref().is_some_and(|card| card.tone == "you"),
             })
     }
 
     fn split<'a>(
         units: Vec<&'a Unit<'a>>,
-        lines: &HashMap<String, Value>,
+        lines: &HashMap<String, TicketRow>,
     ) -> (Vec<&'a Unit<'a>>, Vec<&'a Unit<'a>>) {
         units.into_iter().partition(|unit| Self::waits(unit, lines))
     }
 
-    fn flat_groups(units: &[&Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
+    fn flat_groups(units: &[&Unit], lines: &mut HashMap<String, TicketRow>) -> Vec<TicketGroup> {
         let (left, done): (Vec<&Unit>, Vec<&Unit>) = units
             .iter()
             .copied()
             .partition(|unit| !read::done(unit.head));
         let mut out = Vec::new();
         if !left.is_empty() {
-            out.push(json!({"id": "open", "title": "", "count": "", "note": "",
-                "rows": Self::drawn_all(&left, lines), "fold": false, "open": false}));
+            out.push(TicketGroup {
+                id: "open".into(),
+                rows: Self::drawn_all(&left, lines),
+                ..TicketGroup::default()
+            });
         }
         if !done.is_empty() {
-            out.push(Self::group(
-                "done",
-                "Done",
-                done.len(),
-                "",
-                &Self::drawn_all(&done, lines),
-            ));
+            let rows = Self::drawn_all(&done, lines);
+            out.push(Self::group("done", "Done", done.len(), "", rows));
         }
         out
     }
@@ -154,9 +167,9 @@ impl Groups {
         id: &str,
         sprint: Option<&Value>,
         held: &[&Unit],
-        lines: &HashMap<String, Value>,
+        lines: &mut HashMap<String, TicketRow>,
         folds: &Folds,
-    ) -> Value {
+    ) -> TicketGroup {
         let name = sprint.and_then(|one| one["name"].as_str()).unwrap_or("");
         let open: Vec<&Unit> = held
             .iter()
@@ -166,6 +179,7 @@ impl Groups {
         let when = sprint
             .and_then(|one| Self::day(&one["end"]))
             .map_or(String::new(), |d| format!("ends {d}"));
+        let count = Self::count(&open, lines, false);
         let mut statuses = Vec::new();
         let status = |unit: &Unit| unit.head["status"].as_str().unwrap_or("").to_string();
         let seen: Vec<(String, String)> = held
@@ -183,11 +197,10 @@ impl Groups {
                 .collect();
             let mut rows = Self::drawn_all(&same, lines);
             for row in &mut rows {
-                row["quiet"]["status"] = json!(true);
-                for subtask in row["subtasks"].as_array_mut().into_iter().flatten() {
-                    let status = subtask["status"].as_str().unwrap_or("");
-                    if path::plain(status) == path::plain(&name) {
-                        subtask["quiet"]["status"] = json!(true);
+                row.quiet.status = true;
+                for subtask in &mut row.subtasks {
+                    if path::plain(&subtask.status) == path::plain(&name) {
+                        subtask.quiet.status = true;
                     }
                 }
             }
@@ -196,19 +209,19 @@ impl Groups {
                 &name,
                 same.len(),
                 "",
-                &rows,
+                rows,
             );
-            fold["open"] = json!(open);
+            fold.open = open;
             statuses.push(fold);
         }
         let mut section = Self::opened(Self::group(
             &format!("active:{id}"),
             name,
-            Self::count(&open, lines, false),
+            count,
             &when,
-            &[],
+            Vec::new(),
         ));
-        section["sprints"] = json!(statuses);
+        section.sprints = statuses;
         section
     }
 
@@ -217,8 +230,8 @@ impl Groups {
         id: &str,
         sprint: Option<&Value>,
         held: &[&Unit],
-        lines: &HashMap<String, Value>,
-    ) -> Value {
+        lines: &mut HashMap<String, TicketRow>,
+    ) -> TicketGroup {
         let name = sprint.and_then(|one| one["name"].as_str()).unwrap_or("");
         let (word, by) = if kind == "future" {
             ("starts", "start")
@@ -228,38 +241,34 @@ impl Groups {
         let when = sprint
             .and_then(|one| Self::day(&one[by]))
             .map_or(String::new(), |d| format!("{word} {d}"));
-        Self::group(
-            &format!("{kind}:{id}"),
-            name,
-            Self::count(held, lines, kind == "past"),
-            &when,
-            &Self::drawn_all(held, lines),
-        )
+        let count = Self::count(held, lines, kind == "past");
+        let rows = Self::drawn_all(held, lines);
+        Self::group(&format!("{kind}:{id}"), name, count, &when, rows)
     }
 
-    fn unsprinted_group(kind: &str, held: &[&Unit], lines: &HashMap<String, Value>) -> Value {
+    fn unsprinted_group(
+        kind: &str,
+        held: &[&Unit],
+        lines: &mut HashMap<String, TicketRow>,
+    ) -> TicketGroup {
         let title = match kind {
             "started" => "Started, outside this sprint",
             "backlog" => "Backlog",
             _ => "Done, no sprint",
         };
-        let mut section = Self::group(
-            kind,
-            title,
-            Self::count(held, lines, kind == "done"),
-            "",
-            &Self::drawn_all(held, lines),
-        );
-        section["open"] = json!(kind == "started");
+        let count = Self::count(held, lines, kind == "done");
+        let rows = Self::drawn_all(held, lines);
+        let mut section = Self::group(kind, title, count, "", rows);
+        section.open = kind == "started";
         section
     }
 
     fn sprint_groups<'a>(
         units: &'a [Unit<'a>],
-        lines: &HashMap<String, Value>,
+        lines: &mut HashMap<String, TicketRow>,
         folds: &Folds,
         band: &mut Vec<&'a Unit<'a>>,
-    ) -> Vec<Value> {
+    ) -> Vec<TicketGroup> {
         let began = |unit: &Unit| {
             std::iter::once(unit.head)
                 .chain(unit.subtasks.iter().copied())
@@ -309,11 +318,16 @@ impl Groups {
                 if let Some(first) = iter.next() {
                     out.push(first);
                 }
-                let older: Vec<Value> = iter.collect();
+                let older: Vec<TicketGroup> = iter.collect();
                 if !older.is_empty() {
-                    let mut fold =
-                        Self::group("older-sprints", "Older sprints", older.len(), "", &[]);
-                    fold["sprints"] = json!(older);
+                    let mut fold = Self::group(
+                        "older-sprints",
+                        "Older sprints",
+                        older.len(),
+                        "",
+                        Vec::new(),
+                    );
+                    fold.sprints = older;
                     out.push(fold);
                 }
             }
@@ -323,19 +337,20 @@ impl Groups {
 
     pub(crate) fn build<'a>(
         units: &'a [Unit<'a>],
-        lines: &HashMap<String, Value>,
+        mut lines: HashMap<String, TicketRow>,
         read: &Value,
         folds: &Folds,
-    ) -> Vec<Value> {
+    ) -> Vec<TicketGroup> {
         let mut band: Vec<&Unit> = Vec::new();
         let mut out = if read["sprints"] == true {
-            Self::sprint_groups(units, lines, folds, &mut band)
+            Self::sprint_groups(units, &mut lines, folds, &mut band)
         } else {
-            let (waiting, rest) = Self::split(units.iter().collect(), lines);
+            let (waiting, rest) = Self::split(units.iter().collect(), &lines);
             band = waiting;
-            Self::flat_groups(&rest, lines)
+            Self::flat_groups(&rest, &mut lines)
         };
         if !band.is_empty() {
+            let rows = Self::drawn_all(&band, &mut lines);
             out.insert(
                 0,
                 Self::opened(Self::group(
@@ -343,24 +358,23 @@ impl Groups {
                     "Waiting for you",
                     band.len(),
                     "",
-                    &Self::drawn_all(&band, lines),
+                    rows,
                 )),
             );
         }
         out
     }
 
-    pub(crate) fn waiting(shown: &[Value]) -> usize {
+    pub(crate) fn waiting(shown: &[TicketGroup]) -> usize {
         shown
             .iter()
-            .find(|group| group["id"] == WAITING)
-            .and_then(|band| band["rows"].as_array())
-            .map_or(0, Vec::len)
+            .find(|group| group.id == WAITING)
+            .map_or(0, |band| band.rows.len())
     }
 
-    pub(crate) fn lift_owner(units: &[Unit], lines: &mut HashMap<String, Value>) {
+    pub(crate) fn lift_owner(units: &[Unit], lines: &mut HashMap<String, TicketRow>) {
         for unit in units.iter().filter(|unit| !unit.subtasks.is_empty()) {
-            let said: Vec<(String, Value)> = unit
+            let said: Vec<(String, OwnerLine)> = unit
                 .subtasks
                 .iter()
                 .filter(|sub| sub["mine"] == true && !read::done(sub))
@@ -372,34 +386,36 @@ impl Groups {
                 .collect();
             let found = said
                 .iter()
-                .find(|(_, one)| one["tone"] == "you")
+                .find(|(_, one)| one.tone == "you")
                 .or(said.first())
                 .cloned();
             let mut lifted = None;
-            if let Some(head) = lines.get_mut(unit.head["key"].as_str().unwrap_or("")) {
-                if head["now"].is_null() {
+            if let Some(head) = lines.get_mut(Self::key(unit.head)) {
+                if head.now.is_none() {
                     if let Some((sub_key, line)) = found {
-                        head["now"] = line;
+                        head.now = Some(line);
                         lifted = Some(sub_key);
                     }
                 }
             }
-            if let Some(sub_key) = lifted {
-                if let Some(sub) = lines.get_mut(&sub_key) {
-                    if sub["stage"]["state"] == "building" {
-                        sub["stage"]["text"] = json!("");
-                        sub["now"] = Value::Null;
-                    }
+            if let Some(sub) = lifted.and_then(|sub_key| lines.get_mut(&sub_key)) {
+                if let Some(stage) = sub
+                    .stage
+                    .as_mut()
+                    .filter(|stage| stage.state() == "building")
+                {
+                    stage.text.clear();
+                    sub.now = None;
                 }
             }
         }
     }
 
-    pub(crate) fn quiet_priority(lines: &mut HashMap<String, Value>) {
+    pub(crate) fn quiet_priority(lines: &mut HashMap<String, TicketRow>) {
         let mut counts: HashMap<String, usize> = HashMap::new();
         for line in lines.values() {
-            if let Some(word) = line["priority"].as_str().filter(|word| !word.is_empty()) {
-                *counts.entry(word.to_string()).or_default() += 1;
+            if !line.priority.is_empty() {
+                *counts.entry(line.priority.clone()).or_default() += 1;
             }
         }
         let Some(most) = counts
@@ -409,44 +425,44 @@ impl Groups {
         else {
             return;
         };
-        for line in lines
-            .values_mut()
-            .filter(|line| line["priority"] == most.as_str())
+        for line in lines.values_mut().filter(|line| line.priority == most) {
+            line.quiet.priority = true;
+        }
+    }
+
+    fn owner_line(line: &TicketRow) -> Option<OwnerLine> {
+        let key = &line.key;
+        if let Some(card) = &line.card {
+            return Some(Typed::of(
+                json!({"kind": "sub", "tone": card.tone, "label": card.owner,
+                "text": format!("{key}: {}", card.say)}),
+            ));
+        }
+        let now = line.now.as_ref()?;
+        let text = now.word("text");
+        let text = text.as_str()?;
+        Some(Typed::of(
+            json!({"kind": "sub", "tone": now.word("tone"), "label": now.word("label"),
+            "text": format!("{key}: {text}"), "href": now.word("href"), "title": now.word("title")}),
+        ))
+    }
+
+    fn rank(line: &TicketRow) -> usize {
+        if line
+            .jira
+            .as_ref()
+            .is_some_and(|jira| jira.ask.is_some() || jira.stuck)
         {
-            line["quiet"]["priority"] = json!(true);
-        }
-    }
-
-    fn owner_line(line: &Value) -> Option<Value> {
-        let key = line["key"].as_str()?;
-        if let Some(say) = line["card"]["say"].as_str() {
-            return Some(
-                json!({"kind": "sub", "tone": line["card"]["tone"], "label": line["card"]["owner"],
-                "text": format!("{key}: {say}")}),
-            );
-        }
-        let now = line["now"].as_object().filter(|now| !now.is_empty())?;
-        let text = now.get("text")?.as_str()?;
-        Some(
-            json!({"kind": "sub", "tone": now.get("tone"), "label": now.get("label"),
-            "text": format!("{key}: {text}"), "href": now.get("href"), "title": now.get("title")}),
-        )
-    }
-
-    fn rank(line: &Value) -> usize {
-        if line["jira"]["ask"].is_object() || line["jira"]["stuck"] == true {
             0
-        } else if line["now"]["kind"] == "pr" {
+        } else if line.now.as_ref().is_some_and(|now| now.kind == "pr") {
             1
         } else {
             2
         }
     }
 
-    pub(crate) fn sort_group_rows(group: &mut Value) {
-        let mut rows: Vec<Value> = group["rows"].as_array().cloned().unwrap_or_default();
-        rows.sort_by_key(Self::rank);
-        group["rows"] = json!(rows);
+    pub(crate) fn sort_group_rows(group: &mut TicketGroup) {
+        group.rows.sort_by_key(Self::rank);
     }
 }
 

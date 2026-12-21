@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The tickets list reads faster
+
+- **Fixed** Reading My tickets costs about a sixth of the time it did: with 1,000 tickets, about 0.2 s instead of 1 s.
+  The list no longer copies each ticket's description several times on every read while it is shown.
+
 ### A push to main no longer reads every open PR twice
 
 - **Changed** A push to main no longer makes the next two checks read every open PR of that repo in full. The cards take GitHub's merge answer from the light probe instead.

@@ -295,7 +295,7 @@ impl RowActions {
         let mut actions = Vec::new();
         if let Some(line) = &row.jira {
             if let Some(ask) = &line.ask {
-                actions.extend(of.moves(ask, &line.href, line.stuck));
+                actions.extend(of.moves(ask, line.href.as_deref().unwrap_or_default(), line.stuck));
             }
         }
         actions.extend(row.button.iter().chain(&row.menu).filter_map(|b| of.act(b)));

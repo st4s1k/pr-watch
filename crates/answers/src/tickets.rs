@@ -5,8 +5,7 @@ use prw_types::StateVersion;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::mineparts::{BlockedLine, Watch};
-use crate::myprs::PlanCriterion;
+use crate::mineparts::BlockedLine;
 use crate::wire::NullDefault;
 
 #[derive(Debug, thiserror::Error)]
@@ -227,6 +226,8 @@ pub struct TicketRow {
     #[serde(deserialize_with = "NullDefault::read")]
     pub url: String,
     #[serde(deserialize_with = "NullDefault::read")]
+    pub hover: String,
+    #[serde(deserialize_with = "NullDefault::read")]
     pub status: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub tone: String,
@@ -234,7 +235,10 @@ pub struct TicketRow {
     pub points: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub priority: String,
-    #[serde(deserialize_with = "NullDefault::read")]
+    #[serde(
+        deserialize_with = "NullDefault::read",
+        skip_serializing_if = "Quiet::is_loud"
+    )]
     pub quiet: Quiet,
     #[serde(deserialize_with = "NullDefault::read")]
     pub ptone: String,
@@ -250,14 +254,23 @@ pub struct TicketRow {
     pub blocked: Option<BlockedLine>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub comment: Option<TicketNote>,
-    #[serde(deserialize_with = "NullDefault::read")]
+    #[serde(
+        deserialize_with = "NullDefault::read",
+        skip_serializing_if = "String::is_empty"
+    )]
     pub later: String,
-    #[serde(deserialize_with = "NullDefault::read")]
+    #[serde(
+        deserialize_with = "NullDefault::read",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     pub theirs: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub work: Option<Work>,
     pub card: Option<TicketCard>,
-    #[serde(deserialize_with = "NullDefault::read")]
+    #[serde(
+        deserialize_with = "NullDefault::read",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     pub stop: bool,
     #[serde(rename = "stopAsk", skip_serializing_if = "Option::is_none")]
     pub stop_ask: Option<StopAsk>,
@@ -265,7 +278,10 @@ pub struct TicketRow {
     #[serde(deserialize_with = "NullDefault::read")]
     pub menu: Vec<RowButton>,
     pub jira: Option<JiraLine>,
-    #[serde(deserialize_with = "NullDefault::read")]
+    #[serde(
+        deserialize_with = "NullDefault::read",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     pub map: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub side: Option<Side>,
@@ -276,6 +292,10 @@ pub struct TicketRow {
     pub subtasks: Vec<TicketRow>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub steps: Option<StepsView>,
+    #[serde(rename = "onPrs", skip_serializing_if = "Option::is_none")]
+    pub on_prs: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn: Option<Value>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -323,7 +343,7 @@ impl TicketRow {
                 tone: "you".into(),
                 label: "You:".into(),
                 text: line.text.clone(),
-                href: String::new(),
+                ..OwnerLine::default()
             })),
             _ => self.now.as_ref().map(Cow::Borrowed),
         }
@@ -405,10 +425,22 @@ pub struct StepsPr {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Quiet {
-    #[serde(deserialize_with = "NullDefault::read")]
+    #[serde(
+        deserialize_with = "NullDefault::read",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     pub status: bool,
-    #[serde(deserialize_with = "NullDefault::read")]
+    #[serde(
+        deserialize_with = "NullDefault::read",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     pub priority: bool,
+}
+
+impl Quiet {
+    pub fn is_loud(&self) -> bool {
+        !self.status && !self.priority
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -458,19 +490,6 @@ pub struct Decision {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct RowButton {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub label: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub act: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub title: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub session: Option<Watch>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
 pub struct JiraLine {
     #[serde(deserialize_with = "NullDefault::read")]
     pub text: String,
@@ -481,8 +500,7 @@ pub struct JiraLine {
     pub failed: bool,
     #[serde(deserialize_with = "NullDefault::read")]
     pub waits: bool,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub href: String,
+    pub href: Option<String>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub stuck: bool,
 }
@@ -501,6 +519,8 @@ pub struct MoveAsk {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Work {
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub key: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub parts: Vec<WorkPart>,
 }
@@ -523,94 +543,6 @@ pub struct StopAsk {
     pub sub: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct SessionChip {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub id: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub name: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub cli: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub cli_name: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub cli_why: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub continued_from: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub state: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct TicketCard {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub say: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub owner: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub tone: String,
-    #[serde(
-        deserialize_with = "NullDefault::read",
-        skip_serializing_if = "String::is_empty"
-    )]
-    pub href: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub criteria: Vec<PlanCriterion>,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub empty: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub prs: CardPrs,
-    pub term: Option<Watch>,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub sessions: Vec<SessionChip>,
-    #[serde(rename = "bothProviders", deserialize_with = "NullDefault::read")]
-    pub both_providers: bool,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub questions: Vec<CardQuestion>,
-    pub dialog: Option<CardDialog>,
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, Value>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct CardPrs {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub full: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct OwnerLine {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub kind: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub tone: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub label: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub text: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub href: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct TicketNote {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub text: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub reminded: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub yours: bool,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub parked: bool,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub href: String,
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TicketLine {
     pub key: String,
@@ -623,71 +555,6 @@ pub struct TicketPlace<'a> {
     pub fold: Option<&'a str>,
     pub group: &'a str,
     pub story: Option<&'a str>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct CardQuestion {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub key: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub text: String,
-    pub answer: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reply: Option<String>,
-    #[serde(deserialize_with = "StateVersion::deserialize_opt")]
-    pub version: Option<StateVersion>,
-    #[serde(
-        deserialize_with = "NullDefault::read",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub drafts: Vec<DraftRef>,
-    #[serde(
-        deserialize_with = "NullDefault::read",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub round: Vec<RoundQuestion>,
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, Value>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct DraftRef {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub key: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub name: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct RoundQuestion {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub text: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub recommended: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub said: String,
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, Value>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct CardDialog {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub id: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub n: usize,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub of: usize,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub text: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub choices: Vec<String>,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub multi: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -725,6 +592,8 @@ pub struct OtherAnswer {
     pub extra: BTreeMap<String, Value>,
 }
 
+pub use crate::ticketcard::*;
+pub use crate::ticketlines::*;
 pub use crate::ticketpress::*;
 pub use TicketNote as Note;
 pub use TicketPlace as Place;

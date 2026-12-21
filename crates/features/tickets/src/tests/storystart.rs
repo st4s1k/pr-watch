@@ -14,6 +14,7 @@ use prw_sessions::lane::Direct;
 use prw_store::door::{self, Call};
 use prw_store::store;
 use prw_types::statedir::StateDir;
+use serde_json::{json, Value};
 
 use super::*;
 use crate::flow::TABLE;
@@ -464,9 +465,9 @@ fn start_stop_and_shown_wire_subtask_chain_and_lone_auto_choice() {
         let refs = read::all(&data);
         let steps = Ticket::with_steps(&conn, &refs);
         let needs = Needs::of(&conn, &refs);
-        let mut lines: HashMap<String, Value> = ["PRJ-11", "PRJ-12", "PRJ-13"]
+        let mut lines: HashMap<String, TicketRow> = ["PRJ-11", "PRJ-12", "PRJ-13"]
             .into_iter()
-            .map(|key| (key.into(), json!({})))
+            .map(|key| (key.into(), TicketRow::default()))
             .collect();
         StoryStart::shown(
             &conn,
@@ -477,8 +478,11 @@ fn start_stop_and_shown_wire_subtask_chain_and_lone_auto_choice() {
             "PRJ-11",
             &mut lines,
         );
-        assert_eq!(lines["PRJ-11"]["stop"], json!(true));
-        assert_eq!(lines["PRJ-13"]["turn"]["place"], json!("next"));
+        assert!(lines["PRJ-11"].stop);
+        assert_eq!(
+            lines["PRJ-13"].turn.as_ref().unwrap()["place"],
+            json!("next")
+        );
 
         let stopped = press
             .stop_in(&Direct::on(&mut conn), "PRJ-11", None)
@@ -562,7 +566,9 @@ fn shown_never_adds_start_button_when_story_row_is_missing() {
     let refs = read::all(&data);
     let steps = Ticket::with_steps(&conn, &refs);
     let needs = Needs::of(&conn, &refs);
-    let mut lines: HashMap<String, Value> = [("PRJ-11".into(), json!({}))].into_iter().collect();
+    let mut lines: HashMap<String, TicketRow> = [("PRJ-11".into(), TicketRow::default())]
+        .into_iter()
+        .collect();
     StoryStart::shown(
         &conn,
         &TicketPrs::read(&conn),
@@ -572,7 +578,7 @@ fn shown_never_adds_start_button_when_story_row_is_missing() {
         "PRJ-11",
         &mut lines,
     );
-    assert!(lines["PRJ-11"]["button"].is_null());
+    assert!(lines["PRJ-11"].button.is_none());
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

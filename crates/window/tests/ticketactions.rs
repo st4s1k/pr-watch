@@ -186,7 +186,7 @@ fn stuck_row_opens_in_jira_instead_of_moving() {
     let mut row = row_in(&actions_world(), "API-206").clone();
     let jira = row.jira.as_mut().expect("API-206 has a jira line");
     jira.stuck = true;
-    jira.href = "https://jira.example/browse/API-206".into();
+    jira.href = Some("https://jira.example/browse/API-206".into());
     let actions = RowActions::of(&row, prw_types::StateVersion::new(10));
     let open = actions
         .iter()
@@ -235,7 +235,7 @@ fn what_a_move_waits_for_links_to_its_page() {
     line.failed = false;
     line.waits = true;
     line.text = "Waits for main to be green".into();
-    line.href = "https://ci.example/run/9".into();
+    line.href = Some("https://ci.example/run/9".into());
     let (harness, _, _) = window_on("action-waits.json", tickets);
     link(&harness, "Waits for main to be green");
 }

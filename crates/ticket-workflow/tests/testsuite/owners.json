@@ -203,6 +203,7 @@
     "prw-switch -> prw-store",
     "prw-switch -> prw-types",
     "prw-tickets -> prw-action",
+    "prw-tickets -> prw-answers",
     "prw-tickets -> prw-core",
     "prw-tickets -> prw-errors",
     "prw-tickets -> prw-jira",

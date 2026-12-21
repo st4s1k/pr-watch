@@ -1,3 +1,6 @@
+use std::collections::BTreeMap;
+
+use prw_answers::tickets::{OwnerLine, Parent, Quiet, Side, TicketNote, TicketRow, Work};
 use prw_pr::blockers::Blockers;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -18,6 +21,7 @@ use crate::read;
 use crate::stage::Stage;
 use crate::steps::Steps;
 use crate::teammate::TeammateWait;
+use crate::typed::Typed;
 use crate::who::OnTicket;
 use crate::workbar::WorkBar;
 
@@ -66,7 +70,7 @@ pub(crate) struct PrRows<'a> {
 }
 
 impl PrRows<'_> {
-    pub(crate) fn of(&self, row: &Value) -> Vec<Value> {
+    pub(crate) fn of(&self, row: &Value) -> Vec<OwnerLine> {
         if row["mine"] != true || read::done(row) {
             return Vec::new();
         }
@@ -77,7 +81,7 @@ impl PrRows<'_> {
             .collect()
     }
 
-    fn one(&self, pr: &Pr) -> Value {
+    fn one(&self, pr: &Pr) -> OwnerLine {
         let (tone, word) = if pr.merged {
             ("", "merged".to_string())
         } else if pr.closed {
@@ -91,7 +95,7 @@ impl PrRows<'_> {
         } else {
             format!("{named} · {word}")
         };
-        json!({"tone": tone, "text": text})
+        Typed::of(json!({"tone": tone, "text": text}))
     }
 }
 
@@ -127,7 +131,11 @@ impl Row {
             })
     }
 
-    fn side(row: &Value, me: &str, decisions: &[Value]) -> Value {
+    fn text(value: &Value) -> String {
+        value.as_str().unwrap_or_default().to_string()
+    }
+
+    fn side(row: &Value, me: &str, decisions: Vec<Value>) -> Side {
         let parent = row["parent"].as_object().map(|parent| {
             let key = parent["key"].as_str().unwrap_or("");
             let base = row["url"]
@@ -135,25 +143,40 @@ impl Row {
                 .unwrap_or("")
                 .rsplit_once('/')
                 .map_or("", |(base, _)| base);
-            json!({"key": key, "title": parent["title"], "url": format!("{base}/{key}")})
+            Parent {
+                key: key.to_string(),
+                title: Self::text(&parent["title"]),
+                url: format!("{base}/{key}"),
+            }
         });
         let assignee = if row["mine"] == true {
-            json!(me)
+            me
         } else {
-            json!(row["assignee"]
+            row["assignee"]
                 .as_str()
                 .filter(|n| !n.is_empty())
-                .unwrap_or(NOBODY))
+                .unwrap_or(NOBODY)
         };
-        json!({"type": row["type"], "sprint": row["sprint"]["name"].as_str().unwrap_or(""),
-            "points": row["points"].as_f64().map_or(String::new(), |one| format!("{one}")),
-            "assignee": assignee, "parent": parent, "doc": row["descriptionDoc"], "decisions": decisions})
+        Side {
+            kind: Self::text(&row["type"]),
+            sprint: Self::text(&row["sprint"]["name"]),
+            points: row["points"]
+                .as_f64()
+                .map_or(String::new(), |one| format!("{one}")),
+            assignee: assignee.to_string(),
+            parent,
+            doc: row["descriptionDoc"].clone(),
+            decisions: decisions.into_iter().map(Typed::of).collect(),
+            extra: BTreeMap::new(),
+        }
     }
 
-    pub(crate) fn on_my_prs(prs: &[Pr]) -> Option<Value> {
+    pub(crate) fn on_my_prs(prs: &[Pr]) -> Option<OwnerLine> {
         let open = prs::open(prs)?;
-        Some(json!({"kind": "pr", "text": format!("PR #{}", open.number),
-            "href": format!("#my-prs/{}/{}", open.repo, open.number)}))
+        Some(Typed::of(
+            json!({"kind": "pr", "text": format!("PR #{}", open.number),
+            "href": format!("#my-prs/{}/{}", open.repo, open.number)}),
+        ))
     }
 
     fn now_line(
@@ -184,7 +207,7 @@ impl Row {
             line.clone()
         } else if !read::done(row) && prs::shown(kept.prs).is_some() {
             Stage::pr_line(kept.conn, kept.prs, stage_state)
-                .or_else(|| Self::on_my_prs(kept.prs))
+                .or_else(|| Self::on_my_prs(kept.prs).map(|line| json!(line)))
                 .unwrap_or(Value::Null)
         } else if let Some(wait) = kept.teammate.filter(|_| stage_state.is_none()) {
             json!({"kind": "waits", "tone": "", "label": "", "text": wait.text(), "href": wait.url})
@@ -209,8 +232,8 @@ impl Row {
         }
     }
 
-    pub(crate) fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
-        let hover = [
+    fn hover(row: &Value, kept: &Kept) -> String {
+        [
             kept.parent_key
                 .map(|key| format!("Parent {key}: {}", kept.parent_title.unwrap_or(""))),
             row["type"]
@@ -221,8 +244,29 @@ impl Row {
         .into_iter()
         .flatten()
         .collect::<Vec<_>>()
-        .join(" · ");
-        let (shown, ptone) = Self::priority(row["priority"].as_str().unwrap_or(""));
+        .join(" · ")
+    }
+
+    fn button(row: &Value, key: &str, stage_state: Option<&str>, kept: &Kept) -> Value {
+        Button {
+            conn: kept.conn,
+            key,
+        }
+        .of(
+            kept.state_dir,
+            row,
+            stage_state,
+            kept.all_prs,
+            ButtonFlags {
+                head: kept.head,
+                nested: kept.nested && row["subtask"] == true,
+                by_itself: kept.by_itself,
+            },
+        )
+    }
+
+    pub(crate) fn line(row: &Value, said: Option<Value>, kept: &Kept) -> TicketRow {
+        let (priority, ptone) = Self::priority(row["priority"].as_str().unwrap_or(""));
         let theirs = row["mine"] != true;
         let key = row["key"].as_str().unwrap_or("");
         let stage_line = Stage {
@@ -241,102 +285,118 @@ impl Row {
         }
         .of(kept.conn, kept.teammate);
         let now = Self::now_line(row, key, theirs, stage_state.as_deref(), &card, kept);
-        let mut drawn = json!({
-            "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
-            "tone": Self::tone(row), "points": Self::points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-            "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), kept.all_prs, ButtonFlags { head: kept.head, nested: kept.nested && row["subtask"] == true, by_itself: kept.by_itself }), "card": card, "menu": MySession::menu(kept.menu, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": Self::side(row, kept.me, &Others { key: kept.parent_key.unwrap_or(key) }.shown(kept.conn)),
-        });
         let waits_for = kept
             .blocker
             .filter(|_| stage_state.as_deref() == Some("waits"));
-        if let Some(blocked) = Blockers::of_row(row, waits_for) {
-            drawn["blocked"] = blocked;
-        }
-        if let Some(stage) = kept.family.stage(kept.conn, stage_line, kept.stand.clone()) {
-            drawn["stage"] = stage;
-        }
-        Self::said_once(
-            &mut drawn,
-            read::done(row),
-            kept.family.subtasks().is_empty(),
-        );
         let steps = Steps::of(kept.state_dir, kept.conn, key);
-        if !steps.list.is_empty() {
-            drawn["steps"] = steps.shown(kept.state_dir, kept.conn, key, kept.prs);
-        }
-        let prs = PrRows {
-            conn: kept.conn,
-            prs: kept.prs,
-        }
-        .of(row);
-        if !prs.is_empty() {
-            drawn["prs"] = json!(prs);
-        }
-        if theirs {
-            drawn["theirs"] = json!(true);
-        }
-        if !theirs {
-            if let Some(line) = NewComment::line(kept.conn, key) {
-                drawn["comment"] = line;
-            }
-        }
-        if row["sprint"]["state"] == "future" && row["category"] == read::TODO {
-            drawn["later"] = json!(Self::later(&row["sprint"]));
-        }
-        if kept.family.has_steps(kept.conn) {
-            drawn["map"] = json!(true);
-        }
         let bar = WorkBar {
             conn: kept.conn,
             state_dir: kept.state_dir,
             prs: kept.all_prs,
         };
-        Self::bar_of(&mut drawn, &kept.family, bar.of(&kept.family));
-        if drawn["card"]["stop"] == true {
-            drawn["stop"] = json!(true);
-        }
         let story = kept.parent_key.filter(|_| kept.nested);
-        if let Some(link) = Card::on_prs(kept.conn, key, story) {
-            drawn["onPrs"] = json!(link);
+        let decisions = Others {
+            key: kept.parent_key.unwrap_or(key),
         }
+        .shown(kept.conn);
+        let mut drawn = TicketRow {
+            key: key.to_string(),
+            title: Self::text(&row["title"]),
+            url: Self::text(&row["url"]),
+            hover: Self::hover(row, kept),
+            status: Self::text(&row["status"]),
+            tone: Self::tone(row).into(),
+            points: Self::points(&row["points"]),
+            priority,
+            ptone: ptone.into(),
+            quiet: Quiet::default(),
+            now: Typed::of(now),
+            prs: PrRows {
+                conn: kept.conn,
+                prs: kept.prs,
+            }
+            .of(row),
+            stage: kept
+                .family
+                .stage(kept.conn, stage_line, kept.stand.clone())
+                .map(Typed::of),
+            blocked: Blockers::of_row(row, waits_for).map(Typed::of),
+            comment: (!theirs)
+                .then(|| NewComment::line(kept.conn, key))
+                .flatten()
+                .map(Typed::of),
+            later: Self::later(row),
+            theirs,
+            work: None,
+            stop: card["stop"] == true,
+            card: Typed::of(card),
+            stop_ask: None,
+            button: Typed::of(Self::button(row, key, stage_state.as_deref(), kept)),
+            menu: Typed::of(MySession::menu(kept.menu, row, kept.nested)),
+            jira: said.map(Typed::of),
+            map: kept.family.has_steps(kept.conn),
+            side: Some(Self::side(row, kept.me, decisions)),
+            subtasks: Vec::new(),
+            steps: (!steps.list.is_empty())
+                .then(|| Typed::of(steps.shown(kept.state_dir, kept.conn, key, kept.prs))),
+            on_prs: Card::on_prs(kept.conn, key, story),
+            turn: None,
+            extra: BTreeMap::new(),
+        };
+        Self::said_once(
+            &mut drawn,
+            read::done(row),
+            kept.family.subtasks().is_empty(),
+        );
+        Self::bar_of(
+            &mut drawn,
+            &kept.family,
+            bar.of(&kept.family).map(Typed::of),
+        );
         drawn
     }
 
-    pub(crate) fn said_once(drawn: &mut Value, done: bool, alone: bool) {
-        let stage = &drawn["stage"];
-        let word = stage["word"].as_str().unwrap_or("");
-        let plain = !word.is_empty()
-            && stage["text"]
-                .as_str()
-                .is_some_and(|text| text.starts_with(word));
-        let repeats = match stage["state"].as_str() {
-            Some("pr") => alone && drawn["now"]["kind"] == "pr",
-            Some("done") => done,
+    pub(crate) fn said_once(drawn: &mut TicketRow, done: bool, alone: bool) {
+        let now_kind = drawn.now.as_ref().map(|now| now.kind.as_str());
+        let now_text = drawn
+            .now
+            .as_ref()
+            .map(|now| now.text.as_str())
+            .filter(|text| !text.is_empty());
+        let Some(stage) = drawn.stage.as_mut() else {
+            return;
+        };
+        let word = Self::word_of(stage);
+        let plain = !word.is_empty() && stage.text.starts_with(word);
+        let repeats = match stage.state() {
+            "pr" => alone && now_kind == Some("pr"),
+            "done" => done,
             _ => false,
         };
-        if plain && repeats {
-            drawn["stage"]["text"] = json!("");
-        } else if let (Some(now_text), Some(stage_text)) = (
-            drawn["now"]["text"].as_str().filter(|t| !t.is_empty()),
-            drawn["stage"]["text"].as_str(),
-        ) {
-            if now_text == stage_text {
-                drawn["stage"]["text"] = json!("");
-            }
+        if (plain && repeats) || now_text == Some(stage.text.as_str()) {
+            stage.text.clear();
         }
     }
 
-    pub(crate) fn bar_of(drawn: &mut Value, family: &Family, work: Option<Value>) {
+    fn word_of(stage: &TicketNote) -> &str {
+        stage.word("word")
+    }
+
+    pub(crate) fn bar_of(drawn: &mut TicketRow, family: &Family, work: Option<Work>) {
         let Some(work) = work else {
             return;
         };
-        drawn["stopAsk"] = WorkBar::stop_ask(family);
+        drawn.stop_ask = Typed::of(WorkBar::stop_ask(family));
         if family.subtasks().is_empty() {
-            drawn["work"] = work;
+            drawn.work = Some(work);
         }
     }
 
-    fn later(sprint: &Value) -> String {
+    fn later(row: &Value) -> String {
+        let sprint = &row["sprint"];
+        if sprint["state"] != "future" || row["category"] != read::TODO {
+            return String::new();
+        }
         let name = sprint["name"].as_str().unwrap_or("");
         match Groups::day(&sprint["start"]) {
             Some(when) => format!(

@@ -1,22 +1,22 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
 
 use prw_answers::tickets::Tickets;
 use prw_core::state::table_of;
-use prw_core::ticketboard::MockTicketBoard;
-use prw_pr::engine::PR;
+use prw_pr::engine::{TicketQuestions, PR};
 use prw_pr::picture::Picture;
 use prw_store::door::Call;
 use prw_store::keep::Keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
+use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::flow::TABLE;
 use crate::read::Read;
 use crate::step::Step;
+use crate::view::tests::signed_in;
 use crate::view::Tab;
 use crate::work::Work;
 
@@ -102,11 +102,11 @@ impl World {
     }
 
     fn typed(&self) -> Tickets {
-        serde_json::from_value(self.json()).unwrap()
+        Tab::tickets(&self.dir, &self.conn, &signed_in()).unwrap()
     }
 
     fn json(&self) -> Value {
-        Tab::answer(&self.dir, &self.conn, &board())
+        Tab::answer(&self.dir, &self.conn, &signed_in())
     }
 }
 
@@ -114,15 +114,6 @@ impl Drop for World {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.path);
     }
-}
-
-fn board() -> MockTicketBoard {
-    let mut board = MockTicketBoard::new();
-    board
-        .expect_site()
-        .returning(|| "https://jira.example".into());
-    board.expect_signed_in().returning(|| true);
-    board
 }
 
 fn sprint(id: u32, state: &str) -> Value {
@@ -298,6 +289,30 @@ fn the_typed_tab_answer_is_the_golden_one() {
 }
 
 #[test]
+fn the_typed_answer_reads_back_from_what_it_sends_unchanged() {
+    let typed = fixture().typed();
+    let sent = serde_json::to_string(&typed).unwrap();
+    assert_eq!(serde_json::from_str::<Tickets>(&sent).unwrap(), typed);
+}
+
+#[test]
+fn a_part_that_does_not_read_as_its_type_refuses_the_typed_read_as_before() {
+    let world = fixture();
+    TicketQuestions::set(
+        &world.conn,
+        "SHOP-1",
+        &json!([{"id": "q1", "for": "plan", "asked": 5, "parts": {"title": "Which flag?"}}])
+            .to_string(),
+    )
+    .unwrap();
+    let refused = Tab::tickets(&world.dir, &world.conn, &signed_in())
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("string"), "{refused}");
+    assert_eq!(world.json()["count"], 11);
+}
+
+#[test]
 fn the_golden_world_has_groups_stories_subtasks_and_the_asked_row_first() {
     let golden: Value =
         serde_json::from_str(&std::fs::read_to_string(golden_path()).unwrap()).unwrap();
@@ -389,7 +404,7 @@ fn one_tab_read_of_1000_tickets() {
     let first = world.typed();
     assert!(first.count > 0);
     let runs = 5;
-    let began = Instant::now();
+    let began = clock::begin();
     for _ in 0..runs {
         std::hint::black_box(world.typed());
     }

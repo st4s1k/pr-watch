@@ -1013,6 +1013,7 @@ fn calm_ticket_detail_surfaces_needs_your_answer_first_and_folds_secondary_secti
         label: String::new(),
         text: "api #194".into(),
         href: "https://github.example/acme/api/pull/194".into(),
+        ..prw_window::tickets::OwnerLine::default()
     }];
     row.side = Some(Side {
         kind: "Story".into(),

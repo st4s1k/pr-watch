@@ -1,3 +1,4 @@
+use prw_answers::tickets::{ReadFlags, TicketFlow, TicketPoints, TicketRow, Tickets};
 use prw_core::config::Settings;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -5,6 +6,7 @@ use prw_core::ticketboard::TicketBoard;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
+use prw_types::StateVersion;
 use serde_json::{json, Value};
 
 use crate::auto::Auto;
@@ -21,15 +23,19 @@ use crate::read::Read;
 use crate::row::{Kept, Row};
 use crate::statusfolds::Folds;
 use crate::storystart::StoryStart;
+use crate::tabjson::TabJson;
 use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
 use crate::triage::Triage;
+use crate::typed::Typed;
 use crate::wordswait::WordsWait;
 
 #[cfg(test)]
 use crate::prs::Pr;
 #[cfg(test)]
 use crate::row::PrRows;
+#[cfg(test)]
+use prw_answers::tickets::TicketGroup;
 
 fn last_read(read: &Value, signed: bool) -> String {
     let time = |text: &Value| {
@@ -48,13 +54,6 @@ fn last_read(read: &Value, signed: bool) -> String {
     }
 }
 
-fn merged(mut answer: Value, more: Value) -> Value {
-    if let (Some(all), Value::Object(extra)) = (answer.as_object_mut(), more) {
-        all.extend(extra);
-    }
-    answer
-}
-
 struct Page<'a> {
     state_dir: &'a StateDir,
     conn: &'a Db,
@@ -66,7 +65,7 @@ struct Page<'a> {
 }
 
 impl Page<'_> {
-    fn lines(&self, units: &[Unit], whole: bool) -> HashMap<String, Value> {
+    fn lines(&self, units: &[Unit], whole: bool) -> HashMap<String, TicketRow> {
         let (state_dir, conn, rows) = (self.state_dir, self.conn, self.rows);
         let prs = TicketPrs::read(conn);
         let needs = Needs::of(conn, rows);
@@ -80,7 +79,7 @@ impl Page<'_> {
         let families = family::all(rows);
         let teammates = TeammateWait::by_story(rows);
         let words = WordsWait::lines(conn);
-        let mut lines: HashMap<String, Value> = rows
+        let mut lines: HashMap<String, TicketRow> = rows
             .iter()
             .map(|row| {
                 let key = row["key"].as_str().unwrap_or("").to_string();
@@ -111,7 +110,7 @@ impl Page<'_> {
                     menu: &menu,
                 };
                 let said = Moves::line(conn, &key, self.steps.get(&key).and_then(Ticket::step));
-                (key.clone(), Row::line(row, said.as_ref(), &kept))
+                (key.clone(), Row::line(row, said, &kept))
             })
             .collect();
         Groups::lift_owner(units, &mut lines);
@@ -159,24 +158,51 @@ impl Tab {
     }
 
     pub fn answer(state_dir: &StateDir, conn: &Db, board: &dyn TicketBoard) -> Value {
-        conn.read_step(|| Self::answer_inner(state_dir, conn, board))
+        TabJson::of(&Self::read(state_dir, conn, board).0)
     }
 
-    fn answer_inner(state_dir: &StateDir, conn: &Db, board: &dyn TicketBoard) -> Value {
+    pub fn tickets(
+        state_dir: &StateDir,
+        conn: &Db,
+        board: &dyn TicketBoard,
+    ) -> Result<Tickets, crate::Error> {
+        let (tickets, refused) = Self::read(state_dir, conn, board);
+        refused.map_or(Ok(tickets), |why| {
+            Err(crate::Error::Json {
+                step: "a part of My tickets",
+                why,
+            })
+        })
+    }
+
+    fn read(
+        state_dir: &StateDir,
+        conn: &Db,
+        board: &dyn TicketBoard,
+    ) -> (Tickets, Option<serde_json::Error>) {
+        Typed::read(|| conn.read_step(|| Self::tickets_inner(state_dir, conn, board)))
+    }
+
+    fn tickets_inner(state_dir: &StateDir, conn: &Db, board: &dyn TicketBoard) -> Tickets {
         let site = board.site();
         let signed = board.signed_in();
         let mut data = Read::kept(conn);
         if data["site"].as_str() != Some(site.as_str()) {
             data = Read::empty();
         }
-        let flow = Settings::of(state_dir).setting("tickets");
-        let flow = json!({"plan": flow["auto_plan"] == true, "build": flow["auto_build"] == true, "full": flow["auto_full"] == true});
-        let base =
-            json!({"flow": flow, "startFull": flow["full"], "versions": {}, "questions": []});
+        let setting = Settings::of(state_dir).setting("tickets");
+        let flow = TicketFlow {
+            plan: setting["auto_plan"] == true,
+            build: setting["auto_build"] == true,
+            full: setting["auto_full"] == true,
+        };
         if !signed {
-            let shown = json!({"login": false, "kept": false, "lastRead": "", "note": "Connect Jira to see your tickets.", "stale": false,
-                "refused": false, "count": 0, "points": false, "waiting": 0, "groups": []});
-            return merged(shown, base);
+            return Tickets {
+                note: "Connect Jira to see your tickets.".into(),
+                start_full: flow.full,
+                flow,
+                ..Tickets::default()
+            };
         }
         let all = read::all(&data);
         let rows: &[Value] = data["rows"].as_array().map_or(&[], Vec::as_slice);
@@ -191,17 +217,17 @@ impl Tab {
             rows: &all,
             steps: &steps,
             keys: &key_set,
-            by_itself: flow["build"] == true,
+            by_itself: flow.build,
         }
         .lines(&units, true);
-        let mut shown = Groups::build(&units, &lines, &data, &Folds::kept(state_dir, conn, &data));
-        let versions: serde_json::Map<String, Value> = steps
+        let mut shown = Groups::build(&units, lines, &data, &Folds::kept(state_dir, conn, &data));
+        let versions = steps
             .iter()
-            .map(|(key, ticket)| (key.clone(), json!(ticket.version().to_string())))
+            .map(|(key, ticket)| (key.clone(), StateVersion(ticket.version())))
             .collect();
-        for group in shown.iter_mut().filter(|group| group["id"] != WAITING) {
+        for group in shown.iter_mut().filter(|group| group.id != WAITING) {
             Groups::sort_group_rows(group);
-            for sprint in group["sprints"].as_array_mut().into_iter().flatten() {
+            for sprint in &mut group.sprints {
                 Groups::sort_group_rows(sprint);
             }
         }
@@ -214,14 +240,31 @@ impl Tab {
         } else {
             String::new()
         };
-        let questions = Others::questions(conn, &keys);
-        let mut answer = json!({"login": true, "kept": data["at"].is_string(), "lastRead": last_read(&data, signed), "note": note,
-            "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
-            "points": data["points"] == true, "waiting": Groups::waiting(&shown)});
-        answer["groups"] = Value::Array(shown);
-        answer["versions"] = Value::Object(versions);
-        answer["questions"] = Value::Array(questions);
-        merged(base, answer)
+        let questions = Others::questions(conn, &keys)
+            .into_iter()
+            .map(Typed::of)
+            .collect();
+        Tickets {
+            login: true,
+            read: ReadFlags {
+                kept: data["at"].is_string(),
+                stale: failed && !rows.is_empty(),
+                refused: data["refused"] == true,
+            },
+            last_read: last_read(&data, signed),
+            note,
+            count: open,
+            waiting: Groups::waiting(&shown),
+            checking: false,
+            show_points: TicketPoints {
+                points: data["points"] == true,
+            },
+            start_full: flow.full,
+            flow,
+            groups: shown,
+            versions,
+            questions,
+        }
     }
 
     pub fn groups_of(
@@ -311,7 +354,7 @@ impl Tab {
                     .is_some_and(|key| needed_stories.contains(key))
             })
             .collect();
-        let mut lines: HashMap<String, Value> = HashMap::new();
+        let mut lines: HashMap<String, TicketRow> = HashMap::new();
         if !subset_units.is_empty() {
             let subset_rows: Vec<&Value> = subset_units
                 .iter()
@@ -344,19 +387,27 @@ impl Tab {
             let story = story_of
                 .get(key.as_str())
                 .map_or_else(|| key.clone(), |story| (*story).to_string());
-            let mut head = lines.remove(&key).unwrap_or(Value::Null);
+            let head = lines.remove(&key);
             let version = all_steps
                 .get(&key)
                 .filter(|_| all_keys.contains(key.as_str()))
                 .map_or_else(|| "0".to_string(), |ticket| ticket.version().to_string());
-            let group = json!({"key": key, "story": story, "title": head["title"].as_str().unwrap_or(""),
-                "url": head["url"].as_str().map_or(format!("{site}/browse/{key}"), String::from),
-                "now": head["now"].take(), "card": head["card"].take(), "running": carded.contains(&key),
-                "version": version, "listed": listed});
+            let group = json!({"key": key, "story": story, "title": head.as_ref().map_or("", |head| head.title.as_str()),
+                "url": head.as_ref().map_or(format!("{site}/browse/{key}"), |head| head.url.clone()),
+                "now": head.as_ref().and_then(|head| head.now.as_ref()), "card": head.as_ref().and_then(|head| head.card.as_ref()),
+                "running": carded.contains(&key), "version": version, "listed": listed});
             tickets.insert(key, group);
         }
         json!({"ok": true, "login": true, "tickets": tickets})
     }
+}
+
+#[cfg(test)]
+fn typed_lines(lines: &HashMap<String, Value>) -> HashMap<String, TicketRow> {
+    lines
+        .iter()
+        .map(|(key, line)| (key.clone(), Typed::of(line.clone())))
+        .collect()
 }
 
 #[cfg(test)]
@@ -366,37 +417,55 @@ fn groups<'a>(
     read: &Value,
     folds: &Folds,
 ) -> Vec<Value> {
-    Groups::build(units, lines, read, folds)
+    Groups::build(units, typed_lines(lines), read, folds)
+        .iter()
+        .map(|group| json!(group))
+        .collect()
 }
 
 #[cfg(test)]
 fn waiting(shown: &[Value]) -> usize {
-    Groups::waiting(shown)
+    let typed: Vec<TicketGroup> = shown.iter().cloned().map(Typed::of).collect();
+    Groups::waiting(&typed)
 }
 
 #[cfg(test)]
 fn on_my_prs(prs: &[Pr]) -> Option<Value> {
-    Row::on_my_prs(prs)
+    Row::on_my_prs(prs).map(|line| json!(line))
 }
 
 #[cfg(test)]
 fn said_once(drawn: &mut Value, done: bool, alone: bool) {
-    Row::said_once(drawn, done, alone);
+    let mut row: TicketRow = Typed::of(drawn.clone());
+    Row::said_once(&mut row, done, alone);
+    *drawn = json!(row);
 }
 
 #[cfg(test)]
 fn lift_owner(units: &[Unit], lines: &mut HashMap<String, Value>) {
-    Groups::lift_owner(units, lines);
+    let mut typed = typed_lines(lines);
+    Groups::lift_owner(units, &mut typed);
+    for (key, row) in typed {
+        lines.insert(key, json!(row));
+    }
 }
 
 #[cfg(test)]
 fn quiet_priority(lines: &mut HashMap<String, Value>) {
-    Groups::quiet_priority(lines);
+    let mut typed = typed_lines(lines);
+    Groups::quiet_priority(&mut typed);
+    for (key, row) in typed {
+        if let Some(line) = lines.get_mut(&key).filter(|_| !row.quiet.is_loud()) {
+            line["quiet"] = json!(row.quiet);
+        }
+    }
 }
 
 #[cfg(test)]
 fn bar_of(drawn: &mut Value, family: &Family, work: Option<Value>) {
-    Row::bar_of(drawn, family, work);
+    let mut row: TicketRow = Typed::of(drawn.clone());
+    Row::bar_of(&mut row, family, work.map(Typed::of));
+    *drawn = json!(row);
 }
 
 #[cfg(test)]

@@ -523,7 +523,7 @@ impl<'a> Under<'a> {
 
     fn jira(line: &'a JiraLine, t: &Palette) -> Under<'a> {
         let mut under = Under::later(&line.text, t);
-        under.link = Some(line.href.as_str()).filter(|href| !href.is_empty());
+        under.link = line.href.as_deref().filter(|href| !href.is_empty());
         under
     }
 

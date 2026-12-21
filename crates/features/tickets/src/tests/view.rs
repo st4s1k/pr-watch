@@ -220,7 +220,7 @@ fn a_ticket_lists_each_pr_open_first() {
         prs: &prs,
     }
     .of(&row);
-    let texts: Vec<&str> = rows.iter().filter_map(|one| one["text"].as_str()).collect();
+    let texts: Vec<&str> = rows.iter().map(|one| one.text.as_str()).collect();
     assert_eq!(
         texts,
         [
@@ -229,8 +229,8 @@ fn a_ticket_lists_each_pr_open_first() {
             "storage #198 · closed"
         ]
     );
-    assert_eq!(rows[0]["tone"], "run");
-    assert_eq!(rows[1]["tone"], "");
+    assert_eq!(rows[0].tone, "run");
+    assert_eq!(rows[1].tone, "");
 }
 
 #[test]
@@ -251,7 +251,7 @@ fn a_ticket_pr_row_names_its_repo() {
     } else {
         format!("ledger #203 · {word}")
     };
-    assert_eq!(rows[0]["text"], said);
+    assert_eq!(rows[0].text, said);
 }
 
 #[test]
@@ -264,7 +264,7 @@ fn a_done_ticket_lists_no_pr() {
             prs: &prs
         }
         .of(&done),
-        Vec::<Value>::new()
+        Vec::<prw_answers::tickets::OwnerLine>::new()
     );
     let theirs = json!({"key": "API-1", "mine": false, "category": "indeterminate"});
     assert_eq!(
@@ -273,7 +273,7 @@ fn a_done_ticket_lists_no_pr() {
             prs: &prs
         }
         .of(&theirs),
-        Vec::<Value>::new(),
+        Vec::<prw_answers::tickets::OwnerLine>::new(),
         "nor one not yours"
     );
 }
@@ -781,7 +781,7 @@ fn open_row(key: &str, parent: Option<&str>) -> Value {
         "sprint": {"id": 1, "name": "Sprint 1", "state": "active"}, "components": []})
 }
 
-fn signed_in() -> prw_core::ticketboard::MockTicketBoard {
+pub(super) fn signed_in() -> prw_core::ticketboard::MockTicketBoard {
     let mut board = prw_core::ticketboard::MockTicketBoard::new();
     board
         .expect_site()

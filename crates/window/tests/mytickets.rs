@@ -2003,7 +2003,7 @@ fn ended_and_parked_rows_show_stop_on_the_row_and_confirm_before_sending() {
         tone: "you".into(),
         label: String::new(),
         text: "Its session ended".into(),
-        href: String::new(),
+        ..prw_window::tickets::OwnerLine::default()
     });
     let (mut harness, _, actions) = window_with("ended-row-stop.json", vec![Ok(tickets.clone())]);
     harness.run_steps(3);
@@ -2033,7 +2033,7 @@ fn ended_and_parked_rows_show_stop_on_the_row_and_confirm_before_sending() {
         reminded: String::new(),
         yours: false,
         parked: true,
-        href: String::new(),
+        ..prw_window::tickets::Note::default()
     });
     let (mut harness_parked, _, actions_parked) =
         window_with("parked-row-stop.json", vec![Ok(tickets)]);

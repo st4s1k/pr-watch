@@ -225,7 +225,10 @@ fn a_press_prw_took_leaves_the_line_off_after_the_read_that_follows() {
 
 fn without(key: &str) -> MergedAnswer {
     let mut world = merged_world();
-    for list in [world.prs.as_mut(), world.mine.as_mut()].into_iter().flatten() {
+    for list in [world.prs.as_mut(), world.mine.as_mut()]
+        .into_iter()
+        .flatten()
+    {
         list.rows.retain(|row| row.key != key);
         list.older.retain(|row| row.key != key);
     }
@@ -234,7 +237,10 @@ fn without(key: &str) -> MergedAnswer {
 
 fn branch_gone(key: &str) -> MergedAnswer {
     let mut world = merged_world();
-    for list in [world.prs.as_mut(), world.mine.as_mut()].into_iter().flatten() {
+    for list in [world.prs.as_mut(), world.mine.as_mut()]
+        .into_iter()
+        .flatten()
+    {
         for row in list.rows.iter_mut().filter(|row| row.key == key) {
             row.gone = true;
             row.delete = None;

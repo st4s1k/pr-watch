@@ -134,7 +134,7 @@ pub fn tick(state: &dyn WatchState, world: &dyn PressureWorld) {
     }
     if now == Level::Severe {
         if !state.holds().paused.contains_key(ALL) {
-            state.set_pause(Some(PROC_WHY));
+            state.set_pause(ALL, Some(PROC_WHY));
         }
         world.sweep();
         state.say(&format!(
@@ -162,13 +162,15 @@ fn cap(state: &dyn WatchState, world: &dyn PressureWorld) {
 }
 
 fn resume(state: &dyn WatchState, world: &dyn PressureWorld, pct: u64) {
-    let ours = state
+    let ours: Vec<String> = state
         .holds()
         .paused
-        .get(ALL)
-        .is_some_and(|pause| pause.why == PROC_WHY);
-    if ours {
-        state.set_pause(None);
+        .into_iter()
+        .filter(|(_, pause)| pause.why == PROC_WHY)
+        .map(|(key, _)| key)
+        .collect();
+    for key in &ours {
+        state.set_pause(key, None);
     }
     for line in state.read(KEPT).lines() {
         let Some((id, workers)) = line.split_once('=') else {
@@ -180,10 +182,10 @@ fn resume(state: &dyn WatchState, world: &dyn PressureWorld, pct: u64) {
         }
     }
     state.write(KEPT, "");
-    let what = if ours {
-        "runners resumed"
-    } else {
+    let what = if ours.is_empty() {
         "workers restored"
+    } else {
+        "runners resumed"
     };
     state.say(&format!("watchdog: process count back to {pct} %: {what}"));
 }

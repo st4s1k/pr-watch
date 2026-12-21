@@ -187,7 +187,7 @@ impl WatchState for Real {
         Holds::set(&self.state(), Kind::Stopped, id, &stop.value());
     }
 
-    fn set_pause(&self, why: Option<&str>) {
+    fn set_pause(&self, key: &str, why: Option<&str>) {
         let value = why.map_or(Value::Null, |why| {
             let at = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
             Pause {
@@ -196,7 +196,7 @@ impl WatchState for Real {
             }
             .value()
         });
-        Holds::set(&self.state(), Kind::Paused, ALL, &value);
+        Holds::set(&self.state(), Kind::Paused, key, &value);
     }
 
     fn read_topic(&self, name: &str) -> String {

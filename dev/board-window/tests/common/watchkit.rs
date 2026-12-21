@@ -1,7 +1,7 @@
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_dev::control::health::Problem;
-use prw_dev::control::holds::{Holds, Pause, Stop, ALL};
+use prw_dev::control::holds::{Holds, Pause, Stop};
 use prw_dev::reader::procs::Proc;
 use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
@@ -370,7 +370,7 @@ impl WatchState for Roles {
             .stopped
             .insert(id.into(), stop.clone());
     }
-    fn set_pause(&self, why: Option<&str>) {
+    fn set_pause(&self, key: &str, why: Option<&str>) {
         let paused = &mut self.borrow_mut().holds.paused;
         match why {
             Some(why) => {
@@ -378,10 +378,10 @@ impl WatchState for Roles {
                     at: "now".into(),
                     why: why.into(),
                 };
-                paused.insert(ALL.into(), pause);
+                paused.insert(key.into(), pause);
             }
             None => {
-                paused.remove(ALL);
+                paused.remove(key);
             }
         }
     }

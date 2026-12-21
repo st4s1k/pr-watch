@@ -61,7 +61,7 @@ impl WatchState for RefCell<Fake> {
         self.borrow().holds.clone()
     }
     fn keep_stop(&self, _id: &str, _stop: &Stop) {}
-    fn set_pause(&self, why: Option<&str>) {
+    fn set_pause(&self, key: &str, why: Option<&str>) {
         let paused = &mut self.borrow_mut().holds.paused;
         match why {
             Some(why) => {
@@ -69,10 +69,10 @@ impl WatchState for RefCell<Fake> {
                     at: "now".into(),
                     why: why.into(),
                 };
-                paused.insert(ALL.into(), pause);
+                paused.insert(key.into(), pause);
             }
             None => {
-                paused.remove(ALL);
+                paused.remove(key);
             }
         }
     }
@@ -134,7 +134,7 @@ fn at_80_percent_runners_pause_and_test_leftovers_sweep_once() {
 #[test]
 fn a_maintainers_pause_stays_through_and_after_recovery() {
     let w = fake(0);
-    w.set_pause(Some("mine"));
+    w.set_pause(ALL, Some("mine"));
     look(&w, 4300);
     assert_eq!(pause_why(&w).as_deref(), Some("mine"));
     look(&w, 2100);
@@ -180,11 +180,7 @@ fn below_50_percent_takes_back_the_pauses_a_lanes_resume_copied_and_keeps_the_ma
     let paused = w.borrow().holds.paused.clone();
     assert_eq!(paused, [("app".to_string(), pause("mine"))].into());
     assert!(
-        w.borrow()
-            .said
-            .last()
-            .unwrap()
-            .ends_with("runners resumed"),
+        w.borrow().said.last().unwrap().ends_with("runners resumed"),
         "{:?}",
         w.borrow().said
     );

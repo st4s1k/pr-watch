@@ -12,7 +12,7 @@ pub trait WatchState {
     fn stopped(&self) -> bool;
     fn holds(&self) -> Holds;
     fn keep_stop(&self, id: &str, stop: &Stop);
-    fn set_pause(&self, why: Option<&str>);
+    fn set_pause(&self, key: &str, why: Option<&str>);
     fn read_topic(&self, _name: &str) -> String {
         String::new()
     }

@@ -84,12 +84,12 @@ fn waits_after(what: &str, result: &str) -> Option<OwnStopMark> {
     stop.get()
 }
 
-fn waits_on_settled() -> Option<OwnStopMark> {
-    Some(OwnStopMark {
+fn waits_on_settled() -> OwnStopMark {
+    OwnStopMark {
         state: OwnStop::WAITS.into(),
         word: "settled".into(),
         tried: None,
-    })
+    }
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn a_ticket_workflow_word_that_failed_on_the_database_waits() {
             r#"Bash {"command":"ticket-workflow settled orders 167 f1 fixed"}"#,
             "ticket-workflow: pr-watch.db: database is locked",
         ),
-        waits_on_settled()
+        Some(waits_on_settled())
     );
 }
 
@@ -123,7 +123,11 @@ fn each_name_of_the_tools_with_a_path_or_exe_waits_on_a_database_error() {
             "prw: pr-watch.db: no such column: status",
         ),
     ] {
-        assert_eq!(waits_after(what, result), waits_on_settled(), "{what}");
+        assert_eq!(
+            waits_after(what, result),
+            Some(waits_on_settled()),
+            "{what}"
+        );
     }
 }
 

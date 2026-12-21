@@ -1009,12 +1009,15 @@ fn review_of(state_dir: &StateDir) -> Record {
         .unwrap()
 }
 
-fn says(state_dir: &StateDir, word: &str, payload: &Value) -> Value {
+fn heard(state_dir: &StateDir, id: &str, word: &str, payload: &Value) -> String {
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let out = Event::of(state_dir, &sessions, &programs, "orders-1-review")
+    Event::of(state_dir, &sessions, &programs, id)
         .apply(word, &payload.to_string())
-        .unwrap();
-    serde_json::from_str(&out).unwrap()
+        .unwrap()
+}
+
+fn says(state_dir: &StateDir, word: &str, payload: &Value) -> Value {
+    serde_json::from_str(&heard(state_dir, "orders-1-review", word, payload)).unwrap()
 }
 
 #[test]
@@ -1215,7 +1218,6 @@ fn claude_clear_keeps_session_live_and_tracks_new_conversation_id() {
 fn a_fix_session_whose_last_word_failed_on_the_database_waits_after_its_stop_hook() {
     let dir = Dir::new("own-stop");
     let state_dir = StateDir::new(&dir.0);
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     insert_provider_session(
         &state_dir,
         "fix-own",
@@ -1237,12 +1239,12 @@ fn a_fix_session_whose_last_word_failed_on_the_database_waits_after_its_stop_hoo
     let text: Vec<String> = lines.iter().map(Value::to_string).collect();
     std::fs::write(&transcript, text.join("\n")).unwrap();
 
-    Event::of(&state_dir, &sessions, &programs, "fix-own")
-        .apply(
-            "stop",
-            &json!({"transcript_path": transcript.to_str().unwrap()}).to_string(),
-        )
-        .unwrap();
+    heard(
+        &state_dir,
+        "fix-own",
+        "stop",
+        &json!({"transcript_path": transcript.to_str().unwrap()}),
+    );
 
     let conn = store::open(&state_dir.db()).unwrap();
     assert_eq!(

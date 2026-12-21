@@ -146,6 +146,7 @@ impl State for Pass {
                     &[
                         link(PassEvent::Resume, Pass::Running, APP_OR_YOU),
                         link(PassEvent::Stop, Pass::Ended, YOU),
+                        link(PassEvent::Hung, Pass::Ended, APP),
                         link(PassEvent::Drop, Pass::Ended, APP),
                         link(PassEvent::End, Pass::Ending, SESSION),
                     ]

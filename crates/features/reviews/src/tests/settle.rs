@@ -705,9 +705,10 @@ mod paused {
         }
     }
 
-    fn settle(w: &mut World) {
+    fn settle(w: &mut World, now: i64) {
         let mocks = Mocks::default();
         w.ctx(|state_dir, sessions, programs, ctx| {
+            ctx.now = now;
             Act::settle(
                 ctx,
                 state_dir,
@@ -760,7 +761,7 @@ mod paused {
         .put(&mut w.conn, "orders#302")
         .unwrap();
         session_ended(&mut w);
-        settle(&mut w);
+        settle(&mut w, NOW);
 
         assert_eq!(state(&mut w), "queued");
         assert_eq!(ended_head(&mut w), None);
@@ -789,7 +790,7 @@ mod paused {
         .put(&mut w.conn, KEY)
         .unwrap();
         session_ended(&mut w);
-        settle(&mut w);
+        settle(&mut w, NOW);
 
         assert_eq!(state(&mut w), "queued");
         let lock = Lock::get(&w.conn, KEY).unwrap();
@@ -803,16 +804,21 @@ mod paused {
     #[test]
     fn a_paused_review_whose_session_dies_twice_stops_and_shows_why() {
         let mut w = World::new("paused-died-twice");
+        w.picture(&Picture {
+            key: KEY.into(),
+            head: "abc1230".parse().ok(),
+            ..Picture::default()
+        });
         paused(&mut w);
         session_ended(&mut w);
-        settle(&mut w);
+        settle(&mut w, NOW);
         w.ctx(|_, _, _, ctx| {
             let pass = ReviewPass::of(KEY);
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
             pass.started(ctx, ID, false).unwrap();
             pass.advance(ctx, PassEvent::Pause, Who::App).unwrap();
         });
-        settle(&mut w);
+        settle(&mut w, NOW + 60);
 
         assert_eq!(state(&mut w), "ended");
         let runs = crate::runs::Runs::list(&w.conn, KEY).unwrap();

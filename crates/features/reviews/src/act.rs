@@ -219,13 +219,18 @@ impl Act {
                     for held in Claim::of_session(ctx.conn, &id)? {
                         Claim::release(ctx.conn, &held, &id)?;
                     }
-                    if state == "running" {
+                    if state == "running" || Self::reviewable(ctx, &key) {
                         let cause = ActRule::dead_session_cause(never_began);
                         let retried =
                             hung.end_running(ctx, &key, PassEvent::Hung, Who::App, cause)?;
                         if !retried {
                             Entry::del(ctx.conn, &key)?;
                             Hold::clear(ctx.conn, &key)?;
+                        } else if state == "paused" {
+                            if let Some(mut entry) = Entry::get(ctx.conn, &key)? {
+                                entry.placed = Some(0);
+                                entry.put(ctx.conn, &key)?;
+                            }
                         }
                     } else {
                         pass.advance(ctx, PassEvent::Drop, Who::App)?;

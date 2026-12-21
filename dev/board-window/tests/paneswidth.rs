@@ -421,7 +421,7 @@ fn collect_text_positions(
 
 #[test]
 fn d4_lanes_cells_aligned_to_whole_pixels() {
-    let h = draw_card_high(DevCard::Lanes, 520.0, 2400.0, lanes_done_board());
+    let h = draw_card_high(DevCard::Lanes, 1200.0, 2400.0, lanes_done_board());
     let mut texts = Vec::new();
     collect_text_positions(&h.output().shapes, &mut texts);
     let done_frame = common::card(&h, "FEATURES DONE").frame;
@@ -463,4 +463,37 @@ fn d12_lanes_and_runners_row_pitch_is_22px() {
         (runners_pitch - 22.0).abs() <= 0.5,
         "Runners table row pitch is {runners_pitch}, expected 22.0"
     );
+}
+
+#[test]
+fn d9_narrow_lanes_drops_minor_columns_and_keeps_title_readable() {
+    let b_narrow = lanes_done_board();
+    let h_narrow = draw_card_high(DevCard::Lanes, 520.0, 2400.0, b_narrow);
+    for gone in ["Model", "Effort", "Est.", "Used"] {
+        assert!(
+            h_narrow.query_all_by_label(gone).next().is_none(),
+            "narrow lanes must drop minor column {gone}"
+        );
+    }
+    assert!(h_narrow.query_all_by_label("Title").next().is_some());
+    assert!(h_narrow.query_all_by_label("Priority").next().is_some());
+    let queue_frame = common::card(&h_narrow, "FEATURES QUEUE").frame;
+    let done_frame = common::card(&h_narrow, "FEATURES DONE").frame;
+    for (words, rect) in collect_clipped_texts(&h_narrow.output().shapes) {
+        if queue_frame.contains(rect.center()) || done_frame.contains(rect.center()) {
+            let body = words.trim_end_matches('…');
+            assert!(
+                !(words.ends_with('…') && body.chars().count() <= 5),
+                "unexpected 3-5 char clipped cell {words:?} in narrow lanes"
+            );
+        }
+    }
+
+    let h_wide = draw_card_high(DevCard::Lanes, 1600.0, 2400.0, lanes_done_board());
+    for kept in ["Model", "Effort", "Est.", "Used", "Title", "Priority"] {
+        assert!(
+            h_wide.query_all_by_label(kept).next().is_some(),
+            "wide lanes must keep column {kept}"
+        );
+    }
 }

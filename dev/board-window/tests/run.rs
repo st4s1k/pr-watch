@@ -1223,17 +1223,17 @@ fn clear_on_a_finished_error_and_none_on_an_unfinished_one() {
     let rows = common::errors_of(&r).unwrap().rows;
     let (id, shown, open) = (
         rows[0].clear_key(),
-        rows[0].message.clone(),
-        rows[1].message.clone(),
+        common::error_label(&rows[0]),
+        common::error_label(&rows[1]),
     );
     let mut h = running(r.clone(), &rec, WIDE);
     fold(&mut h, "Errors");
     tall(&mut h);
-    hover(&mut h, &first(&json!({"title": shown})));
+    hover(&mut h, &shown);
     click_in(&mut h, "ERRORS", "Clear");
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), [format!("errorwatch --clear-shown {id}")]);
-    hover(&mut h, &first(&json!({"title": open})));
+    hover(&mut h, &open);
     assert!(
         h.query_all(By::new().label("Clear").role(Role::Button))
             .next()
@@ -1297,11 +1297,7 @@ fn each_link_opens_its_page() {
     open_link(&mut h, &queued, "Its spec");
     assert_eq!(opened_urls(&h), ["file:///x/specs/a%20b.md"]);
     let error = common::errors_of(&r).unwrap().rows.remove(0);
-    open_link(
-        &mut h,
-        &first(&json!({"title": error.message})),
-        "Its record",
-    );
+    open_link(&mut h, &common::error_label(&error), "Its record");
     assert_eq!(opened_urls(&h), [error.link]);
     h.get_by_label("abc1234").click();
     h.step();

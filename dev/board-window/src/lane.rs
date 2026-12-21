@@ -36,10 +36,10 @@ const ITEM_TEXT: &str = "Its text is in the item's file in ~/.pr-watch-dev/queue
 const DONE: [Col; 7] = [
     col("When", Cell::Time),
     col("Title", Cell::Title),
-    col("Size", Cell::Size),
-    col("Model", Cell::Fixed),
-    col("Effort", Cell::Fixed),
-    col("Used", Cell::Cost),
+    col("Size", Cell::Size).minor(),
+    col("Model", Cell::Fixed).minor(),
+    col("Effort", Cell::Fixed).minor(),
+    col("Used", Cell::Cost).minor(),
     col("Commit", Cell::Hash),
 ];
 
@@ -47,9 +47,9 @@ const PARKED: [Col; 7] = [
     col("When", Cell::Time),
     col("Name", Cell::Name),
     col("Title", Cell::Title),
-    col("Model", Cell::Fixed),
-    col("Effort", Cell::Fixed),
-    col("Est.", Cell::Cost),
+    col("Model", Cell::Fixed).minor(),
+    col("Effort", Cell::Fixed).minor(),
+    col("Est.", Cell::Cost).minor(),
     col("Waits for", Cell::Quiet),
 ];
 

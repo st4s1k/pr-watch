@@ -57,13 +57,26 @@ impl Cell {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Col<'a> {
     pub name: &'a str,
     pub cell: Cell,
+    pub minor: bool,
 }
 
 pub const fn col(name: &str, cell: Cell) -> Col<'_> {
-    Col { name, cell }
+    Col {
+        name,
+        cell,
+        minor: false,
+    }
+}
+
+impl Col<'_> {
+    pub const fn minor(mut self) -> Self {
+        self.minor = true;
+        self
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -239,9 +252,11 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let ctx = ui.ctx().clone();
     let (ui_room, slot) = (ui.available_width(), action_slot(&ctx, t.actions, &all));
     let widths_calc = Widths::new(&ctx, &all);
-    let mut col_state = ColWidths::load(&ctx, t.key);
     let gap_x = ui.spacing().item_spacing.x;
-    col_state.sync(&widths_calc, t.columns, ui_room, slot, gap_x);
+    let kept = widths_calc.drawn(t.columns, ui_room, slot, gap_x);
+    let drawn_cols: Vec<Col<'_>> = kept.iter().map(|&i| t.columns[i]).collect();
+    let mut col_state = ColWidths::load(&ctx, t.key);
+    col_state.sync_drawn(&widths_calc, &drawn_cols, &kept, ui_room, slot, gap_x);
     let total_w = col_state.total(gap_x);
     let needs_hscroll = total_w > ui_room + 0.5;
     let table_w = total_w.max(ui_room);
@@ -250,7 +265,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let outer_left = ui.cursor().left();
     let was = hovered_row(&ctx, t.key);
     let mut now = None;
-    let last = t.columns.len() - 1;
+    let last = drawn_cols.len().saturating_sub(1);
     let mut names = vec![];
     let rows = &all;
     let sense = DragRow::sense(b, &t);
@@ -260,7 +275,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         ui.set_width(table_w);
         let top = ui.cursor().top();
         let head_left = ui.cursor().left();
-        let mut head_rects = Vec::with_capacity(t.columns.len());
+        let mut head_rects = Vec::with_capacity(drawn_cols.len());
         TableParts::row_strip(
             ui,
             (t.key, "head"),
@@ -268,10 +283,10 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
             &sizes,
             Some(tok.head),
             |strip| {
-                for i in 0..t.columns.len() {
+                for (d, &full_i) in kept.iter().enumerate() {
                     strip.cell(|ui| {
                         head_rects.push(ui.max_rect());
-                        t.draw_head_cell(ui, b, i, armed, &mut names);
+                        t.draw_head_cell(ui, b, &drawn_cols, d, full_i, &mut names);
                     });
                 }
             },
@@ -282,20 +297,21 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
             head_rect.bottom() - 0.5,
             Stroke::new(1.0, tok.hair),
         );
-        let resized = t.draw_dividers(
-            ui,
-            &head_rects,
-            head_rect,
-            &widths_calc,
-            &mut col_state,
-            slot,
-        );
+        let head = DrawnHead {
+            cols: &drawn_cols,
+            kept: &kept,
+            rects: &head_rects,
+            rect: head_rect,
+        };
+        let resized = t.draw_dividers(ui, &head, &widths_calc, &mut col_state, slot);
         col_state.save(&ctx, t.key);
         if resized {
             ctx.request_repaint();
         }
         let ctx_row = RowDraw {
             rows,
+            drawn_cols: &drawn_cols,
+            kept: &kept,
             sizes: &sizes,
             was,
             slot,
@@ -331,6 +347,8 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
 
 struct RowDraw<'a> {
     rows: &'a [Row],
+    drawn_cols: &'a [Col<'a>],
+    kept: &'a [usize],
     sizes: &'a [Size],
     was: Option<usize>,
     slot: f32,
@@ -342,6 +360,13 @@ struct RowDraw<'a> {
     sense: Sense,
     jump: Option<usize>,
     tok: &'a theme::Palette,
+}
+
+struct DrawnHead<'a> {
+    cols: &'a [Col<'a>],
+    kept: &'a [usize],
+    rects: &'a [Rect],
+    rect: Rect,
 }
 
 impl Table<'_> {
@@ -386,50 +411,8 @@ impl Table<'_> {
             Id::unique(("board-window-row", self.key, i)),
             d.sense,
         );
-        let tint = if open || d.was == Some(i) {
-            Some(ui.visuals().widgets.hovered.bg_fill)
-        } else if i % 2 == 1 {
-            Some(ui.visuals().faint_bg_color)
-        } else {
-            None
-        };
         ui.scope_builder(UiBuilder::new().max_rect(row_rect), |ui| {
-            TableParts::row_strip(ui, (self.key, "row", i), closed, d.sizes, tint, |strip| {
-                for (c, cell) in r.cells.iter().enumerate() {
-                    let kind = self.columns[c].cell;
-                    let hovered_acts =
-                        d.was == Some(i) && RowMenu::has_action(self.actions, self.act, r);
-                    let acts =
-                        c == d.last && (r.cut.is_some() || r.discuss.is_some() || hovered_acts);
-                    let room = if acts { d.slot } else { 0.0 };
-                    let pad_right = Self::pad_right_after(self.columns, c);
-                    strip.cell(|ui| {
-                        RowMenu::tint(ui, r, c == 0);
-                        if room == 0.0 {
-                            cells.show(ui, c, kind, cell, pad_right);
-                        } else {
-                            let line = Layout::left_to_right(Align::Center);
-                            let words = vec2((ui.available_width() - room).max(0.0), closed);
-                            ui.allocate_ui_with_layout(words, line, |ui| {
-                                cells.show(ui, c, kind, cell, pad_right);
-                            });
-                            ui.with_layout(line, |ui| {
-                                if let Some(cut) = &r.cut {
-                                    RowMenu::cut_actions(ui, b, r, cut);
-                                    if b.confirm_cut.as_deref() != Some(cut.id.as_str()) {
-                                        RowMenu::discuss_actions(ui, b, r);
-                                    }
-                                } else {
-                                    RowMenu::discuss_actions(ui, b, r);
-                                    if hovered_acts {
-                                        RowMenu::actions(ui, b, self.actions, self.act, r);
-                                    }
-                                }
-                            });
-                        }
-                    });
-                }
-            });
+            self.draw_row_strip(ui, b, i, &cells, d);
         });
         if d.jump == Some(i) {
             row_res.scroll_to_me(Some(Align::Center));
@@ -460,6 +443,70 @@ impl Table<'_> {
         hovered
     }
 
+    fn draw_row_strip(
+        &self,
+        ui: &mut Ui,
+        b: &mut Board,
+        i: usize,
+        cells: &Cells<'_>,
+        d: &RowDraw<'_>,
+    ) {
+        let r = &d.rows[i];
+        let closed = if r.under.is_empty() {
+            ROW_HIGH
+        } else {
+            TWO_HIGH
+        };
+        let open = b
+            .opened
+            .as_ref()
+            .is_some_and(|(key, title)| key == self.key && *title == r.title);
+        let tint = if open || d.was == Some(i) {
+            Some(ui.visuals().widgets.hovered.bg_fill)
+        } else if i % 2 == 1 {
+            Some(ui.visuals().faint_bg_color)
+        } else {
+            None
+        };
+        TableParts::row_strip(ui, (self.key, "row", i), closed, d.sizes, tint, |strip| {
+            for (col_idx, &full_c) in d.kept.iter().enumerate() {
+                let cell = r.cells.get(full_c).map_or("", String::as_str);
+                let kind = d.drawn_cols[col_idx].cell;
+                let hovered_acts =
+                    d.was == Some(i) && RowMenu::has_action(self.actions, self.act, r);
+                let acts =
+                    col_idx == d.last && (r.cut.is_some() || r.discuss.is_some() || hovered_acts);
+                let room = if acts { d.slot } else { 0.0 };
+                let pad_right = Self::pad_right_after(d.drawn_cols, col_idx);
+                strip.cell(|ui| {
+                    RowMenu::tint(ui, r, col_idx == 0);
+                    if room == 0.0 {
+                        cells.show(ui, full_c, kind, cell, pad_right);
+                    } else {
+                        let line = Layout::left_to_right(Align::Center);
+                        let words = vec2((ui.available_width() - room).max(0.0), closed);
+                        ui.allocate_ui_with_layout(words, line, |ui| {
+                            cells.show(ui, full_c, kind, cell, pad_right);
+                        });
+                        ui.with_layout(line, |ui| {
+                            if let Some(cut) = &r.cut {
+                                RowMenu::cut_actions(ui, b, r, cut);
+                                if b.confirm_cut.as_deref() != Some(cut.id.as_str()) {
+                                    RowMenu::discuss_actions(ui, b, r);
+                                }
+                            } else {
+                                RowMenu::discuss_actions(ui, b, r);
+                                if hovered_acts {
+                                    RowMenu::actions(ui, b, self.actions, self.act, r);
+                                }
+                            }
+                        });
+                    }
+                });
+            }
+        });
+    }
+
     pub(crate) fn pad_right_after(cols: &[Col<'_>], i: usize) -> bool {
         cols[i].cell.is_right()
             && cols
@@ -471,14 +518,16 @@ impl Table<'_> {
         &self,
         ui: &mut Ui,
         b: &mut Board,
-        i: usize,
-        armed: bool,
+        drawn_cols: &[Col<'_>],
+        drawn_i: usize,
+        full_i: usize,
         names: &mut Vec<(String, Rect)>,
     ) {
+        let armed = b.selected.as_deref() == Some(self.key);
         let ctx = ui.ctx().clone();
         let tok = theme::tokens(&ctx);
-        let c = &self.columns[i];
-        let pad_right = Self::pad_right_after(self.columns, i);
+        let c = &drawn_cols[drawn_i];
+        let pad_right = Self::pad_right_after(drawn_cols, drawn_i);
         if c.cell == Cell::Number {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if pad_right {
@@ -506,7 +555,7 @@ impl Table<'_> {
             let sorted_here = b
                 .sorts
                 .get(self.key)
-                .filter(|(col, _)| *col == i)
+                .filter(|(col, _)| *col == full_i)
                 .map(|(_, up)| *up);
             let colour = if sorted_here.is_some() {
                 tok.muted
@@ -532,7 +581,7 @@ impl Table<'_> {
                 .clicked()
                 && armed
             {
-                b.sorts.click(self.key, i);
+                b.sorts.click(self.key, full_i);
             }
             if let Some(up) = sorted_here {
                 let icon = if up { Icon::ArrowUp } else { Icon::ArrowDown };
@@ -544,26 +593,25 @@ impl Table<'_> {
     fn draw_dividers(
         &self,
         ui: &mut Ui,
-        head_rects: &[Rect],
-        head_rect: Rect,
+        head: &DrawnHead<'_>,
         widths_calc: &Widths<'_>,
         col_state: &mut ColWidths,
         slot: f32,
     ) -> bool {
         let tok = theme::tokens(ui.ctx());
-        let last = self.columns.len().saturating_sub(1);
+        let last = head.cols.len().saturating_sub(1);
         let mut resized = false;
         for i in 0..last {
-            let Some((left_col, right_col)) = head_rects.get(i).zip(head_rects.get(i + 1)) else {
+            let Some((left_col, right_col)) = head.rects.get(i).zip(head.rects.get(i + 1)) else {
                 continue;
             };
             let x = left_col.right().midpoint(right_col.left());
-            let hit = Rect::from_x_y_ranges((x - 4.0)..=(x + 4.0), head_rect.y_range());
+            let hit = Rect::from_x_y_ranges((x - 4.0)..=(x + 4.0), head.rect.y_range());
             let id = Id::unique(("board-window-col-resize", self.key, i));
             let res = ui
                 .interact(hit, id, Sense::click_and_drag())
                 .on_hover_cursor(CursorIcon::ResizeHorizontal);
-            let label = format!("Resize {}", self.columns[i].name);
+            let label = format!("Resize {}", head.cols[i].name);
             res.widget_info(|| WidgetInfo::labeled(Role::Splitter, true, &label));
             let active = res.hovered() || res.dragged();
             if active {
@@ -576,19 +624,19 @@ impl Table<'_> {
             };
             ui.painter().vline(
                 x,
-                (head_rect.top() + 3.0)..=(head_rect.bottom() - 3.0),
+                (head.rect.top() + 3.0)..=(head.rect.bottom() - 3.0),
                 Stroke::new(stroke_w, colour),
             );
             if res.double_clicked() {
-                let mut target = widths_calc.auto_fit(&self.columns[i], i, i == last, slot);
-                if Self::pad_right_after(self.columns, i) {
+                let mut target = widths_calc.auto_fit(&head.cols[i], head.kept[i], i == last, slot);
+                if Self::pad_right_after(head.cols, i) {
                     target += theme::SECTION_GAP;
                 }
-                resized |= col_state.auto_fit(i, target, self.columns);
+                resized |= col_state.auto_fit(i, target, head.cols);
             } else if res.dragged() {
                 let delta = res.drag_delta().x;
                 if delta != 0.0 {
-                    resized |= col_state.drag(i, delta, self.columns);
+                    resized |= col_state.drag(i, delta, head.cols);
                 }
             }
         }

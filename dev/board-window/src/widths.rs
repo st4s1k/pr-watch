@@ -40,9 +40,23 @@ impl ColWidths {
         ctx.data_mut(|d| d.insert_temp(Self::id(key), self.clone()));
     }
 
+    #[cfg(test)]
     pub fn sync(&mut self, widths: &Widths<'_>, cols: &[Col], room: f32, slot: f32, gap: f32) {
+        let kept: Vec<usize> = (0..cols.len()).collect();
+        self.sync_drawn(widths, cols, &kept, room, slot, gap);
+    }
+
+    pub fn sync_drawn(
+        &mut self,
+        widths: &Widths<'_>,
+        cols: &[Col],
+        kept: &[usize],
+        room: f32,
+        slot: f32,
+        gap: f32,
+    ) {
         if !self.customized || self.cols.len() != cols.len() || (self.room - room).abs() > 0.5 {
-            self.cols = widths.fit_exact(cols, room, slot, gap);
+            self.cols = widths.fit_exact_idx(cols, kept, room, slot, gap);
             self.room = room;
             self.customized = false;
         }
@@ -144,17 +158,17 @@ impl<'a> Widths<'a> {
         cells.max(name) + SIDES
     }
 
-    fn min_width(&self, cols: &[Col], i: usize) -> f32 {
-        let base = match cols[i].cell {
+    fn min_width_idx(&self, cols: &[Col], d: usize, full: usize) -> f32 {
+        let base = match cols[d].cell {
             Cell::Title => MIN_TITLE,
             Cell::Pill | Cell::Letter | Cell::Priority => {
-                self.widest(i, &semibold(SMALL), PILL).max(MIN_COL)
+                self.widest(full, &semibold(SMALL), PILL).max(MIN_COL)
             }
-            Cell::Size => self.widest_size(i).max(MIN_COL),
+            Cell::Size => self.widest_size(full).max(MIN_COL),
             Cell::Time => (Self::text(self.ctx, "00:00", regular(BODY)).ceil() + 6.0).max(MIN_COL),
             _ => MIN_COL,
         };
-        let pad = if Table::pad_right_after(cols, i) {
+        let pad = if Table::pad_right_after(cols, d) {
             SECTION_GAP
         } else {
             0.0
@@ -162,26 +176,69 @@ impl<'a> Widths<'a> {
         base + pad
     }
 
+    fn natural_col(&self, cols: &[Col], d: usize, full: usize) -> f32 {
+        let c = &cols[d];
+        let base = match c.cell {
+            Cell::Title => 0.0,
+            Cell::Number => NUMBER
+                .max(self.widest(full, &regular(BODY), SIDES))
+                .max(Self::text(self.ctx, c.name, regular(SMALL)) + SIDES),
+            Cell::Name | Cell::Quiet => self.fit(c, full).min(CAP),
+            _ => self.fit(c, full),
+        };
+        if c.cell != Cell::Title && Table::pad_right_after(cols, d) {
+            base + SECTION_GAP
+        } else {
+            base
+        }
+    }
+
+    pub fn drawn(&self, cols: &[Col], room: f32, slot: f32, gap: f32) -> Vec<usize> {
+        let mut kept: Vec<usize> = (0..cols.len()).collect();
+        if !cols.iter().any(|c| c.cell == Cell::Title) {
+            return kept;
+        }
+        loop {
+            let sub: Vec<Col<'_>> = kept.iter().map(|&i| cols[i]).collect();
+            let natural: f32 = kept
+                .iter()
+                .enumerate()
+                .filter(|&(d, _)| sub[d].cell != Cell::Title)
+                .map(|(d, &full)| self.natural_col(&sub, d, full))
+                .sum();
+            let last_slot = if sub.last().is_some_and(|c| c.cell != Cell::Title) {
+                slot
+            } else {
+                0.0
+            };
+            let gaps = u16::try_from(sub.len().saturating_sub(1)).map_or(0.0, f32::from) * gap;
+            if natural + last_slot + gaps <= room - TITLE {
+                break;
+            }
+            let Some(drop_at) = kept.iter().rposition(|&i| cols[i].minor) else {
+                break;
+            };
+            kept.remove(drop_at);
+        }
+        kept
+    }
+
+    #[cfg(test)]
     pub fn fit_all(&self, cols: &[Col], room: f32, slot: f32) -> Vec<f32> {
-        let mins: Vec<f32> = (0..cols.len()).map(|i| self.min_width(cols, i)).collect();
-        let mut w: Vec<f32> = cols
+        let kept: Vec<usize> = (0..cols.len()).collect();
+        self.fit_all_idx(cols, &kept, room, slot)
+    }
+
+    pub fn fit_all_idx(&self, cols: &[Col], kept: &[usize], room: f32, slot: f32) -> Vec<f32> {
+        let mins: Vec<f32> = kept
             .iter()
             .enumerate()
-            .map(|(i, c)| {
-                let base = match c.cell {
-                    Cell::Title => 0.0,
-                    Cell::Number => NUMBER
-                        .max(self.widest(i, &regular(BODY), SIDES))
-                        .max(Self::text(self.ctx, c.name, regular(SMALL)) + SIDES),
-                    Cell::Name | Cell::Quiet => self.fit(c, i).min(CAP),
-                    _ => self.fit(c, i),
-                };
-                if c.cell != Cell::Title && Table::pad_right_after(cols, i) {
-                    base + SECTION_GAP
-                } else {
-                    base
-                }
-            })
+            .map(|(d, &full)| self.min_width_idx(cols, d, full))
+            .collect();
+        let mut w: Vec<f32> = kept
+            .iter()
+            .enumerate()
+            .map(|(d, &full)| self.natural_col(cols, d, full))
             .collect();
         if let Some(l) = w
             .last_mut()
@@ -206,12 +263,23 @@ impl<'a> Widths<'a> {
         w
     }
 
-    pub fn fit_exact(&self, cols: &[Col], room: f32, slot: f32, gap: f32) -> Vec<f32> {
+    pub fn fit_exact_idx(
+        &self,
+        cols: &[Col],
+        kept: &[usize],
+        room: f32,
+        slot: f32,
+        gap: f32,
+    ) -> Vec<f32> {
         if cols.is_empty() {
             return vec![];
         }
-        let mins: Vec<f32> = (0..cols.len()).map(|i| self.min_width(cols, i)).collect();
-        let mut w = self.fit_all(cols, room, slot);
+        let mins: Vec<f32> = kept
+            .iter()
+            .enumerate()
+            .map(|(d, &full)| self.min_width_idx(cols, d, full))
+            .collect();
+        let mut w = self.fit_all_idx(cols, kept, room, slot);
         let gaps = u16::try_from(cols.len().saturating_sub(1)).map_or(0.0, f32::from) * gap;
         let usable = (room - gaps).max(0.0);
         for (i, c) in cols.iter().enumerate() {

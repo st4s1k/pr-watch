@@ -7,7 +7,6 @@ use crate::sessionview::{Target, View};
 use crate::side::Side;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
-use prw_ui::icons::Icon;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, regular, semibold, Tone, BODY, SMALL_GAP};
 
@@ -157,9 +156,8 @@ impl DigsCard {
         let live = b.snap.job_session("dig").cloned();
         let minutes = live.as_ref().map(|s| s.minutes);
         let gate = b.snap.usage.held.clone();
-        let head = Head::new(Self::KEY, "Digs")
-            .facts(Self::heading_facts(&all, minutes, gate.as_ref()))
-            .icon(Some(Icon::Logs));
+        let head =
+            Head::new(Self::KEY, "Digs").facts(Self::heading_facts(&all, minutes, gate.as_ref()));
         section(ui, b, false, &head, |_, _| {}, Self::body);
     }
 

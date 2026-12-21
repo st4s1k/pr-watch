@@ -242,14 +242,17 @@ pub(crate) fn most_share(shares: &Shares) -> f32 {
         .fold(1.0, f32::max)
 }
 
-type NowRow<'a> = (
-    &'a str,
-    &'a str,
-    (String, Tone, Option<String>),
-    Share,
-    bool,
-    Option<String>,
-);
+struct NowRow<'a> {
+    key: &'a str,
+    name: &'a str,
+    words: String,
+    tone: Tone,
+    why: Option<String>,
+    share: Share,
+    running: bool,
+    read: bool,
+    idle: Option<String>,
+}
 
 pub(crate) fn show_shares(snap: &Snapshot) -> bool {
     let step = crate::sources::Sources::in_use(&snap.settings);
@@ -279,36 +282,105 @@ fn idle_hover(snap: &Snapshot, lane: &str) -> String {
     why.into_iter().chain([gate]).collect::<Vec<_>>().join("\n")
 }
 
+impl NowRow<'static> {
+    fn all(snap: &Snapshot) -> Vec<NowRow<'static>> {
+        let shares = &snap.shares;
+        RUNNERS
+            .iter()
+            .map(|(key, name)| {
+                let id = if key.is_empty() { "runner" } else { key };
+                let lane = if key.is_empty() { "queue" } else { key };
+                let share = share(shares, id);
+                let err = Err(Error::Unread("not read".into()));
+                let runner = snap.lane(lane).map_or(&err, |l| &l.runner);
+                let (words, tone, building) = RowState::of(snap, lane, runner);
+                let waits = runner.as_ref().is_ok_and(|r| r.state == State::Waiting)
+                    && words.starts_with("Waiting");
+                let idle = waits.then(|| idle_hover(snap, lane));
+                let why = NoSession::row_why(snap, lane, runner, building);
+                let running = runner.as_ref().is_ok_and(|r| r.running);
+                let read = runner.is_ok();
+                NowRow {
+                    key,
+                    name,
+                    words,
+                    tone,
+                    why,
+                    share,
+                    running,
+                    read,
+                    idle,
+                }
+            })
+            .collect()
+    }
+
+    fn draw(
+        &self,
+        row: &mut egui_extras::TableRow<'_, '_>,
+        b: &mut Board,
+        has_shares: bool,
+        most: f32,
+        label_w: f32,
+    ) {
+        row.col(|ui| {
+            ui.spacing_mut().item_spacing.x = BTNS_GAP;
+            let owner = if self.key.is_empty() {
+                "runner"
+            } else {
+                self.key
+            };
+            let lane = if self.key.is_empty() {
+                "queue"
+            } else {
+                self.key
+            };
+            row_buttons(
+                ui,
+                b,
+                owner,
+                lane,
+                self.why.as_deref(),
+                self.running,
+                self.read,
+            );
+        });
+        row.col(|ui| {
+            let t = theme::tokens(ui.ctx());
+            dot(ui, self.tone.colour(t), true);
+            ui.add(Label::new(RichText::new(self.name).color(t.text)).truncate());
+        });
+        row.col(|ui| {
+            let t = theme::tokens(ui.ctx());
+            let label = ui.add(
+                Label::new(RichText::new(&self.words).color(self.tone.colour(t)))
+                    .truncate()
+                    .show_tooltip_when_elided(false),
+            );
+            if let Some(tip) = &self.idle {
+                label.on_hover_text(tip);
+            } else {
+                label.on_hover_text(&self.words);
+            }
+        });
+        if has_shares {
+            row.col(|ui| {
+                share_bar(ui, self.share.bar / most, &self.share, label_w);
+            });
+        }
+    }
+}
+
 fn now(ui: &mut Ui, b: &mut Board) {
     let t = theme::tokens(ui.ctx());
     let has_shares = show_shares(&b.snap);
     let shares = &b.snap.shares;
-    let rows: Vec<NowRow> = RUNNERS
-        .iter()
-        .map(|(key, name)| {
-            let id = if key.is_empty() { "runner" } else { key };
-            let lane = if key.is_empty() { "queue" } else { key };
-            let share = share(shares, id);
-            let err = Err(Error::Unread("not read".into()));
-            let runner = b.snap.lane(lane).map_or(&err, |l| &l.runner);
-            let (words, tone, building) = RowState::of(&b.snap, lane, runner);
-            let waits = runner.as_ref().is_ok_and(|r| r.state == State::Waiting)
-                && words.starts_with("Waiting");
-            let idle = waits.then(|| idle_hover(&b.snap, lane));
-            let state = (
-                words,
-                tone,
-                NoSession::row_why(&b.snap, lane, runner, building),
-            );
-            let running = runner.as_ref().is_ok_and(|r| r.running);
-            (*key, *name, state, share, running, idle)
-        })
-        .collect();
+    let rows = NowRow::all(&b.snap);
     let others = share(shares, "others");
     let most = most_share(shares);
     let label_w = rows
         .iter()
-        .map(|x| x.3.words.as_str())
+        .map(|x| x.share.words.as_str())
         .chain([others.words.as_str()])
         .map(|w| {
             ui.painter()
@@ -320,7 +392,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
     let runner_w = rows
         .iter()
         .map(|x| {
-            crate::widths::Widths::text(ui.ctx(), x.1, regular(BODY)) + theme::SECTION_GAP * 2.0
+            crate::widths::Widths::text(ui.ctx(), x.name, regular(BODY)) + theme::SECTION_GAP * 2.0
         })
         .fold(RUNNER_MIN, f32::max);
     let room = ui.available_width();
@@ -328,7 +400,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
     let state_w = if has_shares {
         let state_want = rows
             .iter()
-            .map(|x| crate::widths::Widths::text(ui.ctx(), &x.2 .0, regular(BODY)))
+            .map(|x| crate::widths::Widths::text(ui.ctx(), &x.words, regular(BODY)))
             .chain(
                 ["State"]
                     .into_iter()
@@ -372,35 +444,9 @@ fn now(ui: &mut Ui, b: &mut Board) {
                         }
                     })
                     .body(|mut body| {
-                        for (key, name, (words, tone, why), share, running, idle) in rows {
+                        for row_data in &rows {
                             body.row(TableParts::ROW_HIGH, |mut row| {
-                                row.col(|ui| {
-                                    ui.spacing_mut().item_spacing.x = BTNS_GAP;
-                                    let owner = if key.is_empty() { "runner" } else { key };
-                                    let lane = if key.is_empty() { "queue" } else { key };
-                                    row_buttons(ui, b, owner, lane, why.as_deref(), running);
-                                });
-                                row.col(|ui| {
-                                    dot(ui, tone.colour(t), true);
-                                    ui.add(
-                                        Label::new(RichText::new(name).color(t.text)).truncate(),
-                                    );
-                                });
-                                row.col(|ui| {
-                                    let label = ui.add(
-                                        Label::new(RichText::new(&words).color(tone.colour(t)))
-                                            .truncate()
-                                            .show_tooltip_when_elided(false),
-                                    );
-                                    if let Some(tip) = idle {
-                                        label.on_hover_text(tip);
-                                    } else {
-                                        label.on_hover_text(&words);
-                                    }
-                                });
-                                if has_shares {
-                                    row.col(|ui| share_bar(ui, share.bar / most, &share, label_w));
-                                }
+                                row_data.draw(&mut row, b, has_shares, most, label_w);
                             });
                         }
                         if has_shares {
@@ -488,29 +534,35 @@ fn row_buttons(
     lane: &str,
     why: Option<&str>,
     running: bool,
+    read: bool,
 ) {
     let held = RowState::paused_by_you(&b.snap, lane).is_some();
+    let unread = (!read).then_some("State not read yet");
     if !running {
-        Controls::quiet(
+        Controls::quiet_why(
             ui,
             b,
             Icon::Play,
             "Start",
             owner,
-            true,
-            cmd(&[&format!("start-{lane}")]),
+            unread,
+            if read {
+                cmd(&[&format!("start-{lane}")])
+            } else {
+                vec![]
+            },
         );
     } else if held {
-        Controls::quiet(
+        Controls::quiet_why(
             ui,
             b,
             Icon::Play,
             "Resume",
             owner,
-            true,
-            cmd(&["resume", lane]),
+            unread,
+            if read { cmd(&["resume", lane]) } else { vec![] },
         );
-    } else if Controls::quiet(ui, b, Icon::Pause, "Pause", owner, true, vec![]) {
+    } else if Controls::quiet_why(ui, b, Icon::Pause, "Pause", owner, unread, vec![]) {
         pausewhy::ask(
             ui.ctx(),
             pausewhy::Ask::new(

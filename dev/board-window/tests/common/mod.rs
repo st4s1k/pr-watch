@@ -277,6 +277,13 @@ pub fn first(h: &Value) -> String {
     title(&h["title"]).chars().take(30).collect()
 }
 
+pub fn error_label(row: &prw_dev::reader::errors::ErrorRow) -> String {
+    row.message.strip_prefix(&row.id).map_or_else(
+        || row.message.clone(),
+        |w| format!("{} {}", w.trim(), row.id),
+    )
+}
+
 pub struct World(PathBuf);
 
 impl World {

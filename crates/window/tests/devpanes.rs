@@ -150,8 +150,7 @@ fn dev_view_menu_lists_dev_group_and_every_pane_draws() {
             .query_all_by_label(title)
             .filter(|node| node.accesskit_node().toggled().is_none())
             .count();
-        let expected = if tool == Tool::Topics { 2 } else { 1 };
-        assert_eq!(count, expected, "{tool:?} shows {title} {expected} time(s)");
+        assert_eq!(count, 1, "{tool:?} shows {title} once");
     }
 }
 
@@ -2435,7 +2434,7 @@ fn build_alerts_shows_errors_and_notifications_sections_and_empty_state() {
     let rect = harness.state().pane_rect(Pane::BuildAlerts).unwrap();
     for label in [
         "Errors",
-        "Check now",
+        "Read again",
         "Clear done",
         "error err-01",
         "Notifications",

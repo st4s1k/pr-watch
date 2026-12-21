@@ -423,4 +423,24 @@ fn topics_pane_draws_no_inner_topics_head_and_keeps_facts_and_digs() {
         h.query_all_by_label("Needs you").next().is_some(),
         "Topics facts stay above the rows"
     );
+    let fold_digs = h.get_by_label("fold Digs").rect();
+    let digs_title = h.get_by_label("Digs").rect();
+    assert!(
+        digs_title.left() - fold_digs.right() < 10.0,
+        "Digs pane head must have no icon between chevron ({fold_digs:?}) and title ({digs_title:?})"
+    );
+}
+
+#[test]
+fn topics_and_digs_cards_have_no_head_icon() {
+    let w = World::new("no-head-icon");
+    let h = board(&w);
+    for (fold_name, title_name) in [("fold Topics", "Topics"), ("fold Digs", "Digs")] {
+        let chev = h.get_by_label(fold_name).rect();
+        let title = h.get_by_label(title_name).rect();
+        assert!(
+            title.left() - chev.right() < 10.0,
+            "{title_name} card head must have no icon between chevron ({chev:?}) and title ({title:?})"
+        );
+    }
 }

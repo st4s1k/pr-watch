@@ -323,47 +323,7 @@ impl<'a> Cells<'a> {
                     .truncate(),
                 );
             }
-            Cell::Title => {
-                self.marks(ui, t);
-                if r.under.is_empty() {
-                    if r.cell_hovers
-                        .get(col)
-                        .and_then(Option::as_deref)
-                        .is_some_and(|h| !h.is_empty())
-                    {
-                        return self.title_line_with_hover(
-                            ui,
-                            col,
-                            t,
-                            words,
-                            regular(BODY),
-                            Self::fade(self.title_ink(t), faded),
-                        );
-                    }
-                    return self.titled(ui, t, words);
-                }
-                let (top, low) = (regular(BODY), regular(SMALL));
-                let high = ui
-                    .ctx()
-                    .fonts_mut(|f| f.row_height(&top) + f.row_height(&low))
-                    + 2.0;
-                ui.allocate_ui_with_layout(
-                    egui::vec2(ui.available_width(), high),
-                    Layout::top_down(Align::Min),
-                    |ui| {
-                        ui.spacing_mut().item_spacing.y = 2.0;
-                        self.title_line_with_hover(
-                            ui,
-                            col,
-                            t,
-                            words,
-                            top,
-                            Self::fade(t.text, faded),
-                        );
-                        Self::cut_here(ui, &r.under, low, Self::fade(t.faint, faded));
-                    },
-                );
-            }
+            Cell::Title => self.show_title(ui, col, words),
             Cell::Pill if !words.is_empty() => {
                 let width = pill_width(ui.ctx(), words);
                 ui.add_space(Self::center_pad(ui, width));
@@ -425,6 +385,43 @@ impl<'a> Cells<'a> {
                 );
             }
         }
+    }
+
+    fn show_title(&self, ui: &mut Ui, col: usize, words: &str) {
+        let t = theme::tokens(ui.ctx());
+        let (r, faded) = (self.row, self.faded);
+        self.marks(ui, t);
+        if r.under.is_empty() {
+            if r.cell_hovers
+                .get(col)
+                .and_then(Option::as_deref)
+                .is_some_and(|h| !h.is_empty())
+            {
+                return self.title_line_with_hover(
+                    ui,
+                    col,
+                    t,
+                    words,
+                    regular(BODY),
+                    Self::fade(self.title_ink(t), faded),
+                );
+            }
+            return self.titled(ui, t, words);
+        }
+        let (top, low) = (regular(BODY), regular(SMALL));
+        let high = ui
+            .ctx()
+            .fonts_mut(|f| f.row_height(&top) + f.row_height(&low))
+            + 2.0;
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), high),
+            Layout::top_down(Align::Min),
+            |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                self.title_line_with_hover(ui, col, t, words, top, Self::fade(t.text, faded));
+                Self::cut_here(ui, &r.under, low, Self::fade(t.faint, faded));
+            },
+        );
     }
 
     pub fn open_drawer(&self, ui: &mut Ui, title: &str, b: &mut Board) {

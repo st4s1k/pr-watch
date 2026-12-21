@@ -54,8 +54,9 @@ fn exported_fns(text: &str) -> Vec<String> {
 
 #[test]
 fn every_shared_part_is_in_the_sheet() {
-    const LEFT_OUT: [&str; 13] = [
+    const LEFT_OUT: [&str; 14] = [
         "start",
+        "minor",
         "drawn",
         "record",
         "fact",

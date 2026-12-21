@@ -2,7 +2,7 @@ use crate::common;
 use common::saved;
 use common::*;
 use eframe::egui::{accesskit::Role, Color32, Rect};
-use egui_kittest::kittest::{By, Queryable};
+use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::holds::How;
 use prw_dev::reader::runner::{self, State};
 use prw_dev::Error;
@@ -209,6 +209,58 @@ fn unrunnable_tmux_shows_red_on_every_runner_and_never_not_running() {
         "unrunnable tmux must not show Not running"
     );
     assert_eq!(common::read_row(&mut h), "5 read problems");
+}
+
+#[test]
+fn unread_runner_disables_row_buttons_with_tooltip() {
+    let mut r = read();
+    r["runners"]["refactor"] = json!({ "Err": "state/queue.log is not there" });
+    let mut h = rows(r.clone(), WIDE);
+    let start_btns: Vec<_> = h.query_all_by_label("Start").collect();
+    let refactor_y = row(&h, "Refactor").state.center().y;
+    let refactor_start = start_btns
+        .iter()
+        .find(|n| (n.rect().center().y - refactor_y).abs() < 4.0)
+        .expect("Refactor Start button");
+    assert!(
+        refactor_start.accesskit_node().is_disabled(),
+        "unread runner Start button must be disabled"
+    );
+    let center = refactor_start.rect().center();
+    h.hover_at(center);
+    h.run_steps(6);
+    assert!(
+        h.query_all_by_label_contains("State not read yet")
+            .next()
+            .is_some(),
+        "unread Start button hover must say State not read yet"
+    );
+
+    let mut r_ok = read();
+    common::runner(&mut r_ok, "refactor", |x| x.running = false);
+    let h_ok = rows(r_ok, WIDE);
+    let refactor_y_ok = row(&h_ok, "Refactor").state.center().y;
+    let ok_start = h_ok
+        .query_all_by_label("Start")
+        .find(|n| (n.rect().center().y - refactor_y_ok).abs() < 4.0)
+        .expect("read Refactor Start button");
+    assert!(
+        !ok_start.accesskit_node().is_disabled(),
+        "read stopped runner Start button must be enabled"
+    );
+
+    let mut r_paused = read();
+    set_lane_pauses(&mut r_paused, &[("refactor", "09:00")]);
+    let h_paused = rows(r_paused, WIDE);
+    let refactor_y_p = row(&h_paused, "Refactor").state.center().y;
+    let resume = h_paused
+        .query_all_by_label("Resume")
+        .find(|n| (n.rect().center().y - refactor_y_p).abs() < 4.0)
+        .expect("paused Refactor Resume button");
+    assert!(
+        !resume.accesskit_node().is_disabled(),
+        "read paused runner Resume button must be enabled"
+    );
 }
 
 #[test]

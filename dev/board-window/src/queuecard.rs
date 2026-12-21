@@ -22,10 +22,10 @@ const QUEUE: [Col; 9] = [
     col("Name", Cell::Name),
     col("Title", Cell::Title),
     col("Priority", Cell::Priority),
-    col("Size", Cell::Letter),
-    col("Model", Cell::Fixed),
-    col("Effort", Cell::Fixed),
-    col("Est.", Cell::Cost),
+    col("Size", Cell::Letter).minor(),
+    col("Model", Cell::Fixed).minor(),
+    col("Effort", Cell::Fixed).minor(),
+    col("Est.", Cell::Cost).minor(),
     col("Kind", Cell::Fixed),
 ];
 

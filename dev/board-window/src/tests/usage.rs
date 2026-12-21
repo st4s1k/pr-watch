@@ -1668,6 +1668,7 @@ fn week_legend_and_limit_marks_use_violet_for_pause() {
 
     let tags = LimitMarks::tags(&u, &SPRING_NIGHT);
     assert_eq!(tags[0].colour, SPRING_NIGHT.violet);
+    assert_eq!(tags[0].words, "Pause 35 %");
 
     let rows = WeekChart::limit_rows(&u, 50.0, &SPRING_NIGHT);
     let (_, _, pause_row_colour) = rows
@@ -1675,4 +1676,103 @@ fn week_legend_and_limit_marks_use_violet_for_pause() {
         .find(|(name, _, _)| *name == "Pause")
         .expect("Pause row in limit_rows");
     assert_eq!(*pause_row_colour, SPRING_NIGHT.violet);
+}
+
+#[test]
+fn limit_marks_tags_name_each_line_and_fit_left_of_plot() {
+    use crate::limitmarks::LimitMarks;
+    use eframe::egui;
+    use prw_ui::theme::SPRING_NIGHT;
+    use prw_ui::weekchart::{WeekChart as SharedWeekChart, WeekPlot};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    let u = Usage {
+        series: Ok(Some(crate::reader::series::WeekSeries {
+            points: vec![[50.0, 30.0]],
+            opens: 0.0,
+            days: vec![],
+            start: String::new(),
+            builds: vec![],
+            prwatch: vec![],
+            extra: vec![],
+            extra_cap: None,
+            falls: vec![],
+        })),
+        chart: serde_json::json!({
+            "limits": {
+                "pause": [[0.0, 82.5], [100.0, 82.5]],
+                "go_on": [[0.0, 79.5], [100.0, 79.5]]
+            },
+            "steps": [
+                {"from": 0.0, "to": 100.0, "y": 7.7}
+            ],
+            "week_room": {
+                "y": 4.9,
+                "words": "4.9 % until 00:06"
+            }
+        }),
+        ..Usage::default()
+    };
+    let tags = LimitMarks::tags(&u, &SPRING_NIGHT);
+    assert_eq!(
+        tags.iter().map(|t| t.words.as_str()).collect::<Vec<_>>(),
+        [
+            "Pause 82.5 %",
+            "Builds go on 79.5 %",
+            "Builds stop 7.7 %",
+            "4.9 % until 00:06",
+        ]
+    );
+    assert_eq!(tags[0].colour, SPRING_NIGHT.violet);
+    assert_eq!(tags[1].colour, SPRING_NIGHT.green);
+    assert_eq!(tags[2].colour, SPRING_NIGHT.red);
+
+    let seen = Rc::new(RefCell::new(None::<(egui::Rect, Vec<egui::Rect>)>));
+    let out = Rc::clone(&seen);
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(520.0, 260.0))
+        .with_pixels_per_point(2.0)
+        .build_ui(move |ui| {
+            prw_ui::theme::install(ui.ctx(), &SPRING_NIGHT);
+            crate::fonts::Fonts::install(ui.ctx());
+            let plot = WeekPlot {
+                id: "limit-tags-fit",
+                top: 104.0,
+                week_colour: SPRING_NIGHT.amber,
+                day_marks: vec![],
+                lit_day: None,
+                staircase: vec![],
+                daily_ladder: vec![],
+                plan_lines: vec![],
+                week_line: vec![],
+                quiet_from: None,
+                free_at: None,
+                pause_line: vec![],
+                go_on_line: vec![],
+                spend: None,
+                ring: None,
+                extra: vec![],
+                extra_label: None,
+                allowed: None,
+                prwatch: vec![],
+                builds: vec![],
+                used: vec![[0.0, 0.0], [50.0, 30.0]],
+                ahead: vec![],
+                wait_dot: None,
+                run_out: None,
+                five_h_limit: None,
+                lit_line: None,
+                tags: tags.clone(),
+            };
+            let shown = SharedWeekChart::show(ui, &plot);
+            *out.borrow_mut() = Some((shown.response.rect, shown.tag_rects));
+        });
+    h.run_steps(2);
+    let (plot, rects) = seen.borrow().clone().expect("week chart drawn");
+    assert_eq!(rects.len(), 4);
+    assert!(
+        rects.iter().all(|r| r.max.x <= plot.left()),
+        "tags {rects:?} overlap plot {plot:?}"
+    );
 }

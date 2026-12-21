@@ -156,13 +156,9 @@ impl TopicsCard {
             ui.horizontal_wrapped(|ui| crate::parts::facts(ui, &facts));
         }
         Self::body(ui, b);
-        let digs_head = Head::new("PANE DIGS", "Digs")
-            .facts(crate::digscard::DigsCard::heading_facts(
-                &digs,
-                minutes,
-                gate.as_ref(),
-            ))
-            .icon(Some(prw_ui::icons::Icon::Logs));
+        let digs_head = Head::new("PANE DIGS", "Digs").facts(
+            crate::digscard::DigsCard::heading_facts(&digs, minutes, gate.as_ref()),
+        );
         section(
             ui,
             b,

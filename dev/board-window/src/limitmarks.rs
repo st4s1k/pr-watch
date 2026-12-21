@@ -16,7 +16,10 @@ impl LimitMarks {
         };
         let l = &u.chart["limits"];
         let mut all = vec![];
-        for (key, colour) in [("pause", t.violet), ("go_on", t.green)] {
+        for (key, name, colour) in [
+            ("pause", "Pause", t.violet),
+            ("go_on", "Builds go on", t.green),
+        ] {
             let path = Snapshot::points(&l[key]);
             if path
                 .first()
@@ -25,7 +28,7 @@ impl LimitMarks {
             {
                 let y = Paths(&path).height_at(now);
                 all.push(Tag {
-                    words: format!("{} %", tenth(y)),
+                    words: format!("{name} {} %", tenth(y)),
                     colour,
                     y,
                 });
@@ -36,7 +39,7 @@ impl LimitMarks {
             .find(|s| Snapshot::num(s, "from") <= now && now < Snapshot::num(s, "to"));
         if let Some(s) = step {
             all.push(Tag {
-                words: format!("{} %", tenth(Snapshot::num(s, "y"))),
+                words: format!("Builds stop {} %", tenth(Snapshot::num(s, "y"))),
                 colour: t.red,
                 y: Snapshot::num(s, "y"),
             });

@@ -151,3 +151,59 @@ fn fit_exact_fills_room_and_drag_trades_width_within_bounds() {
         state.cols
     );
 }
+
+#[test]
+fn drawn_drops_minor_columns_last_first_when_narrow() {
+    let ctx = Context::default();
+    ctx.run_ui(eframe::egui::RawInput::default(), |_| {})
+        .textures_delta
+        .clear();
+    let rows = [Row {
+        cells: vec![
+            "1".into(),
+            "every-queue-table-shows-the-model".into(),
+            "Some title that needs room".into(),
+            "Urgent".into(),
+            "XL".into(),
+            "sonnet".into(),
+            "medium".into(),
+            "~1.2 %".into(),
+            "feature".into(),
+        ],
+        ..Row::default()
+    }];
+    let cols = [
+        col("#", Cell::Number),
+        col("Name", Cell::Name),
+        col("Title", Cell::Title),
+        col("Priority", Cell::Priority),
+        col("Size", Cell::Letter).minor(),
+        col("Model", Cell::Fixed).minor(),
+        col("Effort", Cell::Fixed).minor(),
+        col("Est.", Cell::Cost).minor(),
+        col("Kind", Cell::Fixed),
+    ];
+    let calc = Widths::new(&ctx, &rows);
+    let narrow = calc.drawn(&cols, 560.0, 0.0, GAP.x);
+    let narrow_names: Vec<&str> = narrow.iter().map(|&i| cols[i].name).collect();
+    assert_eq!(narrow_names, ["#", "Name", "Title", "Priority", "Kind"]);
+    let drawn_cols: Vec<Col> = narrow.iter().map(|&i| cols[i]).collect();
+    let widths = calc.fit_exact_idx(&drawn_cols, &narrow, 560.0, 0.0, GAP.x);
+    assert!(
+        widths[2] >= TITLE - 0.5,
+        "Title width {} < {TITLE}: {widths:?}",
+        widths[2]
+    );
+    assert_eq!(
+        calc.drawn(&cols, 1600.0, 0.0, GAP.x),
+        (0..9).collect::<Vec<_>>()
+    );
+
+    let no_minor = [
+        col("#", Cell::Number),
+        col("Name", Cell::Name),
+        col("Title", Cell::Title),
+        col("Priority", Cell::Priority),
+    ];
+    assert_eq!(calc.drawn(&no_minor, 300.0, 0.0, GAP.x), [0, 1, 2, 3]);
+}

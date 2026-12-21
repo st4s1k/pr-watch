@@ -19,6 +19,7 @@ use serde_json::{json, Value};
 use crate::api::NewTicketApi;
 use crate::draft::Draft;
 use crate::words::DraftWords;
+use prw_types::fresh_dir;
 
 pub(crate) const NOW: i64 = 1_000_000;
 pub(crate) const SITE: &str = "https://jira.example";
@@ -39,10 +40,7 @@ pub(crate) struct World {
 
 impl World {
     pub fn new(name: &str) -> World {
-        let folder =
-            std::env::temp_dir().join(format!("prw-newticket-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
+        let folder = fresh_dir(&format!("prw-newticket-{name}"));
         let state_dir = StateDir::new(&folder);
         std::fs::write(
             state_dir.config(),

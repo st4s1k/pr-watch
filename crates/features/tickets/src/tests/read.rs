@@ -532,3 +532,102 @@ fn a_subtasks_description_reaches_the_answers_family_moved_not_copied() {
     assert_eq!(got["family"][0]["descriptionDoc"], long_doc());
     assert_eq!(text_at(&got["family"][0]["descriptionDoc"]), before);
 }
+
+fn asking_board(
+    mine: Ticket,
+    answered: bool,
+    asks: usize,
+) -> prw_core::ticketboard::MockTicketBoard {
+    use prw_core::jira::ticket::{Person, TicketList};
+    use std::collections::HashMap;
+    let mut board = crate::check::tests::mock_board();
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_me().returning(|| Ok(Person::default()));
+    board.expect_my_tickets().return_once(move |_| {
+        Ok(TicketList {
+            tickets: vec![mine],
+            ..TicketList::default()
+        })
+    });
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .times(asks)
+        .returning(move |keys| {
+            let mut map = HashMap::new();
+            if answered {
+                for key in keys {
+                    map.insert(key.clone(), Value::Null);
+                }
+            }
+            Ok(map)
+        });
+    board
+}
+
+#[test]
+fn an_empty_description_is_asked_once_not_at_every_check() {
+    use crate::testing::Testing;
+
+    let updated = "2026-12-10T10:00:00Z";
+    let ask = |kept: Arc<Value>, asks: usize| {
+        let board = asking_board(story_ticket("PRJ-7", updated), true, asks);
+        Read::fetch(&board, kept, 1_000, &Testing::default()).unwrap()
+    };
+
+    let first = ask(Arc::new(Value::Null), 1);
+    assert_eq!(first["rows"][0]["descriptionDoc"], Value::Null);
+
+    let second = ask(Arc::new(first.clone()), 0);
+    assert_eq!(second["rows"][0]["descriptionDoc"], Value::Null);
+
+    let third = ask(Arc::new(second), 0);
+    assert_eq!(third["rows"][0]["descriptionDoc"], Value::Null);
+
+    let shared = Arc::new(first);
+    let held = Arc::clone(&shared);
+    let from_shared = ask(shared, 0);
+    assert_eq!(from_shared["rows"][0]["descriptionDoc"], Value::Null);
+    drop(held);
+}
+
+#[test]
+fn an_empty_description_is_asked_again_when_the_ticket_changed() {
+    use crate::testing::Testing;
+
+    let first_board = asking_board(story_ticket("PRJ-7", "2026-12-10T10:00:00Z"), true, 1);
+    let first = Read::fetch(
+        &first_board,
+        Arc::new(Value::Null),
+        1_000,
+        &Testing::default(),
+    )
+    .unwrap();
+
+    let second_board = asking_board(story_ticket("PRJ-7", "2026-12-11T09:00:00Z"), true, 1);
+    let second = Read::fetch(&second_board, Arc::new(first), 2_000, &Testing::default()).unwrap();
+
+    assert_eq!(second["rows"][0]["descriptionDoc"], Value::Null);
+}
+
+#[test]
+fn a_description_jira_did_not_answer_is_asked_again() {
+    use crate::testing::Testing;
+
+    let updated = "2026-12-10T10:00:00Z";
+    let first_board = asking_board(story_ticket("PRJ-7", updated), false, 1);
+    let first = Read::fetch(
+        &first_board,
+        Arc::new(Value::Null),
+        1_000,
+        &Testing::default(),
+    )
+    .unwrap();
+
+    let second_board = asking_board(story_ticket("PRJ-7", updated), false, 1);
+    let second = Read::fetch(&second_board, Arc::new(first), 2_000, &Testing::default()).unwrap();
+
+    assert_eq!(second["rows"][0]["descriptionDoc"], Value::Null);
+}

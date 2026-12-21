@@ -187,7 +187,7 @@ impl<'a> KeptDescriptions<'a> {
                     for row in rows {
                         let key = row["key"].as_str().unwrap_or("");
                         let updated = row["updated"].as_str().unwrap_or("");
-                        if key.is_empty() || updated.is_empty() || row["descriptionDoc"].is_null() {
+                        if key.is_empty() || updated.is_empty() || Self::unread(row) {
                             continue;
                         }
                         let key = key.to_string();
@@ -210,15 +210,18 @@ impl<'a> KeptDescriptions<'a> {
                     else {
                         continue;
                     };
-                    let desc = &row["descriptionDoc"];
-                    if desc.is_null() {
+                    if Self::unread(row) {
                         continue;
                     }
-                    map.entry(key).or_insert((updated, desc));
+                    map.entry(key).or_insert((updated, &row["descriptionDoc"]));
                 }
                 Self::Shared(map)
             }
         }
+    }
+
+    fn unread(row: &Value) -> bool {
+        row["descriptionDoc"].is_null() && row["descriptionEmpty"] != true
     }
 
     fn take_if_same(&mut self, key: &str, updated: &str) -> Option<Value> {
@@ -322,7 +325,7 @@ impl Read {
             let key = row["key"].as_str().unwrap_or("");
             let updated = row["updated"].as_str().unwrap_or("");
             if let Some(desc) = kept.take_if_same(key, updated) {
-                row["descriptionDoc"] = desc;
+                Self::put_description(row, desc);
             } else if let Ok(parsed) = key.parse::<TicketKey>() {
                 if seen.insert(parsed.clone()) {
                     needed.push(parsed);
@@ -342,11 +345,18 @@ impl Read {
                 .and_then(|one| one.parse::<TicketKey>().ok())
             {
                 if let Some(desc) = fetched.remove(&parsed) {
-                    row["descriptionDoc"] = desc;
+                    Self::put_description(row, desc);
                 }
             }
         }
         Ok(())
+    }
+
+    fn put_description(row: &mut Value, desc: Value) {
+        if desc.is_null() {
+            row["descriptionEmpty"] = Value::Bool(true);
+        }
+        row["descriptionDoc"] = desc;
     }
 
     fn parents_of(mine: &[Value]) -> Vec<TicketKey> {

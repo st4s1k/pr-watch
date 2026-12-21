@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket with no description in Jira is not asked for it again at every check
+
+- **Fixed** A ticket whose description is empty in Jira is asked for it once. Before, every check asked Jira again, one more search for each 100 such tickets, so checks took longer. A change to the ticket still reads its description again.
+
 ### A message for a session that just ended says it has ended, not that it is still starting
 
 - **Fixed** When your session ends just as you press Send to my session, the message now says the session "has ended" and that it is sent when the session runs again. Before, it said the session "is still starting". Nothing is typed into the ended session, as before.

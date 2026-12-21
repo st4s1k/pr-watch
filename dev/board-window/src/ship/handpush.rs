@@ -1,3 +1,4 @@
+use super::clash::Clash;
 use super::clock::Clock;
 use super::git::Git;
 use super::held::{Door, Held};
@@ -16,13 +17,16 @@ pub trait Checkout {
     fn push(&self) -> bool;
 }
 
-pub struct Here(pub PathBuf);
+pub struct Here {
+    pub dir: PathBuf,
+    pub tools: PathBuf,
+}
 
 impl Here {
     pub fn git(&self) -> Command {
         let mut git = Command::new("git");
         git.arg("-C")
-            .arg(&self.0)
+            .arg(&self.dir)
             .stdin(Stdio::null())
             .env("GIT_TERMINAL_PROMPT", "0")
             .env_remove("GIT_CONFIG_COUNT")
@@ -47,6 +51,14 @@ impl Here {
     fn done(&self, args: &[&str]) -> bool {
         self.git().args(args).status().is_ok_and(|s| s.success())
     }
+
+    fn driven(&self, args: &[&str]) -> bool {
+        self.git()
+            .args(Clash::drivers(&self.tools))
+            .args(args)
+            .status()
+            .is_ok_and(|s| s.success())
+    }
 }
 
 impl Checkout for Here {
@@ -55,11 +67,11 @@ impl Checkout for Here {
     }
 
     fn rebase(&self) -> Result<(), Vec<String>> {
-        if self.done(&["rebase", "--autostash", MAIN]) {
+        if self.driven(&["rebase", "--autostash", MAIN]) {
             return Ok(());
         }
         let clashing = self.out(&["diff", "--name-only", "--diff-filter=U"]);
-        self.done(&["rebase", "--abort"]);
+        self.driven(&["rebase", "--abort"]);
         Err(clashing.lines().map(str::to_string).collect())
     }
 
@@ -112,7 +124,10 @@ impl HandPush {
             return 2;
         }
         let w = Real::on(Queue::at(tools), Lane::of("", "", "a push by hand", ""));
-        let here = Here(std::env::current_dir().unwrap_or_default());
+        let here = Here {
+            dir: std::env::current_dir().unwrap_or_default(),
+            tools: tools.to_path_buf(),
+        };
         Self::run(&w, &w, &w, &here)
     }
 }

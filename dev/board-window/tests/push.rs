@@ -23,7 +23,10 @@ fn here_git_disables_terminal_prompt_and_strips_session_git_config() {
     std::env::set_var("GIT_CONFIG_VALUE_1", "!'/bin/prw' git-credential");
     std::env::set_var("PRW_STATE_DIR", "/tmp/devchat");
 
-    let here = Here(std::env::temp_dir());
+    let here = Here {
+        dir: std::env::temp_dir(),
+        tools: std::env::temp_dir(),
+    };
     let mut cmd = here.git();
     let envs: HashMap<OsString, Option<OsString>> = cmd
         .get_envs()
@@ -1028,7 +1031,10 @@ fn a_hand_push_rebases_over_an_uncommitted_edit() {
     fs::write(clone.join("item.txt"), "not committed\n").unwrap();
     queueworld::git(&clone, &["fetch", "-q"]);
 
-    let here = Here(clone.clone());
+    let here = Here {
+        dir: clone.clone(),
+        tools: clone.join("dev"),
+    };
     assert!(here.rebase().is_ok());
     assert!(here.push());
 
@@ -1044,6 +1050,77 @@ fn a_hand_push_rebases_over_an_uncommitted_edit() {
         queueworld::git(&clone, &["status", "--porcelain", "item.txt"]),
         "M item.txt"
     );
+}
+
+#[test]
+fn a_hand_push_merges_changelog_lines_added_on_main_and_on_the_branch() {
+    let queueworld::World { tmp, clone, .. } = queueworld::ready("hand-push-changelog");
+    let tools = tmp.join("tools");
+    fs::create_dir_all(tools.join("runner")).unwrap();
+    fs::copy(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../runner/changelog.attributes"),
+        tools.join("runner/changelog.attributes"),
+    )
+    .unwrap();
+    let program = tools.join("board-window/target/release/prw-dev");
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_prw-dev"), &program).unwrap();
+    let changelog = |dir: &std::path::Path, top: &str, subject: &str| {
+        let was = fs::read_to_string(dir.join("CHANGELOG.md")).unwrap_or_default();
+        let text = if was.is_empty() {
+            top.to_string()
+        } else {
+            was.replacen("## Unreleased\n\n", &format!("## Unreleased\n\n{top}"), 1)
+        };
+        fs::write(dir.join("CHANGELOG.md"), text).unwrap();
+        queueworld::git(dir, &["add", "-A"]);
+        queueworld::git(dir, &["commit", "-q", "-m", subject]);
+    };
+    changelog(
+        &clone,
+        "# Changelog\n\n## Unreleased\n\n### Older\n\n- **Fixed** Older.\n\n## 2026-12\n\n- one\n",
+        "base",
+    );
+    queueworld::git(&clone, &["push", "-q", "origin", "HEAD:main"]);
+    let other = tmp.join("other");
+    queueworld::git(
+        &clone,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            other.to_str().unwrap(),
+            "origin/main",
+        ],
+    );
+    let main_line = "### Main's change\n\n- **Added** Main's line.\n\n";
+    changelog(&other, main_line, "Main's change");
+    queueworld::git(&other, &["push", "-q", "origin", "HEAD:main"]);
+    let moved = queueworld::git(&other, &["rev-parse", "HEAD"]);
+    let item_line = "### The item by hand\n\n- **Added** The item's line.\n\n";
+    changelog(&clone, item_line, "The item by hand");
+    queueworld::git(&clone, &["fetch", "-q"]);
+
+    let here = Here {
+        dir: clone.clone(),
+        tools,
+    };
+    assert_eq!(here.rebase(), Ok(()));
+
+    assert_eq!(
+        queueworld::git(&clone, &["log", "-1", "--format=%P %s"]),
+        format!("{moved} The item by hand")
+    );
+    let merged = fs::read_to_string(clone.join("CHANGELOG.md")).unwrap();
+    assert!(merged.contains(main_line), "{merged}");
+    assert!(merged.contains(item_line), "{merged}");
+    assert!(
+        merged.contains("### Older\n\n- **Fixed** Older.\n\n## 2026-12\n\n- one\n"),
+        "{merged}"
+    );
+    assert!(!merged.contains("<<<<<<<"), "{merged}");
+    assert_eq!(queueworld::git(&clone, &["status", "--porcelain"]), "");
 }
 
 #[test]

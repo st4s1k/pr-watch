@@ -275,7 +275,10 @@ fn hand_push_refuses_head_that_puts_files_back() {
         queueworld::queue_of(&f.w.clone),
         Lane::of("", "", "a push by hand", ""),
     );
-    let here = Here(f.w.clone.clone());
+    let here = Here {
+        dir: f.w.clone.clone(),
+        tools: real.q.tools.clone(),
+    };
     assert_eq!(HandPush::run(&real, &real, &real, &here), 1);
 
     assert_eq!(

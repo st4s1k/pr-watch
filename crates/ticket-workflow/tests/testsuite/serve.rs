@@ -3637,23 +3637,22 @@ mod json_answers {
     fn part5_typed_answers_equal_recorded_window_structs() {
         with_recorded_world(|_, server| {
             let rt = &server.runtime;
-            for _ in 0..50 {
-                let first = prw_backend::accountspress::AccountRoutes::settings_typed(
-                    &rt.state_dir,
-                    &*rt.parts,
-                    Some(&rt.sign_in),
-                )
-                .unwrap();
-                if first
-                    .provider
-                    .agy
-                    .as_ref()
-                    .is_none_or(|login| login.signed_in || !login.why.is_empty())
-                {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(20));
-            }
+            let answered = |login: &prw_answers::accounts::Login| {
+                login.signed_in || !login.why.is_empty() || login.no_answer.is_some()
+            };
+            assert!(
+                common::wait(|| {
+                    let first = prw_backend::accountspress::AccountRoutes::settings_typed(
+                        &rt.state_dir,
+                        &*rt.parts,
+                        Some(&rt.sign_in),
+                    )
+                    .unwrap();
+                    answered(&first.provider.claude)
+                        && first.provider.agy.as_ref().is_none_or(answered)
+                }),
+                "a provider's login never answered"
+            );
             assert_eq!(
                 prw_backend::accountspress::AccountRoutes::settings_typed(
                     &rt.state_dir,

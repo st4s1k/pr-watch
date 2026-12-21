@@ -783,6 +783,64 @@ pub(crate) mod pr_merge {
         server.stop();
     }
 
+    #[test]
+    fn a_merged_pr_you_removed_stays_off_the_list_after_a_check_and_a_restart() {
+        let s = Sandbox::new(common::PRW);
+        s.config(CONFIG);
+        let (number, mut node) = mine(167, ("a000167", BRANCH, "main"), "clean");
+        let mut other = node.clone();
+        other["number"] = json!(168);
+        other["headRefName"] = json!("feature/y-168");
+        let more = vec![
+            json!({"call": "DELETE repos/acme/orders/git/refs/heads/", "body": {}}),
+            json!({"call": "GET repos/acme/orders/pulls?state=open&base=feature%2Fy-168", "body": [{"number": 170}]}),
+            json!({"call": "GET repos/acme/orders/pulls?state=open&base=", "body": []}),
+            json!({"call": "GET repos/acme/orders/pulls?state=open&head=", "body": []}),
+        ];
+        open_prs_with(
+            &s,
+            &[(number, node.clone()), (168, other.clone())],
+            more.clone(),
+        );
+        check(&s);
+        node["merged"] = json!(true);
+        other["merged"] = json!(true);
+        open_prs_with(&s, &[(number, node), (168, other)], more);
+        check(&s);
+        let numbers = |server: &Server| -> Vec<u64> {
+            let mut listed: Vec<u64> = server.api("GET", "/api/status", &json!({})).json()
+                ["merged"]["mine"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| row["number"].as_u64().unwrap())
+                .collect();
+            listed.sort_unstable();
+            listed
+        };
+        let server = Server::start(&s, &[]);
+        assert_eq!(numbers(&server), [167, 168]);
+        let removed = server.merged_press(&prw_answers::merged::MergedPress::Remove(
+            prw_answers::merged::MergedPr {
+                repo: "orders".into(),
+                pr: prw_types::PrNumber::new(167),
+            },
+        ));
+        assert_eq!(removed.json()["ok"], true, "{}", removed.body);
+        assert_eq!(numbers(&server).len(), 1);
+        server.stop();
+
+        check(&s);
+        let server = Server::start(&s, &[]);
+        assert_eq!(numbers(&server), [168], "after a check and a restart");
+        server.stop();
+
+        check(&s);
+        let server = Server::start(&s, &[]);
+        assert_eq!(numbers(&server), [168], "after a second check and restart");
+        server.stop();
+    }
+
     const HOLD: &str = "Hold until the bootstrap job has run on dev and staging.
 - Bootstrap job ran on dev | gh run list --workflow bootstrap --env dev -L 1
 - Bootstrap job ran on staging | https://example.invalid/runs/43

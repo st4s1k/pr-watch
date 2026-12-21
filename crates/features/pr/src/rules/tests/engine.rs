@@ -44,6 +44,28 @@ fn merged_list_filter_checks_state_age_and_notes() {
 }
 
 #[test]
+fn merged_list_filter_leaves_out_a_removed_pr_and_a_deleted_branch() {
+    let kept = || MergedCandidate {
+        key: "o#1".into(),
+        state: Some(Pr::Merged),
+        since: Some(900),
+        has_merged_gone: false,
+        has_branch_deleted: false,
+    };
+    assert!(EngineRule::on_merged_list(&kept(), 1_000, 200));
+    let removed = MergedCandidate {
+        has_merged_gone: true,
+        ..kept()
+    };
+    assert!(!EngineRule::on_merged_list(&removed, 1_000, 200));
+    let deleted = MergedCandidate {
+        has_branch_deleted: true,
+        ..kept()
+    };
+    assert!(!EngineRule::on_merged_list(&deleted, 1_000, 200));
+}
+
+#[test]
 fn a_branch_is_read_only_when_it_is_there_and_not_on_a_fork() {
     let with = |branch_there: bool, fork: bool| Picture {
         branch_state: crate::picture::BranchState { fork, branch_there },

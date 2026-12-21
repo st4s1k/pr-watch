@@ -86,3 +86,7 @@ pub fn list(cards: &[Card], now: i64, keep: i64, place: impl Fn(&Card) -> Option
     };
     json!({"prs": shown(others), "mine": shown(mine)})
 }
+
+#[cfg(test)]
+#[path = "tests/merged.rs"]
+mod tests;

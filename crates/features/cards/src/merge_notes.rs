@@ -125,3 +125,7 @@ impl MergeNotes {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/merge_notes.rs"]
+mod tests;

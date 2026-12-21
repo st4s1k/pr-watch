@@ -942,7 +942,8 @@ fn home_of_claude(w: &World) -> std::path::PathBuf {
 }
 
 fn slug(path: &std::path::Path) -> String {
-    path.to_string_lossy()
+    let real = prw_types::hostpath::HostPath::canonical(path).unwrap();
+    real.to_string_lossy()
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
         .collect()
@@ -1026,6 +1027,28 @@ fn a_live_session_whose_log_is_at_its_own_path_is_found_and_no_folder_is_listed(
         ("fix-1", Kind::Fix),
         ("acme-orders#171", ""),
         &work.to_string_lossy(),
+    );
+    let before = listed();
+    let acts = look_at(&mut w, T0 + MINUTE);
+    assert_eq!(beat_of(&acts), written(&log), "{acts:?}");
+    assert_eq!(listed(), before, "the folders were scanned");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_live_session_in_a_symlinked_folder_is_found_at_the_real_path_and_no_folder_is_listed() {
+    let mut w = world("own-path-link");
+    let projects = home_of_claude(&w);
+    let work = w.dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let link = w.dir.join("link");
+    std::os::unix::fs::symlink(&work, &link).unwrap();
+    let log = log_at(&projects, &slug(&work), "fix-1");
+    on_in(
+        &mut w,
+        ("fix-1", Kind::Fix),
+        ("acme-orders#171", ""),
+        &link.to_string_lossy(),
     );
     let before = listed();
     let acts = look_at(&mut w, T0 + MINUTE);

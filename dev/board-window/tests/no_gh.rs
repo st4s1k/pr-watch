@@ -93,25 +93,27 @@ fn github_client_uses_keychain_token_and_rest_api() {
             let response = if first.starts_with("GET /user ") {
                 let body = r#"{"login":"st4s1k"}"#;
                 format!(
-                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
                     body.len()
                 )
             } else if first.starts_with("GET /repos/o/r/releases?per_page=100 ") {
                 let body = r#"[{"tag_name":"v1.0.0"}]"#;
                 format!(
-                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nLink: <{base_for_thread}/repos/o/r/releases?page=2>; rel=\"next\"\r\nContent-Length: {}\r\n\r\n{body}",
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nLink: <{base_for_thread}/repos/o/r/releases?page=2>; rel=\"next\"\r\nContent-Length: {}\r\n\r\n{body}",
                     body.len()
                 )
             } else if first.starts_with("GET /repos/o/r/releases?page=2 ") {
                 let body = r#"[{"tag_name":"v1.1.0"}]"#;
                 format!(
-                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
                     body.len()
                 )
             } else if first.starts_with("PUT /repos/o/r/actions/permissions ") {
-                "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n".to_string()
+                "HTTP/1.1 204 No Content\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+                    .to_string()
             } else if first.starts_with("POST /uploads/123?name=app%201.dmg ") {
-                "HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n{}".to_string()
+                "HTTP/1.1 201 Created\r\nConnection: close\r\nContent-Length: 2\r\n\r\n{}"
+                    .to_string()
             } else {
                 panic!("unexpected request: {first}");
             };

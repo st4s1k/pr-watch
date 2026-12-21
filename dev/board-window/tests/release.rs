@@ -1419,6 +1419,38 @@ fn a_frozen_tests_item_whose_test_passes_on_main_closes_and_runs_the_suite() {
     assert!(w.steps.iter().any(|s| s == "suite at main0"));
     assert_eq!(listed(&w, "tests"), Some(Vec::<String>::new()));
     assert!(told(&w).contains(&"  released v1.3.0"));
+    assert!(told(&w)
+        .iter()
+        .any(|line| line.ends_with(": done (prw-window::profile::all fails on main 9c477b1.)")));
+}
+
+#[test]
+fn a_frozen_tests_item_the_queue_did_not_mark_done_says_so_and_frees_the_release() {
+    let mut w = kit();
+    w.lists("tests", Some(&["first", "second"]), Some(&["second"]));
+    w.queued_items.insert(
+        "second".into(),
+        (
+            "prw-window::profile::all fails on main 9c477b1.".into(),
+            "Alone: cargo nextest run -E 'package(=prw-window) & (test(=profile::all))'".into(),
+        ),
+    );
+    w.passing_tests.push("prw-window::profile::all".into());
+    w.done_whys = vec!["the queue folder did not take it (see queue.log)".into()];
+    shipkit::release_cut(&mut w);
+    assert!(w
+        .steps
+        .iter()
+        .any(|s| s == "done tests prw-window::profile::all fails on main 9c477b1. main0"));
+    assert!(told(&w)
+        .iter()
+        .any(|line| line
+            .contains("not marked done: the queue folder did not take it (see queue.log)")));
+    assert!(!told(&w)
+        .iter()
+        .any(|line| line.ends_with(": done (prw-window::profile::all fails on main 9c477b1.)")));
+    assert_eq!(listed(&w, "tests"), Some(Vec::<String>::new()));
+    assert!(w.steps.iter().any(|s| s == "suite at main0"));
 }
 
 #[test]

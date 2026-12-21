@@ -99,10 +99,14 @@ impl Suite {
                 .then_some(title)
             });
             if let Some(title) = cured {
-                queue.queue_done(LANE, &title, &head);
-                release.say(&format!(
-                    "  frozen tests-lane item passes on {sha}: done ({title})"
-                ));
+                let why = queue.queue_done(LANE, &title, &head);
+                release.say(&if why.is_empty() {
+                    format!("  frozen tests-lane item passes on {sha}: done ({title})")
+                } else {
+                    format!(
+                        "  frozen tests-lane item passes on {sha}: not marked done: {why} ({title})"
+                    )
+                });
             } else {
                 remaining.push(id.clone());
             }

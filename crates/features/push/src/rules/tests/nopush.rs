@@ -85,3 +85,24 @@ fn unchanged_word_speaks_of_no_change() {
     assert!(NoPushRule::speaks_of_change(Some("fixed: renamed")));
     assert!(NoPushRule::speaks_of_change(None));
 }
+
+#[test]
+fn a_fix_already_pushed_moves_to_pushed_at_the_version_its_stage_left() {
+    let mut s = snap();
+    s.fixed.push(FixedItemSnap {
+        id: "f1".into(),
+        version: 2,
+        in_pushed_head: true,
+        outside_repo: false,
+    });
+    let decision = NoPushRule::decide(&s).unwrap();
+    let Change::MoveSession(stage, _) = &decision.changes[0] else {
+        panic!("{:?}", decision.changes[0]);
+    };
+    assert_eq!(stage.read, 2);
+    let Change::Move(push) = &decision.changes[1] else {
+        panic!("{:?}", decision.changes[1]);
+    };
+    assert_eq!(push.event, ItemEvent::Push.word());
+    assert_eq!(push.read, 3);
+}

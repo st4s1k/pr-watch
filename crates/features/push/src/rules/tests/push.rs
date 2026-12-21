@@ -123,3 +123,38 @@ fn should_amend_checks_staged_or_differing_message() {
     assert!(!PushRule::should_amend(false, Some("same"), Some("same")));
     assert!(PushRule::should_amend(false, Some("new"), Some("old")));
 }
+
+#[test]
+fn a_push_with_no_branch_kept_is_refused() {
+    assert!(PushRule::check_branch("o#1", "").is_err());
+    assert!(PushRule::check_branch("o#1", "PRJ-1-work").is_ok());
+}
+
+#[test]
+fn a_landed_push_keeps_its_replies_marks_and_what_the_session_was_told() {
+    let read = push_read(Some(sha("bbbb222")));
+    let decision = PushRule::decide_outcome(&read, &Outcome::Pushed, "o#1", 100);
+    for kind in [items::SAID, Thread::SAID_FOR, Thread::READ] {
+        assert!(
+            !decision.changes.iter().any(
+                |change| matches!(change, Change::Clear { kind: cleared, .. } if *cleared == kind)
+            ),
+            "{kind}"
+        );
+    }
+    assert!(!decision
+        .actions
+        .iter()
+        .any(|action| matches!(action, PushAction::ForgetTold { .. })));
+}
+
+#[test]
+fn a_lost_lease_with_no_written_reply_forgets_nothing_the_session_was_told() {
+    let mut read = push_read(Some(sha("bbbb222")));
+    read.value.written_replies.clear();
+    let decision = PushRule::decide_outcome(&read, &Outcome::LeaseLost, "o#1", 100);
+    assert!(!decision
+        .actions
+        .iter()
+        .any(|action| matches!(action, PushAction::ForgetTold { .. })));
+}

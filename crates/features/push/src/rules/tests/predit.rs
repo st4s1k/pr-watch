@@ -106,3 +106,43 @@ fn missing_body_file_refused_and_first_difference_reports_line() {
     assert_eq!(PrEditRule::first_difference("a\r\n", "a"), None);
     assert!(PrEditRule::written_line("o#1", Some("a\nb"), Some("a\nc")).contains("line 2"));
 }
+
+#[test]
+fn an_edit_names_each_part_it_asks_for_and_only_those() {
+    let reviewers = Reviewers {
+        add: vec!["alice".into()],
+        remove: Vec::new(),
+    };
+    let title_and_base = Edit {
+        title: Some("New title".into()),
+        base: Some("release".into()),
+        ..Edit::default()
+    };
+    assert_eq!(
+        PrEditRule::named(&title_and_base, &reviewers),
+        "title, base, reviewers"
+    );
+    let body_only = Edit {
+        body_file: Some("body.md".into()),
+        ..Edit::default()
+    };
+    assert_eq!(
+        PrEditRule::named(&body_only, &Reviewers::default()),
+        "description"
+    );
+}
+
+#[test]
+fn an_edit_that_asks_for_nothing_is_refused_and_one_reviewer_is_enough() {
+    assert!(PrEditRule::validate_request(&Edit::default(), &Reviewers::default()).is_err());
+    let reviewers = Reviewers {
+        add: Vec::new(),
+        remove: vec!["bob".into()],
+    };
+    assert!(PrEditRule::validate_request(&Edit::default(), &reviewers).is_ok());
+    let title = Edit {
+        title: Some("New title".into()),
+        ..Edit::default()
+    };
+    assert!(PrEditRule::validate_request(&title, &Reviewers::default()).is_ok());
+}

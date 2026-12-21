@@ -69,3 +69,14 @@ fn removable_worktree_requires_ended_pr_idle_and_not_running() {
         running: true,
     }));
 }
+
+#[test]
+fn a_written_note_with_no_text_is_never_claimed() {
+    let empty = ActRule::decide_note_claim(&NoteClaimSnap {
+        key: "o#1".into(),
+        text: None,
+        state: Some(Say::Written),
+        version: 1,
+    });
+    assert_eq!(empty.changes, Vec::new());
+}

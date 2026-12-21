@@ -147,3 +147,32 @@ fn ends_word_picks_stage_word_by_job_kind() {
     assert_eq!(FixesRule::ends_word("conflict-1", false), None);
     assert_eq!(FixesRule::ends_word("review-1", false), None);
 }
+
+#[test]
+fn a_staged_finding_is_marked_unread_only_when_a_review_was_requested() {
+    let finding = || {
+        vec![LocalItemSnap {
+            id: "f1".into(),
+            version: 2,
+            is_finding: true,
+        }]
+    };
+    let flags = WorkFlags {
+        git_staged: true,
+        reword_kept: false,
+    };
+    let mut unasked = read_snap(OriginRelation::SameHead, flags, finding());
+    unasked.value.review_requested = false;
+    let decision = FixesRule::decide_stage(&unasked, "fixes_staged").unwrap();
+    assert!(decision.changes.contains(&Change::Clear {
+        kind: STAGED_UNREAD,
+        key: "orders#167".into(),
+    }));
+    assert!(!decision.changes.iter().any(|change| matches!(
+        change,
+        Change::NoteText {
+            kind: STAGED_UNREAD,
+            ..
+        }
+    )));
+}

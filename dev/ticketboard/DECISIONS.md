@@ -662,3 +662,14 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   fails, with nothing kept yet, still gives an empty list. Jira keeps its rule: a failed Jira read shows its error and
   never an old answer. The cost: until the next good read, an old row looks fresh. It is in `cached_or_kept`
   (`crates/ticketboard/src/real.rs`), which only `Real::gh` uses.
+
+- **0.48.9 A ticket whose news cannot be read fails the Jira card, and Jira is asked who you are once a run** (found by
+  reading, 2026-12-21; no run showed it). The card reads each ticket's news with one call per ticket. When that call
+  failed or timed out, the card came back good, with that ticket's news missing and too few new things. Marking it read
+  then stored the ticket's `updated` time as seen, and those changes never showed. Now `news_of` and `read_news` in
+  `crates/ticketboard/src/jira.rs` return the failed call's error, and the card fails with its why, as a failed ticket
+  list does (0.48.0: a failed Jira card shows its why). A ticket with nothing after the time it was seen is still
+  nothing new, and a good read gives the same card. `Real` keeps the account id for the run in a `OnceLock<String>`,
+  set by the first good `GET /rest/api/3/myself`. One card read asked it once for the ticket list and once more for each
+  ticket with news; now it asks once. A failed answer is not kept and is asked again. The fake fails a key's news when
+  its events are the text `"fail"`. Live after `prw-dev run setup ticketboard`.

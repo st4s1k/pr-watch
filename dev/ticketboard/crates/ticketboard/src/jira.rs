@@ -178,21 +178,19 @@ fn news_of(
     linked: bool,
     base: Option<i64>,
     now_ms: i64,
-) -> Vec<(i64, News)> {
+) -> Result<Vec<(i64, News)>, Error> {
     if let (Some(base), Some(updated)) = (base, ms(&t.updated)) {
         if updated <= base {
-            return Vec::new();
+            return Ok(Vec::new());
         }
     }
-    let Ok(events) = facts.jira_events(&t.key) else {
-        return Vec::new();
-    };
+    let events = facts.jira_events(&t.key)?;
     let after = |e: &&JiraEvent| ms(&e.at).is_some_and(|at| base.is_none_or(|b| at > b));
     let mut found: Vec<JiraEvent> = events.iter().filter(after).cloned().collect();
     if linked {
         found.retain(|e| e.kind == "comment" || e.field == "status" || e.field == "assignee");
     }
-    chains(&found)
+    Ok(chains(&found)
         .into_iter()
         .filter(|e| e.who != "you")
         .filter_map(|e| {
@@ -207,7 +205,7 @@ fn news_of(
             };
             Some((at, news))
         })
-        .collect()
+        .collect())
 }
 
 impl Card {
@@ -279,7 +277,7 @@ impl Card {
             seen,
             &at.sx.updated,
             now,
-        );
+        )?;
         let site = facts.jira_site()?;
         let tickets = issues
             .iter()
@@ -343,10 +341,10 @@ fn read_news(
     seen: &BTreeMap<String, String>,
     synced: &str,
     now_ms: i64,
-) -> Vec<News> {
+) -> Result<Vec<News>, Error> {
     let mut all: Vec<(i64, News)> = Vec::new();
     for chunk in issues.chunks(AT_ONCE) {
-        thread::scope(|scope| {
+        let read: Vec<Result<Vec<(i64, News)>, Error>> = thread::scope(|scope| {
             let reading: Vec<_> = chunk
                 .iter()
                 .map(|t| {
@@ -356,13 +354,17 @@ fn read_news(
                     scope.spawn(move || news_of(facts, t, linked, base, now_ms))
                 })
                 .collect();
-            for r in reading {
-                all.extend(r.join().unwrap_or_else(|e| std::panic::resume_unwind(e)));
-            }
+            reading
+                .into_iter()
+                .map(|r| r.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+                .collect()
         });
+        for news in read {
+            all.extend(news?);
+        }
     }
     all.sort_by_key(|(at, _)| *at);
-    all.into_iter().map(|(_, news)| news).collect()
+    Ok(all.into_iter().map(|(_, news)| news).collect())
 }
 
 impl Ticket {

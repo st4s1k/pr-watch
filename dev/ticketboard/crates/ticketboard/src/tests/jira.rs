@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::*;
-use crate::fake::{fixture_board, Fake, CWD, TICKETS};
+use crate::fake::{fixture_board, fixture_json, Fake, CWD, TICKETS};
 
 fn seen(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
     pairs
@@ -192,6 +192,21 @@ fn jira_mark_read_hides_what_was_read_a_later_change_shows_again_no_credentials_
     assert_eq!(
         (alone.ok, alone.story.as_str(), alone.new),
         (true, "ABC-100", 5)
+    );
+}
+
+#[test]
+fn a_ticket_whose_news_cannot_be_read_fails_the_card_with_its_why() {
+    let mut jira = fixture_json("facts.json")["jira"].clone();
+    jira["events"]["ABC-102"] = json!("fail");
+    let failing = Fake::new().with(json!({"jira": jira}), Value::Null);
+    let card = card_of(&failing, &seen(&[]));
+    assert_eq!(
+        (card.ok, card.why.as_str()),
+        (
+            false,
+            "Jira did not answer (ABC-102 gave 500). The board asks again in 2 minutes."
+        )
     );
 }
 

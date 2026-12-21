@@ -207,6 +207,49 @@ fn the_probe_never_reads_the_cache_nor_writes_one() {
     assert_eq!(kept["issues"][0]["fields"]["updated"], "old");
 }
 
+const MYSELF: &str = "GET /rest/api/3/myself";
+
+fn asked_for(jira: &FakeJira, path: &str) -> usize {
+    jira.seen().iter().filter(|s| s.path == path).count()
+}
+
+#[test]
+fn one_run_asks_jira_who_you_are_once() {
+    let temp = Temp::new();
+    let search = json!({"issues": [{"key": "ABC-1", "fields": {"updated": "t1"}}, {"key": "ABC-2", "fields": {"updated": "t2"}}]}).to_string();
+    let changelog = json!({"values": [], "isLast": true}).to_string();
+    let comments = json!({"comments": []}).to_string();
+    let jira = FakeJira::start(&[
+        (MYSELF, r#"{"accountId": "acme-me"}"#),
+        ("POST /rest/api/3/search/jql", &search),
+        ("GET /rest/api/3/issue/ABC-1/changelog", &changelog),
+        ("GET /rest/api/3/issue/ABC-1/comment", &comments),
+        ("GET /rest/api/3/issue/ABC-2/changelog", &changelog),
+        ("GET /rest/api/3/issue/ABC-2/comment", &comments),
+    ]);
+    let real = real_on(&jira, &temp).fresh();
+    let keys = ["ABC-1", "ABC-2"].map(String::from);
+    assert_eq!(real.jira_issues(&keys).expect("the tickets").len(), 2);
+    for key in &keys {
+        assert_eq!(real.jira_events(key).expect("the news").len(), 0);
+    }
+    assert_eq!(asked_for(&jira, "/rest/api/3/myself"), 1);
+}
+
+#[test]
+fn a_failed_who_are_you_is_not_kept_and_asked_again() {
+    let temp = Temp::new();
+    let jira = FakeJira::start(&[
+        (MYSELF, r#"500 {"errorMessages": ["down"]}"#),
+        (MYSELF, r#"{"accountId": "acme-me"}"#),
+    ]);
+    let real = real_on(&jira, &temp).fresh();
+    assert!(real.account().is_err());
+    assert_eq!(real.account().expect("the second answer"), "acme-me");
+    assert_eq!(real.account().expect("the kept answer"), "acme-me");
+    assert_eq!(asked_for(&jira, "/rest/api/3/myself"), 2);
+}
+
 #[test]
 fn asked_sets_fresh_and_the_gh_keep() {
     let open = || Real::open(&config("")).expect("git is installed");

@@ -357,8 +357,12 @@ impl Facts for Fake {
     }
 
     fn jira_events(&self, key: &str) -> Result<Vec<JiraEvent>, Error> {
-        let events = self.facts["jira"]["events"][key].as_array();
+        let events = &self.facts["jira"]["events"][key];
+        if events == "fail" {
+            return Err(Error::JiraCall(format!("{key} gave 500")));
+        }
         Ok(events
+            .as_array()
             .into_iter()
             .flatten()
             .map(JiraEvent::from_json)

@@ -45,6 +45,7 @@ pub struct Real {
     pub(crate) cache: PathBuf,
     pub(crate) config: Config,
     pub(crate) jira: OnceLock<Result<Jira, Fail>>,
+    me: OnceLock<String>,
 }
 
 fn kept_file(dir: &Path, name: &str) -> PathBuf {
@@ -106,6 +107,7 @@ impl Real {
             cache: std::env::temp_dir().join("ticketboard-cache"),
             config: config.clone(),
             jira: OnceLock::new(),
+            me: OnceLock::new(),
         })
     }
 
@@ -210,7 +212,11 @@ impl Real {
     }
 
     fn account(&self) -> Result<String, Error> {
-        Ok(text(&self.jira_get("/rest/api/3/myself")?, "accountId"))
+        if let Some(me) = self.me.get() {
+            return Ok(me.clone());
+        }
+        let me = text(&self.jira_get("/rest/api/3/myself")?, "accountId");
+        Ok(self.me.get_or_init(|| me).clone())
     }
 
     pub(crate) fn probe(

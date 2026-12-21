@@ -193,42 +193,18 @@ fn tone_rank(tone: Tone) -> u8 {
 }
 
 pub fn summary(state: &State, dev: Option<(usize, Tone)>) -> (usize, Tone) {
-    let mut count = 0;
-    let mut worst = Tone::Plain;
-    let open = state.errors.open();
-    if open > 0 {
-        let tone = state.errors.worst().map_or(Tone::Amber, Severity::tone);
-        count += open;
-        if tone_rank(tone) > tone_rank(worst) {
-            worst = tone;
-        }
-    }
-    let stuck = state.sessions.answer().map_or(0, |a| a.rogue);
-    if stuck > 0 {
-        count += stuck;
-        if tone_rank(Tone::Red) > tone_rank(worst) {
-            worst = Tone::Red;
-        }
-    }
-    if state
-        .tickets
-        .answer
-        .as_ref()
-        .and_then(|t| TicketsState::jira_did_not_answer(&t.last_read))
-        .is_some()
-    {
-        count += 1;
-        if tone_rank(Tone::Amber) > tone_rank(worst) {
-            worst = Tone::Amber;
-        }
-    }
-    if let Some((dev_count, dev_tone)) = dev {
-        count += dev_count;
-        if tone_rank(dev_tone) > tone_rank(worst) {
-            worst = dev_tone;
-        }
-    }
-    (count, worst)
+    problems(state)
+        .into_iter()
+        .map(|problem| (problem.count, problem.tone))
+        .chain(dev)
+        .fold((0, Tone::Plain), |(count, worst), (more, tone)| {
+            let worst = if tone_rank(tone) > tone_rank(worst) {
+                tone
+            } else {
+                worst
+            };
+            (count + more, worst)
+        })
 }
 
 pub struct StatusButton;

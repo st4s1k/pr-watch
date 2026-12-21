@@ -1,6 +1,6 @@
 use crate::autoreview::AutoReviewRow;
 use crate::blockedline::BlockedLineUi;
-use crate::detail::pick_text;
+use crate::detail::{pick_text, Detail};
 use crate::folds::Folds;
 use crate::inplace::InPlace;
 use crate::pending::{Control, Listed, Pending};
@@ -217,12 +217,15 @@ impl ReviewDetail<'_> {
         let row = self.row;
         if !card.notes.is_empty() || !row.words.is_empty() {
             let fold_key = Folds::review_part(&row.key, "description");
-            let mut open = self.folds.open(&fold_key, false);
-            if widgets::summary_fold(ui, "Description", "", "PR summary & notes", &mut open)
-                .clicked()
-            {
-                self.folds.keep(&fold_key, open);
-            }
+            let open = Detail::summary_fold(
+                ui,
+                self.folds,
+                &fold_key,
+                false,
+                "Description",
+                "",
+                "PR summary & notes",
+            );
             if open {
                 if !card.notes.is_empty() {
                     ui.label(RichText::new(&card.notes).color(t.muted));
@@ -234,11 +237,9 @@ impl ReviewDetail<'_> {
         }
         if row.by().is_some() || !card.session.is_empty() {
             let fold_key = Folds::review_part(&row.key, "reviewers");
-            let mut open = self.folds.open(&fold_key, false);
             let hint = row.by().unwrap_or("");
-            if widgets::summary_fold(ui, "Reviewers", "", hint, &mut open).clicked() {
-                self.folds.keep(&fold_key, open);
-            }
+            let open =
+                Detail::summary_fold(ui, self.folds, &fold_key, false, "Reviewers", "", hint);
             if open {
                 if let Some(by) = row.by() {
                     ui.label(RichText::new(format!("by {by}")).color(t.muted));
@@ -248,7 +249,6 @@ impl ReviewDetail<'_> {
         }
         if !card.line.is_empty() {
             let fold_key = Folds::review_part(&row.key, "settled");
-            let mut open = self.folds.open(&fold_key, false);
             let hint: String = card
                 .line
                 .iter()
@@ -256,25 +256,21 @@ impl ReviewDetail<'_> {
                 .map(|said| said.words.as_str())
                 .collect::<Vec<_>>()
                 .join(" \u{b7} ");
-            if widgets::summary_fold(ui, "Settled", "", &hint, &mut open).clicked() {
-                self.folds.keep(&fold_key, open);
-            }
+            let open = Detail::summary_fold(ui, self.folds, &fold_key, false, "Settled", "", &hint);
             if open {
                 Self::said_line(ui, &card.line);
             }
         }
         if let Some(line) = &card.auto_review {
             let fold_key = Folds::review_part(&row.key, "auto_review");
-            let mut open = self.folds.open(&fold_key, false);
             let state = if line.on { "On" } else { "Off" };
             let hint = if line.words.is_empty() {
                 state.to_string()
             } else {
                 format!("{state} \u{b7} {}", line.words)
             };
-            if widgets::summary_fold(ui, "Auto review", "", &hint, &mut open).clicked() {
-                self.folds.keep(&fold_key, open);
-            }
+            let open =
+                Detail::summary_fold(ui, self.folds, &fold_key, false, "Auto review", "", &hint);
             if open {
                 self.auto_review(ui, card, go);
             }

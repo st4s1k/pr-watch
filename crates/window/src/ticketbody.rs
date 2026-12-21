@@ -1,4 +1,5 @@
 use crate::chattext::{ChatText, ChatView};
+use crate::detail::Detail;
 use crate::expand::{Comment, Comments, ExpandView};
 use crate::folds::Folds;
 use crate::ticketrow::status_ink;
@@ -97,15 +98,12 @@ impl TicketBody<'_> {
             return;
         }
         let fold_key = Folds::ticket_part(&self.row.key, "description");
-        let mut open = folds.open(&fold_key, false);
         let hint = if side.doc.to_string().contains("\"table\"") {
             "spec & table"
         } else {
             "Jira description"
         };
-        if widgets::summary_fold(ui, "Description", "", hint, &mut open).clicked() {
-            folds.keep(&fold_key, open);
-        }
+        let open = Detail::summary_fold(ui, folds, &fold_key, false, "Description", "", hint);
         if !open {
             return;
         }
@@ -134,16 +132,13 @@ impl TicketBody<'_> {
             return;
         }
         let fold_key = Folds::ticket_part(&self.row.key, "decisions");
-        let mut open = folds.open(&fold_key, false);
         let count = side.decisions.len().to_string();
         let hint = side
             .decisions
             .first()
             .and_then(|one| one.at.get(..10))
             .unwrap_or("");
-        if widgets::summary_fold(ui, "Decisions", &count, hint, &mut open).clicked() {
-            folds.keep(&fold_key, open);
-        }
+        let open = Detail::summary_fold(ui, folds, &fold_key, false, "Decisions", &count, hint);
         if !open {
             return;
         }
@@ -154,11 +149,8 @@ impl TicketBody<'_> {
 
     pub fn comments_fold(&mut self, ui: &mut Ui, folds: &mut Folds) {
         let fold_key = Folds::ticket_part(&self.row.key, "comments");
-        let mut open = folds.open(&fold_key, false);
         let (count, hint) = Self::comments_meta(self.view);
-        if widgets::summary_fold(ui, "Comments", &count, &hint, &mut open).clicked() {
-            folds.keep(&fold_key, open);
-        }
+        let open = Detail::summary_fold(ui, folds, &fold_key, false, "Comments", &count, &hint);
         if !open {
             return;
         }

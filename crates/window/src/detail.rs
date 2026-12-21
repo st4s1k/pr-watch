@@ -653,7 +653,7 @@ impl Detail<'_> {
         action
     }
 
-    fn summary_fold(
+    pub(crate) fn summary_fold(
         ui: &mut Ui,
         folds: &mut Folds,
         key: &Fold<'_>,

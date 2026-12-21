@@ -2,7 +2,7 @@ use crate::ask::Ask;
 use crate::cardquestion::CardQuestions;
 use crate::chatstate::ChatUse;
 use crate::claimask::ClaimTarget;
-use crate::detail::criterion;
+use crate::detail::{criterion, Detail};
 use crate::draftfold::DraftFold;
 use crate::expand::ExpandView;
 use crate::folds::Folds;
@@ -418,7 +418,6 @@ impl TicketDetail<'_> {
             return;
         }
         let fold_key = Folds::ticket_part(&row.key, "detail_plan");
-        let mut open = folds.open(&fold_key, false);
         let count = match card.criteria.len() {
             0 => String::new(),
             1 => "1 item".to_string(),
@@ -429,9 +428,7 @@ impl TicketDetail<'_> {
         } else {
             TicketCardView::progress_summary(&card.criteria, row.work.as_ref())
         };
-        if widgets::summary_fold(ui, "Plan", &count, &hint, &mut open).clicked() {
-            folds.keep(&fold_key, open);
-        }
+        let open = Detail::summary_fold(ui, folds, &fold_key, false, "Plan", &count, &hint);
         if !open {
             return;
         }
@@ -455,7 +452,6 @@ impl TicketDetail<'_> {
             return;
         }
         let fold_key = Folds::ticket_part(&row.key, "prs");
-        let mut open = folds.open(&fold_key, false);
         let count = prs.len().to_string();
         let hint: String = prs
             .iter()
@@ -463,9 +459,7 @@ impl TicketDetail<'_> {
             .map(|pr| pr.text.as_str())
             .collect::<Vec<_>>()
             .join(" \u{b7} ");
-        if widgets::summary_fold(ui, "Linked PRs", &count, &hint, &mut open).clicked() {
-            folds.keep(&fold_key, open);
-        }
+        let open = Detail::summary_fold(ui, folds, &fold_key, false, "Linked PRs", &count, &hint);
         if !open {
             return;
         }
@@ -490,7 +484,6 @@ impl TicketDetail<'_> {
             return;
         };
         let fold_key = Folds::ticket_part(&row.key, "automation");
-        let mut open = outs.folds.open(&fold_key, false);
         let on = match outs.pending.intent(&Control::TicketAuto, &row.key) {
             Some(Intent::On(on)) => on,
             _ => card.prs.full,
@@ -500,9 +493,7 @@ impl TicketDetail<'_> {
         } else {
             "Fully automatic: Off"
         };
-        if widgets::summary_fold(ui, "Automation", "", hint, &mut open).clicked() {
-            outs.folds.keep(&fold_key, open);
-        }
+        let open = Detail::summary_fold(ui, outs.folds, &fold_key, false, "Automation", "", hint);
         if !open {
             return;
         }

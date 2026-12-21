@@ -126,3 +126,60 @@ fn a_pr_is_a_first_look_opened_not_read_or_no_change_and_the_news_follows() {
     };
     assert_eq!(Changes::of(&fresh, &[])[0]["said"][0]["text"], "first look");
 }
+
+#[test]
+fn a_cut_pr_with_its_kept_card_shows_once_as_not_read() {
+    let pic = |number: u64| Picture {
+        key: format!("orders#{number}"),
+        ..Picture::default()
+    };
+    let report = Report {
+        repos: 1,
+        calls: 0,
+        names: 0,
+        read: Vec::new(),
+        unread: vec![(
+            "orders".into(),
+            prw_types::PrNumber::new(1),
+            "GitHub's read is cut".into(),
+        )],
+        seen: ["orders".to_string()].into(),
+        failed: Vec::new(),
+        slow: Vec::new(),
+        stuck: Vec::new(),
+        worked: Vec::new(),
+        prs: Vec::new(),
+        found: vec![pic(1), pic(2)],
+        before: [
+            ("orders#1".to_string(), pic(1)),
+            ("orders#2".to_string(), pic(2)),
+        ]
+        .into(),
+        jira: prw_tickets::Step {
+            state: "done",
+            summary: String::new(),
+            lines: Vec::new(),
+            seconds: 0.0,
+        },
+        main: Vec::new(),
+        gone_servers: Vec::new(),
+    };
+
+    let told = Changes::of(&report, &[]);
+
+    let rows: Vec<(u64, &str)> = told
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            (
+                row["number"].as_u64().unwrap(),
+                row["said"][0]["text"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [(2, "no change"), (1, "not read: GitHub's read is cut")]
+    );
+}

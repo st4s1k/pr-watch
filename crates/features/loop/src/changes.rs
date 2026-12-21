@@ -109,6 +109,13 @@ impl Changes<'_> {
             report
                 .found
                 .iter()
+                .filter(|picture| {
+                    let (repo, number) = PrKey::parts_of(&picture.key);
+                    !report
+                        .unread
+                        .iter()
+                        .any(|(cut, waits, _)| cut == repo && *waits == number)
+                })
                 .map(|picture| {
                     let (repo, number) = PrKey::parts_of(&picture.key);
                     let mut said = match report.before.get(&picture.key) {

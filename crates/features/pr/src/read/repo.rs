@@ -410,7 +410,7 @@ impl<'a> Repo<'a> {
             self.ticket_keys,
             self.teams,
         );
-        let fetch = self.fetch_warm_followups(&plan, ask);
+        let fetch = self.fetch_warm_followups(&plan, ask)?;
         let stamp = cache.stamp.clone().unwrap_or_default();
         let main_runs_cut = plan.need_main_runs && fetch.main_runs.is_none();
         let branches_cut = fetch.branches.is_none();
@@ -506,13 +506,17 @@ impl<'a> Repo<'a> {
         }
     }
 
-    fn fetch_warm_followups(&self, plan: &ProbePlan, ask: &mut Ask<'_>) -> WarmFetch {
+    fn fetch_warm_followups(
+        &self,
+        plan: &ProbePlan,
+        ask: &mut Ask<'_>,
+    ) -> Result<WarmFetch, Error> {
         let mut fetch = WarmFetch {
             branches: (!plan.need_branches).then(|| plan.kept_branches.clone()),
             ..WarmFetch::default()
         };
         if !plan.need_main_runs && !plan.need_branches && plan.need_full.is_empty() {
-            return fetch;
+            return Ok(fetch);
         }
         let chunks: Vec<&[PrNumber]> = plan.need_full.chunks(PrBatch::SIZE).collect();
         let mut jobs: Vec<(String, WarmJob<'_>)> = Vec::new();
@@ -549,6 +553,12 @@ impl<'a> Repo<'a> {
                     .map(WarmOut::Branches),
             },
         );
+        if outs.iter().all(Result::is_err) {
+            if let Some(Err(first)) = outs.into_iter().next() {
+                return Err(first);
+            }
+            return Ok(fetch);
+        }
         for ((_, job), out) in jobs.iter().zip(outs) {
             match (job, out) {
                 (_, Ok(WarmOut::Doc(doc))) => {
@@ -569,7 +579,7 @@ impl<'a> Repo<'a> {
                 (WarmJob::Branches(_), Err(_)) => {}
             }
         }
-        fetch
+        Ok(fetch)
     }
 
     fn reuse_pictures(

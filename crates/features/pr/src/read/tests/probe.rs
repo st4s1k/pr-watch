@@ -1934,3 +1934,106 @@ fn a_probe_that_never_answers_still_ends_the_repo_at_its_limit() {
         .iter()
         .any(|(name, number, _)| name == "orders" && number.get() == 1));
 }
+
+#[test]
+fn a_repo_whose_followups_all_fail_ends_failed_as_before() {
+    let mut sb = Sandbox::new("followups-all-fail");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 14);
+    let probed = repo.answered();
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_prs(|_, _, _| Err(HostError::Said("HTTP 502".into())));
+
+    let read = sb.read_and_keep(now, &host, &repos);
+
+    assert_eq!(read.failed.len(), 1, "{:?}", read.failed);
+    assert_eq!(read.failed[0].0, "orders");
+    assert_eq!(read.found.len(), 0);
+    assert_eq!(read.unread.len(), 14);
+    assert!(Keep::on(&sb.conn)
+        .note_get(prw_store::keep::READ_WELL, "orders")
+        .unwrap()
+        .is_none());
+    for sign in &repo.old {
+        assert_eq!(sb.sign_of(sign.number.get()), Some(sign.fingerprint()));
+    }
+}
+
+#[test]
+fn a_failed_branches_job_keeps_the_old_branch_stamp_and_asks_again() {
+    let mut sb = Sandbox::new("branches-fail");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let key: TicketKey = "ACME-12".parse().unwrap();
+    let repo = MovedRepo::seed(&mut sb, now, 1);
+    let old = RepoStamp {
+        ticket_keys: vec!["ACME-12".into()],
+        branches: vec!["feat/ACME-12".into()],
+        ..sb.stamp()
+    };
+    seed_warm_repo(&sb.conn, "orders", &old, "2026-12-19T23:59:00Z");
+    let pushed = RepoProbe {
+        pushed_at: "2026-12-20T00:05:00Z".into(),
+        ..repo.answered()
+    };
+    let first = pushed.clone();
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(first.clone()))
+        .with_branches(|_, _, _| Err(HostError::Said("HTTP 502".into())))
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
+
+    let read = sb.read(now, &host, &repos, std::slice::from_ref(&key), true);
+
+    assert_eq!(host.branches_calls(), 1);
+    assert!(read.failed.is_empty(), "{:?}", read.failed);
+    assert_eq!(
+        read.branches.get("orders").map(Vec::as_slice),
+        Some(&["feat/ACME-12".to_string()][..])
+    );
+    let kept = sb.stamp();
+    assert_eq!(kept.pushed_at, old.pushed_at);
+    assert_eq!(kept.branches, old.branches);
+
+    let next = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(pushed.clone()))
+        .with_branches(|_, _, _| Ok(vec!["feat/ACME-12-v2".into()]))
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
+    let _ = sb.read(now + 60, &next, &repos, std::slice::from_ref(&key), true);
+    assert_eq!(next.branches_calls(), 1);
+    assert_eq!(sb.stamp().branches, vec!["feat/ACME-12-v2".to_string()]);
+    assert_eq!(
+        sb.stamp().pushed_at.as_deref(),
+        Some("2026-12-20T00:05:00Z")
+    );
+}
+
+#[test]
+fn the_followup_limit_stops_at_the_repo_limit_after_a_fast_probe() {
+    let mut sb = Sandbox::new("fast-probe-limit");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 1);
+    let clock = std::sync::Arc::new(StepClock::new());
+    let given = std::sync::Arc::new(Mutex::new(None));
+    let probed = repo.answered();
+    let at_probe = std::sync::Arc::clone(&clock);
+    let given_prs = std::sync::Arc::clone(&given);
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            at_probe.advance(Duration::from_secs(1));
+            Ok(probed.clone())
+        })
+        .with_prs(move |_, numbers, left| {
+            *given_prs.lock().unwrap() = Some(left);
+            Ok(MovedRepo::read_batch(numbers))
+        });
+
+    let _ = sb.read_clocked(now, &host, &repos, &[], true, Some(clock.as_ref()));
+
+    assert_eq!(
+        *given.lock().unwrap(),
+        Some(Duration::from_secs(super::LIMIT_SECS))
+    );
+}

@@ -402,12 +402,8 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
             Some(clock2.as_ref()),
         )
         .unwrap();
-        assert!(read2.slow.is_empty(), "{:?}", read2.slow);
-        assert!(read2
-            .unread
-            .iter()
-            .any(|(r, n, _)| r == "slow" && n.get() == 1));
-        assert!(read2.found.iter().all(|picture| !picture.closed));
+        assert_eq!(read2.slow.len(), 1);
+        assert_eq!(read2.found.len(), 0);
         read2.finish(&mut ctx, &repos);
         Pictures::of(&read2.found)
             .apply_beside(&mut ctx, &HashSet::new())

@@ -35,3 +35,11 @@ Then (2026-12-20): each known repo starts with one light alias probe query. A fu
 probe changed, or that are new, gone or unsure. The check panel keeps one row per repo. Why: on v1.448.0 a quiet
 check spent 7.18 s reading GitHub, and 10 of 64 rounds hit the 8 s repo limit. The dev chat picked option B1 in
 topic quiet-round-github-read.
+
+Then (2026-12-21): after a probe that answered, the repo's follow-up reads get their own time: 8 s, or 14 s minus
+the probe's time when that is less, never under 4 s. A repo's whole read stays under about 14 s. Each follow-up read
+stands alone: PRs whose read failed keep their cards and wait for the next check, and the rest are kept. The repo
+fails only when no follow-up read answered. A probe that times out keeps the repo warm; one whose answer cannot be
+used still makes the next check read it cold. Why: on v1.454.0, 342 of 4,511 repo reads hit the 8 s limit, 278 of
+462 failed calls were follow-ups left with what the probe had not used, and the slowest repo failed 16 checks in a
+row. The queue item a-slow-repo-keeps-what-it-read.

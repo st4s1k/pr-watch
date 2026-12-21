@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A busy repo keeps the PRs it read
+
+- **Fixed** A slow repo whose PRs moved no longer fails every check. The PRs it read show at once; the others keep their cards and wait for the next check.
+  The reads after the light probe now get their own time instead of what the probe left of the repo's 8 seconds. A probe that times out no longer makes the next check read the whole repo.
+
 ### A Send to my session that waits is kept until it is really sent
 
 - **Fixed** A send that waited for your busy session is no longer lost when the later try fails: it is kept for the next check and the log says why.

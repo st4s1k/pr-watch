@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Check now with no network says it can't reach GitHub
+
+- **Fixed** When you press Check now and PR Watch can't reach GitHub, the press now answers "Can't reach GitHub · VPN?". Before, it showed the check before as this press's: done after a good one, that old failure after a failed one, or a red line with no words when there was none.
+
 ### Shut down or Power on that cannot be saved says the choice comes back at the next start
 
 - **Fixed** When a Shut down or a Power on cannot be saved, its line now says what it did and why it was not saved.

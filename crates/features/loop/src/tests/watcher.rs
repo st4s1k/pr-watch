@@ -1216,6 +1216,58 @@ async fn a_drop_under_a_minute_keeps_the_last_finished_check_before_it() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+async fn pressed_after(name: &str, before: usize, turns: Vec<Turn>) -> Value {
+    let dir = on_github(name);
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = taking(&dir, turns, clock);
+    for _ in 0..before {
+        watcher.check().await;
+    }
+    watcher.mark().daily = clock::day(watcher.clock.now());
+    let stop = CancellationToken::new();
+    let run = tokio::spawn(Arc::clone(&watcher).run(stop.clone()));
+
+    let pressed = within(watcher.check_now()).await;
+    stop.cancel();
+    within(run).await.unwrap();
+    assert_eq!(*watcher.ended.borrow(), before as u64 + 1, "{pressed}");
+    std::fs::remove_dir_all(&dir).unwrap();
+    pressed
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_press_that_finds_github_gone_after_a_good_check_says_it_cannot_reach_it() {
+    let pressed = pressed_after("press-gone-good", 1, vec![Turn::Good, Turn::Gone]).await;
+
+    assert_eq!(pressed["ok"], false, "{pressed}");
+    assert_eq!(pressed["message"], "Can't reach GitHub · VPN?", "{pressed}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_first_press_that_finds_github_gone_says_it_cannot_reach_it() {
+    let pressed = pressed_after("press-gone-first", 0, vec![Turn::Gone]).await;
+
+    assert_eq!(pressed["ok"], false, "{pressed}");
+    assert_eq!(pressed["message"], "Can't reach GitHub · VPN?", "{pressed}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_press_that_finds_github_gone_after_a_failed_check_says_it_cannot_reach_it() {
+    let turns = vec![Turn::Failed("GitHub answered 502"), Turn::Gone];
+    let pressed = pressed_after("press-gone-failed", 1, turns).await;
+
+    assert_eq!(pressed["ok"], false, "{pressed}");
+    assert_eq!(pressed["message"], "Can't reach GitHub · VPN?", "{pressed}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_good_press_after_a_paused_check_answers_ok() {
+    let pressed = pressed_after("press-good-after-gone", 1, vec![Turn::Gone, Turn::Good]).await;
+
+    assert_eq!(pressed["ok"], true, "{pressed}");
+    assert_ne!(pressed["message"], "Can't reach GitHub · VPN?", "{pressed}");
+}
+
 #[tokio::test]
 async fn a_check_that_panics_ends_its_round() {
     let dir = on_github("panicked-round");

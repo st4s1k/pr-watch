@@ -22,6 +22,10 @@ impl Place {
         format!("paused: can't reach {}", self.name())
     }
 
+    pub fn cant_reach(self) -> String {
+        format!("Can't reach {} · VPN?", self.name())
+    }
+
     pub fn waiting_for(state_dir: &StateDir, probes: &Probes<'_>) -> Option<Self> {
         if probes.probe_github && Self::github_gone(state_dir, probes.account) {
             Some(Self::GitHub)

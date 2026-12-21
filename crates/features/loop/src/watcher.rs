@@ -401,8 +401,11 @@ impl Watcher {
             Ok(Err(_)) => return Self::answer(false, "PR Watch is stopping"),
             Ok(Ok(_)) => {}
         }
-        let (said, ok) = self
-            .mark()
+        let mark = self.mark();
+        if let Some(pause) = &mark.paused {
+            return Self::answer(false, &pause.place.cant_reach());
+        }
+        let (said, ok) = mark
             .last
             .as_ref()
             .map_or((String::new(), false), |(_, said, ok)| (said.clone(), *ok));

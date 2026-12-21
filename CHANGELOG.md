@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Rebase now says why it pushed nothing
+
+- **Fixed** Rebase now and Rebase all behind say why they pushed nothing. The PR may already be on its base, its base may have moved during the rebase, or the rebase kept no start head. Before, each of these said that someone pushed meanwhile, which only a lost push lease means.
+
 ### Create pressed again finds the ticket Jira already made
 
 - **Fixed** Create pressed again after Jira did not answer finds the ticket Jira already made, instead of making a second one.

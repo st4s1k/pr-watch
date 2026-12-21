@@ -6,8 +6,8 @@ use eframe::egui::Color32;
 pub use prw_answers::usage::{
     AgyMeter, AxisTagRow, DayHourRow, DaySeries, DayTotalsRow, FiveHourSeries, KpiCalendar,
     KpiFiveHour, KpiRunsOut, KpiWeek, RunOutRow, SourceKpis, SpendBandRow, SpendEndRow,
-    UsageAnswer, UsageKind, UsageLimits, UsageMode, UsageProviders, UsageSource, WeekSeries,
-    NO_LIMIT, STOP_OFF,
+    UsageAnswer, UsageKind, UsageLimits, UsageProviders, UsageSource, WeekSeries, NO_LIMIT,
+    STOP_OFF,
 };
 use prw_ui::usage::{Figure, Swatch};
 use prw_ui::weekchart::WeekPlot;

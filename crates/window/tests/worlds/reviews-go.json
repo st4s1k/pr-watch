@@ -28,7 +28,6 @@
             "checks": "green",
             "tag": null,
             "opens": true,
-            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -83,7 +82,6 @@
             "checks": "green",
             "tag": {"words": "Queued", "tone": "muted"},
             "opens": false,
-            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -126,7 +124,6 @@
             "checks": "green",
             "tag": {"words": "Queued", "tone": "muted"},
             "opens": false,
-            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -165,7 +162,6 @@
             "checks": "green",
             "tag": {"words": "Queued", "tone": "muted"},
             "opens": false,
-            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -231,7 +227,6 @@
             "checks": "green",
             "tag": null,
             "opens": false,
-            "canMove": false,
             "card": null
           }
         ]

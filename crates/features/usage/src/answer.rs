@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use num_traits::ToPrimitive;
 use prw_answers::usage::{
-    AgyMeter, UsageAnswer, UsageKind, UsageLimits, UsageMode, UsageProviders, UsageSource,
+    AgyMeter, UsageAnswer, UsageKind, UsageLimits, UsageProviders, UsageSource,
 };
 use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
@@ -17,7 +17,7 @@ use prw_types::usagelimits::UsageChoices;
 use crate::agy::{AgyAnswer, AgyPoolReading, SourceId};
 pub use crate::agy::{AgyUsage, RealAgyUsage};
 use crate::held::Held;
-use crate::limits::{self, Limits, Mode};
+use crate::limits::{self, Limits};
 use crate::reading::{Current, Reading};
 use crate::series::Series;
 use crate::share::{Pass, Passes, Span};
@@ -89,13 +89,6 @@ impl<'a> Answer<'a> {
             spend: limits.spend,
             spend_at: limits.spend_at,
             spend_end: limits.spend_end,
-            modes: Mode::ALL
-                .iter()
-                .map(|m| UsageMode {
-                    key: m.key().to_string(),
-                    label: m.label().to_string(),
-                })
-                .collect(),
             shares: UsageChoices::SHARES
                 .iter()
                 .filter_map(|v| u32::try_from(*v).ok())

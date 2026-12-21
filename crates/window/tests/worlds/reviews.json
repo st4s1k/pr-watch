@@ -27,8 +27,7 @@
             "old": false,
             "checks": "green",
             "tag": null,
-            "opens": true,
-            "canMove": true
+            "opens": true
           },
           {
             "key": "web#80",
@@ -46,8 +45,7 @@
             "old": false,
             "checks": "",
             "tag": {"words": "Auto review", "tone": "muted"},
-            "opens": false,
-            "canMove": true
+            "opens": false
           }
         ]
       },
@@ -77,8 +75,7 @@
             "old": false,
             "checks": "green",
             "tag": {"words": "Asks you", "tone": "amber"},
-            "opens": true,
-            "canMove": true
+            "opens": true
           },
           {
             "key": "web#81",
@@ -96,8 +93,7 @@
             "old": false,
             "checks": "",
             "tag": {"words": "Reviewing", "tone": "blue"},
-            "opens": false,
-            "canMove": true
+            "opens": false
           },
           {
             "key": "api#215",
@@ -115,8 +111,7 @@
             "old": false,
             "checks": "green",
             "tag": {"words": "Reviewing", "tone": "blue"},
-            "opens": false,
-            "canMove": true
+            "opens": false
           },
           {
             "key": "api#216",
@@ -134,8 +129,7 @@
             "old": false,
             "checks": "green",
             "tag": {"words": "Queued", "tone": "muted"},
-            "opens": false,
-            "canMove": true
+            "opens": false
           },
           {
             "key": "web#82",
@@ -153,8 +147,7 @@
             "old": false,
             "checks": "",
             "tag": {"words": "Queued", "tone": "muted"},
-            "opens": false,
-            "canMove": true
+            "opens": false
           },
           {
             "key": "api#209",
@@ -172,8 +165,7 @@
             "old": true,
             "checks": "red",
             "tag": {"words": "Changes asked", "tone": "muted"},
-            "opens": false,
-            "canMove": true
+            "opens": false
           },
           {
             "key": "web#77",
@@ -191,8 +183,7 @@
             "old": false,
             "checks": "green",
             "tag": {"words": "Changes asked", "tone": "muted"},
-            "opens": false,
-            "canMove": true
+            "opens": false
           }
         ]
       },
@@ -222,8 +213,7 @@
             "old": false,
             "checks": "green",
             "tag": null,
-            "opens": false,
-            "canMove": false
+            "opens": false
           },
           {
             "key": "api#199",
@@ -241,8 +231,7 @@
             "old": false,
             "checks": "green",
             "tag": null,
-            "opens": false,
-            "canMove": false
+            "opens": false
           }
         ]
       },
@@ -272,8 +261,7 @@
             "old": false,
             "checks": "",
             "tag": null,
-            "opens": false,
-            "canMove": false
+            "opens": false
           }
         ]
       },
@@ -303,8 +291,7 @@
             "old": true,
             "checks": "",
             "tag": null,
-            "opens": false,
-            "canMove": false
+            "opens": false
           }
         ]
       }

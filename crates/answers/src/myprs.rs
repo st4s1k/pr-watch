@@ -424,8 +424,6 @@ pub struct Card {
     #[serde(deserialize_with = "NullDefault::read")]
     pub draft: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub head7: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub stale: Option<bool>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub colour: CardColour,

@@ -1719,7 +1719,6 @@ mod my_prs_band {
                 &one["url"],
                 &one["lines"],
                 &one["draft"],
-                &one["head7"],
                 &one["stale"],
             ),
             (
@@ -1731,10 +1730,10 @@ mod my_prs_band {
                 &json!("https://github.example/acme/orders/pull/1"),
                 &json!(40),
                 &json!(false),
-                &json!("abc1234"),
                 &json!(false),
             ),
         );
+        assert!(one.get("head7").is_none(), "{one}");
         assert_eq!(
             (
                 &one["colour"],

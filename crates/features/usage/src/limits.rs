@@ -19,21 +19,11 @@ pub enum Mode {
 }
 
 impl Mode {
-    pub const ALL: [Mode; 3] = [Mode::Whole, Mode::Workdays, Mode::Calendar];
-
     pub fn key(self) -> &'static str {
         match self {
             Mode::Whole => "whole",
             Mode::Workdays => "workdays",
             Mode::Calendar => "calendar",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Mode::Whole => "Whole week",
-            Mode::Workdays => "Workdays",
-            Mode::Calendar => "Calendar",
         }
     }
 

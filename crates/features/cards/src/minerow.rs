@@ -155,7 +155,6 @@ impl<'a> Row<'a> {
         let moved = Some(self.active()).filter(|at| *at != 0);
         let age = moved.map(|at| (now - at).max(0));
         let limit = answer["limits"]["ageOld"].as_i64();
-        let head: String = text(&pr["head"]).chars().take(7).collect();
         let fact = self.fact(answer, now);
         let steps = list(&pr["mineSteps"]);
         let fold = mineopens::opened(pr["mineFold"].clone(), pr.0, answer, now);
@@ -183,7 +182,7 @@ impl<'a> Row<'a> {
         json!({
             "key": self.key(), "id": format!("mine-{repo}-{number}"), "repo": repo, "number": number,
             "title": pr["title"], "url": pr["url"], "lines": pr["lines"], "draft": truthy(&pr["draft"]),
-            "head7": head, "stale": truthy(&pr["stale"]), "lastRead": crate::github::last_read_json(&pr["lastRead"], now), "colour": state["colour"], "word": state["word"],
+            "stale": truthy(&pr["stale"]), "lastRead": crate::github::last_read_json(&pr["lastRead"], now), "colour": state["colour"], "word": state["word"],
             "icon": state["icon"], "tip": state["title"], "mark": self.mark(), "calls": self.calls(),
             "activeAt": pr["activeAt"], "age": age.map(clock::span),
             "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)),

@@ -18,15 +18,6 @@ pub struct UsageKind {
     pub share: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct UsageMode {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub key: String,
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub label: String,
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UsageLimits {
@@ -79,8 +70,6 @@ pub struct UsageLimits {
     pub spend_at: Option<i64>,
     pub spend_end: Option<i64>,
     #[serde(deserialize_with = "NullDefault::read")]
-    pub modes: Vec<UsageMode>,
-    #[serde(deserialize_with = "NullDefault::read")]
     pub shares: Vec<u32>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub stops: Vec<u32>,
@@ -114,7 +103,6 @@ impl Default for UsageLimits {
             spend: 0.0,
             spend_at: None,
             spend_end: None,
-            modes: Vec::new(),
             shares: Vec::new(),
             stops: Vec::new(),
             gaps: BTreeMap::new(),

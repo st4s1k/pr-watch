@@ -323,8 +323,6 @@ pub struct ReviewRow {
     pub tag: Option<Said>,
     #[serde(rename = "needsYou", skip_serializing_if = "Option::is_none")]
     pub needs_you: Option<bool>,
-    #[serde(rename = "canMove", deserialize_with = "NullDefault::read")]
-    pub can_move: bool,
     pub card: Option<ReviewCard>,
 }
 

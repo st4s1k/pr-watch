@@ -28,7 +28,6 @@
             "checks": "green",
             "tag": null,
             "opens": true,
-            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -73,7 +72,6 @@
             "checks": "green",
             "tag": {"words": "Ready to approve", "tone": "green"},
             "opens": true,
-            "canMove": true,
             "card": {
               "autoReview": { "on": true, "words": "From the team rule" },
               "pills": [],
@@ -119,7 +117,6 @@
             "checks": "",
             "tag": {"words": "Reviewing", "tone": "blue"},
             "opens": false,
-            "canMove": true,
             "card": {
               "autoReview": { "on": true, "words": "Set by you" },
               "pills": [
@@ -194,7 +191,6 @@
             "checks": "green",
             "tag": {"words": "Queued", "tone": "muted"},
             "opens": false,
-            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -224,7 +220,6 @@
             "checks": "red",
             "tag": {"words": "Changes asked", "tone": "muted"},
             "opens": false,
-            "canMove": true,
             "card": {
               "autoReview": { "on": true, "words": "From the repo rule" },
               "pills": [
@@ -320,7 +315,6 @@
             "checks": "green",
             "tag": null,
             "opens": false,
-            "canMove": false,
             "card": null
           }
         ]
@@ -352,7 +346,6 @@
             "checks": "",
             "tag": null,
             "opens": false,
-            "canMove": false,
             "card": null
           }
         ]

@@ -62,7 +62,7 @@ fn a_row_carries_what_its_line_says() {
         row["tag"],
         json!({"words": "Changes asked", "tone": "muted"})
     );
-    assert_eq!(row["canMove"], true);
+    assert!(row.get("canMove").is_none(), "{row}");
 }
 
 #[test]

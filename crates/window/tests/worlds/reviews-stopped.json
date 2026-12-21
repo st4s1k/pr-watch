@@ -28,7 +28,6 @@
             "checks": "green",
             "tag": {"words": "Stopped", "tone": "red"},
             "opens": true,
-            "canMove": true,
             "card": {
               "pills": [],
               "more": null,

@@ -659,3 +659,10 @@ fn dual_provider_source_hold_pill_matches_held_source_only() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_limits_written_as_json_have_no_list_of_modes() {
+    let limits = serde_json::to_value(Answer::view(&Limits::default(), None)).unwrap();
+    assert_eq!(limits["mode"], "whole", "{limits}");
+    assert!(limits.get("modes").is_none(), "{limits}");
+}

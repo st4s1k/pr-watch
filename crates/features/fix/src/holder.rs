@@ -80,8 +80,14 @@ impl Held<'_> {
             && Claim::held(self.conn, self.key).is_ok_and(|claim| claim.is_none())
     }
 
-    pub fn silent(&self, open: &[String], now: i64) -> bool {
-        HolderRule::decide_silent(self.takes(), &self.item_snaps(open), now)
+    pub fn silent(&self, holder: Option<&Listed>, open: &[String], now: i64) -> bool {
+        let unreached = holder.and_then(|one| Once::unreached(self.conn, self.key, one));
+        HolderRule::decide_silent(
+            self.takes(),
+            &self.item_snaps(open),
+            unreached.as_ref(),
+            now,
+        )
     }
 
     pub fn hold(ctx: &mut Ctx, key: &str, held: bool, stay: i64) -> Result<(), Failure> {

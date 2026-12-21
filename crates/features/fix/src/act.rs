@@ -201,7 +201,7 @@ impl Act<'_> {
                 key,
                 ticket: picture.ticket.as_ref(),
             }
-            .silent(&open.marks(), ctx.now);
+            .silent(yours.as_ref(), &open.marks(), ctx.now);
         if let Some(session) = Tell::holder(ctx.conn, key).filter(|session| {
             ActRule::should_tell_holder(held.is_some(), silent, session.kind == Kind::Fix)
         }) {

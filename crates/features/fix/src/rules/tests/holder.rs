@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use prw_sessions::unreached::Unreached;
+
 use super::*;
 
 #[test]
@@ -25,9 +27,9 @@ fn holder_hold_silent_remind_and_nudge_follow_timers_and_idempotency() {
             nudged: false,
         },
     ];
-    assert!(!HolderRule::decide_silent(true, &items, 699));
-    assert!(HolderRule::decide_silent(true, &items, 700));
-    assert!(!HolderRule::decide_silent(false, &items, 700));
+    assert!(!HolderRule::decide_silent(true, &items, None, 699));
+    assert!(HolderRule::decide_silent(true, &items, None, 700));
+    assert!(!HolderRule::decide_silent(false, &items, None, 700));
 
     let (remind, ids, text) =
         HolderRule::decide_remind("o#1", false, false, &items, 700, " Act").unwrap();
@@ -72,7 +74,12 @@ fn eight_hours_of_sleep_does_not_make_holder_silent_or_nudge() {
         answered: false,
         nudged: false,
     };
-    assert!(!HolderRule::decide_silent(true, &[item], t0 + eight_hours));
+    assert!(!HolderRule::decide_silent(
+        true,
+        &[item],
+        None,
+        t0 + eight_hours
+    ));
     let nudge = HolderRule::decide_nudge(
         &NudgeSnap {
             key: "orders#1".into(),
@@ -87,4 +94,45 @@ fn eight_hours_of_sleep_does_not_make_holder_silent_or_nudge() {
     );
     assert!(nudge.is_none());
     prw_types::uncounted::reset();
+}
+
+fn tries(first: i64, last: i64) -> Unreached {
+    Unreached {
+        session: "c-1".into(),
+        first,
+        last,
+    }
+}
+
+#[test]
+fn a_holder_whose_tries_failed_for_ten_awake_minutes_is_silent() {
+    let untold = [TellItemSnap {
+        id: "f1".into(),
+        told_at: None,
+        answered: false,
+        nudged: false,
+    }];
+    let now = 1_000_000;
+    let minute = 60;
+    let silent =
+        |takes, kept: Option<&Unreached>| HolderRule::decide_silent(takes, &untold, kept, now);
+
+    assert!(silent(true, Some(&tries(now - 10 * minute, now))));
+    assert!(!silent(true, Some(&tries(now - 9 * minute, now))));
+    assert!(!silent(false, Some(&tries(now - 10 * minute, now))));
+    assert!(!silent(true, None));
+}
+
+#[test]
+fn one_failed_try_never_followed_by_another_is_not_silent() {
+    let untold = [TellItemSnap {
+        id: "f1".into(),
+        told_at: None,
+        answered: false,
+        nudged: false,
+    }];
+    let now = 1_000_000;
+    let once = tries(now - 3600, now - 3600);
+
+    assert!(!HolderRule::decide_silent(true, &untold, Some(&once), now));
 }

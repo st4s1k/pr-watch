@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use prw_pr::autofix;
+use prw_sessions::unreached::Unreached;
 use prw_store::decision::{Change, Decision};
 use prw_types::clock::stamp;
 use prw_types::uncounted;
@@ -61,13 +62,19 @@ impl HolderRule {
         }
     }
 
-    pub fn decide_silent(takes: bool, items: &[TellItemSnap], now: i64) -> bool {
+    pub fn decide_silent(
+        takes: bool,
+        items: &[TellItemSnap],
+        unreached: Option<&Unreached>,
+        now: i64,
+    ) -> bool {
         takes
-            && items.iter().any(|item| {
-                item.told_at
-                    .is_some_and(|at| uncounted::awake(at, now) >= WAIT)
-                    && !item.answered
-            })
+            && (unreached.is_some_and(|kept| uncounted::awake(kept.first, kept.last) >= WAIT)
+                || items.iter().any(|item| {
+                    item.told_at
+                        .is_some_and(|at| uncounted::awake(at, now) >= WAIT)
+                        && !item.answered
+                }))
     }
 
     pub fn untolded(items: &[TellItemSnap]) -> Vec<String> {

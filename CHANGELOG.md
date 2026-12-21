@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR whose session of yours cannot be reached goes to PR Watch's own session after 10 minutes
+
+- **Changed** When PR Watch's tries to reach your session that holds a PR's branch keep failing for 10 minutes, it treats that session as silent. PR Watch's own fix session then takes the PR, as it does when your session was told and did not answer.
+  One failed try alone never does this: a later try must fail too, and an answer from your session in between starts over.
+
 ### A session of yours that cannot be reached is tried again after 10 minutes
 
 - **Fixed** When PR Watch cannot reach your session that holds a PR's branch, it now waits 10 minutes before it tries again.

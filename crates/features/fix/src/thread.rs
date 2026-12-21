@@ -264,30 +264,27 @@ impl Lines {
         let leftovers = Self::leftovers(state_dir, checkouts, &pass.live, &key, card);
         let ticket: Option<prw_types::TicketKey> =
             card["ticket"].as_str().and_then(|t| t.parse().ok());
+        let branch = card["branch"].as_str().unwrap_or_default();
+        let holder =
+            Owner::of(&key, ticket.as_ref(), branch, git).holder_in(&pass.looked, conn, state_dir);
         let silent = Held {
             conn,
             key: &key,
             ticket: ticket.as_ref(),
         }
         .silent(
+            holder.as_ref(),
             &work.iter().map(|one| one.mark.clone()).collect::<Vec<_>>(),
             now,
         );
-        let beside = Some(())
-            .filter(|()| {
+        let beside = holder
+            .filter(|_| {
                 !silent
                     && told
                         .as_ref()
                         .is_none_or(|told| told.session.kind == Kind::Fix)
             })
-            .and_then(|()| {
-                let branch = card["branch"].as_str().unwrap_or_default();
-                Owner::of(&key, ticket.as_ref(), branch, git).session_in(
-                    &pass.looked,
-                    conn,
-                    state_dir,
-                )
-            });
+            .map(|one| Owner::called(&one).to_string());
         let mut owners: BTreeMap<String, Value> = work
             .iter()
             .map(|one| {

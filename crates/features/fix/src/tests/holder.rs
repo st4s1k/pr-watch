@@ -362,4 +362,58 @@ mod unreached {
         assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW + 60));
         assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW + 120));
     }
+
+    fn silent(world: &mut World, holder: &Listed, now: i64) -> bool {
+        let marks = open(world).marks();
+        Held {
+            conn: &world.conn,
+            key: KEY,
+            ticket: None,
+        }
+        .silent(Some(holder), &marks, now)
+    }
+
+    #[test]
+    fn a_holder_that_could_not_be_told_for_ten_awake_minutes_is_silent() {
+        let mut world = World::holding("unreached-silent", Pr::Fixing, crate::world::picture());
+        world.found("f-1");
+        let mocks = failing(2);
+
+        check(&mut world, &mocks.claude, NOW);
+        assert!(!silent(&mut world, &yours(), NOW + WAIT));
+        check(&mut world, &mocks.claude, NOW + WAIT);
+
+        assert!(silent(&mut world, &yours(), NOW + WAIT));
+        let other = Listed {
+            session: "c-2".into(),
+            ..yours()
+        };
+        assert!(!silent(&mut world, &other, NOW + WAIT));
+    }
+
+    #[test]
+    fn a_holder_whose_one_failed_try_is_never_followed_by_another_is_not_taken_over() {
+        let mut world = World::holding("unreached-once", Pr::Fixing, crate::world::picture());
+        world.found("f-1");
+        let mocks = failing(1);
+
+        check(&mut world, &mocks.claude, NOW);
+
+        assert!(!silent(&mut world, &yours(), NOW + WAIT + 3600));
+    }
+
+    #[test]
+    fn a_stale_failure_and_one_new_failure_are_not_taken_over() {
+        let mut world = World::holding("unreached-stale", Pr::Fixing, crate::world::picture());
+        world.found("f-1");
+        let mocks = failing(3);
+        let stale = NOW + 2 * WAIT + 60;
+
+        check(&mut world, &mocks.claude, NOW);
+        check(&mut world, &mocks.claude, stale);
+        assert!(!silent(&mut world, &yours(), stale));
+        check(&mut world, &mocks.claude, stale + WAIT);
+
+        assert!(silent(&mut world, &yours(), stale + WAIT));
+    }
 }

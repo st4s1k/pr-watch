@@ -520,6 +520,82 @@ fn queue_done_drops_parked_ref_when_multi_part_item_stays_queued() {
     );
 }
 
+fn parked_refs(clone: &std::path::Path) -> Vec<String> {
+    queueworld::git(
+        clone,
+        &["for-each-ref", "--format=%(refname)", "refs/parked-from/"],
+    )
+    .lines()
+    .map(String::from)
+    .collect()
+}
+
+#[test]
+fn queue_done_drops_the_fork_mark_of_a_kept_build_when_it_ships() {
+    let queueworld::World {
+        tmp: _tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = queueworld::ready("mark-parked-from");
+    queueworld::put(&q, "queued", "app", "big", "Big item.", json!({}), false);
+    fs::write(
+        q.pairs.root.join("items/big.md"),
+        "Words.\nBuilt in 3 parts.\n",
+    )
+    .unwrap();
+    assert!(q.branch.save("added"));
+    let from = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    queueworld::git(
+        &clone,
+        &[
+            "commit",
+            "--allow-empty",
+            "-q",
+            "-m",
+            "Big item, part 1: first",
+        ],
+    );
+    let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    queueworld::git(&clone, &["update-ref", "refs/parked/big-item", &sha]);
+    let mark = format!("refs/parked-from/{sha}");
+    queueworld::git(&clone, &["update-ref", &mark, &from]);
+    assert_eq!(parked_refs(&clone), std::slice::from_ref(&mark));
+    let w = Real::on(q, Lane::of("app", "", "", ""));
+
+    assert_eq!(w.queue_done("app", "Big item", &sha), "");
+
+    assert_eq!(parked_refs(&clone), Vec::<String>::new());
+    let ref_check = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&clone)
+        .args(["rev-parse", "--verify", "--quiet", &mark])
+        .status()
+        .unwrap();
+    assert!(!ref_check.success(), "{mark} should be deleted");
+}
+
+#[test]
+fn dropping_the_parked_ref_of_a_title_with_no_kept_build_changes_nothing() {
+    let queueworld::World {
+        tmp: _tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = queueworld::ready("mark-parked-none");
+    let head = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    queueworld::git(&clone, &["update-ref", "refs/parked/other-item", &head]);
+    let mark = format!("refs/parked-from/{head}");
+    queueworld::git(&clone, &["update-ref", &mark, &head]);
+    let before = queueworld::git(&clone, &["for-each-ref"]);
+    let w = Real::on(q, Lane::of("app", "", "", ""));
+
+    w.drop_parked_ref("Big item");
+
+    assert_eq!(queueworld::git(&clone, &["for-each-ref"]), before);
+    assert_eq!(*w.said.borrow(), Vec::<String>::new());
+}
+
 #[test]
 fn note_pushed_for_updates_flight_for_non_tip_car_and_keeps_failed_queue_done() {
     let mut w = kit();
@@ -572,10 +648,14 @@ struct RefusedPart {
 }
 
 fn a_refused_part(name: &str, file: &str) -> RefusedPart {
+    a_refused_part_in(name, file).0
+}
+
+fn a_refused_part_in(name: &str, file: &str) -> (RefusedPart, std::path::PathBuf) {
     let queueworld::World {
         tmp,
         origin: _origin,
-        clone: _clone,
+        clone,
         q,
     } = a_queued_part_item(name);
     let part = q.tools.join("state/items").join(file);
@@ -588,11 +668,14 @@ fn a_refused_part(name: &str, file: &str) -> RefusedPart {
     let Err(Error::Refused(why)) = refused else {
         panic!("the queue takes the part text: {refused:?}");
     };
-    RefusedPart {
-        w: Real::on(q, Lane::of("tools", "", "", "")),
-        why,
-        _tmp: tmp,
-    }
+    (
+        RefusedPart {
+            w: Real::on(q, Lane::of("tools", "", "", "")),
+            why,
+            _tmp: tmp,
+        },
+        clone,
+    )
 }
 
 fn parked_why(w: &Real) -> String {
@@ -692,6 +775,63 @@ fn a_second_ship_after_a_refused_part_changes_nothing() {
     assert_eq!(queueworld::files(&w.q, "parked/tools"), ["big.json"]);
     assert_eq!(parked_why(&w), note);
     assert_eq!(fs::read_to_string(&kept).unwrap(), REFUSED_PART);
+}
+
+#[test]
+fn a_refused_part_whose_park_is_not_pushed_says_so_and_counts_as_parked() {
+    let (RefusedPart { w, why, _tmp: tmp }, clone) =
+        a_refused_part_in("mark-part-park-not-pushed", "tools-big-item.item");
+    let nowhere = tmp.join("nowhere.git");
+    queueworld::git(
+        &clone,
+        &["remote", "set-url", "origin", nowhere.to_str().unwrap()],
+    );
+
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
+
+    assert_eq!(queueworld::files(&w.q, "parked/tools"), ["big.json"]);
+    let note = parked_why(&w);
+    assert_eq!(
+        *w.said.borrow(),
+        [
+            format!("  {why}"),
+            "  queuedir: committed here, not on origin: queue.log says why".to_string(),
+            format!("  parked \"Big item\": {note} (dev/queue/parked; the queue goes on)"),
+        ]
+    );
+}
+
+#[test]
+fn a_refused_part_whose_park_the_queue_refuses_says_why_and_keeps_its_words() {
+    let RefusedPart { w, why, _tmp } =
+        a_refused_part("mark-part-park-refused", "tools-big-item.item");
+    queueworld::put(
+        &w.q,
+        "parked",
+        "tools",
+        "big",
+        "Big item.",
+        json!({}),
+        false,
+    );
+    let not = queuedir::run_on(&w.q, &["park", "tools", "big", "a try"].map(String::from));
+    let Err(Error::Refused(not)) = not else {
+        panic!("the queue takes the park: {not:?}");
+    };
+
+    assert_eq!(
+        w.queue_done("tools", "Big item", queueworld::LANDED),
+        "the queue folder refused the part's new words (see queue.log)"
+    );
+
+    assert_eq!(*w.said.borrow(), [format!("  {why}"), format!("  {not}")]);
+    assert_eq!(queueworld::files(&w.q, "tools"), ["big.json"]);
+    let items = w.q.tools.join("state/items");
+    assert_eq!(
+        fs::read_to_string(items.join("tools-big-item.item")).unwrap(),
+        REFUSED_PART
+    );
+    assert!(!items.join("tools-big-item.part-1.refused").exists());
 }
 
 #[test]

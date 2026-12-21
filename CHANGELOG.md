@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session ends when its program ends, also when something it started still holds the terminal
+
+- **Fixed** On macOS and Linux a session now ends when its program ends, even when a process the program started still holds its terminal. Before, the session showed as live, and its review or fix stayed "running" until a time limit ended it.
+
 ### A PR whose session of yours cannot be reached goes to PR Watch's own session after 10 minutes
 
 - **Changed** When PR Watch's tries to reach your session that holds a PR's branch keep failing for 10 minutes, it treats that session as silent. PR Watch's own fix session then takes the PR, as it does when your session was told and did not answer.

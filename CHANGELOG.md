@@ -15,6 +15,7 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** When PR Watch cannot reach your session that holds a PR's branch, it now waits 10 minutes before it tries again.
   Before, every check started one more Claude run for that PR, and each could hold the check for up to 2 minutes.
+- **Fixed** When your session answers PR Watch after a failed try, the wait ends at once.
 
 ### Ticking a By hand step never wipes the steps ticked before
 

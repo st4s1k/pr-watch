@@ -87,6 +87,7 @@ mod unreached {
     use prw_core::cli::provider::Provider;
     use prw_core::process::Failed;
     use prw_pr::autofix;
+    use prw_pr::picture::Thread;
     use prw_pr::pr::Pr;
     use prw_sessions::listed::Listed;
     use prw_sessions::once::{Once, UNREACHED};
@@ -321,5 +322,44 @@ mod unreached {
             NOW + eight_hours + 60
         ));
         uncounted::reset();
+    }
+
+    #[test]
+    fn a_failure_twenty_awake_minutes_after_the_last_one_starts_a_new_first_failure() {
+        let mut world = World::new("once-stale");
+        let mocks = failing(2);
+        let stale = NOW + 2 * TEN_MINUTES + 60;
+
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW));
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", stale));
+
+        assert_eq!(unreached(&world, &yours()), Some((stale, stale)));
+    }
+
+    #[test]
+    fn an_answer_after_a_failed_try_ends_the_wait() {
+        let mut world = World::new("once-answer");
+        let mocks = failing(2);
+
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW));
+        keep::Keep::on(&world.conn)
+            .note_put(Thread::READ, &format!("{KEY}/f-0"), &(NOW + 60).to_string())
+            .unwrap();
+        assert_eq!(unreached(&world, &yours()), None);
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW + 120));
+
+        assert_eq!(unreached(&world, &yours()), Some((NOW + 120, NOW + 120)));
+    }
+
+    #[test]
+    fn an_answer_before_the_failed_try_does_not_end_the_wait() {
+        let mut world = World::new("once-answer-before");
+        let mocks = failing(1);
+        keep::Keep::on(&world.conn)
+            .note_put(Thread::READ, &format!("{KEY}/f-0"), &NOW.to_string())
+            .unwrap();
+
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW + 60));
+        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW + 120));
     }
 }

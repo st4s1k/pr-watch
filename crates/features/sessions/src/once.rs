@@ -2,6 +2,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::log::{self, OrLog};
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
+use prw_pr::picture::Thread;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -15,6 +16,7 @@ use crate::MessengerError;
 pub const TOLD: &str = "holdtold";
 pub const UNREACHED: &str = "holdunreached";
 pub const RETRY: i64 = 10 * 60;
+pub const STALE: i64 = 2 * RETRY;
 
 pub struct Once<'a> {
     pub state_dir: &'a StateDir,
@@ -40,8 +42,20 @@ impl Once<'_> {
             .ok()
             .flatten()
             .and_then(|at| at.parse::<i64>().ok());
-        (kept.session == one.session && since.is_none_or(|since| kept.first >= since))
-            .then_some(kept)
+        let heard = Self::heard(conn, key);
+        (kept.session == one.session
+            && since.is_none_or(|since| kept.first >= since)
+            && heard.is_none_or(|heard| heard < kept.last))
+        .then_some(kept)
+    }
+
+    fn heard(conn: &Db, key: &str) -> Option<i64> {
+        keep::Keep::on(conn)
+            .notes_under(Thread::READ, &format!("{key}/"))
+            .ok()?
+            .into_iter()
+            .filter_map(|(_, at)| at.parse::<i64>().ok())
+            .max()
     }
 
     pub fn rests(&self, conn: &Db, now: i64) -> bool {
@@ -64,7 +78,9 @@ impl Once<'_> {
     fn failed(&self, ctx: &Ctx) -> Unreached {
         Unreached {
             session: self.one.session.clone(),
-            first: Self::unreached(ctx.conn, self.key, self.one).map_or(ctx.now, |kept| kept.first),
+            first: Self::unreached(ctx.conn, self.key, self.one)
+                .filter(|kept| uncounted::awake(kept.last, ctx.now) < STALE)
+                .map_or(ctx.now, |kept| kept.first),
             last: ctx.now,
         }
     }

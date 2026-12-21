@@ -486,14 +486,10 @@ pub trait Prw {
     }
 
     fn errors_summary(&self) -> Receiver<Result<Summary, String>> {
-        let full = self.errors();
-        let (send, receive) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            if let Ok(answer) = full.recv() {
-                let _ = send.send(answer.map(|answer| answer.summary));
-            }
-        });
-        receive
+        match self.errors().try_recv() {
+            Ok(answer) => no_answer(answer.map(|answer| answer.summary)),
+            Err(_) => never(),
+        }
     }
 
     fn acknowledge_errors(&self, _which: Acknowledge) -> Receiver<Result<String, String>> {

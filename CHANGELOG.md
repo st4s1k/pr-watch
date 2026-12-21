@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket's draft that could not be read is read again when you close and open its fold
+
+- **Fixed** When a ticket's draft could not be read, closing its fold and opening it again now reads the draft once more. Before, the red error stayed in the fold until you restarted the app.
+
 ### An app that cannot open its database at start says why in the actions log
 
 - **Fixed** When PR Watch cannot open its database at start, for example one written by a newer PR Watch, the actions log now says so, with the reason. Before, the app ended and the reason went nowhere you could read.

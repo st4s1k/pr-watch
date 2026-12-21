@@ -1,4 +1,4 @@
-use crate::common::watching::Watching;
+use crate::common::watching::{Seen, Watching};
 use crate::common::Told;
 use eframe::egui::{self, OutputCommand, Rect};
 use egui_kittest::{kittest::Queryable, Harness};
@@ -9,6 +9,7 @@ use prw_window::folds::Folds;
 use prw_window::ticketasks::TicketAsks;
 use prw_window::tickets::DraftRef;
 use serde_json::json;
+use std::sync::{Arc, Mutex};
 
 const SAMPLE_MARKDOWN: &str = "\
 | Column A | Column B |
@@ -252,4 +253,93 @@ fn a_file_link_in_a_draft_opens_through_prw_and_says_when_it_could_not() {
     held.send(Err(why.clone())).unwrap();
     harness.run_steps(4);
     harness.get_by_label(&why);
+}
+
+const DRAFT_HEADER: &str = "Draft \u{b7} jira-comment.md";
+
+struct Reopening {
+    harness: Harness<'static, (DraftRef, Folds, TicketAsks)>,
+    prw: Watching,
+    seen: Arc<Mutex<Seen>>,
+}
+
+impl Reopening {
+    fn new(answers: Vec<Told>) -> Reopening {
+        let draft = DraftRef {
+            key: "API-301".into(),
+            name: "jira-comment.md".into(),
+        };
+        let mut folds = Folds::default();
+        folds.keep(&Folds::draft(&draft.key, &draft.name), true);
+        let (prw, seen) = Watching::new();
+        let prw = prw.tool_read_answers("/api/tickets/draft", answers);
+        let mut asks = TicketAsks::default();
+        asks.want_draft(&draft.key, &draft.name);
+        asks.flush(&prw);
+        asks.poll(&prw);
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(egui::vec2(520.0, 420.0))
+                .build_ui_state(
+                    |ui, (draft, folds, asks): &mut (DraftRef, Folds, TicketAsks)| {
+                        DraftFold { draft }.show(ui, folds, asks);
+                    },
+                    (draft, folds, asks),
+                );
+        harness.run_steps(4);
+        Reopening { harness, prw, seen }
+    }
+
+    fn press_header(&mut self) {
+        self.harness.get_by_label(DRAFT_HEADER).click();
+        self.harness.run_steps(2);
+        let (_, _, asks) = self.harness.state_mut();
+        asks.flush(&self.prw);
+        asks.poll(&self.prw);
+        self.harness.run_steps(4);
+    }
+
+    fn draft_reads(&self) -> usize {
+        self.seen
+            .lock()
+            .unwrap()
+            .tool_reads
+            .iter()
+            .filter(|read| read.starts_with("/api/tickets/draft"))
+            .count()
+    }
+}
+
+#[test]
+fn a_draft_that_could_not_be_read_is_read_again_when_its_fold_closes_and_opens() {
+    let why = "the draft file could not be read";
+    let mut reopening = Reopening::new(vec![
+        Told::failed(why),
+        Told {
+            ok: true,
+            body: json!({ "text": "Second try" }),
+        },
+    ]);
+    reopening.harness.get_by_label(why);
+    reopening.press_header();
+    assert!(reopening.harness.query_by_label(why).is_none());
+    assert_eq!(reopening.draft_reads(), 1);
+    reopening.press_header();
+    reopening.harness.get_by_label("Second try");
+    assert!(reopening.harness.query_by_label(why).is_none());
+    assert_eq!(reopening.draft_reads(), 2);
+}
+
+#[test]
+fn a_draft_that_was_read_is_not_read_again_when_its_fold_closes_and_opens() {
+    let mut reopening = Reopening::new(vec![Told {
+        ok: true,
+        body: json!({ "text": "First read" }),
+    }]);
+    reopening.harness.get_by_label("First read");
+    reopening.press_header();
+    assert_eq!(reopening.draft_reads(), 1);
+    reopening.press_header();
+    reopening.harness.get_by_label("First read");
+    assert_eq!(reopening.draft_reads(), 1);
 }

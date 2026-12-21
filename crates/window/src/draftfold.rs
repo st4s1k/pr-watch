@@ -18,6 +18,9 @@ impl DraftFold<'_> {
         let open = folds.open(&fold, false);
         if Self::header(ui, name, open) {
             folds.keep(&fold, !open);
+            if !open {
+                asks.forget_failed_draft(key, name);
+            }
         }
         if !open {
             return;

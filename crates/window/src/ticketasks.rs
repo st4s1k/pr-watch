@@ -59,6 +59,17 @@ impl TicketAsks {
         }
     }
 
+    pub fn forget_failed_draft(&mut self, key: &str, name: &str) {
+        let id = Self::draft_id(key, name);
+        if self
+            .drafts
+            .get(&id)
+            .is_some_and(|feed| feed.failed.is_some() && feed.answer.is_none())
+        {
+            self.drafts.remove(&id);
+        }
+    }
+
     pub fn open_file(&mut self, key: &str, name: &str, path: PathBuf) {
         self.to_open.push((Self::draft_id(key, name), path));
     }

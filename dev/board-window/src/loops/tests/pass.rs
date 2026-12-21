@@ -1,6 +1,7 @@
 use super::super::nap::Nap;
 use super::super::passworld::PassWorld;
 use super::Pass;
+use crate::control::Tmux;
 use jiff::Zoned;
 
 struct FakePass {
@@ -105,4 +106,100 @@ fn new_code_ignores_ui_only_diffs_for_non_tools_lanes() {
     };
     assert!(Nap::new_code(&mut tools_ui, "old"));
     assert!(tools_ui.restarted);
+}
+
+fn up(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_string()).collect()
+}
+
+#[test]
+fn a_worker_leaves_the_stop_while_another_worker_of_its_lane_is_up() {
+    assert!(!Pass::last_of_lane(
+        "pr-watch-bugs-2",
+        &up(&["pr-watch-bugs", "pr-watch-bugs-2"])
+    ));
+    assert!(!Pass::last_of_lane(
+        "pr-watch-bugs",
+        &up(&["pr-watch-bugs", "pr-watch-bugs-3"])
+    ));
+}
+
+#[test]
+fn the_last_worker_of_a_lane_deletes_the_stop() {
+    assert!(Pass::last_of_lane(
+        "pr-watch-bugs-2",
+        &up(&["pr-watch-bugs-2"])
+    ));
+    assert!(Pass::last_of_lane("pr-watch-bugs", &up(&["pr-watch-bugs"])));
+}
+
+#[test]
+fn another_lanes_workers_never_hold_the_stop() {
+    assert!(Pass::last_of_lane(
+        "pr-watch-bugs",
+        &up(&["pr-watch-testfix", "pr-watch-testfix-2", "pr-watch-bugs"])
+    ));
+}
+
+#[test]
+fn a_session_named_only_like_the_lane_is_no_worker() {
+    assert!(Pass::last_of_lane(
+        "pr-watch-bugs",
+        &up(&["pr-watch-bugs", "pr-watch-bugs-x", "pr-watch-bugs-1"])
+    ));
+}
+
+struct Host {
+    up: Vec<String>,
+    read: bool,
+}
+
+impl Tmux for Host {
+    fn has(&self, name: &str) -> bool {
+        self.up.iter().any(|up| up == name)
+    }
+    fn check(&self, name: &str) -> Result<bool, crate::Error> {
+        if self.read {
+            Ok(self.has(name))
+        } else {
+            Err(crate::Error::Failed("ps: exit 1".into()))
+        }
+    }
+    fn start(&self, _: &str, _: &str) {}
+    fn kill(&self, _: &str) {}
+    fn list(&self) -> Vec<String> {
+        if self.read {
+            self.up.clone()
+        } else {
+            Vec::new()
+        }
+    }
+}
+
+#[test]
+fn the_session_host_decides_who_deletes_the_stop() {
+    let both = Host {
+        up: up(&["pr-watch-bugs", "pr-watch-bugs-2"]),
+        read: true,
+    };
+    assert!(!Pass::may_unstop("pr-watch-bugs-2", &both));
+    let alone = Host {
+        up: up(&["pr-watch-bugs-2"]),
+        read: true,
+    };
+    assert!(Pass::may_unstop("pr-watch-bugs-2", &alone));
+    let none = Host {
+        up: vec![],
+        read: true,
+    };
+    assert!(Pass::may_unstop("pr-watch-bugs", &none));
+}
+
+#[test]
+fn a_session_host_that_cannot_be_read_keeps_the_stop() {
+    let unread = Host {
+        up: up(&["pr-watch-bugs"]),
+        read: false,
+    };
+    assert!(!Pass::may_unstop("pr-watch-bugs", &unread));
 }

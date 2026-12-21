@@ -6,6 +6,8 @@ use super::starts::LaneStart;
 use crate::cmds::devhome::DevHome;
 use crate::control::holds::{Holds, Kind};
 use crate::control::originlock::Origin;
+use crate::control::worker::LaneWorker;
+use crate::control::Tmux;
 use crate::session::{
     clock::Clock,
     flags::Flags,
@@ -128,8 +130,22 @@ impl Pass {
         self.waits.restart_held(&id)
     }
 
+    pub fn last_of_lane(own: &str, up: &[String]) -> bool {
+        let row = LaneWorker::of_tmux(own).map(|worker| worker.row);
+        !up.iter().any(|name| {
+            name != own && LaneWorker::of_tmux(name).is_some_and(|worker| Some(worker.row) == row)
+        })
+    }
+
+    pub fn may_unstop(own: &str, host: &dyn Tmux) -> bool {
+        host.check(own).is_ok() && Self::last_of_lane(own, &host.list())
+    }
+
     pub fn unstop(&mut self) {
-        Holds::set_text(&self.state(), Kind::Stopped, &self.id(), "");
+        let host = crate::control::mux(&self.waits.ship.q.tools);
+        if Self::may_unstop(&self.waits.ship.lane.tmux(), host.as_ref()) {
+            Holds::set_text(&self.state(), Kind::Stopped, &self.id(), "");
+        }
     }
 
     pub fn gate(&mut self) -> bool {

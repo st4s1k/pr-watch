@@ -298,7 +298,14 @@ fn a_link_is_sent_once_after_the_ticket_with_its_kind() {
     let pressed = w.press(&board);
 
     assert_eq!(pressed["ok"], true, "{pressed}");
-    assert_eq!(pressed["notLinked"], json!([]), "{pressed}");
+    assert_eq!(pressed["message"], "PRJ-2300 created.", "{pressed}");
+    assert!(pressed.get("notLinked").is_none(), "{pressed}");
+    let said = w.rows("status");
+    assert!(
+        said.iter()
+            .all(|one| !one["text"].as_str().unwrap().contains("not linked")),
+        "{said:?}"
+    );
 }
 
 #[test]
@@ -477,7 +484,7 @@ fn update_resolves_active_sprint_and_rejects_unknown_sprint_before_editing() {
 const OWN_EDIT_AT: &str = "2026-11-02T09:00:00.000+0000";
 const OTHER_EDIT_AT: &str = "2026-11-02T10:30:00.000+0000";
 
-fn update_again_after_a_failed_sprint(name: &str, jira_changed_to: Option<&str>) -> Value {
+fn update_again_after_a_failed_sprint(name: &str, jira_changed_to: Option<&str>) -> (u16, Value) {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     let mut w = World::new(name);
@@ -523,12 +530,12 @@ fn update_again_after_a_failed_sprint(name: &str, jira_changed_to: Option<&str>)
         *updated.lock().unwrap() = Some(at.to_string());
     }
 
-    w.api().change(&request, &board).1
+    w.api().change(&request, &board)
 }
 
 #[test]
 fn an_update_pressed_again_after_its_sprint_failed_is_not_taken_for_a_change_in_jira() {
-    let again = update_again_after_a_failed_sprint("update-again", None);
+    let (_, again) = update_again_after_a_failed_sprint("update-again", None);
 
     assert_eq!(again["ok"], true, "{again}");
     assert_eq!(again["message"], "PRJ-2121 updated.");
@@ -536,10 +543,16 @@ fn an_update_pressed_again_after_its_sprint_failed_is_not_taken_for_a_change_in_
 
 #[test]
 fn an_update_pressed_again_after_someone_else_changed_the_ticket_says_changed_in_jira() {
-    let again = update_again_after_a_failed_sprint("update-again-other", Some(OTHER_EDIT_AT));
+    let (code, again) =
+        update_again_after_a_failed_sprint("update-again-other", Some(OTHER_EDIT_AT));
 
+    assert_eq!(code, 409, "{again}");
     assert_eq!(again["ok"], false, "{again}");
-    assert_eq!(again["changedInJira"], true, "{again}");
+    assert_eq!(
+        again["message"],
+        "Changed in Jira since it was read: check the before and after again."
+    );
+    assert!(again.get("changedInJira").is_none(), "{again}");
 }
 
 fn lost() -> Fail {

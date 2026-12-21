@@ -200,7 +200,7 @@ fn install_and_uninstall_change_what_they_say_and_nothing_else() {
     the_check_names_what_is_missing_and_changes_nothing();
     a_dry_run_writes_nothing();
     the_hook_comes_with_a_backup_and_goes_with_uninstall();
-    the_uninstall_press_previews_and_keeps_your_settings();
+    the_uninstall_press_keeps_your_settings();
     #[cfg(any(target_os = "macos", windows))]
     a_missing_tool_is_installed_by_the_systems_installer();
 }
@@ -457,7 +457,7 @@ fn the_hook_comes_with_a_backup_and_goes_with_uninstall() {
     assert!(!w.s.state().exists());
 }
 
-fn the_uninstall_press_previews_and_keeps_your_settings() {
+fn the_uninstall_press_keeps_your_settings() {
     let w = World::new(&signed_in());
     assert_eq!(
         w.prw(&["install", "--session-list", "--repo", "acme/api"])
@@ -466,24 +466,13 @@ fn the_uninstall_press_previews_and_keeps_your_settings() {
     );
     let server = Server::start(&w.s, &[("PRW_RELEASE_DIR", &w.env[0].1)]);
 
-    let preview = server
-        .uninstall(prw_answers::uninstall::UninstallAsk {
-            keep: false,
-            in_app: false,
-            preview: true,
-        })
-        .json();
-    assert_eq!(preview["ok"], true);
-    assert_eq!(preview["holds"], json!([]));
     let done = server
         .uninstall(prw_answers::uninstall::UninstallAsk {
             keep: true,
             in_app: true,
-            preview: false,
         })
         .json();
-    assert_eq!(done["ok"], true, "{done}");
-    assert_eq!(done["nothingLeft"], true);
+    assert_eq!(done["left"], json!([]), "{done}");
     let lines = done["lines"].to_string();
     assert!(lines.contains("waiting-PRs hook: removed"), "{lines}");
     assert!(

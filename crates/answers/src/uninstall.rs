@@ -7,7 +7,6 @@ use crate::wire::NullDefault;
 pub struct UninstallAsk {
     pub keep: bool,
     pub in_app: bool,
-    pub preview: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,19 +24,6 @@ impl Removed {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum UninstallOutcome {
-    Preview {
-        ok: bool,
-        holds: Vec<String>,
-        errors: Vec<String>,
-    },
-    Done {
-        ok: bool,
-        lines: Vec<String>,
-        left: Vec<String>,
-        #[serde(rename = "nothingLeft")]
-        nothing_left: bool,
-    },
-}
+#[cfg(test)]
+#[path = "tests/uninstall.rs"]
+mod tests;

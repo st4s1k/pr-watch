@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use prw_answers::refusal::Refusal;
-use prw_answers::uninstall::{UninstallAsk, UninstallOutcome};
+use prw_answers::uninstall::{Removed, UninstallAsk};
 use prw_install::uninstall::{Ask, Outcome, Uninstall as Removal};
 
 use crate::error::Uninstall;
@@ -27,14 +27,7 @@ impl InstallPress {
     pub async fn uninstall_typed(
         runtime: Arc<AppRuntime>,
         ask: &UninstallAsk,
-    ) -> Result<UninstallOutcome, Refusal> {
-        if ask.preview {
-            return Ok(UninstallOutcome::Preview {
-                ok: true,
-                holds: Vec::new(),
-                errors: Vec::new(),
-            });
-        }
+    ) -> Result<Removed, Refusal> {
         let inner = Ask {
             keep: ask.keep,
             dry: false,
@@ -43,12 +36,9 @@ impl InstallPress {
         match Self::run(Arc::clone(&runtime), inner).await {
             Ok(done) => {
                 runtime.nudge();
-                let nothing_left = done.left.is_empty();
-                Ok(UninstallOutcome::Done {
-                    ok: true,
+                Ok(Removed {
                     lines: done.lines,
                     left: done.left,
-                    nothing_left,
                 })
             }
             Err(why) => Err(Refusal::bad_input(why.to_string())),

@@ -394,11 +394,7 @@ impl<L: Lane> Press<'_, L> {
         if let Some(n) = n {
             self.told_chat(key.as_str(), &link, n);
         }
-        Self::answer(
-            200,
-            &said,
-            &json!({"key": key, "link": link, "notLinked": undone}),
-        )
+        Self::answer(200, &said, &json!({"key": key, "link": link}))
     }
 
     fn send(&self, found: &Value) -> Result<(TicketKey, bool), (u16, Value)> {
@@ -539,7 +535,7 @@ impl<L: Lane> Press<'_, L> {
                 return Ok(Some(Self::answer(
                     409,
                     "Changed in Jira since it was read: check the before and after again.",
-                    &json!({"changedInJira": true}),
+                    &json!({}),
                 )));
             }
             let sprint = found["fields"]["sprint"].as_str().unwrap_or("").trim();

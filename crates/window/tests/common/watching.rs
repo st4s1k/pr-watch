@@ -782,9 +782,6 @@ impl Watching {
         if ask.in_app {
             body["inApp"] = serde_json::json!(true);
         }
-        if ask.preview {
-            body["preview"] = serde_json::json!(true);
-        }
         body
     }
 

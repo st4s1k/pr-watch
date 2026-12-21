@@ -236,8 +236,6 @@ pub struct DraftReply {
     pub code: u16,
     pub said: DraftSaid,
     pub key: String,
-    pub not_linked: Vec<String>,
-    pub changed_in_jira: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

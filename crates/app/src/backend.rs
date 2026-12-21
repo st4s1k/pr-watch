@@ -19,7 +19,7 @@ use prw_answers::queue::{QueueOutcome, QueuePress};
 use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_answers::tickets::StatusesAnswer;
 use prw_answers::undo::UndoList;
-use prw_answers::uninstall::{Removed, UninstallAsk, UninstallOutcome};
+use prw_answers::uninstall::{Removed, UninstallAsk};
 use prw_answers::whatsnew::WhatsNewAsk;
 use prw_backend::accountspress::AccountRoutes;
 use prw_backend::action::Buttons;
@@ -732,13 +732,8 @@ impl Prw for BackendPrw {
 
     fn uninstall(&self, ask: UninstallAsk) -> Receiver<Result<Removed, String>> {
         self.on_thread(move |rt| {
-            let outcome = rt
-                .block_on(InstallPress::uninstall_typed(Arc::clone(rt), &ask))
-                .map_err(|r| r.words)?;
-            Ok(match outcome {
-                UninstallOutcome::Done { lines, left, .. } => Removed { lines, left },
-                UninstallOutcome::Preview { .. } => Removed::default(),
-            })
+            rt.block_on(InstallPress::uninstall_typed(Arc::clone(rt), &ask))
+                .map_err(|r| r.words)
         })
     }
 

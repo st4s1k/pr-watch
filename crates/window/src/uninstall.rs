@@ -40,7 +40,6 @@ impl UninstallState {
         let ask = UninstallAsk {
             keep,
             in_app: self.in_app,
-            preview: false,
         };
         let sent = self.presses.send(UNINSTALL, || prw.uninstall(ask));
         if sent {

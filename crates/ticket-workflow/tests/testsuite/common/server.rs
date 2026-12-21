@@ -619,8 +619,6 @@ impl Server {
                     "changed": reply.said.changed,
                     "version": reply.said.version,
                     "key": reply.key,
-                    "notLinked": reply.not_linked,
-                    "changedInJira": reply.changed_in_jira,
                 })
                 .to_string(),
             },
@@ -800,7 +798,7 @@ impl Server {
             Arc::clone(&self.runtime),
             &ask,
         )) {
-            Ok(outcome) => Self::coded_json(200, &json!(outcome)),
+            Ok(removed) => Self::coded_json(200, &json!(removed)),
             Err(refusal) => Self::reply_msg(Err(refusal)),
         }
     }

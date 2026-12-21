@@ -490,16 +490,6 @@ impl ChatRoutes {
                 version: value["version"].as_i64(),
             },
             key: text("key"),
-            not_linked: value["notLinked"]
-                .as_array()
-                .map(|items| {
-                    items
-                        .iter()
-                        .filter_map(|one| one.as_str().map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default(),
-            changed_in_jira: value["changedInJira"] == true,
         }
     }
 

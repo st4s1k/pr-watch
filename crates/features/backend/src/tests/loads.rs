@@ -430,12 +430,12 @@ async fn a_page_read_runs_as_many_statements_for_five_answered_threads_of_a_pr_a
 fn statements_of_a_deploy_read(name: &str, size: Size) -> usize {
     let world = World::build(name, size);
     let mut conn = store::open(&world.state_dir.db()).unwrap();
-    let host = Arc::new(prw_core::githost::MockGitHost::new());
+    let mocks = Arc::new(crate::pictureshelf::RoundMocks::new());
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
     prw_tickets::register(&mut reg);
     reg.add_step(prw_store::check::Place::Cards, move |round| {
-        prw_cards::DeployRead::run(round, Some(host.as_ref()), Some(host.as_ref()));
+        prw_cards::DeployRead::run(round, Some(&mocks.host), Some(&mocks.host));
     });
     let statements = {
         let mut ctx = Ctx::at(&mut conn, &reg, &world.state_dir, NOW);

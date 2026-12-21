@@ -54,8 +54,8 @@ impl Drop for RoundBox {
     }
 }
 
-struct RoundMocks {
-    host: MockGitHost,
+pub(crate) struct RoundMocks {
+    pub(crate) host: MockGitHost,
     sessions: MockSessions,
     provider: MockProvider,
     programs: MockPrograms,
@@ -63,7 +63,7 @@ struct RoundMocks {
 }
 
 impl RoundMocks {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let mut host = MockGitHost::new();
         host.expect_login().returning(|_| Ok("me".parse().unwrap()));
         let mut sessions = MockSessions::new();
@@ -252,18 +252,20 @@ fn a_deploy_read_keeps_the_chips_of_your_shown_merged_pr_only() {
             .unwrap();
     }
 
-    let mut host = MockGitHost::new();
-    host.expect_file_since()
+    let mut mocks = RoundMocks::new();
+    mocks
+        .host
+        .expect_file_since()
         .returning(|_, _, _, _| Ok((Some("e1".into()), "image:\n  tag: v9\n".into())));
-    host.expect_behind().times(1).returning(|_, _, _, _| {
+    mocks.host.expect_behind().times(1).returning(|_, _, _, _| {
         Ok(prw_core::githost::Compared {
             behind: 0,
             base: "abcdef1".parse().unwrap(),
         })
     });
-    let host = std::sync::Arc::new(host);
+    let mocks = std::sync::Arc::new(mocks);
     reg.add_step(prw_store::check::Place::Cards, move |round| {
-        prw_cards::DeployRead::run(round, Some(host.as_ref()), Some(host.as_ref()));
+        prw_cards::DeployRead::run(round, Some(&mocks.host), Some(&mocks.host));
     });
     {
         let mut ctx = Ctx::at(&mut sb.conn, &reg, &sb.state_dir, now + 60);

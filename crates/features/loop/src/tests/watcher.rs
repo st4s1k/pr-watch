@@ -972,6 +972,7 @@ enum Turn {
     Good,
     Gone,
     Failed(&'static str),
+    Panics,
 }
 
 struct Turns(Mutex<std::collections::VecDeque<Turn>>);
@@ -984,6 +985,7 @@ impl Check for Turns {
             Turn::Good => {}
             Turn::Gone => report.gone_servers = vec!["github.com".into()],
             Turn::Failed(why) => report.failed = vec![("acme/orders".into(), why.into())],
+            Turn::Panics => panic!("the check broke"),
         }
         Ok(report)
     }
@@ -1080,5 +1082,50 @@ async fn a_drop_under_a_minute_keeps_the_last_finished_check_before_it() {
     watcher.check().await;
 
     assert_eq!(watcher.status()["lastFinished"], OUTSIDE);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_check_that_panics_ends_its_round() {
+    let dir = on_github("panicked-round");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = taking(&dir, vec![Turn::Panics], clock);
+
+    watcher.check().await;
+
+    let round = Steps::new(&StateDir::new(&dir)).shown();
+    assert!(round["endedAt"].is_string(), "{round}");
+    let running = round["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|step| step["state"] == "running")
+        .count();
+    assert_eq!(running, 0, "{round}");
+    let now = clock::parse(OUTSIDE).unwrap();
+    assert!(!Power::of(&StateDir::new(&dir)).checking(now));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_check_stopped_at_its_limit_ends_its_round() {
+    let dir = on_github("stopped-round");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let mut watcher = watcher(&dir, Arc::new(Halting(AtomicU64::new(0))), clock);
+    bounded(&mut watcher, Duration::from_secs(30));
+
+    watcher.check().await;
+
+    let round = Steps::new(&StateDir::new(&dir)).shown();
+    assert!(round["endedAt"].is_string(), "{round}");
+    let running = round["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|step| step["state"] == "running")
+        .count();
+    assert_eq!(running, 0, "{round}");
+    let now = clock::parse(OUTSIDE).unwrap();
+    assert!(!Power::of(&StateDir::new(&dir)).checking(now));
     std::fs::remove_dir_all(&dir).unwrap();
 }

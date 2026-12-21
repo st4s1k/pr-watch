@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check that crashed no longer shows as still running
+
+- **Fixed** When a check crashes, its steps now end as failed with "a check panicked". Before, its first step said running until the next check started, in Manual until you pressed Check now. For up to 15 minutes an automatic update waited for it to end.
+
 ### A network drop under a minute no longer turns the panel red
 
 - **Fixed** When PR Watch can't reach GitHub for less than a minute, as when the VPN drops for a moment or the Mac wakes from sleep, the menu-bar panel keeps what it showed before. Before, it turned red with "Last check failed" until the minute was up. After a minute it says "Can't reach GitHub · VPN?", as before.

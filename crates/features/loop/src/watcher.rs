@@ -289,7 +289,11 @@ impl Watcher {
         });
         let outcome = match self.bounded(work, "check").await {
             Ran::Done(outcome) => outcome,
-            Ran::Panicked => Outcome::failed("a check panicked".into()),
+            Ran::Panicked => {
+                let said = "a check panicked";
+                Steps::new(&self.state_dir).failed(said, self.clock.now());
+                Outcome::failed(said.into())
+            }
             Ran::Stopped(said) => Outcome::failed(said),
         };
         let now = self.clock.now();

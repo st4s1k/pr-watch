@@ -162,7 +162,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   session in a service repo now reads once at start even with no story on its branch (no GitHub call on that path),
   so it is renamed without `/ticketboard`; the pane stays closed.
 - **0.25.0 every shown and printed text follows the writing standard** (asked by pr-watch-dev, from
-  pr-watch-tools' `specs/writing-standard.md`; the maintainer approved the lines before and after): buttons
+  pr-watch-tools' `specs/writing-std.md`; the maintainer approved the lines before and after): buttons
   say what they do ("Open WORK.md", "Show stories", "Show board", "Follow branch", "Open thread"; the rest capitalised);
   card headings in sentence case (Subtask, Branches, Jira, …); one word for one thing (pinned → picked, waits review →
   in review, waits #353 → waits for #353, not cut yet → no branch yet, CI green / failing → CI passed / failed, open →

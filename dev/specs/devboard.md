@@ -165,8 +165,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 - **Its tests:** `tests/run.rs` presses each card's controls into a recorder, `tests/live.rs` reads with a stand-in
   command, `tests/board.rs`, `top.rs`, `usage.rs` and `look.rs` draw the board and press hover, fold, sort and
   resize with egui_kittest; `tight.rs` holds the dense, flat look (DECISIONS: the board window's look). With `BOARD_PICTURES=$HOME/.pr-watch-dev/mockups/board-window` they also save the pictures, at 144
-  dpi. The program itself cannot be tried without a window on the screen: `cargo run --example show` draws the saved
-  read.
+  dpi.
 
 ## Lane headings (2026-10-21, 2026-10-24)
 

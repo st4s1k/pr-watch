@@ -2,10 +2,10 @@
 name: the-dev-side-is-typescript-except-the-dev-boards
 date: 2026-10-06
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# The dev side is TypeScript, except the dev board's window (Rust, egui); PR Watch moves to Rust. New dev work is TypeScript from the start.
+# (Retired 2026-12-21) the dev side is TypeScript, except the dev board's window (Rust, egui); PR Watch moves to Rust. New dev work is TypeScript from the start.
 
 Everything under `dev/` (the runner, the dev board, its readers and tools) is TypeScript.
 PR Watch itself (`bin/`, `dashboard/`, `skills/`) stays Python and plain JS (ships with nothing to install). A queued
@@ -29,3 +29,4 @@ Then (2026-10-29): PR Watch moves to Rust ("PR Watch moves to Rust one piece at 
 window is Rust (egui); the board's read and the runners stay TypeScript ("The dev board is a window of its own").
 Then (2026-11-12): the dev side is Rust. Every command is `prw-dev run <name>`. Only the settle mod and the plugin
 folder keep TypeScript.
+Retired 2026-12-21: replaced by "Rust for everything but UI (2026-10-30)"; the dev side is Rust (its own Then, 2026-11-12).

@@ -22,8 +22,7 @@ The board's switch turns the skill's on. Every skill row has "How it works ›".
 (`ui/skillhow/`) with the numbered steps and their gists, then the other sections as "Throughout". It is read by
 `bin/skills/skillsteps.py` from the installed copy, else the release's (the board's from its README). So each numbered
 `## N.` section of a shipped skill opens with a one-line gist (`tests/test_extras.py`). The board's row shows its
-pane on made-up data (`tools/preview.mjs`, taken by
-`docs/development/make-screenshots.sh`). Why: on 2026-10-13, the maintainer asked for sanitized `ticket-workflow` and `ticket-board` plugins as optional installs. They also asked to show the skill's steps and a ticketboard preview in PR Watch and docs.
+pane on made-up data (the preview script and its screenshot caller went 2026-12-21). Why: on 2026-10-13, the maintainer asked for sanitized `ticket-workflow` and `ticket-board` plugins as optional installs. They also asked to show the skill's steps and a ticketboard preview in PR Watch and docs.
 Then (2026-10-30): the switches are in Settings › Claude Code, not in the setup, which has no Extras step any more
 ("The first run is one screen, two when something blocks, and Settings holds the rest"). Was: "Setup › Extras has two
 switches, off by default, between the review skills and "Show waiting PRs"."

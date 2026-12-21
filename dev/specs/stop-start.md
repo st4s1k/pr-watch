@@ -20,7 +20,7 @@ On 2026-10-07, the maintainer asked for a Stop button that shuts down devboard o
 
 ## What happens
 
-`prw-dev run stop-all now|after` (it was runner/stop.sh; since step 8 of specs/runner-typescript.md runner/ts/stop.ts; now Rust: board-window/src/control/stop.rs and stopworld.rs)
+`prw-dev run stop-all now|after` (it was runner/stop.sh, then runner/ts/stop.ts under a TypeScript plan that is now gone; the runner is Rust in board-window/src/control/stop.rs and stopworld.rs)
 writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch-stop` (`prw-dev run stop-wait`), so the board never waits. The end first ends a restart under way (`pr-watch-restart` and the
 `.restart-*` marks: it must start no runner again).
 

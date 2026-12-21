@@ -407,7 +407,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[One optional extra: ticket-workflow (one source, a local TEAM.md updates never touch); the ticket board is a local tool, never shipped (2026-11-22).](decisions/two-optional-extras-ticket-workflow-one-source-a.md)** — 2026-10-22
 - **[A question is kept in parts, listed at the top of My tickets as "Questions", and decided in the chat (2026-10-13, no others 2026-11-22).](decisions/a-question-for-someone-else-is-kept-in-parts.md)** — 2026-10-13
 - **[A story keeps its decisions, and the review reads them: the newest wins.](decisions/a-story-keeps-its-decisions-and-the-review-reads.md)** — 2026-10-19
-- **[The dev side is TypeScript, except the dev board's window (Rust, egui); PR Watch moves to Rust. New dev work is TypeScript from the start.](decisions/the-dev-side-is-typescript-except-the-dev-boards.md)** — 2026-10-06
 - **[New PR Watch work goes into its plugin from the start; a build that touches a loose file moves it.](decisions/new-pr-watch-work-goes-into-its-plugin-from-the.md)** — 2026-10-22
 - **[The architecture check is never raised.](decisions/the-architecture-check-is-never-raised.md)** — 2026-10-19
 - **[The dev board shows only the development pipeline.](decisions/the-dev-board-shows-only-the-development-pipeline.md)** — 2026-10-05
@@ -600,3 +599,4 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[(Retired 2026-11-26) Antigravity's quota shows behind a Quota link by its switch (2026-10-30).](decisions/antigravitys-quota-shows-behind-a-quota-link-by.md)** — 2026-10-30
 - **[(Retired 2026-12-01) `prw serve` takes its saved port again after a restart, a Quit or an update (2026-10-30).](decisions/prw-serve-takes-its-saved-port-again-after-a.md)** — 2026-10-30
 - **[(Retired 2026-12-01) Phone access is Same Wi-Fi only.](decisions/phone-access-is-same-wi-fi-only.md)** — 2026-09-30
+- **[(Retired 2026-12-21) the dev side is TypeScript, except the dev board's window (Rust, egui); PR Watch moves to Rust. New dev work is TypeScript from the start.](decisions/the-dev-side-is-typescript-except-the-dev-boards.md)** — 2026-10-06

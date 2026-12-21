@@ -40,6 +40,7 @@ use crate::pictures::Pictures;
 use crate::pr::Pr;
 use crate::register;
 use crate::request::PullRequest;
+use prw_types::fresh_dir;
 
 const MAIN_OID: &str = "aaaa111122223333444455556666777788889999";
 const MAIN_OID_TWO: &str = "bbbb111122223333444455556666777788889999";
@@ -530,9 +531,7 @@ struct Sandbox {
 
 impl Sandbox {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("prw-probe-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-probe-{name}"));
         let state_dir = StateDir::new(&dir);
         let conn = store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();

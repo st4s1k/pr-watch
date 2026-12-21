@@ -12,14 +12,13 @@ use crate::pr::Pr;
 use crate::request::PullRequest;
 
 use super::*;
+use prw_types::fresh_dir;
 
 #[test]
 fn a_not_changed_reply_with_no_push_due_says_it_posts_at_the_next_check() {
     const KEY: &str = "orders#167";
     const NOW: i64 = 1_000_000;
-    let folder = std::env::temp_dir().join(format!("prw-pr-waiting-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir("prw-pr-waiting");
     let state_dir = StateDir::new(&folder);
     let mut conn = store::open(&state_dir.db()).unwrap();
     let config = json!({

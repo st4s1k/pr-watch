@@ -1,6 +1,7 @@
 use super::*;
 use crate::fact::Fact;
 use crate::outcome::Outcome;
+use prw_types::fresh_dir;
 
 fn repo(long: &str, name: &str) -> Repo {
     Repo {
@@ -49,9 +50,7 @@ fn merge_facts_sets_rebase_lifts_from_switches_hours_and_last_move() {
                       card_switch: Option<bool>,
                       inside_hours: bool,
                       events: &[(&str, &str)]| {
-        let path = std::env::temp_dir().join(format!("prw-engine-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = fresh_dir(&format!("prw-engine-{tag}"));
         let state_dir = StateDir::new(path.clone());
         std::fs::write(
             state_dir.config(),
@@ -134,9 +133,7 @@ fn merge_facts_sets_rebase_lifts_from_switches_hours_and_last_move() {
 fn picture_of_mine(tag: &str, cfg: &serde_json::Value, own: Option<bool>) -> Picture {
     let now = 1_000_000;
     let key = "infra#12";
-    let path = std::env::temp_dir().join(format!("prw-engine-review-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir(&format!("prw-engine-review-{tag}"));
     let state_dir = StateDir::new(path.clone());
     std::fs::write(state_dir.config(), cfg.to_string()).unwrap();
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
@@ -246,10 +243,7 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
     let now = 1_000_000;
     let key = "acme-orders#197";
     let left_after_two_checks = |tag: &str, why: &str| {
-        let path =
-            std::env::temp_dir().join(format!("prw-engine-call-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = fresh_dir(&format!("prw-engine-call-{tag}"));
         let state_dir = StateDir::new(path.clone());
         std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
         let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
@@ -385,9 +379,7 @@ fn a_test_context_keeps_its_now_and_every_flag_off_whatever_the_config_says() {
 
 #[test]
 fn catching_up_moves_a_stale_now_by_the_time_spent() {
-    let path = std::env::temp_dir().join(format!("prw-engine-refresh-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-engine-refresh");
     let state_dir = StateDir::new(path.clone());
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let reg = Registry::default();
@@ -406,9 +398,7 @@ fn catching_up_moves_a_stale_now_by_the_time_spent() {
 
 #[test]
 fn private_head_owner_reads_writes_and_clears() {
-    let path = std::env::temp_dir().join(format!("prw-engine-priv-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-engine-priv");
     let state_dir = StateDir::new(path.clone());
     std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
@@ -441,9 +431,7 @@ fn private_head_owner_reads_writes_and_clears() {
 
 fn fact_of_mine(tag: &str, stored: &[Picture], notes: &[(&str, &str, &str)]) -> Fact {
     let now = 1_000_000;
-    let path = std::env::temp_dir().join(format!("prw-engine-hunt-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir(&format!("prw-engine-hunt-{tag}"));
     let state_dir = StateDir::new(path.clone());
     std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();

@@ -27,6 +27,7 @@ use crate::pr::Pr;
 use crate::register;
 use crate::request::PullRequest;
 use prw_core::table::Who;
+use prw_types::fresh_dir;
 
 struct TestClock {
     now: i64,
@@ -121,9 +122,7 @@ fn batch_of(nodes: &[Value]) -> PrBatch {
 }
 
 fn sandbox(name: &str) -> (std::path::PathBuf, StateDir, store::Db, Registry) {
-    let dir = std::env::temp_dir().join(format!("prw-slow-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-slow-{name}"));
     let state_dir = StateDir::new(&dir);
     let conn = store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();

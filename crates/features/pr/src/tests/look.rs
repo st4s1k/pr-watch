@@ -3,13 +3,12 @@ use crate::engine::Ctx;
 use crate::event::PrEvent;
 use crate::picture::Thread;
 use crate::request::PullRequest;
+use prw_types::fresh_dir;
 use serde_json::json;
 
 #[test]
 fn building_one_picture_takes_the_read_lock_once() {
-    let path = std::env::temp_dir().join(format!("prw-look-lock-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-look-lock");
     let state_dir = StateDir::new(path.clone());
     std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
@@ -52,9 +51,7 @@ fn building_one_picture_takes_the_read_lock_once() {
 
 #[test]
 fn building_twenty_pictures_on_one_look_takes_no_settings_stats() {
-    let path = std::env::temp_dir().join(format!("prw-look-stats-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-look-stats");
     let state_dir = StateDir::new(path.clone());
     std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
@@ -91,9 +88,7 @@ fn building_twenty_pictures_on_one_look_takes_no_settings_stats() {
 
 #[test]
 fn a_write_to_one_pr_rebuilds_only_that_pr_on_a_shared_shelf() {
-    let path = std::env::temp_dir().join(format!("prw-look-write-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-look-write");
     let state_dir = StateDir::new(path.clone());
     std::fs::write(
         state_dir.config(),
@@ -179,9 +174,7 @@ fn a_write_to_one_pr_rebuilds_only_that_pr_on_a_shared_shelf() {
 
 #[test]
 fn a_write_from_another_connection_invalidates_the_built_look() {
-    let path = std::env::temp_dir().join(format!("prw-look-other-conn-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-look-other-conn");
     let state_dir = StateDir::new(path.clone());
     std::fs::write(
         state_dir.config(),

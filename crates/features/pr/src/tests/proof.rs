@@ -27,6 +27,7 @@ use crate::pictures::Pictures;
 use crate::pr::{self, Pr};
 use crate::request::PullRequest;
 use crate::reread::{Reread, World};
+use prw_types::fresh_dir;
 
 const KEY: &str = "acme-orders#171";
 const TICKET: &str = "ORD-1";
@@ -160,13 +161,10 @@ struct SimWorld {
 
 impl SimWorld {
     fn new(name: &str, start: Pr) -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "prw-pr-proof-{}-{}-{name}",
-            std::process::id(),
+        let path = fresh_dir(&format!(
+            "prw-pr-proof-{}-{name}",
             RUN.fetch_add(1, Ordering::SeqCst)
         ));
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(&path).unwrap();
         let state_dir = StateDir::new(&path);
         let config = json!({
             "me": "me",

@@ -14,11 +14,10 @@ use prw_types::statedir::StateDir;
 
 use crate::engine::Ctx;
 use crate::read::{Repos, Servers};
+use prw_types::fresh_dir;
 
 fn sandbox(name: &str) -> (std::path::PathBuf, StateDir, store::Db, Registry) {
-    let dir = std::env::temp_dir().join(format!("prw-servers-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-servers-{name}"));
     let state_dir = StateDir::new(&dir);
     let conn = store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();

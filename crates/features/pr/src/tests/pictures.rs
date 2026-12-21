@@ -43,9 +43,7 @@ mod your_call_rebase {
         Registry,
         prw_types::statedir::StateDir,
     ) {
-        let path = std::env::temp_dir().join(format!("prw-pictures-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = prw_types::fresh_dir(&format!("prw-pictures-{name}"));
         let state_dir = prw_types::statedir::StateDir::new(path.clone());
         std::fs::write(
             state_dir.config(),

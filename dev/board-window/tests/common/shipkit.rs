@@ -290,10 +290,6 @@ pub fn park_run(w: &mut Kit, sha: &str, why: &str, title: &str) -> bool {
     with_kit(w, |c| Park::run(c, c, c, sha, why, title))
 }
 
-pub fn push_only(w: &mut Kit, sha: &str) -> Option<String> {
-    with_kit(w, |c| Push::only(c, c, c, sha))
-}
-
 pub fn push_land(w: &mut Kit, lane: &str, sha: &str, noted: Option<&str>) -> Landing {
     with_kit(w, |c| {
         Push::land(

@@ -236,36 +236,6 @@ impl Push {
         git.fetch();
     }
 
-    fn to_main(clock: &dyn Clock, git: &dyn Git, release: &dyn ShipRelease, sha: &str) -> Landing {
-        git.fetch();
-        let mut sha = sha.to_string();
-        let mut replays = 0;
-        for tries in 1.. {
-            sha = Self::over_main(clock, git, release, &sha, &mut replays)?;
-            if git.push(&sha) {
-                break;
-            }
-            Self::wait_push(clock, git, release, tries);
-        }
-        Ok(sha)
-    }
-
-    fn landed(clock: &dyn Clock, git: &dyn Git, release: &dyn ShipRelease, sha: &str) -> Landing {
-        let pushed = Self::to_main(clock, git, release, sha)?;
-        release.shipped(&pushed);
-        release.say(&format!("  pushed {} to main", short(&pushed)));
-        Ok(pushed)
-    }
-
-    pub fn only(
-        clock: &dyn Clock,
-        git: &dyn Git,
-        release: &dyn ShipRelease,
-        sha: &str,
-    ) -> Option<String> {
-        Self::landed(clock, git, release, sha).ok()
-    }
-
     pub(crate) fn bump_of(
         git: &dyn Git,
         queue: &dyn ShipQueue,

@@ -1,7 +1,6 @@
 use super::cargo::Checks;
 use super::cicheck::RunCancelled;
 use super::ownchecks::{Own, OwnChecks};
-use super::push::Push;
 use super::short;
 use serde::{Deserialize, Serialize};
 
@@ -136,16 +135,6 @@ enum BisectEnd {
 pub struct MergeTrain;
 
 impl MergeTrain {
-    pub fn release_bump(lanes: &[&str]) -> String {
-        let mut kind = String::new();
-        for lane in lanes {
-            if Push::bumps(lane) {
-                kind = Push::bigger(&kind, Push::lane_kind(lane));
-            }
-        }
-        kind
-    }
-
     pub fn boards(
         cars: Vec<TrainCar>,
         own: &dyn Fn(&TrainCar) -> Option<Own>,

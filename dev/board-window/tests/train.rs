@@ -983,13 +983,6 @@ fn a_failed_push_hands_a_lone_car_its_checked_tip() {
 }
 
 #[test]
-fn release_bump_takes_biggest_across_mixed_lanes() {
-    assert_eq!(MergeTrain::release_bump(&["bugs", "", "tools"]), "minor");
-    assert_eq!(MergeTrain::release_bump(&["bugs", "tools"]), "patch");
-    assert_eq!(MergeTrain::release_bump(&["tools", "testfix"]), "");
-}
-
-#[test]
 fn follower_recovers_without_spinning_when_leader_dies_mid_batch() {
     let w = FakeTrain::new(1_000);
     w.drop_on_enqueue.set(true);

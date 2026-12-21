@@ -225,6 +225,39 @@ fn follow_marks_unsure_and_records_assign_write_error() {
     let _ = fs::remove_dir_all(&state_dir);
 }
 
+#[test]
+fn a_check_whose_sort_takes_long_ends_at_once() {
+    let (state_dir, mut conn) = world("long-sort");
+    let read = data(&[sub("PRJ-11", "")]);
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let mut claude = MockProvider::new();
+    claude.expect_turn().times(1).returning(move |_| {
+        held.recv().ok();
+        Ok(r#"{"PRJ-11": {"for": "you"}}"#.into())
+    });
+    let mut board = MockTicketBoard::new();
+    board.expect_read_ticket().times(0);
+    let notifier = MockNotifier::new();
+    let (done, ended) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        let conn = &mut conn;
+        let (state_dir, read, board, claude, notifier) =
+            (&state_dir, &read, &board, &claude, &notifier);
+        scope.spawn(move || {
+            let began = std::time::Instant::now();
+            let lines = Triage::follow(state_dir, conn, board, claude, notifier, read, NOW);
+            done.send((lines, began.elapsed())).ok();
+        });
+        let got = ended.recv_timeout(std::time::Duration::from_secs(10));
+        release.send(()).ok();
+        let (lines, took) = got.expect("the follow still waits for the sorting turn");
+        eprintln!("the follow took {took:?}");
+        assert!(lines.is_empty());
+    });
+    assert!(Triage::after(&conn).is_empty());
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
 #[cfg(unix)]
 #[test]
 fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {

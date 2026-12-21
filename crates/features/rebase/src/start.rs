@@ -20,26 +20,6 @@ pub struct Start {
 }
 
 impl Start {
-    #[cfg(test)]
-    pub fn keep_now(
-        ctx: &mut Ctx,
-        git: &dyn Git,
-        folder: &Path,
-        key: &str,
-        head: &str,
-        upstream: &str,
-    ) -> Result<(), Failure> {
-        Self::keep_in(
-            &prw_pr::lane::DirectCtx::on(ctx),
-            git,
-            folder,
-            key,
-            head,
-            upstream,
-            None,
-        )
-    }
-
     pub fn keep_in(
         lane: &impl CtxLane,
         git: &dyn Git,
@@ -106,11 +86,6 @@ impl Start {
         )
         .map(|_| ())
         .map_err(ShellError::into_failure)
-    }
-
-    #[cfg(test)]
-    pub fn base_moved(&self, git: &dyn Git, folder: &Path) -> bool {
-        StartRule::base_moved(git.resolve(folder, &self.upstream).as_ref(), &self.onto)
     }
 }
 

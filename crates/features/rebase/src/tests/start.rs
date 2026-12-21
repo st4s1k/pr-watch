@@ -1,6 +1,8 @@
 use std::path::Path;
 
 use prw_core::git::MockGit;
+use prw_pr::lane::DirectCtx;
+use prw_types::CommitSha;
 
 use crate::world::{World, KEY, NOW, UPSTREAM};
 
@@ -15,7 +17,15 @@ fn upstream_at(sha: Option<&'static str>) -> MockGit {
 
 fn keep(world: &mut World, git: &MockGit) -> Result<(), Failure> {
     let folder = Path::new("acme-orders");
-    Start::keep_now(&mut world.ctx(NOW), git, folder, KEY, "0000111", UPSTREAM)
+    Start::keep_in(
+        &DirectCtx::on(&mut world.ctx(NOW)),
+        git,
+        folder,
+        KEY,
+        "0000111",
+        UPSTREAM,
+        None,
+    )
 }
 
 #[test]
@@ -45,9 +55,9 @@ fn the_base_moved_when_its_upstream_names_another_commit() {
         onto: "aaaa111".into(),
         upstream: "refs/remotes/origin/ORD-5-the-thing".into(),
     };
-    let folder = Path::new("acme-orders");
-    assert!(!kept.base_moved(&upstream_at(Some("aaaa111")), folder));
-    assert!(kept.base_moved(&upstream_at(Some("bbbb333")), folder));
-    assert!(kept.base_moved(&upstream_at(None), folder));
+    let at = |sha: &str| sha.parse::<CommitSha>().ok();
+    assert!(!StartRule::base_moved(at("aaaa111").as_ref(), &kept.onto));
+    assert!(StartRule::base_moved(at("bbbb333").as_ref(), &kept.onto));
+    assert!(StartRule::base_moved(None, &kept.onto));
     assert_eq!(kept.base(), Some("ORD-5-the-thing"));
 }

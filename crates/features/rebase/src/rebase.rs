@@ -74,16 +74,6 @@ impl Rebase<'_> {
         Ok((repo, pr))
     }
 
-    #[cfg(test)]
-    pub(crate) fn target(
-        &self,
-        ctx: &mut Ctx,
-        under: Option<Under>,
-        built_on: Option<&str>,
-    ) -> Result<Target, Failure> {
-        self.target_in(&DirectCtx::on(ctx), under, built_on, None)
-    }
-
     pub(crate) fn target_in(
         &self,
         lane: &impl CtxLane,
@@ -209,8 +199,6 @@ impl Rebase<'_> {
             resolved_upstream: git.resolve(folder, &from.upstream),
             start_onto: from.onto.clone(),
             login_confirmed: rebases.login(repo).confirmed(),
-            skip_reason: None,
-            target_ended_why: None,
             rebase_open: git.rebase_open(folder).ok(),
         };
         let Some(read_at) = ReadAt::of(Some(from_head), version.unwrap_or(0), snap) else {
@@ -253,9 +241,7 @@ impl Rebase<'_> {
                     "GitHub token does not post as you: nothing is pushed".into(),
                 ));
             }
-            EndGateOutcome::Skipped(_)
-            | EndGateOutcome::TargetEnded(_)
-            | EndGateOutcome::ReadyToPush => {}
+            EndGateOutcome::ReadyToPush => {}
         }
         self.push_and_finish_in(lane, kind, job, &read_at, told, version)
     }

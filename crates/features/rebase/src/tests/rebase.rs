@@ -384,7 +384,12 @@ fn a_pr_on_a_rebased_base_replays_only_its_own_commits() {
         picture: &picture,
     };
     let target = rebase
-        .target(&mut world.ctx(NOW), None, Some("orders#166"))
+        .target_in(
+            &DirectCtx::on(&mut world.ctx(NOW)),
+            None,
+            Some("orders#166"),
+            None,
+        )
         .unwrap();
     assert_eq!(target.since.as_deref(), Some("below-old"));
     assert_eq!(target.base, "main");
@@ -429,12 +434,19 @@ fn a_skip_word_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
     let mut sessions = prw_core::sessions::MockSessions::new();
     sessions.expect_send().times(1).returning(|_, _| Ok(()));
 
-    Last::skipped(&mut world.ctx(NOW), &state_dir, &sessions, &shown, &skip).unwrap();
+    Last::skipped_in(
+        &DirectCtx::on(&mut world.ctx(NOW)),
+        &state_dir,
+        &sessions,
+        &shown,
+        &skip,
+    )
+    .unwrap();
 
     assert!(world.note("rebase-held", KEY).is_some());
     plan_session_in_state(&world, "idle");
     for _ in 0..2 {
-        Last::resend(&world.ctx(NOW), &state_dir, &sessions);
+        Last::resend(&mut world.ctx(NOW), &state_dir, &sessions);
     }
     assert_eq!(world.note("rebase-held", KEY), None);
 }

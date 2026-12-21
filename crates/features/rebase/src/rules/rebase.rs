@@ -3,8 +3,6 @@ use prw_push::lease::Leased;
 use prw_store::decision::{Change, Decision};
 use prw_types::CommitSha;
 
-#[cfg(test)]
-use crate::attempt::Attempt;
 use crate::guards::Skip;
 use crate::rules::start::StartRule;
 
@@ -25,8 +23,6 @@ pub struct RebaseEndSnap {
     pub resolved_upstream: Option<CommitSha>,
     pub start_onto: String,
     pub login_confirmed: bool,
-    pub skip_reason: Option<Skip>,
-    pub target_ended_why: Option<String>,
     pub rebase_open: Option<bool>,
 }
 
@@ -36,8 +32,6 @@ pub enum EndGateOutcome {
     StillOpen,
     BaseMoved,
     NotSignedIn,
-    Skipped(String),
-    TargetEnded(String),
     ReadyToPush,
 }
 
@@ -100,18 +94,6 @@ impl RebaseRule {
         if !snap.login_confirmed {
             return (Decision::default(), EndGateOutcome::NotSignedIn);
         }
-        if let Some(skip) = &snap.skip_reason {
-            return (
-                Decision::default(),
-                EndGateOutcome::Skipped(skip.text.clone()),
-            );
-        }
-        if let Some(why) = &snap.target_ended_why {
-            return (
-                Self::clear_start(key),
-                EndGateOutcome::TargetEnded(why.clone()),
-            );
-        }
         (Decision::default(), EndGateOutcome::ReadyToPush)
     }
 
@@ -147,14 +129,6 @@ impl RebaseRule {
                 said: "conflict lease lost",
                 pushed_ok: false,
             },
-        }
-    }
-
-    #[cfg(test)]
-    pub fn attempt_stopped_files(tried: &Attempt) -> Option<&[String]> {
-        match tried {
-            Attempt::Clean => None,
-            Attempt::Stopped(files) => Some(files),
         }
     }
 

@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::log;
-use prw_pr::engine::{Ctx, REBASED_SAME};
-use prw_pr::lane::{CtxLane, DirectCtx};
+use prw_pr::engine::REBASED_SAME;
+use prw_pr::lane::CtxLane;
 use prw_pr::rangediff::Span;
 use prw_pr::readat::ReadAt;
 use prw_push::carry::Carry;
@@ -60,10 +60,6 @@ impl Pushed<'_> {
             .map(|_| ())
             .map_err(ShellError::into_failure)
         })?
-    }
-
-    pub fn after(&self, ctx: &mut Ctx, rebase: &Rebase) -> Result<(), Failure> {
-        self.after_in(&DirectCtx::on(ctx), rebase)
     }
 
     pub fn after_in(&self, lane: &impl CtxLane, rebase: &Rebase) -> Result<(), Failure> {

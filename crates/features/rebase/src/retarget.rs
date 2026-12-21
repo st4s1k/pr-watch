@@ -150,14 +150,6 @@ impl Under {
         })
     }
 
-    pub fn in_history(
-        ctx: &mut Ctx,
-        rebases: Rebases,
-        key: &str,
-    ) -> Result<Option<Under>, Failure> {
-        Self::in_history_in(&DirectCtx::on(ctx), rebases, key)
-    }
-
     pub fn in_history_in(
         lane: &impl CtxLane,
         rebases: Rebases,

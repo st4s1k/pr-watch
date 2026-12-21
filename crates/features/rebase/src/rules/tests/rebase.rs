@@ -4,8 +4,6 @@ use prw_push::lease::Leased;
 use prw_store::decision::Change;
 use prw_types::CommitSha;
 
-use crate::attempt::Attempt;
-use crate::guards::Skip;
 use crate::rules::rebase::{EndGateOutcome, RebaseEndSnap, RebaseRule, WaitsSnap, START_KEPT};
 
 fn end_read(snap: RebaseEndSnap, head: &str) -> ReadAt<RebaseEndSnap> {
@@ -68,8 +66,6 @@ fn end_gate_requires_read_head_clears_stale_start_and_is_pure() {
         resolved_upstream: Some("bbbb222".parse().unwrap()),
         start_onto: "bbbb222".into(),
         login_confirmed: true,
-        skip_reason: None,
-        target_ended_why: None,
         rebase_open: Some(false),
     };
 
@@ -95,8 +91,6 @@ fn end_gate_requires_read_head_clears_stale_start_and_is_pure() {
         resolved_upstream: Some("eeee555".parse().unwrap()),
         start_onto: "bbbb222".into(),
         login_confirmed: true,
-        skip_reason: Some(Skip::new("late", "skip".into())),
-        target_ended_why: None,
         rebase_open: Some(false),
     };
     let (dec_moved, out_moved) =
@@ -110,8 +104,6 @@ fn end_gate_requires_read_head_clears_stale_start_and_is_pure() {
         resolved_upstream: Some("bbbb222".parse().unwrap()),
         start_onto: "bbbb222".into(),
         login_confirmed: true,
-        skip_reason: None,
-        target_ended_why: None,
         rebase_open: Some(false),
     };
     let (dec_ready, out_ready) =
@@ -130,8 +122,6 @@ fn end_gate_pushes_nothing_unless_git_said_the_rebase_ended() {
                 resolved_upstream: Some("eeee555".parse().unwrap()),
                 start_onto: "bbbb222".into(),
                 login_confirmed: false,
-                skip_reason: None,
-                target_ended_why: Some("merged".into()),
                 rebase_open: open,
             };
             let (decision, outcome) =
@@ -151,12 +141,6 @@ fn lease_outcome_attempt_tail_and_foreign_authors() {
     assert!(!lost.pushed_ok);
     assert_eq!(lost.said, "conflict lease lost");
 
-    assert_eq!(RebaseRule::attempt_stopped_files(&Attempt::Clean), None);
-    let files = vec!["a.rs".into()];
-    assert_eq!(
-        RebaseRule::attempt_stopped_files(&Attempt::Stopped(files.clone())),
-        Some(files.as_slice())
-    );
     assert_eq!(
         RebaseRule::check_tail("1\n2\n3\n", "cargo test", 2).detail,
         "2\n3"

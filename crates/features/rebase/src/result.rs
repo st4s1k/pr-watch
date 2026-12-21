@@ -70,16 +70,6 @@ impl Last {
         }
     }
 
-    pub fn skipped(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        sessions: &dyn Sessions,
-        picture: &Picture,
-        skip: &Skip,
-    ) -> Result<(), Failure> {
-        Self::skipped_in(&DirectCtx::on(ctx), state_dir, sessions, picture, skip)
-    }
-
     pub fn skipped_in(
         lane: &impl CtxLane,
         state_dir: &StateDir,
@@ -130,59 +120,16 @@ impl Last {
         )
     }
 
-    pub fn resend(ctx: &Ctx, state_dir: &StateDir, sessions: &dyn Sessions) {
+    pub fn resend(ctx: &mut Ctx, state_dir: &StateDir, sessions: &dyn Sessions) {
         for (key, line) in keep::Keep::on(ctx.conn).notes(HELD).unwrap_or_default() {
             match ctx.picture(&key) {
-                Ok(picture) => Self::tell_ticket(ctx, state_dir, sessions, &picture, &line),
+                Ok(picture) => {
+                    Self::tell_ticket_in(&DirectCtx::on(ctx), state_dir, sessions, &picture, &line);
+                }
                 Err(_) => keep::Keep::on(ctx.conn)
                     .note_del(HELD, &key)
                     .or_log("held rebase note"),
             }
-        }
-    }
-
-    fn tell_ticket(
-        ctx: &Ctx,
-        state_dir: &StateDir,
-        sessions: &dyn Sessions,
-        picture: &Picture,
-        line: &str,
-    ) {
-        let key = picture.key.as_str();
-        let Some(ref ticket) = picture.ticket else {
-            return;
-        };
-        let Some(session) = Record::of_ticket(ctx.conn, ticket)
-            .ok()
-            .flatten()
-            .filter(|session| {
-                session.state != "ended" && !Tell::of(session.id.as_str(), key).stopped(ctx.conn)
-            })
-        else {
-            keep::Keep::on(ctx.conn)
-                .note_del(HELD, key)
-                .or_log("held rebase note");
-            return;
-        };
-        if !keep::Keep::on(ctx.conn)
-            .switch(key, "auto_fix")
-            .ok()
-            .flatten()
-            .unwrap_or(true)
-        {
-            return;
-        }
-        match Sender::new(state_dir, sessions).send(&session, line) {
-            Ok(Sent::Typed) => keep::Keep::on(ctx.conn)
-                .note_del(HELD, key)
-                .or_log("held rebase note"),
-            Ok(Sent::NotNow(_)) => keep::Keep::on(ctx.conn)
-                .note_put(HELD, key, line)
-                .or_log("held rebase note"),
-            Err(why) => log::action(&format!(
-                "{key}: the session {} was not told of the rebase: {why}",
-                session.id
-            )),
         }
     }
 
@@ -266,15 +213,6 @@ impl Last {
 }
 
 impl Rebased<'_> {
-    pub fn keep(
-        self,
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        sessions: &dyn Sessions,
-    ) -> Result<(), Failure> {
-        self.keep_in(&DirectCtx::on(ctx), state_dir, sessions)
-    }
-
     pub fn keep_in(
         self,
         lane: &impl CtxLane,

@@ -1,5 +1,6 @@
 use prw_core::git::Failed;
 use prw_core::githost::Wrote;
+use prw_pr::lane::DirectCtx;
 use prw_types::prkey::PrKey;
 
 use crate::note::MARKER;
@@ -44,7 +45,8 @@ fn comment_after_a_rebase_on_main(name: &str, wanted: fn(&str) -> bool) {
         base: ("main", UPSTREAM),
         since: None,
     };
-    told.after(&mut world.ctx(NOW), &rebase).unwrap();
+    told.after_in(&DirectCtx::on(&mut world.ctx(NOW)), &rebase)
+        .unwrap();
 }
 
 #[test]

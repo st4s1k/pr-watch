@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review post GitHub did not answer is looked up before it is called "not posted"
+
+- **Fixed** When GitHub takes a review's comments but its answer is lost, `pr-watch review post` now reads the PR back.
+  It finds the review it sent and answers with its id. Before, it said "not posted", and posting again put every comment on the PR twice.
+- **Fixed** The same holds for the comment of a short pass. The comment it finds is kept, so the next call says it is already posted and the earlier comment is deleted.
+- **Changed** When nothing of it is on the PR, the answer says so and that posting again is safe. When the read fails too, it says to check the PR before posting again.
+
 ### Opening a stacked PR works after its base PR amended
 
 - **Fixed** `prw pr-staged` no longer fails with a conflict when the base PR was amended while a stacked ticket was built.

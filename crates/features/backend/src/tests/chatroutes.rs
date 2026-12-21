@@ -460,6 +460,58 @@ async fn stale_draft_version_returns_409_no_write() {
     assert_eq!(after, before, "the draft is not touched");
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_draft_press_while_one_is_worked_on_is_told_so_at_once() {
+    let lean = Lean::start("chat-routes-draft-busy", TestParts::new()).await;
+    let id = chat_in(&lean, "").await;
+    draft_in(&lean, &id, fresh("create", 5)).await;
+    let before = draft_of(&lean, &id).await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let chat = id.clone();
+    let replies = tokio::task::spawn_blocking(move || {
+        let _busy = rt.inflight.try_enter(&format!("draft:{chat}")).unwrap();
+        [
+            prw_answers::newticket::DraftPress::Create { anyway: false },
+            prw_answers::newticket::DraftPress::Update,
+        ]
+        .map(|press| ChatRoutes::press_draft_typed(&rt, &chat, Some(5), &press).unwrap())
+    })
+    .await
+    .unwrap();
+
+    let after = draft_of(&lean, &id).await;
+    lean.end().await;
+    let busy = prw_answers::newticket::DraftReply {
+        code: 409,
+        said: prw_answers::newticket::DraftSaid::refused(
+            "That is being worked on. Try again in a moment.",
+        ),
+        ..prw_answers::newticket::DraftReply::default()
+    };
+    assert_eq!(replies, [busy.clone(), busy]);
+    assert_eq!(after, before, "the draft is not touched");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_needed_open_while_one_is_worked_on_is_refused_at_once() {
+    let lean = Lean::start("chat-routes-needed-busy", TestParts::new()).await;
+    let rt = Arc::clone(&lean.runtime);
+    let answer = tokio::task::spawn_blocking(move || {
+        let _busy = rt.inflight.try_enter("needed:ask-1").unwrap();
+        ChatRoutes::needed_open_typed(&rt, "ask-1", prw_answers::newticket::NeededHow::Open)
+    })
+    .await
+    .unwrap();
+    lean.end().await;
+    assert_eq!(
+        answer,
+        Err(prw_answers::refusal::Refusal::conflict(
+            "That is being worked on. Try again in a moment."
+        ))
+    );
+}
+
 fn creating(created: &Arc<AtomicUsize>, hold: &Arc<dyn Fn() + Send + Sync>) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board

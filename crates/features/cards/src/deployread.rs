@@ -16,7 +16,10 @@ impl DeployRead {
         };
         let settings = Settings::of(round.state_dir);
         let shelf = prw_pr::pictureshelf::PictureShelf::from_round(round);
-        let cards = match Card::all_in_with(round.conn, round.registry, round.state_dir, &shelf) {
+        let built = round
+            .conn
+            .read_step(|| Card::all_in_with(round.conn, round.registry, round.state_dir, &shelf));
+        let cards = match built {
             Ok(cards) => cards,
             Err(why) => {
                 log::action(&format!("deploys: {}", why.line));

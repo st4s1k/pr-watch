@@ -59,6 +59,7 @@ impl MyPrsRead {
             Some(result) => {
                 said.answer(Press::Check, result);
                 self.read_fresh(prw, state, frame);
+                state.sessions.refresh(prw);
                 if frame.on_screen(Pane::Reviews) {
                     state.reviews.refresh(prw);
                 }

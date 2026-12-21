@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Sessions count is right as soon as Check now answers
+
+- **Fixed** After Check now answers, the Sessions count and the stuck count in the status line show the sessions as they are now. Before, with the Sessions pane closed, they could show the state from before the check for up to 30 s.
+
 ### A search by name in a package cache says what it could not read
 
 - **Fixed** A search by name in a package cache folder now ends with how many folders and jars it could not read, as the search for text does. The search for text now counts a jar it cannot open too. Before, they were skipped without a word, so "not found" could mean "not looked at".

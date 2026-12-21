@@ -10,6 +10,7 @@ use egui_kittest::{
     Harness,
 };
 use prw_window::app::App;
+use prw_window::keys::Act;
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
 use prw_window::screendialog::ScreenDialog;
@@ -181,6 +182,36 @@ fn with_the_pane_closed_a_round_reads_no_sessions() {
     harness.input_mut().time = Some(start + 31.0);
     harness.run_steps(4);
     assert_eq!(pages(&seen), [1, 1], "30 s after the first read: one read");
+}
+
+#[test]
+fn check_now_reads_the_sessions_again_with_the_pane_closed() {
+    let (prw, seen) = Watching::new();
+    let mut harness = window("sessions-check.json", prw.answering_checks());
+    assert!(!harness.state().on_screen(Pane::Sessions));
+    let before = pages(&seen).len();
+    assert_eq!(before, 1, "the first read is done");
+    harness.state_mut().act(Act::CheckNow);
+    harness.run_steps(6);
+    assert_eq!(seen.lock().unwrap().checks, 1, "one check asked");
+    assert_eq!(
+        pages(&seen).len(),
+        before + 1,
+        "the sessions read once for it"
+    );
+}
+
+#[test]
+fn a_check_now_without_an_answer_reads_no_sessions() {
+    let (prw, seen) = Watching::new();
+    let mut harness = window("sessions-check-dropped.json", prw);
+    let before = pages(&seen).len();
+    harness.state_mut().act(Act::CheckNow);
+    harness.run_steps(6);
+    assert!(harness
+        .query_by_label_contains("Check now ended without an answer")
+        .is_some());
+    assert_eq!(pages(&seen).len(), before, "no sessions read for it");
 }
 
 #[test]

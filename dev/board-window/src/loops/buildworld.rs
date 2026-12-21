@@ -226,6 +226,26 @@ impl Real {
     fn has_parts_left(&self, title: &str, text: &str) -> bool {
         Parts::left_by(&self.part_files(title).text(Parts::hand(text)), text)
     }
+
+    fn may_leave(&self) -> bool {
+        let dev = self.dev();
+        let name = On::name_of(&dev);
+        let kept = self.ship.borrow().q.branch.keep_work(
+            Path::new(&dev),
+            name,
+            "Left by an earlier build",
+        );
+        match &kept {
+            Ok(Some(branch)) => self.ship.borrow_mut().say(&format!(
+                "kept what {name} had uncommitted: branch {branch}"
+            )),
+            Ok(None) => {}
+            Err(why) => self.ship.borrow_mut().say(&format!(
+                "could not keep what {name} had uncommitted ({why}): the folder stays where it is"
+            )),
+        }
+        kept.is_ok()
+    }
 }
 
 impl Git for Real {
@@ -279,27 +299,13 @@ impl Git for Real {
 
     fn set_aside(&self, base: &str) {
         let dev = self.dev_dir();
-        self.keep();
-        self.git(&dev, &["checkout", "-q", "--detach", base]);
+        if self.may_leave() {
+            self.git(&dev, &["checkout", "-q", "--detach", base]);
+        }
     }
 
     fn keep(&self) {
-        let dev = self.dev();
-        let name = On::name_of(&dev);
-        let kept = self.ship.borrow().q.branch.keep_work(
-            Path::new(&dev),
-            name,
-            "Left by an earlier build",
-        );
-        match kept {
-            Some((branch, true)) => self.ship.borrow_mut().say(&format!(
-                "kept what {name} had uncommitted: branch {branch}"
-            )),
-            Some(_) => self.ship.borrow_mut().say(&format!(
-                "could not keep what {name} had uncommitted (git -C {dev} status)"
-            )),
-            None => {}
-        }
+        self.may_leave();
     }
 
     fn touched(&self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {

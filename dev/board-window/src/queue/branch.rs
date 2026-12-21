@@ -1,6 +1,7 @@
 use super::ran::Ran;
 use super::BRANCH;
 use crate::cmds::files;
+use crate::error::Error;
 use crate::github::Github;
 use std::fs;
 use std::io::{self, Read, Write};
@@ -47,25 +48,39 @@ impl Branch {
         ran.ok()
     }
 
-    pub fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Option<(String, bool)> {
+    pub fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Result<Option<String>, Error> {
         if !dir.is_dir() {
-            return None;
+            return Ok(None);
         }
         let git = |args: &[&str]| self.run(dir, args, "");
         git(&["rebase", "--abort"]);
-        if git(&["status", "--porcelain"]).stdout.trim().is_empty() {
-            return None;
+        let status = git(&["status", "--porcelain"]);
+        if !status.ok() {
+            return Err(status.error("status"));
+        }
+        if status.stdout.trim().is_empty() {
+            return Ok(None);
         }
         let branch = format!(
             "stopped/{name}-{}",
             jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
         );
         let message = format!("{why}: what the session left uncommitted");
-        let ok = git(&["add", "-A"]).ok()
-            && git(&["checkout", "-q", "-b", &branch]).ok()
-            && git(&["commit", "-q", "--no-verify", "-m", &message]).ok();
+        let failed = [
+            vec!["add", "-A"],
+            vec!["checkout", "-q", "-b", &branch],
+            vec!["commit", "-q", "--no-verify", "-m", &message],
+        ]
+        .into_iter()
+        .find_map(|args| {
+            let ran = git(&args);
+            (!ran.ok()).then(|| ran.error(args[0]))
+        });
         git(&["checkout", "-q", "--detach"]);
-        Some((branch, ok))
+        match failed {
+            Some(error) => Err(error),
+            None => Ok(Some(branch)),
+        }
     }
 
     pub(crate) fn run(&self, folder: &Path, args: &[&str], input: &str) -> Ran {

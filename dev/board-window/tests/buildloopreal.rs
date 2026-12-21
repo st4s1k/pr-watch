@@ -241,6 +241,36 @@ fn a_cut_off_builds_unsaved_work_goes_on_a_branch_and_not_in_the_stash() {
 }
 
 #[test]
+fn a_cut_off_builds_work_that_cannot_be_kept_stays_where_it_is() {
+    let (w, real) = made("cut-off-unkept", "bugs");
+    real.dev_tree();
+    let dev = w.tmp.join("work/bugs");
+    let base = git(&dev, &["rev-parse", "HEAD"]);
+    git(
+        &dev,
+        &["commit", "-q", "--allow-empty", "-m", "Past the base"],
+    );
+    let head = git(&dev, &["rev-parse", "HEAD"]);
+    git(&dev, &["branch", "stopped"]);
+    fs::write(dev.join("half.txt"), "half = 1\n").unwrap();
+
+    real.set_aside(&base);
+
+    assert_eq!(git(&dev, &["rev-parse", "HEAD"]), head);
+    assert_eq!(
+        fs::read_to_string(dev.join("half.txt")).unwrap(),
+        "half = 1\n"
+    );
+    let log = log(&w.q);
+    assert!(
+        log.contains("could not keep what bugs had uncommitted ("),
+        "{log}"
+    );
+    assert!(log.contains("): the folder stays where it is\n"), "{log}");
+    assert!(!log.contains("kept what bugs"), "{log}");
+}
+
+#[test]
 fn a_cut_off_build_with_a_clean_folder_makes_no_branch() {
     let (w, real) = made("cut-off-clean", "bugs");
     real.dev_tree();

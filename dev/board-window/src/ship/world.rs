@@ -1443,14 +1443,18 @@ impl ShipWorld for Real {
 
     fn fix_tree(&self, sha: &str) -> bool {
         let fix = self.fix();
-        if let Some((branch, _)) = self
+        match self
             .q
             .branch
             .keep_work(&fix, "fix", "Left in the fix folder")
         {
-            self.say(&format!(
+            Ok(Some(branch)) => self.say(&format!(
                 "kept what the fix folder had uncommitted: branch {branch}"
-            ));
+            )),
+            Ok(None) => {}
+            Err(why) => self.say(&format!(
+                "could not keep what the fix folder had uncommitted ({why}): wiped all the same"
+            )),
         }
         self.tree_at(&fix, sha) && self.q.branch.run(&fix, &CLEAN_IGNORED, "").ok()
     }

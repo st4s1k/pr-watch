@@ -17,7 +17,7 @@ pub trait Ends {
     fn alive(&self, pid: i32) -> bool;
     fn ours(&self, file: &Path, pid: i32) -> bool;
     fn sessions(&self) -> Vec<i32>;
-    fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Option<(String, bool)>;
+    fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Result<Option<String>, Error>;
     fn free_origin(&self);
     fn work(&self, name: &str) -> PathBuf;
     fn move_home(&self) -> Result<Vec<String>, Error>;
@@ -84,7 +84,7 @@ impl Ends for RealEnds<'_> {
         }
         left
     }
-    fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Option<(String, bool)> {
+    fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Result<Option<String>, Error> {
         Queue::at(self.tools).branch.keep_work(dir, name, why)
     }
     fn free_origin(&self) {

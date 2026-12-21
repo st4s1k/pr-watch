@@ -849,6 +849,52 @@ fn a_clash_is_settled_in_the_fix_folder_and_checked_out() {
 }
 
 #[test]
+fn a_fix_folder_whose_work_cannot_be_kept_says_so_and_is_wiped_all_the_same() {
+    let (mut w, sha, _) = clashing(
+        "push-clash-unkept",
+        &[("a.txt", "the fork's\n", Some("the item's\n"), "main's\n")],
+    );
+    let (ship, fix, clone) = (
+        w.work.join("ship"),
+        w.work.join("fix"),
+        w.q.branch.repo.clone(),
+    );
+    let mut fails = |_: &str, _: &str| end("FAILED rebase · x");
+    assert_eq!(
+        w.replay_with(&ship, &sha, "origin/main", "", &mut fails),
+        ""
+    );
+    queueworld::git(&clone, &["branch", "stopped"]);
+    fs::write(fix.join("left.txt"), "a doctor's\n").unwrap();
+
+    assert_eq!(
+        w.replay_with(&ship, &sha, "origin/main", "", &mut fails),
+        ""
+    );
+
+    let stopped = queueworld::git(&fix, &["rev-parse", "--git-path", "rebase-merge"]);
+    assert!(
+        !fix.join(&stopped).exists(),
+        "no rebase is left there: {stopped}"
+    );
+    assert!(!fix.join("left.txt").exists(), "the fix folder is wiped");
+    assert_eq!(
+        queueworld::git(&clone, &["branch", "--list", "stopped/*"]),
+        ""
+    );
+    let log = queueworld::log(&w.q);
+    assert!(
+        log.contains("could not keep what the fix folder had uncommitted ("),
+        "{log}"
+    );
+    assert!(log.contains("): wiped all the same\n"), "{log}");
+    assert!(
+        !log.contains("kept what the fix folder had uncommitted"),
+        "{log}"
+    );
+}
+
+#[test]
 fn a_picture_clash_goes_with_no_session() {
     let prior = std::env::var_os("GIT_EDITOR");
     std::env::set_var("GIT_EDITOR", "false");

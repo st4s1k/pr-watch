@@ -80,12 +80,17 @@ impl Ends for FakeEnds<'_> {
     fn sessions(&self) -> Vec<i32> {
         self.0.sessions.borrow().clone()
     }
-    fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Option<(String, bool)> {
+    fn keep_work(
+        &self,
+        dir: &Path,
+        name: &str,
+        why: &str,
+    ) -> Result<Option<String>, prw_dev::error::Error> {
         self.0
             .kept
             .borrow_mut()
             .push(format!("{} {name} · {why}", dir.display()));
-        (name == "dev").then(|| (format!("stopped/{name}-20261007-180300"), true))
+        Ok((name == "dev").then(|| format!("stopped/{name}-20261007-180300")))
     }
     fn free_origin(&self) {
         self.0
@@ -1781,10 +1786,9 @@ fn stop_now_names_a_tools_merge_and_never_a_lock_whose_holder_is_gone() {
     }
 }
 
-#[test]
-fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() {
-    let base =
-        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("control-keep-{}", std::process::id()));
+fn keep_lab(name: &str) -> (PathBuf, PathBuf, Queue) {
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("control-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     fs::create_dir_all(&base).unwrap();
     git(&base, &["init", "-q", "dev"]);
@@ -1801,25 +1805,26 @@ fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() 
         PathBuf::from("/usr/bin/git"),
         std::time::Duration::from_secs(60),
     );
-    assert_eq!(
-        queue.branch.keep_work(&dev, "dev", "Stopped by you"),
-        None,
-        "nothing to keep"
-    );
-    assert_eq!(
-        queue
-            .branch
-            .keep_work(&base.join("nothing"), "dev", "Stopped by you"),
-        None,
-        "no folder"
-    );
+    (base, dev, queue)
+}
+
+#[test]
+fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() {
+    let (base, dev, queue) = keep_lab("keep");
+    let nothing = queue.branch.keep_work(&dev, "dev", "Stopped by you");
+    assert!(matches!(nothing, Ok(None)), "nothing to keep: {nothing:?}");
+    let none = queue
+        .branch
+        .keep_work(&base.join("nothing"), "dev", "Stopped by you");
+    assert!(matches!(none, Ok(None)), "no folder: {none:?}");
     fs::write(dev.join("a.txt"), "two\n").unwrap();
     fs::write(dev.join("b.txt"), "new\n").unwrap();
-    let (branch, ok) = queue
+    let branch = queue
         .branch
         .keep_work(&dev, "dev", "Stopped by you")
-        .unwrap();
-    assert!(ok && branch.starts_with("stopped/dev-"), "{branch}");
+        .expect("kept")
+        .expect("a branch");
+    assert!(branch.starts_with("stopped/dev-"), "{branch}");
     assert_eq!(
         git(&dev, &["status", "--porcelain"]),
         "",
@@ -1836,6 +1841,46 @@ fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() 
         git(&dev, &["log", "-1", "--format=%s", &branch]),
         "Stopped by you: what the session left uncommitted"
     );
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn keep_work_whose_status_fails_says_it_could_not_keep() {
+    let (base, dev, queue) = keep_lab("keep-broken-index");
+    fs::write(dev.join(".git/index"), "not an index").unwrap();
+    fs::write(dev.join("a.txt"), "two\n").unwrap();
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&dev)
+        .args(["status", "--porcelain"])
+        .output()
+        .unwrap();
+    assert!(!status.status.success(), "the status must fail here");
+    let said = String::from_utf8_lossy(&status.stderr)
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_string();
+    assert!(!said.is_empty(), "git says why its status failed");
+    let kept = queue.branch.keep_work(&dev, "dev", "Stopped by you");
+    assert!(
+        matches!(&kept, Err(prw_dev::error::Error::Failed(why)) if *why == said),
+        "{kept:?}"
+    );
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn keep_work_that_cannot_make_its_branch_says_so_and_makes_none() {
+    let (base, dev, queue) = keep_lab("keep-no-branch");
+    git(&dev, &["branch", "stopped"]);
+    fs::write(dev.join("a.txt"), "two\n").unwrap();
+    let kept = queue.branch.keep_work(&dev, "dev", "Stopped by you");
+    assert!(
+        matches!(&kept, Err(prw_dev::error::Error::Failed(why)) if !why.is_empty()),
+        "{kept:?}"
+    );
+    assert_eq!(git(&dev, &["branch", "--list", "stopped/*"]), "");
     let _ = fs::remove_dir_all(&base);
 }
 

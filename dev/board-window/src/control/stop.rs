@@ -260,14 +260,13 @@ impl StopAll<'_> {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
         match self.w.ends.keep_work(dir, name, why) {
-            Some((branch, true)) => self.say(&format!(
+            Ok(Some(branch)) => self.say(&format!(
                 "kept what {last} had uncommitted: branch {branch}"
             )),
-            Some((_, false)) => self.say(&format!(
-                "could not keep what {last} had uncommitted (git -C {} status)",
-                dir.display()
+            Ok(None) => {}
+            Err(why) => self.say(&format!(
+                "could not keep what {last} had uncommitted ({why})"
             )),
-            None => {}
         }
     }
 

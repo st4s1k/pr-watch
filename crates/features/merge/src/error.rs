@@ -10,6 +10,8 @@ pub enum Error {
     Sessions(#[from] prw_sessions::Error),
     #[error("{0}")]
     NoAnswer(String),
+    #[error("the steps ticked by hand on {0} could not be read")]
+    TicksUnread(String),
 }
 
 impl From<prw_types::failure::Failure> for Error {

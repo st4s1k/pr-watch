@@ -3,18 +3,19 @@ use prw_store::keep;
 use serde_json::Value;
 
 use crate::branch::Branch;
+use crate::error::Error;
 
 type Answer = (u16, Value);
 
 pub struct Hand;
 
 impl Hand {
-    fn kept(ctx: &Ctx, key: &str) -> Result<Vec<String>, String> {
-        match keep::Keep::on(ctx.conn).note_get(HAND_TICKED, key) {
-            Ok(None) => Ok(Vec::new()),
-            Ok(Some(kept)) => serde_json::from_str(&kept)
-                .map_err(|_| format!("the steps ticked by hand on {key} could not be read")),
-            Err(why) => Err(why.line),
+    fn kept(ctx: &Ctx, key: &str) -> Result<Vec<String>, Error> {
+        match keep::Keep::on(ctx.conn).note_get(HAND_TICKED, key)? {
+            None => Ok(Vec::new()),
+            Some(kept) => {
+                serde_json::from_str(&kept).map_err(|_| Error::TicksUnread(key.to_string()))
+            }
         }
     }
 
@@ -35,7 +36,7 @@ impl Hand {
         }
         let mut kept = match Self::kept(ctx, &key) {
             Ok(kept) => kept,
-            Err(why) => return Branch::said(500, false, why),
+            Err(why) => return Branch::said(500, false, why.to_string()),
         };
         kept.retain(|one| one != step);
         if ticked {

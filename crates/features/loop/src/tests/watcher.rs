@@ -932,3 +932,38 @@ async fn pause_place_switches_between_claude_and_github_and_keeps_since_when_sam
     Providers::clear_cache();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn after_hours_answer(name: &str, paused: Option<(i64, crate::net::Place)>) -> (Value, i64) {
+    let dir = hourly_after_hours(name);
+    let state_dir = StateDir::new(&dir);
+    let end = clock::parse(OUTSIDE).unwrap();
+    Steps::new(&state_dir).begin(end - 20);
+    Steps::new(&state_dir).paused("could not reach GitHub", end);
+    let facts = Facts {
+        off: false,
+        asked: false,
+        checking: false,
+        paused,
+        last: None,
+        checks: 1,
+    };
+    let answer = facts.watcher(&state_dir, &Timing::read(&state_dir), 22 * 60, end + 5);
+    std::fs::remove_dir_all(&dir).unwrap();
+    (answer, end)
+}
+
+#[test]
+fn after_hours_while_github_cannot_be_reached_the_next_check_is_the_next_try() {
+    let (down, end) = after_hours_answer(
+        "next-try",
+        Some((
+            clock::parse(OUTSIDE).unwrap() - 600,
+            crate::net::Place::GitHub,
+        )),
+    );
+    assert_eq!(down["paused"]["every"], 30, "{down}");
+    assert_eq!(down["afterHours"]["next"], clock::stamp(end + 30), "{down}");
+
+    let (up, end) = after_hours_answer("next-hour", None);
+    assert_eq!(up["afterHours"]["next"], clock::stamp(end + 3600), "{up}");
+}

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### While the panel says "Can't reach", "Next check" shows the time of the next try
+
+- **Fixed** While PR Watch cannot reach GitHub, the panel's "Next check" shows when it tries again: 30 seconds after the last try. Before, it showed the last check plus your full interval, up to an hour too late.
+
 ### A check that cannot read your GitHub login no longer handles your own PRs as a teammate's, and says the login was not read
 
 - **Fixed** When a check cannot read your GitHub login, it uses the name it kept from an earlier check and writes a line saying so. With no name kept, that host's repos are not read in that check: their line says your GitHub login on that host could not be read, and why, and your PRs are never queued or held as a teammate's. When GitHub cannot be reached at all, the check pauses as before.

@@ -268,7 +268,10 @@ impl<'a> PanelBar<'a> {
         let next = if truthy(after) {
             clock::parse(text(&after["next"]))
         } else {
-            clock::parse(text(&watcher["lastEnd"])).map(|end| end + every)
+            let wait = watcher["paused"]["every"]
+                .as_i64()
+                .map_or(every, |tries| tries.min(every));
+            clock::parse(text(&watcher["lastEnd"])).map(|end| end + wait)
         };
         next.map_or(String::new(), |at| {
             format!(

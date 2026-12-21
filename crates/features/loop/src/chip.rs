@@ -1,3 +1,4 @@
+use num_traits::ToPrimitive;
 use prw_core::config::Settings;
 use prw_store::power::Power;
 use prw_types::clock;
@@ -5,7 +6,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::net::Place;
-use crate::schedule::Timing;
+use crate::schedule::{Timing, PAUSED_EVERY};
 use crate::steps::Steps;
 
 pub struct Facts {
@@ -32,15 +33,21 @@ impl Facts {
             .and_then(clock::parse)
             .map(|at| (now - at).max(0));
         let night = !timing.working(minutes);
+        let tries = PAUSED_EVERY.to_u64().unwrap_or_default();
+        let wait = if facts.paused.is_some() {
+            tries.min(timing.after_hours())
+        } else {
+            timing.after_hours()
+        };
         let next = (timing.after_hours() != 0).then(|| {
-            ended.and_then(clock::parse).map_or(now, |end| {
-                end + i64::try_from(timing.after_hours()).unwrap_or(0)
-            })
+            ended
+                .and_then(clock::parse)
+                .map_or(now, |end| end + i64::try_from(wait).unwrap_or(0))
         });
         let finished = facts.last.as_ref().is_none_or(|(_, _, ok)| *ok);
         json!({
             "power": if facts.off { "shut down" } else { "on" }, "mode": timing.words(minutes),
-            "paused": facts.paused.map(|(since, place)| json!({"since": clock::stamp(since), "text": place.text(), "waitingFor": [place.name()]})),
+            "paused": facts.paused.map(|(since, place)| json!({"since": clock::stamp(since), "text": place.text(), "waitingFor": [place.name()], "every": tries})),
             "last": facts.last.as_ref().map(|(at, said, ok)| json!({"at": clock::stamp(*at), "said": said, "ok": ok})),
             "checks": facts.checks,
             "running": !facts.off, "installed": true, "elsewhere": false,

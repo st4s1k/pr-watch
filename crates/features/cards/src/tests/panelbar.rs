@@ -273,3 +273,45 @@ fn cli_source_forwards_label_and_hover_and_defaults_empty() {
         })
     );
 }
+
+fn unreachable(interval: i64, paused: Value) -> Value {
+    let mut down = quiet();
+    down["watcher"]["interval"] = json!(interval);
+    down["watcher"]["paused"] = paused;
+    down
+}
+
+fn paused_every(every: i64) -> Value {
+    json!({"since": "2026-11-23T11:50:00Z", "text": "x", "waitingFor": ["GitHub"], "every": every})
+}
+
+#[test]
+fn while_github_cannot_be_reached_the_next_check_is_the_next_try() {
+    let end = clock::parse("2026-11-23T11:58:40Z").unwrap();
+    assert_eq!(
+        bar(&unreachable(300, paused_every(30)))["check"]["foot"],
+        format!(
+            "Next check {} · 5 min between checks",
+            clock::local_time(end + 30)
+        )
+    );
+}
+
+#[test]
+fn the_next_try_waits_the_shorter_of_the_interval_and_the_try_gap() {
+    let end = clock::parse("2026-11-23T11:58:40Z").unwrap();
+    assert_eq!(
+        bar(&unreachable(300, Value::Null))["check"]["foot"],
+        format!(
+            "Next check {} · 5 min between checks",
+            clock::local_time(end + 300)
+        )
+    );
+    assert_eq!(
+        bar(&unreachable(20, paused_every(30)))["check"]["foot"],
+        format!(
+            "Next check {} · 20 s between checks",
+            clock::local_time(end + 20)
+        )
+    );
+}

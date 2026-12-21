@@ -9,7 +9,7 @@ static NAMED: LazyLock<&'static Regex> = LazyLock::new(|| {
     lazy_regex::regex!(r"specs/([A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|png|html|css|js|txt|item))")
 });
 
-const ALWAYS: [&str; 2] = ["design-system.md", "ts-kept.txt"];
+const ALWAYS: [&str; 1] = ["design-system.md"];
 
 pub struct Specs<'q>(pub &'q Queue);
 

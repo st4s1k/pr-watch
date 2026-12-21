@@ -110,6 +110,7 @@ mod lockorigin;
 mod logsday;
 mod look;
 mod mdtable;
+mod measure;
 mod mergedrivers;
 mod mode;
 mod modebutton;

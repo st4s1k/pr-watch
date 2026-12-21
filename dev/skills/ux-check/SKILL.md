@@ -14,7 +14,7 @@ Write the table and the verdict by the `writing-std` skill, then run `prw writin
 ## Rules (they hold for every design answer)
 
 1. **Start from the task, not the control.** List what the user is trying to do before you place anything.
-2. **Measure, never assert.** A distance is a number from the mockup (`scripts/measure.py`), not "close" or "far".
+2. **Measure, never assert.** A distance is a number from the mockup (`prw-dev run measure`), not "close" or "far".
 3. **Where the eye is decides more than where the button is.** Ask what the user reads when the need appears, and
    whether it stays in view while they act. The Chat lesson (2026-10-22): the bar's Chat was 320–820 px away. That
    cost less than the chat opening away from criterion 9, because the user had to re-find it and type what it said.
@@ -85,20 +85,19 @@ The Rule cell names the rule of `dev/specs/design-system.md` the choice follows.
 
 ## Measuring
 
+Read the boxes off the mockup PNG, then run:
+
 ```bash
-dev/skills/ux-check/scripts/measure.py <mockup.html> --width 1600 'text:AC 9=>text:Ask ›' 'text:AC 9=>text:Chat'
+prw-dev run measure 'box:0,0,20,20=>box:100,0,30,30' 'box:0,0,100,50;0,58,100,50<>box:0,140,100,50;0,198,100,50'
 ```
 
-It prints the centre-to-centre distance, the target's size, Fitts's index of difficulty in bits and whether the target
-meets 24 × 24 px. `text:<words>` finds the element whose whole text is those words. The page runs in headless
-Chrome with its own scripts. Run it once per width.
+A box is `x,y,w,h` in px. `=>` takes one box each side: it prints the centre-to-centre distance, the target's size,
+Fitts's index of difficulty in bits and whether the target meets 24 × 24 px. `<>` takes a group of boxes each side
+(items split by `;`), the cards in a band (Law of proximity): it prints the gap between the groups, the largest gap
+inside one, and the ratio. It passes at 2 or more.
 
-Grouping (Law of proximity): `'<band A> >> .card<><band B> >> .card'`, each band a selector from the mockup.
-It prints the gap between the two bands, the largest gap between cards inside one, and the ratio. It passes at 2 or
-more. Off a PNG, give the cards' boxes: `- 'box:x,y,w,h;x,y,w,h<>box:…'`. `--self-test` checks the script.
-
-- A sheet of screenshots (an HTML page of `<img>`) has no elements to measure. Measure on the page the sheet's own
-  script shot, or read px off the PNG: the mockup PNGs are 2x, so halve what you read. A ratio needs no halving.
+- The mockup PNGs are 2x: halve the px and sizes you read before a `=>` pair. A ratio needs no halving.
+- A sheet of screenshots has no boxes to read. Measure on the picture the sheet's own render shot.
 
 ## Fits with the house rules
 

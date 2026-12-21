@@ -128,7 +128,7 @@ work with no help? PR Watch has no tour: the words on the screen carry it. https
 ## 4. Perception (Gestalt)
 
 **Proximity.** Near things are seen as related. Check: is each control nearer its own content than its neighbour's?
-And the gap between groups ÷ the gap inside a group is 2 or more (`measure.py 'A<>B'`). PR Watch: "What it did ›" on
+And the gap between groups ÷ the gap inside a group is 2 or more (`prw-dev run measure 'A<>B'`). PR Watch: "What it did ›" on
 the Review row, not in the bar; the gap between two bands against the gap between two cards in one band.
 https://lawsofux.com/law-of-proximity/ · the 2.0 ratio:
 https://github.com/Jacobinwwey/frontend-law-auditor/blob/main/rules/gestalt-proximity.md
@@ -199,7 +199,7 @@ user pastes (a URL, a key, "#120")? https://lawsofux.com/postels-law/
 ## 6. Accessibility
 
 **Target size, minimum** (WCAG 2.2, 2.5.8, AA). Pointer targets at least 24 × 24 CSS px, or spaced so a 24 px circle
-on each does not touch another target. Check: `measure.py` says "meets 24 px"; if not, is the spacing there?
+on each does not touch another target. Check: `prw-dev run measure` says "meets 24 px"; if not, is the spacing there?
 https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
 
 **Target size, enhanced** (2.5.5, AAA). 44 × 44 CSS px, with exceptions for inline links and equivalent targets.

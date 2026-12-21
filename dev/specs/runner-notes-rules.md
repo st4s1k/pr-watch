@@ -115,7 +115,7 @@ Changes on purpose. Step 1 reads the plan's ranges first. Docs and specs stay pl
 | One job per file and component. A new concern gets its own file. A second copy becomes a shared function. | Clean, modular code. |
 | Boy-scout rule. Leave each touched file a bit cleaner, in the same commit. Bigger work becomes a tools item. | The maintainer, 2026-10-19. |
 | Rust only. A pure function decides, and the world beside it reads and writes. A command is `prw-dev run <name>` in board-window/src/cmds/. | DECISIONS "Rust for everything but UI". |
-| No new .py under dev/. | The check's readers part fails on any not in specs/ts-kept.txt. |
+| No new .py under dev/. | The check's readers part fails on any. |
 | A test only where a break stops a runner or loses work. None for looks. Tests are board-window/tests/*.rs in one binary, with a `mod` line in tests/all.rs. | Small suite, fast checks. |
 | Tests use made-up worlds and temp folders. They never touch live state or sessions, and never start a real tmux session or runner. | Live runners must stay safe. |
 | A dev board change bumps the version in plugin.json. Minor for a new part, patch for a fix. | The board reloads by version. |

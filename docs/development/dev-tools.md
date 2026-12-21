@@ -255,7 +255,7 @@ Automate what repeats (decided on 2026-10-02 so variable repeated steps run as d
 
 The dev side is Rust (DECISIONS "Rust for everything but UI"). A pure function decides given a world, and the
 world beside it reads and writes for real. Every command is `prw-dev run <name>` (`board-window/src/cmds/`).
-The runner starts no node. `specs/ts-kept.txt` is a list; the one file it names is `dev/skills/ux-check/scripts/measure.py`.
+The runner starts no node. There is no Python left in `dev/`; the readers check fails on any `.py` file.
 
 ## Usage
 
@@ -407,7 +407,7 @@ disk. Git keeps them in the done commit, where the board's Done reads its size a
 for the item: its id leaves the Needs of every queued, later and parked item. A later or parked item left with no need goes
 back in the queue.
 Then a commit on main deletes the item's spec files in `specs/` that its text names and no other queued, later or parked item and no tracked file names
-(the look page and `ts-kept.txt` always stay). A clone not on main is left alone, said in `queue.log`.
+(the look page always stays). A clone not on main is left alone, said in `queue.log`.
 
 `prw-dev run overlap <item>` lists the queued items that name the same files. The groom session runs it for each new
 item and folds by feature, in every lane (2026-11-14, the dev chat added it; DECISIONS, the groom's entry): all the items for one feature, such as the gallery items or the New ticket chat items, become one item shipped in parts, its text saying "Built in <N> parts: 1 ...; 2 ...". Items linked by Needs become its parts in that order. A file both only name (README, DECISIONS, CHANGELOG, a mod.rs, lib.rs or main.rs list) is still no reason. `queue-add` asks for no `Speeds:` line; the comfort check ended on 2026-11-07 (DECISIONS: "the hold has ended, so queue-add asks for no \"Speeds:\" line and comfort no longer goes to `later/` by default").
@@ -723,6 +723,6 @@ On 2026-11-21, v1.387.0 used 80 to 82 % CPU during a check and 0.0 % between che
 
 ## The board window (2026-10-29)
 
-The dev board is the Rust crate `board-window/` drawn with egui (2026-10-29, replacing the laggy devboard plugin mod). Its dev cards are panes in `PR Watch (Dev).app` (DECISIONS "The developer edition"). Start `PR Watch (Dev).app` via `/devboard` or `prw-dev run dev-edition --open`. The standalone `PR Watch (Devboard)` app and its old launch commands are gone. Its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `source-switch`, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `screenguard`, `session-size-reminder`, `chat-room`, `changelog-merge`, `side-by-side`, `queuedir` with every verb, and `groom` and `docsweep` including their session verbs) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`), and `prw-dev run help` says what each does. The devboard's `git fetch` auto-rebuild loop is gone. `PR Watch (Dev).app` updates itself from each release's dev zip. The app's top bar shows Status, the normal/away mode toggle, Done and the Mac's load, from left to right. The load is "Load 12.0 · 10 cores" and 10 cells that fill up to
+The dev board is the Rust crate `board-window/` drawn with egui (2026-10-29, replacing the laggy devboard plugin mod). Its dev cards are panes in `PR Watch (Dev).app` (DECISIONS "The developer edition"). Start `PR Watch (Dev).app` via `/devboard` or `prw-dev run dev-edition --open`. The standalone `PR Watch (Devboard)` app and its old launch commands are gone. Its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `source-switch`, `overlap`, `groom-check`, `usage` with every form, `progress`, `health-check`, `tools-flight`, `live`, and the tools' `source`, `buildcost`, `limit-alert`, `egui-version`, `measure`, `screenguard`, `session-size-reminder`, `chat-room`, `changelog-merge`, `side-by-side`, `queuedir` with every verb, and `groom` and `docsweep` including their session verbs) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`), and `prw-dev run help` says what each does. The devboard's `git fetch` auto-rebuild loop is gone. `PR Watch (Dev).app` updates itself from each release's dev zip. The app's top bar shows Status, the normal/away mode toggle, Done and the Mac's load, from left to right. The load is "Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20. Status shows a green check, or an amber or red mark and a count. It opens a popup. Its Dev tools part has six rows: Stuck, Watchdog, Builds (which Mac builds), Health, Read, and Source (the active source and per-source notes).
 Its layout and looks: `~/.pr-watch-dev/mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

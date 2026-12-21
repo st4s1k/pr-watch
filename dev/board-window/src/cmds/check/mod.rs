@@ -29,7 +29,8 @@ const NODE_CACHE: &str = "node-compile-cache";
 const DAY: u64 = 86400;
 const SHOWN: usize = 25;
 const SHOWN_LINE: usize = 200;
-const NEW_PYTHON: &str = "new Python in dev/: write it in Rust (DECISIONS: Rust for everything but UI; the kept ones: specs/ts-kept.txt):";
+const NEW_PYTHON: &str =
+    "new Python in dev/: write it in Rust (DECISIONS: Rust for everything but UI):";
 
 static KILLED: AtomicBool = AtomicBool::new(false);
 
@@ -125,11 +126,10 @@ impl Check {
             .collect()
     }
 
-    fn new_python(listed: &str, kept: &str, there: &dyn Fn(&str) -> bool) -> Vec<String> {
-        let kept: Vec<&str> = kept.lines().collect();
+    fn new_python(listed: &str, there: &dyn Fn(&str) -> bool) -> Vec<String> {
         listed
             .lines()
-            .filter(|path| !path.is_empty() && there(path) && !kept.contains(path))
+            .filter(|path| !path.is_empty() && there(path))
             .map(String::from)
             .collect()
     }
@@ -269,8 +269,7 @@ impl Check {
             ],
         )
         .unwrap_or_default();
-        let kept = fs::read_to_string(tools.join("specs/ts-kept.txt")).unwrap_or_default();
-        let extra = Self::new_python(&listed, &kept, &|path| tools.join("..").join(path).exists());
+        let extra = Self::new_python(&listed, &|path| tools.join("..").join(path).exists());
         if !extra.is_empty() {
             return (false, format!("{NEW_PYTHON}\n{}\n", extra.join("\n")));
         }

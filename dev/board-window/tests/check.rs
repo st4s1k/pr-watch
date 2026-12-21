@@ -116,8 +116,6 @@ fn made(name: &str) -> Made {
         root,
     };
     write(&top.join("strings.txt"), "zorblax\n");
-    write(&m.root.join("kept/kept.py"), "print(1)\n");
-    write(&m.root.join("specs/ts-kept.txt"), "dev/kept/kept.py\n");
     let init = Command::new("git")
         .arg("-C")
         .arg(&top)
@@ -716,4 +714,20 @@ fn a_long_command_keeps_its_program_and_its_end() {
 fn a_short_command_comes_back_unchanged() {
     let command = format!("/opt/bin/prog {}", "y".repeat(137));
     assert_eq!(Check::shown(&command), command["/opt/bin/".len()..]);
+}
+
+#[test]
+fn a_tracked_python_file_fails_the_readers_part() {
+    let m = made("readers-python");
+    committed(&m, "dev/x.py");
+    let r = m.run(&["--no-update", "readers"], &[]);
+    assert_eq!(r.code, Some(1), "{}", r.out);
+    assert!(
+        r.out.contains(
+            "new Python in dev/: write it in Rust (DECISIONS: Rust for everything but UI):"
+        ),
+        "{}",
+        r.out
+    );
+    assert!(r.out.contains("dev/x.py"), "{}", r.out);
 }

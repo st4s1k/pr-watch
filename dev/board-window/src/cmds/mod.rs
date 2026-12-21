@@ -26,6 +26,7 @@ pub mod limitalert;
 pub mod limited;
 pub mod linuxtest;
 pub mod livestream;
+pub mod measure;
 pub mod mergedrivers;
 pub mod mode;
 pub mod optimizer;
@@ -135,6 +136,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("screenguard", "", "the runner sessions' PreToolUse hook for Claude (Bash, Monitor) and agy (run_command, schedule): its JSON on stdin; a screen command, docker run or agy schedule is refused (stderr and exit 2 for Claude; JSON decision on stdout and exit 0 for agy)."),
     ("stage-task", "<stage folder>", "the runner sessions' PreInvocation hook for agy: atomically renames task.txt to task.given once and prints the userMessage reply JSON; prints {} and exits 0 otherwise."),
     ("egui-version", "[--accept]", "says whether the egui skill's references are for the latest egui crates (crates.io): one line, current or STALE. Always exit 0. --accept stamps the references with the latest versions, after they were rewritten for them."),
+    ("measure", measure::ARGS, measure::HELP),
     ("github-release", githubrelease::ARGS, githubrelease::HELP),
     ("artifact", artifact::ARGS, artifact::HELP),
     ("progress", "[--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]", "/progress outside the dev board, for the progress skill: the same read as the board in plain lines; --json: what the runner reads; --peek: leave the look as it was."),
@@ -299,6 +301,7 @@ fn early(name: &str, args: &[String]) -> Option<i32> {
             crate::nowindow::NoWindow::stay_out_of_the_dock();
             Some(githubrelease::GithubRelease::main(&args[1..]))
         }
+        "measure" => Some(measure::Measure::main(&args[1..])),
         "artifact" => {
             crate::nowindow::NoWindow::stay_out_of_the_dock();
             Some(artifact::Artifact::main(&args[1..]))

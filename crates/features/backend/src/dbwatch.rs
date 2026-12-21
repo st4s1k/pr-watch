@@ -6,6 +6,7 @@ use arc_swap::ArcSwap;
 use notify::event::{CreateKind, ModifyKind};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher as _};
 use prw_answers::slices::Slices;
+use prw_core::log;
 use prw_core::started::Started;
 use prw_types::clock;
 use prw_types::computer::Computer;
@@ -20,6 +21,7 @@ use crate::slices::{Sent, SliceStore};
 
 const POLL: Duration = Duration::from_millis(200);
 const NET: Duration = Duration::from_secs(30);
+const REOPEN: Duration = Duration::from_secs(1);
 const SPAN: &str = "page.read";
 
 pub type SliceReader = Arc<dyn Fn() -> Slices + Send + Sync>;
@@ -270,8 +272,33 @@ impl DbWatch {
         }
     }
 
+    async fn opened(&self, stop: &CancellationToken) -> Option<DataVersion> {
+        let mut failed = false;
+        loop {
+            match DataVersion::open(&self.db_path) {
+                Ok(data) => {
+                    if failed {
+                        log::action("page reader: the database opened");
+                    }
+                    return Some(data);
+                }
+                Err(why) if !failed => {
+                    failed = true;
+                    log::action(&format!(
+                        "page reader: the database could not be opened, trying again every second: {why}"
+                    ));
+                }
+                Err(_) => {}
+            }
+            tokio::select! {
+                () = stop.cancelled() => return None,
+                () = tokio::time::sleep(REOPEN) => {}
+            }
+        }
+    }
+
     pub async fn run(self, stop: CancellationToken) {
-        let Some(data) = DataVersion::open(&self.db_path) else {
+        let Some(data) = self.opened(&stop).await else {
             return;
         };
         let wake = Arc::new(Notify::new());

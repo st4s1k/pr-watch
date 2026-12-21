@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window fills by itself when its database could not be opened at the start
+
+- **Fixed** When the window's reader cannot open the database at the start, it tries again every second and fills the window as soon as it opens. Before, the window stayed empty until you started the app again. The log says why it could not open, once, and when it opened.
+
 ### When Jira's list of statuses cannot be read, the log says so, and another site's statuses stay out of the search
 
 - **Fixed** When PR Watch cannot read your Jira site's statuses, the log now says so and why: tickets you handed to a tester may be missing from My tickets. It still uses the testing statuses it read from this site before. Statuses kept from another Jira site are never put into this site's search.

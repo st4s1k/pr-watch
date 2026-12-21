@@ -52,7 +52,7 @@ impl StateCache {
         let entry = if let Some(entry) = table.get_mut(path) {
             entry
         } else {
-            let watcher = DataVersion::open(path)?;
+            let watcher = DataVersion::open(path).ok()?;
             table.entry(path.clone()).or_insert(CachedEntry {
                 watcher,
                 mark: None,

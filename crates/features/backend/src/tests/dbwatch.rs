@@ -596,3 +596,157 @@ async fn looking_after_a_full_net_read_without_an_icon_reader_does_not_read_agai
     assert_eq!(rig.reads(), base + 1);
     rig.end().await;
 }
+
+struct NoDb {
+    state: StateDir,
+    reads: Arc<AtomicUsize>,
+    frames: Arc<AtomicUsize>,
+    framed: Arc<Notify>,
+    stop: CancellationToken,
+    handle: JoinHandle<()>,
+    dir: std::path::PathBuf,
+}
+
+impl NoDb {
+    fn start(name: &str) -> NoDb {
+        let dir = fresh_dir(&format!("prw-dbwatch-nodb-{name}"));
+        let state = StateDir::new(&dir);
+        let reads = Arc::new(AtomicUsize::new(0));
+        let frames = Arc::new(AtomicUsize::new(0));
+        let framed = Arc::new(Notify::new());
+        let read_count = Arc::clone(&reads);
+        let frame_count = Arc::clone(&frames);
+        let framed_wake = Arc::clone(&framed);
+        let watcher = DbWatch::new(
+            state.db(),
+            SliceStore::new_store(),
+            Arc::new(move || {
+                frame_count.fetch_add(1, Ordering::SeqCst);
+                framed_wake.notify_one();
+            }),
+            Arc::new(move || {
+                read_count.fetch_add(1, Ordering::SeqCst);
+                Slices {
+                    status: Some(StatusSlice {
+                        title: "came".into(),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }
+            }),
+            Arc::new(|| {}),
+        )
+        .with_wal_watch(false);
+        let stop = CancellationToken::new();
+        let run_stop = stop.clone();
+        let handle = tokio::spawn(async move { watcher.run(run_stop).await });
+        NoDb {
+            state,
+            reads,
+            frames,
+            framed,
+            stop,
+            handle,
+            dir,
+        }
+    }
+
+    fn make_db(&self) {
+        drop(Store::open_app(&self.state).unwrap());
+    }
+
+    async fn end(self) {
+        self.stop.cancel();
+        self.handle.await.unwrap();
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_reader_keeps_waiting_while_the_database_cannot_be_opened() {
+    let rig = NoDb::start("waits");
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert!(
+        !rig.handle.is_finished(),
+        "the reader ended at its first failed open"
+    );
+    assert_eq!(rig.reads.load(Ordering::SeqCst), 0);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_reader_reads_by_itself_once_the_database_appears() {
+    let rig = NoDb::start("appears");
+    tokio::time::sleep(Duration::from_millis(3500)).await;
+    rig.make_db();
+    let made = Instant::now();
+    tokio::time::timeout(Duration::from_secs(5), rig.framed.notified())
+        .await
+        .expect("no read within 5 s of the database appearing");
+    let took = made.elapsed();
+    assert!(took <= Duration::from_secs(1), "{took:?}");
+    assert_eq!(rig.reads.load(Ordering::SeqCst), 1);
+    assert_eq!(rig.frames.load(Ordering::SeqCst), 1);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn stop_ends_the_reader_while_it_waits_for_the_database() {
+    let rig = NoDb::start("stops");
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    rig.stop.cancel();
+    let NoDb { handle, dir, .. } = rig;
+    tokio::time::timeout(Duration::from_secs(2), handle)
+        .await
+        .expect("the reader did not end within 2 s of stop")
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn page_reader_lines(work: impl FnOnce(&tokio::runtime::Runtime)) -> Vec<String> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap();
+    let ((), lines) = prw_core::log::captured(|| work(&runtime));
+    lines
+        .into_iter()
+        .filter(|line| line.starts_with("page reader:"))
+        .collect()
+}
+
+#[test]
+fn a_failed_start_logs_once_and_logs_again_when_the_database_opens() {
+    let lines = page_reader_lines(|runtime| {
+        runtime.block_on(async {
+            let rig = NoDb::start("logs");
+            tokio::time::sleep(Duration::from_millis(3500)).await;
+            rig.make_db();
+            let _ = tokio::time::timeout(Duration::from_secs(5), rig.framed.notified()).await;
+            rig.end().await;
+        });
+    });
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(
+        lines[0].starts_with(
+            "page reader: the database could not be opened, trying again every second: "
+        ),
+        "{lines:?}"
+    );
+    assert!(lines[0].contains("cannot be opened"), "{lines:?}");
+    assert_eq!(lines[1], "page reader: the database opened");
+}
+
+#[test]
+fn a_start_that_opens_at_once_logs_nothing() {
+    let lines = page_reader_lines(|runtime| {
+        runtime.block_on(async {
+            let rig = NoDb::start("quiet");
+            rig.make_db();
+            rig.framed.notified().await;
+            rig.end().await;
+        });
+    });
+    assert!(lines.is_empty(), "{lines:?}");
+}

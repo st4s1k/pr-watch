@@ -9,49 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Tests read answer bodies with serde_json
-
-- **Changed** Nothing changes for you. Tests now read answer bodies with `serde_json::from_str`. This deletes 29 unused `parse` helpers and 156 lines of shipped code.
-
-### The clock uses chrono instead of its own calendar
-
-- **Changed** Nothing changes for you. The internal clock now uses `chrono` instead of its own calendar math, removing 62 lines of shipped code.
-
-### Merged today rows name the author and merger, hand steps sit under their PR, and the band folds
-
-- **Fixed** Merged today rows now show `by <author>` on line 2, and add `merged by <merger>` when someone else merged the PR.
-- **Fixed** A PR's "Left for you" hand steps fold now indents under its PR row and starts with `#<number> · `.
-- **Fixed** The "Merged today" heading now has a fold caret that hides its rows, hand steps, and action links when folded.
-
-### Deleted unused helper functions
-
-- **Changed** Nothing changes for you. Removed 20 unused helper functions and constants across the workspace.
-
-### The Terminal opens in each PR's own folder
-
-- **Fixed** "New in folder" now lists the folder of each PR that PR Watch has checked out, then your repo folders from Settings, then Home. The + button opens the selected PR's own folder.
-- **Fixed** With no terminal open, the pane is now one dark surface down to the bottom edge, like a running terminal.
-
-### Less CPU while the window is out of sight
-
-- **Changed** While the window and menu-bar panel are closed, checks read only what the menu-bar icon shows. Pages refresh when you open the window.
-
-### Five crates drop a dependency they never use
-
-- **Changed** Nothing changes for you, only internal build files. Five crates dropped an unused dependency (`serde_json` in `prw-ui`, `serde` in `prw-settings`, `num-traits` in `prw-pr`, `prw-core` in `prw-writing`, `egui_plot` in `prw-window`).
-
-### A Pause pressed while a check runs stays paused
-
-- **Fixed** A pause you press while a check runs is no longer lost.
-
-### Settings uses checkboxes and info icons
-
-- **Fixed** Every on and off setting in Settings now uses a checkbox instead of a switch, and clicking its label flips it. Rows with extra help now show an info icon instead of typed `(i)` text.
-
 ## 2026-12
 
+- [v1.453.0](changelog/v1.453.0.md) · 2026-12-21 · Tests read answer bodies with serde_json; The clock uses chrono instead of its own calendar; Merged today rows name the author and merger, hand steps sit under their PR, and the band folds; Deleted unused helper functions; The Terminal opens in each PR's own folder; Less CPU while the window is out of sight; Five crates drop a dependency they never use; A Pause pressed while a check runs stays paused; Settings uses checkboxes and info icons
 - [v1.452.0](changelog/v1.452.0.md) · 2026-12-21 · Settings says plainly when it cannot read your appearance, and Shortcuts names each view; Docs updated for Health placement and Clear this chat; Settings under 700 px shows the section list first; Faster Jira ticket follow with many tickets; A slow window alert names the pane that took the time; Clear in a chat asks before it wipes the thread; Quicker reads from the local store; Settings shows the right sections, aligned columns, blue links and clear hints
 - [v1.451.0](changelog/v1.451.0.md) · 2026-12-20 · A ticket's story is looked up once per change; Fixed running reviews disappearing from the status bar after a pause; A check with many PRs reads the settings once for the cards; A Dock click opens a hidden window; Fixed Jira refusing status comment updates with HTTP 400; Narrow windows keep text clear and let open side panes fill the space; The tickets answer copies less; A Settings save that lands during a repos press stays saved; After an update on Mac the Dock shows PR Watch once; Parse the kept tickets read once per change; Side panes and Usage look alike, line up and mark external links; Docs sweep for the user guides; Faster checks by reading each PR picture once; Top bar fit, one Check now button, and clearer update notes; Built cards state once per store change; PRs built on yours also move after a fix or conflict push and at a later check; A whole Settings form saved beside another save keeps both
 - [v1.450.0](changelog/v1.450.0.md) · 2026-12-20 · A check with many PRs to review is quicker; Settings rules use one number per row and always show a refused press; Week chart labels stay clear of each other and the axis; Menu-bar panel opens under the clicked icon on any display; The status follow is quicker with many stories; Updated how-it-works docs for review limits and quiet checks; My PRs hides missing subtasks, the queue counts workers once, and Auto review stays grey while idle; Four chat controls work as shown; Spring theme: amber badges and one edge on picked rows; A picked tab of a chat widget stays picked; A link to a PR opens its band even when you folded that band

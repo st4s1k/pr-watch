@@ -222,3 +222,11 @@ fn pr_filter_skips_non_reworking_and_live_prs() {
     assert!(!PrFilter::should_stop("fixing"));
     assert!(!PrFilter::should_resume(true, None));
 }
+
+#[test]
+fn a_plan_reopens_only_while_its_reopen_waits() {
+    assert_eq!(
+        StartPlan::step_gate("PRJ-1", Some("plan"), false, false, false),
+        StepGate::Refused("PRJ-1 is already plan".into())
+    );
+}

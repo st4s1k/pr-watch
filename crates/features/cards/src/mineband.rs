@@ -6,14 +6,16 @@ use crate::minerow::Row;
 use crate::minestate::Kind;
 
 #[cfg(any(test, feature = "mocks"))]
-static BAND_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+thread_local! {
+    static BAND_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 pub struct MineBand;
 
 impl MineBand {
     #[cfg(any(test, feature = "mocks"))]
     pub fn band_calls() -> usize {
-        BAND_CALLS.load(std::sync::atomic::Ordering::Relaxed)
+        BAND_CALLS.get()
     }
 
     pub fn band(answer: &Value, now: i64) -> Value {
@@ -28,7 +30,7 @@ impl MineBand {
 
     fn band_of(rows: &[Row], answer: &Value, now: i64) -> Value {
         #[cfg(any(test, feature = "mocks"))]
-        BAND_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        BAND_CALLS.set(BAND_CALLS.get() + 1);
         let cards: Vec<Value> = rows.iter().map(|row| row.json(answer, now)).collect();
         json!({
             "count": rows.len(), "counts": Self::counts(rows),

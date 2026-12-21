@@ -1,9 +1,9 @@
+#[cfg(any(test, feature = "mocks"))]
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-#[cfg(any(test, feature = "mocks"))]
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use prw_types::clock;
 use prw_types::conversationid::ConversationId;
@@ -15,9 +15,10 @@ use super::Cli;
 const TAIL_CAP: u64 = 4 * 1024 * 1024;
 
 #[cfg(any(test, feature = "mocks"))]
-static LISTED: AtomicUsize = AtomicUsize::new(0);
-#[cfg(any(test, feature = "mocks"))]
-static OPENED: AtomicUsize = AtomicUsize::new(0);
+thread_local! {
+    static LISTED: Cell<usize> = const { Cell::new(0) };
+    static OPENED: Cell<usize> = const { Cell::new(0) };
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionLog {
@@ -117,17 +118,17 @@ impl SessionLog {
 
     #[cfg(any(test, feature = "mocks"))]
     pub fn folders_listed() -> usize {
-        LISTED.load(Ordering::SeqCst)
+        LISTED.get()
     }
 
     #[cfg(any(test, feature = "mocks"))]
     pub fn folders_opened() -> usize {
-        OPENED.load(Ordering::SeqCst)
+        OPENED.get()
     }
 
     pub fn claude_folders() -> Vec<PathBuf> {
         #[cfg(any(test, feature = "mocks"))]
-        LISTED.fetch_add(1, Ordering::SeqCst);
+        LISTED.set(LISTED.get() + 1);
         let Some(dir) = Cli::claude_dir() else {
             return Vec::new();
         };
@@ -152,7 +153,7 @@ impl SessionLog {
         }
         for folder in Self::claude_folders() {
             #[cfg(any(test, feature = "mocks"))]
-            OPENED.fetch_add(1, Ordering::SeqCst);
+            OPENED.set(OPENED.get() + 1);
             for file in fs::read_dir(folder).into_iter().flatten().flatten() {
                 let name = file.file_name().to_string_lossy().into_owned();
                 if let Some(id) = names.get(&name) {

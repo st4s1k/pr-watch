@@ -34,7 +34,9 @@ pub const PR: &str = "pr";
 const ITEM: &str = "item";
 
 #[cfg(any(test, feature = "mocks"))]
-static ALL_IN_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+thread_local! {
+    static ALL_IN_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EndedFix {
@@ -354,7 +356,7 @@ impl Card {
 
     #[cfg(any(test, feature = "mocks"))]
     pub fn all_in_calls() -> usize {
-        ALL_IN_CALLS.load(std::sync::atomic::Ordering::Relaxed)
+        ALL_IN_CALLS.get()
     }
 
     pub fn all_in(conn: &Db, reg: &Registry, state_dir: &StateDir) -> Result<Vec<Card>, Failure> {
@@ -373,7 +375,7 @@ impl Card {
         shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Result<Vec<Card>, Failure> {
         #[cfg(any(test, feature = "mocks"))]
-        ALL_IN_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        ALL_IN_CALLS.set(ALL_IN_CALLS.get() + 1);
         let settings = Settings::of(state_dir);
         let watched = settings.watched();
         let mut cards = Self::of_repos(conn, reg, shelf, |repo| {

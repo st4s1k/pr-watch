@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A click on a file link never holds the window
+
+- **Fixed** A click on a file in a chat, or on a file in its trace, no longer freezes the window while the file opens.
+- **Fixed** When a file cannot be opened, the chat now says so under its messages. Before, nothing happened.
+- **Fixed** A file link in a draft, a ticket's draft fold, the Update dialog or What's new opens the same way, and says there when it cannot.
+
 ### A paused review whose session died goes on next
 
 - **Fixed** A review PR Watch paused whose session ended (a restart, a closed window) now goes back to the front of its

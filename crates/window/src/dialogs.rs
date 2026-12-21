@@ -43,7 +43,7 @@ impl Dialogs {
         let mut resends = ReviewAsk::show(ctx, &mut state.review_ask);
         let panel_go = ShutdownAsk::show(ctx, &state.panel);
         UpdateDialog::show(ctx, &mut state.update, prw);
-        WhatsNewDialog::show(ctx, &mut state.whats_new);
+        WhatsNewDialog::show(ctx, &mut state.whats_new, prw);
         if let Some(action) = RaiseDialog::show(ctx, &mut state.queue.raising) {
             resends.push(action);
         }

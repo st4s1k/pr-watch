@@ -495,3 +495,61 @@ fn file_layout_store_keeps_newest_write_under_burst() {
     assert_eq!(last.as_deref(), Some(r#"{"n":199}"#));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_open_of_a_chat_file_runs_on_its_own_thread_and_answers_the_openers_error() {
+    Store::set_process_role(Role::App);
+    let s = Sandbox::answering(&json!([]));
+    let state_dir = StateDir::new(s.state());
+    let lock = AppLock::acquire(&state_dir, false)
+        .unwrap()
+        .expect("initial lock");
+    let tokio = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let parts = AppParts::new(&state_dir);
+    let runtime = tokio
+        .block_on(AppRuntime::start(
+            state_dir.clone(),
+            parts,
+            lock,
+            None,
+            None,
+        ))
+        .unwrap();
+    let prw = BackendPrw::new(Arc::clone(&runtime), Wake::default());
+    let plan = s.root().join("plan.md");
+    std::fs::write(&plan, "x").unwrap();
+    let script = s.root().join("run.command");
+    std::fs::write(&script, "x").unwrap();
+    let log = s.root().join("open.log");
+    std::env::set_var("PRW_OPEN_LOG", &log);
+    assert_eq!(prw.open_path(plan.clone()).recv(), Ok(Ok(String::new())));
+    assert_eq!(prw.open_path(script.clone()).recv(), Ok(Ok(String::new())));
+    let asked: Vec<(String, String)> = std::fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(|line| {
+            let value: Value = serde_json::from_str(line).unwrap();
+            (
+                value["what"].as_str().unwrap().to_owned(),
+                value["path"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            ("open".to_owned(), plan.to_string_lossy().into_owned()),
+            ("reveal".to_owned(), script.to_string_lossy().into_owned()),
+        ]
+    );
+    std::env::set_var("PRW_OPEN_LOG", s.root().join("missing/open.log"));
+    let refused = prw.open_path(plan).recv().unwrap().unwrap_err();
+    assert!(
+        refused.starts_with("the open log is not opened: "),
+        "{refused}"
+    );
+    tokio.block_on(runtime.shutdown("test"));
+}

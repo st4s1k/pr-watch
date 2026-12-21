@@ -1,8 +1,10 @@
+use crate::fileopens::FileOpens;
 use crate::prw::Prw;
 use crate::toolfeed::{Feed, Presses, Said};
 pub use prw_answers::instructions::TicketDraftFile as Draft;
 pub use prw_answers::newticket::{AskPress, NeededAnswer, NeededAsk, NeededHow, NeededOpened};
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 #[derive(Default)]
 pub struct TicketAsks {
@@ -12,6 +14,8 @@ pub struct TicketAsks {
     presses: Presses<Option<NeededOpened>>,
     outbox: Vec<AskPress>,
     opened: Vec<String>,
+    to_open: Vec<(String, PathBuf)>,
+    files: BTreeMap<String, FileOpens>,
 }
 
 impl TicketAsks {
@@ -55,6 +59,16 @@ impl TicketAsks {
         }
     }
 
+    pub fn open_file(&mut self, key: &str, name: &str, path: PathBuf) {
+        self.to_open.push((Self::draft_id(key, name), path));
+    }
+
+    pub fn file_note(&self, key: &str, name: &str) -> &str {
+        self.files
+            .get(&Self::draft_id(key, name))
+            .map_or("", FileOpens::note)
+    }
+
     fn draft_id(key: &str, name: &str) -> String {
         format!("{key}/{name}")
     }
@@ -71,12 +85,18 @@ impl TicketAsks {
                 .or_default()
                 .ensure(|| prw.ticket_draft(key, name));
         }
+        for (id, path) in std::mem::take(&mut self.to_open) {
+            self.files.entry(id).or_default().open(prw, path);
+        }
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) -> bool {
         let never = crate::prw::never;
         for feed in self.drafts.values_mut() {
             feed.poll(never);
+        }
+        for files in self.files.values_mut() {
+            files.poll();
         }
         self.needed.poll(|| prw.needed_asks());
         let done = self.presses.poll_with(|_| String::new());

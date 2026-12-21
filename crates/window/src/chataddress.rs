@@ -1,5 +1,6 @@
 use eframe::egui::{Context, OpenUrl};
 use prw_core::open::Target;
+use prw_core::OpenError;
 use prw_types::computer::Computer;
 use prw_types::hostpath::HostPath;
 use prw_types::System;
@@ -96,21 +97,27 @@ impl ChatAddress<'_> {
     }
 
     pub fn opens(&self) -> bool {
-        self.path()
-            .and_then(|path| HostPath::canonical(&path).ok())
-            .is_some_and(|real| Self::plain(&real))
+        self.path().is_some_and(|path| Self::opens_at(&path))
     }
 
-    pub fn open(&self, ctx: &Context) {
-        match self.path() {
-            Some(path) if self.opens() => {
-                let _ = Target(&path).open();
-            }
-            Some(path) => {
-                let _ = Target(&path).reveal();
-            }
-            None => ctx.open_url(OpenUrl::new_tab(self.0)),
+    pub fn click(&self, ctx: &Context) -> Option<PathBuf> {
+        let path = self.path();
+        if path.is_none() {
+            ctx.open_url(OpenUrl::new_tab(self.0));
         }
+        path
+    }
+
+    pub fn open_file(path: &Path) -> Result<(), OpenError> {
+        if Self::opens_at(path) {
+            Target(path).open()
+        } else {
+            Target(path).reveal()
+        }
+    }
+
+    fn opens_at(path: &Path) -> bool {
+        HostPath::canonical(path).is_ok_and(|real| Self::plain(&real))
     }
 
     fn plain(real: &Path) -> bool {

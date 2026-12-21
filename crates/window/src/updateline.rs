@@ -1,4 +1,5 @@
 use crate::chattext::{ChatText, ChatView};
+use crate::fileopens::FileOpens;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use eframe::egui::{
@@ -26,6 +27,7 @@ pub struct UpdateState {
     fresh: bool,
     install: Install,
     switch_to: Option<PathBuf>,
+    files: FileOpens,
 }
 
 impl Default for UpdateState {
@@ -37,6 +39,7 @@ impl Default for UpdateState {
             fresh: true,
             install: Install::Idle,
             switch_to: None,
+            files: FileOpens::default(),
         }
     }
 }
@@ -81,6 +84,7 @@ impl UpdateState {
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
+        self.files.poll();
         if let Some(receiver) = &self.reading {
             if let Some(outcome) = Reading::<Result<UpdateLine, String>>::recv_raw(receiver) {
                 self.reading = None;
@@ -197,13 +201,14 @@ impl UpdateSpot<'_> {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 enum Answer {
     Waiting,
     UpdateNow,
     UpdatePlus,
     SwitchBase,
     Close,
+    Open(PathBuf),
 }
 
 pub struct UpdateDialog;
@@ -218,7 +223,14 @@ impl UpdateDialog {
             |line| (line.dialog.clone(), line.migrate_to_plus),
         );
         let modal = Modal::new(Id::unique("prw-update-available")).show(ctx, |ui| {
-            Self::body(ui, &text, migrate_to_plus, &state.install, state.fresh)
+            Self::body(
+                ui,
+                &text,
+                migrate_to_plus,
+                &state.install,
+                state.fresh,
+                state.files.note(),
+            )
         });
         state.fresh = false;
         let running = state.is_installing();
@@ -227,6 +239,7 @@ impl UpdateDialog {
             Answer::UpdatePlus => state.install_edition(prw, Some("plus")),
             Answer::SwitchBase => state.install_edition(prw, Some("app")),
             Answer::Close => state.open = false,
+            Answer::Open(path) => state.files.open(prw, path),
             Answer::Waiting if modal.should_close() && !running => state.open = false,
             Answer::Waiting => {}
         }
@@ -238,6 +251,7 @@ impl UpdateDialog {
         migrate_to_plus: bool,
         install: &Install,
         first: bool,
+        note: &str,
     ) -> Answer {
         let t = theme::tokens(ui.ctx());
         ui.set_max_width(theme::DIALOG_WIDTH);
@@ -255,13 +269,14 @@ impl UpdateDialog {
                 });
             ui.add_space(theme::ROW_GAP);
         }
-        match install {
+        let file = match install {
             Install::Idle => Self::notes(ui, &text.notes),
             Install::Running(_) => {
                 ui.horizontal(|ui| {
                     ui.add(egui::Spinner::new().size(theme::SPINNER_SMALL));
                     ui.label("Installing the new version\u{2026}");
                 });
+                None
             }
             Install::Done(result) => {
                 let (words, tone) = match result {
@@ -269,42 +284,51 @@ impl UpdateDialog {
                     Err(why) => (why, t.red),
                 };
                 ui.label(RichText::new(words).color(tone));
+                None
             }
+        };
+        if !note.is_empty() {
+            ui.label(RichText::new(note).color(t.red));
         }
         ui.add_space(theme::SECTION_GAP);
-        Self::foot(ui, migrate_to_plus, install, first)
+        let answer = Self::foot(ui, migrate_to_plus, install, first);
+        file.map_or(answer, Answer::Open)
     }
 
-    pub(crate) fn notes(ui: &mut Ui, notes: &[Note]) {
+    pub(crate) fn notes(ui: &mut Ui, notes: &[Note]) -> Option<PathBuf> {
         let t = theme::tokens(ui.ctx());
         ScrollArea::vertical()
             .max_height(theme::DIALOG_LIST)
             .auto_shrink([false, true])
             .show(ui, |ui| {
+                let mut file = None;
                 for note in notes {
                     ui.label(RichText::new(&note.title).font(semibold(theme::BODY)));
-                    Self::marked(ui, &note.lines);
+                    file = Self::marked(ui, &note.lines).or(file);
                     for part in &note.parts {
                         ui.label(
                             RichText::new(&part.title)
                                 .font(semibold(theme::BODY))
                                 .color(t.muted),
                         );
-                        Self::marked(ui, &part.lines);
+                        file = Self::marked(ui, &part.lines).or(file);
                     }
                     ui.add_space(theme::SMALL_GAP);
                 }
-            });
+                file
+            })
+            .inner
     }
 
-    fn marked(ui: &mut Ui, lines: &[String]) {
+    fn marked(ui: &mut Ui, lines: &[String]) -> Option<PathBuf> {
         if lines.is_empty() {
-            return;
+            return None;
         }
         ChatView {
             blocks: &ChatText::blocks(&lines.join("\n")),
         }
-        .show(ui);
+        .show(ui)
+        .file
     }
 
     fn foot(ui: &mut Ui, migrate_to_plus: bool, install: &Install, first: bool) -> Answer {

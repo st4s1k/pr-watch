@@ -1,5 +1,5 @@
 use crate::chat::{Attached, AttachedUi, Form, Message, Source};
-use crate::chatactivity::ActivityView;
+use crate::chatactivity::{ActivityView, TraceGo};
 use crate::chatcopy::ChatCopy;
 use crate::chatround::{RoundCardShow, RoundState};
 use crate::chatsurface::ChatSurface;
@@ -16,6 +16,8 @@ use prw_ui::surfaceview::{SurfaceGo, SurfaceView};
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
 use serde_json::Value;
+use std::cell::Cell;
+use std::path::PathBuf;
 
 pub(crate) const BUBBLE_SHARE: f32 = 0.88;
 
@@ -79,6 +81,7 @@ pub enum MessageGo {
     Round(Value),
     Reply,
     ToggleTrace,
+    File(PathBuf),
 }
 
 pub struct MessageView<'a> {
@@ -118,22 +121,22 @@ impl MessageView<'_> {
     }
 
     fn traced_bubble(&self, ui: &mut Ui) -> Option<MessageGo> {
-        let toggled = self
+        let traced = self
             .message
             .is_the_sessions()
             .then_some(self.message.fields.activity.as_ref())
             .flatten()
             .filter(|activity| !activity.summary(activity.duration_secs).is_empty())
-            .is_some_and(|activity| {
-                let toggled = ActivityView { activity }.done_fold(ui, self.trace_open);
+            .and_then(|activity| {
+                let traced = ActivityView { activity }.done_fold(ui, self.trace_open);
                 ui.add_space(theme::TIGHT_GAP);
-                toggled
+                traced
             });
         let bubble = self.bubble(ui);
-        if toggled {
-            Some(MessageGo::ToggleTrace)
-        } else {
-            bubble
+        match traced {
+            Some(TraceGo::Fold) => Some(MessageGo::ToggleTrace),
+            Some(TraceGo::File(file)) => Some(MessageGo::File(file)),
+            Some(TraceGo::Stop) | None => bubble,
         }
     }
 
@@ -142,9 +145,13 @@ impl MessageView<'_> {
         let (fill, stroke) = self.paint(t);
         let wide = (ui.available_width() - theme::SMALL_GAP * 2.0).max(0.0) * BUBBLE_SHARE;
         let root = shown.node();
+        let file = Cell::new(None);
         let text = |ui: &mut Ui, words: &str| {
             let blocks = ChatText::blocks(words);
-            ChatView { blocks: &blocks }.show(ui);
+            let shown = ChatView { blocks: &blocks }.show(ui);
+            if let Some(path) = shown.file {
+                file.set(Some(path));
+            }
         };
         let view = SurfaceView {
             root: &root,
@@ -174,6 +181,7 @@ impl MessageView<'_> {
             SurfaceGo::Write(id, held) => MessageGo::WidgetWrite(id, held),
             SurfaceGo::Close => MessageGo::CloseWidget,
         })
+        .or_else(|| file.take().map(MessageGo::File))
     }
 
     fn status(&self, ui: &mut Ui) -> Option<MessageGo> {
@@ -342,10 +350,14 @@ impl MessageView<'_> {
         }
         let body = (!message.text.is_empty())
             .then(|| {
-                ChatView {
+                let shown = ChatView {
                     blocks: &message.blocks,
                 }
-                .show(ui)
+                .show(ui);
+                if let Some(file) = shown.file {
+                    *go = Some(MessageGo::File(file));
+                }
+                shown.response
             })
             .flatten();
         if form == Form::Card && !message.buttons.is_empty() {

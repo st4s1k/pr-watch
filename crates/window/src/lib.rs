@@ -68,6 +68,7 @@ pub mod expand;
 pub mod expanddialog;
 pub mod fields;
 pub mod fieldssection;
+pub mod fileopens;
 pub mod fold;
 pub mod foldbody;
 pub mod folds;

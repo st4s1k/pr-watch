@@ -315,3 +315,61 @@ fn a_diverged_copy_with_local_changes_shows_two_cause_lines() {
         1
     );
 }
+
+#[test]
+fn a_file_link_in_the_notes_opens_through_prw_and_says_when_it_could_not() {
+    let dir = std::env::temp_dir().join(format!("prw-updateline-file-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let guide = dir.join("guide.md");
+    std::fs::write(&guide, "x").unwrap();
+    let log = dir.join("open.log");
+    std::fs::remove_file(&log).ok();
+    std::env::set_var("PRW_OPEN_LOG", &log);
+    let (prw, seen) = Watching::new();
+    let mut world = update_world();
+    world.dialog.notes[0].lines = vec![format!("[the guide](file://{})", guide.display())];
+    let mut harness = open("updateline-file.json", prw.update_answers(vec![Ok(world)]));
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    harness.get_by_label("the guide").click();
+    harness.run_steps(4);
+    assert_eq!(seen.lock().unwrap().opened, std::slice::from_ref(&guide));
+    assert_eq!(std::fs::read_to_string(&log).unwrap_or_default(), "");
+    let why = prw_core::OpenError::OpenerFailed(guide).to_string();
+    let held = seen
+        .lock()
+        .unwrap()
+        .held_opens
+        .pop()
+        .expect("an open on its way");
+    held.send(Err(why.clone())).unwrap();
+    harness.run_steps(4);
+    harness.get_by_label(&why);
+}
+
+#[test]
+fn a_file_link_in_whats_new_opens_through_prw_and_says_when_it_could_not() {
+    let guide = std::env::temp_dir().join(format!("prw-whatsnew-file-{}.md", std::process::id()));
+    std::fs::write(&guide, "x").unwrap();
+    let (prw, seen) = Watching::new();
+    let mut news = update_world().dialog.notes;
+    news[0].lines = vec![format!("[the guide](file://{})", guide.display())];
+    let mut harness = open("whatsnew-file.json", prw.with_news(news));
+    harness.state_mut().open_whats_new("v1.261.17");
+    harness.run_steps(6);
+    harness.get_by_label("the guide").click();
+    harness.run_steps(4);
+    assert_eq!(seen.lock().unwrap().opened, std::slice::from_ref(&guide));
+    let why = prw_core::OpenError::OpenerFailed(guide).to_string();
+    let held = seen
+        .lock()
+        .unwrap()
+        .held_opens
+        .pop()
+        .expect("an open on its way");
+    held.send(Err(why.clone())).unwrap();
+    harness.run_steps(4);
+    harness.get_by_label(&why);
+}

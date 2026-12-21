@@ -1,6 +1,16 @@
+use crate::common::watching::{window, Seen, Watching, CHAT_WORLD};
+use crate::common::Told;
 use eframe::egui::{Context, OutputCommand};
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use prw_core::OpenError;
+use prw_window::app::App;
 use prw_window::chataddress::ChatAddress;
+use prw_window::chatstate::ChatUse;
+use prw_window::pane::Pane;
+use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 fn sandbox(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("prw-chataddress-{name}-{}", std::process::id()));
@@ -96,7 +106,9 @@ fn logged(address: &str, home: &Path) -> (String, Vec<String>) {
     std::fs::remove_file(&log).ok();
     std::env::set_var("PRW_OPEN_LOG", &log);
     let ctx = Context::default();
-    ChatAddress(address).open(&ctx);
+    if let Some(path) = ChatAddress(address).click(&ctx) {
+        ChatAddress::open_file(&path).expect("the ask is logged");
+    }
     let urls = ctx.output(|out| {
         out.commands
             .iter()
@@ -161,4 +173,125 @@ fn a_web_link_still_goes_to_the_browser() {
     let (log, urls) = logged("https://example.com/a", &dir);
     assert_eq!(log, "");
     assert_eq!(urls, ["https://example.com/a"]);
+}
+
+fn said_by_the_session(text: &str, activity: Option<Value>) -> Told {
+    let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+    let mut fields = json!({});
+    if let Some(activity) = activity {
+        fields["activity"] = activity;
+    }
+    body["messages"] = json!([
+        {"n": 1, "at": "2026-12-15T12:03:00Z", "who": "you", "kind": "say", "text": "Where is the plan?"},
+        {"n": 2, "at": "2026-12-15T12:04:00Z", "who": "session", "kind": "say", "text": text, "fields": fields}
+    ]);
+    Told { ok: true, body }
+}
+
+fn chat_saying(
+    name: &str,
+    text: &str,
+    activity: Option<Value>,
+) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_read_answers("/api/chat", vec![said_by_the_session(text, activity)]);
+    let mut harness = window(name, prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::clean());
+    harness.run_steps(10);
+    (harness, seen)
+}
+
+fn plan_in(name: &str) -> (PathBuf, PathBuf) {
+    let dir = sandbox(name);
+    let plan = dir.join("plan.md");
+    std::fs::write(&plan, "x").unwrap();
+    let log = dir.join("open.log");
+    std::env::set_var("PRW_OPEN_LOG", &log);
+    (plan, log)
+}
+
+fn linked(plan: &Path) -> String {
+    format!("[the plan](file://{})", plan.to_string_lossy())
+}
+
+fn opened(seen: &Arc<Mutex<Seen>>) -> Vec<PathBuf> {
+    seen.lock().unwrap().opened.clone()
+}
+
+#[test]
+fn a_click_on_a_file_link_hands_the_open_to_prw_and_the_window_runs_no_opener() {
+    let (plan, log) = plan_in("handed");
+    let (mut harness, seen) = chat_saying("chat-file-handed.json", &linked(&plan), None);
+    harness.get_by_label("the plan").click();
+    harness.run_steps(4);
+    assert_eq!(opened(&seen), [plan]);
+    assert_eq!(std::fs::read_to_string(&log).unwrap_or_default(), "");
+    harness.get_by_label("Where is the plan?");
+}
+
+#[test]
+fn a_file_that_could_not_be_opened_says_why_in_the_chat() {
+    let (plan, _) = plan_in("refused");
+    let (mut harness, seen) = chat_saying("chat-file-refused.json", &linked(&plan), None);
+    harness.get_by_label("the plan").click();
+    harness.run_steps(4);
+    let why = OpenError::OpenerFailed(plan.clone()).to_string();
+    let held = seen
+        .lock()
+        .unwrap()
+        .held_opens
+        .pop()
+        .expect("an open on its way");
+    held.send(Err(why.clone())).unwrap();
+    harness.run_steps(4);
+    assert_eq!(harness.state().state.chats.current().unwrap().note, why);
+    harness.get_by_label(&why);
+}
+
+#[test]
+fn a_file_that_opened_says_nothing() {
+    let (plan, _) = plan_in("opened");
+    let (mut harness, seen) = chat_saying("chat-file-opened.json", &linked(&plan), None);
+    harness.get_by_label("the plan").click();
+    harness.run_steps(4);
+    let held = seen
+        .lock()
+        .unwrap()
+        .held_opens
+        .pop()
+        .expect("an open on its way");
+    held.send(Ok(String::new())).unwrap();
+    harness.run_steps(4);
+    assert_eq!(harness.state().state.chats.current().unwrap().note, "");
+}
+
+#[test]
+fn a_second_click_before_the_first_answer_starts_its_own_open() {
+    let (plan, _) = plan_in("twice");
+    let (mut harness, seen) = chat_saying("chat-file-twice.json", &linked(&plan), None);
+    harness.get_by_label("the plan").click();
+    harness.run_steps(4);
+    harness.get_by_label("the plan").click();
+    harness.run_steps(4);
+    assert_eq!(opened(&seen), [plan.clone(), plan]);
+}
+
+#[test]
+fn a_click_on_a_file_in_the_trace_hands_the_open_to_prw() {
+    let (_, log) = plan_in("trace");
+    let activity = json!({
+        "durationSecs": 16,
+        "thinking": "Read the window.",
+        "commands": [],
+        "files": [{"path": "/work/window.rs", "name": "window.rs", "edited": false}]
+    });
+    let (mut harness, seen) = chat_saying("chat-file-trace.json", "Done.", Some(activity));
+    harness.get_by_label("Thought 16s \u{b7} 1 file").click();
+    harness.run_steps(4);
+    harness.get_by_label("window.rs").click();
+    harness.run_steps(4);
+    assert_eq!(opened(&seen), [PathBuf::from("/work/window.rs")]);
+    assert_eq!(std::fs::read_to_string(&log).unwrap_or_default(), "");
 }

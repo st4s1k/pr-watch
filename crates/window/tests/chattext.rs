@@ -754,7 +754,11 @@ fn a_markdown_link_is_one_linked_span_and_a_trailing_mark_stays_out_of_a_path() 
     );
 }
 
-fn pressed(text: &str, label: &str, home: &std::path::Path) -> (String, Vec<String>) {
+fn pressed(
+    text: &str,
+    label: &str,
+    home: &std::path::Path,
+) -> (String, Vec<String>, Option<MessageGo>) {
     let log = home.join("open.log");
     std::env::set_var("HOME", home);
     std::env::set_var("PRW_OPEN_LOG", &log);
@@ -771,26 +775,23 @@ fn pressed(text: &str, label: &str, home: &std::path::Path) -> (String, Vec<Stri
             _ => None,
         })
         .collect();
-    (std::fs::read_to_string(&log).unwrap_or_default(), urls)
+    let go = harness.state().clone();
+    (std::fs::read_to_string(&log).unwrap_or_default(), urls, go)
 }
 
 #[test]
-fn a_press_on_a_path_opens_it_and_a_press_on_a_web_link_opens_the_browser() {
+fn a_press_on_a_path_hands_it_out_and_a_press_on_a_web_link_opens_the_browser() {
     let home = std::env::temp_dir().join(format!("prw-chatpress-{}", std::process::id()));
     std::fs::create_dir_all(home.join("notes")).unwrap();
     std::fs::write(home.join("notes/run.md"), "x").unwrap();
-    let (opened, urls) = pressed("~/notes/run.md", "~/notes/run.md", &home);
-    let line: serde_json::Value = serde_json::from_str(opened.trim()).expect("one open");
-    assert_eq!(line["what"], "open");
-    assert_eq!(
-        line["path"],
-        home.join("notes/run.md").to_string_lossy().as_ref()
-    );
+    let (opened, urls, go) = pressed("~/notes/run.md", "~/notes/run.md", &home);
+    assert_eq!(go, Some(MessageGo::File(home.join("notes/run.md"))));
+    assert_eq!(opened, "");
     assert!(urls.is_empty(), "{urls:?}");
-    std::fs::remove_file(home.join("open.log")).ok();
-    let (opened, urls) = pressed("[a page](https://example.com/a)", "a page", &home);
+    let (opened, urls, go) = pressed("[a page](https://example.com/a)", "a page", &home);
     assert_eq!(opened, "");
     assert_eq!(urls, ["https://example.com/a"]);
+    assert_eq!(go, None);
 }
 
 #[test]

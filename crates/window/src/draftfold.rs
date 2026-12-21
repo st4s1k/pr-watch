@@ -42,8 +42,14 @@ impl DraftFold<'_> {
                         .inner_margin(TicketBody::body_padding())
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
-                            TicketBody::markdown(ui, &text);
+                            if let Some(path) = TicketBody::markdown(ui, &text) {
+                                asks.open_file(key, name, path);
+                            }
                         });
+                    let note = asks.file_note(key, name);
+                    if !note.is_empty() {
+                        ui.label(RichText::new(note).color(t.red));
+                    }
                     Self::copy(ui, &text);
                 }
                 (None, Some(why)) => {

@@ -10,6 +10,7 @@ use eframe::egui::{
 use prw_ui::codeblock::CodeBlock;
 use prw_ui::codespan::{CodeJob, Coded};
 use prw_ui::theme::{self, Palette};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -376,6 +377,11 @@ pub struct ChatView<'a> {
     pub blocks: &'a [Block],
 }
 
+pub struct ChatShown {
+    pub response: Option<Response>,
+    pub file: Option<PathBuf>,
+}
+
 fn combine(acc: Option<Response>, next: Option<Response>) -> Option<Response> {
     match (acc, next) {
         (Some(a), Some(b)) => Some(a.union(b)),
@@ -390,63 +396,73 @@ struct BuiltJob<'a> {
 }
 
 impl ChatView<'_> {
-    pub fn show(&self, ui: &mut Ui) -> Option<Response> {
+    pub fn show(&self, ui: &mut Ui) -> ChatShown {
         crate::profile_fn!();
         ChatCopy::register(ui.ctx());
-        ui.scope(|ui| {
-            ui.style_mut().interaction.selectable_labels = true;
-            let t = theme::tokens(ui.ctx());
-            ui.spacing_mut().item_spacing.y = theme::SMALL_GAP;
-            let mut merged = None;
-            for (at, block) in self.blocks.iter().enumerate() {
-                let response = match block {
-                    Block::Heading(level, line) => {
-                        if at > 0 {
-                            ui.add_space(theme::ROW_GAP);
+        let mut file = None;
+        let response = ui
+            .scope(|ui| {
+                ui.style_mut().interaction.selectable_labels = true;
+                let t = theme::tokens(ui.ctx());
+                ui.spacing_mut().item_spacing.y = theme::SMALL_GAP;
+                let mut merged = None;
+                for (at, block) in self.blocks.iter().enumerate() {
+                    let response = match block {
+                        Block::Heading(level, line) => {
+                            if at > 0 {
+                                ui.add_space(theme::ROW_GAP);
+                            }
+                            let ink = Ink {
+                                size: if *level <= 2 {
+                                    theme::HEADING
+                                } else {
+                                    theme::BODY
+                                },
+                                bold: true,
+                                ..Ink::plain(t)
+                            };
+                            Some(Self::lines(
+                                ui,
+                                std::slice::from_ref(line),
+                                ink,
+                                GalleyKind::Heading(*level),
+                                &mut file,
+                            ))
                         }
-                        let ink = Ink {
-                            size: if *level <= 2 {
-                                theme::HEADING
-                            } else {
-                                theme::BODY
-                            },
-                            bold: true,
-                            ..Ink::plain(t)
-                        };
-                        Some(Self::lines(
+                        Block::Paragraph(lines) => Some(Self::lines(
                             ui,
-                            std::slice::from_ref(line),
-                            ink,
-                            GalleyKind::Heading(*level),
-                        ))
-                    }
-                    Block::Paragraph(lines) => {
-                        Some(Self::lines(ui, lines, Ink::plain(t), GalleyKind::Plain))
-                    }
-                    Block::Bullets(items) => Self::items(
-                        ui,
-                        items,
-                        |_| "\u{2022}".to_string(),
-                        |_| GalleyKind::Bullet,
-                    ),
-                    Block::Numbered(start, items) => {
-                        let first = (*start).max(1);
-                        Self::items(
+                            lines,
+                            Ink::plain(t),
+                            GalleyKind::Plain,
+                            &mut file,
+                        )),
+                        Block::Bullets(items) => Self::items(
                             ui,
                             items,
-                            |at| format!("{}.", first + at),
-                            |at| GalleyKind::Numbered(first + at),
-                        )
-                    }
-                    Block::Quote(lines) => Some(Self::quote(ui, lines)),
-                    Block::Code(lines) => Some(Self::code(ui, lines)),
-                    Block::Table(head, rows) => Self::table(ui, head, rows),
-                };
-                merged = combine(merged, response);
-            }
-            merged
-        })
-        .inner
+                            |_| "\u{2022}".to_string(),
+                            |_| GalleyKind::Bullet,
+                            &mut file,
+                        ),
+                        Block::Numbered(start, items) => {
+                            let first = (*start).max(1);
+                            Self::items(
+                                ui,
+                                items,
+                                |at| format!("{}.", first + at),
+                                |at| GalleyKind::Numbered(first + at),
+                                &mut file,
+                            )
+                        }
+                        Block::Quote(lines) => Some(Self::quote(ui, lines, &mut file)),
+                        Block::Code(lines) => Some(Self::code(ui, lines)),
+                        Block::Table(head, rows) => Self::table(ui, head, rows, &mut file),
+                    };
+                    merged = combine(merged, response);
+                }
+                merged
+            })
+            .inner;
+        ChatShown { response, file }
     }
 
     fn job<'a>(ui: &Ui, t: &Palette, lines: &'a [Vec<Span>], ink: Ink) -> BuiltJob<'a> {
@@ -506,7 +522,13 @@ impl ChatView<'_> {
             .join("\n")
     }
 
-    fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink, kind: GalleyKind) -> Response {
+    fn lines(
+        ui: &mut Ui,
+        lines: &[Vec<Span>],
+        ink: Ink,
+        kind: GalleyKind,
+        file: &mut Option<PathBuf>,
+    ) -> Response {
         let t = theme::tokens(ui.ctx());
         let BuiltJob {
             coded,
@@ -544,7 +566,9 @@ impl ChatView<'_> {
         }
         if response.clicked() && !response.dragged() {
             if let Some(address) = response.interact_pointer_pos().and_then(at_link) {
-                ChatAddress(address).open(ui.ctx());
+                if let Some(path) = ChatAddress(address).click(ui.ctx()) {
+                    *file = Some(path);
+                }
             }
         }
         response
@@ -555,6 +579,7 @@ impl ChatView<'_> {
         items: &[Vec<Span>],
         marker: impl Fn(usize) -> String,
         kind: impl Fn(usize) -> GalleyKind,
+        file: &mut Option<PathBuf>,
     ) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
         ui.scope(|ui| {
@@ -577,7 +602,13 @@ impl ChatView<'_> {
                             },
                         );
                         ui.vertical(|ui| {
-                            Self::lines(ui, std::slice::from_ref(item), Ink::plain(t), kind(at))
+                            Self::lines(
+                                ui,
+                                std::slice::from_ref(item),
+                                Ink::plain(t),
+                                kind(at),
+                                file,
+                            )
                         })
                         .inner
                     })
@@ -589,7 +620,7 @@ impl ChatView<'_> {
         .inner
     }
 
-    fn quote(ui: &mut Ui, lines: &[Vec<Span>]) -> Response {
+    fn quote(ui: &mut Ui, lines: &[Vec<Span>], file: &mut Option<PathBuf>) -> Response {
         let t = theme::tokens(ui.ctx());
         let framed = Frame::new()
             .inner_margin(Margin {
@@ -601,7 +632,7 @@ impl ChatView<'_> {
                     text: t.muted,
                     ..Ink::plain(t)
                 };
-                Self::lines(ui, lines, ink, GalleyKind::Quote)
+                Self::lines(ui, lines, ink, GalleyKind::Quote, file)
             });
         let rect = framed.response.rect;
         ui.painter()
@@ -622,7 +653,12 @@ impl ChatView<'_> {
         response
     }
 
-    fn table(ui: &mut Ui, head: &[Vec<Span>], rows: &[Vec<Vec<Span>>]) -> Option<Response> {
+    fn table(
+        ui: &mut Ui,
+        head: &[Vec<Span>],
+        rows: &[Vec<Vec<Span>>],
+        file: &mut Option<PathBuf>,
+    ) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
         let heading = Ink {
             bold: true,
@@ -660,7 +696,7 @@ impl ChatView<'_> {
                         });
                         let response = ui.vertical(|ui| {
                             ui.set_width(*width);
-                            Self::lines(ui, std::slice::from_ref(cell), ink, kind)
+                            Self::lines(ui, std::slice::from_ref(cell), ink, kind, file)
                         });
                         merged = combine(merged.take(), Some(response.inner));
                     }

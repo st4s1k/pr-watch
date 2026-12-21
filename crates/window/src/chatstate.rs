@@ -7,6 +7,7 @@ use crate::chatsurface::{ChatSurface, Pressed};
 use crate::chattext::ChatText;
 use crate::desk::Desk;
 use crate::draftstate::DraftState;
+use crate::fileopens::FileOpens;
 use crate::picturedialog::PictureDialog;
 use crate::prw::{Prw, ReadFileError};
 use crate::reading::Reading;
@@ -234,6 +235,7 @@ pub struct ChatState {
     flags: PollFlags,
     next: f64,
     pressing: Vec<Pressing>,
+    files: FileOpens,
     told: i64,
     owed: Option<i64>,
     every: f64,
@@ -271,6 +273,7 @@ impl Default for ChatState {
             flags: PollFlags::default(),
             next: 0.0,
             pressing: Vec::new(),
+            files: FileOpens::default(),
             told: 0,
             owed: None,
             every: READ_EVERY,
@@ -475,6 +478,7 @@ impl ChatState {
             }
             Some(ChatGo::Files) => self.pick(desk.pick_files()),
             Some(ChatGo::Model(model, effort)) => self.pick_model(prw, &model, &effort),
+            Some(ChatGo::File(path)) => self.files.open(prw, path),
             _ => {}
         }
         None
@@ -844,6 +848,9 @@ impl ChatState {
                     }
                 }
             }
+        }
+        if self.files.poll() {
+            self.note = self.files.note().to_owned();
         }
         if self.id.is_some()
             && self.reading.is_none()

@@ -35,9 +35,10 @@ use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
-use prw_window::updateline::{InstallDone, UpdateLine};
+use prw_window::updateline::{InstallDone, Note, UpdateLine};
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
+use prw_window::whatsnew::WhatsNew;
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -210,6 +211,8 @@ pub struct Seen {
     pub finds: Vec<String>,
     pub added: Vec<String>,
     pub lags: Vec<(String, String, i64)>,
+    pub opened: Vec<PathBuf>,
+    pub held_opens: Vec<Sender<Answer<String>>>,
 }
 
 struct Queue<T> {
@@ -280,6 +283,7 @@ pub struct Watching {
     holding_queue_press: bool,
     checking: bool,
     changes: Mutex<Option<Receiver<()>>>,
+    news: Vec<Note>,
     pub seen: Arc<Mutex<Seen>>,
 }
 
@@ -323,6 +327,7 @@ impl Watching {
             holding_queue_press: false,
             checking: false,
             changes: Mutex::new(None),
+            news: Vec::new(),
             seen: Arc::clone(&seen),
         };
         (fake, seen)
@@ -394,6 +399,11 @@ impl Watching {
 
     pub fn review_now_answers(self, answers: Vec<Answer<Pressed>>) -> Self {
         *self.review_now.lock().unwrap() = Queue::new(answers, Ok(Pressed::default()));
+        self
+    }
+
+    pub fn with_news(mut self, news: Vec<Note>) -> Self {
+        self.news = news;
         self
     }
 
@@ -853,6 +863,14 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
+    fn whats_new(&self, _version: String) -> Receiver<Answer<WhatsNew>> {
+        Self::answered(Ok(WhatsNew {
+            ok: true,
+            entries: self.news.clone(),
+            ..WhatsNew::default()
+        }))
+    }
+
     fn update_line(&self) -> Receiver<Answer<UpdateLine>> {
         self.seen.lock().unwrap().update_reads += 1;
         let answer = self.update.lock().unwrap().take();
@@ -918,6 +936,14 @@ impl Prw for Watching {
         }
         let answer = self.update_now.lock().unwrap().take();
         Self::answered(answer.map(InstallDone::message))
+    }
+
+    fn open_path(&self, path: PathBuf) -> Receiver<Answer<String>> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.opened.push(path);
+        let (send, receive) = mpsc::channel();
+        seen.held_opens.push(send);
+        receive
     }
 
     fn reveal(&self, reveal: Reveal) -> Receiver<Answer<String>> {

@@ -8,6 +8,14 @@ use eframe::egui::{
 use prw_types::clock;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
+use std::path::PathBuf;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TraceGo {
+    Fold,
+    Stop,
+    File(PathBuf),
+}
 
 pub struct ActivityView<'a> {
     pub activity: &'a Activity,
@@ -22,7 +30,7 @@ impl ActivityView<'_> {
         now_since: &str,
         can_stop: bool,
         stop: impl FnOnce(&mut Ui) -> bool,
-    ) -> bool {
+    ) -> Option<TraceGo> {
         let t = theme::tokens(ui.ctx());
         let secs = self.activity.live_secs(clock::now());
         if !self.activity.started_at.is_empty() {
@@ -47,9 +55,10 @@ impl ActivityView<'_> {
                 .inner
             })
             .inner;
+        let mut file = None;
         if *open {
             ui.add_space(theme::TIGHT_GAP);
-            self.trace_box(ui, secs, (!step.is_empty()).then_some(step.as_str()));
+            file = self.trace_box(ui, secs, (!step.is_empty()).then_some(step.as_str()));
         } else if !step.is_empty() {
             Frame::new()
                 .inner_margin(Margin {
@@ -62,20 +71,21 @@ impl ActivityView<'_> {
                     ui.add(Label::new(RichText::new(&step).color(t.muted)).truncate());
                 });
         }
-        stopped
+        stopped.then_some(TraceGo::Stop).or(file.map(TraceGo::File))
     }
 
-    pub fn done_fold(&self, ui: &mut Ui, open: bool) -> bool {
+    pub fn done_fold(&self, ui: &mut Ui, open: bool) -> Option<TraceGo> {
         let secs = self.activity.duration_secs.max(0);
         let summary = self.activity.summary(secs);
         let toggled = ui
             .horizontal(|ui| Self::fold_button(ui, open, &summary).clicked())
             .inner;
+        let mut file = None;
         if open {
             ui.add_space(theme::TIGHT_GAP);
-            self.trace_box(ui, secs, None);
+            file = self.trace_box(ui, secs, None);
         }
-        toggled
+        toggled.then_some(TraceGo::Fold).or(file.map(TraceGo::File))
     }
 
     fn live_step(ui: &Ui, working: &str, now_since: &str) -> String {
@@ -133,7 +143,7 @@ impl ActivityView<'_> {
         response
     }
 
-    fn trace_box(&self, ui: &mut Ui, secs: i64, live_step: Option<&str>) {
+    fn trace_box(&self, ui: &mut Ui, secs: i64, live_step: Option<&str>) -> Option<PathBuf> {
         let t = theme::tokens(ui.ctx());
         let shown = Frame::new()
             .fill(t.well)
@@ -162,9 +172,9 @@ impl ActivityView<'_> {
                 if !self.activity.commands.is_empty() {
                     self.commands(ui);
                 }
-                if !self.activity.files.is_empty() {
-                    self.files(ui);
-                }
+                let file = (!self.activity.files.is_empty())
+                    .then(|| self.files(ui))
+                    .flatten();
                 if let Some(step) = live_step {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
@@ -172,10 +182,12 @@ impl ActivityView<'_> {
                         ui.add(Label::new(RichText::new(step).color(t.muted)).truncate());
                     });
                 }
+                file
             });
         let rect = shown.response.rect;
         let rule = Rect::from_min_max(rect.left_top(), Pos2::new(rect.left() + 2.0, rect.bottom()));
         ui.painter().rect_filled(rule, 0.0, t.edge);
+        shown.inner
     }
 
     fn commands(&self, ui: &mut Ui) {
@@ -217,22 +229,24 @@ impl ActivityView<'_> {
         }
     }
 
-    fn files(&self, ui: &mut Ui) {
+    fn files(&self, ui: &mut Ui) -> Option<PathBuf> {
         let read: Vec<&FileTrace> = self.activity.files.iter().filter(|f| !f.edited).collect();
         let edited: Vec<&FileTrace> = self.activity.files.iter().filter(|f| f.edited).collect();
-        if !read.is_empty() {
-            Self::file_group(ui, "Read", &read);
-        }
-        if !edited.is_empty() {
-            Self::file_group(ui, "Edited", &edited);
-        }
+        let read = (!read.is_empty())
+            .then(|| Self::file_group(ui, "Read", &read))
+            .flatten();
+        let edited = (!edited.is_empty())
+            .then(|| Self::file_group(ui, "Edited", &edited))
+            .flatten();
+        read.or(edited)
     }
 
-    fn file_group(ui: &mut Ui, verb: &str, list: &[&FileTrace]) {
+    fn file_group(ui: &mut Ui, verb: &str, list: &[&FileTrace]) -> Option<PathBuf> {
         let t = theme::tokens(ui.ctx());
         let n = list.len();
         let word = if n == 1 { "file" } else { "files" };
         ui.horizontal_wrapped(|ui| {
+            let mut opened = None;
             ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
             ui.label(
                 RichText::new(format!("{verb} {n} {word}:"))
@@ -244,10 +258,12 @@ impl ActivityView<'_> {
                     .on_hover_text(&file.path)
                     .clicked();
                 if clicked {
-                    ChatAddress(&file.path).open(ui.ctx());
+                    opened = ChatAddress(&file.path).click(ui.ctx()).or(opened);
                 }
             }
-        });
+            opened
+        })
+        .inner
     }
 
     fn pill(ui: &mut Ui, text: &str) {

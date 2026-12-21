@@ -190,7 +190,8 @@ impl ChatTabs {
             | ChatGo::CloseWidget(_)
             | ChatGo::Round(_, _)
             | ChatGo::Files
-            | ChatGo::Model(_, _) => {}
+            | ChatGo::Model(_, _)
+            | ChatGo::File(_) => {}
         }
         let chat = self.current_mut()?;
         chat.go(prw, desk, Some(go)).map(ChatOut::Url)

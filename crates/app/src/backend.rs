@@ -50,6 +50,7 @@ use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::appearance::Appearance;
+use prw_window::chataddress::ChatAddress;
 use prw_window::claimask::ClaimQuestion;
 use prw_window::did::{DidPanel, DidPicker};
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
@@ -759,6 +760,14 @@ impl Prw for BackendPrw {
     fn read_file(&self, path: PathBuf) -> Receiver<Result<Vec<u8>, ReadFileError>> {
         self.wake
             .on_thread(move || std::fs::read(&path).map_err(|why| ReadFileError(why.to_string())))
+    }
+
+    fn open_path(&self, path: PathBuf) -> Receiver<Result<String, String>> {
+        self.wake.on_thread(move || {
+            ChatAddress::open_file(&path)
+                .map(|()| String::new())
+                .map_err(|why| why.to_string())
+        })
     }
 
     fn layout_store(&self, path: PathBuf) -> Box<dyn LayoutStore> {

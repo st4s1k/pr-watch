@@ -1,5 +1,6 @@
 use crate::draft::{Draft, DraftPress, DraftRead, Said};
 use crate::draftrow::DraftGo;
+use crate::fileopens::FileOpens;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use std::collections::HashSet;
@@ -33,6 +34,7 @@ pub struct DraftState {
     next: f64,
     pressing: Option<(Doing, Receiver<Result<Said, String>>)>,
     version: Option<i64>,
+    files: FileOpens,
 }
 
 impl DraftState {
@@ -125,7 +127,12 @@ impl DraftState {
         );
     }
 
+    pub fn file_note(&self) -> &str {
+        self.files.note()
+    }
+
     pub fn poll(&mut self, prw: &dyn Prw, chat: Option<&str>, now: f64, shown: bool) {
+        self.files.poll();
         if let Some(receiver) = &self.reading {
             if let Some(outcome) = Reading::<Result<DraftRead, String>>::recv_raw(receiver) {
                 self.reading = None;
@@ -264,6 +271,7 @@ impl DraftState {
             DraftGo::Title(typed) => self.retitle(prw, chat_id, &typed),
             DraftGo::Undo(n) => return Some(DraftOut::Undo(n)),
             DraftGo::Close => return Some(DraftOut::Close),
+            DraftGo::File(path) => self.files.open(prw, path),
         }
         None
     }

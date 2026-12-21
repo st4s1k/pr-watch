@@ -740,6 +740,10 @@ pub trait Prw {
         never()
     }
 
+    fn open_path(&self, _path: PathBuf) -> Receiver<Result<String, String>> {
+        never()
+    }
+
     fn layout_store(&self, _path: PathBuf) -> Box<dyn LayoutStore> {
         Box::new(MemLayoutStore)
     }

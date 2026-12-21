@@ -9,6 +9,7 @@ use prw_ui::surface::Held;
 use prw_ui::tabs::{TabGo, TabStrip};
 use prw_ui::theme;
 use prw_ui::widgets;
+use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ChatGo {
@@ -32,6 +33,7 @@ pub enum ChatGo {
     Draft(DraftGo),
     Files,
     Model(String, String),
+    File(PathBuf),
     #[cfg(feature = "dev")]
     DevChat,
 }

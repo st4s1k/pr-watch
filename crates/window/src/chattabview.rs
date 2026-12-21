@@ -1,5 +1,5 @@
 use crate::chat::{AttachedUi, Message, Thread};
-use crate::chatactivity::ActivityView;
+use crate::chatactivity::{ActivityView, TraceGo};
 use crate::chatbox::{BoxGo, ChatBox};
 use crate::chatchips::Chips;
 use crate::chatmessage::{MessageGo, MessageView, NewDivider};
@@ -334,6 +334,7 @@ impl ChatTabView<'_> {
                 ui.memory_mut(|memory| memory.request_focus(box_id));
             }
             Some(MessageGo::ToggleTrace) => self.state.toggle_trace(message.n),
+            Some(MessageGo::File(file)) => *go = Some(ChatGo::File(file)),
             None => {}
         }
     }
@@ -343,8 +344,10 @@ impl ChatTabView<'_> {
         let ended = thread.chat.is_ended();
         if thread.busy && !ended {
             ui.add_space(theme::SMALL_GAP);
-            if self.working_row(ui, thread) {
-                *go = Some(ChatGo::Stop);
+            match self.working_row(ui, thread) {
+                Some(TraceGo::Stop) => *go = Some(ChatGo::Stop),
+                Some(TraceGo::File(file)) => *go = Some(ChatGo::File(file)),
+                Some(TraceGo::Fold) | None => {}
             }
         }
         if thread.no_answer {
@@ -365,7 +368,7 @@ impl ChatTabView<'_> {
         }
     }
 
-    fn working_row(&mut self, ui: &mut Ui, thread: &Thread) -> bool {
+    fn working_row(&mut self, ui: &mut Ui, thread: &Thread) -> Option<TraceGo> {
         if let Some(activity) = thread.activity.as_ref() {
             let secs = activity.live_secs(clock::now());
             if !activity.summary(secs).is_empty() {
@@ -403,7 +406,7 @@ impl ChatTabView<'_> {
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     ui.add(Label::new(RichText::new(words).color(t.muted)).truncate());
                 });
-                stopped
+                stopped.then_some(TraceGo::Stop)
             })
             .inner
         })

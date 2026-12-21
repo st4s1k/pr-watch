@@ -590,3 +590,31 @@ fn discard_from_the_draft_pane_closes_the_pane_and_clears_the_row() {
     assert!(!harness.state().frame.on_screen(Pane::Draft));
     assert!(!shown(&harness, "Create it"));
 }
+
+#[test]
+fn a_file_link_in_the_draft_body_opens_through_prw_and_says_when_it_could_not() {
+    let plan = std::env::temp_dir().join(format!("prw-chatdraft-file-{}.md", std::process::id()));
+    std::fs::write(&plan, "x").unwrap();
+    let (prw, seen) = Watching::new();
+    let linked =
+        draft(|body| body["body"] = json!(format!("[the plan](file://{})", plan.display())));
+    let mut harness = drafted(
+        "draft-file.json",
+        prw.tool_read_answers("/api/newticket/draft", vec![linked]),
+    );
+    harness.state_mut().focus_pane(Pane::Draft);
+    harness.run_steps(6);
+    harness.get_by_label("the plan").click();
+    harness.run_steps(4);
+    assert_eq!(seen.lock().unwrap().opened, std::slice::from_ref(&plan));
+    let why = prw_core::OpenError::OpenerFailed(plan).to_string();
+    let held = seen
+        .lock()
+        .unwrap()
+        .held_opens
+        .pop()
+        .expect("an open on its way");
+    held.send(Err(why.clone())).unwrap();
+    harness.run_steps(4);
+    harness.get_by_label(&why);
+}

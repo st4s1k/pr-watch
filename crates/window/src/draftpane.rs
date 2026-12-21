@@ -102,6 +102,9 @@ impl DraftPane<'_> {
 
     fn foot(&self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         let t = theme::tokens(ui.ctx());
+        if !self.state.file_note().is_empty() {
+            ui.label(RichText::new(self.state.file_note()).color(t.red));
+        }
         if let Some(said) = self
             .state
             .said
@@ -287,10 +290,13 @@ impl DraftPane<'_> {
                 ui.label(RichText::new("(no body yet)").color(t.muted));
             }
             None => {
-                let _ = ChatView {
+                let shown = ChatView {
                     blocks: &draft.blocks,
                 }
                 .show(ui);
+                if let Some(file) = shown.file {
+                    *go = Some(DraftGo::File(file));
+                }
             }
         }
     }

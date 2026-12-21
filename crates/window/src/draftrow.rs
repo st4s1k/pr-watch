@@ -3,6 +3,7 @@ use crate::draftstate::DraftState;
 use eframe::egui::{OpenUrl, Ui};
 use prw_ui::draftrow::{DraftRow as Row, DraftRowGo};
 use prw_ui::widgets;
+use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DraftGo {
@@ -14,6 +15,7 @@ pub enum DraftGo {
     Title(String),
     Undo(i64),
     Close,
+    File(PathBuf),
 }
 
 pub struct WriteButton<'a> {

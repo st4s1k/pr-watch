@@ -208,3 +208,48 @@ fn draft_fold_renders_fenced_code_with_square_copy_code_button() {
         });
     assert_eq!(copied, Some("cargo nextest run"));
 }
+
+#[test]
+fn a_file_link_in_a_draft_opens_through_prw_and_says_when_it_could_not() {
+    let plan = std::env::temp_dir().join(format!("prw-draftfold-file-{}.md", std::process::id()));
+    std::fs::write(&plan, "x").unwrap();
+    let draft = DraftRef {
+        key: "API-301".into(),
+        name: "jira-comment.md".into(),
+    };
+    let mut folds = Folds::default();
+    folds.keep(&Folds::draft(&draft.key, &draft.name), true);
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_read_answers(
+        "/api/tickets/draft",
+        vec![Told {
+            ok: true,
+            body: json!({ "text": format!("[the plan](file://{})", plan.display()) }),
+        }],
+    );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(520.0, 420.0))
+            .build_ui_state(
+                |ui, (draft, folds, asks, prw): &mut (DraftRef, Folds, TicketAsks, Watching)| {
+                    DraftFold { draft }.show(ui, folds, asks);
+                    asks.flush(prw);
+                    asks.poll(prw);
+                },
+                (draft, folds, TicketAsks::default(), prw),
+            );
+    harness.run_steps(6);
+    harness.get_by_label("the plan").click();
+    harness.run_steps(4);
+    assert_eq!(seen.lock().unwrap().opened, std::slice::from_ref(&plan));
+    let why = prw_core::OpenError::OpenerFailed(plan).to_string();
+    let held = seen
+        .lock()
+        .unwrap()
+        .held_opens
+        .pop()
+        .expect("an open on its way");
+    held.send(Err(why.clone())).unwrap();
+    harness.run_steps(4);
+    harness.get_by_label(&why);
+}

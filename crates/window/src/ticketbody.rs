@@ -10,6 +10,7 @@ use eframe::egui::{
 use prw_ui::controls;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, selectable};
+use std::path::PathBuf;
 
 const BOX_RADIUS: u8 = 6;
 const BOX_PAD_X: i8 = 10;
@@ -197,9 +198,9 @@ impl TicketBody<'_> {
         Margin::symmetric(BOX_PAD_X, BODY_PAD_Y)
     }
 
-    pub(crate) fn markdown(ui: &mut Ui, markdown: &str) {
+    pub(crate) fn markdown(ui: &mut Ui, markdown: &str) -> Option<PathBuf> {
         let blocks = ChatText::blocks(markdown);
-        let _ = ChatView { blocks: &blocks }.show(ui);
+        ChatView { blocks: &blocks }.show(ui).file
     }
 
     fn boxed(
@@ -384,7 +385,9 @@ impl TicketBody<'_> {
                     controls::web_link(ui, &one.when(), &one.url);
                 }
             },
-            |ui| Self::markdown(ui, &one.markdown),
+            |ui| {
+                Self::markdown(ui, &one.markdown);
+            },
         )
     }
 

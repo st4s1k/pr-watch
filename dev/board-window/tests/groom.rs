@@ -531,6 +531,55 @@ fn cut_parks_the_item_and_writes_the_topic() {
 }
 
 #[test]
+fn a_cut_whose_topic_cannot_be_written_leaves_the_item_queued() {
+    let w = ready("groom-cut-no-topic");
+    states(&w);
+    let file = write_four(&w, "four.txt", FOUR);
+    let root = &w.q.pairs.root;
+    let before = git(root, &["rev-parse", "HEAD"]);
+    fs::write(w.q.tools.join("topics"), "").unwrap();
+    let res = run(&w, &["cut", "tools", "Now", &file]);
+    assert!(res.0 == 1 && res.2.contains("groom cut:"), "{res:?}");
+    assert!(root.join("tools/now.json").exists());
+    assert!(!root.join("parked/tools/now.json").exists());
+    assert_eq!(git(root, &["rev-parse", "HEAD"]), before);
+}
+
+#[test]
+fn a_cut_run_again_after_a_failed_topic_says_the_item_was_queued() {
+    let w = ready("groom-cut-again");
+    states(&w);
+    let file = write_four(&w, "four.txt", FOUR);
+    fs::write(w.q.tools.join("topics"), "").unwrap();
+    assert_eq!(run(&w, &["cut", "tools", "Now", &file]).0, 1);
+    fs::remove_file(w.q.tools.join("topics")).unwrap();
+    assert_eq!(run(&w, &["cut", "tools", "Now", &file]).0, 0);
+    let topic = fs::read_to_string(w.q.tools.join("topics/delete-now.md")).unwrap();
+    let was = topic.lines().find(|l| l.starts_with("Was: "));
+    assert_eq!(was, Some("Was: queued"));
+}
+
+#[test]
+fn a_cut_whose_park_fails_leaves_no_topic() {
+    let w = ready("groom-cut-no-park");
+    states(&w);
+    put(
+        &w.q,
+        "parked",
+        "tools",
+        "now",
+        "Another one.",
+        json!({"parked": {"at": "2026-11-08 10:00", "why": "a question"}}),
+        true,
+    );
+    let file = write_four(&w, "four.txt", FOUR);
+    let res = run(&w, &["cut", "tools", "Now", &file]);
+    assert!(res.0 == 1 && res.2.contains("already there"), "{res:?}");
+    assert_eq!(files(&w.q, "tools"), vec!["now.json"]);
+    assert!(!w.q.tools.join("topics/delete-now.md").exists());
+}
+
+#[test]
 fn cut_refuses_a_file_missing_a_line() {
     let w = ready("groom-cut-missing");
     states(&w);

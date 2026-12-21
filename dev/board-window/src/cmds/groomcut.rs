@@ -162,13 +162,6 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
             "waits for the maintainer, delete or keep? Topic delete-{}",
             hit.name
         );
-        q.park(hit.lane, &hit.name, &park_why)?;
-        q.branch.save(&format!(
-            "groom: {}: {} → topic delete-{}",
-            chop(&hit.title),
-            hit.state,
-            hit.name
-        ));
         let body = lines.topic(&CutItem {
             title: &hit.title,
             list,
@@ -180,6 +173,16 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
             restore: &restore,
         });
         Pairs::write_whole(&path, &body)?;
+        if let Err(why) = q.park(hit.lane, &hit.name, &park_why) {
+            let _ = fs::remove_file(&path);
+            return Err(why);
+        }
+        q.branch.save(&format!(
+            "groom: {}: {} → topic delete-{}",
+            chop(&hit.title),
+            hit.state,
+            hit.name
+        ));
         Ok(())
     });
     done.map_or_else(

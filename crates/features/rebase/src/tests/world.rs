@@ -298,22 +298,11 @@ impl World {
     }
 
     pub fn ctx(&mut self, now: i64) -> Ctx<'_> {
-        Ctx {
-            conn: &mut self.conn,
-            state_dir: &self.state_dir,
-            reg: &self.reg,
-            now,
-            settings: prw_core::config::Settings::of(&self.state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                rebase: true,
-                merge: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        }
+        let mut ctx = Ctx::at(&mut self.conn, &self.reg, &self.state_dir, now);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
+        ctx.auto_branch.rebase = true;
+        ctx
     }
 
     pub fn state(&mut self, key: &str) -> Pr {

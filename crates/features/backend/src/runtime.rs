@@ -124,7 +124,8 @@ impl AppRuntime {
         if let Some(done) = prw_install::hook::Hook::new(&state_dir).sync(wanted) {
             log::action(done);
         }
-        let writer = DbWriter::start(&state_dir)?;
+        let writer = DbWriter::start(&state_dir)
+            .inspect_err(|why| log::action(&format!("app: not started: {}", why.line)))?;
         Self::drop_asks_before(&writer, clock::stamp(lock.since())).await;
         let cancel = CancellationToken::new();
         let watch_wake = Arc::new(Notify::new());

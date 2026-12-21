@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An app that cannot open its database at start says why in the actions log
+
+- **Fixed** When PR Watch cannot open its database at start, for example one written by a newer PR Watch, the actions log now says so, with the reason. Before, the app ended and the reason went nowhere you could read.
+
 ### A ticket session is no longer stopped as "not yours" when PR Watch cannot read its saved tickets
 
 - **Fixed** When PR Watch cannot read the tickets it keeps, it no longer tells a ticket's session "it is not yours in Jira any more". The actions log says the ticket was not judged. Before, a failed read counted as no open subtask, so a story waiting on a teammate's subtask was stopped. "Done in Jira" and the sprint reasons still apply.

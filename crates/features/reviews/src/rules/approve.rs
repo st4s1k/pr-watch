@@ -49,6 +49,16 @@ impl ApproveRule {
     pub fn land_error_message(why: &str) -> String {
         format!("GitHub did not take the approval: {why}")
     }
+
+    pub fn unread_message(key: &str, why: &str) -> String {
+        format!("{key}: not approved: PR Watch could not read its review state: {why}")
+    }
+
+    pub fn unkept_message(key: &str, head: &str, why: &str) -> String {
+        format!(
+            "{key}: approved on GitHub at {head}; its note was not kept: PR Watch could not read its review state: {why}"
+        )
+    }
 }
 
 #[cfg(test)]

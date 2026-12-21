@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Approve is refused when PR Watch cannot read whether a review runs or your change request stands
+
+- **Fixed** When PR Watch cannot read whether a review runs on the PR or your change request stands on it, Approve now refuses and says why. Nothing goes to GitHub. Before, a failed read counted as "no", and the approval was sent.
+
 ### `jira changes --mark` no longer forgets every other ticket's mark when its file cannot be read
 
 - **Fixed** When the file that keeps each ticket's last mark is cut or edited by hand, `ticket-workflow jira changes` now stops and names the file, with the reason. It says to fix the file or delete it, and writes nothing. Before, it reported every ticket as changed since ever, and `--mark` wiped every other ticket's mark.

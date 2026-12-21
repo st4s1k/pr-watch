@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_pr::engine::Ctx;
+use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -71,7 +72,9 @@ impl<'a> Approve<'a> {
             ));
         };
         let key = PrKey::new(repo.name.clone(), number).to_string();
-        if let Some(refused) = ApproveRule::refusal(&Self::snap(ctx, &key, head)) {
+        let snap = Self::snap(ctx, &key, head)
+            .map_err(|why| Self::said(500, false, ApproveRule::unread_message(&key, &why.line)))?;
+        if let Some(refused) = ApproveRule::refusal(&snap) {
             return Err(Self::said(409, false, refused));
         }
         Ok(Asked {
@@ -97,7 +100,17 @@ impl<'a> Approve<'a> {
 
     pub fn keep(ctx: &mut Ctx, asked: &Asked) -> (u16, Value) {
         let (key, head) = (&asked.key, &asked.head);
-        if let Some(refused) = ApproveRule::refusal_once_taken(&Self::snap(ctx, key, head)) {
+        let snap = match Self::snap(ctx, key, head) {
+            Ok(snap) => snap,
+            Err(why) => {
+                return Self::said(
+                    500,
+                    false,
+                    ApproveRule::unkept_message(key, head, &why.line),
+                )
+            }
+        };
+        if let Some(refused) = ApproveRule::refusal_once_taken(&snap) {
             return Self::said(409, false, refused);
         }
         let kept = Claim::offer(ctx.conn, key, None)
@@ -112,19 +125,15 @@ impl<'a> Approve<'a> {
         (code, json!({"ok": ok, "message": message.into()}))
     }
 
-    fn snap(ctx: &Ctx, key: &str, head: &str) -> ApproveRefusalSnap {
-        let running = Lock::get(ctx.conn, key).ok().flatten().is_some();
-        let offered = Claim::offered(ctx.conn, key).ok().flatten();
-        let dropped = Claim::dropped(ctx.conn, key).ok().flatten();
-        let asks_changes_by_me = ctx.picture(key).is_ok_and(|pic| pic.asks_changes_by_me());
-        ApproveRefusalSnap {
+    fn snap(ctx: &Ctx, key: &str, head: &str) -> Result<ApproveRefusalSnap, Failure> {
+        Ok(ApproveRefusalSnap {
             key: key.into(),
             head: head.into(),
-            running,
-            offered,
-            dropped,
-            asks_changes_by_me,
-        }
+            running: Lock::get(ctx.conn, key)?.is_some(),
+            offered: Claim::offered(ctx.conn, key)?,
+            dropped: Claim::dropped(ctx.conn, key)?,
+            asks_changes_by_me: ctx.picture(key)?.asks_changes_by_me(),
+        })
     }
 }
 

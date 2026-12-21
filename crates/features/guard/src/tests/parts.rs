@@ -1,10 +1,11 @@
 use std::path::Path;
 
 use prw_core::cli::Cli;
+use prw_types::System;
 use serde_json::json;
 
 use crate::pass::Pass;
-use crate::shell::{CommandLine, System};
+use crate::shell::CommandLine;
 use crate::world::{
     bash, bash_path, bash_tracking, claude_tool, hook, limits, limits_full, outside_dir, pass,
     read_dir, refused, world, Said, World,
@@ -385,7 +386,7 @@ fn refused_shell_constructs_and_windows_backslash_have_distinct_hints() {
         .unwrap_err()
         .to_string()
         .contains("use / or single quotes"));
-    assert!(CommandLine::parse_for(r#"grep "a\.b" a.txt"#, System::Unix).is_ok());
+    assert!(CommandLine::parse_for(r#"grep "a\.b" a.txt"#, System::Linux).is_ok());
 }
 
 #[test]

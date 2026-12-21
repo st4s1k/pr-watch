@@ -108,8 +108,34 @@ fn trailing_dollar_in_double_quotes_passes_as_literal() {
 }
 
 #[test]
+fn backslash_windows_refuses_parses_on_mac_and_linux() {
+    for win_bad in [
+        r"grep foo\ bar src/a.rs",
+        r"cat dir\file.txt",
+        r#"grep "a\$b" src/a.rs"#,
+        r#"grep "a\`b" src/a.rs"#,
+        r#"grep "a\"b" src/a.rs"#,
+        r#"grep "a\\b" src/a.rs"#,
+    ] {
+        assert!(
+            CommandLine::parse_for(win_bad, System::Mac).is_ok(),
+            "mac: {win_bad}"
+        );
+        assert!(
+            CommandLine::parse_for(win_bad, System::Linux).is_ok(),
+            "linux: {win_bad}"
+        );
+        let err = CommandLine::parse_for(win_bad, System::Windows).unwrap_err();
+        assert!(
+            matches!(err, Error::Shell(ref msg) if msg.contains("use / or single quotes")),
+            "{win_bad}: {err}"
+        );
+    }
+}
+
+#[test]
 fn windows_backslash_rule_allows_safe_regex_and_single_quotes() {
-    let unix_space = CommandLine::parse_for(r"grep foo\ bar src/a.rs", System::Unix).unwrap();
+    let unix_space = CommandLine::parse_for(r"grep foo\ bar src/a.rs", System::Linux).unwrap();
     let words: Vec<&str> = unix_space.parts[0]
         .words
         .iter()
@@ -138,7 +164,7 @@ fn windows_backslash_rule_allows_safe_regex_and_single_quotes() {
         "cat dir/file.txt",
     ] {
         assert!(
-            CommandLine::parse_for(both_ok, System::Unix).is_ok(),
+            CommandLine::parse_for(both_ok, System::Linux).is_ok(),
             "unix: {both_ok}"
         );
         assert!(

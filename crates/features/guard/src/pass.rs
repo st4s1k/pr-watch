@@ -137,16 +137,6 @@ fn of_an_old_chat(limits: &str) -> bool {
         .is_ok_and(|limits| limits["kind"].as_str() == Some(Kind::Chat.word()))
 }
 
-pub fn hook(
-    limits: &str,
-    in_cache: limits::CacheUsage,
-    locate: limits::Locate,
-    tracked: limits::Tracked,
-    errors: &dyn ErrorReporter,
-) -> ExitCode {
-    hook_for(Cli::Claude, limits, in_cache, locate, tracked, errors)
-}
-
 pub fn hook_for(
     cli: Cli,
     limits: &str,

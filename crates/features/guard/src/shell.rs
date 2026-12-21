@@ -4,6 +4,7 @@ use brush_parser::ast::{
 };
 use brush_parser::word::{self, WordPiece};
 use brush_parser::{ParseError, ParserOptions, Token, TokenizerError};
+use prw_types::System;
 
 use crate::Error;
 
@@ -11,22 +12,6 @@ pub const PLAIN: &str = "only lists, pipelines, redirects, and plain arguments a
 
 const WINDOWS_BACKSLASH_HINT: &str =
     "backslash in command on Windows changes between bash and PowerShell: use / or single quotes";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum System {
-    Unix,
-    Windows,
-}
-
-impl System {
-    pub(crate) const fn current() -> Self {
-        if cfg!(windows) {
-            Self::Windows
-        } else {
-            Self::Unix
-        }
-    }
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ShellWord {

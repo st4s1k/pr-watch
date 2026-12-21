@@ -118,3 +118,36 @@ fn a_repo_switch_finds_the_repo_by_the_short_name_it_shows() {
 fn interval_text_zero_is_manual() {
     assert_eq!(super::interval_text(0), "Manual");
 }
+
+#[test]
+fn hours_off_keeps_a_window_saved_while_the_press_was_on_its_way() {
+    let state_dir = world(
+        "hours-race",
+        &json!({"working_hours": {"on": true, "from": "08:00", "to": "19:00"}}),
+    );
+    let config = state_dir.config();
+    prw_core::configlock::ConfigLock::on_next_acquire(move || {
+        let newer = json!({"working_hours": {"on": true, "from": "09:00", "to": "17:00"}});
+        fs::write(&config, newer.to_string()).unwrap();
+    });
+    let said = press(&state_dir).put_hours("", "", Some(false)).unwrap();
+    assert_eq!(said, "Working hours off: it works at any hour");
+    let saved: Value = serde_json::from_str(&fs::read_to_string(state_dir.config()).unwrap())
+        .expect("config.json reads");
+    assert_eq!(
+        saved["working_hours"],
+        json!({"on": false, "from": "09:00", "to": "17:00"})
+    );
+}
+
+#[test]
+fn hours_with_a_bad_time_write_nothing() {
+    let state_dir = world(
+        "hours-bad",
+        &json!({"working_hours": {"on": true, "from": "08:00", "to": "19:00"}}),
+    );
+    let before = fs::read(state_dir.config()).unwrap();
+    let why = press(&state_dir).put_hours("25:99", "", None).unwrap_err();
+    assert_eq!(why.to_string(), "a time of day, 24 h (HH:MM, e.g. 08:00)");
+    assert_eq!(fs::read(state_dir.config()).unwrap(), before);
+}

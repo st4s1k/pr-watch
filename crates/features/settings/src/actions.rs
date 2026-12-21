@@ -195,8 +195,6 @@ impl Press<'_> {
     }
 
     pub fn put_hours(&self, from: &str, to: &str, on: Option<bool>) -> Result<String, Error> {
-        let raw = ConfigFile::of(self.state_dir).open()?;
-        let saved = WorkingHours::of(&raw);
         let time = |given: &str, kept: String| {
             if given.trim().is_empty() {
                 Ok(kept)
@@ -206,13 +204,17 @@ impl Press<'_> {
                 ))
             }
         };
-        let (from, to) = (time(from, saved.from)?, time(to, saved.to)?);
-        let on = on.unwrap_or(saved.on);
-        ConfigFile::of(self.state_dir).key(
-            &["working_hours"],
-            json!({"on": on, "from": from, "to": to}),
-            &self.by,
-        )?;
+        let (on, from, to) = ConfigFile::of(self.state_dir).edit(false, &self.by, |raw| {
+            let saved = WorkingHours::of(raw);
+            let (from, to) = (time(from, saved.from)?, time(to, saved.to)?);
+            let on = on.unwrap_or(saved.on);
+            ConfigFile::put(
+                raw,
+                &["working_hours"],
+                json!({"on": on, "from": from, "to": to}),
+            );
+            Ok((true, (on, from, to)))
+        })?;
         Ok(if on {
             format!("Working hours: {}", WorkingHours { from, to, on }.window())
         } else {

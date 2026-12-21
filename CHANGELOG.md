@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Turning working hours on or off keeps times you just changed
+
+- **Fixed** Turning working hours on or off now keeps the times saved a moment before, from Settings or from `prw auto-review-hours`. Before, a switch that landed right after a change of times could put the old times back without a word.
+
 ### Check now with no network says it can't reach GitHub
 
 - **Fixed** When you press Check now and PR Watch can't reach GitHub, the press now answers "Can't reach GitHub · VPN?". Before, it showed the check before as this press's: done after a good one, that old failure after a failed one, or a red line with no words when there was none.

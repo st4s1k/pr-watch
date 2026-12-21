@@ -48,14 +48,22 @@ fn close_stops_a_program_and_its_child_process() {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let pid_file = root.join("grandchild.pid");
-    let mut cmd = CommandBuilder::new(std::env::current_exe().unwrap());
-    cmd.args([
+    let exe = std::env::current_exe()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let args = [
         "--exact",
         "session::host::tests::host_spawns_sleeping_child",
         "--ignored",
         "--nocapture",
-    ]);
-    cmd.env("PRW_TEST_GRANDCHILD_PID", &pid_file);
+    ]
+    .map(String::from);
+    let carried = [(
+        "PRW_TEST_GRANDCHILD_PID".to_string(),
+        pid_file.to_string_lossy().into_owned(),
+    )];
+    let cmd = crate::session::ptycommand::PtyCommand::build(&exe, &args, &carried, true);
     let pty = LocalPty::new();
     let id = pty
         .spawn_command(cmd, LocalSize::new(80, 24), Arc::new(|| {}))
@@ -67,8 +75,12 @@ fn close_stops_a_program_and_its_child_process() {
     {
         std::thread::sleep(Duration::from_millis(25));
     }
+    let screen = || {
+        pty.snapshot(id)
+            .map(|shot| (shot.exited, shot.screen.plain_lines()))
+    };
     let grandchild_pid: u32 = std::fs::read_to_string(&pid_file)
-        .expect("grandchild pid should be written")
+        .unwrap_or_else(|why| panic!("grandchild pid should be written: {why}; {:?}", screen()))
         .trim()
         .parse()
         .unwrap();

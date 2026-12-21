@@ -689,7 +689,7 @@ mod waiter {
 
     struct SlowToClose {
         terminal: Weak<Mutex<Terminal>>,
-        closed: std::sync::mpsc::Sender<bool>,
+        closed: std::sync::mpsc::SyncSender<bool>,
     }
 
     impl MasterPty for SlowToClose {
@@ -791,7 +791,7 @@ mod waiter {
     #[test]
     fn the_terminal_closes_outside_its_lock_before_the_programs_status_is_given() {
         let (terminal, _keys) = idle_terminal();
-        let (closed_tx, closed) = std::sync::mpsc::channel();
+        let (closed_tx, closed) = std::sync::mpsc::sync_channel(1);
         lock(&terminal).master = Some(Box::new(SlowToClose {
             terminal: Arc::downgrade(&terminal),
             closed: closed_tx,

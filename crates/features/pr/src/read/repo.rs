@@ -5,7 +5,7 @@ use crate::check::Call;
 use crate::compare::KeptCompare;
 use crate::picture::Picture;
 use prw_core::githost::remotepr::RemotePr;
-use prw_core::githost::{GitHost, Keyed, MainRuns, Note, Outdated, PrBatch, PrSign, RepoProbe};
+use prw_core::githost::{GitHost, Keyed, MainRuns, Note, Outdated, PrBatch, RepoProbe};
 use prw_core::log;
 use prw_core::HostError;
 use prw_types::clock;
@@ -426,9 +426,11 @@ impl<'a> Repo<'a> {
         let kept_cut: Vec<ReusedPr> = fetch
             .cut
             .iter()
-            .map(|(number, _)| ReusedPr {
-                number: *number,
-                ran: probed.prs.get(number).map(PrSign::ran).unwrap_or_default(),
+            .map(|(number, _)| {
+                probed.prs.get(number).map_or_else(
+                    || ReusedPr::kept(*number),
+                    |sign| ReusedPr::probed(*number, sign),
+                )
             })
             .collect();
         got.cut = fetch.cut;
@@ -534,7 +536,7 @@ impl<'a> Repo<'a> {
             jobs.push(("branches".to_string(), WarmJob::Branches(self.ticket_keys)));
         }
         for (at, chunk) in chunks.iter().skip(skip_chunks).enumerate() {
-            let first = at * PrBatch::SIZE + 1;
+            let first = (at + skip_chunks) * PrBatch::SIZE + 1;
             jobs.push((
                 format!("PRs {first}–{}", first + chunk.len() - 1),
                 WarmJob::Prs(chunk),
@@ -596,6 +598,9 @@ impl<'a> Repo<'a> {
             let mut picture = kept.clone();
             if !main_branch.is_empty() {
                 picture.main = main_branch.to_string();
+            }
+            if let Some(merge) = &reused.merge {
+                picture.take_merge(&merge.mergeable, &merge.merge_state);
             }
             if let Ok(login) = picture.author.parse::<GitLogin>() {
                 if let Some(name) = cache.names.get(&login) {

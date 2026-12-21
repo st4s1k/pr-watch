@@ -1032,7 +1032,13 @@ fn moved_pr_reads_only_that_pr_in_full_and_reuses_others() {
                     merged_heads: HashMap::new(),
                 })
             })
-            .with_prs(move |_, _, _| Ok(batch_of(&[pr_node(7, &format!("Updated {label}"))])));
+            .with_prs(move |_, _, _| Ok(batch_of(&[pr_node(7, &format!("Updated {label}"))])))
+            .with_behind(|_, _, _, _| {
+                Ok(Compared {
+                    behind: 0,
+                    base: BASE_OID.parse().unwrap(),
+                })
+            });
 
         let read = sb.read(now, &host, &repos, &[], true);
         assert_eq!(host.probe_calls(), 1, "{label}");
@@ -1493,7 +1499,10 @@ fn reused_pr_feeds_ran_to_fill_missing_and_updates_behind_when_main_moves() {
     let now = 1_800_000_000;
     let repos = [orders()];
     cache_teams(&sb.conn, now, &[]);
-    let s7 = base_sign(7);
+    let s7 = PrSign {
+        merge_state_status: "BLOCKED".into(),
+        ..base_sign(7)
+    };
     let mut s8 = base_sign(8);
     s8.contexts.push(ContextSign {
         kind: "CheckRun".into(),
@@ -2239,6 +2248,11 @@ fn followup_labels_count_from_eleven_after_the_doc_job() {
 
 #[test]
 fn a_sign_moves_with_every_part_but_the_merge_answer() {
+    struct Part {
+        label: &'static str,
+        apply: fn(&mut PrSign),
+    }
+
     let base = PrSign {
         reviews_total: 1,
         comments_total: 1,
@@ -2246,53 +2260,160 @@ fn a_sign_moves_with_every_part_but_the_merge_answer() {
         rollup_state: "SUCCESS".into(),
         ..base_sign(7)
     };
-    let same: [(&str, fn(&mut PrSign)); 2] = [
-        ("mergeable", |s| s.mergeable = "UNKNOWN".into()),
-        ("merge_state_status", |s| {
-            s.merge_state_status = "UNKNOWN".into();
-        }),
+    let same = [
+        Part {
+            label: "mergeable",
+            apply: |s| {
+                s.mergeable = "UNKNOWN".into();
+            },
+        },
+        Part {
+            label: "merge_state_status",
+            apply: |s| {
+                s.merge_state_status = "UNKNOWN".into();
+            },
+        },
     ];
-    for (label, apply) in same {
+    for Part { label, apply } in same {
         let mut moved = base.clone();
         apply(&mut moved);
         assert_eq!(moved.fingerprint(), base.fingerprint(), "{label}");
     }
-    let moves: [(&str, fn(&mut PrSign)); 21] = [
-        ("number", |s| s.number = PrNumber::new(8)),
-        ("updated_at", |s| {
-            s.updated_at = "2026-12-20T02:00:00Z".into()
-        }),
-        ("head_ref_oid", |s| s.head_ref_oid = HEAD_OID_TWO.into()),
-        ("base_ref_name", |s| s.base_ref_name = "release".into()),
-        ("base_ref_oid", |s| s.base_ref_oid = MAIN_OID.into()),
-        ("is_draft", |s| s.is_draft = true),
-        ("closed", |s| s.closed = true),
-        ("merged", |s| s.merged = true),
-        ("review_decision", |s| s.review_decision = "APPROVED".into()),
-        ("review_requests_total", |s| s.review_requests_total = 2),
-        ("timeline_total", |s| s.timeline_total = 3),
-        ("threads_total", |s| s.threads_total = 2),
-        ("threads", |s| s.threads[0].is_outdated = true),
-        ("comments_total", |s| s.comments_total = 2),
-        ("comments", |s| {
-            s.comments.push(prw_core::githost::CommentSign {
-                id: "C1".into(),
-                is_minimized: false,
-            });
-        }),
-        ("reviews_total", |s| s.reviews_total = 2),
-        ("reviews", |s| {
-            s.reviews.push(prw_core::githost::ReviewSign {
-                id: "R1".into(),
-                state: "APPROVED".into(),
-            });
-        }),
-        ("commit_oid", |s| s.commit_oid = HEAD_OID_TWO.into()),
-        ("rollup_state", |s| s.rollup_state = "FAILURE".into()),
-        ("contexts_total", |s| s.contexts_total = 2),
-        ("contexts", |s| s.contexts[0].conclusion = "FAILURE".into()),
+    let moves = [
+        Part {
+            label: "number",
+            apply: |s| {
+                s.number = PrNumber::new(8);
+            },
+        },
+        Part {
+            label: "updated_at",
+            apply: |s| {
+                s.updated_at = "2026-12-20T02:00:00Z".into();
+            },
+        },
+        Part {
+            label: "head_ref_oid",
+            apply: |s| {
+                s.head_ref_oid = HEAD_OID_TWO.into();
+            },
+        },
+        Part {
+            label: "base_ref_name",
+            apply: |s| {
+                s.base_ref_name = "release".into();
+            },
+        },
+        Part {
+            label: "base_ref_oid",
+            apply: |s| {
+                s.base_ref_oid = MAIN_OID.into();
+            },
+        },
+        Part {
+            label: "is_draft",
+            apply: |s| {
+                s.is_draft = true;
+            },
+        },
+        Part {
+            label: "closed",
+            apply: |s| {
+                s.closed = true;
+            },
+        },
+        Part {
+            label: "merged",
+            apply: |s| {
+                s.merged = true;
+            },
+        },
+        Part {
+            label: "review_decision",
+            apply: |s| {
+                s.review_decision = "APPROVED".into();
+            },
+        },
+        Part {
+            label: "review_requests_total",
+            apply: |s| {
+                s.review_requests_total = 2;
+            },
+        },
+        Part {
+            label: "timeline_total",
+            apply: |s| {
+                s.timeline_total = 3;
+            },
+        },
+        Part {
+            label: "threads_total",
+            apply: |s| {
+                s.threads_total = 2;
+            },
+        },
+        Part {
+            label: "threads",
+            apply: |s| {
+                s.threads[0].is_outdated = true;
+            },
+        },
+        Part {
+            label: "comments_total",
+            apply: |s| {
+                s.comments_total = 2;
+            },
+        },
+        Part {
+            label: "comments",
+            apply: |s| {
+                s.comments.push(prw_core::githost::CommentSign {
+                    id: "C1".into(),
+                    is_minimized: false,
+                });
+            },
+        },
+        Part {
+            label: "reviews_total",
+            apply: |s| {
+                s.reviews_total = 2;
+            },
+        },
+        Part {
+            label: "reviews",
+            apply: |s| {
+                s.reviews.push(prw_core::githost::ReviewSign {
+                    id: "R1".into(),
+                    state: "APPROVED".into(),
+                });
+            },
+        },
+        Part {
+            label: "commit_oid",
+            apply: |s| {
+                s.commit_oid = HEAD_OID_TWO.into();
+            },
+        },
+        Part {
+            label: "rollup_state",
+            apply: |s| {
+                s.rollup_state = "FAILURE".into();
+            },
+        },
+        Part {
+            label: "contexts_total",
+            apply: |s| {
+                s.contexts_total = 2;
+            },
+        },
+        Part {
+            label: "contexts",
+            apply: |s| {
+                s.contexts[0].conclusion = "FAILURE".into();
+            },
+        },
     ];
-    for (label, apply) in moves {
+    for Part { label, apply } in moves {
         let mut moved = base.clone();
         apply(&mut moved);
         assert_ne!(moved.fingerprint(), base.fingerprint(), "{label}");

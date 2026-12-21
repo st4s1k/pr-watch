@@ -153,8 +153,6 @@ impl PrSign {
         h.bool(self.is_draft);
         h.bool(self.closed);
         h.bool(self.merged);
-        h.str(&self.mergeable);
-        h.str(&self.merge_state_status);
         h.str(&self.review_decision);
         h.u64(self.review_requests_total);
         h.u64(self.timeline_total);

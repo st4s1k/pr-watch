@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use prw_core::githost::RepoProbe;
+use prw_core::githost::{PrSign, RepoProbe};
 use prw_core::log::OrLog;
 use prw_store::keep::Keep;
 use prw_store::store::Db;
@@ -247,10 +247,7 @@ impl ClassifyState {
             if forced {
                 self.need_full.push(num);
             } else {
-                self.reused.push(ReusedPr {
-                    number: num,
-                    ran: sign.ran(),
-                });
+                self.reused.push(ReusedPr::probed(num, sign));
             }
         }
     }
@@ -265,10 +262,7 @@ impl ClassifyState {
                     && pic.hide_refused.is_empty()
             });
             if same {
-                self.reused.push(ReusedPr {
-                    number: num,
-                    ran: Vec::new(),
-                });
+                self.reused.push(ReusedPr::kept(num));
             } else {
                 self.need_full.push(num);
             }
@@ -276,9 +270,36 @@ impl ClassifyState {
     }
 }
 
+pub struct MergeAnswer {
+    pub mergeable: String,
+    pub merge_state: String,
+}
+
 pub struct ReusedPr {
     pub number: PrNumber,
     pub ran: Vec<String>,
+    pub merge: Option<MergeAnswer>,
+}
+
+impl ReusedPr {
+    pub fn probed(number: PrNumber, sign: &PrSign) -> ReusedPr {
+        ReusedPr {
+            number,
+            ran: sign.ran(),
+            merge: Some(MergeAnswer {
+                mergeable: sign.mergeable.clone(),
+                merge_state: sign.merge_state_status.clone(),
+            }),
+        }
+    }
+
+    pub fn kept(number: PrNumber) -> ReusedPr {
+        ReusedPr {
+            number,
+            ran: Vec::new(),
+            merge: None,
+        }
+    }
 }
 
 pub struct ProbePlan {

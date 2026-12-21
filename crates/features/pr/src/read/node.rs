@@ -116,7 +116,7 @@ impl<'a> Node<'a> {
             |_| PrKey::empty(pull.number),
             |repo| PrKey::of(repo, pull.number),
         );
-        let picture = Picture {
+        let mut picture = Picture {
             key: pr_key.to_string(),
             author: author.into(),
             mine: is_me(author),
@@ -126,7 +126,7 @@ impl<'a> Node<'a> {
                     matches!(&request.requested_reviewer, Some(Reviewer::User { login }) if is_me(login))
                 }),
                 draft: pull.flags.is_draft,
-                unsure: !matches!(pull.mergeable.as_str(), "MERGEABLE" | "CONFLICTING"),
+                ..crate::picture::PrFlags::default()
             },
             team_ask: crate::picture::TeamAsk {
                 team_requested: pull.review_requests.nodes.iter().any(|request| {
@@ -157,10 +157,6 @@ impl<'a> Node<'a> {
                 fork: pull.flags.is_cross_repository,
                 branch_there: pull.head_ref.is_some(),
             },
-            main_diff: crate::picture::MainDiff {
-                behind_main: pull.merge_state_status == "BEHIND",
-                conflicts: pull.mergeable == "CONFLICTING",
-            },
             checks: self.checks(),
             findings,
             unanswered,
@@ -188,13 +184,13 @@ impl<'a> Node<'a> {
             kept_comments: conversation.marked(&SHORT_MARKERS),
             reviews,
             ticket: self.ticket(),
-            merge_state: pull.merge_state_status.clone(),
             merge_facts: MergeFacts {
                 review_decision: pull.review_decision.clone().unwrap_or_default(),
                 ..MergeFacts::default()
             },
             ..Picture::default()
         };
+        picture.take_merge(&pull.mergeable, &pull.merge_state_status);
         let name = name(pull.author.as_ref());
         let who = (!name.is_empty())
             .then(|| author.parse().ok().map(|login| (login, name.to_string())))

@@ -492,6 +492,13 @@ impl Picture {
         self.head.as_ref().map_or("", CommitSha::as_str)
     }
 
+    pub fn take_merge(&mut self, mergeable: &str, merge_state: &str) {
+        self.flags.unsure = !matches!(mergeable, "MERGEABLE" | "CONFLICTING");
+        self.main_diff.behind_main = merge_state == "BEHIND";
+        self.main_diff.conflicts = mergeable == "CONFLICTING";
+        self.merge_state = merge_state.to_string();
+    }
+
     pub fn reviewers_changed(
         ctx: &mut Ctx,
         key: &str,

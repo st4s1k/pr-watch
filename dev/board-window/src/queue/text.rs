@@ -1,4 +1,4 @@
-use super::checks::Checks;
+use super::checks::{Checks, TAG};
 use super::pairs::Pairs;
 use crate::reader::items::{check, is_sha, Item};
 use crate::Error;
@@ -116,8 +116,6 @@ pub struct Converted {
 
 static HEAD: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"(?s)^\s*(?:- |\d+\. )?\*\*.*?\S\*\*"));
-static TAG: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"\*\((S|M|L|XL) · ([a-z-]+)\)\*"));
 static TAG_FIRST: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^\s*\*\((S|M|L|XL) · ([a-z-]+)\)\*"));
 static NAME: LazyLock<&'static Regex> = LazyLock::new(|| {

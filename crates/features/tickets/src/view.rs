@@ -402,3 +402,7 @@ fn bar_of(drawn: &mut Value, family: &Family, work: Option<Value>) {
 #[cfg(test)]
 #[path = "tests/view.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/viewgolden.rs"]
+mod golden;

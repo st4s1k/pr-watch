@@ -1220,3 +1220,146 @@ fn agy_usage_json_without_a_remaining_number_is_an_error() {
     let raw = r#"{"command":{"data":{"groups":[{"name":"Gemini Pro","description":"","buckets":[{"id":"b1","name":"5-hour","window":"5h","reset_time":"2026-12-05T10:00:00Z"}]}]}}}"#;
     assert!(super::agy::Agy::parse_usage_json(raw).is_err());
 }
+
+#[test]
+fn claude_own_temp_root_for_matches_every_system_and_override() {
+    use std::path::Path;
+
+    use prw_types::System;
+
+    use crate::cli::claude::Claude;
+
+    let tmp = Path::new("/var/folders/xx/T");
+    assert_eq!(
+        Claude::own_temp_root_for(System::Mac, 502, tmp, None),
+        Path::new("/tmp/claude-502")
+    );
+    assert_eq!(
+        Claude::own_temp_root_for(System::Linux, 1000, Path::new("/tmp"), None),
+        Path::new("/tmp/claude-1000")
+    );
+    assert_eq!(
+        Claude::own_temp_root_for(System::Linux, 1000, Path::new("/var/tmp/custom"), None),
+        Path::new("/var/tmp/custom/claude-1000")
+    );
+    let win_temp = Path::new(r"C:\Users\a\AppData\Local\Temp");
+    assert_eq!(
+        Claude::own_temp_root_for(System::Windows, 0, win_temp, None),
+        win_temp.join("claude")
+    );
+    let override_unix = Path::new("/opt/claude-tmp");
+    assert_eq!(
+        Claude::own_temp_root_for(System::Mac, 502, tmp, Some(override_unix)),
+        Path::new("/opt/claude-tmp/claude-502")
+    );
+    assert_eq!(
+        Claude::own_temp_root_for(System::Linux, 1000, Path::new("/tmp"), Some(override_unix)),
+        Path::new("/opt/claude-tmp/claude-1000")
+    );
+    let override_win = Path::new(r"D:\Temp");
+    assert_eq!(
+        Claude::own_temp_root_for(System::Windows, 0, win_temp, Some(override_win)),
+        override_win.join("claude")
+    );
+}
+
+#[test]
+fn claude_under_temp_root_for_guards_linux_tmpdir_and_windows_roots() {
+    use std::path::Path;
+
+    use prw_types::conversationid::ConversationId;
+    use prw_types::System;
+
+    use crate::cli::claude::Claude;
+
+    let s1: ConversationId = "s1".parse().unwrap();
+    let linux_tmpdir = Path::new("/var/tmp/runner");
+    let own_linux = Path::new("/var/tmp/runner/claude-1000/-proj/s1/scratchpad/a.md");
+    let sib_linux = Path::new("/var/tmp/runner/claude-1000/-proj/s2/scratchpad/a.md");
+    let beside_linux = Path::new("/var/tmp/runner/other.txt");
+    assert!(Claude::is_temp_root_for(
+        System::Linux,
+        sib_linux,
+        linux_tmpdir,
+        None
+    ));
+    assert!(!Claude::in_claude_temp_for(
+        System::Linux,
+        sib_linux,
+        linux_tmpdir,
+        None,
+        &s1,
+        "scratchpad"
+    ));
+    assert!(Claude::in_claude_temp_for(
+        System::Linux,
+        own_linux,
+        linux_tmpdir,
+        None,
+        &s1,
+        "scratchpad"
+    ));
+    assert!(!Claude::is_temp_root_for(
+        System::Linux,
+        beside_linux,
+        linux_tmpdir,
+        None
+    ));
+
+    let win_tmp = Path::new(r"C:\Users\a\AppData\Local\Temp");
+    for sib in [
+        r"C:\Users\a\AppData\Local\Temp\claude\-proj\s2\scratchpad\a.md",
+        "C:/Users/a/AppData/Local/Temp/claude/-proj/s2/scratchpad/a.md",
+        r"c:\USERS\A\appdata\local\temp\CLAUDE\-proj\s2\scratchpad\a.md",
+    ] {
+        let p = Path::new(sib);
+        assert!(
+            Claude::is_temp_root_for(System::Windows, p, win_tmp, None),
+            "{sib}"
+        );
+        assert!(
+            !Claude::in_claude_temp_for(System::Windows, p, win_tmp, None, &s1, "scratchpad"),
+            "{sib}"
+        );
+    }
+    let own_win = Path::new(r"c:\USERS\A\appdata\local\temp\CLAUDE\-proj\S1\scratchpad\a.md");
+    assert!(Claude::in_claude_temp_for(
+        System::Windows,
+        own_win,
+        win_tmp,
+        None,
+        &s1,
+        "scratchpad"
+    ));
+    assert!(!Claude::is_temp_root_for(
+        System::Windows,
+        Path::new(r"C:\Users\a\AppData\Local\Temp\plain.txt"),
+        win_tmp,
+        None
+    ));
+}
+
+#[test]
+fn claude_slug_strips_verbatim_prefix_and_mac_scratchpad_uses_tmp() {
+    use std::path::Path;
+
+    use crate::cli::claude::Claude;
+
+    assert_eq!(Claude::slug(Path::new(r"\\?\C:\Users\a\x")), "C--Users-a-x");
+    assert_eq!(Claude::slug(Path::new(r"C:\Users\a\x")), "C--Users-a-x");
+    if cfg!(target_os = "macos") {
+        let pad = Cli::Claude
+            .provider()
+            .scratchpad_folder(Path::new("/tmp/proj"), "s1".parse().ok())
+            .unwrap();
+        let text = pad.to_string_lossy();
+        assert!(
+            text.starts_with("/tmp/claude-") || text.starts_with("/private/tmp/claude-"),
+            "{text}"
+        );
+        assert!(
+            !pad.starts_with(std::env::temp_dir().join("claude")),
+            "{text}"
+        );
+    }
+}

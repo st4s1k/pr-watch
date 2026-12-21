@@ -164,3 +164,15 @@ pub fn prw_apart(s: &Sandbox, stdin: &str, args: &[&str]) -> Run {
 pub fn refused(run: &Run) -> bool {
     run.code == 2 && run.err.lines().count() == 1 && !run.err.trim().is_empty()
 }
+
+pub fn claude_temp_path(s: &Sandbox, session: &str, tail: &str) -> String {
+    let apart = s.root().join("apart");
+    let root = prw_core::cli::claude::Claude::own_temp_root_for(
+        prw_types::System::current(),
+        prw_types::computer::Computer::user_id(),
+        &apart,
+        None,
+    );
+    let path = root.join("-proj").join(session).join(tail);
+    prw_types::hostpath::HostPath::to_slashes(&path.to_string_lossy())
+}

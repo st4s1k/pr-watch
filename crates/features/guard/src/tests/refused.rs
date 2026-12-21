@@ -47,20 +47,16 @@ fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
     assert_eq!(refusal_records(&s), 1);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_refused_read_of_claudes_shared_temp_folder_is_info() {
     let (s, folder) = world();
-    let fix = json!({"kind": "fix", "folders": [folder, "/tmp"], "jira_keys": []}).to_string();
-    let real = prw_types::hostpath::HostPath::canonical_or(Path::new("/tmp"));
-    let find = format!(
-        "find {}/claude-502",
-        crate::world::bash_path(&real.to_string_lossy())
-    );
-    for command in [
-        &format!("{find} -maxdepth 4 -name '*.md'"),
-        "ls /tmp/claude-502/other/scratchpad",
-    ] {
+    let root = prw_core::cli::claude::Claude::own_temp_root();
+    let parent = root.parent().unwrap().to_path_buf();
+    let fix = json!({"kind": "fix", "folders": [folder, parent], "jira_keys": []}).to_string();
+    let root_cmd = crate::world::bash_path(&root.to_string_lossy());
+    let find = format!("find {root_cmd}");
+    let ls = format!("ls {root_cmd}/other/scratchpad");
+    for command in [&format!("{find} -maxdepth 4 -name '*.md'"), &ls] {
         let read = bash(&s, &fix, &folder, command);
         assert!(refused(&read), "{command}: {}", read.err);
         assert!(
@@ -395,12 +391,17 @@ fn a_refused_prw_read_job_or_save_names_the_scratchpad_and_is_info() {
     assert!(job.err.contains("outside your folders"), "{}", job.err);
     nothing_to_add(&s, "pr-watch read job auth 708335 /etc/708335.log");
 
+    let other_pad = crate::world::bash_path(
+        &crate::world::World::scratchpad_for(Cli::Claude, Path::new(&folder), "sess-2")
+            .join("a.rs")
+            .to_string_lossy(),
+    );
     let save = hook(
         &s,
         &review,
         &json!({
             "tool_name": "Bash",
-            "tool_input": {"command": "pr-watch read save auth 10 src/a.rs /tmp/claude-1000/-proj/sess-2/scratchpad/a.rs"},
+            "tool_input": {"command": format!("pr-watch read save auth 10 src/a.rs {other_pad}")},
             "cwd": folder,
             "session_id": "sess-1"
         }),
@@ -1308,4 +1309,28 @@ fn week_record_tracks_counts_separates_mondays_and_survives_concurrency() {
         .as_str()
         .unwrap()
         .contains("yq 20"));
+}
+
+#[test]
+fn may_read_allows_dev_null_and_nul_and_refuses_neighbors() {
+    let (_s, folder) = world();
+    let review = crate::limits::Limits::parse(
+        Cli::Claude,
+        &limits("review", &folder, &[]),
+        crate::world::no_cache,
+        crate::world::nowhere,
+        crate::world::untracked,
+    )
+    .unwrap();
+    let cwd = if cfg!(windows) {
+        Path::new(r"C:\prw-outside-never-exists")
+    } else {
+        Path::new("/prw-outside-never-exists")
+    };
+    for allowed in ["/dev/null", "NUL", "nul", "Nul"] {
+        assert!(review.may_read(allowed, cwd), "{allowed}");
+    }
+    for denied in ["/dev/nullx", "/dev/null/x", "C:/dev/null", "/dev/disk0"] {
+        assert!(!review.may_read(denied, cwd), "{denied}");
+    }
 }

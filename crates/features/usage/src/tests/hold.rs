@@ -441,8 +441,7 @@ mod pace_gate {
         let mid = START + 3 * DAY;
         let repo = w.dir.join("work-repo");
         std::fs::create_dir_all(&repo).unwrap();
-        let real = prw_types::hostpath::HostPath::canonical(&repo).unwrap();
-        let slug = real.to_string_lossy().replace('/', "-");
+        let slug = prw_core::cli::claude::Claude::slug(&repo);
         let project = w.dir.join("claude").join("projects").join(&slug);
         std::fs::create_dir_all(&project).unwrap();
         std::fs::write(

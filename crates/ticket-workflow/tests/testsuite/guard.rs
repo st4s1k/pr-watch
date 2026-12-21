@@ -403,7 +403,9 @@ fn a_session_reads_its_own_saved_tool_output_and_nothing_else_there() {
 #[test]
 fn a_session_writes_in_its_own_scratchpad_and_not_a_siblings() {
     let (s, folder) = world();
-    let pad = |session: &str| format!("/tmp/claude-1000/-proj/{session}/scratchpad/body.md");
+    let pad = |session: &str| {
+        crate::common::guardworld::claude_temp_path(&s, session, "scratchpad/body.md")
+    };
     for kind in KINDS {
         let limits = limits(kind, &folder, &[]);
         let run = |path: &str| {
@@ -414,7 +416,11 @@ fn a_session_writes_in_its_own_scratchpad_and_not_a_siblings() {
         assert_eq!(run(&pad("s1")).code, 0, "{kind}");
         assert!(refused(&run(&pad("s2"))), "{kind}");
         assert!(
-            refused(&run("/tmp/claude-1000/-proj/s1/other/body.md")),
+            refused(&run(&crate::common::guardworld::claude_temp_path(
+                &s,
+                "s1",
+                "other/body.md"
+            ))),
             "{kind}"
         );
     }
@@ -424,7 +430,9 @@ fn a_session_writes_in_its_own_scratchpad_and_not_a_siblings() {
 fn a_review_saves_a_job_log_only_into_its_own_scratchpad() {
     let (s, folder) = world();
     let review = limits("review", &folder, &[]);
-    let pad = |session: &str| format!("/tmp/claude-1000/-proj/{session}/scratchpad/x.log");
+    let pad = |session: &str| {
+        crate::common::guardworld::claude_temp_path(&s, session, "scratchpad/x.log")
+    };
     let run = |command: &str| {
         let call = json!({"tool_name": "Bash", "tool_input": {"command": command},
             "cwd": folder, "session_id": "s1"});
@@ -451,7 +459,9 @@ fn a_review_saves_a_job_log_only_into_its_own_scratchpad() {
 fn a_review_saves_a_pr_file_only_into_its_own_scratchpad() {
     let (s, folder) = world();
     let review = limits("review", &folder, &[]);
-    let pad = |session: &str| format!("/tmp/claude-1000/-proj/{session}/scratchpad/a.png");
+    let pad = |session: &str| {
+        crate::common::guardworld::claude_temp_path(&s, session, "scratchpad/a.png")
+    };
     let run = |command: &str| {
         let call = json!({"tool_name": "Bash", "tool_input": {"command": command},
             "cwd": folder, "session_id": "s1"});
@@ -477,7 +487,9 @@ fn a_review_saves_a_pr_file_only_into_its_own_scratchpad() {
 #[test]
 fn a_session_reads_its_own_scratchpad_and_not_a_siblings() {
     let (s, folder) = world();
-    let pad = |session: &str| format!("/tmp/claude-1000/-proj/{session}/scratchpad/fixture.sql");
+    let pad = |session: &str| {
+        crate::common::guardworld::claude_temp_path(&s, session, "scratchpad/fixture.sql")
+    };
     for kind in KINDS {
         let limits = limits(kind, &folder, &[]);
         let run = |tool: &str, path: &str| {
@@ -1124,21 +1136,32 @@ fn a_read_refused_in_a_reference_repo_names_prw_read_refs_and_is_info() {
 mod guard_own_output {
     use std::fs;
 
+    use prw_types::hostpath::HostPath;
     use serde_json::json;
 
-    use crate::common::guardworld::{limits, prw_apart, refused, world, KINDS};
-
-    fn tasks(session: &str) -> String {
-        format!("/tmp/claude-1000/-proj/{session}/tasks/b1.output")
-    }
+    use crate::common::guardworld::{claude_temp_path, limits, prw_apart, refused, world, KINDS};
 
     #[test]
     fn a_session_reads_its_own_saved_output_with_bash_and_not_a_siblings() {
         let (s, folder) = world();
         let claude = s.home().join(".claude");
         fs::create_dir_all(claude.join("projects/p/s1/tool-results")).expect("its tool-results");
-        let own = claude.join("projects/p/s1/tool-results/big.txt");
-        let sibling = claude.join("projects/p/s2/tool-results/big.txt");
+        let own = HostPath::to_slashes(
+            &claude
+                .join("projects/p/s1/tool-results/big.txt")
+                .to_string_lossy(),
+        );
+        let sibling = HostPath::to_slashes(
+            &claude
+                .join("projects/p/s2/tool-results/big.txt")
+                .to_string_lossy(),
+        );
+        let settings = HostPath::to_slashes(&claude.join("settings.json").to_string_lossy());
+        let other_txt =
+            HostPath::to_slashes(&claude.join("projects/p/s1/other.txt").to_string_lossy());
+        let own_tasks = claude_temp_path(&s, "s1", "tasks/b1.output");
+        let sibling_tasks = claude_temp_path(&s, "s2", "tasks/b1.output");
+        let other_temp = claude_temp_path(&s, "s1", "other/b1.output");
         for kind in KINDS {
             let limits = limits(kind, &folder, &[]);
             let run = |command: &str| {
@@ -1147,23 +1170,23 @@ mod guard_own_output {
                 prw_apart(&s, &call.to_string(), &["guard", &limits])
             };
             for command in [
-                format!("cat {}", own.display()),
-                format!("head -n 5 {}", own.display()),
-                format!("grep -n error {}", own.display()),
-                format!("rg error {}", own.display()),
-                format!("cat {}", tasks("s1")),
-                format!("tail -n 20 {}", tasks("s1")),
-                format!("grep -c error {}", tasks("s1")),
+                format!("cat {own}"),
+                format!("head -n 5 {own}"),
+                format!("grep -n error {own}"),
+                format!("rg error {own}"),
+                format!("cat {own_tasks}"),
+                format!("tail -n 20 {own_tasks}"),
+                format!("grep -c error {own_tasks}"),
             ] {
                 let said = run(&command);
                 assert_eq!(said.code, 0, "{kind}: {command}: {}", said.err);
             }
             for command in [
-                format!("cat {}", sibling.display()),
-                format!("grep error {}", tasks("s2")),
-                format!("cat {}", claude.join("settings.json").display()),
-                format!("cat {}", claude.join("projects/p/s1/other.txt").display()),
-                "cat /tmp/claude-1000/-proj/s1/other/b1.output".to_string(),
+                format!("cat {sibling}"),
+                format!("grep error {sibling_tasks}"),
+                format!("cat {settings}"),
+                format!("cat {other_txt}"),
+                format!("cat {other_temp}"),
             ] {
                 assert!(refused(&run(&command)), "{kind}: {command}");
             }
@@ -1176,8 +1199,12 @@ mod guard_own_output {
         for kind in KINDS {
             let limits = limits(kind, &folder, &[]);
             let tool = |name: &str, session: &str| {
-                let call = json!({"tool_name": name, "tool_input": {"file_path": tasks(session)},
-                "cwd": folder, "session_id": "s1"});
+                let call = json!({
+                    "tool_name": name,
+                    "tool_input": {"file_path": claude_temp_path(&s, session, "tasks/b1.output")},
+                    "cwd": folder,
+                    "session_id": "s1"
+                });
                 prw_apart(&s, &call.to_string(), &["guard", &limits])
             };
             assert_eq!(tool("Read", "s1").code, 0, "{kind}");

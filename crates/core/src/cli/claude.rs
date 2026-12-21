@@ -9,7 +9,9 @@ use crate::programs;
 use crate::session::{env, EnvError};
 use prw_types::computer::Computer;
 use prw_types::conversationid::ConversationId;
+use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
+use prw_types::System;
 
 use super::cliprovider::CliProvider;
 use super::guardreply::GuardReply;
@@ -158,16 +160,121 @@ impl Claude {
             .or_else(|| Computer::user_dir().map(|home| home.join(".claude")))
     }
 
-    fn slug(path: &Path) -> String {
-        path.to_string_lossy()
+    pub fn slug(path: &Path) -> String {
+        let canonical = HostPath::canonical_prefix(path);
+        HostPath::strip_verbatim(&canonical.to_string_lossy())
             .chars()
             .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
             .collect()
     }
 
+    pub fn own_temp_root_for(
+        system: System,
+        uid: u32,
+        temp_dir: &Path,
+        claude_tmpdir: Option<&Path>,
+    ) -> PathBuf {
+        let leaf = match system {
+            System::Windows => "claude".to_string(),
+            System::Mac | System::Linux => format!("claude-{uid}"),
+        };
+        if let Some(base) = claude_tmpdir.filter(|dir| !dir.as_os_str().is_empty()) {
+            return base.join(leaf);
+        }
+        match system {
+            System::Mac => PathBuf::from(format!("/tmp/{leaf}")),
+            System::Linux | System::Windows => temp_dir.join(leaf),
+        }
+    }
+
+    pub fn own_temp_root() -> PathBuf {
+        let claude_tmpdir = Self::claude_code_tmpdir();
+        Self::own_temp_root_for(
+            System::current(),
+            Computer::user_id(),
+            &std::env::temp_dir(),
+            claude_tmpdir.as_deref(),
+        )
+    }
+
+    fn claude_code_tmpdir() -> Option<PathBuf> {
+        std::env::var_os("CLAUDE_CODE_TMPDIR")
+            .filter(|dir| !dir.is_empty())
+            .map(PathBuf::from)
+    }
+
+    fn eq_part(system: System, a: &str, b: &str) -> bool {
+        match system {
+            System::Windows => a.eq_ignore_ascii_case(b),
+            System::Mac | System::Linux => a == b,
+        }
+    }
+
+    fn under_temp_root_in(system: System, resolved: &str, bases: &[String]) -> Option<Vec<String>> {
+        bases.iter().find_map(|base| {
+            let rest = HostPath::strip_prefix_text(system, resolved, base)?;
+            let first = rest.first()?;
+            let is_claude = match system {
+                System::Windows => first.eq_ignore_ascii_case("claude"),
+                System::Mac | System::Linux => first.starts_with("claude-"),
+            };
+            is_claude.then(|| rest[1..].to_vec())
+        })
+    }
+
+    pub fn under_temp_root_for(
+        system: System,
+        resolved: &Path,
+        temp_dir: &Path,
+        claude_tmpdir: Option<&Path>,
+    ) -> Option<Vec<String>> {
+        let mut bases = Vec::new();
+        if let Some(dir) = claude_tmpdir.filter(|dir| !dir.as_os_str().is_empty()) {
+            bases.push(dir.to_string_lossy().into_owned());
+        }
+        match system {
+            System::Mac => {
+                bases.push("/tmp".into());
+                bases.push("/private/tmp".into());
+            }
+            System::Linux => {
+                bases.push("/tmp".into());
+                bases.push(temp_dir.to_string_lossy().into_owned());
+            }
+            System::Windows => {
+                bases.push(temp_dir.to_string_lossy().into_owned());
+            }
+        }
+        Self::under_temp_root_in(system, &resolved.to_string_lossy(), &bases)
+    }
+
+    pub fn is_temp_root_for(
+        system: System,
+        resolved: &Path,
+        temp_dir: &Path,
+        claude_tmpdir: Option<&Path>,
+    ) -> bool {
+        Self::under_temp_root_for(system, resolved, temp_dir, claude_tmpdir).is_some()
+    }
+
+    pub fn in_claude_temp_for(
+        system: System,
+        resolved: &Path,
+        temp_dir: &Path,
+        claude_tmpdir: Option<&Path>,
+        session: &ConversationId,
+        folder: &str,
+    ) -> bool {
+        Self::under_temp_root_for(system, resolved, temp_dir, claude_tmpdir).is_some_and(|parts| {
+            parts.len() > 3
+                && Self::eq_part(system, &parts[1], session.as_str())
+                && Self::eq_part(system, &parts[2], folder)
+        })
+    }
+
     fn temp_root(cwd: &Path, session: Option<&ConversationId>, sub: &str) -> Option<PathBuf> {
         let session = session?;
-        let base = std::env::temp_dir().join("claude");
+        let base = Self::own_temp_root();
         Some(base.join(Self::slug(cwd)).join(session.as_str()).join(sub))
     }
 
@@ -183,11 +290,11 @@ impl Claude {
     }
 
     fn in_claude_temp(resolved: &Path, session: &ConversationId, folder: &str) -> bool {
-        Self::under_temp_root(resolved).is_some_and(|rest| {
-            let parts: Vec<_> = rest.components().collect();
+        let system = System::current();
+        Self::under_temp_root(resolved).is_some_and(|parts| {
             parts.len() > 3
-                && parts[1].as_os_str() == session.as_str()
-                && parts[2].as_os_str() == folder
+                && Self::eq_part(system, &parts[1], session.as_str())
+                && Self::eq_part(system, &parts[2], folder)
         })
     }
 
@@ -195,13 +302,33 @@ impl Claude {
         Self::under_temp_root(resolved).is_some()
     }
 
-    fn under_temp_root(resolved: &Path) -> Option<&Path> {
-        let raw = PathBuf::from("/tmp");
-        let real = prw_types::hostpath::HostPath::canonical_or(&raw);
-        [raw, real].into_iter().find_map(|root| {
-            let mut rest = resolved.strip_prefix(&root).ok()?.components();
-            let user = rest.next()?.as_os_str().to_string_lossy();
-            user.starts_with("claude-").then_some(rest.as_path())
+    fn under_temp_root(resolved: &Path) -> Option<Vec<String>> {
+        let system = System::current();
+        let mut candidates = Vec::new();
+        if let Some(dir) = Self::claude_code_tmpdir() {
+            candidates.push(dir);
+        }
+        match system {
+            System::Mac => candidates.push(PathBuf::from("/tmp")),
+            System::Linux => {
+                candidates.push(PathBuf::from("/tmp"));
+                candidates.push(std::env::temp_dir());
+            }
+            System::Windows => candidates.push(std::env::temp_dir()),
+        }
+        let mut bases = Vec::new();
+        for dir in candidates {
+            let real = HostPath::canonical_prefix(&dir);
+            bases.push(dir.to_string_lossy().into_owned());
+            if real != dir {
+                bases.push(real.to_string_lossy().into_owned());
+            }
+        }
+        let resolved_real = HostPath::canonical_prefix(resolved);
+        Self::under_temp_root_in(system, &resolved.to_string_lossy(), &bases).or_else(|| {
+            (resolved_real != resolved)
+                .then(|| Self::under_temp_root_in(system, &resolved_real.to_string_lossy(), &bases))
+                .flatten()
         })
     }
 
@@ -480,14 +607,20 @@ impl CliProvider for Claude {
                 .collect();
                 let in_saved = Self::dir().is_some_and(|dir| {
                     let projects = dir.join("projects");
-                    let real = prw_types::hostpath::HostPath::canonical_or(&projects);
-                    [projects, real].into_iter().any(|root| {
-                        resolved.strip_prefix(&root).is_ok_and(|rest| {
-                            let parts: Vec<_> = rest.components().collect();
-                            parts.len() > 3
-                                && parts[1].as_os_str() == session.as_str()
-                                && parts[2].as_os_str() == "tool-results"
-                        })
+                    let system = System::current();
+                    HostPath::strip_prefix(resolved, &projects).is_some_and(|rest| {
+                        let parts: Vec<_> = rest.components().collect();
+                        parts.len() > 3
+                            && Self::eq_part(
+                                system,
+                                &parts[1].as_os_str().to_string_lossy(),
+                                session.as_str(),
+                            )
+                            && Self::eq_part(
+                                system,
+                                &parts[2].as_os_str().to_string_lossy(),
+                                "tool-results",
+                            )
                     })
                 });
                 OwnPath::in_roots(resolved, &roots)
@@ -509,11 +642,10 @@ impl CliProvider for Claude {
 
     fn folder_log(&self, folder: &Path, id: &ConversationId) -> Option<PathBuf> {
         let projects = Self::dir()?.join("projects");
-        let real = prw_types::hostpath::HostPath::canonical_or(folder);
-        [folder, real.as_path()]
-            .iter()
-            .map(|path| projects.join(Self::slug(path)).join(format!("{id}.jsonl")))
-            .find(|log| log.is_file())
+        let log = projects
+            .join(Self::slug(folder))
+            .join(format!("{id}.jsonl"));
+        log.is_file().then_some(log)
     }
 
     fn parse_log(&self, text: &str) -> Vec<LogEntry> {

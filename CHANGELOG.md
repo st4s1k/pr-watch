@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Windows paths and session scratchpads work
+
+- **Fixed** Reference repo names, instruction file paths, chat attachments, and local file links now handle Windows drive and share paths.
+- **Fixed** On Windows and Linux, sessions read and write their own scratchpad, saved output, memory notes, and `/dev/null` while other sessions stay blocked.
+
 ### Windows sessions start, hear prompts, and end
 
 - **Fixed** On Windows, piped `pr-watch` and `ticket-workflow` commands finish right after starting a session while the session keeps running.

@@ -2279,12 +2279,22 @@ mod session_surface {
         all
     }
 
-    fn operand(words: &[String]) -> &'static str {
+    fn operand(words: &[String]) -> String {
         match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-            ["jira", ..] => " PRJ-1",
-            ["sessions", ..] => " 0123abcd list",
-            ["read", "job" | "run-log"] => " orders 1 /tmp/claude-1/-p/s1/scratchpad/x.log",
-            _ => "",
+            ["jira", ..] => " PRJ-1".into(),
+            ["sessions", ..] => " 0123abcd list".into(),
+            ["read", "job" | "run-log"] => {
+                let path = prw_core::cli::claude::Claude::own_temp_root()
+                    .join("-p")
+                    .join("s1")
+                    .join("scratchpad")
+                    .join("x.log");
+                format!(
+                    " orders 1 {}",
+                    prw_types::hostpath::HostPath::to_slashes(&path.to_string_lossy())
+                )
+            }
+            _ => String::new(),
         }
     }
 

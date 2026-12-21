@@ -3,6 +3,7 @@ use std::path::{Component, Path, PathBuf};
 use prw_action::action::Word;
 use prw_core::cli::call::Call;
 use prw_core::cli::tools::Tools;
+use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
 use prw_types::ConversationId;
 use serde_json::Value;
@@ -282,7 +283,7 @@ impl<'a> ToolCall<'a> {
         }
         if let Some(state_dir) = self.state_dir {
             let root = crate::limits::resolve(&state_dir.join(""), cwd);
-            if let Ok(rest) = target.strip_prefix(&root) {
+            if let Some(rest) = HostPath::strip_prefix(&target, &root) {
                 let allowed = match rest
                     .components()
                     .next()
@@ -325,10 +326,15 @@ impl<'a> ToolCall<'a> {
         })
     }
 
+    fn relative_to_pad<'p>(target: &'p Path, own_pad: Option<&Path>) -> std::borrow::Cow<'p, Path> {
+        match own_pad.and_then(|pad| HostPath::strip_prefix(target, pad)) {
+            Some(rest) => std::borrow::Cow::Owned(rest),
+            None => std::borrow::Cow::Borrowed(target),
+        }
+    }
+
     fn agent_parent_dir(target: &Path, own_pad: Option<&Path>) -> Option<&'static str> {
-        let path = own_pad
-            .and_then(|pad| target.strip_prefix(pad).ok())
-            .unwrap_or(target);
+        let path = Self::relative_to_pad(target, own_pad);
         let last = path.components().next_back().and_then(|part| match part {
             Component::Normal(name) => name.to_str().map(str::to_ascii_lowercase),
             _ => None,
@@ -343,9 +349,7 @@ impl<'a> ToolCall<'a> {
     }
 
     fn agent_config(target: &Path, own_pad: Option<&Path>) -> Option<&'static str> {
-        let path = own_pad
-            .and_then(|pad| target.strip_prefix(pad).ok())
-            .unwrap_or(target);
+        let path = Self::relative_to_pad(target, own_pad);
         let parts: Vec<String> = path
             .components()
             .filter_map(|part| match part {

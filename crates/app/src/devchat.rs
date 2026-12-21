@@ -172,7 +172,7 @@ impl DevChatApi {
     fn configure_program(&self) {
         let chosen = self
             .program
-            .as_ref()
+            .as_deref()
             .map(prw_types::hostpath::HostPath::canonical_or)
             .or_else(|| {
                 let exe = std::env::current_exe().ok();

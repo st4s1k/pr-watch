@@ -1,5 +1,7 @@
 use prw_types::binary::Binary;
+use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
+use prw_types::System;
 use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
@@ -81,6 +83,10 @@ impl Limits {
             names: kinds::names(),
         })?;
         let skill = REVIEW_SKILL.to_string();
+        let anchor = raw.folders.first().map_or_else(
+            || PathBuf::from("/"),
+            |folder| HostPath::root_of(&expand(folder)),
+        );
         let folders: Vec<PathBuf> = raw
             .folders
             .iter()
@@ -92,23 +98,21 @@ impl Limits {
                     .filter(|dir| !dir.is_empty() && matches!(kind, Kind::Review)),
             )
             .chain(matches!(kind, Kind::Review).then_some(&skill))
-            .map(|folder| resolve(&expand(folder), Path::new("/")))
+            .map(|folder| resolve(&expand(folder), &anchor))
             .collect();
         let readable = folders
             .iter()
             .cloned()
-            .chain(
-                matches!(kind, Kind::Review).then(|| resolve(&expand(TEAM_FILE), Path::new("/"))),
-            )
+            .chain(matches!(kind, Kind::Review).then(|| resolve(&expand(TEAM_FILE), &anchor)))
             .chain(
                 raw.read
                     .iter()
-                    .flat_map(|folder| with_links(&resolve(&expand(folder), Path::new("/")))),
+                    .flat_map(|folder| with_links(&resolve(&expand(folder), &anchor))),
             )
             .chain(
                 lines_of(&raw.reads_file)
                     .iter()
-                    .map(|place| resolve(&expand(place), Path::new("/"))),
+                    .map(|place| resolve(&expand(place), &anchor)),
             )
             .collect();
         Ok(Limits {
@@ -119,7 +123,7 @@ impl Limits {
             memory: folders
                 .first()
                 .and_then(|start| cli.provider().memory_folder(start))
-                .map(|path| resolve(&path, Path::new("/"))),
+                .map(|path| resolve(&path, &anchor)),
             folders,
             readable,
             jira_keys: each_once(raw.jira_keys.into_iter().chain(lines_of(&raw.keys_file))),
@@ -143,9 +147,11 @@ impl Limits {
     }
 
     pub fn owns_folder_under(&self, base: &Path, path: &Path) -> bool {
-        self.folders
-            .iter()
-            .any(|folder| folder.starts_with(base) && folder != base && path.starts_with(folder))
+        self.folders.iter().any(|folder| {
+            HostPath::is_under(folder, base)
+                && !HostPath::same(folder, base)
+                && HostPath::is_under(path, folder)
+        })
     }
 
     pub fn is_tracked(&self, path: &str, cwd: &Path) -> bool {
@@ -155,7 +161,7 @@ impl Limits {
     pub fn is_own_memory(&self, path: &str, cwd: &Path) -> bool {
         self.memory
             .as_ref()
-            .is_some_and(|memory| resolve(&expand(path), cwd).starts_with(memory))
+            .is_some_and(|memory| HostPath::is_under(&resolve(&expand(path), cwd), memory))
     }
 
     pub(crate) fn ref_repo_line(&self, path: &str, cwd: &Path) -> Option<String> {
@@ -239,25 +245,26 @@ impl Limits {
 
     pub fn is_tokens_path(path: &str, cwd: &Path, state_dir: Option<&StateDir>) -> bool {
         let resolved = resolve(&expand(path), cwd);
-        let default_tokens = resolve(&expand("~/.pr-watch/tokens"), Path::new("/"));
+        let anchor = HostPath::root_of(cwd);
+        let default_tokens = resolve(&expand("~/.pr-watch/tokens"), &anchor);
         if inside(&resolved, &[default_tokens]) {
             return true;
         }
-        if state_dir.is_some_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), Path::new("/"))]))
-        {
+        if state_dir.is_some_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), &anchor)])) {
             return true;
         }
-        StateDir::find(None)
-            .is_ok_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), Path::new("/"))]))
+        StateDir::find(None).is_ok_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), &anchor)]))
     }
 
     pub fn may_read(&self, path: &str, cwd: &Path) -> bool {
         if Self::is_tokens_path(path, cwd, None) {
             return false;
         }
+        if path == "/dev/null" || path.eq_ignore_ascii_case("nul") {
+            return true;
+        }
         let path = resolve(&expand(path), cwd);
-        path == Path::new("/dev/null")
-            || (!Claude::is_temp_root(&path) && inside(&path, &self.readable))
+        !Claude::is_temp_root(&path) && inside(&path, &self.readable)
     }
 }
 
@@ -329,7 +336,9 @@ fn with_links(folder: &Path) -> Vec<PathBuf> {
 }
 
 fn inside(path: &Path, folders: &[PathBuf]) -> bool {
-    folders.iter().any(|folder| path.starts_with(folder))
+    folders
+        .iter()
+        .any(|folder| HostPath::is_under(path, folder))
 }
 
 pub(crate) fn expand(path: &str) -> PathBuf {
@@ -348,8 +357,13 @@ fn dirs_home() -> Option<PathBuf> {
 
 fn is_under_skills(expanded: &Path, resolved: &Path, cwd: &Path) -> bool {
     let skills = expand(SKILLS_DIR);
-    resolved.starts_with(resolve(&skills, Path::new("/")))
-        || clean(expanded, cwd).starts_with(clean(&skills, Path::new("/")))
+    let anchor = HostPath::root_of(cwd);
+    HostPath::is_under(resolved, &resolve(&skills, &anchor))
+        || HostPath::is_under_for(
+            System::current(),
+            &clean(expanded, cwd),
+            &clean(&skills, &anchor),
+        )
 }
 
 fn clean(path: &Path, cwd: &Path) -> PathBuf {

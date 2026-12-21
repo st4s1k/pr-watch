@@ -104,16 +104,8 @@ fn a_session_checks_a_scripts_syntax_with_bash_n_in_its_own_scratchpad() {
     let review = limits("review", &folder, &[]);
     let cwd = Path::new(&folder);
     for cli in [Cli::Claude, Cli::Agy] {
-        let (own, other) = match cli {
-            Cli::Claude => (
-                "/tmp/claude-502/-proj/sess-1/scratchpad".to_string(),
-                "/tmp/claude-502/-proj/sess-2/scratchpad".to_string(),
-            ),
-            Cli::Agy => (
-                bash_path(&World::scratchpad_for(cli, cwd, "sess-1").to_string_lossy()),
-                bash_path(&World::scratchpad_for(cli, cwd, "sess-2").to_string_lossy()),
-            ),
-        };
+        let own = bash_path(&World::scratchpad_for(cli, cwd, "sess-1").to_string_lossy());
+        let other = bash_path(&World::scratchpad_for(cli, cwd, "sess-2").to_string_lossy());
         let run = |command: &str| match cli {
             Cli::Claude => hook(
                 &s,

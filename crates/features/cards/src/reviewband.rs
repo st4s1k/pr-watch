@@ -7,10 +7,20 @@ use crate::section::Section;
 
 const CALM: &str = "nothing needs you";
 
+#[cfg(any(test, feature = "mocks"))]
+static WINDOW_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 pub struct ReviewBand;
 
 impl ReviewBand {
+    #[cfg(any(test, feature = "mocks"))]
+    pub fn window_calls() -> usize {
+        WINDOW_CALLS.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub fn window(answer: &Value, now: i64) -> Value {
+        #[cfg(any(test, feature = "mocks"))]
+        WINDOW_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let prs: Vec<&Value> = list(&answer["repos"])
             .iter()
             .flat_map(|repo| list(&repo["prs"]))

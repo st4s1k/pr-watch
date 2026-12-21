@@ -3,6 +3,9 @@ use std::io::Write as _;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use prw_cards::mineband::MineBand;
+use prw_cards::panel::Panel;
+use prw_cards::reviewband::ReviewBand;
 use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
@@ -15,12 +18,14 @@ use prw_store::keep::Keep;
 use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::claim::{Claim, Holder};
+use prw_types::clock;
 use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::Sent;
 use crate::cards::tests::{EnvGuard, FakeParts};
+use crate::cards::CardRoutes;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
 use prw_types::fresh_dir;
@@ -313,6 +318,74 @@ async fn a_page_read_runs_as_many_statements_at_ten_times_the_prs() {
     let small = statements_of_a_read("statements-small", Size::SMALL).await;
     let large = statements_of_a_read("statements-large", Size::SMALL.times(10)).await;
     assert_eq!(large, small, "60 PRs: {small}, 600 PRs: {large}");
+}
+
+struct BandsOfARead {
+    reviews: usize,
+    mine: usize,
+    panel: Option<prw_answers::panel::PanelAnswer>,
+    built: prw_answers::panel::PanelAnswer,
+}
+
+async fn bands_of_a_read(name: &str) -> BandsOfARead {
+    let world = World::build(name, Size::SMALL);
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::signed_in_at(SITE));
+    let runtime = AppRuntime::start_idle(world.state_dir.clone(), parts, lock)
+        .await
+        .unwrap();
+    let reading = Arc::clone(&runtime);
+    let read = tokio::task::spawn_blocking(move || {
+        let reviews = ReviewBand::window_calls();
+        let mine = MineBand::band_calls();
+        let slices = Sent::read(&reading);
+        let reviews = ReviewBand::window_calls() - reviews;
+        let mine = MineBand::band_calls() - mine;
+        let conn = reading.reader().unwrap();
+        let (state, update) = CardRoutes::state_on_with_update(&reading, &conn).unwrap();
+        let some = |rows: &Value| rows.as_array().is_some_and(|rows| !rows.is_empty());
+        assert!(some(&state["myPrs"]));
+        assert!(state["repos"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|repo| some(&repo["prs"])));
+        BandsOfARead {
+            reviews,
+            mine,
+            panel: slices.panel,
+            built: Panel::of_typed(&state, &update, clock::now(), cfg!(feature = "plus")),
+        }
+    })
+    .await
+    .unwrap();
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&world.dir);
+    read
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_read_builds_the_review_band_and_the_my_prs_band_once() {
+    let read = bands_of_a_read("bands-once").await;
+    let said = format!(
+        "ReviewBand::window {} times, MineBand::band {} times",
+        read.reviews, read.mine
+    );
+    assert_eq!(read.reviews, 1, "{said}");
+    assert_eq!(read.mine, usize::from(cfg!(feature = "plus")), "{said}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_panel_of_a_page_read_is_the_panel_built_from_its_state() {
+    let read = bands_of_a_read("bands-panel").await;
+    let panel = read.panel.unwrap();
+    let mine = panel.tiles.iter().find(|tile| tile.id == "mine");
+    assert_eq!(
+        mine.is_some_and(|tile| tile.count > 0),
+        cfg!(feature = "plus")
+    );
+    assert_eq!(panel, read.built);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

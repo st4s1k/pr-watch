@@ -305,3 +305,64 @@ fn the_keys_are_the_keys_of_the_window_cards() {
 fn no_prs_of_mine_have_no_keys() {
     assert_eq!(MineBand::keys(&json!({})), Vec::<String>::new());
 }
+
+fn ordered_three() -> Value {
+    let pr = |number: u32, active: &str, hover: &str, tell: Value, step: &str| {
+        json!({"repo": "api", "number": number, "title": "PR", "activeAt": active,
+        "ticketClaim": {"hover": hover}, "thread": {"tell": tell, "told": {}},
+        "review": {"findings": []},
+        "past": {"reviewed": {
+            "head": "9c5502d", "startedAt": "2026-11-23T10:00:00Z", "endedAt": "2026-11-23T10:06:00Z",
+            "title": "Reviewed",
+            "steps": [{"name": step, "what": "reads the changed files", "state": "done", "why": null, "actions": 1}],
+            "did": [[step, "read `src/main.rs`", "to see it", 1, "read"]],
+        }}})
+    };
+    json!({
+        "myPrs": [
+            pr(1, "2026-11-23T10:00:00Z", "first stored", json!({"state": "ended"}), "Code"),
+            pr(2, "2026-11-23T12:00:00Z", "second stored", json!({"state": "stopped"}), "Tests"),
+            pr(3, "2026-11-23T11:00:00Z", "third stored", json!({"state": "started", "session": "api-3"}), "Ticket"),
+        ],
+        "background": {"active": true},
+    })
+}
+
+#[test]
+fn each_window_card_carries_the_extras_of_its_own_pr_when_the_sort_moves_them() {
+    let world = ordered_three();
+    let now = prw_types::clock::parse("2026-11-23T13:00:00Z").unwrap();
+    let band = MineBand::window(&world, now);
+    let keys: Vec<&str> = band["cards"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|card| card["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["api#2", "api#3", "api#1"]);
+    let extras_of = |key: &str| {
+        let pr = world["myPrs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|pr| crate::minerow::Row::of(pr).key() == key)
+            .unwrap();
+        crate::minerow::Row::of(pr).window_extras(&world, now)
+    };
+    for field in ["go", "tell", "did"] {
+        let all: Vec<Value> = keys
+            .iter()
+            .map(|key| extras_of(key)[field].clone())
+            .collect();
+        assert!(
+            all[0] != all[1] && all[1] != all[2] && all[0] != all[2],
+            "{field} must differ between the PRs: {all:?}"
+        );
+    }
+    for (card, key) in band["cards"].as_array().unwrap().iter().zip(&keys) {
+        let extras = extras_of(key);
+        for field in ["go", "tell", "did"] {
+            assert_eq!(card[field], extras[field], "{field} of {key}");
+        }
+    }
+}

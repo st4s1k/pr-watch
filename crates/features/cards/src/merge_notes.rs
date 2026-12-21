@@ -1,6 +1,6 @@
 use prw_pr::blockers::Blockers;
 use prw_pr::call::Call;
-use prw_pr::engine::HAND_TICKED;
+use prw_pr::engine::{BRANCH_DELETED, HAND_TICKED, MERGED_GONE};
 use prw_pr::mergeafter::MergeAfter;
 use prw_pr::picture::Picture;
 use prw_pr::pictureshelf::PictureShelf;
@@ -55,9 +55,9 @@ impl MergeNotes {
             refused: refusal.as_ref().map(|r| r.why.clone()).unwrap_or_default(),
             refused_yours: refusal.is_some_and(|r| r.yours(pic.head_str())),
             branch: BranchState {
-                gone: keep::Keep::on(conn).note_get("merged-gone", key)?.is_some(),
+                gone: keep::Keep::on(conn).note_get(MERGED_GONE, key)?.is_some(),
                 deleted: keep::Keep::on(conn)
-                    .note_get("branch-deleted", key)?
+                    .note_get(BRANCH_DELETED, key)?
                     .is_some(),
             },
             branch_refused: keep::Keep::on(conn)

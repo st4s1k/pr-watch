@@ -128,23 +128,44 @@ impl Moves<'_> {
     }
 
     fn clear(&self, conn: &Db, key: &str) {
-        if Self::flag(conn, key).is_some_and(|flag| flag["error"] == true) {
+        self.recover_from(key, Self::flag(conn, key).as_ref());
+        Self::forget(conn, key);
+    }
+
+    fn recover_from(&self, key: &str, flag: Option<&Value>) {
+        if flag.is_some_and(|flag| flag["error"] == true) {
             prw_errors::Record::recovered(self.state_dir, &source(key));
         }
+    }
+
+    fn forget(conn: &Db, key: &str) {
         keep::Keep::on(conn)
             .note_del(KIND, key)
             .or_log("ticket move flag");
     }
 
-    fn forget_old(&self, conn: &Db) {
-        for (name, _) in keep::Keep::on(conn).notes(KIND).unwrap_or_default() {
-            if name.contains(':') {
-                prw_errors::Record::recovered(self.state_dir, &source(&name));
-                keep::Keep::on(conn)
-                    .note_del(KIND, &name)
-                    .or_log("ticket move flag");
-            }
-        }
+    fn put_unless_answered(
+        conn: &mut Db,
+        key: &str,
+        kept: Option<&Value>,
+        flag: Option<&Value>,
+    ) -> bool {
+        let written = Db::write_step_in(
+            conn,
+            |conn| conn,
+            |conn| -> Result<bool, prw_store::store::SqlError> {
+                if Self::flag(conn, key).as_ref() != kept {
+                    return Ok(false);
+                }
+                match flag {
+                    Some(flag) => Self::put(conn, key, flag),
+                    None => Self::forget(conn, key),
+                }
+                Ok(true)
+            },
+        );
+        written.as_ref().or_log("ticket move flag");
+        written.unwrap_or(false)
     }
 
     fn due<'r>(&self, conn: &Db, round: &'r Round, target: Option<&str>) -> Vec<Due<'r>> {
@@ -182,6 +203,7 @@ impl Moves<'_> {
         .due()
     }
 
+    #[cfg(test)]
     pub fn follow(
         &self,
         reg: &Registry,
@@ -230,7 +252,6 @@ impl Moves<'_> {
         input: &MoveRead<'_>,
     ) -> Vec<String> {
         let MoveRead { read, now, shelf } = *input;
-        self.forget_old(conn);
         let rows = read::all(read);
         let delivered = LocalWork::delivered(self.state_dir, conn, &rows);
         let round = Round::new(
@@ -315,12 +336,14 @@ impl Moves<'_> {
             carries: self.carries(conn, check.round, key),
         }
         .decide();
+        if !Self::put_unless_answered(conn, key, kept.as_ref(), settled.flag.as_ref()) {
+            return lines;
+        }
         if settled.recovered {
             prw_errors::Record::recovered(self.state_dir, &source(key));
         }
-        match &settled.flag {
-            Some(flag) => Self::put(conn, key, flag),
-            None => self.clear(conn, key),
+        if settled.flag.is_none() {
+            self.recover_from(key, kept.as_ref());
         }
         if let Some(Left { hand_at, closed }) = settled.left {
             lines.extend(self.left(reg, conn, check, key, hand_at.as_deref(), closed));

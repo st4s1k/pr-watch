@@ -223,9 +223,20 @@ impl Branch {
         }
         let _ = fs::create_dir_all(self.root.parent().unwrap_or(&self.root));
         let aside = self.root.with_file_name("queue.before");
-        if self.root.is_dir() {
-            let _ = fs::rename(&self.root, &aside);
+        let left = format!(
+            "queue.before is left from an earlier set-up at {}",
+            aside.display()
+        );
+        if aside.exists() && self.root.is_dir() {
+            self.say(&format!("{left}: move it away, then run again"));
+            return false;
         }
+        if aside.exists() {
+            self.say(&format!(
+                "{left}: not used, the new worktree keeps the branch's files"
+            ));
+        }
+        let moved = self.root.is_dir() && fs::rename(&self.root, &aside).is_ok();
         let added = self.git_repo(&[
             "worktree",
             "add",
@@ -233,7 +244,7 @@ impl Branch {
             &self.root.display().to_string(),
             BRANCH,
         ]);
-        if aside.is_dir() {
+        if moved {
             if added.ok() {
                 Branch::copy_dir(&aside, &self.root);
                 let _ = fs::remove_dir_all(&aside);

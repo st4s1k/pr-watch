@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::fresh_dir;
 
 #[test]
 fn a_fable_reply_weighs_twice_an_opus_one() {
@@ -53,9 +54,7 @@ fn agy_transcript_counts_units_at_weight_one_and_names_the_model() {
 fn stale_and_deleted_files_leave_read_cache_on_next_read() {
     use std::time::{Duration, SystemTime};
 
-    let dir = std::env::temp_dir().join(format!("prw-units-evict-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-units-evict");
     let line = r#"{"requestId":"r1","timestamp":"2026-12-19T10:00:00Z","message":{"id":"m1","model":"claude-opus-4","usage":{"output_tokens":10}}}"#;
 
     let old_log = dir.join("old.jsonl");
@@ -94,9 +93,7 @@ fn reader_parsing_one_log_does_not_block_reader_of_another_log() {
     use std::sync::mpsc;
     use std::thread;
 
-    let dir = std::env::temp_dir().join(format!("prw-units-lock-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-units-lock");
     let line = r#"{"requestId":"r1","timestamp":"2026-12-19T10:00:00Z","message":{"id":"m1","model":"claude-opus-4","usage":{"output_tokens":10}}}"#;
 
     let log_a = dir.join("a.jsonl");

@@ -6,6 +6,7 @@ use prw_store::store;
 use serde_json::json;
 
 use super::*;
+use prw_types::fresh_dir;
 
 const NOW: i64 = 1_793_793_600;
 const WEEK_RESET: &str = "2026-11-08T00:00:00+00:00";
@@ -33,9 +34,7 @@ impl AgyUsage for FakeAgyUsage {
 
 fn lines_of(name: &str, read: Plan, prep: impl FnOnce(&StateDir, &Db)) -> Vec<String> {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    let dir = std::env::temp_dir().join(format!("prw-answer-{name}-{}", std::process::id()));
-    std::fs::remove_dir_all(&dir).ok();
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-answer-{name}"));
     std::env::set_var("CLAUDE_CONFIG_DIR", dir.join("claude"));
     let state_dir = StateDir::new(&dir);
     Settings::put(&state_dir, &["usage", "read"], json!(true)).unwrap();
@@ -544,9 +543,7 @@ fn dual_provider_source_hold_pill_matches_held_source_only() {
         }
     }
 
-    let dir = std::env::temp_dir().join(format!("prw-answer-hold-pill-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-answer-hold-pill");
     let empty_bin = dir.join("empty-bin");
     std::fs::create_dir_all(&empty_bin).unwrap();
     let prev_path = std::env::var_os("PATH");

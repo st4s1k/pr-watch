@@ -7,6 +7,7 @@ use prw_store::store;
 
 use super::*;
 use crate::reading::ESTIMATED_FOR;
+use prw_types::fresh_dir;
 
 struct Scripted {
     replies: Mutex<Vec<Result<Vec<UsageGroup>, ProviderError>>>,
@@ -62,9 +63,7 @@ fn failed() -> Result<Vec<UsageGroup>, ProviderError> {
 }
 
 fn state(name: &str) -> StateDir {
-    let dir = std::env::temp_dir().join(format!("prw-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-{name}"));
     StateDir::new(&dir)
 }
 

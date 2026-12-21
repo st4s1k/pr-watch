@@ -19,9 +19,7 @@ struct World {
 impl World {
     fn new(name: &str, read: bool) -> World {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-        let dir = std::env::temp_dir().join(format!("prw-hold-{name}-{}", std::process::id()));
-        std::fs::remove_dir_all(&dir).ok();
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = prw_types::fresh_dir(&format!("prw-hold-{name}"));
         std::env::set_var("CLAUDE_CONFIG_DIR", dir.join("claude"));
         let state_dir = StateDir::new(&dir);
         Settings::put(&state_dir, &["usage", "read"], json!(read)).unwrap();

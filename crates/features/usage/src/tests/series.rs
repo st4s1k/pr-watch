@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::fresh_dir;
 
 #[test]
 fn a_point_is_kept_when_the_last_is_a_quarter_hour_old() {
@@ -24,9 +25,7 @@ fn monotonic_snaps_clamp_downward_jitter_within_week_and_isolate_sources() {
     use prw_store::store;
     use prw_types::statedir::StateDir;
 
-    let dir = std::env::temp_dir().join(format!("prw-series-mono-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-series-mono");
     let state_dir = StateDir::new(&dir);
     let mut conn = store::open(&state_dir.db()).unwrap();
 
@@ -71,9 +70,7 @@ fn keep_all_writes_claude_snaps_with_total_and_prwatch_split() {
         }
     }
 
-    let dir = std::env::temp_dir().join(format!("prw-series-keep-all-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-series-keep-all");
     let state_dir = StateDir::new(&dir);
     let mut conn = store::open(&state_dir.db()).unwrap();
 

@@ -82,9 +82,7 @@ mod waiting {
     }
 
     fn world(name: &str, reading_age: Option<i64>) -> (Db, StateDir) {
-        let dir = std::env::temp_dir().join(format!("prw-usage-{name}-{}", std::process::id()));
-        std::fs::remove_dir_all(&dir).ok();
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = prw_types::fresh_dir(&format!("prw-usage-{name}"));
         let state_dir = StateDir::new(&dir);
         Settings::put(&state_dir, &["usage", "read"], json!(true)).unwrap();
         let mut conn = store::open(&state_dir.db()).unwrap();

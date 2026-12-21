@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stop on a running review stays a stop when a check runs at the same moment
+
+- **Fixed** Stop on a running review now ends the pass before it closes the session. A check that ran in between
+  used to take the stop for a crash and start the review again by itself.
+
 ### On Windows each session has a pipe name of its own, and the host copy is never used half-written
 
 - **Fixed** On Windows, two sessions whose names differ only in a sign, like `web_app` and `web-app`, no longer share one pipe. A second start no longer says the first runs already, and End or typed text reaches the right session.

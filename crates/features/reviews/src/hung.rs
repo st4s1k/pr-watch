@@ -152,31 +152,25 @@ impl<'a> Hung<'a> {
         cause: StopCause,
         version: Option<i64>,
     ) -> Result<bool, Failure> {
-        let key_s = key.to_string();
-        let session = lane.write(move |ctx| {
+        let (key_s, owned_who) = (key.to_string(), OwnedWho::of(who));
+        let (retried, session) = lane.write(move |ctx| {
+            let pass = ReviewPass::of(&key_s);
             if let Some(expected) = version {
-                ReviewPass::of(&key_s).assert_version(ctx, expected)?;
+                pass.assert_version(ctx, expected)?;
             }
             Lock::record_stop(ctx.conn, &key_s, cause)?;
-            Ok::<_, Failure>(
-                ReviewPass::of(&key_s)
-                    .session(ctx)?
-                    .and_then(|id| id.parse().ok())
-                    .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
-                    .filter(|session| session.state != "ended"),
-            )
+            let session = pass
+                .session(ctx)?
+                .and_then(|id| id.parse().ok())
+                .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
+                .filter(|session| session.state != "ended");
+            pass.advance(ctx, event, owned_who.as_who())?;
+            Ok::<_, Failure>((Stops::record(ctx, &key_s, cause)?, session))
         })??;
         if let Some(session) = session {
             self.close_session_in(lane, &session)?;
         }
-        let (key_s, owned_who) = (key.to_string(), OwnedWho::of(who));
-        lane.write(move |ctx| {
-            if let Some(expected) = version {
-                ReviewPass::of(&key_s).assert_version(ctx, expected)?;
-            }
-            ReviewPass::of(&key_s).advance(ctx, event, owned_who.as_who())?;
-            Stops::record(ctx, &key_s, cause)
-        })?
+        Ok(retried)
     }
 }
 

@@ -184,7 +184,7 @@ impl CheckMeanwhile {
         let mut reg = prw_store::registry::Registry::default();
         prw_pr::register(&mut reg);
         crate::register(&mut reg);
-        let mut sessions = prw_core::sessions::MockSessions::new();
+        let (mut sessions, programs) = World::fakes();
         sessions
             .expect_info()
             .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
@@ -193,10 +193,6 @@ impl CheckMeanwhile {
             Ok(())
         });
         sessions.expect_end().returning(|_| Ok(()));
-        let mut programs = prw_core::programs::MockPrograms::new();
-        programs
-            .expect_docker_prune()
-            .returning(|_| Ok(String::new()));
         let mocks = Mocks::default();
         let mut found = ();
         let mut round = Round {

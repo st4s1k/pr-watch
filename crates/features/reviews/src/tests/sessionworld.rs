@@ -80,17 +80,22 @@ impl World {
         let mut reg = Registry::default();
         prw_pr::register(&mut reg);
         crate::register(&mut reg);
-        let mut programs = MockPrograms::new();
-        programs
-            .expect_docker_prune()
-            .returning(|_| Ok(String::new()));
+        let (sessions, programs) = Self::fakes();
         Self {
             dir,
             conn,
             reg,
-            sessions: MockSessions::new(),
+            sessions,
             programs,
         }
+    }
+
+    pub(crate) fn fakes() -> (MockSessions, MockPrograms) {
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        (MockSessions::new(), programs)
     }
 
     pub(crate) fn state_dir(&self) -> StateDir {

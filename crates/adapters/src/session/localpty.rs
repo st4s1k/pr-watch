@@ -10,6 +10,8 @@ use prw_core::processtree::ProcessTree;
 use prw_core::session::{env, LocalSize, LocalSnapshot, LocalTerm};
 use thiserror::Error;
 
+use super::ptyread::PtyRead;
+
 const WRITER_CAPACITY: usize = 256;
 const CLOSE_WAIT: Duration = Duration::from_millis(300);
 
@@ -172,6 +174,11 @@ impl LocalPty {
         }));
         let exited_signal = Arc::new((Mutex::new(false), Condvar::new()));
         let writer = spawn_writer(writer_io);
+        let output: Box<dyn Read + Send> = if cfg!(windows) {
+            Box::new(PtyRead::new(output, writer.clone()))
+        } else {
+            output
+        };
         spawn_reader(output, Arc::clone(&buffer), Arc::clone(&wake));
         spawn_waiter(child, Arc::clone(&buffer), wake, Arc::clone(&exited_signal));
         let mut inner = self.lock();

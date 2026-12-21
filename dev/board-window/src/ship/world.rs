@@ -1309,14 +1309,10 @@ impl ShipRelease for Real {
             return;
         }
         let file = self.flight_file(folder);
-        match record.and_then(|r| serde_json::to_string(r).ok()) {
-            Some(line) => {
-                let _ = files::put_unique(&file, &format!("{line}\n"));
-            }
-            None => {
-                let _ = fs::remove_file(file);
-            }
-        }
+        let _ = match record.and_then(|r| serde_json::to_string(r).ok()) {
+            Some(line) => files::put_unique(&file, &format!("{line}\n")).is_ok(),
+            None => fs::remove_file(file).is_ok(),
+        };
     }
 
     fn suite(&self, sha: &str) -> Suite {

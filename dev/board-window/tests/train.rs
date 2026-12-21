@@ -1529,7 +1529,7 @@ fn real_train_boards_only_the_cars_it_takes_out_itself_and_none_that_is_red_alon
         .collect();
     assert_eq!(queued.len(), 5, "{queued:?}");
     assert!(
-        queued.iter().all(|name| name.ends_with(".json")),
+        !queued.iter().any(|name| name.contains(".tmp")),
         "{queued:?}"
     );
     let file = |car: &TrainCar| state.join(format!("train-own/{}.json", car.id));

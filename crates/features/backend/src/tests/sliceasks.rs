@@ -197,6 +197,62 @@ async fn the_history_from_the_slice_keys_equals_the_history_from_the_database() 
     world.end(runtime).await;
 }
 
+fn open_history_wakes(rt: &AppRuntime, sd: &StateDir, parts: &dyn BackendParts) -> usize {
+    let _ = rt.woken();
+    HistoryRoutes::history_typed(sd, &rt.registry, parts, Some(rt), true).unwrap();
+    usize::from(rt.woken())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_open_history_with_nothing_to_write_leaves_the_page_reader_asleep() {
+    let world = World::build("history-asleep");
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here, asked) = (Arc::clone(&runtime), world.clone(), Arc::clone(&parts));
+    let wakes = tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        let sd = here.state_dir.clone();
+        here.seed();
+        HistoryRoutes::history_typed(&sd, &rt.registry, &*asked, Some(&rt), true).unwrap();
+        (0..3)
+            .map(|_| open_history_wakes(&rt, &sd, &*asked))
+            .sum::<usize>()
+    })
+    .await
+    .unwrap();
+    assert_eq!(wakes, 0);
+    world.end(runtime).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_open_history_that_links_a_new_pr_wakes_the_page_reader_once() {
+    let world = World::build("history-wakes");
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here, asked) = (Arc::clone(&runtime), world.clone(), Arc::clone(&parts));
+    let (wakes, linked) = tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        let sd = here.state_dir.clone();
+        here.seed();
+        let wakes = open_history_wakes(&rt, &sd, &*asked);
+        let conn = store::open(&sd.db()).unwrap();
+        let linked: Vec<String> = prw_cards::prlinks::PrLinks(&conn)
+            .all()
+            .unwrap()
+            .into_iter()
+            .map(|link| link.pr)
+            .collect();
+        (wakes, linked)
+    })
+    .await
+    .unwrap();
+    assert_eq!(wakes, 1);
+    assert_eq!(linked, vec!["acme/orders#1", "acme/orders#9"]);
+    world.end(runtime).await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn one_database_change_builds_the_state_once_for_the_page_and_the_window_asks() {
     let world = World::build("builds");

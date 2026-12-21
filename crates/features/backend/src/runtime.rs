@@ -287,6 +287,13 @@ impl AppRuntime {
         self.watch_wake.notify_one();
     }
 
+    #[cfg(test)]
+    pub(crate) fn woken(&self) -> bool {
+        let wait = std::pin::pin!(self.watch_wake.notified());
+        let mut seen = std::task::Context::from_waker(std::task::Waker::noop());
+        wait.poll(&mut seen).is_ready()
+    }
+
     pub fn wake_watcher(&self) {
         let watcher = Arc::clone(&self.watcher);
         self.spawn_task("wait-clear-run", async move {

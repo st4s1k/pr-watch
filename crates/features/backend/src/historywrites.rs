@@ -12,13 +12,14 @@ pub(crate) struct HistorySaved {
 }
 
 impl DbChange for HistorySaved {
-    type Answer = Result<(), Failure>;
+    type Answer = Result<bool, Failure>;
 
     fn apply(self, db: &mut Db) -> Self::Answer {
         if self.changed {
             HistoryFind::save(db, &self.found)?;
         }
-        HistoryLink::sync_local(db, &self.view)
+        let linked = HistoryLink::sync_local(db, &self.view)?;
+        Ok(self.changed || linked)
     }
 }
 

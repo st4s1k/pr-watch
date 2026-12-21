@@ -77,8 +77,12 @@ impl HistoryRoutes {
             view: view.clone(),
             changed,
         };
-        rt.write_blocking(saved)
+        let wrote = rt
+            .write_blocking_quiet(saved)
             .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
+        if wrote {
+            rt.nudge();
+        }
         if parts.board().signed_in() {
             let missing = prw_cards::historylink::HistoryLink::missing_tickets(&conn)?;
             if !missing.is_empty() {

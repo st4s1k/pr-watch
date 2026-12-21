@@ -51,9 +51,10 @@ impl HistoryLink<'_> {
         Ok(())
     }
 
-    pub fn sync_local(conn: &Db, found: &Value) -> Result<(), Failure> {
+    pub fn sync_local(conn: &Db, found: &Value) -> Result<bool, Failure> {
         let read = claimed::Claims(conn).read();
         let links = PrLinks(conn);
+        let mut wrote = false;
         for pr in found["prs"].as_array().into_iter().flatten() {
             let Some(key) = pr["key"].as_str().filter(|k| !k.is_empty()) else {
                 continue;
@@ -62,11 +63,12 @@ impl HistoryLink<'_> {
                 None => {
                     let ticket = pr["ticket"].as_str().unwrap_or("");
                     links.put(&Self::link(key, ticket, read.as_deref()))?;
+                    wrote = true;
                 }
-                Some(link) => Self::fill(&links, &link, read.as_deref())?,
+                Some(link) => wrote |= Self::fill(&links, &link, read.as_deref())?,
             }
         }
-        Ok(())
+        Ok(wrote)
     }
 
     pub fn missing_tickets(conn: &Db) -> Result<MissingLinks, Failure> {
@@ -158,15 +160,16 @@ impl HistoryLink<'_> {
         }
     }
 
-    fn fill(links: &PrLinks, link: &Link, read: Option<&Value>) -> Result<(), Failure> {
+    fn fill(links: &PrLinks, link: &Link, read: Option<&Value>) -> Result<bool, Failure> {
         if link.ticket.is_empty() || !link.sprint.is_empty() {
-            return Ok(());
+            return Ok(false);
         }
         let place = Self::ticket_place(read, &link.ticket);
         if place.sprint.is_empty() {
-            return Ok(());
+            return Ok(false);
         }
-        links.fill(&link.pr, &place.story, &place.sprint)
+        links.fill(&link.pr, &place.story, &place.sprint)?;
+        Ok(true)
     }
 
     fn ticket_place(read: Option<&Value>, ticket: &str) -> TicketPlace {

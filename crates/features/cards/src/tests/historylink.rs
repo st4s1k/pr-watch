@@ -299,3 +299,97 @@ fn failed_ticket_read_keeps_link_empty_and_retries_next_run() {
         "Sprint 24"
     );
 }
+
+fn linked(pr: &str, ticket: &str, sprint: &str) -> Link {
+    Link {
+        pr: pr.into(),
+        ticket: ticket.into(),
+        story: String::new(),
+        sprint: sprint.into(),
+    }
+}
+
+#[test]
+fn a_view_whose_prs_all_have_a_link_with_a_sprint_writes_nothing() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let links = PrLinks(&conn);
+    links
+        .put(&linked("acme/harbor#1", "KIT-1", "{\"name\":\"Sprint 9\"}"))
+        .unwrap();
+    links.put(&linked("acme/harbor#2", "", "")).unwrap();
+    let before = links.all().unwrap();
+    let view = json!({
+        "at": {},
+        "prs": [
+            {"key": "acme/harbor#1", "host": "github.com", "title": "A", "ticket": "KIT-1"},
+            {"key": "acme/harbor#2", "host": "github.com", "title": "B", "ticket": ""},
+        ]
+    });
+
+    let wrote = HistoryLink::sync_local(&conn, &view).unwrap();
+
+    assert!(!wrote);
+    assert_eq!(PrLinks(&conn).all().unwrap(), before);
+}
+
+#[test]
+fn a_link_without_a_sprint_and_no_sprint_in_the_tickets_read_writes_nothing() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    PrLinks(&conn)
+        .put(&linked("acme/harbor#3", "KIT-3", ""))
+        .unwrap();
+    let view = json!({
+        "at": {},
+        "prs": [{"key": "acme/harbor#3", "host": "github.com", "title": "C", "ticket": "KIT-3"}]
+    });
+
+    assert!(!HistoryLink::sync_local(&conn, &view).unwrap());
+    assert_eq!(
+        PrLinks(&conn).all().unwrap(),
+        vec![linked("acme/harbor#3", "KIT-3", "")]
+    );
+}
+
+#[test]
+fn a_view_with_a_pr_that_has_no_link_writes_the_link() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let view = json!({
+        "at": {},
+        "prs": [{"key": "acme/harbor#4", "host": "github.com", "title": "D", "ticket": "KIT-4"}]
+    });
+
+    let wrote = HistoryLink::sync_local(&conn, &view).unwrap();
+
+    assert!(wrote);
+    assert_eq!(
+        PrLinks(&conn).all().unwrap(),
+        vec![linked("acme/harbor#4", "KIT-4", "")]
+    );
+}
+
+#[test]
+fn a_link_without_a_sprint_is_filled_from_the_tickets_read() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let sprint =
+        json!({"id": 30, "name": "Sprint 30", "state": "active", "end": "2026-12-30T00:00:00Z"});
+    Claims(&conn)
+        .keep_read(Arc::new(
+            json!({"rows": [{"key": "KIT-5", "sprint": sprint}]}),
+        ))
+        .unwrap();
+    PrLinks(&conn)
+        .put(&linked("acme/harbor#5", "KIT-5", ""))
+        .unwrap();
+    let view = json!({
+        "at": {},
+        "prs": [{"key": "acme/harbor#5", "host": "github.com", "title": "E", "ticket": "KIT-5"}]
+    });
+
+    let wrote = HistoryLink::sync_local(&conn, &view).unwrap();
+
+    assert!(wrote);
+    assert_eq!(
+        PrLinks(&conn).all().unwrap(),
+        vec![linked("acme/harbor#5", "KIT-5", &sprint.to_string())]
+    );
+}

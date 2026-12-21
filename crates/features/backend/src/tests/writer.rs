@@ -6,6 +6,7 @@ use prw_types::failure::Failure;
 
 use super::*;
 use crate::lane::LaneJob;
+use prw_types::fresh_dir;
 
 const BOUND: Duration = Duration::from_secs(5);
 
@@ -54,9 +55,7 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new(name: &str) -> Folder {
-        let dir = std::env::temp_dir().join(format!("prw-writer-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-writer-{name}"));
         Folder(dir)
     }
 

@@ -22,6 +22,7 @@ use crate::cards::tests::FakeParts;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
 use crate::slices::Sent;
+use prw_types::fresh_dir;
 
 const NOW: i64 = 1_800_000_000;
 const HEAD: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -65,9 +66,7 @@ fn add_pr(
 fn seed_world(name: &str, config: &serde_json::Value) -> (std::path::PathBuf, StateDir) {
     std::env::set_var("PRW_NOW", "2027-01-15T08:00:00Z");
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    let dir = std::env::temp_dir().join(format!("prw-panelicon-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-panelicon-{name}"));
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), config.to_string()).unwrap();
     Power::of(&state_dir).set(true).unwrap();

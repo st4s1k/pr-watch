@@ -23,6 +23,7 @@ use super::Sent;
 use crate::cards::tests::{EnvGuard, FakeParts};
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
+use prw_types::fresh_dir;
 
 const SITE: &str = "https://jira.example";
 const NOW: i64 = 1_800_000_000;
@@ -384,9 +385,7 @@ async fn a_page_read_reads_the_config_at_most_twice_and_not_again() {
 
 #[test]
 fn decode_slice_logs_malformed_json_instead_of_swallowing_it() {
-    let dir = std::env::temp_dir().join(format!("prw-slice-log-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-slice-log");
     let state_dir = StateDir::new(&dir);
     let decoded: Option<prw_answers::myprs::MyPrs> =
         crate::slices::Sent::decode_slice(&state_dir, "my_prs", json!("bad"));

@@ -13,6 +13,7 @@ use tokio::task::JoinHandle;
 
 use super::*;
 use crate::eyes::Eyes;
+use prw_types::fresh_dir;
 
 #[tokio::test(start_paused = true)]
 async fn dbwatch_polls_at_200ms_reads_slices_into_arcswap_and_repaints_only_on_diff() {
@@ -570,9 +571,7 @@ async fn out_of_sight_a_commit_runs_only_the_icon_reader_until_the_window_is_see
 
 #[test]
 fn each_page_read_writes_one_page_read_span_with_its_time_cpu_kind_and_cause() {
-    let dir = std::env::temp_dir().join(format!("prw-dbwatch-spans-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-dbwatch-spans");
     let state = StateDir::new(&dir);
     let ((), lines) = prw_core::spans::Spans::caught(&state, || {
         tokio::runtime::Builder::new_current_thread()

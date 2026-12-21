@@ -15,6 +15,7 @@ use prw_reviews::ReviewParts;
 use prw_store::keep::Keep;
 use prw_store::registry::Registry;
 use prw_store::store;
+use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
@@ -26,9 +27,7 @@ struct RoundBox {
 
 impl RoundBox {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("prw-shelf-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = fresh_dir(&format!("prw-shelf-{name}"));
         let state_dir = StateDir::new(&path);
         std::fs::write(
             state_dir.config(),

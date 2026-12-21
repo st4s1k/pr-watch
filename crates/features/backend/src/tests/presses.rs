@@ -41,6 +41,7 @@ use crate::mergepress::MergePress;
 use crate::parts::BackendParts;
 use crate::runtime::tests::Jobs;
 use crate::runtime::AppRuntime;
+use prw_types::fresh_dir;
 
 const KEY: &str = "orders#167";
 const OFFER: &str = "review-offered";
@@ -232,9 +233,7 @@ impl Seed {
 
 impl Lean {
     async fn start(name: &str, parts: Parts) -> Lean {
-        let dir = std::env::temp_dir().join(format!("prw-presses-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-presses-{name}"));
         std::env::set_var("HOME", &dir);
         std::env::set_var("PR_WATCH_DEV_HOME", &dir);
         let state_dir = StateDir::new(&dir);

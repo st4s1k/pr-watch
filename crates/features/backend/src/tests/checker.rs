@@ -22,6 +22,7 @@ use prw_types::statedir::StateDir;
 use prw_types::CommitSha;
 
 use super::Checker;
+use prw_types::fresh_dir;
 
 #[cfg(feature = "plus")]
 struct CheckerSandbox {
@@ -33,9 +34,7 @@ struct CheckerSandbox {
 #[cfg(feature = "plus")]
 impl CheckerSandbox {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("prw-checker-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = fresh_dir(&format!("prw-checker-{name}"));
         let state_dir = StateDir::new(&path);
         let conn = store::open(&state_dir.db()).unwrap();
         Self {

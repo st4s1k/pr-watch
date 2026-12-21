@@ -22,6 +22,7 @@ use crate::instructroutes::InstructRoutes;
 use crate::parts::BackendParts;
 use crate::reports::Reports;
 use crate::runtime::AppRuntime;
+use prw_types::fresh_dir;
 
 struct FakeClock;
 
@@ -130,9 +131,7 @@ impl BackendParts for FakeParts {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn learned_undo_promote_and_settings_routes_update_db_and_activity() {
-    let dir = std::env::temp_dir().join(format!("prw-learned-routes-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-learned-routes");
     let state_dir = StateDir::new(&dir);
     fs::write(
         state_dir.config(),

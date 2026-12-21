@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 
 use crate::cards::tests::FakeParts;
 use crate::cards::CardRoutes;
+use prw_types::fresh_dir;
 
 fn seen(ctx: &mut Ctx, key: &str, pic: &Picture, to: Pr) {
     keep::Keep::on(ctx.conn)
@@ -31,9 +32,7 @@ fn seen(ctx: &mut Ctx, key: &str, pic: &Picture, to: Pr) {
 }
 
 fn state() -> Value {
-    let dir = std::env::temp_dir().join(format!("prw-cardfields-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-cardfields");
     let state_dir = StateDir::new(&dir);
     fs::write(
         state_dir.config(),

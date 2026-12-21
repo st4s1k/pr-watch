@@ -33,6 +33,7 @@ use crate::error::Write;
 use crate::lane::LaneJob;
 use crate::parts::BackendParts;
 use crate::sessions::SessionRoutes;
+use prw_types::fresh_dir;
 
 pub(crate) trait Jobs {
     fn job<T: Send + 'static>(
@@ -233,9 +234,7 @@ impl Stuck {
     async fn start(name: &str) -> Stuck {
         std::env::set_var("PRW_CHECK_LIMIT_SECS", "0");
         std::env::set_var("PRW_CHECK_UNWIND_SECS", "0");
-        let dir = std::env::temp_dir().join(format!("prw-runtime-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-runtime-{name}"));
         let state_dir = StateDir::new(&dir);
         fs::write(state_dir.config(), "{}").unwrap();
         Logs::new(&state_dir).init();
@@ -284,9 +283,7 @@ async fn a_stopped_check_that_still_runs_asks_the_window_for_a_restart_and_the_s
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_stop_with_no_stopped_check_frees_the_lock() {
-    let dir = std::env::temp_dir().join(format!("prw-runtime-frees-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-runtime-frees");
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), "{}").unwrap();
     let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
@@ -303,9 +300,7 @@ async fn a_stop_with_no_stopped_check_frees_the_lock() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_write_after_the_stop_answers_closed_at_once() {
-    let dir = std::env::temp_dir().join(format!("prw-runtime-closed-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-runtime-closed");
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), "{}").unwrap();
     let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
@@ -331,9 +326,7 @@ async fn a_write_after_the_stop_answers_closed_at_once() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn finish_ask_failure_logs_and_quits() {
-    let dir = std::env::temp_dir().join(format!("prw-runtime-ask-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-runtime-ask");
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), "{}").unwrap();
     Logs::new(&state_dir).init();
@@ -374,9 +367,7 @@ struct Idle {
 
 impl Idle {
     async fn start(name: &str) -> Idle {
-        let dir = std::env::temp_dir().join(format!("prw-runtime-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-runtime-{name}"));
         let state_dir = StateDir::new(&dir);
         fs::write(state_dir.config(), "{}").unwrap();
         Logs::new(&state_dir).init();
@@ -471,9 +462,7 @@ pub(crate) struct Lean {
 
 impl Lean {
     pub(crate) async fn start(name: &str, parts: TestParts) -> Lean {
-        let dir = std::env::temp_dir().join(format!("prw-runtime-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-runtime-{name}"));
         std::env::set_var("HOME", &dir);
         std::env::set_var("PR_WATCH_DEV_HOME", &dir);
         let state_dir = StateDir::new(&dir);

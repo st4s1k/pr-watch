@@ -25,11 +25,10 @@ use crate::parts::BackendParts;
 use crate::runtime::tests::Jobs;
 use crate::runtime::AppRuntime;
 use crate::slices::Sent;
+use prw_types::fresh_dir;
 
 fn world(name: &str) -> (StateDir, store::Db) {
-    let dir = std::env::temp_dir().join(format!("prw-serve-cards-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-serve-cards-{name}"));
     let state_dir = StateDir::new(&dir);
     let conn = store::open(&state_dir.db()).unwrap();
     (state_dir, conn)
@@ -363,9 +362,7 @@ impl BackendParts for HostParts {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn history_network_fetch_does_not_hold_db_writer_lock() {
-    let dir = std::env::temp_dir().join(format!("prw-history-lock-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-history-lock");
     let state_dir = StateDir::new(&dir);
     fs::write(
         state_dir.config(),
@@ -445,9 +442,7 @@ async fn history_network_fetch_does_not_hold_db_writer_lock() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn recent_reads_cached_timeline_without_reading_state() {
-    let dir = std::env::temp_dir().join(format!("prw-recent-cache-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-recent-cache");
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), "{}").unwrap();
     let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();

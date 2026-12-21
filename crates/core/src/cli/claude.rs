@@ -222,56 +222,6 @@ impl Claude {
         })
     }
 
-    pub fn under_temp_root_for(
-        system: System,
-        resolved: &Path,
-        temp_dir: &Path,
-        claude_tmpdir: Option<&Path>,
-    ) -> Option<Vec<String>> {
-        let mut bases = Vec::new();
-        if let Some(dir) = claude_tmpdir.filter(|dir| !dir.as_os_str().is_empty()) {
-            bases.push(dir.to_string_lossy().into_owned());
-        }
-        match system {
-            System::Mac => {
-                bases.push("/tmp".into());
-                bases.push("/private/tmp".into());
-            }
-            System::Linux => {
-                bases.push("/tmp".into());
-                bases.push(temp_dir.to_string_lossy().into_owned());
-            }
-            System::Windows => {
-                bases.push(temp_dir.to_string_lossy().into_owned());
-            }
-        }
-        Self::under_temp_root_in(system, &resolved.to_string_lossy(), &bases)
-    }
-
-    pub fn is_temp_root_for(
-        system: System,
-        resolved: &Path,
-        temp_dir: &Path,
-        claude_tmpdir: Option<&Path>,
-    ) -> bool {
-        Self::under_temp_root_for(system, resolved, temp_dir, claude_tmpdir).is_some()
-    }
-
-    pub fn in_claude_temp_for(
-        system: System,
-        resolved: &Path,
-        temp_dir: &Path,
-        claude_tmpdir: Option<&Path>,
-        session: &ConversationId,
-        folder: &str,
-    ) -> bool {
-        Self::under_temp_root_for(system, resolved, temp_dir, claude_tmpdir).is_some_and(|parts| {
-            parts.len() > 3
-                && Self::eq_part(system, &parts[1], session.as_str())
-                && Self::eq_part(system, &parts[2], folder)
-        })
-    }
-
     fn temp_root(cwd: &Path, session: Option<&ConversationId>, sub: &str) -> Option<PathBuf> {
         let session = session?;
         let base = Self::own_temp_root();
@@ -290,12 +240,20 @@ impl Claude {
     }
 
     fn in_claude_temp(resolved: &Path, session: &ConversationId, folder: &str) -> bool {
-        let system = System::current();
         Self::under_temp_root(resolved).is_some_and(|parts| {
-            parts.len() > 3
-                && Self::eq_part(system, &parts[1], session.as_str())
-                && Self::eq_part(system, &parts[2], folder)
+            Self::is_session_folder(System::current(), &parts, session, folder)
         })
+    }
+
+    pub(crate) fn is_session_folder(
+        system: System,
+        parts: &[String],
+        session: &ConversationId,
+        folder: &str,
+    ) -> bool {
+        parts.len() > 3
+            && Self::eq_part(system, &parts[1], session.as_str())
+            && Self::eq_part(system, &parts[2], folder)
     }
 
     pub fn is_temp_root(resolved: &Path) -> bool {
@@ -303,28 +261,37 @@ impl Claude {
     }
 
     fn under_temp_root(resolved: &Path) -> Option<Vec<String>> {
-        let system = System::current();
-        let mut candidates = Vec::new();
-        if let Some(dir) = Self::claude_code_tmpdir() {
-            candidates.push(dir);
-        }
+        Self::under_temp_root_on(
+            System::current(),
+            resolved,
+            Self::claude_code_tmpdir().as_deref(),
+            &std::env::temp_dir(),
+            HostPath::canonical_prefix,
+        )
+    }
+
+    pub(crate) fn under_temp_root_on(
+        system: System,
+        resolved: &Path,
+        claude_tmpdir: Option<&Path>,
+        temp_dir: &Path,
+        resolve: impl Fn(&Path) -> PathBuf,
+    ) -> Option<Vec<String>> {
+        let mut candidates: Vec<&Path> = claude_tmpdir.into_iter().collect();
         match system {
-            System::Mac => candidates.push(PathBuf::from("/tmp")),
-            System::Linux => {
-                candidates.push(PathBuf::from("/tmp"));
-                candidates.push(std::env::temp_dir());
-            }
-            System::Windows => candidates.push(std::env::temp_dir()),
+            System::Mac => candidates.push(Path::new("/tmp")),
+            System::Linux => candidates.extend([Path::new("/tmp"), temp_dir]),
+            System::Windows => candidates.push(temp_dir),
         }
         let mut bases = Vec::new();
         for dir in candidates {
-            let real = HostPath::canonical_prefix(&dir);
+            let real = resolve(dir);
             bases.push(dir.to_string_lossy().into_owned());
             if real != dir {
                 bases.push(real.to_string_lossy().into_owned());
             }
         }
-        let resolved_real = HostPath::canonical_prefix(resolved);
+        let resolved_real = resolve(resolved);
         Self::under_temp_root_in(system, &resolved.to_string_lossy(), &bases).or_else(|| {
             (resolved_real != resolved)
                 .then(|| Self::under_temp_root_in(system, &resolved_real.to_string_lossy(), &bases))

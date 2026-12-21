@@ -1292,7 +1292,59 @@ fn claude_own_temp_root_for_matches_every_system_and_override() {
 }
 
 #[test]
-fn claude_under_temp_root_for_guards_linux_tmpdir_and_windows_roots() {
+fn a_path_given_through_a_link_is_under_the_temp_root() {
+    use std::path::Path;
+
+    use prw_types::System;
+
+    use crate::cli::claude::Claude;
+
+    let mac_links = |path: &Path| match path.strip_prefix("/tmp") {
+        Ok(rest) => Path::new("/private/tmp").join(rest),
+        Err(_) => path.to_path_buf(),
+    };
+    let mac_temp = Path::new("/private/var/folders/xy/T");
+    let under = |path: &str| {
+        Claude::under_temp_root_on(System::Mac, Path::new(path), None, mac_temp, mac_links)
+    };
+    let parts: Vec<String> = ["-proj", "s1", "scratchpad", "a.md"]
+        .map(String::from)
+        .to_vec();
+    assert_eq!(
+        under("/private/tmp/claude-1000/-proj/s1/scratchpad/a.md"),
+        Some(parts.clone())
+    );
+    assert_eq!(
+        under("/tmp/claude-1000/-proj/s1/scratchpad/a.md"),
+        Some(parts)
+    );
+    assert_eq!(under("/private/var/other/claude-1000/a.md"), None);
+}
+
+#[test]
+fn a_claude_folder_under_claudes_own_temp_folder_is_under_the_temp_root() {
+    use std::path::Path;
+
+    use prw_types::System;
+
+    use crate::cli::claude::Claude;
+
+    let own_tmpdir = Path::new("/var/tmp/runner");
+    let under = |path: &str| {
+        Claude::under_temp_root_on(
+            System::Linux,
+            Path::new(path),
+            Some(own_tmpdir),
+            Path::new("/tmp"),
+            Path::to_path_buf,
+        )
+    };
+    assert!(under("/var/tmp/runner/claude-1000/-proj/s2/scratchpad/a.md").is_some());
+    assert!(under("/var/tmp/runner/other.txt").is_none());
+}
+
+#[test]
+fn claude_under_temp_root_guards_linux_tmpdir_and_windows_roots() {
     use std::path::Path;
 
     use prw_types::conversationid::ConversationId;
@@ -1301,38 +1353,21 @@ fn claude_under_temp_root_for_guards_linux_tmpdir_and_windows_roots() {
     use crate::cli::claude::Claude;
 
     let s1: ConversationId = "s1".parse().unwrap();
+    let under = |system: System, path: &Path, temp_dir: &Path| {
+        Claude::under_temp_root_on(system, path, None, temp_dir, Path::to_path_buf)
+    };
+    let scratchpad_of_s1 = |system: System, path: &Path, temp_dir: &Path| {
+        under(system, path, temp_dir)
+            .is_some_and(|parts| Claude::is_session_folder(system, &parts, &s1, "scratchpad"))
+    };
     let linux_tmpdir = Path::new("/var/tmp/runner");
     let own_linux = Path::new("/var/tmp/runner/claude-1000/-proj/s1/scratchpad/a.md");
     let sib_linux = Path::new("/var/tmp/runner/claude-1000/-proj/s2/scratchpad/a.md");
     let beside_linux = Path::new("/var/tmp/runner/other.txt");
-    assert!(Claude::is_temp_root_for(
-        System::Linux,
-        sib_linux,
-        linux_tmpdir,
-        None
-    ));
-    assert!(!Claude::in_claude_temp_for(
-        System::Linux,
-        sib_linux,
-        linux_tmpdir,
-        None,
-        &s1,
-        "scratchpad"
-    ));
-    assert!(Claude::in_claude_temp_for(
-        System::Linux,
-        own_linux,
-        linux_tmpdir,
-        None,
-        &s1,
-        "scratchpad"
-    ));
-    assert!(!Claude::is_temp_root_for(
-        System::Linux,
-        beside_linux,
-        linux_tmpdir,
-        None
-    ));
+    assert!(under(System::Linux, sib_linux, linux_tmpdir).is_some());
+    assert!(!scratchpad_of_s1(System::Linux, sib_linux, linux_tmpdir));
+    assert!(scratchpad_of_s1(System::Linux, own_linux, linux_tmpdir));
+    assert!(under(System::Linux, beside_linux, linux_tmpdir).is_none());
 
     let win_tmp = Path::new(r"C:\Users\a\AppData\Local\Temp");
     for sib in [
@@ -1341,30 +1376,17 @@ fn claude_under_temp_root_for_guards_linux_tmpdir_and_windows_roots() {
         r"c:\USERS\A\appdata\local\temp\CLAUDE\-proj\s2\scratchpad\a.md",
     ] {
         let p = Path::new(sib);
-        assert!(
-            Claude::is_temp_root_for(System::Windows, p, win_tmp, None),
-            "{sib}"
-        );
-        assert!(
-            !Claude::in_claude_temp_for(System::Windows, p, win_tmp, None, &s1, "scratchpad"),
-            "{sib}"
-        );
+        assert!(under(System::Windows, p, win_tmp).is_some(), "{sib}");
+        assert!(!scratchpad_of_s1(System::Windows, p, win_tmp), "{sib}");
     }
     let own_win = Path::new(r"c:\USERS\A\appdata\local\temp\CLAUDE\-proj\S1\scratchpad\a.md");
-    assert!(Claude::in_claude_temp_for(
-        System::Windows,
-        own_win,
-        win_tmp,
-        None,
-        &s1,
-        "scratchpad"
-    ));
-    assert!(!Claude::is_temp_root_for(
+    assert!(scratchpad_of_s1(System::Windows, own_win, win_tmp));
+    assert!(under(
         System::Windows,
         Path::new(r"C:\Users\a\AppData\Local\Temp\plain.txt"),
-        win_tmp,
-        None
-    ));
+        win_tmp
+    )
+    .is_none());
 }
 
 #[test]

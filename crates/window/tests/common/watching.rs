@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 use super::Told;
 use eframe::egui;
-use egui_kittest::Harness;
+use egui_kittest::{kittest::NodeT, Harness, Node};
 use prw_answers::chat::{ChatPress, ChatPressOutcome, ThreadAnswer, TicketChatsAnswer};
 use prw_answers::claudetool::{ClaudeAnswer, How, SwitchOutcome};
 use prw_answers::did::DidPanelWire;
@@ -75,6 +75,11 @@ pub type Answer<T> = Result<T, String>;
 pub fn fix_clock() {
     prw_types::clock::fix("2026-11-23T14:46:00Z");
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+}
+
+pub fn words_of(node: &Node<'_>) -> String {
+    let node = node.accesskit_node();
+    node.label().or_else(|| node.value()).unwrap_or_default()
 }
 
 pub fn activity_world() -> ActivityAnswer {

@@ -2,7 +2,9 @@ use crate::common;
 
 use crate::common::Told;
 use common::fixed::WORLD;
-use common::watching::{fields_world, usage_world, window_sized, Watching, CHAT_DRAFT_WORLD};
+use common::watching::{
+    fields_world, usage_world, window_sized, words_of, Watching, CHAT_DRAFT_WORLD,
+};
 use eframe::egui::{self, vec2, Pos2, Rect, Role};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -209,9 +211,11 @@ fn usage_pane_has_no_overlap_at_480_and_520_window() {
         assert_clean(&harness, width);
 
         let refresh = harness.get_by_label("Refresh Usage").rect();
+        let mut compared = 0;
         for node in harness.query_all_by_role(Role::Label) {
-            let label = node.accesskit_node().label().unwrap_or_default();
+            let label = words_of(&node);
             if !label.is_empty() {
+                compared += 1;
                 assert!(
                     !refresh.intersects(node.rect()),
                     "Refresh Usage {refresh:?} intersects label '{label}' {:?} at {width}",
@@ -219,6 +223,7 @@ fn usage_pane_has_no_overlap_at_480_and_520_window() {
                 );
             }
         }
+        assert!(compared > 0, "no label was compared at {width}");
     }
 }
 

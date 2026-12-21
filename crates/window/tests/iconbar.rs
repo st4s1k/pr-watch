@@ -1,6 +1,8 @@
 use crate::common;
 use common::pane_shown;
 
+#[cfg(feature = "plus")]
+use common::watching::words_of;
 use common::watching::{fresh, window, window_on, Watching};
 use eframe::egui::{epaint::Shape, pos2, vec2, Pos2, Rect};
 use egui_kittest::{
@@ -63,11 +65,8 @@ fn press(harness: &mut Harness<'static, App>, name: &str) {
 fn heading(harness: &Harness<'static, App>, name: &str) -> bool {
     harness.query_all_by_label_contains(name).any(|node| {
         node.accesskit_node().toggled().is_none()
-            && node
-                .accesskit_node()
-                .label()
-                .or_else(|| node.accesskit_node().value())
-                .and_then(|label| label.strip_prefix(name).map(str::to_owned))
+            && words_of(&node)
+                .strip_prefix(name)
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
     })
 }

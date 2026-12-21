@@ -1,6 +1,6 @@
 use crate::common;
 
-use common::watching::{update_world, window, Seen, Watching};
+use common::watching::{update_world, window, words_of, Seen, Watching};
 use eframe::egui;
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -152,7 +152,7 @@ fn a_press_opens_the_dialog_with_the_notes_and_cancel_closes_it() {
     assert_eq!(updates(&seen), 0, "Cancel installs nothing");
 }
 
-fn no_marks_in(harness: &Harness<'static, App>) {
+fn no_marks_in<State>(harness: &Harness<'_, State>) {
     assert!(harness
         .query_all(egui_kittest::kittest::By::new().label_contains("**"))
         .next()
@@ -161,13 +161,12 @@ fn no_marks_in(harness: &Harness<'static, App>) {
         .query_all(egui_kittest::kittest::By::new().label_contains("`"))
         .next()
         .is_none());
-    assert!(harness
-        .query_all(egui_kittest::kittest::By::new().label_contains("- "))
-        .all(|node| !node
-            .accesskit_node()
-            .label()
-            .unwrap_or_default()
-            .starts_with("- ")));
+    assert!(
+        harness
+            .query_all(egui_kittest::kittest::By::new().label_contains("- "))
+            .all(|node| !words_of(&node).starts_with("- ")),
+        "a text starts with a dash"
+    );
     harness.get_by_label_contains("Added");
     harness.get_by_label_contains("prw press question <KEY>");
 }
@@ -186,6 +185,15 @@ fn the_notes_show_bullets_bold_and_code_with_no_marks() {
     harness.run_steps(8);
     no_marks_in(&harness);
     harness.get_by_label("A paused review keeps its place in line after a restart.");
+}
+
+#[test]
+#[should_panic(expected = "a text starts with a dash")]
+fn no_marks_in_sees_a_label_that_starts_with_a_dash() {
+    let harness = Harness::new_ui(|ui| {
+        ui.label("- Added prw press question <KEY>");
+    });
+    no_marks_in(&harness);
 }
 
 #[test]

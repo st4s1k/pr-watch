@@ -1,7 +1,7 @@
 use crate::common;
 
 use common::watching::{
-    cards_world, fix_clock, reviews_world, window, with_row_in, Seen, Watching,
+    cards_world, fix_clock, reviews_world, window, with_row_in, words_of, Seen, Watching,
 };
 use eframe::egui;
 use egui_kittest::{
@@ -1668,10 +1668,7 @@ fn a_new_push_after_a_review_that_found_nothing_never_shows_changes_asked() {
     let said: Vec<String> = harness
         .query_all_by_label_contains("Changes")
         .filter(|n| detail.contains_rect(n.rect()))
-        .map(|n| {
-            let node = n.accesskit_node();
-            node.label().or_else(|| node.value()).unwrap_or_default()
-        })
+        .map(|n| words_of(&n))
         .collect();
     assert!(
         said.is_empty(),

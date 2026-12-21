@@ -160,3 +160,38 @@ fn the_first_comment_has_no_summary_and_for_qa_not_yet() {
     };
     assert_eq!(again.of(&nodes), None);
 }
+
+#[test]
+fn a_part_that_ends_is_without_code_only_when_no_pull_of_mine_is_on_that_part() {
+    let over = || vec![part("ABC-13", true, true)];
+    let cases = [
+        (
+            "my draft on the part",
+            story(over(), vec![pull("ABC-13", PullState::Draft, true)]),
+            false,
+        ),
+        (
+            "my closed pull on the part",
+            story(over(), vec![pull("ABC-13", PullState::Closed, true)]),
+            false,
+        ),
+        (
+            "a teammate's draft on the part",
+            story(over(), vec![pull("ABC-13", PullState::Draft, false)]),
+            true,
+        ),
+        (
+            "my draft on another part",
+            story(over(), vec![pull("ABC-14", PullState::Draft, true)]),
+            true,
+        ),
+    ];
+    for (name, facts, want) in cases {
+        let before = story(vec![part("ABC-13", true, false)], vec![]);
+        let first = FirstComment {
+            facts: &facts,
+            before: Some(&before),
+        };
+        assert_eq!(first.due(), want, "{name}");
+    }
+}

@@ -1767,6 +1767,29 @@ fn real_train_check_tip_asks_for_the_full_check_again_when_main_moved_by_code() 
 }
 
 #[test]
+fn real_train_check_tip_asks_for_the_full_check_when_git_cannot_list_the_trains_files() {
+    let w = queueworld::ready("train-unread-diff");
+    let base = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);
+    let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.work = w.tmp.join("work");
+    ship.loud = false;
+    let train = TrainReal::of(&ship);
+    let gone = "0123456789abcdef0123456789abcdef01234567";
+    let car = real_car("", "app", gone, "Gone", "", &base);
+    let check = train.check_tip(&[StackedCar {
+        car,
+        tip: gone.to_string(),
+    }]);
+    assert_eq!(check, Ok(TrainCheck::NoCi));
+    assert_eq!(
+        ship.said.borrow().as_slice(),
+        [format!(
+            "  git could not list the files of origin/main..{gone}: read as every file changed"
+        )]
+    );
+}
+
+#[test]
 fn real_train_push_tip_checks_the_restacked_tip_in_full_when_main_moved_by_code_and_frees_the_door()
 {
     let w = queueworld::ready("train-push-code-moved");

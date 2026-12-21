@@ -200,6 +200,28 @@ fn main_moved_by_shipped_file_cuts_passed_commit_with_one_suite() {
 }
 
 #[test]
+fn main_moved_by_files_git_could_not_list_cuts_passed_commit() {
+    let mut w = kit();
+    w.heads = vec!["main0".into(), "main1abcdef".into()];
+    w.cuts = vec![CutEnd::Failed];
+    w.changed = vec!["dev/a.rs".into()];
+    w.unread_ranges = vec!["main0..main1abcdef".into()];
+    w.kind = "patch".into();
+    shipkit::release_cut(&mut w);
+    assert_eq!(
+        w.steps_of("cut "),
+        ["cut v1.2.4 at main0", "cut v1.2.4 at main0 (behind)"]
+    );
+    assert_eq!(
+        told(&w),
+        [
+            "  main moved during the cut: cut v1.2.4 at main0",
+            "  released v1.2.4"
+        ]
+    );
+}
+
+#[test]
 fn main_moves_every_time_so_the_cut_runs_again_three_times_at_most() {
     let mut w = kit();
     w.heads = ["main0", "main1", "main2", "main3", "main4"]

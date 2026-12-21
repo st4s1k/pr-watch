@@ -692,12 +692,21 @@ impl Git for Real {
         }
     }
 
-    fn changed_in(&self, range: &str) -> Vec<String> {
-        self.out(&["diff", "--name-only", range])
-            .lines()
-            .filter(|l| !l.is_empty())
-            .map(String::from)
-            .collect()
+    fn changed_in(&self, range: &str) -> Option<Vec<String>> {
+        let diff = self.git(&["diff", "--name-only", range]);
+        if !diff.ok() {
+            self.say(&format!(
+                "  git could not list the files of {range}: read as every file changed"
+            ));
+            return None;
+        }
+        Some(
+            diff.stdout
+                .lines()
+                .filter(|l| !l.is_empty())
+                .map(String::from)
+                .collect(),
+        )
     }
 
     fn push(&self, sha: &str) -> bool {

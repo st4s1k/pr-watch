@@ -616,6 +616,55 @@ fn a_dev_crate_change_replayed_over_new_code_of_that_crate_is_checked_again() {
     assert_eq!(w.steps_of("cargo"), ["cargo full dev/cargo-slot item'"]);
 }
 
+const EVERY_CHECK: &str =
+    "cargo full dev/board-window dev/ticketboard/crates/ticketboard dev/cargo-slot item'";
+
+#[test]
+fn a_build_replayed_over_main_whose_new_files_git_could_not_list_gets_every_check() {
+    let mut w = moved_over("docs/a.md", "docs/b.md");
+    w.unread_ranges = vec!["item..item'".into()];
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(
+        w.steps,
+        [
+            "enter",
+            "fetch",
+            "replay item",
+            EVERY_CHECK,
+            "hold",
+            "fetch",
+            "push item'",
+            "shipped item'",
+            "let go",
+            "leave"
+        ]
+    );
+}
+
+#[test]
+fn a_replayed_build_whose_own_files_git_could_not_list_gets_every_check() {
+    let mut w = moved_over("docs/a.md", "docs/b.md");
+    w.unread_ranges = vec!["origin/main...item'".into()];
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), [EVERY_CHECK], "{:?}", w.steps);
+}
+
+#[test]
+fn a_replayed_build_whose_files_git_could_not_list_is_not_pushed_when_every_check_fails() {
+    let mut w = moved_over("docs/a.md", "docs/b.md");
+    w.unread_ranges = vec!["item..item'".into()];
+    w.cargos = vec![vec!["clippy".into()]];
+    assert_eq!(shipkit::push_and_note(&mut w, "tools", "item", None), None);
+    assert_eq!(w.steps_of("cargo"), [EVERY_CHECK]);
+    assert!(w.steps_of("push").is_empty(), "{:?}", w.steps);
+}
+
 #[test]
 fn main_did_not_move_pushed_and_cargo_never_called() {
     let mut w = kit();
@@ -1248,6 +1297,37 @@ fn a_rebased_hand_push_whose_old_head_was_green_and_whose_move_was_words_carries
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
     assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+fn rebased_green_hand_push(unread: &str) -> Kit {
+    let mut w = hand_push_moved(&[]);
+    w.cloud_checked = vec!["item".into()];
+    w.changed_ranges = vec![
+        ("item..item'".into(), vec!["docs/a.md".into()]),
+        (
+            "origin/main...item'".into(),
+            vec!["crates/prw/src/help.rs".into()],
+        ),
+    ];
+    w.unread_ranges = vec![unread.into()];
+    w
+}
+
+#[test]
+fn a_rebased_hand_push_whose_own_files_git_could_not_list_carries_no_green_and_gets_every_check() {
+    let mut w = rebased_green_hand_push("origin/main...item'");
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(w.ci_calls, ["item'"]);
+    assert_eq!(w.steps_of("cargo"), [EVERY_CHECK], "{:?}", w.steps);
+    assert_eq!(w.steps_of("push HEAD").len(), 1);
+}
+
+#[test]
+fn a_rebased_hand_push_whose_move_git_could_not_list_carries_no_green_and_checks_its_own_files() {
+    let mut w = rebased_green_hand_push("item..item'");
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(w.ci_calls, ["item'"]);
+    assert_eq!(w.steps_of("cargo"), ["cargo full item'"], "{:?}", w.steps);
 }
 
 #[test]

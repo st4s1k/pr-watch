@@ -337,8 +337,7 @@ impl ReleaseCut {
             recuts += 1;
             let ships = git
                 .changed_in(&format!("{passed}..{moved}"))
-                .iter()
-                .any(|path| Self::ships(path));
+                .is_none_or(|paths| paths.iter().any(|path| Self::ships(path)));
             if ships {
                 release.say(&format!(
                     "  main moved during the cut: cut {next} at {}",

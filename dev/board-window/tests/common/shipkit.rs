@@ -80,6 +80,7 @@ pub struct Kit {
     pub done_whys: Vec<String>,
     pub changed: Vec<String>,
     pub unread_diffs: Vec<String>,
+    pub unread_ranges: Vec<String>,
     pub changed_ranges: Vec<(String, Vec<String>)>,
     pub files: Vec<(String, String)>,
     pub parses: Vec<Parsed>,
@@ -187,6 +188,7 @@ pub fn kit() -> Kit {
         done_whys: vec![],
         changed: vec![],
         unread_diffs: vec![],
+        unread_ranges: vec![],
         changed_ranges: vec![],
         files: vec![],
         parses: vec![],
@@ -493,13 +495,15 @@ impl Git for Roles {
             moved => Replayed::On(moved),
         }
     }
-    fn changed_in(&self, range: &str) -> Vec<String> {
+    fn changed_in(&self, range: &str) -> Option<Vec<String>> {
         let w = self.borrow();
-        w.changed_ranges
-            .iter()
-            .find(|(r, _)| r == range)
-            .map_or(&w.changed, |(_, files)| files)
-            .clone()
+        (!w.unread_ranges.iter().any(|unread| unread == range)).then(|| {
+            w.changed_ranges
+                .iter()
+                .find(|(r, _)| r == range)
+                .map_or(&w.changed, |(_, files)| files)
+                .clone()
+        })
     }
     fn push(&self, sha: &str) -> bool {
         let cur = prw_dev::standing::current_path()

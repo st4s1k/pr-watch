@@ -43,7 +43,7 @@ pub trait Git: DraftRelease + HandRefusal {
     fn shipped_since(&self, sha: &str) -> Vec<String>;
     fn is_ancestor(&self, a: &str, b: &str) -> bool;
     fn replay(&self, sha: &str) -> Replayed;
-    fn changed_in(&self, range: &str) -> Vec<String>;
+    fn changed_in(&self, range: &str) -> Option<Vec<String>>;
     fn push(&self, sha: &str) -> bool;
     fn cut(&self, version: &str, sha: &str, behind: bool) -> CutEnd;
     fn tag_out(&self, version: &str) -> bool;

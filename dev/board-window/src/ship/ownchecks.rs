@@ -188,7 +188,7 @@ impl<'a> OwnReal<'a> {
             return None;
         }
         let files = self.real.changed_in(&format!("{MAIN}...{}", car.sha));
-        let checks = Checks::of(&files);
+        let checks = Checks::of_changed(files.as_deref());
         let wanted = !checks.is_empty() && RealCi::has_github_origin(self.real);
         wanted.then_some(checks)
     }

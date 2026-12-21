@@ -122,7 +122,7 @@ impl<'a> TrainReal<'a> {
         }
         let tip = &last.tip;
         let files = self.real.changed_in(&format!("{MAIN}..{tip}"));
-        let checks = Checks::of(&files);
+        let checks = Checks::of_changed(files.as_deref());
         let already_checked = self.real.cloud_checked(tip)
             || (stacked.len() == 1
                 && tip != &last.car.sha

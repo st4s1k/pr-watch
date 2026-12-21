@@ -62,9 +62,13 @@ impl Push {
     }
 
     pub(super) fn moved(git: &dyn Git, old: &str, new: &str) -> Checks {
-        let gained = git.changed_in(&format!("{old}..{new}"));
+        let (Some(gained), Some(files)) = (
+            git.changed_in(&format!("{old}..{new}")),
+            git.changed_in(&format!("{MAIN}...{new}")),
+        ) else {
+            return Checks::of_changed(None);
+        };
         let delta = Checks::of(&gained);
-        let files = git.changed_in(&format!("{MAIN}...{new}"));
         let mut own = Checks::of(&files);
         let paired = delta.crates.contains(&BOARD_CRATE) && Checks::build_with_board(&files);
         let ci_moved = gained.iter().any(|path| Checks::sets_up_ci(path));
@@ -112,7 +116,7 @@ impl Push {
         new: &str,
     ) -> Result<(), Option<Broke>> {
         let carried = git.cloud_checked(old) && Self::moved(git, old, new).is_empty();
-        let checks = Checks::of(&git.changed_in(&format!("{MAIN}...{new}")));
+        let checks = Checks::of_changed(git.changed_in(&format!("{MAIN}...{new}")).as_deref());
         if carried {
             return Ok(());
         }

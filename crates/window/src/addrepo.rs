@@ -64,9 +64,12 @@ impl Mode {
                 return shut(format!("no clone at ~/Workspace/{name}"));
             }
             Mode::Reference(listed)
-                if listed
-                    .iter()
-                    .any(|path| path == one.folder.trim_end_matches('/')) =>
+                if listed.iter().any(|path| {
+                    path == prw_types::hostpath::HostPath::trim_end(
+                        prw_types::System::current(),
+                        &one.folder,
+                    )
+                }) =>
             {
                 return shut("listed".into())
             }

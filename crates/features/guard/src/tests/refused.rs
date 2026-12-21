@@ -52,7 +52,7 @@ fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
 fn a_refused_read_of_claudes_shared_temp_folder_is_info() {
     let (s, folder) = world();
     let fix = json!({"kind": "fix", "folders": [folder, "/tmp"], "jira_keys": []}).to_string();
-    let real = std::fs::canonicalize("/tmp").unwrap_or_else(|_| std::path::PathBuf::from("/tmp"));
+    let real = prw_types::hostpath::HostPath::canonical_or(Path::new("/tmp"));
     let find = format!(
         "find {}/claude-502",
         crate::world::bash_path(&real.to_string_lossy())
@@ -538,7 +538,7 @@ fn a_read_of_every_ticket_checkout_is_info_and_names_the_own_folder() {
     let ls = bash_placed(&s, &build, &folder, "ls /x/.pr-watch/checkouts/tickets/");
     assert!(refused(&ls), "{}", ls.err);
     assert!(ls.err.contains("work in your own folder"), "{}", ls.err);
-    let own = std::fs::canonicalize(&folder).unwrap();
+    let own = prw_types::hostpath::HostPath::canonical(Path::new(&folder)).unwrap();
     assert!(ls.err.contains(own.to_str().unwrap()), "{}", ls.err);
     nothing_to_add(&s, "checkouts/tickets");
 }
@@ -976,7 +976,7 @@ fn writes_to_agent_settings_and_hook_files_are_refused_as_info() {
     let build = limits("build", &folder, &[]);
     if let Some(memory) = Cli::Claude
         .provider()
-        .memory_folder(&std::fs::canonicalize(&folder).unwrap())
+        .memory_folder(&prw_types::hostpath::HostPath::canonical(Path::new(&folder)).unwrap())
     {
         let mem = hook(
             &s,

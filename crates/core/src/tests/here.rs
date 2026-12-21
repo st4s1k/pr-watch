@@ -32,7 +32,8 @@ fn the_apps_own_program_in_contents_macos_finds_the_apps_release_folder() {
     fs::write(app.join("Resources/pr-watch/VERSION"), "v1.0.0\n").unwrap();
     fs::write(app.join("MacOS/PR Watch"), "").unwrap();
     let here = Here::find_from(&app.join("MacOS/PR Watch")).unwrap();
-    let canonical = fs::canonicalize(app.join("Resources/pr-watch")).unwrap();
+    let canonical =
+        prw_types::hostpath::HostPath::canonical(&app.join("Resources/pr-watch")).unwrap();
     let _ = fs::remove_dir_all(&root);
     assert_eq!(here.dir, canonical);
     assert!(here.app.unwrap().ends_with("PR Watch.app"));
@@ -49,7 +50,7 @@ fn a_release_folder_without_app_bundle_finds_itself() {
     fs::write(release.join("VERSION"), "v1.0.0\n").unwrap();
     fs::write(release.join("pr-watch-app.exe"), "").unwrap();
     fs::write(release.join("bin/pr-watch.exe"), "").unwrap();
-    let canonical = fs::canonicalize(&release).unwrap();
+    let canonical = prw_types::hostpath::HostPath::canonical(&release).unwrap();
     for entry in [
         release.join("pr-watch-app.exe"),
         release.join("bin/pr-watch.exe"),

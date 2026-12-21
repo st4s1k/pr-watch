@@ -13,7 +13,9 @@ use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::log::{self, Logs, OrLog};
 use prw_types::computer::Computer;
+use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
+use prw_types::System;
 
 use serde_json::{json, Value};
 
@@ -66,7 +68,10 @@ impl Instructions<'_> {
     }
 
     fn expanded(value: &str) -> PathBuf {
-        match (value.strip_prefix("~/"), Computer::user_dir()) {
+        match (
+            HostPath::strip_home(System::current(), value),
+            Computer::user_dir(),
+        ) {
             (Some(rest), Some(home)) => home.join(rest),
             _ => PathBuf::from(value),
         }
@@ -277,9 +282,9 @@ impl Instructions<'_> {
                 .into(),
             ));
         }
-        if kind == "file" && !(value.starts_with('/') || value.starts_with("~/")) {
+        if kind == "file" && !HostPath::is_whole(System::current(), &value) {
             return Err(InstructionsError::Refused(
-                "Write the file's whole path, from / or ~/".into(),
+                HostPath::whole_path_hint(System::current()).into(),
             ));
         }
         if kind == "file" && !Self::expanded(&value).is_file() {

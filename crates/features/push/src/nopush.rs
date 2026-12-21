@@ -1,8 +1,10 @@
 use prw_core::config::Settings;
 use prw_core::state::State;
+use prw_types::hostpath::HostPath;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use std::path::Path;
+use prw_types::System;
+use std::path::{Component, Path, PathBuf};
 
 use prw_core::git::Git;
 use prw_pr::engine::Ctx;
@@ -135,13 +137,30 @@ impl NoPush<'_> {
     }
 
     fn on_this_mac(path: &str) -> bool {
-        let rest = path.split_once('/').map_or(path, |(_, rest)| rest);
-        let absolute = format!("/{rest}");
-        if Path::new(&absolute).is_file() {
+        let rest = path
+            .strip_prefix("b/")
+            .or_else(|| path.strip_prefix("a/"))
+            .unwrap_or(path);
+        let absolute = if HostPath::is_whole(System::current(), rest) {
+            rest.to_string()
+        } else {
+            format!("/{rest}")
+        };
+        let target = Path::new(&absolute);
+        if target.is_file() {
             return true;
         }
-        let folders: Vec<&str> = absolute.split('/').collect();
-        folders.len() > 3 && Path::new(&folders[..3].join("/")).is_dir()
+        let mut prefix = PathBuf::new();
+        let mut normal = 0usize;
+        for part in target.components() {
+            if matches!(part, Component::Normal(_)) {
+                normal += 1;
+            }
+            if normal <= 2 {
+                prefix.push(part);
+            }
+        }
+        normal > 2 && prefix.is_dir()
     }
 }
 

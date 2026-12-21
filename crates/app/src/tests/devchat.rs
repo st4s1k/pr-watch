@@ -235,7 +235,7 @@ fn dev_chat_send_points_use_program_at_bundle_bin_prw() {
 
     assert_eq!(
         DevChatApi::program_for(Some(&macos_exe), None, &checkout),
-        Some(fs::canonicalize(&bundle_prw).unwrap())
+        Some(prw_types::hostpath::HostPath::canonical(&bundle_prw).unwrap())
     );
 
     let api = DevChatApi::with_paths(app_state, dev_home, checkout.clone())
@@ -261,7 +261,7 @@ fn dev_chat_send_points_use_program_at_bundle_bin_prw() {
     assert!(reply.is_err());
     assert_eq!(
         prw_core::session::start::program().unwrap(),
-        fs::canonicalize(&bundle_prw).unwrap()
+        prw_types::hostpath::HostPath::canonical(&bundle_prw).unwrap()
     );
     assert!(
         marker.exists(),

@@ -17,7 +17,7 @@ use crate::look::{self, Cfg, Look};
 use crate::rebuild::Rebuild;
 use crate::releases::Edition;
 use crate::swapops::REAL_OPS;
-use crate::system::System;
+use crate::system::{System, UpdateSystem};
 use crate::whatsnew::WhatsNew;
 use crate::How;
 

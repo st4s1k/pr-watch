@@ -425,7 +425,7 @@ mod sessions_end_and_flow {
             .find(|one| one["source"] == "state folder")
             .unwrap_or_else(|| panic!("{named}"))
             .clone();
-        let folder = old.canonicalize().unwrap();
+        let folder = prw_types::hostpath::HostPath::canonical(&old).unwrap();
         assert_eq!(
             record["message"],
             format!(
@@ -2444,7 +2444,7 @@ mod session_ticket_folder {
             assert!(work.is_dir(), "{kind}: the folder is made at launch");
             let json = std::fs::read_to_string(w.s.home().join(".claude.json")).unwrap();
             let json: serde_json::Value = serde_json::from_str(&json).unwrap();
-            let real = work.canonicalize().unwrap();
+            let real = prw_types::hostpath::HostPath::canonical(&work).unwrap();
             for path in [&work, &real] {
                 let at = path.to_str().unwrap();
                 assert_eq!(
@@ -2814,10 +2814,9 @@ mod jobs {
             "{allowed:?}"
         );
         assert_eq!(
-            Path::new(launched["cwd"].as_str().unwrap())
-                .canonicalize()
+            prw_types::hostpath::HostPath::canonical(Path::new(launched["cwd"].as_str().unwrap()))
                 .unwrap(),
-            folder.canonicalize().unwrap()
+            prw_types::hostpath::HostPath::canonical(&folder).unwrap()
         );
         assert_eq!(launched["env"]["DOCKER_HOST"], DOCKER);
         let own = launched["env"]["DOCKER_CONFIG"].as_str().unwrap();

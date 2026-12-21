@@ -18,7 +18,7 @@ impl Home {
         }
         Home {
             state: StateDir::new(folder.join(".pr-watch")),
-            folder: folder.canonicalize().unwrap(),
+            folder: prw_types::hostpath::HostPath::canonical(&folder).unwrap(),
         }
     }
 
@@ -27,7 +27,7 @@ impl Home {
             .folder
             .join("Library/Application Support/PR Watch/state");
         fs::create_dir_all(&old).unwrap();
-        old.canonicalize().unwrap()
+        prw_types::hostpath::HostPath::canonical(&old).unwrap()
     }
 
     fn protected(&self) -> Vec<PathBuf> {

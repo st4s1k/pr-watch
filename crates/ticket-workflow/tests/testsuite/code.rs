@@ -2086,9 +2086,12 @@ mod crates_layout {
             String::from_utf8_lossy(&out.stderr)
         );
         let meta: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-        let top = std::fs::canonicalize(root()).unwrap();
+        let top = prw_types::hostpath::HostPath::canonical(&root()).unwrap();
         assert_eq!(
-            std::fs::canonicalize(meta["workspace_root"].as_str().unwrap()).unwrap(),
+            prw_types::hostpath::HostPath::canonical(Path::new(
+                meta["workspace_root"].as_str().unwrap()
+            ))
+            .unwrap(),
             top,
             "the workspace is at the root"
         );
@@ -2098,7 +2101,8 @@ mod crates_layout {
             .iter()
             .map(|package| {
                 let manifest = PathBuf::from(package["manifest_path"].as_str().unwrap());
-                let folder = std::fs::canonicalize(manifest.parent().unwrap()).unwrap();
+                let folder =
+                    prw_types::hostpath::HostPath::canonical(manifest.parent().unwrap()).unwrap();
                 folder
                     .strip_prefix(&top)
                     .unwrap()
@@ -2274,7 +2278,8 @@ mod nothing_real {
             .expect("lsof runs");
         let text = String::from_utf8_lossy(&cwd.stdout);
         let folder = text.lines().find_map(|line| line.strip_prefix('n'));
-        let root = std::fs::canonicalize(s.root()).expect("the sandbox's folder");
+        let root =
+            prw_types::hostpath::HostPath::canonical(s.root()).expect("the sandbox's folder");
         assert_eq!(folder, Some(root.to_str().unwrap()), "{text}");
     }
 
@@ -4830,6 +4835,165 @@ mod no_adapter_finds {
             found.is_empty(),
             "adapter finds belong only in core and crates/cli/src/adapters.rs: {found:?}"
         );
+    }
+}
+
+mod local_paths {
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    use super::code_shape::root;
+
+    const METHODS: [&str; 7] = [
+        "split",
+        "rsplit",
+        "split_once",
+        "rsplit_once",
+        "starts_with",
+        "strip_prefix",
+        "trim_end_matches",
+    ];
+
+    const RECEIVERS: [&str; 6] = ["path", "folder", "file", "place", "dir", "program"];
+
+    const ALLOWED: [(&str, &str); 12] = [
+        ("crates/action/src/a2ui/surface.rs", "path"),
+        ("crates/adapters/src/github/api.rs", "path"),
+        ("crates/core/src/here.rs", "path"),
+        ("crates/core/src/jira/confluence.rs", "path"),
+        ("crates/features/cards/src/minecriteria.rs", "file"),
+        ("crates/features/cards/src/mineitems.rs", "path"),
+        ("crates/features/guard/src/builds.rs", "program"),
+        ("crates/features/reads/src/arg.rs", "path"),
+        ("crates/features/sessions/src/did.rs", "program"),
+        ("crates/features/sessions/src/doing.rs", "program"),
+        ("crates/features/sessions/src/learnedguard.rs", "file://"),
+        ("crates/window/src/chattext.rs", "file://"),
+    ];
+
+    fn tracked() -> Vec<String> {
+        let listed = std::process::Command::new("git")
+            .arg("-C")
+            .arg(root())
+            .args(["ls-files", "-z"])
+            .output()
+            .expect("git runs");
+        assert!(listed.status.success(), "git ls-files failed");
+        String::from_utf8(listed.stdout)
+            .unwrap()
+            .split('\0')
+            .filter(|path| !path.is_empty() && root().join(path).exists())
+            .map(String::from)
+            .collect()
+    }
+
+    fn hits(text: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        let bytes = text.as_bytes();
+        for (dot, _) in text.match_indices('.') {
+            let mut end = dot;
+            while end > 0 && bytes[end - 1].is_ascii_whitespace() {
+                end -= 1;
+            }
+            let mut start = end;
+            while start > 0
+                && (bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_')
+            {
+                start -= 1;
+            }
+            if start == end {
+                continue;
+            }
+            let ident = &text[start..end];
+            let Some(kind) = RECEIVERS
+                .iter()
+                .copied()
+                .find(|r| ident == *r || ident.ends_with(&format!("_{r}")))
+            else {
+                continue;
+            };
+            let after_dot = text[dot + 1..].trim_start();
+            let method_end = after_dot
+                .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .unwrap_or(after_dot.len());
+            let method = &after_dot[..method_end];
+            if !METHODS.contains(&method) {
+                continue;
+            }
+            let after_method = after_dot[method_end..].trim_start();
+            let Some(args) = after_method.strip_prefix('(') else {
+                continue;
+            };
+            let arg = args.trim_start();
+            let slash_only_list = arg.starts_with("['/'")
+                && arg
+                    .find(']')
+                    .is_some_and(|close| !arg[..close].contains('\\'));
+            if arg.starts_with("'/'") || arg.starts_with("\"/\"") || slash_only_list {
+                found.push(kind.to_string());
+            }
+        }
+        if text.contains("\"file://") {
+            found.push("file://".to_string());
+        }
+        found
+    }
+
+    #[test]
+    fn a_planted_local_path_cut_is_found() {
+        assert_eq!(hits("let n = path.rsplit('/').next();"), ["path"]);
+        assert_eq!(hits("let n = my_path\n    .split('/');"), ["path"]);
+        assert_eq!(hits("let s = folder.trim_end_matches('/');"), ["folder"]);
+        assert_eq!(hits("let ok = file.starts_with('/');"), ["file"]);
+        assert_eq!(hits("let u = format!(\"file://{x}\");"), ["file://"]);
+        assert_eq!(
+            hits("let n = repo.rsplit('/').next();"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            hits("let ok = path.split(['/', '\\\\']).any(|p| p == \"..\");"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn no_hand_cut_local_path_outside_hostpath() {
+        let allowed: BTreeSet<(&str, &str)> = ALLOWED.iter().copied().collect();
+        let mut seen = BTreeSet::new();
+        let mut found = Vec::new();
+        for path in tracked() {
+            if !Path::new(&path)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("rs"))
+            {
+                continue;
+            }
+            if !path.starts_with("crates/")
+                || path.contains("/tests/")
+                || path.starts_with("crates/testkit/")
+                || path == "crates/types/src/hostpath.rs"
+            {
+                continue;
+            }
+            let text = std::fs::read_to_string(root().join(&path)).unwrap_or_default();
+            for hit in hits(&text) {
+                let key = (path.as_str(), hit.as_str());
+                if allowed.contains(&key) {
+                    seen.insert((path.clone(), hit));
+                } else {
+                    found.push(format!("{path}: {hit}"));
+                }
+            }
+        }
+        let stale: Vec<(&str, &str)> = allowed
+            .into_iter()
+            .filter(|(p, k)| !seen.contains(&(p.to_string(), k.to_string())))
+            .collect();
+        assert!(
+            found.is_empty(),
+            "local path cuts belong in HostPath (crates/types/src/hostpath.rs): {found:?}"
+        );
+        assert!(stale.is_empty(), "stale ALLOWED entries: {stale:?}");
     }
 }
 

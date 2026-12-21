@@ -258,8 +258,7 @@ fn a_message_runs_the_claude_on_the_path_in_its_folder_with_its_prompt_name_and_
     assert_eq!(
         call,
         [
-            folder
-                .canonicalize()
+            prw_types::hostpath::HostPath::canonical(&folder)
                 .unwrap()
                 .display()
                 .to_string()

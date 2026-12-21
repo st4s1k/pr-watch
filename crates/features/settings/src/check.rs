@@ -329,7 +329,7 @@ fn reference_problem(
             if confluence::is_url(path) {
                 path.trim().trim_end_matches('/').to_string()
             } else {
-                std::fs::canonicalize(ConfigFile::expand(path))
+                prw_types::hostpath::HostPath::canonical(&ConfigFile::expand(path))
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned()

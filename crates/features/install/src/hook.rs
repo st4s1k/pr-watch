@@ -42,7 +42,7 @@ impl<'a> Hook<'a> {
         roots.extend(
             roots
                 .iter()
-                .filter_map(|root| root.canonicalize().ok())
+                .filter_map(|root| prw_types::hostpath::HostPath::canonical(root).ok())
                 .collect::<Vec<_>>(),
         );
         roots.iter().any(|root| path.starts_with(root))

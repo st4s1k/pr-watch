@@ -23,7 +23,9 @@ impl AttachedUi for Attached {
     }
 
     fn uri(&self) -> Option<String> {
-        PictureDialog::draws(&self.path).then(|| format!("file://{}", self.path))
+        PictureDialog::draws(&self.path).then(|| {
+            prw_types::hostpath::HostPath::to_file_uri(prw_types::System::current(), &self.path)
+        })
     }
 
     fn thumb(&self) -> Option<ImageSource<'static>> {

@@ -85,7 +85,10 @@ fn a_home_path_and_a_file_address_open_when_they_name_a_document() {
     std::env::set_var("HOME", &home);
     assert!(opens("~/x.md"));
     let doc = file(&home, "a.md");
-    assert!(opens(&format!("file://{doc}")));
+    assert!(opens(&prw_types::hostpath::HostPath::to_file_uri(
+        prw_types::System::current(),
+        &doc
+    )));
 }
 
 fn logged(address: &str, home: &Path) -> (String, Vec<String>) {

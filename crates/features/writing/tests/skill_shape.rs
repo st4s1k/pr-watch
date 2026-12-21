@@ -39,3 +39,14 @@ fn a_load_time_command_fails() {
 fn a_small_skill_with_the_four_keys_passes() {
     assert_eq!(faults(SMALL), Vec::<String>::new());
 }
+
+#[test]
+fn is_skill_recognizes_windows_and_unix_skill_paths() {
+    assert!(SkillShape::is_skill(
+        r"C:\Users\dev\.claude\skills\demo\SKILL.md"
+    ));
+    assert!(SkillShape::is_skill(
+        "/Users/dev/.claude/skills/demo/SKILL.md"
+    ));
+    assert!(!SkillShape::is_skill(r"C:\Users\dev\README.md"));
+}

@@ -93,13 +93,13 @@ impl<'a> Lent<'a> {
     }
 
     pub fn allows(&self, folder: &Path, words: &[String]) -> bool {
-        let Ok(folder) = folder.canonicalize() else {
+        let Ok(folder) = prw_types::hostpath::HostPath::canonical(folder) else {
             return false;
         };
         self.read().values().any(|entry| {
             let inside = entry["folder"]
                 .as_str()
-                .and_then(|parent| Path::new(parent).canonicalize().ok())
+                .and_then(|parent| prw_types::hostpath::HostPath::canonical(Path::new(parent)).ok())
                 .is_some_and(|parent| folder.starts_with(parent));
             inside
                 && entry["commands"].as_array().is_some_and(|commands| {

@@ -45,7 +45,13 @@ impl RealHome {
             return;
         };
         let same = home == real
-            || matches!((home.canonicalize(), real.canonicalize()), (Ok(a), Ok(b)) if a == b);
+            || matches!(
+                (
+                    prw_types::hostpath::HostPath::canonical(home),
+                    prw_types::hostpath::HostPath::canonical(&real),
+                ),
+                (Ok(a), Ok(b)) if a == b
+            );
         assert!(
             !same,
             "this test run has the real home {} as its HOME: run it by `cargo nextest run`, whose setup gives each run a home of its own",

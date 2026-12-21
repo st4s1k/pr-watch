@@ -524,7 +524,8 @@ impl<'a> ReposTool<'a> {
                 path.trim().trim_end_matches('/').to_string()
             } else {
                 let full = ConfigFile::expand(path).to_string_lossy().into_owned();
-                full.trim_end_matches('/').to_string()
+                prw_types::hostpath::HostPath::trim_end(prw_types::System::current(), &full)
+                    .to_string()
             }
         };
         let dropped = place(folder);

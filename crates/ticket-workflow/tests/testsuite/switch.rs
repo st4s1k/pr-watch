@@ -196,7 +196,7 @@ fn the_switch_takes_over_from_the_old_app_once() {
     );
 
     let settings = old.settings();
-    let prw = fs::canonicalize(PRW)
+    let prw = prw_types::hostpath::HostPath::canonical(Path::new(PRW))
         .unwrap()
         .to_string_lossy()
         .into_owned();
@@ -583,7 +583,7 @@ esac
     #[cfg(target_os = "macos")]
     #[test]
     fn each_edition_builds_with_the_remaps_of_this_checkout() {
-        let checkout = repo().canonicalize().unwrap();
+        let checkout = prw_types::hostpath::HostPath::canonical(&repo()).unwrap();
         for edition in [vec![], vec!["--plus"], vec!["--dev"]] {
             let build = Build::new();
             let run = build.run(&edition, "", "");

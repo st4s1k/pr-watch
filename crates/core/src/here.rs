@@ -24,7 +24,7 @@ impl Here {
     }
 
     fn find_from(start: &Path) -> Result<Here, HereError> {
-        let start = fs::canonicalize(start).unwrap_or_else(|_| start.to_path_buf());
+        let start = prw_types::hostpath::HostPath::canonical_or(start);
         for dir in start.ancestors() {
             let inside = dir.join("Resources/pr-watch");
             let dir = if inside.join("VERSION").is_file() {

@@ -17,7 +17,8 @@ impl Folder<'_> {
         if entry.is_empty() {
             return self.listed(self.real, "");
         }
-        let inner = fs::canonicalize(self.real.join(entry)).map_err(|_| self.missing(entry))?;
+        let inner = prw_types::hostpath::HostPath::canonical(&self.real.join(entry))
+            .map_err(|_| self.missing(entry))?;
         self.caches.check(&inner, &format!("{shown}/{entry}"))?;
         if entry.ends_with('/') {
             if !inner.is_dir() {

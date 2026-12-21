@@ -41,6 +41,6 @@ impl Places {
     }
 
     fn real(folder: &Path) -> PathBuf {
-        std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf())
+        prw_types::hostpath::HostPath::canonical_or(folder)
     }
 }

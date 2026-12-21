@@ -199,9 +199,7 @@ pub fn trust(folder: &Path) -> Result<(), EnvError> {
         why: std::io::Error::other(why.to_string()),
     })?;
     let mut kept = read_claude_json(&file)?;
-    let real = folder
-        .canonicalize()
-        .unwrap_or_else(|_| folder.to_path_buf());
+    let real = prw_types::hostpath::HostPath::canonical_or(folder);
     for path in [folder, real.as_path()] {
         let project = &mut kept["projects"][path.to_string_lossy().as_ref()];
         if !project.is_object() {

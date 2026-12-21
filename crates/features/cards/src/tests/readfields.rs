@@ -96,7 +96,7 @@ fn unwritten(files: &[(String, String)], reading: &str) -> Vec<String> {
 
 fn crates() -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../crates");
-    let root = root.canonicalize().unwrap();
+    let root = prw_types::hostpath::HostPath::canonical(&root).unwrap();
     let mut paths = Vec::new();
     shipped(&root, &mut paths);
     paths

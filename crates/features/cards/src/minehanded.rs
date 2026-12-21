@@ -22,7 +22,12 @@ impl HandedBody {
         let part = format!("hand {id}");
         let paths: Vec<Value> = files
             .iter()
-            .map(|path| json!({"name": path.rsplit('/').next().unwrap_or(path), "path": path}))
+            .map(|path| {
+                json!({
+                    "name": prw_types::hostpath::HostPath::name(prw_types::System::Windows, path),
+                    "path": path
+                })
+            })
             .collect();
         let command =
             run.map(|command| json!({"text": Self::short_shas(command), "title": command}));
@@ -98,3 +103,7 @@ impl HandedBody {
         out
     }
 }
+
+#[cfg(test)]
+#[path = "tests/minehanded.rs"]
+mod tests;

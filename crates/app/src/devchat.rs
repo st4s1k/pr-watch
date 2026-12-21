@@ -161,7 +161,7 @@ impl DevChatApi {
             candidates.push(PathBuf::from(home).join(".local/bin/prw"));
         }
         for candidate in candidates {
-            let resolved = std::fs::canonicalize(&candidate).unwrap_or(candidate);
+            let resolved = prw_types::hostpath::HostPath::canonical_or(&candidate);
             if resolved.with_file_name(&host).is_file() {
                 return Some(resolved);
             }
@@ -173,7 +173,7 @@ impl DevChatApi {
         let chosen = self
             .program
             .as_ref()
-            .map(|p| std::fs::canonicalize(p).unwrap_or_else(|_| p.clone()))
+            .map(prw_types::hostpath::HostPath::canonical_or)
             .or_else(|| {
                 let exe = std::env::current_exe().ok();
                 let here = Here::find().ok();

@@ -1,6 +1,8 @@
 use eframe::egui::{Context, OpenUrl};
 use prw_core::open::Target;
 use prw_types::computer::Computer;
+use prw_types::hostpath::HostPath;
+use prw_types::System;
 use std::path::{Path, PathBuf};
 
 const PLAIN_TYPES: [&str; 15] = [
@@ -26,19 +28,20 @@ pub struct ChatAddress<'a>(pub &'a str);
 
 impl ChatAddress<'_> {
     pub fn path(&self) -> Option<PathBuf> {
+        let system = System::current();
         let decoded;
-        let address = match self.0.strip_prefix("file://") {
+        let address = match HostPath::from_file_uri(system, self.0) {
             Some(rest) => {
-                decoded = Self::percent_decode(rest);
+                decoded = Self::percent_decode(&rest);
                 decoded.as_str()
             }
             None => self.0,
         };
         let address = Self::strip_line(address);
-        if let Some(rest) = address.strip_prefix("~/") {
+        if let Some(rest) = HostPath::strip_home(system, address) {
             return Computer::user_dir().map(|home| home.join(rest));
         }
-        address.starts_with('/').then(|| PathBuf::from(address))
+        HostPath::is_whole(system, address).then(|| PathBuf::from(address))
     }
 
     fn strip_line(address: &str) -> &str {
@@ -94,7 +97,7 @@ impl ChatAddress<'_> {
 
     pub fn opens(&self) -> bool {
         self.path()
-            .and_then(|path| path.canonicalize().ok())
+            .and_then(|path| HostPath::canonical(&path).ok())
             .is_some_and(|real| Self::plain(&real))
     }
 

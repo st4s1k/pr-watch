@@ -2135,28 +2135,37 @@ mod tickets_instructions {
         let (_, said) = pair(&server.instruct_add(&add("skill", "", "my-style")));
         assert_eq!(said["items"][2]["id"], 3, "{said}");
 
+        let missing = if cfg!(windows) {
+            r"C:\no\such\file"
+        } else {
+            "/no/such/file"
+        };
         let refused = [
             (
                 add("file", "", "rules.md"),
-                "Write the file's whole path, from / or ~/",
+                prw_types::hostpath::HostPath::whole_path_hint(prw_types::System::current())
+                    .to_string(),
             ),
-            (add("file", "", "/no/such/file"), "No file at /no/such/file"),
+            (add("file", "", missing), format!("No file at {missing}")),
             (
                 add("skill", "", "prw-pr-implement"),
-                "No installed skill named prw-pr-implement",
+                "No installed skill named prw-pr-implement".to_string(),
             ),
             (
                 add("text", "billing", "x"),
-                "billing is not one of your repos",
+                "billing is not one of your repos".to_string(),
             ),
-            (add("text", "", "  "), "Write the text"),
-            (add("note", "", "x"), "No kind note: file, skill, text"),
+            (add("text", "", "  "), "Write the text".to_string()),
+            (
+                add("note", "", "x"),
+                "No kind note: file, skill, text".to_string(),
+            ),
         ];
         for (req, why) in refused {
             let (code, said) = pair(&server.instruct_add(&req));
             assert_eq!(
                 (code, said["message"].as_str()),
-                (400, Some(why)),
+                (400, Some(why.as_str())),
                 "{req:?}"
             );
         }

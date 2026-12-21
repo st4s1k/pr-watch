@@ -324,7 +324,7 @@ fn with_links(folder: &Path) -> Vec<PathBuf> {
         .flatten()
         .flatten()
         .filter(|entry| prw_core::sessionskills::SessionSkills::is_link(&entry.path()))
-        .filter_map(|entry| entry.path().canonicalize().ok());
+        .filter_map(|entry| prw_types::hostpath::HostPath::canonical(&entry.path()).ok());
     std::iter::once(folder.to_path_buf()).chain(links).collect()
 }
 
@@ -376,14 +376,14 @@ fn resolve_depth(path: &Path, depth: u8) -> PathBuf {
         match part {
             Component::CurDir => {}
             Component::ParentDir => {
-                if let Ok(real) = out.canonicalize() {
+                if let Ok(real) = prw_types::hostpath::HostPath::canonical(&out) {
                     out = real;
                 }
                 out.pop();
             }
             Component::Normal(name) => {
                 out.push(name);
-                if let Ok(real) = out.canonicalize() {
+                if let Ok(real) = prw_types::hostpath::HostPath::canonical(&out) {
                     out = real;
                 } else if depth < 40 {
                     if let Ok(link) = std::fs::read_link(&out) {

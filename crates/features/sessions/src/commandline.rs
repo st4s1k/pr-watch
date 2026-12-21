@@ -108,7 +108,7 @@ impl<'a> CommandLine<'a> {
             if !out.contains(&text) {
                 out.push(text);
             }
-            if let Ok(real) = std::fs::canonicalize(dir) {
+            if let Ok(real) = prw_types::hostpath::HostPath::canonical(dir) {
                 let real_text = real.display().to_string();
                 if !out.contains(&real_text) {
                     out.push(real_text);

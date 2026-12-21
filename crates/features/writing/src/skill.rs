@@ -9,7 +9,7 @@ pub struct SkillShape<'a> {
 
 impl SkillShape<'_> {
     pub fn is_skill(path: &str) -> bool {
-        path.rsplit('/').next() == Some("SKILL.md")
+        prw_types::hostpath::HostPath::name(prw_types::System::Windows, path) == "SKILL.md"
     }
 
     pub fn faults(&self) -> Vec<String> {

@@ -411,10 +411,12 @@ mod health_red_rows {
         std::fs::remove_dir_all(&gone).unwrap();
         prw_backend::AppRuntime::settle();
         let exe = std::env::current_exe().unwrap();
-        let want = std::fs::canonicalize(exe.parent().unwrap().parent().unwrap()).unwrap();
+        let want =
+            prw_types::hostpath::HostPath::canonical(exe.parent().unwrap().parent().unwrap())
+                .unwrap();
         let got = std::env::current_dir()
             .ok()
-            .and_then(|p| std::fs::canonicalize(p).ok());
+            .and_then(|p| prw_types::hostpath::HostPath::canonical(&p).ok());
         let _ = std::env::set_current_dir(&prev);
         assert_eq!(got, Some(want));
     }

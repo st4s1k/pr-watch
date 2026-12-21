@@ -36,10 +36,10 @@ impl OldState<'_> {
         if let Some(tickets) = settings.setting("tickets_dir").as_str() {
             named.push(Path::new(tickets).join(StateDir::FOLDER));
         }
-        let current = state_dir.canonicalize().unwrap_or(state_dir.into());
+        let current = prw_types::hostpath::HostPath::canonical_or(state_dir);
         let mut found: Vec<PathBuf> = named
             .iter()
-            .filter_map(|folder| folder.canonicalize().ok())
+            .filter_map(|folder| prw_types::hostpath::HostPath::canonical(folder).ok())
             .filter(|folder| folder.is_dir() && *folder != current)
             .collect();
         found.sort();

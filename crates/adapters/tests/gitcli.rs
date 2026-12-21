@@ -107,7 +107,7 @@ fn the_worktrees_name_the_branch_each_holds() {
         &work,
         &["worktree", "add", "--quiet", "--detach", "../loose"],
     );
-    let real = |place: &Path| std::fs::canonicalize(place).expect("a worktree");
+    let real = |place: &Path| prw_types::hostpath::HostPath::canonical(place).expect("a worktree");
     let found: Vec<(PathBuf, Option<String>)> = repos
         .git
         .worktrees(&work)
@@ -139,12 +139,12 @@ fn a_deleted_worktree_folder_is_omitted_from_worktrees() {
         &["worktree", "add", "--quiet", "-b", "gone", "../gone"],
     );
     std::fs::remove_dir_all(&gone).expect("remove gone worktree");
-    let real = |place: &Path| std::fs::canonicalize(place).expect("a worktree");
+    let real = |place: &Path| prw_types::hostpath::HostPath::canonical(place).expect("a worktree");
     let found: Vec<(PathBuf, Option<String>)> = repos
         .git
         .worktrees(&work)
         .into_iter()
-        .map(|(place, held)| (std::fs::canonicalize(&place).unwrap_or(place), held))
+        .map(|(place, held)| (prw_types::hostpath::HostPath::canonical_or(&place), held))
         .collect();
     assert_eq!(found.len(), 2, "{found:?}");
     for expected in [
@@ -1066,7 +1066,7 @@ fn a_push_and_a_fetch_are_signed() {
     let script = format!(
         "#!/bin/sh\nif [ \"$PWD\" = \"{}\" ] || [ \"$PWD\" = \"{}\" ]; then\n  printf '%s\\n' \"$@\" >> \"{}\"\n  printf '%s\\n' '---' >> \"{}\"\n  exit 0\nfi\nexec \"{}\" \"$@\"\n",
         work.display(),
-        std::fs::canonicalize(&work).unwrap_or_else(|_| work.clone()).display(),
+        prw_types::hostpath::HostPath::canonical_or(&work).display(),
         log.display(),
         log.display(),
         real_git.display(),

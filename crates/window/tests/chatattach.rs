@@ -293,7 +293,10 @@ fn with_a_sent_picture(name: &str) -> (egui::Context, ChatTabs) {
     let thread = Thread::parse(&body).unwrap();
     let ctx = egui::Context::default();
     egui_extras::install_image_loaders(&ctx);
-    let uri = format!("file://{}", shot.to_string_lossy());
+    let uri = prw_types::hostpath::HostPath::to_file_uri(
+        prw_types::System::current(),
+        &shot.to_string_lossy(),
+    );
     for _ in 0..2000 {
         if matches!(
             ctx.try_load_bytes(&uri),

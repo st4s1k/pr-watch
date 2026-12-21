@@ -1,6 +1,8 @@
 use prw_core::git::{Failed, Git};
 use prw_core::jira::confluence;
+use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
+use prw_types::System;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -117,26 +119,19 @@ impl<'a> RefRepos<'a> {
                 continue;
             }
             let folder = ConfigFile::expand(path);
-            let canon = fs::canonicalize(&folder).unwrap_or_else(|_| folder.clone());
-            if !real.contains(&canon) {
+            let canon = HostPath::canonical_or(&folder);
+            if !real.iter().any(|held| HostPath::same(held, &canon)) {
                 real.push(canon);
-                paths.push(folder.to_string_lossy().trim_end_matches('/').to_string());
+                paths.push(
+                    HostPath::trim_end(System::current(), &folder.to_string_lossy()).to_string(),
+                );
             }
         }
         let local_paths: Vec<&String> = paths
             .iter()
             .filter(|path| !confluence::is_url(path))
             .collect();
-        let last = |folder: &str, size: usize| {
-            folder
-                .rsplit('/')
-                .take(size)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect::<Vec<_>>()
-                .join("/")
-        };
+        let system = System::current();
         let named: Vec<(String, String)> = paths
             .iter()
             .map(|path| {
@@ -150,12 +145,15 @@ impl<'a> RefRepos<'a> {
                     let name = saved_title.unwrap_or_else(|| confluence::fallback_name(path));
                     return (path.clone(), name);
                 }
-                let depth = path.matches('/').count().max(1);
-                let name = (1..=depth).map(|size| last(path, size)).find(|name| {
-                    !local_paths.iter().any(|other| {
-                        *other != path && last(other, name.matches('/').count() + 1) == *name
-                    })
-                });
+                let depth = HostPath::parts(system, path).len().max(1);
+                let name = (1..=depth)
+                    .map(|size| HostPath::last(system, path, size))
+                    .find(|name| {
+                        let count = name.matches('/').count() + 1;
+                        !local_paths.iter().any(|other| {
+                            *other != path && HostPath::last(system, other, count) == *name
+                        })
+                    });
                 (path.clone(), name.unwrap_or_else(|| path.clone()))
             })
             .collect();
@@ -236,10 +234,11 @@ impl<'a> RefRepos<'a> {
         let typed = if confluence::is_url(key) {
             key.trim().trim_end_matches('/').to_string()
         } else {
-            ConfigFile::expand(key)
-                .to_string_lossy()
-                .trim_end_matches('/')
-                .to_string()
+            HostPath::trim_end(
+                System::current(),
+                &ConfigFile::expand(key).to_string_lossy(),
+            )
+            .to_string()
         };
         repos
             .iter()

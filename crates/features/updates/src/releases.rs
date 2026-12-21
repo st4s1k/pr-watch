@@ -6,7 +6,7 @@ use prw_types::reposlug::RepoSlug;
 use prw_types::version::Version;
 use serde_json::Value;
 
-use crate::system::System;
+use crate::system::{System, UpdateSystem};
 use crate::Error;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

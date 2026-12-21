@@ -197,7 +197,7 @@ impl Claude {
 
     fn under_temp_root(resolved: &Path) -> Option<&Path> {
         let raw = PathBuf::from("/tmp");
-        let real = std::fs::canonicalize(&raw).unwrap_or_else(|_| raw.clone());
+        let real = prw_types::hostpath::HostPath::canonical_or(&raw);
         [raw, real].into_iter().find_map(|root| {
             let mut rest = resolved.strip_prefix(&root).ok()?.components();
             let user = rest.next()?.as_os_str().to_string_lossy();
@@ -480,7 +480,7 @@ impl CliProvider for Claude {
                 .collect();
                 let in_saved = Self::dir().is_some_and(|dir| {
                     let projects = dir.join("projects");
-                    let real = std::fs::canonicalize(&projects).unwrap_or(projects.clone());
+                    let real = prw_types::hostpath::HostPath::canonical_or(&projects);
                     [projects, real].into_iter().any(|root| {
                         resolved.strip_prefix(&root).is_ok_and(|rest| {
                             let parts: Vec<_> = rest.components().collect();
@@ -509,7 +509,7 @@ impl CliProvider for Claude {
 
     fn folder_log(&self, folder: &Path, id: &ConversationId) -> Option<PathBuf> {
         let projects = Self::dir()?.join("projects");
-        let real = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+        let real = prw_types::hostpath::HostPath::canonical_or(folder);
         [folder, real.as_path()]
             .iter()
             .map(|path| projects.join(Self::slug(path)).join(format!("{id}.jsonl")))

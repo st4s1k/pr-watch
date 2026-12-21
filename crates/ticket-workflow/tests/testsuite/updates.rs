@@ -550,7 +550,10 @@ fn the_old_server_s_restart_word_opens_the_app_with_its_window() {
     let hidden = up.prw(&["serve", "--restarted"]);
     assert_eq!(hidden.code, 0, "{}", hidden.err);
 
-    let app = fs::canonicalize(&up.app).unwrap().display().to_string();
+    let app = prw_types::hostpath::HostPath::canonical(&up.app)
+        .unwrap()
+        .display()
+        .to_string();
     let opened: Vec<(String, String)> =
         up.w.s
             .open_calls()

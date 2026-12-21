@@ -143,8 +143,8 @@ impl Caches {
             Base::Home => (&self.home, true),
             Base::Checkout => (self.checkout.as_ref()?, false),
         };
-        let base = fs::canonicalize(base).ok()?;
-        let root = fs::canonicalize(base.join(row.root)).ok()?;
+        let base = prw_types::hostpath::HostPath::canonical(base).ok()?;
+        let root = prw_types::hostpath::HostPath::canonical(&base.join(row.root)).ok()?;
         (linkable || root == base.join(row.root)).then_some(root)
     }
 
@@ -172,7 +172,7 @@ impl Caches {
 pub fn in_a_cache(shown: &str, home: &str, dir: &Path) -> bool {
     let full = dir.join(expand(shown, home));
     let caches = Caches::at(home, dir);
-    if let Ok(real) = fs::canonicalize(&full) {
+    if let Ok(real) = prw_types::hostpath::HostPath::canonical(&full) {
         return caches.check_search(&real, shown).is_ok();
     }
     if full.components().any(|part| part == Component::ParentDir) {
@@ -180,12 +180,12 @@ pub fn in_a_cache(shown: &str, home: &str, dir: &Path) -> bool {
     }
     full.ancestors()
         .skip(1)
-        .find_map(|folder| fs::canonicalize(folder).ok())
+        .find_map(|folder| prw_types::hostpath::HostPath::canonical(folder).ok())
         .is_some_and(|real| real.is_dir() && caches.check_search(&real, shown).is_ok())
 }
 
 fn checkout_of(dir: &Path) -> Option<PathBuf> {
-    let real = fs::canonicalize(dir).ok()?;
+    let real = prw_types::hostpath::HostPath::canonical(dir).ok()?;
     real.ancestors()
         .find(|folder| folder.join(".git").exists())
         .map(Path::to_path_buf)
@@ -242,7 +242,8 @@ fn here() -> Result<(String, Caches), Failure> {
 }
 
 fn resolve(shown: &str, home: &str) -> Result<PathBuf, Failure> {
-    fs::canonicalize(expand(shown, home)).map_err(|_| fail(2, format!("no such file: {shown}")))
+    prw_types::hostpath::HostPath::canonical(&expand(shown, home))
+        .map_err(|_| fail(2, format!("no such file: {shown}")))
 }
 
 fn expand(path: &str, home: &str) -> PathBuf {

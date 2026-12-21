@@ -730,7 +730,9 @@ fn real_path(path: &Path, create: bool) -> Result<PathBuf, StoreError> {
     } else if !folder.exists() {
         return Ok(path.to_path_buf());
     }
-    Ok(fs::canonicalize(folder).map_err(not_made)?.join(name))
+    Ok(prw_types::hostpath::HostPath::canonical(folder)
+        .map_err(not_made)?
+        .join(name))
 }
 
 #[cfg_attr(not(unix), allow(clippy::unnecessary_wraps))]
@@ -754,8 +756,8 @@ pub(crate) fn create_private_dir(folder: &Path) -> std::io::Result<()> {
             .recursive(true)
             .mode(0o700)
             .create(folder)?;
-        let real = fs::canonicalize(folder)?;
-        let temp = fs::canonicalize(std::env::temp_dir()).unwrap_or_else(|_| std::env::temp_dir());
+        let real = prw_types::hostpath::HostPath::canonical(folder)?;
+        let temp = prw_types::hostpath::HostPath::canonical_or(&std::env::temp_dir());
         if real != temp {
             fs::set_permissions(&real, fs::Permissions::from_mode(0o700))?;
         }

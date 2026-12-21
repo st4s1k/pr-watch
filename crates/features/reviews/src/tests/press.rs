@@ -312,7 +312,7 @@ fn setup_stopped(w: &mut World) {
     std::env::set_var("CLAUDE_CONFIG_DIR", w.dir.join("claude"));
     let folder = w.state_dir().join("jobs").join(ID);
     std::fs::create_dir_all(&folder).unwrap();
-    let real = std::fs::canonicalize(&folder).unwrap_or(folder);
+    let real = prw_types::hostpath::HostPath::canonical_or(&folder);
     let mangled: String = real
         .to_string_lossy()
         .chars()

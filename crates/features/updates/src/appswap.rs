@@ -15,7 +15,7 @@ use crate::between::Between;
 use crate::releases::Release;
 use crate::saved::Saved;
 use crate::swapops::{Exchange, SwapOps, WinSwap, OLD_PREFIX};
-use crate::system::System;
+use crate::system::{System, UpdateSystem};
 
 pub struct Refusal {
     pub step: &'static str,

@@ -69,7 +69,10 @@ impl<'a> OldFiles<'a> {
     }
 
     fn refuse_wide(&self) -> Result<(), Error> {
-        let same = |a: &Path, b: &Path| match (a.canonicalize(), b.canonicalize()) {
+        let same = |a: &Path, b: &Path| match (
+            prw_types::hostpath::HostPath::canonical(a),
+            prw_types::hostpath::HostPath::canonical(b),
+        ) {
             (Ok(a), Ok(b)) => a == b,
             _ => a == b,
         };

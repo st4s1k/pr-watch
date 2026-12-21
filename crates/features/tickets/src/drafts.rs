@@ -1,14 +1,15 @@
+use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
-use std::io::Read;
-use std::path::Path;
-
-use serde_json::{json, Value};
-
-use prw_types::TicketKey;
+use prw_types::{System, TicketKey};
 
 const QUOTES: [char; 5] = ['"', '\'', '`', '(', '<'];
 const ENDINGS: [char; 9] = [',', ';', ':', '.', '?', '!', ')', '>', '"'];
 const LONGEST: u64 = 200_000;
+
+use std::io::Read;
+use std::path::Path;
+
+use serde_json::{json, Value};
 
 fn comment(name: &str) -> bool {
     name.starts_with("jira-comment-") && Path::new(name).extension().is_some_and(|e| e == "md")
@@ -31,13 +32,12 @@ impl Drafts<'_> {
         let (mut found, mut cut): (Vec<(String, String)>, String) = (Vec::new(), text.to_string());
         for word in text.split_whitespace() {
             let path = word.trim_start_matches(QUOTES).trim_end_matches(ENDINGS);
-            let Some(name) = path.rsplit('/').next().filter(|name| {
-                Path::new(name).extension().is_some_and(|e| e == "md") && name.len() > 3
-            }) else {
+            let name = HostPath::name(System::Windows, path);
+            if !(Path::new(name).extension().is_some_and(|e| e == "md") && name.len() > 3) {
                 continue;
-            };
-            let owner = path
-                .split('/')
+            }
+            let owner = HostPath::parts(System::Windows, path)
+                .into_iter()
                 .rev()
                 .skip(1)
                 .find(|part| part.parse::<TicketKey>().is_ok())
@@ -93,10 +93,10 @@ impl Drafts<'_> {
             json!({"ok": false, "message": format!("Draft not found: {name}")}),
         );
         let folder = self.state_dir.join("tickets").join(self.key);
-        let Ok(file) = folder.join(name).canonicalize() else {
+        let Ok(file) = HostPath::canonical(&folder.join(name)) else {
             return gone;
         };
-        if folder.canonicalize().ok().as_deref() != file.parent() {
+        if HostPath::canonical(&folder).ok().as_deref() != file.parent() {
             return gone;
         }
         let mut bytes = Vec::new();
@@ -110,3 +110,7 @@ impl Drafts<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/drafts.rs"]
+mod tests;

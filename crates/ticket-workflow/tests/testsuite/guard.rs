@@ -1214,7 +1214,7 @@ mod leftovers_guard {
     fn a_session_writes_in_the_memory_folder_of_its_start_folder_and_nowhere_else_under_the_config()
     {
         let (s, folder) = world();
-        let name: String = std::fs::canonicalize(&folder)
+        let name: String = prw_types::hostpath::HostPath::canonical(std::path::Path::new(&folder))
             .unwrap()
             .to_string_lossy()
             .chars()

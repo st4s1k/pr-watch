@@ -21,7 +21,7 @@ use crate::notes::Notes;
 use crate::releases::{Edition, Release};
 use crate::saved::Saved;
 use crate::skilledits::SkillEdits;
-use crate::system::System;
+use crate::system::{System, UpdateSystem};
 use crate::Error;
 
 pub const NO_UPSTREAM: &str = "this copy does not say where its releases are";

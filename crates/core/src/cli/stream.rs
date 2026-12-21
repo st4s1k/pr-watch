@@ -330,9 +330,15 @@ impl StreamEvent {
         let given = Self::record(Self::record(u.get("tool_info")).get("parameters"));
         let name = Self::text(u.get("tool_name"));
         let text = match AGY_WHAT.iter().find(|k| Self::truthy(given.get(**k))) {
-            Some(k) => Self::text(given.get(*k))
-                .replacen("file://", "", 1)
-                .replace(&format!("{parent}/"), ""),
+            Some(k) => {
+                let raw = Self::text(given.get(*k));
+                let unlinked = prw_types::hostpath::HostPath::from_file_uri(
+                    prw_types::System::current(),
+                    &raw,
+                )
+                .unwrap_or(raw);
+                unlinked.replace(&format!("{parent}/"), "")
+            }
             None => Self::cut(&Self::py_json(&Value::Object(given.clone())), 120),
         };
         Some(StreamStep {

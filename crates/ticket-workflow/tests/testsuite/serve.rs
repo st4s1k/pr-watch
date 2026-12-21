@@ -3072,7 +3072,7 @@ mod json_answers {
                     (w.s.home(), "<HOME>"),
                     (w.s.root().to_path_buf(), "<ROOT>"),
                 ] {
-                    if let Ok(canon) = std::fs::canonicalize(&path) {
+                    if let Ok(canon) = prw_types::hostpath::HostPath::canonical(&path) {
                         out = out.replace(canon.to_string_lossy().as_ref(), tag);
                     }
                     out = out.replace(path.to_string_lossy().as_ref(), tag);

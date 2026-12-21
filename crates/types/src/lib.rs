@@ -11,6 +11,7 @@ pub mod conversationid;
 pub mod failure;
 pub mod footer;
 pub mod gitlogin;
+pub mod hostpath;
 pub mod inline;
 pub mod leave;
 pub mod loads;
@@ -29,6 +30,7 @@ pub mod settings;
 mod settingserror;
 pub mod statedir;
 pub mod stateversion;
+pub mod system;
 pub mod ticketkey;
 pub mod tokenplace;
 pub mod uncounted;
@@ -50,6 +52,7 @@ pub use reposlug::RepoSlug;
 pub use sessionid::SessionId;
 pub use settingserror::SettingsError;
 pub use stateversion::StateVersion;
+pub use system::System;
 pub use ticketkey::TicketKey;
 
 #[cfg(test)]

@@ -413,7 +413,7 @@ fn chat_attachment_pictures() {
     .unwrap();
     let png = std::fs::read(&shot).unwrap();
     let path = shot.to_string_lossy().to_string();
-    let file = format!("file://{path}");
+    let file = prw_types::hostpath::HostPath::to_file_uri(prw_types::System::current(), &path);
     for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
         let (prw, _) = Watching::new();
         let sent = told(|body| {

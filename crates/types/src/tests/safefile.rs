@@ -51,8 +51,15 @@ fn failed_write_in_readonly_folder_keeps_old_file_and_leaves_no_temp() {
     SafeFile::write(&file, b"old-content").unwrap();
     let ro = fs::Permissions::from_mode(0o555);
     fs::set_permissions(&dir, ro).unwrap();
-    let result = SafeFile::write(&file, b"new-content");
     let rw = fs::Permissions::from_mode(0o755);
+    if fs::write(dir.join("probe"), b"").is_ok() {
+        fs::remove_file(dir.join("probe")).unwrap();
+        fs::set_permissions(&dir, rw).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+        eprintln!("not run: this user is not refused by a file mode");
+        return;
+    }
+    let result = SafeFile::write(&file, b"new-content");
     fs::set_permissions(&dir, rw).unwrap();
     assert!(result.is_err());
     assert_eq!(fs::read_to_string(&file).unwrap(), "old-content");

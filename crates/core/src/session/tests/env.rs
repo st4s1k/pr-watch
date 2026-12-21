@@ -139,14 +139,17 @@ fn trust_leaves_a_file_it_cannot_read_as_it_was() {
     fs::create_dir_all(&folder).unwrap();
     fs::write(&file, r#"{"keep": 1}"#).unwrap();
     fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
+    let refused = fs::read(&file).is_err();
 
     let result = trust(&folder);
 
     fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
-    if fs::read(&file).is_ok() {
+    if refused {
         assert!(result.is_err());
+        assert_eq!(fs::read(&file).unwrap(), br#"{"keep": 1}"#);
+    } else {
+        eprintln!("partly run: this user is not refused by a file mode");
     }
-    assert_eq!(fs::read(&file).unwrap(), br#"{"keep": 1}"#);
     let _ = fs::remove_dir_all(&home);
 }
 

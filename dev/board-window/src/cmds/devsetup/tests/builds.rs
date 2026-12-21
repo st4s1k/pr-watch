@@ -145,6 +145,11 @@ fn a_mounted_volume_gets_its_marks_root_link_and_compiler_config_and_a_second_ru
     let events = w.volume.join(".fseventsd");
     fs::create_dir_all(&events).unwrap();
     fs::set_permissions(&events, fs::Permissions::from_mode(0o555)).unwrap();
+    let refused = fs::write(events.join("probe"), b"").is_err();
+    if !refused {
+        fs::remove_file(events.join("probe")).unwrap();
+        eprintln!("partly run: this user is not refused by a file mode");
+    }
     let work = dir.join("ws/pr-watch-work");
     let part = BuildsPart { w: &w, work: &work };
 
@@ -153,10 +158,12 @@ fn a_mounted_volume_gets_its_marks_root_link_and_compiler_config_and_a_second_ru
     assert!(first.waits.is_empty(), "{first:?}");
     assert!(w.volume.join(".fseventsd/no_log").is_file(), "{first:?}");
     assert!(w.volume.join(".metadata_never_index").is_file());
-    assert!(
-        w.volume.join(".fseventsd-was").is_dir(),
-        "the folder macOS owns is put aside, not deleted"
-    );
+    if refused {
+        assert!(
+            w.volume.join(".fseventsd-was").is_dir(),
+            "the folder macOS owns is put aside, not deleted"
+        );
+    }
     assert!(w.called("remount"));
     let config = fs::read_to_string(CompilerLimit::config_in(&root)).unwrap();
     assert!(config.contains("prw-cargo-slot"), "{config}");

@@ -125,8 +125,8 @@ fn a_usage_limit_holds_with_its_name_unless_another_model_is_ready() {
         other_ready: true,
         ..held
     };
-    assert!(
-        StartRule::holds_for_entry(&other, &quiet_rules(), &crate::queue::Entry::default())
-            .is_empty()
+    assert_eq!(
+        StartRule::holds_for_entry(&other, &quiet_rules(), &crate::queue::Entry::default()),
+        Vec::<crate::holds::Hold>::new()
     );
 }

@@ -121,9 +121,12 @@ fn each_closing_verdict_moves_the_finding_its_own_way() {
             .decision
             .changes
             .iter()
-            .find_map(|change| match change {
-                Change::MoveSession(mv, _) => Some(mv.event),
-                _ => None,
+            .find_map(|change| {
+                if let Change::MoveSession(mv, _) = change {
+                    Some(mv.event)
+                } else {
+                    None
+                }
             })
             .unwrap();
         (event, outcome.ended_wrong)

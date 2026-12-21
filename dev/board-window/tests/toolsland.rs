@@ -37,6 +37,7 @@ struct Kit {
     retries: Vec<bool>,
     slept: Vec<u64>,
     sleep_waits: Vec<Option<prw_dev::standing::WaitWhy>>,
+    ship_held_in_sleep: Vec<bool>,
     part: String,
     queue: QueueState,
     text: String,
@@ -76,6 +77,7 @@ fn kit() -> Kit {
         retries: vec![],
         slept: vec![],
         sleep_waits: vec![],
+        ship_held_in_sleep: vec![],
         part: String::new(),
         queue: QueueState {
             parked: false,
@@ -198,6 +200,8 @@ impl Clock for Roles {
         let mut w = self.borrow_mut();
         w.slept.push(seconds);
         w.sleep_waits.push(wait);
+        let held = w.count("hold ship") != w.count("let go ship");
+        w.ship_held_in_sleep.push(held);
     }
 }
 
@@ -794,6 +798,7 @@ fn main_moved_before_push_checks_again() {
         "the land lock is let go before the new check: {:?}",
         w.steps
     );
+    assert_eq!((w.count("hold ship"), w.count("let go ship")), (2, 2));
     assert!(w.landed());
 
     let mut blind = kit();
@@ -864,6 +869,49 @@ fn push_waits_for_github() {
     assert_eq!(w.slept, [60, 120]);
     assert_eq!(w.count("hold ship"), w.count("let go ship"));
     assert!(w.landed());
+}
+
+#[test]
+fn push_takes_the_ship_for_each_try() {
+    let mut w = kit();
+    w.pushes = vec![false, false, true];
+    land(&mut w, ITEM, BRANCH);
+    assert_eq!((w.count("hold ship"), w.count("let go ship")), (3, 3));
+    assert_eq!(w.slept, [60, 120]);
+    let around = |s: &&String| s.contains("ship") || s.starts_with("push");
+    assert_eq!(
+        w.steps.iter().filter(around).collect::<Vec<_>>(),
+        [
+            "hold ship",
+            "push failed",
+            "let go ship",
+            "hold ship",
+            "push failed",
+            "let go ship",
+            "hold ship",
+            "push",
+            "let go ship"
+        ]
+    );
+    assert!(w.landed());
+}
+
+#[test]
+fn push_holds_nothing_while_it_sleeps() {
+    let mut w = kit();
+    w.pushes = vec![false, false, true];
+    land(&mut w, ITEM, BRANCH);
+    assert_eq!(w.slept, [60, 120]);
+    assert_eq!(w.ship_held_in_sleep, [false, false], "{:?}", w.steps);
+}
+
+#[test]
+fn push_off_main_lets_go_of_the_ship() {
+    let mut w = kit();
+    w.on_main_now = false;
+    assert!(!with_land(&mut w, |_, t| t.push_tools()));
+    assert_eq!((w.count("hold ship"), w.count("let go ship")), (1, 1));
+    assert!(!w.has("push") && !w.has("push failed"));
 }
 
 #[test]

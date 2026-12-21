@@ -268,15 +268,15 @@ impl ToolsLand<'_> {
     }
 
     pub fn push_tools(&self) -> bool {
-        self.run.hold_ship();
         let mut tries = 1;
-        let pushed = loop {
+        loop {
+            self.run.hold_ship();
             self.git.fetch();
-            if !self.git.on_main() {
-                break false;
-            }
-            if self.git.push() {
-                break true;
+            let on_main = self.git.on_main();
+            let pushed = on_main && self.git.push();
+            self.run.let_go_ship();
+            if !on_main || pushed {
+                break pushed;
             }
             let wait = Push::wait(tries);
             if tries == 1 || tries % 6 == 0 {
@@ -291,9 +291,7 @@ impl ToolsLand<'_> {
             crate::pausespan::PauseSpan::of("push").in_scope(|| self.clock.sleep(wait));
             crate::standing::update_current(crate::standing::Standing::clear_wait);
             tries += 1;
-        };
-        self.run.let_go_ship();
-        pushed
+        }
     }
 
     pub fn land_main(&self) -> String {

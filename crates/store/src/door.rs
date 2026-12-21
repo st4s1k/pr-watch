@@ -715,18 +715,29 @@ pub(crate) fn delete_key(tx: &Tx<'_>, tbl: &str, key: &str) -> SqlResult<bool> {
     tx.exec("DELETE FROM pictures WHERE tbl = ?1 AND key = ?2", args)?;
     if tbl == "pr" {
         let items = crate::keep::items_like(key);
-        for table in ["moves", "states"] {
-            tx.exec(
-                &format!(
-                    "DELETE FROM {table} WHERE tbl IN ('item', 'say') AND key LIKE ?1 ESCAPE '\\'"
-                ),
-                [&items],
-            )?;
+        for entry in crate::fold::PR_TABLES.iter().filter(|e| e.delete) {
+            let table = entry.table;
+            match entry.key {
+                crate::fold::PrKey::Tbl(t) => {
+                    tx.exec(
+                        &format!("DELETE FROM {table} WHERE tbl = ?1 AND key = ?2"),
+                        params![t, key],
+                    )?;
+                }
+                crate::fold::PrKey::Prefix(t) => {
+                    tx.exec(
+                        &format!("DELETE FROM {table} WHERE tbl = ?1 AND key LIKE ?2 ESCAPE '\\'"),
+                        params![t, &items],
+                    )?;
+                }
+                crate::fold::PrKey::Key => {
+                    tx.exec(&format!("DELETE FROM {table} WHERE key = ?1"), [key])?;
+                }
+                crate::fold::PrKey::Pr => {
+                    tx.exec(&format!("DELETE FROM {table} WHERE pr = ?1"), [key])?;
+                }
+            }
         }
-        for table in ["dones", "changes", "replies", "staged"] {
-            tx.exec(&format!("DELETE FROM {table} WHERE key = ?1"), [key])?;
-        }
-        tx.exec("DELETE FROM items WHERE pr = ?1", [key])?;
     }
     Ok(tx.exec("DELETE FROM states WHERE tbl = ?1 AND key = ?2", args)? > 0)
 }

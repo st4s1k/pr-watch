@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A repo with a new name keeps its PRs' waiting replies and sessions
+
+- **Fixed** Renaming a watched repo in Settings now keeps each PR's waiting replies, live sessions, and Jira ticket link.
+  Before this fix, folding old PR rows dropped waiting replies and left sessions and ticket links under the old name.
+
 ### Windows paths and session scratchpads work
 
 - **Fixed** Reference repo names, instruction file paths, chat attachments, and local file links now handle Windows drive and share paths.

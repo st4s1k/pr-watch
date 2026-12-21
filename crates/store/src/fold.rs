@@ -4,6 +4,115 @@ use crate::store::{broken, params, Db, SqlResult, Tx};
 use prw_core::log;
 use prw_types::failure::Failure;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PrKey {
+    Tbl(&'static str),
+    Prefix(&'static str),
+    Key,
+    Pr,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PrTable {
+    pub(crate) table: &'static str,
+    pub(crate) key: PrKey,
+    pub(crate) delete: bool,
+    pub(crate) copy_on_merge: bool,
+}
+
+pub(crate) const PR_TABLES: &[PrTable] = &[
+    PrTable {
+        table: "states",
+        key: PrKey::Tbl("pr"),
+        delete: false,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "moves",
+        key: PrKey::Tbl("pr"),
+        delete: false,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "pictures",
+        key: PrKey::Tbl("pr"),
+        delete: false,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "states",
+        key: PrKey::Prefix("item"),
+        delete: true,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "moves",
+        key: PrKey::Prefix("item"),
+        delete: true,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "states",
+        key: PrKey::Prefix("say"),
+        delete: true,
+        copy_on_merge: true,
+    },
+    PrTable {
+        table: "moves",
+        key: PrKey::Prefix("say"),
+        delete: true,
+        copy_on_merge: true,
+    },
+    PrTable {
+        table: "dones",
+        key: PrKey::Key,
+        delete: true,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "changes",
+        key: PrKey::Key,
+        delete: true,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "staged",
+        key: PrKey::Key,
+        delete: true,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "switches",
+        key: PrKey::Key,
+        delete: false,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "replies",
+        key: PrKey::Key,
+        delete: true,
+        copy_on_merge: true,
+    },
+    PrTable {
+        table: "items",
+        key: PrKey::Pr,
+        delete: true,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "sessions",
+        key: PrKey::Pr,
+        delete: false,
+        copy_on_merge: true,
+    },
+    PrTable {
+        table: "pr_links",
+        key: PrKey::Pr,
+        delete: false,
+        copy_on_merge: true,
+    },
+];
+
 pub struct Fold<'t> {
     tx: &'t Tx<'t>,
 }
@@ -86,34 +195,53 @@ impl Fold<'_> {
                 )?;
             }
         }
+        for entry in PR_TABLES.iter().filter(|e| e.copy_on_merge) {
+            self.move_entry(entry, from, to)?;
+        }
         Ok(())
     }
 
     fn rename(&self, from: &str, to: &str) -> SqlResult<()> {
-        for table in ["states", "moves", "pictures"] {
-            self.tx.exec(
-                &format!("UPDATE OR IGNORE {table} SET key = ?2 WHERE tbl = 'pr' AND key = ?1"),
-                params![from, to],
-            )?;
+        for entry in PR_TABLES {
+            self.move_entry(entry, from, to)?;
         }
-        for table in ["dones", "changes", "staged", "switches"] {
-            self.tx.exec(
-                &format!("UPDATE OR IGNORE {table} SET key = ?2 WHERE key = ?1"),
-                params![from, to],
-            )?;
-        }
-        self.tx.exec(
-            "UPDATE OR IGNORE items SET pr = ?2 WHERE pr = ?1",
-            params![from, to],
-        )?;
-        for table in ["states", "moves"] {
-            self.tx.exec(
-                &format!(
-                    "UPDATE OR IGNORE {table} SET key = ?2 || substr(key, length(?1) + 1) WHERE tbl = 'item' AND key LIKE ?3 ESCAPE '\\'"
-                ),
-                params![from, to, items_like(from)],
-            )?;
+        Ok(())
+    }
+
+    fn move_entry(&self, entry: &PrTable, from: &str, to: &str) -> SqlResult<()> {
+        let table = entry.table;
+        match entry.key {
+            PrKey::Tbl(tbl) => {
+                self.tx.exec(
+                    &format!("UPDATE OR IGNORE {table} SET key = ?2 WHERE tbl = ?3 AND key = ?1"),
+                    params![from, to, tbl],
+                )?;
+            }
+            PrKey::Prefix(tbl) => {
+                self.tx.exec(
+                    &format!(
+                        "UPDATE OR IGNORE {table} SET key = ?2 || substr(key, length(?1) + 1) WHERE tbl = ?3 AND key LIKE ?4 ESCAPE '\\'"
+                    ),
+                    params![from, to, tbl, items_like(from)],
+                )?;
+            }
+            PrKey::Key => {
+                self.tx.exec(
+                    &format!("UPDATE OR IGNORE {table} SET key = ?2 WHERE key = ?1"),
+                    params![from, to],
+                )?;
+            }
+            PrKey::Pr => {
+                self.tx.exec(
+                    &format!("UPDATE OR IGNORE {table} SET pr = ?2 WHERE pr = ?1"),
+                    params![from, to],
+                )?;
+            }
         }
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/fold.rs"]
+mod tests;

@@ -149,6 +149,67 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
     let _ = fs::remove_dir_all(&top);
 }
 
+fn refused(out: &Output, file: &Path) -> bool {
+    let line = format!("not written to {}: it does not parse (", file.display());
+    said(out).lines().any(|l| l.contains(&line))
+}
+
+#[test]
+fn hooks_leave_a_settings_file_cut_short_as_it_is_and_go_on() {
+    let (top, repo) = clone("cut-short");
+    let file = repo.join(".claude/settings.local.json");
+    let cut = r#"{ "permissions": {"allow": ["Bash(x:*)"]},"#;
+    write(&file, cut);
+    let ran = setup(&top, &repo, "hooks", &[]);
+    assert_eq!(read(&file), cut);
+    assert!(refused(&ran, &file), "{}", said(&ran));
+    assert!(!said(&ran).contains("\n  written"), "{}", said(&ran));
+    let agy: Value = serde_json::from_str(&read(&repo.join(".agents/hooks.json"))).unwrap();
+    assert!(agy["hooks"]["PreToolUse"].is_array(), "{agy}");
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
+fn hooks_leave_an_agy_file_cut_short_as_it_is_and_still_write_the_settings() {
+    let (top, repo) = clone("agy-cut-short");
+    let agy = repo.join(".agents/hooks.json");
+    write(&agy, "[1, 2");
+    let ran = setup(&top, &repo, "hooks", &[]);
+    assert_eq!(read(&agy), "[1, 2");
+    assert!(refused(&ran, &agy), "{}", said(&ran));
+    let settings: Value =
+        serde_json::from_str(&read(&repo.join(".claude/settings.local.json"))).unwrap();
+    assert!(settings["hooks"]["PreToolUse"].is_array(), "{settings}");
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
+fn hooks_leave_a_settings_file_that_is_no_object_as_it_is() {
+    let (top, repo) = clone("no-object");
+    let file = repo.join(".claude/settings.local.json");
+    write(&file, "[]");
+    let ran = setup(&top, &repo, "hooks", &[]);
+    assert_eq!(read(&file), "[]");
+    assert!(refused(&ran, &file), "{}", said(&ran));
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
+fn hooks_write_an_empty_settings_file_as_a_missing_one() {
+    let (top, repo) = clone("empty");
+    let file = repo.join(".claude/settings.local.json");
+    write(&file, "");
+    let ran = setup(&top, &repo, "hooks", &[]);
+    assert!(!refused(&ran, &file), "{}", said(&ran));
+    assert!(said(&ran).contains("\n  written: the usage gate"), "{}", said(&ran));
+    let from_empty = read(&file);
+    fs::remove_file(&file).unwrap();
+    let again = setup(&top, &repo, "hooks", &[]);
+    assert!(said(&again).contains("\n  written: the usage gate"), "{}", said(&again));
+    assert_eq!(read(&file), from_empty);
+    let _ = fs::remove_dir_all(&top);
+}
+
 #[test]
 fn board_links_each_skill_and_merges_a_stale_copy() {
     let (top, repo) = clone("skills");

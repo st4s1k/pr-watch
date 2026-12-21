@@ -30,13 +30,6 @@ fn no_line_when_the_calendar_starts_above() {
 }
 
 #[test]
-fn todays_legend_has_week_from_now_a_past_day_not() {
-    let day = |today| json!({"today": today, "high": 5.0, "zig": [[1.0, 1.0], [2.0, 3.0]]});
-    assert!(DayView::has_week_from_now(&day(true)));
-    assert!(!DayView::has_week_from_now(&day(false)));
-}
-
-#[test]
 fn daily_ladder_steps_across_seven_days_to_100() {
     let ladder = WeekChart::daily_ladder();
     assert_eq!(ladder.len(), 14);

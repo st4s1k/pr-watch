@@ -1,4 +1,4 @@
-use crate::dayscale::{DayScale, DaySteps};
+use crate::dayscale::DaySteps;
 use crate::fivehour::{DayLadder, FiveHour};
 use crate::limits::Limits;
 use crate::reader::usage::Usage;
@@ -244,16 +244,6 @@ impl DayView {
         }
         ui.add_space(6.0);
         Self::table(ui, d);
-    }
-
-    pub fn has_week_from_now(d: &Value) -> bool {
-        d["today"].as_bool() == Some(true)
-            && !DayScale::runs(
-                &Snapshot::points(&d["zig"]),
-                Snapshot::num(d, "floor"),
-                Snapshot::num(d, "high"),
-            )
-            .is_empty()
     }
 
     pub fn calendar_under(u: &Usage, d: &Value) -> Option<String> {

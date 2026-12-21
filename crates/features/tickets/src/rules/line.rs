@@ -165,3 +165,7 @@ impl Line {
         found
     }
 }
+
+#[cfg(test)]
+#[path = "tests/line.rs"]
+mod tests;

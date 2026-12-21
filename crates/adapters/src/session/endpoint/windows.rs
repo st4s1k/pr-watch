@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::ptr::null_mut;
 
 use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeServer, ServerOptions};
+use windows_sys::Win32::Foundation::LocalFree;
 use windows_sys::Win32::Security::Authorization::{
     ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
 };
@@ -73,23 +74,61 @@ impl Accept for Listener {
     }
 }
 
-fn server(name: &str, first: bool) -> io::Result<NamedPipeServer> {
-    let sddl: Vec<u16> = YOUR_USER_ONLY.encode_utf16().chain(Some(0)).collect();
-    let mut descriptor: *mut c_void = null_mut();
-    let converted = unsafe {
-        ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            sddl.as_ptr(),
-            SDDL_REVISION_1,
-            &raw mut descriptor,
-            null_mut(),
-        )
-    };
-    if converted == 0 {
-        return Err(io::Error::last_os_error());
+struct SecurityDescriptor {
+    ptr: *mut c_void,
+    free: unsafe fn(*mut c_void),
+}
+
+impl SecurityDescriptor {
+    fn from_sddl(sddl: &str, free: unsafe fn(*mut c_void)) -> io::Result<Self> {
+        let wide: Vec<u16> = sddl.encode_utf16().chain(Some(0)).collect();
+        let mut ptr: *mut c_void = null_mut();
+        let converted = unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                wide.as_ptr(),
+                SDDL_REVISION_1,
+                &raw mut ptr,
+                null_mut(),
+            )
+        };
+        if converted == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self { ptr, free })
     }
+
+    fn as_ptr(&self) -> *mut c_void {
+        self.ptr
+    }
+}
+
+impl Drop for SecurityDescriptor {
+    fn drop(&mut self) {
+        if !self.ptr.is_null() {
+            unsafe { (self.free)(self.ptr) };
+        }
+    }
+}
+
+unsafe fn free_local(ptr: *mut c_void) {
+    unsafe {
+        LocalFree(ptr);
+    }
+}
+
+fn server(name: &str, first: bool) -> io::Result<NamedPipeServer> {
+    create_server(name, first, free_local)
+}
+
+fn create_server(
+    name: &str,
+    first: bool,
+    free: unsafe fn(*mut c_void),
+) -> io::Result<NamedPipeServer> {
+    let descriptor = SecurityDescriptor::from_sddl(YOUR_USER_ONLY, free)?;
     let mut attributes = SECURITY_ATTRIBUTES {
         nLength: u32::try_from(std::mem::size_of::<SECURITY_ATTRIBUTES>()).unwrap_or(u32::MAX),
-        lpSecurityDescriptor: descriptor,
+        lpSecurityDescriptor: descriptor.as_ptr(),
         bInheritHandle: 0,
     };
     unsafe {
@@ -99,3 +138,7 @@ fn server(name: &str, first: bool) -> io::Result<NamedPipeServer> {
             .create_with_security_attributes_raw(name, std::ptr::from_mut(&mut attributes).cast())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/windows_endpoint.rs"]
+mod tests;

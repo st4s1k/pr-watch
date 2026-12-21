@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Windows session connection frees its memory
+
+- **Fixed** On Windows, a long-running PR Watch no longer grows a little with each session connection.
+
 ### Tests read answer bodies with serde_json
 
 - **Changed** Nothing changes for you. Tests now read answer bodies with `serde_json::from_str`. This deletes 29 unused `parse` helpers and 156 lines of shipped code.

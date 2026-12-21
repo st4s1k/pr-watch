@@ -1007,6 +1007,27 @@ fn pulse_run_keeps_stamp_in_memory_without_touching_db_and_respects_60s_window()
     assert_eq!(reader.rx().data_version().unwrap(), version_before);
 }
 
+fn nudged(w: &mut World, session: &Record, sends: usize, at: i64) -> u32 {
+    let mut sessions = MockSessions::new();
+    sessions.expect_send().times(sends).returning(|_, _| Ok(()));
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let mut pulse = Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        None,
+    );
+    pulse.do_act(Act::Nudge(session.clone(), Sign::Silent, "f1".into()), at);
+    Pulse::sent(pulse.conn, session).0
+}
+
 #[test]
 fn a_nudge_at_a_prompt_is_not_counted_and_goes_once_after_the_prompt() {
     let mut w = world("nudgeprompt");
@@ -1014,30 +1035,11 @@ fn a_nudge_at_a_prompt_is_not_counted_and_goes_once_after_the_prompt() {
         host: Some(sid("fix-1")),
         ..working(&mut w, "fix-1", Kind::Fix)
     };
-    let mut sessions = MockSessions::new();
-    sessions.expect_send().times(1).returning(|_, _| Ok(()));
-    let (programs, claude, notifier) = (
-        MockPrograms::new(),
-        MockProvider::new(),
-        MockNotifier::new(),
-    );
-    let nudge = |w: &mut World, state: Session, at: i64| {
-        Record::set_state(&mut w.conn, &session.id, state).unwrap();
-        let mut pulse = Pulse::new(
-            &mut w.conn,
-            &w.dir,
-            &sessions,
-            &programs,
-            &claude,
-            &notifier,
-            None,
-        );
-        pulse.do_act(Act::Nudge(session.clone(), Sign::Silent, "f1".into()), at);
-        Pulse::sent(pulse.conn, &session).0
-    };
 
-    assert_eq!(nudge(&mut w, Session::WaitsForApproval, T0 + 1000), 0);
-    assert_eq!(nudge(&mut w, Session::Idle, T0 + 1100), 1);
+    Record::set_state(&mut w.conn, &session.id, Session::WaitsForApproval).unwrap();
+    assert_eq!(nudged(&mut w, &session, 0, T0 + 1000), 0);
+    Record::set_state(&mut w.conn, &session.id, Session::Idle).unwrap();
+    assert_eq!(nudged(&mut w, &session, 1, T0 + 1100), 1);
 }
 
 fn home_of_claude(w: &World) -> std::path::PathBuf {
@@ -1253,24 +1255,8 @@ fn a_nudge_decided_for_a_sessions_old_run_is_not_sent_to_its_new_run() {
         ..stale.clone()
     };
     Record::claim(&mut w.conn, &again, true).unwrap();
-    let mut sessions = MockSessions::new();
-    sessions.expect_send().times(0);
-    let (programs, claude, notifier) = (
-        MockPrograms::new(),
-        MockProvider::new(),
-        MockNotifier::new(),
-    );
-    let mut pulse = Pulse::new(
-        &mut w.conn,
-        &w.dir,
-        &sessions,
-        &programs,
-        &claude,
-        &notifier,
-        None,
-    );
 
-    pulse.do_act(Act::Nudge(stale, Sign::Silent, "f1".into()), T0 + 60);
+    nudged(&mut w, &stale, 0, T0 + 60);
 
     let note = keep::Keep::on(&w.conn).note_get(NUDGES, "fix-1").unwrap();
     assert_eq!(note, None);

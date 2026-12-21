@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A message meant for a session's old run is never typed into its new run
+
+- **Fixed** A message PR Watch prepared for a session is no longer typed into it after it was restarted, resumed or ended. A held message goes at the next check; the watch decides its reminder again from the new run.
+
 ### A merged PR you removed from the list stays gone
 
 - **Fixed** A merged PR you take off with × or Clear all no longer comes back for a moment after the press. It stays off until the lists are read without it.

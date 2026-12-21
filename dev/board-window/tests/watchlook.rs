@@ -1160,6 +1160,72 @@ fn a_lane_gone_with_no_word_starts_again_once_one_lane_a_look_and_one_turned_off
     assert!(stopped.started.is_empty() && stopped.tasks.is_empty());
 }
 
+fn stop_by_you() -> Stop {
+    Stop {
+        at: "2026-10-09T21:04:00".into(),
+        why: String::new(),
+        by_you: true,
+    }
+}
+
+fn gone_with_no_word() -> Made {
+    let mut w = Made {
+        log: vec![
+            ago(2, "[tools] start: First item."),
+            ago(1, "[tools]   build session: READY x"),
+        ],
+        ..world()
+    };
+    w.alive(&[]);
+    w.set(".watchdog-up", "pr-watch-tools-runner\n");
+    w
+}
+
+#[test]
+fn a_runner_gone_with_no_word_starts_again_and_keeps_the_stop_you_set_on_it() {
+    let mut w = gone_with_no_word();
+    w.holds.stopped.insert("tools".into(), stop_by_you());
+    watchkit::look_once(&mut w);
+    assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
+    assert_eq!(
+        w.holds.stopped.get("tools"),
+        Some(&stop_by_you()),
+        "the maintainer asked it to stop after its item: it still does"
+    );
+}
+
+#[test]
+fn a_runner_gone_with_no_word_and_no_stop_starts_again_with_no_stop() {
+    let mut w = gone_with_no_word();
+    watchkit::look_once(&mut w);
+    assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
+    assert!(w.holds.stopped.is_empty());
+}
+
+#[test]
+fn a_runner_its_doctor_cured_starts_again_and_keeps_the_stop_you_set_on_it() {
+    let mut w = Made {
+        results: [doc("READY 1234567890abc doctor · rebased it onto main")].into(),
+        stop_at: 3,
+        ..world()
+    };
+    w.holds.stopped.insert("app".into(), stop_by_you());
+    watching(&mut w, |w| {
+        w.log = vec![ago(1, "stopping: the build session did not finish")];
+        put_standing(
+            w,
+            "standing-queue.json",
+            &stop_standing("queue", StandingStop::Error, 1),
+        );
+    });
+    assert_eq!(w.started, ["pr-watch-queue FIRST=1234567890abc"]);
+    assert_eq!(
+        w.holds.stopped.get("app"),
+        Some(&stop_by_you()),
+        "the maintainer asked it to stop after its item: it still does"
+    );
+}
+
 #[test]
 fn the_tests_job_gone_starts_again_at_one_look_though_never_seen_up_and_one_turned_off_stays_off() {
     let mut w = world();

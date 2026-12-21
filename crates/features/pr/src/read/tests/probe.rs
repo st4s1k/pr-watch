@@ -12,12 +12,15 @@ use prw_core::githost::{
     RunFilter, RunJob, SignInRefused, Standing, Summary, Thread, ThreadSign, ThreadTalk, Unread,
     VisibleRepo, WorkflowRun, Wrote,
 };
+use prw_core::login::LoginCache;
+use prw_core::reach::Reach;
 use prw_core::spans::Spans;
 use prw_core::table::Who;
 use prw_core::tokens::TokenPlace;
 use prw_core::HostError;
 use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::keep::{Keep, NAMES_KEPT};
+use prw_store::loginnote::LoginNote;
 use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::clocks::{Clock, Sleeping};
@@ -80,6 +83,7 @@ struct ProbeHost {
     on_prs: Option<PrsHandler>,
     on_branches: Option<BranchesHandler>,
     on_behind: Option<BehindHandler>,
+    login: Option<Unread>,
 }
 
 impl ProbeHost {
@@ -140,6 +144,11 @@ impl ProbeHost {
             + 'static,
     ) -> Self {
         self.on_behind = Some(Box::new(f));
+        self
+    }
+
+    fn with_login(mut self, unread: Unread) -> Self {
+        self.login = Some(unread);
         self
     }
 
@@ -491,7 +500,7 @@ impl GitHost for ProbeHost {
         unreachable!()
     }
     fn login(&self, _: &str) -> Result<GitLogin, Unread> {
-        unreachable!()
+        Err(self.login.clone().expect("unexpected login call"))
     }
     fn unreadable(&self, _: &str, _: &RepoSlug) -> Option<Unread> {
         unreachable!()
@@ -2036,6 +2045,97 @@ fn a_repo_whose_followups_all_fail_ends_failed_as_before() {
     for sign in &repo.old {
         assert_eq!(sb.sign_of(sign.number.get()), Some(sign.fingerprint()));
     }
+}
+
+#[test]
+fn a_failed_login_read_uses_the_name_kept_before() {
+    LoginCache::clear();
+    let sb = Sandbox::new("login-kept-before");
+    let now = 1_800_000_000;
+    let kept_at = now - 2 * LoginCache::TTL;
+    LoginNote::on(&sb.conn).keep("github.com", &"alice".parse().unwrap(), kept_at);
+    let host = ProbeHost::default().with_login(Unread {
+        why: "HTTP 502: Bad Gateway".into(),
+        reach: Reach::Answered,
+    });
+
+    let logins = Repos::resolve_logins(&sb.conn, vec![nobodys_orders()], Some(&host), now);
+
+    assert_eq!(
+        logins.repos[0].me.as_ref().map(GitLogin::as_str),
+        Some("alice")
+    );
+    assert_eq!(LoginNote::on(&sb.conn).time("github.com"), Some(kept_at));
+    assert_eq!(LoginCache::get("github.com", now), None);
+}
+
+#[test]
+fn a_failed_login_read_with_no_kept_name_fails_the_repo_and_says_the_login() {
+    let (read, doc_calls) = read_with_unread_login("login-unread-answered", Reach::Answered);
+
+    assert!(
+        read.found.is_empty(),
+        "{:?}",
+        read.found.iter().map(|one| one.mine).collect::<Vec<_>>()
+    );
+    assert_eq!(doc_calls, 0);
+    assert_eq!(read.failed.len(), 1, "{:?}", read.failed);
+    assert_eq!(read.failed[0].0, "orders");
+    assert!(read.failed[0].1.contains("login"), "{:?}", read.failed);
+    assert!(read.skipped.is_empty(), "{:?}", read.skipped);
+}
+
+#[test]
+fn a_failed_login_read_on_the_network_with_no_kept_name_waits_the_repo() {
+    let (read, doc_calls) = read_with_unread_login("login-unread-offline", Reach::Offline);
+
+    assert!(read.found.is_empty(), "{:?}", read.found.len());
+    assert_eq!(doc_calls, 0);
+    assert_eq!(read.skipped.len(), 1, "{:?}", read.skipped);
+    assert_eq!(read.skipped[0].0, "orders");
+    assert!(read.skipped[0].1.contains("login"), "{:?}", read.skipped);
+    assert!(read.failed.is_empty(), "{:?}", read.failed);
+}
+
+fn nobodys_orders() -> settings::Repo {
+    settings::Repo {
+        me: None,
+        ..orders()
+    }
+}
+
+fn read_with_unread_login(name: &str, reach: Reach) -> (Repos, usize) {
+    LoginCache::clear();
+    let mut sb = Sandbox::new(name);
+    let now = 1_800_000_000;
+    let host = ProbeHost::default()
+        .with_login(Unread {
+            why: "the login read went wrong".into(),
+            reach,
+        })
+        .with_doc(|_, _, _, _| {
+            Ok(RepoDocument {
+                open: vec![PrNumber::new(301)],
+                ..Default::default()
+            })
+        })
+        .with_prs(|_, _, _| {
+            let pull = RemotePr::read(&Whole::pr()).expect("a whole node");
+            Ok(PrBatch {
+                main: "main".into(),
+                main_sha: None,
+                prs: vec![Keyed {
+                    key: PrNumber::new(301),
+                    result: Ok(Some(pull)),
+                }],
+            })
+        });
+
+    let logins = Repos::resolve_logins(&sb.conn, vec![nobodys_orders()], Some(&host), now);
+    let state_dir = sb.state_dir.clone();
+    let mut ctx = sb.ctx(now);
+    let read = Repos::read_with_keys(&mut ctx, &state_dir, &logins, Some(&host), &[]).unwrap();
+    (read, host.doc_calls())
 }
 
 #[test]

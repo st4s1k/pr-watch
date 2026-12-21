@@ -13,7 +13,7 @@ no line, or a file whose first heading differs from its line.
 
 ### A check that cannot read your GitHub login no longer handles your own PRs as a teammate's, and says the login was not read
 
-- **Fixed** When a check cannot read your GitHub login, it uses the name it kept from an earlier check and writes a line saying so. With no name kept, that host's repos are not read in that check: their line says "your GitHub login on <host> could not be read" with the reason, and your PRs are never queued or held as a teammate's.
+- **Fixed** When a check cannot read your GitHub login, it uses the name it kept from an earlier check and writes a line saying so. With no name kept, that host's repos are not read in that check: their line says your GitHub login on that host could not be read, and why, and your PRs are never queued or held as a teammate's.
 
 ### Undo in a chat says that the database failed, instead of "cannot be undone, or was undone already"
 

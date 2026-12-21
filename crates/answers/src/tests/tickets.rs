@@ -1,7 +1,7 @@
 use crate::tickets::{key_compares, reset_key_compares, Tickets};
 use serde_json::json;
 
-fn parsed(said: serde_json::Value) -> Tickets {
+fn parsed(said: &serde_json::Value) -> Tickets {
     Tickets::parse(&said.to_string()).unwrap()
 }
 
@@ -10,7 +10,7 @@ fn the_keys_are_listed_with_compares_that_grow_by_the_rows_not_by_their_product(
     let rows: Vec<_> = (1..=2000)
         .map(|n| json!({"key": format!("PRJ-{n}")}))
         .collect();
-    let tickets = parsed(json!({"login": true, "groups": [{"id": "s1", "rows": rows}]}));
+    let tickets = parsed(&json!({"login": true, "groups": [{"id": "s1", "rows": rows}]}));
 
     reset_key_compares();
     let keys = tickets.keys();
@@ -21,7 +21,7 @@ fn the_keys_are_listed_with_compares_that_grow_by_the_rows_not_by_their_product(
 
 #[test]
 fn a_key_listed_twice_comes_once_at_its_first_place_and_an_empty_key_is_left_out() {
-    let tickets = parsed(json!({"login": true, "groups": [
+    let tickets = parsed(&json!({"login": true, "groups": [
         {"id": "s1", "rows": [
             {"key": "API-1", "title": "Story", "subtasks": [
                 {"key": "API-2", "title": "Sub"},

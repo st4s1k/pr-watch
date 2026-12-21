@@ -891,6 +891,36 @@ async fn ending_a_session_does_not_hold_the_writer_while_its_host_ends() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn ending_a_session_whose_job_state_cannot_be_read_answers_500_and_ends_nothing() {
+    let hosts = chat_hosts(Arc::new(|| {}));
+    let ended = hosts.ended;
+    let mut parts = TestParts::new();
+    parts.sessions = hosts.sessions;
+    parts.programs = quiet_docker();
+    let lean = Lean::start("end-unread", parts).await;
+    lean.keep("idle").await;
+    let db = lean.state_dir.db();
+    prw_store::testhelp::TestDb::rename_table(&db, "states", "states_gone").unwrap();
+
+    let rt = Arc::clone(&lean.runtime);
+    let (code, body) =
+        tokio::task::spawn_blocking(move || SessionRoutes::end_session(&rt, SESSION))
+            .await
+            .unwrap();
+
+    prw_store::testhelp::TestDb::rename_table(&db, "states_gone", "states").unwrap();
+    let after = lean.record().await;
+    lean.end().await;
+    assert_eq!(code, 500, "{body}");
+    assert!(
+        ended.lock().unwrap().is_empty(),
+        "{:?}",
+        ended.lock().unwrap()
+    );
+    assert_ne!(after.state, "ended");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn ending_a_session_whose_host_went_before_the_write_ends_it_once() {
     let mut parts = TestParts::new();
     parts.sessions = MockSessions::new();

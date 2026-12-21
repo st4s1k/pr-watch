@@ -133,4 +133,4 @@ impl<'a> View<'a> {
 
 #[cfg(test)]
 #[path = "tests/view.rs"]
-mod tests;
+pub(crate) mod tests;

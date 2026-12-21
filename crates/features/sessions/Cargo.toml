@@ -30,5 +30,6 @@ vt100.workspace = true
 [dev-dependencies]
 mockall.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }
+prw-store = { workspace = true, features = ["mocks"] }
 proptest.workspace = true
 testkit = { path = "../../testkit" }

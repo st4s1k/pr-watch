@@ -17,7 +17,7 @@ fn world(name: &str) -> Db {
     conn
 }
 
-fn hosts(ids: &'static [&'static str]) -> MockSessions {
+pub(crate) fn hosts(ids: &'static [&'static str]) -> MockSessions {
     let mut sessions = MockSessions::new();
     sessions.expect_list().returning(|| {
         ids.iter()

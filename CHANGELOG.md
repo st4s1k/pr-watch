@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### End session no longer closes a running fix or build when its state cannot be read
+
+- **Fixed** Sometimes PR Watch cannot read whether a session's job is still open, for example while its database is busy. End session now refuses then and says why. The session's row on the Sessions page offers Stop, which asks first. Before, End session closed a fix, conflict, check, plan or build session that was still working, and its row offered End session.
+
 ### A review that starts to wait is stamped with the moment it began to wait
 
 - **Fixed** A review that joins the queue now counts its wait from the moment it was queued. Before, its wait started when the check began, before GitHub was read. So the window filed a warning that it showed the review queued some seconds late, though it was not late.

@@ -5,6 +5,7 @@ use prw_action::action::ButtonWord;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
+use prw_core::log;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
@@ -99,46 +100,40 @@ impl Page {
             .join(" · ")
     }
 
-    fn pr_is(conn: &Db, pr: &str, expected: Pr) -> bool {
-        door::Kept::read(conn, "pr", pr)
-            .ok()
-            .flatten()
-            .and_then(|kept| Pr::parse(&kept.state))
-            == Some(expected)
+    fn pr_is(conn: &Db, pr: &str, expected: Pr) -> Result<bool, Error> {
+        Ok(
+            door::Kept::read(conn, "pr", pr)?.and_then(|kept| Pr::parse(&kept.state))
+                == Some(expected),
+        )
     }
 
-    pub fn job_open(conn: &Db, record: &Record) -> bool {
-        match record.kind {
+    pub fn job_open(conn: &Db, record: &Record) -> Result<bool, Error> {
+        Ok(match record.kind {
             Kind::Review => {
-                let pr_ended = door::Kept::read(conn, "pr", &record.pr)
-                    .ok()
-                    .flatten()
+                let pr_ended = door::Kept::read(conn, "pr", &record.pr)?
                     .is_some_and(|kept| matches!(kept.state.as_str(), "merged" | "closed"));
                 if pr_ended {
-                    return false;
+                    return Ok(false);
                 }
-                match Pass::kept(conn, &record.pr).ok().flatten() {
+                match Pass::kept(conn, &record.pr)? {
                     Some(Pass::Running | Pass::Paused) => true,
                     Some(_) => false,
                     None => record.state != "idle",
                 }
             }
-            Kind::Fix => Self::pr_is(conn, &record.pr, Pr::Fixing),
-            Kind::Conflict => Self::pr_is(conn, &record.pr, Pr::ConflictsWithMain),
-            Kind::Check => Self::pr_is(conn, &record.pr, Pr::CheckFailing),
+            Kind::Fix => Self::pr_is(conn, &record.pr, Pr::Fixing)?,
+            Kind::Conflict => Self::pr_is(conn, &record.pr, Pr::ConflictsWithMain)?,
+            Kind::Check => Self::pr_is(conn, &record.pr, Pr::CheckFailing)?,
             Kind::Plan | Kind::Build => {
                 let Some(ticket) = record.key.ticket() else {
-                    return false;
+                    return Ok(false);
                 };
-                door::Kept::read(conn, "step", ticket.as_str())
-                    .ok()
-                    .flatten()
-                    .is_some_and(|kept| {
-                        matches!(kept.state.as_str(), "read" | "plan" | "build" | "test")
-                    })
+                door::Kept::read(conn, "step", ticket.as_str())?.is_some_and(|kept| {
+                    matches!(kept.state.as_str(), "read" | "plan" | "build" | "test")
+                })
             }
             Kind::Local | Kind::Chat | Kind::Watch | Kind::Mine => false,
-        }
+        })
     }
 
     fn of_record(record: &Record, live: bool, job_open: bool, settings: &Settings) -> Value {
@@ -431,6 +426,7 @@ impl Page {
         let hosts = sessions.list();
         let settings = Settings::of(state_dir);
         let records = Record::all(conn)?;
+        let mut unread = None;
         let mut rows: Vec<Value> = records
             .iter()
             .map(|record| {
@@ -441,7 +437,11 @@ impl Page {
                         .is_some_and(|id| host["id"] == id.as_str())
                 });
                 let live = held && record.state != "ended";
-                let job_open = live && Self::job_open(conn, record);
+                let job_open = live
+                    && Self::job_open(conn, record).unwrap_or_else(|why| {
+                        unread.get_or_insert(why);
+                        true
+                    });
                 let mut row = Self::of_record(record, live, job_open, &settings);
                 if live {
                     let log = WatchLog::read(conn, record.id.as_str());
@@ -450,6 +450,11 @@ impl Page {
                 row
             })
             .collect();
+        if let Some(why) = unread {
+            log::action(&format!(
+                "sessions page: a job's state was not read, its row offers Stop: {why}"
+            ));
+        }
         rows.extend(
             hosts
                 .iter()

@@ -358,7 +358,11 @@ fn job_open_matches_each_pr_session_to_its_own_state_and_ticket_sessions_to_stop
     ];
     for (kind, pr, want) in pr_pairs {
         let rec = record("id", kind, "", pr, "");
-        assert_eq!(Page::job_open(&conn, &rec), want, "{kind:?} on {pr}");
+        assert_eq!(
+            Page::job_open(&conn, &rec).map_err(String::from),
+            Ok(want),
+            "{kind:?} on {pr}"
+        );
     }
     for (ticket, step) in [
         ("PRJ-1", "read"),
@@ -391,7 +395,11 @@ fn job_open_matches_each_pr_session_to_its_own_state_and_ticket_sessions_to_stop
         (Kind::Build, "PRJ-10", false),
     ] {
         let rec = record("id", kind, key, "", "");
-        assert_eq!(Page::job_open(&conn, &rec), want, "{kind:?} on {key}");
+        assert_eq!(
+            Page::job_open(&conn, &rec).map_err(String::from),
+            Ok(want),
+            "{kind:?} on {key}"
+        );
     }
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
@@ -435,7 +443,10 @@ fn a_build_row_with_a_pr_still_routes_to_ticket_stop_and_checks_step() {
         [],
     ))
     .unwrap();
-    assert!(Page::job_open(&conn, &build));
+    assert_eq!(
+        Page::job_open(&conn, &build).map_err(String::from),
+        Ok(true)
+    );
     conn.write(|tx| {
         tx.exec(
             "UPDATE states SET state = 'stopped' WHERE tbl = 'step' AND key = 'PRJ-3'",
@@ -443,7 +454,81 @@ fn a_build_row_with_a_pr_still_routes_to_ticket_stop_and_checks_step() {
         )
     })
     .unwrap();
-    assert!(!Page::job_open(&conn, &build));
+    assert_eq!(
+        Page::job_open(&conn, &build).map_err(String::from),
+        Ok(false)
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+fn broken_states(name: &str) -> (std::path::PathBuf, Db) {
+    let path = std::env::temp_dir().join(format!("prw-page-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let conn = prw_store::store::open(&path.join("pr-watch.db")).unwrap();
+    conn.write(|tx| tx.exec(
+        "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES ('pr', 'orders#1', 'fixing', 1, 100, 'app', 'test')",
+        [],
+    ))
+    .unwrap();
+    (path, conn)
+}
+
+#[test]
+fn job_open_is_an_error_when_the_kept_state_cannot_be_read() {
+    let (path, conn) = broken_states("job-open-broken");
+    prw_store::testhelp::TestDb::rename_table(&path.join("pr-watch.db"), "states", "states_gone")
+        .unwrap();
+    for (kind, key, pr) in [
+        (Kind::Fix, "", "orders#1"),
+        (Kind::Conflict, "", "orders#1"),
+        (Kind::Check, "", "orders#1"),
+        (Kind::Build, "PRJ-3@orders", ""),
+        (Kind::Plan, "PRJ-3", ""),
+        (Kind::Review, "", "orders#1"),
+    ] {
+        let rec = record("id", kind, key, pr, "");
+        assert!(
+            Page::job_open(&conn, &rec).is_err(),
+            "{kind:?}: a failed read is no answer"
+        );
+    }
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_live_fix_row_whose_state_cannot_be_read_offers_stop_and_never_end() {
+    let (path, mut conn) = broken_states("row-broken");
+    for (id, pr) in [("fix-orders-1", "orders#1"), ("fix-orders-2", "orders#2")] {
+        Record::claim(&mut conn, &record(id, Kind::Fix, "", pr, ""), false).unwrap();
+    }
+    prw_store::testhelp::TestDb::rename_table(&path.join("pr-watch.db"), "states", "states_gone")
+        .unwrap();
+    let sessions = crate::view::tests::hosts(&["fix-orders-1", "fix-orders-2"]);
+    let state_dir = StateDir::new(&path);
+
+    let (sheet, lines) =
+        prw_core::log::captured(|| Page::sheet(&state_dir, &sessions, &conn, 1).unwrap());
+
+    for id in ["fix-orders-1", "fix-orders-2"] {
+        let row = sheet["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == id)
+            .expect("each fix session has its row");
+        assert_eq!(
+            presses(row),
+            [("export", "Export", false), ("pr-stop", "Stop", true)],
+            "{row}"
+        );
+    }
+    let told: Vec<_> = lines
+        .iter()
+        .filter(|line| line.contains("not read"))
+        .collect();
+    assert_eq!(told.len(), 1, "one line per read of the page: {lines:?}");
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

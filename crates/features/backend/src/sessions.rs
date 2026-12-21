@@ -128,8 +128,10 @@ impl SessionRoutes {
         let Some(record) = record else {
             return Self::failed(404, "No such session is running.");
         };
-        if Page::job_open(&conn, &record) {
-            return Self::failed(409, "Its job is still open: use Stop instead.");
+        match Page::job_open(&conn, &record) {
+            Ok(false) => {}
+            Ok(true) => return Self::failed(409, "Its job is still open: use Stop instead."),
+            Err(why) => return Self::failed(500, &why.to_string()),
         }
         drop(conn);
         let parts = &*runtime.parts;

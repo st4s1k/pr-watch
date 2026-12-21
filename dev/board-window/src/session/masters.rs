@@ -109,7 +109,11 @@ impl Masters {
 
     pub fn set(state: &Path, step: Step, on: bool) -> Result<(), Error> {
         with_lock(&state.join(LOCK), || {
-            let next = Self::of(state).with(step, on);
+            let (masters, why) = Self::read(state);
+            if let Some(why) = why {
+                return Err(Error::Unread(why));
+            }
+            let next = masters.with(step, on);
             put_unique(&state.join(FILE), &(pretty(&next.json()) + "\n"))?;
             let _ = fs::remove_file(state.join("api-key.on"));
             let _ = fs::remove_file(state.join("antigravity.on"));

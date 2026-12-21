@@ -1,5 +1,6 @@
 use crate::common;
 use common::Tools;
+use prw_dev::cmds::switches::Switches;
 use prw_dev::reader::sources::{default_equal, through_equal, Orders, Pool, Step, Way};
 use prw_dev::session::masters::Masters;
 use serde_json::{json, Value};
@@ -278,6 +279,68 @@ fn two_flags_read_as_six_switches_and_a_press_moves_them() {
     assert_eq!(stored["antigravity-claude-api"], false);
     assert_eq!(Masters::of(&state), want);
     assert_eq!(Masters::read(&state).1, None);
+}
+
+#[test]
+fn a_press_over_a_store_that_does_not_parse_is_refused_and_writes_nothing() {
+    let t = Tools::new("press-broken");
+    let state = t.path().join("state");
+    t.file("state/sources-on.json", "{");
+    t.file("state/api-key.on", "x");
+    t.file("state/antigravity.on", "x");
+    let why = Masters::set(&state, Step::Api, true)
+        .unwrap_err()
+        .to_string();
+    assert!(why.starts_with("state/sources-on.json: does not parse"));
+    assert_eq!(
+        std::fs::read_to_string(state.join("sources-on.json")).unwrap(),
+        "{"
+    );
+    assert!(state.join("api-key.on").exists());
+    assert!(state.join("antigravity.on").exists());
+}
+
+#[test]
+fn a_press_over_a_store_that_is_not_an_object_is_refused_and_writes_nothing() {
+    let t = Tools::new("press-not-object");
+    let state = t.path().join("state");
+    t.file("state/sources-on.json", "[1]");
+    let why = Masters::set(&state, Step::Subscription, false)
+        .unwrap_err()
+        .to_string();
+    assert_eq!(why, "state/sources-on.json: is not an object");
+    assert_eq!(
+        std::fs::read_to_string(state.join("sources-on.json")).unwrap(),
+        "[1]"
+    );
+}
+
+#[test]
+fn an_api_on_press_over_a_broken_store_starts_no_credit() {
+    let t = Tools::new("press-broken-credit");
+    let state = t.path().join("state");
+    t.file("state/sources-on.json", "{");
+    let words = ["api".to_string(), "on".to_string()];
+    let why = Switches::source(t.path(), &words).unwrap_err().to_string();
+    assert!(why.starts_with("state/sources-on.json: does not parse"));
+    assert!(!state.join("api-credit.json").exists());
+    assert_eq!(
+        std::fs::read_to_string(state.join("sources-on.json")).unwrap(),
+        "{"
+    );
+}
+
+#[test]
+fn a_press_over_a_good_store_keeps_the_other_switches() {
+    let t = Tools::new("press-keeps");
+    let state = t.path().join("state");
+    t.file("state/sources-on.json", "{\"api\": true}");
+    Masters::set(&state, Step::Subscription, false).unwrap();
+    let stored: Value =
+        serde_json::from_str(&std::fs::read_to_string(state.join("sources-on.json")).unwrap())
+            .unwrap();
+    assert_eq!(stored["api"], true);
+    assert_eq!(stored["subscription"], false);
 }
 
 #[test]

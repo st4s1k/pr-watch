@@ -30,6 +30,9 @@ impl Switches {
             .ok_or_else(usage)?;
         let on = Self::on_off(&args[1..]).ok_or_else(usage)?;
         let state = DevHome::of(tools).join("state");
+        if let Some(why) = Masters::read(&state).1 {
+            return Err(Error::Unread(why));
+        }
         if on && step == Step::Api {
             let (spent, sessions, _) = Self::old_credit(&state);
             let credit = json!({"since": Self::stamp(jiff::Timestamp::now()), "spent": spent, "sessions": sessions});

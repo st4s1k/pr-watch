@@ -31,7 +31,7 @@ type Errors = Result<ErrorsAnswer, String>;
 type Checks = Result<Health, String>;
 
 fn world() -> ErrorsAnswer {
-    ErrorsAnswer::parse(WORLD).expect("valid errors world fixture")
+    serde_json::from_str::<ErrorsAnswer>(WORLD).expect("valid errors world fixture")
 }
 
 fn check(id: &str, level: &str) -> Check {
@@ -340,8 +340,10 @@ fn errors_world_parses() {
 #[test]
 fn an_unknown_severity_reads_as_an_error_and_an_answer_with_none_is_empty() {
     assert_eq!(Severity::of("catastrophic"), Severity::Error);
-    let empty = ErrorsAnswer::parse(r#"{"ok": true, "summary": {"open": 0, "worst": null}}"#)
-        .expect("an answer with no errors reads");
+    let empty = serde_json::from_str::<ErrorsAnswer>(
+        r#"{"ok": true, "summary": {"open": 0, "worst": null}}"#,
+    )
+    .expect("an answer with no errors reads");
     assert_eq!(empty.errors, []);
     assert_eq!(empty.summary.worst(), None);
 }
@@ -411,7 +413,7 @@ fn a_picked_source_that_is_gone_goes_back_to_all() {
 
 #[test]
 fn a_row_is_resolved_when_prw_says_so_whatever_its_stamps() {
-    let answer = ErrorsAnswer::parse(
+    let answer = serde_json::from_str::<ErrorsAnswer>(
         r#"{"errors": [
             {"id": "kept", "acknowledged": true, "acknowledgedAt": "2026-11-23T10:00:00Z",
              "recoveredAt": "2026-11-23T09:00:00Z", "resolved": false},
@@ -439,11 +441,13 @@ fn the_pane_draws_the_times_line_prw_gave() {
 #[test]
 fn health_without_checks_is_no_answer() {
     assert!(
-        Health::parse(r#"{"ok": true, "at": "2026-11-23T14:41:00Z"}"#).is_err(),
+        serde_json::from_str::<Health>(r#"{"ok": true, "at": "2026-11-23T14:41:00Z"}"#).is_err(),
         "an answer without its checks is none"
     );
-    let none = Health::parse(r#"{"ok": true, "at": "2026-11-23T14:41:00Z", "checks": []}"#)
-        .expect("an empty list is an answer");
+    let none = serde_json::from_str::<Health>(
+        r#"{"ok": true, "at": "2026-11-23T14:41:00Z", "checks": []}"#,
+    )
+    .expect("an empty list is an answer");
     assert_eq!(none.checks, []);
 }
 
@@ -452,15 +456,17 @@ fn health_carries_what_prw_says_changed() {
     let body = |changed: &str| {
         format!(r#"{{"ok": true, "at": "2026-11-23T14:41:00Z", "checks": []{changed}}}"#)
     };
-    let said = Health::parse(&body(r#", "changed": [{"id": "b", "name": "Name b"}]"#)).unwrap();
+    let said =
+        serde_json::from_str::<Health>(&body(r#", "changed": [{"id": "b", "name": "Name b"}]"#))
+            .unwrap();
     assert_eq!(said.changed, Some(vec![moved_check("b")]));
-    let none = Health::parse(&body(r#", "changed": []"#)).unwrap();
+    let none = serde_json::from_str::<Health>(&body(r#", "changed": []"#)).unwrap();
     assert_eq!(
         none.changed,
         Some(vec![]),
         "nothing moved is not the same as no word"
     );
-    let quiet = Health::parse(&body("")).unwrap();
+    let quiet = serde_json::from_str::<Health>(&body("")).unwrap();
     assert_eq!(
         quiet.changed, None,
         "a quiet read has nothing to compare with"
@@ -624,8 +630,10 @@ fn the_status_bar_shows_the_open_count() {
         1,
         "the status bar's item alone"
     );
-    let calm =
-        ErrorsAnswer::parse(r#"{"summary": {"open": 0, "worst": null}, "errors": []}"#).unwrap();
+    let calm = serde_json::from_str::<ErrorsAnswer>(
+        r#"{"summary": {"open": 0, "worst": null}, "errors": []}"#,
+    )
+    .unwrap();
     let (recorder, _) = Recorder::new(Ok(calm), vec![]);
     let harness = window("count-none.json", recorder);
     assert_eq!(
@@ -1014,8 +1022,10 @@ fn health_no_answer_picture() {
         (&prw_ui::theme::SPRING_NIGHT, "dark"),
         (&prw_ui::themes::LIGHT, "light"),
     ] {
-        let calm = ErrorsAnswer::parse(r#"{"summary": {"open": 0, "worst": null}, "errors": []}"#)
-            .unwrap();
+        let calm = serde_json::from_str::<ErrorsAnswer>(
+            r#"{"summary": {"open": 0, "worst": null}, "errors": []}"#,
+        )
+        .unwrap();
         let (recorder, _) = Recorder::new(Ok(calm), vec![Ok(health(checks.clone()))]);
         let layout = fresh(&format!("no-answer-picture-{shade}.json"));
         let mut harness = prw_ui::kit_harness::builder(palette, crate::common::setup)

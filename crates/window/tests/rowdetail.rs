@@ -15,7 +15,7 @@ fn pane_window(name: &str, pane: Pane) -> Harness<'static, App> {
     std::fs::create_dir_all(&dir).unwrap();
     let layout = dir.join(name);
     let _ = std::fs::remove_file(&layout);
-    let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world");
+    let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world");
     prs.jira_signed_in = true;
     let prw = Fixed::new(prs, STAGES_TICKETS_WORLD, REVIEWS_CARDS_WORLD);
     let mut harness =

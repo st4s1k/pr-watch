@@ -14,7 +14,7 @@ pub struct Worlds;
 
 impl Worlds {
     pub fn my_prs() -> MyPrs {
-        Self::signed_in(MyPrs::parse(WORLD).expect("valid my-prs world fixture"))
+        Self::signed_in(serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture"))
     }
 
     fn signed_in(mut world: MyPrs) -> MyPrs {
@@ -32,7 +32,9 @@ impl Worlds {
 
     pub fn prs_of(band: &'static str) -> Fixed {
         Fixed::new(
-            Self::signed_in(MyPrs::parse(band).expect("valid my-prs world fixture")),
+            Self::signed_in(
+                serde_json::from_str::<MyPrs>(band).expect("valid my-prs world fixture"),
+            ),
             TICKETS_WORLD,
             REVIEWS_WORLD,
         )
@@ -65,8 +67,9 @@ impl Worlds {
     }
 
     pub fn running_press(word: &'static str, words: &'static str) -> Fixed {
-        let mut world =
-            Self::signed_in(MyPrs::parse(RUNNING).expect("valid running world fixture"));
+        let mut world = Self::signed_in(
+            serde_json::from_str::<MyPrs>(RUNNING).expect("valid running world fixture"),
+        );
         let press = &mut world.band.cards[0]
             .review
             .as_mut()

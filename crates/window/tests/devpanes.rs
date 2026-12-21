@@ -1166,7 +1166,8 @@ fn board_with_antigravity_claude() -> serde_json::Value {
 
 fn panel_with_cli_source(label: &str) -> prw_window::panel::PanelAnswer {
     let mut panel =
-        prw_window::panel::PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
+        serde_json::from_str::<prw_window::panel::PanelAnswer>(include_str!("worlds/panel.json"))
+            .unwrap();
     panel.cli_source = if label.is_empty() {
         prw_window::panel::PanelCliSource::default()
     } else {
@@ -2559,7 +2560,10 @@ fn dev_tools_off_status_matches_standard_and_has_no_devboard_rows() {
         .dev_panes
         .set_board(seeded_badge_board());
     harness.state_mut().state.errors.set_answer(Some(
-        prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap(),
+        serde_json::from_str::<prw_window::errors::ErrorsAnswer>(include_str!(
+            "worlds/errors.json"
+        ))
+        .unwrap(),
     ));
     harness.state_mut().state.sessions.set_answer(None);
     harness.state_mut().frame.set_dev_tools(false);
@@ -2593,7 +2597,10 @@ fn dev_tools_on_status_sums_app_and_board_counts_and_shows_both_groups() {
     assert!(board_count > 0);
     harness.state_mut().state.dev_panes.set_board(board);
     harness.state_mut().state.errors.set_answer(Some(
-        prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap(),
+        serde_json::from_str::<prw_window::errors::ErrorsAnswer>(include_str!(
+            "worlds/errors.json"
+        ))
+        .unwrap(),
     ));
     harness.state_mut().state.sessions.set_answer(None);
     harness.state_mut().state.jira_signed_in = true;
@@ -2634,7 +2641,10 @@ fn dev_tools_on_without_board_read_shows_only_pr_watch_rows() {
         .dev_panes
         .set_board(Board::new(serde_json::Value::Null));
     harness.state_mut().state.errors.set_answer(Some(
-        prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap(),
+        serde_json::from_str::<prw_window::errors::ErrorsAnswer>(include_str!(
+            "worlds/errors.json"
+        ))
+        .unwrap(),
     ));
     harness.state_mut().state.sessions.set_answer(None);
     harness.run_steps(4);
@@ -2653,9 +2663,13 @@ fn top_bar_dev_after_pictures() {
     };
     let dir = Path::new(&folder);
     std::fs::create_dir_all(dir).unwrap();
-    let panel = prw_window::panel::PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
-    let errors =
-        prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap();
+    let panel =
+        serde_json::from_str::<prw_window::panel::PanelAnswer>(include_str!("worlds/panel.json"))
+            .unwrap();
+    let errors = serde_json::from_str::<prw_window::errors::ErrorsAnswer>(include_str!(
+        "worlds/errors.json"
+    ))
+    .unwrap();
     for (suffix, dark) in [("dark", true), ("light", false)] {
         for (tag, dev_on) in [("off", false), ("on", true)] {
             let mut h = open_with_board(&format!("after-dev-{tag}-{suffix}.json"));

@@ -11,12 +11,6 @@ pub struct Health {
     pub changed: Option<Vec<Moved>>,
 }
 
-impl Health {
-    pub fn parse(body: &str) -> Result<Health, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Check {

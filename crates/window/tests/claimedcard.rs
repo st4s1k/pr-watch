@@ -23,7 +23,8 @@ fn window(
 ) {
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_file(&layout);
-    let prs = MyPrs::parse(CLAIMED_PRS_WORLD).expect("valid claimed my-prs fixture");
+    let prs =
+        serde_json::from_str::<MyPrs>(CLAIMED_PRS_WORLD).expect("valid claimed my-prs fixture");
     let feed = Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD);
     let calls = Arc::clone(&feed.calls);
     let hold = Arc::clone(&feed.hold_presses);

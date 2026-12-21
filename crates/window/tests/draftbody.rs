@@ -9,7 +9,7 @@ const NEW: &str = include_str!("worlds/draft-new.json");
 const SAME: &str = include_str!("worlds/draft-same.json");
 
 fn body(world: &str) -> DraftBody {
-    DraftBody::parse(world).expect("valid draft world fixture")
+    serde_json::from_str::<DraftBody>(world).expect("valid draft world fixture")
 }
 
 fn drawn(world: &str) -> Harness<'static> {

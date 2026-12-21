@@ -383,9 +383,3 @@ impl Serialize for StagesAnswer {
         map.end()
     }
 }
-
-impl StagesAnswer {
-    pub fn parse(body: &str) -> Result<StagesAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}

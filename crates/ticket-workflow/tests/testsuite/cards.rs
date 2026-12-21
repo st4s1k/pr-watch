@@ -1885,7 +1885,8 @@ mod my_prs_band {
         let reply = server.api("GET", "/api/my-prs", &Value::Null);
         server.stop();
         assert_eq!(reply.code, 200, "{}", reply.body);
-        let parsed = prw_window::myprs::MyPrs::parse(&reply.body).expect("parse /api/my-prs");
+        let parsed = serde_json::from_str::<prw_window::myprs::MyPrs>(&reply.body)
+            .expect("parse /api/my-prs");
         assert_eq!(parsed.band.count, 1);
         assert_eq!(parsed.band.cards.len(), 1);
         assert_eq!(parsed.band.cards[0].number, prw_types::PrNumber::new(401));
@@ -2045,7 +2046,8 @@ mod my_prs_band {
         let reply = server.api("GET", "/api/my-prs", &Value::Null);
         server.stop();
         assert_eq!(reply.code, 200, "{}", reply.body);
-        let parsed = prw_window::myprs::MyPrs::parse(&reply.body).expect("parse /api/my-prs");
+        let parsed = serde_json::from_str::<prw_window::myprs::MyPrs>(&reply.body)
+            .expect("parse /api/my-prs");
         assert_eq!(parsed.band.cards.len(), 1);
         let card = &parsed.band.cards[0];
         assert!(

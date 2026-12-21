@@ -153,12 +153,6 @@ pub struct LogsAnswer {
     pub reset: bool,
 }
 
-impl LogsAnswer {
-    pub fn parse(body: &str) -> Result<LogsAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogWhich {
     Last,

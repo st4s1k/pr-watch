@@ -32,7 +32,7 @@ use prw_window::welcome::Welcome;
 use std::path::{Path, PathBuf};
 
 fn world() -> MyPrs {
-    MyPrs::parse(WORLD).expect("valid my-prs world fixture")
+    serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture")
 }
 
 fn render_world(data: MyPrs, select_first: bool, folder: &Path, file: &str) {
@@ -78,7 +78,7 @@ fn my_prs_review_running_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let running = MyPrs::parse(include_str!("worlds/my-prs-review-running.json"))
+    let running = serde_json::from_str::<MyPrs>(include_str!("worlds/my-prs-review-running.json"))
         .expect("valid running-review world fixture");
     render_world(
         running,
@@ -93,7 +93,7 @@ fn my_prs_story_folded_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let grouped = MyPrs::parse(include_str!("worlds/my-prs-story-folded.json"))
+    let grouped = serde_json::from_str::<MyPrs>(include_str!("worlds/my-prs-story-folded.json"))
         .expect("valid grouped world fixture");
     render_world(grouped, true, Path::new(&folder), "my-prs-story-folded.png");
 }
@@ -103,7 +103,7 @@ fn claimed_card_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let claimed = MyPrs::parse(include_str!("worlds/my-prs-claimed.json"))
+    let claimed = serde_json::from_str::<MyPrs>(include_str!("worlds/my-prs-claimed.json"))
         .expect("valid claimed my-prs fixture");
     render_world(claimed, true, Path::new(&folder), "claimed-card.png");
 }
@@ -969,7 +969,8 @@ fn draft_diff_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let draft = DraftBody::parse(DRAFT_DIFF_WORLD).expect("valid draft-diff world fixture");
+    let draft = serde_json::from_str::<DraftBody>(DRAFT_DIFF_WORLD)
+        .expect("valid draft-diff world fixture");
     let mut open = std::collections::HashSet::new();
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
@@ -1283,8 +1284,10 @@ fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool
         serde_json::from_str(include_str!("worlds/settings-claude.json")).expect("a tool world"),
     ));
     tools.statuses.feed.answer = Some(std::sync::Arc::new(
-        prw_window::statuses::StatusesAnswer::parse(include_str!("worlds/settings-statuses.json"))
-            .unwrap(),
+        serde_json::from_str::<prw_window::statuses::StatusesAnswer>(include_str!(
+            "worlds/settings-statuses.json"
+        ))
+        .unwrap(),
     ));
     if undo {
         tools.undo.open = true;

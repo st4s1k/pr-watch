@@ -48,9 +48,3 @@ pub struct WhatsNew {
     )]
     pub message: String,
 }
-
-impl WhatsNew {
-    pub fn parse(body: &str) -> Result<WhatsNew, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}

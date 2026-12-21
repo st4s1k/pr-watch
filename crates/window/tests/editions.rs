@@ -139,7 +139,8 @@ fn usage_pane_active_without_plus() {
 
 #[test]
 fn safety_net_banner_shows_only_when_plus_and_not_dismissed() {
-    let base_panel = || PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
+    let base_panel =
+        || serde_json::from_str::<PanelAnswer>(include_str!("worlds/panel.json")).unwrap();
     let mut clean = Fixed::new(MyPrs::default(), "{}", "{}");
     clean.panel = Some(base_panel());
     let (clean_harness, _) = fixed_harness("banner-clean", clean);
@@ -213,7 +214,8 @@ fn icon_plus_distinct_svg() {
 
 #[test]
 fn install_plus_banner_guards_in_flight_shows_progress_and_surfaces_error() {
-    let base_panel = PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
+    let base_panel =
+        serde_json::from_str::<PanelAnswer>(include_str!("worlds/panel.json")).unwrap();
     let (mut fixed, held) = Fixed::new(MyPrs::default(), "{}", "{}").holding_install_plus();
     fixed.panel = Some(PanelAnswer {
         plus_migration: Some(true),

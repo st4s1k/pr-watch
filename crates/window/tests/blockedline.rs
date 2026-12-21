@@ -90,7 +90,7 @@ fn blocked_lines_pictures() {
 
 #[test]
 fn a_pr_cards_merge_after_line_links_its_ticket_and_lists_each_on_hover() {
-    let mut data = MyPrs::parse(WORLD).expect("valid my-prs world");
+    let mut data = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world");
     let key = data.band.cards[0].key.clone();
     data.band.cards[0].merge_after = Some(BlockedLine {
         lead: "Merge after ".into(),

@@ -440,12 +440,6 @@ pub struct TicketChatsAnswer {
     pub chats: BTreeMap<String, TicketChat>,
 }
 
-impl TicketChatsAnswer {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatTextAttach {
     pub name: String,

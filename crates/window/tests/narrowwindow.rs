@@ -38,7 +38,7 @@ fn detail_steps_have_no_overlap_at_480_and_520_window() {
             prw,
             vec2(width, HEIGHT),
         );
-        let data = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+        let data = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
         let step_names: Vec<String> = data.band.cards[0]
             .steps
             .iter()
@@ -235,7 +235,7 @@ fn narrow_window_queue_in_right_top_fills_between_rails_with_back() {
             prw,
             vec2(width, HEIGHT),
         );
-        let data = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+        let data = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
         let list_title = data.band.cards[0].title.clone();
         harness.state_mut().state.my_prs = Some(data);
         harness.state_mut().close_pane(Pane::Detail);
@@ -269,7 +269,7 @@ fn narrow_window_repos_in_left_top_fills_between_rails_with_back() {
             prw,
             vec2(width, HEIGHT),
         );
-        let data = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+        let data = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
         let list_title = data.band.cards[0].title.clone();
         harness.state_mut().state.my_prs = Some(data);
         harness.state_mut().close_pane(Pane::Detail);
@@ -297,7 +297,7 @@ fn narrow_window_repos_in_left_top_fills_between_rails_with_back() {
 fn clicking_back_closes_filling_side_pane_and_restores_list() {
     let (prw, _) = Watching::new();
     let mut harness = window_sized("narrow-back-click.json", prw, vec2(520.0, HEIGHT));
-    let data = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let data = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     let list_title = data.band.cards[0].title.clone();
     harness.state_mut().state.my_prs = Some(data);
     harness.state_mut().close_pane(Pane::Detail);

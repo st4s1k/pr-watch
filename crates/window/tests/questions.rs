@@ -19,7 +19,7 @@ const ASKED: &str =
 
 fn asks() -> (Harness<'static, App>, Calls) {
     common::watching::fix_clock();
-    let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     prs.jira_signed_in = true;
     let fixed = Fixed::new(prs, ASKS_WORLD, REVIEWS_WORLD);
     let calls = Arc::clone(&fixed.calls);
@@ -186,7 +186,7 @@ const NOTE_AND_BLOCKS_WORLD: &str = r#"{
 
 fn with_tickets(world: &'static str, file: &str) -> (Harness<'static, App>, Calls) {
     common::watching::fix_clock();
-    let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     prs.jira_signed_in = true;
     let fixed = Fixed::new(prs, world, REVIEWS_WORLD);
     let calls = Arc::clone(&fixed.calls);

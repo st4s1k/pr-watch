@@ -397,10 +397,6 @@ pub struct Reviews {
 }
 
 impl Reviews {
-    pub fn parse(body: &str) -> Result<Reviews, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
     pub fn count(&self) -> usize {
         self.band.bands.iter().map(|band| band.count).sum()
     }

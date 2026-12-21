@@ -563,7 +563,7 @@ fn the_system_opens_the_app_at_login_by_an_open_application_event_with_the_login
 }
 
 fn answer(world: &str) -> PanelAnswer {
-    PanelAnswer::parse(world).unwrap()
+    serde_json::from_str::<PanelAnswer>(world).unwrap()
 }
 
 fn titles(entries: &[Entry]) -> Vec<String> {
@@ -1339,7 +1339,7 @@ fn shell_leave_alone_skips_stop_on_exit() {
 
 #[test]
 fn install_plus_completion_releases_lock_via_shell_switch_to() {
-    let base_panel = PanelAnswer::parse(WORLD).unwrap();
+    let base_panel = serde_json::from_str::<PanelAnswer>(WORLD).unwrap();
     let plus_path = PathBuf::from("/Applications/PR Watch Plus.app");
     let (mut fixed, held) =
         common::fixed::Fixed::new(prw_window::myprs::MyPrs::default(), "{}", "{}")

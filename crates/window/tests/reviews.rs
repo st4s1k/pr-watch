@@ -91,11 +91,11 @@ fn the_world_parses_into_bands_with_their_rows_and_words() {
 
 #[test]
 fn an_empty_answer_parses_and_a_band_with_no_pr_has_no_count() {
-    let answer = Reviews::parse(r#"{"band":{"bands":[{"name":"review_requested","title":"Review requested","count":0}],"loading":null,"none":null},"cover":null}"#)
+    let answer = serde_json::from_str::<Reviews>(r#"{"band":{"bands":[{"name":"review_requested","title":"Review requested","count":0}],"loading":null,"none":null},"cover":null}"#)
         .expect("an answer with only what it must hold");
     assert_eq!(answer.band.bands[0].count_words(), "");
     assert_eq!(answer.count(), 0);
-    let nothing = Reviews::parse("{}").expect("no key is an empty answer");
+    let nothing = serde_json::from_str::<Reviews>("{}").expect("no key is an empty answer");
     assert_eq!(nothing.band.bands, []);
 }
 
@@ -597,7 +597,7 @@ fn more_stands_right_after_the_failing_checks() {
     let json = format!(
         r#"{{"band":{{"bands":[{{"name":"author","title":"Author's turn","count":1,"rows":[{{"key":"api#1","card":{{"pills":[{pills}],"more":{more}}}}}]}}]}}}}"#
     );
-    let card = Reviews::parse(&json).unwrap().band.bands[0].rows[0]
+    let card = serde_json::from_str::<Reviews>(&json).unwrap().band.bands[0].rows[0]
         .card
         .clone()
         .unwrap();
@@ -642,7 +642,7 @@ fn more_stands_right_after_the_failing_checks() {
 
 #[test]
 fn a_lock_seen_only_on_github_carries_its_facts() {
-    let lock = Reviews::parse(
+    let lock = serde_json::from_str::<Reviews>(
         r#"{"band":{"bands":[{"name":"reviewing","title":"Reviewing now","count":1,"rows":[{"key":"api#1","card":{"pills":[],"more":null,"notes":"","line":[],"session":[],"gone":"","approve":null,"run":{"meta":[{"words":"26 actions","tone":"","tip":""},{"words":"by session 35fba710","tone":"","tip":""}],"steps":[],"presses":[],"session":null}}}]}]}}"#,
     )
     .unwrap();
@@ -840,7 +840,7 @@ fn detail_holds_every_part_of_the_card_in_order() {
 
 #[test]
 fn detail_of_a_pr_with_only_a_title_and_an_author_draws_no_other_line() {
-    let bare = Reviews::parse(
+    let bare = serde_json::from_str::<Reviews>(
         r#"{"band":{"bands":[{"name":"in_review","title":"In review","count":1,"rows":[{"key":"api#7","repo":"api","number":7,"title":"Bare","author":"lena"}]}]}}"#,
     )
     .unwrap();
@@ -1212,7 +1212,7 @@ fn passing(state: &str, since: i64) -> Reviews {
     let body = format!(
         r#"{{"band":{{"bands":[{{"name":"reviewing","count":1,"rows":[{{"key":"auth#317","title":"Late","number":317,"pass":{{"state":"{state}","since":{since}}}}}]}}]}}}}"#
     );
-    Reviews::parse(&body).unwrap()
+    serde_json::from_str::<Reviews>(&body).unwrap()
 }
 
 #[cfg(feature = "plus")]
@@ -1379,7 +1379,8 @@ fn panels_two_and_three_draw_in_dark_and_light() {
     use prw_ui::themes::Scheme;
     for dark in [true, false] {
         let palette = Scheme::default_for(dark).palette;
-        let stopped = Reviews::parse(common::fixed::REVIEWS_STOPPED_WORLD).unwrap();
+        let stopped =
+            serde_json::from_str::<Reviews>(common::fixed::REVIEWS_STOPPED_WORLD).unwrap();
         let (prw, _) = Watching::new();
         let mut harness = reviews_window(
             &format!("reviews-themes-{dark}.json"),
@@ -1416,7 +1417,8 @@ fn pr_reviews_draws_fewer_rows_than_it_holds() {
 fn a_review_picked_out_of_view_is_scrolled_in() {
     let long =
         crate::long::Long::world(common::fixed::REVIEWS_WORLD, &[("/band/bands/1/rows", 60)]);
-    let prs = prw_window::myprs::MyPrs::parse(common::fixed::WORLD).expect("a my-prs world");
+    let prs = serde_json::from_str::<prw_window::myprs::MyPrs>(common::fixed::WORLD)
+        .expect("a my-prs world");
     let prw = common::fixed::Fixed::new(prs, common::fixed::TICKETS_WORLD, long);
     let mut harness = crate::screen::window("reviews-scroll-in", prw, |app| {
         crate::screen::only(app, Pane::Reviews);
@@ -1443,7 +1445,7 @@ fn calm_review_row_is_52px_with_four_fields_max_one_blocker_and_hover_details() 
     let mut red_ci_only = world.band.bands[0].rows[0].clone();
     red_ci_only.checks = Checks::Red;
     for dark in [true, false] {
-        let mut only_ci = Reviews::parse("{}").unwrap();
+        let mut only_ci = serde_json::from_str::<Reviews>("{}").unwrap();
         only_ci.band.bands.push(prw_window::reviews::ReviewBand {
             name: "in_review".into(),
             title: "In review".into(),
@@ -1579,7 +1581,7 @@ fn review_detail_shows_others_pr_stages_open_blockers_and_collapsed_secondary_fo
 
 #[test]
 fn a_new_push_after_a_review_that_found_nothing_never_shows_changes_asked() {
-    let found_nothing = Reviews::parse(
+    let found_nothing = serde_json::from_str::<Reviews>(
         r#"{"band":{"bands":[{"name":"in_review","title":"In review","count":1,"rows":[
             {"key":"shop#41","repo":"shop","number":41,"title":"Show the delivery date",
              "author":"lena","mark":"idle","tag":{"words":"New commits","tone":"amber"},
@@ -1611,7 +1613,7 @@ fn a_new_push_after_a_review_that_found_nothing_never_shows_changes_asked() {
 
 #[test]
 fn review_detail_draws_the_servers_stage_for_findings_and_clean_new_commits() {
-    let world = Reviews::parse(
+    let world = serde_json::from_str::<Reviews>(
         r#"{"band":{"bands":[{"name":"in_review","title":"In review","count":2,"rows":[
             {"key":"shop#41","repo":"shop","number":41,"title":"Show the delivery date",
              "author":"lena","mark":"idle","tag":{"words":"New commits","tone":"amber"},

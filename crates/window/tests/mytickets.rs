@@ -1861,7 +1861,8 @@ fn a_ticket_picked_out_of_view_is_scrolled_in() {
         crate::long::Long::world(fixed::TICKETS_WORLD, &[(rows, 60)]),
         rows,
     );
-    let mut prs = prw_window::myprs::MyPrs::parse(fixed::WORLD).expect("a my-prs world");
+    let mut prs =
+        serde_json::from_str::<prw_window::myprs::MyPrs>(fixed::WORLD).expect("a my-prs world");
     prs.jira_signed_in = true;
     let prw = fixed::Fixed::new(prs, long, fixed::REVIEWS_WORLD);
     let mut harness = crate::screen::window("tickets-scroll-in", prw, |app| {

@@ -38,12 +38,6 @@ pub struct TicketGroupsAnswer {
     pub tickets: BTreeMap<String, TicketGroupEntry>,
 }
 
-impl TicketGroupsAnswer {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Comment {
@@ -76,10 +70,6 @@ pub struct Comments {
 }
 
 impl Comments {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
     pub fn failure(&self) -> Option<&str> {
         (self.ok == Some(false)).then_some(self.message.as_str())
     }
@@ -164,12 +154,6 @@ pub struct StatusesAnswer {
     pub rows: BTreeMap<String, StatusMoveRow>,
 }
 
-impl StatusesAnswer {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ClaimQuestion {
@@ -177,12 +161,6 @@ pub struct ClaimQuestion {
     pub title: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub sub: String,
-}
-
-impl ClaimQuestion {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

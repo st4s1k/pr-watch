@@ -125,10 +125,6 @@ pub struct ErrorsAnswer {
 }
 
 impl ErrorsAnswer {
-    pub fn parse(body: &str) -> Result<ErrorsAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
     pub fn sources(&self) -> Vec<&str> {
         let mut sources: Vec<&str> = self.errors.iter().map(|row| row.source.as_str()).collect();
         sources.sort_unstable();

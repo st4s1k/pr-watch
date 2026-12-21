@@ -427,10 +427,6 @@ impl PanelAnswer {
         }
     }
 
-    pub fn parse(body: &str) -> Result<PanelAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
     pub fn them(&self) -> &'static str {
         if self.running.len() == 1 {
             "it"

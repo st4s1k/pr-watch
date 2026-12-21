@@ -13,12 +13,6 @@ pub struct HistoryAnswer {
     pub sprints: Vec<HistorySprint>,
 }
 
-impl HistoryAnswer {
-    pub fn parse(body: &str) -> Result<HistoryAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct HistorySprint {

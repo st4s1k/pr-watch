@@ -22,7 +22,7 @@ fn named(key: &str, mine: bool, url: &str) -> HoldCondition {
 
 fn hold() -> Harness<'static, State> {
     let mut state = State::new();
-    let prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     state.selected = prs.band.cards.first().map(|card| card.key.clone());
     state.my_prs = Some(prs);
     let list = [

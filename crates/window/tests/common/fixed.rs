@@ -389,8 +389,10 @@ impl Prw for Fixed {
         self.log("GET /api/tickets/jiramoves");
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            StatusesAnswer::parse(self.world("/api/tickets/jiramoves", STATUSES_WORLD))
-                .map_err(|err| err.to_string()),
+            serde_json::from_str::<StatusesAnswer>(
+                self.world("/api/tickets/jiramoves", STATUSES_WORLD),
+            )
+            .map_err(|err| err.to_string()),
         );
         receive
     }
@@ -399,8 +401,10 @@ impl Prw for Fixed {
         self.log("POST /api/tickets/jiramoves/read");
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            StatusesAnswer::parse(self.world("/api/tickets/jiramoves/read", STATUSES_WORLD))
-                .map_err(|err| err.to_string()),
+            serde_json::from_str::<StatusesAnswer>(
+                self.world("/api/tickets/jiramoves/read", STATUSES_WORLD),
+            )
+            .map_err(|err| err.to_string()),
         );
         receive
     }
@@ -488,7 +492,7 @@ impl Prw for Fixed {
         self.log(format!("GET /api/tickets/draft?key={key}&name={name}"));
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            TicketDraftFile::parse(self.world("/api/tickets/draft", DRAFT_WORLD))
+            serde_json::from_str::<TicketDraftFile>(self.world("/api/tickets/draft", DRAFT_WORLD))
                 .map_err(|err| err.to_string()),
         );
         receive
@@ -500,7 +504,7 @@ impl Prw for Fixed {
             .needed
             .unwrap_or_else(|| self.world("/api/newticket/needed", r#"{"asks": []}"#));
         let (send, receive) = mpsc::channel();
-        let _ = send.send(NeededAnswer::parse(raw).map_err(|err| err.to_string()));
+        let _ = send.send(serde_json::from_str::<NeededAnswer>(raw).map_err(|err| err.to_string()));
         receive
     }
 
@@ -770,7 +774,9 @@ impl Prw for Fixed {
             "title": format!("{version} · 2026-11-23"), "lines": [],
             "parts": [{"title": "The window stays in the menu bar", "lines": ["Closing it hides it."]}],
         }]});
-        let _ = send.send(WhatsNew::parse(&body.to_string()).map_err(|why| why.to_string()));
+        let _ = send.send(
+            serde_json::from_str::<WhatsNew>(&body.to_string()).map_err(|why| why.to_string()),
+        );
         receive
     }
 
@@ -866,7 +872,8 @@ impl Prw for Fixed {
         ));
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            DidPicker::parse(self.world("/api/did", DID_RUNS_WORLD)).map_err(|err| err.to_string()),
+            serde_json::from_str::<DidPicker>(self.world("/api/did", DID_RUNS_WORLD))
+                .map_err(|err| err.to_string()),
         );
         receive
     }
@@ -879,7 +886,7 @@ impl Prw for Fixed {
         ));
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            DidPanelWire::parse(DID_RUN_WORLD)
+            serde_json::from_str::<DidPanelWire>(DID_RUN_WORLD)
                 .map(|wire| wire.panel)
                 .map_err(|err| err.to_string()),
         );
@@ -890,7 +897,7 @@ impl Prw for Fixed {
         self.log("GET /api/activity");
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            ActivityAnswer::parse(self.world("/api/activity", ACTIVITY_WORLD))
+            serde_json::from_str::<ActivityAnswer>(self.world("/api/activity", ACTIVITY_WORLD))
                 .map_err(|err| err.to_string()),
         );
         receive
@@ -903,7 +910,7 @@ impl Prw for Fixed {
             LogName::Errors => ERRORS_LOG_WORLD,
         };
         let (send, receive) = mpsc::channel();
-        let mut answer = LogsAnswer::parse(world).map_err(|err| err.to_string());
+        let mut answer = serde_json::from_str::<LogsAnswer>(world).map_err(|err| err.to_string());
         if let (Ok(answer), true) = (&mut answer, ask.which != Which::Last) {
             answer.lines.clear();
             answer.older = false;
@@ -916,7 +923,7 @@ impl Prw for Fixed {
         self.log("GET /api/sessions");
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            SessionsAnswer::parse(self.world("/api/sessions", SESSIONS_WORLD))
+            serde_json::from_str::<SessionsAnswer>(self.world("/api/sessions", SESSIONS_WORLD))
                 .map_err(|err| err.to_string()),
         );
         receive
@@ -936,7 +943,7 @@ impl Prw for Fixed {
         self.log("GET /api/queue");
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            QueueAnswer::parse(self.world("/api/queue", QUEUE_WORLD))
+            serde_json::from_str::<QueueAnswer>(self.world("/api/queue", QUEUE_WORLD))
                 .map_err(|err| err.to_string()),
         );
         receive
@@ -945,7 +952,8 @@ impl Prw for Fixed {
     fn reviews(&self) -> Receiver<Result<Reviews, String>> {
         self.log("GET /api/reviews");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Reviews::parse(self.reviews).map_err(|err| err.to_string()));
+        let _ =
+            send.send(serde_json::from_str::<Reviews>(self.reviews).map_err(|err| err.to_string()));
         receive
     }
 
@@ -962,7 +970,8 @@ impl Prw for Fixed {
     ) -> Receiver<Result<prw_window::merged::MergedAnswer, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            prw_window::merged::MergedAnswer::parse(MERGED_WORLD).map_err(|err| err.to_string()),
+            serde_json::from_str::<prw_window::merged::MergedAnswer>(MERGED_WORLD)
+                .map_err(|err| err.to_string()),
         );
         receive
     }
@@ -985,7 +994,8 @@ impl Prw for Fixed {
     ) -> Receiver<Result<prw_window::recent::RecentAnswer, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            prw_window::recent::RecentAnswer::parse(RECENT_WORLD).map_err(|err| err.to_string()),
+            serde_json::from_str::<prw_window::recent::RecentAnswer>(RECENT_WORLD)
+                .map_err(|err| err.to_string()),
         );
         receive
     }
@@ -993,7 +1003,8 @@ impl Prw for Fixed {
     fn session_screen(&self, _id: String, _since: String) -> Receiver<Result<Screen, String>> {
         self.log("GET /api/sessions/screen");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Screen::parse(SCREEN_WORLD).map_err(|err| err.to_string()));
+        let _ =
+            send.send(serde_json::from_str::<Screen>(SCREEN_WORLD).map_err(|err| err.to_string()));
         receive
     }
 
@@ -1024,7 +1035,8 @@ impl Prw for Fixed {
             _ => STAGES_PR,
         };
         let (send, receive) = mpsc::channel();
-        let _ = send.send(StagesAnswer::parse(world).map_err(|err| err.to_string()));
+        let _ =
+            send.send(serde_json::from_str::<StagesAnswer>(world).map_err(|err| err.to_string()));
         receive
     }
 
@@ -1043,7 +1055,8 @@ impl Prw for Fixed {
             })
             .collect();
         let facts = serde_json::json!({"ok": true, "prs": prs, "refused": []}).to_string();
-        let _ = send.send(RebaseFacts::parse(&facts).map_err(|err| err.to_string()));
+        let _ =
+            send.send(serde_json::from_str::<RebaseFacts>(&facts).map_err(|err| err.to_string()));
         receive
     }
 
@@ -1060,7 +1073,8 @@ impl Prw for Fixed {
     fn comments(&self, _key: String) -> Receiver<Result<Comments, String>> {
         self.log("GET /api/tickets/comments");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Comments::parse(COMMENTS_WORLD).map_err(|err| err.to_string()));
+        let _ = send
+            .send(serde_json::from_str::<Comments>(COMMENTS_WORLD).map_err(|err| err.to_string()));
         receive
     }
 
@@ -1229,7 +1243,7 @@ impl Prw for Fixed {
         self.log("GET /api/errors");
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            ErrorsAnswer::parse(self.world("/api/errors", ERRORS_WORLD))
+            serde_json::from_str::<ErrorsAnswer>(self.world("/api/errors", ERRORS_WORLD))
                 .map_err(|err| err.to_string()),
         );
         receive

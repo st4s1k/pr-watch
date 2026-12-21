@@ -77,12 +77,6 @@ pub struct RecentAnswer {
     pub total: usize,
 }
 
-impl RecentAnswer {
-    pub fn parse(body: &str) -> Result<RecentAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecentAsk {
     pub repo: Option<String>,

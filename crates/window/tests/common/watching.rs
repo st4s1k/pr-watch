@@ -80,27 +80,27 @@ pub fn fix_clock() {
 }
 
 pub fn activity_world() -> ActivityAnswer {
-    ActivityAnswer::parse(ACTIVITY_WORLD).expect("valid activity world fixture")
+    serde_json::from_str::<ActivityAnswer>(ACTIVITY_WORLD).expect("valid activity world fixture")
 }
 
 pub fn events_world() -> LogsAnswer {
-    LogsAnswer::parse(EVENTS_WORLD).expect("valid events world fixture")
+    serde_json::from_str::<LogsAnswer>(EVENTS_WORLD).expect("valid events world fixture")
 }
 
 pub fn errors_world() -> LogsAnswer {
-    LogsAnswer::parse(ERRORS_WORLD).expect("valid errors log world fixture")
+    serde_json::from_str::<LogsAnswer>(ERRORS_WORLD).expect("valid errors log world fixture")
 }
 
 pub fn sessions_world() -> SessionsAnswer {
-    SessionsAnswer::parse(SESSIONS_WORLD).expect("valid sessions world fixture")
+    serde_json::from_str::<SessionsAnswer>(SESSIONS_WORLD).expect("valid sessions world fixture")
 }
 
 pub fn reviews_world() -> Reviews {
-    Reviews::parse(REVIEWS_WORLD).expect("valid reviews world fixture")
+    serde_json::from_str::<Reviews>(REVIEWS_WORLD).expect("valid reviews world fixture")
 }
 
 pub fn cards_world() -> Reviews {
-    Reviews::parse(REVIEWS_CARDS_WORLD).expect("valid reviews cards world fixture")
+    serde_json::from_str::<Reviews>(REVIEWS_CARDS_WORLD).expect("valid reviews cards world fixture")
 }
 
 pub fn with_row_in(band: &str, folded: bool) -> Reviews {
@@ -127,11 +127,11 @@ pub fn with_row_in(band: &str, folded: bool) -> Reviews {
 }
 
 pub fn go_world() -> Reviews {
-    Reviews::parse(REVIEWS_GO_WORLD).expect("valid reviews go world fixture")
+    serde_json::from_str::<Reviews>(REVIEWS_GO_WORLD).expect("valid reviews go world fixture")
 }
 
 pub fn queue_world() -> QueueAnswer {
-    QueueAnswer::parse(QUEUE_WORLD).expect("valid queue world fixture")
+    serde_json::from_str::<QueueAnswer>(QUEUE_WORLD).expect("valid queue world fixture")
 }
 
 pub fn usage_world() -> UsageAnswer {
@@ -147,19 +147,20 @@ pub fn fields_world() -> Fields {
 }
 
 pub fn merged_world() -> MergedAnswer {
-    MergedAnswer::parse(MERGED_WORLD).expect("valid merged world fixture")
+    serde_json::from_str::<MergedAnswer>(MERGED_WORLD).expect("valid merged world fixture")
 }
 
 pub fn recent_world() -> RecentAnswer {
-    RecentAnswer::parse(RECENT_WORLD).expect("valid recent world fixture")
+    serde_json::from_str::<RecentAnswer>(RECENT_WORLD).expect("valid recent world fixture")
 }
 
 pub fn screen_world() -> Screen {
-    Screen::parse(SCREEN_WORLD).expect("valid session screen world fixture")
+    serde_json::from_str::<Screen>(SCREEN_WORLD).expect("valid session screen world fixture")
 }
 
 pub fn ended_screen_world() -> Screen {
-    Screen::parse(ENDED_SCREEN_WORLD).expect("valid ended session screen world fixture")
+    serde_json::from_str::<Screen>(ENDED_SCREEN_WORLD)
+        .expect("valid ended session screen world fixture")
 }
 
 #[derive(Default)]
@@ -772,7 +773,7 @@ impl Prw for Watching {
 
     fn stages(&self, key: String) -> Receiver<Answer<prw_window::stages::StagesAnswer>> {
         self.seen.lock().unwrap().stages.push(key);
-        let answer = prw_window::stages::StagesAnswer::parse(STAGES_REVIEW_WORLD)
+        let answer = serde_json::from_str::<prw_window::stages::StagesAnswer>(STAGES_REVIEW_WORLD)
             .map_err(|why| why.to_string());
         Self::answered(answer)
     }
@@ -954,7 +955,9 @@ impl Prw for Watching {
             pr.repo(),
             pr.number().get()
         ));
-        Self::answered(DidPicker::parse(DID_RUNS_WORLD).map_err(|why| why.to_string()))
+        Self::answered(
+            serde_json::from_str::<DidPicker>(DID_RUNS_WORLD).map_err(|why| why.to_string()),
+        )
     }
 
     fn did_panel(&self, pr: prw_types::PrKey, at: String) -> Receiver<Answer<DidPanel>> {
@@ -964,7 +967,7 @@ impl Prw for Watching {
             pr.number().get()
         ));
         Self::answered(
-            DidPanelWire::parse(DID_RUN_WORLD)
+            serde_json::from_str::<DidPanelWire>(DID_RUN_WORLD)
                 .map(|wire| wire.panel)
                 .map_err(|why| why.to_string()),
         )

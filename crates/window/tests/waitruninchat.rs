@@ -42,7 +42,7 @@ fn wait_row(yours: bool, what: &str) -> FoldRow {
 
 fn harness_for(row: FoldRow) -> Harness<'static, State> {
     let mut state = State::new();
-    let prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     state.selected = prs.band.cards.first().map(|card| card.key.clone());
     state.my_prs = Some(prs);
     let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
@@ -95,7 +95,7 @@ fn non_yours_or_empty_wait_hides_run_in_chat() {
 fn detail_wraps_long_your_go_tip_and_opens_your_go_row() {
     let tip = "Your go: Run the smoke check in staging, verify the webhook delivery logs, and confirm the rollback switch before merging this pull request.";
     let mut state = State::new();
-    let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     let card = prs.band.cards.first_mut().expect("a card");
     card.tip = Some(tip.into());
     let mut row = wait_row(true, "Run the smoke check");

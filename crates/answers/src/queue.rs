@@ -159,12 +159,6 @@ pub struct QueueAnswer {
     pub placed: bool,
 }
 
-impl QueueAnswer {
-    pub fn parse(body: &str) -> Result<QueueAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Cost {

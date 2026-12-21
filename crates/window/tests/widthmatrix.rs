@@ -56,7 +56,7 @@ fn check_harness<S: 'static>(harness: &Harness<'static, S>, width: f32, height: 
 
 fn my_prs_state() -> State {
     let mut state = State::new();
-    let mut data = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let mut data = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     if let Some(card) = data.band.cards.first_mut() {
         let wait: prw_window::myprs::FoldRow = serde_json::from_value(json!({
             "id": "wait-hold",
@@ -338,7 +338,7 @@ fn draft_pane_has_no_collisions_across_width_matrix() {
 #[test]
 fn errors_pane_has_no_collisions_across_width_matrix() {
     fix_clock();
-    let answer = ErrorsAnswer::parse(ERRORS_WORLD).expect("valid errors fixture");
+    let answer = serde_json::from_str::<ErrorsAnswer>(ERRORS_WORLD).expect("valid errors fixture");
     for width in WIDTHS {
         let mut state = ErrorsState::default();
         state.set_answer(Some(answer.clone()));

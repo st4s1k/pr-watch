@@ -11,7 +11,7 @@ use std::path::PathBuf;
 const SEND_ALL: &str = "Send all to my session";
 
 fn world() -> MyPrs {
-    let mut world = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let mut world = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     let card = &mut world.band.cards[0];
     card.send_all = true;
     card.ticket_stop = Some(TicketStop {

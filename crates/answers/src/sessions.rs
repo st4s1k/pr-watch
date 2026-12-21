@@ -94,10 +94,6 @@ pub struct SessionsAnswer {
 }
 
 impl SessionsAnswer {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
     pub fn live_words(&self) -> String {
         format!(
             "{} live session{}",
@@ -161,10 +157,6 @@ pub struct Screen {
 }
 
 impl Screen {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
     pub fn follow(&mut self, old: Screen) -> usize {
         if !self.adds {
             return 0;

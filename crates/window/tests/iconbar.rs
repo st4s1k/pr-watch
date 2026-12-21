@@ -844,7 +844,8 @@ fn the_pr_reviews_button_counts_the_prs_that_wait_on_you() {
 #[test]
 fn the_my_prs_button_counts_what_its_head_says_needs_you() {
     let mut harness = open();
-    let world = MyPrs::parse(include_str!("worlds/my-prs.json")).expect("a valid world");
+    let world =
+        serde_json::from_str::<MyPrs>(include_str!("worlds/my-prs.json")).expect("a valid world");
     harness.state_mut().state.my_prs = Some(world);
     harness.run_steps(4);
     harness.get_by_label("My PRs: 2 waiting");
@@ -854,7 +855,7 @@ fn the_my_prs_button_counts_what_its_head_says_needs_you() {
     );
 
     let calm = r#"{"band": {"counts": [{"count": 1, "word": "stopped", "strong": false}]}}"#;
-    harness.state_mut().state.my_prs = Some(MyPrs::parse(calm).expect("parses"));
+    harness.state_mut().state.my_prs = Some(serde_json::from_str::<MyPrs>(calm).expect("parses"));
     harness.run_steps(4);
     assert_eq!(badge_of(harness.state_mut(), MainView::MyPrs), None);
 }

@@ -15,7 +15,7 @@ use std::path::PathBuf;
 const BEHIND: &str = "behind-1";
 
 fn world() -> MyPrs {
-    let mut world = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let mut world = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     let fold = world.band.cards[0].fold.as_mut().expect("a fold");
     let row: FoldRow = serde_json::from_value(json!({
         "id": BEHIND, "kind": "behind", "mark": "act", "title": "Behind main", "body": true, "open": false,

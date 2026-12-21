@@ -289,7 +289,7 @@ fn chat_ticket_row_pictures() {
 
     let Some(folder) = folder() else { return };
     for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
-        let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+        let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
         prs.jira_signed_in = true;
         let fixed = Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD);
         let layout = common::watching::fresh(&format!("chat-ticket-row-{tone}.json"));
@@ -352,7 +352,7 @@ fn question_pictures() {
 
     let Some(folder) = folder() else { return };
     for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
-        let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+        let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
         prs.jira_signed_in = true;
         let fixed = Fixed::new(prs, ASKS_WORLD, REVIEWS_WORLD);
         let layout = common::watching::fresh(&format!("questions-{tone}.json"));

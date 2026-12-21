@@ -3123,8 +3123,10 @@ mod json_answers {
                     false,
                 )
                 .unwrap(),
-                prw_answers::history::HistoryAnswer::parse(&server.get("/api/history?open=0").body)
-                    .unwrap()
+                serde_json::from_str::<prw_answers::history::HistoryAnswer>(
+                    &server.get("/api/history?open=0").body
+                )
+                .unwrap()
             );
             assert_eq!(
                 prw_backend::reports::Reports::logs_sheet_typed(
@@ -3135,8 +3137,10 @@ mod json_answers {
                     },
                 )
                 .unwrap(),
-                prw_answers::logs::LogsAnswer::parse(&server.get("/api/logs?name=events").body)
-                    .unwrap()
+                serde_json::from_str::<prw_answers::logs::LogsAnswer>(
+                    &server.get("/api/logs?name=events").body
+                )
+                .unwrap()
             );
             assert_eq!(
                 prw_backend::reports::Reports::logs_sheet_typed(
@@ -3147,16 +3151,20 @@ mod json_answers {
                     },
                 )
                 .unwrap(),
-                prw_answers::logs::LogsAnswer::parse(&server.get("/api/logs?name=errors").body)
-                    .unwrap()
+                serde_json::from_str::<prw_answers::logs::LogsAnswer>(
+                    &server.get("/api/logs?name=errors").body
+                )
+                .unwrap()
             );
             assert_eq!(
                 prw_backend::reports::Reports::activity_typed(
                     &rt.state_dir,
                     &prw_answers::activity::ActivityAsk::default(),
                 ),
-                prw_answers::activity::ActivityAnswer::parse(&server.get("/api/activity").body)
-                    .unwrap()
+                serde_json::from_str::<prw_answers::activity::ActivityAnswer>(
+                    &server.get("/api/activity").body
+                )
+                .unwrap()
             );
             assert_eq!(
                 prw_backend::reports::Reports::activity_typed(
@@ -3167,7 +3175,7 @@ mod json_answers {
                         page: 1,
                     },
                 ),
-                prw_answers::activity::ActivityAnswer::parse(
+                serde_json::from_str::<prw_answers::activity::ActivityAnswer>(
                     &server
                         .get("/api/activity?kind=learned&repo=orders&page=1")
                         .body
@@ -3178,7 +3186,10 @@ mod json_answers {
                 prw_backend::reports::Reports::errors_typed(&rt.state_dir)
                     .unwrap()
                     .answer,
-                prw_answers::errors::ErrorsAnswer::parse(&server.get("/api/errors").body).unwrap()
+                serde_json::from_str::<prw_answers::errors::ErrorsAnswer>(
+                    &server.get("/api/errors").body
+                )
+                .unwrap()
             );
             assert_eq!(
                 prw_backend::reports::Reports::health_typed(
@@ -3188,15 +3199,20 @@ mod json_answers {
                     false,
                 )
                 .health,
-                prw_answers::health::Health::parse(&server.get("/api/health").body).unwrap()
+                serde_json::from_str::<prw_answers::health::Health>(
+                    &server.get("/api/health").body
+                )
+                .unwrap()
             );
             assert_eq!(
                 prw_backend::updatepress::UpdatePress::whatsnew_typed(
                     &*rt.parts,
                     &prw_answers::whatsnew::WhatsNewAsk::At("v1.0.0".into()),
                 ),
-                prw_answers::whatsnew::WhatsNew::parse(&server.get("/api/whatsnew?at=v1.0.0").body)
-                    .unwrap()
+                serde_json::from_str::<prw_answers::whatsnew::WhatsNew>(
+                    &server.get("/api/whatsnew?at=v1.0.0").body
+                )
+                .unwrap()
             );
         });
     }
@@ -3252,7 +3268,8 @@ mod json_answers {
                     Some(rt),
                 )
                 .unwrap(),
-                prw_answers::myprs::MyPrs::parse(&server.get("/api/my-prs").body).unwrap()
+                serde_json::from_str::<prw_answers::myprs::MyPrs>(&server.get("/api/my-prs").body)
+                    .unwrap()
             );
             assert_eq!(
                 prw_backend::cards::CardRoutes::reviews_typed(
@@ -3262,7 +3279,10 @@ mod json_answers {
                     Some(rt),
                 )
                 .unwrap(),
-                prw_answers::reviews::Reviews::parse(&server.get("/api/reviews").body).unwrap()
+                serde_json::from_str::<prw_answers::reviews::Reviews>(
+                    &server.get("/api/reviews").body
+                )
+                .unwrap()
             );
             assert_eq!(
                 prw_backend::cards::CardRoutes::queue_typed(
@@ -3272,7 +3292,10 @@ mod json_answers {
                     Some(rt),
                 )
                 .unwrap(),
-                prw_answers::queue::QueueAnswer::parse(&server.get("/api/queue").body).unwrap()
+                serde_json::from_str::<prw_answers::queue::QueueAnswer>(
+                    &server.get("/api/queue").body
+                )
+                .unwrap()
             );
             assert_eq!(
                 prw_backend::cards::CardRoutes::panel_typed(
@@ -3282,7 +3305,10 @@ mod json_answers {
                     Some(rt),
                 )
                 .unwrap(),
-                prw_answers::panel::PanelAnswer::parse(&server.get("/api/panel").body).unwrap()
+                serde_json::from_str::<prw_answers::panel::PanelAnswer>(
+                    &server.get("/api/panel").body
+                )
+                .unwrap()
             );
             assert_eq!(
                 prw_backend::cards::CardRoutes::merged_typed(
@@ -3293,7 +3319,10 @@ mod json_answers {
                     None,
                 )
                 .unwrap(),
-                prw_answers::merged::MergedAnswer::parse(&server.get("/api/merged").body).unwrap()
+                serde_json::from_str::<prw_answers::merged::MergedAnswer>(
+                    &server.get("/api/merged").body
+                )
+                .unwrap()
             );
             assert_eq!(
                 prw_backend::cards::CardRoutes::recent_typed(
@@ -3307,7 +3336,10 @@ mod json_answers {
                     },
                 )
                 .unwrap(),
-                prw_answers::recent::RecentAnswer::parse(&server.get("/api/recent").body).unwrap()
+                serde_json::from_str::<prw_answers::recent::RecentAnswer>(
+                    &server.get("/api/recent").body
+                )
+                .unwrap()
             );
             let pr_key: prw_types::prkey::PrKey = "orders#202".parse().unwrap();
             let stages_reply = server.get("/api/stages?repo=orders&number=202");
@@ -3327,14 +3359,16 @@ mod json_answers {
                 prw_backend::runs::RunPicker::did_picker_typed(&rt.state_dir, &pr_key).unwrap();
             assert_eq!(
                 picker,
-                prw_answers::did::DidPicker::parse(&server.get("/api/did?repo=orders&pr=202").body)
-                    .unwrap()
+                serde_json::from_str::<prw_answers::did::DidPicker>(
+                    &server.get("/api/did?repo=orders&pr=202").body
+                )
+                .unwrap()
             );
             if let Some(run) = picker.runs.first() {
                 assert_eq!(
                     prw_backend::runs::RunPicker::did_panel_typed(&rt.state_dir, &pr_key, &run.at)
                         .unwrap(),
-                    prw_answers::did::DidPanelWire::parse(
+                    serde_json::from_str::<prw_answers::did::DidPanelWire>(
                         &server
                             .get(&format!("/api/did?repo=orders&pr=202&at={}", run.at))
                             .body
@@ -3431,7 +3465,7 @@ mod json_answers {
                     &["ORD-1"],
                 )
                 .unwrap(),
-                prw_answers::tickets::TicketGroupsAnswer::parse(
+                serde_json::from_str::<prw_answers::tickets::TicketGroupsAnswer>(
                     &server.get("/api/tickets/groups?keys=ORD-1").body
                 )
                 .unwrap()
@@ -3443,21 +3477,21 @@ mod json_answers {
                     "ORD-1",
                 )
                 .unwrap(),
-                prw_answers::tickets::Comments::parse(
+                serde_json::from_str::<prw_answers::tickets::Comments>(
                     &server.get("/api/tickets/comments?key=ORD-1").body
                 )
                 .unwrap()
             );
             assert_eq!(
                 prw_backend::tickets::TicketRoutes::moves_typed(rt, false).unwrap(),
-                prw_answers::tickets::StatusesAnswer::parse(
+                serde_json::from_str::<prw_answers::tickets::StatusesAnswer>(
                     &server.get("/api/tickets/jiramoves").body
                 )
                 .unwrap()
             );
             assert_eq!(
                 prw_backend::instructroutes::InstructRoutes::list_typed(&rt.state_dir).unwrap(),
-                prw_answers::instructions::Instructions::parse(
+                serde_json::from_str::<prw_answers::instructions::Instructions>(
                     &server.get("/api/tickets/instructions").body
                 )
                 .unwrap()
@@ -3470,7 +3504,7 @@ mod json_answers {
             assert_eq!(
                 prw_backend::chatroutes::ChatRoutes::needed_typed(&rt.state_dir, &*rt.parts)
                     .unwrap(),
-                prw_answers::newticket::NeededAnswer::parse(
+                serde_json::from_str::<prw_answers::newticket::NeededAnswer>(
                     &server.get("/api/newticket/needed").body
                 )
                 .unwrap()
@@ -3515,8 +3549,10 @@ mod json_answers {
             assert_eq!(
                 prw_backend::sessions::SessionRoutes::list_typed(&rt.state_dir, &*rt.parts, 1)
                     .unwrap(),
-                prw_answers::sessions::SessionsAnswer::parse(&server.get("/api/sessions").body)
-                    .unwrap()
+                serde_json::from_str::<prw_answers::sessions::SessionsAnswer>(
+                    &server.get("/api/sessions").body
+                )
+                .unwrap()
             );
             assert_eq!(
                 prw_backend::chatroutes::ChatRoutes::ticket_chats_typed(
@@ -3525,7 +3561,7 @@ mod json_answers {
                     &["ORD-1"],
                 )
                 .unwrap(),
-                prw_answers::chat::TicketChatsAnswer::parse(
+                serde_json::from_str::<prw_answers::chat::TicketChatsAnswer>(
                     &server.get("/api/ticketchat?keys=ORD-1").body
                 )
                 .unwrap()

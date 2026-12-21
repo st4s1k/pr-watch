@@ -27,7 +27,7 @@ fn row(id: &str, kind: &str, title: &str, opens: &Value) -> FoldRow {
 }
 
 fn world() -> MyPrs {
-    let mut world = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let mut world = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     world.jira_signed_in = true;
     world.band.rebase_all = vec!["api#221".into(), "api#214".into()];
     let card = &mut world.band.cards[0];

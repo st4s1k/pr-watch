@@ -231,7 +231,7 @@ const ROWS: [Row; 44] = [
 ];
 
 fn world() -> MyPrs {
-    MyPrs::parse(WORLD).expect("valid my-prs world fixture")
+    serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture")
 }
 
 fn unversioned(mut feed: Fixed) -> Fixed {

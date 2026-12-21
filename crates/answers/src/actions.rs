@@ -50,12 +50,6 @@ pub struct Pressed {
     pub busy: Option<BusyQuestion>,
 }
 
-impl Pressed {
-    pub fn parse(body: &str) -> Result<Pressed, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReviewRefusal {
     pub message: String,
@@ -145,10 +139,6 @@ pub struct RebaseFacts {
 }
 
 impl RebaseFacts {
-    pub fn parse(body: &str) -> Result<RebaseFacts, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
     pub fn refusal_of(&self, key: &str) -> String {
         let own = format!("{}: ", key.replacen('#', " #", 1));
         self.refused

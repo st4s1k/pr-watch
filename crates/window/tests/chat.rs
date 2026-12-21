@@ -509,7 +509,7 @@ fn every_ticket_has_chat_on_its_row_and_it_says_when_prw_read_new_words() {
     use prw_window::myprs::MyPrs;
 
     common::watching::fix_clock();
-    let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     prs.jira_signed_in = true;
     let fixed = Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD);
     let calls = Arc::clone(&fixed.calls);
@@ -688,7 +688,7 @@ fn the_ticket_a_session_asked_for_opens_its_chat_in_the_chat_pane() {
     use prw_window::myprs::MyPrs;
 
     common::watching::fix_clock();
-    let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     prs.jira_signed_in = true;
     let mut fixed = Fixed::new(prs, ASKS_WORLD, REVIEWS_WORLD);
     fixed.needed = Some(NEEDED_WORLD);

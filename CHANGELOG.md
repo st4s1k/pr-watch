@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Tests read answer bodies with serde_json
+
+- **Changed** Nothing changes for you. Tests now read answer bodies with `serde_json::from_str`. This deletes 29 unused `parse` helpers and 156 lines of shipped code.
+
 ### The clock uses chrono instead of its own calendar
 
 - **Changed** Nothing changes for you. The internal clock now uses `chrono` instead of its own calendar math, removing 62 lines of shipped code.

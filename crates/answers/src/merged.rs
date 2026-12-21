@@ -172,10 +172,6 @@ pub struct MergedAnswer {
 }
 
 impl MergedAnswer {
-    pub fn parse(body: &str) -> Result<MergedAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
     pub fn list(&self, which: Which) -> Option<&MergedList> {
         match which {
             Which::Prs => self.prs.as_ref(),

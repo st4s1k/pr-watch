@@ -9,7 +9,7 @@ use std::path::Path;
 
 pub fn served(prs: MyPrs, tickets: &'static str, reviews: &'static str) -> Fixed {
     let mut feed = Fixed::new(prs, tickets, reviews);
-    let panel = PanelAnswer::parse(include_str!("../worlds/panel.json"));
+    let panel = serde_json::from_str::<PanelAnswer>(include_str!("../worlds/panel.json"));
     feed.panel = Some(panel.expect("valid panel world fixture"));
     feed
 }

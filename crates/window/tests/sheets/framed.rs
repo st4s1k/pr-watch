@@ -146,7 +146,7 @@ pub struct Stage {
 
 impl Stage {
     pub fn world(prs_json: &'static str) -> Fixed {
-        let mut prs = MyPrs::parse(prs_json).expect("a valid my-prs world");
+        let mut prs = serde_json::from_str::<MyPrs>(prs_json).expect("a valid my-prs world");
         prs.jira_signed_in = true;
         Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD)
     }

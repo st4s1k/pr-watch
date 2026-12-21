@@ -33,12 +33,6 @@ pub struct MyPrs {
     pub config_stamp: String,
 }
 
-impl MyPrs {
-    pub fn parse(body: &str) -> Result<MyPrs, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Watched {

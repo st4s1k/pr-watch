@@ -31,11 +31,11 @@ const WORLD: &str = include_str!("worlds/my-prs.json");
 const GROUPED: &str = include_str!("worlds/my-prs-story-folded.json");
 
 fn world() -> MyPrs {
-    MyPrs::parse(WORLD).expect("valid my-prs world fixture")
+    serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture")
 }
 
 fn grouped() -> MyPrs {
-    MyPrs::parse(GROUPED).expect("valid grouped world fixture")
+    serde_json::from_str::<MyPrs>(GROUPED).expect("valid grouped world fixture")
 }
 
 fn fresh(name: &str) -> PathBuf {
@@ -1558,7 +1558,7 @@ fn a_picked_repo_that_is_no_longer_watched_falls_back_to_all_repos() {
 #[test]
 fn repos_master_switch_disables_repo_switches_and_long_name_clears_controls() {
     let long_name = "extremely-long-repository-name-that-must-truncate-with-ellipsis";
-    let body_on = prw_window::myprs::MyPrs::parse(
+    let body_on = serde_json::from_str::<prw_window::myprs::MyPrs>(
         &serde_json::json!({
             "band": {},
             "autoReview": true,
@@ -2521,7 +2521,7 @@ const RUNNING_ROWS: [&str; 9] = [
 ];
 
 fn running_world() -> MyPrs {
-    MyPrs::parse(RUNNING_WORLD).expect("valid running-review world fixture")
+    serde_json::from_str::<MyPrs>(RUNNING_WORLD).expect("valid running-review world fixture")
 }
 
 fn sent(actions: &RecordedActions) -> Vec<CardAction> {
@@ -3013,7 +3013,7 @@ fn card_world(open: bool) -> MyPrs {
         "plan": [{"text": "Retry is capped", "pieces": [text_piece("Retry is capped")], "status": "done"}],
         "plan_open": open,
     }]}});
-    MyPrs::parse(&json.to_string()).expect("valid card world")
+    serde_json::from_str::<MyPrs>(&json.to_string()).expect("valid card world")
 }
 
 struct Part {
@@ -4323,7 +4323,7 @@ fn detail_does_not_repeat_the_ready_fold_state_in_the_head() {
 
 #[test]
 fn detail_owner_column_never_uses_lowercase_you() {
-    let world = MyPrs::parse(WORLD).expect("valid my-prs world");
+    let world = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world");
     for card in &world.band.cards {
         if let Some(fold) = &card.fold {
             for row in &fold.rows {

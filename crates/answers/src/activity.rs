@@ -197,10 +197,6 @@ impl Default for ActivityAnswer {
 }
 
 impl ActivityAnswer {
-    pub fn parse(body: &str) -> Result<ActivityAnswer, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
     pub fn count(&self, kind: ActivityKind) -> usize {
         self.kinds.get(kind.key()).copied().unwrap_or(0)
     }

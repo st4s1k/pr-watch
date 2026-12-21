@@ -51,7 +51,7 @@ impl Prw for Looking {
     }
 
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
-        answered(MyPrs::parse(WORLD).map_err(|err| err.to_string()))
+        answered(serde_json::from_str::<MyPrs>(WORLD).map_err(|err| err.to_string()))
     }
 
     fn reviews(&self) -> Receiver<Result<prw_window::reviews::Reviews, String>> {

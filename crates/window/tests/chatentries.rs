@@ -24,7 +24,7 @@ const OPEN: &str = "POST /api/chat/open";
 #[cfg(feature = "plus")]
 fn entries(name: &str, prs: &str, tickets: &'static str) -> (Harness<'static, App>, Calls) {
     common::watching::fix_clock();
-    let mut prs = MyPrs::parse(prs).expect("valid my-prs world fixture");
+    let mut prs = serde_json::from_str::<MyPrs>(prs).expect("valid my-prs world fixture");
     prs.jira_signed_in = true;
     let fixed = Fixed::new(prs, tickets, REVIEWS_WORLD);
     let calls = Arc::clone(&fixed.calls);

@@ -45,7 +45,7 @@ fn open_card(
     fix_clock();
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_file(&layout);
-    let mut prs = MyPrs::parse(WORLD).expect("valid my-prs fixture");
+    let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs fixture");
     patch(&mut prs.band.cards[0]);
     let key = prs.band.cards[0].key.clone();
     let feed = Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD);

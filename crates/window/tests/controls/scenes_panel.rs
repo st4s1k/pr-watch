@@ -10,7 +10,8 @@ pub struct PanelScenes;
 impl PanelScenes {
     fn world(body: &str) -> Fixed {
         let mut fixed = super::worlds::Worlds::prs();
-        fixed.panel = Some(PanelAnswer::parse(body).expect("valid panel world fixture"));
+        fixed.panel =
+            Some(serde_json::from_str::<PanelAnswer>(body).expect("valid panel world fixture"));
         fixed
     }
 

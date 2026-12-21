@@ -1009,10 +1009,9 @@ fn the_screen_dialog_picture_with_claude_codes_symbols_over_its_whole_width() {
     ];
     let world = serde_json::json!({"ok": true, "live": true, "ended": "", "rows": rows.iter().map(|text| line(text)).collect::<Vec<_>>()});
     let (prw, _) = Watching::new();
-    let prw = prw.screen_answers(vec![Ok(prw_window::sessions::Screen::parse(
-        &world.to_string(),
-    )
-    .unwrap())]);
+    let prw = prw.screen_answers(vec![Ok(
+        serde_json::from_str::<prw_window::sessions::Screen>(&world.to_string()).unwrap(),
+    )]);
     let mut harness = sessions_window("sessions-picture.json", prw);
     harness.get_by_label_contains("api #212 · review").click();
     harness.run_steps(8);
@@ -1063,7 +1062,7 @@ fn printed_from(first: usize, history: usize, shown: usize) -> Screen {
         .map(|n| serde_json::json!([{"text": format!("row {n}"), "fg": "text", "bg": "ground"}]))
         .collect();
     let world = serde_json::json!({"live": true, "ended": "", "history": history, "rows": rows});
-    Screen::parse(&world.to_string()).unwrap()
+    serde_json::from_str::<Screen>(&world.to_string()).unwrap()
 }
 
 fn added(from: usize, new: usize, kept: usize, shown: usize) -> Screen {

@@ -96,23 +96,11 @@ pub struct DidPanel {
     pub none: String,
 }
 
-impl DidPanel {
-    pub fn parse(body: &str) -> Result<DidPanel, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DidPanelWire {
     #[serde(deserialize_with = "NullDefault::read")]
     pub panel: DidPanel,
-}
-
-impl DidPanelWire {
-    pub fn parse(body: &str) -> Result<DidPanelWire, serde_json::Error> {
-        serde_json::from_str(body)
-    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,10 +122,4 @@ pub struct DidPicker {
     #[serde(deserialize_with = "NullDefault::read")]
     pub runs: Vec<DidRun>,
     pub pick: Option<String>,
-}
-
-impl DidPicker {
-    pub fn parse(body: &str) -> Result<DidPicker, serde_json::Error> {
-        serde_json::from_str(body)
-    }
 }

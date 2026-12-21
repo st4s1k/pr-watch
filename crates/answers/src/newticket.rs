@@ -93,12 +93,6 @@ pub struct DraftBody {
     pub diff: Option<BodyDiff>,
 }
 
-impl DraftBody {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Draft {
@@ -300,12 +294,6 @@ impl NeededAsk {
 pub struct NeededAnswer {
     #[serde(deserialize_with = "NullDefault::read")]
     pub asks: Vec<NeededAsk>,
-}
-
-impl NeededAnswer {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

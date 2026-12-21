@@ -71,8 +71,8 @@ impl Counting {
     }
 
     fn with_bars(asked: Arc<AtomicUsize>) -> Self {
-        let panel = PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
-        let queue = QueueAnswer::parse(include_str!("worlds/queue.json")).unwrap();
+        let panel = serde_json::from_str::<PanelAnswer>(include_str!("worlds/panel.json")).unwrap();
+        let queue = serde_json::from_str::<QueueAnswer>(include_str!("worlds/queue.json")).unwrap();
         Self {
             asked,
             panel: Some(panel),

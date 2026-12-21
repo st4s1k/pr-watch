@@ -55,7 +55,7 @@ fn buttons(harness: &Harness<'static, App>, words: &str) -> Vec<Rect> {
 fn prs_window(name: &str, pane: Pane) -> Harness<'static, App> {
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("ticketdetail-{name}"));
     let _ = std::fs::remove_file(&layout);
-    let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     prs.jira_signed_in = true;
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)

@@ -25,7 +25,7 @@ use std::path::Path;
 
 fn my_prs_state() -> State {
     let mut state = State::new();
-    let data = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
+    let data = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     state.selected = data.band.cards.first().map(|c| c.key.clone());
     state.my_prs = Some(data);
     state.merged.set_answer(Some(merged_world()));

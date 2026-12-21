@@ -331,7 +331,9 @@ impl Prw for Jira {
         };
         let (send, receive) = mpsc::channel();
         let _ =
-            send.send(world.map(|body| StagesAnswer::parse(body).expect("a valid stages world")));
+            send.send(world.map(|body| {
+                serde_json::from_str::<StagesAnswer>(body).expect("a valid stages world")
+            }));
         receive
     }
 
@@ -339,7 +341,7 @@ impl Prw for Jira {
         self.comments.lock().unwrap().push(key);
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok(
-            Comments::parse(COMMENTS).expect("a valid comments world")
+            serde_json::from_str::<Comments>(COMMENTS).expect("a valid comments world")
         ));
         receive
     }
@@ -397,7 +399,9 @@ impl Prw for Jira {
             .unwrap()
             .push(format!("/api/tickets/draft?key={key}&name={name}"));
         let (send, receive) = mpsc::channel();
-        let _ = send.send(TicketDraftFile::parse(DRAFT_WORLD).map_err(|err| err.to_string()));
+        let _ = send.send(
+            serde_json::from_str::<TicketDraftFile>(DRAFT_WORLD).map_err(|err| err.to_string()),
+        );
         receive
     }
 
@@ -408,7 +412,8 @@ impl Prw for Jira {
             .push("/api/newticket/needed".into());
         let body = *self.needed.lock().unwrap();
         let (send, receive) = mpsc::channel();
-        let _ = send.send(NeededAnswer::parse(body).map_err(|err| err.to_string()));
+        let _ =
+            send.send(serde_json::from_str::<NeededAnswer>(body).map_err(|err| err.to_string()));
         receive
     }
 

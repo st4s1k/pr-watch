@@ -84,7 +84,7 @@ fn stages_opens_the_storys_map_with_its_subtasks_and_a_legend_of_one() {
 
 #[test]
 fn a_storys_boxes_are_all_readable_and_the_ones_holding_a_subtask_are_lit() {
-    let story = StagesAnswer::parse(STAGES_STORY).unwrap();
+    let story = serde_json::from_str::<StagesAnswer>(STAGES_STORY).unwrap();
     assert!(story
         .picture
         .boxes
@@ -110,7 +110,7 @@ fn a_storys_boxes_are_all_readable_and_the_ones_holding_a_subtask_are_lit() {
 
 #[test]
 fn a_prs_map_keeps_its_marks_and_its_legend() {
-    let pr = StagesAnswer::parse(STAGES_PR).unwrap();
+    let pr = serde_json::from_str::<StagesAnswer>(STAGES_PR).unwrap();
     let marks = |mark: BoxMark| {
         pr.picture
             .boxes
@@ -367,7 +367,8 @@ fn close_shuts_expand_and_a_ticket_that_leaves_the_list_closes_it() {
 
 #[test]
 fn comments_are_threads_one_level_deep_and_none_is_lost() {
-    let all = Comments::parse(include_str!("worlds/ticket-comments.json")).unwrap();
+    let all =
+        serde_json::from_str::<Comments>(include_str!("worlds/ticket-comments.json")).unwrap();
     let threads = all.threads_of("API-212");
     assert_eq!(threads.len(), 1);
     assert_eq!(threads[0].0.who, "Ana Lopes");
@@ -379,7 +380,7 @@ fn comments_are_threads_one_level_deep_and_none_is_lost() {
             .collect::<Vec<_>>(),
         ["Sam Ortiz"]
     );
-    let orphan = Comments::parse(
+    let orphan = serde_json::from_str::<Comments>(
         r#"{"ok":true,"rows":[{"key":"A-1","id":"9","parent":"8","who":"Z","full":"","body":"orphan"}]}"#,
     )
     .unwrap();
@@ -394,7 +395,7 @@ fn comments_are_threads_one_level_deep_and_none_is_lost() {
 fn a_storys_picture_fits_its_pane_with_every_box_in_it_and_big_enough_to_read() {
     let (mut harness, _) = window("stages-fit.json");
     stages_of_the_story(&mut harness);
-    let story = StagesAnswer::parse(STAGES_STORY).unwrap();
+    let story = serde_json::from_str::<StagesAnswer>(STAGES_STORY).unwrap();
     let close = harness.get_by_label("Close Stages").rect();
     let list = harness.get_by_label("Subtasks").rect();
     let mut seen = 0;
@@ -485,7 +486,7 @@ fn stages_labels_do_not_overlap_each_other_or_boxes() {
         ("story", STAGES_STORY, 0usize),
         ("ticket", STAGES_TICKET, 0usize),
     ] {
-        let picture = StagesAnswer::parse(raw).unwrap().picture;
+        let picture = serde_json::from_str::<StagesAnswer>(raw).unwrap().picture;
         let scale = (960.0 / picture.view[2].max(1.0)).min(700.0 / picture.view[3].max(1.0));
         let size = (prw_ui::theme::MAP_SMALL * scale).max(prw_ui::theme::MAP_MIN_TEXT);
         let font = prw_ui::theme::regular(size);

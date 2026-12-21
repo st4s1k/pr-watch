@@ -62,7 +62,7 @@ fn appearance(app: &mut App) {
 #[test]
 fn dev_profiler_saves_and_reads_puffin_frames() {
     let name = "profiler-keeps-frames";
-    let prs = MyPrs::parse(WORLD).expect("a my-prs world");
+    let prs = serde_json::from_str::<MyPrs>(WORLD).expect("a my-prs world");
     let mut harness = window(name, Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD), |_| {});
     harness.run_steps(3);
     assert!(!harness.state().profiler.is_open(), "it starts shut");
@@ -115,7 +115,7 @@ fn dev_profiler_saves_and_reads_puffin_frames() {
 
 #[test]
 fn the_profiler_says_how_many_frames_its_numbers_add_up() {
-    let prs = MyPrs::parse(WORLD).expect("a my-prs world");
+    let prs = serde_json::from_str::<MyPrs>(WORLD).expect("a my-prs world");
     let mut harness = window(
         "profiler-counts",
         Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD),
@@ -266,7 +266,7 @@ fn the_row_builders_of_the_sidebar_and_the_appearance_section_are_scopes() {
 
 #[test]
 fn puffin_scopes_are_off_when_profiler_is_closed() {
-    let prs = MyPrs::parse(WORLD).expect("a my-prs world");
+    let prs = serde_json::from_str::<MyPrs>(WORLD).expect("a my-prs world");
     let mut harness = window(
         "profiler-scopes-off",
         Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD),

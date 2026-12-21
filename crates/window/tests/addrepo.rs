@@ -534,7 +534,7 @@ fn watched(name: &str, waiting: bool, error: &str) -> Watched {
 fn the_watched_answer_parses() {
     let body = r#"{"band": {}, "watched": [
         {"name": "orders", "repo": "acme/orders", "autoReview": false, "waiting": true, "error": ""}]}"#;
-    let read = MyPrs::parse(body).expect("parses");
+    let read = serde_json::from_str::<MyPrs>(body).expect("parses");
     assert_eq!(
         read.watched,
         [Watched {
@@ -546,7 +546,8 @@ fn the_watched_answer_parses() {
             ..Watched::default()
         }]
     );
-    let old = MyPrs::parse(r#"{"band": {}}"#).expect("an older prw serve says no repos");
+    let old =
+        serde_json::from_str::<MyPrs>(r#"{"band": {}}"#).expect("an older prw serve says no repos");
     assert_eq!(old.watched, []);
 }
 

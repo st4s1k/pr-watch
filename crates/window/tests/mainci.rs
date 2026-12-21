@@ -75,7 +75,7 @@ fn watched_deserializes_host_branch_and_main_ci() {
             }
         }]
     }"#;
-    let parsed = MyPrs::parse(body).expect("parses watched mainCi");
+    let parsed = serde_json::from_str::<MyPrs>(body).expect("parses watched mainCi");
     let one = &parsed.watched[0];
     assert_eq!(one.host, "git.corp.test");
     assert_eq!(one.branch, "main");

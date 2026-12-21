@@ -122,12 +122,6 @@ pub struct Instructions {
     pub mine: MineSkill,
 }
 
-impl Instructions {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InstructionAdd {
     pub kind: String,
@@ -188,10 +182,4 @@ pub struct TicketDraftFile {
     pub name: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub text: String,
-}
-
-impl TicketDraftFile {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
 }

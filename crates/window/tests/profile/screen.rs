@@ -329,7 +329,7 @@ pub fn only(app: &mut App, pane: Pane) {
 }
 
 fn prs(world: &str) -> MyPrs {
-    let mut prs = MyPrs::parse(world).expect("a my-prs world");
+    let mut prs = serde_json::from_str::<MyPrs>(world).expect("a my-prs world");
     prs.jira_signed_in = true;
     prs
 }
@@ -442,7 +442,7 @@ fn chat() -> Fixed {
 fn panel() -> Fixed {
     let mut fixed = plain();
     fixed.panel = Some(
-        PanelAnswer::parse(Long::world(PANEL_WORLD, &[("/tiles/0/rows", ROWS)]))
+        serde_json::from_str::<PanelAnswer>(Long::world(PANEL_WORLD, &[("/tiles/0/rows", ROWS)]))
             .expect("a panel world"),
     );
     fixed

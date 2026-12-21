@@ -151,7 +151,7 @@ fn combined_problems_and_devboard_summary_sum_and_take_worst_tone() {
 
 #[test]
 fn info_guard_refusals_do_not_inflate_status_but_stay_visible_in_errors() {
-    let answer = ErrorsAnswer::parse(
+    let answer = serde_json::from_str::<ErrorsAnswer>(
         r#"{"summary": {"open": 0, "worst": null}, "errors": [
             {"id": "g1", "source": "background sessions", "severity": "info",
              "message": "no_gap refused", "resolved": false}
@@ -397,8 +397,10 @@ fn top_bar_standard_after_pictures() {
     };
     let dir = std::path::Path::new(&folder);
     std::fs::create_dir_all(dir).unwrap();
-    let panel = prw_window::panel::PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
-    let errors = ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap();
+    let panel =
+        serde_json::from_str::<prw_window::panel::PanelAnswer>(include_str!("worlds/panel.json"))
+            .unwrap();
+    let errors = serde_json::from_str::<ErrorsAnswer>(include_str!("worlds/errors.json")).unwrap();
     for (suffix, dark, open_popup) in [("dark", true, true), ("light", false, false)] {
         let (prw, _) = Watching::new();
         let mut harness = window_on(

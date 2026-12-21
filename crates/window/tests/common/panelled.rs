@@ -77,8 +77,10 @@ impl Prw for Panelled {
             worlds.front().cloned()
         };
         let (send, receive) = channel();
-        let _ = send
-            .send(PanelAnswer::parse(&world.unwrap_or_default()).map_err(|why| why.to_string()));
+        let _ = send.send(
+            serde_json::from_str::<PanelAnswer>(&world.unwrap_or_default())
+                .map_err(|why| why.to_string()),
+        );
         receive
     }
 
@@ -110,7 +112,7 @@ impl Prw for Panelled {
         let (send, receive) = channel();
         let notes = r#"{"ok":true,"more":false,"entries":[{"title":"v1.261.16 · 2026-11-23","lines":[],
             "parts":[{"title":"The window stays in the menu bar","lines":["Closing it hides it.","- **Added** Press `prw press question <KEY>`."]}]}]}"#;
-        let _ = send.send(WhatsNew::parse(notes).map_err(|why| why.to_string()));
+        let _ = send.send(serde_json::from_str::<WhatsNew>(notes).map_err(|why| why.to_string()));
         receive
     }
 

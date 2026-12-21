@@ -6,7 +6,7 @@ use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, heading, memory, paragraph, state};
+use crate::docs::{as_me, doc, heading, memory, paragraph, state};
 
 fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
@@ -38,9 +38,11 @@ const SECOND: &str = "A review of billing #12.";
 
 fn board(nodes: Vec<Value>, sent: Option<Vec<Value>>) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
+    as_me(&mut board);
     board.expect_comments().returning(move |_| {
         Ok(vec![Comment::from_rest(&json!({
             "id": "63",
+            "author": {"accountId": "me-id"},
             "body": doc(&nodes),
         }))])
     });

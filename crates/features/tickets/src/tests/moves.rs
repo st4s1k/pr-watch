@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use mockall::predicate::eq;
 use prw_core::jira::metadata::Transition;
-use prw_core::jira::ticket::{Comment, Ticket as BoardTicket};
+use prw_core::jira::ticket::{Comment, Person, Ticket as BoardTicket};
 use prw_core::jira::Fail;
 use prw_core::table::Who;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
@@ -216,10 +216,14 @@ fn follow_and_answer_in_wire_need_loop_carry_and_move() {
         issue_row("PRJ-9", "In Progress", "indeterminate", None),
     ]});
     Read::keep(&mut conn, Arc::new(read.clone()));
+    keep::Keep::on(&conn)
+        .note_put(prw_jira::OWN, "PRJ-9 77", "1")
+        .unwrap();
 
     let edits = Arc::new(Mutex::new(Vec::new()));
     let edits_ref = Arc::clone(&edits);
     let mut board = MockTicketBoard::new();
+    board.expect_me().returning(|| Ok(Person::default()));
     board.expect_site().returning(|| "https://jira.test".into());
     board.expect_check_login().returning(|| Ok(()));
     board

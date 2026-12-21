@@ -1,8 +1,5 @@
 use chrono::{DateTime, FixedOffset};
 use prw_core::jira::ticket::Comment;
-use prw_core::jira::Fail;
-use prw_core::ticketboard::TicketBoard;
-use prw_types::TicketKey;
 
 pub struct Issue;
 
@@ -14,16 +11,6 @@ impl Issue {
             .to_lowercase()
             .starts_with("status")
             .then_some(text)
-    }
-
-    pub fn status_comment_on(
-        board: &dyn TicketBoard,
-        key: &TicketKey,
-    ) -> Result<Option<Comment>, Fail> {
-        Ok(board
-            .comments(key)?
-            .into_iter()
-            .find(|comment| Self::status_text_of(comment).is_some()))
     }
 }
 

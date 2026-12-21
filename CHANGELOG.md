@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The QA note, a status line and a By hand check go only into your own status comment
+
+- **Fixed** The QA note, a row or line of the status comment, and a By hand check now go only into your own status comment. Before, a newer comment by a teammate that started with "Status" got the edit, or the edit failed.
+  A story with no status comment of yours still refuses the note and carries nothing.
+
 ### A click on a file link never holds the window
 
 - **Fixed** A click on a file in a chat, or on a file in its trace, no longer freezes the window while the file opens.

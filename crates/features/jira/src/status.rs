@@ -6,11 +6,11 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::statedir::StateDir;
-use prw_types::TicketKey;
+use prw_types::{AccountId, TicketKey};
 use serde_json::{json, Value};
 
 use crate::comment::OWN;
-use crate::issue::Issue;
+use crate::own::OwnComments;
 use crate::{failure, Word};
 
 pub(crate) struct Writer<'a> {
@@ -46,7 +46,6 @@ impl Writer<'_> {
 }
 
 struct Change {
-    story: TicketKey,
     id: String,
     body: Value,
     same: bool,
@@ -75,12 +74,12 @@ impl Status<'_> {
             Some(Self::turn(self.state_dir)?)
         };
         let (board, conn) = (self.board, self.conn);
-        let Change {
-            story,
-            id,
-            body,
-            same,
-        } = self.changed(key, change)?;
+        let story = self.story(key)?;
+        let Some(Change { id, body, same }) = self.changed(&story, change)? else {
+            return Err(refused(format!(
+                "{story} has no status comment yet: post it with `ticket-workflow jira comment` first"
+            )));
+        };
         if self.dry_run {
             return Ok(format!("{}\n", Word::pretty(&body)));
         }
@@ -97,43 +96,43 @@ impl Status<'_> {
         &self,
         key: &str,
         change: impl FnOnce(&Value) -> Result<Vec<Value>, Failure>,
-    ) -> Result<String, Failure> {
+    ) -> Result<Option<String>, Failure> {
         let _turn = Self::turn(self.state_dir)?;
-        let Change {
-            story,
-            id,
-            body,
-            same,
-        } = self.changed(key, change)?;
+        let story = self.story(key)?;
+        let Some(Change { id, body, same }) = self.changed(&story, change)? else {
+            return Ok(None);
+        };
         if same {
-            return Ok(Writer::own(&story, &id));
+            return Ok(Some(Writer::own(&story, &id)));
         }
-        Writer::send(self.board, &story, &id, &body)
+        Writer::send(self.board, &story, &id, &body).map(Some)
+    }
+
+    fn story(&self, key: &str) -> Result<TicketKey, Failure> {
+        let ticket: TicketKey = key.parse()?;
+        Ok(claimed::Claims(self.conn)
+            .story_of(&ticket)
+            .unwrap_or(ticket))
     }
 
     fn changed(
         &self,
-        key: &str,
+        story: &TicketKey,
         change: impl FnOnce(&Value) -> Result<Vec<Value>, Failure>,
-    ) -> Result<Change, Failure> {
-        let ticket: TicketKey = key.parse()?;
-        let story = claimed::Claims(self.conn)
-            .story_of(&ticket)
-            .unwrap_or(ticket);
-        let found = Issue::status_comment_on(self.board, &story).map_err(failure)?;
-        let Some(comment) = found else {
-            return Err(refused(format!(
-                "{story} has no status comment yet: post it with `ticket-workflow jira comment` first"
-            )));
+    ) -> Result<Option<Change>, Failure> {
+        let comments = self.board.comments(story).map_err(failure)?;
+        let me = self.board.me().map_err(failure)?.account_id;
+        let me = me.as_ref().map_or("", AccountId::as_str);
+        let Some(comment) = OwnComments::of(self.conn, me).status(&comments) else {
+            return Ok(None);
         };
         let body = json!({"type": "doc", "version": 1, "content": change(&comment.body)?});
         let same = body == comment.body;
-        Ok(Change {
-            story,
-            id: comment.id,
+        Ok(Some(Change {
+            id: comment.id.clone(),
             body,
             same,
-        })
+        }))
     }
 }
 

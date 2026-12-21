@@ -7,7 +7,7 @@ use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{board_with, doc, heading, kept, memory, paragraph, state};
+use crate::docs::{as_me, board_with, doc, heading, kept, memory, paragraph, state};
 
 fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
@@ -15,9 +15,11 @@ fn tk(raw: &str) -> TicketKey {
 
 fn board(story: &'static str) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
+    as_me(&mut board);
     board.expect_comments().with(eq(tk(story))).returning(|_| {
         Ok(vec![Comment::from_rest(&json!({
             "id": "91",
+            "author": {"accountId": "me-id"},
             "body": doc(&[heading("Status"), paragraph("old")]),
         }))])
     });
@@ -188,7 +190,7 @@ fn a_change_that_leaves_the_comment_as_it_is_sends_nothing() {
     let said = status
         .sent("PRJ-1", |_| Ok(vec![heading("Status"), paragraph("old")]))
         .unwrap();
-    assert_eq!(said, "PRJ-1 91");
+    assert_eq!(said.as_deref(), Some("PRJ-1 91"));
 }
 
 #[test]
@@ -213,5 +215,97 @@ fn a_change_that_alters_the_comment_sends_it_once() {
     let said = status
         .sent("PRJ-1", |_| Ok(vec![heading("Status"), paragraph("new")]))
         .unwrap();
-    assert_eq!(said, "PRJ-1 91");
+    assert_eq!(said.as_deref(), Some("PRJ-1 91"));
+}
+
+fn by(account: Option<&str>, id: &str, nodes: &[Value]) -> Comment {
+    let mut raw = json!({"id": id, "body": doc(nodes)});
+    if let Some(account) = account {
+        raw["author"] = json!({"accountId": account});
+    }
+    Comment::from_rest(&raw)
+}
+
+fn teammates() -> Comment {
+    by(
+        Some("other-id"),
+        "95",
+        &[paragraph("Status update: on staging")],
+    )
+}
+
+fn mine() -> Comment {
+    by(Some("me-id"), "91", &[heading("Status"), paragraph("old")])
+}
+
+#[test]
+fn a_newer_status_comment_by_a_teammate_is_passed_over_for_yours() {
+    let mut board = board_with(vec![teammates(), mine()]);
+    board
+        .expect_edit_comment()
+        .with(
+            eq(tk("PRJ-1")),
+            eq("91"),
+            eq(RichText::from(doc(&[paragraph("new")]))),
+        )
+        .times(1)
+        .returning(|_, _, _| Ok(Comment::default()));
+    let (conn, dir) = (memory(), state());
+    let status = Status {
+        board: &board,
+        conn: &conn,
+        state_dir: &dir,
+        dry_run: false,
+    };
+    status
+        .edit("PRJ-1", |_| Ok(vec![paragraph("new")]))
+        .unwrap();
+    assert_eq!(kept(&conn), ["PRJ-1 91"]);
+}
+
+#[test]
+fn only_a_teammates_status_comment_refuses_and_sends_nothing() {
+    let mut board = board_with(vec![teammates()]);
+    board.expect_edit_comment().times(0);
+    let (conn, dir) = (memory(), state());
+    let status = Status {
+        board: &board,
+        conn: &conn,
+        state_dir: &dir,
+        dry_run: false,
+    };
+    let refused = status
+        .edit("PRJ-1", |_| Ok(vec![paragraph("new")]))
+        .unwrap_err();
+    assert_eq!(refused.code, 1);
+    assert_eq!(
+        refused.line,
+        "PRJ-1 has no status comment yet: post it with `ticket-workflow jira comment` first"
+    );
+    assert_eq!(kept(&conn), Vec::<String>::new());
+}
+
+#[test]
+fn a_status_comment_kept_as_pr_watchs_own_is_picked_without_an_author() {
+    let mut board = board_with(vec![by(None, "91", &[heading("Status"), paragraph("old")])]);
+    board
+        .expect_edit_comment()
+        .with(
+            eq(tk("PRJ-1")),
+            eq("91"),
+            eq(RichText::from(doc(&[paragraph("new")]))),
+        )
+        .times(1)
+        .returning(|_, _, _| Ok(Comment::default()));
+    let (conn, dir) = (memory(), state());
+    Writer::keep(&conn, "PRJ-1 91").unwrap();
+    let status = Status {
+        board: &board,
+        conn: &conn,
+        state_dir: &dir,
+        dry_run: false,
+    };
+    status
+        .edit("PRJ-1", |_| Ok(vec![paragraph("new")]))
+        .unwrap();
 }

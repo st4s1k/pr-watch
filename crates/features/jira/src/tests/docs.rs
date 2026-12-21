@@ -19,14 +19,18 @@ pub(crate) fn doc(nodes: &[Value]) -> Value {
     json!({"type": "doc", "version": 1, "content": nodes})
 }
 
-pub(crate) fn board_with(comments: Vec<Comment>) -> MockTicketBoard {
-    let mut board = MockTicketBoard::new();
+pub(crate) fn as_me(board: &mut MockTicketBoard) {
     board.expect_me().returning(|| {
         Ok(Person {
             account_id: "me-id".parse().ok(),
             ..Person::default()
         })
     });
+}
+
+pub(crate) fn board_with(comments: Vec<Comment>) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    as_me(&mut board);
     board.expect_site().return_const("https://j.test");
     board
         .expect_comments()

@@ -1549,7 +1549,7 @@ mod act_jira_qa {
 
     #[test]
     fn the_qa_note_edits_the_status_comments_for_qa_part_once_and_nothing_else() {
-        let status = comment(
+        let mut status = comment(
             "77",
             &[
                 heading("Status"),
@@ -1558,13 +1558,17 @@ mod act_jira_qa {
                 paragraph("No: not yet"),
             ],
         );
+        status["author"] = json!({"accountId": "me-id"});
         let chatter = comment("78", &[paragraph("a teammate's words")]);
+        let mut teammates = comment("79", &[paragraph("Status update: on staging")]);
+        teammates["author"] = json!({"accountId": "other-id"});
         let jira = FakeJira::start(&[
             (
                 "GET /rest/api/3/issue/PRJ-2?fields=parent",
                 r#"{"fields": {"parent": {"key": "PRJ-1"}}}"#,
             ),
-            (LIST, &comments(&[chatter.clone(), status])),
+            ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
+            (LIST, &comments(&[teammates, chatter.clone(), status])),
             ("PUT /rest/api/3/issue/PRJ-1/comment/77", r#"{"id": "77"}"#),
             (
                 "GET /rest/api/3/issue/PRJ-5?fields=parent",
@@ -1749,7 +1753,7 @@ mod act_jira_qa {
     }
 
     fn qa_world(third_merged: bool) -> (FakeJira, Sandbox, String) {
-        let status = comment(
+        let mut status = comment(
             "77",
             &[
                 heading("Status"),
@@ -1758,10 +1762,12 @@ mod act_jira_qa {
                 paragraph("The two new columns show."),
             ],
         );
+        status["author"] = json!({"accountId": "me-id"});
         let parent = r#"{"fields": {"parent": {"key": "PRJ-1"}}}"#;
         let jira = FakeJira::start(&[
             ("GET /rest/api/3/issue/PRJ-2?fields=parent", parent),
             ("GET /rest/api/3/issue/PRJ-3?fields=parent", parent),
+            ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
             (LIST, &comments(&[status])),
             ("PUT /rest/api/3/issue/PRJ-1/comment/77", r#"{"id": "77"}"#),
         ]);
@@ -2006,7 +2012,7 @@ mod act_jira_row {
         ]});
         let mut mine = row("orders #207", "Open");
         mine["content"][1] = cell("tableCell", &json!([smart_link()]));
-        json!({"id": "63", "body": {"type": "doc", "version": 1, "content": [
+        json!({"id": "63", "author": {"accountId": "me-id"}, "body": {"type": "doc", "version": 1, "content": [
             {"type": "heading", "attrs": {"level": 4}, "content": text("Status")},
             {"type": "heading", "attrs": {"level": 4}, "content": text("Pull requests")},
             {"type": "table", "attrs": {"layout": "default"}, "content": [
@@ -2024,6 +2030,7 @@ mod act_jira_row {
                 "GET /rest/api/3/issue/PRJ-1?fields=parent",
                 r#"{"fields": {}}"#,
             ),
+            ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
             (LIST, list),
             ("PUT /rest/api/3/issue/PRJ-1/comment/63", r#"{"id": "63"}"#),
         ]);
@@ -2106,7 +2113,7 @@ mod act_jira_line {
     }
 
     fn status() -> Value {
-        json!({"id": "63", "body": {"type": "doc", "version": 1, "content": [
+        json!({"id": "63", "author": {"accountId": "me-id"}, "body": {"type": "doc", "version": 1, "content": [
             heading("Status"),
             heading("Waiting on"),
             {"type": "bulletList", "content": [
@@ -2127,6 +2134,7 @@ mod act_jira_line {
                 "GET /rest/api/3/issue/PRJ-1?fields=parent",
                 r#"{"fields": {}}"#,
             ),
+            ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
             (
                 "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created",
                 &list,

@@ -5,7 +5,7 @@ use prw_core::ticketboard::MockTicketBoard;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, heading, memory, state, words};
+use crate::docs::{as_me, doc, heading, memory, state, words};
 
 const PR_207: &str = "https://github.com/acme/orders/pull/207";
 
@@ -52,9 +52,11 @@ fn board(rows: &[Value]) -> (MockTicketBoard, Sent) {
         json!({"type": "table", "attrs": {"layout": "default"}, "content": rows}),
     ]);
     let mut board = MockTicketBoard::new();
+    as_me(&mut board);
     board.expect_comments().returning(move |_| {
         Ok(vec![Comment::from_rest(&json!({
             "id": "63",
+            "author": {"accountId": "me-id"},
             "body": body.clone(),
         }))])
     });

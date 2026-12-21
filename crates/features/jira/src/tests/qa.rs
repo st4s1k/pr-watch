@@ -13,9 +13,11 @@ fn tk(raw: &str) -> TicketKey {
 }
 
 fn board() -> MockTicketBoard {
-    board_with(vec![Comment::from_rest(&json!({"id": "77", "body": doc(&[
-        heading("Status"), paragraph("built"), heading("For QA"), paragraph("No: not yet"),
-    ])}))])
+    board_with(vec![Comment::from_rest(
+        &json!({"id": "77", "author": {"accountId": "me-id"}, "body": doc(&[
+            heading("Status"), paragraph("built"), heading("For QA"), paragraph("No: not yet"),
+        ])}),
+    )])
 }
 
 fn written(board: &MockTicketBoard, note: &str) -> Reply {
@@ -71,9 +73,11 @@ fn the_qa_note_replaces_only_the_for_qa_part() {
     .unwrap();
     assert!(crate::words::Words::qa_settled(&conn, &story));
 
-    let mut reset = board_with(vec![Comment::from_rest(&json!({"id": "77", "body": doc(&[
-        heading("Status"), paragraph("built"), heading("For QA"), paragraph("Open the page."),
-    ])}))]);
+    let mut reset = board_with(vec![Comment::from_rest(
+        &json!({"id": "77", "author": {"accountId": "me-id"}, "body": doc(&[
+            heading("Status"), paragraph("built"), heading("For QA"), paragraph("Open the page."),
+        ])}),
+    )]);
     reset
         .expect_edit_comment()
         .times(1)

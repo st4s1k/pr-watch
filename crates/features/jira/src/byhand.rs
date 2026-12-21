@@ -4,11 +4,8 @@ use prw_store::keep::Keep;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
-use prw_types::TicketKey;
 use serde_json::{json, Value};
 
-use crate::failure;
-use crate::issue::Issue;
 use crate::qa::HEADING;
 use crate::section::Section;
 use crate::status::{Status, Writer};
@@ -37,22 +34,18 @@ impl ByHand<'_> {
         if kept.note_get(CARRIED, key)?.as_deref() == Some(text) {
             return Ok(None);
         }
-        let story_key: TicketKey = story.parse()?;
-        if Issue::status_comment_on(self.board, &story_key)
-            .map_err(failure)?
-            .is_none()
-        {
-            return Ok(None);
-        }
         let status = Status {
             board: self.board,
             conn: self.conn,
             state_dir: self.state_dir,
             dry_run: false,
         };
-        let own = status.sent(story, |doc| {
+        let Some(own) = status.sent(story, |doc| {
             Ok(Self::with_line(doc, &Self::line(key, text)))
-        })?;
+        })?
+        else {
+            return Ok(None);
+        };
         kept.note_put(CARRIED, key, text)?;
         Ok(Some(own))
     }

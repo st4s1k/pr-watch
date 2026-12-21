@@ -1,6 +1,8 @@
 use super::Setup;
 use serde_json::{json, Map, Value};
 use std::fs;
+use std::io::ErrorKind;
+use std::path::Path;
 
 type Hooks = Map<String, Value>;
 
@@ -294,41 +296,38 @@ impl SessionHooks {
         );
     }
 
-    fn drop_watch(s: &mut Setup) {
-        let mode = s.repo.join(".claude/skills/mode");
-        let mut changed = false;
-        for script in ["watch.sh", "watch-check.sh"] {
-            changed |= fs::remove_file(mode.join(script)).is_ok();
-        }
-        let skill = mode.join("SKILL.md");
-        if let Ok(text) = fs::read_to_string(&skill) {
-            let plain = unwatched(&text);
-            if plain != text && fs::write(&skill, plain).is_ok() {
-                changed = true;
-            }
-        }
-        if changed {
-            s.say("removed: the dev watch");
-        }
+    fn read(s: &Setup, file: &Path) -> Option<Value> {
+        let why = match fs::read_to_string(file) {
+            Err(e) if e.kind() == ErrorKind::NotFound => return Some(json!({})),
+            Err(e) => format!("it cannot be read ({e})"),
+            Ok(text) if text.trim().is_empty() => return Some(json!({})),
+            Ok(text) => match serde_json::from_str::<Value>(&text) {
+                Ok(settings) if settings.is_object() => return Some(settings),
+                Ok(_) => "it does not parse (not a JSON object)".to_string(),
+                Err(e) => format!("it does not parse ({e})"),
+            },
+        };
+        s.say(format!("not written to {}: {why}", file.display()));
+        None
     }
 
     fn write_merged(
         s: &mut Setup,
-        file: &std::path::Path,
+        file: &Path,
         merge: fn(&mut Value, &str),
-        what: &str,
+        there: &str,
+        written: &str,
     ) {
         if let Some(parent) = file.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let mut settings: Value = fs::read_to_string(file)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_else(|| json!({}));
+        let Some(mut settings) = Self::read(s, file) else {
+            return;
+        };
         let before = settings.clone();
         merge(&mut settings, &s.t.to_string_lossy());
         if settings == before {
-            s.say(format!("{what}: there"));
+            s.say(there);
             return;
         }
         let tmp = file.with_extension("json.tmp");
@@ -340,86 +339,29 @@ impl SessionHooks {
             s.say(format!("not written to {}", file.display()));
             return;
         }
-        s.say(format!("{what}: written"));
+        s.say(written);
     }
 
     pub fn ensure(s: &mut Setup) {
         let file = s.repo.join(".claude/settings.local.json");
         println!("Hooks of the dev session, in {}", file.display());
-        let _ = fs::create_dir_all(s.repo.join(".claude"));
-        Self::drop_watch(s);
-        let mut settings: Value = fs::read_to_string(&file)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_else(|| json!({}));
-        let before = settings.clone();
-        Self::merge(&mut settings, &s.t.to_string_lossy());
-        if settings == before {
-            s.say("there");
-        } else {
-            let tmp = file.with_extension("json.tmp");
-            let text = serde_json::to_string_pretty(&settings).unwrap_or_default() + "\n";
-            if fs::write(&tmp, text)
-                .and_then(|()| fs::rename(&tmp, &file))
-                .is_err()
-            {
-                s.say(format!("not written to {}", file.display()));
-            } else {
-                s.say("written: the usage gate, the dev guard, the session size reminder, the chat's room, the open topics at a new chat and after /clear, the settle mod, the runner's commands allowed");
-            }
-        }
+        Self::write_merged(
+            s,
+            &file,
+            Self::merge,
+            "there",
+            "written: the usage gate, the dev guard, the session size reminder, the chat's room, the open topics at a new chat and after /clear, the settle mod, the runner's commands allowed",
+        );
         let agy_file = s.repo.join(".agents/hooks.json");
         super::exclude::Exclude::add(&s.repo, "/.agents/hooks.json");
-        Self::write_merged(s, &agy_file, Self::merge_agy, "agy hooks");
+        Self::write_merged(
+            s,
+            &agy_file,
+            Self::merge_agy,
+            "agy hooks: there",
+            "agy hooks: written",
+        );
     }
-}
-
-fn numbered(line: &str) -> bool {
-    let digits = line.chars().take_while(char::is_ascii_digit).count();
-    digits > 0 && line[digits..].starts_with(". ")
-}
-
-fn without_watch_items(text: &str) -> String {
-    let mut blocks: Vec<Vec<&str>> = vec![];
-    for line in text.lines() {
-        let goes_on = line.starts_with("   ") && blocks.last().is_some_and(|b| numbered(b[0]));
-        match blocks.last_mut() {
-            Some(last) if goes_on => last.push(line),
-            _ => blocks.push(vec![line]),
-        }
-    }
-    let mut next = 0;
-    let mut out: Vec<String> = vec![];
-    for block in blocks {
-        if numbered(block[0]) {
-            if block.iter().any(|l| l.contains("watch.sh")) {
-                continue;
-            }
-            next += 1;
-            let digits = block[0].chars().take_while(char::is_ascii_digit).count();
-            out.push(format!("{next}{}", &block[0][digits..]));
-            out.extend(block[1..].iter().map(ToString::to_string));
-        } else {
-            out.extend(block.iter().map(ToString::to_string));
-        }
-    }
-    out.join("\n") + "\n"
-}
-
-pub fn unwatched(text: &str) -> String {
-    let text = text
-        .replace("Prompt (on a watch.sh exit only)", "What the chat does")
-        .replace(" The watch below.", "")
-        .replace(" No cron for the watch.", "")
-        .replace("the mode and the task id", "the mode");
-    let text = without_watch_items(&text);
-    let kept: Vec<&str> = text
-        .split("\n\n")
-        .filter(|p| {
-            !(p.contains("watch.sh") || p.contains("watch-check.sh") || p.starts_with("The watch"))
-        })
-        .collect();
-    kept.join("\n\n")
 }
 
 #[cfg(test)]

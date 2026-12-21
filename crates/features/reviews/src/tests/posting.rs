@@ -34,6 +34,10 @@ fn send_text(wrote: Wrote, mut host: MockGitHost, body: &str) -> Result<String, 
         .map_err(|why| why.line)
 }
 
+fn untouched() -> MockGitHost {
+    MockGitHost::new()
+}
+
 fn moved_to(head: &str, status: &str) -> MockGitHost {
     let status = status.to_string();
     let mut host = now_at(head);
@@ -52,7 +56,7 @@ fn now_at(head: &str) -> MockGitHost {
         base: "main".into(),
         default_branch: "main".into(),
     };
-    let mut host = MockGitHost::new();
+    let mut host = untouched();
     host.expect_facts()
         .times(1)
         .return_once(move |_, _| Ok(facts));
@@ -99,7 +103,7 @@ fn a_post_refused_after_a_plain_push_passes_githubs_words_on() {
 
 #[test]
 fn a_post_that_lands_reads_no_facts() {
-    let mut host = MockGitHost::new();
+    let mut host = untouched();
     host.expect_facts().times(0);
 
     assert_eq!(send(Wrote::Done("7".into()), host), Ok("7".into()));
@@ -119,7 +123,7 @@ fn review(id: u64, by: &str, commit: &str, body: &str) -> HostReview {
 }
 
 fn reads_back(listed: Result<Vec<HostReview>, HostError>) -> MockGitHost {
-    let mut host = MockGitHost::new();
+    let mut host = untouched();
     host.expect_reviews()
         .withf(|_, number| *number == prw_types::PrNumber::new(7))
         .times(1)
@@ -169,7 +173,7 @@ fn a_post_github_did_not_answer_and_a_failed_read_says_to_check_the_pr_first() {
 
 #[test]
 fn a_post_that_never_left_is_refused_as_before_and_reads_nothing() {
-    let mut host = MockGitHost::new();
+    let mut host = untouched();
     host.expect_reviews().times(0);
     host.expect_facts().times(0);
 

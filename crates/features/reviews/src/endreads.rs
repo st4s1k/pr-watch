@@ -1,5 +1,4 @@
-use prw_core::githost::{Facts, GitHost, HostComment, HostReview, ReviewEvent, Thread, Wrote};
-use prw_core::HostError;
+use prw_core::githost::{Facts, GitHost, HostComment, HostReview, ReviewEvent, Thread};
 use prw_store::pass::PassEvent;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
@@ -8,6 +7,7 @@ use crate::claim::EndAsk;
 use crate::endpass::EndPass;
 use crate::floor::Floor;
 use crate::pass::Ending;
+use crate::readback::ReadBack;
 use crate::Error;
 
 pub(crate) struct EndReads {
@@ -83,7 +83,7 @@ impl EndReads {
                 host.review(repo, number, event, head, body, &[])
             }
         };
-        Self::landed(wrote, || Ok(find(&host.reviews(repo, number)?)))
+        ReadBack::of(wrote, || Ok(find(&host.reviews(repo, number)?))).landed()
     }
 
     pub(crate) fn note(
@@ -99,16 +99,6 @@ impl EndReads {
             return Ok(id);
         }
         let wrote = host.note(repo, number, body);
-        Self::landed(wrote, || Ok(find(&host.conversation(repo, number)?)))
-    }
-
-    fn landed(
-        wrote: Wrote,
-        found: impl FnOnce() -> Result<Option<String>, Error>,
-    ) -> Result<String, Error> {
-        let Wrote::Unsure(why) = wrote else {
-            return Ok(wrote.landed()?);
-        };
-        found()?.ok_or_else(|| HostError::from_line(why.0).into())
+        ReadBack::of(wrote, || Ok(find(&host.conversation(repo, number)?))).landed()
     }
 }

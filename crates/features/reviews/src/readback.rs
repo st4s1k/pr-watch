@@ -1,0 +1,33 @@
+use prw_core::githost::{Why, Wrote};
+use prw_core::HostError;
+
+use crate::Error;
+
+pub(crate) enum ReadBack {
+    Landed(String),
+    Missing(Why),
+    Unread(Error),
+    Failed(HostError),
+}
+
+impl ReadBack {
+    pub(crate) fn of(wrote: Wrote, found: impl FnOnce() -> Result<Option<String>, Error>) -> Self {
+        let Wrote::Unsure(why) = wrote else {
+            return wrote.landed().map_or_else(Self::Failed, Self::Landed);
+        };
+        match found() {
+            Ok(Some(id)) => Self::Landed(id),
+            Ok(None) => Self::Missing(why),
+            Err(error) => Self::Unread(error),
+        }
+    }
+
+    pub(crate) fn landed(self) -> Result<String, Error> {
+        match self {
+            Self::Landed(id) => Ok(id),
+            Self::Missing(why) => Err(HostError::from_line(why.0).into()),
+            Self::Unread(error) => Err(error),
+            Self::Failed(error) => Err(error.into()),
+        }
+    }
+}

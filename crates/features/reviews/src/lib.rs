@@ -42,6 +42,7 @@ mod prautoset;
 mod press;
 mod queue;
 mod queueword;
+mod readback;
 mod rebaseline;
 mod refschange;
 mod reported;

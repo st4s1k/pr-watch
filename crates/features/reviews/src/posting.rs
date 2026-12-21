@@ -5,6 +5,10 @@ use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 
+use crate::endreads::EndReads;
+use crate::floor::Floor;
+use crate::readback::ReadBack;
+
 pub(crate) struct Posting<'a> {
     pub(crate) host: &'a dyn GitHost,
 }
@@ -26,7 +30,38 @@ impl Posting<'_> {
                 return Err(refused(moved));
             }
         }
-        wrote.landed().map_err(|why| refused(why.to_string()))
+        match ReadBack::of(wrote, || self.found(repo, pr, head, body)) {
+            ReadBack::Landed(id) => Ok(id),
+            ReadBack::Missing(why) => Err(refused(format!(
+                "{pr}: not posted. GitHub did not answer ({why}), and nothing of it is on the PR: \
+                 posting again is safe"
+            ))),
+            ReadBack::Unread(why) => Err(refused(format!(
+                "{pr}: GitHub did not answer; check the PR before posting again ({why})"
+            ))),
+            ReadBack::Failed(why) => Err(refused(why.to_string())),
+        }
+    }
+
+    fn found(
+        &self,
+        repo: &Repo,
+        pr: &PrKey,
+        head: &CommitSha,
+        body: &str,
+    ) -> Result<Option<String>, crate::Error> {
+        let reviews = self.host.reviews(repo, pr.number())?;
+        let any = Floor {
+            reviews: Some(0),
+            ..Floor::default()
+        };
+        Ok(any.review(
+            &reviews,
+            EndReads::me(repo),
+            head.as_str(),
+            ReviewEvent::Comment,
+            body,
+        ))
     }
 
     fn moved(&self, repo: &Repo, pr: &PrKey, head: &CommitSha) -> Option<String> {

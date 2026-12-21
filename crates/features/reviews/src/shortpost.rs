@@ -11,8 +11,11 @@ use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use crate::closes::Close;
+use crate::endreads::EndReads;
+use crate::floor::Floor;
 use crate::hung::Hung;
 use crate::pass::ReviewPass;
+use crate::readback::ReadBack;
 use crate::short::{Kind, Left, COMMENT};
 use crate::view::View;
 
@@ -68,10 +71,7 @@ impl<'a> ShortPost<'a> {
             let said = format!("{key}: the {} is already posted ({})", kind.noun, left.id);
             return Ok(format!("{said}\n"));
         }
-        let id = writes
-            .note(repo, pr.number(), body)
-            .landed()
-            .map_err(|why| refused(format!("not posted: {why}")))?;
+        let id = Self::post(writes, repo, pr, earlier.as_ref(), body)?;
         keep::Keep::on(ctx.conn).note_put(
             COMMENT,
             &at,
@@ -93,6 +93,42 @@ impl<'a> ShortPost<'a> {
         }
         log::action(&said);
         Ok(format!("{said}\n"))
+    }
+
+    fn post(
+        writes: &dyn GitHost,
+        repo: &Repo,
+        pr: &PrKey,
+        earlier: Option<&Left>,
+        body: &str,
+    ) -> Result<String, Failure> {
+        let wrote = writes.note(repo, pr.number(), body);
+        match ReadBack::of(wrote, || Self::found(writes, repo, pr, earlier, body)) {
+            ReadBack::Landed(id) => Ok(id),
+            ReadBack::Missing(why) => Err(refused(format!(
+                "not posted: GitHub did not answer ({why}), and nothing of it is on the PR: \
+                 posting again is safe"
+            ))),
+            ReadBack::Unread(why) => Err(refused(format!(
+                "GitHub did not answer; check the PR before posting again ({why})"
+            ))),
+            ReadBack::Failed(why) => Err(refused(format!("not posted: {why}"))),
+        }
+    }
+
+    fn found(
+        writes: &dyn GitHost,
+        repo: &Repo,
+        pr: &PrKey,
+        earlier: Option<&Left>,
+        body: &str,
+    ) -> Result<Option<String>, crate::Error> {
+        let notes = writes.conversation(repo, pr.number())?;
+        let after = Floor {
+            notes: Some(earlier.and_then(|left| left.id.parse().ok()).unwrap_or(0)),
+            ..Floor::default()
+        };
+        Ok(after.note(&notes, EndReads::me(repo), body))
     }
 
     pub(crate) fn finish(&self, ctx: &mut Ctx, key: &str, session: &str) -> Result<(), Failure> {

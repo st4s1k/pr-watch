@@ -41,7 +41,7 @@ impl Floor {
         body: &str,
     ) -> Option<String> {
         let floor = self.reviews?;
-        let sent = Footer::Short.add(body);
+        let sent = Self::sent(body);
         let same = |one: &HostReview| match event {
             ReviewEvent::Approve => one.state == "APPROVED",
             ReviewEvent::Comment | ReviewEvent::RequestChanges => {
@@ -67,6 +67,14 @@ impl Floor {
                 .filter(|one| one.body.trim() == sent)
                 .map(|one| one.id),
         )
+    }
+
+    fn sent(body: &str) -> String {
+        if body.is_empty() {
+            String::new()
+        } else {
+            Footer::Short.add(body)
+        }
     }
 
     fn newest(ids: impl Iterator<Item = u64>) -> Option<String> {

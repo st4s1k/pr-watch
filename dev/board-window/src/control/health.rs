@@ -960,7 +960,8 @@ impl Facts {
             lines: crate::reader::log::PastLog {
                 path: &w.state("queue.log"),
             }
-            .lines(&mut Kept::default(), &today),
+            .lines(&mut Kept::default(), &today)
+            .to_vec(),
             last_look: iso(&w.read(".progress-seen")),
             health: serde_json::from_str(&w.read("health.json")).unwrap_or(json!({})),
             logs_day: w.read(".logs-day").trim().to_string(),

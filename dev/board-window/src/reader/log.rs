@@ -1,3 +1,4 @@
+use super::kept::{mark, Mark};
 use super::when::When;
 use super::Kept;
 use crate::Error;
@@ -5,14 +6,91 @@ use jiff::civil::{Date, DateTime};
 use jiff::{Timestamp, Zoned};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 
 const KEEP_DAYS: i64 = 7;
 const WHOLE: u64 = 4 * 1024 * 1024;
 const TAIL: u64 = 4_000_000;
 const MOST: usize = 30;
 const TEXT: std::ops::Range<usize> = 17..240;
+
+#[derive(Default)]
+pub struct LogKept {
+    pub split: usize,
+    path: PathBuf,
+    days: Vec<(PathBuf, Mark)>,
+    at: Mark,
+    #[expect(clippy::rc_buffer)]
+    lines: Arc<Vec<String>>,
+    past: usize,
+    read: u64,
+    open: usize,
+}
+
+impl LogKept {
+    fn cut(&mut self, text: &str) -> Vec<String> {
+        let lines = PastLog::split_lines(text);
+        self.split += lines.len();
+        lines
+    }
+
+    fn past(&mut self, path: &Path, days: Vec<(PathBuf, Mark)>) {
+        let mut lines = Vec::new();
+        for (file, _) in &days {
+            let text = if file.extension().is_some_and(|e| e == "gz") {
+                PastLog::zipped(file)
+            } else {
+                PastLog::plain(file)
+            };
+            lines.extend(self.cut(&text.unwrap_or_default()));
+        }
+        *self = LogKept {
+            split: self.split,
+            path: path.to_path_buf(),
+            days,
+            past: lines.len(),
+            lines: Arc::new(lines),
+            ..LogKept::default()
+        };
+    }
+
+    fn today(&mut self, path: &Path, at: Mark) {
+        self.at = at;
+        let size = at.map_or(0, |(_, size)| size);
+        let from = if size < self.read || size > WHOLE {
+            0
+        } else {
+            self.read
+        };
+        let keep = if from == 0 {
+            self.past
+        } else {
+            self.lines.len() - self.open
+        };
+        let bytes = if size > WHOLE {
+            PastLog::plain(path).map(String::into_bytes)
+        } else {
+            PastLog::from_byte(path, from)
+        }
+        .unwrap_or_default();
+        let ended = if size > WHOLE {
+            0
+        } else {
+            bytes.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1)
+        };
+        let (whole, open) = bytes.split_at(ended);
+        let whole = self.cut(&String::from_utf8_lossy(whole));
+        let open = self.cut(&String::from_utf8_lossy(open));
+        self.read = from + u64::try_from(ended).unwrap_or(u64::MAX);
+        self.open = open.len();
+        let lines = Arc::make_mut(&mut self.lines);
+        lines.truncate(keep);
+        lines.extend(whole);
+        lines.extend(open);
+    }
+}
 
 pub struct PastLog<'a> {
     pub path: &'a Path,
@@ -21,10 +99,11 @@ pub struct PastLog<'a> {
 impl PastLog<'_> {
     pub fn of_state(state: &Path) -> Vec<String> {
         let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
-        PastLog {
+        let lines = PastLog {
             path: &state.join("queue.log"),
         }
-        .lines(&mut Kept::default(), &today)
+        .lines(&mut Kept::default(), &today);
+        Arc::unwrap_or_clone(lines)
     }
 
     pub(crate) fn split_lines(text: &str) -> Vec<String> {
@@ -62,6 +141,14 @@ impl PastLog<'_> {
         })
     }
 
+    fn from_byte(path: &Path, at: u64) -> Option<Vec<u8>> {
+        let mut file = File::open(path).ok()?;
+        file.seek(SeekFrom::Start(at)).ok()?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).ok()?;
+        Some(bytes)
+    }
+
     fn zipped(path: &Path) -> Option<String> {
         let out = Command::new("/usr/bin/gzip")
             .arg("-dc")
@@ -89,7 +176,7 @@ impl PastLog<'_> {
         day.parse::<Date>().ok().map(|_| day.to_string())
     }
 
-    pub fn lines(&self, kept: &mut Kept, today: &str) -> Vec<String> {
+    fn days(&self, today: &str) -> Vec<(PathBuf, Mark)> {
         let path = self.path;
         let stem = path
             .file_stem()
@@ -109,20 +196,29 @@ impl PastLog<'_> {
             })
             .collect();
         days.sort();
-        let mut lines = Vec::new();
-        for (_, name) in days {
-            let file = dir.join(&name);
-            let text = if file.extension().is_some_and(|e| e == "gz") {
-                kept.load(&file, Self::zipped)
-            } else {
-                kept.load(&file, Self::plain)
-            };
-            lines.extend(Self::split_lines(&text.unwrap_or_default()));
+        days.into_iter()
+            .map(|(_, name)| {
+                let file = dir.join(name);
+                let at = mark(&file);
+                (file, at)
+            })
+            .collect()
+    }
+
+    pub fn lines(&self, kept: &mut Kept, today: &str) -> Arc<Vec<String>> {
+        let days = self.days(today);
+        let at = mark(self.path);
+        let log = &mut kept.log;
+        let past = log.path != self.path || log.days != days;
+        if past {
+            kept.reads += days.len();
+            log.past(self.path, days);
         }
-        lines.extend(Self::split_lines(
-            &kept.load(path, Self::plain).unwrap_or_default(),
-        ));
-        lines
+        if past || log.at != at {
+            kept.reads += 1;
+            log.today(self.path, at);
+        }
+        Arc::clone(&log.lines)
     }
 
     fn stamp(line: &str, now: &Zoned) -> Option<Timestamp> {
@@ -140,18 +236,15 @@ impl PastLog<'_> {
         if !there {
             return Err(Error::Unread("state/queue.log is not there".into()));
         }
-        let stamped: Vec<(Timestamp, &String)> = lines
-            .iter()
-            .filter_map(|l| Some((Self::stamp(l, now)?, l)))
-            .collect();
-        let skip = stamped.len().saturating_sub(MOST);
-        Ok(stamped[skip..]
+        Ok(lines
             .iter()
             .rev()
+            .filter_map(|line| Some((Self::stamp(line, now)?, line)))
+            .take(MOST)
             .map(|(at, line)| {
                 format!(
                     "{} {}",
-                    When::said(*at, now),
+                    When::said(at, now),
                     line.chars()
                         .skip(TEXT.start)
                         .take(TEXT.len())

@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::time::Instant;
@@ -66,13 +67,206 @@ fn queue_log_with_its_archive_days() {
     let mut kept = Kept::default();
     let path = state.join("queue.log");
     let want = ["two days ago", "second", "yesterday", "today 1", "today 2"];
-    assert_eq!(PastLog { path: &path }.lines(&mut kept, "2026-10-30"), want);
+    assert_eq!(
+        *PastLog { path: &path }.lines(&mut kept, "2026-10-30"),
+        want
+    );
     let first = kept.reads;
-    assert_eq!(PastLog { path: &path }.lines(&mut kept, "2026-10-30"), want);
+    assert_eq!(
+        *PastLog { path: &path }.lines(&mut kept, "2026-10-30"),
+        want
+    );
     assert_eq!(
         kept.reads, first,
         "nothing changed: nothing read, nothing unzipped"
     );
+}
+
+const DAY: &str = "2026-10-30";
+
+fn log_days(name: &str) -> (World, PathBuf) {
+    let w = World::new(name);
+    let state = w.path().join("state");
+    let archive = state.join("archive");
+    fs::create_dir_all(&archive).unwrap();
+    fs::write(archive.join("queue-2026-10-23.log"), "a week ago\n").unwrap();
+    let zipped = archive.join("queue-2026-10-28.log");
+    fs::write(&zipped, "two days ago\nsecond\n").unwrap();
+    assert!(Command::new("gzip")
+        .arg(&zipped)
+        .status()
+        .unwrap()
+        .success());
+    fs::write(archive.join("queue-2026-10-29.log"), "yesterday\r\n").unwrap();
+    let path = state.join("queue.log");
+    fs::write(
+        &path,
+        "2026-10-30 09:00 today 1\r\n2026-10-30 09:01 today 2\n",
+    )
+    .unwrap();
+    (w, path)
+}
+
+fn append(path: &Path, text: &str) {
+    fs::OpenOptions::new()
+        .append(true)
+        .open(path)
+        .unwrap()
+        .write_all(text.as_bytes())
+        .unwrap();
+}
+
+fn fresh(path: &Path, day: &str) -> Vec<String> {
+    PastLog { path }.lines(&mut Kept::default(), day).to_vec()
+}
+
+#[test]
+fn an_unchanged_queue_log_is_split_no_more() {
+    let (_w, path) = log_days("log-unchanged");
+    let mut kept = Kept::default();
+    let first = PastLog { path: &path }.lines(&mut kept, DAY);
+    let split = kept.log.split;
+    let second = PastLog { path: &path }.lines(&mut kept, DAY);
+    assert_eq!(kept.log.split, split, "nothing changed: nothing split");
+    assert_eq!(second, first);
+}
+
+#[test]
+fn a_line_added_to_today_is_the_only_one_split() {
+    let (_w, path) = log_days("log-one-more");
+    let mut kept = Kept::default();
+    PastLog { path: &path }.lines(&mut kept, DAY);
+    let split = kept.log.split;
+    append(&path, "2026-10-30 09:02 today 3\n");
+    let got = PastLog { path: &path }.lines(&mut kept, DAY);
+    assert_eq!(kept.log.split, split + 1);
+    assert_eq!(got.to_vec(), fresh(&path, DAY));
+}
+
+#[test]
+fn a_line_written_in_two_halves_shows_once_whole() {
+    let (_w, path) = log_days("log-halves");
+    let mut kept = Kept::default();
+    PastLog { path: &path }.lines(&mut kept, DAY);
+    append(&path, "2026-10-30 09:02 the first ha");
+    let half = PastLog { path: &path }.lines(&mut kept, DAY);
+    assert_eq!(half.to_vec(), fresh(&path, DAY));
+    assert_eq!(half.last().unwrap(), "2026-10-30 09:02 the first ha");
+    append(&path, "lf and the rest\n");
+    let whole = PastLog { path: &path }.lines(&mut kept, DAY);
+    assert_eq!(whole.to_vec(), fresh(&path, DAY));
+    let line = "2026-10-30 09:02 the first half and the rest";
+    assert_eq!(whole.iter().filter(|l| *l == line).count(), 1);
+    assert!(!whole.iter().any(|l| l.ends_with("the first ha")));
+}
+
+#[test]
+fn a_shorter_today_is_read_whole_again() {
+    let (_w, path) = log_days("log-shorter");
+    let mut kept = Kept::default();
+    PastLog { path: &path }.lines(&mut kept, DAY);
+    fs::write(&path, "short\n").unwrap();
+    let got = PastLog { path: &path }.lines(&mut kept, DAY);
+    assert_eq!(got.to_vec(), fresh(&path, DAY));
+    assert_eq!(got.last().unwrap(), "short");
+}
+
+#[test]
+fn a_day_that_rotates_builds_the_past_again() {
+    let (w, path) = log_days("log-rotates");
+    let mut kept = Kept::default();
+    let before = PastLog { path: &path }.lines(&mut kept, DAY);
+    assert!(before.iter().any(|l| l == "a week ago"));
+    drop(before);
+    let archive = w.path().join("state/archive");
+    fs::rename(&path, archive.join("queue-2026-10-30.log")).unwrap();
+    fs::write(&path, "2026-10-31 00:01 a new day\n").unwrap();
+    let got = PastLog { path: &path }.lines(&mut kept, "2026-10-31");
+    assert_eq!(got.to_vec(), fresh(&path, "2026-10-31"));
+    assert!(!got.iter().any(|l| l == "a week ago"), "8 days old: gone");
+    assert_eq!(
+        got.iter().map(String::as_str).collect::<Vec<_>>(),
+        [
+            "two days ago",
+            "second",
+            "yesterday",
+            "2026-10-30 09:00 today 1",
+            "2026-10-30 09:01 today 2",
+            "2026-10-31 00:01 a new day",
+        ]
+    );
+}
+
+#[test]
+fn any_appends_read_kept_give_what_a_fresh_read_gives() {
+    let (_w, path) = log_days("log-appends");
+    let mut kept = Kept::default();
+    let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+    for step in 0..200 {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        let piece = match seed % 6 {
+            0 => format!("2026-10-30 10:00 plain {step}\n"),
+            1 => format!("2026-10-30 10:01 crlf {step}\r\n"),
+            2 => "\n".to_string(),
+            3 => "\r\n".to_string(),
+            4 => format!("2026-10-30 10:02 half {step}"),
+            _ => format!(" and {step} more"),
+        };
+        append(&path, &piece);
+        let got = PastLog { path: &path }.lines(&mut kept, DAY);
+        assert_eq!(
+            got.to_vec(),
+            fresh(&path, DAY),
+            "after step {step}: {piece:?}"
+        );
+    }
+}
+
+#[test]
+fn the_card_keeps_the_newest_30_stamped_lines() {
+    let now: Zoned = "2026-10-31T09:00:00+02:00[Europe/Athens]".parse().unwrap();
+    let mut lines: Vec<String> = (0..100)
+        .map(|i| format!("2026-10-31 {:02}:{:02} line {i}", 6 + i / 60, i % 60))
+        .collect();
+    for at in [99, 90, 81, 75, 66, 60] {
+        lines.insert(at, format!("no date {at}"));
+    }
+    lines.push("short".into());
+    let want = [
+        "07:39 line 99",
+        "07:38 line 98",
+        "07:37 line 97",
+        "07:36 line 96",
+        "07:35 line 95",
+        "07:34 line 94",
+        "07:33 line 93",
+        "07:32 line 92",
+        "07:31 line 91",
+        "07:30 line 90",
+        "07:29 line 89",
+        "07:28 line 88",
+        "07:27 line 87",
+        "07:26 line 86",
+        "07:25 line 85",
+        "07:24 line 84",
+        "07:23 line 83",
+        "07:22 line 82",
+        "07:21 line 81",
+        "07:20 line 80",
+        "07:19 line 79",
+        "07:18 line 78",
+        "07:17 line 77",
+        "07:16 line 76",
+        "07:15 line 75",
+        "07:14 line 74",
+        "07:13 line 73",
+        "07:12 line 72",
+        "07:11 line 71",
+        "07:10 line 70",
+    ];
+    assert_eq!(PastLog::card(&lines, true, &now).unwrap(), want);
 }
 
 #[test]
@@ -108,11 +302,13 @@ fn the_queue_log_read_with_one_line_more_each_time() {
             .unwrap()
             .write_all(line(21, 9000 + n).as_bytes())
             .unwrap();
+        let split = kept.log.split;
         let start = Instant::now();
         let lines = log.lines(&mut kept, "2026-12-21");
         let card = PastLog::card(&lines, true, &now).unwrap();
         times.push(start.elapsed());
         assert_eq!(card.len(), 30);
+        assert_eq!(kept.log.split - split, 1, "one line more: one line split");
     }
     times.sort();
     eprintln!("middle of 20 reads: {:?}", (times[9] + times[10]) / 2);

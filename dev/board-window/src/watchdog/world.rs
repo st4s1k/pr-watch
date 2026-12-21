@@ -172,7 +172,7 @@ impl WatchState for Real {
         let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
         let path = self.ship.borrow().state("queue.log");
         let mut kept = self.kept.borrow_mut();
-        PastLog { path: &path }.lines(&mut kept, &today)
+        PastLog { path: &path }.lines(&mut kept, &today).to_vec()
     }
 
     fn stopped(&self) -> bool {

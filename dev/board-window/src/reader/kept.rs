@@ -9,6 +9,7 @@ use serde::de::DeserializeOwned;
 
 use super::hang::{LogEnd, Usual};
 use super::listings::Listings;
+use super::log::LogKept;
 use super::partsrow::PartsKept;
 use super::series::CachedLog;
 use super::transcripts::Places;
@@ -40,6 +41,7 @@ pub struct Kept {
     pub(crate) tags: HashMap<String, String>,
     pub(crate) shown: HashMap<String, Option<String>>,
     pub(crate) said: HashMap<Vec<String>, (Vec<Mark>, String)>,
+    pub log: LogKept,
     pub(crate) quota_backfill: Option<BackfillMark>,
     pub(crate) usuals: HashMap<String, (LogEnd, Usual)>,
     pub(crate) parts: PartsKept,

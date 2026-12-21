@@ -8,7 +8,7 @@ use prw_store::{door, store};
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
 
-use crate::problem::{since_words, Problem};
+use crate::problem::{since_words, Error, Problem};
 
 pub(crate) const DAY: i64 = 24 * 3600;
 
@@ -125,13 +125,11 @@ impl Flow<'_> {
         }
     }
 
-    pub(crate) fn late(&self) -> Vec<Problem> {
+    pub(crate) fn late(&self) -> Result<Vec<Problem>, Error> {
         let (state_dir, registry) = (self.state_dir, self.registry);
-        let Ok(conn) = store::open(&state_dir.db()) else {
-            return Vec::new();
-        };
+        let conn = store::open(&state_dir.db())?;
         let now = clock::now();
-        let rows = door::StateRow::list(&conn).unwrap_or_default();
+        let rows = door::StateRow::list(&conn)?;
         let settings = Settings::of(state_dir);
         let watched: HashSet<String> = settings
             .watched()
@@ -186,6 +184,6 @@ impl Flow<'_> {
             })
             .collect();
         found.sort_by(|a, b| a.id.cmp(&b.id));
-        found
+        Ok(found)
     }
 }

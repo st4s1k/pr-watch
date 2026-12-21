@@ -3,8 +3,28 @@ use prw_store::checkouts::Refused;
 use prw_store::door::Machine;
 use prw_store::store;
 use prw_types::clock;
+use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum Error {
+    #[error("{0}")]
+    Store(#[from] prw_store::StoreError),
+    #[error("{0}")]
+    Sessions(#[from] prw_sessions::Error),
+    #[error("{0}")]
+    Errors(#[from] prw_errors::Error),
+    #[error("{0}")]
+    Read(Failure),
+}
+
+impl From<Failure> for Error {
+    fn from(why: Failure) -> Error {
+        Error::Read(why)
+    }
+}
+
 pub struct Problem {
     pub id: String,
     pub text: String,
@@ -84,17 +104,15 @@ impl Problem {
         )
     }
 
-    pub fn refused(state_dir: &StateDir) -> Vec<Problem> {
-        let Ok(conn) = store::open(&state_dir.db()) else {
-            return Vec::new();
-        };
+    pub(crate) fn refused(state_dir: &StateDir) -> Result<Vec<Problem>, Error> {
+        let conn = store::open(&state_dir.db())?;
         let waits = |key: &str| {
             let state = Machine::<Pr>::read(&conn, key)
                 .ok()
                 .and_then(|machine| machine.state());
             matches!(state, Some(Pr::BehindMain | Pr::ConflictsWithMain))
         };
-        Refused::listed(&conn)
+        Ok(Refused::listed(&conn)
             .iter()
             .filter(|(key, one)| one.count >= 2 && waits(key))
             .map(|(key, one)| {
@@ -104,7 +122,7 @@ impl Problem {
                 )
                 .since(one.since, "")
             })
-            .collect()
+            .collect())
     }
 }
 

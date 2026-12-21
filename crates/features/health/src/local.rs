@@ -10,7 +10,7 @@ use prw_store::store;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
 
-use crate::problem::Problem;
+use crate::problem::{Error, Problem};
 
 const LIMIT_MB: u64 = 1024;
 const OTHER_FIX: &str = "Open Logs.";
@@ -128,14 +128,11 @@ impl Local<'_> {
         })
     }
 
-    pub(crate) fn sessions(&self, sessions: &dyn Sessions) -> Vec<Problem> {
+    pub(crate) fn sessions(&self, sessions: &dyn Sessions) -> Result<Vec<Problem>, Error> {
         let state_dir = self.state_dir;
-        let Ok(conn) = store::open(&state_dir.db()) else {
-            return Vec::new();
-        };
-        prw_sessions::view::View::of(sessions, &conn)
-            .sheet()
-            .unwrap_or_default()
+        let conn = store::open(&state_dir.db())?;
+        Ok(prw_sessions::view::View::of(sessions, &conn)
+            .sheet()?
             .iter()
             .filter(|one| one["rogue"] == true)
             .map(|one| {
@@ -145,17 +142,14 @@ impl Local<'_> {
                     format!("session {id} runs and nothing of PR Watch owns it"),
                 )
             })
-            .collect()
+            .collect())
     }
 
-    pub(crate) fn waits(&self) -> Vec<Problem> {
+    pub(crate) fn waits(&self) -> Result<Vec<Problem>, Error> {
         let state_dir = self.state_dir;
-        let Ok(conn) = store::open(&state_dir.db()) else {
-            return Vec::new();
-        };
+        let conn = store::open(&state_dir.db())?;
         let now = clock::now();
-        prw_sessions::record::Record::live(&conn)
-            .unwrap_or_default()
+        Ok(prw_sessions::record::Record::live(&conn)?
             .iter()
             .filter(|one| {
                 one.line.on.eq_ignore_ascii_case("pr watch")
@@ -168,17 +162,15 @@ impl Local<'_> {
                 )
                 .since(one.line.at, &one.line.waits)
             })
-            .collect()
+            .collect())
     }
 
-    pub(crate) fn errors(&self) -> Vec<Problem> {
+    pub(crate) fn errors(&self) -> Result<Vec<Problem>, Error> {
         let state_dir = self.state_dir;
-        let Ok(conn) = store::open(&state_dir.db()) else {
-            return Vec::new();
-        };
+        let conn = store::open(&state_dir.db())?;
         let now = clock::now();
-        let records: Vec<Record> = prw_errors::Record::list(&conn, false).unwrap_or_default();
-        records
+        let records: Vec<Record> = prw_errors::Record::list(&conn, false)?;
+        Ok(records
             .iter()
             .filter(|record| {
                 record.severity != "info"
@@ -191,7 +183,7 @@ impl Local<'_> {
                 Problem::new(&format!("error:{}", record.id), record.source.clone())
                     .since(record.began(), &record.message)
             })
-            .collect()
+            .collect())
     }
 
     pub(crate) fn background_id(cli: Cli) -> &'static str {

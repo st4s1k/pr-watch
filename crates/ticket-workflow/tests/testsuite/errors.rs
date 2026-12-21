@@ -104,6 +104,7 @@ pub(crate) mod errors_health {
         errors_are_kept_announced_once_and_come_back();
         a_stopped_check_is_said_in_errors();
         health_is_green_and_names_what_fails();
+        health_says_a_database_it_cannot_read();
         health_answers_at_once_from_the_last_result();
         a_new_run_says_which_checks_moved();
         the_health_tab_gets_its_checks_and_claude_login();
@@ -290,6 +291,25 @@ pub(crate) mod errors_health {
             .unwrap()
             .contains("config.json"));
         server.stop();
+    }
+
+    fn health_says_a_database_it_cannot_read() {
+        let s = Sandbox::without_db(PRW);
+        s.config(QUIET);
+        s.world(&health_world((0, "me\n"), (0, "acme/orders\n")));
+        std::fs::create_dir_all(s.state().join("pr-watch.db")).unwrap();
+        let red = s.prw(&["health"]);
+        assert_eq!(red.code, 1, "{}{}", red.out, red.err);
+        let line = red
+            .out
+            .lines()
+            .find(|line| line.starts_with("The database could not be read: "));
+        assert!(
+            line.is_some_and(|line| line.ends_with(" · app · database")),
+            "{}",
+            red.out
+        );
+        assert!(!red.out.contains("PR Watch: green"), "{}", red.out);
     }
 
     fn health_answers_at_once_from_the_last_result() {

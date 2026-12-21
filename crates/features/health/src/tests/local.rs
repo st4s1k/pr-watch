@@ -17,7 +17,8 @@ fn an_errors_line_says_since_when_it_came_back() {
     let found = Local {
         state_dir: &state_dir,
     }
-    .errors();
+    .errors()
+    .unwrap();
     drop(conn);
     fs::remove_dir_all(&folder).unwrap();
     assert_eq!(found[0].since, Some(back));
@@ -122,6 +123,22 @@ fn agy_telemetry_is_red_unless_settings_json_turns_it_off() {
     let _ = fs::remove_dir_all(&folder);
 }
 
+fn checked(state_dir: &StateDir) -> crate::health::Health {
+    let mut account = prw_core::githost::MockGitHost::new();
+    account
+        .expect_quick_login()
+        .returning(|_| Ok("me".parse().ok()));
+    let mut sessions = prw_core::sessions::MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    crate::health::Health::check(
+        state_dir,
+        &prw_store::registry::Registry::default(),
+        Ok(&account),
+        &sessions,
+        |_| None,
+    )
+}
+
 #[test]
 fn health_checks_list_one_background_row_per_used_cli() {
     let folder = std::env::temp_dir().join(format!("prw-health-bg-{}", std::process::id()));
@@ -141,20 +158,7 @@ fn health_checks_list_one_background_row_per_used_cli() {
     std::env::set_var("CLAUDE_CONFIG_DIR", folder.join("claude"));
     Providers::clear_cache();
 
-    let mut account = prw_core::githost::MockGitHost::new();
-    account
-        .expect_quick_login()
-        .returning(|_| Ok("me".parse().ok()));
-    let mut sessions = prw_core::sessions::MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
-    let json = crate::health::Health::check(
-        &state_dir,
-        &prw_store::registry::Registry::default(),
-        Ok(&account),
-        &sessions,
-        |_| None,
-    )
-    .json();
+    let json = checked(&state_dir).json();
 
     match prev_path {
         Some(v) => std::env::set_var("PATH", v),
@@ -216,20 +220,7 @@ fn check_with_fake_claude(
     prw_types::clock::fix(&prw_types::clock::stamp(now));
     Providers::clear_cache();
 
-    let mut account = prw_core::githost::MockGitHost::new();
-    account
-        .expect_quick_login()
-        .returning(|_| Ok("me".parse().ok()));
-    let mut sessions = prw_core::sessions::MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
-    let json = crate::health::Health::check(
-        &state_dir,
-        &prw_store::registry::Registry::default(),
-        Ok(&account),
-        &sessions,
-        |_| None,
-    )
-    .json();
+    let json = checked(&state_dir).json();
 
     Providers::clear_cache();
     let _ = fs::remove_dir_all(&folder);
@@ -529,7 +520,8 @@ fn late_reads_states_past_24h_skips_end_states_and_unwatched_repos() {
         state_dir: &state_dir,
         registry: &registry,
     }
-    .late();
+    .late()
+    .unwrap();
     let ids: Vec<&str> = found.iter().map(|p| p.id.as_str()).collect();
     drop(conn);
     let _ = fs::remove_dir_all(&base);
@@ -618,14 +610,14 @@ fn sleep_does_not_count_for_stopped_checks_waits_or_missed() {
         registry: &registry,
     };
     assert!(here.checks_stopped().is_some());
-    assert!(!here.waits().is_empty());
-    assert!(!missed.missed().is_empty());
+    assert!(!here.waits().unwrap().is_empty());
+    assert!(!missed.missed().unwrap().is_empty());
 
     uncounted::paused(true, t0);
     uncounted::paused(false, now);
     let stopped_after_sleep = here.checks_stopped();
-    let waits_after_sleep = here.waits();
-    let missed_after_sleep = missed.missed();
+    let waits_after_sleep = here.waits().unwrap();
+    let missed_after_sleep = missed.missed().unwrap();
     uncounted::reset();
     drop(conn);
     let _ = fs::remove_dir_all(&base);
@@ -669,4 +661,92 @@ fn background_reviews_off_hides_signed_out_row() {
         .unwrap();
     assert_eq!(on_row["level"], "red");
     assert_eq!(on["green"], false);
+}
+
+fn check_with_db(name: &str, harm: impl FnOnce(&StateDir)) -> crate::health::Health {
+    let folder = fresh_dir(&format!("prw-health-db-{name}"));
+    let state_dir = StateDir::new(&folder);
+    fs::write(
+        state_dir.config(),
+        r#"{"me": "me", "repos": [], "auto_review": {"on": false}}"#,
+    )
+    .unwrap();
+    harm(&state_dir);
+    let health = checked(&state_dir);
+    let _ = fs::remove_dir_all(&folder);
+    health
+}
+
+fn database_problems(health: &crate::health::Health) -> Vec<&Problem> {
+    health
+        .problems
+        .iter()
+        .filter(|p| p.rule() == "database")
+        .collect()
+}
+
+fn a_folder_where_the_database_should_be(state_dir: &StateDir) {
+    fs::create_dir_all(state_dir.db()).unwrap();
+}
+
+#[test]
+fn a_database_that_cannot_be_opened_is_one_red_database_line() {
+    let health = check_with_db("unopened", a_folder_where_the_database_should_be);
+
+    let found: Vec<&Problem> = health
+        .problems
+        .iter()
+        .filter(|p| p.id == "database")
+        .collect();
+    assert_eq!(found.len(), 1, "{:?}", health.text());
+    let words = "The database could not be read: ";
+    assert!(found[0].text.starts_with(words), "{}", found[0].text);
+    assert_ne!(found[0].text[words.len()..].trim(), "");
+    assert!(!health.green());
+
+    let checks: Vec<_> = health
+        .typed()
+        .health
+        .checks
+        .into_iter()
+        .filter(|check| check.id == "database")
+        .collect();
+    assert_eq!(checks.len(), 1);
+    assert_eq!(checks[0].level, "red");
+    assert_eq!(checks[0].name, "Database");
+
+    let text = health.text();
+    let lines: Vec<&str> = text.lines().filter(|l| l.starts_with(words)).collect();
+    assert_eq!(lines.len(), 1, "{text}");
+    assert!(lines[0].ends_with(" · app · database"), "{text}");
+}
+
+#[test]
+fn every_read_failing_still_shows_one_database_line() {
+    let health = check_with_db("once", a_folder_where_the_database_should_be);
+
+    assert_eq!(database_problems(&health).len(), 1, "{}", health.text());
+}
+
+#[test]
+fn a_database_whose_read_fails_is_one_red_database_line() {
+    let health = check_with_db("unread", |state_dir| {
+        drop(store::open(&state_dir.db()).unwrap());
+        prw_store::testhelp::TestDb::rename_table(&state_dir.db(), "states", "states_gone")
+            .unwrap();
+    });
+
+    let found = database_problems(&health);
+    assert_eq!(found.len(), 1, "{}", health.text());
+    assert_eq!(found[0].id, "database");
+    assert!(!health.green());
+}
+
+#[test]
+fn a_healthy_empty_database_has_no_database_line() {
+    let health = check_with_db("healthy", |state_dir| {
+        store::open(&state_dir.db()).unwrap();
+    });
+
+    assert!(database_problems(&health).is_empty(), "{}", health.text());
 }

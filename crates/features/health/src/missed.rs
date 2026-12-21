@@ -12,7 +12,7 @@ use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
 
 use crate::flow::DAY;
-use crate::problem::Problem;
+use crate::problem::{Error, Problem};
 
 fn named<'a>(why: &'a str, keys: &HashSet<&str>) -> Vec<&'a str> {
     why.split(|c: char| c.is_whitespace() || ",;()".contains(c))
@@ -64,14 +64,12 @@ impl Missed<'_> {
             })
     }
 
-    pub(crate) fn missed(&self) -> Vec<Problem> {
+    pub(crate) fn missed(&self) -> Result<Vec<Problem>, Error> {
         let (state_dir, registry) = (self.state_dir, self.registry);
-        let Ok(conn) = store::open(&state_dir.db()) else {
-            return Vec::new();
-        };
+        let conn = store::open(&state_dir.db())?;
         let shelf = PictureShelf::new();
         let now = clock::now();
-        let all = door::MoveRow::since(&conn, now - DAY).unwrap_or_default();
+        let all = door::MoveRow::since(&conn, now - DAY)?;
         let keys: HashSet<&str> = all.iter().map(|one| one.key.as_str()).collect();
         let kept: Vec<&MoveRow> = all.iter().filter(|one| !one.refused).collect();
         let mut found = Vec::new();
@@ -146,6 +144,6 @@ impl Missed<'_> {
             }
         }
         found.sort_by(|a, b| a.id.cmp(&b.id));
-        found
+        Ok(found)
     }
 }

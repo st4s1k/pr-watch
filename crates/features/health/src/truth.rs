@@ -6,7 +6,7 @@ use prw_store::{claimed, door, store};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
-use crate::problem::Problem;
+use crate::problem::{Error, Problem};
 
 const FRESH: i64 = 10 * 60;
 
@@ -84,11 +84,9 @@ pub(crate) struct Truth<'a> {
 }
 
 impl Truth<'_> {
-    pub(crate) fn truth(&self) -> Vec<Problem> {
+    pub(crate) fn truth(&self) -> Result<Vec<Problem>, Error> {
         let (state_dir, registry) = (self.state_dir, self.registry);
-        let Ok(conn) = store::open(&state_dir.db()) else {
-            return Vec::new();
-        };
+        let conn = store::open(&state_dir.db())?;
         let now = clock::now();
         let shelf = PictureShelf::new();
         let mut found = Vec::new();
@@ -96,7 +94,7 @@ impl Truth<'_> {
             let Some(table) = registry.table(name) else {
                 continue;
             };
-            for kept in door::KeyState::list(&conn, registry, Some(name)).unwrap_or_default() {
+            for kept in door::KeyState::list(&conn, registry, Some(name))? {
                 let (Some(allowed), Some(since)) =
                     (table.truth_of(&kept.state), clock::parse(&kept.since))
                 else {
@@ -123,6 +121,6 @@ impl Truth<'_> {
             }
         }
         found.sort_by(|a, b| a.id.cmp(&b.id));
-        found
+        Ok(found)
     }
 }

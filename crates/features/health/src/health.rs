@@ -16,10 +16,10 @@ use crate::github::{Remote, RemoteLook};
 use crate::lines::Line;
 use crate::local::Local;
 use crate::missed::Missed;
-use crate::problem::Problem;
+use crate::problem::{Error, Problem};
 use crate::truth::Truth;
 
-const RULES: [(&str, &str, &str); 15] = [
+const RULES: [(&str, &str, &str); 16] = [
     (
         "github",
         "GitHub",
@@ -54,6 +54,11 @@ const RULES: [(&str, &str, &str); 15] = [
         "state",
         "State folder",
         "Clear old logs and backups in the state folder.",
+    ),
+    (
+        "database",
+        "Database",
+        "Open Logs for the reason, then start PR Watch again.",
     ),
     ("check", "Last check", "Open Logs for the failed step."),
     (
@@ -225,36 +230,46 @@ impl Health {
                     ..RemoteLook::default()
                 },
             });
+            let mut unread: Option<Error> = None;
+            let mut read = |answer: Result<Vec<Problem>, Error>| {
+                answer.unwrap_or_else(|why| {
+                    unread.get_or_insert(why);
+                    Vec::new()
+                })
+            };
             let mut local: Vec<Problem> = here.folder().into_iter().collect();
             local.extend(here.last_check());
             local.extend(here.checks_stopped());
-            local.extend(here.sessions(sessions));
-            local.extend(here.waits());
-            local.extend(here.errors());
+            local.extend(read(here.sessions(sessions)));
+            local.extend(read(here.waits()));
+            local.extend(read(here.errors()));
             local.extend(here.claude());
             local.extend(here.agy_telemetry());
-            local.extend(
+            local.extend(read(
                 Flow {
                     state_dir,
                     registry,
                 }
                 .late(),
-            );
-            local.extend(
+            ));
+            local.extend(read(
                 Missed {
                     state_dir,
                     registry,
                 }
                 .missed(),
-            );
-            local.extend(
+            ));
+            local.extend(read(
                 Truth {
                     state_dir,
                     registry,
                 }
                 .truth(),
-            );
-            local.extend(Problem::refused(state_dir));
+            ));
+            local.extend(read(Problem::refused(state_dir)));
+            local.extend(unread.map(|why| {
+                Problem::new("database", format!("The database could not be read: {why}"))
+            }));
             (remote.join().unwrap_or_default(), local)
         });
         remote_look.problems.extend(local);

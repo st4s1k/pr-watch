@@ -319,7 +319,9 @@ impl Watcher {
             }
             mark.running = false;
             mark.last_end = Some(self.clock.begin());
-            mark.last = Some((now, outcome.said, outcome.ok));
+            if outcome.paused.is_none() {
+                mark.last = Some((now, outcome.said, outcome.ok));
+            }
         }
         self.ended.send_modify(|ended| *ended += 1);
     }
@@ -441,7 +443,15 @@ impl Watcher {
             last: mark.last.clone(),
             checks: *self.ended.borrow(),
         };
-        facts.watcher(&self.state_dir, &timing, minutes, self.clock.now())
+        let mut status = facts.watcher(&self.state_dir, &timing, minutes, self.clock.now());
+        if mark.paused.is_some() {
+            status["lastFinished"] = json!(mark
+                .last
+                .as_ref()
+                .filter(|(_, _, ok)| *ok)
+                .map(|(at, _, _)| clock::stamp(*at)));
+        }
+        status
     }
 }
 

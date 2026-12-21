@@ -967,3 +967,118 @@ fn after_hours_while_github_cannot_be_reached_the_next_check_is_the_next_try() {
     let (up, end) = after_hours_answer("next-hour", None);
     assert_eq!(up["afterHours"]["next"], clock::stamp(end + 3600), "{up}");
 }
+
+enum Turn {
+    Good,
+    Gone,
+    Failed(&'static str),
+}
+
+struct Turns(Mutex<std::collections::VecDeque<Turn>>);
+
+impl Check for Turns {
+    fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+        let turn = self.0.lock().unwrap().pop_front().expect("no turn left");
+        let mut report = report_of(Vec::new());
+        match turn {
+            Turn::Good => {}
+            Turn::Gone => report.gone_servers = vec!["github.com".into()],
+            Turn::Failed(why) => report.failed = vec![("acme/orders".into(), why.into())],
+        }
+        Ok(report)
+    }
+
+    fn offline(&self) {}
+}
+
+fn on_github(name: &str) -> PathBuf {
+    let dir = fresh_dir(&format!("prw-watcher-{name}"));
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"check_interval": 0, "github_host": "github.com", "auto_review": {"on": false},
+            "repos": [{"repo": "acme/orders"}]}"#,
+    )
+    .unwrap();
+    dir
+}
+
+fn taking(dir: &Path, turns: Vec<Turn>, clock: Arc<dyn Clock>) -> Arc<Watcher> {
+    watcher(dir, Arc::new(Turns(Mutex::new(turns.into()))), clock)
+}
+
+#[tokio::test]
+async fn a_drop_under_a_minute_after_a_good_check_leaves_the_chip_green() {
+    let dir = on_github("drop-green");
+    let clock = Arc::new(Stepped::at(OUTSIDE));
+    let watcher = taking(&dir, vec![Turn::Good, Turn::Gone], clock);
+
+    watcher.check().await;
+    watcher.check().await;
+
+    assert!(watcher.mark().paused.is_some(), "the pause did not begin");
+    let health = Facts::health(&watcher.status());
+    assert_eq!(health["level"], "green", "{health}");
+    assert_eq!(health["text"], "OK", "{health}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_drop_a_minute_old_shows_cant_reach_github() {
+    let dir = on_github("drop-amber");
+    let clock = Arc::new(Stepped::at(OUTSIDE));
+    let watcher = taking(
+        &dir,
+        vec![Turn::Good, Turn::Gone],
+        Arc::<Stepped>::clone(&clock),
+    );
+
+    watcher.check().await;
+    watcher.check().await;
+    clock.sleep(60.0).await;
+
+    let health = Facts::health(&watcher.status());
+    assert_eq!(health["level"], "amber", "{health}");
+    assert_eq!(health["text"], "Can't reach GitHub · VPN?", "{health}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_drop_under_a_minute_after_a_failed_check_keeps_that_failure() {
+    let dir = on_github("drop-red");
+    let clock = Arc::new(Stepped::at(OUTSIDE));
+    let watcher = taking(
+        &dir,
+        vec![Turn::Failed("acme/orders: GitHub answered 502"), Turn::Gone],
+        clock,
+    );
+
+    watcher.check().await;
+    watcher.check().await;
+
+    let health = Facts::health(&watcher.status());
+    assert_eq!(health["level"], "red", "{health}");
+    assert_eq!(health["text"], "Last check failed", "{health}");
+    assert_eq!(
+        health["detail"], "acme/orders: GitHub answered 502",
+        "{health}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_drop_under_a_minute_keeps_the_last_finished_check_before_it() {
+    let dir = on_github("drop-finished");
+    let clock = Arc::new(Stepped::at(OUTSIDE));
+    let watcher = taking(
+        &dir,
+        vec![Turn::Good, Turn::Gone],
+        Arc::<Stepped>::clone(&clock),
+    );
+
+    watcher.check().await;
+    clock.sleep(10.0).await;
+    watcher.check().await;
+
+    assert_eq!(watcher.status()["lastFinished"], OUTSIDE);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

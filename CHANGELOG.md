@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A network drop under a minute no longer turns the panel red
+
+- **Fixed** When PR Watch can't reach GitHub for less than a minute, as when the VPN drops for a moment or the Mac wakes from sleep, the menu-bar panel keeps what it showed before. Before, it turned red with "Last check failed" until the minute was up. After a minute it says "Can't reach GitHub · VPN?", as before.
+
 ### A Jira move through several statuses finds its way in a busy project
 
 - **Fixed** A move to a status Jira does not offer directly finds its way through the statuses in between. It does so also when one of them holds 100 tickets or more. Before, such a move could stop as stuck although Jira had a way.

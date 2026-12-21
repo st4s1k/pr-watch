@@ -706,11 +706,14 @@ fn endpoint(path: &str) -> &str {
         "orgs" | "users" => 1,
         _ => 0,
     };
-    parts
-        .iter()
-        .skip(1 + owned)
-        .rev()
-        .find(|part| !part.bytes().all(|byte| byte.is_ascii_digit()))
+    let named = || parts.iter().skip(1 + owned);
+    named()
+        .find(|part| matches!(**part, "heads" | "compare" | "contents" | "tags"))
+        .or_else(|| {
+            named()
+                .rev()
+                .find(|part| !part.bytes().all(|byte| byte.is_ascii_digit()))
+        })
         .copied()
         .unwrap_or(first)
 }

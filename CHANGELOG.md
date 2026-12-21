@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The speed log names a GitHub call by its kind, never by a branch, a file or a tag
+
+- **Fixed** The speed log now names a GitHub call that deletes a branch, compares two commits, reads a file or reads a release by its kind: heads, compare, contents or tags. Before, it wrote the branch name, the two commits, the file name or the tag. So these names could stay readable in a support bundle you send, and the times of one kind of call could not be added up.
+
 ### The Sessions count is right as soon as Check now answers
 
 - **Fixed** After Check now answers, the Sessions count and the stuck count in the status line show the sessions as they are now. Before, with the Sessions pane closed, they could show the state from before the check for up to 30 s.

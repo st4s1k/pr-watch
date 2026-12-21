@@ -1379,3 +1379,32 @@ fn github_call_span_records_the_answer_size_only_when_an_answer_came() {
     assert_eq!(last["ok"], false);
     assert!(last.get("bytes").is_none(), "{last:?}");
 }
+
+#[test]
+fn a_call_that_names_a_value_is_labelled_by_the_word_before_it() {
+    use super::endpoint;
+    assert_eq!(
+        endpoint("repos/acme/shop/git/refs/heads/feature%2Fnew-cart"),
+        "heads"
+    );
+    assert_eq!(
+        endpoint("repos/acme/shop/compare/abc123...def456?per_page=1"),
+        "compare"
+    );
+    assert_eq!(
+        endpoint("repos/acme/shop/contents/docs/guide.md"),
+        "contents"
+    );
+    assert_eq!(endpoint("repos/acme/shop/releases/tags/v1.2.3"), "tags");
+}
+
+#[test]
+fn a_call_that_names_no_value_keeps_its_label() {
+    use super::endpoint;
+    assert_eq!(endpoint("repos/acme/shop/pulls/42/reviews"), "reviews");
+    assert_eq!(endpoint("repos/acme/shop/issues/comments/9001"), "comments");
+    assert_eq!(endpoint("repos/acme/shop/actions/jobs/314/logs"), "logs");
+    assert_eq!(endpoint("repos/acme/shop/pulls"), "pulls");
+    assert_eq!(endpoint("repos/acme/shop"), "repos");
+    assert_eq!(endpoint("repos/acme/shop/releases/latest"), "latest");
+}

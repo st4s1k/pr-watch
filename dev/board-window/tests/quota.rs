@@ -482,18 +482,6 @@ fn signin_estimate_uses_bracketed_quota_pct_and_falls_back_to_tokens() {
     assert_eq!(est.unit, CostUnit::QuotaPct);
     assert_eq!(est.short(), "~4 % Gemini quota");
 
-    let overlapping = quota::bracket_pct(
-        &reads,
-        Pool::Gemini,
-        at("2026-12-05 10:00").as_second(),
-        at("2026-12-05 10:10").as_second(),
-        &[(
-            at("2026-12-05 10:05").as_second(),
-            at("2026-12-05 10:20").as_second(),
-        )],
-    );
-    assert_eq!(overlapping, Some(2.0));
-
     let unbracketed = [Built {
         source: agy_gemini,
         model: "gemini-4-neon".into(),

@@ -360,27 +360,3 @@ pub fn pool_unit(history: &[QuotaReading], pool: Pool, spans: &[WeightedSpan]) -
     }
     None
 }
-
-pub fn bracket_pct(
-    history: &[QuotaReading],
-    pool: Pool,
-    began: i64,
-    ended: i64,
-    others: &[(i64, i64)],
-) -> Option<f64> {
-    let own = WeightedSpan {
-        began,
-        ended,
-        weight: 0.0,
-    };
-    let mut all = Vec::with_capacity(others.len() + 1);
-    all.push(own);
-    for &(ob, oe) in others {
-        all.push(WeightedSpan {
-            began: ob,
-            ended: oe,
-            weight: 0.0,
-        });
-    }
-    share_pct(history, pool, own, &all)
-}

@@ -64,7 +64,7 @@ impl OwnComments {
             .as_ref()
             .is_some_and(|me| comment.author.account_id.as_ref() == Some(me))
             && Self::is_status(&comment.body);
-        mine || self.ids.contains(&comment.id)
+        mine || (self.ids.contains(&comment.id) && !self.is_others(comment))
     }
 }
 

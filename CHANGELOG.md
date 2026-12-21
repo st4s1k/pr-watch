@@ -15,6 +15,7 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** The QA note, a row or line of the status comment, and a By hand check now go only into your own status comment. Before, a newer comment by a teammate that started with "Status" got the edit, or the edit failed.
   A story with no status comment of yours still refuses the note and carries nothing.
+- **Fixed** A teammate's comment that an earlier version edited no longer counts as yours.
 
 ### A click on a file link never holds the window
 

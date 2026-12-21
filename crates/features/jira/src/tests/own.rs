@@ -50,8 +50,12 @@ fn a_status_comment_of_yours_and_a_recorded_id_are_own_and_nothing_else_is() {
         "a status comment of someone else"
     );
     assert!(
-        own.is_own(&by("ana-id", plain_body(), "77")),
-        "a recorded id, whoever the author"
+        !own.is_own(&by("ana-id", plain_body(), "77")),
+        "a recorded id on someone else's comment"
+    );
+    assert!(
+        own.is_own(&by("", plain_body(), "77")),
+        "a recorded id with no author"
     );
 }
 
@@ -67,4 +71,23 @@ fn a_plain_text_status_and_no_account_are_read_right() {
     let me = OwnComments::of(&conn, "me-id");
     let text = by("me-id", json!(" status: done"), "1");
     assert!(me.is_own(&text));
+}
+
+#[test]
+fn a_kept_id_on_someone_elses_comment_is_passed_over_for_yours() {
+    let conn = conn("kept-other");
+    keep::Keep::on(&conn)
+        .note_put(OWN, "PRJ-1 95", "1")
+        .unwrap();
+    let theirs = by(
+        "other-id",
+        json!({"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Status update: on staging"}]}]}),
+        "95",
+    );
+    let own = OwnComments::of(&conn, "me-id");
+    assert!(own.status(std::slice::from_ref(&theirs)).is_none());
+    let mine = by("me-id", status_body(), "91");
+    let both = [theirs, mine];
+    let picked = own.status(&both).map(|one| one.id.as_str());
+    assert_eq!(picked, Some("91"));
 }

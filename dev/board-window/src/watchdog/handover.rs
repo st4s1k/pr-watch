@@ -87,15 +87,22 @@ impl Handover {
     }
 
     pub fn look(state: &dyn WatchState, sessions: &dyn Sessions) {
-        let Some(target) = Self::decide(
-            sessions.away_mode(),
-            sessions.has(HANDOVER_SESSION),
-            sessions.dev_chat_provider(),
-            Room {
-                claude: sessions.claude_has_room(),
-                agy: sessions.agy_has_room(),
-            },
-        ) else {
+        let away = sessions.away_mode();
+        if !away {
+            return;
+        }
+        let handover_running = sessions.has(HANDOVER_SESSION);
+        if handover_running {
+            return;
+        }
+        let Some(active) = sessions.dev_chat_provider() else {
+            return;
+        };
+        let room = Room {
+            claude: sessions.claude_has_room(),
+            agy: sessions.agy_has_room(),
+        };
+        let Some(target) = Self::decide(away, handover_running, Some(active), room) else {
             return;
         };
         let topic = state.read_topic("handover-agy");

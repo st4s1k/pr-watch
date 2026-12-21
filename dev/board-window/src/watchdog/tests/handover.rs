@@ -15,6 +15,9 @@ struct FakeWorld {
     topic: String,
     started: Vec<(String, String)>,
     said: Vec<String>,
+    provider_asks: u32,
+    claude_room_asks: u32,
+    agy_room_asks: u32,
 }
 
 impl FakeWorld {
@@ -28,6 +31,9 @@ impl FakeWorld {
             topic: String::new(),
             started: vec![],
             said: vec![],
+            provider_asks: 0,
+            claude_room_asks: 0,
+            agy_room_asks: 0,
         }
     }
 }
@@ -92,13 +98,19 @@ impl Sessions for RefCell<FakeWorld> {
         self.borrow().away
     }
     fn claude_has_room(&self) -> bool {
-        self.borrow().claude_room
+        let mut w = self.borrow_mut();
+        w.claude_room_asks += 1;
+        w.claude_room
     }
     fn agy_has_room(&self) -> bool {
-        self.borrow().agy_room
+        let mut w = self.borrow_mut();
+        w.agy_room_asks += 1;
+        w.agy_room
     }
     fn dev_chat_provider(&self) -> Option<Cli> {
-        self.borrow().provider
+        let mut w = self.borrow_mut();
+        w.provider_asks += 1;
+        w.provider
     }
 }
 
@@ -143,6 +155,45 @@ fn normal_mode_starts_none() {
     let w = RefCell::new(inner);
     Handover::look(&w, &w);
     assert_eq!(w.borrow().started, Vec::new());
+}
+
+#[test]
+fn handover_normal_mode_asks_no_provider_and_no_room() {
+    let mut inner = FakeWorld::new();
+    inner.away = false;
+    let w = RefCell::new(inner);
+    Handover::look(&w, &w);
+    let w = w.borrow();
+    assert_eq!(
+        (w.provider_asks, w.claude_room_asks, w.agy_room_asks),
+        (0, 0, 0)
+    );
+    assert_eq!(w.started, Vec::new());
+}
+
+#[test]
+fn handover_already_running_asks_no_provider_and_no_room() {
+    let mut inner = FakeWorld::new();
+    inner.running_sessions = vec![HANDOVER_SESSION.to_string()];
+    let w = RefCell::new(inner);
+    Handover::look(&w, &w);
+    let w = w.borrow();
+    assert_eq!(
+        (w.provider_asks, w.claude_room_asks, w.agy_room_asks),
+        (0, 0, 0)
+    );
+    assert_eq!(w.started, Vec::new());
+}
+
+#[test]
+fn handover_no_dev_chat_asks_no_room() {
+    let mut inner = FakeWorld::new();
+    inner.provider = None;
+    let w = RefCell::new(inner);
+    Handover::look(&w, &w);
+    let w = w.borrow();
+    assert_eq!((w.claude_room_asks, w.agy_room_asks), (0, 0));
+    assert_eq!(w.started, Vec::new());
 }
 
 #[test]

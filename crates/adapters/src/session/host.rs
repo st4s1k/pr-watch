@@ -30,6 +30,7 @@ pub(crate) const EAGAIN_EXIT: u8 = 35;
 const KEYS_CAPACITY: usize = 64;
 const ENTER_DELAY: Duration = Duration::from_millis(150);
 const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
+const OUTPUT_DRAIN: Duration = Duration::from_secs(1);
 const NOT_TAKING_INPUT: &str = "the session does not take input now";
 
 enum Input {
@@ -88,6 +89,14 @@ impl Terminal {
 
     fn tell(&mut self, frame: &Frame) {
         tell_each(&mut self.watchers, frame);
+    }
+
+    fn end_what_is_left(&mut self) {
+        ProcessTree::terminate(self.tree.as_ref());
+        if let Some(pid) = self.child_pid {
+            kill_pgid_force(pid);
+        }
+        drop(self.master.take());
     }
 }
 
@@ -225,10 +234,15 @@ impl<'a> Host<'a> {
         self.write_meta(meta.id.as_str(), child_pid);
 
         let (ended, mut ends) = channel::<()>(1);
-        Self::spawn_reader(output, Arc::clone(&terminal), keys_for_reader, ended);
-        let status =
-            Self::wait_child_end(child, &mut listener, &mut ends, &terminal, &meta, child_pid)
-                .await;
+        Self::spawn_reader(
+            output,
+            Arc::clone(&terminal),
+            keys_for_reader,
+            ended.clone(),
+        );
+        let status = Self::spawn_waiter(child, Arc::clone(&terminal), ended);
+        accept_all(&mut listener, &mut ends, &terminal, &meta).await;
+        let status = status.await.ok().flatten();
         let code = status
             .as_ref()
             .map_or(1, portable_pty::ExitStatus::exit_code);
@@ -281,39 +295,19 @@ impl<'a> Host<'a> {
         });
     }
 
-    async fn wait_child_end(
+    fn spawn_waiter(
         mut child: Box<dyn portable_pty::Child + Send + Sync>,
-        listener: &mut Listener,
-        ends: &mut tokio::sync::mpsc::Receiver<()>,
-        terminal: &Shared,
-        meta: &Meta,
-        child_pid: Option<u32>,
-    ) -> Option<portable_pty::ExitStatus> {
-        #[cfg(windows)]
-        {
-            let _ = child_pid;
-            let (status_tx, status_rx) = tokio::sync::oneshot::channel();
-            let wait_term = Arc::clone(terminal);
-            std::thread::spawn(move || {
-                let status = child.wait().ok();
-                let _ = status_tx.send(status);
-                let master = lock(&wait_term).master.take();
-                drop(master);
-            });
-            accept_all(listener, ends, terminal, meta).await;
-            let status = status_rx.await.ok().flatten();
-            ProcessTree::terminate(lock(terminal).tree.as_ref());
-            status
-        }
-        #[cfg(not(windows))]
-        {
-            accept_all(listener, ends, terminal, meta).await;
-            let status = child.wait().ok();
-            if let Some(pid) = child_pid {
-                kill_pgid_force(pid);
-            }
-            status
-        }
+        terminal: Shared,
+        ended: Sender<()>,
+    ) -> tokio::sync::oneshot::Receiver<Option<portable_pty::ExitStatus>> {
+        let (status_tx, status_rx) = tokio::sync::oneshot::channel();
+        std::thread::spawn(move || {
+            let _ = status_tx.send(child.wait().ok());
+            lock(&terminal).end_what_is_left();
+            std::thread::sleep(OUTPUT_DRAIN);
+            let _ = ended.try_send(());
+        });
+        status_rx
     }
 
     fn meta_path(&self, id: &str) -> std::path::PathBuf {

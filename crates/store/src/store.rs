@@ -30,9 +30,7 @@ static PROCESS_ROLE: OnceLock<Role> = OnceLock::new();
 static NEXT_DB_ID: AtomicU64 = AtomicU64::new(1);
 
 #[cfg(test)]
-thread_local! {
-    pub(crate) static MIGRATIONS: Cell<usize> = const { Cell::new(0) };
-}
+thread_local!(pub(crate) static MIGRATIONS: Cell<usize> = const { Cell::new(0) });
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WriteStamp {
@@ -585,23 +583,6 @@ impl Store {
         }
         tx.commit()
     }
-
-    #[cfg(any(test, feature = "mocks"))]
-    fn lay_schema(path: &Path, conn: &mut Connection) -> SqlResult<()> {
-        if path != Path::new(":memory:") {
-            return Self::migrate(conn);
-        }
-        Template::copy_into(conn, || {
-            let mut template = Connection::open_in_memory()?;
-            Self::migrate(&mut template)?;
-            Ok(template)
-        })
-    }
-
-    #[cfg(not(any(test, feature = "mocks")))]
-    fn lay_schema(_path: &Path, conn: &mut Connection) -> SqlResult<()> {
-        Self::migrate(conn)
-    }
 }
 
 pub fn open(path: &Path) -> Result<Db, StoreError> {
@@ -659,7 +640,10 @@ fn open_app_at(path: &Path) -> Result<Db, StoreError> {
             known: SCHEMA,
         });
     }
-    Store::lay_schema(path, &mut conn).map_err(broken)?;
+    #[cfg(any(test, feature = "mocks"))]
+    Template::lay(path, &mut conn, Store::migrate).map_err(broken)?;
+    #[cfg(not(any(test, feature = "mocks")))]
+    Store::migrate(&mut conn).map_err(broken)?;
     Authorizer::install(&mut conn, Role::App);
     Ok(Db::from(conn))
 }

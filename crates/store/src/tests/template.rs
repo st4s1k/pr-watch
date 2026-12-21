@@ -108,7 +108,7 @@ fn a_copied_database_equals_a_migrated_one() {
     let copied = open(Path::new(MEMORY)).unwrap();
 
     let copied_shape = Shape::of(&copied);
-    assert_eq!(copied_shape.user_version, SCHEMA as i64);
+    assert_eq!(copied_shape.user_version, i64::try_from(SCHEMA).unwrap());
     assert_eq!(copied_shape.synchronous, 1);
     assert_eq!(copied_shape.foreign_keys, 1);
     assert_eq!(copied_shape.trusted_schema, 0);

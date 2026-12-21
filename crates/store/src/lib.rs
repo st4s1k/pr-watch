@@ -41,10 +41,10 @@ mod stepshelf;
 pub mod store;
 mod storeerror;
 pub mod story;
-#[cfg(feature = "mocks")]
-pub mod testhelp;
 #[cfg(any(test, feature = "mocks"))]
 mod template;
+#[cfg(feature = "mocks")]
+pub mod testhelp;
 mod tx;
 pub mod versioned;
 

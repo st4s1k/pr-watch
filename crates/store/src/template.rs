@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
@@ -9,24 +10,28 @@ static TEMPLATE: OnceLock<Mutex<Connection>> = OnceLock::new();
 pub(crate) struct Template;
 
 impl Template {
-    pub(crate) fn copy_into(
+    pub(crate) fn lay(
+        path: &Path,
         conn: &mut Connection,
-        migrated: impl FnOnce() -> SqlResult<Connection>,
+        migrate: fn(&mut Connection) -> SqlResult<()>,
     ) -> SqlResult<()> {
-        let template = Self::shared(migrated)?;
+        if path != Path::new(":memory:") {
+            return migrate(conn);
+        }
+        let template = Self::shared(migrate)?;
         let backup = Backup::new(&template, conn)?;
         backup.run_to_completion(i32::MAX, Duration::ZERO, None)
     }
 
     fn shared(
-        migrated: impl FnOnce() -> SqlResult<Connection>,
+        migrate: fn(&mut Connection) -> SqlResult<()>,
     ) -> SqlResult<MutexGuard<'static, Connection>> {
-        let template = match TEMPLATE.get() {
-            Some(template) => template,
-            None => {
-                let made = migrated()?;
-                TEMPLATE.get_or_init(|| Mutex::new(made))
-            }
+        let template = if let Some(template) = TEMPLATE.get() {
+            template
+        } else {
+            let mut made = Connection::open_in_memory()?;
+            migrate(&mut made)?;
+            TEMPLATE.get_or_init(|| Mutex::new(made))
         };
         Ok(template.lock().unwrap_or_else(PoisonError::into_inner))
     }

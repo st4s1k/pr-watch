@@ -22,6 +22,7 @@ use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::prs::Pr;
 use crate::read::{self, Read};
+use crate::rules::movesdue::{DeclineAction, DeclineCheck};
 use crate::standing::{Round, Slot};
 use crate::step::{self, Column, Step};
 use crate::ticket::Ticket;
@@ -404,6 +405,147 @@ fn a_no_code_ticket_asks_in_words_that_name_no_pr() {
     assert_eq!(
         line["text"],
         "its steps are done. Move it to Ready to Test?"
+    );
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+fn asked_then_follow_again(name: &str, meanwhile: fn(&Db)) -> (StateDir, Db, Value) {
+    let (state_dir, mut conn, reg) = no_code_at_moving_jira(name, "ABC-12", "pass");
+    fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
+    let read = json!({"rows": [issue_row("ABC-12", "In Progress", "indeterminate", None)]});
+    Read::keep(&mut conn, &read);
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    let first = no_code_board("In Progress", "Story");
+    with_claims(&state_dir, &first, |claims| {
+        moves.follow(&reg, &mut conn, &first, claims, &read, NOW);
+    });
+    let asked = Moves::flag(&conn, "ABC-12").unwrap();
+    assert_eq!(asked["state"], "asked");
+
+    let db = state_dir.db();
+    let answered = Arc::new(AtomicU32::new(0));
+    let mut second = MockTicketBoard::new();
+    second.expect_site().return_const("https://j.test");
+    second.expect_check_login().returning(|| Ok(()));
+    second.expect_transitions().returning(|_| {
+        Ok(transition_list(&[
+            ("21", "Ready to Test", "indeterminate"),
+            ("31", "Closed", "done"),
+        ]))
+    });
+    second
+        .expect_status_samples()
+        .returning(|_, _, _| Ok(Vec::new()));
+    let answer_once = move || {
+        if answered.fetch_add(1, Ordering::SeqCst) == 0 {
+            meanwhile(&store::open(&db).unwrap());
+        }
+    };
+    let on_read = answer_once.clone();
+    second.expect_read_ticket().returning(move |_, _| {
+        on_read();
+        Ok(ticket_state("In Progress", "indeterminate", "Story"))
+    });
+    let body = prw_core::jira::adf::to_adf("#### Status\n\n#### For QA\nYes: open the cart.");
+    second.expect_comments().returning(move |_| {
+        answer_once();
+        Ok(vec![Comment {
+            id: "5".into(),
+            body: body.clone(),
+            ..Comment::default()
+        }])
+    });
+    second.expect_move_ticket().times(0);
+    with_claims(&state_dir, &second, |claims| {
+        moves.follow(&reg, &mut conn, &second, claims, &read, NOW + 60);
+    });
+    (state_dir, conn, asked)
+}
+
+fn declined_by_you(conn: &Db) {
+    let asked = Moves::flag(conn, "ABC-12").unwrap();
+    let DeclineAction::MarkDeclined(declined) = (DeclineCheck {
+        step: None,
+        owes_one: false,
+        point: "story",
+        flag: &asked,
+    })
+    .decide() else {
+        panic!("a No on {asked} marks nothing declined");
+    };
+    keep::Keep::on(conn)
+        .note_put(crate::standing::KIND, "ABC-12", &declined.to_string())
+        .unwrap();
+}
+
+fn moved_by_you(conn: &Db) {
+    keep::Keep::on(conn)
+        .note_del(crate::standing::KIND, "ABC-12")
+        .unwrap();
+}
+
+#[test]
+fn a_no_pressed_while_the_check_reads_jira_stays() {
+    let (state_dir, conn, asked) = asked_then_follow_again("no-meanwhile", declined_by_you);
+    assert_eq!(
+        Moves::flag(&conn, "ABC-12").unwrap(),
+        json!({
+            "column": asked["column"],
+            "step": asked["step"],
+            "state": "declined",
+            "declined": ["ABC-12:story"],
+        })
+    );
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_yes_pressed_while_the_check_reads_jira_leaves_no_question() {
+    let (state_dir, conn, _) = asked_then_follow_again("yes-meanwhile", moved_by_you);
+    assert_eq!(Moves::flag(&conn, "ABC-12"), None);
+    assert!(Moves::line(&conn, "ABC-12", Some(Step::MovingJira)).is_none());
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_question_nobody_answers_is_asked_again_as_it_was() {
+    let (state_dir, conn, asked) = asked_then_follow_again("nobody-meanwhile", |_| {});
+    assert_eq!(Moves::flag(&conn, "ABC-12"), Some(asked));
+    let line = Moves::line(&conn, "ABC-12", Some(Step::MovingJira)).unwrap();
+    assert_eq!(
+        line["text"],
+        "its steps are done. Move it to Ready to Test?"
+    );
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_move_note_named_by_key_and_point_is_cleared_by_one_follow() {
+    let (state_dir, mut conn, reg) = no_code_at_moving_jira("old-note", "ABC-12", "pass");
+    fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
+    let read = json!({"rows": [issue_row("ABC-12", "In Progress", "indeterminate", None)]});
+    Read::keep(&mut conn, &read);
+    keep::Keep::on(&conn)
+        .note_put(
+            crate::standing::KIND,
+            "ABC-12:merge",
+            &json!({"state": "asked"}).to_string(),
+        )
+        .unwrap();
+    let board = no_code_board("In Progress", "Story");
+    with_claims(&state_dir, &board, |claims| {
+        Moves {
+            state_dir: &state_dir,
+        }
+        .follow(&reg, &mut conn, &board, claims, &read, NOW);
+    });
+    assert_eq!(
+        keep::Keep::on(&conn)
+            .note_get(crate::standing::KIND, "ABC-12:merge")
+            .unwrap(),
+        None
     );
     let _ = fs::remove_dir_all(&state_dir);
 }

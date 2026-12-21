@@ -1591,12 +1591,10 @@ mod pushes {
 
         #[cfg(unix)]
         use std::path::Path;
-        use std::time::Duration;
 
         use common::ghworld::{base_tip, mine, open_prs, open_prs_with};
         use common::gitworld::{git, kept, remote, Remote, BRANCH};
         use common::server::Server;
-        #[cfg(unix)]
         use common::wait;
         use common::{World, PRW};
         use serde_json::{json, Value};
@@ -1754,11 +1752,11 @@ mod pushes {
             check(&w.s);
             check(&w.s);
             assert_ne!(remote.branch_head(&w.s), remote.head, "the rebase ran");
-            std::thread::sleep(Duration::from_secs(2));
-            let heard = std::fs::read_to_string(w.log("plan")).unwrap_or_default();
+            let heard = || std::fs::read_to_string(w.log("plan")).unwrap_or_default();
             assert!(
-                heard.to_lowercase().contains("rebase"),
-                "the plan session of ORD-5 heard: {heard:?}"
+                wait(|| heard().to_lowercase().contains("rebase")),
+                "the plan session of ORD-5 heard: {:?}",
+                heard()
             );
         }
 

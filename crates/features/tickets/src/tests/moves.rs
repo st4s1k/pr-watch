@@ -424,7 +424,7 @@ fn asked_then_follow_again(name: &str, meanwhile: fn(&Db)) -> (StateDir, Db, Val
     let (state_dir, mut conn, reg) = no_code_at_moving_jira(name, "ABC-12", "pass");
     fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
     let read = json!({"rows": [issue_row("ABC-12", "In Progress", "indeterminate", None)]});
-    Read::keep(&mut conn, &read);
+    Read::keep(&mut conn, Arc::new(read.clone()));
     let moves = Moves {
         state_dir: &state_dir,
     };
@@ -511,7 +511,7 @@ fn a_move_note_named_by_key_and_point_is_cleared_by_one_follow() {
     let (state_dir, mut conn, reg) = no_code_at_moving_jira("old-note", "ABC-12", "pass");
     fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
     let read = json!({"rows": [issue_row("ABC-12", "In Progress", "indeterminate", None)]});
-    Read::keep(&mut conn, &read);
+    Read::keep(&mut conn, Arc::new(read.clone()));
     keep::Keep::on(&conn)
         .note_put(
             crate::standing::KIND,

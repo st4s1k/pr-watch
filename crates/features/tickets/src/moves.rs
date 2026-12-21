@@ -203,30 +203,6 @@ impl Moves<'_> {
         .due()
     }
 
-    #[cfg(test)]
-    pub fn follow(
-        &self,
-        reg: &Registry,
-        conn: &mut Db,
-        board: &dyn TicketBoard,
-        claims: &Claims<'_>,
-        read: &Value,
-        now: i64,
-    ) -> Vec<String> {
-        let shelf = prw_pr::pictureshelf::PictureShelf::new();
-        self.follow_with_claims(
-            reg,
-            conn,
-            board,
-            claims,
-            &MoveRead {
-                read,
-                now,
-                shelf: &shelf,
-            },
-        )
-    }
-
     pub fn follow_on(
         &self,
         reg: &Registry,
@@ -744,6 +720,30 @@ impl Moves<'_> {
     pub fn line(conn: &Db, key: &str, step: Option<Step>) -> Option<Value> {
         let flag = Self::flag(conn, key)?;
         MoveLine::of(&flag, step)
+    }
+
+    #[cfg(test)]
+    pub fn follow(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        board: &dyn TicketBoard,
+        claims: &Claims<'_>,
+        read: &Value,
+        now: i64,
+    ) -> Vec<String> {
+        let shelf = prw_pr::pictureshelf::PictureShelf::new();
+        self.follow_with_claims(
+            reg,
+            conn,
+            board,
+            claims,
+            &MoveRead {
+                read,
+                now,
+                shelf: &shelf,
+            },
+        )
     }
 }
 

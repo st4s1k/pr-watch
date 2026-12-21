@@ -1168,6 +1168,27 @@ impl CutLock for Real {
     fn free_cut(&self) {
         TryLock::free(&self.state(CUT));
     }
+
+    fn hold_past_stop(&self, what: &str, next: &str) {
+        let lock = self.state(LOCK);
+        let pid = std::process::id().to_string();
+        let (tools, tag, loud) = (&self.q.tools, &self.lane.tag, self.loud);
+        let _ = lock.parent().map(fs::create_dir_all);
+        let w = LockWorld {
+            stopped: &String::new,
+            alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && files::alive(p)),
+            sleep: &|seconds| std::thread::sleep(Duration::from_secs(seconds)),
+            say: &|line| Self::line_out(tools, tag, line, loud),
+            ahead: false,
+        };
+        let step = Step {
+            who: &self.lane.who,
+            what,
+            next,
+        };
+        w.hold(&lock, &pid, &step);
+        *self.locked.borrow_mut() = Some((what.to_string(), next.to_string()));
+    }
 }
 
 impl ScanStop for Real {

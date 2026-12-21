@@ -49,6 +49,9 @@ pub struct Kit {
     pub cut_held: usize,
     pub cut_takes: usize,
     pub landing_kind: Option<String>,
+    pub kind_at_hold: Option<String>,
+    pub kind_trail: Vec<String>,
+    pub stopped: Option<String>,
     pub second_cuts: usize,
     pub cuts: Vec<CutEnd>,
     pub draft_tags: Vec<String>,
@@ -152,6 +155,9 @@ pub fn kit() -> Kit {
         cut_held: 0,
         cut_takes: 0,
         landing_kind: None,
+        kind_at_hold: None,
+        kind_trail: vec![],
+        stopped: None,
         second_cuts: 0,
         cuts: vec![],
         draft_tags: vec![],
@@ -698,6 +704,16 @@ impl CutLock for Roles {
     fn free_cut(&self) {
         self.borrow_mut().cut_held = 0;
     }
+    fn hold_past_stop(&self, what: &str, next: &str) {
+        let mut w = self.borrow_mut();
+        w.step("hold".into());
+        w.kind_trail.push("hold".into());
+        w.holds.push((what.into(), next.into()));
+        w.locked = true;
+        if let Some(kind) = w.kind_at_hold.take() {
+            w.kind = kind;
+        }
+    }
 }
 
 impl ScanStop for Roles {
@@ -730,15 +746,15 @@ impl SymbolsKeep for Roles {
 
 impl ShipRelease for Roles {
     fn hold(&self, what: &str, next: &str) {
-        let mut w = self.borrow_mut();
-        w.step("hold".into());
-        w.holds.push((what.into(), next.into()));
-        w.locked = true;
+        let stopped = self.borrow().stopped.clone();
+        assert_eq!(stopped, None, "the ship lock waits out the whole Stop now");
+        self.hold_past_stop(what, next);
     }
     fn let_go(&self) {
         let mut w = self.borrow_mut();
         if std::mem::take(&mut w.locked) {
             w.step("let go".into());
+            w.kind_trail.push("let go".into());
         }
     }
     fn say(&self, line: &str) {
@@ -757,10 +773,14 @@ impl ShipRelease for Roles {
         self.borrow_mut().step(format!("shipped {sha}"));
     }
     fn kind_left(&self) -> String {
-        self.borrow().kind.clone()
+        let mut w = self.borrow_mut();
+        w.kind_trail.push("read kind".into());
+        w.kind.clone()
     }
     fn keep_kind(&self, kind: &str) {
-        self.borrow_mut().kind = kind.into();
+        let mut w = self.borrow_mut();
+        w.kind_trail.push("write kind".into());
+        w.kind = kind.into();
     }
     fn keep_failed(&self, version: &str) -> String {
         self.borrow_mut().step(format!("keep the log of {version}"));

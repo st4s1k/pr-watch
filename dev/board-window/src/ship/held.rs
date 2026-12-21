@@ -7,6 +7,11 @@ impl<'a> Held<'a> {
         release.hold(what, next);
         Held(release)
     }
+
+    pub(crate) fn take_past_stop(release: &'a dyn ShipRelease, what: &str, next: &str) -> Held<'a> {
+        release.hold_past_stop(what, next);
+        Held(release)
+    }
 }
 
 impl Drop for Held<'_> {
@@ -41,6 +46,7 @@ pub struct RunsSince(pub String);
 pub trait CutLock {
     fn take_cut(&self) -> Result<(), RunsSince>;
     fn free_cut(&self);
+    fn hold_past_stop(&self, what: &str, next: &str);
 }
 
 pub(crate) struct Cut<'a>(&'a dyn CutLock);

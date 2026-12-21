@@ -12,6 +12,14 @@ use shipkit::{kit, log, Kit};
 use std::fs;
 use std::path::Path;
 
+const CUT_SPENT: [&str; 5] = [
+    "fetch",
+    "suite at main0",
+    "cut v1.3.0 at main0",
+    "hold",
+    "let go",
+];
+const LOCKED_RAISE: [&str; 4] = ["hold", "read kind", "write kind", "let go"];
 const FAILED: &str = "  release v1.3.0 failed (see /t/sessions/release-v1.3.0-failed-1146.log)";
 
 #[test]
@@ -59,7 +67,7 @@ fn next_version_is_nothing_with_no_unreleased_section_and_counts_from_zero_with_
 fn a_cut_is_fetched_cut_and_said() {
     let mut w = kit();
     shipkit::release_cut(&mut w);
-    assert_eq!(w.steps, ["fetch", "suite at main0", "cut v1.3.0 at main0"]);
+    assert_eq!(w.steps, CUT_SPENT);
     assert_eq!(told(&w), ["  released v1.3.0"]);
 }
 
@@ -93,7 +101,7 @@ fn only_dev_and_tests_changed_so_nothing_is_cut_and_the_kind_is_dropped() {
     w.kind = "minor".into();
     w.shipped_files = vec![];
     shipkit::release_cut(&mut w);
-    assert_eq!(w.steps, ["fetch"]);
+    assert_eq!(w.steps, ["fetch", "hold", "let go"]);
     assert_eq!(
         told(&w),
         ["  nothing to release: no file the app ships changed"]
@@ -145,7 +153,9 @@ fn main_moved_by_dev_only_cuts_new_head_with_one_suite() {
             "cut v1.2.4 at main0",
             "keep the log of v1.2.4",
             "fetch",
-            "cut v1.2.4 at main1abcdef"
+            "cut v1.2.4 at main1abcdef",
+            "hold",
+            "let go"
         ]
     );
     assert_eq!(
@@ -174,7 +184,9 @@ fn main_moved_by_shipped_file_cuts_passed_commit_with_one_suite() {
             "cut v1.2.4 at main0",
             "keep the log of v1.2.4",
             "fetch",
-            "cut v1.2.4 at main0 (behind)"
+            "cut v1.2.4 at main0 (behind)",
+            "hold",
+            "let go"
         ]
     );
     assert_eq!(
@@ -225,7 +237,7 @@ fn a_ticket_session_waits_for_the_mac_so_no_cut_starts_and_the_hold_is_said_once
     let mut w = kit();
     w.macs = vec![Ok(vec![waits.clone()]), Ok(vec![waits]), Ok(vec![])];
     shipkit::release_cut(&mut w);
-    assert_eq!(w.steps, ["fetch", "suite at main0", "cut v1.3.0 at main0"]);
+    assert_eq!(w.steps, CUT_SPENT);
     assert_eq!(w.slept, [POLL, POLL]);
     assert_eq!(
         told(&w),
@@ -249,22 +261,16 @@ fn a_ticket_session_waits_for_the_mac_so_no_cut_starts_and_the_hold_is_said_once
 }
 
 #[test]
-fn release_again_and_left_cut_without_holding_the_lock() {
+fn release_again_and_left_hold_the_lock_only_to_spend_the_kind() {
     let mut again = kit();
     shipkit::release_again(&mut again);
-    assert_eq!(
-        again.steps,
-        ["fetch", "suite at main0", "cut v1.3.0 at main0"]
-    );
-    assert!(again.holds.is_empty(), "{:?}", again.holds);
+    assert_eq!(again.steps, CUT_SPENT);
+    assert_eq!(again.holds, [spend_hold()]);
 
     let mut left = kit();
     shipkit::release_left(&mut left);
-    assert_eq!(
-        left.steps,
-        ["fetch", "suite at main0", "cut v1.3.0 at main0"]
-    );
-    assert!(left.holds.is_empty(), "{:?}", left.holds);
+    assert_eq!(left.steps, CUT_SPENT);
+    assert_eq!(left.holds, [spend_hold()]);
 }
 
 #[test]
@@ -279,7 +285,7 @@ fn release_does_not_hold_the_lock_while_waiting_on_mac_suite() {
     w.macs = vec![Ok(vec![waits]), Ok(vec![])];
     shipkit::release_again(&mut w);
     assert_eq!(w.slept, [POLL]);
-    assert_eq!(w.steps, ["fetch", "suite at main0", "cut v1.3.0 at main0"]);
+    assert_eq!(w.steps, CUT_SPENT);
 
     let mut red = kit();
     red.suites = vec![Suite::Red {
@@ -301,17 +307,136 @@ fn hand_done_of_bugs_or_app_keeps_the_kind_and_cuts_nothing() {
     bugs.changelog = log("**Fixed**\n\n- A bug.\n");
     shipkit::release_after_hand_done(&mut bugs, "bugs");
     assert_eq!(bugs.kind, "patch");
-    assert!(bugs.steps.is_empty() && bugs.said.is_empty() && bugs.cut_takes == 0);
+    assert!(bugs.said.is_empty() && bugs.cut_takes == 0);
 
     let mut app = kit();
     app.kind = "patch".into();
     shipkit::release_after_hand_done(&mut app, "app");
     assert_eq!(app.kind, "minor");
-    assert!(app.steps.is_empty() && app.said.is_empty());
+    assert!(app.said.is_empty() && app.cut_takes == 0);
 
     let mut tools = kit();
     shipkit::release_after_hand_done(&mut tools, "tools");
     assert!(tools.steps.is_empty() && tools.said.is_empty() && tools.kind.is_empty());
+}
+
+fn spend_hold() -> (String, String) {
+    (
+        "spend of the release size".into(),
+        "spends the release size".into(),
+    )
+}
+
+#[test]
+fn hand_done_raises_the_kind_under_the_ship_lock() {
+    let mut w = kit();
+    shipkit::release_after_hand_done(&mut w, "bugs");
+    assert_eq!(w.steps, ["hold", "let go"]);
+    assert_eq!(w.kind_trail, LOCKED_RAISE);
+    assert_eq!(
+        w.holds,
+        [(
+            "hand done in bugs".to_string(),
+            "raises the release size".to_string()
+        )]
+    );
+    assert_eq!(w.kind, "patch");
+}
+
+#[test]
+fn hand_done_reads_the_kind_a_push_left_while_it_waited_for_the_lock() {
+    let mut w = kit();
+    w.kind_at_hold = Some("minor".into());
+    shipkit::release_after_hand_done(&mut w, "bugs");
+    assert_eq!(w.kind, "minor");
+    assert_eq!(w.kind_trail, LOCKED_RAISE);
+}
+
+#[test]
+fn hand_done_of_a_lane_with_no_bump_takes_no_lock() {
+    let mut w = kit();
+    w.kind = "patch".into();
+    shipkit::release_after_hand_done(&mut w, "tools");
+    assert!(w.steps.is_empty() && w.holds.is_empty(), "{:?}", w.steps);
+    assert_eq!(w.kind, "patch");
+}
+
+#[test]
+fn a_cut_spends_the_kind_under_the_ship_lock_and_keeps_one_a_push_left() {
+    let mut w = kit();
+    w.kind = "patch".into();
+    shipkit::release_cut(&mut w);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "suite at main0",
+            "cut v1.2.4 at main0",
+            "hold",
+            "let go"
+        ]
+    );
+    assert_eq!(
+        w.kind_trail,
+        ["read kind", "hold", "read kind", "write kind", "let go"]
+    );
+    assert_eq!(w.kind, "");
+
+    let mut pushed = kit();
+    pushed.kind = "patch".into();
+    pushed.kind_at_hold = Some("minor".into());
+    shipkit::release_cut(&mut pushed);
+    assert_eq!(told(&pushed), ["  released v1.2.4"]);
+    assert_eq!(pushed.kind, "minor");
+    assert_eq!(
+        pushed.kind_trail,
+        ["read kind", "hold", "read kind", "let go"]
+    );
+}
+
+#[test]
+fn hand_done_and_a_cut_take_the_ship_lock_through_a_stop_now() {
+    let mut w = kit();
+    w.stopped = Some("12:00 now".into());
+    shipkit::release_after_hand_done(&mut w, "bugs");
+    assert_eq!(w.kind, "patch");
+    assert_eq!(w.kind_trail, LOCKED_RAISE);
+
+    let mut cut = kit();
+    cut.stopped = Some("12:00 now".into());
+    cut.kind = "patch".into();
+    shipkit::release_cut(&mut cut);
+    assert_eq!(told(&cut), ["  released v1.2.4"]);
+    assert_eq!(cut.kind, "");
+}
+
+#[test]
+fn the_real_lock_past_stop_ends_during_a_stop_now_and_takes_a_dead_holders_lock() {
+    use prw_dev::cmds::devhome::DevHome;
+    use prw_dev::ship::held::CutLock;
+    use prw_dev::ship::release::ShipRelease;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let queueworld::World { clone, .. } = queueworld::world("real-past-stop");
+    let tools = clone.join("dev");
+    let state = DevHome::of(&tools).join("state");
+    let lock = state.join(".ship.lock");
+    fs::create_dir_all(&lock).unwrap();
+    fs::write(lock.join("pid"), "999999999\n").unwrap();
+    fs::write(state.join("STOPPED"), "12:00 now\n").unwrap();
+    let (done, ended) = mpsc::channel();
+    let held = lock.clone();
+    std::thread::spawn(move || {
+        let w = Real::at(&tools, "");
+        w.hold_past_stop("hand done in bugs", "raises the release size");
+        let mine = fs::read_to_string(held.join("pid")).unwrap_or_default();
+        w.let_go();
+        done.send((mine, held.exists())).unwrap();
+    });
+    let (mine, left) = ended.recv_timeout(Duration::from_secs(20)).unwrap();
+    assert_eq!(mine.trim(), std::process::id().to_string());
+    assert!(!left);
 }
 
 #[test]
@@ -561,10 +686,7 @@ fn hand_start_on_the_stopped_commit_builds_and_lifts_only_a_scan_pause() {
     scan.heads = vec!["main0".into()];
     scan.release_pause = Some(("STOP: secret in DMG".into(), true));
     shipkit::release_left(&mut scan);
-    assert_eq!(
-        scan.steps,
-        ["fetch", "suite at main0", "cut v1.3.0 at main0"]
-    );
+    assert_eq!(scan.steps, CUT_SPENT);
     assert_eq!(told(&scan), ["  released v1.3.0"]);
     assert_eq!(scan.release_pause, None);
 
@@ -1536,6 +1658,8 @@ fn a_green_suite_cuts_and_the_tag_follows_its_pass_line() {
             "suite at main0",
             "said:   suite passed on main0: release goes",
             "cut v1.3.0 at main0",
+            "hold",
+            "let go",
             "said:   released v1.3.0",
         ]
     );
@@ -1858,7 +1982,7 @@ fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
 fn a_green_suite_cuts_the_tag() {
     let mut w = kit();
     shipkit::release_cut(&mut w);
-    assert_eq!(w.steps, ["fetch", "suite at main0", "cut v1.3.0 at main0"]);
+    assert_eq!(w.steps, CUT_SPENT);
     assert_eq!(w.said[w.said.len() - 1..], ["  released v1.3.0"]);
 }
 

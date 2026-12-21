@@ -3,7 +3,7 @@ use super::clock::Clock;
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::git::{CutEnd, Git, ReleaseState};
-use super::held::{Cut, CutLock, LandingTurn, RunsSince};
+use super::held::{Cut, CutLock, Held, LandingTurn, RunsSince};
 use super::macwait::{Hold, MacWait};
 use super::push::Push;
 use super::queue::ShipQueue;
@@ -225,6 +225,11 @@ impl ReleaseCut {
     }
 
     fn spend(release: &dyn ShipRelease, kind: &str) {
+        let _held = Held::take_past_stop(
+            release,
+            "spend of the release size",
+            "spends the release size",
+        );
         if release.kind_left() == kind {
             release.keep_kind("");
         }
@@ -382,6 +387,11 @@ impl ReleaseCut {
             "refactor" => "",
             _ => return,
         };
+        let _held = Held::take_past_stop(
+            release,
+            &format!("hand done in {lane}"),
+            "raises the release size",
+        );
         let kind = Push::bigger(&release.kind_left(), bump);
         release.keep_kind(&kind);
     }

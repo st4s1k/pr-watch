@@ -1210,3 +1210,47 @@ fn claude_clear_keeps_session_live_and_tracks_new_conversation_id() {
         assert_eq!(rec.conversation, new.parse().ok());
     }
 }
+
+#[test]
+fn a_fix_session_whose_last_word_failed_on_the_database_waits_after_its_stop_hook() {
+    let dir = Dir::new("own-stop");
+    let state_dir = StateDir::new(&dir.0);
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    insert_provider_session(
+        &state_dir,
+        "fix-own",
+        Cli::Claude,
+        Kind::Fix,
+        "orders#167",
+        "working",
+    );
+    let at = "2026-12-09T10:00:00Z";
+    let transcript = dir.0.join("transcript.jsonl");
+    let lines = [
+        json!({"type": "assistant", "timestamp": at, "message": {"content": [
+            {"type": "tool_use", "id": "t1", "name": "Bash",
+             "input": {"command": "ticket-workflow settled orders 167 f1 fixed"}}]}}),
+        json!({"type": "user", "timestamp": at, "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "t1", "is_error": true,
+             "content": "ticket-workflow: pr-watch.db: database is locked"}]}}),
+    ];
+    let text: Vec<String> = lines.iter().map(Value::to_string).collect();
+    std::fs::write(&transcript, text.join("\n")).unwrap();
+
+    Event::of(&state_dir, &sessions, &programs, "fix-own")
+        .apply(
+            "stop",
+            &json!({"transcript_path": transcript.to_str().unwrap()}).to_string(),
+        )
+        .unwrap();
+
+    let conn = store::open(&state_dir.db()).unwrap();
+    assert_eq!(
+        crate::ownstop::OwnStop::of(&conn, "fix-own").get(),
+        Some(crate::ownstop::OwnStopMark {
+            state: crate::ownstop::OwnStop::WAITS.into(),
+            word: "settled".into(),
+            tried: None,
+        })
+    );
+}

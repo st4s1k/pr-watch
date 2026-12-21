@@ -255,10 +255,14 @@ impl<'a> Stalled<'a> {
         match Sender::new(self.state_dir, self.sessions).send(session, "go on") {
             Ok(Sent::NotNow(_)) => {}
             Ok(Sent::Typed) => {
-                if let Some(found) = PullRequest::read(ctx, pr)?.filter(PullRequest::is_your_call) {
-                    found.enter(ctx, Pr::Fixing, Who::App, "the session works again")?;
-                }
                 OwnStop::of(ctx.conn, id).mark_told(ctx.now)?;
+                if let Some(found) = PullRequest::read(ctx, pr)?.filter(PullRequest::is_your_call) {
+                    if let Err(why) =
+                        found.enter(ctx, Pr::Fixing, Who::App, "the session works again")
+                    {
+                        log::action(&format!("{pr}: did not go back to Fixing: {why}"));
+                    }
+                }
                 log::action(&format!(
                     "{pr}: {id} stopped on prw {word} error, told to go on"
                 ));

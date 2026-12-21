@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A fix session stopped by PR Watch's own database error is told to go on again
+
+- **Fixed** A fix session whose `ticket-workflow` or `pr-watch` command failed on PR Watch's database is seen again. Its PR moves to Your call with that reason, and after the wait the session is told to go on.
+  Since the two tools got their new names, this only noticed the old `prw` name, so such a session sat idle while its PR said Fixing.
+- **Fixed** The session is told to go on once, even when its PR cannot move back to Fixing.
+
 ### Stop on a running review stays a stop when a check runs at the same moment
 
 - **Fixed** Stop on a running review now ends the pass before it closes the session. A check that ran in between

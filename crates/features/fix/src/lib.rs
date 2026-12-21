@@ -48,3 +48,7 @@ mod reopened;
 #[cfg(test)]
 #[path = "tests/ended_while_waiting.rs"]
 mod ended_while_waiting;
+
+#[cfg(test)]
+#[path = "tests/own_go_on.rs"]
+mod own_go_on;

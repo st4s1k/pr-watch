@@ -17,4 +17,21 @@ impl TestDb {
             .map_err(broken)?;
         Ok(())
     }
+
+    pub fn refuse_inserts(path: &Path, table: &str, why: &str) -> Result<(), StoreError> {
+        let broken = |why| StoreError::NotOpened {
+            path: path.to_path_buf(),
+            why,
+        };
+        let conn = Connection::open(path).map_err(broken)?;
+        conn.execute(
+            &format!(
+                "CREATE TRIGGER refuse_{table} BEFORE INSERT ON {table} \
+                 BEGIN SELECT RAISE(ABORT, '{why}'); END"
+            ),
+            [],
+        )
+        .map_err(broken)?;
+        Ok(())
+    }
 }

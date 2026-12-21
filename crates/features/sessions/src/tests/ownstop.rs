@@ -76,3 +76,71 @@ fn marks_prw_db_error_and_clears_on_other_turn() {
     assert_eq!(stop.get(), None);
     let _ = std::fs::remove_file(&db);
 }
+
+fn waits_after(what: &str, result: &str) -> Option<OwnStopMark> {
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    let stop = OwnStop::of(&conn, "s1");
+    stop.turn_ended(Some(&call(what, result, true))).unwrap();
+    stop.get()
+}
+
+fn waits_on_settled() -> Option<OwnStopMark> {
+    Some(OwnStopMark {
+        state: OwnStop::WAITS.into(),
+        word: "settled".into(),
+        tried: None,
+    })
+}
+
+#[test]
+fn a_ticket_workflow_word_that_failed_on_the_database_waits() {
+    assert_eq!(
+        waits_after(
+            r#"Bash {"command":"ticket-workflow settled orders 167 f1 fixed"}"#,
+            "ticket-workflow: pr-watch.db: database is locked",
+        ),
+        waits_on_settled()
+    );
+}
+
+#[test]
+fn each_name_of_the_tools_with_a_path_or_exe_waits_on_a_database_error() {
+    for (what, result) in [
+        (
+            r#"Bash {"command":"pr-watch settled orders 167 f1 fixed"}"#,
+            "pr-watch: pr-watch.db: database is locked",
+        ),
+        (
+            r#"Bash {"command":"/opt/x/ticket-workflow settled orders 167 f1 fixed"}"#,
+            "  ticket-workflow: pr-watch.db: database is locked",
+        ),
+        (
+            r#"Bash {"command":"ticket-workflow.exe settled orders 167 f1 fixed"}"#,
+            "ticket-workflow.exe: pr-watch.db: database is locked",
+        ),
+        (
+            r#"Bash {"command":"prw settled orders#167 f1 fixed"}"#,
+            "prw: pr-watch.db: no such column: status",
+        ),
+    ] {
+        assert_eq!(waits_after(what, result), waits_on_settled(), "{what}");
+    }
+}
+
+#[test]
+fn another_program_that_prints_the_database_name_mid_line_does_not_wait() {
+    assert_eq!(
+        waits_after(
+            r#"Bash {"command":"sqlite3 pr-watch.db .tables"}"#,
+            "Error: in prepare, pr-watch.db: database is locked",
+        ),
+        None
+    );
+    assert_eq!(
+        waits_after(
+            r#"Bash {"command":"ticket-workflow settled orders 167 f1 fixed"}"#,
+            "sqlite3: pr-watch.db: database is locked",
+        ),
+        None
+    );
+}

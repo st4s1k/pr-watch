@@ -1,3 +1,4 @@
+use prw_core::session::Tool;
 use prw_store::keep::Keep;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
@@ -5,7 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::tail::Call;
 
-const DB_ERROR: &str = "prw: pr-watch.db:";
+const DB_ERROR: &str = "pr-watch.db:";
+const OLD_NAME: &str = "prw";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OwnStopMark {
@@ -85,13 +87,18 @@ impl<'a> OwnStop<'a> {
         what.to_string()
     }
 
-    fn prw_word(what: &str) -> Option<String> {
+    fn is_own_program(token: &str) -> bool {
+        let base = token.rsplit(['/', '\\']).next().unwrap_or(token);
+        Tool::parse(base).is_some() || base == OLD_NAME
+    }
+
+    fn own_word(what: &str) -> Option<String> {
         let text = Self::command_text(what);
         let mut tokens = text
             .split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '{' | '}' | ',' | ';'))
             .filter(|token| !token.is_empty());
         while let Some(token) = tokens.next() {
-            if token == "prw" || token.ends_with("/prw") {
+            if Self::is_own_program(token) {
                 return tokens.next().map(String::from);
             }
         }
@@ -99,9 +106,13 @@ impl<'a> OwnStop<'a> {
     }
 
     fn is_db_error(result: &str) -> bool {
-        result
-            .lines()
-            .any(|line| line.trim_start().starts_with(DB_ERROR))
+        result.lines().any(|line| {
+            line.trim_start()
+                .split_once(": ")
+                .is_some_and(|(name, rest)| {
+                    Self::is_own_program(name) && rest.starts_with(DB_ERROR)
+                })
+        })
     }
 
     pub fn turn_ended(&self, last: Option<&Call>) -> Result<(), Failure> {
@@ -109,7 +120,7 @@ impl<'a> OwnStop<'a> {
             return Ok(());
         };
         let matched = (call.error && Self::is_db_error(&call.result))
-            .then(|| Self::prw_word(&call.what))
+            .then(|| Self::own_word(&call.what))
             .flatten();
         let Some(word) = matched else {
             return match self.get() {

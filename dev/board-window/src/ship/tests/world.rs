@@ -130,6 +130,29 @@ fn take_lock_and_take_slot_emit_specific_lock_wait_spans() {
 }
 
 #[test]
+fn hold_past_stop_emits_one_ship_lock_wait_span() {
+    let dir = std::env::temp_dir().join(format!("prw-past-stop-span-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let tools = dir.join("dev");
+    fs::create_dir_all(tools.join("state")).unwrap();
+    let trace_path = dir.join("trace.log");
+    let w = Real::on(Queue::at(&tools), Lane::of("", "", "", ""));
+    tracing::subscriber::with_default(prw_core::trace::subscriber(&trace_path), || {
+        w.hold_past_stop("hand done in bugs", "raises the release size");
+        w.let_go();
+    });
+    let fors: Vec<String> = fs::read_to_string(&trace_path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(prw_core::trace::Line::parse)
+        .filter(|line| line.name == "wait")
+        .filter_map(|line| line.fields.get("for")?.as_str().map(String::from))
+        .collect();
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(fors, ["ship-lock"]);
+}
+
+#[test]
 fn a_cut_finds_the_cut_lock_taken_says_since_when_and_takes_over_a_dead_ones() {
     let dir = std::env::temp_dir().join(format!("prw-cut-lock-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);

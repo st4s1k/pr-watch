@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `--state-dir` with no folder is refused, instead of using your own PR Watch folder
+
+- **Fixed** A command that ends in `--state-dir`, or gives it an empty folder, now stops and says "--state-dir needs a folder".
+  Before, it ran on your own PR Watch folder, or put its files in the current folder, without a word.
+
 ### One AI provider rule that cannot be read no longer switches off every other rule
 
 - **Fixed** A rule in config.json with a field of the wrong type, like an effort typed as a number, is now left out alone. The other rules still pick the program and model for their sessions, and Settings shows them. Before, every rule was dropped without a word, and a save in Settings could overwrite the good ones.

@@ -3,7 +3,6 @@ use std::process::ExitCode;
 use prw_action::wire::{split_command, Args};
 use prw_adapters::session::host::Host;
 use prw_adapters::session::hoststart::HostStart;
-use prw_types::statedir::StateDir;
 
 fn main() -> ExitCode {
     prw_adapters::handles::Handles::uninherit_std();
@@ -15,7 +14,7 @@ fn main() -> ExitCode {
     let Ok(args) = Args::parse(head) else {
         return ExitCode::from(2);
     };
-    let Ok(state_dir) = StateDir::find(args.flag("--state-dir")) else {
+    let Ok(state_dir) = args.state_dir() else {
         return ExitCode::from(2);
     };
     let start = HostStart {

@@ -102,14 +102,14 @@ impl Runner {
                 Self::relaunch_after(&args, relaunched)
             }
             Some(Action::Window { relaunched, .. }) => {
-                let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
+                let state_dir = args.state_dir()?;
                 prw_types::uncounted::use_file(state_dir.sleep_spans());
                 #[cfg(target_os = "macos")]
                 let _awake = Awake::hold(&ProcessActivity);
                 Self::open(&state_dir, relaunched)
             }
             Some(Action::GitCredential(verb)) => {
-                let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
+                let state_dir = args.state_dir()?;
                 let adapters = Adapters::new(&state_dir);
                 Ok(SharedSettings {
                     state_dir: &state_dir,

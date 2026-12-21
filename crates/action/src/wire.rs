@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 
 use prw_types::binary::Binary;
 use prw_types::failure::{usage, Failure, Reply};
+use prw_types::statedir::StateDir;
 
 pub const VERSION: u32 = 1;
 
@@ -226,4 +227,16 @@ impl Args {
             .find(|(flag, _)| flag == name)
             .and_then(|(_, value)| value.as_deref())
     }
+
+    pub fn state_dir(&self) -> Result<StateDir, Failure> {
+        let given = self.has("--state-dir");
+        match self.flag("--state-dir") {
+            None | Some("") if given => Err(usage("--state-dir needs a folder")),
+            folder => StateDir::find(folder).map_err(usage),
+        }
+    }
 }
+
+#[cfg(test)]
+#[path = "tests/wire.rs"]
+mod tests;

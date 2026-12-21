@@ -1219,3 +1219,41 @@ mod config_stamp {
         server.stop();
     }
 }
+
+mod state_dir_flag {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use crate::common::PRW;
+    use testkit::Sandbox;
+
+    fn files(folder: &Path) -> Vec<(PathBuf, u64)> {
+        let mut found = Vec::new();
+        for entry in fs::read_dir(folder).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                found.extend(files(&path));
+            } else {
+                found.push((path, entry.metadata().unwrap().len()));
+            }
+        }
+        found.sort();
+        found
+    }
+
+    #[test]
+    fn a_state_dir_flag_with_no_folder_after_it_is_refused_and_touches_no_state() {
+        let s = Sandbox::new(PRW);
+        let before = files(&s.state());
+
+        let refused = s.prw(&["auto-fix-off", "--state-dir"]);
+
+        assert_eq!(refused.code, 2, "{}{}", refused.out, refused.err);
+        assert!(
+            refused.err.contains("--state-dir needs a folder"),
+            "{}",
+            refused.err
+        );
+        assert_eq!(files(&s.state()), before);
+    }
+}

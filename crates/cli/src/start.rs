@@ -8,7 +8,7 @@ use prw_core::spans::Spans;
 use prw_store::store::Store;
 use prw_store::Role;
 use prw_types::binary::Binary;
-use prw_types::failure::{usage, Reply};
+use prw_types::failure::Reply;
 use prw_types::statedir::StateDir;
 
 use crate::adapters::Adapters;
@@ -40,7 +40,7 @@ impl Start {
         };
         let args = Args::parse(raw)?;
         Store::set_process_role(self.role());
-        let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
+        let state_dir = args.state_dir()?;
         prw_types::uncounted::use_file(state_dir.sleep_spans());
         Spans::over_budget_to(prw_errors::Report::over_budget);
         prw_core::log::save_failed_to(prw_errors::Report::save_failed);

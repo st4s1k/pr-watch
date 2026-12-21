@@ -107,22 +107,8 @@ mod your_call_rebase {
         now: i64,
         behind_main: bool,
     ) -> String {
-        let mut ctx = Ctx {
-            conn,
-            state_dir,
-            reg,
-            now,
-            settings: prw_core::config::Settings::of(state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: prw_core::config::Settings::of(state_dir).auto_rebase(),
-            },
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(conn, reg, state_dir, now);
+        ctx.auto_branch.rebase = prw_core::config::Settings::of(state_dir).auto_rebase();
         Pictures::of(&[pic(behind_main)]).apply(&mut ctx).unwrap();
         door::Kept::read(ctx.conn, PR, KEY).unwrap().unwrap().state
     }
@@ -322,22 +308,7 @@ mod gone_owner {
 fn state_after_made_draft(name: &str, mine: bool, held: bool) -> String {
     let (path, mut conn, reg, state_dir) =
         your_call_rebase::setup(name, false, true, &[("seen_open", "check", "seen")]);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: your_call_rebase::NOW + 30,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, your_call_rebase::NOW + 30);
     let mut apply = |draft: bool| {
         let pic = Picture {
             key: your_call_rebase::KEY.into(),
@@ -381,22 +352,7 @@ fn a_moved_pr_made_draft_stays_moved() {
 fn an_open_pr_made_draft_moves_to_draft() {
     let (path, mut conn, reg, state_dir) =
         your_call_rebase::setup("made-draft", false, true, &[("seen_open", "check", "seen")]);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: your_call_rebase::NOW + 30,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, your_call_rebase::NOW + 30);
     let pic = Picture {
         key: your_call_rebase::KEY.into(),
         head: "aaaa001".parse().ok(),
@@ -424,22 +380,7 @@ fn a_moved_pr_stays_until_asked_again() {
         &[("seen_open", "check", "seen")],
     );
     let apply = |conn: &mut prw_store::store::Db, head: &str, conflicts: bool, requested: bool| {
-        let mut ctx = Ctx {
-            conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: your_call_rebase::NOW + 30,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(conn, &reg, &state_dir, your_call_rebase::NOW + 30);
         let pic = Picture {
             key: your_call_rebase::KEY.into(),
             head: head.parse().ok(),
@@ -464,22 +405,7 @@ fn a_moved_pr_stays_until_asked_again() {
         "waits_for_approval"
     );
     {
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: your_call_rebase::NOW + 40,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, your_call_rebase::NOW + 40);
         PullRequest::load(&ctx, your_call_rebase::KEY)
             .unwrap()
             .move_to_quiet(&mut ctx)
@@ -512,22 +438,7 @@ fn a_moved_pr_stays_until_asked_again() {
 fn moved_before_the_note(name: &str, asks: &[bool]) -> Vec<String> {
     let (path, mut conn, reg, state_dir) =
         your_call_rebase::setup(name, false, true, &[("seen_open", "check", "seen")]);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: your_call_rebase::NOW + 30,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, your_call_rebase::NOW + 30);
     let apply = |ctx: &mut Ctx, requested: bool| {
         let pic = Picture {
             key: your_call_rebase::KEY.into(),
@@ -580,22 +491,7 @@ fn first_read(name: &str, draft: bool, marked: bool) -> (String, bool) {
             .note_put(crate::engine::APP_DRAFT, your_call_rebase::KEY, "1")
             .unwrap();
     }
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: your_call_rebase::NOW,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, your_call_rebase::NOW);
     let mut pic = Picture {
         key: your_call_rebase::KEY.into(),
         mine: true,
@@ -623,22 +519,7 @@ fn first_read(name: &str, draft: bool, marked: bool) -> (String, bool) {
 #[test]
 fn a_ready_pr_of_ours_is_first_seen_as_ready_to_merge() {
     let (path, mut conn, reg, state_dir) = your_call_rebase::setup("first-ready", false, true, &[]);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: your_call_rebase::NOW,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, your_call_rebase::NOW);
     let pic = crate::picture::tests::approved(Picture {
         key: your_call_rebase::KEY.into(),
         mine: true,
@@ -686,22 +567,7 @@ fn legacy_waits_for_github_rows_migrate_cleanly_on_next_check() {
             )
         })
         .unwrap();
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: your_call_rebase::NOW + 30,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, your_call_rebase::NOW + 30);
         let pic = Picture {
             key: your_call_rebase::KEY.into(),
             mine: true,

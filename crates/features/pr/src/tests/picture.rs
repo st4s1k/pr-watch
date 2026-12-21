@@ -368,22 +368,10 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
         .unwrap();
     let reg = prw_store::registry::Registry::default();
     let state_dir = prw_types::statedir::StateDir::new(path.clone());
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: 1,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: true,
-            rebase: false,
-        },
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
+    ctx.auto_branch.merge = true;
     let moved_sha: prw_types::CommitSha = "bbbb222".parse().unwrap();
     Picture::moved(&mut ctx, key, &moved_sha, true).unwrap();
     let after = Picture::kept(&conn, key).unwrap();

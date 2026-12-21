@@ -293,6 +293,20 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    #[cfg(any(test, feature = "mocks"))]
+    pub fn at(conn: &'a mut Db, reg: &'a Registry, state_dir: &'a StateDir, now: i64) -> Ctx<'a> {
+        Ctx {
+            conn,
+            state_dir,
+            reg,
+            now,
+            settings: Settings::of(state_dir),
+            auto_work: AutoWork::default(),
+            auto_branch: AutoBranch::default(),
+            pictures: PictureShelf::new(),
+        }
+    }
+
     pub fn of(round: &'a mut Round) -> Ctx<'a> {
         let pictures = PictureShelf::from_round(round);
         Ctx {

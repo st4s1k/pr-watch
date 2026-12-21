@@ -298,22 +298,12 @@ impl SimWorld {
 
     fn ctx(&mut self) -> crate::engine::Ctx<'_> {
         let settings = Settings::of(&self.state_dir);
-        crate::engine::Ctx {
-            conn: &mut self.conn,
-            state_dir: &self.state_dir,
-            reg: &self.reg,
-            now: self.now,
-            settings: prw_core::config::Settings::of(&self.state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: settings.auto_fix(),
-                push: settings.auto_push(),
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: settings.auto_merge(),
-                rebase: settings.auto_rebase(),
-            },
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        }
+        let mut ctx = crate::engine::Ctx::at(&mut self.conn, &self.reg, &self.state_dir, self.now);
+        ctx.auto_work.fix = settings.auto_fix();
+        ctx.auto_work.push = settings.auto_push();
+        ctx.auto_branch.merge = settings.auto_merge();
+        ctx.auto_branch.rebase = settings.auto_rebase();
+        ctx
     }
 
     fn state(&self) -> Pr {

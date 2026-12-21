@@ -65,22 +65,9 @@ fn read_with(
         .put_picture(PR, KEY, BEGAN, &facts)
         .unwrap();
     let state_dir = prw_types::statedir::StateDir::new(&path);
-    let ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: BEGAN + 100 * 60,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, BEGAN + 100 * 60);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     let pr = PullRequest::load(&ctx, KEY).unwrap();
     let found = read(&pr, &ctx).unwrap();
     drop(std::fs::remove_dir_all(path));

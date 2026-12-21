@@ -7,7 +7,6 @@ use prw_core::githost::remotepr::RemotePr;
 use prw_core::githost::{Keyed, MockGitHost, PrBatch, RepoDocument};
 use prw_core::reach::Reach;
 use prw_core::HostError;
-use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store;
@@ -174,16 +173,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
 
     let clock1 = TestClock::new(1_800_000_000);
     {
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: 1_800_000_000,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork::default(),
-            auto_branch: AutoBranch::default(),
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_800_000_000);
         let mut read1 = Repos::read_with_clock(
             &mut ctx,
             &state_dir,
@@ -246,16 +236,7 @@ fn slow_repo_keeps_its_cards_in_unread_and_fast_repo_updates() {
         .returning(|_, _, _| Ok(PrBatch::default()));
 
     let mut read2 = {
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: 1_800_000_060,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork::default(),
-            auto_branch: AutoBranch::default(),
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_800_000_060);
         let mut read = Repos::read_with_clock(
             &mut ctx,
             &state_dir,
@@ -326,16 +307,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
 
     let clock1 = TestClock::new(1_800_000_000);
     {
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: 1_800_000_000,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork::default(),
-            auto_branch: AutoBranch::default(),
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_800_000_000);
         let mut read1 = Repos::read_with_clock(
             &mut ctx,
             &state_dir,
@@ -383,16 +355,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
         });
 
     {
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: 1_800_000_060,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork::default(),
-            auto_branch: AutoBranch::default(),
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_800_000_060);
         let mut read2 = Repos::read_with_clock(
             &mut ctx,
             &state_dir,
@@ -437,16 +400,7 @@ fn late_answer_past_limit_writes_nothing_and_closed_pr_moves_on_next_good_read()
     });
     let clock3 = TestClock::new(1_800_000_120);
     {
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: 1_800_000_120,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork::default(),
-            auto_branch: AutoBranch::default(),
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_800_000_120);
         let mut read3 = Repos::read_with_clock(
             &mut ctx,
             &state_dir,
@@ -499,16 +453,7 @@ fn three_repos_on_dead_host_make_one_failed_call_for_the_host() {
     });
 
     let read = {
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: 1_800_000_000,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork::default(),
-            auto_branch: AutoBranch::default(),
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_800_000_000);
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap()
     };
 
@@ -550,16 +495,7 @@ fn slow_repo_is_excluded_from_branches_even_on_late_answer() {
     });
 
     let read = {
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: 1_800_000_000,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork::default(),
-            auto_branch: AutoBranch::default(),
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_800_000_000);
         Repos::read_with_clock(
             &mut ctx,
             &state_dir,
@@ -603,16 +539,7 @@ fn cached_teams_and_many_known_prs_on_dead_host_end_the_check_in_one_limit() {
     let now = 1_800_000_000;
     cache_teams(&conn, now);
     {
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork::default(),
-            auto_branch: AutoBranch::default(),
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
         for number in 1..=60 {
             let key = format!("a#{number}");
             PullRequest::first_seen(&mut ctx, &key, PrEvent::SeenDraft, Pr::Draft).unwrap();
@@ -652,16 +579,7 @@ fn cached_teams_and_many_known_prs_on_dead_host_end_the_check_in_one_limit() {
     });
 
     let read = {
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork::default(),
-            auto_branch: AutoBranch::default(),
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap()
     };
 

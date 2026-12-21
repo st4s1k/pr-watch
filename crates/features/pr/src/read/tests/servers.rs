@@ -6,7 +6,6 @@ use std::time::Duration;
 use prw_core::githost::{MockGitHost, PrBatch, RepoDocument};
 use prw_core::reach::Reach;
 use prw_core::HostError;
-use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store;
@@ -133,16 +132,7 @@ fn known_gone_server_gets_exactly_one_call_and_healthy_repos_are_read() {
         repo("portal", "corp/portal", "git.corp.test"),
     ];
     let repos = Repos::resolve_logins(&conn, raw_repos, Some(&host), now);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: AutoWork::default(),
-        auto_branch: AutoBranch::default(),
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     let mut read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
     read.finish(&mut ctx, &repos);
@@ -210,16 +200,7 @@ fn dead_probe_blocked_on_channel_lets_healthy_repos_finish_first() {
         repo("tools", "corp/tools", "git.corp.test"),
         repo("orders", "acme/orders", "github.com"),
     ];
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: AutoWork::default(),
-        auto_branch: AutoBranch::default(),
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     let read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
 
@@ -248,16 +229,7 @@ fn server_that_answers_again_reads_its_repos_in_this_round_and_clears_note() {
         repo("tools", "corp/tools", "git.corp.test"),
     ];
     let repos = Repos::resolve_logins(&conn, raw_repos, Some(&host), now);
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: AutoWork::default(),
-        auto_branch: AutoBranch::default(),
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     let read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
 
@@ -305,16 +277,7 @@ fn fresh_drop_stops_unstarted_repos_after_probe_says_gone() {
             "git.corp.test",
         ));
     }
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: AutoWork::default(),
-        auto_branch: AutoBranch::default(),
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     let read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
 
@@ -359,16 +322,7 @@ fn one_connect_failure_with_another_repo_read_on_same_server_is_not_gone() {
         repo("tools-a", "corp/tools-a", "git.corp.test"),
         repo("tools-b", "corp/tools-b", "git.corp.test"),
     ];
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: AutoWork::default(),
-        auto_branch: AutoBranch::default(),
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     let read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
 

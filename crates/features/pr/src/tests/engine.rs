@@ -84,22 +84,8 @@ fn merge_facts_sets_rebase_lifts_from_switches_hours_and_last_move() {
                 .put_switch(key, "auto_rebase", on)
                 .unwrap();
         }
-        let ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: auto_rebase,
-            },
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
+        ctx.auto_branch.rebase = auto_rebase;
         let lifts = ctx.picture(key).unwrap().merge_flags.rebase_lifts;
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
@@ -177,22 +163,8 @@ fn picture_of_mine(tag: &str, cfg: &serde_json::Value, own: Option<bool>) -> Pic
             .put_switch(key, keep::AUTO_REVIEW, on)
             .unwrap();
     }
-    let ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: true,
-        },
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
+    ctx.auto_branch.rebase = true;
     let pic = ctx.picture(key).unwrap();
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
@@ -313,22 +285,10 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
             .put_picture(PR, key, now, &serde_json::to_string(&stored).unwrap())
             .unwrap();
         PrivateHead::set(&conn, key, "aaaa001").unwrap();
-        let ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: true,
-                rebase: false,
-            },
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
+        ctx.auto_branch.merge = true;
         let picture = ctx.picture(key).unwrap();
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
@@ -380,6 +340,50 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
 }
 
 #[test]
+fn a_test_context_keeps_its_now_and_every_flag_off_whatever_the_config_says() {
+    let path = std::env::temp_dir().join(format!("prw-engine-at-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let state_dir = StateDir::new(path.clone());
+    std::fs::write(
+        state_dir.config(),
+        json!({
+            "me": "me",
+            "auto_fix": {"on": true},
+            "auto_push": {"on": true},
+            "auto_merge": {"on": true},
+            "auto_rebase": {"on": true},
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let reg = Registry::default();
+
+    let ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_234_567);
+
+    assert_eq!(ctx.now, 1_234_567);
+    assert_eq!(
+        ctx.auto_work,
+        AutoWork {
+            fix: false,
+            push: false
+        }
+    );
+    assert_eq!(
+        ctx.auto_branch,
+        AutoBranch {
+            merge: false,
+            rebase: false
+        }
+    );
+    assert!(ctx.settings.auto_merge());
+    drop(ctx);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
 fn catching_up_moves_a_stale_now_by_the_time_spent() {
     let path = std::env::temp_dir().join(format!("prw-engine-refresh-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
@@ -387,22 +391,7 @@ fn catching_up_moves_a_stale_now_by_the_time_spent() {
     let state_dir = StateDir::new(path.clone());
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let reg = Registry::default();
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: 1_000_000,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_000_000);
     let began = clock::begin();
     std::thread::sleep(std::time::Duration::from_millis(1000));
     ctx.catch_up(began);
@@ -434,22 +423,7 @@ fn private_head_owner_reads_writes_and_clears() {
         Some("aaaa111")
     );
 
-    let ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: 1_000_000,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_000_000);
     let pic = ctx.picture(key).unwrap();
     assert_eq!(
         pic.private_head.as_ref().map(prw_types::CommitSha::as_str),
@@ -500,22 +474,11 @@ fn fact_of_mine(tag: &str, stored: &[Picture], notes: &[(&str, &str, &str)]) -> 
     for (kind, key, text) in notes {
         keep::Keep::on(&conn).note_put(kind, key, text).unwrap();
     }
-    let ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: true,
-            rebase: true,
-        },
-        pictures: crate::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
+    ctx.auto_branch.merge = true;
+    ctx.auto_branch.rebase = true;
     let fact = Fact::first(&ctx.picture(&stored[0].key).unwrap());
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

@@ -1179,22 +1179,9 @@ fn stop_from_each_stoppable_state_leads_to_stopped() {
     for state in STOPPABLE {
         let (path, mut conn, reg) = pr_world(&format!("stop-{}", state.id()), state);
         let dir = prw_types::statedir::StateDir::new(&path);
-        let mut ctx = crate::engine::Ctx {
-            conn: &mut conn,
-            state_dir: &dir,
-            reg: &reg,
-            now: 2_000,
-            settings: prw_core::config::Settings::of(&dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = crate::engine::Ctx::at(&mut conn, &reg, &dir, 2_000);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
         let card = crate::request::PullRequest::read(&ctx, "acme-orders#901")
             .unwrap()
             .unwrap();
@@ -1218,22 +1205,9 @@ fn stop_from_any_other_state_is_refused() {
         }
         let (path, mut conn, reg) = pr_world(&format!("refuse-{}", state.id()), *state);
         let dir = prw_types::statedir::StateDir::new(&path);
-        let mut ctx = crate::engine::Ctx {
-            conn: &mut conn,
-            state_dir: &dir,
-            reg: &reg,
-            now: 2_000,
-            settings: prw_core::config::Settings::of(&dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = crate::engine::Ctx::at(&mut conn, &reg, &dir, 2_000);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
         let card = crate::request::PullRequest::read(&ctx, "acme-orders#901")
             .unwrap()
             .unwrap();
@@ -1252,22 +1226,9 @@ fn resume_leads_back_to_the_state_it_left() {
     for state in STOPPABLE {
         let (path, mut conn, reg) = pr_world(&format!("resume-{}", state.id()), state);
         let dir = prw_types::statedir::StateDir::new(&path);
-        let mut ctx = crate::engine::Ctx {
-            conn: &mut conn,
-            state_dir: &dir,
-            reg: &reg,
-            now: 2_000,
-            settings: prw_core::config::Settings::of(&dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: crate::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = crate::engine::Ctx::at(&mut conn, &reg, &dir, 2_000);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
         let card = crate::request::PullRequest::read(&ctx, "acme-orders#901")
             .unwrap()
             .unwrap();

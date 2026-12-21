@@ -13,7 +13,7 @@ Settings has 8 sections in PR Watch Plus (6 in base PR Watch, where **My PRs** a
 
 | Section | What it holds |
 | --- | --- |
-| [General](general/README.md) | Appearance (**Mode**, **Dark theme**, **Light theme**), [checking interval, working hours, notifications](checking/README.md), [updates](updates/README.md); logs, merged-PR retention and checkout-only `Update from branch` under **Advanced**. |
+| [General](general/README.md) | Appearance (**Mode**, **Dark theme**, **Light theme**, **Reduce animations**), [checking interval, working hours, notifications](checking/README.md), [updates](updates/README.md); logs, merged-PR retention and checkout-only `Update from branch` under **Advanced**. |
 | **Accounts** | [GitHub](github/README.md) sign-in and access check, plus [Jira](jira/README.md) sign-in (Plus only). |
 | [Repos & rules](repos-and-rules/README.md) | Sub-tabs **Repos** (with folded **Reference repos**), **Rules** (with folded **Effective settings**), and **Groups & presets**. |
 | [Reviews](reviews/README.md) | Teammates' PR switches (**Automatic review**, **Approve when clear**), review level and line/day caps; workers, timeouts, conflicts and checks under **Advanced**. |

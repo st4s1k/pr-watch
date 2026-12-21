@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs match the v1.451.0 and v1.452.0 window and settings changes
+
+- **Changed** Nothing changes in the app. Updated twelve documentation and skill pages to match v1.451.0 and v1.452.0.
+- **Changed** The header, logs, and how-it-works docs now match the **Update** button, the **Log** dropdown, and `logs/dashboard.log`.
+- **Changed** The configuration docs now list **Reduce animations**, the **Advanced** fold in Reviews, and the Settings checkboxes.
+- **Changed** The `prw-write-ticket` skill now says PR Watch creates or edits tickets directly, without mentioning a local server.
+
 ### Build each pull request look once per check round
 
 - **Changed** Checks use less CPU because PR Watch now builds each pull request's full look once per round instead of rebuilding it at every step.

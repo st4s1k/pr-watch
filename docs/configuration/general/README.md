@@ -9,8 +9,9 @@ Open Settings with the gear in the top bar and pick **General**. Checking interv
 
 ### Appearance
 
-At the top of **General**: **Mode**, **Dark theme**, and **Light theme**. The menu-bar icon follows the
-menu bar, never the theme.
+At the top of **General**: **Mode**, **Dark theme**, **Light theme**, and **Reduce animations**. The menu-bar icon
+follows the menu bar, never the theme. **Reduce animations** (`ui.motion`) stills what moves on every page; when unset,
+it follows Reduce motion in macOS.
 
 Kept by pr-watch, so the window and the menu-bar panel show the same theme, also after a restart. Not in
 `config.json`: in `pr-watch.db` ([Themes](../../using/themes/README.md)).

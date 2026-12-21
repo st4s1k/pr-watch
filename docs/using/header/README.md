@@ -67,6 +67,7 @@ thin line.
 
 - **Check now**: looks at GitHub right away. From the press until the answer the status says **Checking** and the
   button is greyed. A check that works says nothing more.
+- **Update**: sits beside **Check now** when a new release is out and an update needs you. See [Updates](../updates/README.md).
 - **Power** (an icon alone): red while running and green while shut down. A click asks first, **Shut down PR Watch?**, with one sentence and its
   buttons. While a review runs, the buttons let it finish or stop it. Shut down, a click powers it on without asking.
   The picker is hidden while shut down. The window stays open.
@@ -79,7 +80,6 @@ watcher on, unless you had pressed Shut down before: then it stays off until **P
 
 ## On the right
 
-- **Update**: shows when a new release is out and an update needs you. See [Updates](../updates/README.md).
 - **Load** and **Status**: the Mac's load, and a count of open errors, stuck sessions and Jira not answering.
 - **The theme button**: a moon; it opens the themes. See [Themes](../themes/README.md).
 - **The bell**: notifications on (a bell) or off (a bell with a slash); a click switches at once. A critical error

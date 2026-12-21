@@ -1,14 +1,14 @@
 # Settings › My PRs
 
-Switches, merge method, and workers for your own PRs (PR Watch Plus only). Back to [Configuration](../README.md) or the [README](../../../README.md).
+Checkboxes, merge method, and workers for your own PRs (PR Watch Plus only). Back to [Configuration](../README.md) or the [README](../../../README.md).
 
 Open Settings with the gear in the top bar and pick **My PRs**.
 
 ![Settings, My PRs](settings-my-prs.png)
 
-## Everyday switches
+## Everyday checkboxes
 
-| Switch | Key and default | What it does |
+| Checkbox | Key and default | What it does |
 | --- | --- | --- |
 | **Private review** | `auto_review.mine.on` (`true`) | Reviews your own PRs locally on new PRs, pushes, and text edits. Off leaves only **Review now**. |
 | **Auto-fix** | `auto_fix.on` (`true`) | Gives each PR its own **Auto-fix** switch to route findings, comments, and failing checks to its session. |

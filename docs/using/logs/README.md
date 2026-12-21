@@ -5,27 +5,27 @@ it for the exact history of a PR. Back to [Using the dashboard](../README.md) ·
 
 ![Logs at Events: a row per event, by day](logs.png)
 
-**Logs** is a button at the bottom of the left bar. It, or **View › Show Logs**, opens the Logs pane with **Events** and
-**Errors**. **Logs** in the menu-bar panel opens it too. The line under its title names the file the open tab reads. Every tab shows the newest
-on top, and its foot says so: **newest first**. **Activity** opens in its own tab; see [Activity](../activity/README.md).
+**Logs** is a button at the bottom of the left bar. It, or **View › Show Logs**, opens the Logs pane, where the **Log**
+dropdown picks **Events** or **Errors**. **Logs** in the menu-bar panel opens it too. The foot names the file the open log
+reads and counts its lines. Every log shows the newest on top. **Activity** is a separate panel; see [Activity](../activity/README.md).
 
 - **Events**: what the watcher saw on GitHub: new PRs, pushes, replies, resolved comments. A row per event, with the
   icon of its kind, plain in its colour, as in Recent: the event (`web #81: new PR by lena · Move the footer`), under it the time,
   how long ago, the PR's size and what the watcher decided (`18:18 · 9 h ago · 120 lines · review: auto`). A row with
-  a PR opens it on GitHub. The tab says how many lines the file has.
+  a PR opens it on GitHub. The foot says how many lines the file has.
 - **Errors**: every error as it happened, newest first: the icon by severity, the message, under it the time, the
-  severity, the part that failed and the repo; **Details** unfolds what it said. The **Errors** tab keeps one row
+  severity, the part that failed and the repo; **Details** unfolds what it said. The **Errors** panel keeps one row
   per error with its count and Acknowledge: the **Errors** button on the left bar opens it.
 
 Events and Errors:
 
 - Grouped by day under **Today**, **Yesterday** or the day in full: the days newest first, in a day the newest row
   first.
-- **Repo** and a text filter (Events: a PR number, a person, a word); **Severity** and **Source** (Errors). A tab's
-  filters stay while another tab shows.
+- **Repo** and a text filter (Events: a PR number, a person, a word); **Severity** and **Source** (Errors). Each log
+  keeps its filters while you view the other.
 - New lines appear on top as they are written. While you have scrolled down, the view holds still and a **3 new**
   line at the top takes you up. **Show older**, at the list's bottom, loads the lines before the last 1000, back through the days kept ([Keep logs for](../../configuration/general/README.md#keep-logs-for-days)).
-- **Show the file**: shows the file itself in Finder (`events.log` in the state folder; the Errors tab's file is
+- **Show the file**: shows the file itself in Finder (`events.log` in the state folder; the Errors log's file is
   `pr-watch.db`), to copy it or open it in another app. Only on the Mac itself.
 
 The Support bundle is one zip of `config.json`, `logs/*.log` and `errors.json`. It holds the logs, the errors and the settings, with tokens and known names masked. Read it before you share it: names it cannot know may be left.

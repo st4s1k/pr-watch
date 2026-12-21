@@ -1,6 +1,6 @@
 # Settings › Tickets
 
-Ticket automation switches, Jira moves, testing statuses, and how many sessions work at once (PR Watch Plus only).
+Ticket automation checkboxes, Jira moves, testing statuses, and how many sessions work at once (PR Watch Plus only).
 Also here: **Open groups up to**, **Remind after**, the skill of **Start in my session**, and the tickets folder.
 **Your instructions** are in [Settings › AI provider](../ai-provider/README.md#your-instructions).
 Back to [Configuration](../README.md) or the [README](../../../README.md).
@@ -9,9 +9,9 @@ Open Settings with the gear in the top bar and pick **Tickets**. A ticket's card
 
 ![Settings, Tickets](settings-tickets.png)
 
-### Ticket switches
+### Ticket checkboxes
 
-| Switch | Where | Key and default | What it does |
+| Checkbox | Where | Key and default | What it does |
 | --- | --- | --- | --- |
 | **Plan by itself** | Top of Tickets | `tickets.auto_plan` (`false`) | Plans To Do tickets in an active sprint during working hours. Off waits for **Start**. |
 | **Build by itself** | Top of Tickets | `tickets.auto_build` (`false`) | Builds ready plans during working hours without waiting for **Build it**. |

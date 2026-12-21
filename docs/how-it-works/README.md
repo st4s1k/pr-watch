@@ -34,7 +34,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 - Settings: `~/.pr-watch/config.json`.
 - State: `~/.pr-watch/`, next to the settings. It is no setting.
 - A second copy on one Mac: set `PR_WATCH_CONFIG` to its own `config.json`; its folder is then that copy's state.
-- The app's own log: `~/Library/Logs/PR Watch`.
+- The app's own log: `logs/dashboard.log` inside the state folder.
 
 **In the state folder** (every path, its owner and its lifetime: `crates/types/src/paths.rs`):
 

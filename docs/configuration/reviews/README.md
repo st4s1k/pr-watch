@@ -46,7 +46,7 @@ Key `auto_review.max_per_day`, default `null` (no limit). Rule: a whole number o
 
 ### Wait while the author answers (min)
 
-Saves usage while an author works through your comments: their changes get one review, not three. A review waits
+Under the **Advanced** fold. Saves usage while an author works through your comments: their changes get one review, not three. A review waits
 only while some of your comments are still unanswered and the author did something in the last few minutes. It
 starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a
 push with none of your comments open, starts at once; so does Review now. Your own PRs' private reviews wait the
@@ -56,7 +56,7 @@ Key `auto_review.quiet_minutes`, default `5`. Rule: a whole number of minutes, 0
 
 ### Goes first after waiting
 
-So a big PR is not kept waiting by smaller ones: once it has waited this long it goes ahead, oldest first; the
+Under the **Advanced** fold. So a big PR is not kept waiting by smaller ones: once it has waited this long it goes ahead, oldest first; the
 others go smallest first. Its wait counts only while it could start (not outside the working hours, not while it
 waits for its author). Off: always smallest first.
 

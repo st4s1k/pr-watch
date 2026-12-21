@@ -13,8 +13,8 @@ The repos whose PRs you review. Add one by searching yours or typing `owner/name
 it. A search that finds nothing says so. Type `owner/name` in full and press **Add**. Each row has:
 
 - **Auto review**: Claude reviews its PRs by itself. Off: that repo only notifies, also with automatic review on,
-  but for the authors a more specific rule gives a review level (see [Rules](#rules): the switch is a built-in rule).
-  Switching it off takes the PRs it decides out of the queue at once; a running pass finishes.
+  but for the authors a more specific rule gives a review level (see [Rules](#rules): the checkbox is a built-in rule).
+  Unticking it takes the PRs it decides out of the queue at once; a running pass finishes.
 - **Details**, a link on the row, opens its details:
   - **Short name**: on cards, tabs and notifications. Empty: the repo's name. A new name is written in its rules too.
   - **Host**: only for a repo on another host than the one in GitHub.
@@ -34,7 +34,7 @@ it. A search that finds nothing says so. Type `owner/name` in full and press **A
     list at once.
 
 Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?, auto_rebase?, environments?}`; `"auto_review": false` keeps
-it notify-only; `"environments": [{"name": "dev", "repo": "team-rocket/deploys", "file": "launch-api/dev.yaml", "pattern": "tag: *\"?([\\w.-]+)"}]` names where its merged PRs are deployed (a GitOps repo on the same host); `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Auto-rebase**, one switch in
+it notify-only; `"environments": [{"name": "dev", "repo": "team-rocket/deploys", "file": "launch-api/dev.yaml", "pattern": "tag: *\"?([\\w.-]+)"}]` names where its merged PRs are deployed (a GitOps repo on the same host); `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Auto-rebase**, one checkbox in
 Settings › **My PRs**; an `"on"` there from an earlier version is ignored and dropped at the next save). Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
 guard pr-watch had before) is ignored and dropped at the next save. At least one repo is required.
 
@@ -77,8 +77,8 @@ rule on a repo, an author (a login or a group) or both answers one question, **h
 |---|---|
 | Full review | PR Watch starts a review by itself: comments, the short lock while it reviews, and its verdict. |
 | Comments only | The same, but it leaves only comments: never an approval or a change request. |
-| Only when you ask | No review starts by itself; Review now runs a full one. Under a switch off it runs at the level the switch gives when on, so Comments only stays Comments only. |
-| Not reviewed | No review by itself; Review now runs Comments only (no approval, no change request). The PR shows folded under Not reviewed. A switch off changes nothing here. |
+| Only when you ask | No review starts by itself; Review now runs a full one. With the checkbox off it runs at the level the checkbox gives when on, so Comments only stays Comments only. |
+| Not reviewed | No review by itself; Review now runs Comments only (no approval, no change request). The PR shows folded under Not reviewed. Turning the checkbox off changes nothing here. |
 
 A rule may also set the approval (auto or manual), the conflict suggestions (on or off) and the failing checks'
 investigation (on or off).
@@ -89,8 +89,8 @@ investigation (on or off).
 |---|---|---|
 | Repo + author | a rule on a repo and a login, then on a repo and a group | everything below |
 | Authors | a rule on a login, then on a group | Each repo and Everyone |
-| Each repo | a rule on a repo, then each repo's Auto review switch, last | Everyone |
-| Everyone | one line: the Automatic review switch and the settings in [Reviews](../reviews/README.md) | nothing: the fallback |
+| Each repo | a rule on a repo, then each repo's Auto review checkbox, last | Everyone |
+| Everyone | one line: the Automatic review checkbox and the settings in [Reviews](../reviews/README.md) | nothing: the fallback |
 
 A login's rule beats a group's, wherever it sits. Within one kind the higher rule wins: move it with its **Up** and **Down** buttons. A rule never moves into another
 group. To
@@ -101,13 +101,13 @@ make a rule more or less specific, change its repo or its author: it moves to it
 The approval shows only where a review can approve. × removes a rule; **+ Add rule** adds a row marked **New** until a
 pick saves it.
 
-**The switches are the defaults: the lowest rows of their kind.** They show as read-only tables that cannot be removed
+**The checkboxes are the defaults: the lowest rows of their kind.** They show as read-only tables that cannot be removed
 or moved. Each repo's row under Each repo lists **Repo**, **Review**, **Auto review** and **From**. The **Everyone**
 row lists **Review**, **Approval**, **Conflicts**, **Checks** and **From**. Change them in Settings › **Reviews**
 and **Repos**. Every rule you write wins over them:
 with platform's Auto review off, a rule on platform with Full review still reviews its PRs by themselves;
 with it on, a rule on platform with Not reviewed stops them. Built-in rows carry no amber warning when a rule above
-wins over them. While Automatic review is off, the repos' switches are greyed
+wins over them. While Automatic review is off, the repos' checkboxes are greyed
 and every PR no rule answers is reviewed only when you ask. To stop every review, use Shut down or Manual.
 
 **A PR's own setting beats every rule.** Each PR has an **Auto review** switch in **Detail** ([Cards](../../using/cards/README.md#in-the-new-window)).

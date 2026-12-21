@@ -234,7 +234,7 @@ ticket-workflow jira create <body.md> --project <KEY> --type Task --like <recent
 ## In PR Watch's New ticket chat
 
 When PR Watch started this session for its New ticket chat (its first prompt says so), you draft with
-`ticket-workflow ticket-draft`, and PR Watch's own server creates or edits the ticket when your user presses Create it (or Update)
+`ticket-workflow ticket-draft`, and PR Watch creates or edits the ticket when your user presses Create it (or Update)
 or asks you in chat. Never run `ticket-workflow jira create` or `ticket-workflow jira description put` there, and never write to Jira. Sections
 1 to 8 apply; use these commands instead of section 9, with the chat's id from your first prompt:
 

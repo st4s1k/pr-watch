@@ -31,11 +31,11 @@ impl Nap {
         }
     }
 
-    pub fn idle<'w>(
-        w: &mut (dyn PassWorld + 'w),
+    pub fn idle<W: PassWorld + ?Sized>(
+        w: &mut W,
         words: &str,
         code: &str,
-        stir: &mut dyn FnMut(&mut (dyn PassWorld + 'w)) -> bool,
+        stir: &mut dyn FnMut(&mut W) -> bool,
     ) -> bool {
         if !w.idle() {
             w.say(words);
@@ -91,7 +91,7 @@ impl Nap {
         })
     }
 
-    pub fn new_code(w: &mut dyn PassWorld, code: &str) -> bool {
+    pub fn new_code<W: PassWorld + ?Sized>(w: &mut W, code: &str) -> bool {
         if w.came() || w.code() == code {
             return false;
         }

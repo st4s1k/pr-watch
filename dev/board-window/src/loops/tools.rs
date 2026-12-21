@@ -310,7 +310,9 @@ impl ToolsLoop {
                 } else {
                     "the tools' queue holds no item it can read: waiting for one"
                 };
-                if Nap::idle(w, words, &code, &mut |_| false) {
+                if Nap::idle(w, words, &code, &mut |w| {
+                    w.first_lifted().is_some() || w.first_item().is_some()
+                }) {
                     return LoopEnd::Stopped;
                 }
                 continue;

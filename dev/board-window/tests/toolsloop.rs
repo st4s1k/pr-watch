@@ -4,13 +4,14 @@ use jiff::tz::TimeZone;
 use jiff::Zoned;
 use prw_dev::loops::gatewait::GateWait;
 use prw_dev::loops::passworld::{
-    LoopEnd, PassWorld, Tries, GATE_WAIT, IDLE_WAIT, LOCK_WAIT, NEW_CODE,
+    LoopEnd, PassWorld, Tries, BETWEEN, GATE_WAIT, IDLE_WAIT, LOCK_WAIT, NEW_CODE,
 };
 use prw_dev::loops::pick::Pick;
 use prw_dev::loops::plan::{Ask, PlanBuild};
 use prw_dev::loops::tools::{Built, ToolsLoop, ToolsWorld, Tree, AGAIN_WAIT};
 use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
+use prw_dev::session::waits::LOOK;
 use prw_dev::session::End;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -87,6 +88,18 @@ struct Kit {
 }
 
 type Claims = Rc<RefCell<BTreeMap<u32, String>>>;
+
+const NAP_READS: usize = (IDLE_WAIT / LOOK) as usize;
+
+fn napping(items: Vec<Option<Pick>>) -> Vec<Option<Pick>> {
+    items
+        .into_iter()
+        .flat_map(|item| {
+            let naps = if item.is_none() { NAP_READS } else { 0 };
+            std::iter::once(item).chain(std::iter::repeat_n(None, naps))
+        })
+        .collect()
+}
 
 fn kit() -> Kit {
     Kit {
@@ -735,7 +748,7 @@ fn a_lane_off_the_subscription_still_asks_the_gate() {
 fn a_shut_gate_waits() {
     let shut = |room: &str, files: &[&str]| {
         let mut w = kit();
-        w.items = vec![None, None];
+        w.items = napping(vec![None, None]);
         w.gates = vec![false];
         w.rooms = vec![room.to_string()];
         w.gate_files = files.iter().map(std::string::ToString::to_string).collect();
@@ -980,14 +993,14 @@ fn a_failed_build_does_not_switch_to_opus() {
 #[test]
 fn new_code_asks_the_restart() {
     let mut w = kit();
-    w.items = vec![None, None, None];
+    w.items = napping(vec![None, None, None]);
     w.codes = vec!["a".into(), "b".into()];
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.said[1..], [EMPTY, NEW_CODE]);
     assert_eq!(w.restarts, 1);
 
     let mut same = kit();
-    same.items = vec![None, None];
+    same.items = napping(vec![None, None]);
     assert_eq!(ToolsLoop::run(&mut same), LoopEnd::Stopped);
     assert_eq!(same.restarts, 0);
 
@@ -1002,7 +1015,7 @@ fn new_code_asks_the_restart() {
 #[test]
 fn an_empty_queue_is_said_once() {
     let mut w = kit();
-    w.items = vec![None, None];
+    w.items = napping(vec![None, None]);
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert_eq!(
         w.said,
@@ -1016,7 +1029,7 @@ fn an_empty_queue_is_said_once() {
     assert_eq!(w.slept, 2 * IDLE_WAIT);
 
     let mut bad = kit();
-    bad.items = vec![None, None, None];
+    bad.items = napping(vec![None, None, None]);
     bad.unread = vec![
         "tools/no-size.json: no size".into(),
         "tools/no-size.json: no size".into(),
@@ -1044,6 +1057,36 @@ fn an_empty_queue_is_said_once() {
         beside.said[1..3],
         [cannot.to_string(), format!("start: {ITEM}")]
     );
+}
+
+#[test]
+fn an_idle_tools_lane_starts_an_item_queued_during_its_nap_at_the_next_look() {
+    let mut w = kit();
+    w.items = vec![None, None, Some(small()), Some(small())];
+    w.sessions = vec![ready_end()];
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.said[1], EMPTY);
+    assert!(w.says(&format!("start: {ITEM}")));
+    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+    assert_eq!(w.slept, LOOK + BETWEEN);
+}
+
+#[test]
+fn an_idle_tools_lane_wakes_for_a_lifted_item() {
+    let mut w = kit();
+    w.items = vec![None, None];
+    w.sessions = vec![ended("READY abc Asked.", "opus")];
+    w.on_sleep = Some(|w| {
+        if w.slept == LOOK {
+            w.req = Some(asked());
+        }
+    });
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.said[1], EMPTY);
+    assert!(w.says("start: Asked."));
+    assert!(w.at("session build") < w.at("land Asked."));
+    assert_eq!(w.req, None);
+    assert_eq!(w.slept, LOOK + BETWEEN);
 }
 
 #[test]

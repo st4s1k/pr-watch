@@ -541,7 +541,7 @@ impl Prw for Fixed {
                     Ok(DraftRead::Missing)
                 }
             } else {
-                AnswerDraft::parse_value(&value)
+                serde_json::from_value::<AnswerDraft>(value)
                     .map(|d| DraftRead::Draft(Box::new(d)))
                     .map_err(|err| err.to_string())
             }
@@ -619,7 +619,7 @@ impl Prw for Fixed {
 
     fn chat_press(&self, press: ChatPress) -> Receiver<Result<ChatPressOutcome, String>> {
         let path = Watching::chat_press_path(&press).to_string();
-        let body = press.to_api_body();
+        let body = Watching::chat_press_body(&press);
         Watching::map_rx(
             self.tool_post(&path, &body),
             Watching::parse_chat_outcome_told,
@@ -933,7 +933,7 @@ impl Prw for Fixed {
         self.log("GET /api/usage");
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            UsageAnswer::parse(self.world("/api/usage", USAGE_WORLD))
+            super::watching::usage_answer(self.world("/api/usage", USAGE_WORLD))
                 .map_err(|err| err.to_string()),
         );
         receive

@@ -167,10 +167,6 @@ impl From<ThreadAnswer> for Thread {
 }
 
 impl Thread {
-    pub fn parse(body: &serde_json::Value) -> Result<Thread, serde_json::Error> {
-        ThreadAnswer::parse_value(body).map(Self::from)
-    }
-
     pub fn is_empty_draft(message: &Message) -> bool {
         message.kind == "draft" && message.fields.version == 0
     }

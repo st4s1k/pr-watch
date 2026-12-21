@@ -600,12 +600,6 @@ pub enum FoldOpens {
     },
 }
 
-impl FoldOpens {
-    pub fn from_json(value: Value) -> Option<Self> {
-        serde_json::from_value(value).ok()
-    }
-}
-
 #[cfg(test)]
 #[path = "tests/foldopens.rs"]
 mod tests;

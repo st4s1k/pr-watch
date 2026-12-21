@@ -5,7 +5,7 @@ use egui_kittest::{kittest::Queryable, Harness};
 use num_traits::ToPrimitive;
 use prw_ui::theme::{self, Palette, SPRING_NIGHT};
 use prw_ui::themes::SPRING;
-use prw_window::chat::{Attached, AttachedUi, Message, Thread};
+use prw_window::chat::{Attached, AttachedUi, Message, Thread, ThreadAnswer};
 use prw_window::chatcopy::{ChatCopy, GalleyKind, RecordedGalley, RecordedSpan, TableCell};
 use prw_window::chatinput::{AddText, ChatInput, Row, BIGGEST, LONG};
 use prw_window::chatlinks::ChatLinksUi;
@@ -315,7 +315,8 @@ fn a_thread_is_read_with_each_messages_blocks_and_time() {
     let body = json!({"messages": [
         {"n": 1, "at": "2026-11-23T14:31:00Z", "who": "session", "kind": "say", "text": "# Plan\n- one"}
     ]});
-    let thread = Thread::parse(&body).expect("a valid thread");
+    let thread =
+        Thread::from(serde_json::from_value::<ThreadAnswer>(body).expect("a valid thread"));
     let message = &thread.messages[0];
     assert_eq!(
         message.blocks,
@@ -362,7 +363,8 @@ fn sized_bubble_harness(
     let body = json!({"messages": [
         {"n": 1, "at": "2026-11-23T14:31:00Z", "who": who, "kind": "say", "text": text}
     ]});
-    let thread = Thread::parse(&body).expect("a valid thread");
+    let thread =
+        Thread::from(serde_json::from_value::<ThreadAnswer>(body).expect("a valid thread"));
     let message: Message = thread.messages.into_iter().next().unwrap();
     let mut harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
         .with_size(egui::vec2(width, 260.0))
@@ -694,7 +696,8 @@ fn message_links(text: &str) -> Vec<(String, String)> {
     let body = json!({"messages": [
         {"n": 1, "at": "2026-11-23T14:31:00Z", "who": "session", "kind": "say", "text": text}
     ]});
-    let thread = Thread::parse(&body).expect("a valid thread");
+    let thread =
+        Thread::from(serde_json::from_value::<ThreadAnswer>(body).expect("a valid thread"));
     let mut found = Vec::new();
     for block in &thread.messages[0].blocks {
         if let Block::Paragraph(lines) | Block::Bullets(lines) = block {

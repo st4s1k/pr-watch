@@ -286,20 +286,6 @@ impl SwitchKind {
     pub fn parse_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.id() == id)
     }
-
-    pub fn parse_word(word: &str) -> Option<(Self, bool, bool)> {
-        let (rest, is_repo) = match word.strip_prefix("repo-") {
-            Some(rest) => (rest, true),
-            None => (word, false),
-        };
-        let (id, way) = rest.rsplit_once('-')?;
-        let on = match way {
-            "on" => true,
-            "off" => false,
-            _ => return None,
-        };
-        Some((Self::parse_id(id)?, on, is_repo))
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

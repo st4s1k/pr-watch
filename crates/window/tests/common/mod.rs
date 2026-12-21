@@ -467,7 +467,7 @@ impl Prw for Jira {
             .unwrap()
             .push(format!("/api/newticket/draft?chat={chat}"));
         let (send, receive) = mpsc::channel();
-        let draft = AnswerDraft::parse(watching::CHAT_DRAFT_WORLD)
+        let draft = serde_json::from_str::<AnswerDraft>(watching::CHAT_DRAFT_WORLD)
             .map(|d| DraftRead::Draft(Box::new(d)))
             .map_err(|err| err.to_string());
         let _ = send.send(draft);
@@ -572,7 +572,7 @@ impl Prw for Jira {
     fn chat_press(&self, press: ChatPress) -> Receiver<Result<ChatPressOutcome, String>> {
         let path = watching::Watching::chat_press_path(&press).to_string();
         watching::Watching::map_rx(
-            self.tool_post(path, press.to_api_body()),
+            self.tool_post(path, watching::Watching::chat_press_body(&press)),
             watching::Watching::parse_chat_outcome_told,
         )
     }

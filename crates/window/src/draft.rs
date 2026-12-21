@@ -14,10 +14,6 @@ pub struct Draft {
 }
 
 impl Draft {
-    pub fn parse(body: &serde_json::Value) -> Result<Draft, serde_json::Error> {
-        prw_answers::newticket::Draft::parse_value(body).map(Self::from_answer)
-    }
-
     pub fn from_answer(inner: prw_answers::newticket::Draft) -> Draft {
         let words = DraftWords::of(&inner);
         let blocks = if inner.body.diff.is_none() {

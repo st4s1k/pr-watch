@@ -435,7 +435,7 @@ fn a_frame_with_only_the_draft_on_screen_asks_for_no_frame_at_once() {
 fn a_new_tickets_draft_is_read_with_its_words_and_its_body() {
     common::watching::fix_clock();
     let world: Value = serde_json::from_str(CHAT_DRAFT_WORLD).unwrap();
-    let draft = Draft::parse(&world).expect("a valid draft");
+    let draft = Draft::from_answer(serde_json::from_value(world).expect("a valid draft"));
     let words = &draft.words;
     assert_eq!(
         words.under,
@@ -459,7 +459,7 @@ fn an_edits_draft_is_read_with_its_words_and_no_blocks() {
     world["missing"] = json!(["Team"]);
     world["body"] = diff["body"].clone();
     world["diff"] = diff["diff"].clone();
-    let draft = Draft::parse(&world).expect("a valid draft");
+    let draft = Draft::from_answer(serde_json::from_value(world).expect("a valid draft"));
     assert_eq!(draft.words.place, "\u{b7} Changing SHOP-8661");
     assert_eq!(draft.words.press, "Update SHOP-8661");
     assert_eq!(

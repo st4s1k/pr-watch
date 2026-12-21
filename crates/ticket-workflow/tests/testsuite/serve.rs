@@ -3112,7 +3112,12 @@ mod json_answers {
             assert_eq!(
                 prw_backend::usagepress::UsagePress::usage_typed(&rt.state_dir, &*rt.parts)
                     .unwrap(),
-                prw_answers::usage::UsageAnswer::parse(&server.get("/api/usage").body).unwrap()
+                {
+                    let mut answer: prw_answers::usage::UsageAnswer =
+                        serde_json::from_str(&server.get("/api/usage").body).unwrap();
+                    answer.limits.fill_words();
+                    answer
+                }
             );
             assert_eq!(
                 prw_backend::historyroutes::HistoryRoutes::history_typed(
@@ -3582,7 +3587,7 @@ mod json_answers {
                     0,
                 )
                 .unwrap(),
-                prw_answers::chat::ThreadAnswer::parse(
+                serde_json::from_str::<prw_answers::chat::ThreadAnswer>(
                     &server.get(&format!("/api/chat?id={chat_id}&since=0")).body
                 )
                 .unwrap()

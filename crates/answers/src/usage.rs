@@ -469,12 +469,6 @@ pub struct UsageAnswer {
 }
 
 impl UsageAnswer {
-    pub fn parse(body: &str) -> Result<UsageAnswer, serde_json::Error> {
-        let mut answer: UsageAnswer = serde_json::from_str(body)?;
-        answer.limits.fill_words();
-        Ok(answer)
-    }
-
     pub fn active_source(&self, chosen: Option<&str>) -> Option<&UsageSource> {
         chosen
             .and_then(|id| self.sources.iter().find(|s| s.id == id))

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use prw_types::model::Model;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineparts::Watch;
 use crate::wire::NullDefault;
@@ -401,16 +401,6 @@ pub struct ThreadAnswer {
     pub extra: BTreeMap<String, Value>,
 }
 
-impl ThreadAnswer {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
-    pub fn parse_value(body: &Value) -> Result<Self, serde_json::Error> {
-        serde_json::from_value(body.clone())
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TicketChat {
@@ -526,54 +516,6 @@ impl ChatPress {
             | Self::WidgetClose { id, .. } => Some(id.as_str()),
         }
     }
-
-    pub fn to_api_body(&self) -> Value {
-        match self {
-            Self::Open { args } => json!({"args": args}),
-            Self::Send { id, send } => {
-                if send.start
-                    && send.text.is_empty()
-                    && send.texts.is_empty()
-                    && send.files.is_empty()
-                {
-                    return json!({"id": id, "start": true});
-                }
-                let mut body = json!({
-                    "id": id,
-                    "text": send.text,
-                    "texts": send.texts,
-                    "files": send.files,
-                });
-                if send.start {
-                    body["start"] = json!(true);
-                }
-                body
-            }
-            Self::Stop { id } | Self::Close { id } | Self::Clear { id } => json!({"id": id}),
-            Self::Model { id, model, effort } => {
-                json!({"id": id, "model": model, "effort": effort})
-            }
-            Self::Undo { id, n } | Self::Seen { id, n } | Self::WidgetClose { id, n } => {
-                json!({"id": id, "n": n})
-            }
-            Self::Widget { id, action } => {
-                let mut body = json!({
-                    "id": id,
-                    "n": action.n,
-                    "label": action.label,
-                    "action": {
-                        "name": action.name,
-                        "sourceComponentId": action.source_component_id,
-                        "context": action.context,
-                    },
-                });
-                if !action.key.is_empty() {
-                    body["key"] = json!(action.key);
-                }
-                body
-            }
-        }
-    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -583,16 +525,4 @@ pub struct ChatPressOutcome {
     pub seen: Option<i64>,
     pub message: String,
     pub raw: Value,
-}
-
-impl ChatPressOutcome {
-    pub fn from_reply(value: Value) -> Self {
-        Self {
-            chat_id: value["chat"]["id"].as_str().map(str::to_string),
-            stored_n: value["messages"][0]["n"].as_i64(),
-            seen: value["seen"].as_i64(),
-            message: value["message"].as_str().unwrap_or_default().to_string(),
-            raw: value,
-        }
-    }
 }

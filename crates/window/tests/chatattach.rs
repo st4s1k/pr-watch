@@ -7,7 +7,7 @@ use eframe::egui;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_window::app::App;
-use prw_window::chat::Thread;
+use prw_window::chat::{Thread, ThreadAnswer};
 use prw_window::chatlook::ChatLook;
 use prw_window::chatstate::{ChatState, ChatUse};
 use prw_window::chattabs::ChatTabs;
@@ -287,7 +287,7 @@ fn with_a_sent_picture(name: &str) -> (egui::Context, ChatTabs) {
     let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
     body["messages"][0]["fields"]["attachments"] =
         json!([{"name": "shot.png", "path": shot.to_string_lossy()}]);
-    let thread = Thread::parse(&body).unwrap();
+    let thread = Thread::from(serde_json::from_value::<ThreadAnswer>(body).unwrap());
     let ctx = egui::Context::default();
     egui_extras::install_image_loaders(&ctx);
     let uri = prw_types::hostpath::HostPath::to_file_uri(

@@ -109,16 +109,6 @@ pub struct UndoPreview {
     pub extra: BTreeMap<String, Value>,
 }
 
-impl UndoPreview {
-    pub fn mark(&self) -> Option<&str> {
-        self.extra.get("mark").and_then(Value::as_str)
-    }
-
-    pub fn why(&self) -> Option<&str> {
-        self.extra.get("why").and_then(Value::as_str)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PresetsAnswer {

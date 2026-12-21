@@ -222,11 +222,11 @@ fn held(file: &str, title: &str, conditions: &Value) {
                 .find(|row| row.id == "wait-1")
                 .expect("the wait row");
             wait.title = title.into();
-            wait.opens = FoldOpens::from_json(
+            wait.opens = serde_json::from_value(
                 json!({"kind": "wait", "key": "api#221", "after": null,
                 "mark": {"yours": true, "ticket": "API-12", "who": "you", "what": what, "link": null,
                     "by": "API-12 and the PRs on it \u{b7} set by you, 11:40", "conditions": conditions}}),
-            );
+            ).ok();
             harness.state_mut().state.my_prs = Some(prs);
         });
     }

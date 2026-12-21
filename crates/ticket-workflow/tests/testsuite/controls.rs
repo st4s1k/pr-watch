@@ -1,5 +1,6 @@
 use crate::common;
 use crate::common::session_id;
+use prw_answers::actions::SwitchKind;
 use prw_core::session::Kind;
 
 use std::collections::BTreeSet;
@@ -14,6 +15,20 @@ use serde_json::{json, Value};
 use testkit::Sandbox;
 
 const NOT_YET: &str = "not built into this app yet";
+
+fn switch_word(word: &str) -> Option<(SwitchKind, bool, bool)> {
+    let (rest, is_repo) = match word.strip_prefix("repo-") {
+        Some(rest) => (rest, true),
+        None => (word, false),
+    };
+    let (id, way) = rest.rsplit_once('-')?;
+    let on = match way {
+        "on" => true,
+        "off" => false,
+        _ => return None,
+    };
+    Some((SwitchKind::parse_id(id)?, on, is_repo))
+}
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -150,7 +165,7 @@ fn prw_serve_answers_every_listed_control() {
         .filter(|word| !["shutdown", "power-on"].contains(&word.as_str()))
     {
         if prw_action::action::ButtonWord::parse(word).is_none() {
-            match prw_answers::actions::SwitchKind::parse_word(word) {
+            match switch_word(word) {
                 Some((kind, on, is_repo)) => {
                     let reply = server.press_switch(&prw_answers::actions::SwitchPress {
                         kind,

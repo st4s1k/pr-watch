@@ -317,7 +317,9 @@ fn chat_pane_with_tabs_round_and_add_text_has_no_collisions_across_width_matrix(
 fn draft_pane_has_no_collisions_across_width_matrix() {
     fix_clock();
     let draft_json: Value = serde_json::from_str(CHAT_DRAFT_WORLD).unwrap();
-    let draft = std::sync::Arc::new(Draft::parse(&draft_json).expect("valid draft fixture"));
+    let draft = std::sync::Arc::new(Draft::from_answer(
+        serde_json::from_value(draft_json).expect("valid draft fixture"),
+    ));
     for width in WIDTHS {
         let mut state = DraftState::default();
         state.title = draft.summary.clone();

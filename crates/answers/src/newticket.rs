@@ -137,14 +137,6 @@ pub struct Draft {
 }
 
 impl Draft {
-    pub fn parse(body: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(body)
-    }
-
-    pub fn parse_value(body: &Value) -> Result<Self, serde_json::Error> {
-        serde_json::from_value(body.clone())
-    }
-
     pub fn is_edit(&self) -> bool {
         self.mode == "edit"
     }

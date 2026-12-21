@@ -1189,7 +1189,10 @@ mod chat_widgets {
         assert_eq!(acts.len(), 1, "{acts:?}");
         assert_eq!(acts[0]["who"], "you");
         assert_eq!(acts[0]["text"], "Create it");
-        let window = prw_window::chat::Thread::parse(&common::chatworld::chat(&server, &id));
+        let window = serde_json::from_value::<prw_window::chat::ThreadAnswer>(
+            common::chatworld::chat(&server, &id),
+        )
+        .map(prw_window::chat::Thread::from);
         assert!(window.is_ok(), "the window reads the thread: {window:?}");
         assert_eq!(acts[0]["fields"]["a2ui"]["action"]["surfaceId"], "draft");
         server.stop();

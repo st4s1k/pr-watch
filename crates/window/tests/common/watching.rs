@@ -39,6 +39,7 @@ use prw_window::updateline::{InstallDone, Note, UpdateLine};
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::whatsnew::WhatsNew;
+use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -136,7 +137,13 @@ pub fn queue_world() -> QueueAnswer {
 }
 
 pub fn usage_world() -> UsageAnswer {
-    UsageAnswer::parse(USAGE_WORLD).expect("valid usage world fixture")
+    usage_answer(USAGE_WORLD).expect("valid usage world fixture")
+}
+
+pub fn usage_answer(body: &str) -> Result<UsageAnswer, serde_json::Error> {
+    let mut answer: UsageAnswer = serde_json::from_str(body)?;
+    answer.limits.fill_words();
+    Ok(answer)
 }
 
 pub fn update_world() -> UpdateLine {
@@ -632,6 +639,68 @@ impl Watching {
         }
     }
 
+    pub(crate) fn chat_press_body(press: &ChatPress) -> Value {
+        match press {
+            ChatPress::Open { args } => json!({"args": args}),
+            ChatPress::Send { id, send } => {
+                if send.start
+                    && send.text.is_empty()
+                    && send.texts.is_empty()
+                    && send.files.is_empty()
+                {
+                    return json!({"id": id, "start": true});
+                }
+                let mut body = json!({
+                    "id": id,
+                    "text": send.text,
+                    "texts": send.texts,
+                    "files": send.files,
+                });
+                if send.start {
+                    body["start"] = json!(true);
+                }
+                body
+            }
+            ChatPress::Stop { id } | ChatPress::Close { id } | ChatPress::Clear { id } => {
+                json!({"id": id})
+            }
+            ChatPress::Model { id, model, effort } => {
+                json!({"id": id, "model": model, "effort": effort})
+            }
+            ChatPress::Undo { id, n }
+            | ChatPress::Seen { id, n }
+            | ChatPress::WidgetClose { id, n } => {
+                json!({"id": id, "n": n})
+            }
+            ChatPress::Widget { id, action } => {
+                let mut body = json!({
+                    "id": id,
+                    "n": action.n,
+                    "label": action.label,
+                    "action": {
+                        "name": action.name,
+                        "sourceComponentId": action.source_component_id,
+                        "context": action.context,
+                    },
+                });
+                if !action.key.is_empty() {
+                    body["key"] = json!(action.key);
+                }
+                body
+            }
+        }
+    }
+
+    fn chat_press_outcome(value: Value) -> ChatPressOutcome {
+        ChatPressOutcome {
+            chat_id: value["chat"]["id"].as_str().map(str::to_string),
+            stored_n: value["messages"][0]["n"].as_i64(),
+            seen: value["seen"].as_i64(),
+            message: value["message"].as_str().unwrap_or_default().to_string(),
+            raw: value,
+        }
+    }
+
     pub(crate) fn map_rx<T: Send + 'static>(
         rx: Receiver<Told>,
         f: impl FnOnce(Told) -> Answer<T> + Send + 'static,
@@ -655,7 +724,7 @@ impl Watching {
 
     pub(crate) fn parse_thread_told(told: &Told) -> Answer<ThreadAnswer> {
         if told.ok {
-            ThreadAnswer::parse_value(&told.body)
+            serde_json::from_value::<ThreadAnswer>(told.body.clone())
                 .map_err(|err| format!("could not read the chat: {err}"))
         } else {
             Err(told.message())
@@ -664,7 +733,7 @@ impl Watching {
 
     pub(crate) fn parse_chat_outcome_told(told: Told) -> Answer<ChatPressOutcome> {
         if told.ok {
-            Ok(ChatPressOutcome::from_reply(told.body))
+            Ok(Self::chat_press_outcome(told.body))
         } else {
             Err(told.message())
         }
@@ -1240,7 +1309,7 @@ impl Prw for Watching {
             format!("/api/newticket/draft?chat={chat}"),
         );
         let answer = if told.ok {
-            AnswerDraft::parse_value(&told.body)
+            serde_json::from_value::<AnswerDraft>(told.body.clone())
                 .map(|d| DraftRead::Draft(Box::new(d)))
                 .map_err(|err| err.to_string())
         } else if told.body["written"].is_object() {
@@ -1337,7 +1406,7 @@ impl Prw for Watching {
 
     fn chat_press(&self, press: ChatPress) -> Receiver<Answer<ChatPressOutcome>> {
         let path = Self::chat_press_path(&press);
-        let body = press.to_api_body();
+        let body = Self::chat_press_body(&press);
         let rx = self.tool_post(path, body);
         Self::map_rx(rx, Self::parse_chat_outcome_told)
     }

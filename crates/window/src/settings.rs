@@ -847,6 +847,7 @@ impl SettingsState {
         if res.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.drafts.remove(key);
             self.editing.remove(key);
+            self.refusals.remove(key);
             return None;
         }
         let changed = typed.is_some();

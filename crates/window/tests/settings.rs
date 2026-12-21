@@ -545,6 +545,102 @@ fn a_refused_value_keeps_the_typing_and_shows_the_rule() {
     h.get_by_label("starts with https:// or http://");
 }
 
+#[cfg(feature = "plus")]
+#[test]
+fn escape_on_a_refused_value_brings_the_saved_one_back_without_its_rule() {
+    let mut saved = world();
+    saved.jira.site = "https://jira.example.com".into();
+    let prw = Fake::new(saved);
+    *prw.set_reply.lock().unwrap() = Err("starts with https:// or http://".into());
+    let sets = Arc::clone(&prw.sets);
+    let mut h = harness("refused-site-escape.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(3);
+
+    let site = h.get_by_role_and_label(egui::Role::TextInput, "Site");
+    site.focus();
+    site.type_text("not a url");
+    h.run_steps(2);
+    h.key_press(Key::Enter);
+    h.run_steps(4);
+    h.get_by_label("starts with https:// or http://");
+    assert_eq!(sets.lock().unwrap().len(), 1);
+
+    h.get_by_role_and_label(egui::Role::TextInput, "Site")
+        .focus();
+    h.run_steps(2);
+    h.key_press(Key::Escape);
+    h.run_steps(4);
+    accounts_again(&mut h);
+
+    let shown = h
+        .get_by_role_and_label(egui::Role::TextInput, "Site")
+        .accesskit_node()
+        .value()
+        .unwrap_or_default();
+    assert_eq!(
+        shown, "https://jira.example.com",
+        "Escape shows the saved value"
+    );
+    assert!(
+        h.query_by_label("starts with https:// or http://")
+            .is_none(),
+        "the rule goes with the typed value"
+    );
+    assert_eq!(sets.lock().unwrap().len(), 1, "Escape sends nothing");
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn escape_in_a_field_keeps_the_access_checks_line_under_it() {
+    let prw = Fake::new(world());
+    *prw.access_reply.lock().unwrap() = Ok(Access {
+        ok: false,
+        message: String::new(),
+        fields: std::collections::BTreeMap::from([(
+            "jira_site".to_string(),
+            "GitHub access cannot reach this site".to_string(),
+        )]),
+        lines: Vec::new(),
+    });
+    let sets = Arc::clone(&prw.sets);
+    let mut h = harness("access-escape.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(4);
+    h.get_by_label("Check GitHub access").click();
+    h.run_steps(4);
+    h.get_by_label("GitHub access cannot reach this site");
+
+    h.get_by_role_and_label(egui::Role::TextInput, "Site")
+        .focus();
+    h.run_steps(2);
+    h.key_press(Key::Escape);
+    h.run_steps(4);
+    accounts_again(&mut h);
+
+    h.get_by_label("GitHub access cannot reach this site");
+    assert!(sets.lock().unwrap().is_empty(), "Escape sends nothing");
+}
+
+fn accounts_again(h: &mut Harness<'static, App>) {
+    if h.query_by_role_and_label(egui::Role::TextInput, "Site")
+        .is_some()
+    {
+        return;
+    }
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(4);
+}
+
 #[test]
 fn check_github_access_asks_once() {
     let prw = Fake::new(world());

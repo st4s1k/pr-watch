@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Escape on a refused setting takes its red line away with the typed value
+
+- **Fixed** In Settings, pressing Escape in a field whose value was refused now brings back the saved value and takes the refusal's red line away with it. Before, the line stayed under the field until you typed in it again.
+
 ### A chat you have read loses its unread mark even when the first try to say so failed
 
 - **Fixed** When the app could not note that you read a chat, the window now tries again after the chat's next read. Before, the tab and the ticket's chat icon kept their unread mark until a newer message came.

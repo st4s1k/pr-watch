@@ -116,6 +116,7 @@ const INFO: ProviderInfo = ProviderInfo {
     word: "claude",
     name: "Claude Code",
     sign_in_command: &["claude", "auth", "login"],
+    sign_in_on_terminal: false,
     logged_out_error: LOGGED_OUT,
     probe_url: Some("https://api.anthropic.com/"),
     probe_env: &["PRW_CLAUDE_URL", "ANTHROPIC_BASE_URL"],

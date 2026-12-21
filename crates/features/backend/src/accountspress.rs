@@ -6,7 +6,8 @@ use prw_answers::fields::Fields;
 use prw_answers::refusal::Refusal;
 use prw_answers::settings::{SettingRefused, SettingSaved};
 use prw_core::cli::providers::Providers;
-use prw_firstrun::login::{CliLogin, Target};
+use prw_core::cli::Cli;
+use prw_firstrun::login::CliLogin;
 use prw_settings::accounts::Accounts as RawAccounts;
 use prw_settings::apply::Apply;
 use prw_settings::file::ConfigFile;
@@ -114,8 +115,8 @@ impl AccountRoutes {
         }
     }
 
-    fn start_target(runtime: &AppRuntime, target: Target) -> Result<SignInAnswer, Refusal> {
-        let key = target.key();
+    fn start_target(runtime: &AppRuntime, cli: Cli) -> Result<SignInAnswer, Refusal> {
+        let key = cli.word().to_string();
         let mut slot = runtime
             .sign_in
             .lock()
@@ -130,7 +131,7 @@ impl AccountRoutes {
                 });
             }
         }
-        match CliLogin::start(runtime.parts.programs(), target) {
+        match CliLogin::start(runtime.parts.programs(), cli) {
             Ok(login) => {
                 let state = login.state();
                 slot.insert(key, login);
@@ -145,10 +146,10 @@ impl AccountRoutes {
     }
 
     pub fn sign_in_target_typed(runtime: &AppRuntime, raw: &str) -> Result<SignInAnswer, Refusal> {
-        let Some(target) = Target::parse(raw) else {
+        let Some(cli) = Cli::parse(raw.trim()) else {
             return Err(Refusal::bad_input("unknown sign-in target"));
         };
-        Self::start_target(runtime, target)
+        Self::start_target(runtime, cli)
     }
 
     pub fn sign_in_code_typed(
@@ -156,10 +157,10 @@ impl AccountRoutes {
         raw: &str,
         send: &SignInSend,
     ) -> Result<SignInAnswer, Refusal> {
-        let Some(target) = Target::parse(raw) else {
+        let Some(cli) = Cli::parse(raw.trim()) else {
             return Err(Refusal::bad_input("unknown sign-in target"));
         };
-        let key = target.key();
+        let key = cli.word().to_string();
         let slot = runtime
             .sign_in
             .lock()
@@ -186,10 +187,10 @@ impl AccountRoutes {
     }
 
     pub fn sign_in_cancel_typed(runtime: &AppRuntime, raw: &str) -> Result<String, Refusal> {
-        let Some(target) = Target::parse(raw) else {
+        let Some(cli) = Cli::parse(raw.trim()) else {
             return Err(Refusal::bad_input("unknown sign-in target"));
         };
-        let key = target.key();
+        let key = cli.word().to_string();
         let mut slot = runtime
             .sign_in
             .lock()

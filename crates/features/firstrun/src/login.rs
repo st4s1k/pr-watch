@@ -17,36 +17,6 @@ const READER_GRACE: Duration = Duration::from_millis(500);
 const PTY_COLS: u16 = 120;
 const PTY_ROWS: u16 = 24;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Target {
-    Claude,
-    Agy,
-}
-
-impl Target {
-    pub fn parse(raw: &str) -> Option<Target> {
-        match raw.trim() {
-            "claude" => Some(Target::Claude),
-            "agy" => Some(Target::Agy),
-            _ => None,
-        }
-    }
-
-    pub fn key(&self) -> String {
-        match self {
-            Target::Claude => "claude".to_string(),
-            Target::Agy => "agy".to_string(),
-        }
-    }
-
-    fn program(&self) -> &'static str {
-        match self {
-            Target::Claude => Cli::Claude.word(),
-            Target::Agy => Cli::Agy.word(),
-        }
-    }
-}
-
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Outcome {
     #[default]
@@ -70,7 +40,7 @@ type SharedWriter = Arc<Mutex<Option<Box<dyn Write + Send>>>>;
 type SharedKiller = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
 
 pub struct CliLogin {
-    target: Target,
+    cli: Cli,
     inner: Arc<Mutex<Inner>>,
     writer: SharedWriter,
     killer: SharedKiller,
@@ -217,17 +187,12 @@ fn observe_screen(lines: &[String], now: &mut Inner) {
         .collect();
 }
 
-fn observe_fragment(target: &Target, fragment: &str, now: &mut Inner) {
-    match target {
-        Target::Claude => {
-            if let Some(url) = extract_url(fragment) {
-                now.link = Some(url);
-            }
-            if is_code_prompt(fragment) {
-                now.asks_code = true;
-            }
-        }
-        Target::Agy => {}
+fn observe_fragment(fragment: &str, now: &mut Inner) {
+    if let Some(url) = extract_url(fragment) {
+        now.link = Some(url);
+    }
+    if is_code_prompt(fragment) {
+        now.asks_code = true;
     }
 }
 
@@ -294,7 +259,6 @@ fn flush_utf8_carry(carry: &mut Vec<u8>) -> &'static str {
 }
 
 fn read_stream(
-    target: Target,
     mut from: impl Read + Send + 'static,
     inner: Arc<Mutex<Inner>>,
 ) -> thread::JoinHandle<()> {
@@ -315,11 +279,11 @@ fn read_stream(
                         if !line.is_empty() {
                             now.said.push(line.chars().take(200).collect());
                         }
-                        observe_fragment(&target, &line, &mut now);
+                        observe_fragment(&line, &mut now);
                     }
                     if !pending.trim().is_empty() {
                         let mut now = held(&inner);
-                        observe_fragment(&target, &pending, &mut now);
+                        observe_fragment(&pending, &mut now);
                     }
                 }
             }
@@ -329,35 +293,30 @@ fn read_stream(
         if !rest.is_empty() {
             let mut now = held(&inner);
             now.said.push(rest.chars().take(200).collect());
-            observe_fragment(&target, rest, &mut now);
+            observe_fragment(rest, &mut now);
         }
     })
 }
 
-fn spawn_child(programs: &dyn Programs, target: &Target) -> Result<Child, Error> {
-    match target {
-        Target::Claude => {
-            let command = Cli::Claude.sign_in_command();
-            let program = command[0];
-            programs
-                .find(program)
-                .ok_or_else(|| Error::NotInstalled(program.into()))?;
-            let args: Vec<String> = command[1..].iter().map(|s| (*s).to_string()).collect();
-            programs
-                .spawn_piped(program, &args, &[])
-                .map_err(|why| Error::CannotRun {
-                    cli: program.into(),
-                    why: why.to_string(),
-                })
-        }
-        Target::Agy => unreachable!("agy spawns through pty"),
-    }
+fn spawn_child(programs: &dyn Programs, cli: Cli) -> Result<Child, Error> {
+    let command = cli.sign_in_command();
+    let program = command[0];
+    programs
+        .find(program)
+        .ok_or_else(|| Error::NotInstalled(program.into()))?;
+    let args: Vec<String> = command[1..].iter().map(|s| (*s).to_string()).collect();
+    programs
+        .spawn_piped(program, &args, &[])
+        .map_err(|why| Error::CannotRun {
+            cli: program.into(),
+            why: why.to_string(),
+        })
 }
 
 fn finish_wait(
     ended: &Arc<Mutex<Inner>>,
     clear_killer: &SharedKiller,
-    target: &Target,
+    cli: Cli,
     readers: &[thread::JoinHandle<()>],
     ok: bool,
     timed_out: bool,
@@ -379,9 +338,7 @@ fn finish_wait(
     }
     if ok {
         now.outcome = Outcome::Ok;
-        if matches!(target, Target::Claude | Target::Agy) {
-            Providers::clear_cache();
-        }
+        Providers::clear_cache();
     } else {
         now.outcome = Outcome::Failed;
         let last = now
@@ -390,16 +347,12 @@ fn finish_wait(
             .rev()
             .find(|line| !line.trim().is_empty())
             .cloned();
-        now.error = Some(last.unwrap_or_else(|| format!("{} sign-in failed.", target.program())));
+        now.error = Some(last.unwrap_or_else(|| format!("{} sign-in failed.", cli.word())));
     }
 }
 
-fn start_pty(
-    programs: &dyn Programs,
-    target: Target,
-    timeout: Duration,
-) -> Result<CliLogin, Error> {
-    let command = Cli::Agy.sign_in_command();
+fn start_pty(programs: &dyn Programs, cli: Cli) -> Result<CliLogin, Error> {
+    let command = cli.sign_in_command();
     let program = command[0];
     programs
         .find(program)
@@ -432,7 +385,6 @@ fn start_pty(
     }))));
     let ended = Arc::clone(&inner);
     let clear_killer = Arc::clone(&killer);
-    let done_target = target.clone();
     thread::spawn(move || {
         let mut waited = Duration::ZERO;
         let mut timed_out = false;
@@ -443,7 +395,7 @@ fn start_pty(
             match pty.try_wait() {
                 Ok(Some(ok)) => break Ok(ok),
                 Ok(None) => {
-                    if waited >= timeout {
+                    if waited >= TIMEOUT {
                         timed_out = true;
                         (pty.killer)();
                         break pty.wait();
@@ -456,17 +408,10 @@ fn start_pty(
         };
         let ok = ok.is_ok_and(|success| success);
         pty.close();
-        finish_wait(
-            &ended,
-            &clear_killer,
-            &done_target,
-            &[reader_handle],
-            ok,
-            timed_out,
-        );
+        finish_wait(&ended, &clear_killer, cli, &[reader_handle], ok, timed_out);
     });
     Ok(CliLogin {
-        target,
+        cli,
         inner,
         writer,
         killer,
@@ -475,19 +420,11 @@ fn start_pty(
 }
 
 impl CliLogin {
-    pub fn start(programs: &dyn Programs, target: Target) -> Result<CliLogin, Error> {
-        Self::start_with_timeout(programs, target, TIMEOUT)
-    }
-
-    pub fn start_with_timeout(
-        programs: &dyn Programs,
-        target: Target,
-        timeout: Duration,
-    ) -> Result<CliLogin, Error> {
-        if matches!(target, Target::Agy) {
-            return start_pty(programs, target, timeout);
+    pub fn start(programs: &dyn Programs, cli: Cli) -> Result<CliLogin, Error> {
+        if cli.provider().info().sign_in_on_terminal {
+            return start_pty(programs, cli);
         }
-        let mut child = spawn_child(programs, &target)?;
+        let mut child = spawn_child(programs, cli)?;
         let inner = Arc::new(Mutex::new(Inner::default()));
         let stdin_box = child
             .stdin
@@ -498,11 +435,11 @@ impl CliLogin {
             child
                 .stdout
                 .take()
-                .map(|out| read_stream(target.clone(), out, Arc::clone(&inner))),
+                .map(|out| read_stream(out, Arc::clone(&inner))),
             child
                 .stderr
                 .take()
-                .map(|err| read_stream(target.clone(), err, Arc::clone(&inner))),
+                .map(|err| read_stream(err, Arc::clone(&inner))),
         ]
         .into_iter()
         .flatten()
@@ -510,7 +447,6 @@ impl CliLogin {
         let killer: SharedKiller = Arc::new(Mutex::new(None));
         let ended = Arc::clone(&inner);
         let clear_killer = Arc::clone(&killer);
-        let done_target = target.clone();
         thread::spawn(move || {
             let mut waited = Duration::ZERO;
             let mut timed_out = false;
@@ -522,7 +458,7 @@ impl CliLogin {
                 match child.try_wait() {
                     Ok(Some(status)) => break Ok(status),
                     Ok(None) => {
-                        if waited >= timeout {
+                        if waited >= TIMEOUT {
                             timed_out = true;
                             let _ = child.kill();
                             break child.wait();
@@ -536,14 +472,14 @@ impl CliLogin {
             finish_wait(
                 &ended,
                 &clear_killer,
-                &done_target,
+                cli,
                 &readers,
                 status.is_ok_and(|s| s.success()),
                 timed_out,
             );
         });
         Ok(CliLogin {
-            target,
+            cli,
             inner,
             writer,
             killer,
@@ -551,21 +487,17 @@ impl CliLogin {
         })
     }
 
-    pub fn target(&self) -> &Target {
-        &self.target
-    }
-
     pub fn send_code(&self, code: &str) -> Result<(), Error> {
         let trimmed = code.trim();
         let line_end = if self.is_pty { "\r" } else { "\n" };
         let mut writer = held(&self.writer);
         let Some(pipe) = writer.as_mut() else {
-            return Err(Error::NotRunning(self.target.key()));
+            return Err(Error::NotRunning(self.cli.word().to_string()));
         };
         pipe.write_all(format!("{trimmed}{line_end}").as_bytes())
             .and_then(|()| pipe.flush())
             .map_err(|why| Error::CannotRun {
-                cli: self.target.program().into(),
+                cli: self.cli.word().into(),
                 why: why.to_string(),
             })
     }
@@ -574,12 +506,12 @@ impl CliLogin {
         let line_end = if self.is_pty { b"\r" } else { b"\n" };
         let mut writer = held(&self.writer);
         let Some(pipe) = writer.as_mut() else {
-            return Err(Error::NotRunning(self.target.key()));
+            return Err(Error::NotRunning(self.cli.word().to_string()));
         };
         pipe.write_all(line_end)
             .and_then(|()| pipe.flush())
             .map_err(|why| Error::CannotRun {
-                cli: self.target.program().into(),
+                cli: self.cli.word().into(),
                 why: why.to_string(),
             })
     }
@@ -600,7 +532,7 @@ impl CliLogin {
     pub fn state(&self) -> Value {
         let now = held(&self.inner);
         json!({
-            "target": self.target.key(),
+            "target": self.cli.word(),
             "link": now.link.clone().unwrap_or_default(),
             "asksCode": now.asks_code,
             "asksEnter": now.asks_enter,

@@ -19,6 +19,7 @@ pub struct ProviderInfo {
     pub word: &'static str,
     pub name: &'static str,
     pub sign_in_command: &'static [&'static str],
+    pub sign_in_on_terminal: bool,
     pub logged_out_error: &'static str,
     pub probe_url: Option<&'static str>,
     pub probe_env: &'static [&'static str],

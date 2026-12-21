@@ -97,6 +97,7 @@ const INFO: ProviderInfo = ProviderInfo {
     word: "agy",
     name: "Antigravity",
     sign_in_command: &["agy", "acp", "--login"],
+    sign_in_on_terminal: true,
     logged_out_error: LOGGED_OUT,
     probe_url: None,
     probe_env: &[],

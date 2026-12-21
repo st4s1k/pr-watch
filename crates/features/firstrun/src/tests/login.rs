@@ -13,7 +13,7 @@ use prw_core::programs::{MockPrograms, SpawnedPty};
 use serde_json::Value;
 
 use super::CliLogin;
-use super::Target;
+use prw_core::cli::Cli;
 
 #[cfg(unix)]
 fn temp_dir(name: &str) -> PathBuf {
@@ -37,12 +37,13 @@ fn wait_for(login: &CliLogin, what: &str, ready: impl Fn(&Value) -> bool) -> Val
 }
 
 #[test]
-fn target_parse_takes_claude_and_agy_and_no_gh() {
-    assert_eq!(Target::parse("claude"), Some(Target::Claude));
-    assert_eq!(Target::parse("agy"), Some(Target::Agy));
-    assert_eq!(Target::parse("gh"), None);
-    assert_eq!(Target::parse("gh:git.acme.test"), None);
-    assert_eq!(Target::parse(""), None);
+fn a_sign_in_names_claude_or_agy_and_never_gh() {
+    let named = |raw: &str| Cli::parse(raw.trim());
+    assert_eq!(named("claude"), Some(Cli::Claude));
+    assert_eq!(named("agy"), Some(Cli::Agy));
+    assert_eq!(named("gh"), None);
+    assert_eq!(named("gh:git.acme.test"), None);
+    assert_eq!(named(""), None);
 }
 
 #[test]
@@ -132,7 +133,7 @@ fn claude_recipe_reads_link_and_sends_pasted_code() {
 
     let programs = claude_programs(&script);
 
-    let login = CliLogin::start(&programs, Target::Claude).expect("claude login starts");
+    let login = CliLogin::start(&programs, Cli::Claude).expect("claude login starts");
     wait_for(&login, "prompt", |state| {
         state["link"] == "https://claude.ai/oauth/authorize?code=1" && state["asksCode"] == true
     });
@@ -212,7 +213,7 @@ fn agy_pty_recipe_reads_url_and_sends_code() {
         drop(out_driver);
     });
 
-    let target = Target::parse("agy").expect("agy target");
+    let cli = Cli::parse("agy").expect("agy cli");
     let mut programs = MockPrograms::new();
     programs
         .expect_find()
@@ -257,7 +258,7 @@ fn agy_pty_recipe_reads_url_and_sends_code() {
             ))
         });
 
-    let login = CliLogin::start(&programs, target).expect("agy login starts");
+    let login = CliLogin::start(&programs, cli).expect("agy login starts");
     wait_for(&login, "agy prompt", |state| {
         state["link"] == "https://accounts.google.com/o/oauth2/v2/auth?client_id=test-agy"
             && state["asksCode"] == true
@@ -285,7 +286,7 @@ fn a_claude_sign_in_is_done_when_claude_ends_even_if_a_helper_it_started_runs_on
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     let programs = claude_programs(&script);
 
-    let login = CliLogin::start(&programs, Target::Claude).expect("claude login starts");
+    let login = CliLogin::start(&programs, Cli::Claude).expect("claude login starts");
     let began = Instant::now();
     let mut state = login.state();
     while state["done"] != true && began.elapsed() < Duration::from_secs(5) {
@@ -346,7 +347,6 @@ mod random_texts {
 
     use super::super::{
         extract_url, extract_url_from_screen, observe_fragment, observe_screen, strip_ansi, Inner,
-        Target,
     };
 
     fn screens() -> BoxedStrategy<String> {
@@ -381,9 +381,7 @@ mod random_texts {
             let _ = extract_url_from_screen(&lines);
             let mut now = Inner::default();
             observe_screen(&lines, &mut now);
-            for target in [Target::Claude, Target::Agy] {
-                observe_fragment(&target, &text, &mut now);
-            }
+            observe_fragment(&text, &mut now);
         }
 
         #[test]

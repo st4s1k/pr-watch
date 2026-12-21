@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 use super::*;
 use crate::docs::{heading, memory, paragraph};
+use prw_types::fresh_dir;
 
 fn text(nodes: &[Value]) -> String {
     adf::plain(&json!({"type": "doc", "content": nodes}))
@@ -115,9 +116,7 @@ fn forget_does_not_panic_when_the_note_was_swept_or_replaced() {
 
 #[test]
 fn concurrent_keep_calls_across_connections_lose_no_words() {
-    let dir = std::env::temp_dir().join(format!("prw-words-keep-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-words-keep");
     let path = dir.join("pr-watch.db");
     let first = prw_store::store::open(&path).unwrap();
     let second = prw_store::store::open(&path).unwrap();

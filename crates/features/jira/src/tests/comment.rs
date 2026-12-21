@@ -9,6 +9,7 @@ use serde_json::json;
 
 use super::*;
 use crate::docs::{doc, heading, kept, paragraph};
+use prw_types::fresh_dir;
 
 fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
@@ -17,9 +18,7 @@ fn tk(raw: &str) -> TicketKey {
 fn state() -> (StateDir, std::path::PathBuf) {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("prw-comment-{}-{next}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-comment-{next}"));
     (StateDir::new(&dir), dir)
 }
 

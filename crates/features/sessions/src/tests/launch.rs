@@ -40,6 +40,18 @@ fn a_review_adds_the_tickets_folder_when_it_exists() {
 }
 
 #[test]
+fn a_review_finds_the_tickets_folder_under_home_when_only_userprofile_is_set() {
+    let home = std::env::temp_dir().join(format!("prw-userprofile-{}", std::process::id()));
+    let tickets = home.join("tickets");
+    std::fs::create_dir_all(&tickets).unwrap();
+    std::env::remove_var("HOME");
+    std::env::set_var("USERPROFILE", &home);
+    let found = Launcher::tickets_folder("~/tickets", Kind::Review);
+    let _ = std::fs::remove_dir_all(&home);
+    assert_eq!(found, Some(tickets));
+}
+
+#[test]
 fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_more() {
     let state = StateDir::new("/s");
     with_launcher(&state, |launcher| {

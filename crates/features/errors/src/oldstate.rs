@@ -7,6 +7,7 @@ use prw_core::process::Failed;
 use prw_core::programs::Programs;
 use prw_store::check::Round;
 use prw_store::keep;
+use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
 
 use crate::{Record, Report};
@@ -140,7 +141,7 @@ pub fn look(round: &mut Round, programs: &dyn Programs) {
     }
     let old = OldState {
         state_dir,
-        home: std::env::var_os("HOME").map(PathBuf::from),
+        home: Computer::user_dir(),
         programs,
     };
     let folders = old.old_folders();

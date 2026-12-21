@@ -1,5 +1,6 @@
 use std::fmt::Write as _;
 
+use crate::computer::Computer;
 use crate::gitlogin::GitLogin;
 use crate::prkey::PrNumber;
 use crate::reponame::RepoName;
@@ -25,11 +26,12 @@ impl Repo {
     }
 
     pub fn your_folder(&self) -> Option<std::path::PathBuf> {
-        let home = crate::computer::Computer::user_dir()?;
-        let folder = match self.folder.strip_prefix("~/") {
-            _ if self.folder.is_empty() => home.join("Workspace").join(self.repo.name()),
-            Some(rest) => home.join(rest),
-            None => std::path::PathBuf::from(&self.folder),
+        let folder = if self.folder.is_empty() {
+            Computer::user_dir()?
+                .join("Workspace")
+                .join(self.repo.name())
+        } else {
+            Computer::expand_home(&self.folder)
         };
         folder.is_dir().then_some(folder)
     }

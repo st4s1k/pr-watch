@@ -36,6 +36,7 @@ use crate::traymenu::Choice;
 use crate::welcome::Shown;
 use crate::whatsnew::WhatsNewState;
 use eframe::egui::{self, Context, Rect, Ui};
+use prw_types::computer::Computer;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -418,10 +419,7 @@ impl App {
         if let Some(first) = self.state.terminal.folders.first() {
             return first.path.clone();
         }
-        std::env::var_os("HOME")
-            .or_else(|| std::env::var_os("USERPROFILE"))
-            .filter(|value| !value.is_empty())
-            .map(PathBuf::from)
+        Computer::user_dir()
             .or_else(|| std::env::current_dir().ok())
             .unwrap_or_else(|| PathBuf::from("."))
     }

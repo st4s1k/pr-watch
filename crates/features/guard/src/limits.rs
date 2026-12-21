@@ -1,4 +1,5 @@
 use prw_types::binary::Binary;
+use prw_types::computer::Computer;
 use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
 use prw_types::System;
@@ -198,7 +199,7 @@ impl Limits {
         let mut line = format!("{path} is outside your folders; read only inside them");
         let expanded = expand(path);
         let resolved = resolve(&expanded, cwd);
-        let home = dirs_home().map(|home| home.to_string_lossy().into_owned());
+        let home = Computer::user_dir().map(|home| home.to_string_lossy().into_owned());
         if kinds::has_word(self.kind, Word::Libfile) {
             if let Some(usage) = home.and_then(|home| (self.in_cache)(path, &home, cwd)) {
                 let _ = write!(line, "; it is in a package cache: {}", Binary::said(usage));
@@ -342,17 +343,7 @@ fn inside(path: &Path, folders: &[PathBuf]) -> bool {
 }
 
 pub(crate) fn expand(path: &str) -> PathBuf {
-    match (path.strip_prefix("~/"), dirs_home()) {
-        (Some(rest), Some(home)) => home.join(rest),
-        (None, Some(home)) if path == "~" => home,
-        _ => PathBuf::from(path),
-    }
-}
-
-fn dirs_home() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
+    Computer::expand_home(path)
 }
 
 fn is_under_skills(expanded: &Path, resolved: &Path, cwd: &Path) -> bool {

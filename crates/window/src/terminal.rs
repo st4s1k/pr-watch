@@ -2,6 +2,7 @@ use crate::prw::Prw;
 use crate::sessions::ScreenSize;
 use crate::terminaldata::{TermPos, TermRange, TerminalFolder, TerminalSnapshot};
 use eframe::egui;
+use prw_types::computer::Computer;
 use prw_ui::tabs::TabMark;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -93,7 +94,7 @@ pub struct TerminalTab {
 
 impl TerminalTab {
     pub fn folder_name(&self) -> String {
-        if let Some(home) = home_dir() {
+        if let Some(home) = Computer::user_dir() {
             if self.cwd == home {
                 return "Home".to_string();
             }
@@ -165,7 +166,7 @@ impl TerminalState {
     }
 
     pub fn display_cwd(path: &Path) -> String {
-        if let Some(home) = home_dir() {
+        if let Some(home) = Computer::user_dir() {
             if let Ok(rest) = path.strip_prefix(&home) {
                 if rest.as_os_str().is_empty() {
                     return "~".to_string();
@@ -314,14 +315,4 @@ impl TerminalState {
             }
         }
     }
-}
-
-fn home_dir() -> Option<PathBuf> {
-    #[cfg(windows)]
-    let key = "USERPROFILE";
-    #[cfg(not(windows))]
-    let key = "HOME";
-    std::env::var_os(key)
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
 }

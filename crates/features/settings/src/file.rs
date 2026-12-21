@@ -106,13 +106,7 @@ impl<'a> ConfigFile<'a> {
     }
 
     pub fn expand(path: &str) -> PathBuf {
-        match (
-            path.strip_prefix("~/").or((path == "~").then_some("")),
-            Computer::user_dir(),
-        ) {
-            (Some(rest), Some(dir)) => dir.join(rest),
-            _ => PathBuf::from(path),
-        }
+        Computer::expand_home(path)
     }
 
     pub fn moved(raw: &Value) -> Value {

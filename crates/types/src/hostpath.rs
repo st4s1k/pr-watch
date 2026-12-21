@@ -110,6 +110,18 @@ impl HostPath {
         }
     }
 
+    pub fn expand_home(system: System, text: &str, home: Option<&Path>) -> PathBuf {
+        let rest = if text == "~" {
+            Some("")
+        } else {
+            Self::strip_home(system, text)
+        };
+        match (rest, home) {
+            (Some(rest), Some(home)) => home.join(rest),
+            _ => PathBuf::from(text),
+        }
+    }
+
     pub fn is_whole(system: System, path: &str) -> bool {
         match system {
             System::Mac | System::Linux => path.starts_with('/') || path.starts_with("~/"),

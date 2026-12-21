@@ -118,3 +118,37 @@ fn windows_canonical_strips_verbatim_and_matches_short_names_and_case() {
     assert!(HostPath::same(&canon, &upper));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn expand_home_joins_a_tilde_path_onto_home_and_leaves_the_rest() {
+    let home = Path::new("/h");
+    let joined = |rest: &str| Some(home.join(rest));
+    for system in [System::Mac, System::Linux, System::Windows] {
+        let windows = system == System::Windows;
+        let cases = [
+            ("~", Some(home.to_path_buf())),
+            ("~/a/b", joined("a/b")),
+            (r"~\a\b", if windows { joined(r"a\b") } else { None }),
+            ("/abs", None),
+            (r"C:\x", None),
+            ("~user/x", None),
+            ("~~/x", None),
+            ("", None),
+        ];
+        for (text, want) in cases {
+            let want = want.unwrap_or_else(|| Path::new(text).to_path_buf());
+            assert_eq!(
+                HostPath::expand_home(system, text, Some(home)),
+                want,
+                "{system:?} {text:?}"
+            );
+        }
+        for text in ["~", "~/a/b", r"~\a\b", "/abs", ""] {
+            assert_eq!(
+                HostPath::expand_home(system, text, None),
+                Path::new(text),
+                "{system:?} {text:?} with no home"
+            );
+        }
+    }
+}

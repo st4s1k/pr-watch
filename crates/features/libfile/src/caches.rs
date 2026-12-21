@@ -1,4 +1,7 @@
 use prw_types::binary::Binary;
+use prw_types::computer::Computer;
+use prw_types::hostpath::HostPath;
+use prw_types::System;
 use std::env;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -79,13 +82,13 @@ pub struct Caches {
 }
 
 impl Caches {
-    pub fn here(home: &str) -> Caches {
+    pub fn here(home: &Path) -> Caches {
         Caches::at(home, &env::current_dir().unwrap_or_default())
     }
 
-    pub fn at(home: &str, dir: &Path) -> Caches {
+    pub fn at(home: &Path, dir: &Path) -> Caches {
         Caches {
-            home: PathBuf::from(home),
+            home: home.to_path_buf(),
             checkout: checkout_of(dir),
         }
     }
@@ -143,8 +146,8 @@ impl Caches {
             Base::Home => (&self.home, true),
             Base::Checkout => (self.checkout.as_ref()?, false),
         };
-        let base = prw_types::hostpath::HostPath::canonical(base).ok()?;
-        let root = prw_types::hostpath::HostPath::canonical(&base.join(row.root)).ok()?;
+        let base = HostPath::canonical(base).ok()?;
+        let root = HostPath::canonical(&base.join(row.root)).ok()?;
         (linkable || root == base.join(row.root)).then_some(root)
     }
 
@@ -170,9 +173,10 @@ impl Caches {
 }
 
 pub fn in_a_cache(shown: &str, home: &str, dir: &Path) -> bool {
+    let home = Path::new(home);
     let full = dir.join(expand(shown, home));
     let caches = Caches::at(home, dir);
-    if let Ok(real) = prw_types::hostpath::HostPath::canonical(&full) {
+    if let Ok(real) = HostPath::canonical(&full) {
         return caches.check_search(&real, shown).is_ok();
     }
     if full.components().any(|part| part == Component::ParentDir) {
@@ -180,12 +184,12 @@ pub fn in_a_cache(shown: &str, home: &str, dir: &Path) -> bool {
     }
     full.ancestors()
         .skip(1)
-        .find_map(|folder| prw_types::hostpath::HostPath::canonical(folder).ok())
+        .find_map(|folder| HostPath::canonical(folder).ok())
         .is_some_and(|real| real.is_dir() && caches.check_search(&real, shown).is_ok())
 }
 
 fn checkout_of(dir: &Path) -> Option<PathBuf> {
-    let real = prw_types::hostpath::HostPath::canonical(dir).ok()?;
+    let real = HostPath::canonical(dir).ok()?;
     real.ancestors()
         .find(|folder| folder.join(".git").exists())
         .map(Path::to_path_buf)
@@ -235,21 +239,20 @@ pub fn read(args: &[String]) -> Reply {
     }
 }
 
-fn here() -> Result<(String, Caches), Failure> {
-    let home = env::var("HOME").map_err(|_| fail(2, "HOME is not set".into()))?;
+fn here() -> Result<(PathBuf, Caches), Failure> {
+    let home = Computer::user_dir().ok_or_else(|| fail(2, "HOME is not set".into()))?;
     let caches = Caches::here(&home);
     Ok((home, caches))
 }
 
-fn resolve(shown: &str, home: &str) -> Result<PathBuf, Failure> {
-    prw_types::hostpath::HostPath::canonical(&expand(shown, home))
-        .map_err(|_| fail(2, format!("no such file: {shown}")))
+fn resolve(shown: &str, home: &Path) -> Result<PathBuf, Failure> {
+    HostPath::canonical(&expand(shown, home)).map_err(|_| fail(2, format!("no such file: {shown}")))
 }
 
-fn expand(path: &str, home: &str) -> PathBuf {
-    match path.strip_prefix("~/") {
-        Some(rest) => Path::new(home).join(rest),
-        None if path == "~" => PathBuf::from(home),
-        None => PathBuf::from(path),
-    }
+fn expand(path: &str, home: &Path) -> PathBuf {
+    HostPath::expand_home(System::current(), path, Some(home))
 }
+
+#[cfg(test)]
+#[path = "tests/caches.rs"]
+mod tests;

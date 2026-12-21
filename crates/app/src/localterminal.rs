@@ -1,12 +1,15 @@
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use prw_adapters::session::localpty::{LocalPty, LocalPtySnapshot};
 use prw_core::config::Settings;
 use prw_core::log::OrLog;
 use prw_core::session::{LocalHue, LocalRun, LocalSize};
+use prw_types::computer::Computer;
+use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
+use prw_types::System;
 use prw_window::sessions::{RunStyle, ScreenHue, ScreenRun, ScreenSize};
 use prw_window::terminaldata::{TermCursor, TerminalError, TerminalFolder, TerminalSnapshot};
 use prw_window::wake::Wake;
@@ -66,7 +69,7 @@ impl LocalTerminal {
     }
 
     pub fn folders(&self) -> Vec<TerminalFolder> {
-        let home = home_dir();
+        let home = Computer::user_dir();
         let mut seen = HashSet::new();
         let mut out = Vec::new();
         for (repo, number, path) in self.state_dir.pr_worktrees() {
@@ -80,7 +83,7 @@ impl LocalTerminal {
             }
         }
         for repo in Settings::of(&self.state_dir).watched() {
-            let expanded = expand_tilde(&repo.folder, home.as_deref());
+            let expanded = HostPath::expand_home(System::current(), &repo.folder, home.as_deref());
             if expanded.is_dir() && seen.insert(expanded.clone()) {
                 out.push(TerminalFolder {
                     label: repo.name.as_str().to_string(),
@@ -149,28 +152,6 @@ impl LocalTerminal {
             LocalHue::Rgb { r, g, b } => ScreenHue::Rgb(r, g, b),
         }
     }
-}
-
-fn home_dir() -> Option<PathBuf> {
-    #[cfg(windows)]
-    let key = "USERPROFILE";
-    #[cfg(not(windows))]
-    let key = "HOME";
-    std::env::var_os(key)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-}
-
-fn expand_tilde(raw: &str, home: Option<&Path>) -> PathBuf {
-    if let (Some(rest), Some(home)) = (raw.strip_prefix("~/"), home) {
-        return home.join(rest);
-    }
-    if raw == "~" {
-        if let Some(home) = home {
-            return home.to_path_buf();
-        }
-    }
-    PathBuf::from(raw)
 }
 
 #[cfg(test)]

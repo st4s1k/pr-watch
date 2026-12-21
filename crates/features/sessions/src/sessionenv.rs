@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use prw_core::config::Settings;
 use prw_core::session::env::DockerEnv;
 use prw_core::session::Kind;
+use prw_types::computer::Computer;
 use prw_types::paths;
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
@@ -32,11 +33,7 @@ impl<'a> SessionEnv<'a> {
         if setting.is_empty() || !matches!(kind, Kind::Review) {
             return None;
         }
-        let home = std::env::var_os("HOME").map(PathBuf::from);
-        let dir = match (setting.strip_prefix("~/"), home) {
-            (Some(rest), Some(home)) => home.join(rest),
-            _ => PathBuf::from(setting),
-        };
+        let dir = Computer::expand_home(setting);
         dir.is_dir().then_some(dir)
     }
 

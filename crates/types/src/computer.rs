@@ -2,6 +2,9 @@ use num_traits::ToPrimitive;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::hostpath::HostPath;
+use crate::System;
+
 pub struct Computer;
 
 impl Computer {
@@ -41,6 +44,10 @@ impl Computer {
             .filter(|dir| !dir.is_empty())
             .map(PathBuf::from)
             .or_else(dirs::home_dir)
+    }
+
+    pub fn expand_home(text: &str) -> PathBuf {
+        HostPath::expand_home(System::current(), text, Self::user_dir().as_deref())
     }
 
     pub fn cores() -> usize {

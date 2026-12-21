@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A path that starts with ~ opens the same folder everywhere, on Windows too
+
+- **Fixed** On Windows, a setting that starts with `~` or `~\` now opens the folder under your home everywhere the app reads it: the tickets folder of a review, a repo's folder, the terminal's folders and `prw libfile`.
+
 ### A story with words to add reads its Jira comments once a check
 
 - **Changed** When words wait for a story's status comment, a check now reads the story's Jira comments once instead of twice.

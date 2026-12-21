@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use prw_core::config::Settings;
 use prw_types::computer::Computer;
 use prw_types::failure::{usage, Failure};
+use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
+use prw_types::System;
 
 const EXTERNAL: &str = "_external";
 
@@ -21,11 +23,13 @@ impl Filing {
                 "tickets_dir is not set: set it in Settings to say where ticket folders go",
             ));
         }
-        let dir = match dir.strip_prefix("~/") {
-            Some(rest) => Computer::user_dir().unwrap_or_default().join(rest),
-            None => PathBuf::from(dir),
-        };
-        Ok(Self { dir })
+        Ok(Self::at(dir, Computer::user_dir().as_deref()))
+    }
+
+    fn at(setting: &str, home: Option<&Path>) -> Self {
+        Self {
+            dir: HostPath::expand_home(System::current(), setting, home),
+        }
     }
 
     pub fn dir(&self) -> &Path {
@@ -107,3 +111,7 @@ impl Filing {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/filing.rs"]
+mod tests;

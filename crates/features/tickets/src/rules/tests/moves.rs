@@ -447,3 +447,130 @@ fn a_move_ask_that_stands_for_the_same_target_is_kept_quietly_unless_fully_autom
         Some(Need::Move("Pending".into()))
     );
 }
+
+#[test]
+fn an_ask_kept_for_another_point_of_the_same_ticket_is_not_this_slots() {
+    let (one, rows, at) = (owed("pr"), wanted("ask"), in_progress());
+    let before = asked_before("merge", "Pending", false);
+    let turned = owing(&one, &rows, Some(&before), &at)
+        .decide(&read_columns())
+        .unwrap();
+    assert_eq!(
+        turned.line.as_deref(),
+        Some("PRJ-1: asks to move to Pending")
+    );
+}
+
+#[test]
+fn a_slot_stuck_at_another_status_than_where_the_ticket_stands_is_moved_again() {
+    let (one, rows, at) = (owed("pr"), wanted("auto"), in_progress());
+    let before = json!({"issue": KEY, "point": "pr", "state": "stuck", "from": "To Do", "target": "Pending"});
+    assert_eq!(
+        owing(&one, &rows, Some(&before), &at)
+            .decide(&read_columns())
+            .err(),
+        Some(Need::Move("Pending".into()))
+    );
+}
+
+fn story_waiting_on(at: &Standing, known: &Known, before: Option<&Value>) -> Turned {
+    let story = owed("story");
+    let rows = vec![("story", (Some("Ready to Test".into()), "auto".into()))];
+    owing(&story, &rows, before, at).decide(known).unwrap()
+}
+
+#[test]
+fn a_story_move_still_ahead_waits_while_its_wait_stands_and_says_so_once() {
+    let at = in_progress();
+    let mut known = read_columns();
+    known.wait = Fact::Read(Some(Wait::Finishing("PRJ-2".into())));
+    let turned = story_waiting_on(&at, &known, None);
+    let Turn::Holds(flag) = &turned.turn else {
+        panic!("{turned:?}");
+    };
+    assert_eq!(flag["state"], json!("waits"));
+    assert_eq!(flag["said"], json!("Waits for PRJ-2 to finish."));
+    assert_eq!(
+        turned.line.as_deref(),
+        Some("PRJ-1: waits for PRJ-2 to finish.")
+    );
+    let again = story_waiting_on(&at, &known, Some(flag));
+    assert_eq!(again.line, None);
+}
+
+#[test]
+fn a_story_already_past_its_move_is_passed_whatever_it_waits_on() {
+    let columns: Columns = [
+        vec!["In Progress".into()],
+        vec!["Ready to Test".into()],
+        vec!["Testing".into()],
+    ]
+    .into_iter()
+    .collect();
+    let known = Known {
+        columns: Fact::Read(Some(columns)),
+        wait: Fact::Read(Some(Wait::Finishing("PRJ-2".into()))),
+        qa: Some(Ok(Qa::Can)),
+        ..Known::default()
+    };
+    let at = Standing {
+        status: "Testing".into(),
+        category: "indeterminate".into(),
+    };
+    assert_eq!(story_waiting_on(&at, &known, None).turn, Turn::Passed);
+}
+
+#[test]
+fn a_move_jira_has_no_way_for_holds_stuck_and_one_with_nothing_left_passes() {
+    let (one, rows, at) = (owed("pr"), wanted("auto"), in_progress());
+    let mut known = read_columns();
+    known.moved = Some(Ok(format!(
+        "{STUCK} from In Progress to Pending.\nIt offers Done."
+    )));
+    let turned = owing(&one, &rows, None, &at).decide(&known).unwrap();
+    let Turn::Holds(flag) = &turned.turn else {
+        panic!("{turned:?}");
+    };
+    assert_eq!(flag["state"], json!("stuck"));
+    assert_eq!(
+        turned.line,
+        Some(format!("PRJ-1: {STUCK} from In Progress to Pending."))
+    );
+
+    known.moved = Some(Ok(format!("{PAST} it already stands past Pending.")));
+    let turned = owing(&one, &rows, None, &at).decide(&known).unwrap();
+    assert_eq!(turned.turn, Turn::Passed);
+}
+
+#[test]
+fn only_a_held_ask_that_carries_the_checks_leaves_the_column() {
+    let carry = [(
+        "hand",
+        Turn::Holds(json!({"state": "asked", "carry": true})),
+    )];
+    assert_eq!(
+        settle(Step::YourCall, None, &carry).decide().left,
+        Some(Left {
+            hand_at: None,
+            closed: false,
+        })
+    );
+    let plain = [("pr", Turn::Holds(json!({"state": "asked", "carry": false})))];
+    assert_eq!(settle(Step::YourCall, None, &plain).decide().left, None);
+}
+
+#[test]
+fn a_blocked_move_keeps_its_last_flag_and_a_wait_only_while_the_wait_stands() {
+    let waits = json!({"column": "merged", "state": "waits", "said": "Waits for PRJ-2 to finish."});
+    let asked = json!({"column": "merged", "state": "asked", "said": "Move it?"});
+    let state_after = |wait_stands: bool, kept: &Value| {
+        let turns = [("story", Turn::Blocked { wait_stands })];
+        settle(Step::YourCall, Some(kept), &turns)
+            .decide()
+            .flag
+            .map(|flag| flag["state"].clone())
+    };
+    assert_eq!(state_after(true, &waits), Some(json!("waits")));
+    assert_eq!(state_after(false, &waits), None);
+    assert_eq!(state_after(false, &asked), Some(json!("asked")));
+}

@@ -155,6 +155,38 @@ impl Fake {
             .collect()
     }
 
+    fn issue_of(v: &Value) -> JiraIssue {
+        JiraIssue {
+            key: text(v, "key"),
+            summary: text(v, "summary"),
+            kind: text(v, "type"),
+            status: text(v, "status"),
+            assignee: text(v, "assignee"),
+            updated: text(v, "updated"),
+            links: strings(&v["links"]),
+            how: v["how"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(k, w)| (k.clone(), w.as_str().unwrap_or_default().to_string()))
+                .collect(),
+        }
+    }
+
+    fn event_of(v: &Value) -> JiraEvent {
+        JiraEvent {
+            at: text(v, "at"),
+            who: text(v, "who"),
+            kind: text(v, "kind"),
+            field: text(v, "field"),
+            from: text(v, "from"),
+            to: text(v, "to"),
+            what: text(v, "what"),
+            url: text(v, "url"),
+            via: Vec::new(),
+        }
+    }
+
     fn jira(&self) -> Result<&Value, Error> {
         let jira = &self.facts["jira"];
         if jira.is_null() {
@@ -308,7 +340,7 @@ impl Facts for Fake {
             .collect()
     }
 
-    fn pr_info(&self, _repo: &Path, pr: &GhPr) -> Review {
+    fn pr_info(&self, pr: &GhPr) -> Review {
         let number = pr.number.to_string();
         let checks = &self.facts["checks"][&number];
         let mut said = serde_json::json!({"checks": if checks.is_null() { serde_json::json!([]) } else { checks.clone() }});
@@ -352,7 +384,7 @@ impl Facts for Fake {
             .into_iter()
             .flatten()
             .filter(|(key, _)| keys.contains(key))
-            .map(|(_, issue)| JiraIssue::from_json(issue))
+            .map(|(_, issue)| Self::issue_of(issue))
             .collect())
     }
 
@@ -365,7 +397,7 @@ impl Facts for Fake {
             .as_array()
             .into_iter()
             .flatten()
-            .map(JiraEvent::from_json)
+            .map(Self::event_of)
             .collect())
     }
 

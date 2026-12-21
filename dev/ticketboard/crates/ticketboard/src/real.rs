@@ -173,20 +173,6 @@ impl Real {
             .unwrap_or_default()
     }
 
-    fn prs_naming(&self, repo: &Path, key: &str) -> Option<Vec<GhPr>> {
-        let (host, _) = self.origin(repo)?;
-        let args = [
-            "api",
-            "graphql",
-            "-f",
-            &format!("query={KEY_PRS}"),
-            "-f",
-            &format!("q=\"{key}\" type:pr"),
-        ];
-        let found = self.gh(&host, &args.map(String::from))?;
-        GhPr::naming(&found, key)
-    }
-
     fn opened(&self) -> Result<&Jira, Error> {
         let opened = self.jira.get_or_init(|| Jira::open(&self.config));
         opened.as_ref().map_err(Error::jira_open)
@@ -217,20 +203,6 @@ impl Real {
         }
         let me = text(&self.jira_get("/rest/api/3/myself")?, "accountId");
         Ok(self.me.get_or_init(|| me).clone())
-    }
-
-    pub(crate) fn probe(
-        &self,
-        keys: &[String],
-        parent: &str,
-    ) -> Result<BTreeMap<String, String>, Error> {
-        let jql = format!("key in ({}) OR parent = {parent}", keys.join(","));
-        let body = json!({"jql": jql, "fields": ["updated"], "maxResults": 100});
-        let found = self
-            .opened()?
-            .search(&body)
-            .map_err(|fail| Error::jira_call(&fail))?;
-        Ok(stamps_of_search(&found))
     }
 }
 
@@ -506,21 +478,13 @@ impl Facts for Real {
             .collect()
     }
 
-    fn pr_info(&self, _repo: &Path, pr: &GhPr) -> Review {
+    fn pr_info(&self, pr: &GhPr) -> Review {
         let place = host_repo(&pr.url);
-        let number: String = pr
-            .url
-            .split("/pull/")
-            .nth(1)
-            .map_or("", |tail| tail)
-            .chars()
-            .take_while(char::is_ascii_digit)
-            .collect();
         let mut at = place.split('/');
         let (Some(host), Some(owner), Some(name)) = (at.next(), at.next(), at.next()) else {
             return Review::default();
         };
-        if number.is_empty() {
+        if pr.number == 0 {
             return Review::default();
         }
         let args = [
@@ -533,7 +497,7 @@ impl Facts for Real {
             "-F".into(),
             format!("name={name}"),
             "-F".into(),
-            format!("number={number}"),
+            format!("number={}", pr.number),
         ];
         self.gh(host, &args)
             .map_or_else(Review::default, |raw| Review::of(&raw))
@@ -562,7 +526,17 @@ impl Facts for Real {
     }
 
     fn key_prs(&self, repo: &Path, key: &str) -> Option<Vec<GhPr>> {
-        self.prs_naming(repo, key)
+        let (host, _) = self.origin(repo)?;
+        let args = [
+            "api",
+            "graphql",
+            "-f",
+            &format!("query={KEY_PRS}"),
+            "-f",
+            &format!("q=\"{key}\" type:pr"),
+        ];
+        let found = self.gh(&host, &args.map(String::from))?;
+        GhPr::naming(&found, key)
     }
 
     fn jira_site(&self) -> Result<String, Error> {
@@ -604,7 +578,13 @@ impl Facts for Real {
     }
 
     fn jira_probe(&self, keys: &[String], parent: &str) -> Result<BTreeMap<String, String>, Error> {
-        self.probe(keys, parent)
+        let jql = format!("key in ({}) OR parent = {parent}", keys.join(","));
+        let body = json!({"jql": jql, "fields": ["updated"], "maxResults": 100});
+        let found = self
+            .opened()?
+            .search(&body)
+            .map_err(|fail| Error::jira_call(&fail))?;
+        Ok(stamps_of_search(&found))
     }
 
     fn jira_sync(&self, story: &str, cwd: &Path) -> bool {

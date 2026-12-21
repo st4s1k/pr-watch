@@ -143,24 +143,6 @@ pub struct JiraIssue {
 }
 
 impl JiraIssue {
-    pub fn from_json(v: &Value) -> JiraIssue {
-        JiraIssue {
-            key: text(v, "key"),
-            summary: text(v, "summary"),
-            kind: text(v, "type"),
-            status: text(v, "status"),
-            assignee: text(v, "assignee"),
-            updated: text(v, "updated"),
-            links: strings(&v["links"]),
-            how: v["how"]
-                .as_object()
-                .into_iter()
-                .flatten()
-                .map(|(k, w)| (k.clone(), w.as_str().unwrap_or_default().to_string()))
-                .collect(),
-        }
-    }
-
     pub fn of_jira(v: &Value, me: &str) -> JiraIssue {
         let f = &v["fields"];
         let (mut links, mut how) = (Vec::new(), BTreeMap::new());
@@ -223,20 +205,6 @@ pub struct JiraEvent {
 }
 
 impl JiraEvent {
-    pub fn from_json(v: &Value) -> JiraEvent {
-        JiraEvent {
-            at: text(v, "at"),
-            who: text(v, "who"),
-            kind: text(v, "kind"),
-            field: text(v, "field"),
-            from: text(v, "from"),
-            to: text(v, "to"),
-            what: text(v, "what"),
-            url: text(v, "url"),
-            via: Vec::new(),
-        }
-    }
-
     pub fn of_jira(
         pages: &[Value],
         comments: &Value,
@@ -330,7 +298,7 @@ pub trait Facts: Sync {
     fn siblings(&self, root: &Path) -> Vec<PathBuf>;
     fn key_branches(&self, repo: &Path, keys: &[String]) -> Vec<String>;
     fn prs_for(&self, repo: &Path, branch: &str) -> Vec<GhPr>;
-    fn pr_info(&self, repo: &Path, pr: &GhPr) -> Review;
+    fn pr_info(&self, pr: &GhPr) -> Review;
     fn runs(&self, repo: &Path, branch: &str) -> Vec<Run>;
     fn push_runs(&self, host_repo: &str, branch: &str) -> Option<Vec<Run>>;
     fn key_prs(&self, repo: &Path, key: &str) -> Option<Vec<GhPr>>;

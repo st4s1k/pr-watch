@@ -94,7 +94,7 @@ impl<'a> Prs<'a> {
         let info: BTreeMap<u64, Review> = found
             .iter()
             .filter(|p| p.state == "OPEN")
-            .map(|p| (p.number, facts.pr_info(at, p)))
+            .map(|p| (p.number, facts.pr_info(p)))
             .collect();
         let follows: Vec<Follow> = others
             .iter()

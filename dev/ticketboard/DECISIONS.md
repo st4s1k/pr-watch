@@ -697,3 +697,10 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   approval" notice to the first session whose name was somewhere in it, so with sessions `tools` and `acme-tools` a
   notice about `acme-tools` could go to the row of `tools`; it now takes, of the names the notice holds, the longest.
   Live after `prw-dev run setup ticketboard`.
+- **0.48.12 The ticket board loses two forwarders, a PR number read twice, an unread argument and two test-only parsers**
+  (found by reading, 2026-12-21). `Real::key_prs` and `Real::jira_probe` (`crates/ticketboard/src/real.rs`) only
+  called `prs_naming` and `probe`; their bodies moved in and both are gone. `Real::pr_info` read the PR's number out of
+  its URL, while `GhPr.number` already held it from gh's `number` field, which `prs_for` asks for; it uses that number
+  now. `pr_info` lost its first argument, which nobody read (the trait in `facts.rs`, `real.rs`, `fake.rs` and its caller
+  in `subtask/prs.rs`). `JiraIssue::from_json` and `JiraEvent::from_json` in `facts.rs` were called only by the test
+  fake; they moved to `fake.rs` as `Fake::issue_of` and `Fake::event_of`. Nothing a user sees changes.

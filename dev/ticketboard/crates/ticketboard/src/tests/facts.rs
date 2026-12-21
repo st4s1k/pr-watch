@@ -95,3 +95,10 @@ fn only_a_pr_that_names_the_key_in_its_title_or_branch_is_the_tickets() {
     assert!(GhPr::naming(&json!({"errors": []}), "ABC-200").is_none());
     assert!(GhPr::naming(&json!({"data": null}), "ABC-200").is_none());
 }
+
+#[test]
+fn a_pr_keeps_the_number_gh_gives_it() {
+    let pr = GhPr::from_json(&json!({"number": 7, "state": "OPEN",
+        "url": "https://github.example/acme/acme-invoices/pull/9", "headRefName": "feature/ABC-200"}));
+    assert_eq!(pr.number, 7);
+}

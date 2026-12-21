@@ -144,19 +144,6 @@ impl ReleaseCut {
             .or_else(|| Suite::waits(clock, git, queue, release, look))
     }
 
-    pub fn cut(clock: &dyn Clock, git: &dyn Git, queue: &dyn ShipQueue, release: &dyn ShipRelease) {
-        Self::cut_main(clock, git, queue, release, true);
-    }
-
-    pub fn decided(
-        clock: &dyn Clock,
-        git: &dyn Git,
-        queue: &dyn ShipQueue,
-        release: &dyn ShipRelease,
-    ) {
-        Self::cut_main(clock, git, queue, release, false);
-    }
-
     fn cut_main(
         clock: &dyn Clock,
         git: &dyn Git,

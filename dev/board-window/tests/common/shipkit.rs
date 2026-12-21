@@ -331,11 +331,11 @@ pub fn release_waits(w: &mut Kit, look: bool) -> Option<String> {
 }
 
 pub fn release_cut(w: &mut Kit) {
-    with_kit(w, |c| ReleaseCut::cut(c, c, c, c));
+    with_kit(w, |c| ReleaseCut::left(c, c, c, c));
 }
 
 pub fn release_decided(w: &mut Kit) {
-    with_kit(w, |c| ReleaseCut::decided(c, c, c, c));
+    with_kit(w, |c| ReleaseCut::again(c, c, c, c));
 }
 
 pub fn release_again(w: &mut Kit) {
@@ -525,7 +525,7 @@ impl Git for Roles {
         }
         for _ in 0..std::mem::take(&mut w.second_cuts) {
             drop(w);
-            ReleaseCut::cut(self, self, self, self);
+            ReleaseCut::left(self, self, self, self);
             w = self.borrow_mut();
         }
         if w.cuts.is_empty() {

@@ -62,8 +62,10 @@ impl<'a> Sender<'a> {
             .as_ref()
             .and_then(|conn| Record::get(conn, id).ok().flatten());
         if let (Some(kept), Some(given)) = (fresh.as_ref(), given) {
-            let ended = kept.state == "ended" && given.state != "ended";
-            if ended || kept.began != given.began {
+            if kept.state == "ended" && given.state != "ended" {
+                return Ok(Some(Sent::NotNow(Wait::Ended)));
+            }
+            if kept.began != given.began {
                 return Ok(Some(Sent::NotNow(Wait::Start)));
             }
         }

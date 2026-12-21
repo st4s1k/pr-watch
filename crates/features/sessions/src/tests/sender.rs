@@ -280,6 +280,10 @@ fn each_wait_says_its_own_words() {
             Wait::Start,
             "fix-1 is still starting; it is sent once it is ready",
         ),
+        (
+            Wait::Ended,
+            "fix-1 has ended; it is sent when it runs again",
+        ),
     ] {
         assert_eq!(format!("fix-1 {wait}; it is sent {}", wait.until()), said);
     }
@@ -370,6 +374,6 @@ fn a_message_read_while_the_session_ran_is_not_typed_after_it_ended() {
 
     assert_eq!(
         sender.plain(&live, "go on").unwrap(),
-        Sent::NotNow(Wait::Start)
+        Sent::NotNow(Wait::Ended)
     );
 }

@@ -4,6 +4,7 @@ use std::fmt;
 pub enum Wait {
     Approval,
     Start,
+    Ended,
 }
 
 impl Wait {
@@ -11,6 +12,7 @@ impl Wait {
         match self {
             Wait::Approval => "once you answered",
             Wait::Start => "once it is ready",
+            Wait::Ended => "when it runs again",
         }
     }
 }
@@ -20,6 +22,7 @@ impl fmt::Display for Wait {
         f.write_str(match self {
             Wait::Approval => "waits for your approval in its window",
             Wait::Start => "is still starting",
+            Wait::Ended => "has ended",
         })
     }
 }

@@ -61,6 +61,10 @@ fn the_sessions_errors_keep_their_words() {
     assert_eq!(said(&Error::MineRuns), "your session on it runs already");
     assert_eq!(said(&Error::Held("limit".into())), "limit");
     assert_eq!(
+        said(&Error::NotNow("fix-1".into(), crate::wait::Wait::Ended)),
+        "fix-1 has ended; nothing was sent"
+    );
+    assert_eq!(
         said(&MessengerError::NoMessages("s1".into())),
         "s1 takes no session messages"
     );

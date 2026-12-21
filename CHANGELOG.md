@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A message for a session that just ended says it has ended, not that it is still starting
+
+- **Fixed** When your session ends just as you press Send to my session, the message now says the session "has ended" and that it is sent when the session runs again. Before, it said the session "is still starting". Nothing is typed into the ended session, as before.
+
 ### A check that crashed no longer shows as still running
 
 - **Fixed** When a check crashes, its steps now end as failed with "a check panicked". Before, its first step said running until the next check started, in Manual until you pressed Check now. For up to 15 minutes an automatic update waited for it to end.

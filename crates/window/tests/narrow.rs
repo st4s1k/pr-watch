@@ -767,7 +767,7 @@ fn slow_my_prs_state() -> State {
 
 fn slow_reviews_fixture() -> ReviewsFixture {
     let mut fixture = ReviewsFixture::new(Some("api#212"), false);
-    if let Some(answer) = fixture.reviews.answer_mut() {
+    if let Some(mut answer) = fixture.reviews.answer().cloned() {
         let row = &mut answer.band.bands[0].rows[0];
         row.repo = "payments-api".into();
         row.checks = prw_window::reviews::Checks::Red;
@@ -775,6 +775,7 @@ fn slow_reviews_fixture() -> ReviewsFixture {
             age: "12 min".into(),
             when: "14:34".into(),
         });
+        fixture.reviews.set_answer(Some(answer));
     }
     fixture
 }
@@ -922,11 +923,12 @@ fn slow_repo_age_shows_on_narrow_and_wide_rows_and_hovers_and_clears() {
     assert!(detail_harness.query_by_label("read 12 min ago").is_some());
 
     let mut rev_empty = slow_reviews_fixture();
-    if let Some(answer) = rev_empty.reviews.answer_mut() {
+    if let Some(mut answer) = rev_empty.reviews.answer().cloned() {
         let row = &mut answer.band.bands[0].rows[0];
         row.author.clear();
         row.author_name.clear();
         row.lines = None;
+        rev_empty.reviews.set_answer(Some(answer));
     }
     let mut rev_detail_harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
@@ -1023,7 +1025,7 @@ fn slow_repo_age_pictures() {
 #[test]
 fn review_detail_with_long_author_and_tag_keeps_age_inside_pane() {
     let mut fixture = slow_reviews_fixture();
-    if let Some(answer) = fixture.reviews.answer_mut() {
+    if let Some(mut answer) = fixture.reviews.answer().cloned() {
         let row = &mut answer.band.bands[0].rows[0];
         row.card = None;
         row.author_name = "Alexander Bartholomew-Montgomery".into();
@@ -1032,6 +1034,7 @@ fn review_detail_with_long_author_and_tag_keeps_age_inside_pane() {
             words: "Needs check".into(),
             ..Default::default()
         });
+        fixture.reviews.set_answer(Some(answer));
     }
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
@@ -1175,11 +1178,12 @@ fn tight_narrow_and_wide_my_prs_rows_keep_age_and_link_inside_buttons() {
 #[test]
 fn narrow_review_row_with_long_repo_keeps_link_and_age_inside_row() {
     let mut fixture = slow_reviews_fixture();
-    if let Some(answer) = fixture.reviews.answer_mut() {
+    if let Some(mut answer) = fixture.reviews.answer().cloned() {
         let row = &mut answer.band.bands[0].rows[0];
         row.repo = "ledger-reporting-checkout-frontend".into();
         row.number = prw_types::PrNumber::new(182);
         row.url = "https://github.com/acme/ledger/pull/182".into();
+        fixture.reviews.set_answer(Some(answer));
     }
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)

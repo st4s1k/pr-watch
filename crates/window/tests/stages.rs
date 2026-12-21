@@ -312,7 +312,7 @@ fn expand_opens_the_whole_ticket_with_its_facts_decisions_description_and_commen
 #[test]
 fn expand_shows_the_status_and_priority_the_row_leaves_out() {
     let mut world = stages_world();
-    let story = world.row_mut("API-212").expect("the world has API-212");
+    let story = ticket_row(&mut world, "API-212").expect("the world has API-212");
     story.quiet.status = true;
     story.quiet.priority = true;
     let (mut harness, _, _) = window_answering("expand-quiet.json", vec![Ok(world)]);

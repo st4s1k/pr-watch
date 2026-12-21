@@ -23,7 +23,7 @@ use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw, ReadFileError};
 use prw_window::stages::StagesAnswer;
-use prw_window::tickets::{Tickets, TicketsRead};
+use prw_window::tickets::{TicketRow, Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use std::collections::{BTreeMap, VecDeque};
@@ -226,6 +226,25 @@ pub fn waiting_world() -> Tickets {
 
 pub fn actions_world() -> Tickets {
     Tickets::parse(ACTIONS_WORLD).expect("valid my-tickets-actions world fixture")
+}
+
+pub fn ticket_row<'a>(world: &'a mut Tickets, key: &str) -> Option<&'a mut TicketRow> {
+    fn find<'a>(row: &'a mut TicketRow, key: &str) -> Option<&'a mut TicketRow> {
+        if row.key == key {
+            return Some(row);
+        }
+        row.subtasks.iter_mut().find_map(|sub| find(sub, key))
+    }
+    world
+        .groups
+        .iter_mut()
+        .flat_map(|group| {
+            group
+                .rows
+                .iter_mut()
+                .chain(group.sprints.iter_mut().flat_map(|sprint| &mut sprint.rows))
+        })
+        .find_map(|row| find(row, key))
 }
 
 pub fn stages_world() -> Tickets {

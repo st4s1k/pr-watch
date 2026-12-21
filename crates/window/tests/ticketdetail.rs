@@ -203,8 +203,7 @@ fn a_table_and_a_heading_draw_as_a_table_and_a_heading() {
         "{markdown}"
     );
     let mut world = stages_world();
-    world
-        .row_mut("API-212")
+    ticket_row(&mut world, "API-212")
         .and_then(|row| row.side.as_mut())
         .expect("the story has a side")
         .doc = heading_and_table();
@@ -379,8 +378,7 @@ fn typed_markdown_characters_draw_as_typed() {
     assert!(markdown.lines().any(|line| line == "x = *y*"), "{markdown}");
     assert!(!AdfMark::markdown(&json!("*a*")).contains("*a*"));
     let mut world = stages_world();
-    world
-        .row_mut("API-212")
+    ticket_row(&mut world, "API-212")
         .and_then(|row| row.side.as_mut())
         .expect("the story has a side")
         .doc = doc(&json!([text("a *b* c")]));
@@ -444,8 +442,7 @@ fn ordered_list_with_code_block_keeps_four_items_and_numbers() {
     }
 
     let mut world = stages_world();
-    world
-        .row_mut("API-212")
+    ticket_row(&mut world, "API-212")
         .and_then(|row| row.side.as_mut())
         .expect("the story has a side")
         .doc = list_doc;
@@ -640,8 +637,7 @@ fn a_tick_and_an_owner_word_send_their_step() {
 fn a_decision_row_keeps_its_date_words_and_link_apart() {
     let mut world = stages_world();
     let says = "Use the new retry limit across all payment adapters when the gateway times out";
-    world
-        .row_mut("API-212")
+    ticket_row(&mut world, "API-212")
         .and_then(|row| row.side.as_mut())
         .expect("the story has a side")
         .decisions = vec![prw_window::tickets::Decision {
@@ -685,7 +681,7 @@ fn detail_wraps_steps_parent_and_description_inside_the_pane() {
         "Reconcile queued and partially finished orders across every warehouse and region";
     let long_context = "When an order is cancelled after a partial shipment, the service must compute the remaining balance and emit a single adjustment without exceeding the original total.";
     let mut world = stages_world();
-    let row = world.row_mut("API-212").expect("story row");
+    let row = ticket_row(&mut world, "API-212").expect("story row");
     row.steps = Some(prw_window::tickets::StepsView {
         list: vec![step("agent", long_step, StepState::Open)],
         mixed: true,
@@ -1006,7 +1002,7 @@ fn calm_ticket_detail_surfaces_needs_your_answer_first_and_folds_secondary_secti
     use prw_ui::themes::Scheme;
     let mut world =
         prw_window::tickets::Tickets::parse(common::ASKS_WORLD).expect("valid asks world");
-    let row = world.row_mut("API-303").expect("API-303 row");
+    let row = ticket_row(&mut world, "API-303").expect("API-303 row");
     row.prs = vec![prw_window::tickets::OwnerLine {
         kind: "pr".into(),
         tone: "run".into(),
@@ -1108,7 +1104,7 @@ fn calm_ticket_detail_surfaces_needs_your_answer_first_and_folds_secondary_secti
 fn needs_your_answer_shows_multi_choices_and_question_reply_and_round() {
     let mut world =
         prw_window::tickets::Tickets::parse(common::ASKS_WORLD).expect("valid asks world");
-    let row = world.row_mut("API-303").expect("API-303 row");
+    let row = ticket_row(&mut world, "API-303").expect("API-303 row");
     if let Some(card) = row.card.as_mut() {
         card.dialog = Some(prw_window::tickets::CardDialog {
             id: "d-multi".into(),

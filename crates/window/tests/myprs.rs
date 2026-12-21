@@ -3223,6 +3223,34 @@ fn a_second_line_drops_the_repo_and_a_grouped_key() {
 }
 
 #[test]
+fn an_empty_age_is_left_out_of_both_lines() {
+    let card = Card {
+        repo: "accounts".into(),
+        lines: Some(41),
+        draft: true,
+        age: Some(String::new()),
+        ticket: Some("API-8148".into()),
+        ticket_claim: Some(prw_window::myprs::TicketClaim {
+            closed: "claim closed".into(),
+            ..Default::default()
+        }),
+        ..Card::default()
+    };
+    assert_eq!(card.meta(), "accounts · 41 lines · draft");
+    assert_eq!(
+        card.second_parts(false),
+        ["API-8148", "41 lines", "draft", "claim closed"]
+    );
+    assert_eq!(card.second_line(true), "41 lines · draft · claim closed");
+    let bare = Card {
+        age: Some(String::new()),
+        ..Card::default()
+    };
+    assert_eq!(bare.meta(), "");
+    assert_eq!(bare.second_parts(false), Vec::<String>::new());
+}
+
+#[test]
 fn calls_words_drops_same_findings_count_and_names_total_when_it_differs() {
     let same = Card {
         word: "2 findings".into(),

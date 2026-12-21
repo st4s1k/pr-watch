@@ -97,6 +97,7 @@ pub struct Real {
     pub lane: Lane,
     pub work: PathBuf,
     pub home: PathBuf,
+    pub cargo: PathBuf,
     pub coalesce: Option<u64>,
     pub draw: fn(&Real, &str, &str) -> bool,
     pub loud: bool,
@@ -125,6 +126,7 @@ impl Real {
             lane,
             work,
             home: env.home.clone(),
+            cargo: Cargo::home(),
             coalesce: env.coalesce,
             draw: Real::draw_again,
             loud: true,
@@ -141,6 +143,7 @@ impl Real {
             lane: self.lane.clone(),
             work: self.work.clone(),
             home: self.home.clone(),
+            cargo: self.cargo.clone(),
             coalesce: self.coalesce,
             draw: self.draw,
             loud: self.loud,
@@ -781,7 +784,7 @@ impl Real {
         let Ok(errors) = file.try_clone() else {
             return CutEnd::Failed;
         };
-        let first = Cargo::slots_in(&self.home.join(".cargo"))[0].clone();
+        let first = Cargo::slots_in(&self.cargo)[0].clone();
         let _slot = self.take_slot(
             &first,
             &format!("release {version}"),
@@ -1451,8 +1454,8 @@ impl ShipWorld for Real {
 
     fn cargo(&self, sha: &str, log: &str, checks: &Checks) -> Vec<String> {
         let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
-        let lock = Cargo::slots_in(&Cargo::home())[0].clone();
-        let sweeper = Cargo::home();
+        let lock = Cargo::slots_in(&self.cargo)[0].clone();
+        let sweeper = self.cargo.clone();
         if let Err(why) = TargetSweep::stamp(&sweeper, &tools, &fix) {
             self.say(&format!("  target-sweep: {why}"));
         }

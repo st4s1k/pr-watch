@@ -16,7 +16,7 @@ use crate::queue::ran::Ran;
 use crate::queue::text::slug_of;
 use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts};
-use crate::ship::cargo::Checks;
+use crate::ship::cargo::{Cargo, Checks};
 use crate::ship::cicheck::{CiCheck, CiOutcome};
 use crate::ship::clash::Clash;
 use crate::ship::clock::Clock as _;
@@ -72,10 +72,9 @@ impl Real {
     }
 
     pub fn at(tools: &Path) -> Real {
-        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         Real {
             ship: RefCell::new(Ship::at(tools, "")),
-            cargo_lock: home.join(".cargo/prw-test.lock"),
+            cargo_lock: Cargo::slots_in(&Cargo::home())[0].clone(),
             check: Program::cargo_run,
             start: SessionCmd::start,
             train: true,

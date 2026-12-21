@@ -232,13 +232,14 @@ fn the_release_cut_waits_for_its_slot_before_it_checks_out_its_commit() {
     fs::create_dir_all(dir.join("dev/state")).unwrap();
     let holder = Command::new("sleep").arg("600").spawn().unwrap();
     for slot in ["prw-test.lock", "prw-test.lock.2"] {
-        let held = dir.join("home/.cargo").join(slot);
+        let held = dir.join("cargo").join(slot);
         fs::create_dir_all(&held).unwrap();
         fs::write(held.join("pid"), holder.id().to_string()).unwrap();
     }
     let mut w = Real::on(Queue::at(&dir.join("dev")), Lane::of("", "", "", ""));
     w.work = dir.join("work");
     w.home = dir.join("home");
+    w.cargo = dir.join("cargo");
     w.loud = false;
     let queue_log = dir.join("dev/state/queue.log");
     let cutting = std::thread::spawn(move || w.cut("v9.9.9", &second, false));
@@ -376,4 +377,10 @@ fn the_ci_unavailable_record_is_replaced_whole() {
         streaks,
         ((1, "first".to_string()), (2, "second".to_string()))
     );
+}
+
+#[test]
+fn a_new_ship_takes_the_cargo_folder_every_other_check_takes() {
+    let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", ""));
+    assert_eq!(w.cargo, Cargo::home());
 }

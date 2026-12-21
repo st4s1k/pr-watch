@@ -1,6 +1,7 @@
 use crate::queueworld;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::{End, Opts};
+use prw_dev::ship::cargo::Cargo;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::toolsland::notes::Notes;
@@ -10,7 +11,9 @@ use prw_dev::toolsland::taken::Taken;
 use prw_dev::toolsland::versionclash::VersionClash;
 use prw_dev::toolsland::world::Real;
 use prw_dev::toolsland::ToolsLand;
-use queueworld::{git, git_env, json_of, log, on_origin, put, queue_of, ready, second, World};
+use queueworld::{
+    git, git_env, json_of, log, on_origin, put, queue_of, ready, second, world, World,
+};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::fmt::Write as _;
@@ -857,4 +860,11 @@ fn notes_strip_frontmatter_session_and_modified_but_keep_body_words() {
     let expected = "---\nname: a\n---\n\nKeep originSessionId: and modified: in the body.\n";
     assert_eq!(committed, expected);
     assert_eq!(m.in_clone("dev/memory/a.md"), expected);
+}
+
+#[test]
+fn the_tools_lane_takes_the_cargo_lock_every_other_check_takes() {
+    let w = world("cargo-lock-home");
+    let real = Real::at(&w.clone.join("dev"));
+    assert_eq!(real.cargo_lock, Cargo::slots_in(&Cargo::home())[0]);
 }

@@ -184,7 +184,7 @@ impl<'a> Row<'a> {
             "title": pr["title"], "url": pr["url"], "lines": pr["lines"], "draft": truthy(&pr["draft"]),
             "stale": truthy(&pr["stale"]), "lastRead": crate::github::last_read_json(&pr["lastRead"], now), "colour": state["colour"], "word": state["word"],
             "icon": state["icon"], "tip": state["title"], "mark": self.mark(), "calls": self.calls(),
-            "activeAt": pr["activeAt"], "age": age.map(clock::span),
+            "age": age.map(clock::span),
             "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)),
             "fact": fact.map(Fact::json), "steps": steps, "fold": fold, "review": review,
             "stopped": stopped,

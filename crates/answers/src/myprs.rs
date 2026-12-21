@@ -435,8 +435,6 @@ pub struct Card {
     pub mark: CardMark,
     #[serde(deserialize_with = "NullDefault::read")]
     pub calls: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub active_at: Option<String>,
     pub age: Option<String>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub old: bool,

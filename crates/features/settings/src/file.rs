@@ -390,8 +390,8 @@ impl<'a> ConfigFile<'a> {
         json!({
             "config": raw.as_ref().map(Self::moved), "broken": broke, "path": file,
             "home": Computer::user_dir().map(|dir| dir.to_string_lossy().into_owned()).unwrap_or_default(),
-            "stateDir": self.state_dir, "hasBackup": file.with_extension("json.bak").exists(),
-            "defaults": Defaults::page(), "rules": fields::page(), "rowRules": crate::rows::Rows::page(),
+            "stateDir": self.state_dir,
+            "defaults": Defaults::page(), "rules": fields::page(),
             "permissionRules": crate::permissions::Permissions::rules(), "errors": errors,
             "stamp": stamp,
         })

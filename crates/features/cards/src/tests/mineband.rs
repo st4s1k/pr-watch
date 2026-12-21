@@ -366,3 +366,17 @@ fn each_window_card_carries_the_extras_of_its_own_pr_when_the_sort_moves_them() 
         }
     }
 }
+
+#[test]
+fn a_card_says_its_age_without_a_copy_of_when_it_moved() {
+    let now = prw_types::clock::parse("2026-11-23T13:00:00Z").unwrap();
+    let band = MineBand::window(&ordered_three(), now);
+    let card = band["cards"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|card| card["key"] == "api#1")
+        .unwrap();
+    assert!(card.get("activeAt").is_none());
+    assert_eq!(card["age"], "3 h");
+}

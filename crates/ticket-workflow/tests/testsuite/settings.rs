@@ -90,9 +90,9 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         read["rules"]["label"]["rule"],
         "letters, digits, dots, dashes only"
     );
-    assert!(read["rowRules"]["repo"]["match"].is_string());
+    assert!(read.get("rowRules").is_none());
     assert_eq!(read["errors"], json!({}));
-    assert_eq!(read["hasBackup"], false);
+    assert!(read.get("hasBackup").is_none());
     assert!(read["path"].as_str().unwrap().ends_with("config.json"));
     assert!(read["permissionRules"][0]
         .as_str()

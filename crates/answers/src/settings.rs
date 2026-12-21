@@ -85,14 +85,11 @@ pub struct ConfigAnswer {
     #[serde(deserialize_with = "NullDefault::read")]
     pub errors: BTreeMap<String, Value>,
     #[serde(deserialize_with = "NullDefault::read")]
-    pub has_backup: bool,
-    #[serde(deserialize_with = "NullDefault::read")]
     pub home: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub path: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub permission_rules: Vec<String>,
-    pub row_rules: Value,
     pub rules: Value,
     #[serde(deserialize_with = "NullDefault::read")]
     pub stamp: String,

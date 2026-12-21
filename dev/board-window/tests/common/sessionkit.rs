@@ -109,6 +109,7 @@ pub struct Fake {
     pub order: Option<Vec<Step>>,
     pub reorder: Option<(usize, Vec<Step>)>,
     pub pinned: Option<Step>,
+    pub unread: Option<(usize, &'static str)>,
     pub cells: Vec<(Step, &'static str)>,
     pub catalog: Option<AgyCatalog>,
     pub no_room: bool,
@@ -177,6 +178,7 @@ pub fn world(runs: &[Run]) -> Fake {
         order: None,
         reorder: None,
         pinned: None,
+        unread: None,
         cells: vec![],
         catalog: None,
         no_room: false,
@@ -425,9 +427,14 @@ impl SessionSources for Roles {
                 ]
             }
         });
+        let unread = w
+            .unread
+            .filter(|(after, _)| w.slept.len() >= *after)
+            .map(|(_, why)| why.to_string());
         StageOrder {
             steps,
             pinned: w.pinned,
+            unread,
         }
     }
     fn settings_of(&self, step: &Step, _: &str, _: &str) -> Option<Settings> {

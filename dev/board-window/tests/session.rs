@@ -3837,6 +3837,88 @@ fn a_step_an_order_brings_during_the_wait_runs_on_its_own_model_and_effort() {
     );
 }
 
+const UNREAD: &str = "state/sources.json: does not parse: x";
+
+fn unread_lines(w: &Fake) -> Vec<&String> {
+    w.said
+        .iter()
+        .filter(|l| l.contains("state/sources.json: does not parse"))
+        .collect()
+}
+
+fn waits_over(unread: Option<(usize, &'static str)>) -> Fake {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription]),
+        on: [Masters::NONE].into(),
+        unread,
+        item_parked: |_, _, sleeps| sleeps >= 3,
+        ..world(&[answered(READY)])
+    };
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "build",
+        Opts {
+            item: "item-1".into(),
+            ..Opts::default()
+        },
+    );
+    assert!(end.stopped, "{end:?} {:?}", w.said);
+    assert!(w.slept.len() >= 3, "{:?}", w.slept);
+    w
+}
+
+#[test]
+fn a_session_over_a_sources_file_that_does_not_parse_says_so_once_and_runs_the_default_order() {
+    let mut w = Fake {
+        unread: Some((0, UNREAD)),
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build", "{:?}", w.said);
+    assert_eq!(
+        unread_lines(&w),
+        ["  build session: state/sources.json: does not parse: x: the default order is used"]
+    );
+    let mut good = world(&[answered(READY)]);
+    run(&mut good, "Do it.", "build");
+    assert_eq!(bins(&w), bins(&good));
+}
+
+#[test]
+fn a_session_over_a_good_sources_file_says_nothing_of_it() {
+    let mut w = world(&[answered(READY)]);
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert!(
+        w.said
+            .iter()
+            .all(|l| !l.contains("the default order is used")),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn a_waiting_session_over_a_sources_file_that_stays_broken_says_it_once() {
+    let w = waits_over(Some((0, UNREAD)));
+    assert_eq!(unread_lines(&w).len(), 1, "{:?}", w.said);
+}
+
+#[test]
+fn a_sources_file_broken_during_the_wait_is_said_once() {
+    let w = waits_over(Some((1, UNREAD)));
+    assert_eq!(
+        unread_lines(&w),
+        ["  build session: state/sources.json: does not parse: x: the default order is used"],
+        "{:?}",
+        w.said
+    );
+    let at = w.said.iter().position(|l| l.contains(UNREAD)).unwrap();
+    assert!(at > 0, "{:?}", w.said);
+}
+
 #[test]
 fn a_pinned_session_keeps_waiting_for_its_pin_when_the_order_changes() {
     let mut w = Fake {

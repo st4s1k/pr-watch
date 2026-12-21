@@ -169,6 +169,7 @@ struct WalkChain {
     picked: Option<usize>,
     agy_retried: bool,
     deaf_tries: u32,
+    unread: Option<String>,
 }
 
 impl WalkChain {
@@ -544,7 +545,9 @@ impl<'a> Session<'a> {
             picked: None,
             agy_retried: false,
             deaf_tries: 0,
+            unread: None,
         };
+        self.say_unread(&mut chain, label, stage_order.unread);
         self.add_cells(&mut chain, stage);
         if masters.any_agy() {
             for step in Chain::api_agy(&chain.src(), masters) {
@@ -645,7 +648,7 @@ impl<'a> Session<'a> {
                 chain.start_at = at;
                 return Ok(at);
             }
-            if self.look_again(chain, stage) {
+            if self.look_again(chain, label, stage) {
                 chain.steps = self.rechain(chain);
                 chain.quota.fresh_walk();
                 chain.picked = None;
@@ -734,7 +737,7 @@ impl<'a> Session<'a> {
         standing::update_current(|s, now| s.set_wait(wait_why, wait_until, now));
         self.clock.sleep(ROOM_LOOK);
         if chain.walk.waits(chain.masters) {
-            self.look_again(chain, stage);
+            self.look_again(chain, label, stage);
             chain.steps = self.rechain(chain);
         }
         chain.quota.fresh_walk();
@@ -744,9 +747,10 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
-    fn look_again(&self, chain: &mut WalkChain, stage: &str) -> bool {
+    fn look_again(&self, chain: &mut WalkChain, label: &str, stage: &str) -> bool {
         let masters = self.sources.masters();
         let order = self.sources.order(stage);
+        self.say_unread(chain, label, order.unread);
         let changed = masters != chain.masters
             || order.pinned != chain.walk.pinned
             || order.steps != chain.order;
@@ -757,6 +761,18 @@ impl<'a> Session<'a> {
             self.add_cells(chain, stage);
         }
         changed
+    }
+
+    fn say_unread(&self, chain: &mut WalkChain, label: &str, unread: Option<String>) {
+        if unread == chain.unread {
+            return;
+        }
+        if let Some(why) = &unread {
+            self.state.say(&format!(
+                "  {label} session: {why}: the default order is used"
+            ));
+        }
+        chain.unread = unread;
     }
 
     fn add_cells(&self, chain: &mut WalkChain, stage: &str) {

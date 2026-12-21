@@ -13,6 +13,7 @@ pub struct Room {
 pub struct StageOrder {
     pub steps: Vec<Step>,
     pub pinned: Option<Step>,
+    pub unread: Option<String>,
 }
 
 pub trait SessionSources {

@@ -634,10 +634,11 @@ impl SessionConfig for Real {
 
 impl SessionSources for Real {
     fn order(&self, stage: &str) -> StageOrder {
-        let orders = Orders::read(&self.state()).0;
+        let (orders, unread) = Orders::read(&self.state());
         StageOrder {
             steps: orders.of(Chain::stage(stage)).to_vec(),
             pinned: orders.pinned,
+            unread,
         }
     }
 

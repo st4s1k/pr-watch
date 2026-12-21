@@ -486,6 +486,23 @@ fn order_of(h: &Home, words: &[&str]) {
     .unwrap();
 }
 
+#[test]
+fn the_order_read_over_a_sources_file_that_does_not_parse_carries_why() {
+    use prw_dev::session::flags::Flags;
+
+    let h = home("unread-order");
+    fs::write(h.tools.join("state/sources.json"), "{").unwrap();
+    let w = SessionWorld::at(&h.tools, &h.repo, Flags::default());
+    let order = w.order("build");
+    let why = order.unread.unwrap_or_default();
+    assert!(
+        why.starts_with("state/sources.json: does not parse"),
+        "{why}"
+    );
+    on_the_key(&h);
+    assert_eq!(w.order("build").unread, None);
+}
+
 fn on_the_key(h: &Home) {
     order_of(h, &["antigravity-gemini-api", "subscription"]);
 }

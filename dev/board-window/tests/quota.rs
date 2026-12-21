@@ -201,6 +201,7 @@ impl SessionSources for QuotaWorld {
         prw_dev::session::sources::StageOrder {
             steps: self.order.clone(),
             pinned: self.pinned,
+            unread: None,
         }
     }
     fn settings_of(&self, step: &Step, _stage: &str, _size: &str) -> Option<Settings> {

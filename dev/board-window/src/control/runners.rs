@@ -3,7 +3,7 @@ use super::holds::{Holds, Kind, OFF_WHY, WATCHDOG_KEY};
 use super::start::STOPPED;
 use super::worker::{LaneWorker, BUILD_LANES};
 use super::{lines, tag_of, World};
-use crate::cmds::files::update_record;
+use crate::cmds::files::{update_record, Who};
 use crate::cmds::told::Told;
 use crate::program::{Program, UTILITY};
 use crate::reader::doctors::LANES;
@@ -205,6 +205,16 @@ impl LoopSessions<'_> {
         }
     }
 
+    fn lane_runs_whole(&self, name: &str) -> bool {
+        let w = self.w;
+        let workers = LaneWorker::of_tmux(name)
+            .filter(|b| BUILD_LANES.contains(&b.row.0))
+            .map_or(1, |b| {
+                LaneWorker::workers_of(&w.read("sessions.json"), b.row.0)
+            });
+        w.tmux.has(name) && (2..=workers).all(|n| w.tmux.has(&LaneWorker::tmux(name, n)))
+    }
+
     fn tag_of_tmux(tmux: &str) -> String {
         LANES
             .iter()
@@ -218,6 +228,16 @@ impl LoopSessions<'_> {
         let Some((_, name, said)) = STARTS.iter().find(|s| s.0 == command) else {
             return Told::failed(2, format!("usage: prw-dev run {command}"));
         };
+        let key = Self::key_of(name);
+        if w.by != Who::Autoscale
+            && self.lane_runs_whole(name)
+            && Holds::read(&w.dir())
+                .stopped
+                .get(key)
+                .is_some_and(|stop| stop.by_you)
+        {
+            Holds::set_text(&w.dir(), Kind::Stopped, key, "");
+        }
         self.start_lane(name, "");
         w.say(&format!(
             "{}started: {said}, {}",

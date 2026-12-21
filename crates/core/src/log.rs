@@ -187,12 +187,17 @@ pub(crate) fn folder_makes() -> usize {
 }
 
 pub(crate) fn append(path: &Path, line: &str) {
-    if let Some(folder) = path.parent() {
-        #[cfg(test)]
-        FOLDER_MAKES.set(FOLDER_MAKES.get() + 1);
-        let _ = fs::create_dir_all(folder);
+    let open = || OpenOptions::new().create(true).append(true).open(path);
+    let mut opened = open();
+    if let (Err(err), Some(folder)) = (&opened, path.parent()) {
+        if err.kind() == io::ErrorKind::NotFound {
+            #[cfg(test)]
+            FOLDER_MAKES.set(FOLDER_MAKES.get() + 1);
+            let _ = fs::create_dir_all(folder);
+            opened = open();
+        }
     }
-    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
+    if let Ok(mut file) = opened {
         let _ = file.write_all(line.as_bytes());
     }
 }

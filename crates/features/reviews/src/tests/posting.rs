@@ -1,12 +1,18 @@
 use prw_core::githost::MockGitHost;
-use prw_core::githost::{Facts, Why, Wrote};
+use prw_core::githost::{Facts, HostReview, Why, Wrote};
+use prw_core::HostError;
+use prw_types::footer::Footer;
 
 use super::*;
 
 const HEAD: &str = "aaaa111aaaa111";
 const GONE: &str = "gh: end commit oid is not part of the pull request";
 
-fn send(wrote: Wrote, mut host: MockGitHost) -> Result<String, String> {
+fn send(wrote: Wrote, host: MockGitHost) -> Result<String, String> {
+    send_text(wrote, host, "a finding")
+}
+
+fn send_text(wrote: Wrote, mut host: MockGitHost, body: &str) -> Result<String, String> {
     let repo = Repo {
         repo: "acme/orders".parse().unwrap(),
         name: "orders".parse().unwrap(),
@@ -22,7 +28,7 @@ fn send(wrote: Wrote, mut host: MockGitHost) -> Result<String, String> {
             &repo,
             &PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(7)),
             &HEAD.parse().unwrap(),
-            "a finding",
+            body,
             &[],
         )
         .map_err(|why| why.line)
@@ -97,4 +103,90 @@ fn a_post_that_lands_reads_no_facts() {
     host.expect_facts().times(0);
 
     assert_eq!(send(Wrote::Done("7".into()), host), Ok("7".into()));
+}
+
+const LOST: &str = "timed out";
+
+fn review(id: u64, by: &str, commit: &str, body: &str) -> HostReview {
+    HostReview {
+        id,
+        by: Some(by.into()),
+        state: "COMMENTED".into(),
+        commit: commit.into(),
+        body: Footer::Short.add(body),
+        ..HostReview::default()
+    }
+}
+
+fn reads_back(listed: Result<Vec<HostReview>, HostError>) -> MockGitHost {
+    let mut host = MockGitHost::new();
+    host.expect_reviews()
+        .withf(|_, number| *number == prw_types::PrNumber::new(7))
+        .times(1)
+        .return_once(move |_, _| listed);
+    host
+}
+
+#[test]
+fn a_post_github_did_not_answer_that_landed_is_posted_with_its_id() {
+    let host = reads_back(Ok(vec![
+        review(40, "them", HEAD, "a finding"),
+        review(41, "me", "bbbb222bbbb222", "a finding"),
+        review(42, "me", HEAD, "another finding"),
+        review(43, "me", HEAD, "a finding"),
+    ]));
+
+    assert_eq!(send(Wrote::Unsure(Why(LOST.into())), host), Ok("43".into()));
+}
+
+#[test]
+fn a_post_github_did_not_answer_that_is_not_on_the_pr_says_posting_again_is_safe() {
+    let host = reads_back(Ok(vec![
+        review(41, "me", "bbbb222bbbb222", "a finding"),
+        review(42, "me", HEAD, "another finding"),
+        review(43, "them", HEAD, "a finding"),
+    ]));
+
+    let why = send(Wrote::Unsure(Why(LOST.into())), host).unwrap_err();
+
+    assert!(why.contains("GitHub did not answer"), "{why}");
+    assert!(why.contains("nothing of it is on the PR"), "{why}");
+    assert!(why.contains("posting again is safe"), "{why}");
+}
+
+#[test]
+fn a_post_github_did_not_answer_and_a_failed_read_says_to_check_the_pr_first() {
+    let host = reads_back(Err(HostError::TimedOut));
+
+    let why = send(Wrote::Unsure(Why(LOST.into())), host).unwrap_err();
+
+    assert!(
+        why.contains("GitHub did not answer; check the PR before posting again"),
+        "{why}"
+    );
+    assert!(!why.contains("posting again is safe"), "{why}");
+}
+
+#[test]
+fn a_post_that_never_left_is_refused_as_before_and_reads_nothing() {
+    let mut host = MockGitHost::new();
+    host.expect_reviews().times(0);
+    host.expect_facts().times(0);
+
+    assert_eq!(
+        send(Wrote::Unreached(Why("cannot reach GitHub".into())), host),
+        Err("cannot reach GitHub".into())
+    );
+}
+
+#[test]
+fn a_post_of_inline_comments_alone_github_did_not_answer_is_found_by_its_empty_body() {
+    let mut inline_only = review(43, "me", HEAD, "");
+    inline_only.body = String::new();
+    let host = reads_back(Ok(vec![review(42, "me", HEAD, "a finding"), inline_only]));
+
+    assert_eq!(
+        send_text(Wrote::Unsure(Why(LOST.into())), host, ""),
+        Ok("43".into())
+    );
 }

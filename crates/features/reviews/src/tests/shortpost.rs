@@ -3,7 +3,8 @@ use crate::checkspass::ChecksPass;
 use crate::conflictpass::ConflictPass;
 use crate::sessionworld::{World, KEY};
 use prw_core::githost::MockGitHost;
-use prw_core::githost::Wrote;
+use prw_core::githost::{HostComment, Why, Wrote};
+use prw_types::footer::Footer;
 
 const BODY: &str = "<!-- marker -->\nthe suggestions";
 
@@ -125,4 +126,117 @@ fn gh_that_does_not_post_as_you_posts_nothing() {
             "not posted: GitHub token does not post as you on this host"
         );
     }
+}
+
+fn kept_id(world: &World, key: &str) -> Option<String> {
+    keep::Keep::on(&world.conn)
+        .note_get(COMMENT, &format!("{key}/{KEY}"))
+        .unwrap()
+        .map(|raw| Left::read(&raw).id)
+}
+
+fn comment(id: u64, by: &str, body: &str) -> HostComment {
+    HostComment {
+        id,
+        by: Some(by.into()),
+        body: Footer::Short.add(body),
+    }
+}
+
+#[test]
+fn a_comment_github_did_not_answer_that_landed_is_kept_and_not_posted_again() {
+    let mut world = World::new("replace-unsure-landed");
+    world.running("rev-1");
+    earlier(&world, "conflict", r#"{"id":"7001","run":1}"#);
+    let mut host = logged_in("me");
+    host.expect_note()
+        .times(1)
+        .returning(|_, _, _| Wrote::Unsure(Why("timed out".into())));
+    host.expect_conversation()
+        .withf(|_, number| *number == prw_types::PrNumber::new(301))
+        .times(1)
+        .returning(|_, _| {
+            Ok(vec![
+                comment(7001, "me", BODY),
+                comment(7002, "them", BODY),
+                comment(7003, "me", BODY),
+            ])
+        });
+    host.expect_delete_comment()
+        .withf(|_, id| id == "7001")
+        .times(1)
+        .returning(|_, _| Wrote::Done(String::new()));
+
+    let said = replace(&mut world, "conflict", Some(&host)).unwrap();
+
+    assert_eq!(
+        said,
+        format!(
+            "{KEY}: the conflict pass posted as one PR comment (7003), the earlier one deleted\n"
+        )
+    );
+    assert_eq!(kept_id(&world, "conflict").as_deref(), Some("7003"));
+    let again = replace(&mut world, "conflict", Some(&host)).unwrap();
+    assert!(again.contains("is already posted (7003)"), "{again}");
+}
+
+#[test]
+fn a_comment_github_did_not_answer_that_is_not_on_the_pr_keeps_the_earlier_one() {
+    let mut world = World::new("replace-unsure-missing");
+    earlier(&world, "conflict", r#"{"id":"7001","run":1}"#);
+    let mut host = logged_in("me");
+    host.expect_note()
+        .times(1)
+        .returning(|_, _, _| Wrote::Unsure(Why("timed out".into())));
+    host.expect_conversation()
+        .times(1)
+        .returning(|_, _| Ok(vec![comment(7001, "me", BODY)]));
+    host.expect_delete_comment().times(0);
+
+    let refused = replace(&mut world, "conflict", Some(&host)).unwrap_err();
+
+    assert!(
+        refused.line.contains("nothing of it is on the PR"),
+        "{}",
+        refused.line
+    );
+    assert_eq!(kept_id(&world, "conflict").as_deref(), Some("7001"));
+}
+
+#[test]
+fn a_comment_that_never_left_is_refused_as_before_and_reads_nothing() {
+    let mut world = World::new("replace-unreached");
+    let mut host = logged_in("me");
+    host.expect_note()
+        .times(1)
+        .returning(|_, _, _| Wrote::Unreached(Why("cannot reach GitHub".into())));
+    host.expect_conversation().times(0);
+
+    let refused = replace(&mut world, "conflict", Some(&host)).unwrap_err();
+
+    assert_eq!(refused.line, "not posted: cannot reach GitHub");
+    assert_eq!(kept_id(&world, "conflict"), None);
+}
+
+#[test]
+fn a_comment_github_did_not_answer_and_a_failed_read_says_to_check_the_pr_first() {
+    let mut world = World::new("replace-unsure-unread");
+    let mut host = logged_in("me");
+    host.expect_note()
+        .times(1)
+        .returning(|_, _, _| Wrote::Unsure(Why("timed out".into())));
+    host.expect_conversation()
+        .times(1)
+        .returning(|_, _| Err(prw_core::HostError::TimedOut));
+
+    let refused = replace(&mut world, "conflict", Some(&host)).unwrap_err();
+
+    assert!(
+        refused
+            .line
+            .contains("GitHub did not answer; check the PR before posting again"),
+        "{}",
+        refused.line
+    );
+    assert_eq!(kept_id(&world, "conflict"), None);
 }

@@ -15,14 +15,12 @@ use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_answers::tickets::StatusesAnswer;
 use prw_answers::undo::UndoList;
 use prw_answers::uninstall::{Removed, UninstallAsk};
-use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::did::{DidPanel, DidPicker};
-use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal, Summary};
+use prw_window::errors::{ErrorsAnswer, Reveal, Summary};
 use prw_window::fields::Fields;
-use prw_window::health::Health;
 use prw_window::history::HistoryAnswer;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
 use prw_window::merged::{MergedAnswer, MergedPress};
@@ -34,10 +32,8 @@ use prw_window::recent::{RecentAnswer, RecentAsk};
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
-use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::updateline::{InstallDone, Note, UpdateLine};
 use prw_window::usage::UsageAnswer;
-use prw_window::welcome::Welcome;
 use prw_window::whatsnew::WhatsNew;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
@@ -1132,10 +1128,6 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
-    fn accounts(&self) -> Receiver<Answer<Accounts>> {
-        mpsc::channel().1
-    }
-
     fn set_setting(&self, key: String, value: String) -> Receiver<Answer<String>> {
         self.seen.lock().unwrap().settings.push((key, value));
         let answer = self.settings.lock().unwrap().take();
@@ -1483,40 +1475,8 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
-    fn check_access(&self) -> Receiver<Answer<Access>> {
-        mpsc::channel().1
-    }
-
-    fn test_jira(&self, _site: String, _email: String, _token: String) -> Receiver<Answer<String>> {
-        mpsc::channel().1
-    }
-
-    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Answer<String>> {
-        mpsc::channel().1
-    }
-
     fn keys(&self) -> Receiver<Answer<BTreeMap<String, String>>> {
         Self::answered(Ok(self.keys.lock().unwrap().clone()))
-    }
-
-    fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Receiver<Answer<String>> {
-        mpsc::channel().1
-    }
-
-    fn welcome(&self) -> Receiver<Answer<Welcome>> {
-        mpsc::channel().1
-    }
-
-    fn tickets(&self, _read: TicketsRead) -> Receiver<Answer<Tickets>> {
-        mpsc::channel().1
-    }
-
-    fn acknowledge_errors(&self, _which: Acknowledge) -> Receiver<Answer<String>> {
-        mpsc::channel().1
-    }
-
-    fn health(&self, _fresh: bool) -> Receiver<Answer<Health>> {
-        mpsc::channel().1
     }
 
     fn changes(&self) -> Option<Receiver<()>> {

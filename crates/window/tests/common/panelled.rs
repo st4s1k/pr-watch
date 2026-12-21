@@ -1,19 +1,8 @@
-use prw_window::accounts::{Access, Accounts};
-use prw_window::activity::{ActivityAnswer, ActivityAsk};
-use prw_window::addrepo::SeenRepo;
 use prw_window::appearance::Appearance;
-use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
-use prw_window::health::Health;
-use prw_window::logs::{LogsAnswer, LogsAsk};
-use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
-use prw_window::prw::{CardAction, Prw};
-use prw_window::reviews::Reviews;
-use prw_window::sessions::{Screen, SessionsAnswer};
-use prw_window::tickets::{Tickets, TicketsRead};
-use prw_window::welcome::Welcome;
+use prw_window::prw::Prw;
 use prw_window::whatsnew::WhatsNew;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
@@ -122,71 +111,5 @@ impl Prw for Panelled {
             self.held_checks.lock().unwrap().push(send);
         }
         recv
-    }
-    fn my_prs(&self) -> Reply<MyPrs> {
-        silent()
-    }
-    fn reviews(&self) -> Reply<Reviews> {
-        silent()
-    }
-    fn card_action(&self, _action: CardAction) -> Reply<String> {
-        silent()
-    }
-    fn seen_repos(&self) -> Reply<Vec<SeenRepo>> {
-        silent()
-    }
-    fn add_repo(&self, _repo: String) -> Reply<String> {
-        silent()
-    }
-    fn accounts(&self) -> Reply<Accounts> {
-        silent()
-    }
-    fn set_setting(&self, _key: String, _value: String) -> Reply<String> {
-        silent()
-    }
-    fn check_access(&self) -> Reply<Access> {
-        silent()
-    }
-    fn test_jira(&self, _site: String, _email: String, _token: String) -> Reply<String> {
-        silent()
-    }
-    fn save_jira_login(&self, _email: String, _token: String) -> Reply<String> {
-        silent()
-    }
-    fn keys(&self) -> Reply<BTreeMap<String, String>> {
-        silent()
-    }
-    fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Reply<String> {
-        silent()
-    }
-    fn welcome(&self) -> Reply<Welcome> {
-        silent()
-    }
-    fn tickets(&self, _read: TicketsRead) -> Reply<Tickets> {
-        silent()
-    }
-    fn errors(&self) -> Reply<ErrorsAnswer> {
-        silent()
-    }
-    fn acknowledge_errors(&self, _which: Acknowledge) -> Reply<String> {
-        silent()
-    }
-    fn health(&self, _fresh: bool) -> Reply<Health> {
-        silent()
-    }
-    fn activity(&self, _ask: ActivityAsk) -> Reply<ActivityAnswer> {
-        silent()
-    }
-    fn logs(&self, _ask: LogsAsk) -> Reply<LogsAnswer> {
-        silent()
-    }
-    fn sessions(&self, _page: usize) -> Reply<SessionsAnswer> {
-        silent()
-    }
-    fn session_screen(&self, _id: String, _since: String) -> Reply<Screen> {
-        silent()
-    }
-    fn reveal(&self, _reveal: Reveal) -> Reply<String> {
-        silent()
     }
 }

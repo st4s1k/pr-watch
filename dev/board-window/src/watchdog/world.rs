@@ -140,7 +140,8 @@ impl WatchState for Real {
 
     fn write(&self, name: &str, text: &str) {
         let path = self.ship.borrow().state(name);
-        fs::write(path, text).unwrap_or_else(|why| panic!("state/{name} was not written: {why}"));
+        files::put_unique(&path, text)
+            .unwrap_or_else(|why| panic!("state/{name} was not written: {why}"));
     }
 
     fn there(&self, name: &str) -> bool {

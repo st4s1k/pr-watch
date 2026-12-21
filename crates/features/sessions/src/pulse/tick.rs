@@ -100,7 +100,7 @@ impl Reach<'_> {
         End::of(self.state_dir, self.sessions, self.programs)
     }
 
-    fn call(&self, lane: &impl Lane, act: Act, now: i64) {
+    pub(super) fn call(&self, lane: &impl Lane, act: Act, now: i64) {
         match act {
             Act::Log(..)
             | Act::Beat(..)

@@ -149,16 +149,14 @@ async fn idle_pulse_ticks_over_three_minutes_do_not_trigger_slice_reads() {
 
     for minute in 0..3 {
         prw_types::clock::fix(&prw_types::clock::stamp(base + minute * 60));
-        prw_sessions::pulse::Pulse::new(
-            &mut app_db,
-            &state,
-            &sessions,
-            &programs,
-            &claude,
-            &notifier,
-            None,
-        )
-        .run();
+        prw_sessions::pulse::Reach {
+            state_dir: &state,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+        }
+        .run(&prw_sessions::lane::Direct::on(&mut app_db));
         tokio::time::advance(Duration::from_millis(250)).await;
         tokio::task::yield_now().await;
         tokio::time::advance(Duration::from_secs(60)).await;

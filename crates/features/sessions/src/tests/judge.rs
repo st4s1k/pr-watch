@@ -1,4 +1,5 @@
 use super::*;
+use crate::lane::Direct;
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -29,16 +30,15 @@ fn session() -> Record {
 fn a_fourth_look_in_12_hours_is_refused() {
     let hour = 3600;
     let (mut conn, dir) = world("four", &[NOW - 11 * hour, NOW - 5 * hour, NOW - hour]);
-    let got = Judge {
+    let reach = Reach {
         state_dir: &dir,
         sessions: &MockSessions::new(),
         programs: &MockPrograms::new(),
         claude: &MockProvider::new(),
         notifier: &MockNotifier::new(),
-        jira: None,
-        conn: &mut conn,
-    }
-    .wake(&session(), Sign::Silent, NOW);
+    };
+    let lane = Direct::on(&mut conn);
+    let got = Judge::wake_through(&reach, &lane, &session(), Sign::Silent, NOW);
     assert!(matches!(got, Ok(false)));
     drop(std::fs::remove_dir_all(&*dir));
 }

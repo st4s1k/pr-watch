@@ -8,9 +8,15 @@ fn run() -> Result<()> {
     let out_dir = std::env::args_os()
         .nth(1)
         .map_or_else(std::env::temp_dir, PathBuf::from);
+    let pairs = TestHome::pairs(&out_dir)?;
+    for (name, value) in pairs
+        .iter()
+        .filter(|(name, _)| name.starts_with("GIT_CONFIG"))
+    {
+        std::env::set_var(name, value);
+    }
     let path = prw_dev::dayfixture::DayFixture::write_day(&out_dir)?;
     if let Some(env_file) = std::env::var_os("NEXTEST_ENV") {
-        let pairs = TestHome::pairs(&out_dir)?;
         let mut file = OpenOptions::new()
             .create(true)
             .append(true)

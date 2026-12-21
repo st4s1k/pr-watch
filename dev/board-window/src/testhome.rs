@@ -30,6 +30,7 @@ impl TestHome {
                 || std::process::id().to_string(),
                 |id| id.chars().take(12).collect(),
             );
+        crate::dayfixture::DayFixture::clean_stale(out_dir);
         let home = out_dir.join(format!("prw-dev-{tag}"));
         let dev = home.join(".pr-watch-dev");
         fs::create_dir_all(&dev)?;
@@ -51,6 +52,13 @@ impl TestHome {
             ("CARGO_HOME", cargo_home.display().to_string()),
             ("RUSTUP_HOME", rustup_home.display().to_string()),
             ("HOME", home.display().to_string()),
+            (
+                "GIT_CONFIG_GLOBAL",
+                home.join(".gitconfig").display().to_string(),
+            ),
+            ("GIT_CONFIG_NOSYSTEM", "1".to_string()),
+            ("GIT_CONFIG_COUNT", "0".to_string()),
+            ("GIT_CONFIG_PARAMETERS", String::new()),
             ("PR_WATCH_DEV_HOME", dev.display().to_string()),
             (crate::standing::ENV_FILE, String::new()),
             (Self::MARKER, "1".to_string()),

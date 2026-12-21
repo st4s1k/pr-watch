@@ -90,3 +90,31 @@ fn setup_binary_writes_valid_day_fixture() {
     let _ = fs::remove_dir_all(&dir);
     assert_eq!(normalize_roots(actual), normalize_roots(expected));
 }
+
+#[test]
+fn old_test_homes_are_swept_and_new_ones_kept() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("dayfixture-homes-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let now = std::time::SystemTime::now();
+    let hours = |n: u64| std::time::Duration::from_secs(n * 3600);
+    for (name, age) in [
+        ("prw-dev-old", hours(25)),
+        ("prw-dev-new", hours(0)),
+        ("prw-dev-hour", hours(2)),
+    ] {
+        let home = dir.join(name);
+        fs::create_dir_all(home.join(".pr-watch-dev")).unwrap();
+        fs::File::open(&home)
+            .unwrap()
+            .set_modified(now - age)
+            .unwrap();
+    }
+    prw_dev::dayfixture::DayFixture::clean_stale(&dir);
+    let left: Vec<bool> = ["prw-dev-old", "prw-dev-new", "prw-dev-hour"]
+        .iter()
+        .map(|name| dir.join(name).exists())
+        .collect();
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(left, [false, true, true], "old, new, two hours");
+}

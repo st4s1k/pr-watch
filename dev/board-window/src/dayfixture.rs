@@ -21,6 +21,7 @@ const OUTSIDE: [&str; 9] = [
 ];
 
 const STALE_AFTER: Duration = Duration::from_secs(3600);
+const HOME_STALE_AFTER: Duration = Duration::from_hours(24);
 const FIXTURE_PREFIX: &str = "prw-day-fixture-";
 const FIXTURE_SUFFIX: &str = ".json";
 
@@ -167,37 +168,38 @@ fn fill_in(source: &Path, dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn is_stale(path: &Path, now: SystemTime) -> bool {
+fn age(path: &Path, now: SystemTime) -> Option<Duration> {
     path.metadata()
         .and_then(|m| m.modified())
         .ok()
         .and_then(|t| now.duration_since(t).ok())
-        .is_some_and(|age| age >= STALE_AFTER)
-}
-
-fn clean_stale(out_dir: &Path) {
-    let now = SystemTime::now();
-    let Ok(entries) = fs::read_dir(out_dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        let path = entry.path();
-        if !is_stale(&path, now) {
-            continue;
-        }
-        if is_fixture_file(&name) {
-            let _ = fs::remove_file(&path);
-        } else if name.starts_with("prw-day-repo-") {
-            let _ = fs::remove_dir_all(&path);
-        }
-    }
 }
 
 pub struct DayFixture;
 
 impl DayFixture {
+    pub fn clean_stale(out_dir: &Path) {
+        let now = SystemTime::now();
+        let Ok(entries) = fs::read_dir(out_dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            let path = entry.path();
+            let Some(age) = age(&path, now) else {
+                continue;
+            };
+            if age >= STALE_AFTER && is_fixture_file(&name) {
+                let _ = fs::remove_file(&path);
+            } else if (age >= STALE_AFTER && name.starts_with("prw-day-repo-"))
+                || (age >= HOME_STALE_AFTER && name.starts_with("prw-dev-") && path.is_dir())
+            {
+                let _ = fs::remove_dir_all(&path);
+            }
+        }
+    }
+
     pub fn build_case(source: &Path, dir: &Path) -> Result<()> {
         let tools = dir.join("dev");
         fs::create_dir_all(&tools)?;
@@ -272,7 +274,7 @@ impl DayFixture {
 
     pub fn write_day(out_dir: &Path) -> Result<PathBuf> {
         fs::create_dir_all(out_dir)?;
-        clean_stale(out_dir);
+        Self::clean_stale(out_dir);
         let pid = std::process::id();
         let repo = out_dir.join(format!("prw-day-repo-{pid}"));
         let _ = fs::remove_dir_all(&repo);

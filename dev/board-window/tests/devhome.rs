@@ -109,7 +109,7 @@ fn a_clone_takes_the_home_only_once_its_state_is_there() {
 
 #[cfg(unix)]
 #[test]
-fn a_test_gets_a_temp_dev_home_even_after_removing_pr_watch_dev_home() {
+fn a_test_never_gets_the_real_dev_home_when_none_is_named() {
     let real = prw_dev::cmds::devhome::DevHome::real_user_home()
         .unwrap()
         .join(".pr-watch-dev");
@@ -168,6 +168,10 @@ fn every_test_process_runs_on_a_temp_home_with_the_test_marker() {
 fn a_program_a_test_starts_is_guarded_from_the_real_dev_home() {
     let real_home = prw_dev::cmds::devhome::DevHome::real_user_home().unwrap();
     let (tools, _) = world("child", false);
+    assert!(
+        std::env::var_os("PRW_DEV_UNDER_TEST").is_some_and(|v| !v.is_empty()),
+        "PRW_DEV_UNDER_TEST is not set: prw-dev was not started on the real home"
+    );
     let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["run", "health"])
         .env("PR_WATCH_TOOLS", &tools)
@@ -194,6 +198,11 @@ fn the_setup_script_hands_nextest_a_temp_home_and_the_test_marker() {
     let out = Command::new(env!("CARGO_BIN_EXE_dev-day-fixture"))
         .arg(&root)
         .env("NEXTEST_ENV", &env_file)
+        .env("GIT_CONFIG_COUNT", "1")
+        .env_remove("GIT_CONFIG_KEY_0")
+        .env_remove("GIT_CONFIG_VALUE_0")
+        .env("GIT_CONFIG_GLOBAL", "/nowhere")
+        .env("GIT_CONFIG_PARAMETERS", "'user.name'='Hostile'")
         .output()
         .unwrap();
     assert!(
@@ -213,6 +222,67 @@ fn the_setup_script_hands_nextest_a_temp_home_and_the_test_marker() {
     assert!(
         text.lines().any(|line| line == "PRW_DEV_UNDER_TEST=1"),
         "{text}"
+    );
+    assert_eq!(value("GIT_CONFIG_GLOBAL"), home.join(".gitconfig"));
+    for line in [
+        "GIT_CONFIG_NOSYSTEM=1",
+        "GIT_CONFIG_COUNT=0",
+        "GIT_CONFIG_PARAMETERS=",
+    ] {
+        assert!(text.lines().any(|l| l == line), "no {line} in {text}");
+    }
+    let _ = fs::remove_dir_all(&root);
+    let own = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".gitconfig");
+    let here = |name: &str| std::env::var_os(name).map(|v| v.to_string_lossy().into_owned());
+    assert_eq!(here("GIT_CONFIG_GLOBAL"), Some(own.display().to_string()));
+    assert_eq!(here("GIT_CONFIG_NOSYSTEM").as_deref(), Some("1"));
+    assert_eq!(here("GIT_CONFIG_COUNT").as_deref(), Some("0"));
+    assert_eq!(here("GIT_CONFIG_PARAMETERS").as_deref(), Some(""));
+}
+
+#[test]
+fn the_suites_git_reads_only_its_own_settings() {
+    let root =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("devhome-git-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let pairs = prw_dev::testhome::TestHome::pairs(&root).unwrap();
+    let home = pairs
+        .iter()
+        .find(|(name, _)| *name == "HOME")
+        .map(|(_, value)| PathBuf::from(value))
+        .expect("the pairs name a HOME");
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(&home)
+            .env("GIT_CEILING_DIRECTORIES", &root)
+            .env("GIT_CONFIG_COUNT", "1")
+            .env("GIT_CONFIG_KEY_0", "user.name")
+            .env("GIT_CONFIG_VALUE_0", "Hostile")
+            .env("GIT_CONFIG_GLOBAL", "/nowhere")
+            .envs(pairs.iter().map(|(name, value)| (*name, value)))
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    assert_eq!(git(&["config", "--get", "user.name"]).trim(), "Test");
+    let own = format!("file:{}", home.join(".gitconfig").display());
+    let listed = git(&["config", "--list", "--show-origin"]);
+    let others: Vec<&str> = listed
+        .lines()
+        .filter(|line| line.split('\t').next() != Some(own.as_str()))
+        .collect();
+    assert!(!listed.trim().is_empty(), "git listed no settings");
+    assert!(
+        others.is_empty(),
+        "settings from elsewhere:\n{}",
+        others.join("\n")
     );
     let _ = fs::remove_dir_all(&root);
 }

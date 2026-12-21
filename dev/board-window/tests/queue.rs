@@ -1777,3 +1777,18 @@ fn an_after_note_keeps_its_width_and_its_click_jumps() {
         "the click jumps to the needed item"
     );
 }
+
+#[test]
+fn an_item_file_is_written_whole_past_a_stale_folder_at_the_old_temp_name() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("queue-stale-temp-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("a.json.tmp")).unwrap();
+    let file = dir.join("a.json");
+    assert!(
+        prw_dev::queue::pairs::Pairs::write_whole(&file, "x\n").is_ok(),
+        "the write must not use the fixed name a.json.tmp"
+    );
+    assert_eq!(fs::read_to_string(&file).unwrap(), "x\n");
+    let _ = fs::remove_dir_all(&dir);
+}

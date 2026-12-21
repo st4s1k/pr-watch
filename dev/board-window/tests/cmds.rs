@@ -1845,3 +1845,37 @@ fn set_setting_cache_ttl_writes_the_time_and_default_removes_it() {
     press(&t, &["set-setting", "tools", "cache-ttl", "default"]).unwrap();
     assert!(file()["tools"].get("cache-ttl").is_none());
 }
+
+#[test]
+fn two_writers_of_one_file_each_land_their_text_whole() {
+    let t = tools("two-writers");
+    let path = t.join("state/shared.json");
+    let texts = ["a".repeat(64 * 1024), "b".repeat(64 * 1024)];
+    let writers: Vec<_> = texts
+        .iter()
+        .map(|mine| {
+            let path = path.clone();
+            let mine = mine.clone();
+            let both = texts.clone();
+            std::thread::spawn(move || {
+                for round in 0..200 {
+                    cmds::files::put_unique(&path, &mine)
+                        .unwrap_or_else(|e| panic!("write {round} failed: {e}"));
+                    let read = fs::read_to_string(&path).unwrap();
+                    assert!(
+                        both.contains(&read),
+                        "write {round}: the file holds {} bytes, not one text whole",
+                        read.len()
+                    );
+                }
+            })
+        })
+        .collect();
+    for writer in writers {
+        writer.join().unwrap();
+    }
+    assert_eq!(
+        cmds::files::names(&t.join("state")),
+        vec!["shared.json".to_string()]
+    );
+}

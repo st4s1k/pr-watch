@@ -235,6 +235,22 @@ fn hooks_write_an_empty_settings_file_as_a_missing_one() {
 }
 
 #[test]
+fn hooks_write_the_settings_past_a_stale_folder_at_the_old_temp_name() {
+    let (top, repo) = clone("stale-temp");
+    let file = repo.join(".claude/settings.local.json");
+    fs::create_dir_all(repo.join(".claude/settings.local.json.tmp")).unwrap();
+    let ran = setup(&top, &repo, "hooks", &[]);
+    assert!(
+        !said(&ran).contains(&format!("not written to {}", file.display())),
+        "{}",
+        said(&ran)
+    );
+    let settings: Value = serde_json::from_str(&read(&file)).unwrap();
+    assert!(settings["hooks"]["PreToolUse"].is_array(), "{settings}");
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
 fn board_links_each_skill_and_merges_a_stale_copy() {
     if Command::new("rsync").arg("--version").output().is_err() {
         eprintln!("not run: no rsync on PATH, and setup merges a stale skill copy with rsync (apt-get install rsync)");

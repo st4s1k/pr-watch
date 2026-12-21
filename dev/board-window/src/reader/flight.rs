@@ -298,7 +298,7 @@ fn mark_stage(stages: &mut [Stage], stuck: Option<(StageName, f64, f64)>, watchd
     stages[at] = stages[at].clone().stuck(ran, usual, watchdog);
 }
 
-pub(super) fn hm(at: Timestamp) -> String {
+pub(crate) fn hm(at: Timestamp) -> String {
     at.to_zoned(TimeZone::system())
         .strftime("%H:%M")
         .to_string()

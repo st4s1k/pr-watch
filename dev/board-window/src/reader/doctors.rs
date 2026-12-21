@@ -118,10 +118,7 @@ fn mark(text: Option<String>) -> String {
 }
 
 fn hm(secs: i64) -> String {
-    let at = Timestamp::from_second(secs).unwrap_or_default();
-    at.to_zoned(jiff::tz::TimeZone::system())
-        .strftime("%H:%M")
-        .to_string()
+    super::flight::hm(Timestamp::from_second(secs).unwrap_or_default())
 }
 
 pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>, Vec<(String, usize)>) {

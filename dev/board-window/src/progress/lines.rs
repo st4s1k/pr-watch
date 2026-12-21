@@ -1,6 +1,5 @@
 use crate::reader::releases::Release;
 use crate::reader::waiting::Need;
-use jiff::tz::TimeZone;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -69,9 +68,7 @@ impl Lines {
     }
 
     pub fn hm(at: jiff::Timestamp) -> String {
-        at.to_zoned(TimeZone::system())
-            .strftime("%H:%M")
-            .to_string()
+        crate::reader::flight::hm(at)
     }
 
     pub fn released(all: &[Release], from: &str) -> Vec<String> {

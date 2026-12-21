@@ -81,6 +81,54 @@ fn changelog_stops_naming_the_section_both_sides_changed_in_different_ways() {
 }
 
 #[test]
+fn changelog_keeps_the_lines_of_both_sides_when_both_add_the_same_new_title() {
+    let base = "## Unreleased\n\n## 1.0.0\n\n- old\n";
+    let ours = "## Unreleased\n\n### T\n\n- a\n\n## 1.0.0\n\n- old\n";
+    let theirs = "## Unreleased\n\n### T\n\n- b\n\n## 1.0.0\n\n- old\n";
+    let merged = MergeDriver::changelog_merge(base, ours, theirs).unwrap();
+    assert_eq!(
+        merged,
+        "## Unreleased\n\n### T\n\n- a\n- b\n\n## 1.0.0\n\n- old\n"
+    );
+    assert_eq!(
+        MergeDriver::changelog_merge(base, &merged, theirs).unwrap(),
+        merged
+    );
+}
+
+#[test]
+fn changelog_keeps_each_sides_other_new_section_next_to_the_title_both_add() {
+    let base = "## Unreleased\n\n## 1.0.0\n\n- old\n";
+    let ours = "## Unreleased\n\n### Main only\n\n- m\n\n### T\n\n- a\n\n## 1.0.0\n\n- old\n";
+    let theirs = "## Unreleased\n\n### T\n\n- b\n\n### Item only\n\n- i\n\n## 1.0.0\n\n- old\n";
+    assert_eq!(
+        MergeDriver::changelog_merge(base, ours, theirs).unwrap(),
+        "## Unreleased\n\n### Item only\n\n- i\n\n### Main only\n\n- m\n\n### T\n\n- a\n- b\n\n## 1.0.0\n\n- old\n"
+    );
+}
+
+#[test]
+fn changelog_takes_ours_as_it_is_when_both_add_the_same_section() {
+    let base = "## Unreleased\n\n## 1.0.0\n\n- old\n";
+    let both = "## Unreleased\n\n### T\n\n- a\n\n## 1.0.0\n\n- old\n";
+    assert_eq!(
+        MergeDriver::changelog_merge(base, both, both).unwrap(),
+        both
+    );
+}
+
+#[test]
+fn changelog_skips_a_new_section_of_theirs_whose_title_ours_has_released() {
+    let base = "## Unreleased\n\n## 1.0.0\n\n- old\n";
+    let ours = "## Unreleased\n\n## 1.0.0\n\n### T\n\n- a\n\n- old\n";
+    let theirs = "## Unreleased\n\n### T\n\n- b\n\n## 1.0.0\n\n- old\n";
+    assert_eq!(
+        MergeDriver::changelog_merge(base, ours, theirs).unwrap(),
+        ours
+    );
+}
+
+#[test]
 fn changelog_release_keeps_the_lines_main_added_after_the_cut_under_the_same_title() {
     let base = "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n\n### Other\n\n- o\n\n## 2026-01\n\n- x\n";
     let main = "# Changelog\n\n## Unreleased\n\n### Guard\n\n- one\n- late\n\n### Other\n\n- o\n\n## 2026-01\n\n- x\n";

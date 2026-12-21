@@ -72,11 +72,22 @@ impl MergeDriver {
         let mine = Self::unreleased(ours);
         let theirs = Self::unreleased(theirs);
         let mut added = String::new();
-        let mut replaced: Vec<(&Range<usize>, &str)> = Vec::new();
+        let mut replaced: Vec<(&Range<usize>, String)> = Vec::new();
         for section in &theirs {
             let Some(was) = known.iter().find(|k| k.title == section.title) else {
-                if !ours.lines().any(|l| l == section.title) {
-                    added.push_str(&section.body);
+                match mine.iter().find(|m| m.title == section.title) {
+                    Some(own) => {
+                        let late = section.lines_missing_from(own);
+                        if !late.is_empty() {
+                            let body = own.body.trim_end_matches('\n');
+                            let both = format!("{body}\n{}\n\n", late.join("\n"));
+                            replaced.push((&own.span, both));
+                        }
+                    }
+                    None if !ours.lines().any(|l| l == section.title) => {
+                        added.push_str(&section.body);
+                    }
+                    None => {}
                 }
                 continue;
             };
@@ -88,7 +99,9 @@ impl MergeDriver {
                 None if !late.is_empty() => {
                     added = format!("{added}{}\n\n{}\n\n", section.title, late.join("\n"));
                 }
-                Some(own) if own.body == was.body => replaced.push((&own.span, &section.body)),
+                Some(own) if own.body == was.body => {
+                    replaced.push((&own.span, section.body.clone()));
+                }
                 Some(own) if !own.holds_all(&late) => {
                     return Err(Error::Refused(format!(
                         "both sides changed the section {}",
@@ -101,7 +114,7 @@ impl MergeDriver {
         let mut ours = ours.to_string();
         replaced.sort_by_key(|(span, _)| std::cmp::Reverse(span.start));
         for (span, body) in replaced {
-            ours.replace_range(span.clone(), body);
+            ours.replace_range(span.clone(), &body);
         }
         let ours = ours.as_str();
         if added.is_empty() {

@@ -219,6 +219,7 @@ mod topicscard;
 mod trace;
 mod train;
 mod tray;
+mod trylock;
 mod undoes;
 mod usage;
 mod usagecalendar;

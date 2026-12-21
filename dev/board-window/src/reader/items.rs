@@ -463,9 +463,15 @@ pub(crate) fn dots_off(title: &str) -> String {
     title.trim_end_matches('.').to_string()
 }
 
+pub(crate) fn title_words(title: &str) -> String {
+    dots_off(title)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 pub(crate) fn same_title(a: &str, b: &str) -> bool {
-    let words = |t: &str| dots_off(t).split_whitespace().collect::<Vec<_>>().join(" ");
-    words(a) == words(b)
+    title_words(a) == title_words(b)
 }
 
 pub(crate) fn titles(kept: &mut Kept, queue: &Path, sub: &str) -> Vec<String> {

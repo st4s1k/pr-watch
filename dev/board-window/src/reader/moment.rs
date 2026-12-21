@@ -515,7 +515,7 @@ impl Moment {
         read.insert("systems".into(), json!(red));
         read.insert("usage".into(), json!(used));
         read.insert("quota".into(), json!(q));
-        read.insert("quota_history".into(), json!(history));
+        read.insert("quota_history".into(), json!(&*history));
         read.insert("agy_series".into(), json!(agy_series));
         read.insert("shares".into(), json!(shares));
         read.remove("web");

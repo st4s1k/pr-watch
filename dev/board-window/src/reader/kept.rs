@@ -7,6 +7,7 @@ use std::time::SystemTime;
 use super::hang::{LogEnd, Usual};
 use super::listings::Listings;
 use super::partsrow::PartsKept;
+use super::quota::QuotaReading;
 use super::series::CachedLog;
 use super::transcripts::Places;
 
@@ -41,6 +42,7 @@ pub struct Kept {
     pub(crate) parts: PartsKept,
     pub(crate) agy_cache: HashMap<PathBuf, (Mark, Arc<BTreeMap<String, CachedLog>>)>,
     pub(crate) prw_callers: HashMap<PathBuf, (DbMark, Arc<[String]>)>,
+    pub(crate) history: Option<(PathBuf, Mark, Arc<[QuotaReading]>)>,
 }
 
 impl Kept {

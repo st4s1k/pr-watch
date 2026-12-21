@@ -334,6 +334,7 @@ fn the_read_row_shows_the_last_reads_time() {
     let mut board = Board::new(saved());
     board.follow(Live {
         rx,
+        news: wake.clone(),
         wake,
         slow: None,
         took: Arc::new(AtomicU64::new(220)),

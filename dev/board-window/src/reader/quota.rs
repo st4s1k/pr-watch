@@ -5,6 +5,7 @@ use num_traits::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
 pub const FILE: &str = ".progress-quota.json";
 pub const HISTORY_FILE: &str = "agy-quota-reads.json";
@@ -169,10 +170,25 @@ pub fn read_history(state: &Path) -> Vec<QuotaReading> {
         .unwrap_or_default()
 }
 
-pub fn read_history_kept(kept: &mut Kept, state: &Path) -> Vec<QuotaReading> {
-    kept.json(&state.join(HISTORY_FILE))
-        .and_then(|v| serde_json::from_value(v).ok())
+pub fn read_history_kept(kept: &mut Kept, state: &Path) -> Arc<[QuotaReading]> {
+    let path = state.join(HISTORY_FILE);
+    let mark = super::kept::mark(&path);
+    if let Some((was_at, was, history)) = &kept.history {
+        if *was_at == path && *was == mark {
+            return Arc::clone(history);
+        }
+    }
+    kept.reads += 1;
+    let text = mark.and_then(|_| fs::read_to_string(&path).ok());
+    if text.is_some() {
+        kept.parsed += 1;
+    }
+    let history: Arc<[QuotaReading]> = text
+        .and_then(|t| serde_json::from_str::<Vec<QuotaReading>>(&t).ok())
         .unwrap_or_default()
+        .into();
+    kept.history = Some((path, mark, Arc::clone(&history)));
+    history
 }
 
 fn bracket_readings(

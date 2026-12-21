@@ -611,6 +611,7 @@ fn sixty_frames_with_large_reading_stay_under_50ms() {
     let mut board = Board::new(serde_json::Value::Null);
     board.follow(live::Live {
         rx,
+        news: wake.clone(),
         wake,
         slow: None,
         took: Arc::new(std::sync::atomic::AtomicU64::new(0)),

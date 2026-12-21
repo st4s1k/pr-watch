@@ -4,7 +4,7 @@ use super::donegit::{in_lane, live_on_main, queue_commits, shown_at, Commit, Liv
 use super::estimate::{CostUnit, Estimate};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::itemcosts::ItemCost;
-use super::items::{same_title, Priority, Size};
+use super::items::{title_words, Priority, Size};
 use super::queue::Prices;
 use super::settings;
 use super::sources::{Pool, Step, Way};
@@ -313,13 +313,52 @@ struct LogBuild {
     effort: Option<String>,
 }
 
-fn matches_done(ready: &str, sha: &str, title: &str) -> bool {
-    let (ready_sha, ready_title) = ready.split_once(' ').unwrap_or((ready, ""));
-    let sha_match = !sha.is_empty()
-        && !ready_sha.is_empty()
-        && (ready_sha.starts_with(sha) || sha.starts_with(ready_sha));
-    let title_match = !ready_title.is_empty() && same_title(ready_title, title);
-    sha_match || title_match
+struct Named {
+    shas: Vec<(String, usize)>,
+    exact: HashMap<String, Vec<usize>>,
+    titles: HashMap<String, Vec<usize>>,
+}
+
+impl Named {
+    fn of<'a>(readies: impl IntoIterator<Item = &'a str>) -> Named {
+        let mut named = Named {
+            shas: vec![],
+            exact: HashMap::new(),
+            titles: HashMap::new(),
+        };
+        for (at, ready) in readies.into_iter().enumerate() {
+            let (sha, title) = ready.split_once(' ').unwrap_or((ready, ""));
+            if !sha.is_empty() {
+                named.shas.push((sha.to_string(), at));
+                named.exact.entry(sha.to_string()).or_default().push(at);
+            }
+            if !title.is_empty() {
+                named.titles.entry(title_words(title)).or_default().push(at);
+            }
+        }
+        named.shas.sort_unstable();
+        named
+    }
+
+    fn find(&self, sha: &str, title: &str) -> Vec<usize> {
+        let mut found = vec![];
+        if !sha.is_empty() {
+            let from = self.shas.partition_point(|(s, _)| s.as_str() < sha);
+            found.extend(
+                self.shas[from..]
+                    .iter()
+                    .take_while(|(s, _)| s.starts_with(sha))
+                    .map(|(_, at)| *at),
+            );
+            for (end, _) in sha.char_indices().skip(1) {
+                found.extend(self.exact.get(&sha[..end]).into_iter().flatten());
+            }
+        }
+        found.extend(self.titles.get(&title_words(title)).into_iter().flatten());
+        found.sort_unstable();
+        found.dedup();
+        found
+    }
 }
 
 fn parse_agy_tokens(part: &str) -> Option<f64> {
@@ -336,12 +375,19 @@ fn parse_agy_tokens(part: &str) -> Option<f64> {
     }
 }
 
-fn parse_log_line(line: &str, sha: &str, title: &str) -> Option<LogBuild> {
+thread_local! {
+    static LOG_LINES_PARSED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+pub fn log_lines_parsed() -> usize {
+    LOG_LINES_PARSED.with(std::cell::Cell::get)
+}
+
+fn parse_log_line(line: &str) -> Option<(&str, LogBuild)> {
+    LOG_LINES_PARSED.with(|n| n.set(n.get() + 1));
     let after = line.split_once(LOG_READY)?.1;
     let parts: Vec<&str> = after.split(" · ").map(str::trim).collect();
-    if !matches_done(parts.first().copied().unwrap_or(""), sha, title) {
-        return None;
-    }
+    let ready = parts.first().copied().unwrap_or("");
     let mut out = LogBuild {
         units: None,
         usd: None,
@@ -372,7 +418,7 @@ fn parse_log_line(line: &str, sha: &str, title: &str) -> Option<LogBuild> {
             break;
         }
     }
-    Some(out)
+    Some((ready, out))
 }
 
 fn real_from_item(ic: &ItemCost, unit: Option<f64>) -> Option<RealCost> {
@@ -505,7 +551,7 @@ fn real_from_built(matched: &[&Built], unit: Option<f64>) -> Option<RealCost> {
     }
 }
 
-fn real_from_log(matched: &[LogBuild], unit: Option<f64>) -> Option<RealCost> {
+fn real_from_log(matched: &[&LogBuild], unit: Option<f64>) -> Option<RealCost> {
     let usd: f64 = matched.iter().filter_map(|l| l.usd).sum();
     if matched.iter().any(|l| l.usd.is_some()) {
         return Some(RealCost {
@@ -553,6 +599,13 @@ fn real_from_log(matched: &[LogBuild], unit: Option<f64>) -> Option<RealCost> {
 }
 
 pub fn price(lanes: &mut [(&'static str, LaneDone)], prices: &Prices, now: Timestamp) {
+    let logged: Vec<(&str, LogBuild)> = prices
+        .log
+        .iter()
+        .filter_map(|l| parse_log_line(l))
+        .collect();
+    let log_named = Named::of(logged.iter().map(|(ready, _)| *ready));
+    let built_named = Named::of(prices.built.iter().map(|b| b.ready.as_str()));
     for (lane_key, done) in lanes.iter_mut() {
         let Ok(rows) = done else { continue };
         let on = PriceOn {
@@ -567,15 +620,15 @@ pub fn price(lanes: &mut [(&'static str, LaneDone)], prices: &Prices, now: Times
             log: prices.log,
         };
         for row in rows.iter_mut() {
-            let matched_built: Vec<&Built> = prices
-                .built
-                .iter()
-                .filter(|b| matches_done(&b.ready, &row.sha, &row.title))
+            let matched_built: Vec<&Built> = built_named
+                .find(&row.sha, &row.title)
+                .into_iter()
+                .map(|at| &prices.built[at])
                 .collect();
-            let matched_log: Vec<LogBuild> = prices
-                .log
-                .iter()
-                .filter_map(|l| parse_log_line(l, &row.sha, &row.title))
+            let matched_log: Vec<&LogBuild> = log_named
+                .find(&row.sha, &row.title)
+                .into_iter()
+                .map(|at| &logged[at].1)
                 .collect();
             let built_by = matched_built
                 .iter()

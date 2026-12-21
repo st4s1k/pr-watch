@@ -507,7 +507,7 @@ impl Board {
         live.slow = Some(crate::slow::start(
             tools,
             crate::slow::Calls::of(tools),
-            live.wake.clone(),
+            live.news.clone(),
         ));
         board.follow(live);
         board.remember_ctx(ctx);
@@ -552,7 +552,7 @@ impl Board {
 
     pub fn ui(&mut self, ui: &mut Ui) {
         self.remember_ctx(ui.ctx());
-        self.take();
+        self.take_seen(ui.ctx().input(|i| i.viewport().visible()) != Some(false));
         Self::set_up(ui.ctx());
         let t = prw_ui::theme::tokens(ui.ctx());
         parts::start(ui.ctx());

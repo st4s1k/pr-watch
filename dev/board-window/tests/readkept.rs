@@ -144,3 +144,44 @@ fn panes_from_meta_kept_skips_unchanged_meta_files() {
     assert_eq!(third, vec![("pr-watch-queue".into(), "202".into())]);
     assert_eq!(kept.reads, reads + 1);
 }
+
+#[test]
+fn the_quota_history_is_parsed_once_for_two_reads_of_an_unchanged_file() {
+    use prw_dev::reader::quota::{self, QuotaReading};
+    let w = World::new("history-once");
+    let state = w.path().join("state");
+    let file = state.join(quota::HISTORY_FILE);
+    let one = vec![QuotaReading {
+        at: 100,
+        limits: vec![],
+    }];
+    fs::write(&file, serde_json::to_string(&one).unwrap()).unwrap();
+    let mut kept = Kept::default();
+    let first = quota::read_history_kept(&mut kept, &state);
+    let parsed = kept.parsed;
+    let second = quota::read_history_kept(&mut kept, &state);
+    assert_eq!(
+        kept.parsed, parsed,
+        "an unchanged history file is not parsed again"
+    );
+    assert_eq!(first.to_vec(), one);
+    assert_eq!(second.to_vec(), one);
+    let two = vec![
+        QuotaReading {
+            at: 100,
+            limits: vec![],
+        },
+        QuotaReading {
+            at: 200,
+            limits: vec![],
+        },
+    ];
+    fs::write(&file, serde_json::to_string(&two).unwrap()).unwrap();
+    let third = quota::read_history_kept(&mut kept, &state);
+    assert_eq!(
+        kept.parsed,
+        parsed + 1,
+        "a changed history file is parsed again"
+    );
+    assert_eq!(third.to_vec(), two);
+}

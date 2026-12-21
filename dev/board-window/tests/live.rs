@@ -375,6 +375,7 @@ fn board_take_skips_stale_queued_readings() {
     board.tools = Some(std::path::PathBuf::from("/nonexistent"));
     board.follow(live::Live {
         rx,
+        news: wake.clone(),
         wake,
         slow: None,
         took: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
@@ -834,4 +835,62 @@ fn a_board_taking_its_reading_counts_as_drawn() {
     board.follow(live);
     board.take();
     assert!(frames.is_seen());
+}
+
+#[test]
+fn news_from_the_slow_calls_waits_for_the_net_while_unseen_and_reads_at_once_when_seen() {
+    let w = World::new("unseen-news");
+    let (live, dial) = unseen_live(&w, Duration::from_secs(20), None);
+    for _ in 0..10 {
+        let _ = live.news.try_send(());
+        std::thread::sleep(Duration::from_millis(40));
+    }
+    assert!(
+        live.rx.recv_timeout(Duration::from_millis(800)).is_err(),
+        "news woke a read of an unseen board"
+    );
+    dial.pass(Duration::from_secs(25));
+    live.frames.mark();
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 2);
+    let _ = live.news.try_send(());
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 3);
+}
+
+#[test]
+fn a_covered_board_reads_at_most_once_per_30_s() {
+    assert_eq!(live::Pace::LIVE.net, Duration::from_secs(30));
+}
+
+#[test]
+fn a_frame_of_a_covered_or_minimized_window_is_not_seen_and_a_shown_one_is() {
+    let w = World::new("covered-frame");
+    let (live, dial) = unseen_live(&w, Duration::from_secs(20), None);
+    let frames = Arc::clone(&live.frames);
+    let mut board = Board::new(serde_json::Value::Null);
+    board.follow(live);
+    let mut window = common::drawn_from(board, 1100.0);
+    let show = |window: &mut Harness<'static, Board>, minimized, occluded| {
+        let root = window
+            .input_mut()
+            .viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default();
+        root.minimized = minimized;
+        root.occluded = occluded;
+        dial.pass(SEEN_FOR * 3);
+        window.run_steps(2);
+        frames.is_seen()
+    };
+    assert!(
+        !show(&mut window, Some(false), Some(true)),
+        "a covered frame counts as seen"
+    );
+    assert!(
+        !show(&mut window, Some(true), Some(false)),
+        "a minimized frame counts as seen"
+    );
+    assert!(
+        show(&mut window, Some(false), Some(false)),
+        "a shown frame is not seen"
+    );
 }

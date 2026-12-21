@@ -96,6 +96,10 @@ impl<T> LatestSender<T> {
         drop(replaced);
         Ok(())
     }
+
+    fn open(&self) -> Weak<Slot<T>> {
+        Weak::clone(&self.slot)
+    }
 }
 
 impl<T> Drop for LatestSender<T> {
@@ -159,6 +163,7 @@ impl<T> Latest<T> {
 pub struct Live {
     pub rx: Latest<Reading>,
     pub wake: SyncSender<()>,
+    pub news: SyncSender<()>,
     pub slow: Option<crate::slow::Slow>,
     pub took: Arc<AtomicU64>,
     pub frames: Arc<Seen>,
@@ -183,6 +188,7 @@ impl Live {
         let (_, rx) = latest::<Reading>();
         let live = Live {
             rx,
+            news: wake.clone(),
             wake,
             slow: None,
             took: Arc::new(AtomicU64::new(0)),
@@ -371,6 +377,13 @@ fn run(
         frames: Arc::clone(&frames),
         ctx: ctx.clone(),
     };
+    let (news, heard) = sync_channel::<()>(1);
+    let (told, open) = (eyes.clone(), send.open());
+    std::thread::spawn(move || {
+        while heard.recv().is_ok() && open.strong_count() > 0 {
+            told.news();
+        }
+    });
     let mut _watcher = watching(tools, poll, eyes.clone());
     let tools = tools.to_path_buf();
     let took = Arc::new(AtomicU64::new(0));
@@ -422,6 +435,7 @@ fn run(
     });
     Live {
         rx,
+        news,
         wake: keep,
         slow: None,
         took,

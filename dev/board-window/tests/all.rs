@@ -58,6 +58,7 @@ mod dockpath;
 mod docsweep;
 mod done;
 mod donebutton;
+mod doneprice;
 mod errors;
 mod errorsloop;
 mod errorwatch;

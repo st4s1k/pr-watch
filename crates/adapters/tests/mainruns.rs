@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use prw_adapters::github::GithubApi;
 use prw_core::githost::{CheckRun, GitHost, RepoDocument};
+use prw_core::HostError;
 use prw_types::PrNumber;
 use serde_json::{json, Value};
 
@@ -164,6 +165,35 @@ fn a_refused_second_page_leaves_the_document_read_and_the_runs_unread() {
     ]);
     assert!(doc.main_runs.0.is_err());
     assert_eq!(doc.batch.main, "main");
+}
+
+#[test]
+fn a_second_page_past_the_documents_time_is_not_asked_and_the_runs_time_out() {
+    std::env::set_var("PRW_GITHUB_LIMIT_MS", "5000");
+    let first: Vec<Value> = (0..100)
+        .map(|at| done(&format!("job{at}"), "ci", "2026-12-18T10:00:00Z", "SUCCESS"))
+        .collect();
+    let rest = [done("job100", "ci", "2026-12-18T10:00:00Z", "SUCCESS")];
+    let page_two = json!({"call": "POST graphql", "has": ["object(oid:"],
+    "body": {"data": {"repository": {"object": {"statusCheckRollup": {
+        "contexts": contexts(101, None, &rest)
+    }}}}}});
+    let mut slow = document(&main_runs(&contexts(101, Some("c1"), &first)));
+    slow["sleep_ms"] = json!(400);
+    let s = testkit::Sandbox::answering(&json!([page_two, slow]));
+    let github = GithubApi::new();
+    let host: &dyn GitHost = &github;
+    let doc = host
+        .repo_document(&repo(), &[] as &[PrNumber], &[], Duration::from_millis(200))
+        .expect("the document");
+    assert!(
+        matches!(doc.main_runs.0, Err(HostError::TimedOut)),
+        "{:?}",
+        doc.main_runs.0.map(|runs| runs.len())
+    );
+    assert_eq!(doc.batch.main, "main");
+    let seen = s.github_seen();
+    assert_eq!(seen.len(), 1, "{seen:?}");
 }
 
 #[test]

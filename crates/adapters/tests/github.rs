@@ -2150,6 +2150,27 @@ mod github_owner_reviews {
     }
 
     #[test]
+    fn a_batch_that_used_up_its_time_is_not_read_again_and_times_out() {
+        std::env::set_var("PRW_GITHUB_LIMIT_MS", "5000");
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "has": ["reviewThreads(first: 100)"],
+             "body": prs(&[("pr7", threaded(7, 25, 25))])},
+            {"call": "POST graphql", "has": ["reviewThreads(first: 20)"], "sleep_ms": 400,
+             "body": prs(&[("pr7", threaded(7, 25, 20))])},
+        ]));
+        let github = GithubApi::new();
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let out = host.prs(&repo(), &[PrNumber::new(7)], Duration::from_millis(200));
+        assert!(
+            matches!(out, Err(prw_core::HostError::TimedOut)),
+            "{:?}",
+            out.map(|batch| batch.prs.len())
+        );
+        let seen = graphql_calls(&s);
+        assert_eq!(seen.len(), 1, "{seen:?}");
+    }
+
+    #[test]
     fn pr_list_reads_follow_next_page_links() {
         let s = testkit::Sandbox::answering(&json!([
             {

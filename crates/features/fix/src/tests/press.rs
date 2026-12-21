@@ -517,6 +517,81 @@ fn a_held_send_with_no_session_on_the_pr_stays_kept() {
 }
 
 #[test]
+fn a_held_send_whose_picture_cannot_be_read_stays_kept() {
+    let mut world = held_for("send-held-unread", true);
+    prw_store::keep::Keep::on(&world.conn)
+        .put_picture(prw_pr::engine::PR, KEY, NOW + 1, "not a picture")
+        .unwrap();
+    let mut mocks = Mocks::default();
+    mocks.sessions.expect_send().never();
+
+    let lines = resent(&mut world, &mocks);
+
+    assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
+    assert_eq!(lines.len(), 1, "{lines:?}");
+}
+
+#[test]
+fn a_held_send_stays_kept_while_telling_is_stopped() {
+    let mut world = held_for("send-held-stopped", true);
+    tell::Tell::of("fix-orders-167", KEY)
+        .stop(&mut world.conn)
+        .unwrap();
+    let mut mocks = Mocks::default();
+    mocks.sessions.expect_send().never();
+
+    let lines = resent(&mut world, &mocks);
+
+    assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
+    assert_eq!(lines.len(), 1, "{lines:?}");
+}
+
+fn checked_beside(state_dir: &StateDir, typed: &std::sync::Arc<std::sync::atomic::AtomicU32>) {
+    let count = std::sync::Arc::clone(typed);
+    let mocks = sending(move || {
+        count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    });
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = prw_store::registry::Registry::default();
+    prw_pr::register(&mut reg);
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir,
+        reg: &reg,
+        now: NOW,
+        settings: Settings::of(state_dir),
+        auto_work: prw_store::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_store::check::AutoBranch {
+            rebase: false,
+            merge: false,
+        },
+        pictures: prw_pr::pictureshelf::PictureShelf::new(),
+    };
+    Press::resend(&mut ctx, state_dir, &mocks.sessions).unwrap();
+}
+
+#[test]
+fn two_checks_at_the_same_moment_type_a_held_send_once() {
+    let mut world = held_for("send-held-twice", true);
+    let typed = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let (count, beside) = (std::sync::Arc::clone(&typed), world.state_dir.clone());
+    let first = sending(move || {
+        checked_beside(&beside, &count);
+        count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    });
+
+    resent(&mut world, &first);
+
+    assert_eq!(typed.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert_eq!(world.note("send-held", KEY), None);
+}
+
+#[test]
 fn login_resolution_follows_account_presence() {
     for (name, host_name, resolve_login) in [
         ("fix-no-acc", "fix-no-acc.example.test", false),

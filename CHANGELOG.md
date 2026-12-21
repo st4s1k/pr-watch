@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window reads the sessions less often while their panel is closed
+
+- **Changed** With the Sessions panel closed, the status bar's count of stuck sessions is read every 30 seconds, not every 10.
+  The window uses less CPU while it is in view. With the panel open nothing changes.
+
 ### A message meant for a session's old run is never typed into its new run
 
 - **Fixed** A message PR Watch prepared for a session is no longer typed into it after it was restarted, resumed or ended. A held message goes at the next check; the watch decides its reminder again from the new run.

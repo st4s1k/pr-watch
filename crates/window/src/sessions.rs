@@ -14,6 +14,8 @@ use std::sync::mpsc::Receiver;
 
 pub const SESSIONS_EVERY: f64 = 5.0;
 
+pub const SESSIONS_CLOSED_EVERY: f64 = 30.0;
+
 pub const SCREEN_EVERY: f64 = 2.0;
 
 pub trait SessionRowUi {
@@ -248,7 +250,7 @@ pub struct SessionsState {
     pub page: usize,
     pub screen: Option<ScreenView>,
     reading: PollReading<SessionsAnswer>,
-    next: f64,
+    ended: Option<f64>,
     slots: Option<CachedSlots>,
 }
 
@@ -258,7 +260,7 @@ impl Default for SessionsState {
             page: 1,
             screen: None,
             reading: PollReading::default(),
-            next: 0.0,
+            ended: None,
             slots: None,
         }
     }
@@ -303,10 +305,6 @@ impl SessionsState {
         }
     }
 
-    pub fn read_round(&mut self, prw: &dyn Prw) {
-        self.ask(prw);
-    }
-
     pub fn refresh(&mut self, prw: &dyn Prw) {
         self.reading.mark_again();
         self.ask(prw);
@@ -341,9 +339,9 @@ impl SessionsState {
             false
         };
         if was_reading && !self.reading.is_reading() {
-            self.next = now + SESSIONS_EVERY;
+            self.ended = Some(now);
         }
-        if self.reading.has_again() || (!self.reading.is_reading() && shown && now >= self.next) {
+        if self.reading.has_again() || (!self.reading.is_reading() && now >= self.due(shown)) {
             self.ask(prw);
         }
         if let Some(view) = &mut self.screen {
@@ -352,8 +350,17 @@ impl SessionsState {
         landed && !self.reading.is_reading()
     }
 
+    fn due(&self, shown: bool) -> f64 {
+        let every = if shown {
+            SESSIONS_EVERY
+        } else {
+            SESSIONS_CLOSED_EVERY
+        };
+        self.ended.map_or(f64::NEG_INFINITY, |ended| ended + every)
+    }
+
     pub fn next_wait(&self, now: f64, shown: bool) -> Option<f64> {
-        let pane = (shown && !self.reading.is_reading()).then(|| (self.next - now).max(0.0));
+        let pane = (!self.reading.is_reading()).then(|| (self.due(shown) - now).max(0.0));
         let screen = self.screen.as_ref().and_then(|view| view.next_wait(now));
         match (pane, screen) {
             (Some(pane), Some(screen)) => Some(pane.min(screen)),

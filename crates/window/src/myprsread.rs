@@ -94,7 +94,6 @@ impl MyPrsRead {
         }
         let shown = frame.on_screen(Pane::Errors);
         state.errors.read_round(prw, shown);
-        state.sessions.read_round(prw);
         state.queue.read_round(prw);
         state.update.read_round(prw);
         let repo = state.repo_filter.clone();

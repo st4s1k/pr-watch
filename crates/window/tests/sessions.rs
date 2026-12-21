@@ -17,7 +17,7 @@ use prw_window::sessionkeys::SessionKeys;
 use prw_window::sessions::{
     Screen, ScreenSize, ScreenView, SessionRow, SessionsAnswer, SessionsState,
 };
-use prw_window::sessions::{SCREEN_EVERY, SESSIONS_EVERY};
+use prw_window::sessions::{SCREEN_EVERY, SESSIONS_CLOSED_EVERY, SESSIONS_EVERY};
 use std::sync::{Arc, Mutex};
 
 fn sessions_window(name: &str, prw: Watching) -> Harness<'static, App> {
@@ -168,7 +168,7 @@ fn with_the_pane_closed_a_round_reads_no_sessions() {
     let start = harness.ctx.input(|i| i.time);
     assert_eq!(pages(&seen), [1], "one read at the start, for the count");
     let rounds = seen.lock().unwrap().my_prs_reads;
-    for second in [10.5, 20.5, 29.0] {
+    for second in [10.5, 20.5, 28.0] {
         harness.input_mut().time = Some(start + second);
         harness.run_steps(4);
     }
@@ -505,7 +505,11 @@ fn a_closed_screen_is_not_read_again() {
     state.close_screen(&prw);
     state.poll(&prw, SCREEN_EVERY * 3.0, false);
     assert_eq!(screens(&seen).len(), 1, "a closed screen is not read again");
-    assert_eq!(state.next_wait(10.0, false), None);
+    assert_eq!(
+        state.next_wait(10.0, false),
+        Some(SESSIONS_CLOSED_EVERY - 10.0),
+        "only the list's own read is left to wait for"
+    );
 }
 
 fn sizes(seen: &Arc<Mutex<Seen>>) -> Vec<(String, u16, u16)> {

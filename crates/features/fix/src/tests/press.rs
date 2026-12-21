@@ -1,6 +1,9 @@
 use prw_action::action::Told;
 use prw_core::git::Failed;
 use prw_core::githost::{Why, Wrote};
+use prw_core::table::Who;
+use prw_pr::item::ItemEvent;
+use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_push::fixes::Stage;
@@ -390,6 +393,127 @@ fn a_held_send_stays_kept_while_a_job_of_its_pr_runs() {
     Press::resend(&mut world.ctx(NOW), &state_dir, &sessions.sessions).unwrap();
 
     assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
+}
+
+fn held_for(name: &str, with_session: bool) -> World {
+    let mut world = World::holding(name, Pr::Fixing, picture());
+    world.found("c1");
+    if with_session {
+        let sid: prw_types::SessionId = "fix-orders-167".parse().unwrap();
+        let record = prw_sessions::record::Record {
+            kind: prw_core::session::Kind::Fix,
+            pr: KEY.into(),
+            host: Some(sid.clone()),
+            ..prw_sessions::record::Record::new(sid)
+        };
+        prw_sessions::record::Record::claim(&mut world.conn, &record, false).unwrap();
+        in_state(&world, "idle");
+    }
+    prw_store::keep::Keep::on(&world.conn)
+        .note_put("send-held", KEY, "c1")
+        .unwrap();
+    world
+}
+
+fn sending(
+    send: impl Fn() -> Result<(), prw_core::session::ClientError> + Send + 'static,
+) -> Mocks {
+    let mut mocks = Mocks::default();
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    mocks.sessions.expect_send().returning(move |_, _| send());
+    mocks
+}
+
+fn resent(world: &mut World, mocks: &Mocks) -> Vec<String> {
+    let state_dir = world.state_dir.clone();
+    let (done, lines) =
+        prw_core::log::captured(|| Press::resend(&mut world.ctx(NOW), &state_dir, &mocks.sessions));
+    done.unwrap();
+    lines
+}
+
+#[test]
+fn a_held_send_the_session_does_not_take_stays_kept_and_is_logged() {
+    let mut world = held_for("send-held-err", true);
+    let refused = sending(|| {
+        Err(prw_core::session::ClientError::NotRunning(
+            "fix-orders-167".into(),
+        ))
+    });
+
+    let lines = resent(&mut world, &refused);
+
+    assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
+    assert_eq!(lines.len(), 1, "{lines:?}");
+}
+
+#[test]
+fn a_held_send_kept_after_a_failed_try_goes_once_at_the_next_check() {
+    let mut world = held_for("send-held-again", true);
+    resent(
+        &mut world,
+        &sending(|| Err(prw_core::session::ClientError::NotRunning("gone".into()))),
+    );
+    let typed = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let count = std::sync::Arc::clone(&typed);
+    let working = sending(move || {
+        count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    });
+
+    resent(&mut world, &working);
+    resent(&mut world, &working);
+
+    assert_eq!(typed.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert_eq!(world.note("send-held", KEY), None);
+}
+
+#[test]
+fn a_held_send_whose_items_are_all_settled_is_dropped_and_logged() {
+    let mut world = held_for("send-held-settled", true);
+    PrItem::of(KEY, "c1")
+        .advance(&mut world.ctx(NOW), ItemEvent::MarkDone, Who::You, "")
+        .unwrap();
+    let mut mocks = Mocks::default();
+    mocks.sessions.expect_send().never();
+
+    let lines = resent(&mut world, &mocks);
+
+    assert_eq!(world.note("send-held", KEY), None);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(resent(&mut world, &mocks), Vec::<String>::new());
+}
+
+#[test]
+fn a_held_send_of_a_closed_pr_is_dropped() {
+    let mut world = held_for("send-held-closed", true);
+    let mut ctx = world.ctx(NOW);
+    let pulled = prw_pr::request::PullRequest::load(&ctx, KEY).unwrap();
+    pulled
+        .enter(&mut ctx, Pr::Closed, Who::Check, "closed on GitHub")
+        .unwrap();
+    let mut mocks = Mocks::default();
+    mocks.sessions.expect_send().never();
+
+    let lines = resent(&mut world, &mocks);
+
+    assert_eq!(world.note("send-held", KEY), None);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+}
+
+#[test]
+fn a_held_send_with_no_session_on_the_pr_stays_kept() {
+    let mut world = held_for("send-held-nobody", false);
+    let mut mocks = Mocks::default();
+    mocks.sessions.expect_send().never();
+
+    let lines = resent(&mut world, &mocks);
+
+    assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
+    assert_eq!(lines.len(), 1, "{lines:?}");
 }
 
 #[test]

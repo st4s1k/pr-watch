@@ -588,3 +588,16 @@ fn a_groom_delete_topic_is_titled_by_its_first_line_not_its_file_stem() {
     assert_eq!(topic.name, "Delete tools \"T\"?");
     assert_eq!(prw_dev::topics::state_word(&topic.state), "asking");
 }
+
+#[test]
+fn two_worlds_of_one_name_keep_their_own_folders() {
+    let first = World::new("twin");
+    fs::write(first.tools().join("mark"), "first").unwrap();
+    let second = World::new("twin");
+    assert_ne!(first.tools(), second.tools());
+    assert!(second.tools().is_dir());
+    assert_eq!(
+        fs::read_to_string(first.tools().join("mark")).unwrap(),
+        "first"
+    );
+}

@@ -83,11 +83,11 @@ impl<'a> Checkouts<'a> {
     }
 
     pub fn clone_fetch(&self, repo: &Repo, branches: &[&str]) -> Result<PathBuf, CheckoutsError> {
-        self.clone_fetch_specs(repo, &Self::branch_specs(branches))
+        self.fetched(repo, &Self::branch_specs(branches), false)
     }
 
     pub fn clone_fetch_pr(&self, repo: &Repo, number: PrNumber) -> Result<PathBuf, CheckoutsError> {
-        self.clone_fetch_specs(repo, &[Self::pr_spec(number)])
+        self.fetched(repo, &[Self::pr_spec(number)], false)
     }
 
     pub fn clone_read(&self, repo: &Repo, branches: &[&str]) -> Result<PathBuf, CheckoutsError> {
@@ -166,14 +166,6 @@ impl<'a> Checkouts<'a> {
                 let to = Stamps::dest(spec);
                 stamps.younger(to) && self.git.resolve(clone, to).is_some()
             })
-    }
-
-    fn clone_fetch_specs(
-        &self,
-        repo: &Repo,
-        tracking: &[String],
-    ) -> Result<PathBuf, CheckoutsError> {
-        self.fetched(repo, tracking, false)
     }
 
     fn fetched(
@@ -519,7 +511,8 @@ impl Refused {
     }
 
     pub fn listed(conn: &impl AsRx) -> Vec<(String, Refused)> {
-        keep::notes_rx(conn, REFUSED)
+        keep::Keep::on(conn)
+            .notes(REFUSED)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|(key, note)| Some((key, Refused::read(&note)?)))

@@ -530,27 +530,15 @@ pub struct Info {
     pub size: u64,
 }
 
-pub struct Store {
-    path: PathBuf,
-}
+pub struct Store;
 
 impl Store {
-    pub fn of(state_dir: &StateDir) -> Store {
-        Store {
-            path: state_dir.db(),
-        }
-    }
-
     pub fn set_process_role(role: Role) {
         let _ = PROCESS_ROLE.set(role);
     }
 
     pub fn process_role() -> Option<Role> {
         PROCESS_ROLE.get().copied()
-    }
-
-    pub fn open(&self) -> Result<Db, StoreError> {
-        open(&self.path)
     }
 
     pub fn open_app(state_dir: &StateDir) -> Result<Db, StoreError> {

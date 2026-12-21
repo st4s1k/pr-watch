@@ -11,7 +11,7 @@ use prw_types::fresh_dir;
 fn keep_logs_when_database_is_read_only() {
     let dir = fresh_dir("prw-ticket-read");
     let state_dir = StateDir::new(&dir);
-    Store::of(&state_dir).open().unwrap();
+    Store::open_app(&state_dir).unwrap();
     let mut conn = Store::open_read(&state_dir.db()).unwrap();
 
     let ((), lines) =

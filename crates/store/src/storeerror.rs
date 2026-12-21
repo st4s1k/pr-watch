@@ -31,6 +31,4 @@ pub enum StoreError {
     },
     #[error("pr-watch.db is at schema {found}, expected {expected}: start the PR Watch app first")]
     VersionMismatch { found: u32, expected: u32 },
-    #[error("row changed before write: read it again")]
-    Stale,
 }

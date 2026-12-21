@@ -46,7 +46,6 @@ mod template;
 #[cfg(feature = "mocks")]
 pub mod testhelp;
 mod tx;
-pub mod versioned;
 
 pub use applock::AppLock;
 pub use asks::{Ask, AskAnswer, AskRow, Asks};
@@ -55,7 +54,6 @@ pub use change::DbChange;
 pub use chaterror::ChatError;
 pub use checkoutserror::CheckoutsError;
 pub use storeerror::StoreError;
-pub use versioned::Versioned;
 
 #[cfg(test)]
 #[path = "tests/error.rs"]

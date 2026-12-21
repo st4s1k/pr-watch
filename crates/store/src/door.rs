@@ -351,7 +351,8 @@ impl KeyState {
             state.waiting = waiting.remove(&state.key).unwrap_or_default();
             let by_hand = state.tbl == "step"
                 && state.state == "done"
-                && keep::note_get_rx(&rx, LEFT_BY_HAND, &state.key)
+                && keep::Keep::on(&rx)
+                    .note_get(LEFT_BY_HAND, &state.key)
                     .ok()
                     .flatten()
                     .is_some();

@@ -82,14 +82,6 @@ pub fn clear_note(tx: &Tx<'_>, kind: &str, key: &str) -> Result<(), Failure> {
         .map_err(broken)
 }
 
-pub(crate) fn note_get_rx(
-    rx: &impl AsRx,
-    kind: &str,
-    key: &str,
-) -> Result<Option<String>, Failure> {
-    serve_get_rx(rx, &note_name(kind, key))
-}
-
 pub(crate) fn serve_get_rx(rx: &impl AsRx, name: &str) -> Result<Option<String>, Failure> {
     let rx = rx.as_rx();
     let one = || {
@@ -137,14 +129,6 @@ fn notes_under_rx(rx: &impl AsRx, prefix: &str) -> Result<Vec<(String, String)>,
         })
         .map_err(broken)
     })
-}
-
-pub(crate) fn notes_rx(rx: &impl AsRx, kind: &str) -> Result<Vec<(String, String)>, Failure> {
-    let prefix = note_name(kind, "");
-    Ok(notes_under_rx(rx, &prefix)?
-        .into_iter()
-        .map(|(name, value)| (name[prefix.len()..].to_string(), value))
-        .collect())
 }
 
 pub const READ_FAILING: &str = "read-failing";

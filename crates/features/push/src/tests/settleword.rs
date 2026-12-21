@@ -271,3 +271,67 @@ fn after_push_in_with_no_fix_session_leaves_threads_unclaimed() {
     assert!(reopened[0].1.contains("thread-one"));
     assert!(reopened[0].1.contains("thread-two"));
 }
+
+fn late(world: &mut World, heard: &Heard) {
+    SettleWord { hears: heard }.after_replies(&world.conn, KEY);
+}
+
+fn resend(world: &mut World, heard: &Heard) {
+    SettleWord { hears: heard }.resend(&world.conn, KEY);
+}
+
+#[test]
+fn a_late_reply_reopens_the_closed_fix_session_with_the_open_threads() {
+    let mut world = closed("settle-late-reopen", &[]);
+    let heard = Heard::default();
+    late(&mut world, &heard);
+
+    assert!(heard.told.borrow().is_empty());
+    let reopened = heard.reopened.borrow();
+    assert_eq!(reopened.len(), 1);
+    let (session, text) = &reopened[0];
+    assert_eq!(session, "fix-1");
+    assert!(text.starts_with("PR Watch posted your replies."), "{text}");
+    assert!(
+        text.contains("thread-one") && text.contains("thread-two"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_late_word_at_a_prompt_is_held_and_told_once() {
+    let mut world = pushed("settle-late-prompt", &[]);
+    let heard = Heard::default();
+    heard.holds.set(true);
+    late(&mut world, &heard);
+    assert!(heard.told.borrow().is_empty());
+    assert_eq!(world.note(HELD, KEY).as_deref(), Some("\n"));
+
+    heard.holds.set(false);
+    resend(&mut world, &heard);
+    {
+        let told = heard.told.borrow();
+        assert_eq!(told.len(), 1);
+        assert!(
+            told[0].starts_with("PR Watch posted your replies."),
+            "{}",
+            told[0]
+        );
+    }
+    assert_eq!(world.note(HELD, KEY), None);
+
+    resend(&mut world, &heard);
+    assert_eq!(heard.told.borrow().len(), 1);
+    assert!(heard.reopened.borrow().is_empty());
+}
+
+#[test]
+fn a_late_word_with_nothing_to_resolve_tells_nobody() {
+    let mut world = pushed("settle-late-nothing", &["thread-one", "thread-two"]);
+    let heard = Heard::default();
+    late(&mut world, &heard);
+
+    assert!(heard.told.borrow().is_empty());
+    assert!(heard.reopened.borrow().is_empty());
+    assert_eq!(world.note(HELD, KEY), None);
+}

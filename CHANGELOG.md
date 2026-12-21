@@ -13,8 +13,8 @@ no line, or a file whose first heading differs from its line.
 
 ### A support bundle made while the settings file is broken still hides your names
 
-- **Fixed** A support bundle made while config.json does not parse hides your hosts, repos, logins and folders, using the last good settings.
-  With no last good settings, the broken file is left out of the bundle.
+- **Fixed** A support bundle made while config.json does not parse hides your hosts, repos, logins and folders, using the last good settings the app runs on.
+  With no good settings at all, the bundle leaves out the settings, the logs and the error list, and one line says why.
 
 ### A GitHub read made of several calls ends within its time limit
 

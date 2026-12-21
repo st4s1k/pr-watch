@@ -406,3 +406,45 @@ fn retry_preserves_news_and_by_hand_for_same_head_pass() {
         assert!(entry.asked.is_some());
     });
 }
+
+#[test]
+fn a_stop_that_cannot_read_the_session_ends_nothing() {
+    use prw_store::testhelp::TestDb;
+
+    let mut w = World::new("unread-stop");
+    w.watched();
+    w.running(ID);
+    w.live(ID, SessionKind::Review, "working", NOW - 60);
+    w.ends(ID, 0);
+    let db = w.state_dir().db();
+    TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
+    let ended = w.ctx(|state_dir, sessions, programs, ctx| {
+        assert_eq!(
+            ReviewPass::of(KEY).session(ctx).unwrap().as_deref(),
+            Some(ID)
+        );
+        Hung::of(state_dir, sessions, programs).end_running(
+            ctx,
+            KEY,
+            PassEvent::Stop,
+            Who::You,
+            StopCause::StopPressed,
+        )
+    });
+    TestDb::rename_table(&db, "sessions_gone", "sessions").unwrap();
+
+    assert!(ended.is_err(), "{ended:?}");
+    w.ctx(|_, _, _, ctx| {
+        assert_eq!(
+            ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+            Some("running")
+        );
+    });
+    assert_eq!(
+        Record::get(&w.conn, &ID.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "working"
+    );
+}

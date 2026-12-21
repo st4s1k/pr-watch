@@ -10,7 +10,7 @@ use prw_errors::Report;
 use prw_pr::engine::{Ctx, StagedUnread};
 use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
-use prw_sessions::{end::End, launch::Launcher, record::Record};
+use prw_sessions::{end::End, launch::Launcher};
 use prw_settings::prauto::PrAuto;
 use prw_store::check::Round;
 use prw_store::keep;
@@ -205,10 +205,16 @@ impl Act {
             for key in ReviewPass::free_in(ctx, state)? {
                 let pass = ReviewPass::of(&key);
                 let id = pass.session(ctx)?.unwrap_or_default();
-                let session = id
-                    .parse()
-                    .ok()
-                    .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten());
+                let session = match Hung::read_session(ctx, &id) {
+                    Ok(session) => session,
+                    Err(why) => {
+                        log::action(&format!(
+                            "{key}: its review session could not be read: {}",
+                            why.line
+                        ));
+                        continue;
+                    }
+                };
                 let live = session
                     .as_ref()
                     .is_some_and(|session| session.state != "ended");
@@ -298,7 +304,13 @@ impl Act {
         let open = PullRequest::free_keys(ctx)?;
         for key in ReviewPass::free_in(ctx, "paused")? {
             if !Self::reviewable_for(ctx, &key, include_mine) {
-                hung.end_session(ctx, &key)?;
+                if let Err(why) = hung.end_session(ctx, &key) {
+                    log::action(&format!(
+                        "{key}: its paused review could not end its session: {}",
+                        why.line
+                    ));
+                    continue;
+                }
                 Self::drop_queued(ctx, &key)?;
             }
         }

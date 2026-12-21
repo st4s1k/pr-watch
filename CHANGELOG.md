@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stop and the dead-session check leave a review alone when its session cannot be read
+
+- **Fixed** When PR Watch cannot read a running review's session from its database, Stop now says so and changes nothing, and the check for dead review sessions skips that review until a read works. Before, Stop answered "stopped" while the review went on, and the check could call the live session dead, let go of its claims and queue the pass again beside it.
+- **Fixed** Such a review no longer stops the other PRs' reviews: the checks skip it and go on. If its session still cannot be read at twice its time limit, the review ends, and Errors shows one warning that names the PR and says its session may still run.
+
 ### Health says when it cannot read the database
 
 - **Fixed** When PR Watch cannot open or read its database, Health and `prw health` now show one red line: "The database could not be read", with the reason. Before, the checks that read the database found nothing and Health said green, though it had not looked.

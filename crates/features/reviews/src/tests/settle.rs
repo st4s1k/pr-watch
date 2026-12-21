@@ -2,6 +2,7 @@ use super::*;
 use crate::lock::Lock;
 use crate::runs::Runs;
 use prw_core::session::Kind;
+use prw_sessions::record::Record;
 use prw_store::door::Call;
 use prw_store::pass::Pass;
 use prw_store::registry::Registry;
@@ -581,6 +582,25 @@ mod paused {
     }
 
     #[test]
+    fn a_paused_pass_of_a_merged_pr_whose_session_cannot_be_read_stays_paused() {
+        let mut w = World::new("paused-unread");
+        paused(&mut w);
+        event(&mut w, "merged");
+        w.ends(ID, 0);
+        w.conn
+            .write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id = ?1", [ID]))
+            .unwrap();
+        discover(&mut w);
+        w.ctx(|_, _, _, ctx| {
+            assert_eq!(
+                ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+                Some("paused")
+            );
+        });
+        assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1);
+    }
+
+    #[test]
     fn a_paused_pass_of_an_open_pr_stays_paused() {
         let mut w = World::new("paused-open");
         paused(&mut w);
@@ -875,5 +895,224 @@ mod paused {
         assert_eq!(state(&mut w), "queued");
         let lock = Lock::get(&w.conn, KEY).unwrap();
         assert_eq!(lock.map(|lock| lock.id), Some("old-lock".to_string()));
+    }
+}
+
+mod unread {
+    use super::Act;
+    use crate::claim::Claim;
+    use crate::hung::Hung;
+    use crate::pass::ReviewPass;
+    use crate::runs::Runs;
+    use crate::sessionworld::{Mocks, World, KEY, NOW};
+    use prw_core::config::Settings;
+    use prw_core::session::Kind;
+    use prw_core::table::Who;
+    use prw_pr::picture::Picture;
+    use prw_sessions::record::Record;
+    use prw_store::pass::{def as pass_def, Pass, PassEvent};
+    use prw_store::testhelp::TestDb;
+
+    const ID: &str = "orders-301-review";
+
+    fn running(name: &str) -> World {
+        let mut w = World::new(name);
+        w.watched();
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        Claim::take(&mut w.conn, KEY, &Claim::new(ID, "h301", "ann", NOW), false).unwrap();
+        w
+    }
+
+    fn settle(w: &mut World) {
+        let mocks = Mocks::default();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            Act::settle(
+                ctx,
+                state_dir,
+                sessions,
+                programs,
+                &mocks.claude,
+                &mocks.notifier,
+            )
+            .unwrap();
+        });
+    }
+
+    fn state(w: &mut World) -> String {
+        w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).state(ctx).unwrap().unwrap_or_default())
+    }
+
+    #[test]
+    fn a_session_that_cannot_be_read_is_not_called_dead() {
+        let mut w = running("unread-not-dead");
+        let db = w.state_dir().db();
+        TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
+        settle(&mut w);
+        TestDb::rename_table(&db, "sessions_gone", "sessions").unwrap();
+
+        assert_eq!(state(&mut w), "running");
+        assert_eq!(
+            Claim::of_session(&w.conn, ID).unwrap(),
+            vec![KEY.to_string()]
+        );
+        assert_eq!(
+            crate::runs::Runs::list(&w.conn, KEY).unwrap(),
+            Vec::<serde_json::Value>::new()
+        );
+    }
+
+    #[test]
+    fn a_session_whose_row_is_gone_is_dead_and_its_pass_ends_as_hung() {
+        let mut w = running("row-gone");
+        w.conn
+            .write(|tx| tx.exec("DELETE FROM sessions WHERE id = ?1", [ID]))
+            .unwrap();
+        settle(&mut w);
+
+        assert_eq!(state(&mut w), "queued");
+        assert_eq!(
+            Claim::of_session(&w.conn, ID).unwrap(),
+            Vec::<String>::new()
+        );
+        let runs = crate::runs::Runs::list(&w.conn, KEY).unwrap();
+        assert_eq!(runs.len(), 1, "{runs:?}");
+        assert_eq!(runs[0]["outcome"], "stopped", "{runs:?}");
+    }
+
+    fn time_limit(w: &World) -> i64 {
+        let minutes = pass_def(Pass::Running)
+            .minutes(&Settings::of(&w.state_dir()))
+            .unwrap();
+        i64::from(minutes) * 60
+    }
+
+    fn unread_reports(w: &World) -> Vec<prw_errors::Record> {
+        prw_errors::Record::list(&w.conn, true)
+            .unwrap()
+            .into_iter()
+            .filter(|record| record.source == format!("hung:{KEY}:session"))
+            .collect()
+    }
+
+    #[test]
+    fn an_overdue_review_whose_session_cannot_be_read_ends_at_twice_its_time_limit() {
+        let mut w = World::new("unread-twice-limit");
+        w.watched();
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        w.ends(ID, 0);
+        let limit = time_limit(&w);
+        let db = w.state_dir().db();
+        TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
+        let state_at = |w: &mut World, now: i64| {
+            w.ctx(|state_dir, sessions, programs, ctx| {
+                ctx.now = now;
+                Hung::of(state_dir, sessions, programs).run(ctx).unwrap();
+                ReviewPass::of(KEY).state(ctx).unwrap().unwrap_or_default()
+            })
+        };
+
+        assert_eq!(state_at(&mut w, NOW + limit + 60), "running");
+        assert_eq!(state_at(&mut w, NOW + 2 * limit - 60), "running");
+        assert_eq!(unread_reports(&w).len(), 0);
+        assert_eq!(state_at(&mut w, NOW + 2 * limit + 60), "queued");
+        assert_eq!(state_at(&mut w, NOW + 2 * limit + 120), "queued");
+        TestDb::rename_table(&db, "sessions_gone", "sessions").unwrap();
+
+        let runs = Runs::list(&w.conn, KEY).unwrap();
+        assert_eq!(runs.len(), 1, "{runs:?}");
+        assert_eq!(runs[0]["outcome"], "stopped", "{runs:?}");
+        let reports = unread_reports(&w);
+        assert_eq!(reports.len(), 1, "{:?}", reports.len());
+        assert_eq!(reports[0].count, 1);
+        assert_eq!(reports[0].severity, "warning");
+        assert!(reports[0].message.contains(KEY), "{}", reports[0].message);
+        assert_eq!(
+            Record::get(&w.conn, &ID.parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "working"
+        );
+    }
+
+    #[test]
+    fn an_unreadable_review_session_holds_back_only_its_own_pr() {
+        const OTHER: &str = "orders#302";
+        const OTHER_ID: &str = "orders-302-review";
+        let mut w = World::new("unread-other-pr");
+        w.watched();
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        w.conn
+            .write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id = ?1", [ID]))
+            .unwrap();
+        w.picture(&Picture {
+            key: OTHER.into(),
+            head: "def4560".parse().ok(),
+            ..Picture::default()
+        });
+        w.ctx(|_, _, _, ctx| {
+            prw_pr::request::PullRequest::first_seen(
+                ctx,
+                OTHER,
+                prw_pr::event::PrEvent::SeenOpen,
+                prw_pr::pr::Pr::WaitsForApproval,
+            )
+            .unwrap();
+            let pass = ReviewPass::of(OTHER);
+            pass.queue(ctx).unwrap();
+            pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+            pass.started(ctx, OTHER_ID, false).unwrap();
+        });
+        w.ends(ID, 0);
+        let limit = time_limit(&w);
+        let settle = |w: &mut World, now: i64| {
+            let mocks = Mocks::default();
+            let (done, said) = prw_core::log::captured(|| {
+                w.ctx(|state_dir, sessions, programs, ctx| {
+                    ctx.now = now;
+                    Act::settle(
+                        ctx,
+                        state_dir,
+                        sessions,
+                        programs,
+                        &mocks.claude,
+                        &mocks.notifier,
+                    )
+                })
+            });
+            done.unwrap();
+            said
+        };
+        let state = |w: &mut World, key: &str| {
+            w.ctx(|_, _, _, ctx| ReviewPass::of(key).state(ctx).unwrap().unwrap_or_default())
+        };
+
+        let said = settle(&mut w, NOW + limit + 60);
+        assert_eq!(state(&mut w, KEY), "running");
+        assert_eq!(state(&mut w, OTHER), "queued");
+        let runs = Runs::list(&w.conn, OTHER).unwrap();
+        assert_eq!(runs.len(), 1, "{runs:?}");
+        assert_eq!(runs[0]["outcome"], "stopped", "{runs:?}");
+        assert_eq!(unread_reports(&w).len(), 0);
+        assert!(
+            said.iter()
+                .any(|line| line
+                    .starts_with(&format!("{KEY}: its review session could not be read: "))),
+            "{said:?}"
+        );
+
+        settle(&mut w, NOW + 2 * limit - 60);
+        assert_eq!(state(&mut w, KEY), "running");
+        assert_eq!(unread_reports(&w).len(), 0);
+
+        settle(&mut w, NOW + 2 * limit + 60);
+        assert_ne!(state(&mut w, KEY), "running");
+        settle(&mut w, NOW + 2 * limit + 120);
+        let reports = unread_reports(&w);
+        assert_eq!(reports.len(), 1, "{}", reports.len());
+        assert_eq!(reports[0].count, 1);
     }
 }

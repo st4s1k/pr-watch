@@ -163,6 +163,34 @@ fn below_50_percent_resumes_and_restores_workers() {
 }
 
 #[test]
+fn below_50_percent_takes_back_the_pauses_a_lanes_resume_copied_and_keeps_the_maintainers() {
+    let w = fake(0);
+    look(&w, 4300);
+    let pause = |why: &str| Pause {
+        at: "then".into(),
+        why: why.into(),
+    };
+    w.borrow_mut().holds.paused = [
+        ("bugs".to_string(), pause(PROC_WHY)),
+        ("tools".to_string(), pause(PROC_WHY)),
+        ("app".to_string(), pause("mine")),
+    ]
+    .into();
+    look(&w, 0);
+    let paused = w.borrow().holds.paused.clone();
+    assert_eq!(paused, [("app".to_string(), pause("mine"))].into());
+    assert!(
+        w.borrow()
+            .said
+            .last()
+            .unwrap()
+            .ends_with("runners resumed"),
+        "{:?}",
+        w.borrow().said
+    );
+}
+
+#[test]
 fn level_boundaries() {
     use Level::{Calm, High, Severe};
     assert_eq!(level(9000, 0, High), High);

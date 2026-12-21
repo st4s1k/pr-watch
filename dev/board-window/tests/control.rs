@@ -315,6 +315,24 @@ fn a_runners_pause_ends_only_its_own_session() {
 }
 
 #[test]
+fn a_runners_resume_under_the_watchdogs_pause_gives_the_others_its_reason() {
+    let lab = Lab::new("watchdog-top", &[]);
+    lab.put(
+        "holds.json",
+        r#"{"paused": {"all": {"at": "x", "why": "process count high"}}}"#,
+    );
+    lab.run(&["resume", "bugs"]);
+    let paused = lab.holds()["paused"].clone();
+    assert!(
+        paused.get("all").is_none() && paused.get("bugs").is_none(),
+        "{paused}"
+    );
+    for id in ["app", "tests", "tools", "refactor"] {
+        assert_eq!(paused[id]["why"], "process count high", "{id}: {paused}");
+    }
+}
+
+#[test]
 fn a_runners_resume_under_the_top_pause_pauses_the_others_on_their_own() {
     let lab = Lab::new("top", &[]);
     lab.run(&["pause"]);

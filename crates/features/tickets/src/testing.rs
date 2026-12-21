@@ -1,4 +1,4 @@
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_core::ticketboard::TicketBoard;
 use prw_jira::HandOver;
 use prw_store::keep;
@@ -57,7 +57,18 @@ impl Testing {
                     let put = json!({"site": site, "at": now, "names": names});
                     (put["names"].clone(), Some(put))
                 }
-                Err(_) => (kept["names"].clone(), None),
+                Err(why) => {
+                    log::action(&format!(
+                        "tickets: Jira's statuses were not read, tickets with a tester may be missing: {why}"
+                    ));
+                    let same_site = kept["site"] == site;
+                    let names = if same_site {
+                        kept["names"].clone()
+                    } else {
+                        Value::Null
+                    };
+                    (names, None)
+                }
             }
         };
         let extra = Self::given(state_dir);

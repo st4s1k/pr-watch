@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use prw_core::jira::metadata::StatusSpec;
 use prw_core::jira::ticket::{IssueType, Person, Ticket, TicketList, TicketStatus};
+use prw_core::jira::Fail;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store;
 
@@ -43,10 +44,7 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
 
     let asked = Arc::new(Mutex::new(Vec::<Vec<String>>::new()));
     let asked_ref = Arc::clone(&asked);
-    let mut board = MockTicketBoard::new();
-    board
-        .expect_site()
-        .return_const("https://j.test".to_string());
+    let mut board = board_at_site();
     board.expect_all_statuses().returning(|| {
         Ok(["To Do", "In Testing", "Verify", "Ready for QA", "Closed"]
             .into_iter()
@@ -128,10 +126,7 @@ fn without_a_testing_status_the_search_is_plain() {
     let state_dir = StateDir::new(&dir);
     let conn = store::open(std::path::Path::new(":memory:")).unwrap();
 
-    let mut board = MockTicketBoard::new();
-    board
-        .expect_site()
-        .return_const("https://j.test".to_string());
+    let mut board = board_at_site();
     board.expect_all_statuses().returning(|| {
         Ok(["To Do", "Closed"]
             .into_iter()
@@ -180,5 +175,71 @@ fn testing_is_not_deployed() {
     assert!(
         Testing(Vec::new()).delivered("Testing"),
         "a row still counts a testing status as delivered"
+    );
+}
+
+fn board_at_site() -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board
+}
+
+fn failing_board() -> MockTicketBoard {
+    let mut board = board_at_site();
+    board.expect_all_statuses().returning(|| {
+        Err(Fail::Failed {
+            status: Some(503),
+            line: "down".into(),
+        })
+    });
+    board
+}
+
+#[test]
+fn a_failed_read_never_uses_the_statuses_of_another_site() {
+    let dir = fresh_dir("prw-testing-other-site");
+    let state_dir = StateDir::new(&dir);
+    let now = clock::now();
+    let kept = json!({"site": "https://other.test", "at": now, "names": ["Ready for QA"]});
+
+    let (testing, put) = Testing::fetch(&state_dir, &kept, &failing_board(), now);
+    let _ = fs::remove_dir_all(&dir);
+
+    assert!(testing.is_empty(), "{:?}", &*testing);
+    assert!(put.is_none());
+}
+
+#[test]
+fn a_failed_read_uses_old_statuses_of_the_same_site() {
+    let dir = fresh_dir("prw-testing-same-site");
+    let state_dir = StateDir::new(&dir);
+    let now = clock::now();
+    let kept =
+        json!({"site": "https://j.test", "at": now - 2 * DAY, "names": ["To Do", "Ready for QA"]});
+
+    let (testing, put) = Testing::fetch(&state_dir, &kept, &failing_board(), now);
+    let _ = fs::remove_dir_all(&dir);
+
+    assert_eq!(&*testing, ["Ready for QA".to_string()]);
+    assert!(put.is_none());
+}
+
+#[test]
+fn a_failed_read_of_the_statuses_is_logged_with_its_failure() {
+    let dir = fresh_dir("prw-testing-logged");
+    let state_dir = StateDir::new(&dir);
+
+    let (_, lines) = prw_core::log::captured(|| {
+        Testing::fetch(&state_dir, &Value::Null, &failing_board(), clock::now())
+    });
+    let _ = fs::remove_dir_all(&dir);
+
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("statuses were not read") && line.contains("down")),
+        "{lines:?}"
     );
 }

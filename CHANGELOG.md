@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When Jira's list of statuses cannot be read, the log says so, and another site's statuses stay out of the search
+
+- **Fixed** When PR Watch cannot read your Jira site's statuses, the log now says so and why: tickets you handed to a tester may be missing from My tickets. It still uses the testing statuses it read from this site before. Statuses kept from another Jira site are never put into this site's search.
+
 ### A QA note that begins with a word like Note, Now or Notifications no longer closes the story
 
 - **Fixed** A QA note that starts with a word like Note, Now or Notifications no longer closes the story when its last PR merges. The story goes to the testers. Only a note whose first word is No, None, Nothing or Not says QA cannot test it, as before.

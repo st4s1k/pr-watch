@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use serde::de::DeserializeOwned;
+
 use super::hang::{LogEnd, Usual};
 use super::listings::Listings;
 use super::partsrow::PartsKept;
@@ -65,6 +67,15 @@ impl Kept {
         self.reads += 1;
         self.files.insert(path.to_path_buf(), (mark, text.clone()));
         text
+    }
+
+    pub fn parsed<T: DeserializeOwned + Send + Sync + 'static>(
+        &mut self,
+        path: &Path,
+    ) -> Option<Arc<T>> {
+        let text = fs::read_to_string(path).ok()?;
+        self.parsed += 1;
+        serde_json::from_str(&text).ok().map(Arc::new)
     }
 
     pub fn json(&mut self, path: &Path) -> Option<serde_json::Value> {

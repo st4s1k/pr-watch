@@ -136,7 +136,14 @@ impl Checks {
         [BOARD_CRATE, "crates/host"]
             .iter()
             .chain(&BOARD_CRATES)
-            .any(|dir| Checks::touches(dir, path))
+            .any(|dir| {
+                path.strip_prefix(dir)
+                    .is_some_and(|rest| rest.starts_with('/'))
+            })
+    }
+
+    pub fn sets_up_ci(path: &str) -> bool {
+        path == ".github/workflows/linux-check.yml" || path.starts_with(".github/actions/")
     }
 
     pub(super) fn build_with_board(files: &[String]) -> bool {

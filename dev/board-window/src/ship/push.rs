@@ -67,11 +67,16 @@ impl Push {
         let files = git.changed_in(&format!("{MAIN}...{new}"));
         let mut own = Checks::of(&files);
         let paired = delta.crates.contains(&BOARD_CRATE) && Checks::build_with_board(&files);
-        if delta.is_empty() || (!delta.app && !own.devboard && own.crates.is_empty() && !paired) {
+        let ci_moved = gained.iter().any(|path| Checks::sets_up_ci(path));
+        if !ci_moved
+            && (delta.is_empty()
+                || (!delta.app && !own.devboard && own.crates.is_empty() && !paired))
+        {
             return Checks::default();
         }
         let gained_any = |paths: &[&str]| gained.iter().any(|path| paths.contains(&path.as_str()));
-        let board_unmoved = !delta.devboard
+        let board_unmoved = !ci_moved
+            && !delta.devboard
             && delta.crates.is_empty()
             && !Checks::build_with_board(&gained)
             && !gained_any(&ROOT_MANIFESTS)

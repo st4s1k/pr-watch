@@ -547,6 +547,55 @@ fn a_devboard_change_replayed_over_a_new_code_guard_is_checked_again() {
 }
 
 #[test]
+fn a_devboard_change_replayed_over_a_new_ci_workflow_is_checked_again() {
+    let mut w = moved_over(
+        ".github/workflows/linux-check.yml",
+        "dev/board-window/src/x.rs",
+    );
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
+}
+
+#[test]
+fn an_app_change_replayed_over_a_new_ci_action_is_checked_again() {
+    let mut w = moved_over(
+        ".github/actions/kept-build/action.yml",
+        "crates/prw/src/help.rs",
+    );
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full item'"]);
+}
+
+#[test]
+fn a_devboard_change_replayed_over_a_new_font_of_a_crate_it_builds_is_checked_again() {
+    let mut w = moved_over("crates/ui/assets/fonts/a.ttf", "dev/board-window/src/x.rs");
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
+}
+
+#[test]
+fn a_devboard_change_replayed_over_a_new_fixture_of_its_own_is_checked_again() {
+    let mut w = moved_over(
+        "dev/board-window/fixtures/a.json",
+        "dev/board-window/src/x.rs",
+    );
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
+}
+
+#[test]
 fn a_devboard_and_app_change_replayed_over_other_app_code_is_checked_again() {
     let mut w = moved_over("crates/prw/src/b.rs", "dev/board-window/src/x.rs");
     w.changed_ranges[1].1.push("crates/prw/src/help.rs".into());

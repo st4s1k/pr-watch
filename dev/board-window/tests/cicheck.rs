@@ -1,7 +1,7 @@
 use prw_dev::cmds::systemsrun::COPY;
 use prw_dev::error::Error;
 use prw_dev::errors::runner::RunnerErrors;
-use prw_dev::ship::cargo::{Cargo, BOARD_CRATES, GUARD_TESTS, RULES_TESTS};
+use prw_dev::ship::cargo::{Cargo, Checks, BOARD_CRATES, GUARD_TESTS, RULES_TESTS};
 use prw_dev::ship::cicheck::{
     CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, RunCancelled, FIND_POLL_SECS,
     FIND_SECS, OWN_BRANCHES, POLL_SECS, PUSH_TRIES, PUSH_WAIT_SECS, RUNNER_TRIES, RUNNER_WAIT_SECS,
@@ -744,6 +744,28 @@ fn a_change_of_a_crate_the_board_builds_with_starts_the_boards_checks() {
             ["linux", "board"],
             "{dir}"
         );
+    }
+}
+
+#[test]
+fn every_file_that_starts_the_boards_checks_also_counts_for_a_replay() {
+    let mut paths = vec![
+        ".github/workflows/linux-check.yml".to_string(),
+        ".github/actions/kept-build/action.yml".to_string(),
+        "Cargo.toml".to_string(),
+        "Cargo.lock".to_string(),
+    ];
+    for dir in BOARD_CRATES.iter().chain(&[HOST_CRATE, "dev/board-window"]) {
+        for file in ["src/lib.rs", "assets/a.ttf", "Cargo.toml"] {
+            paths.push(format!("{dir}/{file}"));
+        }
+    }
+    for path in &paths {
+        assert!(started_by(&[path]).contains(&"board".to_string()), "{path}");
+        let counted = Checks::of(std::slice::from_ref(path)).devboard
+            || Checks::sets_up_ci(path)
+            || ["Cargo.toml", "Cargo.lock"].contains(&path.as_str());
+        assert!(counted, "{path}");
     }
 }
 

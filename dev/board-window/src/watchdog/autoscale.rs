@@ -106,7 +106,6 @@ impl LaneSnapshot {
 
 #[derive(Clone, Debug)]
 pub struct Snapshot {
-    pub enabled: bool,
     pub lanes: Vec<LaneSnapshot>,
     pub load_1m: f64,
     pub cores: usize,
@@ -180,12 +179,6 @@ impl AutoScale {
     }
 
     pub fn decide(snap: &Snapshot, prev_high_load_ticks: u32) -> Decision {
-        if !snap.enabled {
-            return Decision {
-                actions: vec![],
-                high_load_ticks: 0,
-            };
-        }
         let cores = snap.cores.to_f64().unwrap_or(0.0);
         let high_load = snap.cores > 0 && snap.load_1m > HIGH_LOAD_FACTOR * cores;
         let mut ticks = if high_load {
@@ -362,17 +355,6 @@ impl ScaleWorld for RealAutoScale<'_> {
     fn snapshot(&self) -> Option<Snapshot> {
         let board = Progress::read(&self.tools);
         let settings = BoardSnapshot::settings_of(&board);
-        if !settings.auto_scale_workers {
-            return Some(Snapshot {
-                enabled: false,
-                lanes: vec![],
-                load_1m: 0.0,
-                cores: 0,
-                free_disk_gb: 0.0,
-                release_busy: false,
-                source_gated: false,
-            });
-        }
         let board_lanes = BoardSnapshot::lanes_of(&board);
         let lanes = PRIORITY_LANES
             .iter()
@@ -415,7 +397,6 @@ impl ScaleWorld for RealAutoScale<'_> {
                 .any(|l| l.runner.as_ref().is_ok_and(|r| r.release_suite));
         let source_gated = AutoScale::is_source_gated(&board, &settings);
         Some(Snapshot {
-            enabled: true,
             lanes,
             load_1m,
             cores,

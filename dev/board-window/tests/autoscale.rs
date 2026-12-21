@@ -31,7 +31,6 @@ fn idle_lane(id: &str) -> LaneSnapshot {
 
 fn base_snapshot(lanes: Vec<LaneSnapshot>) -> Snapshot {
     Snapshot {
-        enabled: true,
         lanes,
         load_1m: 2.0,
         cores: 8,
@@ -172,13 +171,9 @@ fn load_disk_release_and_gate_guards_block_scale_up() {
     release.release_busy = true;
     assert_eq!(AutoScale::decide(&release, 0).actions, []);
 
-    let mut gated = base_snapshot(lanes.clone());
+    let mut gated = base_snapshot(lanes);
     gated.source_gated = true;
     assert_eq!(AutoScale::decide(&gated, 0).actions, []);
-
-    let mut disabled = base_snapshot(lanes);
-    disabled.enabled = false;
-    assert_eq!(AutoScale::decide(&disabled, 0).actions, []);
 }
 
 #[test]
@@ -260,6 +255,7 @@ fn scale_down_high_load_hysteresis_requires_two_consecutive_ticks() {
 }
 
 struct FakeScaleWorld {
+    enabled: bool,
     snap: Snapshot,
     set_calls: RefCell<Vec<(&'static str, u32)>>,
     started: RefCell<Vec<&'static str>>,
@@ -268,7 +264,7 @@ struct FakeScaleWorld {
 
 impl ScaleWorld for FakeScaleWorld {
     fn enabled(&self) -> bool {
-        self.snap.enabled
+        self.enabled
     }
 
     fn snapshot(&self) -> Option<Snapshot> {
@@ -298,6 +294,7 @@ fn tick_starts_lane_on_scale_up_and_only_sets_workers_on_scale_down() {
         .unwrap()
         .buildable_waiting = 3;
     let world = FakeScaleWorld {
+        enabled: true,
         snap: base_snapshot(lanes.clone()),
         set_calls: RefCell::new(vec![]),
         started: RefCell::new(vec![]),
@@ -312,6 +309,7 @@ fn tick_starts_lane_on_scale_up_and_only_sets_workers_on_scale_down() {
     tools.workers = 3;
     tools.buildable_waiting = 1;
     let down_world = FakeScaleWorld {
+        enabled: true,
         snap: base_snapshot(lanes),
         set_calls: RefCell::new(vec![]),
         started: RefCell::new(vec![]),
@@ -320,6 +318,28 @@ fn tick_starts_lane_on_scale_up_and_only_sets_workers_on_scale_down() {
     AutoScale::tick(&down_world, &ticks);
     assert_eq!(*down_world.set_calls.borrow(), vec![("tools", 2)]);
     assert_eq!(*down_world.started.borrow(), Vec::<&str>::new());
+}
+
+#[test]
+fn a_switched_off_auto_scale_sets_no_workers_and_forgets_its_high_load_count() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    lanes
+        .iter_mut()
+        .find(|l| l.info.id == "tools")
+        .unwrap()
+        .buildable_waiting = 3;
+    let world = FakeScaleWorld {
+        enabled: false,
+        snap: base_snapshot(lanes),
+        set_calls: RefCell::new(vec![]),
+        started: RefCell::new(vec![]),
+        said: RefCell::new(vec![]),
+    };
+    let ticks = Cell::new(1);
+    AutoScale::tick(&world, &ticks);
+    assert_eq!(*world.set_calls.borrow(), Vec::<(&str, u32)>::new());
+    assert_eq!(*world.started.borrow(), Vec::<&str>::new());
+    assert_eq!(ticks.get(), 0);
 }
 
 #[test]

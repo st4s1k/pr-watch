@@ -26,3 +26,4 @@ tracing.workspace = true
 mockall.workspace = true
 prw-tickets.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }
+prw-store = { workspace = true, features = ["mocks"] }

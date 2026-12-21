@@ -418,7 +418,11 @@ impl Watcher {
                     self.off.store(true, Ordering::SeqCst);
                     mark.asked = false;
                 }
-                Self::kept(Power::of(&self.state_dir).set(false), "shut down")
+                self.kept(
+                    false,
+                    "shut down",
+                    "PR Watch checks again after its next start",
+                )
             }
             LoopButton::Reopen if self.off.load(Ordering::SeqCst) => {
                 Self::answer(true, "stays shut down: Power on starts it")
@@ -435,13 +439,20 @@ impl Watcher {
             self.mark().asked = true;
         }
         self.wake.notify_one();
-        Self::kept(Power::of(&self.state_dir).set(true), "powered on")
+        self.kept(
+            true,
+            "powered on",
+            "PR Watch is shut down again after its next start",
+        )
     }
 
-    fn kept(saved: Result<(), prw_types::failure::Failure>, said: &str) -> Value {
-        match saved {
-            Ok(()) => Self::answer(true, said),
-            Err(why) => Self::answer(false, &why.line),
+    fn kept(&self, on: bool, said: &str, next: &str) -> Value {
+        let power = Power::of(&self.state_dir);
+        match power.set(on) {
+            Err(why) if power.is_off() == on => {
+                Self::answer(false, &format!("{said}, not saved ({}): {next}", why.line))
+            }
+            _ => Self::answer(true, said),
         }
     }
 

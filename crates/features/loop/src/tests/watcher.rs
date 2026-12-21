@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use prw_core::notifier::MockNotifier;
 use prw_pr::check::{JiraStep, Progress, Report};
 use prw_pr::engine::{Answer, Waits};
+use prw_store::testhelp::TestDb;
 use prw_types::clock::{self, FixedClock};
 use prw_types::clocks::Sleeping;
 use prw_types::failure::{refused, Failure};
@@ -741,6 +742,111 @@ async fn a_check_that_enters_after_shutdown_starts_nothing() {
 
     assert_eq!(watcher.mark().begun, 0, "a check ran while shut down");
     assert_eq!(*watcher.ended.borrow(), 0);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+fn break_db(dir: &Path) {
+    for name in ["pr-watch.db", "pr-watch.db-wal", "pr-watch.db-shm"] {
+        let _ = std::fs::remove_file(dir.join(name));
+    }
+    std::fs::create_dir_all(dir.join("pr-watch.db")).unwrap();
+}
+
+fn refuse_writes(dir: &Path) {
+    let db = dir.join("pr-watch.db");
+    TestDb::refuse_inserts(&db, "serve", "disk says no").unwrap();
+    TestDb::refuse_updates(&db, "serve", "disk says no").unwrap();
+}
+
+#[tokio::test]
+async fn shutdown_and_power_on_that_save_answer_their_words() {
+    let dir = every_minute("power-saved");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+
+    let down = watcher.act(LoopButton::Shutdown).await;
+    assert_eq!(down, json!({"ok": true, "message": "shut down"}));
+    let up = watcher.act(LoopButton::PowerOn).await;
+    assert_eq!(up, json!({"ok": true, "message": "powered on"}));
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_shutdown_that_cannot_be_saved_stops_the_checks_and_says_it_comes_back() {
+    let dir = every_minute("shutdown-unsaved");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+    break_db(&dir);
+
+    let down = watcher.act(LoopButton::Shutdown).await;
+    assert_eq!(down["ok"], false, "{down}");
+    let said = down["message"].as_str().unwrap();
+    assert!(said.starts_with("shut down, not saved ("), "{said}");
+    assert!(
+        said.ends_with("PR Watch checks again after its next start"),
+        "{said}"
+    );
+    assert_eq!(watcher.status()["power"], "shut down");
+    watcher.check().await;
+    assert_eq!(watcher.mark().begun, 0, "a check ran while shut down");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_power_on_that_cannot_be_saved_runs_and_says_it_shuts_down_again() {
+    let dir = every_minute("power-on-unsaved");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+    let down = watcher.act(LoopButton::Shutdown).await;
+    assert_eq!(down["ok"], true, "{down}");
+    refuse_writes(&dir);
+
+    let up = watcher.act(LoopButton::PowerOn).await;
+    assert_eq!(up["ok"], false, "{up}");
+    let said = up["message"].as_str().unwrap();
+    assert!(said.starts_with("powered on, not saved ("), "{said}");
+    assert!(
+        said.ends_with("PR Watch is shut down again after its next start"),
+        "{said}"
+    );
+    assert_eq!(watcher.status()["power"], "on");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_reopen_while_on_that_cannot_be_saved_says_powered_on_as_the_choice_is_on() {
+    let dir = every_minute("reopen-unsaved");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+    let down = watcher.act(LoopButton::Shutdown).await;
+    assert_eq!(down["ok"], true, "{down}");
+    let up = watcher.act(LoopButton::PowerOn).await;
+    assert_eq!(up["ok"], true, "{up}");
+    refuse_writes(&dir);
+
+    let reopened = watcher.act(LoopButton::Reopen).await;
+    assert_eq!(reopened, json!({"ok": true, "message": "powered on"}));
+    assert_eq!(watcher.status()["power"], "on");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_power_on_with_an_unreadable_database_says_powered_on_as_the_next_start_is_on() {
+    let dir = every_minute("power-on-unreadable");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+    let down = watcher.act(LoopButton::Shutdown).await;
+    assert_eq!(down["ok"], true, "{down}");
+    break_db(&dir);
+
+    let up = watcher.act(LoopButton::PowerOn).await;
+    assert_eq!(up, json!({"ok": true, "message": "powered on"}));
+    assert_eq!(watcher.status()["power"], "on");
+
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

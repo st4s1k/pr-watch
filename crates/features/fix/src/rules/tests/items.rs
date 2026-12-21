@@ -61,3 +61,36 @@ fn decide_ack_and_validate_reply() {
     .unwrap_err();
     assert_eq!(reply_err.line, GONE);
 }
+
+#[test]
+fn an_ack_names_an_item_by_its_id_or_one_of_its_comment_numbers_and_nothing_else() {
+    let thread = AckCandidate {
+        id: "t-1".into(),
+        mark: "c42".into(),
+        comment_ids: vec![42],
+        is_answerable_item: true,
+    };
+    assert!(thread.matches("t-1"));
+    assert!(thread.matches("c42"));
+    assert!(thread.matches("42"));
+    assert!(!thread.matches("c7"));
+    assert!(!thread.matches("t-2"));
+
+    let unknown = AckSnap {
+        key: "orders#1".into(),
+        requested: vec!["c7".into()],
+        candidates: vec![thread],
+        now: 500,
+    };
+    let err = ItemsRule::decide_ack(&unknown).unwrap_err();
+    assert!(err.line.contains("has no open c7"), "{}", err.line);
+}
+
+#[test]
+fn a_shown_draft_is_one_line_cut_at_its_limit() {
+    assert_eq!(ItemsRule::cut("Fixed\n  the   helper"), "Fixed the helper");
+    let at_limit = "x".repeat(DRAFT_SHOWN);
+    assert_eq!(ItemsRule::cut(&at_limit), at_limit);
+    let over = "x".repeat(DRAFT_SHOWN + 1);
+    assert_eq!(ItemsRule::cut(&over), format!("{at_limit}…"));
+}

@@ -53,3 +53,32 @@ fn decide_change_validates_pr_and_finding_and_builds_moves_and_notes() {
     };
     assert!(HandRule::decide_change(&closed, &table).is_err());
 }
+
+#[test]
+fn the_fix_session_is_told_the_change_its_id_finding_and_why() {
+    let table = table_of::<Pr>();
+    let notify = |snap: &HandChangeSnap| {
+        let (decision, _) = HandRule::decide_change(snap, &table).unwrap();
+        let Some(HandAction::NotifySession { text }) = decision.actions.last().cloned() else {
+            panic!("{:?}", decision.actions);
+        };
+        text
+    };
+    let told = notify(&snap());
+    for part in [
+        "orders#167",
+        "h2 with f1 (clearer name)",
+        "rename the helper",
+        "settled <repo> <pr> h2 fixed",
+    ] {
+        assert!(told.contains(part), "{part}: {told}");
+    }
+
+    let blank_why = HandChangeSnap {
+        why: Some("   ".into()),
+        finding: None,
+        ..snap()
+    };
+    let told = notify(&blank_why);
+    assert!(told.contains("h2: rename the helper"), "{told}");
+}

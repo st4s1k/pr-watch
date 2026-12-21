@@ -97,3 +97,151 @@ fn only_a_fix_owes_words() {
     assert!(owing(Outcome::NoCode).is_ok());
     assert!(owing(Outcome::NoChange).is_ok());
 }
+
+#[test]
+fn only_an_item_still_waiting_on_an_answer_can_be_closed() {
+    for open in [Item::Open, Item::Asked, Item::Debating] {
+        assert!(SettledRule::is_closable(Some(open)), "{open:?}");
+    }
+    for settled in [
+        Item::Agreed,
+        Item::FixedLocally,
+        Item::Staged,
+        Item::Pushed,
+        Item::Done,
+        Item::NotRelevant,
+        Item::LeftAsIs,
+        Item::YourCall,
+    ] {
+        assert!(!SettledRule::is_closable(Some(settled)), "{settled:?}");
+    }
+    assert!(!SettledRule::is_closable(None));
+}
+
+#[test]
+fn a_finding_is_open_until_it_is_staged_pushed_or_closed() {
+    for open in [
+        Item::Open,
+        Item::Asked,
+        Item::Debating,
+        Item::Agreed,
+        Item::FixedLocally,
+        Item::YourCall,
+    ] {
+        assert!(SettledRule::is_open_finding(Some(open)), "{open:?}");
+    }
+    for closed in [
+        Item::Staged,
+        Item::Pushed,
+        Item::Done,
+        Item::NotRelevant,
+        Item::LeftAsIs,
+    ] {
+        assert!(!SettledRule::is_open_finding(Some(closed)), "{closed:?}");
+    }
+    assert!(!SettledRule::is_open_finding(None));
+}
+
+#[test]
+fn not_mine_drafts_no_reply_and_otherwise_reads_not_changed() {
+    let thread = |has_reply: bool| SettleThreadSnap {
+        thread_id: "t-1".into(),
+        outcome: Outcome::NotMine,
+        has_reply,
+        commit_message: CommitMessageSnap {
+            about: false,
+            reworded: false,
+            moved: false,
+        },
+    };
+    assert!(SettledRule::thread_word(&thread(true)).is_err());
+    assert_eq!(
+        SettledRule::thread_word(&thread(false)).unwrap(),
+        "not changed"
+    );
+}
+
+#[test]
+fn the_said_note_is_the_why_or_else_the_outcome_word() {
+    assert_eq!(SettledRule::said_note(Outcome::Fixed, ""), "fixed");
+    assert_eq!(SettledRule::said_note(Outcome::NoCode, ""), "no-code");
+    assert_eq!(SettledRule::said_note(Outcome::NoChange, ""), "no-change");
+    assert_eq!(SettledRule::said_note(Outcome::NotMine, ""), "not-mine");
+    assert_eq!(
+        SettledRule::said_note(Outcome::NoChange, "the name is kept"),
+        "the name is kept"
+    );
+}
+
+fn finding(state: Item, about_description: bool, edited_kept: bool) -> SettleItemSnap {
+    SettleItemSnap {
+        key: "o#1".into(),
+        id: "f1".into(),
+        kind: "finding".into(),
+        state: Some(state),
+        word: format!("{state:?}"),
+        version: 1,
+        about_description,
+        edited_kept,
+        debate_to_you: None,
+        rider: None,
+    }
+}
+
+#[test]
+fn no_code_closes_a_finding_only_about_the_description_and_only_once_it_is_edited() {
+    let settle = |snap: &SettleItemSnap| {
+        SettledRule::decide_item(snap, Outcome::NoCode, "", "fix-1", None, 100)
+    };
+    let code = settle(&finding(Item::Open, false, false)).unwrap_err();
+    assert!(code.line.contains("is about the code"), "{}", code.line);
+
+    let not_edited = settle(&finding(Item::Open, true, false)).unwrap_err();
+    assert!(
+        not_edited.line.contains("not edited yet"),
+        "{}",
+        not_edited.line
+    );
+
+    let (edited, _) = settle(&finding(Item::Open, true, true)).unwrap();
+    assert_eq!(edited.actions, vec![SettleAction::EditUsed]);
+}
+
+#[test]
+fn fixed_on_a_finding_already_fixed_locally_moves_it_no_further() {
+    let (decision, _) = SettledRule::decide_item(
+        &finding(Item::FixedLocally, false, false),
+        Outcome::Fixed,
+        "",
+        "fix-1",
+        Some("src/lib.rs:4"),
+        100,
+    )
+    .unwrap();
+    assert!(!decision
+        .changes
+        .iter()
+        .any(|change| matches!(change, Change::MoveSession(..))));
+
+    let (open, _) = SettledRule::decide_item(
+        &finding(Item::Open, false, false),
+        Outcome::Fixed,
+        "",
+        "fix-1",
+        Some("src/lib.rs:4"),
+        100,
+    )
+    .unwrap();
+    let events: Vec<&str> = open
+        .changes
+        .iter()
+        .filter_map(|change| match change {
+            Change::MoveSession(one, _) => Some(one.event),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        events,
+        vec![ItemEvent::Agree.word(), ItemEvent::Fixed.word()]
+    );
+}

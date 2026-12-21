@@ -280,7 +280,7 @@ async fn counts_of_reads(name: &str, size: Size, reads: usize) -> Vec<[usize; 9]
             .map(|_| {
                 Loads::reset();
                 let slices = Sent::read(&reading);
-                assert!(slices.status.is_some());
+                assert!(slices.panel.is_some());
                 Loads::counts()
             })
             .collect()
@@ -332,7 +332,7 @@ async fn statements_of_reading(world: World) -> usize {
     let statements = tokio::task::spawn_blocking(move || {
         Loads::reset();
         let slices = Sent::read(&reading);
-        assert!(slices.status.is_some());
+        assert!(slices.panel.is_some());
         Loads::count(Load::Statements)
     })
     .await
@@ -538,40 +538,4 @@ fn decode_slice_logs_malformed_json_instead_of_swallowing_it() {
         log.contains("slice my_prs decode failed:"),
         "expected actions log entry, got: {log:?}"
     );
-}
-
-#[test]
-fn status_slice_reads_merged_prs_and_config_problem_text() {
-    let update = prw_answers::updates::UpdateStatus::default();
-    let before = json!({
-        "configured": true,
-        "configProblem": {
-            "text": "config.json does not parse",
-            "hasBackup": true,
-            "path": "config.json"
-        },
-        "merged": {
-            "mine": [{"number": 1}],
-            "prs": [{"number": 2}, {"number": 3}]
-        }
-    });
-    let after = json!({
-        "configured": true,
-        "configProblem": {
-            "text": "config.json does not parse",
-            "hasBackup": true,
-            "path": "config.json"
-        },
-        "merged": {
-            "mine": [{"number": 1}],
-            "prs": [{"number": 2}, {"number": 3}, {"number": 4}]
-        }
-    });
-    let slice = Sent::status_slice(&before, &update);
-    assert_eq!(slice.merged_count, 3);
-    assert_eq!(
-        slice.config_problem.as_deref(),
-        Some("config.json does not parse")
-    );
-    assert_ne!(slice, Sent::status_slice(&after, &update));
 }

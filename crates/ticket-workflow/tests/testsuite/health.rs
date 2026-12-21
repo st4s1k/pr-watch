@@ -513,22 +513,6 @@ mod health_stream {
                 "reading the ticket",
             ],
         );
-        let session = wait_slice(&server, |slices| {
-            let s = slices.session.as_ref()?;
-            let card = s.cards.get("orders#201")?;
-            card.lock
-                .as_ref()
-                .is_some_and(|lock| lock.detail == "reading the ticket")
-                .then(|| s.clone())
-        });
-        assert_eq!(session.running, vec!["orders#201"], "{session:?}");
-        let card = &session.cards["orders#201"];
-        assert_eq!(
-            card.lock.as_ref().map(|lock| lock.detail.as_str()),
-            Some("reading the ticket"),
-            "{session:?}"
-        );
-        assert!(card.reason.is_some(), "{session:?}");
         let row = wait_slice(&server, |slices| {
             let row = slices.reviews.as_ref()?.row_of("orders#201")?;
             row.words

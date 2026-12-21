@@ -215,7 +215,6 @@ async fn narrow_panel_read_matches_full_read_without_card_build_or_picture_shelf
         "narrow panel read must not call Card::all_in"
     );
     assert_eq!(parses, 0, "narrow panel read must not use PictureShelf");
-    assert!(narrow.status.is_none(), "narrow read leaves status unset");
     assert!(narrow.my_prs.is_none(), "narrow read leaves my_prs unset");
     assert!(narrow.reviews.is_none(), "narrow read leaves reviews unset");
 
@@ -233,7 +232,6 @@ async fn narrow_panel_read_matches_full_read_without_card_build_or_picture_shelf
     modified.panel.as_mut().unwrap().count += 1;
     assert!(sent.diff(&modified));
     let merged = full.merged(&modified);
-    assert_eq!(merged.status, full.status);
     assert_eq!(merged.my_prs, full.my_prs);
 }
 

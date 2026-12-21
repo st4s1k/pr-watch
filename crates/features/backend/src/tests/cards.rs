@@ -294,10 +294,8 @@ async fn live_panel_slice_includes_update_version() {
         .await
         .unwrap();
     let panel = slices.panel.as_ref().expect("panel slice");
-    let status = slices.status.as_ref().expect("status slice");
 
     assert_eq!(panel.version, "v1.261.16");
-    assert_eq!(status.update.version, "v1.261.16");
 
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);

@@ -2,7 +2,6 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use prw_answers::slices::StatusSlice;
 use prw_store::asks::{Ask, Asks};
 use prw_store::store::{Db, Store};
 use prw_store::Role;
@@ -43,10 +42,7 @@ async fn dbwatch_polls_at_200ms_reads_slices_into_arcswap_and_repaints_only_on_d
             .unwrap();
         scanned_wake.notify_one();
         Slices {
-            status: Some(StatusSlice {
-                title: format!("asks:{count}"),
-                ..Default::default()
-            }),
+            mine_keys: Some(vec![format!("asks:{count}")]),
             ..Default::default()
         }
     });
@@ -71,13 +67,7 @@ async fn dbwatch_polls_at_200ms_reads_slices_into_arcswap_and_repaints_only_on_d
 
     repainted.notified().await;
     assert_eq!(repaints.load(Ordering::SeqCst), 1);
-    assert_eq!(
-        slices.load().status,
-        Some(StatusSlice {
-            title: "asks:0".into(),
-            ..Default::default()
-        })
-    );
+    assert_eq!(slices.load().mine_keys, Some(vec!["asks:0".into()]));
 
     tokio::time::advance(Duration::from_millis(190)).await;
     tokio::task::yield_now().await;
@@ -89,13 +79,7 @@ async fn dbwatch_polls_at_200ms_reads_slices_into_arcswap_and_repaints_only_on_d
 
     tokio::time::advance(Duration::from_millis(20)).await;
     repainted.notified().await;
-    assert_eq!(
-        slices.load().status,
-        Some(StatusSlice {
-            title: "asks:1".into(),
-            ..Default::default()
-        })
-    );
+    assert_eq!(slices.load().mine_keys, Some(vec!["asks:1".into()]));
     assert_eq!(repaints.load(Ordering::SeqCst), 2);
     assert!(asks_seen.load(Ordering::SeqCst) >= 2);
 
@@ -136,10 +120,7 @@ async fn idle_pulse_ticks_over_three_minutes_do_not_trigger_slice_reads() {
         read_count.fetch_add(1, Ordering::SeqCst);
         scanned_wake.notify_one();
         Slices {
-            status: Some(StatusSlice {
-                title: "idle".into(),
-                ..Default::default()
-            }),
+            mine_keys: Some(vec!["idle".into()]),
             ..Default::default()
         }
     });
@@ -246,10 +227,7 @@ impl Rig {
                 std::thread::sleep(Duration::from_millis(1));
             }
             Slices {
-                status: Some(StatusSlice {
-                    title: "same".into(),
-                    ..Default::default()
-                }),
+                mine_keys: Some(vec!["same".into()]),
                 ..Default::default()
             }
         });

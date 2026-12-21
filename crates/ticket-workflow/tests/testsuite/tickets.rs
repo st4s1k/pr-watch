@@ -614,6 +614,7 @@ mod subtasks {
     use prw_core::session::Kind;
 
     use common::chatworld::serve_at;
+    use common::ghworld::{answer, node, open_list, open_prs_with};
     use common::jiraworld::issue;
     use common::server::Server;
     use common::ticketworld::{
@@ -775,7 +776,14 @@ mod subtasks {
         let (w, _jira) = setup_with(&mine, json!({"auto_plan": true, "at_once": 1}), None);
         check_with(&w, "2026-11-02T09:01:00Z", "auto");
         let first = (state_of(&w, "PRJ-3"), state_of(&w, "PRJ-4"));
-        github(&w, &[(167, "PRJ-4", "open")]);
+        let open = node(167, "me", "PRJ-4 Do the thing", &json!({}));
+        let ops = open_list("acme/ops", &[]);
+        let no_refs = answer(
+            &["api", "graphql"],
+            &["refPrefix"],
+            &json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
+        );
+        open_prs_with(&w.s, &[(167, open)], vec![ops, no_refs]);
         for event in ["plan", "written", "build_it", "test", "pr_opened"] {
             step(&w, "PRJ-4", event);
         }

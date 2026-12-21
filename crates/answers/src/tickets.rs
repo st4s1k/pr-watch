@@ -1,5 +1,7 @@
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+#[cfg(test)]
+use std::cell::Cell;
+use std::collections::{BTreeMap, HashSet};
 
 use prw_types::StateVersion;
 use serde::{Deserialize, Serialize};
@@ -131,8 +133,9 @@ impl Tickets {
 
     fn listed(&self) -> Vec<&TicketRow> {
         let mut rows = Vec::new();
+        let mut kept = HashSet::new();
         for row in self.groups.iter().flat_map(TicketGroup::all_rows) {
-            row.collect(&mut rows);
+            row.collect(&mut rows, &mut kept);
         }
         rows
     }
@@ -367,12 +370,14 @@ impl TicketRow {
         self.subtasks.iter_mut().find_map(|sub| sub.find_mut(key))
     }
 
-    fn collect<'a>(&'a self, rows: &mut Vec<&'a TicketRow>) {
-        if !self.key.is_empty() && rows.iter().all(|seen| seen.key != self.key) {
+    fn collect<'a>(&'a self, rows: &mut Vec<&'a TicketRow>, kept: &mut HashSet<&'a str>) {
+        #[cfg(test)]
+        KEY_COMPARES.set(KEY_COMPARES.get() + 1);
+        if !self.key.is_empty() && kept.insert(self.key.as_str()) {
             rows.push(self);
         }
         for subtask in &self.subtasks {
-            subtask.collect(rows);
+            subtask.collect(rows, kept);
         }
     }
 }
@@ -598,3 +603,22 @@ pub use crate::ticketpress::*;
 pub use TicketNote as Note;
 pub use TicketPlace as Place;
 pub use TicketStepState as StepState;
+
+#[cfg(test)]
+thread_local! {
+    static KEY_COMPARES: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn reset_key_compares() {
+    KEY_COMPARES.set(0);
+}
+
+#[cfg(test)]
+pub(crate) fn key_compares() -> usize {
+    KEY_COMPARES.get()
+}
+
+#[cfg(test)]
+#[path = "tests/tickets.rs"]
+mod tests;

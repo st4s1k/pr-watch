@@ -423,12 +423,13 @@ impl<L: Lane> TypedApi<'_, '_, L> {
             .0
             .change_typed(move |conn| Chat::claim_undo(conn, &chat_id, n))
         {
-            Ok(Some(token)) => token,
-            Ok(None) => {
+            Ok(Ok(Some(token))) => token,
+            Ok(Ok(None)) => {
                 return Err(Refusal::conflict(
                     "That change cannot be undone, or was undone already.",
                 ));
             }
+            Ok(Err(why)) => return Err(Refusal::failed(why.to_string())),
             Err(refused) => return Err(refused),
         };
         let (chat_id, now) = (chat.id.clone(), self.0.now);

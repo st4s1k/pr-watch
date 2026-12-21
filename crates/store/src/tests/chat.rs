@@ -105,12 +105,9 @@ fn claim_undo_says_a_failed_write() {
         )
         .unwrap();
 
-    let claimed = Chat::claim_undo(&mut conn, &chat.id, n);
+    let failed = Chat::claim_undo(&mut conn, &chat.id, n).unwrap_err();
 
-    assert_ne!(
-        claimed, None,
-        "a failed write must not read as nothing to undo"
-    );
+    assert!(failed.to_string().contains("disk says no"), "{failed}");
     assert_ne!(
         Chat::messages(&conn, &chat.id, 0)[0]["fields"]["undone"],
         true

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Undo in a chat says that the database failed, instead of "cannot be undone, or was undone already"
+
+- **Fixed** When the database cannot save an Undo in a chat, the chat now says why it failed. The change is still there, and you can press Undo again.
+
 ### Sorting a story's subtasks no longer holds a check
 
 - **Fixed** A check that asks the model to sort a new story's subtasks goes on at once, instead of waiting up to 3 minutes for the answer.

@@ -137,6 +137,10 @@ fn board() -> MockTicketBoard {
 }
 
 fn ask_model(w: &mut World, model: &str, effort: &str) -> Result<ChatPressOutcome, Refusal> {
+    press(w, |mut typed, id| typed.model_typed(id, model, effort))
+}
+
+fn press<T>(w: &mut World, job: impl FnOnce(TypedApi<'_, '_>, &str) -> T) -> T {
     let id = w.chat.id.clone();
     let (sessions, programs, provider, notifier) = (
         MockSessions::new(),
@@ -153,7 +157,7 @@ fn ask_model(w: &mut World, model: &str, effort: &str) -> Result<ChatPressOutcom
         &mut w.conn,
         NOW,
     );
-    TypedApi(&mut api).model_typed(&id, model, effort)
+    job(TypedApi(&mut api), &id)
 }
 
 #[test]
@@ -638,23 +642,9 @@ fn a_chat_whose_host_is_gone_hands_back_nothing() {
 }
 
 fn press_undo(w: &mut World, n: i64) -> Result<ChatPressOutcome, Refusal> {
-    let id = w.chat.id.clone();
-    let (sessions, programs, provider, notifier) = (
-        MockSessions::new(),
-        MockPrograms::new(),
-        MockProvider::new(),
-        MockNotifier::new(),
-    );
-    let mut api = Api::new(
-        &w.state_dir,
-        &sessions,
-        &programs,
-        &provider,
-        &notifier,
-        &mut w.conn,
-        NOW,
-    );
-    TypedApi(&mut api).undo_typed(&id, n, |_, _, _| Ok("Auto-fix off".to_string()))
+    press(w, |mut typed, id| {
+        typed.undo_typed(id, n, |_, _, _| Ok("Auto-fix off".to_string()))
+    })
 }
 
 fn changed_with_undo(w: &mut World) -> i64 {

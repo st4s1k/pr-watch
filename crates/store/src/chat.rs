@@ -235,13 +235,16 @@ impl Chat {
         Self::add(conn, id, "app", "status", text, &json!({}), now).or_log("chat status");
     }
 
-    pub fn claim_undo(conn: &mut Db, id: &str, n: i64) -> Option<String> {
-        conn.write(|tx| -> SqlResult<Option<String>> {
-            let fields: String = tx.query_row(
+    pub fn claim_undo(conn: &mut Db, id: &str, n: i64) -> Result<Option<String>, ChatError> {
+        conn.write(|tx| -> Result<Option<String>, ChatError> {
+            let Some(fields) = tx.query_opt(
                 "SELECT fields FROM chat_messages WHERE chat = ?1 AND n = ?2",
                 params![id, n],
-                |row| row.get(0),
-            )?;
+                |row| row.get::<_, String>(0),
+            )?
+            else {
+                return Ok(None);
+            };
             let Ok(mut fields) = serde_json::from_str::<Value>(&fields) else {
                 return Ok(None);
             };
@@ -259,8 +262,6 @@ impl Chat {
             )?;
             Ok(Some(token))
         })
-        .ok()
-        .flatten()
     }
 
     pub fn mark(conn: &mut Db, id: &str, n: i64, name: &str, value: Value) {

@@ -657,7 +657,7 @@ impl<'a> Repo<'a> {
         }
     }
 
-    fn finish_behind(
+    pub(super) fn finish_behind(
         &self,
         got: &mut Got,
         ran: &[Vec<String>],
@@ -674,9 +674,7 @@ impl<'a> Repo<'a> {
             behind = behind.with_kept(kept);
         }
         behind.fill_missing(ran);
-        if !ask.expired() {
-            behind.fill_tips(main_tip, ask);
-        }
+        behind.fill_tips(main_tip, ask);
         got.pictures = behind.into_pictures();
     }
 }

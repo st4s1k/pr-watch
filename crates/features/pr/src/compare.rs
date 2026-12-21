@@ -23,7 +23,11 @@ impl KeptCompare {
     }
 
     pub fn answers(&self, tip: &CommitSha, head: Option<&CommitSha>) -> bool {
-        self.tip.is_full() && self.head.is_full() && self.tip == *tip && Some(&self.head) == head
+        self.tip.is_full() && self.head.is_full() && self.tip == *tip && self.of_head(head)
+    }
+
+    pub fn of_head(&self, head: Option<&CommitSha>) -> bool {
+        Some(&self.head) == head
     }
 
     pub fn put_on(&self, picture: &mut Picture) {

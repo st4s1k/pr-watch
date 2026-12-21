@@ -72,6 +72,12 @@ impl<'a> Behind<'a> {
         for line in tip_logs {
             log::action(&line);
         }
+        if ask.expired() {
+            for plan in &plans {
+                plan.keep_before(&mut self.pictures[plan.index]);
+            }
+            return;
+        }
         let items: Vec<_> = plans
             .iter()
             .map(|plan| (plan.key.clone(), (plan.base.clone(), plan.head.clone())))
@@ -91,7 +97,7 @@ impl<'a> Behind<'a> {
         ask: &mut Ask<'_>,
     ) -> Result<Vec<Keyed<String, CommitSha>>, Error> {
         let names = BehindRule::missing_base_names(&self.pictures, siblings, main_tip);
-        if names.is_empty() {
+        if names.is_empty() || ask.expired() {
             return Ok(Vec::new());
         }
         let name = format!("{} base", names.join(", "));

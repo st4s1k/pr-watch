@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR keeps its behind-main count when a check runs out of GitHub time
+
+- **Fixed** A PR read in a check that ran out of GitHub time keeps its count of commits behind main. Before, it showed as not behind for that one check: its card lost the behind block and the panel's behind flag went off, then both came back at the next check. A PR with a new push still starts at 0 until it is compared.
+
 ### Two subtasks that finish together: the story's move and its QA note follow the same one
 
 - **Fixed** When two subtasks of a story finish together, the story's move and its QA note follow the same subtask.

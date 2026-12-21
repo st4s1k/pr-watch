@@ -16,6 +16,15 @@ pub struct ComparePlan {
     pub key: String,
     pub base: CommitSha,
     pub head: String,
+    pub before: Option<KeptCompare>,
+}
+
+impl ComparePlan {
+    pub fn keep_before(&self, pic: &mut Picture) {
+        if let Some(before) = &self.before {
+            before.put_on(pic);
+        }
+    }
 }
 
 pub struct BehindRule;
@@ -149,10 +158,8 @@ impl BehindRule {
             };
             let pic = &mut pictures[at];
             pic.tip = Some(tip.short());
-            let hit = kept
-                .and_then(|all| all.get(&pic.key))
-                .filter(|kept| kept.answers(&tip, pic.head.as_ref()));
-            if let Some(hit) = hit {
+            let before = kept.and_then(|all| all.get(&pic.key));
+            if let Some(hit) = before.filter(|kept| kept.answers(&tip, pic.head.as_ref())) {
                 hit.put_on(pic);
                 continue;
             }
@@ -161,6 +168,9 @@ impl BehindRule {
                 key: format!("{} compare", pic.key),
                 base: tip,
                 head: pic.head_str().to_string(),
+                before: before
+                    .filter(|kept| kept.of_head(pic.head.as_ref()))
+                    .cloned(),
             });
         }
         (plans, logs)
@@ -185,7 +195,9 @@ impl BehindRule {
                 Err(Error::NoJson { why, .. }) => {
                     logs.push(Self::cut_line(&pic.key, "compare", why));
                 }
-                Err(Error::TimedOut { .. } | Error::Failed { .. } | Error::Panicked) => {}
+                Err(Error::TimedOut { .. } | Error::Failed { .. } | Error::Panicked) => {
+                    plan.keep_before(pic);
+                }
             }
         }
         logs

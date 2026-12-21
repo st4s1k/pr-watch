@@ -3,12 +3,14 @@ use std::time::Duration;
 
 use prw_core::githost::{Compared, Keyed, MockGitHost};
 use prw_core::HostError;
+use prw_types::clock::FixedClock;
 use prw_types::settings::Repo;
 use prw_types::CommitSha;
 
 use super::{Ask, Behind};
 use crate::compare::KeptCompare;
 use crate::picture::Picture;
+use crate::read::repo::{Got, Repo as Read};
 
 const TIP: &str = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
 const NEW_TIP: &str = "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2";
@@ -38,6 +40,19 @@ fn yours(head: &str) -> Picture {
 }
 
 fn host(tip: &'static str, compares: usize) -> MockGitHost {
+    host_with(tip, compares, || {
+        Ok(Compared {
+            behind: 4,
+            base: sha(FORK),
+        })
+    })
+}
+
+fn host_with(
+    tip: &'static str,
+    compares: usize,
+    answer: fn() -> Result<Compared, HostError>,
+) -> MockGitHost {
     let mut host = MockGitHost::new();
     host.expect_branch_tips().returning(move |_, names, _| {
         Ok(names
@@ -50,12 +65,7 @@ fn host(tip: &'static str, compares: usize) -> MockGitHost {
     });
     host.expect_behind()
         .times(compares)
-        .returning(|_, _, _, _| {
-            Ok(Compared {
-                behind: 4,
-                base: sha(FORK),
-            })
-        });
+        .returning(move |_, _, _, _| answer());
     host
 }
 
@@ -172,4 +182,90 @@ fn a_green_stale_main_check_keeps_no_compare() {
     });
     let picture = read(&host(TIP, 0), green, &first_read_kept());
     assert_eq!(picture.compared, None);
+}
+
+fn kept_says(head: &str, behind: u32) -> HashMap<String, KeptCompare> {
+    let compare = KeptCompare {
+        tip: sha(TIP),
+        head: sha(head),
+        behind,
+        base: sha(FORK),
+    };
+    HashMap::from([("orders#7".to_string(), compare)])
+}
+
+fn read_on_main(
+    host: &MockGitHost,
+    picture: Picture,
+    kept: &HashMap<String, KeptCompare>,
+    limit: Duration,
+    main: &str,
+) -> (Picture, usize) {
+    let repo = orders();
+    let clock = FixedClock(1_800_000_000);
+    let mut ask = Ask::new(host, &repo, limit).with_clock(Some(&clock));
+    let mut got = Got {
+        pictures: vec![picture],
+        main_sha: Some(sha(main)),
+        ..Got::default()
+    };
+    Read::new(host, &repo, limit).with_kept(kept).finish_behind(
+        &mut got,
+        &[Vec::new()],
+        "main",
+        &mut ask,
+    );
+    (got.pictures.remove(0), ask.into_calls().len())
+}
+
+fn out_of_time(picture: Picture, main: &str) -> (Picture, usize) {
+    read_on_main(
+        &host(TIP, 0),
+        picture,
+        &kept_says(HEAD, 3),
+        Duration::ZERO,
+        main,
+    )
+}
+
+#[test]
+fn a_kept_compare_that_still_answers_is_put_on_after_the_time_ran_out() {
+    let (picture, calls) = out_of_time(yours(HEAD), TIP);
+    assert_eq!(
+        (picture.behind_by, picture.tip, calls),
+        (3, Some(sha(TIP).short()), 0)
+    );
+}
+
+#[test]
+fn the_count_before_stays_when_the_time_ran_out_before_the_compare() {
+    let (picture, calls) = out_of_time(yours(HEAD), NEW_TIP);
+    assert_eq!(
+        (picture.behind_by, picture.forked, picture.compared, calls),
+        (
+            3,
+            Some(sha(FORK).short()),
+            kept_says(HEAD, 3).remove("orders#7"),
+            0
+        )
+    );
+}
+
+#[test]
+fn a_new_head_is_not_behind_when_the_time_ran_out() {
+    let (picture, calls) = out_of_time(yours(NEW_HEAD), NEW_TIP);
+    assert_eq!((picture.behind_by, picture.compared, calls), (0, None, 0));
+}
+
+#[test]
+fn a_compare_that_timed_out_keeps_the_count_before() {
+    let timing_out = host_with(TIP, 1, || Err(HostError::TimedOut));
+    let (picture, _) = read_on_main(
+        &timing_out,
+        yours(HEAD),
+        &kept_says(HEAD, 3),
+        Duration::from_secs(30),
+        NEW_TIP,
+    );
+    assert_eq!(picture.behind_by, 3);
 }

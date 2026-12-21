@@ -1,9 +1,11 @@
 use prw_core::githost::CommitAuthor;
+use prw_pr::engine::Answer;
 use prw_pr::readat::ReadAt;
 use prw_push::lease::Leased;
 use prw_store::decision::Change;
 use prw_types::CommitSha;
 
+use crate::rebase::Ran;
 use crate::rules::rebase::{EndGateOutcome, RebaseEndSnap, RebaseRule, WaitsSnap, START_KEPT};
 
 fn end_read(snap: RebaseEndSnap, head: &str) -> ReadAt<RebaseEndSnap> {
@@ -169,4 +171,45 @@ fn lease_outcome_attempt_tail_and_foreign_authors() {
         RebaseRule::foreign_authors(&people, me.as_ref()),
         vec!["other@example.test", "teammate"]
     );
+}
+
+#[test]
+fn a_press_says_how_its_rebase_ended() {
+    let done = |word: &'static str| Ran::Done(Answer::new("orders#167", word), word);
+    let nice = "orders #167";
+    let table = [
+        (done("rebased"), Some("Rebased orders #167")),
+        (
+            done("already on its base"),
+            Some("orders #167 is already on its base, nothing to push"),
+        ),
+        (
+            done("base moved"),
+            Some("orders #167: its base moved during the rebase, nothing pushed. Press Rebase now again"),
+        ),
+        (
+            done("no start head"),
+            Some("orders #167: the rebase kept no start head, nothing pushed. Press Rebase now again"),
+        ),
+        (
+            done("rebase lease lost"),
+            Some("orders #167: someone pushed meanwhile, nothing pushed"),
+        ),
+        (
+            Ran::Waits("another rebase runs".into()),
+            Some("orders #167 waits: another rebase runs"),
+        ),
+        (
+            Ran::Skipped("the check failed".into()),
+            Some("orders #167: not rebased: the check failed"),
+        ),
+        (done("conflict"), None),
+    ];
+    for (ran, said) in table {
+        assert_eq!(
+            RebaseRule::pressed_message(&ran, nice).as_deref(),
+            said,
+            "{said:?}"
+        );
+    }
 }

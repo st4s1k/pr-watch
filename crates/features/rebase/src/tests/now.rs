@@ -1,4 +1,5 @@
 use prw_core::git::Files;
+use prw_core::githost::PrState;
 use prw_core::HostError;
 use serde_json::json;
 
@@ -487,4 +488,122 @@ fn a_press_refused_in_conflicts_with_main_names_who_holds_the_pr() {
     let (ok, got) = press(&mut world, &mocks, &[KEY], false);
     assert!(!ok, "{got}");
     assert_eq!(message(&got), format!("{refusal}fix167 holds it"));
+}
+
+enum Ending {
+    OnItsBase,
+    BaseMoved,
+    LeaseLost,
+}
+
+fn ends(ending: &Ending) -> Mocks {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let mut mocks = Mocks::default();
+    let rebased = Arc::new(AtomicBool::new(false));
+    let (on_head, on_base) = (Arc::clone(&rebased), Arc::clone(&rebased));
+    let moves = !matches!(ending, Ending::OnItsBase);
+    let base_moves = matches!(ending, Ending::BaseMoved);
+    mocks.signed_in("me");
+    mocks
+        .git
+        .expect_default_branch()
+        .returning(|_| "main".into());
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks.git.expect_rebase_open().returning(|_| Ok(false));
+    mocks.git.expect_fetch().returning(|_, _| Ok(()));
+    mocks.git.expect_has_commit().returning(|_, _| true);
+    mocks.git.expect_head().returning(move |_| {
+        let head = if moves && on_head.load(Ordering::SeqCst) {
+            "bbbb222"
+        } else {
+            "0000111"
+        };
+        Ok(head.parse().unwrap())
+    });
+    mocks
+        .git
+        .expect_resolve()
+        .returning(move |_, name| match name {
+            UPSTREAM if base_moves && on_base.load(Ordering::SeqCst) => "ffff999".parse().ok(),
+            UPSTREAM => "aaaa111".parse().ok(),
+            _ => "0000111".parse().ok(),
+        });
+    mocks
+        .git
+        .expect_rebase_onto()
+        .times(1)
+        .returning(move |_, _, _| {
+            rebased.store(true, Ordering::SeqCst);
+            Ok(())
+        });
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
+    mocks.git.expect_count().returning(|_, _, _| Ok(1));
+    mocks.host.expect_state().return_const(PrState::Open);
+    mocks.host.expect_commits().returning(|_, _| {
+        Ok(vec![prw_core::githost::CommitAuthor {
+            login: "me".parse().ok(),
+            email: "me@example.test".into(),
+        }])
+    });
+    mocks.git.expect_is_ancestor().returning(|_, _, _| false);
+    mocks
+        .git
+        .expect_merge_base()
+        .returning(|_, _, _| Ok("aaaa166".parse().unwrap()));
+    mocks
+        .git
+        .expect_range_diff()
+        .returning(|_, _, _, _, _| Err(prw_core::git::Failed::Said("no pairs".into())));
+    mocks.host.expect_comment_once().never();
+    mocks.host.expect_set_base().never();
+    if matches!(ending, Ending::LeaseLost) {
+        mocks
+            .git
+            .expect_push_leased()
+            .times(1)
+            .returning(|_, _, _| {
+                Err(prw_core::git::Failed::Said(
+                    "! [rejected] stale info".into(),
+                ))
+            });
+        mocks
+            .git
+            .expect_remote_head()
+            .returning(|_, _| Ok("cccc333".parse().ok()));
+    } else {
+        mocks.git.expect_push_leased().never();
+    }
+    mocks
+}
+
+fn pressed_to_its_end(name: &str, ending: &Ending) -> String {
+    let mut world = behind(name, Pr::BehindMain, true);
+    let mocks = ends(ending);
+    let (_, done) = press(&mut world, &mocks, &[KEY], false);
+    message(&done).to_string()
+}
+
+#[test]
+fn a_press_on_a_pr_already_on_its_base_says_so_not_that_someone_pushed() {
+    let said = pressed_to_its_end("on-its-base", &Ending::OnItsBase);
+    assert!(said.contains("already on its base"), "{said}");
+    assert!(!said.contains("someone pushed"), "{said}");
+}
+
+#[test]
+fn a_press_whose_base_moved_says_so_not_that_someone_pushed() {
+    let said = pressed_to_its_end("base-moved", &Ending::BaseMoved);
+    assert!(said.contains("base moved"), "{said}");
+    assert!(!said.contains("someone pushed"), "{said}");
+}
+
+#[test]
+fn a_press_whose_push_lost_its_lease_says_someone_pushed_meanwhile() {
+    let said = pressed_to_its_end("lease-lost", &Ending::LeaseLost);
+    assert!(
+        said.contains("someone pushed meanwhile, nothing pushed"),
+        "{said}"
+    );
 }

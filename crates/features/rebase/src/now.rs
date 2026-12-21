@@ -14,9 +14,10 @@ use std::fmt::Write as _;
 
 use crate::conflict::ConflictJob;
 use crate::followers::Followers;
-use crate::rebase::{By, Ran, Rebase};
+use crate::rebase::{By, Rebase};
 use crate::rebases::Rebases;
 use crate::retarget::Under;
+use crate::rules::rebase::RebaseRule;
 use crate::Error;
 
 const MOST: usize = 20;
@@ -168,24 +169,23 @@ impl Pressed<'_> {
                 .lift_in(lane, under.is_some(), version)
                 .and_then(|()| self.rebases.run_under_in(lane, key, under, By::Press, true))
             {
-                Ok(Ran::Done(_, "rebased")) => format!("Rebased {nice}"),
-                Ok(Ran::Done(_, "conflict")) => {
-                    let conflict = ConflictJob {
-                        rebases: self.rebases,
-                    };
-                    match conflict.start_in(lane, key) {
-                        Ok(started) => format!("{nice}: {started}"),
-                        Err(why) => {
-                            return Err(Error::NoConflictSession {
-                                nice: nice.into(),
-                                why: Box::new(why),
-                            })
+                Ok(ran) => match RebaseRule::pressed_message(&ran, nice) {
+                    Some(said) => said,
+                    None => {
+                        let conflict = ConflictJob {
+                            rebases: self.rebases,
+                        };
+                        match conflict.start_in(lane, key) {
+                            Ok(started) => format!("{nice}: {started}"),
+                            Err(why) => {
+                                return Err(Error::NoConflictSession {
+                                    nice: nice.into(),
+                                    why: Box::new(why),
+                                })
+                            }
                         }
                     }
-                }
-                Ok(Ran::Done(..)) => format!("{nice}: someone pushed meanwhile, nothing pushed"),
-                Ok(Ran::Waits(why)) => format!("{nice} waits: {why}"),
-                Ok(Ran::Skipped(why)) => format!("{nice}: not rebased: {why}"),
+                },
                 Err(why) if why.is_stale() => {
                     return Err(Error::Stored(format!("{nice}: {}", why.line)));
                 }

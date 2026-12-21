@@ -4,6 +4,7 @@ use prw_store::decision::{Change, Decision};
 use prw_types::CommitSha;
 
 use crate::guards::Skip;
+use crate::rebase::Ran;
 use crate::rules::start::StartRule;
 
 pub const START_KEPT: &str = "rebase-start";
@@ -95,6 +96,25 @@ impl RebaseRule {
             return (Decision::default(), EndGateOutcome::NotSignedIn);
         }
         (Decision::default(), EndGateOutcome::ReadyToPush)
+    }
+
+    pub fn pressed_message(ran: &Ran, nice: &str) -> Option<String> {
+        Some(match ran {
+            Ran::Done(_, "conflict") => return None,
+            Ran::Done(_, "rebased") => format!("Rebased {nice}"),
+            Ran::Done(_, "already on its base") => {
+                format!("{nice} is already on its base, nothing to push")
+            }
+            Ran::Done(_, "base moved") => format!(
+                "{nice}: its base moved during the rebase, nothing pushed. Press Rebase now again"
+            ),
+            Ran::Done(_, "no start head") => format!(
+                "{nice}: the rebase kept no start head, nothing pushed. Press Rebase now again"
+            ),
+            Ran::Done(..) => format!("{nice}: someone pushed meanwhile, nothing pushed"),
+            Ran::Waits(why) => format!("{nice} waits: {why}"),
+            Ran::Skipped(why) => format!("{nice}: not rebased: {why}"),
+        })
     }
 
     pub fn clear_start(key: &str) -> Decision<()> {

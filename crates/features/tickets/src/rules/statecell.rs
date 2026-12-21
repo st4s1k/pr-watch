@@ -101,3 +101,7 @@ impl StateCell {
         (squeezed(&text.replace('`', "")) != squeezed(existing)).then_some(text)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/statecell.rs"]
+mod tests;

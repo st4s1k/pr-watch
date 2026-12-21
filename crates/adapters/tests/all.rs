@@ -3,6 +3,7 @@ mod github;
 mod jira;
 mod localpty;
 mod mainruns;
+mod prchecks;
 mod programs;
 mod provider;
 mod signin;

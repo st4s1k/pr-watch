@@ -475,6 +475,9 @@ const BROKEN_CONFIG: &str = r#"{
   "tickets_dir": "/Users/jordan/work/tickets",
 }"#;
 
+const CONFIG_LEFT_OUT: &str =
+    "config.json does not parse, so it is left out: names only it holds could not be masked";
+
 fn leaks(entries: &BTreeMap<String, String>, words: &[&str]) -> Vec<String> {
     entries
         .iter()
@@ -524,24 +527,45 @@ fn broken_config_masks_with_the_backup_names() {
     let entries = read_zip(&zip_path);
     assert!(entries.contains_key("logs/actions.log"));
     assert!(entries.contains_key("errors.json"));
-    assert_eq!(
-        entries["config.json"],
-        r#"{
-  "github_host": "host-1",
-  "me": "login-1",
-  "repos": [{"repo": "repo-1", "name": "orders"}],
-  "tickets_dir": "path-1",
-}"#
-    );
+    assert_eq!(entries["config.json"], CONFIG_LEFT_OUT);
     let found = leaks(
         &entries,
         &[
             "git.acme.example",
-            "acme/orders",
+            "orders",
             "dana",
             "/Users/jordan/work/tickets",
         ],
     );
+    assert!(found.is_empty(), "{found:#?}");
+}
+
+#[test]
+fn a_name_only_in_the_broken_config_is_nowhere_in_the_bundle() {
+    let state = scratch("broken-own-names");
+    fs::write(
+        state.config().with_extension("json.bak"),
+        r#"{"me": "dana", "repos": [{"repo": "acme/orders"}]}"#,
+    )
+    .unwrap();
+    fs::write(
+        state.config(),
+        r#"{"me": "dana", "repos": [{"repo": "acme/orders"}, {"repo": "acme/invoices", "me": "robin"},]}"#,
+    )
+    .unwrap();
+    let conn = names_in_log_and_errors(&state);
+
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, None)
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    assert!(entries.contains_key("logs/actions.log"));
+    assert!(entries.contains_key("errors.json"));
+    assert_eq!(entries["config.json"], CONFIG_LEFT_OUT);
+    let found = leaks(&entries, &["acme/invoices", "invoices", "robin"]);
     assert!(found.is_empty(), "{found:#?}");
 }
 

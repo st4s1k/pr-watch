@@ -37,6 +37,10 @@ fn told_once(title: &'static str, notice: Notice) -> MockNotifier {
     notifier
 }
 
+fn untold() -> MockNotifier {
+    MockNotifier::new()
+}
+
 #[test]
 fn a_new_comment_is_told_once_with_its_card() {
     let notifier = told_once(
@@ -53,7 +57,7 @@ fn a_new_comment_is_told_once_with_its_card() {
 #[test]
 fn nothing_is_told_outside_the_working_hours() {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    let notifier = MockNotifier::new();
+    let notifier = untold();
     let hours = json!({"working_hours": {"on": true, "from": "08:00", "to": "19:00"}});
     let teller = teller(hours, OUTSIDE, &notifier);
     teller.events(&[comment()]);
@@ -62,7 +66,7 @@ fn nothing_is_told_outside_the_working_hours() {
 
 #[test]
 fn a_kind_switched_off_is_not_told() {
-    let notifier = MockNotifier::new();
+    let notifier = untold();
     let off = json!({"notifications": {"comment": false}});
     teller(off, INSIDE, &notifier).events(&[comment()]);
 }

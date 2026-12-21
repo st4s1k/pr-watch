@@ -3,7 +3,7 @@ use prw_core::githost::{GitHost, MockGitHost};
 use prw_types::statedir::StateDir;
 
 use super::Place;
-use crate::logins::LiveLogins;
+use crate::logins::MockLogins;
 use crate::probes::Probes;
 use prw_types::fresh_dir;
 
@@ -19,12 +19,22 @@ fn watching(name: &str) -> StateDir {
     StateDir::new(dir)
 }
 
-fn probing(account: Option<&dyn GitHost>, probe_github: bool) -> Probes<'_> {
+fn probing<'a>(
+    account: Option<&'a dyn GitHost>,
+    probe_github: bool,
+    logins: &'a MockLogins,
+) -> Probes<'a> {
     Probes {
         account,
         probe_github,
-        logins: &LiveLogins,
+        logins,
     }
+}
+
+fn claude(gone: bool) -> MockLogins {
+    let mut logins = MockLogins::new();
+    logins.expect_claude_gone().return_const(gone);
+    logins
 }
 
 #[test]
@@ -34,15 +44,16 @@ fn one_unreachable_github_host_of_two_does_not_pause_and_all_gone_pauses() {
         .expect_unreachable()
         .returning(|host| host == "git.corp.test");
     let state = watching("one-gone");
+    let here = claude(false);
     assert_eq!(
-        Place::waiting_for(&state, &probing(Some(&one_gone), true)),
+        Place::waiting_for(&state, &probing(Some(&one_gone), true, &here)),
         None
     );
 
     let mut both_gone = MockGitHost::default();
     both_gone.expect_unreachable().returning(|_| true);
     assert_eq!(
-        Place::waiting_for(&state, &probing(Some(&both_gone), true)),
+        Place::waiting_for(&state, &probing(Some(&both_gone), true, &here)),
         Some(Place::GitHub)
     );
     assert_eq!(Place::GitHub.text(), "paused: can't reach GitHub");
@@ -82,7 +93,7 @@ fn waiting_for_skips_rate_limit_unless_probing() {
     account.expect_unreachable().times(0);
     let state = watching("skip-probe");
     assert_eq!(
-        Place::waiting_for(&state, &probing(Some(&account), false)),
+        Place::waiting_for(&state, &probing(Some(&account), false, &claude(false))),
         None
     );
 }
@@ -109,36 +120,18 @@ fn with_no_gh_github_is_never_called_gone() {
     assert!(!Place::github_gone(&watching("nogh"), None));
 }
 
-#[cfg(unix)]
 #[test]
 fn a_sign_in_check_that_gets_no_answer_while_the_servers_are_gone_still_pauses_the_check() {
-    use prw_core::cli::providers::Providers;
-    use std::os::unix::fs::PermissionsExt;
-
     let state = watching("claude-gone");
-    let bin = state.join("bin");
-    std::fs::create_dir_all(&bin).unwrap();
-    let claude = bin.join("claude");
-    std::fs::write(
-        &claude,
-        "#!/bin/sh\necho '{\"loggedIn\":true,\"email\":\"lena@acme.test\"}'\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
-    std::env::set_var("PATH", &bin);
-    std::env::set_var("PRW_PLACES", &bin);
-    std::env::set_var("PRW_CLAUDE_URL", "http://127.0.0.1:1/");
-    Providers::clear_cache();
-    assert_eq!(Place::waiting_for(&state, &probing(None, false)), None);
-
-    std::fs::write(&claude, "#!/bin/sh\nexit 1\n").unwrap();
-    Providers::look_again();
+    assert_eq!(
+        Place::waiting_for(&state, &probing(None, false, &claude(false))),
+        None
+    );
 
     assert_eq!(
-        Place::waiting_for(&state, &probing(None, false)),
+        Place::waiting_for(&state, &probing(None, false, &claude(true))),
         Some(Place::Claude)
     );
-    Providers::clear_cache();
 }
 
 #[test]

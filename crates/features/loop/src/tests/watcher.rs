@@ -14,6 +14,7 @@ use prw_types::clocks::Sleeping;
 use prw_types::failure::{refused, Failure};
 
 use super::*;
+use crate::logins::MockLogins;
 use prw_types::fresh_dir;
 
 const OUTSIDE: &str = "2026-11-02T22:00:00Z";
@@ -112,15 +113,34 @@ fn restarting(
     clock: Arc<dyn Clock>,
     restart: Restart,
 ) -> Arc<Watcher> {
-    Watcher::with_parts(
+    signed_in(Watcher::with_parts(
         StateDir::new(dir),
         Arc::new(Registry::default()),
         checker,
         clock,
-        Arc::new(MockNotifier::new()),
+        untold(),
         Arc::new(|| None),
         restart,
-    )
+    ))
+}
+
+fn untold() -> Arc<MockNotifier> {
+    Arc::new(MockNotifier::new())
+}
+
+fn signed_in(watcher: Arc<Watcher>) -> Arc<Watcher> {
+    claude_gone_when(watcher, Arc::default())
+}
+
+fn claude_gone_when(mut watcher: Arc<Watcher>, gone: Arc<AtomicBool>) -> Arc<Watcher> {
+    let mut logins = MockLogins::new();
+    logins.expect_look_again_at_misses().return_const(());
+    logins
+        .expect_claude_gone()
+        .returning(move |_| gone.load(Ordering::SeqCst));
+    logins.expect_claude_end().return_const(None);
+    Arc::get_mut(&mut watcher).unwrap().logins = Arc::new(logins);
+    watcher
 }
 
 fn status_at(dir: &Path, at: &str) -> Value {
@@ -284,12 +304,12 @@ async fn watcher_reads_account_fresh_on_each_check() {
     });
     let installed = Arc::new(AtomicBool::new(false));
     let installed_in = Arc::clone(&installed);
-    let watcher = Watcher::with_parts(
+    let watcher = signed_in(Watcher::with_parts(
         StateDir::new(&dir),
         Arc::new(Registry::default()),
         Arc::<OfflineCheck>::clone(&checker),
         Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap())),
-        Arc::new(MockNotifier::new()),
+        untold(),
         Arc::new(move || {
             if !installed_in.load(Ordering::SeqCst) {
                 return None;
@@ -301,7 +321,7 @@ async fn watcher_reads_account_fresh_on_each_check() {
             Some(Arc::new(account) as Arc<dyn GitHost>)
         }),
         Arc::new(|| {}),
-    );
+    ));
 
     watcher.check().await;
     assert_eq!(checker.checks.load(Ordering::SeqCst), 1);
@@ -890,12 +910,12 @@ async fn partial_gone_does_not_pause_and_both_gone_resumes_when_one_answers() {
     });
     let both_unreachable = Arc::new(AtomicBool::new(true));
     let both_ref = Arc::clone(&both_unreachable);
-    let watcher = Watcher::with_parts(
+    let watcher = signed_in(Watcher::with_parts(
         StateDir::new(&dir),
         Arc::new(Registry::default()),
         Arc::<ScriptedGone>::clone(&checker),
         Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap())),
-        Arc::new(MockNotifier::default()),
+        untold(),
         Arc::new(move || {
             let both = both_ref.load(Ordering::SeqCst);
             let mut account = MockGitHost::default();
@@ -905,7 +925,7 @@ async fn partial_gone_does_not_pause_and_both_gone_resumes_when_one_answers() {
             Some(Arc::new(account) as Arc<dyn GitHost>)
         }),
         Arc::new(|| {}),
-    );
+    ));
 
     watcher.check().await;
     assert_eq!(checker.checks.load(Ordering::SeqCst), 1);
@@ -936,12 +956,9 @@ async fn partial_gone_does_not_pause_and_both_gone_resumes_when_one_answers() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn pause_place_switches_between_claude_and_github_and_keeps_since_when_same() {
-    use prw_core::cli::providers::Providers;
     use prw_core::githost::MockGitHost;
-    use std::os::unix::fs::PermissionsExt;
 
     struct SwitchingCheck {
         gone: Mutex<Vec<String>>,
@@ -959,29 +976,13 @@ async fn pause_place_switches_between_claude_and_github_and_keeps_since_when_sam
 
     let dir = std::env::temp_dir().join(format!("prw-watcher-switch-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let bin = dir.join("bin");
-    let state = dir.join("state");
-    std::fs::create_dir_all(&bin).unwrap();
-    std::fs::create_dir_all(&state).unwrap();
-    let claude = bin.join("claude");
+    std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
-        &claude,
-        "#!/bin/sh\necho '{\"loggedIn\":true,\"email\":\"lena@acme.test\"}'\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
-    std::fs::write(
-        state.join("config.json"),
+        dir.join("config.json"),
         r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
     )
     .unwrap();
-    std::env::set_var("PATH", &bin);
-    std::env::set_var("PRW_PLACES", &bin);
-    std::env::set_var("PRW_CLAUDE_URL", "http://127.0.0.1:1/");
-    Providers::clear_cache();
-    assert!(!Providers::new(&StateDir::new(&state)).gone());
-    std::fs::write(&claude, "#!/bin/sh\nexit 1\n").unwrap();
-    Providers::look_again();
+    let claude_gone = Arc::new(AtomicBool::new(true));
 
     let clock = Arc::new(Stepped::at(OUTSIDE));
     let checker = Arc::new(SwitchingCheck {
@@ -992,23 +993,26 @@ async fn pause_place_switches_between_claude_and_github_and_keeps_since_when_sam
     let probe_calls = Arc::new(AtomicU64::new(0));
     let probe_ref = Arc::clone(&probe_calls);
 
-    let watcher = Watcher::with_parts(
-        StateDir::new(&state),
-        Arc::new(Registry::default()),
-        Arc::<SwitchingCheck>::clone(&checker),
-        Arc::<Stepped>::clone(&clock),
-        Arc::new(MockNotifier::default()),
-        Arc::new(move || {
-            let down = gh_ref.load(Ordering::SeqCst);
-            let calls = Arc::clone(&probe_ref);
-            let mut account = MockGitHost::default();
-            account.expect_unreachable().returning(move |_| {
-                calls.fetch_add(1, Ordering::SeqCst);
-                down
-            });
-            Some(Arc::new(account) as Arc<dyn GitHost>)
-        }),
-        Arc::new(|| {}),
+    let watcher = claude_gone_when(
+        Watcher::with_parts(
+            StateDir::new(&dir),
+            Arc::new(Registry::default()),
+            Arc::<SwitchingCheck>::clone(&checker),
+            Arc::<Stepped>::clone(&clock),
+            untold(),
+            Arc::new(move || {
+                let down = gh_ref.load(Ordering::SeqCst);
+                let calls = Arc::clone(&probe_ref);
+                let mut account = MockGitHost::default();
+                account.expect_unreachable().returning(move |_| {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    down
+                });
+                Some(Arc::new(account) as Arc<dyn GitHost>)
+            }),
+            Arc::new(|| {}),
+        ),
+        Arc::clone(&claude_gone),
     );
 
     let t0 = clock.now();
@@ -1025,12 +1029,7 @@ async fn pause_place_switches_between_claude_and_github_and_keeps_since_when_sam
         Some((crate::net::Place::Claude, t0))
     );
 
-    std::fs::write(
-        &claude,
-        "#!/bin/sh\necho '{\"loggedIn\":true,\"email\":\"lena@acme.test\"}'\n",
-    )
-    .unwrap();
-    Providers::clear_cache();
+    claude_gone.store(false, Ordering::SeqCst);
     clock.sleep(10.0).await;
     let t1 = clock.now();
     watcher.check().await;
@@ -1050,8 +1049,7 @@ async fn pause_place_switches_between_claude_and_github_and_keeps_since_when_sam
     );
 
     github_unreachable.store(false, Ordering::SeqCst);
-    std::fs::write(&claude, "#!/bin/sh\nexit 1\n").unwrap();
-    Providers::look_again();
+    claude_gone.store(true, Ordering::SeqCst);
     clock.sleep(10.0).await;
     let t2 = clock.now();
     watcher.check().await;
@@ -1060,7 +1058,6 @@ async fn pause_place_switches_between_claude_and_github_and_keeps_since_when_sam
         Some((crate::net::Place::Claude, t2))
     );
 
-    Providers::clear_cache();
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -92,3 +92,80 @@ fn a_cut_tip_leaves_the_base_facts_unread() {
     assert_eq!(logs.len(), 1);
     assert_eq!(facts(&pics[0]), (String::new(), 0, String::new()));
 }
+
+#[test]
+fn a_blocked_pr_of_yours_misses_the_checks_its_open_siblings_on_its_base_ran() {
+    let mut blocked = yours(1, "main");
+    blocked.merge_state = "BLOCKED".into();
+    let sibling = Picture {
+        mine: false,
+        ..yours(2, "main")
+    };
+    let other_base = yours(3, "release");
+    let mut merged = yours(4, "main");
+    merged.merged = true;
+    let mut closed = yours(5, "main");
+    closed.closed = true;
+    let mut theirs_blocked = yours(6, "main");
+    theirs_blocked.mine = false;
+    theirs_blocked.merge_state = "BLOCKED".into();
+    let clean = yours(7, "main");
+    let mut merged_blocked = yours(8, "main");
+    merged_blocked.merged = true;
+    merged_blocked.merge_state = "BLOCKED".into();
+
+    let mut pictures = vec![
+        blocked,
+        sibling,
+        other_base,
+        merged,
+        closed,
+        theirs_blocked,
+        clean,
+        merged_blocked,
+    ];
+    let names = |list: &[&str]| list.iter().map(ToString::to_string).collect::<Vec<_>>();
+    let ran = vec![
+        names(&["build"]),
+        names(&["build", "lint", "Stale main"]),
+        names(&["deploy"]),
+        names(&["e2e"]),
+        names(&["fuzz"]),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    ];
+    BehindRule::fill_missing(&mut pictures, &ran);
+    assert_eq!(pictures[0].missing_checks, vec!["lint"]);
+    for pic in &pictures[1..] {
+        assert_eq!(pic.missing_checks, Vec::<String>::new(), "{}", pic.key);
+    }
+}
+
+#[test]
+fn a_cut_read_is_logged_with_its_pr_and_what_was_cut() {
+    let mut pics = vec![yours(7, "main")];
+    let (_, logs) =
+        BehindRule::plan_compares(&mut pics, vec![None], None, &Ok(tips_result(Err(()))), None);
+    assert!(logs[0].starts_with("orders#7: "), "{}", logs[0]);
+    assert!(logs[0].contains("tip"), "{}", logs[0]);
+
+    let mut pics = vec![yours(7, "main")];
+    let (plans, _) = BehindRule::plan_compares(
+        &mut pics,
+        vec![None],
+        None,
+        &Ok(tips_result(Ok(Some("aaaa1111234")))),
+        None,
+    );
+    let logs = BehindRule::apply_compared(
+        &mut pics,
+        &plans,
+        &[Err(Error::NoJson {
+            repo: "acme/orders".into(),
+            why: serde_json::from_str::<u8>("").expect_err("cut"),
+        })],
+    );
+    assert!(logs[0].starts_with("orders#7: "), "{}", logs[0]);
+    assert!(logs[0].contains("compare"), "{}", logs[0]);
+}

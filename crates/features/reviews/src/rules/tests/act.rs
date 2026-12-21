@@ -139,3 +139,11 @@ fn queue_if_needed_pins_head_and_guards_states() {
         QueueStep::ForgetAndClear
     );
 }
+
+#[test]
+fn a_review_is_out_of_date_for_any_one_of_its_reasons_alone() {
+    assert!(!ActRule::out_of_date(false, false, false));
+    assert!(ActRule::out_of_date(true, false, false));
+    assert!(ActRule::out_of_date(false, true, false));
+    assert!(ActRule::out_of_date(false, false, true));
+}

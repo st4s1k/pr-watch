@@ -42,3 +42,42 @@ fn merged_list_filter_checks_state_age_and_notes() {
     assert!(EngineRule::on_merged_list(&c, 1_000, 200));
     assert!(!EngineRule::on_merged_list(&c, 1_200, 200));
 }
+
+#[test]
+fn a_branch_is_read_only_when_it_is_there_and_not_on_a_fork() {
+    let with = |branch_there: bool, fork: bool| Picture {
+        branch_state: crate::picture::BranchState { fork, branch_there },
+        ..Picture::default()
+    };
+    assert!(EngineRule::needs_branch_read(&with(true, false)));
+    assert!(!EngineRule::needs_branch_read(&with(true, true)));
+    assert!(!EngineRule::needs_branch_read(&with(false, false)));
+}
+
+#[test]
+fn only_an_approved_thread_answered_not_changed_is_muted() {
+    let thread = |id: &str, approved: bool| Thread {
+        id: id.into(),
+        flags: ThreadFlags {
+            approved,
+            ..ThreadFlags::default()
+        },
+        ..Thread::default()
+    };
+    let mut pic = Picture {
+        key: "o#1".into(),
+        teammate_comments: 2,
+        threads: vec![thread("t1", false), thread("t2", true)],
+        ..Picture::default()
+    };
+    EngineRule::mute_settled(std::slice::from_mut(&mut pic), |_, id| {
+        Some(if id == "t1" {
+            "not changed: ok".into()
+        } else {
+            "fixed: renamed".into()
+        })
+    });
+    let kept: Vec<&str> = pic.threads.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(kept, vec!["t1", "t2"]);
+    assert_eq!(pic.teammate_comments, 2);
+}

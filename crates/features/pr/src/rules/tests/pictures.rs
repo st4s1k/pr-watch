@@ -104,3 +104,134 @@ fn first_sight_ignores_ended_prs_and_picks_initial_state() {
         })
     );
 }
+
+#[test]
+fn first_sight_calls_only_your_own_pr_ready_to_merge_and_waits_on_approval_for_yours() {
+    let mut theirs = approved(mine());
+    theirs.mine = false;
+    theirs.reviewed_now = Some(false);
+    theirs.pass.coming = false;
+    assert!(theirs.ready_to_merge());
+    let first = PicturesRule::first_sight(&theirs).unwrap();
+    assert_eq!(
+        (first.event, first.to),
+        (PrEvent::SeenOpen, Pr::WaitsForApproval)
+    );
+
+    let mut yours = mine();
+    yours.reviewed_now = Some(false);
+    assert!(!yours.ready_to_merge());
+    let first = PicturesRule::first_sight(&yours).unwrap();
+    assert_eq!(
+        (first.event, first.to),
+        (PrEvent::SeenReviewed, Pr::WaitsForApproval)
+    );
+}
+
+#[test]
+fn a_pr_whose_state_has_ended_is_not_moved_again_by_its_merge() {
+    let table = table();
+    let mut merged = mine();
+    merged.merged = true;
+    let verdict = PicturesRule::decide_settle(&PictureSnap {
+        key: "o#1",
+        state: Pr::Merged,
+        state_ended: true,
+        version: 6,
+        picture: &merged,
+        held_asked: None,
+        table: &table,
+    });
+    assert_eq!(verdict.decision.changes, Vec::new());
+    assert_eq!(verdict.decision.actions, Vec::new());
+}
+
+#[test]
+fn a_draft_that_left_draft_moves_to_where_a_new_pr_would_start() {
+    let table = table();
+    let settle = |picture: &Picture| {
+        PicturesRule::decide_settle(&PictureSnap {
+            key: "o#1",
+            state: Pr::Draft,
+            state_ended: false,
+            version: 2,
+            picture,
+            held_asked: None,
+            table: &table,
+        })
+        .decision
+        .actions
+    };
+    let mut unreviewed = mine();
+    unreviewed.reviewed_now = Some(false);
+    assert_eq!(
+        settle(&unreviewed),
+        vec![
+            PictureAction::Entered(Pr::InReview),
+            PictureAction::TakeWaiting
+        ]
+    );
+
+    let mut pending = mine();
+    pending.reviewed_now = Some(true);
+    pending.checks.pending = 1;
+    assert_eq!(
+        settle(&pending),
+        vec![
+            PictureAction::Entered(Pr::ChecksRunning),
+            PictureAction::TakeWaiting
+        ]
+    );
+}
+
+#[test]
+fn a_closed_pr_seen_open_again_reopens_in_review_and_clears_no_held_note() {
+    let table = table();
+    let mut reopened = mine();
+    reopened.reviewed_now = Some(false);
+    let verdict = PicturesRule::decide_settle(&PictureSnap {
+        key: "o#1",
+        state: Pr::Closed,
+        state_ended: false,
+        version: 7,
+        picture: &reopened,
+        held_asked: None,
+        table: &table,
+    });
+    assert_eq!(
+        verdict.decision.actions,
+        vec![
+            PictureAction::Entered(Pr::InReview),
+            PictureAction::TakeWaiting
+        ]
+    );
+    let [Change::Move(moved)] = verdict.decision.changes.as_slice() else {
+        panic!("{:?}", verdict.decision.changes);
+    };
+    assert_eq!(
+        moved.why,
+        format!(
+            "{} read in the picture",
+            PrEvent::entering(Pr::InReview).as_str()
+        )
+    );
+    assert_eq!(moved.read, 7);
+}
+
+#[test]
+fn a_pr_leaving_draft_waits_in_review_or_on_approval_and_only_yours_held_is_ready_to_merge() {
+    let mut theirs = approved(mine());
+    theirs.mine = false;
+    theirs.reviewed_now = Some(false);
+    theirs.pass.coming = false;
+    theirs.merge_flags.hold = true;
+    assert!(theirs.ready_to_merge());
+    assert_eq!(PicturesRule::left_draft(&theirs), Pr::WaitsForApproval);
+
+    let mut yours_ready = approved(mine());
+    yours_ready.reviewed_now = Some(true);
+    assert!(yours_ready.ready_to_merge());
+    assert_eq!(PicturesRule::left_draft(&yours_ready), Pr::WaitsForApproval);
+    yours_ready.merge_flags.hold = true;
+    assert_eq!(PicturesRule::left_draft(&yours_ready), Pr::ReadyToMerge);
+}

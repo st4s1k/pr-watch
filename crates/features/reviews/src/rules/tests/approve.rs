@@ -63,3 +63,24 @@ fn target_and_land_error_messages() {
         "GitHub did not take the approval: denied"
     );
 }
+
+#[test]
+fn an_offer_dropped_at_this_head_still_allows_the_approval() {
+    let dropped_here = ApproveRefusalSnap {
+        key: "orders#301".into(),
+        head: "a000301".into(),
+        running: false,
+        offered: None,
+        dropped: Some("a000301".into()),
+        asks_changes_by_me: false,
+    };
+    assert_eq!(ApproveRule::refusal(&dropped_here), None);
+
+    let dropped_before = ApproveRefusalSnap {
+        dropped: Some("a000200".into()),
+        ..dropped_here
+    };
+    assert!(ApproveRule::refusal(&dropped_before)
+        .unwrap()
+        .contains("no approval offered"));
+}

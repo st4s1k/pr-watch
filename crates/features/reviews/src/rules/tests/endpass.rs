@@ -63,3 +63,28 @@ fn triage_note_approval_hold_and_resolved_strip() {
         Some("Base is not the default branch: no approval")
     );
 }
+
+#[test]
+fn an_ending_is_open_once_it_ended_failed_or_was_abandoned_past_its_limit() {
+    assert!(EndPassRule::is_open_ending("end", 100, 60, 100));
+    assert!(EndPassRule::is_open_ending("fail", 100, 60, 100));
+    assert!(!EndPassRule::is_open_ending("run", 100, 60, 150));
+    assert!(!EndPassRule::is_open_ending("run", 100, 60, 160));
+    assert!(EndPassRule::is_open_ending("run", 100, 60, 161));
+}
+
+#[test]
+fn a_comments_only_pass_keeps_its_levels_answer_whatever_the_base() {
+    assert_eq!(EndPassRule::no_approval(true, None, "comment", false), None);
+    assert_eq!(EndPassRule::no_approval(false, None, "comment", true), None);
+}
+
+#[test]
+fn the_note_says_nothing_outstanding_only_when_it_lists_no_open_head() {
+    let quiet = EndPassRule::note_body("aaaa1112222", &[], "me", "All good");
+    assert!(quiet.contains("Nothing outstanding."), "{quiet}");
+    for listed in ["Spec: rename the helper", "Other reviewers: bob asked"] {
+        let open = EndPassRule::note_body("aaaa1112222", &[], "me", listed);
+        assert!(!open.contains("Nothing outstanding."), "{open}");
+    }
+}

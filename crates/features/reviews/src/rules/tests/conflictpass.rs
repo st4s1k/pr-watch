@@ -110,3 +110,59 @@ fn hunks_format_and_end_validation() {
     assert!(formatted.contains("=== a.txt"));
     assert!(formatted.contains("(the file itself conflicts"));
 }
+
+#[test]
+fn a_base_with_no_main_known_stays_the_base() {
+    assert_eq!(
+        ConflictPassRule::choose_base("feature/parent", "", Some(true)),
+        "feature/parent"
+    );
+}
+
+#[test]
+fn a_hunk_shows_six_lines_on_each_side_of_its_markers() {
+    let mut lines: Vec<String> = (1..=20).map(|n| format!("l{n}")).collect();
+    lines[7] = "<<<<<<< main".into();
+    lines[9] = "=======".into();
+    lines[11] = ">>>>>>> pr".into();
+    let hunks = ConflictPassRule::hunks(&lines.join("\n"));
+    let shown: Vec<&str> = hunks.lines().collect();
+    assert_eq!(shown.first().copied(), Some("    2  l2"));
+    assert_eq!(shown.last().copied(), Some("   18  l18"));
+    assert_eq!(shown.len(), 17);
+}
+
+#[test]
+fn two_hunks_far_apart_are_shown_with_a_gap_between_them() {
+    let mut lines: Vec<String> = (1..=40).map(|n| format!("l{n}")).collect();
+    for (open, close) in [(7, 9), (29, 31)] {
+        lines[open] = "<<<<<<< main".into();
+        lines[close] = ">>>>>>> pr".into();
+    }
+    let hunks = ConflictPassRule::hunks(&lines.join("\n"));
+    let gaps: Vec<usize> = hunks
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| *line == "...")
+        .map(|(at, _)| at)
+        .collect();
+    assert_eq!(gaps, vec![15]);
+}
+
+#[test]
+fn a_long_print_is_cut_at_its_limit_and_says_how_much_is_left() {
+    let short = "a\nb\n\n";
+    assert_eq!(ConflictPassRule::cut(short), "a\nb");
+    let long: Vec<String> = (1..=MAX_PRINT + 3).map(|n| n.to_string()).collect();
+    let cut = ConflictPassRule::cut(&long.join("\n"));
+    let shown: Vec<&str> = cut.lines().collect();
+    assert_eq!(shown.len(), MAX_PRINT + 1);
+    assert_eq!(shown[MAX_PRINT - 1], MAX_PRINT.to_string());
+    assert_eq!(shown[MAX_PRINT], "... 3 more lines");
+}
+
+#[test]
+fn an_empty_text_reads_none() {
+    assert_eq!(ConflictPassRule::or_none(" \n".into()), "(none)");
+    assert_eq!(ConflictPassRule::or_none("a.rs".into()), "a.rs");
+}

@@ -51,6 +51,8 @@ pub use reporef::RepoRef;
 pub use reposlug::RepoSlug;
 pub use sessionid::SessionId;
 pub use settingserror::SettingsError;
+#[cfg(any(test, feature = "mocks"))]
+pub use statedir::fresh_dir;
 pub use stateversion::StateVersion;
 pub use system::System;
 pub use ticketkey::TicketKey;

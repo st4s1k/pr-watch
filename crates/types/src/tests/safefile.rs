@@ -2,12 +2,10 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::SafeFile;
+use crate::fresh_dir;
 
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("prw-safefile-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
+    fresh_dir(&format!("prw-safefile-{name}"))
 }
 
 fn temps_in(dir: &std::path::Path) -> Vec<String> {

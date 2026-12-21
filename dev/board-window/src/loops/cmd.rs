@@ -96,7 +96,7 @@ impl LoopCmd {
         }
     }
 
-    pub fn main(tools: &Path) -> i32 {
+    fn main(tools: &Path) -> i32 {
         std::env::set_var("LANE", "tools");
         Self::exit_of(tools, || ToolsLoop::run(&mut Real::at(tools)), || {})
     }

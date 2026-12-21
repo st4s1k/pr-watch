@@ -76,6 +76,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 rfd = { version = "0.15", default-features = false } # the "Stop all and quit" question
 
 [dev-dependencies]
+ctor = "1.0.15" # each test binary gives itself a temp HOME before any test runs (src/testhome.rs)
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot"] }
 prw-ui = { path = "../../crates/ui", features = ["kittest"] }
 syn = { version = "2", features = ["full", "visit"] }

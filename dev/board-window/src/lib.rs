@@ -1,3 +1,9 @@
+#[cfg(test)]
+#[ctor::ctor(unsafe)]
+fn test_home() {
+    testhome::TestHome::enter();
+}
+
 mod board;
 mod boardstore;
 pub use prw_ui::area;
@@ -110,6 +116,7 @@ pub mod spend;
 pub mod stagedrust;
 pub mod stalewait;
 pub mod standing;
+pub mod testhome;
 pub mod testsjob;
 pub mod tray;
 pub mod watchdog;

@@ -1,4 +1,10 @@
 #![allow(clippy::disallowed_methods)]
+
+#[ctor::ctor(unsafe)]
+fn test_home() {
+    prw_dev::testhome::TestHome::enter();
+}
+
 mod common;
 #[path = "common/queueworld.rs"]
 mod queueworld;

@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
@@ -9,11 +10,15 @@ impl DevHome {
         DevHome(path)
     }
 
-    pub fn mac_for(home: &Path) -> DevHome {
-        let named = std::env::var_os("PR_WATCH_DEV_HOME").filter(|dir| !dir.is_empty());
+    pub fn at(home: &Path, named: Option<&OsStr>) -> DevHome {
+        let named = named.filter(|dir| !dir.is_empty());
         Self::guard(DevHome(
             named.map_or_else(|| home.join(".pr-watch-dev"), PathBuf::from),
         ))
+    }
+
+    pub fn mac_for(home: &Path) -> DevHome {
+        Self::at(home, std::env::var_os("PR_WATCH_DEV_HOME").as_deref())
     }
 
     pub fn mac() -> DevHome {
@@ -41,7 +46,7 @@ impl DevHome {
 
     #[cfg(unix)]
     pub fn real_user_home() -> Option<PathBuf> {
-        use std::ffi::{CStr, OsStr};
+        use std::ffi::CStr;
         use std::os::unix::ffi::OsStrExt;
         let bytes = unsafe {
             let entry = libc::getpwuid(libc::getuid());
@@ -59,7 +64,8 @@ impl DevHome {
     }
 
     fn in_test() -> bool {
-        cfg!(test) || std::env::var_os("NEXTEST_RUN_ID").is_some_and(|id| !id.is_empty())
+        let set = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
+        cfg!(test) || set("NEXTEST_RUN_ID") || set(crate::testhome::TestHome::MARKER)
     }
 
     fn is_real(path: &Path, real: &Path) -> bool {

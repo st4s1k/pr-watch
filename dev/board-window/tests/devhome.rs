@@ -115,8 +115,8 @@ fn a_test_gets_a_temp_dev_home_even_after_removing_pr_watch_dev_home() {
         .join(".pr-watch-dev");
     let first = prw_dev::cmds::devhome::DevHome::mac();
     assert_ne!(first.as_ref(), real.as_path());
-    std::env::remove_var("PR_WATCH_DEV_HOME");
-    let second = prw_dev::cmds::devhome::DevHome::mac();
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    let second = prw_dev::cmds::devhome::DevHome::at(&home, None);
     assert_ne!(second.as_ref(), real.as_path());
 }
 
@@ -125,19 +125,7 @@ fn a_test_gets_a_temp_dev_home_even_after_removing_pr_watch_dev_home() {
 fn the_guard_panics_naming_the_path_when_a_test_resolves_real_dev_home() {
     let real_home = prw_dev::cmds::devhome::DevHome::real_user_home().unwrap();
     let real = real_home.join(".pr-watch-dev");
-    let prev_home = std::env::var_os("HOME");
-    let prev_dev = std::env::var_os("PR_WATCH_DEV_HOME");
-    std::env::set_var("HOME", &real_home);
-    std::env::remove_var("PR_WATCH_DEV_HOME");
-    let hit = std::panic::catch_unwind(prw_dev::cmds::devhome::DevHome::mac);
-    match prev_home {
-        Some(v) => std::env::set_var("HOME", v),
-        None => std::env::remove_var("HOME"),
-    }
-    match prev_dev {
-        Some(v) => std::env::set_var("PR_WATCH_DEV_HOME", v),
-        None => std::env::remove_var("PR_WATCH_DEV_HOME"),
-    }
+    let hit = std::panic::catch_unwind(|| prw_dev::cmds::devhome::DevHome::at(&real_home, None));
     let Err(payload) = hit else {
         panic!("expected guard panic for {}", real.display());
     };
@@ -151,4 +139,80 @@ fn the_guard_panics_naming_the_path_when_a_test_resolves_real_dev_home() {
         "guard panic must name {}: {text}",
         real.display()
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn every_test_process_runs_on_a_temp_home_with_the_test_marker() {
+    let real = prw_dev::cmds::devhome::DevHome::real_user_home().unwrap();
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    assert_ne!(home, real, "the tests run on the real HOME");
+    let dev = std::env::var_os("PR_WATCH_DEV_HOME")
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
+        .expect("PR_WATCH_DEV_HOME is set for every test");
+    assert!(
+        dev.starts_with(&home),
+        "{} is not under {}",
+        dev.display(),
+        home.display()
+    );
+    assert!(
+        std::env::var_os("PRW_DEV_UNDER_TEST").is_some_and(|v| !v.is_empty()),
+        "PRW_DEV_UNDER_TEST is not set"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_program_a_test_starts_is_guarded_from_the_real_dev_home() {
+    let real_home = prw_dev::cmds::devhome::DevHome::real_user_home().unwrap();
+    let (tools, _) = world("child", false);
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["run", "health"])
+        .env("PR_WATCH_TOOLS", &tools)
+        .env("HOME", &real_home)
+        .env_remove("PR_WATCH_DEV_HOME")
+        .env_remove("NEXTEST_RUN_ID")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "the child ran on the real dev home");
+    assert!(
+        said.contains("test resolved real dev home"),
+        "no guard in: {said}"
+    );
+}
+
+#[test]
+fn the_setup_script_hands_nextest_a_temp_home_and_the_test_marker() {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("devhome-script-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let env_file = root.join("nextest.env");
+    let out = Command::new(env!("CARGO_BIN_EXE_dev-day-fixture"))
+        .arg(&root)
+        .env("NEXTEST_ENV", &env_file)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = fs::read_to_string(&env_file).unwrap();
+    let value = |name: &str| {
+        text.lines()
+            .find_map(|line| line.strip_prefix(&format!("{name}=")))
+            .map_or_else(|| panic!("no {name} in {text}"), PathBuf::from)
+    };
+    let home = value("HOME");
+    assert!(home.starts_with(&root), "{text}");
+    assert_eq!(value("PR_WATCH_DEV_HOME"), home.join(".pr-watch-dev"));
+    assert!(
+        text.lines().any(|line| line == "PRW_DEV_UNDER_TEST=1"),
+        "{text}"
+    );
+    let _ = fs::remove_dir_all(&root);
 }

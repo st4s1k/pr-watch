@@ -914,27 +914,6 @@ fn waiting_words_go_up_at_the_next_check_and_a_failure_stays_one_error() {
     );
 }
 
-#[test]
-fn words_with_no_comment_to_go_into_cost_no_call_until_the_story_changes() {
-    let (state_dir, mut conn) = world(true);
-    let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
-    waiting_words(&conn);
-    let none = |reads: usize| {
-        let mut board = MockTicketBoard::new();
-        board
-            .expect_comments()
-            .times(reads)
-            .returning(|_| Ok(Vec::new()));
-        board
-    };
-    follow(&state_dir, &conn, &none(2), &data);
-    follow(&state_dir, &conn, &none(0), &data);
-    assert!(words_wait(&conn));
-    let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t2")]);
-    follow(&state_dir, &conn, &none(2), &data);
-    assert!(words_wait(&conn));
-}
-
 fn with_qa(note: &str) -> Comment {
     let markdown = format!("#### Status\n\n#### Waiting on\nNothing.\n\n#### For QA\n{note}");
     Comment::from_rest(
@@ -1435,4 +1414,212 @@ fn follow_builds_its_row_index_teammate_set_and_kept_notes_once_regardless_of_st
             "row scans, teammate sets, kept note reads for {stories} stories"
         );
     }
+}
+
+fn teammates_pull(conn: &Db, number: u64, ticket: &str) {
+    let key = format!("shop#{number}");
+    let picture = Picture {
+        key: key.clone(),
+        mine: false,
+        ticket: ticket.parse().ok(),
+        title: format!("{ticket} Adds the other half"),
+        ..Picture::default()
+    };
+    keep::Keep::on(conn)
+        .put_picture(
+            PR,
+            &key,
+            1_000_000,
+            &serde_json::to_string(&picture).unwrap(),
+        )
+        .unwrap();
+}
+
+fn status_naming(ticket: &str, rows: &[(u64, &str)]) -> Comment {
+    let lines: Vec<String> = rows
+        .iter()
+        .map(|(number, state)| {
+            format!("| {ticket} | Adds it | [shop#{number}](https://github.com/acme/shop/pull/{number}) | {state} |")
+        })
+        .collect();
+    let markdown = format!(
+        "## Status\n## Pull requests\n| Subtask | What | Pull request | State |\n|---|---|---|---|\n{}\n## Waiting on\nNothing.\n## Not changed\nNothing.",
+        lines.join("\n")
+    );
+    Comment::from_rest(
+        &json!({"id": "5", "created": "2026-11-16T09:00:00.000+0000",
+        "author": {"accountId": "me-id", "displayName": "Me"}, "body": adf::to_adf(&markdown)}),
+    )
+}
+
+struct Counted {
+    reads: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+    writes: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+}
+
+impl Counted {
+    fn reads(&self) -> usize {
+        self.reads.lock().unwrap().len()
+    }
+
+    fn writes(&self) -> usize {
+        self.writes.lock().unwrap().len()
+    }
+
+    fn reads_of(&self, key: &str) -> usize {
+        self.reads
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|one| *one == key)
+            .count()
+    }
+}
+
+fn counting(
+    comments: impl Fn(&str) -> Vec<Comment> + Send + 'static,
+) -> (MockTicketBoard, Counted) {
+    let counted = Counted {
+        reads: std::sync::Arc::default(),
+        writes: std::sync::Arc::default(),
+    };
+    let (reads, writes, posts) = (
+        std::sync::Arc::clone(&counted.reads),
+        std::sync::Arc::clone(&counted.writes),
+        std::sync::Arc::clone(&counted.writes),
+    );
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(move |key| {
+        reads.lock().unwrap().push(key.to_string());
+        Ok(comments(key.as_str()))
+    });
+    board
+        .expect_edit_comment_quietly()
+        .returning(move |key, _, _| {
+            writes.lock().unwrap().push(key.to_string());
+            Ok(Comment::default())
+        });
+    board.expect_add_comment().returning(move |key, _, _| {
+        posts.lock().unwrap().push(key.to_string());
+        Ok(Comment {
+            id: "6".into(),
+            ..Comment::default()
+        })
+    });
+    board.expect_site().return_const("https://j.test");
+    (board, counted)
+}
+
+fn three_quiet_stories(conn: &mut Db, more: usize) -> Value {
+    pull(conn, 7, "ABC-12", true);
+    pull(conn, 8, "ABC-13", true);
+    teammates_pull(conn, 9, "ABC-13");
+    let mut rows = vec![
+        lone("ABC-12", true, "indeterminate", "t1"),
+        lone("ABC-13", true, "indeterminate", "t1"),
+        lone("ABC-14", true, "indeterminate", "t1"),
+    ];
+    for n in 0..more {
+        let key = format!("ABC-{}", 40 + n);
+        pull(conn, 40 + n as u64, &key, true);
+        rows.push(lone(&key, true, "indeterminate", "t1"));
+    }
+    read(conn, &rows)
+}
+
+fn quiet_comments(key: &str) -> Vec<Comment> {
+    match key {
+        "ABC-12" => vec![status_naming("ABC-12", &[(7, "Merged (`6cb88fb`)")])],
+        "ABC-13" => vec![status_naming(
+            "ABC-13",
+            &[(8, "Merged (`6cb88fb`)"), (9, "Open")],
+        )],
+        "ABC-14" => Vec::new(),
+        other => {
+            let number: u64 = other.rsplit('-').next().unwrap().parse().unwrap();
+            vec![status_naming(other, &[(number, "Merged (`6cb88fb`)")])]
+        }
+    }
+}
+
+#[test]
+fn a_second_quiet_round_reads_no_story_comments() {
+    let (state_dir, mut conn) = world(true);
+    let data = three_quiet_stories(&mut conn, 0);
+    let (board, counted) = counting(quiet_comments);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(counted.reads(), 3);
+    let first_writes = counted.writes();
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(counted.reads(), 3, "{:?}", counted.reads.lock().unwrap());
+    assert_eq!(counted.writes(), first_writes);
+}
+
+#[test]
+fn a_second_quiet_round_of_ten_stories_reads_no_story_comments() {
+    let (state_dir, mut conn) = world(true);
+    let data = three_quiet_stories(&mut conn, 7);
+    let (board, counted) = counting(quiet_comments);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(counted.reads(), 10);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(counted.reads(), 10, "{:?}", counted.reads.lock().unwrap());
+}
+
+#[test]
+fn a_merged_pull_after_a_quiet_round_reads_and_writes_its_story_once() {
+    let (state_dir, mut conn) = world(true);
+    pull(&conn, 7, "ABC-12", false);
+    pull(&conn, 8, "ABC-13", true);
+    let data = read(
+        &mut conn,
+        &[
+            lone("ABC-12", true, "indeterminate", "t1"),
+            lone("ABC-13", true, "indeterminate", "t1"),
+        ],
+    );
+    let (board, counted) = counting(|key| match key {
+        "ABC-12" => vec![status_naming("ABC-12", &[(7, "Open")])],
+        _ => vec![status_naming("ABC-13", &[(8, "Merged (`6cb88fb`)")])],
+    });
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(counted.reads(), 2);
+    let before = counted.writes();
+    pull(&conn, 7, "ABC-12", true);
+    let said = follow(&state_dir, &conn, &board, &data);
+    assert_eq!(said, ["ABC-12: its status comment was brought up to date"]);
+    assert_eq!(counted.reads_of("ABC-12"), 2);
+    assert_eq!(counted.reads_of("ABC-13"), 1);
+    assert_eq!(counted.writes(), before + 1);
+}
+
+#[test]
+fn a_story_with_words_that_cannot_be_written_is_tried_once() {
+    let (state_dir, mut conn) = world(true);
+    let data = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
+    waiting_words(&conn);
+    let (board, counted) = counting(|_| Vec::new());
+    follow(&state_dir, &conn, &board, &data);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(counted.reads(), 1, "{:?}", counted.reads.lock().unwrap());
+    assert!(words_wait(&conn));
+    let moved = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t2")]);
+    follow(&state_dir, &conn, &board, &moved);
+    assert_eq!(counted.reads(), 2, "{:?}", counted.reads.lock().unwrap());
+    assert!(words_wait(&conn));
+}
+
+#[test]
+fn a_story_left_unread_by_a_busy_lock_is_read_at_the_next_check_because_nothing_was_seen() {
+    let (state_dir, mut conn) = world(true);
+    let data = merged_story(&mut conn, "ABC-12", 7);
+    let (board, counted) = counting(|key| vec![status_naming(key, &[(7, "Merged (`6cb88fb`)")])]);
+    let held = prw_core::filelock::FileLock::wait(&state_dir.comment_lock()).unwrap();
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(counted.reads(), 0);
+    drop(held);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(counted.reads(), 1);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(counted.reads(), 1);
 }

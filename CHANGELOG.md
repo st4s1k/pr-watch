@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A story with words to add reads its Jira comments once a check
+
+- **Changed** When words wait for a story's status comment, a check now reads the story's Jira comments once instead of twice.
+- **Changed** Words that wait for a status comment PR Watch has just posted now go into it in the same check, not the next one.
+
 ### With the window in view, a burst of changes is read twice, not at every change
 
 - **Changed** With the window in view, a change is read once no new change has come for a quarter of a second, and at most once every 2 seconds. The last change is always read, and a press still reads at once.

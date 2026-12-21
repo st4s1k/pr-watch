@@ -216,9 +216,6 @@ impl StoryFollow<'_> {
             .filter(|story| Self::still_open(&kept, story))
             .cloned()
             .collect();
-        let unsaid = self.words_up(conn, board, &rows, &mut kept, &drawn, &mut lines);
-        reads += unsaid.tried;
-        tried.extend(unsaid.failed.iter().cloned());
         let prs = if drawn.is_empty() {
             HashMap::new()
         } else {
@@ -240,10 +237,8 @@ impl StoryFollow<'_> {
             match self.draw(conn, shelf, board, &rows, &due, &prs) {
                 Ok((Drawn::Busy, _)) => {}
                 Ok((drawn, plan)) => {
-                    if !unsaid.failed.contains(&source) {
-                        tried.push(source.clone());
-                        Record::recovered(self.state_dir, &source);
-                    }
+                    tried.push(source.clone());
+                    Record::recovered(self.state_dir, &source);
                     Self::remember(conn, &mut kept, due, plan, drawn);
                     lines.extend(match drawn {
                         Drawn::Edited => Some(format!(
@@ -262,6 +257,9 @@ impl StoryFollow<'_> {
                 }
             }
         }
+        let (unsaid, said) = self.words_up(conn, board, &rows, &mut kept, &drawn, reads);
+        lines.extend(said);
+        tried.extend(unsaid.failed);
         self.forget_failures(conn, &tried);
         ended.retain(|story| !Self::still_open(&kept, story));
         let mut followed = Followed {
@@ -284,15 +282,19 @@ impl StoryFollow<'_> {
         rows: &StoryRows,
         kept: &mut HashMap<String, KeptLines>,
         stories: &[String],
-        lines: &mut Vec<String>,
-    ) -> Unsaid {
+        reads: usize,
+    ) -> (Unsaid, Vec<String>) {
+        let mut lines = Vec::new();
         let up = WordsUp {
             board,
             conn,
             state_dir: self.state_dir,
         };
         let me = rows.data["meId"].as_str().unwrap_or_default();
-        let mut unsaid = Unsaid::default();
+        let mut unsaid = Unsaid {
+            tried: reads,
+            failed: Vec::new(),
+        };
         for story in stories {
             let Ok(key) = story.parse::<TicketKey>() else {
                 continue;
@@ -323,7 +325,7 @@ impl StoryFollow<'_> {
                 }
             }
         }
-        unsaid
+        (unsaid, lines)
     }
 
     fn failed(&self, story: &str, source: &str, why: &str) -> String {

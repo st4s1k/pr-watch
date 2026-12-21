@@ -5,6 +5,7 @@ use common::plus::plus;
 use common::watching::{window, Seen, Watching, CHAT_WORLD};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+use prw_ui::tabs::TabMark;
 use prw_window::app::App;
 use prw_window::chatbox::ChatBox;
 use prw_window::chatstate::ChatUse;
@@ -271,4 +272,102 @@ fn undo_in_a_new_tab_never_brings_another_tabs_words() {
     assert_eq!(chats.picked, 1);
     assert_eq!(chats.tabs[0].input.text, "Close the void too");
     assert_eq!(chats.current().unwrap().input.text, "");
+}
+
+fn unread_thread() -> Told {
+    let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+    body["messages"] = json!([{"n": 5, "at": "2026-11-23T14:40:00Z", "who": "session", "kind": "say",
+        "run": false, "settled": false, "buttons": [], "fields": {}, "text": "The check is closed now."}]);
+    body["seen"] = json!(4);
+    body["unread"] = json!(true);
+    Told { ok: true, body }
+}
+
+fn seen_refused() -> Told {
+    Told {
+        ok: false,
+        body: json!({"ok": false, "message": "The chat store is busy."}),
+    }
+}
+
+fn seen_kept() -> Told {
+    Told {
+        ok: true,
+        body: Watching::tool_done("/api/chat/seen").body,
+    }
+}
+
+fn still_frames(harness: &mut Harness<'static, App>, frames: usize) {
+    let now = harness.ctx.input(|i| i.time);
+    for _ in 0..frames {
+        harness.input_mut().time = Some(now);
+        harness.step();
+    }
+}
+
+fn read_lands(harness: &mut Harness<'static, App>) {
+    let later = harness.ctx.input(|i| i.time) + 3.5;
+    harness.input_mut().time = Some(later);
+    harness.step();
+    still_frames(harness, 4);
+}
+
+fn seen_posts(seen: &Arc<Mutex<Seen>>) -> Vec<Value> {
+    posted(seen, "/api/chat/seen")
+}
+
+fn unread_mark(harness: &Harness<'static, App>) -> TabMark {
+    harness.state().state.chats.current().unwrap().mark()
+}
+
+fn unread_chat(seen_answers: Vec<Told>) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
+    let (prw, seen) = Watching::new();
+    let prw = prw
+        .tool_read_answers("/api/chat", vec![unread_thread()])
+        .tool_post_answers("/api/chat/seen", seen_answers);
+    let mut harness = dock(prw);
+    harness.state_mut().open_chat(ChatUse::ticket("SHOP-8600"));
+    harness.step();
+    still_frames(&mut harness, 10);
+    (harness, seen)
+}
+
+#[test]
+fn a_seen_mark_the_app_refused_is_sent_again_after_the_next_read_and_then_clears_the_tab() {
+    let (mut harness, seen) = unread_chat(vec![seen_refused(), seen_kept()]);
+    let once = json!({"id": "ab12cd34", "n": 5});
+    assert_eq!(seen_posts(&seen), vec![once.clone()]);
+    assert_eq!(
+        unread_mark(&harness),
+        TabMark::Unread,
+        "the app was not told"
+    );
+    read_lands(&mut harness);
+    assert_eq!(
+        seen_posts(&seen),
+        vec![once.clone(), once],
+        "the read brings one more try"
+    );
+    assert_eq!(unread_mark(&harness), TabMark::None, "told, the mark goes");
+}
+
+#[test]
+fn a_seen_mark_the_app_keeps_refusing_is_not_sent_again_before_a_read() {
+    let (mut harness, seen) = unread_chat(vec![seen_refused()]);
+    assert_eq!(seen_posts(&seen).len(), 1);
+    still_frames(&mut harness, 20);
+    assert_eq!(seen_posts(&seen).len(), 1, "no press on every frame");
+    assert_eq!(unread_mark(&harness), TabMark::Unread);
+}
+
+#[test]
+fn a_seen_mark_the_app_keeps_refusing_is_tried_once_per_read() {
+    let (mut harness, seen) = unread_chat(vec![seen_refused()]);
+    assert_eq!(seen_posts(&seen).len(), 1);
+    for read in 1..=3 {
+        read_lands(&mut harness);
+        still_frames(&mut harness, 8);
+        assert_eq!(seen_posts(&seen).len(), 1 + read, "one try for read {read}");
+    }
+    assert_eq!(unread_mark(&harness), TabMark::Unread);
 }

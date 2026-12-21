@@ -1,5 +1,5 @@
 use super::*;
-use crate::sessionworld::{World, NOW};
+use crate::sessionworld::{repo, World, NOW};
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostReview, Post, Posted, Wrote};
 use prw_pr::picture::{Picture, Review};
@@ -9,16 +9,6 @@ const STALE: &str = "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebas
 const FINDING: &str = "The total is wrong. Please add a test.";
 const LOCK: &str = "reviewing: starting.";
 const ASKS: &str = "CHANGES_REQUESTED";
-
-fn repo() -> Repo {
-    Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: String::new(),
-        me: "me".parse().ok(),
-        folder: String::new(),
-    }
-}
 
 fn rest(id: u64, by: &str, minute: u32, body: &str) -> HostReview {
     HostReview {

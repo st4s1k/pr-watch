@@ -15,6 +15,7 @@ use prw_store::keep;
 use prw_store::pass::PassEvent;
 use prw_store::registry::Registry;
 use prw_store::store::{self, Db};
+use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -56,6 +57,20 @@ static RUN: AtomicU32 = AtomicU32::new(0);
 
 pub(crate) const KEY: &str = "orders#301";
 pub(crate) const NOW: i64 = 1_000_000;
+
+pub(crate) fn repo() -> Repo {
+    Repo {
+        me: "me".parse().ok(),
+        ..Repo::at("", "acme/orders".parse().unwrap())
+    }
+}
+
+pub(crate) fn repo_on_github() -> Repo {
+    Repo {
+        me: "me".parse().ok(),
+        ..Repo::at("github.com", "acme/orders".parse().unwrap())
+    }
+}
 
 pub(crate) struct World {
     pub(crate) dir: PathBuf,

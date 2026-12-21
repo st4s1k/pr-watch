@@ -74,11 +74,8 @@ mod read {
 
     fn orders(me: &str) -> settings::Repo {
         settings::Repo {
-            repo: "acme/orders".parse().unwrap(),
-            name: "orders".parse().unwrap(),
-            host: String::new(),
             me: (!me.is_empty()).then(|| me.parse().unwrap()),
-            folder: String::new(),
+            ..settings::Repo::at("", "acme/orders".parse().unwrap())
         }
     }
 

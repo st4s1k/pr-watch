@@ -35,11 +35,8 @@ impl Home {
 
     fn repo() -> Repo {
         Repo {
-            repo: "acme/orders".parse().unwrap(),
-            name: "orders".parse().unwrap(),
-            host: String::new(),
             me: "me".parse().ok(),
-            folder: String::new(),
+            ..Repo::at("", "acme/orders".parse().unwrap())
         }
     }
 

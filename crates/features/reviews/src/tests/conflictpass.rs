@@ -6,17 +6,7 @@ use std::path::Path;
 
 use super::*;
 use crate::closes::Close;
-use crate::sessionworld::{Mocks, World, KEY};
-
-fn orders() -> Repo {
-    Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: String::new(),
-        me: "me".parse().ok(),
-        folder: String::new(),
-    }
-}
+use crate::sessionworld::{repo, Mocks, World, KEY};
 
 fn in_conflict(w: &World, conflicts: bool) {
     w.picture(&Picture {
@@ -41,7 +31,7 @@ fn start(w: &mut World, git: &MockGit) -> Result<String, Failure> {
     let pr: PrKey = KEY.parse().unwrap();
     let branches = Mocks::default().host;
     w.ctx(|state_dir, _, _, ctx| {
-        ConflictPass::of(state_dir, git, &branches).start(ctx, &orders(), &pr, "s1")
+        ConflictPass::of(state_dir, git, &branches).start(ctx, &repo(), &pr, "s1")
     })
 }
 
@@ -51,7 +41,7 @@ fn end(w: &mut World, none: bool) -> Result<String, Failure> {
     w.ctx(|state_dir, sessions, programs, ctx| {
         let close = Close::of(state_dir, sessions, programs);
         let post = ShortPost::of(state_dir, Some(&host), &|_| {}, &close);
-        ConflictPass::end(ctx, &post, &orders(), &pr, "s1", none)
+        ConflictPass::end(ctx, &post, &repo(), &pr, "s1", none)
     })
 }
 

@@ -1,18 +1,8 @@
 use super::*;
 use crate::parts::ReviewParts;
-use crate::sessionworld::{Mocks, World};
+use crate::sessionworld::{repo, Mocks, World};
 use prw_core::git::{Git, MockGit};
 use prw_core::githost::{GitHost, MockGitHost};
-
-fn repo() -> Repo {
-    Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: String::new(),
-        me: "me".parse().ok(),
-        folder: String::new(),
-    }
-}
 
 fn at(head: &str) -> Picture {
     Picture {

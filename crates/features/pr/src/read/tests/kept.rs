@@ -18,11 +18,8 @@ const FORK: &str = "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5";
 
 fn orders() -> Repo {
     Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: String::new(),
         me: "me".parse().ok(),
-        folder: String::new(),
+        ..Repo::at("", "acme/orders".parse().unwrap())
     }
 }
 

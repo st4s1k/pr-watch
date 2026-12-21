@@ -3,13 +3,7 @@ use super::*;
 const AT: &str = "2026-11-02T10:00:00Z";
 
 fn repo() -> Repo {
-    Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: String::new(),
-        me: None,
-        folder: String::new(),
-    }
+    Repo::at("", "acme/orders".parse().unwrap())
 }
 
 fn red() -> Value {

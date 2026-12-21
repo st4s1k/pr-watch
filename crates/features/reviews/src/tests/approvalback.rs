@@ -2,6 +2,7 @@ use super::*;
 use crate::claim::EndAsk;
 use crate::lockbody::StopCause;
 use crate::lockpost::LockPost;
+use crate::sessionworld::repo_on_github as repo;
 use prw_core::githost::{Facts, MockGitHost, Why};
 use prw_core::HostError;
 use std::path::PathBuf;
@@ -128,16 +129,6 @@ impl World {
 impl Drop for World {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.dir);
-    }
-}
-
-fn repo() -> Repo {
-    Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: "github.com".into(),
-        me: "me".parse().ok(),
-        folder: String::new(),
     }
 }
 

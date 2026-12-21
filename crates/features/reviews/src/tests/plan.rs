@@ -135,6 +135,8 @@ mod handover_and_short {
     use crate::lock::Lock;
     #[cfg(unix)]
     use crate::session::{Beat, SessionWords};
+    #[cfg(unix)]
+    use crate::sessionworld::repo_on_github as repo;
     use crate::sessionworld::{Mocks, World, KEY, NOW};
     use crate::short;
     use prw_core::config::Settings;
@@ -144,20 +146,10 @@ mod handover_and_short {
     use prw_pr::engine::PASS_SHORT;
     #[cfg(unix)]
     use prw_types::prkey::PrKey;
-    #[cfg(unix)]
-    use prw_types::settings::Repo;
 
     const S1: &str = "orders-301-review";
     #[cfg(unix)]
     const S2: &str = "orders-301-review-agy";
-
-    #[cfg(unix)]
-    fn repo() -> Repo {
-        let mut repo = Repo::at("github.com", "acme/orders".parse().unwrap());
-        repo.name = "orders".parse().unwrap();
-        repo.me = Some("me".parse().unwrap());
-        repo
-    }
 
     #[cfg(unix)]
     fn pr_key() -> PrKey {

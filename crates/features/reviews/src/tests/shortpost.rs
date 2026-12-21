@@ -4,22 +4,12 @@ use std::time::Duration;
 use super::*;
 use crate::checkspass::ChecksPass;
 use crate::conflictpass::ConflictPass;
-use crate::sessionworld::{World, KEY};
+use crate::sessionworld::{repo, World, KEY};
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostComment, Why, Wrote};
 use prw_types::footer::Footer;
 
 const BODY: &str = "<!-- marker -->\nthe suggestions";
-
-fn repo() -> Repo {
-    Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: String::new(),
-        me: "me".parse().ok(),
-        folder: String::new(),
-    }
-}
 
 fn kind(key: &str) -> &'static Kind {
     Kind::find(key).expect("the kind")

@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::*;
-use crate::sessionworld::Mocks;
+use crate::sessionworld::{repo_on_github as repo, Mocks};
 
 static RUN: AtomicU32 = AtomicU32::new(0);
 
@@ -210,16 +210,6 @@ impl World {
 impl Drop for World {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.dir);
-    }
-}
-
-fn repo() -> Repo {
-    Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: "github.com".into(),
-        me: "me".parse().ok(),
-        folder: String::new(),
     }
 }
 

@@ -1,5 +1,6 @@
 use super::*;
 use crate::claim::Triage;
+use crate::sessionworld::repo_on_github as repo;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Facts, HostComment, HostReview, Why, Wrote};
 use prw_core::programs::MockPrograms;
@@ -465,16 +466,6 @@ impl World {
 impl Drop for World {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.dir);
-    }
-}
-
-fn repo() -> Repo {
-    Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: "github.com".into(),
-        me: "me".parse().ok(),
-        folder: String::new(),
     }
 }
 

@@ -31,6 +31,20 @@ fn a_file_links_to_its_line_at_the_head_read_with_the_path_encoded() {
 }
 
 #[test]
+fn a_repo_at_a_host_is_named_by_its_short_name_with_no_login_and_no_folder() {
+    let repo = Repo::at("", "acme/orders".parse().unwrap());
+    assert_eq!(repo.name.as_str(), "orders");
+    assert_eq!(repo.repo.as_str(), "acme/orders");
+    assert_eq!(repo.host, "");
+    assert!(repo.me.is_none());
+    assert_eq!(repo.folder, "");
+    assert_eq!(
+        Repo::at("github.com", "acme/orders".parse().unwrap()).host,
+        "github.com"
+    );
+}
+
+#[test]
 fn an_unwatched_repo_is_named_with_its_owner_so_it_never_meets_a_watched_one() {
     let repo = Repo::unwatched("github.com", "acme/money-lib".parse().unwrap());
     assert_eq!(repo.name.as_str(), "acme__money-lib");

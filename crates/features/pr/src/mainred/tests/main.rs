@@ -25,13 +25,7 @@ fn run(name: &str, conclusion: &str, completed: &str) -> CheckRun {
 }
 
 fn repo() -> Repo {
-    Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: String::new(),
-        me: None,
-        folder: String::new(),
-    }
+    Repo::at("", "acme/orders".parse().unwrap())
 }
 
 fn told(subtitle: &str, message: &str, url: &str) -> Notice {

@@ -76,13 +76,7 @@ mod read {
     use prw_types::settings::Repo;
 
     fn orders() -> Repo {
-        Repo {
-            repo: "acme/orders".parse().unwrap(),
-            name: "orders".parse().unwrap(),
-            host: String::new(),
-            me: None,
-            folder: String::new(),
-        }
+        Repo::at("", "acme/orders".parse().unwrap())
     }
 
     fn answering(

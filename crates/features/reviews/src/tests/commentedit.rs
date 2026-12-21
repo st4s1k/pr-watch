@@ -8,6 +8,7 @@ use prw_types::statedir::StateDir;
 
 use super::*;
 use crate::lock::Lock;
+use crate::sessionworld::repo;
 
 fn folder(name: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("prw-commentedit-{name}-{}", std::process::id()))
@@ -45,16 +46,6 @@ fn bodies(conn: &Db) -> Vec<String> {
     let pr = pr();
     let kept = CommentBefore { pr: &pr, id: "55" }.get(conn).unwrap();
     kept.edits.into_iter().map(|before| before.body).collect()
-}
-
-fn repo() -> Repo {
-    Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: String::new(),
-        me: "me".parse().ok(),
-        folder: String::new(),
-    }
 }
 
 fn pr() -> PrKey {

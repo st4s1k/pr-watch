@@ -742,11 +742,8 @@ impl Drop for Sandbox {
 
 fn orders() -> settings::Repo {
     settings::Repo {
-        repo: "acme/orders".parse().unwrap(),
-        name: "orders".parse().unwrap(),
-        host: String::new(),
         me: Some("me".parse().unwrap()),
-        folder: String::new(),
+        ..settings::Repo::at("", "acme/orders".parse().unwrap())
     }
 }
 

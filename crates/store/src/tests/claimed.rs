@@ -474,3 +474,147 @@ fn another_connection_parses_a_new_version_once() {
     assert_eq!(read_parses(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn headed(mut read: Value, head: Value) -> Value {
+    let Value::Object(fields) = head else {
+        panic!("a head object");
+    };
+    for (name, value) in fields {
+        read[name] = value;
+    }
+    read
+}
+
+fn top_fields(read: &Value) -> Vec<String> {
+    let mut names: Vec<String> = read
+        .as_object()
+        .expect("a read object")
+        .keys()
+        .cloned()
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_read_with_the_same_tickets_rewrites_only_its_head() {
+    let conn = conn();
+    Claims(&conn)
+        .keep_read(Arc::new(headed(big_read("one"), json!({"at": "T1"}))))
+        .expect("the first keep");
+    let first_text = stored_text(&conn);
+
+    let second = headed(big_read("one"), json!({"at": "T2"}));
+    Claims(&conn)
+        .keep_read(Arc::new(second.clone()))
+        .expect("the second keep");
+
+    assert_eq!(stored_text(&conn), first_text);
+    let served = Claims(&conn).read().expect("the kept read");
+    assert_eq!(served["at"], "T2");
+    assert_eq!(served["rows"], second["rows"]);
+    assert_eq!(served["family"], second["family"]);
+}
+
+#[test]
+fn another_process_reads_the_new_head_with_the_old_body() {
+    let (dir, writer) = file_db("new-head");
+    let reader = store::open(&dir.join("pr-watch.db")).expect("a second db on the file");
+    Claims(&writer)
+        .keep_read(Arc::new(headed(big_read("one"), json!({"at": "T1"}))))
+        .expect("the first keep");
+    let second = headed(big_read("one"), json!({"at": "T2"}));
+    Claims(&writer)
+        .keep_read(Arc::new(second.clone()))
+        .expect("the second keep");
+    forget_kept_reads();
+    reset_read_parses();
+
+    let served = Claims(&reader)
+        .read()
+        .expect("the read of the other process");
+
+    assert_eq!(served["at"], "T2");
+    assert_eq!(served["rows"], second["rows"]);
+    assert_eq!(served["family"], second["family"]);
+    assert_eq!(read_parses(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_changed_ticket_rewrites_the_body() {
+    let conn = conn();
+    Claims(&conn)
+        .keep_read(Arc::new(headed(big_read("one"), json!({"at": "T1"}))))
+        .expect("the first keep");
+    Claims(&conn)
+        .keep_read(Arc::new(headed(
+            big_read("ORD-900: Renamed"),
+            json!({"at": "T2"}),
+        )))
+        .expect("the second keep");
+
+    assert!(stored_text(&conn).contains("ORD-900: Renamed"));
+    let served = Claims(&conn).read().expect("the kept read");
+    assert_eq!(served["rows"][0]["parent"]["title"], "ORD-900: Renamed");
+    assert_eq!(served["at"], "T2");
+    forget_kept_reads();
+    let parsed = Claims(&conn).read().expect("the read parsed again");
+    assert_eq!(parsed["rows"][0]["parent"]["title"], "ORD-900: Renamed");
+    assert_eq!(parsed["at"], "T2");
+}
+
+#[test]
+fn a_failed_read_s_marks_come_and_go_with_the_head() {
+    let conn = conn();
+    let steps = [
+        json!({"at": "T1"}),
+        json!({"at": "T1", "failedAt": "T2", "refused": false}),
+        json!({"at": "T3"}),
+    ];
+    for head in steps {
+        let read = headed(big_read("one"), head.clone());
+        Claims(&conn)
+            .keep_read(Arc::new(read.clone()))
+            .expect("the keep");
+        forget_kept_reads();
+
+        let served = Claims(&conn).read().expect("the read");
+
+        assert_eq!(top_fields(&served), top_fields(&read), "{head}");
+        assert_eq!(*served, read, "{head}");
+    }
+}
+
+#[test]
+fn a_database_with_no_head_reads_as_before() {
+    let conn = conn();
+    let text = headed(
+        one_story("ORD-1", "ORD-728"),
+        json!({"at": "T1", "failedAt": "T2", "refused": true}),
+    )
+    .to_string();
+    keep::Keep::on(&conn)
+        .serve_put_all(&[(READ, &text), (READ_VERSION, "1-old")])
+        .expect("an older release's read");
+
+    let served = Claims(&conn).read().expect("the read");
+
+    let stored: Value = serde_json::from_str(&text).expect("the text parses");
+    assert_eq!(*served, stored);
+}
+
+#[test]
+fn the_story_map_is_not_built_again_for_the_same_tickets() {
+    let conn = conn();
+    reset_story_maps();
+    Claims(&conn)
+        .keep_read(Arc::new(headed(big_read("one"), json!({"at": "T1"}))))
+        .expect("the first keep");
+    Claims(&conn)
+        .keep_read(Arc::new(headed(big_read("one"), json!({"at": "T2"}))))
+        .expect("the second keep");
+    assert_eq!(Claims(&conn).story_of(&tk("ORD-4")), Some(tk("ORD-3")));
+
+    assert_eq!(story_maps(), 1);
+}

@@ -4771,7 +4771,7 @@ mod tickets_last_list {
 
     fn kept_at(w: &World, ago: Option<i64>) -> String {
         let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        let sql = "SELECT value FROM serve WHERE name = 'tickets-read'";
+        let sql = "SELECT value FROM serve WHERE name = 'tickets-read-head'";
         let mut read: Value = serde_json::from_str(
             &db.rx()
                 .query_row(sql, [], |r| r.get::<_, String>(0))
@@ -4782,7 +4782,7 @@ mod tickets_last_list {
             read["at"] = json!(clock::stamp(clock::now() - ago));
             db.write(|tx| {
                 tx.exec(
-                    "UPDATE serve SET value = ?1 WHERE name = 'tickets-read'",
+                    "UPDATE serve SET value = ?1 WHERE name = 'tickets-read-head'",
                     [read.to_string()],
                 )
             })

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
-use serde_json::{Number, Value};
+use serde_json::{Map, Number, Value};
 
 use crate::dbkey::DbKey;
 use crate::keep::Keep;
@@ -16,6 +16,9 @@ use prw_types::ticketkey::TicketKey;
 pub const NOTE: &str = "ticket-claim";
 pub const READ: &str = "tickets-read";
 pub const READ_VERSION: &str = "tickets-read-version";
+pub const READ_HEAD: &str = "tickets-read-head";
+
+const BODY: [&str; 2] = ["rows", "family"];
 
 const MAX_CACHED_DBS: usize = 32;
 
@@ -39,6 +42,52 @@ impl KeptRead {
         }
         cache.insert(key, self);
     }
+}
+
+struct ReadHead(Map<String, Value>);
+
+impl ReadHead {
+    fn of(read: &Value) -> Self {
+        let fields = read.as_object().into_iter().flatten();
+        Self(
+            fields
+                .filter(|(name, _)| !Self::in_body(name))
+                .map(|(name, value)| (name.clone(), value.clone()))
+                .collect(),
+        )
+    }
+
+    fn parse(text: &str) -> Option<Self> {
+        match serde_json::from_str(text).ok()? {
+            Value::Object(fields) => Some(Self(fields)),
+            _ => None,
+        }
+    }
+
+    fn text(&self) -> String {
+        serde_json::to_string(&self.0).unwrap_or_default()
+    }
+
+    fn survives_its_text(&self) -> bool {
+        self.0.values().all(survives_its_text)
+    }
+
+    fn in_body(name: &str) -> bool {
+        BODY.contains(&name)
+    }
+
+    fn over(self, read: Value) -> Value {
+        let Value::Object(mut fields) = read else {
+            return read;
+        };
+        fields.retain(|name, _| Self::in_body(name));
+        fields.extend(self.0);
+        Value::Object(fields)
+    }
+}
+
+fn same_body(one: &Value, other: &Value) -> bool {
+    BODY.iter().all(|name| one.get(name) == other.get(name))
 }
 
 static KEPT_READS: OnceLock<Mutex<HashMap<DbKey, KeptRead>>> = OnceLock::new();
@@ -78,6 +127,15 @@ fn parse_read(text: &str) -> Option<Value> {
     #[cfg(any(test, feature = "mocks"))]
     READ_PARSES.set(READ_PARSES.get() + 1);
     serde_json::from_str(text).ok()
+}
+
+fn stored_read(keep: &Keep<'_, impl AsRx>) -> Option<Value> {
+    let body = parse_read(&keep.serve_get(READ).ok().flatten()?)?;
+    let head = keep.serve_get(READ_HEAD).ok().flatten();
+    Some(match head.as_deref().and_then(ReadHead::parse) {
+        Some(head) => head.over(body),
+        None => body,
+    })
 }
 
 fn survives_its_text(value: &Value) -> bool {
@@ -191,16 +249,52 @@ impl Claims<'_> {
 
     pub fn keep_read(&self, read: Arc<Value>) -> Result<(), Failure> {
         let version = next_version();
-        Keep::on(self.0).serve_put_all(&[(READ, &read.to_string()), (READ_VERSION, &version)])?;
-        if survives_its_text(&read) {
-            let stories = Arc::new(Stories::of(&read));
-            KeptRead {
-                version,
-                value: read,
-                stories,
-            }
-            .store_in(&mut KeptRead::cache(), self.0.as_rx().cache_key());
+        let head = ReadHead::of(&read);
+        let key = self.0.as_rx().cache_key();
+        let cached = KeptRead::cache().get(&key).map(|kept| {
+            (
+                kept.version.clone(),
+                Arc::clone(&kept.value),
+                Arc::clone(&kept.stories),
+            )
+        });
+        let unchanged = cached
+            .filter(|(_, value, _)| same_body(value, &read))
+            .map(|(kept_version, _, stories)| (kept_version, stories));
+        let mut db = self.0;
+        let kept_stories = Db::write_step_in(
+            &mut db,
+            |db| *db,
+            |db| -> Result<Option<Arc<Stories>>, Failure> {
+                let keep = Keep::on(*db);
+                let stored = keep.serve_get(READ_VERSION)?;
+                match unchanged {
+                    Some((kept_version, stories)) if stored.as_ref() == Some(&kept_version) => {
+                        keep.serve_put_all(&[(READ_HEAD, &head.text()), (READ_VERSION, &version)])?;
+                        Ok(Some(stories))
+                    }
+                    _ => {
+                        keep.serve_put_all(&[
+                            (READ, &read.to_string()),
+                            (READ_HEAD, &head.text()),
+                            (READ_VERSION, &version),
+                        ])?;
+                        Ok(None)
+                    }
+                }
+            },
+        )?;
+        let stories = match kept_stories {
+            Some(stories) if head.survives_its_text() => stories,
+            None if survives_its_text(&read) => Arc::new(Stories::of(&read)),
+            _ => return Ok(()),
+        };
+        KeptRead {
+            version,
+            value: read,
+            stories,
         }
+        .store_in(&mut KeptRead::cache(), key);
         Ok(())
     }
 
@@ -211,7 +305,7 @@ impl Claims<'_> {
     fn kept_read(conn: &impl AsRx) -> Option<(Arc<Value>, Arc<Stories>)> {
         let keep = Keep::on(conn);
         let Some(version) = keep.serve_get(READ_VERSION).ok().flatten() else {
-            let value = parse_read(&keep.serve_get(READ).ok().flatten()?)?;
+            let value = stored_read(&keep)?;
             let stories = Stories::of(&value);
             return Some((Arc::new(value), Arc::new(stories)));
         };
@@ -222,7 +316,7 @@ impl Claims<'_> {
                 return Some((Arc::clone(&kept.value), Arc::clone(&kept.stories)));
             }
         }
-        let value = Arc::new(parse_read(&keep.serve_get(READ).ok().flatten()?)?);
+        let value = Arc::new(stored_read(&keep)?);
         let stories = Arc::new(Stories::of(&value));
         KeptRead {
             version,

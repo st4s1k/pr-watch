@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check with no changed ticket saves only the time of its Jira read
+
+- **Changed** A check in which none of your Jira tickets changed uses less CPU and writes less to disk. PR Watch now saves only the time of the read, instead of all your tickets again.
+
 ### My tickets reads your tickets after you change the Jira site
 
 - **Fixed** After you change the Jira site in Settings to one where you have no ticket yet, My tickets reads the new site.

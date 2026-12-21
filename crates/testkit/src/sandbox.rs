@@ -323,6 +323,7 @@ impl Sandbox {
             .env("PRW_STATE_DIR", self.state())
             .env("FAKE_INSTALLER_LOG", self.installer_log())
             .env("PRW_BIN", &self.prw)
+            .env("PRW_RELEASE_DIR", repo())
             .env("PRW_UPDATE_TICK", "off")
             .env("PRW_OPEN_LOG", self.open_log())
             .env("PRW_PLACES", self.root.join("nowhere"))
@@ -511,6 +512,11 @@ pub fn build_fakes(cargo: &Path, manifest: &Path, target: &Path, under_nextest: 
         "the fakes build"
     );
     true
+}
+
+fn repo() -> PathBuf {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    fs::canonicalize(&repo).unwrap_or_else(|why| panic!("the repo at {}: {why}", repo.display()))
 }
 
 fn put(fake: &Path, to: &Path) {

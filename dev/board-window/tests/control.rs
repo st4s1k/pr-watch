@@ -530,6 +530,67 @@ fn start_one_starts_that_runner_alone_with_its_stop_gone() {
 }
 
 #[test]
+fn start_on_a_running_lane_you_stopped_takes_your_stop_back() {
+    let lab = Lab::new("start-takes-stop", &[]);
+    lab.run(&["start-bugs"]);
+    lab.run(&["stop-bugs"]);
+    assert!(lab.holds()["stopped"].get("bugs").is_some());
+    let Told { code, out, .. } = lab.run(&["start-bugs"]);
+    assert_eq!(
+        (code, out.as_str()),
+        (0, "the bug runner runs: prw-dev run attach pr-watch-bugs\n")
+    );
+    let holds = lab.holds();
+    assert!(holds["stopped"].get("bugs").is_none(), "{holds}");
+    assert_eq!(lab.calls().len(), 1, "{:?}", lab.calls());
+}
+
+#[test]
+fn start_on_a_lane_whose_workers_all_run_takes_your_stop_back() {
+    let lab = Lab::new("start-takes-stop-2", &["pr-watch-bugs", "pr-watch-bugs-2"]);
+    lab.put("sessions.json", r#"{"bugs": {"workers": 2}}"#);
+    lab.put(
+        "holds.json",
+        r#"{"stopped": {"bugs": {"at": "x", "why": "", "by": "you"}}}"#,
+    );
+    lab.run(&["start-bugs"]);
+    let holds = lab.holds();
+    assert!(holds["stopped"].get("bugs").is_none(), "{holds}");
+    assert!(lab.calls().is_empty(), "{:?}", lab.calls());
+}
+
+#[test]
+fn more_workers_from_the_watchdog_never_take_your_stop_back() {
+    let lab = Lab::new("scale-keeps-stop", &[]);
+    lab.run(&["start-bugs"]);
+    lab.run(&["stop-bugs"]);
+    lab.run_at(at(18, 2), Who::Autoscale, &["start-bugs"]);
+    let holds = lab.holds();
+    assert_eq!(
+        holds["stopped"]["bugs"],
+        json!({"at": "2026-10-07T18:02:00", "why": "", "by": "you"}),
+        "{holds}"
+    );
+}
+
+#[test]
+fn start_on_a_running_lane_keeps_the_restart_hold() {
+    let lab = Lab::new("start-keeps-restart", &[]);
+    lab.run(&["start-bugs"]);
+    lab.put(
+        "holds.json",
+        r#"{"stopped": {"bugs": {"at": "x", "why": "a restart on new code"}}}"#,
+    );
+    lab.run(&["start-bugs"]);
+    let holds = lab.holds();
+    assert_eq!(
+        holds["stopped"]["bugs"],
+        json!({"at": "x", "why": "a restart on new code"}),
+        "{holds}"
+    );
+}
+
+#[test]
 fn start_starts_workers_one_to_n_of_a_lane() {
     let three = Lab::new("bugs3", &[]);
     three.put("sessions.json", r#"{"bugs": {"workers": 3}}"#);

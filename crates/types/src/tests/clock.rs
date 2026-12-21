@@ -151,3 +151,50 @@ fn the_wait_of_a_young_span_is_one_second() {
     assert_eq!(span_change(30), Duration::from_secs(1));
     assert_eq!(span_change(-5), Duration::from_secs(1));
 }
+
+#[test]
+fn calendar_boundaries_and_strict_lengths_hold() {
+    let leap = parse("2028-02-29T00:00:00Z").unwrap();
+    assert_eq!(stamp(leap), "2028-02-29T00:00:00Z");
+    assert_eq!(day(leap), "2028-02-29");
+    let non_leap = parse("2100-02-28T00:00:00Z").unwrap();
+    assert_eq!(day(non_leap + DAY), "2100-03-01");
+
+    let year_end = parse("2026-12-31T23:59:59Z").unwrap();
+    assert_eq!(stamp(year_end + 1), "2027-01-01T00:00:00Z");
+
+    assert_eq!(stamp(-1), "1969-12-31T23:59:59Z");
+    assert_eq!(parse("1969-12-31T23:59:59Z"), Some(-1));
+    assert_eq!(stamp_ms(-1), "1969-12-31T23:59:59.999Z");
+
+    assert_eq!(parse("2026-1-01"), None);
+    assert_eq!(parse("2026-01-01T00:00:00"), None);
+    assert_eq!(parse("2026-01-01 00:00:00Z"), None);
+}
+
+#[test]
+fn calendar_labels_cross_month_and_year_boundaries() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let jan_1 = at("2027-01-01T09:30:00Z");
+    assert_eq!(week_monday(jan_1), "2026-12-28");
+    assert_eq!(short_date("2026-12-31", jan_1), Some("31 Dec 2026".into()));
+    assert_eq!(short_date("2027-09-05", jan_1), Some("5 Sep".into()));
+    assert_eq!(
+        dated(
+            at("2026-12-31T00:00:00Z").div_euclid(DAY),
+            jan_1.div_euclid(DAY)
+        ),
+        "31 Dec 2026"
+    );
+    assert_eq!(last_workday(jan_1), "Thursday 31 Dec");
+    assert_eq!(month_day_time(at("2026-09-30T23:45:00Z")), "Sept 30 23:45");
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+}
+
+#[test]
+fn calendar_invalid_dates_and_times_are_rejected() {
+    assert_eq!(parse("2026-02-30"), None);
+    assert_eq!(parse("2026-02-30T00:00:00Z"), None);
+    assert_eq!(parse("2026-01-01T24:00:00Z"), None);
+    assert_eq!(parse("2026-01-01T12:60:00Z"), None);
+}

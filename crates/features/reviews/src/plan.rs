@@ -15,7 +15,7 @@ use prw_store::fable::{self, Fable};
 use prw_store::pass::PassEvent;
 use prw_store::store::Db;
 use prw_store::{door, keep};
-use prw_types::clock::{self, Civil};
+use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
@@ -148,11 +148,10 @@ impl PlanLimit {
                 }
             }
             Some((month, day)) => {
-                let year = Civil::of_days(today).year;
-                let on = |year: i64| -> Option<i64> {
+                let (year, _, _) = clock::ymd(today);
+                let on = |year: i32| -> Option<i64> {
                     let midnight = clock::parse(&format!("{year:04}-{month:02}-{day:02}"))?;
-                    (Civil::of_days(midnight / clock::DAY) == Civil { year, month, day })
-                        .then_some(midnight + from_midnight)
+                    Some(midnight + from_midnight)
                 };
                 let wall = on(year)?;
                 if wall < here - clock::DAY {

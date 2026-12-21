@@ -88,12 +88,12 @@ impl DayBuilder {
             let end_day = UsageWords::weekday(end_local.div_euclid(DAY)).to_string();
             let end_hour = u8::try_from(end_rem / 3600).unwrap_or(0);
             let end_min = u8::try_from((end_rem % 3600) / 60).unwrap_or(0);
-            let civil = clock::Civil::of_days(day_idx);
+            let (_, month, day) = clock::ymd(day_idx);
             let short = UsageWords::weekday(day_idx);
-            let month = MONTHS[usize::try_from(civil.month.saturating_sub(1))
+            let month = MONTHS[usize::try_from(month.saturating_sub(1))
                 .unwrap_or(0)
                 .min(11)];
-            let label = format!("{short} {} {month}", civil.day);
+            let label = format!("{short} {day} {month}");
             out.push(DaySpan {
                 start,
                 end,

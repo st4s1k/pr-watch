@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use chrono::{Local, Offset, TimeZone};
+use chrono::{DateTime, Datelike, Local, NaiveDate, NaiveDateTime, Offset, TimeZone, Utc};
 
 #[cfg(any(test, feature = "mocks"))]
 use crate::clocks::{Clock, Sleeping};
@@ -105,14 +105,10 @@ fn scale() -> f64 {
 }
 
 pub fn stamp(secs: i64) -> String {
-    let Civil { year, month, day } = Civil::of_days(secs.div_euclid(DAY));
-    let rest = secs.rem_euclid(DAY);
-    format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
-        rest / 3600,
-        rest % 3600 / 60,
-        rest % 60
-    )
+    DateTime::<Utc>::from_timestamp(secs, 0)
+        .unwrap_or_default()
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string()
 }
 
 pub fn wall_ms() -> i64 {
@@ -142,71 +138,23 @@ pub fn day(secs: i64) -> String {
 }
 
 pub fn parse(text: &str) -> Option<i64> {
-    let number = |from: usize, to: usize| -> Option<i64> { text.get(from..to)?.parse().ok() };
-    if text.len() != 10 && text.len() != 20 {
-        return None;
+    match text.len() {
+        10 => NaiveDate::parse_from_str(text, "%Y-%m-%d")
+            .ok()
+            .and_then(|date| date.and_hms_opt(0, 0, 0))
+            .map(|at| at.and_utc().timestamp()),
+        20 => NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%SZ")
+            .ok()
+            .map(|at| at.and_utc().timestamp()),
+        _ => None,
     }
-    let (year, month, day) = (number(0, 4)?, number(5, 7)?, number(8, 10)?);
-    if text.get(4..5)? != "-" || text.get(7..8)? != "-" || !(1..=12).contains(&month) {
-        return None;
-    }
-    if !(1..=31).contains(&day) {
-        return None;
-    }
-    let mut secs = Civil { year, month, day }.days() * DAY;
-    if text.len() == 20 {
-        if text.get(10..11)? != "T" || text.get(19..20)? != "Z" {
-            return None;
-        }
-        secs += number(11, 13)? * 3600 + number(14, 16)? * 60 + number(17, 19)?;
-    }
-    Some(secs)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Civil {
-    pub year: i64,
-    pub month: i64,
-    pub day: i64,
-}
-
-impl Civil {
-    pub fn of_days(days: i64) -> Civil {
-        let z = days + 719_468;
-        let era = z.div_euclid(146_097);
-        let doe = z.rem_euclid(146_097);
-        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-        let mp = (5 * doy + 2) / 153;
-        let day = doy - (153 * mp + 2) / 5 + 1;
-        let month = if mp < 10 { mp + 3 } else { mp - 9 };
-        Civil {
-            year: yoe + era * 400 + i64::from(month <= 2),
-            month,
-            day,
-        }
-    }
-
-    fn days(self) -> i64 {
-        let year = if self.month <= 2 {
-            self.year - 1
-        } else {
-            self.year
-        };
-        let era = year.div_euclid(400);
-        let yoe = year.rem_euclid(400);
-        let doy =
-            (153 * (if self.month > 2 {
-                self.month - 3
-            } else {
-                self.month + 9
-            }) + 2)
-                / 5
-                + self.day
-                - 1;
-        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-        era * 146_097 + doe - 719_468
-    }
+pub fn ymd(day: i64) -> (i32, u32, u32) {
+    let date = DateTime::from_timestamp(day * DAY, 0)
+        .unwrap_or_default()
+        .date_naive();
+    (date.year(), date.month(), date.day())
 }
 
 const MONTHS: [&str; 12] = [
@@ -243,27 +191,26 @@ fn weekday_index(day: i64) -> usize {
 pub fn week_monday(secs: i64) -> String {
     let day = (secs + local_offset(secs)).div_euclid(DAY);
     let monday = day - i64::try_from(weekday_index(day)).unwrap_or(0);
-    let Civil { year, month, day } = Civil::of_days(monday);
+    let (year, month, day) = ymd(monday);
     format!("{year:04}-{month:02}-{day:02}")
 }
 
 pub fn parse_rfc3339(text: &str) -> Option<i64> {
-    chrono::DateTime::parse_from_rfc3339(text)
+    DateTime::parse_from_rfc3339(text)
         .ok()
         .map(|when| when.timestamp())
 }
 
 pub fn weekday(text: &str) -> Option<String> {
-    chrono::DateTime::parse_from_rfc3339(text)
+    DateTime::parse_from_rfc3339(text)
         .ok()
         .map(|when| when.format("%a %-d %b").to_string())
 }
 
 pub fn short_date(text: &str, now: i64) -> Option<String> {
-    let now_year = Civil::of_days((now + local_offset(now)).div_euclid(DAY)).year;
-    if let Ok(when) = chrono::DateTime::parse_from_rfc3339(text) {
-        let year = i64::from(chrono::Datelike::year(&when));
-        let fmt = if year == now_year {
+    let (now_year, _, _) = ymd((now + local_offset(now)).div_euclid(DAY));
+    if let Ok(when) = DateTime::parse_from_rfc3339(text) {
+        let fmt = if when.year() == now_year {
             "%-d %b"
         } else {
             "%-d %b %Y"
@@ -271,31 +218,29 @@ pub fn short_date(text: &str, now: i64) -> Option<String> {
         return Some(when.format(fmt).to_string());
     }
     let secs = parse(text)?;
-    let civil = Civil::of_days(secs.div_euclid(DAY));
-    let month = MONTHS[usize::try_from(civil.month).ok()?.checked_sub(1)?];
+    let (year, month, day) = ymd(secs.div_euclid(DAY));
+    let month = month_name(month);
     let short_month = if month == "Sept" { "Sep" } else { month };
-    if civil.year == now_year {
-        Some(format!("{} {short_month}", civil.day))
+    if year == now_year {
+        Some(format!("{day} {short_month}"))
     } else {
-        Some(format!("{} {short_month} {}", civil.day, civil.year))
+        Some(format!("{day} {short_month} {year}"))
     }
 }
 
-fn month_name(month: i64) -> &'static str {
-    MONTHS[usize::try_from(month).unwrap_or_default() - 1]
+fn month_name(month: u32) -> &'static str {
+    MONTHS[usize::try_from(month)
+        .unwrap_or(1)
+        .saturating_sub(1)
+        .min(11)]
 }
 
 fn dated(day: i64, then: i64) -> String {
-    let Civil {
-        year,
-        month,
-        day: number,
-    } = Civil::of_days(day);
-    let other = Civil::of_days(then).year != year;
-    let year = if other {
-        format!(" {year}")
-    } else {
+    let (year, month, number) = ymd(day);
+    let year = if ymd(then).0 == year {
         String::new()
+    } else {
+        format!(" {year}")
     };
     format!("{number} {}{year}", month_name(month))
 }
@@ -318,9 +263,7 @@ pub fn last_workday(now: i64) -> String {
         _ => 1,
     };
     let day = today - back;
-    let Civil {
-        month, day: number, ..
-    } = Civil::of_days(day);
+    let (_, month, number) = ymd(day);
     format!(
         "{} {number} {}",
         WEEKDAYS_LONG[weekday_index(day)],
@@ -331,9 +274,7 @@ pub fn last_workday(now: i64) -> String {
 pub fn long(secs: i64) -> String {
     let moment = secs + local_offset(secs);
     let day = moment.div_euclid(DAY);
-    let Civil {
-        day: number, month, ..
-    } = Civil::of_days(day);
+    let (_, month, number) = ymd(day);
     format!(
         "{} {number} {} {}",
         WEEKDAYS[weekday_index(day)],
@@ -344,9 +285,7 @@ pub fn long(secs: i64) -> String {
 
 pub fn month_day_time(secs: i64) -> String {
     let moment = secs + local_offset(secs);
-    let Civil {
-        day: number, month, ..
-    } = Civil::of_days(moment.div_euclid(DAY));
+    let (_, month, number) = ymd(moment.div_euclid(DAY));
     format!("{} {number} {}", month_name(month), clock_of(moment))
 }
 

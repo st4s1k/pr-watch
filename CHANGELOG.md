@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The clock uses chrono instead of its own calendar
+
+- **Changed** Nothing changes for you. The internal clock now uses `chrono` instead of its own calendar math, removing 62 lines of shipped code.
+
 ### Merged today rows name the author and merger, hand steps sit under their PR, and the band folds
 
 - **Fixed** Merged today rows now show `by <author>` on line 2, and add `merged by <merger>` when someone else merged the PR.

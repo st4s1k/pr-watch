@@ -8,7 +8,7 @@ use super::flight::Flight;
 use super::freeze::Freeze;
 use super::git::{CutEnd, DraftRelease, Git, HandRefusal, ReleaseState};
 use super::held::{CutLock, LandingTurn, RunsSince};
-use super::hold::{LockWorld, Slot, Step};
+use super::hold::{LockWorld, OnStop, Slot, Step};
 use super::lane::Lane;
 use super::leftovers::Leftovers;
 use super::macwait::MacWait;
@@ -228,6 +228,7 @@ impl Real {
             what,
             next,
             log,
+            OnStop::EndWait,
         );
     }
 
@@ -239,7 +240,14 @@ impl Real {
         log: Option<&Path>,
     ) -> Slot {
         self.wait_for_processes(what);
-        Slot(self.take_any(&Cargo::slots_beside(first), "cargo-lock", what, next, log))
+        Slot(self.take_any(
+            &Cargo::slots_beside(first),
+            "cargo-lock",
+            what,
+            next,
+            log,
+            OnStop::EndWait,
+        ))
     }
 
     fn wait_for_processes(&self, what: &str) {
@@ -263,6 +271,7 @@ impl Real {
         what: &str,
         next: &str,
         log: Option<&Path>,
+        on_stop: OnStop,
     ) -> PathBuf {
         let _wait = tracing::info_span!("wait", "for" = kind, what).entered();
         let _ = locks[0].parent().map(fs::create_dir_all);
@@ -273,7 +282,10 @@ impl Real {
             fs::read_to_string(self.state(name).join("pid")).is_ok_and(|on| on.trim() == pid)
         };
         let w = LockWorld {
-            stopped: &|| fs::read_to_string(&stopped).unwrap_or_default(),
+            stopped: &|| match on_stop {
+                OnStop::EndWait => fs::read_to_string(&stopped).unwrap_or_default(),
+                OnStop::KeepWaiting => String::new(),
+            },
             alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && files::alive(p)),
             sleep: &|seconds| std::thread::sleep(Duration::from_secs(seconds)),
             say: &|line| {
@@ -287,7 +299,7 @@ impl Real {
                 });
                 let _ = file.map(|mut file| writeln!(file, "{}", line.trim()));
             },
-            ahead: holds(LOCK) || holds(LANDING),
+            ahead: on_stop == OnStop::EndWait && (holds(LOCK) || holds(LANDING)),
         };
         w.hold_any(
             locks,
@@ -1171,22 +1183,8 @@ impl CutLock for Real {
 
     fn hold_past_stop(&self, what: &str, next: &str) {
         let lock = self.state(LOCK);
-        let pid = std::process::id().to_string();
-        let (tools, tag, loud) = (&self.q.tools, &self.lane.tag, self.loud);
-        let _ = lock.parent().map(fs::create_dir_all);
-        let w = LockWorld {
-            stopped: &String::new,
-            alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && files::alive(p)),
-            sleep: &|seconds| std::thread::sleep(Duration::from_secs(seconds)),
-            say: &|line| Self::line_out(tools, tag, line, loud),
-            ahead: false,
-        };
-        let step = Step {
-            who: &self.lane.who,
-            what,
-            next,
-        };
-        w.hold(&lock, &pid, &step);
+        let kind = Self::lock_kind(&lock);
+        self.take_any(&[lock], kind, what, next, None, OnStop::KeepWaiting);
         *self.locked.borrow_mut() = Some((what.to_string(), next.to_string()));
     }
 }

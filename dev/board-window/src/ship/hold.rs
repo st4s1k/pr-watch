@@ -14,6 +14,12 @@ pub struct Step<'a> {
     pub next: &'a str,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum OnStop {
+    EndWait,
+    KeepWaiting,
+}
+
 pub fn line_of(first: &Path) -> PathBuf {
     PathBuf::from(format!("{}.line", first.display()))
 }

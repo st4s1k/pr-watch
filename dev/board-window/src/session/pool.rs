@@ -50,18 +50,6 @@ impl KeyRest {
         (until > now.as_second()).then_some(until)
     }
 
-    pub fn ready(state: &Path, step: Step, now: Timestamp) -> bool {
-        super::masters::Masters::of(state).is_on(step) && Self::until(state, step, now).is_none()
-    }
-
-    pub fn earliest(state: &Path, steps: &[Step], now: Timestamp) -> Option<i64> {
-        steps
-            .iter()
-            .filter(|step| matches!(step, Step::Agy(..)))
-            .filter_map(|step| Self::until(state, *step, now))
-            .min()
-    }
-
     pub fn rest(state: &Path, step: Step, until: i64, why: &str, now: Timestamp) -> bool {
         let ahead = Self::until(state, step, now);
         if ahead.is_none_or(|ahead| until > ahead) {

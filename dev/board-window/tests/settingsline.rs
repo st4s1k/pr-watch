@@ -472,23 +472,14 @@ fn each_source_has_its_own_rest_its_own_files_and_its_own_misses() {
         fs::read_to_string(state.join("antigravity-gemini-api-until")).unwrap(),
         format!("{}\n", now.as_second() + 3600)
     );
-    assert!(!KeyRest::ready(&state, GEMINI_API, now));
+    assert!(KeyRest::until(&state, GEMINI_API, now).is_some());
     for other in [CLAUDE_SUB, GEMINI_SUB, CLAUDE_API] {
-        assert!(KeyRest::ready(&state, other, now), "{}", other.word());
+        assert!(
+            KeyRest::until(&state, other, now).is_none(),
+            "{}",
+            other.word()
+        );
     }
-    assert_eq!(
-        KeyRest::earliest(&state, &[CLAUDE_SUB, GEMINI_API], now),
-        Some(now.as_second() + 3600)
-    );
-    assert_eq!(
-        KeyRest::earliest(&state, &[CLAUDE_SUB, GEMINI_SUB], now),
-        None
-    );
-    assert_eq!(
-        KeyRest::earliest(&state, &[Step::Subscription, Step::Api], now),
-        None,
-        "only an Antigravity step has a rest"
-    );
 
     assert_eq!(
         [
@@ -527,7 +518,11 @@ fn the_old_rest_files_hold_no_source_back() {
         fs::write(state.join(old), format!("{}\n", now.as_second() + 3600)).unwrap();
     }
     for step in [CLAUDE_SUB, GEMINI_SUB, CLAUDE_API, GEMINI_API] {
-        assert!(KeyRest::ready(&state, step, now), "{}", step.word());
+        assert!(
+            KeyRest::until(&state, step, now).is_none(),
+            "{}",
+            step.word()
+        );
     }
 }
 

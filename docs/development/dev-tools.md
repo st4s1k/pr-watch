@@ -366,7 +366,8 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
 - One landing at a time goes to main (2026-12-17). It takes the landing lock, `state/.landing.lock`, before it replays and
   lets go after the push. So main does not move while the replayed commit is checked. A ship, the merge train, the doctor's
   push, `hand-push` and a tools change all wait in its line. The lock is free while a rebase session waits for a source
-  or a push waits for GitHub, and when its holder is gone. A landing takes the ship lock only to push, so a park or
+  or a push waits for GitHub, and when its holder is gone. The holder's rebase session never waits for a pause, a red
+  health check, a failed login or a busy Mac: it says why and goes on as one that waits for a source. A landing takes the ship lock only to push, so a park or
   a release does not wait for the check. The doctor's push and `hand-push` take it the same way, and check their commit in full first. A replay that needs
   no check is not one of the three a landing may do.
 - Settles by itself (2026-10-04, making sure queued work finishes and resolves unattended): shipping never runs the full suite; a failed check part reruns once alone, and a pass is a flake, named in `flaky.log`. A run that cannot start its test binary runs again whole, once, and names no flake. Flaky tests (DECISIONS "A flaky test is a bug") become S · bug items. More than 8 from one run become one item for the run, with each error kind and its count. Each item names the test's first error.

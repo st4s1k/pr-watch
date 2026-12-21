@@ -10,7 +10,7 @@ use prw_dev::session::masters::Masters;
 use prw_dev::session::sessions::Sessions;
 use prw_dev::session::sources::{Room, SessionSources, StageOrder};
 use prw_dev::session::state::SessionState;
-use prw_dev::session::waits::{Wait, Waits};
+use prw_dev::session::waits::{Ready, Wait, Waits};
 use prw_dev::session::{End, Opts, Session, Settings};
 use prw_dev::ship::macwait::Hold;
 use prw_dev::watchdog::pressure::CROWDED_WHY;
@@ -245,6 +245,17 @@ pub fn waits_ready(
     wait_only: bool,
     over: &mut dyn FnMut() -> bool,
 ) -> bool {
+    waits_start(w, file, held, item, wait_only, over) == Ready::Go
+}
+
+pub fn waits_start(
+    w: &mut Fake,
+    file: &str,
+    held: &str,
+    item: &str,
+    wait_only: bool,
+    over: &mut dyn FnMut() -> bool,
+) -> Ready {
     with_fake(w, |c| {
         Waits::ready(
             c,

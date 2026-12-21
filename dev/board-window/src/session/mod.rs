@@ -71,7 +71,7 @@ use sourcepick::{Decision, OnGate, Pick, SourcePick, SourceState};
 use sources::SessionSources;
 use span::SessionSpan;
 use state::SessionState;
-use waits::{Wait, Waits};
+use waits::{Ready, Wait, Waits};
 
 pub const MOST_CUTS: u32 = 6;
 pub const AFTER_DROP: u64 = 60;
@@ -610,7 +610,7 @@ impl<'a> Session<'a> {
     ) -> Result<usize, End> {
         let (label, stage) = (env.label, env.stage);
         loop {
-            if !Waits::ready(
+            let ready = Waits::ready(
                 self.clock,
                 self.state,
                 self.config,
@@ -621,7 +621,11 @@ impl<'a> Session<'a> {
                     wait_only: true,
                 },
                 over,
-            ) {
+            );
+            if ready == Ready::HolderGoesOn {
+                return Err(End::waits_for_source());
+            }
+            if ready == Ready::Ended {
                 let why = if !opts.item.is_empty() && self.state.item_parked(&opts.item) {
                     "not started again, its item was parked"
                 } else if over() {

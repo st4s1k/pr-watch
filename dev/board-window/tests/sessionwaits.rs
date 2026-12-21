@@ -1,15 +1,41 @@
 use crate::common::traced;
 use crate::sessionkit;
 use prw_dev::reader::settings::Source;
-use prw_dev::session::waits::{PAUSED_WHY, STOP_WHY};
+use prw_dev::session::waits::{Ready, PAUSED_WHY, STOP_WHY};
 use prw_dev::session::Opts;
 use prw_dev::watchdog::pressure::CROWDED_WHY;
 use sessionkit::{
-    answered, neon_order, run_session, waits_login_why, waits_ready, waits_why_not, world, Fake,
-    HoldFlags,
+    answered, neon_order, run_session, waits_login_why, waits_ready, waits_start, waits_why_not,
+    world, Fake, HoldFlags,
 };
 
 const RESUMED: &str = "resumed: nothing paused, the health check is green";
+const HELD: &str = "/t/state/.ship.lock";
+const NO_WAIT: &str = "the lock's holder does not wait";
+
+fn paused() -> Fake {
+    Fake {
+        hold: HoldFlags {
+            paused: true,
+            ..HoldFlags::default()
+        },
+        came: |_, slept| slept >= 3,
+        ..world(&[answered("READY")])
+    }
+}
+
+fn holder_start(w: &mut Fake) -> Ready {
+    waits_start(w, "x", HELD, "", true, &mut || false)
+}
+
+fn said_once(w: &Fake, reason: &str) {
+    let lines: Vec<&String> = w
+        .said
+        .iter()
+        .filter(|l| l.contains(reason) && l.ends_with(NO_WAIT))
+        .collect();
+    assert_eq!(lines.len(), 1, "{:?}", w.said);
+}
 
 fn starts(w: &mut Fake, stop: &str, wait_only: bool) -> bool {
     waits_ready(w, stop, "", "", wait_only, &mut || false)
@@ -84,6 +110,78 @@ fn stop_now_holds_unless_a_lock_is_held() {
         "login failed at 17:32, waiting"
     );
     assert_eq!(login.login, "17:32\n1000\n");
+}
+
+#[test]
+fn a_pause_does_not_hold_the_locks_holder() {
+    let mut w = paused();
+    assert_eq!(holder_start(&mut w), Ready::HolderGoesOn);
+    assert_eq!(w.slept, Vec::<u64>::new());
+    said_once(&w, PAUSED_WHY);
+    assert_eq!(w.waits.last().map(String::as_str), Some(""));
+}
+
+#[test]
+fn a_ticket_waiting_for_the_mac_does_not_hold_the_locks_holder() {
+    let mut w = Fake {
+        macs: [true, true].into(),
+        ..world(&[])
+    };
+    assert_eq!(holder_start(&mut w), Ready::HolderGoesOn);
+    assert_eq!(w.slept, Vec::<u64>::new());
+    said_once(&w, "PRJ-1 waits for the Mac since 13:17");
+}
+
+#[test]
+fn a_red_health_check_does_not_hold_the_locks_holder() {
+    let mut w = Fake {
+        red: [Some("red: main is red")].into(),
+        ..world(&[])
+    };
+    assert_eq!(holder_start(&mut w), Ready::HolderGoesOn);
+    assert_eq!(w.slept, Vec::<u64>::new());
+    said_once(&w, "main is red");
+}
+
+#[test]
+fn the_locks_holder_starts_when_nothing_holds() {
+    let mut w = world(&[]);
+    assert_eq!(holder_start(&mut w), Ready::Go);
+    assert_eq!(w.said, Vec::<String>::new());
+    assert_eq!(w.slept, Vec::<u64>::new());
+}
+
+#[test]
+fn a_pause_still_holds_a_session_without_a_lock() {
+    let mut w = paused();
+    let end = run_session(&mut w, "Do it.", "rebase", Opts::default());
+    assert!(end.stopped && !end.waits(), "{}", end.result);
+    assert_eq!(w.slept, [30, 30, 30]);
+    assert!(w.calls.is_empty());
+    assert_eq!(
+        w.said,
+        [
+            PAUSED_WHY,
+            "  rebase session: not started again, the runner's STOP came while it waited"
+        ]
+    );
+}
+
+#[test]
+fn a_paused_session_of_the_locks_holder_ends_as_waiting_for_a_source() {
+    let mut w = Fake {
+        held: HELD,
+        ..paused()
+    };
+    let end = run_session(&mut w, "Do it.", "rebase", Opts::default());
+    assert!(end.waits() && !end.stopped, "{}", end.result);
+    assert!(w.calls.is_empty() && w.slept.is_empty(), "{:?}", w.slept);
+    assert!(
+        !w.said.iter().any(|l| l.contains("STOP came")),
+        "{:?}",
+        w.said
+    );
+    said_once(&w, PAUSED_WHY);
 }
 
 #[test]

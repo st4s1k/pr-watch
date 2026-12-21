@@ -13,6 +13,13 @@ pub const STOP_WHY: &str = "Stop now pressed: no session starts";
 
 pub struct Waits;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ready {
+    Go,
+    Ended,
+    HolderGoesOn,
+}
+
 pub struct Wait<'a> {
     pub file: &'a str,
     pub held: &'a str,
@@ -88,7 +95,7 @@ impl Waits {
         config: &dyn SessionConfig,
         wait: &Wait,
         over: &mut dyn FnMut() -> bool,
-    ) -> bool {
+    ) -> Ready {
         let Wait {
             file,
             held,
@@ -100,19 +107,13 @@ impl Waits {
         let mut pause = None;
         loop {
             if over() {
-                state.waiting("");
-                standing::update_current(standing::Standing::clear_wait);
-                return false;
+                return Self::end(state, Ready::Ended);
             }
             if !item.is_empty() && state.item_parked(item) {
-                state.waiting("");
-                standing::update_current(standing::Standing::clear_wait);
-                return false;
+                return Self::end(state, Ready::Ended);
             }
             if state.came(file) && (!said.is_empty() || !h.said.is_empty() || !wait_only) {
-                state.waiting("");
-                standing::update_current(standing::Standing::clear_wait);
-                return false;
+                return Self::end(state, Ready::Ended);
             }
             let why = Self::why_not(clock, state, config, held);
             if why.is_empty() {
@@ -122,19 +123,20 @@ impl Waits {
                 }
                 said.clear();
                 if config.mac_holds(&mut h) {
-                    state.waiting(
-                        h.said
-                            .trim_start()
-                            .strip_prefix("holds: ")
-                            .unwrap_or(&h.said),
-                    );
+                    let hold = h.said.trim_start().strip_prefix("holds: ");
+                    let hold = hold.unwrap_or(&h.said);
+                    if !held.is_empty() {
+                        return Self::holder_goes_on(state, hold);
+                    }
+                    state.waiting(hold);
                     standing::update_current(|s, now| s.set_wait(WaitWhy::Hold, None, now));
                     clock.nap(POLL);
                     continue;
                 }
-                state.waiting("");
-                standing::update_current(standing::Standing::clear_wait);
-                return true;
+                return Self::end(state, Ready::Go);
+            }
+            if !held.is_empty() {
+                return Self::holder_goes_on(state, &why);
             }
             if why != said {
                 state.say(&why);
@@ -151,5 +153,16 @@ impl Waits {
             said = why;
             clock.nap(LOOK);
         }
+    }
+
+    fn holder_goes_on(state: &dyn SessionState, why: &str) -> Ready {
+        state.say(&format!("{why}; the lock's holder does not wait"));
+        Self::end(state, Ready::HolderGoesOn)
+    }
+
+    fn end(state: &dyn SessionState, ready: Ready) -> Ready {
+        state.waiting("");
+        standing::update_current(standing::Standing::clear_wait);
+        ready
     }
 }

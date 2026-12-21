@@ -13,7 +13,7 @@ use crate::session::{
     flags::Flags,
     sources::SessionSources,
     state::SessionState,
-    waits::{Wait, Waits},
+    waits::{Ready, Wait, Waits},
     world::Real as SessionWorld,
 };
 use crate::ship::lane::Lane;
@@ -73,7 +73,7 @@ impl Pass {
                 wait_only: false,
             },
             &mut || false,
-        )
+        ) == Ready::Go
     }
 
     pub fn room_of(words: &str) -> String {

@@ -466,3 +466,134 @@ fn support_bundle_excludes_tokens_folder_and_token_secrets() {
         );
     }
 }
+
+fn broken_config_with_backup(name: &str) -> StateDir {
+    let state = scratch(name);
+    let config = serde_json::to_string_pretty(&json!({
+        "github_host": "git.acme.example",
+        "me": "dana",
+        "repos": [{"repo": "acme/orders", "name": "orders"}],
+        "tickets_dir": "/Users/jordan/work/tickets"
+    }))
+    .unwrap();
+    fs::write(state.config().with_extension("json.bak"), &config).unwrap();
+    let broken = format!(
+        "{},\n}}",
+        config.trim_end().trim_end_matches('}').trim_end()
+    );
+    assert!(serde_json::from_str::<Value>(&broken).is_err());
+    fs::write(state.config(), broken).unwrap();
+    state
+}
+
+#[test]
+fn broken_config_masks_with_the_backup_names() {
+    let state = broken_config_with_backup("broken-with-backup");
+    fs::write(
+        state.log("actions"),
+        "2026-11-02T10:00:01Z fetched acme/orders from git.acme.example as dana into /Users/jordan/work/tickets\n",
+    )
+    .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+    let mut report = Report::new(
+        "loop",
+        "error",
+        "acme/orders failed on git.acme.example for dana",
+    );
+    report.quiet = true;
+    report.send(&state).unwrap();
+
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, Some(Path::new("/Users/jordan")))
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    assert!(entries.contains_key("config.json"));
+    assert!(entries.contains_key("logs/actions.log"));
+    assert!(entries.contains_key("errors.json"));
+    let leaks: Vec<String> = entries
+        .iter()
+        .flat_map(|(name, body)| {
+            [
+                "git.acme.example",
+                "acme/orders",
+                "dana",
+                "/Users/jordan/work/tickets",
+            ]
+            .into_iter()
+            .filter(|word| body.contains(word))
+            .map(move |word| format!("{name}: {word}"))
+        })
+        .collect();
+    assert!(leaks.is_empty(), "{leaks:#?}");
+}
+
+#[test]
+fn broken_config_without_backup_is_left_out() {
+    let state = scratch("broken-no-backup");
+    fs::write(
+        state.config(),
+        "{\"repos\": [{\"repo\": \"acme/orders\"},],}",
+    )
+    .unwrap();
+    let token = "ghp_abcdefghijklmnopqrstuvwx";
+    fs::write(
+        state.log("actions"),
+        format!("2026-11-02T10:00:00Z plain line and {token}\n"),
+    )
+    .unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, None)
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    assert_eq!(
+        entries["config.json"],
+        "config.json does not parse and no backup could be read: left out"
+    );
+    assert!(!entries["config.json"].contains("acme/orders"));
+    let log = &entries["logs/actions.log"];
+    assert!(!log.contains(token), "{log}");
+    assert!(log.contains(Redact::BLANK), "{log}");
+}
+
+#[test]
+fn config_that_parses_masks_with_its_own_names_not_the_backup() {
+    let state = scratch("parses-with-backup");
+    fs::write(
+        state.config(),
+        serde_json::to_string_pretty(&json!({"repos": [{"repo": "acme/orders"}]})).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        state.config().with_extension("json.bak"),
+        serde_json::to_string_pretty(&json!({"repos": [{"repo": "acme/billing"}]})).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "2026-11-02T10:00:00Z fetched acme/orders and acme/billing\n",
+    )
+    .unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, None)
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    assert_eq!(
+        entries["logs/actions.log"],
+        "2026-11-02T10:00:00Z fetched repo-1 and acme/billing\n"
+    );
+    let parsed: Value = serde_json::from_str(&entries["config.json"]).unwrap();
+    assert_eq!(parsed["repos"][0]["repo"], "repo-1");
+}

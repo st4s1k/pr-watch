@@ -295,6 +295,7 @@ fn git_mv_and_git_rm_put_or_take_no_agent_settings_file() {
                 "git -C sub mv ../.mcp.json old.json",
                 "git mv .claude old",
                 "git mv .agents/ old",
+                "git mv :/.mcp.json old.json",
             ][..],
         ),
         (
@@ -344,6 +345,10 @@ fn git_mv_and_git_rm_of_ordinary_files_still_pass() {
                 "git mv notes.md .claude/CLAUDE.md",
                 "git mv docs/old.md docs/new.md",
                 "git -C sub mv a.rs b.rs",
+                "git mv 'pages/[id].tsx' 'pages/[slug].tsx'",
+                "git mv '.mcp.*' old/",
+                "git mv ':(top).mcp.json' old.json",
+                r"git mv 'a\b.rs' c.rs",
             ][..],
         ),
         (
@@ -377,10 +382,7 @@ fn git_mv_and_git_rm_name_each_path_without_wildcards_or_pathspecs() {
             &[
                 "git mv .mc* old/",
                 "git mv .claude/settings* old/",
-                "git mv '.mcp.*' old/",
                 "git mv .mcp.js? old.json",
-                "git mv ':(top).mcp.json' old.json",
-                "git mv :/.mcp.json old.json",
             ][..],
         ),
         (
@@ -394,6 +396,9 @@ fn git_mv_and_git_rm_name_each_path_without_wildcards_or_pathspecs() {
                 "git rm ':(top).mcp.json'",
                 "git rm :/.mcp.json",
                 "git rm -- ':(glob)**/.mcp.json'",
+                r"git rm '.mcp.jso\n'",
+                r"git rm '.claude/settings.jso\n'",
+                "git rm 'pages/[id].tsx'",
             ][..],
         ),
     ] {
@@ -425,6 +430,40 @@ fn git_rm_and_git_mv_take_no_folder_that_holds_your_whole_folder() {
                 "git rm -r --cached .",
                 "git rm -r sub/..",
                 "git -C sub rm -r ..",
+            ][..],
+        ),
+    ] {
+        for kind in kinds_that_may(sub) {
+            let own = limits(kind, &folder, &[]);
+            for command in commands {
+                let out = bash(&s, &own, &folder, command);
+                assert!(refused(&out), "{kind} {command}: {}", out.err);
+                assert!(
+                    out.err.contains("holds your whole folder"),
+                    "{kind} {command}: {}",
+                    out.err
+                );
+            }
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn git_rm_and_git_mv_read_dot_dot_after_a_folder_link_as_git_does() {
+    let (s, folder) = world();
+    let elsewhere = Path::new(&folder).with_file_name("elsewhere").join("deep");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, Path::new(&folder).join("l")).unwrap();
+    for (sub, commands) in [
+        ("mv", &["git mv l/.. old", "git mv l/../ old"][..]),
+        (
+            "rm",
+            &[
+                "git rm -r l/..",
+                "git rm -r --cached l/../",
+                "git rm -r l/../..",
+                "git -C sub rm -r ../l/..",
             ][..],
         ),
     ] {

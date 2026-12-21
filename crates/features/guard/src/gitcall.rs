@@ -175,17 +175,25 @@ impl<'a> GitCall<'a> {
 
     fn rm(scoped: &ToolCall<'_>, rest: &[ShellWord]) -> Result<(), Error> {
         for operand in RM_ROW.eval_summary(scoped, rest)?.positionals {
+            let path = operand.word.text.as_str();
+            if path.contains(['*', '?', '[', '\\']) || path.starts_with(':') {
+                return Err(Self::not_named(path));
+            }
             Self::taken(scoped, operand.word)?;
         }
         Ok(())
     }
 
+    fn not_named(path: &str) -> Error {
+        Error::Refused(format!(
+            "{path}: git rm and git mv name each path; leave out wildcards and : pathspecs"
+        ))
+    }
+
     fn taken(scoped: &ToolCall<'_>, word: &ShellWord) -> Result<(), Error> {
         let path = word.text.as_str();
-        if word.glob_prefix.is_some() || path.contains(['*', '?', '[']) || path.starts_with(':') {
-            return Err(Error::Refused(format!(
-                "{path}: git rm and git mv name each path; leave out wildcards and : pathspecs"
-            )));
+        if word.glob_prefix.is_some() {
+            return Err(Self::not_named(path));
         }
         scoped.keep_agent_file(path)?;
         scoped.keep_agent_folder(path)?;

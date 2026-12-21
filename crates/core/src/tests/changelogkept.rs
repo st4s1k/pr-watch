@@ -40,10 +40,20 @@ fn opened(here: &Here) -> usize {
 }
 
 fn stamped(path: &std::path::Path, secs: u64) {
-    fs::File::open(path)
-        .unwrap()
-        .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs))
-        .unwrap();
+    let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs);
+    #[cfg(windows)]
+    let file = {
+        use std::os::windows::fs::OpenOptionsExt;
+        let mut open = fs::OpenOptions::new();
+        open.write(true);
+        if path.is_dir() {
+            open.custom_flags(0x0200_0000);
+        }
+        open.open(path).unwrap()
+    };
+    #[cfg(not(windows))]
+    let file = fs::File::open(path).unwrap();
+    file.set_modified(time).unwrap();
 }
 
 fn gone(here: &Here) {

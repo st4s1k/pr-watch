@@ -526,6 +526,24 @@ fn a_round_writes_child_cpu_and_rest_child_cpu() {
 #[test]
 #[allow(clippy::disallowed_methods)]
 fn a_round_records_child_cpu_of_a_program_it_runs_without_raising_own_cpu() {
+    use prw_types::computer::Computer;
+
+    struct ThisThread;
+
+    impl Meter for ThisThread {
+        fn cpu(&self) -> Option<Duration> {
+            Computer::thread_cpu()
+        }
+
+        fn child_cpu(&self) -> Option<Duration> {
+            Computer::child_cpu()
+        }
+
+        fn footprint(&self) -> Option<u64> {
+            None
+        }
+    }
+
     struct RunsChild;
 
     impl Check for RunsChild {
@@ -541,8 +559,13 @@ fn a_round_records_child_cpu_of_a_program_it_runs_without_raising_own_cpu() {
         fn offline(&self) {}
     }
 
-    let rounds = run_rounds("prw-round-runs-child", 1, &RunsChild, &Gauge::own());
-    let round = &rounds[0];
+    let rounds = run_rounds(
+        "prw-round-runs-child",
+        2,
+        &RunsChild,
+        &Gauge::with(Box::new(ThisThread)),
+    );
+    let round = &rounds[1];
     let child_ms = round["child_cpu_ms"].as_f64().unwrap();
     let own_ms = round["cpu_ms"].as_f64().unwrap();
     assert!(child_ms >= 50.0, "child_cpu_ms={child_ms}, round={round:?}");

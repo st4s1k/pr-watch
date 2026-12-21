@@ -50,6 +50,7 @@ num-traits.workspace = true
 portable-pty.workspace = true
 prw-activity.workspace = true
 prw-core.workspace = true
+prw-pr = { workspace = true, features = ["mocks"] }
 prw-window = { workspace = true, features = ["plus"] }
 regex.workspace = true
 testkit = { path = "../testkit" }

@@ -2289,22 +2289,9 @@ mod push_moved_mergeable {
             .unwrap();
         let reg = Registry::default();
         let state_dir = StateDir::new(s.state());
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: 0,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 0);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
         let new_head = "bbbb222".parse().unwrap();
         Picture::moved(&mut ctx, KEY, &new_head, level).unwrap();
         let kept = keep::Keep::on(&conn).picture(PR, KEY).unwrap().unwrap();

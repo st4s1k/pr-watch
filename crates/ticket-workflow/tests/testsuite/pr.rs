@@ -1350,7 +1350,6 @@ fn last_read_status_json_parses() {
     use prw_pr::picture::Picture;
     use prw_pr::pr::Pr;
     use prw_pr::request::PullRequest;
-    use prw_store::check::{AutoBranch, AutoWork};
     use prw_store::keep;
     use prw_store::registry::Registry;
     use prw_store::store;
@@ -1376,16 +1375,7 @@ fn last_read_status_json_parses() {
         keep::Keep::on(&conn)
             .put_picture(PR, key, t_read, &serde_json::to_string(&pic).unwrap())
             .unwrap();
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: t_read,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork::default(),
-            auto_branch: AutoBranch::default(),
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, t_read);
         PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
         let pr = PullRequest::load(&ctx, key).unwrap();
         pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
@@ -1455,22 +1445,9 @@ mod pr_type {
         let mut reg = Registry::default();
         prw_pr::register(&mut reg);
         let state_dir = StateDir::new(s.state());
-        let ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: 0,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 0);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
         let pr = PullRequest::load(&ctx, "orders#182").unwrap();
         assert_eq!(pr.key(), "orders#182");
         assert_eq!(pr.state(), Pr::Fixing);

@@ -169,9 +169,10 @@ impl Pressed<'_> {
                 .lift_in(lane, under.is_some(), version)
                 .and_then(|()| self.rebases.run_under_in(lane, key, under, By::Press, true))
             {
-                Ok(ran) => match RebaseRule::pressed_message(&ran, nice) {
-                    Some(said) => said,
-                    None => {
+                Ok(ran) => {
+                    if let Some(said) = RebaseRule::pressed_message(&ran, nice) {
+                        said
+                    } else {
                         let conflict = ConflictJob {
                             rebases: self.rebases,
                         };
@@ -185,7 +186,7 @@ impl Pressed<'_> {
                             }
                         }
                     }
-                },
+                }
                 Err(why) if why.is_stale() => {
                     return Err(Error::Stored(format!("{nice}: {}", why.line)));
                 }

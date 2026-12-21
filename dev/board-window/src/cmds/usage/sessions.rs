@@ -1,5 +1,6 @@
 use super::logs::Row;
 use super::World;
+use crate::status::plural;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -74,10 +75,6 @@ impl Biggest {
         format!("{name} session")
     }
 
-    fn plural(n: usize, one: &str, many: &str) -> String {
-        format!("{n} {}", if n == 1 { one } else { many })
-    }
-
     pub fn lines(w: &World, rows: &[Row], top: usize) -> Vec<String> {
         let root = w.projects().to_string_lossy().to_string();
         let mut by: BTreeMap<String, (String, String, Mine)> = BTreeMap::new();
@@ -125,14 +122,14 @@ impl Biggest {
                     parts.push(format!(
                         "{:.1} M in {}",
                         m.workflows.values().sum::<f64>() / 1e6,
-                        Biggest::plural(m.workflows.len(), "workflow", "workflows")
+                        plural(m.workflows.len(), "workflow", "workflows")
                     ));
                 }
                 if !m.agents.is_empty() {
                     parts.push(format!(
                         "{:.1} M in {}",
                         m.agents.values().sum::<f64>() / 1e6,
-                        Biggest::plural(m.agents.len(), "agent", "agents")
+                        plural(m.agents.len(), "agent", "agents")
                     ));
                 }
                 format!("  {:>6.1} M  {}", m.total / 1e6, parts.join(" · "))

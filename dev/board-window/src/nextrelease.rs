@@ -1,5 +1,6 @@
 use crate::parts::{self, cut, pill};
 use crate::reader::releases::{Blocker, BlockerState, NextRelease};
+use crate::status::plural;
 use crate::Board;
 use eframe::egui::{
     accesskit::Role, collapsing_header::CollapsingState, pos2, vec2, Align, Color32, CornerRadius,
@@ -428,14 +429,6 @@ impl NextReleaseStrip {
         rect
     }
 
-    fn plural(n: usize, one: &str, many: &str) -> String {
-        if n == 1 {
-            format!("1 {one}")
-        } else {
-            format!("{n} {many}")
-        }
-    }
-
     fn header_status(nr: &NextRelease, t: &Palette) -> (String, Color32) {
         if let Some(mins) = nr.cutting_minutes {
             return (format!("Cutting DMG · {mins} min"), Tone::Blue.colour(t));
@@ -449,7 +442,7 @@ impl NextReleaseStrip {
         if let Some(mins) = nr.suite_running {
             return (format!("Suite · {mins} min"), Tone::Blue.colour(t));
         }
-        (Self::plural(nr.changes.len(), "change", "changes"), t.muted)
+        (plural(nr.changes.len(), "change", "changes"), t.muted)
     }
 
     fn markers(nr: &NextRelease, segs: [Seg; 4], t: &Palette) -> [(String, Color32, bool); 4] {
@@ -459,7 +452,7 @@ impl NextReleaseStrip {
         let changes = ("✓ Changes".into(), green, false);
         let bugs = if segs[1] == Seg::Held {
             (
-                format!("● {} left", Self::plural(nr.bugs.len(), "bug", "bugs")),
+                format!("● {} left", plural(nr.bugs.len(), "bug", "bugs")),
                 amber,
                 true,
             )
@@ -472,7 +465,7 @@ impl NextReleaseStrip {
             Seg::Held => (
                 format!(
                     "● {} left",
-                    Self::plural(nr.suite_blockers.len(), "test", "tests")
+                    plural(nr.suite_blockers.len(), "test", "tests")
                 ),
                 amber,
                 true,

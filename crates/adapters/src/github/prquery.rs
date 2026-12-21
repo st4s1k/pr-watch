@@ -119,6 +119,7 @@ impl<'a> PrQuery<'a> {
 
     fn part(number: PrNumber, threads: u64) -> String {
         let conversation = Self::talk_fields();
+        let checks = Self::checks(number, "first: 100");
         format!(
             "pr{number}: pullRequest(number: {number}) {{ number title body createdAt updatedAt headRefName baseRefName headRefOid isDraft merged mergedAt mergeCommit {{ oid }} \
              mergedBy {{ login }} isCrossRepository headRef {{ name }} closed mergeable mergeStateStatus reviewDecision additions deletions \
@@ -131,8 +132,7 @@ impl<'a> PrQuery<'a> {
              reviewThreads(first: {threads}) {{ totalCount nodes {{ id isResolved isOutdated path line resolvedBy {{ login }} comments(first: 1) {{ totalCount nodes {{ \
              {AUTHOR} authorAssociation body url createdAt databaseId pullRequestReview {{ id }} }} }} \
              last: comments(last: 3) {{ totalCount nodes {{ databaseId {AUTHOR} authorAssociation body url createdAt }} }} }} }} \
-             commits(last: 1) {{ totalCount nodes {{ commit {{ {checks} }} }} }} }} ",
-            checks = Self::checks(number, "first: 100")
+             commits(last: 1) {{ totalCount nodes {{ commit {{ {checks} }} }} }} }} "
         )
     }
 

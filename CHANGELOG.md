@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR with more than 100 checks has all of them read
+
+- **Fixed** A PR with more than 100 checks now has all of them read, up to 2,000. Before, only the first 100 counted: a failing required check past them never showed, and the row could say ready. If the rest cannot be read, the PR keeps its last card until the next check.
+
 ### An Approve that GitHub took says Approved, also when a review starts meanwhile
 
 - **Fixed** When a review of the PR starts while GitHub takes your Approve, the card now says Approved and drops its Approve button. Before, it said the PR was not approved, although GitHub held your approval.

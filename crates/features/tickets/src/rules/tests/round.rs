@@ -148,3 +148,50 @@ fn reply_word_contains_ticket_and_answers() {
     assert!(msg.contains("PRJ-1 in PR Watch's chat"));
     assert!(msg.ends_with("Their reply in the chat covers the rest."));
 }
+
+#[test]
+fn a_question_may_be_as_long_as_the_longest_and_no_longer() {
+    let longest = "q".repeat(LONGEST_QUESTION);
+    assert!(RoundPlan::lines(&asked(&[&longest])).is_ok());
+    let longer = "q".repeat(LONGEST_QUESTION + 1);
+    assert_eq!(
+        RoundPlan::lines(&asked(&[&longer])).err(),
+        Some(RoundError::QuestionLength)
+    );
+}
+
+#[test]
+fn a_kept_round_keeps_its_marks_only_when_there_is_one_per_question_and_reads_sent() {
+    let questions = sample_questions();
+    let mark = json!({"text": "A nullable one", "accepted": true});
+    let raw = |marks: Vec<Value>, sent: bool| {
+        json!({"question": "Which flag?", "questions": questions, "marks": marks, "sent": sent})
+            .to_string()
+    };
+    let whole = RoundPlan::parse_kept(&raw(vec![mark.clone(), Value::Null], true)).unwrap();
+    assert_eq!(whole.marks, vec![mark.clone(), Value::Null]);
+    assert!(whole.sent);
+    let short = RoundPlan::parse_kept(&raw(vec![mark], false)).unwrap();
+    assert_eq!(short.marks, vec![Value::Null, Value::Null]);
+    assert!(!short.sent);
+}
+
+#[test]
+fn a_mark_past_the_last_question_names_no_question() {
+    let questions = sample_questions();
+    let kept = vec![Value::Null; 2];
+    assert_eq!(
+        RoundPlan::marked(&questions, &kept, &[json!({"n": 2, "text": "Yes"})], 500),
+        Err(RoundError::NoSuchQuestion)
+    );
+}
+
+#[test]
+fn accepting_the_recommended_answer_never_replaces_their_own_answer() {
+    let questions = sample_questions();
+    let own = json!({"text": "A boolean", "accepted": false});
+    let kept = vec![own.clone(), Value::Null];
+    let marks =
+        RoundPlan::marked(&questions, &kept, &[json!({"n": 0, "accept": true})], 500).unwrap();
+    assert_eq!(marks[0], own);
+}

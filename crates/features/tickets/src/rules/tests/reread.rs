@@ -65,3 +65,12 @@ fn line_and_waiting_words_format_reason() {
         "PRJ-1: read again at its limit: Jira reopened it: it waits for Start or its chat"
     );
 }
+
+#[test]
+fn the_move_why_is_its_line_without_the_ticket_key() {
+    let words = "Jira reopened it";
+    assert_eq!(
+        RereadPlan::line("PRJ-1", words),
+        format!("PRJ-1: {}", RereadPlan::move_why(words))
+    );
+}

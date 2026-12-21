@@ -4,7 +4,7 @@ use jiff::Zoned;
 use prw_dev::reader::log::PastLog;
 use prw_dev::reader::procs::{panes_from_meta_kept, Proc};
 use prw_dev::reader::quota::{self, QuotaReading};
-use prw_dev::reader::{git_runs, Kept, Moment};
+use prw_dev::reader::{git_runs, Kept, Moment, MomentEnv};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -45,6 +45,82 @@ fn a_file_is_read_again_only_when_it_changes() {
         .overlay(&mut kept, &mut read);
     assert_eq!(kept.reads, first + 1);
     assert_eq!(read["settings"]["lanes"]["bugs"]["workflows"], false);
+}
+
+fn stand_ins(t: &Tools, ps: &str) -> MomentEnv {
+    t.file("ps.txt", ps);
+    t.file("panes.txt", "");
+    MomentEnv {
+        home: t.path().join("home"),
+        claude: t.path().join("claude"),
+        config: t.path().join("home"),
+        ps: Some(t.path().join("ps.txt")),
+        panes: Some(t.path().join("panes.txt")),
+        now: None,
+    }
+}
+
+#[test]
+fn a_moment_keeps_the_users_home_apart_from_claudes_folder() {
+    let t = Tools::new("moment-home-apart");
+    let env = stand_ins(&t, "");
+    let home = t.path().join("home");
+    let claude = t.path().join("claude");
+    let moment = Moment::now_from(t.path(), None, &env);
+    assert_eq!(moment.home, home);
+    assert_eq!(moment.claude, claude);
+}
+
+#[test]
+fn a_moment_takes_its_time_and_processes_from_the_value() {
+    assert!(std::env::var_os("PRW_NOW").is_none(), "PRW_NOW is set");
+    assert!(std::env::var_os("PRW_PS").is_none(), "PRW_PS is set");
+    let t = Tools::new("moment-from-value");
+    let env = MomentEnv {
+        now: Some("2026-02-02 11:00".into()),
+        ..stand_ins(&t, "   42     1 01:00 /usr/bin/made-up --flag\n")
+    };
+    let moment = Moment::now_from(t.path(), None, &env);
+    assert_eq!(
+        moment.zoned.strftime("%Y-%m-%d %H:%M").to_string(),
+        "2026-02-02 11:00"
+    );
+    assert_eq!(
+        moment.table.unwrap(),
+        vec![Proc {
+            pid: "42".into(),
+            ppid: "1".into(),
+            secs: 60,
+            command: "/usr/bin/made-up --flag".into(),
+        }]
+    );
+}
+
+fn model_cache(label: &str) -> String {
+    json!({"additionalModelOptionsCache": [{"label": label, "description": format!("{label} 9.9")}]})
+        .to_string()
+}
+
+#[test]
+fn the_model_list_reads_claude_json_in_claudes_config_folder() {
+    let t = Tools::new("moment-claude-json");
+    t.file("claude/.claude.json", &model_cache("Sonnet"));
+    t.file("home/.claude.json", &model_cache("Haiku"));
+    let env = MomentEnv {
+        config: t.path().join("claude"),
+        ..stand_ins(&t, "")
+    };
+    let moment = Moment::now_from(t.path(), None, &env);
+    assert_eq!(moment.home, t.path().join("home"));
+    let mut read = json!({});
+    moment.overlay(&mut Kept::default(), &mut read);
+    let aliases: Vec<&str> = read["settings"]["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|row| row["alias"].as_str())
+        .collect();
+    assert_eq!(aliases, ["sonnet"]);
 }
 
 #[test]

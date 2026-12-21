@@ -2,7 +2,7 @@ use crate::common;
 use common::World;
 use prw_dev::live::{self, Reading};
 use prw_dev::reader::agy::AgyCatalog;
-use prw_dev::reader::Kept;
+use prw_dev::reader::{Kept, MomentEnv};
 use prw_dev::slow::{self, Calls};
 use prw_dev::Error;
 use prw_dev::{Runner, Shell};
@@ -56,9 +56,16 @@ fn ten_second_stand_ins_hold_nothing() {
     )
     .unwrap();
     fs::write(w.path().join("panes.txt"), "").unwrap();
-    std::env::set_var("PRW_PS", w.path().join("ps.txt"));
-    std::env::set_var("PRW_PANES", w.path().join("panes.txt"));
-    let live = live::start_with(w.path(), None, live::read);
+    let home = w.path().join("home");
+    let env = MomentEnv {
+        claude: home.join(".claude"),
+        config: home.clone(),
+        home,
+        ps: Some(w.path().join("ps.txt")),
+        panes: Some(w.path().join("panes.txt")),
+        now: None,
+    };
+    let live = live::start_with(w.path(), None, move |t, k| live::read_from(t, k, &env));
     let _slow = slow::start_polling(w.path(), calls, live.wake.clone());
     live.rx
         .recv_timeout(Duration::from_secs(30))

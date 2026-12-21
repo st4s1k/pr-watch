@@ -3,7 +3,7 @@ use common::{settle, Tools, World};
 use eframe::egui;
 use egui_kittest::Harness;
 use prw_dev::live::{self, Reading};
-use prw_dev::reader::Kept;
+use prw_dev::reader::{Kept, MomentEnv};
 use prw_dev::{Board, Error};
 use prw_types::seen::Passed;
 use serde_json::json;
@@ -96,15 +96,24 @@ fn a_change_just_after_a_read_waits_until_the_gap_has_passed() {
     );
 }
 
+fn stand_ins(t: &Tools) -> MomentEnv {
+    MomentEnv {
+        home: t.path().join("home"),
+        claude: t.path().join("claude"),
+        config: t.path().join("claude"),
+        ps: Some(t.path().join("ps.txt")),
+        panes: Some(t.path().join("panes.txt")),
+        now: None,
+    }
+}
+
 fn write_then_read(name: &str) -> (Duration, Arc<prw_dev::snapshot::Snapshot>) {
     let t = Tools::new(name);
     t.file("state/queue.log", "2026-10-31 09:00 start: The item\n");
     t.file("ps.txt", "    1     0 20-00:00:00 /sbin/launchd\n");
     t.file("panes.txt", "");
-    std::env::set_var("PRW_PS", t.path().join("ps.txt"));
-    std::env::set_var("PRW_PANES", t.path().join("panes.txt"));
-    std::env::set_var("CLAUDE_CONFIG_DIR", t.path().join("claude"));
-    let live = live::start_with(t.path(), None, live::read);
+    let env = stand_ins(&t);
+    let live = live::start_with(t.path(), None, move |t, k| live::read_from(t, k, &env));
     let started = Instant::now();
     let first = live
         .rx
@@ -309,12 +318,9 @@ fn board_reading_does_no_disk_reads_and_live_read_populates_topics_digs_chart() 
     );
     t.file("ps.txt", "    1     0 20-00:00:00 /sbin/launchd\n");
     t.file("panes.txt", "");
-    std::env::set_var("PRW_PS", t.path().join("ps.txt"));
-    std::env::set_var("PRW_PANES", t.path().join("panes.txt"));
-    std::env::set_var("CLAUDE_CONFIG_DIR", t.path().join("claude"));
 
     let mut kept = Kept::default();
-    let read = live::read(t.path(), &mut kept).expect("live read");
+    let read = live::read_from(t.path(), &mut kept, &stand_ins(&t)).expect("live read");
     assert_eq!(
         read.topics.as_ref().as_ref().map(Vec::len),
         Some(1),

@@ -20,6 +20,34 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+pub struct MomentEnv {
+    pub home: PathBuf,
+    pub claude: PathBuf,
+    pub config: PathBuf,
+    pub ps: Option<PathBuf>,
+    pub panes: Option<PathBuf>,
+    pub now: Option<String>,
+}
+
+impl MomentEnv {
+    pub fn from_process() -> MomentEnv {
+        let env = |name| std::env::var_os(name).map(PathBuf::from);
+        let home = env("HOME").unwrap_or_default();
+        let config = env("CLAUDE_CONFIG_DIR");
+        let claude = config.clone().unwrap_or_else(|| {
+            prw_core::cli::Cli::claude_dir().unwrap_or_else(|| home.join(".claude"))
+        });
+        MomentEnv {
+            config: config.unwrap_or_else(|| home.clone()),
+            home,
+            claude,
+            ps: env("PRW_PS"),
+            panes: env("PRW_PANES"),
+            now: std::env::var("PRW_NOW").ok(),
+        }
+    }
+}
+
 pub struct Moment {
     pub tools: PathBuf,
     pub zoned: Zoned,
@@ -27,6 +55,7 @@ pub struct Moment {
     pub panes: Result<Vec<(String, String)>, Error>,
     pub home: PathBuf,
     pub claude: PathBuf,
+    pub config: PathBuf,
     pub log: PathBuf,
     pub gate: PathBuf,
     pub tests_job: PathBuf,
@@ -87,40 +116,37 @@ pub fn mac_unread(read: &Result<Vec<MacWait>, Error>) -> Option<String> {
 
 impl Moment {
     pub fn now(tools: &Path) -> Moment {
-        Self::now_with(tools, None)
+        Self::now_from(tools, None, &MomentEnv::from_process())
     }
 
     pub fn now_kept(tools: &Path, kept: &mut Kept) -> Moment {
-        Self::now_with(tools, Some(kept))
+        Self::now_from(tools, Some(kept), &MomentEnv::from_process())
     }
 
-    fn now_with(tools: &Path, kept: Option<&mut Kept>) -> Moment {
-        let env = |name| std::env::var_os(name).map(PathBuf::from);
-        let user = env("HOME").unwrap_or_default();
-        let config = env("CLAUDE_CONFIG_DIR");
+    pub fn now_from(tools: &Path, kept: Option<&mut Kept>, env: &MomentEnv) -> Moment {
         let state = DevHome::of(tools).join("state");
-        let table = match env("PRW_PS") {
-            Some(file) => std::fs::read_to_string(&file)
+        let table = match &env.ps {
+            Some(file) => std::fs::read_to_string(file)
                 .at(format!("PRW_PS {}", file.display()))
                 .map(|t| procs::ps_lines(&t)),
             None => procs::ps(),
         };
-        let panes = match env("PRW_PANES") {
+        let panes = match &env.panes {
             Some(file) => Ok(panes_of(&std::fs::read_to_string(file).unwrap_or_default())),
             None => procs::panes_with(kept, table.as_deref()),
         };
         Moment {
             tools: tools.to_path_buf(),
-            zoned: std::env::var("PRW_NOW")
-                .ok()
-                .and_then(|t| local(&t))
+            zoned: env
+                .now
+                .as_deref()
+                .and_then(local)
                 .unwrap_or_else(Zoned::now),
             table,
             panes,
-            home: config.clone().unwrap_or_else(|| user.clone()),
-            claude: config.unwrap_or_else(|| {
-                prw_core::cli::Cli::claude_dir().unwrap_or_else(|| user.join(".claude"))
-            }),
+            home: env.home.clone(),
+            claude: env.claude.clone(),
+            config: env.config.clone(),
             log: state.join("queue.log"),
             gate: state.join("gate.json"),
             tests_job: state.join("tests-job.json"),
@@ -138,6 +164,7 @@ impl Moment {
             table: Ok(procs::ps_lines(&said("ps.txt"))),
             panes: Ok(panes_of(&said("panes.txt"))),
             claude: home.join(".claude"),
+            config: home.clone(),
             home,
             log: state.join("queue.log"),
             gate: state.join("gate.json"),
@@ -151,6 +178,7 @@ impl Moment {
         Moment {
             home: home.to_path_buf(),
             claude: claude.to_path_buf(),
+            config: home.to_path_buf(),
             ..self
         }
     }
@@ -176,10 +204,10 @@ impl Moment {
             return;
         };
         let state = DevHome::of(tools).join("state");
-        let (zoned, table, claude) = (&at.zoned, &at.table, &at.claude);
+        let (zoned, table, claude, config) = (&at.zoned, &at.table, &at.claude, &at.config);
         let panes = at.panes.as_ref().map_or(&[][..], Vec::as_slice);
         let held = holds::read_at(kept, &state, zoned);
-        let set = settings::read(kept, &state, &DevHome::of(tools).join("sessions"), &at.home);
+        let set = settings::read(kept, &state, &DevHome::of(tools).join("sessions"), config);
         let log = PastLog { path: &at.log }.lines(kept, &zoned.strftime("%Y-%m-%d").to_string());
         let now = zoned.timestamp();
         let mut dog = watchdog::read(kept, &state, &log, table, now.as_second());

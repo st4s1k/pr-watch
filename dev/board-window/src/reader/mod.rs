@@ -84,7 +84,7 @@ pub mod watchdog;
 pub mod when;
 
 pub use kept::Kept;
-pub use moment::Moment;
+pub use moment::{Moment, MomentEnv};
 use serde_json::{Map, Value};
 
 pub(crate) fn hm_of(stamp: &str) -> String {

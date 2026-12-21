@@ -1,7 +1,7 @@
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::filechange::FileChange;
-use crate::reader::{Kept, Moment};
+use crate::reader::{Kept, Moment, MomentEnv};
 use crate::snapshot::Snapshot;
 use eframe::egui::Context;
 use notify::{Config, PollWatcher, RecursiveMode, Watcher};
@@ -236,9 +236,13 @@ pub fn wakes(paths: &[PathBuf]) -> bool {
 }
 
 pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
+    read_from(tools, kept, &MomentEnv::from_process())
+}
+
+pub fn read_from(tools: &Path, kept: &mut Kept, env: &MomentEnv) -> Reading {
     guarded(|| {
         let mut read = json!({});
-        Moment::now_kept(tools, kept).overlay(kept, &mut read);
+        Moment::now_from(tools, Some(&mut *kept), env).overlay(kept, &mut read);
         let topics = crate::topics::open(tools);
         let digs = crate::loops::digs::Real::at(tools).in_order();
         let settle_flag = crate::settle::flag_modified(tools);

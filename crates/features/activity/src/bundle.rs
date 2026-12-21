@@ -8,7 +8,7 @@ use prw_errors::Record;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use serde_json::json;
+use serde_json::{json, Value};
 use zip::write::SimpleFileOptions;
 
 use crate::bundlemask::BundleMask;
@@ -20,6 +20,8 @@ pub struct Bundle<'a> {
 }
 
 impl Bundle<'_> {
+    const CONFIG_LEFT_OUT: &str =
+        "config.json does not parse, so it is left out: names only it holds could not be masked";
     const NAMES_UNKNOWN: &str = "No settings could be read, so names could not be masked: config.json, the logs and errors.json are left out";
 
     pub fn make(&self, now: i64) -> Result<PathBuf, Error> {
@@ -34,16 +36,22 @@ impl Bundle<'_> {
         let file = folder.join(format!("pr-watch-support-{name}.zip"));
         let mut zip = zip::ZipWriter::new(File::create(&file).map_err(Error::NotBundled)?);
         let raw_config = fs::read_to_string(state_dir.config()).unwrap_or_default();
+        let broken = state_dir.config().exists()
+            && !serde_json::from_str::<Value>(&raw_config).is_ok_and(|config| config.is_object());
         let settings = Settings::of(state_dir);
         let mut add = |name: &str, text: &str| -> Result<(), Error> {
             zip.start_file(name, SimpleFileOptions::default())?;
             zip.write_all(text.as_bytes()).map_err(Error::NotBundled)
         };
-        if !settings.raw().is_object() && state_dir.config().exists() {
+        if broken && !settings.raw().is_object() {
             add("config.json", Self::NAMES_UNKNOWN)?;
         } else {
             let mut mask = BundleMask::from_config(settings.raw(), home);
-            add("config.json", &mask.json_text(&raw_config, true))?;
+            if broken {
+                add("config.json", Self::CONFIG_LEFT_OUT)?;
+            } else {
+                add("config.json", &mask.json_text(&raw_config, true))?;
+            }
             for entry in fs::read_dir(state_dir.logs())
                 .into_iter()
                 .flatten()

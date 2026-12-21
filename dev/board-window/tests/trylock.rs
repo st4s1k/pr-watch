@@ -125,6 +125,36 @@ fn a_lock_another_process_holds_is_not_taken_while_it_lives() {
 }
 
 #[test]
+fn a_live_holder_whose_pid_file_reads_dead_still_keeps_the_lock() {
+    let dir = folder("pid-reads-dead");
+    let lock = dir.join(".train.lock");
+    let child = holder(&lock);
+    fs::write(lock.join("pid"), "99999999").unwrap();
+    assert!(!TryLock::take(&lock), "the child holds the system lock");
+    end(child);
+    assert!(TryLock::take(&lock));
+    assert_eq!(pid_in(&lock).trim(), std::process::id().to_string());
+    TryLock::free(&lock);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_free_of_a_lock_whose_pid_is_no_longer_ours_lets_it_be_taken_again() {
+    let dir = folder("not-ours");
+    let lock = dir.join(".train.lock");
+    assert!(TryLock::take(&lock));
+    fs::write(lock.join("pid"), "99999999").unwrap();
+    TryLock::free(&lock);
+    assert_eq!(pid_in(&lock), "99999999", "a pid not ours is left alone");
+    assert!(TryLock::take(&lock));
+    fs::remove_dir_all(&lock).unwrap();
+    TryLock::free(&lock);
+    assert!(TryLock::take(&lock));
+    TryLock::free(&lock);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_holder_that_dies_leaves_the_lock_free_to_take() {
     let dir = folder("child-dies");
     let lock = dir.join(".train.lock");

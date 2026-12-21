@@ -37,14 +37,13 @@ impl TryLock {
     }
 
     pub fn free(lock: &Path) {
+        let mut held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
         if fs::read_to_string(lock.join("pid"))
             .is_ok_and(|pid| pid.trim() == std::process::id().to_string())
         {
             let _ = fs::remove_dir_all(lock);
-            HELD.lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .remove(lock);
         }
+        held.remove(lock);
     }
 
     pub fn dead(lock: &Path) -> bool {

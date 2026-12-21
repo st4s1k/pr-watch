@@ -1157,7 +1157,7 @@ impl CutLock for Real {
         if TryLock::take(&lock) {
             return Ok(());
         }
-        let since = fs::metadata(&lock)
+        let since = fs::metadata(lock.join("pid"))
             .and_then(|m| m.modified())
             .ok()
             .and_then(|t| Timestamp::try_from(t).ok())

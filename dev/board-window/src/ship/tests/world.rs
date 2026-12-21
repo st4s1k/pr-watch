@@ -153,6 +153,30 @@ fn a_cut_finds_the_cut_lock_taken_says_since_when_and_takes_over_a_dead_ones() {
 }
 
 #[test]
+fn a_cut_taken_over_from_an_hour_old_dead_holder_runs_since_now() {
+    let dir = std::env::temp_dir().join(format!("prw-cut-since-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let lock = dir.join("dev/state/.release.lock");
+    fs::create_dir_all(&lock).unwrap();
+    fs::write(lock.join("pid"), "99999999\n").unwrap();
+    let hour_ago = std::time::SystemTime::now() - Duration::from_secs(3600);
+    for old in [lock.join("pid"), lock.clone()] {
+        fs::File::open(&old)
+            .unwrap()
+            .set_modified(hour_ago)
+            .unwrap();
+    }
+    let w = Real::on(Queue::at(&dir.join("dev")), Lane::of("", "", "", ""));
+    let before = Lines::hm(Timestamp::now());
+    assert_eq!(w.take_cut(), Ok(()));
+    let RunsSince(since) = w.take_cut().unwrap_err();
+    let after = Lines::hm(Timestamp::now());
+    assert!(since == before || since == after, "runs since {since}");
+    w.free_cut();
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn the_release_cut_waits_for_its_slot_before_it_checks_out_its_commit() {
     let dir = std::env::temp_dir().join(format!("prw-cut-order-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);

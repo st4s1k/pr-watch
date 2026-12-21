@@ -408,3 +408,14 @@ fn of_subtasks_merged_together_the_higher_ticket_number_is_the_last() {
     ];
     assert_eq!(last_own(&unplaced), Some("PRJ-10"));
 }
+
+#[test]
+fn two_own_subtasks_finished_together_at_the_target_name_the_higher_number_last() {
+    for (lower, higher) in [("ABC-9", "ABC-10"), ("ABC-2", "ABC-10"), ("ABC-8", "ABC-9")] {
+        let own = vec![
+            sub(lower, true, Some(500), Place::At),
+            sub(higher, true, Some(500), Place::At),
+        ];
+        assert_eq!(last_own(&own), Some(higher), "{lower} and {higher}");
+    }
+}

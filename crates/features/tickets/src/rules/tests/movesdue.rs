@@ -352,3 +352,38 @@ fn a_stuck_move_asks_only_at_your_call_and_a_wait_never_asks() {
     assert_eq!(line["ask"], Value::Null);
     assert_eq!(line["waits"], true);
 }
+
+fn last_of_two_finished_together(lower: &'static str, higher: &'static str) {
+    let rows = vec![
+        row(lower, Some(Step::Done), Some("ABC-1"), "Ready to Test"),
+        row(higher, Some(Step::Done), Some("ABC-1"), "Ready to Test"),
+    ];
+    let plan = DuePlan {
+        rows: &rows,
+        target: Some("Ready to Test"),
+    };
+    assert!(plan.last_of(higher, "ABC-1"));
+    assert!(!plan.last_of(lower, "ABC-1"));
+    let lasts: Vec<&str> = plan
+        .due()
+        .iter()
+        .filter(|due| due.done.last)
+        .map(|due| due.key)
+        .collect();
+    assert_eq!(lasts, vec![higher]);
+}
+
+#[test]
+fn two_subtasks_finished_together_at_the_target_make_the_higher_number_the_storys_last() {
+    last_of_two_finished_together("ABC-9", "ABC-10");
+}
+
+#[test]
+fn two_subtasks_finished_together_compare_by_number_not_by_text() {
+    last_of_two_finished_together("ABC-2", "ABC-10");
+}
+
+#[test]
+fn two_subtasks_finished_together_with_numbers_of_one_length_make_the_higher_the_storys_last() {
+    last_of_two_finished_together("ABC-8", "ABC-9");
+}

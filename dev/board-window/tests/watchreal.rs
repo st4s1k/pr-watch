@@ -1,4 +1,5 @@
 use prw_dev::control::Tmux;
+use prw_dev::error::Error;
 use prw_dev::watchdog::autoscale::{LaneInfo, PRIORITY_LANES};
 use prw_dev::watchdog::daily::OPTIMIZER_TRIED;
 use prw_dev::watchdog::dark::DARK_FILE;
@@ -266,7 +267,9 @@ impl PressureWorld for Load {
     fn workers(&self) -> Vec<(LaneInfo, u32)> {
         self.workers.clone()
     }
-    fn set_workers(&self, _lane: LaneInfo, _workers: u32) {}
+    fn set_workers(&self, _lane: LaneInfo, _workers: u32) -> Result<(), Error> {
+        Ok(())
+    }
     fn sweep(&self) {}
 }
 

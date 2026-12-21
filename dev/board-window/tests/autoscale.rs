@@ -509,7 +509,7 @@ fn watchdog_set_workers_keeps_auto_scale_enabled() {
     assert!(after_scale.auto_scale_workers);
     assert_eq!(bugs.workers(&after_scale), 3);
 
-    RealPressure::at(t.path()).set_workers(bugs, 1);
+    RealPressure::at(t.path()).set_workers(bugs, 1).unwrap();
     let after_pressure = read();
     assert!(after_pressure.auto_scale_workers);
     assert_eq!(bugs.workers(&after_pressure), 1);

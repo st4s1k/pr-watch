@@ -12,6 +12,7 @@ struct Fake {
     workers: BTreeMap<&'static str, u32>,
     sweeps: usize,
     cut_short: bool,
+    refuse: bool,
 }
 
 fn fake(count: u32) -> RefCell<Fake> {
@@ -93,8 +94,13 @@ impl PressureWorld for RefCell<Fake> {
             .filter_map(|&lane| Some((lane, *w.workers.get(lane.id)?)))
             .collect()
     }
-    fn set_workers(&self, lane: LaneInfo, workers: u32) {
-        self.borrow_mut().workers.insert(lane.id, workers);
+    fn set_workers(&self, lane: LaneInfo, workers: u32) -> Result<(), Error> {
+        let mut w = self.borrow_mut();
+        if w.refuse {
+            return Err(Error::Refused("sessions.json is locked".into()));
+        }
+        w.workers.insert(lane.id, workers);
+        Ok(())
     }
     fn sweep(&self) {
         self.borrow_mut().sweeps += 1;
@@ -160,6 +166,58 @@ fn below_50_percent_resumes_and_restores_workers() {
         w.borrow().said.last().unwrap(),
         "watchdog: process count back to 48 %: runners resumed"
     );
+}
+
+fn calm_with_a_refused_write() -> RefCell<Fake> {
+    let w = fake(0);
+    look(&w, 4300);
+    look(&w, 2900);
+    w.borrow_mut().refuse = true;
+    look(&w, 2600);
+    w
+}
+
+#[test]
+fn a_count_that_cannot_be_written_back_is_kept() {
+    let w = calm_with_a_refused_write();
+    assert_eq!(w.read(KEPT), "bugs=3\n");
+    assert_eq!(w.borrow().workers["bugs"], 1);
+    let said = w.borrow().said.clone();
+    assert_eq!(
+        said[said.len() - 2..],
+        [
+            "watchdog: could not restore the workers of bugs: sessions.json is locked: tried again at the next look",
+            "watchdog: process count back to 48 %: runners resumed",
+        ]
+    );
+    look(&w, 2600);
+    assert_eq!(w.read(KEPT), "bugs=3\n");
+    assert_eq!(w.borrow().said, said);
+}
+
+#[test]
+fn the_kept_count_is_written_at_the_next_calm_look() {
+    let w = calm_with_a_refused_write();
+    w.borrow_mut().refuse = false;
+    look(&w, 2600);
+    assert_eq!(w.borrow().workers["bugs"], 3);
+    assert_eq!(w.read(KEPT), "");
+    let said = w.borrow().said.clone();
+    assert_eq!(said.last().unwrap(), "watchdog: workers of bugs restored");
+    look(&w, 2600);
+    assert_eq!(w.borrow().said, said);
+}
+
+#[test]
+fn a_cap_that_cannot_be_written_says_so() {
+    let w = fake(0);
+    w.borrow_mut().refuse = true;
+    look(&w, 4300);
+    assert_eq!(
+        w.borrow().said[0],
+        "watchdog: could not cap the workers of bugs: sessions.json is locked"
+    );
+    assert_eq!(w.read(KEPT), "bugs=3\n");
 }
 
 #[test]

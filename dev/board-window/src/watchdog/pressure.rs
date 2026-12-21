@@ -4,6 +4,7 @@ use super::watch::{UP, UP_FRESH};
 use crate::cmds::setsetting::SetSetting;
 use crate::cmds::testsweep::TestSweep;
 use crate::control::holds::ALL;
+use crate::error::Error;
 use crate::progress::Progress;
 use crate::reader::procs::{self, Proc};
 use crate::reader::sessions::work_of;
@@ -89,7 +90,7 @@ pub trait PressureWorld {
     fn count(&self) -> Option<(u32, u32)>;
     fn top(&self) -> String;
     fn workers(&self) -> Vec<(LaneInfo, u32)>;
-    fn set_workers(&self, lane: LaneInfo, workers: u32);
+    fn set_workers(&self, lane: LaneInfo, workers: u32) -> Result<(), Error>;
     fn sweep(&self);
 }
 
@@ -136,6 +137,9 @@ pub fn tick(state: &dyn WatchState, world: &dyn PressureWorld) {
     let was = Level::of(&state.read(LEVEL));
     let now = level(count, max, was);
     if now == was {
+        if now == Level::Calm && !state.read(KEPT).is_empty() {
+            retry(state, world);
+        }
         return;
     }
     let pct = percent(count, max);
@@ -164,14 +168,75 @@ pub fn tick(state: &dyn WatchState, world: &dyn PressureWorld) {
 fn cap(state: &dyn WatchState, world: &dyn PressureWorld) {
     let mut lanes = world.workers();
     lanes.retain(|&(_, workers)| workers > 1);
+    keep(state, &lanes);
+    state.write(LEVEL, Level::High.text());
+    let capped = Written::all(world, lanes.into_iter().map(|(lane, _)| (lane, 1)));
+    if !capped.refused.is_empty() {
+        state.say(&format!(
+            "watchdog: could not cap the workers of {}: {}",
+            ids(&capped.refused),
+            capped.why
+        ));
+    }
+}
+
+fn keep(state: &dyn WatchState, lanes: &[(LaneInfo, u32)]) {
     let mut kept = String::new();
-    for (lane, workers) in &lanes {
+    for (lane, workers) in lanes {
         let _ = writeln!(kept, "{}={workers}", lane.id);
     }
     state.write(KEPT, &kept);
-    state.write(LEVEL, Level::High.text());
-    for (lane, _) in lanes {
-        world.set_workers(lane, 1);
+}
+
+fn kept_lane(line: &str) -> Option<(LaneInfo, u32)> {
+    let (id, workers) = line.split_once('=')?;
+    let lane = PRIORITY_LANES.iter().find(|lane| lane.id == id)?;
+    Some((*lane, workers.parse().ok()?))
+}
+
+fn ids(lanes: &[(LaneInfo, u32)]) -> String {
+    let ids: Vec<&str> = lanes.iter().map(|(lane, _)| lane.id).collect();
+    ids.join(", ")
+}
+
+#[derive(Default)]
+struct Written {
+    done: Vec<(LaneInfo, u32)>,
+    refused: Vec<(LaneInfo, u32)>,
+    why: String,
+}
+
+impl Written {
+    fn all(world: &dyn PressureWorld, lanes: impl IntoIterator<Item = (LaneInfo, u32)>) -> Self {
+        let mut written = Self::default();
+        for (lane, workers) in lanes {
+            match world.set_workers(lane, workers) {
+                Ok(()) => written.done.push((lane, workers)),
+                Err(why) => {
+                    if written.refused.is_empty() {
+                        written.why = why.to_string();
+                    }
+                    written.refused.push((lane, workers));
+                }
+            }
+        }
+        written
+    }
+}
+
+fn restore(state: &dyn WatchState, world: &dyn PressureWorld) -> Written {
+    let restored = Written::all(world, state.read(KEPT).lines().filter_map(kept_lane));
+    keep(state, &restored.refused);
+    restored
+}
+
+fn retry(state: &dyn WatchState, world: &dyn PressureWorld) {
+    let restored = restore(state, world);
+    if !restored.done.is_empty() {
+        state.say(&format!(
+            "watchdog: workers of {} restored",
+            ids(&restored.done)
+        ));
     }
 }
 
@@ -186,16 +251,14 @@ fn resume(state: &dyn WatchState, world: &dyn PressureWorld, pct: u64) {
     for key in &ours {
         state.set_pause(key, None);
     }
-    for line in state.read(KEPT).lines() {
-        let Some((id, workers)) = line.split_once('=') else {
-            continue;
-        };
-        let lane = PRIORITY_LANES.iter().find(|lane| lane.id == id);
-        if let (Some(&lane), Ok(workers)) = (lane, workers.parse()) {
-            world.set_workers(lane, workers);
-        }
+    let restored = restore(state, world);
+    if !restored.refused.is_empty() {
+        state.say(&format!(
+            "watchdog: could not restore the workers of {}: {}: tried again at the next look",
+            ids(&restored.refused),
+            restored.why
+        ));
     }
-    state.write(KEPT, "");
     let what = if ours.is_empty() {
         "workers restored"
     } else {
@@ -267,8 +330,8 @@ impl PressureWorld for RealPressure<'_> {
             .collect()
     }
 
-    fn set_workers(&self, lane: LaneInfo, workers: u32) {
-        let _ = SetSetting::set_workers(self.tools, lane.setting, workers);
+    fn set_workers(&self, lane: LaneInfo, workers: u32) -> Result<(), Error> {
+        SetSetting::set_workers(self.tools, lane.setting, workers)
     }
 
     fn sweep(&self) {

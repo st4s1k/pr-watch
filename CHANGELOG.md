@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Two subtasks that finish together: the story's move and its QA note follow the same one
+
+- **Fixed** When two subtasks of a story finish together, the story's move and its QA note follow the same subtask.
+  The one with the higher number counts as the story's last.
+
 ### A PR's session hears its word to settle threads from one piece of code
 
 - **Changed** Nothing changes for you. The word a PR's session hears after a push, after late replies and after a prompt now comes from one piece of code, with about 40 lines less.

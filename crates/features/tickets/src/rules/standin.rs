@@ -93,7 +93,7 @@ pub(crate) fn place_of(columns: Option<&Columns>, at: &Standing, story_status: &
     Place::Before
 }
 
-fn key_order(key: &str) -> (&str, u64, &str) {
+pub(crate) fn key_order(key: &str) -> (&str, u64, &str) {
     match key.rsplit_once('-') {
         Some((prefix, num)) => match num.parse::<u64>() {
             Ok(n) => (prefix, n, key),

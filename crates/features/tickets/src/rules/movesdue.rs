@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 
 use crate::mover::{PAST, STUCK};
 use crate::path;
+use crate::rules::standin::key_order;
 use crate::standing::{stuck, Owed};
 use crate::step::{Column, Step};
 
@@ -142,7 +143,7 @@ impl<'r> DuePlan<'_, 'r, '_> {
                     match (key_at, other_at) {
                         (true, false) => true,
                         (false, true) => false,
-                        _ => other.key > key,
+                        _ => key_order(other.key) < key_order(key),
                     }
                 }
                 _ => true,

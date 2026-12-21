@@ -121,10 +121,7 @@ fn changed_names_only_the_read_paths_that_differ() {
         &folder: {"name": "platform", "path": &folder, "kind": "git", "sha": "22222222222222"}
     }));
 
-    let mut git = MockGit::new();
-    git.expect_has_commit().returning(|_, _| true);
-    git.expect_changed()
-        .returning(|_, _, _| Ok(vec!["a.md".into(), "other.md".into()]));
+    let git = git_whose_diff(|| Ok(vec!["a.md".into(), "other.md".into()]));
 
     let found = RefCommits::of(&world.state_dir, Some(&git)).changed(
         "platform",
@@ -132,6 +129,13 @@ fn changed_names_only_the_read_paths_that_differ() {
         &["a.md".into(), "b.md".into()],
     );
     assert_eq!(found, vec!["a.md".to_string()]);
+}
+
+fn git_whose_diff(diff: fn() -> Result<Vec<String>, Failed>) -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_changed().returning(move |_, _, _| diff());
+    git
 }
 
 #[test]
@@ -163,10 +167,7 @@ fn a_diff_that_fails_counts_every_read_path() {
         &folder: {"name": "platform", "path": &folder, "kind": "git", "sha": "22222222222222"}
     }));
 
-    let mut git = MockGit::new();
-    git.expect_has_commit().returning(|_, _| true);
-    git.expect_changed()
-        .returning(|_, _, _| Err(Failed::Said("timeout".into())));
+    let git = git_whose_diff(|| Err(Failed::Said("timeout".into())));
 
     let found = RefCommits::of(&world.state_dir, Some(&git)).changed(
         "platform",

@@ -2037,8 +2037,9 @@ fn a_caller_that_looks_once_ends_at_once_when_no_source_has_room() {
     assert_eq!(w.room_waits, [], "no wait for room is said");
     assert_eq!(w.calls.len(), 0);
     assert_eq!(
-        w.said.last().map(String::as_str),
-        Some("  queue-add session: not started, its item ended while it waited")
+        w.said,
+        ["  queue-add session: not started: no model source has room"],
+        "it says why it did not start, and nothing waited or ended"
     );
 }
 

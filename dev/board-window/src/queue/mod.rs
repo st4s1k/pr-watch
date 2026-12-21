@@ -617,7 +617,13 @@ impl Queue {
         }
         let mut status = vec!["status", "--porcelain", "--"];
         status.extend(files.iter().map(String::as_str));
-        if !self.branch.git(&status).stdout.trim().is_empty() {
+        let changed = self.branch.git(&status);
+        if !changed.ok() {
+            return Err(Error::Refused(format!(
+                "{rel}: git could not check it for changes, kept"
+            )));
+        }
+        if !changed.stdout.trim().is_empty() {
             return Err(Error::Refused(format!(
                 "{rel}: changed since the last commit, kept"
             )));

@@ -736,11 +736,29 @@ mod waiter {
         }
     }
 
-    #[test]
-    fn the_terminal_closes_outside_its_lock_before_the_programs_status_is_given() {
+    struct LateLastLine {
+        given: bool,
+    }
+
+    impl Read for LateLastLine {
+        fn read(&mut self, chunk: &mut [u8]) -> std::io::Result<usize> {
+            if self.given {
+                loop {
+                    std::thread::park();
+                }
+            }
+            std::thread::sleep(Duration::from_millis(300));
+            self.given = true;
+            let line = b"the-last-line\r\n";
+            chunk[..line.len()].copy_from_slice(line);
+            Ok(line.len())
+        }
+    }
+
+    fn idle_terminal() -> (Shared, std::sync::mpsc::SyncSender<Input>) {
         let (keys, _typed) = std::sync::mpsc::sync_channel::<Input>(KEYS_CAPACITY);
         let terminal: Shared = Arc::new(Mutex::new(Terminal {
-            keys,
+            keys: keys.clone(),
             master: None,
             killer: Box::new(Ended),
             tree: None,
@@ -749,6 +767,30 @@ mod waiter {
             watchers: Vec::new(),
             count: 0,
         }));
+        (terminal, keys)
+    }
+
+    #[test]
+    fn output_still_coming_when_the_program_ends_is_read_before_the_session_ends() {
+        let (terminal, keys) = idle_terminal();
+        let (ended, mut ends) = channel::<()>(1);
+        Host::spawn_reader(
+            Box::new(LateLastLine { given: false }),
+            Arc::clone(&terminal),
+            keys,
+            ended.clone(),
+        );
+        let _status = Host::spawn_waiter(Box::new(Ended), Arc::clone(&terminal), ended);
+
+        ends.blocking_recv();
+
+        let kept = screen(&terminal, Some("")).to_string();
+        assert!(kept.contains("the-last-line"), "kept={kept}");
+    }
+
+    #[test]
+    fn the_terminal_closes_outside_its_lock_before_the_programs_status_is_given() {
+        let (terminal, _keys) = idle_terminal();
         let (closed_tx, closed) = std::sync::mpsc::channel();
         lock(&terminal).master = Some(Box::new(SlowToClose {
             terminal: Arc::downgrade(&terminal),

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Create pressed again finds the ticket Jira already made
+
+- **Fixed** Create pressed again after Jira did not answer finds the ticket Jira already made, instead of making a second one.
+
 ### The window no longer stalls when a new My tickets list arrives
 
 - **Fixed** With many tickets, the window paused for up to a tenth of a second each time a new My tickets list came in. The old list is now freed off the window, and its keys are listed in one pass.

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket stuck at Your call asks Jira for a way once in 15 minutes, not at every check
+
+- **Changed** A ticket whose Jira move found no way asks Jira again at most once in 15 minutes, instead of at every check. Checks make fewer Jira calls. A way Jira offers again now shows within 15 minutes, not at the next check.
+
 ### When PR Watch cannot read its page, it tries once more after 2 seconds, and a second failure shows in Errors
 
 - **Fixed** When the window cannot read its page from the database, it now tries once more 2 seconds later. If that fails too, Errors says so, with the reason, until a read works again. Before, the window kept the last page it read, gave no reason, and did not try again until the next change.

@@ -17,6 +17,8 @@ use crate::storywait::Wait;
 
 pub type Row = (Option<String>, String);
 
+const WAY_EVERY: i64 = 15 * 60;
+
 pub(crate) fn lowered(text: &str) -> String {
     let mut chars = text.chars();
     chars.next().map_or(String::new(), |first| {
@@ -96,7 +98,7 @@ impl<T> Fact<T> {
 #[derive(Default)]
 pub struct Known {
     pub columns: Fact<Columns>,
-    pub way: Option<bool>,
+    pub way: Option<Result<bool, Fail>>,
     pub wait: Fact<Wait>,
     pub qa: Option<Result<Qa, Fail>>,
     pub carried: Option<Result<(), Fail>>,
@@ -291,6 +293,32 @@ impl<'a> Owing<'a> {
         })
     }
 
+    fn held(&self, stuck: &Value, known: &Known) -> Result<Turned, Need> {
+        let due = stuck["wayAt"]
+            .as_i64()
+            .is_none_or(|at| self.now - at >= WAY_EVERY);
+        if !self.again || !due {
+            return Ok(Turned::quiet(Turn::Holds(stuck.clone())));
+        }
+        let (issue, target) = (&self.owed.issue, stuck["target"].as_str().unwrap_or(""));
+        let way = known
+            .way
+            .as_ref()
+            .ok_or_else(|| Need::Way(target.to_string()))?;
+        Ok(match way {
+            Ok(true) => {
+                let line = format!("{issue}: Jira offers a way to {target} again");
+                Turned::said(Turn::Way, Some(line))
+            }
+            Ok(false) => {
+                let mut asked = stuck.clone();
+                asked["wayAt"] = json!(self.now);
+                Turned::quiet(Turn::Holds(asked))
+            }
+            Err(_) => Turned::quiet(Turn::Holds(stuck.clone())),
+        })
+    }
+
     pub fn decide(&self, known: &Known) -> Result<Turned, Need> {
         let Owed { issue, point, .. } = self.owed;
         let row: &str = if self.carries { "merge" } else { point };
@@ -313,14 +341,7 @@ impl<'a> Owing<'a> {
                 && flag["from"] == at.status.as_str()
                 && !flag["target"].as_str().is_some_and(passed)
         }) {
-            if self.again {
-                let target = stuck["target"].as_str().unwrap_or("");
-                if known.way.ok_or_else(|| Need::Way(target.to_string()))? {
-                    let line = format!("{issue}: Jira offers a way to {target} again");
-                    return Ok(Turned::said(Turn::Way, Some(line)));
-                }
-            }
-            return Ok(Turned::quiet(Turn::Holds(stuck.clone())));
+            return self.held(stuck, known);
         }
         if let Some(turned) = self.done_in_jira(status) {
             return Ok(turned);

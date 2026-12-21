@@ -802,3 +802,42 @@ fn only_a_finished_subtask_at_done_reads_its_merge_time() {
     assert_eq!(shelf.parses(), 2);
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+#[test]
+fn a_ticket_stuck_at_your_call_asks_jira_for_a_way_once_in_15_minutes() {
+    let (state_dir, mut conn, reg) = no_code_at_moving_jira("stuck-asks", "ABC-12", "pass");
+    let moves_to = json!({"story": {"status": "Verified", "how": "auto"}});
+    fs::write(
+        state_dir.config(),
+        json!({"me": "me", "tickets": {"jira_moves": moves_to}}).to_string(),
+    )
+    .unwrap();
+    let read = json!({"rows": [issue_row("ABC-12", "In Progress", "indeterminate", None)]});
+    Read::keep(&mut conn, Arc::new(read.clone()));
+    let asked = Arc::new(AtomicU32::new(0));
+    let reads = Arc::clone(&asked);
+    let mut board = no_code_board_reading("In Progress", "Story", move || {
+        reads.fetch_add(1, Ordering::SeqCst);
+    });
+    board.expect_move_ticket().times(0);
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    let follow = |conn: &mut Db, now: i64| {
+        with_claims(&state_dir, &board, |claims| {
+            moves.follow(&reg, conn, &board, claims, &read, now);
+        });
+    };
+    follow(&mut conn, NOW - 3600);
+    assert_eq!(Moves::flag(&conn, "ABC-12").unwrap()["state"], "stuck");
+    assert_eq!(Ticket::of(&conn, "ABC-12").step(), Some(Step::YourCall));
+    asked.store(0, Ordering::SeqCst);
+    let mut counts = Vec::new();
+    for now in [NOW, NOW + 60, NOW + 15 * 60] {
+        follow(&mut conn, now);
+        counts.push(asked.load(Ordering::SeqCst));
+    }
+    assert_eq!(counts, [1, 1, 2]);
+    assert_eq!(Ticket::of(&conn, "ABC-12").step(), Some(Step::YourCall));
+    let _ = fs::remove_dir_all(&state_dir);
+}

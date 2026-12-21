@@ -455,7 +455,7 @@ impl Moves<'_> {
                 ));
             }
             Need::Way(target) => {
-                known.way = Some(matches!((Mover { board }).way(issue, &target), Ok(true)));
+                known.way = Some((Mover { board }).way(issue, &target));
             }
             Need::Wait => {
                 let wait = if owing.owed.point == "merge" {

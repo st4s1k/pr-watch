@@ -202,10 +202,84 @@ fn a_stuck_slot_asks_jira_for_a_way_only_at_your_call() {
         Some(Need::Way("Pending".into()))
     );
     let way = Known {
-        way: Some(true),
+        way: Some(Ok(true)),
         ..read_columns()
     };
     assert_eq!(slot.decide(&way).map(|one| one.turn), Ok(Turn::Way));
+}
+
+fn stuck_flag() -> Value {
+    json!({"issue": KEY, "point": "pr", "state": "stuck", "from": "In Progress", "target": "Pending"})
+}
+
+#[test]
+fn a_stuck_slot_keeps_the_time_jira_said_no_way() {
+    let (one, rows, at) = (owed("pr"), wanted("auto"), in_progress());
+    let stuck = stuck_flag();
+    let mut slot = owing(&one, &rows, Some(&stuck), &at);
+    slot.again = true;
+    let no_way = Known {
+        way: Some(Ok(false)),
+        ..read_columns()
+    };
+    let mut asked = stuck_flag();
+    asked["wayAt"] = json!(T0);
+    assert_eq!(
+        slot.decide(&no_way).map(|one| one.turn),
+        Ok(Turn::Holds(asked))
+    );
+}
+
+#[test]
+fn a_stuck_slot_asks_jira_again_only_15_minutes_after_no_way() {
+    let (one, rows, at) = (owed("pr"), wanted("auto"), in_progress());
+    let mut stuck = stuck_flag();
+    stuck["wayAt"] = json!(T0);
+    let mut slot = owing(&one, &rows, Some(&stuck), &at);
+    slot.again = true;
+    slot.now = T0 + 15 * 60 - 1;
+    assert_eq!(
+        slot.decide(&read_columns()).map(|one| one.turn),
+        Ok(Turn::Holds(stuck.clone()))
+    );
+    slot.now = T0 + 15 * 60;
+    assert_eq!(
+        slot.decide(&read_columns()).err(),
+        Some(Need::Way("Pending".into()))
+    );
+}
+
+#[test]
+fn a_failed_way_ask_keeps_the_flag_so_the_next_check_asks_again() {
+    let (one, rows, at) = (owed("pr"), wanted("auto"), in_progress());
+    let stuck = stuck_flag();
+    let mut slot = owing(&one, &rows, Some(&stuck), &at);
+    slot.again = true;
+    let failed = Known {
+        way: Some(Err(Fail::Failed {
+            status: Some(500),
+            line: "Jira answered 500".into(),
+        })),
+        ..read_columns()
+    };
+    let Ok(Turned {
+        turn: Turn::Holds(kept),
+        ..
+    }) = slot.decide(&failed)
+    else {
+        panic!("a failed ask holds the flag");
+    };
+    assert_eq!(kept, stuck);
+    let next = owing(&one, &rows, Some(&kept), &at);
+    let next = Owing {
+        again: true,
+        now: T0 + 60,
+        ..next
+    };
+    assert_eq!(
+        next.decide(&read_columns()).err(),
+        Some(Need::Way("Pending".into()))
+    );
 }
 
 fn settle<'a>(step: Step, kept: Option<&'a Value>, turns: &'a [(&'a str, Turn)]) -> Settle<'a> {

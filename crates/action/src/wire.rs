@@ -9,9 +9,10 @@ pub const VERSION: u32 = 1;
 
 pub const NO_WORDS: &str = "none";
 
-pub const VALUED: [&str; 66] = [
+pub const VALUED: [&str; 67] = [
     "--add-reviewer",
     "--after",
+    "--after-pid",
     "--after-push",
     "--again",
     "--attempt",

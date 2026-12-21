@@ -6,7 +6,7 @@ use prw_types::window::Window;
 
 #[cfg(target_os = "macos")]
 #[test]
-fn app_command_passes_new_instance_flag_on_macos() {
+fn app_command_starts_no_new_instance_on_macos() {
     use std::path::Path;
 
     let bundle = Path::new("/Applications/PR Watch.app");
@@ -17,7 +17,6 @@ fn app_command_passes_new_instance_flag_on_macos() {
     assert_eq!(
         args,
         vec![
-            OsStr::new("-n"),
             OsStr::new("-g"),
             OsStr::new("/Applications/PR Watch.app"),
             OsStr::new("--args"),

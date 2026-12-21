@@ -11,6 +11,8 @@ use crate::OpenError;
 use prw_types::window::Window;
 
 const OPEN_LIMIT: Duration = Duration::from_secs(10);
+const RELAUNCH_WAIT: Duration = Duration::from_secs(30);
+const RELAUNCH_POLL: Duration = Duration::from_millis(200);
 
 pub struct Target<'a>(pub &'a Path);
 
@@ -36,11 +38,32 @@ impl Target<'_> {
     pub fn app_command(&self, window: Window) -> Command {
         let mut command = Command::new("open");
         command
-            .arg("-n")
             .arg("-g")
             .arg(self.0)
             .args(["--args", "--relaunched", window.word()]);
         command
+    }
+
+    pub fn waiter_command(
+        &self,
+        window: Window,
+        old_pid: u32,
+        exe_name: &std::ffi::OsStr,
+    ) -> Command {
+        let mut command = Command::new(self.0.join("Contents/MacOS").join(exe_name));
+        command
+            .args(["window", "--after-pid", &old_pid.to_string()])
+            .args(["--relaunched", window.word()]);
+        command
+    }
+
+    pub fn relaunch_after(&self, window: Window, old_pid: u32) -> Result<(), OpenError> {
+        wait_then(
+            old_pid,
+            &|pid| prw_types::computer::Computer::alive(pid),
+            &std::thread::sleep,
+            || run_opener(self.app_command(window), self.0, OPEN_LIMIT),
+        )
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -80,6 +103,26 @@ fn logged(line: &Value) -> Option<Result<(), OpenError>> {
     Some(write())
 }
 
+pub fn bundle_of(exe: &Path) -> Option<std::path::PathBuf> {
+    Some(exe.parent()?.parent()?.parent()?.to_path_buf())
+}
+
+fn wait_then<T>(
+    pid: u32,
+    alive: &dyn Fn(u32) -> bool,
+    pause: &dyn Fn(Duration),
+    then: impl FnOnce() -> T,
+) -> T {
+    let polls = RELAUNCH_WAIT.as_millis() / RELAUNCH_POLL.as_millis();
+    for _ in 0..polls {
+        if !alive(pid) {
+            break;
+        }
+        pause(RELAUNCH_POLL);
+    }
+    then()
+}
+
 fn run_opener(command: Command, target: &Path, limit: Duration) -> Result<(), OpenError> {
     match process::run_quiet(command, "open", limit) {
         Ok(()) => Ok(()),
@@ -92,7 +135,22 @@ fn run_opener(command: Command, target: &Path, limit: Duration) -> Result<(), Op
 
 #[cfg(target_os = "macos")]
 fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
-    run_opener(Target(bundle).app_command(window), bundle, OPEN_LIMIT)
+    let waiter = std::env::current_exe().ok().and_then(|exe| {
+        let name = exe.file_name()?.to_os_string();
+        Some(Target(bundle).waiter_command(window, std::process::id(), &name))
+    });
+    let Some(mut waiter) = waiter else {
+        return run_opener(Target(bundle).app_command(window), bundle, OPEN_LIMIT);
+    };
+    waiter
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    std::os::unix::process::CommandExt::process_group(&mut waiter, 0);
+    match waiter.spawn() {
+        Ok(_) => Ok(()),
+        Err(_) => run_opener(Target(bundle).app_command(window), bundle, OPEN_LIMIT),
+    }
 }
 
 #[cfg(not(target_os = "macos"))]

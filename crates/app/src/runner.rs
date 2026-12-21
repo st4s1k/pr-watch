@@ -14,6 +14,7 @@ use prw_cli::front::Front;
 use prw_cli::settings::SharedSettings;
 use prw_core::here::Here;
 use prw_core::log::{self, Logs};
+use prw_core::open::Target;
 use prw_core::spans::Spans;
 use prw_sessions::rogue::Rogue;
 use prw_store::applock::{AppLock, RESTART_WAIT};
@@ -22,9 +23,7 @@ use prw_store::store::Store;
 use prw_store::Role;
 use prw_switch::{OldFiles, Switch};
 use prw_types::clock;
-#[cfg(target_os = "macos")]
-use prw_types::failure::refused;
-use prw_types::failure::{usage, Reply};
+use prw_types::failure::{refused, usage, Reply};
 use prw_types::statedir::StateDir;
 use prw_types::window;
 use prw_window::appstart::AppStart;
@@ -99,6 +98,9 @@ impl Runner {
         match Action::parse(&words, &args) {
             Some(Action::WindowNotify(json)) => Self::notify(json),
             Some(Action::WindowIcon { path, size }) => Self::icon(path, size),
+            Some(Action::Window { relaunched, .. }) if args.has("--after-pid") => {
+                Self::relaunch_after(&args, relaunched)
+            }
             Some(Action::Window { relaunched, .. }) => {
                 let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
                 prw_types::uncounted::use_file(state_dir.sleep_spans());
@@ -120,6 +122,21 @@ impl Runner {
                 "usage: pr-watch-app [window [--app] [--relaunched shown|hidden] | window notify <json> | window icon <path> [--size <n>]]",
             )),
         }
+    }
+
+    fn relaunch_after(args: &Args, window: Option<window::Window>) -> Reply {
+        let pid = args
+            .flag("--after-pid")
+            .and_then(|text| text.parse::<u32>().ok())
+            .ok_or_else(|| usage("--after-pid needs the old app's process id"))?;
+        let bundle = std::env::current_exe()
+            .ok()
+            .and_then(|exe| prw_core::open::bundle_of(&exe))
+            .ok_or_else(|| usage("the app's folder is not found"))?;
+        Target(&bundle)
+            .relaunch_after(window.unwrap_or(window::Window::Shown), pid)
+            .map(|()| String::new())
+            .map_err(refused)
     }
 
     pub fn notify(json: &str) -> Reply {

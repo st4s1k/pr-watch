@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### After an update the new app starts once the old one has quit
+
+- **Fixed** After an update, the Dock keeps one PR Watch icon, so you no longer restart the Dock.
+  The old app now hands the restart to a small helper. The helper waits until the old app has quit, up to 30 seconds. It then starts the new app as the one normal copy.
+
 ### The span log records each page read
 
 - **Changed** The span log records each page read with its time, CPU and cause.

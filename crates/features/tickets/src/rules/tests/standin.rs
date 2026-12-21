@@ -318,3 +318,79 @@ fn standin_moves_once_across_three_checks_and_never_swings() {
     };
     assert_eq!(slot3.decide(&known3).map(|t| t.turn), Ok(Turn::Passed));
 }
+
+fn ended_standin(story_moved: bool) -> StandInInput {
+    StandInInput {
+        finish_in_jira: true,
+        story_yours: true,
+        teammates: Teammates::Ended,
+        own: Vec::new(),
+        story_at: Standing {
+            status: "In Progress".into(),
+            category: "indeterminate".into(),
+        },
+        story_moved,
+    }
+}
+
+fn ready_to_test() -> Standing {
+    Standing {
+        status: "Ready to Test".into(),
+        category: "indeterminate".into(),
+    }
+}
+
+fn walk() -> Known {
+    let columns: Columns = [
+        vec!["In Progress".into()],
+        vec!["Ready to Test".into()],
+        vec!["Closed".into()],
+    ]
+    .into_iter()
+    .collect();
+    Known {
+        columns: Fact::Read(Some(columns)),
+        qa: Some(Ok(Qa::Can)),
+        wait: Fact::Read(None),
+        ..Known::default()
+    }
+}
+
+#[test]
+fn after_teammates_ended_a_subtask_at_the_story_status_moves_on_once_the_story_moved() {
+    let owed = Owed {
+        issue: "ABC-14".into(),
+        point: "merge",
+        words: "Its PR merged",
+    };
+    let wanted: Vec<(&'static str, Row)> = vec![
+        ("merge", (Some("Closed".into()), "auto".into())),
+        ("story", (Some("Ready to Test".into()), "auto".into())),
+    ];
+    let at = ready_to_test();
+    let slot = |story_moved: bool, carries: bool| Owing {
+        owed: &owed,
+        carries,
+        wanted: &wanted,
+        before: None,
+        at: &at,
+        again: false,
+        full: false,
+        now: 1000,
+        standin: Some(ended_standin(story_moved)),
+    };
+    assert_eq!(
+        slot(true, false).decide(&walk()).err(),
+        Some(Need::Move("Closed".into()))
+    );
+    assert_eq!(
+        slot(false, false).decide(&walk()).map(|t| t.turn),
+        Ok(Turn::Passed)
+    );
+    let carried = slot(false, true).decide(&walk()).unwrap();
+    assert!(matches!(carried.turn, Turn::Holds(_)), "{carried:?}");
+    assert_eq!(
+        carried.line.as_deref(),
+        Some("ABC-14: asks to move to Closed")
+    );
+}

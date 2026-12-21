@@ -339,3 +339,111 @@ fn declined_slot_is_passed_without_asking() {
         .unwrap();
     assert_eq!(turned.turn, Turn::Passed);
 }
+
+#[test]
+fn a_turn_ends_the_walk_when_it_holds_is_blocked_or_offers_a_way() {
+    assert!(Turn::Holds(json!({})).ends());
+    assert!(Turn::Blocked { wait_stands: false }.ends());
+    assert!(Turn::Way.ends());
+    assert!(!Turn::Passed.ends());
+    assert!(!Turn::At("Pending".into()).ends());
+}
+
+#[test]
+fn a_fact_is_found_only_once_read_with_something_in_it() {
+    assert_eq!(Fact::Read(Some(3)).found(), Some(&3));
+    assert_eq!(Fact::<u8>::Read(None).found(), None);
+    assert_eq!(Fact::<u8>::Unread.found(), None);
+}
+
+#[test]
+fn an_empty_qa_note_asks_for_the_note_on_the_story_move_only() {
+    let at = in_progress();
+    let link = "https://jira.test/browse/PRJ-1";
+    let story = owed("story");
+    let story_rows = vec![("story", (Some("Ready to Test".into()), "auto".into()))];
+    let mut known = read_columns();
+    known.wait = Fact::Read(None);
+    known.qa = Some(Ok(Qa::Empty(link.into())));
+    let turned = owing(&story, &story_rows, None, &at)
+        .decide(&known)
+        .unwrap();
+    let Turn::Holds(asked) = &turned.turn else {
+        panic!("{turned:?}");
+    };
+    assert_eq!(asked["note"], json!(true));
+    assert_eq!(asked["url"], json!(link));
+    assert_eq!(turned.line.as_deref(), Some("PRJ-1: asks for its QA note"));
+
+    let merge = owed("merge");
+    let merge_rows = vec![("merge", (Some("Ready to Test".into()), "auto".into()))];
+    assert_eq!(
+        owing(&merge, &merge_rows, None, &at).decide(&known).err(),
+        Some(Need::Move("Ready to Test".into()))
+    );
+}
+
+fn asked_before(point: &str, target: &str, note: bool) -> Value {
+    json!({"issue": KEY, "point": point, "state": "asked", "target": target, "note": note, "said": "asked"})
+}
+
+#[test]
+fn the_ask_for_a_qa_note_is_said_once_while_it_stands_for_the_same_target() {
+    let at = in_progress();
+    let story = owed("story");
+    let rows = vec![("story", (Some("Ready to Test".into()), "auto".into()))];
+    let mut known = read_columns();
+    known.wait = Fact::Read(None);
+    known.qa = Some(Ok(Qa::Empty("https://jira.test/browse/PRJ-1".into())));
+    let cases = [
+        (
+            "the same note ask stands",
+            asked_before("story", "Ready to Test", true),
+            None,
+        ),
+        (
+            "a note ask for another target",
+            asked_before("story", "Testing", true),
+            Some("PRJ-1: asks for its QA note"),
+        ),
+        (
+            "a move ask for the same target",
+            asked_before("story", "Ready to Test", false),
+            Some("PRJ-1: asks for its QA note"),
+        ),
+    ];
+    for (name, before, want) in cases {
+        let turned = owing(&story, &rows, Some(&before), &at)
+            .decide(&known)
+            .unwrap();
+        assert!(matches!(turned.turn, Turn::Holds(_)), "{name}");
+        assert_eq!(turned.line.as_deref(), want, "{name}");
+    }
+}
+
+#[test]
+fn a_move_ask_that_stands_for_the_same_target_is_kept_quietly_unless_fully_automatic() {
+    let (one, rows, at) = (owed("pr"), wanted("ask"), in_progress());
+    let before = asked_before("pr", "Pending", false);
+    let turned = owing(&one, &rows, Some(&before), &at)
+        .decide(&read_columns())
+        .unwrap();
+    assert_eq!(turned.turn, Turn::Holds(before.clone()));
+    assert_eq!(turned.line, None);
+
+    let other = asked_before("pr", "Testing", false);
+    let turned = owing(&one, &rows, Some(&other), &at)
+        .decide(&read_columns())
+        .unwrap();
+    assert_eq!(
+        turned.line.as_deref(),
+        Some("PRJ-1: asks to move to Pending")
+    );
+
+    let mut full = owing(&one, &rows, Some(&before), &at);
+    full.full = true;
+    assert_eq!(
+        full.decide(&read_columns()).err(),
+        Some(Need::Move("Pending".into()))
+    );
+}

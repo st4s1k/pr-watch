@@ -125,7 +125,7 @@ fn transition_list(items: &[(&str, &str, &str)]) -> Vec<Transition> {
 
 fn ticket_state(status: &str, category: &str, kind: &str) -> BoardTicket {
     BoardTicket::from_rest(
-        &json!({"key": "PRJ-2", "fields": {
+        json!({"key": "PRJ-2", "fields": {
             "status": {"name": status, "statusCategory": {"key": category}},
             "issuetype": {"name": kind},
             "project": {"key": "PRJ"},

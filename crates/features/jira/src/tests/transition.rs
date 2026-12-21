@@ -18,7 +18,7 @@ fn board() -> MockTicketBoard {
         .with(eq(tk("PRJ-1")), eq(TicketScope::Status))
         .returning(|_, _| {
             Ok(Ticket::from_rest(
-                &json!({"key": "PRJ-1", "fields": {"status": {"name": "To Do"}}}),
+                json!({"key": "PRJ-1", "fields": {"status": {"name": "To Do"}}}),
                 None,
                 &[],
                 false,

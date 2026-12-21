@@ -14,7 +14,7 @@ fn transition(id: &str, to_name: &str) -> Transition {
 
 fn sample_ticket(key: &str, status: &str) -> BoardTicket {
     BoardTicket::from_rest(
-        &json!({"key": key, "fields": {"status": {"name": status}}}),
+        json!({"key": key, "fields": {"status": {"name": status}}}),
         None,
         &[],
         false,

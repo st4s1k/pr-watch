@@ -323,3 +323,46 @@ fn rest_board_batch_reads_error_when_page_limit_reached_with_token() {
         assert!(matches!(err, Fail::Failed { status: None, .. }), "{err:?}");
     }
 }
+
+#[test]
+fn my_tickets_reads_two_pages_with_descriptions_in_order() {
+    let doc_one = json!({
+        "type": "doc",
+        "version": 1,
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": "First page doc"}]}]
+    });
+    let doc_two = json!({
+        "type": "doc",
+        "version": 1,
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Second page doc"}]}]
+    });
+    let mut first = sample_issue("PRJ-1", "First");
+    first["fields"]["description"] = doc_one.clone();
+    let mut second = sample_issue("PRJ-2", "Second");
+    second["fields"]["description"] = doc_two.clone();
+    let page1 = json!({
+        "issues": [first],
+        "nextPageToken": "tok-2",
+        "isLast": false
+    })
+    .to_string();
+    let page2 = json!({
+        "issues": [second],
+        "isLast": true
+    })
+    .to_string();
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/field", "[]"),
+        ("POST /rest/api/3/search/jql ~tok-2", &page2),
+        ("POST /rest/api/3/search/jql", &page1),
+    ]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+
+    let list = board.my_tickets(&[]).unwrap();
+
+    assert_eq!(list.tickets.len(), 2);
+    assert_eq!(list.tickets[0].key.as_str(), "PRJ-1");
+    assert_eq!(list.tickets[0].description, doc_one);
+    assert_eq!(list.tickets[1].key.as_str(), "PRJ-2");
+    assert_eq!(list.tickets[1].description, doc_two);
+}

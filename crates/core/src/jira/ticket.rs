@@ -219,7 +219,7 @@ impl Ticket {
     }
 
     pub fn from_rest(
-        raw: &Value,
+        raw: Value,
         sprint_field: Option<&str>,
         points_fields: &[String],
         keep_raw: bool,
@@ -229,7 +229,7 @@ impl Ticket {
 
     pub fn from_rest_for(
         key: &TicketKey,
-        raw: &Value,
+        raw: Value,
         sprint_field: Option<&str>,
         points_fields: &[String],
         keep_raw: bool,
@@ -238,7 +238,7 @@ impl Ticket {
     }
 
     fn parse_rest(
-        raw: &Value,
+        mut raw: Value,
         known_key: Option<&TicketKey>,
         sprint_field: Option<&str>,
         points_fields: &[String],
@@ -254,7 +254,7 @@ impl Ticket {
                 line: "Jira answered with no ticket key".into(),
             })?,
         };
-        let fields = &raw["fields"];
+        let fields = &mut raw["fields"];
         let parent_value = &fields["parent"];
         let parent = parent_value["key"]
             .as_str()
@@ -326,48 +326,61 @@ impl Ticket {
                 created: file["created"].as_str().unwrap_or("").to_string(),
             })
             .collect();
-        Ok(Self {
-            key,
-            summary: fields["summary"].as_str().unwrap_or("").to_string(),
-            status: TicketStatus {
-                name: fields["status"]["name"].as_str().unwrap_or("").to_string(),
-                category: fields["status"]["statusCategory"]["key"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string(),
-            },
-            issue_type: IssueType {
-                name: fields["issuetype"]["name"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string(),
-                subtask: fields["issuetype"]["subtask"].as_bool().unwrap_or(false),
-            },
-            project: fields["project"]["key"].as_str().unwrap_or("").to_string(),
-            priority: fields["priority"]["name"]
+        let summary = fields["summary"].as_str().unwrap_or("").to_string();
+        let status = TicketStatus {
+            name: fields["status"]["name"].as_str().unwrap_or("").to_string(),
+            category: fields["status"]["statusCategory"]["key"]
                 .as_str()
                 .unwrap_or("")
                 .to_string(),
-            assignee: fields["assignee"]
-                .is_object()
-                .then(|| Person::from_rest(&fields["assignee"])),
+        };
+        let issue_type = IssueType {
+            name: fields["issuetype"]["name"]
+                .as_str()
+                .unwrap_or("")
+                .to_string(),
+            subtask: fields["issuetype"]["subtask"].as_bool().unwrap_or(false),
+        };
+        let project = fields["project"]["key"].as_str().unwrap_or("").to_string();
+        let priority = fields["priority"]["name"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let assignee = fields["assignee"]
+            .is_object()
+            .then(|| Person::from_rest(&fields["assignee"]));
+        let updated = fields["updated"].as_str().unwrap_or("").to_string();
+        let comment_total = fields["comment"]["total"].as_i64();
+        let raw_fields = if keep_raw {
+            fields.clone()
+        } else {
+            Value::Null
+        };
+        let description = fields
+            .get_mut("description")
+            .map(Value::take)
+            .unwrap_or(Value::Null);
+        Ok(Self {
+            key,
+            summary,
+            status,
+            issue_type,
+            project,
+            priority,
+            assignee,
             parent,
             labels,
             components,
             sprints,
             points,
-            description: fields["description"].clone(),
-            updated: fields["updated"].as_str().unwrap_or("").to_string(),
+            description,
+            updated,
             comments,
-            comment_total: fields["comment"]["total"].as_i64(),
+            comment_total,
             links,
             subtasks,
             attachments,
-            raw_fields: if keep_raw {
-                fields.clone()
-            } else {
-                Value::Null
-            },
+            raw_fields,
         })
     }
 

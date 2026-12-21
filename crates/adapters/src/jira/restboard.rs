@@ -154,14 +154,22 @@ impl RestBoard {
             if let Some(token) = &token {
                 body["nextPageToken"] = json!(token);
             }
-            let page = jira.search(&body, number)?;
-            let listed = page["issues"].as_array().ok_or_else(|| Fail::Failed {
-                status: None,
-                line: "Jira's search answered with no list of issues".into(),
-            })?;
-            found.extend(listed.iter().cloned());
-            token = page["nextPageToken"].as_str().map(String::from);
-            if page["isLast"].as_bool().unwrap_or(false) || token.is_none() {
+            let mut page = jira.search(&body, number)?;
+            let next_token = page["nextPageToken"].as_str().map(String::from);
+            let is_last = page["isLast"].as_bool().unwrap_or(false);
+            let Value::Array(listed) = page
+                .get_mut("issues")
+                .map(Value::take)
+                .unwrap_or(Value::Null)
+            else {
+                return Err(Fail::Failed {
+                    status: None,
+                    line: "Jira's search answered with no list of issues".into(),
+                });
+            };
+            found.extend(listed);
+            token = next_token;
+            if is_last || token.is_none() {
                 return Ok(found);
             }
         }
@@ -176,8 +184,22 @@ impl RestBoard {
         fields.extend(ids.sprint.as_deref());
         fields.extend(ids.points.iter().map(String::as_str));
         Self::search_pages(jira, jql, &fields)?
-            .iter()
+            .into_iter()
             .map(|raw| Ticket::from_rest(raw, ids.sprint.as_deref(), &ids.points, false))
+            .collect()
+    }
+
+    fn parse_page_issues(page: &mut Value) -> Result<Vec<Ticket>, Fail> {
+        let Value::Array(listed) = page
+            .get_mut("issues")
+            .map(Value::take)
+            .unwrap_or(Value::Null)
+        else {
+            return Ok(Vec::new());
+        };
+        listed
+            .into_iter()
+            .map(|raw| Ticket::from_rest(raw, None, &[], false))
             .collect()
     }
 
@@ -240,14 +262,16 @@ impl RestBoard {
         match answer {
             Ok(issues) => {
                 let mut by_key: HashMap<TicketKey, Result<Ticket, Fail>> = HashMap::new();
-                for raw in &issues {
+                for raw in issues {
+                    let raw_key = raw["key"]
+                        .as_str()
+                        .and_then(|one| one.parse::<TicketKey>().ok());
                     match Ticket::from_rest(raw, sprint_field, &[], false) {
                         Ok(ticket) => {
                             by_key.insert(ticket.key.clone(), Ok(ticket));
                         }
                         Err(fail) => {
-                            if let Some(Ok(key)) = raw["key"].as_str().map(str::parse::<TicketKey>)
-                            {
+                            if let Some(key) = raw_key {
                                 by_key.insert(key, Err(fail));
                             }
                         }
@@ -474,7 +498,7 @@ impl TicketBoard for RestBoard {
                     None => format!("/rest/api/3/issue/{key}?fields=assignee,status"),
                 };
                 let raw = jira.get(&path)?;
-                return Ticket::from_rest_for(key, &raw, ids.sprint.as_deref(), &[], false);
+                return Ticket::from_rest_for(key, raw, ids.sprint.as_deref(), &[], false);
             }
             TicketScope::Print => (
                 format!(
@@ -497,11 +521,11 @@ impl TicketBoard for RestBoard {
                     None => format!("/rest/api/3/issue/{key}?fields=parent,issuetype"),
                 };
                 let raw = jira.get(&path)?;
-                return Ticket::from_rest_for(key, &raw, ids.sprint.as_deref(), &[], false);
+                return Ticket::from_rest_for(key, raw, ids.sprint.as_deref(), &[], false);
             }
         };
         let raw = jira.get(&path)?;
-        Ticket::from_rest_for(key, &raw, sprint_field, &[], keep_raw)
+        Ticket::from_rest_for(key, raw, sprint_field, &[], keep_raw)
     }
 
     fn read_tickets(&self, keys: &[TicketKey], scope: TicketScope) -> Vec<BatchItem<Ticket>> {
@@ -585,7 +609,7 @@ impl TicketBoard for RestBoard {
 
     fn search_text(&self, query: &str, max_results: usize) -> Result<Vec<Ticket>, Fail> {
         let jql = format!("text ~ {}", Self::quoted(&Self::quoted(query)));
-        let found = self.jira()?.search(
+        let mut found = self.jira()?.search(
             &json!({
                 "jql": jql,
                 "fields": ["summary", "status"],
@@ -593,12 +617,7 @@ impl TicketBoard for RestBoard {
             }),
             1,
         )?;
-        found["issues"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|raw| Ticket::from_rest(raw, None, &[], false))
-            .collect()
+        Self::parse_page_issues(&mut found)
     }
 
     fn board_tickets(
@@ -620,7 +639,7 @@ impl TicketBoard for RestBoard {
             ),
             None => format!("{scope}statusCategory != Done ORDER BY updated DESC"),
         };
-        let found = self.jira()?.search(
+        let mut found = self.jira()?.search(
             &json!({
                 "jql": jql,
                 "fields": ["summary", "status", "assignee"],
@@ -628,12 +647,7 @@ impl TicketBoard for RestBoard {
             }),
             1,
         )?;
-        found["issues"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|raw| Ticket::from_rest(raw, None, &[], false))
-            .collect()
+        Self::parse_page_issues(&mut found)
     }
 
     fn recent_created(
@@ -645,7 +659,7 @@ impl TicketBoard for RestBoard {
             || format!("project = {project}"),
             |key| format!("parent = {key}"),
         );
-        let found = self.jira()?.search(
+        let mut found = self.jira()?.search(
             &json!({
                 "jql": format!("{place} AND creator = currentUser() AND created >= -10m"),
                 "fields": ["summary", "parent"],
@@ -653,12 +667,7 @@ impl TicketBoard for RestBoard {
             }),
             1,
         )?;
-        found["issues"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|raw| Ticket::from_rest(raw, None, &[], false))
-            .collect()
+        Self::parse_page_issues(&mut found)
     }
 
     fn status_samples(
@@ -678,7 +687,7 @@ impl TicketBoard for RestBoard {
         if !issue_type.is_empty() {
             let _ = write!(jql, " AND issuetype = \"{issue_type}\"");
         }
-        let page = self.jira()?.search(
+        let mut page = self.jira()?.search(
             &json!({
                 "jql": jql,
                 "fields": ["status"],
@@ -686,12 +695,7 @@ impl TicketBoard for RestBoard {
             }),
             1,
         )?;
-        page["issues"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|raw| Ticket::from_rest(raw, None, &[], false))
-            .collect()
+        Self::parse_page_issues(&mut page)
     }
 
     fn export_xml(&self, key: &TicketKey) -> Result<String, Fail> {

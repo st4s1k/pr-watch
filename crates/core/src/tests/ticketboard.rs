@@ -408,7 +408,7 @@ fn ticket_from_rest_reads_parent_labels_sprint_points_comments_and_adf() {
     });
 
     let full = Ticket::from_rest(
-        &raw,
+        raw.clone(),
         Some("customfield_10020"),
         &["customfield_10016".to_string()],
         true,
@@ -462,12 +462,12 @@ fn ticket_from_rest_reads_parent_labels_sprint_points_comments_and_adf() {
     assert_eq!(full.attachments[0].filename, "log.txt");
     assert_eq!(full.raw_fields["customfield_999"]["id"], "team-1");
 
-    let no_sprint_field = Ticket::from_rest(&raw, None, &[], false).unwrap();
+    let no_sprint_field = Ticket::from_rest(raw, None, &[], false).unwrap();
     assert_eq!(no_sprint_field.sprints, None);
     assert!(no_sprint_field.raw_fields.is_null());
 
     let empty_sprint = Ticket::from_rest(
-        &json!({"key": "PRJ-44", "fields": {}}),
+        json!({"key": "PRJ-44", "fields": {}}),
         Some("customfield_10020"),
         &[],
         false,
@@ -482,7 +482,7 @@ fn ticket_from_rest_for_uses_known_key_when_omitted_and_rejects_bad_key() {
 
     let omitted = Ticket::from_rest_for(
         &known,
-        &json!({"fields": {"status": {"name": "Open"}}}),
+        json!({"fields": {"status": {"name": "Open"}}}),
         None,
         &[],
         false,
@@ -493,7 +493,7 @@ fn ticket_from_rest_for_uses_known_key_when_omitted_and_rejects_bad_key() {
 
     let moved = Ticket::from_rest_for(
         &known,
-        &json!({"key": "NEW-9", "fields": {}}),
+        json!({"key": "NEW-9", "fields": {}}),
         None,
         &[],
         false,
@@ -503,7 +503,7 @@ fn ticket_from_rest_for_uses_known_key_when_omitted_and_rejects_bad_key() {
 
     let bad = Ticket::from_rest_for(
         &known,
-        &json!({"key": "not-a-key", "fields": {}}),
+        json!({"key": "not-a-key", "fields": {}}),
         None,
         &[],
         false,
@@ -515,13 +515,33 @@ fn ticket_from_rest_for_uses_known_key_when_omitted_and_rejects_bad_key() {
         "{bad}"
     );
 
-    let missing = Ticket::from_rest(&json!({"fields": {}}), None, &[], false).unwrap_err();
+    let missing = Ticket::from_rest(json!({"fields": {}}), None, &[], false).unwrap_err();
     assert!(
         missing
             .to_string()
             .contains("Jira answered with no ticket key"),
         "{missing}"
     );
+}
+
+#[test]
+fn ticket_from_rest_takes_owned_value_and_moves_description() {
+    let adf = json!({
+        "type": "doc",
+        "version": 1,
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Owned doc"}]}]
+    });
+    let raw = json!({
+        "key": "PRJ-77",
+        "fields": {
+            "summary": "Move it",
+            "description": adf,
+            "updated": "2026-12-01T10:00:00.000+0000"
+        }
+    });
+    let ticket = Ticket::from_rest(raw, None, &[], false).unwrap();
+    assert_eq!(ticket.key.as_str(), "PRJ-77");
+    assert_eq!(ticket.description, adf);
 }
 
 #[test]

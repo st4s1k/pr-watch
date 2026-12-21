@@ -221,7 +221,7 @@ pub(crate) fn found_people(query: &str) -> Vec<Person> {
 
 pub(crate) fn screen_ticket(key: &prw_types::TicketKey) -> Result<Ticket, Fail> {
     let raw = read(&format!("/rest/api/3/issue/{key}"))?;
-    Ticket::from_rest(&raw, None, &[], true)
+    Ticket::from_rest(raw, None, &[], true)
 }
 
 pub(crate) fn screen_types(project: &str) -> Result<Vec<IssueTypeSpec>, Fail> {

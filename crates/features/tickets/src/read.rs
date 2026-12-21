@@ -91,17 +91,26 @@ pub fn blockers(row: &Value) -> impl Iterator<Item = &str> {
         .filter_map(|one| one.as_str().or_else(|| one["key"].as_str()))
 }
 
-fn row(site: &str, ticket: &Ticket, me: Option<&prw_types::AccountId>) -> Value {
+fn row(site: &str, ticket: Ticket, me: Option<&prw_types::AccountId>) -> Value {
+    let url = format!("{site}/browse/{}", ticket.key);
     let sprints = ticket.sprints.as_deref().unwrap_or(&[]);
+    let active_sprint = sprint(sprints);
+    let past_sprint = past(sprints);
+    let blocked = blocked_by(site, &ticket);
+    let mine = ticket
+        .assignee
+        .as_ref()
+        .is_some_and(|one| me.is_some_and(|me_id| one.account_id.as_ref() == Some(me_id)));
+    let assignee = ticket
+        .assignee
+        .map_or_else(String::new, |one| one.display_name);
     let parent = ticket
         .parent
-        .as_ref()
         .map(|parent| json!({"key": parent.key, "title": parent.summary}));
-    let assignee = ticket.assignee.as_ref();
     json!({
         "key": ticket.key,
         "title": ticket.summary,
-        "url": format!("{site}/browse/{}", ticket.key),
+        "url": url,
         "status": ticket.status.name,
         "category": ticket.status.category,
         "type": ticket.issue_type.name,
@@ -109,12 +118,12 @@ fn row(site: &str, ticket: &Ticket, me: Option<&prw_types::AccountId>) -> Value 
         "priority": ticket.priority,
         "points": ticket.points,
         "parent": parent,
-        "sprint": sprint(sprints),
-        "past": past(sprints),
-        "assignee": assignee.map_or("", |one| one.display_name.as_str()),
+        "sprint": active_sprint,
+        "past": past_sprint,
+        "assignee": assignee,
         "updated": ticket.updated,
-        "mine": assignee.is_some_and(|one| me.is_some_and(|me_id| one.account_id.as_ref() == Some(me_id))),
-        "blockedBy": blocked_by(site, ticket),
+        "mine": mine,
+        "blockedBy": blocked,
         "descriptionDoc": ticket.description,
         "components": ticket.components,
     })
@@ -188,7 +197,7 @@ impl Read {
         let list = board.my_tickets(testing)?;
         let mine: Vec<Value> = list
             .tickets
-            .iter()
+            .into_iter()
             .map(|ticket| {
                 let mut one = row(&site, ticket, me_id);
                 let tested = testing.iter().any(|name| one["status"] == name.as_str());
@@ -200,7 +209,7 @@ impl Read {
         let family = if parents.is_empty() {
             Vec::new()
         } else {
-            Self::family_of(&site, me_id, &mine, &board.subtasks_of(&parents)?)
+            Self::family_of(&site, me_id, &mine, board.subtasks_of(&parents)?)
         };
         let had = kept["rows"].as_array().map_or(0, Vec::len);
         if had > 0 && mine.is_empty() {
@@ -248,7 +257,7 @@ impl Read {
         site: &str,
         me_id: Option<&prw_types::AccountId>,
         mine: &[Value],
-        found: &[Ticket],
+        found: Vec<Ticket>,
     ) -> Vec<Value> {
         let have: HashSet<&str> = mine
             .iter()
@@ -259,13 +268,13 @@ impl Read {
             })
             .collect();
         found
-            .iter()
-            .map(|ticket| row(site, ticket, me_id))
-            .filter(|one| {
+            .into_iter()
+            .filter(|ticket| {
                 #[cfg(test)]
                 KEY_LOOKUPS.set(KEY_LOOKUPS.get() + 1);
-                !one["key"].as_str().is_some_and(|key| have.contains(key))
+                !have.contains(ticket.key.as_str())
             })
+            .map(|ticket| row(site, ticket, me_id))
             .collect()
     }
 

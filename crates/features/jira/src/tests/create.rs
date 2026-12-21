@@ -35,14 +35,14 @@ fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoar
         .expect_read_ticket()
         .returning(move |key, scope| match (key.as_str(), scope) {
             ("PRJ-5", TicketScope::Full) => Ok(Ticket::from_rest(
-                &json!({"key": "PRJ-5", "fields": {"labels": labels}}),
+                json!({"key": "PRJ-5", "fields": {"labels": labels}}),
                 None,
                 &[],
                 false,
             )
             .unwrap()),
             ("PRJ-100", TicketScope::Assignee) => Ok(Ticket::from_rest(
-                &json!({"key": "PRJ-100", "fields": {"assignee": {"accountId": assignee}}}),
+                json!({"key": "PRJ-100", "fields": {"assignee": {"accountId": assignee}}}),
                 None,
                 &[],
                 false,
@@ -146,7 +146,7 @@ fn the_labels_the_caller_names_win_over_the_siblings() {
 #[test]
 fn a_ticket_made_already_is_not_made_again_and_another_parents_is_made() {
     let found = vec![Ticket::from_rest(
-        &json!({"key": "PRJ-8",
+        json!({"key": "PRJ-8",
         "fields": {"summary": "A task", "parent": {"key": "PRJ-100"}}}),
         None,
         &[],
@@ -184,7 +184,7 @@ fn board_for_other() -> MockTicketBoard {
         .with(eq("PRJ"), eq(Some(tk("PRJ-7"))))
         .returning(|_, _| {
             Ok(vec![Ticket::from_rest(
-                &json!({"key": "PRJ-8",
+                json!({"key": "PRJ-8",
                 "fields": {"summary": "A task", "parent": {"key": "PRJ-100"}}}),
                 None,
                 &[],

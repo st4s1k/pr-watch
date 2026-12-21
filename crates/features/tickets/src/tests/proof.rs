@@ -367,7 +367,7 @@ fn issue_row(key: &str, status: JiraStatus, mine: bool) -> Value {
 
 fn board_ticket(key: &str, status: JiraStatus) -> BoardTicket {
     BoardTicket::from_rest(
-        &json!({
+        json!({
             "key": key,
             "fields": {
                 "status": {

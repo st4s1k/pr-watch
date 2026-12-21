@@ -74,18 +74,11 @@ mod tables {
         }
 
         fn run(&mut self, now: i64) -> Vec<String> {
+            let parts = crate::runparts::RunParts::new();
             Remind {
                 run: &crate::ticketrun::TicketRun {
-                    state_dir: &self.state_dir,
-                    sessions: &prw_core::sessions::MockSessions::new(),
-                    programs: &prw_core::programs::MockPrograms::new(),
-                    claude: &prw_core::cli::provider::MockProvider::new(),
-                    sorting: &crate::runparts::RunParts::sorting(),
                     notifier: &self.notifier,
-                    jira: None,
-                    git: None,
-                    branches: None,
-                    reads: None,
+                    ..parts.run(&self.state_dir, None)
                 },
             }
             .run(&self.reg, &mut self.conn, now)

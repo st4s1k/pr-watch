@@ -52,6 +52,7 @@ impl TicketWords<'_> {
             sessions: adapters.sessions(),
             programs: adapters.programs(),
             claude: adapters.claude(),
+            sorting: prw_backend::BackendParts::sorting(adapters),
             notifier: adapters.notifier(),
             jira,
             git: adapters.git(),

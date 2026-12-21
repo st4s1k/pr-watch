@@ -103,6 +103,7 @@ pub(crate) struct TestParts {
     pub(crate) sessions: MockSessions,
     pub(crate) programs: MockPrograms,
     pub(crate) claude: MockProvider,
+    pub(crate) sorting: crate::Sorting,
     notifier: MockNotifier,
     pub(crate) board: MockTicketBoard,
     reads: Arc<AtomicUsize>,
@@ -131,6 +132,7 @@ impl TestParts {
             sessions,
             programs: MockPrograms::new(),
             claude: MockProvider::new(),
+            sorting: crate::Sorting::new(std::sync::Arc::new(MockProvider::new())),
             notifier: MockNotifier::new(),
             board,
             reads: Arc::new(AtomicUsize::new(0)),
@@ -175,6 +177,9 @@ impl BackendParts for TestParts {
 
     fn claude(&self) -> &dyn Provider {
         &self.claude
+    }
+    fn sorting(&self) -> &crate::Sorting {
+        &self.sorting
     }
 
     fn notifier(&self) -> &dyn Notifier {

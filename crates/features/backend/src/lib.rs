@@ -67,5 +67,6 @@ pub mod writer;
 
 pub use checker::Checker;
 pub use parts::BackendParts;
+pub use prw_tickets::Sorting;
 pub use readpath::ReadPath;
 pub use runtime::AppRuntime;

@@ -118,7 +118,7 @@ fn looks_of_the_triage_step(stories: usize) -> (usize, usize) {
     let mut claude = MockProvider::new();
     claude.expect_turn().returning(|_| Ok("{}".into()));
     let claude = std::sync::Arc::new(claude);
-    let sorting = crate::Sorting::new(claude.clone());
+    let sorting = crate::Sorting::new(std::sync::Arc::clone(&claude) as _);
     let notifier = MockNotifier::new();
     let parts = crate::triage::TriageParts {
         state_dir: &world.dir,

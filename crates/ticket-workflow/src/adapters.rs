@@ -1,7 +1,7 @@
 use std::ops::Deref;
 use std::sync::Arc;
 
-use prw_backend::BackendParts;
+use prw_backend::{BackendParts, Sorting};
 use prw_cli::adapters::Adapters;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
@@ -15,15 +15,22 @@ use prw_core::tokens::Tokens;
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
 
-pub struct AppAdapters(Arc<Adapters>);
+pub struct AppAdapters {
+    adapters: Arc<Adapters>,
+    sorting: Sorting,
+}
 
 impl AppAdapters {
     pub fn new(state_dir: &StateDir) -> Self {
-        Self(Arc::new(Adapters::new(state_dir)))
+        let adapters = Adapters::new(state_dir);
+        Self {
+            sorting: Sorting::new(adapters.watcher_claude()),
+            adapters: Arc::new(adapters),
+        }
     }
 
     pub fn inner(&self) -> &Adapters {
-        &self.0
+        &self.adapters
     }
 
     pub fn rebases(&self) -> Result<prw_rebase::Rebases<'_>, &str> {
@@ -35,7 +42,7 @@ impl Deref for AppAdapters {
     type Target = Adapters;
 
     fn deref(&self) -> &Self::Target {
-        &self.0
+        &self.adapters
     }
 }
 
@@ -70,6 +77,10 @@ impl BackendParts for AppAdapters {
 
     fn claude(&self) -> &dyn Provider {
         Adapters::claude(self)
+    }
+
+    fn sorting(&self) -> &Sorting {
+        &self.sorting
     }
 
     fn notifier(&self) -> &dyn Notifier {

@@ -80,7 +80,7 @@ impl Sorting {
         if under.is_some() {
             return Ok(());
         }
-        let (sent, reply) = mpsc::channel();
+        let (sent, reply) = mpsc::sync_channel(1);
         let claude = Arc::clone(&self.claude);
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
         std::thread::Builder::new()
@@ -112,7 +112,7 @@ impl Sorting {
     pub(crate) fn settle(&self) {
         if let Some(one) = self.held().as_mut() {
             let got = one.reply.recv().unwrap_or_else(|_| Ok(String::new()));
-            let (sent, reply) = mpsc::channel();
+            let (sent, reply) = mpsc::sync_channel(1);
             sent.send(got).ok();
             one.reply = reply;
         }

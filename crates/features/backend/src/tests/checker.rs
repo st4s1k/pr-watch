@@ -144,17 +144,20 @@ struct StubParts {
     now: i64,
     sessions: prw_core::sessions::MockSessions,
     programs: prw_core::programs::MockPrograms,
-    claude: MockProvider,
+    claude: std::sync::Arc<MockProvider>,
+    sorting: crate::Sorting,
     board: prw_core::ticketboard::MockTicketBoard,
 }
 
 impl StubParts {
     fn empty(now: i64) -> Self {
+        let claude = std::sync::Arc::new(MockProvider::new());
         Self {
             now,
             sessions: prw_core::sessions::MockSessions::new(),
             programs: prw_core::programs::MockPrograms::new(),
-            claude: MockProvider::new(),
+            sorting: crate::Sorting::new(std::sync::Arc::clone(&claude) as _),
+            claude,
             board: prw_core::ticketboard::MockTicketBoard::new(),
         }
     }
@@ -183,7 +186,10 @@ impl crate::parts::BackendParts for StubParts {
         &self.programs
     }
     fn claude(&self) -> &dyn prw_core::cli::provider::Provider {
-        &self.claude
+        &*self.claude
+    }
+    fn sorting(&self) -> &crate::Sorting {
+        &self.sorting
     }
     fn notifier(&self) -> &dyn prw_core::notifier::Notifier {
         &SilentNotifier
@@ -278,7 +284,8 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         host: MockGitHost,
         sessions: MockSessions,
         programs: MockPrograms,
-        claude: MockProvider,
+        claude: std::sync::Arc<MockProvider>,
+        sorting: crate::Sorting,
         notifier: MockNotifier,
         board: MockTicketBoard,
     }
@@ -306,7 +313,10 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
             &self.programs
         }
         fn claude(&self) -> &dyn Provider {
-            &self.claude
+            &*self.claude
+        }
+        fn sorting(&self) -> &crate::Sorting {
+            &self.sorting
         }
         fn notifier(&self) -> &dyn Notifier {
             &self.notifier
@@ -325,6 +335,21 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         }
         fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
             None
+        }
+    }
+
+    impl TestParts {
+        fn of(host: MockGitHost, board: MockTicketBoard) -> Arc<dyn BackendParts> {
+            let claude = Arc::new(MockProvider::new());
+            Arc::new(TestParts {
+                host,
+                sessions: base_sessions(),
+                programs: base_programs(),
+                sorting: crate::Sorting::new(Arc::clone(&claude) as _),
+                claude,
+                notifier: MockNotifier::new(),
+                board,
+            })
         }
     }
 
@@ -423,14 +448,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         })
     });
 
-    let parts: Arc<dyn BackendParts> = Arc::new(TestParts {
-        host,
-        sessions: base_sessions(),
-        programs: base_programs(),
-        claude: MockProvider::new(),
-        notifier: MockNotifier::new(),
-        board,
-    });
+    let parts = TestParts::of(host, board);
     let checker = Checker::new(sb.state_dir.clone(), Checker::full_registry(&parts), parts);
     let mut events = Vec::new();
     let mut jira_before_act = false;
@@ -498,14 +516,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         .expect_check_login()
         .returning(|| Err(Fail::NoLogin("missing".into())));
     b_nologin.expect_my_tickets().times(0);
-    let parts_nl: Arc<dyn BackendParts> = Arc::new(TestParts {
-        host: h_nologin,
-        sessions: base_sessions(),
-        programs: base_programs(),
-        claude: MockProvider::new(),
-        notifier: MockNotifier::new(),
-        board: b_nologin,
-    });
+    let parts_nl = TestParts::of(h_nologin, b_nologin);
     let checker_nl = Checker::new(
         sb_nologin.state_dir.clone(),
         Checker::full_registry(&parts_nl),
@@ -552,14 +563,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
             line: "HTTP 500".into(),
         })
     });
-    let parts_jf: Arc<dyn BackendParts> = Arc::new(TestParts {
-        host: h_jfail,
-        sessions: base_sessions(),
-        programs: base_programs(),
-        claude: MockProvider::new(),
-        notifier: MockNotifier::new(),
-        board: b_jfail,
-    });
+    let parts_jf = TestParts::of(h_jfail, b_jfail);
     let checker_jf = Checker::new(
         sb_jfail.state_dir.clone(),
         Checker::full_registry(&parts_jf),
@@ -608,14 +612,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
             has_points: false,
         })
     });
-    let parts_gf: Arc<dyn BackendParts> = Arc::new(TestParts {
-        host: h_gfail,
-        sessions: base_sessions(),
-        programs: base_programs(),
-        claude: MockProvider::new(),
-        notifier: MockNotifier::new(),
-        board: b_gfail,
-    });
+    let parts_gf = TestParts::of(h_gfail, b_gfail);
     let checker_gf = Checker::new(
         sb_gfail.state_dir.clone(),
         Checker::full_registry(&parts_gf),
@@ -671,7 +668,8 @@ fn slow_jira_does_not_block_read_cards_or_act() {
         host: MockGitHost,
         sessions: MockSessions,
         programs: MockPrograms,
-        claude: MockProvider,
+        claude: std::sync::Arc<MockProvider>,
+        sorting: crate::Sorting,
         notifier: MockNotifier,
         board: MockTicketBoard,
     }
@@ -699,7 +697,10 @@ fn slow_jira_does_not_block_read_cards_or_act() {
             &self.programs
         }
         fn claude(&self) -> &dyn Provider {
-            &self.claude
+            &*self.claude
+        }
+        fn sorting(&self) -> &crate::Sorting {
+            &self.sorting
         }
         fn notifier(&self) -> &dyn Notifier {
             &self.notifier
@@ -796,11 +797,13 @@ fn slow_jira_does_not_block_read_cards_or_act() {
 
     let mut sessions = MockSessions::new();
     sessions.expect_list().returning(Vec::new);
+    let claude = std::sync::Arc::new(MockProvider::new());
     let parts: Arc<dyn BackendParts> = Arc::new(TestParts {
         host,
         sessions,
         programs: MockPrograms::new(),
-        claude: MockProvider::new(),
+        sorting: crate::Sorting::new(std::sync::Arc::clone(&claude) as _),
+        claude,
         notifier: MockNotifier::new(),
         board,
     });

@@ -454,7 +454,7 @@ mod parses_per_pass {
             .expect_turn()
             .returning(|_| Ok(r#"{"PRJ-3000": {"for": "you"}}"#.into()));
         let claude = Arc::new(claude);
-        let sorting = crate::Sorting::new(claude.clone());
+        let sorting = crate::Sorting::new(std::sync::Arc::clone(&claude) as _);
         let notifier = MockNotifier::new();
         let parts = crate::triage::TriageParts {
             state_dir: &world.dir,

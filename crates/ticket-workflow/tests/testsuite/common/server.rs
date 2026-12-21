@@ -61,7 +61,7 @@ use prw_types::StateVersion;
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-struct TestParts(Arc<Adapters>);
+struct TestParts(Arc<Adapters>, prw_backend::Sorting);
 
 impl BackendParts for TestParts {
     fn git(&self) -> Option<&dyn Git> {
@@ -94,6 +94,10 @@ impl BackendParts for TestParts {
 
     fn claude(&self) -> &dyn Provider {
         self.0.claude()
+    }
+
+    fn sorting(&self) -> &prw_backend::Sorting {
+        &self.1
     }
 
     fn notifier(&self) -> &dyn Notifier {
@@ -184,7 +188,9 @@ impl Server {
         Logs::new(&state_dir).init();
         prw_errors::Report::release_from(Adapters::running_version);
 
-        let parts: Arc<dyn BackendParts> = Arc::new(TestParts(Arc::new(Adapters::new(&state_dir))));
+        let adapters = Adapters::new(&state_dir);
+        let sorting = prw_backend::Sorting::new(adapters.watcher_claude());
+        let parts: Arc<dyn BackendParts> = Arc::new(TestParts(Arc::new(adapters), sorting));
         let registry = Checker::full_registry(&parts);
         Switch::new(&state_dir, &registry, parts.programs(), parts.git()).on_start();
         let lock = AppLock::acquire(&state_dir, false)

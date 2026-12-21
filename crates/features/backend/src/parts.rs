@@ -15,7 +15,7 @@ use prw_push::PushParts;
 use prw_rebase::Rebases;
 use prw_reviews::ReviewParts;
 use prw_store::registry::Registry;
-use prw_tickets::TicketRun;
+use prw_tickets::{Sorting, TicketRun};
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
 
@@ -28,6 +28,7 @@ pub trait BackendParts: Send + Sync {
     fn sessions(&self) -> &dyn Sessions;
     fn programs(&self) -> &dyn Programs;
     fn claude(&self) -> &dyn Provider;
+    fn sorting(&self) -> &Sorting;
     fn notifier(&self) -> &dyn Notifier;
     fn board(&self) -> &dyn TicketBoard;
     fn tokens(&self) -> &dyn Tokens;
@@ -47,6 +48,7 @@ pub trait BackendParts: Send + Sync {
             sessions: self.sessions(),
             programs: self.programs(),
             claude: self.claude(),
+            sorting: self.sorting(),
             notifier: self.notifier(),
             jira,
             git: self.git(),

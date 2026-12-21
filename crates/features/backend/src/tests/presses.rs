@@ -71,7 +71,8 @@ struct Parts {
     git: MockGit,
     sessions: MockSessions,
     programs: MockPrograms,
-    claude: MockProvider,
+    claude: std::sync::Arc<MockProvider>,
+    sorting: crate::Sorting,
     notifier: MockNotifier,
     board: MockTicketBoard,
     host: MockGitHost,
@@ -90,11 +91,13 @@ impl Parts {
         let mut board = MockTicketBoard::new();
         board.expect_site().returning(String::new);
         board.expect_signed_in().returning(|| false);
+        let claude = std::sync::Arc::new(MockProvider::new());
         Self {
             git,
             sessions,
             programs: MockPrograms::new(),
-            claude: MockProvider::new(),
+            sorting: crate::Sorting::new(std::sync::Arc::clone(&claude) as _),
+            claude,
             notifier: MockNotifier::new(),
             board,
             host,
@@ -139,7 +142,10 @@ impl BackendParts for Parts {
     }
 
     fn claude(&self) -> &dyn Provider {
-        &self.claude
+        &*self.claude
+    }
+    fn sorting(&self) -> &crate::Sorting {
+        &self.sorting
     }
 
     fn notifier(&self) -> &dyn Notifier {

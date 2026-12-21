@@ -1,7 +1,7 @@
 use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{mpsc, Arc};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use mockall::predicate::eq;
 use prw_core::cli::provider::MockProvider;
@@ -82,7 +82,7 @@ impl Sorter {
         setup_claude(&mut claude);
         let claude = Arc::new(claude);
         Sorter {
-            sorting: Sorting::new(claude.clone()),
+            sorting: Sorting::new(Arc::clone(&claude) as _),
             claude,
             notifier: MockNotifier::new(),
         }
@@ -259,18 +259,18 @@ fn follow_marks_unsure_and_records_assign_write_error() {
 fn a_check_whose_sort_takes_long_ends_at_once() {
     let (state_dir, mut conn) = world("long-sort");
     let read = data(&[sub("PRJ-11", "")]);
-    let (release, held) = mpsc::channel::<()>();
+    let (release, held) = mpsc::sync_channel::<()>(1);
     let sorter = Sorter::new(|claude| {
         claude.expect_turn().times(1).returning(move |_| {
             held.recv().ok();
             Ok(r#"{"PRJ-11": {"for": "you"}}"#.into())
         });
     });
-    let began = Instant::now();
+    let began = prw_types::clock::begin();
     let lines = sorter.check(&state_dir, &mut conn, &read, |board| {
         board.expect_read_ticket().times(0);
     });
-    eprintln!("the follow took {:?}", began.elapsed());
+    eprintln!("the follow took {:.4} s", prw_types::clock::elapsed(began));
     assert!(lines.is_empty(), "{lines:?}");
     assert!(sorter.sorting.busy());
     assert_eq!(Triage::kept(&conn), json!({}));
@@ -284,7 +284,7 @@ fn a_check_whose_sort_takes_long_ends_at_once() {
 fn the_next_check_uses_the_answer() {
     let (state_dir, mut conn) = world("next-check");
     let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", "")]);
-    let (release, held) = mpsc::channel::<()>();
+    let (release, held) = mpsc::sync_channel::<()>(1);
     let sorter = Sorter::new(|claude| {
         claude.expect_turn().times(1).returning(move |_| {
             held.recv().ok();
@@ -340,7 +340,7 @@ fn a_failed_sort_keeps_the_old_order_and_is_asked_again() {
         .serve_put("tickets-triage", &before.to_string())
         .unwrap();
     let calls = Arc::new(AtomicU32::new(0));
-    let counted = calls.clone();
+    let counted = Arc::clone(&calls);
     let sorter = Sorter::new(|claude| {
         claude
             .expect_turn()
@@ -389,10 +389,10 @@ fn a_failed_sort_keeps_the_old_order_and_is_asked_again() {
 fn one_sorting_turn_at_a_time() {
     let (state_dir, mut conn) = world("one-turn");
     let read = data(&[sub("PRJ-11", "")]);
-    let (release, held) = mpsc::channel::<()>();
-    let (entered, came) = mpsc::channel::<()>();
+    let (release, held) = mpsc::sync_channel::<()>(1);
+    let (entered, came) = mpsc::sync_channel::<()>(1);
     let calls = Arc::new(AtomicU32::new(0));
-    let counted = calls.clone();
+    let counted = Arc::clone(&calls);
     let sorter = Sorter::new(|claude| {
         claude.expect_turn().returning(move |_| {
             counted.fetch_add(1, Ordering::SeqCst);

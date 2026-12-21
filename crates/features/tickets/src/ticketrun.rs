@@ -12,7 +12,7 @@ use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::{log, GitError};
-use prw_pr::engine::{Ctx, PR};
+use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::end::End;
@@ -21,7 +21,6 @@ use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
-use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::{keep, registry::Registry, store::Db, story::Story};
 use prw_types::{prkey::PrKey, statedir::StateDir};
 use serde_json::Value;
@@ -32,6 +31,7 @@ use crate::rules::ticketrun::{
     BeginPlanGuard, BeginPlanOutcome, BuildPlan, FinishOutcome, FinishPlan, PickUp, PrFilter,
     ResumeAt, ReworkPlan, ReworkResume, RowGate, RowOwner, StartPlan, StepGate,
 };
+use crate::sorting::Sorting;
 use crate::ticket::{build_it_word, merged_word, Hearer, Ticket};
 use crate::{
     claims::Claims,
@@ -70,7 +70,7 @@ pub struct TicketRun<'a> {
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,
-    pub sorting: &'a crate::sorting::Sorting,
+    pub sorting: &'a Sorting,
     pub notifier: &'a dyn Notifier,
     pub jira: Option<&'a dyn TicketBoard>,
     pub git: Option<&'a dyn Git>,
@@ -395,7 +395,7 @@ impl TicketRun<'_> {
             .count();
         let (own, shared, state_dir) = (key.to_string(), Arc::clone(reg), self.state_dir.clone());
         lane.write(move |conn| {
-            Self::each_open_pr(conn, &shared, &state_dir, &own, now, |ctx, card| {
+            Pr::each_open(conn, &shared, &state_dir, &own, now, |ctx, card| {
                 if PrFilter::should_stop(&card.kept().state) {
                     card.stop(ctx).or_log("stop pr");
                 }
@@ -403,41 +403,6 @@ impl TicketRun<'_> {
         })
         .or_log("stop prs");
         Ok(format!("{key}: stopped, {ended} session(s) ended"))
-    }
-
-    fn each_open_pr(
-        conn: &mut Db,
-        reg: &Registry,
-        state_dir: &StateDir,
-        key: &str,
-        now: i64,
-        mut each: impl FnMut(&mut Ctx, PullRequest),
-    ) {
-        let mut ctx = Ctx {
-            conn,
-            reg,
-            state_dir,
-            now,
-            settings: prw_core::config::Settings::of(state_dir),
-            auto_work: AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
-        let by_ticket = Pr::by_ticket(ctx.conn);
-        let Some(prs) = by_ticket.get(key) else {
-            return;
-        };
-        for pr in prs.iter().filter(|one| one.open()) {
-            if let Ok(Some(card)) = PullRequest::read(&ctx, &pr.key()) {
-                each(&mut ctx, card);
-            }
-        }
     }
 
     fn rework_session(
@@ -620,7 +585,7 @@ impl TicketRun<'_> {
                     .or_log("keep the step left");
             } else {
                 ticket.forget_left(conn).or_log("forget the step left");
-                Self::each_open_pr(conn, &shared, &state_dir, &own, now, |ctx, card| {
+                Pr::each_open(conn, &shared, &state_dir, &own, now, |ctx, card| {
                     if PrFilter::should_resume(card.is_stopped(), card.left(ctx).ok().flatten()) {
                         let pr_key = card.key().to_string();
                         card.resume(ctx).or_log("resume pr");

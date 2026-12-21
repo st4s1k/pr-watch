@@ -33,7 +33,7 @@ pub struct Adapters {
     git_why: String,
     sessions: SessionHost,
     programs: HostPrograms,
-    provider: HostProvider,
+    provider: Arc<HostProvider>,
     notifier: Arc<HostNotifier>,
     clock: Arc<SystemClock>,
     board: RestBoard,
@@ -58,7 +58,7 @@ impl Adapters {
             git_why: GitError::NoGit.to_string(),
             sessions: SessionHost::new(state_dir),
             programs: HostPrograms,
-            provider: HostProvider,
+            provider: Arc::new(HostProvider),
             notifier: Arc::new(HostNotifier),
             clock: Arc::new(SystemClock),
             board: RestBoard::new(state_dir),
@@ -109,7 +109,11 @@ impl Adapters {
     }
 
     pub fn claude(&self) -> &dyn Provider {
-        &self.provider
+        &*self.provider
+    }
+
+    pub fn watcher_claude(&self) -> Arc<dyn Provider> {
+        Arc::clone(&self.provider) as Arc<dyn Provider>
     }
 
     pub fn notifier(&self) -> &dyn Notifier {

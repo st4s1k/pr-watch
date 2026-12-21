@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use prw_backend::BackendParts;
+use prw_backend::{BackendParts, Sorting};
 use prw_cli::adapters::Adapters;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
@@ -14,69 +14,80 @@ use prw_core::tokens::Tokens;
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
 
-pub struct AppParts(Arc<Adapters>);
+pub struct AppParts {
+    adapters: Arc<Adapters>,
+    sorting: Sorting,
+}
 
 impl AppParts {
     pub fn new(state_dir: &StateDir) -> Arc<Self> {
-        Arc::new(Self(Arc::new(Adapters::new(state_dir))))
+        let adapters = Adapters::new(state_dir);
+        Arc::new(Self {
+            sorting: Sorting::new(adapters.watcher_claude()),
+            adapters: Arc::new(adapters),
+        })
     }
 }
 
 impl BackendParts for AppParts {
     fn git(&self) -> Option<&dyn Git> {
-        self.0.git()
+        self.adapters.git()
     }
 
     fn git_or(&self) -> Result<&dyn Git, &str> {
-        self.0.git_or()
+        self.adapters.git_or()
     }
 
     fn host(&self) -> Option<&dyn GitHost> {
-        self.0.host()
+        self.adapters.host()
     }
 
     fn host_or(&self) -> Result<&dyn GitHost, &str> {
-        self.0.host_or()
+        self.adapters.host_or()
     }
 
     fn feed(&self) -> Option<&dyn ReleaseFeed> {
-        self.0.feed()
+        self.adapters.feed()
     }
 
     fn sessions(&self) -> &dyn Sessions {
-        self.0.sessions()
+        self.adapters.sessions()
     }
 
     fn programs(&self) -> &dyn Programs {
-        self.0.programs()
+        self.adapters.programs()
     }
 
     fn claude(&self) -> &dyn Provider {
-        self.0.claude()
+        self.adapters.claude()
+    }
+
+    fn sorting(&self) -> &Sorting {
+        &self.sorting
     }
 
     fn notifier(&self) -> &dyn Notifier {
-        self.0.notifier()
+        self.adapters.notifier()
     }
 
     fn board(&self) -> &dyn TicketBoard {
-        self.0.board()
+        self.adapters.board()
     }
 
     fn tokens(&self) -> &dyn Tokens {
-        self.0.tokens()
+        self.adapters.tokens()
     }
 
     fn watcher_clock(&self) -> Arc<dyn Clock> {
-        self.0.watcher_clock()
+        self.adapters.watcher_clock()
     }
 
     fn watcher_notifier(&self) -> Arc<dyn Notifier> {
-        self.0.watcher_notifier()
+        self.adapters.watcher_notifier()
     }
 
     fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
-        self.0.watcher_host()
+        self.adapters.watcher_host()
     }
 
     #[cfg(feature = "dev")]

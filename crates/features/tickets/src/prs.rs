@@ -14,6 +14,8 @@ use prw_pr::pictureshelf::PictureShelf;
 use prw_pr::pr::Pr as PrState;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_store::check::{AutoBranch, AutoWork};
+use prw_store::registry::Registry;
 use prw_store::store::{AsRx, Db, SqlError};
 use prw_store::{door, keep};
 use prw_types::prkey::{PrKey, PrNumber};
@@ -229,6 +231,41 @@ impl Pr {
 
     pub fn by_ticket_on(conn: &Db, shelf: &PictureShelf) -> HashMap<String, Vec<Pr>> {
         Self::by_ticket_as_on(conn, shelf, true)
+    }
+
+    pub(crate) fn each_open(
+        conn: &mut Db,
+        reg: &Registry,
+        state_dir: &StateDir,
+        key: &str,
+        now: i64,
+        mut each: impl FnMut(&mut Ctx, PullRequest),
+    ) {
+        let mut ctx = Ctx {
+            conn,
+            reg,
+            state_dir,
+            now,
+            settings: Settings::of(state_dir),
+            auto_work: AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+            pictures: PictureShelf::new(),
+        };
+        let by_ticket = Self::by_ticket(ctx.conn);
+        let Some(prs) = by_ticket.get(key) else {
+            return;
+        };
+        for pr in prs.iter().filter(|one| one.open()) {
+            if let Ok(Some(card)) = PullRequest::read(&ctx, &pr.key()) {
+                each(&mut ctx, card);
+            }
+        }
     }
 
     pub fn merged_number(conn: &Db, key: &str) -> String {

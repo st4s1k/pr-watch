@@ -1,4 +1,5 @@
 use super::*;
+use prw_core::config::Settings;
 use prw_core::redact::Redact;
 use prw_errors::Report;
 use prw_store::store;
@@ -467,28 +468,26 @@ fn support_bundle_excludes_tokens_folder_and_token_secrets() {
     }
 }
 
-fn broken_config_with_backup(name: &str) -> StateDir {
-    let state = scratch(name);
-    let config = serde_json::to_string_pretty(&json!({
-        "github_host": "git.acme.example",
-        "me": "dana",
-        "repos": [{"repo": "acme/orders", "name": "orders"}],
-        "tickets_dir": "/Users/jordan/work/tickets"
-    }))
-    .unwrap();
-    fs::write(state.config().with_extension("json.bak"), &config).unwrap();
-    let broken = format!(
-        "{},\n}}",
-        config.trim_end().trim_end_matches('}').trim_end()
-    );
-    assert!(serde_json::from_str::<Value>(&broken).is_err());
-    fs::write(state.config(), broken).unwrap();
-    state
+const BROKEN_CONFIG: &str = r#"{
+  "github_host": "git.acme.example",
+  "me": "dana",
+  "repos": [{"repo": "acme/orders", "name": "orders"}],
+  "tickets_dir": "/Users/jordan/work/tickets",
+}"#;
+
+fn leaks(entries: &BTreeMap<String, String>, words: &[&str]) -> Vec<String> {
+    entries
+        .iter()
+        .flat_map(|(name, body)| {
+            words
+                .iter()
+                .filter(|word| body.contains(*word))
+                .map(move |word| format!("{name}: {word}"))
+        })
+        .collect()
 }
 
-#[test]
-fn broken_config_masks_with_the_backup_names() {
-    let state = broken_config_with_backup("broken-with-backup");
+fn names_in_log_and_errors(state: &StateDir) -> Db {
     fs::write(
         state.log("actions"),
         "2026-11-02T10:00:01Z fetched acme/orders from git.acme.example as dana into /Users/jordan/work/tickets\n",
@@ -501,7 +500,20 @@ fn broken_config_masks_with_the_backup_names() {
         "acme/orders failed on git.acme.example for dana",
     );
     report.quiet = true;
-    report.send(&state).unwrap();
+    report.send(state).unwrap();
+    conn
+}
+
+#[test]
+fn broken_config_masks_with_the_backup_names() {
+    let state = scratch("broken-with-backup");
+    fs::write(
+        state.config().with_extension("json.bak"),
+        BROKEN_CONFIG.replace("tickets\",\n}", "tickets\"\n}"),
+    )
+    .unwrap();
+    fs::write(state.config(), BROKEN_CONFIG).unwrap();
+    let conn = names_in_log_and_errors(&state);
 
     let zip_path = Bundle {
         state_dir: &state,
@@ -510,42 +522,72 @@ fn broken_config_masks_with_the_backup_names() {
     .make_for(1_800_000_000, Some(Path::new("/Users/jordan")))
     .unwrap();
     let entries = read_zip(&zip_path);
-    assert!(entries.contains_key("config.json"));
     assert!(entries.contains_key("logs/actions.log"));
     assert!(entries.contains_key("errors.json"));
-    let leaks: Vec<String> = entries
-        .iter()
-        .flat_map(|(name, body)| {
-            [
-                "git.acme.example",
-                "acme/orders",
-                "dana",
-                "/Users/jordan/work/tickets",
-            ]
-            .into_iter()
-            .filter(|word| body.contains(word))
-            .map(move |word| format!("{name}: {word}"))
-        })
-        .collect();
-    assert!(leaks.is_empty(), "{leaks:#?}");
+    assert_eq!(
+        entries["config.json"],
+        r#"{
+  "github_host": "host-1",
+  "me": "login-1",
+  "repos": [{"repo": "repo-1", "name": "orders"}],
+  "tickets_dir": "path-1",
+}"#
+    );
+    let found = leaks(
+        &entries,
+        &[
+            "git.acme.example",
+            "acme/orders",
+            "dana",
+            "/Users/jordan/work/tickets",
+        ],
+    );
+    assert!(found.is_empty(), "{found:#?}");
 }
 
 #[test]
-fn broken_config_without_backup_is_left_out() {
-    let state = scratch("broken-no-backup");
+fn broken_config_masks_with_the_last_good_settings_the_app_runs_on() {
+    let state = scratch("broken-after-last-good");
+    fs::write(
+        state.config().with_extension("json.bak"),
+        r#"{"me": "dana"}"#,
+    )
+    .unwrap();
     fs::write(
         state.config(),
-        "{\"repos\": [{\"repo\": \"acme/orders\"},],}",
+        r#"{"me": "dana", "repos": [{"repo": "acme/orders"}]}"#,
     )
     .unwrap();
-    let token = "ghp_abcdefghijklmnopqrstuvwx";
+    assert_eq!(
+        Settings::of(&state).raw()["repos"][0]["repo"],
+        "acme/orders"
+    );
     fs::write(
-        state.log("actions"),
-        format!("2026-11-02T10:00:00Z plain line and {token}\n"),
+        state.config(),
+        r#"{"me": "dana", "repos": [{"repo": "acme/orders"},]}"#,
     )
     .unwrap();
+    let conn = names_in_log_and_errors(&state);
 
-    let conn = store::open(&state.db()).unwrap();
+    let zip_path = Bundle {
+        state_dir: &state,
+        conn: &conn,
+    }
+    .make_for(1_800_000_000, None)
+    .unwrap();
+    let entries = read_zip(&zip_path);
+    assert!(entries.contains_key("logs/actions.log"));
+    assert!(entries.contains_key("errors.json"));
+    let found = leaks(&entries, &["acme/orders", "dana"]);
+    assert!(found.is_empty(), "{found:#?}");
+}
+
+#[test]
+fn no_settings_known_leaves_config_logs_and_errors_out() {
+    let state = scratch("broken-no-backup");
+    fs::write(state.config(), BROKEN_CONFIG).unwrap();
+    let conn = names_in_log_and_errors(&state);
+
     let zip_path = Bundle {
         state_dir: &state,
         conn: &conn,
@@ -554,13 +596,13 @@ fn broken_config_without_backup_is_left_out() {
     .unwrap();
     let entries = read_zip(&zip_path);
     assert_eq!(
-        entries["config.json"],
-        "config.json does not parse and no backup could be read: left out"
+        entries.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["about.txt", "config.json"]
     );
-    assert!(!entries["config.json"].contains("acme/orders"));
-    let log = &entries["logs/actions.log"];
-    assert!(!log.contains(token), "{log}");
-    assert!(log.contains(Redact::BLANK), "{log}");
+    assert_eq!(
+        entries["config.json"],
+        "No settings could be read, so names could not be masked: config.json, the logs and errors.json are left out"
+    );
 }
 
 #[test]

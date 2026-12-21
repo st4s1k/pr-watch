@@ -1532,7 +1532,10 @@ fn build_rm_in_ticket_folder_names_scratchpad_and_is_info() {
         &s,
         &build,
         &folder,
-        &format!("rm {}/x.tmp", ticket.display()),
+        &format!(
+            "rm {}/x.tmp",
+            prw_types::hostpath::HostPath::to_slashes(&ticket.to_string_lossy())
+        ),
     );
     assert!(refused(&rm_ticket), "{}", rm_ticket.err);
     assert!(rm_ticket.err.contains("scratchpad"), "{}", rm_ticket.err);
@@ -2388,7 +2391,9 @@ fn find_unreadable_paths(
     let mut unique = BTreeSet::new();
     for doc in &docs {
         for path in extract_readable_paths(doc, skills_root, &test_home, &state_dir) {
-            unique.insert(path.to_string_lossy().into_owned());
+            unique.insert(prw_types::hostpath::HostPath::to_slashes(
+                &path.to_string_lossy(),
+            ));
         }
     }
 

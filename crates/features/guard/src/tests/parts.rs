@@ -296,7 +296,7 @@ fn find_delete_fprint_exec_xargs_and_sleep_are_judged() {
         format!("find . -fls {pad_bld}"),
         "find . -exec grep -l x {} +".to_string(),
         format!("find {pad_root} -exec rm {{}} +"),
-        "find . -execdir git status \\;".to_string(),
+        "find . -execdir git status ';'".to_string(),
     ] {
         let said = bash_sess(&s, &build, &work, &ok);
         assert_eq!(said.code, 0, "find ok '{ok}': {}", said.err);
@@ -415,7 +415,7 @@ fn tilde_user_globs_sed_in_place_git_c_find_and_copy_dest_holes_are_refused() {
         format!("find -P {pad} -delete"),
         format!("find -L {ro} -name '*.rs'"),
         format!("find {ro} -execdir grep -l needle {{}} +"),
-        format!("find {target}/a {target}/b -exec rm ./{{}} \\;"),
+        format!("find {target}/a {target}/b -exec rm ./{{}} ';'"),
         "cp a.txt b.txt".to_string(),
         "cp -r src/a target/b".to_string(),
         format!("mv {pad}/a.txt {work}/b.txt"),

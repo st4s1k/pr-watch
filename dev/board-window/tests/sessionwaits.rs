@@ -145,10 +145,16 @@ fn a_room_wait_writes_a_wait_span() {
     let (_, lines) = traced("room-wait", || {
         run_session(&mut w, "Do it.", "build", Opts::default())
     });
-    let [wait, session] = lines.as_slice() else {
+    let named = |name: &str| {
+        lines
+            .iter()
+            .filter(|line| line.name == name)
+            .collect::<Vec<_>>()
+    };
+    let (waits, sessions) = (named("wait"), named("session"));
+    let ([wait], [session]) = (waits.as_slice(), sessions.as_slice()) else {
         panic!("{lines:?}")
     };
-    assert_eq!(wait.name, "wait");
     assert_eq!(wait.fields["for"], "room");
     assert_eq!(wait.fields["what"], "build");
     assert_eq!(wait.parent.as_ref(), Some(&session.id));

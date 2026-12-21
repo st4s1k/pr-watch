@@ -31,6 +31,7 @@ mod settingserror;
 pub mod statedir;
 pub mod stateversion;
 pub mod system;
+mod textid;
 pub mod ticketkey;
 pub mod tokenplace;
 pub mod uncounted;

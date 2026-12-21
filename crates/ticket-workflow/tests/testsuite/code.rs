@@ -621,6 +621,8 @@ mod code_layout {
 
     const LISTS: [&str; 3] = ["lib.rs", "main.rs", "mod.rs"];
 
+    const TYPE_MACROS: [&str; 5] = ["states!", "events!", "worded!", "outcomes!", "text_id!"];
+
     fn is_ident(byte: u8) -> bool {
         byte.is_ascii_alphanumeric() || byte == b'_'
     }
@@ -722,7 +724,16 @@ mod code_layout {
                             }
                         }
                     }
-                    for word in ["states!", "events!", "worded!", "outcomes!"] {
+                    if starts_word(b, i, "macro_rules!") {
+                        let name = ident_at(b, skip_space(b, i + "macro_rules!".len()));
+                        if TYPE_MACROS
+                            .iter()
+                            .any(|word| word.strip_suffix('!') == Some(name))
+                        {
+                            found.types.push(name.to_string());
+                        }
+                    }
+                    for word in TYPE_MACROS {
                         if b[i..].starts_with(word.as_bytes()) && (i == 0 || !is_ident(b[i - 1])) {
                             let open = skip_space(b, i + word.len());
                             if matches!(b.get(open), Some(b'{' | b'(')) {
@@ -864,6 +875,17 @@ mod code_layout {
         );
         let word = declared("crate::worded! {\n    /// A word.\n    Word { A = \"a\" }\n}\noutcomes!(Outcome { A = \"a\" });\n");
         assert_eq!(word.types, vec!["Word", "Outcome"]);
+        let id = declared(
+            "crate::textid::text_id!(Badge, BadBadge, \"is not a badge\");\nimpl Badge {}\n",
+        );
+        assert_eq!(id.types, vec!["Badge"]);
+        let family = declared("macro_rules! text_id {\n    ($name:ident) => {\n        pub struct $name(String);\n    };\n}\n\npub(crate) use text_id;\n");
+        assert_eq!(family.types, vec!["text_id"]);
+        let stray = declared("macro_rules! helper {\n    () => {};\n}\n");
+        assert!(
+            stray.types.is_empty(),
+            "a macro that writes no type is no type"
+        );
         let files = vec![
             ("crates/x/src/card.rs".to_string(), own),
             (

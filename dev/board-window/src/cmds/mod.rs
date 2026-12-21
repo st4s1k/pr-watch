@@ -49,8 +49,6 @@ pub mod sizereminder;
 pub mod sonar;
 pub mod sonarissues;
 pub mod sonarscan;
-pub mod splitchangelog;
-pub mod splitdecisions;
 pub mod stagetask;
 pub mod streamspan;
 pub mod strings;
@@ -186,8 +184,6 @@ const HELP: &[(&str, &str, &str)] = &[
     ("unpark", unpark::ARGS, unpark::HELP),
     ("groom", groom::ARGS, groom::HELP),
     ("docsweep", docsweep::ARGS, docsweep::HELP),
-    ("split-decisions", splitdecisions::ARGS, splitdecisions::HELP),
-    ("split-changelog", splitchangelog::ARGS, splitchangelog::HELP),
     ("priority", crate::queue::priority::ARGS, "set an item's priority. A lane builds the highest first. Urgent passes the usage gate and only the maintainer sets it (the devboard).\nFrom a shell it never sets urgent and never changes a priority the maintainer set. Use groom (the devboard) to hand a non-urgent level the maintainer set back to the groom."),
     ("priority-move", crate::queue::priority::MOVE_ARGS, "move a queued item before or after another one of its own priority, and keep that order (a drag on the devboard runs it).\nRefused across priorities."),
     ("part-built", "<N> <words>", "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range."),
@@ -229,8 +225,6 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "endsession" => EndSession::run(rest),
         "source-switch" => Switches::source(tools, rest),
         "overlap" => overlap::run(tools, rest),
-        "split-decisions" => splitdecisions::Split::run(tools, rest),
-        "split-changelog" => splitchangelog::Split::run(tools, rest),
         "test-sweep" => TestSweep::run(tools, rest),
         "priority" => Priorities::of(&Queue::at(tools))
             .set(rest, &Setter::Maintainer)

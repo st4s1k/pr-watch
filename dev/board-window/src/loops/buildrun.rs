@@ -331,17 +331,8 @@ impl<'a> Run<'a> {
         bugs: &mut BugsLook,
         code: &str,
     ) -> Result<(Option<Pick>, Vec<Pick>, String), Next> {
-        if self.pass.came() {
-            if !self.finish(false) {
-                return Err(STOPPING);
-            }
-            if self.pass.came() {
-                return Err(Next::End(LoopEnd::stopped(
-                    self.pass,
-                    "stopped (STOP file)",
-                )));
-            }
-            self.pass.say("the stop was taken back: the lane goes on");
+        if let Some(end) = self.stop_came() {
+            return Err(end);
         }
         if let Some(count) = self.sessions.over() {
             return Err(if self.finish(false) {
@@ -479,6 +470,23 @@ impl<'a> Run<'a> {
         }
         self.pass.set_idle(false);
         Ok((lifted, work, from))
+    }
+
+    fn stop_came(&mut self) -> Option<Next> {
+        if !self.pass.came() {
+            return None;
+        }
+        if !self.finish(false) {
+            return Some(STOPPING);
+        }
+        if self.pass.came() {
+            return Some(Next::End(LoopEnd::stopped(
+                self.pass,
+                "stopped (STOP file)",
+            )));
+        }
+        self.pass.say("the stop was taken back: the lane goes on");
+        None
     }
 
     fn idle(&mut self, from: &str, code: &str) -> Next {

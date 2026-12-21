@@ -197,10 +197,10 @@ async fn narrow_panel_read_matches_full_read_without_card_build_or_picture_shelf
     let rt = Arc::clone(&runtime);
     let (full, narrow, cards_before, cards_after, parses) =
         tokio::task::spawn_blocking(move || {
-            let full = Sent::read(&rt);
+            let full = Sent::read(&rt).unwrap();
             let cards_before = Card::all_in_calls();
             PictureShelf::reset_total_parses();
-            let narrow = Sent::read_panel(&rt);
+            let narrow = Sent::read_panel(&rt).unwrap();
             let cards_after = Card::all_in_calls();
             let parses = PictureShelf::total_parses();
             (full, narrow, cards_before, cards_after, parses)
@@ -262,10 +262,11 @@ async fn narrow_panel_read_matches_full_read_for_off_manual_and_critical_error()
         .unwrap();
 
     let rt = Arc::clone(&runtime);
-    let (full, narrow) =
-        tokio::task::spawn_blocking(move || (Sent::read(&rt), Sent::read_panel(&rt)))
-            .await
-            .unwrap();
+    let (full, narrow) = tokio::task::spawn_blocking(move || {
+        (Sent::read(&rt).unwrap(), Sent::read_panel(&rt).unwrap())
+    })
+    .await
+    .unwrap();
     runtime.shutdown("test").await;
     let full_panel = full.panel.as_ref().unwrap();
     let narrow_panel = narrow.panel.as_ref().unwrap();
@@ -281,10 +282,11 @@ async fn narrow_panel_read_matches_full_read_for_off_manual_and_critical_error()
         .await
         .unwrap();
     let rt = Arc::clone(&runtime);
-    let (full, narrow) =
-        tokio::task::spawn_blocking(move || (Sent::read(&rt), Sent::read_panel(&rt)))
-            .await
-            .unwrap();
+    let (full, narrow) = tokio::task::spawn_blocking(move || {
+        (Sent::read(&rt).unwrap(), Sent::read_panel(&rt).unwrap())
+    })
+    .await
+    .unwrap();
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);
     let full_panel = full.panel.as_ref().unwrap();

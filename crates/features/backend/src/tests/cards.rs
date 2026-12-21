@@ -290,7 +290,7 @@ async fn live_panel_slice_includes_update_version() {
         .unwrap();
 
     let reading = Arc::clone(&runtime);
-    let slices = tokio::task::spawn_blocking(move || Sent::read(&reading))
+    let slices = tokio::task::spawn_blocking(move || Sent::read(&reading).unwrap())
         .await
         .unwrap();
     let panel = slices.panel.as_ref().expect("panel slice");

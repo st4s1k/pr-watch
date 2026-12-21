@@ -156,7 +156,7 @@ async fn the_merged_lists_from_the_slice_equal_the_merged_lists_from_the_databas
         here.seed();
         for repo in [None, Some("orders"), Some("elsewhere")] {
             let from_db = CardRoutes::merged_typed(&sd, &rt.registry, &*asked, None, repo).unwrap();
-            SliceStore::update(&rt.slices, &Sent::read(&rt));
+            SliceStore::update(&rt.slices, &Sent::read(&rt).unwrap());
             let missing = StateDir::new(sd.join("no-database-here"));
             let from_slice =
                 CardRoutes::merged_typed(&missing, &rt.registry, &*asked, Some(&rt), repo).unwrap();
@@ -184,7 +184,7 @@ async fn the_history_from_the_slice_keys_equals_the_history_from_the_database() 
         here.seed();
         let from_db =
             HistoryRoutes::history_typed(&sd, &rt.registry, &*asked, None, false).unwrap();
-        let slices = Sent::read(&rt);
+        let slices = Sent::read(&rt).unwrap();
         assert_eq!(slices.mine_keys, Some(vec!["orders#1".to_string()]));
         SliceStore::update(&rt.slices, &slices);
         let from_slice =
@@ -264,10 +264,10 @@ async fn one_database_change_builds_the_state_once_for_the_page_and_the_window_a
         clock::fix(NOW);
         let sd = here.state_dir.clone();
         here.seed();
-        SliceStore::update(&rt.slices, &Sent::read(&rt));
+        SliceStore::update(&rt.slices, &Sent::read(&rt).unwrap());
         here.change();
         Loads::reset();
-        SliceStore::update(&rt.slices, &Sent::read(&rt));
+        SliceStore::update(&rt.slices, &Sent::read(&rt).unwrap());
         CardRoutes::merged_typed(&sd, &rt.registry, &*asked, Some(&rt), None).unwrap();
         HistoryRoutes::history_typed(&sd, &rt.registry, &*asked, Some(&rt), false).unwrap();
         Loads::count(Load::State)
@@ -293,7 +293,7 @@ async fn the_update_line_from_the_slice_equals_the_update_line_from_the_database
         let from_db = UpdatePress::line_typed(&sd, &*asked, None).unwrap();
         assert_eq!(from_db.show, Show::Button);
         assert_eq!(from_db.words, "v1.1.0 available");
-        SliceStore::update(&rt.slices, &Sent::read(&rt));
+        SliceStore::update(&rt.slices, &Sent::read(&rt).unwrap());
         let missing = StateDir::new(sd.join("no-database-here"));
         let from_slice = UpdatePress::line_typed(&missing, &*asked, Some(&rt)).unwrap();
         assert_eq!(from_slice, from_db);
@@ -371,7 +371,7 @@ async fn the_errors_summary_from_the_slice_equals_the_errors_summary_from_the_da
             from_db,
             "no slice yet: the database"
         );
-        SliceStore::update(&rt.slices, &Sent::read(&rt));
+        SliceStore::update(&rt.slices, &Sent::read(&rt).unwrap());
         let missing = StateDir::new(sd.join("no-database-here"));
         let from_slice = Reports::summary_typed(&missing, Some(&rt)).unwrap();
         assert_eq!(from_slice, from_db);
@@ -391,7 +391,7 @@ async fn a_change_no_loaded_slice_carries_is_no_diff() {
     tokio::task::spawn_blocking(move || {
         clock::fix(NOW);
         here.seed();
-        let first = Sent::read(&rt);
+        let first = Sent::read(&rt).unwrap();
         fs::write(
             here.state_dir.config(),
             json!({
@@ -401,7 +401,7 @@ async fn a_change_no_loaded_slice_carries_is_no_diff() {
             .to_string(),
         )
         .unwrap();
-        let second = Sent::read(&rt);
+        let second = Sent::read(&rt).unwrap();
         assert_eq!(first.my_prs, second.my_prs);
         assert_eq!(first.reviews, second.reviews);
         assert_eq!(first.queue, second.queue);
@@ -431,10 +431,10 @@ async fn a_config_that_does_not_parse_shows_its_problem_in_the_panel_slice() {
     tokio::task::spawn_blocking(move || {
         clock::fix(NOW);
         here.seed();
-        let good = Sent::read(&rt).panel.expect("a panel");
+        let good = Sent::read(&rt).unwrap().panel.expect("a panel");
         assert_eq!(good.banner, None);
         fs::write(here.state_dir.config(), "{\"repos\": [").unwrap();
-        let bad = Sent::read(&rt).panel.expect("a panel");
+        let bad = Sent::read(&rt).unwrap().panel.expect("a panel");
         let banner = bad.banner.expect("a banner");
         assert!(
             banner.text.starts_with("config.json does not parse"),

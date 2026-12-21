@@ -209,6 +209,7 @@ impl AppRuntime {
         let slice_rt = Arc::clone(runtime);
         let icon_rt = Arc::clone(runtime);
         let asks_rt = Arc::clone(runtime);
+        let health_dir = runtime.state_dir.clone();
         DbWatch::new(
             runtime.state_dir.db(),
             Arc::clone(&runtime.slices),
@@ -220,6 +221,7 @@ impl AppRuntime {
         .with_wake(watch_wake)
         .with_news(news_wake)
         .with_eyes(eyes)
+        .with_health(Arc::new(move |health| health.tell(&health_dir)))
     }
 
     fn restarting(itself: Arc<OnceLock<Weak<AppRuntime>>>) -> Restart {

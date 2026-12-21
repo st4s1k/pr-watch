@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use prw_store::asks::{Ask, Asks};
@@ -41,10 +41,10 @@ async fn dbwatch_polls_at_200ms_reads_slices_into_arcswap_and_repaints_only_on_d
             .query_row("SELECT COUNT(*) FROM asks", [], |row| row.get(0))
             .unwrap();
         scanned_wake.notify_one();
-        Slices {
+        Ok(Slices {
             mine_keys: Some(vec![format!("asks:{count}")]),
             ..Default::default()
-        }
+        })
     });
 
     let watcher = DbWatch::new(
@@ -119,10 +119,10 @@ async fn idle_pulse_ticks_over_three_minutes_do_not_trigger_slice_reads() {
     let reader: SliceReader = Arc::new(move || {
         read_count.fetch_add(1, Ordering::SeqCst);
         scanned_wake.notify_one();
-        Slices {
+        Ok(Slices {
             mine_keys: Some(vec!["idle".into()]),
             ..Default::default()
-        }
+        })
     });
 
     let watcher = DbWatch::new(
@@ -177,6 +177,12 @@ async fn idle_pulse_ticks_over_three_minutes_do_not_trigger_slice_reads() {
 
 struct Rig {
     reads: Arc<AtomicUsize>,
+    read_started: Arc<Notify>,
+    fails: Arc<AtomicUsize>,
+    panics: Arc<AtomicUsize>,
+    told: Arc<Mutex<Vec<ReadHealth>>>,
+    heard: Arc<Notify>,
+    slices: Arc<ArcSwap<Slices>>,
     icon_reads: Arc<AtomicUsize>,
     asks: Arc<AtomicUsize>,
     frames: Arc<AtomicUsize>,
@@ -215,26 +221,45 @@ impl Rig {
         let eyes = Eyes::on_tokio_clock(Duration::from_secs(2));
         let press = Arc::new(Notify::new());
         let news = Arc::new(Notify::new());
+        let fails = Arc::new(AtomicUsize::new(0));
+        let panics = Arc::new(AtomicUsize::new(0));
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let heard = Arc::new(Notify::new());
+        let slices = SliceStore::new_store();
         let read_count = Arc::clone(&reads);
         let read_held = Arc::clone(&held_flag);
         let started = Arc::clone(&read_started);
+        let to_fail = Arc::clone(&fails);
+        let to_panic = Arc::clone(&panics);
         let reader: SliceReader = Arc::new(move || {
-            read_count.fetch_add(1, Ordering::SeqCst);
+            let number = read_count.fetch_add(1, Ordering::SeqCst) + 1;
             started.notify_one();
             while read_held.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_millis(1));
             }
-            Slices {
+            assert!(!Rig::take(&to_panic), "read {number} panicked");
+            if Rig::take(&to_fail) {
+                return Err(FailedRead::new(
+                    Slices {
+                        mine_keys: Some(vec!["partial".into()]),
+                        ..Default::default()
+                    },
+                    format!("read {number} broke"),
+                ));
+            }
+            Ok(Slices {
                 mine_keys: Some(vec!["same".into()]),
                 ..Default::default()
-            }
+            })
         });
+        let told_list = Arc::clone(&told);
+        let heard_wake = Arc::clone(&heard);
         let ask_count = Arc::clone(&asks);
         let frame_count = Arc::clone(&frames);
         let framed_wake = Arc::clone(&framed);
         let mut watcher = DbWatch::new(
             state.db(),
-            SliceStore::new_store(),
+            Arc::clone(&slices),
             Arc::new(move || {
                 frame_count.fetch_add(1, Ordering::SeqCst);
                 framed_wake.notify_one();
@@ -247,15 +272,22 @@ impl Rig {
         .with_wal_watch(false)
         .with_wake(Arc::clone(&press))
         .with_news(Arc::clone(&news))
-        .with_eyes(eyes.clone());
+        .with_eyes(eyes.clone())
+        .with_health(Arc::new(move |health| {
+            told_list
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(health);
+            heard_wake.notify_one();
+        }));
         if with_icon {
             let count = Arc::clone(&icon_reads);
             watcher = watcher.with_icon_read(Arc::new(move || {
                 count.fetch_add(1, Ordering::SeqCst);
-                Slices {
+                Ok(Slices {
                     panel: Some(prw_answers::panel::PanelAnswer::default()),
                     ..Default::default()
-                }
+                })
             }));
         }
         let stop = CancellationToken::new();
@@ -263,6 +295,12 @@ impl Rig {
         let handle = tokio::spawn(async move { watcher.run(run_stop).await });
         let rig = Rig {
             reads,
+            read_started: Arc::clone(&read_started),
+            fails,
+            panics,
+            told,
+            heard,
+            slices,
             icon_reads,
             asks,
             frames,
@@ -319,6 +357,54 @@ impl Rig {
 
     fn reads(&self) -> usize {
         self.reads.load(Ordering::SeqCst)
+    }
+
+    fn take(left: &AtomicUsize) -> bool {
+        left.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .is_ok()
+    }
+
+    fn fail_next(&self, count: usize) {
+        self.fails.store(count, Ordering::SeqCst);
+    }
+
+    async fn counted(&self, number: usize) -> Instant {
+        while self.reads() < number {
+            self.read_started.notified().await;
+        }
+        Instant::now()
+    }
+
+    async fn read_number(&self, number: usize) -> Instant {
+        self.read_within(number, 10 * SECOND)
+            .await
+            .unwrap_or_else(|| panic!("read {number} did not come, {} did", self.reads()))
+    }
+
+    async fn read_within(&self, number: usize, span: Duration) -> Option<Instant> {
+        tokio::time::timeout(span, self.counted(number)).await.ok()
+    }
+
+    async fn next_read_within(&self, span: Duration) -> Option<Instant> {
+        self.read_within(self.reads() + 1, span).await
+    }
+
+    fn told(&self) -> Vec<ReadHealth> {
+        self.told
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    async fn hears(&self, count: usize) {
+        let heard = async {
+            while self.told().len() < count {
+                self.heard.notified().await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(5), heard)
+            .await
+            .unwrap_or_else(|_| panic!("the hook heard {:?}, not {count} calls", self.told()));
     }
 
     fn icon_reads(&self) -> usize {
@@ -576,6 +662,7 @@ fn each_page_read_writes_one_page_read_span_with_its_time_cpu_kind_and_cause() {
         [(Some("full"), Some("start")), (Some("full"), Some("news"))]
     );
     for line in reads {
+        assert_eq!(line["ok"], true, "{line:?}");
         assert!(line["ms"].as_f64().is_some(), "{line:?}");
         assert_eq!(line["cpu_ms"].as_f64().is_some(), cfg!(unix), "{line:?}");
     }
@@ -624,10 +711,10 @@ impl NoDb {
             }),
             Arc::new(move || {
                 read_count.fetch_add(1, Ordering::SeqCst);
-                Slices {
+                Ok(Slices {
                     mine_keys: Some(vec!["came".into()]),
                     ..Default::default()
-                }
+                })
             }),
             Arc::new(|| {}),
         )
@@ -744,4 +831,148 @@ fn a_start_that_opens_at_once_logs_nothing() {
         });
     });
     assert!(lines.is_empty(), "{lines:?}");
+}
+
+const AGAIN_WITHIN: Duration = Duration::from_millis(2250);
+
+fn tried_again_in_time(failed: Instant, again: Instant) {
+    let after = again - failed;
+    assert!(
+        after >= 2 * SECOND && after <= AGAIN_WITHIN,
+        "the second read came {after:?} after the failed one"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_read_is_read_again_two_seconds_later_and_tells_no_fault() {
+    let rig = Rig::start("again", false).await;
+    let base = rig.reads();
+    rig.fail_next(1);
+    rig.press.notify_one();
+    let failed = rig.read_number(base + 1).await;
+    let again = rig
+        .next_read_within(10 * SECOND)
+        .await
+        .expect("no second read after a failed one");
+    tried_again_in_time(failed, again);
+    rig.pass(10 * SECOND).await;
+    assert_eq!(rig.reads(), base + 2);
+    assert_eq!(rig.told(), [ReadHealth::Works]);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_second_failed_read_in_a_row_tells_the_fault_once_with_its_reason() {
+    let rig = Rig::start("twice", false).await;
+    let base = rig.reads();
+    rig.fail_next(2);
+    rig.press.notify_one();
+    let failed = rig.read_number(base + 1).await;
+    let again = rig
+        .next_read_within(10 * SECOND)
+        .await
+        .expect("no second read after a failed one");
+    tried_again_in_time(failed, again);
+    rig.hears(2).await;
+    rig.pass(10 * SECOND).await;
+    assert_eq!(rig.reads(), base + 2, "a third read with no change");
+    assert_eq!(
+        rig.told(),
+        [
+            ReadHealth::Works,
+            ReadHealth::Failing(format!("read {} broke", base + 2))
+        ]
+    );
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_third_failed_read_in_a_row_tells_nothing_and_reads_no_more() {
+    let rig = Rig::start("thrice", false).await;
+    let base = rig.reads();
+    rig.fail_next(2);
+    rig.press.notify_one();
+    rig.read_number(base + 2).await;
+    rig.hears(2).await;
+    rig.fail_next(1);
+    rig.eyes.mark();
+    rig.commit();
+    rig.next_read_within(5 * SECOND)
+        .await
+        .expect("no read after a change");
+    rig.pass(10 * SECOND).await;
+    assert_eq!(rig.reads(), base + 3);
+    assert_eq!(
+        rig.told(),
+        [
+            ReadHealth::Works,
+            ReadHealth::Failing(format!("read {} broke", base + 2))
+        ]
+    );
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_good_read_after_a_told_fault_tells_works_again_once() {
+    let rig = Rig::start("works-again", false).await;
+    let base = rig.reads();
+    rig.fail_next(2);
+    rig.press.notify_one();
+    rig.read_number(base + 2).await;
+    rig.hears(2).await;
+    rig.press.notify_one();
+    rig.read_number(base + 3).await;
+    rig.hears(3).await;
+    rig.press.notify_one();
+    rig.read_number(base + 4).await;
+    rig.pass(SECOND).await;
+    assert_eq!(
+        rig.told(),
+        [
+            ReadHealth::Works,
+            ReadHealth::Failing(format!("read {} broke", base + 2)),
+            ReadHealth::Works
+        ]
+    );
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_first_good_read_of_a_run_tells_works_again_once() {
+    let rig = Rig::start("first-good", false).await;
+    rig.hears(1).await;
+    let base = rig.reads();
+    rig.press.notify_one();
+    rig.read_number(base + 1).await;
+    rig.pass(SECOND).await;
+    assert_eq!(rig.told(), [ReadHealth::Works]);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_read_that_panics_is_read_again_two_seconds_later() {
+    let rig = Rig::start("panics", false).await;
+    let base = rig.reads();
+    rig.panics.store(1, Ordering::SeqCst);
+    rig.press.notify_one();
+    let failed = rig.read_number(base + 1).await;
+    let again = rig
+        .next_read_within(10 * SECOND)
+        .await
+        .expect("no second read after a panic");
+    tried_again_in_time(failed, again);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_read_hands_over_what_it_read_and_asks_one_frame() {
+    let rig = Rig::start("partial", false).await;
+    let (base, frames) = (rig.reads(), rig.frames());
+    rig.fail_next(1);
+    rig.press.notify_one();
+    rig.read_number(base + 1).await;
+    rig.pass(Duration::from_millis(500)).await;
+    assert_eq!(rig.slices.load().mine_keys, Some(vec!["partial".into()]));
+    assert_eq!(rig.frames(), frames + 1);
+    rig.end().await;
 }

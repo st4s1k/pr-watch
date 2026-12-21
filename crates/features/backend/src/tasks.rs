@@ -50,7 +50,7 @@ impl Tasks {
         }
     }
 
-    fn panic_detail(err: JoinError) -> String {
+    pub(crate) fn panic_detail(err: JoinError) -> String {
         let payload = err.into_panic();
         if let Some(s) = payload.downcast_ref::<&str>() {
             (*s).to_string()

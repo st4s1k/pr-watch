@@ -5016,6 +5016,7 @@ dependencies = [
  "prw-updates",
  "prw-usage",
  "regex",
+ "rusqlite",
  "serde",
  "serde_json",
  "testkit",

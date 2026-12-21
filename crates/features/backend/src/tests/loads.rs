@@ -279,7 +279,7 @@ async fn counts_of_reads(name: &str, size: Size, reads: usize) -> Vec<[usize; 9]
         (0..reads)
             .map(|_| {
                 Loads::reset();
-                let slices = Sent::read(&reading);
+                let slices = Sent::read(&reading).unwrap();
                 assert!(slices.panel.is_some());
                 Loads::counts()
             })
@@ -331,7 +331,7 @@ async fn statements_of_reading(world: World) -> usize {
     let reading = Arc::clone(&runtime);
     let statements = tokio::task::spawn_blocking(move || {
         Loads::reset();
-        let slices = Sent::read(&reading);
+        let slices = Sent::read(&reading).unwrap();
         assert!(slices.panel.is_some());
         Loads::count(Load::Statements)
     })
@@ -368,7 +368,7 @@ async fn bands_of_a_read(name: &str) -> BandsOfARead {
     let read = tokio::task::spawn_blocking(move || {
         let reviews = ReviewBand::window_calls();
         let mine = MineBand::band_calls();
-        let slices = Sent::read(&reading);
+        let slices = Sent::read(&reading).unwrap();
         let reviews = ReviewBand::window_calls() - reviews;
         let mine = MineBand::band_calls() - mine;
         let conn = reading.reader().unwrap();
@@ -538,4 +538,36 @@ fn decode_slice_logs_malformed_json_instead_of_swallowing_it() {
         log.contains("slice my_prs decode failed:"),
         "expected actions log entry, got: {log:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[allow(clippy::disallowed_methods)]
+async fn a_read_whose_state_cannot_be_built_fails_with_the_reason_and_keeps_the_errors_and_the_look(
+) {
+    let world = World::build("broken-state", Size::SMALL);
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::signed_in_at(SITE));
+    let runtime = AppRuntime::start_idle(world.state_dir.clone(), parts, lock)
+        .await
+        .unwrap();
+    rusqlite::Connection::open(world.state_dir.db())
+        .unwrap()
+        .execute("DROP TABLE sessions", [])
+        .unwrap();
+    let reading = Arc::clone(&runtime);
+    let answer = tokio::task::spawn_blocking(move || Sent::read(&reading))
+        .await
+        .unwrap();
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&world.dir);
+    let failed = answer.expect_err("a read with no sessions table");
+    assert!(
+        failed.why.contains("no such table: sessions"),
+        "{}",
+        failed.why
+    );
+    assert!(failed.found.errors.is_some());
+    assert!(failed.found.ui.is_some());
+    assert_eq!(failed.found.my_prs, None);
 }

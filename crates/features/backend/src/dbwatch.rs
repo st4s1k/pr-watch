@@ -16,7 +16,10 @@ use tokio_util::sync::CancellationToken;
 
 use crate::dataversion::DataVersion;
 use crate::eyes::Eyes;
+use crate::failedread::FailedRead;
 use crate::quietread::QuietRead;
+use crate::readfaults::ReadFaults;
+use crate::readhealth::ReadHealth;
 use crate::slices::{Sent, SliceStore};
 
 const POLL: Duration = Duration::from_millis(200);
@@ -24,12 +27,14 @@ const NET: Duration = Duration::from_secs(30);
 const REOPEN: Duration = Duration::from_secs(1);
 const SPAN: &str = "page.read";
 
-pub type SliceReader = Arc<dyn Fn() -> Slices + Send + Sync>;
+pub type SliceReader = Arc<dyn Fn() -> Result<Slices, FailedRead> + Send + Sync>;
+pub type HealthHook = Arc<dyn Fn(ReadHealth) + Send + Sync>;
 pub type AsksHandler = Arc<dyn Fn() + Send + Sync>;
 pub type Repaint = Arc<dyn Fn() + Send + Sync>;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ReadKind {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum ReadKind {
+    #[default]
     Full,
     Icon,
 }
@@ -69,9 +74,9 @@ impl PageRead {
         }
     }
 
-    fn timed(self, reader: &SliceReader) -> Slices {
+    fn timed(self, reader: &SliceReader) -> Result<Slices, FailedRead> {
         let (began, cpu) = (clock::begin(), Computer::thread_cpu());
-        let slices = reader();
+        let answer = reader();
         let cpu_ms = cpu
             .zip(Computer::thread_cpu())
             .map(|(began, ended)| Self::ms(ended.saturating_sub(began)));
@@ -82,9 +87,10 @@ impl PageRead {
             cpu_ms,
             kind = self.kind.name(),
             why = self.why,
+            ok = answer.is_ok(),
             v = Started::version(),
         );
-        slices
+        answer
     }
 
     fn ms(took: Duration) -> f64 {
@@ -103,6 +109,7 @@ pub struct DbWatch {
     external_wake: Arc<Notify>,
     news: Arc<Notify>,
     eyes: Option<Eyes>,
+    health: Option<HealthHook>,
 }
 
 impl DbWatch {
@@ -124,6 +131,7 @@ impl DbWatch {
             external_wake: Arc::new(Notify::new()),
             news: Arc::new(Notify::new()),
             eyes: None,
+            health: None,
         }
     }
 
@@ -148,6 +156,12 @@ impl DbWatch {
     #[must_use]
     pub fn with_eyes(mut self, eyes: Eyes) -> DbWatch {
         self.eyes = Some(eyes);
+        self
+    }
+
+    #[must_use]
+    pub fn with_health(mut self, hook: HealthHook) -> DbWatch {
+        self.health = Some(hook);
         self
     }
 
@@ -195,7 +209,12 @@ impl DbWatch {
         Some(watcher)
     }
 
-    fn spawn_read(&self, read: PageRead) -> tokio::task::JoinHandle<Slices> {
+    fn spawn_read(
+        &self,
+        read: PageRead,
+        faults: &mut ReadFaults,
+    ) -> tokio::task::JoinHandle<Result<Slices, FailedRead>> {
+        faults.started(read.kind);
         let reader = match read.kind {
             ReadKind::Full => Arc::clone(&self.read_slices),
             ReadKind::Icon => Arc::clone(self.read_icon.as_ref().unwrap_or(&self.read_slices)),
@@ -213,13 +232,49 @@ impl DbWatch {
         }
     }
 
-    async fn next_slice(job: &mut Option<tokio::task::JoinHandle<Slices>>) -> Slices {
+    async fn next_slice(
+        job: &mut Option<tokio::task::JoinHandle<Result<Slices, FailedRead>>>,
+    ) -> Result<Slices, FailedRead> {
         let Some(handle) = job.as_mut() else {
             return std::future::pending().await;
         };
-        let next = handle.await.unwrap_or_default();
+        let next = handle
+            .await
+            .unwrap_or_else(|ended| Err(FailedRead::ended(ended)));
         *job = None;
         next
+    }
+
+    async fn answered(
+        &self,
+        sent: &mut Sent,
+        answer: Result<Slices, FailedRead>,
+        faults: &mut ReadFaults,
+        stop: &CancellationToken,
+    ) -> bool {
+        let health = match answer {
+            Ok(slices) => {
+                self.apply_slices(sent, &slices);
+                faults.worked()
+            }
+            Err(failed) => {
+                self.apply_slices(sent, &failed.found);
+                faults.failed(Instant::now(), failed.why)
+            }
+        };
+        match (health, &self.health) {
+            (Some(health), Some(hook)) => self.tell(hook, health, stop).await,
+            _ => true,
+        }
+    }
+
+    async fn tell(&self, hook: &HealthHook, health: ReadHealth, stop: &CancellationToken) -> bool {
+        let hook = Arc::clone(hook);
+        let mut handle = tokio::task::spawn_blocking(move || hook(health));
+        tokio::select! {
+            () = stop.cancelled() => false,
+            _ = &mut handle => !stop.is_cancelled(),
+        }
     }
 
     async fn run_asks(&self, stop: &CancellationToken) -> bool {
@@ -234,11 +289,12 @@ impl DbWatch {
     fn ask_read(
         &self,
         read: PageRead,
-        job: &mut Option<tokio::task::JoinHandle<Slices>>,
+        job: &mut Option<tokio::task::JoinHandle<Result<Slices, FailedRead>>>,
         dirty: &mut Option<PageRead>,
+        faults: &mut ReadFaults,
     ) {
         if job.is_none() {
-            *job = Some(self.spawn_read(read));
+            *job = Some(self.spawn_read(read, faults));
         } else {
             *dirty = Some(match *dirty {
                 Some(existing) => existing.merge(read),
@@ -311,7 +367,8 @@ impl DbWatch {
         if !self.run_asks(&stop).await {
             return;
         }
-        let mut slice_job = Some(self.spawn_read(ReadKind::Full.by("start")));
+        let mut faults = ReadFaults::default();
+        let mut slice_job = Some(self.spawn_read(ReadKind::Full.by("start"), &mut faults));
         let mut slice_dirty: Option<PageRead> = None;
         let mut full_owed = false;
         let mut icon_at: Option<Instant> = None;
@@ -324,10 +381,12 @@ impl DbWatch {
             let mut read: Option<PageRead> = None;
             tokio::select! {
                 () = stop.cancelled() => return,
-                pairs = Self::next_slice(&mut slice_job) => {
-                    self.apply_slices(&mut sent, &pairs);
+                answer = Self::next_slice(&mut slice_job) => {
+                    if !self.answered(&mut sent, answer, &mut faults, &stop).await {
+                        return;
+                    }
                     if let Some(next) = slice_dirty.take() {
-                        slice_job = Some(self.spawn_read(next));
+                        slice_job = Some(self.spawn_read(next, &mut faults));
                     }
                     continue;
                 }
@@ -372,6 +431,9 @@ impl DbWatch {
                         read = Some(ReadKind::Full.by("net"));
                     }
                 }
+                () = Self::until(faults.due()) => {
+                    read = faults.fire().map(|kind| kind.by("retry"));
+                }
                 () = Self::until(quiet.due()) => {
                     if self.looks_away() {
                         quiet.covered();
@@ -384,7 +446,7 @@ impl DbWatch {
                 }
             }
             if let Some(next) = read {
-                self.ask_read(next, &mut slice_job, &mut slice_dirty);
+                self.ask_read(next, &mut slice_job, &mut slice_dirty, &mut faults);
             }
         }
     }

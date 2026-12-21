@@ -17,6 +17,7 @@ use serde_json::{json, Value};
 
 use crate::cards::CardRoutes;
 use crate::errorslice::ErrorSlice;
+use crate::failedread::FailedRead;
 use crate::lookpress::LookPress;
 use crate::runtime::AppRuntime;
 
@@ -56,64 +57,66 @@ impl Sent {
         }
     }
 
-    pub fn read(runtime: &AppRuntime) -> Slices {
+    pub fn read(runtime: &AppRuntime) -> Result<Slices, FailedRead> {
         let now = clock::now();
         let mut found = Slices::default();
-        let Ok(conn) = runtime.reader() else {
-            return found;
-        };
+        let conn = runtime
+            .reader()
+            .map_err(|why| FailedRead::new(Slices::default(), why))?;
         found.errors = ErrorSlice::of(&conn).read(now);
         found.ui = Some(LookPress::look_on_typed(&conn));
-        if let Ok((mut state, update)) = CardRoutes::state_on_with_update(runtime, &conn) {
-            let my_prs_raw = CardRoutes::my_prs_from(
-                &runtime.state_dir,
-                &conn,
-                runtime.parts.board(),
-                &state,
-                now,
-            );
-            let review_band = ReviewBand::window(&state, now);
-            let bands = Bands {
-                reviews: &review_band,
-                mine: &my_prs_raw["band"],
-            };
-            found.panel = Some(Panel::of_bands(
-                &state,
-                &update,
-                now,
-                cfg!(feature = "plus"),
-                bands,
-            ));
-            found.my_prs = Self::decode_slice(&runtime.state_dir, "my_prs", my_prs_raw);
-            let reviews_raw = json!({
-                "band": review_band,
-                "cover": Cover::of(&state, now),
-            });
-            found.reviews = Self::decode_slice(&runtime.state_dir, "reviews", reviews_raw);
-            found.queue = Self::decode_slice(
-                &runtime.state_dir,
-                "queue",
-                ReviewQueue::window_for(&state, now, cfg!(feature = "plus")),
-            );
-            found.merged_source = Some(state["merged"].clone());
-            found.mine_keys = Some(MineBand::keys(&state));
-            found.update_line = Some(prw_updates::Line(&state["update"]).answer_typed());
-            found.timeline =
-                Self::decode_slice(&runtime.state_dir, "timeline", state["timeline"].take());
-        }
-        found
+        let (mut state, update) = match CardRoutes::state_on_with_update(runtime, &conn) {
+            Ok(built) => built,
+            Err(why) => return Err(FailedRead::new(found, why)),
+        };
+        let my_prs_raw = CardRoutes::my_prs_from(
+            &runtime.state_dir,
+            &conn,
+            runtime.parts.board(),
+            &state,
+            now,
+        );
+        let review_band = ReviewBand::window(&state, now);
+        let bands = Bands {
+            reviews: &review_band,
+            mine: &my_prs_raw["band"],
+        };
+        found.panel = Some(Panel::of_bands(
+            &state,
+            &update,
+            now,
+            cfg!(feature = "plus"),
+            bands,
+        ));
+        found.my_prs = Self::decode_slice(&runtime.state_dir, "my_prs", my_prs_raw);
+        let reviews_raw = json!({
+            "band": review_band,
+            "cover": Cover::of(&state, now),
+        });
+        found.reviews = Self::decode_slice(&runtime.state_dir, "reviews", reviews_raw);
+        found.queue = Self::decode_slice(
+            &runtime.state_dir,
+            "queue",
+            ReviewQueue::window_for(&state, now, cfg!(feature = "plus")),
+        );
+        found.merged_source = Some(state["merged"].clone());
+        found.mine_keys = Some(MineBand::keys(&state));
+        found.update_line = Some(prw_updates::Line(&state["update"]).answer_typed());
+        found.timeline =
+            Self::decode_slice(&runtime.state_dir, "timeline", state["timeline"].take());
+        Ok(found)
     }
 
-    pub fn read_panel(runtime: &AppRuntime) -> Slices {
+    pub fn read_panel(runtime: &AppRuntime) -> Result<Slices, FailedRead> {
         let now = clock::now();
         let mut found = Slices::default();
-        let Ok(conn) = runtime.reader() else {
-            return found;
-        };
+        let conn = runtime
+            .reader()
+            .map_err(|why| FailedRead::new(Slices::default(), why))?;
         let errors = ErrorSlice::of(&conn).read(now);
         found.panel = Some(CardRoutes::panel_icon(runtime, &conn, errors.as_ref(), now));
         found.errors = errors;
-        found
+        Ok(found)
     }
 
     pub fn diff(&mut self, next: &Slices) -> bool {

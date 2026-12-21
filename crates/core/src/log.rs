@@ -171,8 +171,25 @@ impl Logs<'_> {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    static FOLDER_MAKES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn reset_folder_makes() {
+    FOLDER_MAKES.set(0);
+}
+
+#[cfg(test)]
+pub(crate) fn folder_makes() -> usize {
+    FOLDER_MAKES.get()
+}
+
 pub(crate) fn append(path: &Path, line: &str) {
     if let Some(folder) = path.parent() {
+        #[cfg(test)]
+        FOLDER_MAKES.set(FOLDER_MAKES.get() + 1);
         let _ = fs::create_dir_all(folder);
     }
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {

@@ -136,3 +136,43 @@ fn log_lines_redact_secrets_and_keep_plain_lines_under_limit() {
     let last_payload = actions.lines().last().unwrap().split_once(' ').unwrap().1;
     assert_eq!(last_payload.chars().count(), LONGEST);
 }
+
+#[test]
+fn a_line_into_a_folder_that_is_there_makes_no_folder() {
+    let dir = prw_types::fresh_dir("prw-log-folder-there");
+    let path = dir.join("actions.log");
+    reset_folder_makes();
+    for n in 0..100 {
+        append(&path, &format!("line {n}\n"));
+    }
+    assert_eq!(folder_makes(), 0);
+    assert_eq!(std::fs::read_to_string(&path).unwrap().lines().count(), 100);
+}
+
+#[test]
+fn the_first_line_makes_a_missing_folder_once() {
+    let dir = prw_types::fresh_dir("prw-log-folder-missing");
+    let path = dir.join("state").join("logs").join("actions.log");
+    reset_folder_makes();
+    append(&path, "line 0\n");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "line 0\n");
+    assert_eq!(folder_makes(), 1);
+    for n in 1..100 {
+        append(&path, &format!("line {n}\n"));
+    }
+    assert_eq!(folder_makes(), 1);
+    let want: Vec<String> = (0..100).map(|n| format!("line {n}")).collect();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(text.lines().collect::<Vec<_>>(), want);
+}
+
+#[test]
+fn a_folder_gone_between_two_lines_is_made_again() {
+    let dir = prw_types::fresh_dir("prw-log-folder-gone");
+    let folder = dir.join("logs");
+    let path = folder.join("actions.log");
+    append(&path, "first\n");
+    std::fs::remove_dir_all(&folder).unwrap();
+    append(&path, "second\n");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "second\n");
+}

@@ -105,41 +105,45 @@ impl Changes<'_> {
     }
 
     pub fn of(report: &Report, news: &[Event]) -> Value {
-        let mut found: Vec<Value> =
-            report
-                .found
-                .iter()
-                .filter(|picture| {
-                    let (repo, number) = PrKey::parts_of(&picture.key);
-                    !report
-                        .unread
-                        .iter()
-                        .any(|(cut, waits, _)| cut == repo && *waits == number)
-                })
-                .map(|picture| {
-                    let (repo, number) = PrKey::parts_of(&picture.key);
-                    let mut said = match report.before.get(&picture.key) {
-                        Some(old) => Changes { old, new: picture }.moved(),
-                        None if report.seen.contains(repo) => vec![("opened".to_string(), false)],
-                        None => vec![("first look".to_string(), false)],
-                    };
-                    said.extend(news.iter().filter(|event| event.key == picture.key).map(
-                        |event| {
-                            (
-                                event
-                                    .text
-                                    .split_once(": ")
-                                    .map_or(event.text.clone(), |(_, said)| said.to_string()),
-                                false,
-                            )
-                        },
-                    ));
-                    let pr = repo
-                        .parse()
-                        .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number));
-                    Self::pr(&pr, &said)
-                })
-                .collect();
+        let mut found: Vec<Value> = report
+            .found
+            .iter()
+            .filter(|picture| {
+                let (repo, number) = PrKey::parts_of(&picture.key);
+                !report
+                    .unread
+                    .iter()
+                    .any(|(cut, waits, _)| cut == repo && *waits == number)
+            })
+            .map(|picture| {
+                let (repo, number) = PrKey::parts_of(&picture.key);
+                let mut said = match report.before.get(&picture.key) {
+                    Some(old) => Changes { old, new: picture }.moved(),
+                    None if report.seen.contains(repo) => vec![("opened".to_string(), false)],
+                    None => vec![("first look".to_string(), false)],
+                };
+                for event in news.iter().filter(|event| event.key == picture.key) {
+                    let words = event
+                        .text
+                        .split_once(": ")
+                        .map_or(event.text.as_str(), |(_, words)| words);
+                    let ended = matches!(words, "merged" | "closed")
+                        .then(|| said.iter().position(|(text, _)| text == "closed or merged"))
+                        .flatten();
+                    match ended {
+                        Some(at) => said[at].0 = words.to_string(),
+                        None if said.iter().all(|(text, _)| text != words) => {
+                            said.push((words.to_string(), false));
+                        }
+                        None => {}
+                    }
+                }
+                let pr = repo
+                    .parse()
+                    .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number));
+                Self::pr(&pr, &said)
+            })
+            .collect();
         found.extend(report.unread.iter().map(|(repo, number, why)| {
             let pr = repo
                 .parse()

@@ -1,4 +1,5 @@
 use crate::common;
+#[cfg(feature = "plus")]
 use common::label_shown;
 
 use crate::common::Told;
@@ -38,7 +39,6 @@ fn entries(name: &str, prs: &str, tickets: &'static str) -> (Harness<'static, Ap
     (harness, calls)
 }
 
-#[cfg(feature = "plus")]
 #[cfg(feature = "plus")]
 fn press_last(harness: &mut Harness<'static, App>, label: &str) {
     harness

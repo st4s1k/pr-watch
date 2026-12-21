@@ -523,11 +523,8 @@ impl Board {
     pub fn tick(&mut self, ctx: &egui::Context, seen: bool) {
         self.remember_ctx(ctx);
         self.take_seen(seen);
-        self.logic(ctx);
         parts::start(ctx);
     }
-
-    pub fn logic(&mut self, _ctx: &egui::Context) {}
 
     pub fn tray_press(&mut self, ctx: &egui::Context, press: crate::tray::menu::Press) {
         use crate::tray::menu::Press;
@@ -751,10 +748,6 @@ impl Board {
 }
 
 impl eframe::App for Board {
-    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.logic(ctx);
-    }
-
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.ui(ui);
     }

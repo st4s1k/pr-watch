@@ -691,7 +691,6 @@ fn sixty_frames_with_large_reading_stay_under_50ms() {
             move |ui, b: &mut Board| {
                 let t0 = Instant::now();
                 b.take();
-                b.logic(ui.ctx());
                 b.ui(ui);
                 let dt = t0.elapsed();
                 let mut m = frame_max_in.lock().unwrap();

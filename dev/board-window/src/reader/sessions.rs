@@ -230,23 +230,6 @@ pub fn runner_words(
     )
 }
 
-pub fn read(
-    kept: &mut Kept,
-    dirs: &Dirs,
-    table: &Result<Vec<Proc>, Error>,
-    models: &[ModelRow],
-    now: Timestamp,
-) -> Sessions {
-    read_in(
-        kept,
-        dirs,
-        table,
-        &procs::panes().unwrap_or_default(),
-        models,
-        now,
-    )
-}
-
 pub fn read_in(
     kept: &mut Kept,
     dirs: &Dirs,

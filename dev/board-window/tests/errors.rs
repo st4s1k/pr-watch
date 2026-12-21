@@ -735,7 +735,6 @@ fn what_happened_takes_width_and_shows_words_before_id() {
                     prw_dev::fonts::Fonts::install(ui.ctx());
                     set_up = true;
                 }
-                b.logic(ui.ctx());
                 prw_dev::panes::DevCard::BuildAlerts.draw(ui, b);
             },
             Board::new(saved()),

@@ -1406,7 +1406,6 @@ fn opened_row_wheel_scrolls_outer_board_and_activity_tab_change_closes_row() {
                     prw_dev::fonts::Fonts::install(ui.ctx());
                     set_up = true;
                 }
-                b.logic(ui.ctx());
                 DevCard::BuildActivity.draw(ui, b);
             },
             b,

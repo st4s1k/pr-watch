@@ -35,7 +35,6 @@ fn seen(lane: &Lane, log: Vec<String>, table: Vec<Proc>) -> Seen {
         held: false,
         now: at(NOW),
         pid: String::new(),
-        train_pid: String::new(),
         lock: String::new(),
         cargo: vec![],
         asleep: vec![],

@@ -26,7 +26,6 @@ pub struct Seen {
     pub held: bool,
     pub now: Timestamp,
     pub pid: String,
-    pub train_pid: String,
     pub lock: String,
     pub cargo: Vec<String>,
     pub asleep: Vec<Note>,
@@ -48,7 +47,6 @@ impl Seen {
     ) -> Seen {
         let (log, table) = (state.lines(), health.table());
         let pid = state.read(".ship.lock/pid").trim().to_string();
-        let train_pid = state.read(".train.lock/pid").trim().to_string();
         let holder =
             table
                 .iter()
@@ -107,7 +105,6 @@ impl Seen {
             net_at,
             table,
             pid,
-            train_pid,
             standings,
         }
     }

@@ -64,7 +64,6 @@ fn mode_button_renders_lowercase_and_toggles_file_and_state() {
         .with_pixels_per_point(2.0)
         .build_ui_state(
             |ui, b: &mut Board| {
-                b.logic(ui.ctx());
                 ModeButton::show(ui, b, false);
             },
             board,
@@ -100,7 +99,6 @@ fn standalone_header_shows_mode_toggle_and_accounts_for_width() {
         .with_pixels_per_point(2.0)
         .build_ui_state(
             |ui, b: &mut Board| {
-                b.logic(ui.ctx());
                 header::Header::show(ui, b);
             },
             board,

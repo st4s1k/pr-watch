@@ -133,16 +133,6 @@ impl GitHooks {
         1
     }
 
-    pub fn turn(
-        stdin: &str,
-        lock: &Path,
-        pid: &str,
-        w: &LockWorld,
-        main_now: &dyn Fn() -> String,
-    ) -> Result<(), Error> {
-        Self::turn_for(stdin, lock, pid, "a push by hand", w, main_now)
-    }
-
     pub fn turn_for(
         stdin: &str,
         lock: &Path,

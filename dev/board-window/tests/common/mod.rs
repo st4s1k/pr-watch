@@ -94,7 +94,6 @@ fn drawn_in(builder: HarnessBuilder<Board>, board: Board, width: f32) -> Harness
         .build_ui_state(
             |ui, b: &mut Board| {
                 prw_ui::loadmeter::fix(ui.ctx(), fixed_load);
-                b.logic(ui.ctx());
                 b.ui(ui);
             },
             board,

@@ -174,7 +174,6 @@ fn draw_card_high(card: DevCard, width: f32, height: f32, board: Board) -> Harne
                     prw_ui::collision::watch(ui.ctx());
                     set_up = true;
                 }
-                b.logic(ui.ctx());
                 card.draw(ui, b);
             },
             board,

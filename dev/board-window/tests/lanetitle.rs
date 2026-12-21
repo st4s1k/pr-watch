@@ -97,7 +97,6 @@ fn lanes(width: f32) -> Harness<'static, Board> {
                     prw_dev::fonts::Fonts::install(ui.ctx());
                     set_up = true;
                 }
-                b.logic(ui.ctx());
                 DevCard::Lanes.draw(ui, b);
             },
             Board::new(building_bugs()),

@@ -322,7 +322,6 @@ fn needs_you_long_title_never_overlaps_discuss_and_shows_one_tooltip() {
                         prw_ui::collision::watch(ui.ctx());
                         set_up = true;
                     }
-                    b.logic(ui.ctx());
                     prw_dev::panes::DevCard::Topics.draw(ui, b);
                 },
                 b,
@@ -400,7 +399,6 @@ fn topics_pane_draws_no_inner_topics_head_and_keeps_facts_and_digs() {
                     prw_dev::fonts::Fonts::install(ui.ctx());
                     set_up = true;
                 }
-                b.logic(ui.ctx());
                 prw_dev::panes::DevCard::Topics.draw(ui, b);
             },
             b,

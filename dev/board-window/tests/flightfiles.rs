@@ -125,10 +125,11 @@ fn quiet_build(w: &Lanes, live: Option<&str>) -> (prw_dev::reader::sessions::Ses
     }];
     let dirs = Dirs::of(w.t.path(), &w.t.path().parent().unwrap().join("claude"));
     (
-        sessions::read(
+        sessions::read_in(
             &mut Kept::default(),
             &dirs,
             &Ok(table.clone()),
+            &[],
             &models,
             w.now,
         ),

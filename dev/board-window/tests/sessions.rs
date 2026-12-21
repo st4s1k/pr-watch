@@ -118,10 +118,11 @@ fn at(text: &str) -> Timestamp {
 }
 
 fn seen(w: &World, table: &str, now: Timestamp) -> Sessions {
-    sessions::read(
+    sessions::read_in(
         &mut Kept::default(),
         &w.dirs(),
         &Ok(ps_lines(table)),
+        &[],
         &rows(),
         now,
     )
@@ -804,10 +805,11 @@ fn no_source_written_says_source_unknown_in_red() {
         )],
     );
     assert!(seen(&w, &table, at(NOW)).runner[0].runs_on.is_err());
-    let none = sessions::read(
+    let none = sessions::read_in(
         &mut Kept::default(),
         &w.dirs(),
         &Err(Error::Failed("ps: exit 1".into())),
+        &[],
         &rows(),
         at(NOW),
     );
@@ -884,6 +886,37 @@ fn a_session_under_the_groom_sweep_is_the_sweep() {
 }
 
 #[test]
+fn a_session_is_known_by_its_pane_only_from_the_panes_given() {
+    let w = World::new("sessions-panes-given");
+    let table = runner_table(
+        &w.t.path().join("sessions/x-groom.txt").to_string_lossy(),
+        "claude -p # Who does what",
+    );
+    w.answer("x-groom.txt", "103", &[]);
+    let lanes = |panes: &[(String, String)]| {
+        sessions::read_in(
+            &mut Kept::default(),
+            &w.dirs(),
+            &Ok(ps_lines(&table)),
+            panes,
+            &rows(),
+            at("2026-10-31T00:55:00+02:00"),
+        )
+        .runner
+        .into_iter()
+        .map(|r| r.lane)
+        .collect::<Vec<_>>()
+    };
+    let given = [("pr-watch-groom-sweep".to_string(), "101".to_string())];
+    assert_eq!(lanes(&given), vec!["sweep".to_string()]);
+    assert_eq!(
+        lanes(&[]),
+        vec![String::new()],
+        "no pane given: the feature runner's empty lane, never one read from the machine"
+    );
+}
+
+#[test]
 fn runs_on_names_the_review_after_the_build() {
     let w = World::new("sessions-review");
     let name = "20261031-100000-build.txt";
@@ -905,10 +938,11 @@ fn runs_on_names_the_review_after_the_build() {
     ];
     let words = |source: &str| {
         w.answer(name, "103", &[(".source", source)]);
-        let got = sessions::read(
+        let got = sessions::read_in(
             &mut Kept::default(),
             &w.dirs(),
             &Ok(ps_lines(&table)),
+            &[],
             &models,
             at(NOW),
         );

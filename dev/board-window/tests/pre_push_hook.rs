@@ -190,7 +190,7 @@ fn turn_of(
         ahead: false,
     };
     let stdin = format!("refs/heads/x abc {reference} {sent}\n");
-    let went = GitHooks::turn(&stdin, &lock, "99", &w, main_now);
+    let went = GitHooks::turn_for(&stdin, &lock, "99", "a push by hand", &w, main_now);
     (went, lock)
 }
 

@@ -87,7 +87,6 @@ fn runners_head_keeps_pause_all_and_stop_all_on_one_line() {
             .with_pixels_per_point(2.0)
             .build_ui_state(
                 |ui, b: &mut Board| {
-                    b.logic(ui.ctx());
                     runners::body(ui, b);
                 },
                 Board::new(common::saved()),
@@ -113,7 +112,6 @@ fn done_button_keeps_its_label_on_one_line() {
             .with_pixels_per_point(2.0)
             .build_ui_state(
                 |ui, b: &mut Board| {
-                    b.logic(ui.ctx());
                     ui.horizontal_wrapped(|ui| {
                         ui.label("Ok");
                         donebutton::show(ui, b);

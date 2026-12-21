@@ -7,6 +7,7 @@ use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{MacWait, POLL};
 use prw_dev::ship::parsed::Parsed;
 use prw_dev::ship::sessionend::SessionEnd;
+use prw_dev::ship::shipenv::ShipEnv;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
 use prw_dev::ship::world::Real;
@@ -1514,34 +1515,29 @@ fn a_clean_ship_lands_on_a_real_origin() {
     let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
     queueworld::git(&clone, &["checkout", "-q", "main"]);
     let (tools, answer) = (q.tools.clone(), tmp.join("answer"));
-    for name in [
-        "PR_WATCH_REPO",
-        "WORKER",
-        "WHO",
-        "LIFTED",
-        "QUEUE_GIT",
-        "QUEUE_BY",
-    ] {
-        std::env::remove_var(name);
-    }
-    std::env::set_var("LANE", "testfix");
-    std::env::set_var("PR_WATCH_WORK", tmp.join("work"));
     std::env::set_var("HOME", tmp.join("home"));
     std::env::set_var("PATH", "/usr/bin:/bin");
-    std::env::set_var("PRW_TRAIN_COALESCE", "0");
     fs::create_dir_all(tmp.join("work")).unwrap();
+    let env = ShipEnv {
+        lane: "testfix".into(),
+        work: Some(tmp.join("work")),
+        home: tmp.join("home"),
+        coalesce: Some(0),
+        ..ShipEnv::default()
+    };
 
     assert_eq!(Shipping::main(&tools, &[]), 2);
     assert_eq!(Shipping::main(&tools, &vec!["x".to_string(); 4]), 2);
     assert!(!answer.exists());
     assert_eq!(
-        Shipping::main(
+        Shipping::run(
             &tools,
             &[
                 sha.clone(),
                 answer.display().to_string(),
                 "Fix the test.".to_string()
-            ]
+            ],
+            &env
         ),
         0
     );
@@ -1571,12 +1567,34 @@ fn a_clean_ship_lands_on_a_real_origin() {
         "{log}"
     );
 
-    let w = Real::on(queueworld::queue_of(&clone), lane("testfix"));
+    let w = Real::on_with(queueworld::queue_of(&clone), lane("testfix"), &env);
     assert!(
         w.item_done("Fix the test.", &sha),
         "done with this commit: a second ship checks nothing"
     );
     assert_eq!(w.item_text("Fix the test."), None);
+}
+
+#[test]
+fn a_ship_fills_the_app_state_folder_from_its_own_home() {
+    let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("ship-own-home-{}", std::process::id()));
+    let home = tmp.join("home");
+    assert_ne!(std::env::var_os("HOME"), Some(home.clone().into()));
+    let env = ShipEnv {
+        home: home.clone(),
+        ..ShipEnv::default()
+    };
+    let w = Real::on_with(queueworld::queue_of(&tmp), lane("testfix"), &env);
+
+    assert_eq!(
+        w.filled("state: {STATE_DIR}"),
+        format!(
+            "state: {}",
+            home.join("Library/Application Support/PR Watch/state")
+                .display()
+        )
+    );
 }
 
 #[test]

@@ -15,6 +15,7 @@ use super::queue::ShipQueue;
 use super::queueby::QueueBy;
 use super::release::ShipRelease;
 use super::sessionend::SessionEnd;
+use super::shipenv::ShipEnv;
 use super::shipped::Shipped;
 use super::train::{MergeTrain, TrainCar, TrainResult, TrainWorld};
 use super::trainworld::TrainReal;
@@ -870,6 +871,10 @@ impl Shipping<'_> {
     }
 
     pub fn main(tools: &Path, args: &[String]) -> i32 {
+        Self::run(tools, args, &ShipEnv::from_process())
+    }
+
+    pub fn run(tools: &Path, args: &[String], env: &ShipEnv) -> i32 {
         if let Some(code) = Self::handoff(tools, args, &mut std::io::stderr()) {
             return code;
         }
@@ -879,9 +884,9 @@ impl Shipping<'_> {
         }
         let word = |i: usize| args.get(i).map_or("", String::as_str);
         QueueBy::by_runner();
-        let mut real = Real::at(tools, "");
+        let mut real = Real::at_with(tools, "", env);
         real.answer = word(1).to_string();
-        if std::env::var_os("LANE").is_none_or(|lane| lane.is_empty()) {
+        if env.lane.is_empty() {
             real.lane = Lane::by_hand(word(0));
         }
         real.say_seeds();

@@ -32,6 +32,7 @@ use crate::reader::items::{is_sha, is_version, lanes, Done, Item, Priority, Why}
 use crate::reader::order::Order;
 use crate::reader::parts::{need_of, total_of_item};
 use crate::reader::Kept;
+use crate::ship::shipenv::ShipEnv;
 use crate::Error;
 use std::collections::HashMap;
 use std::fs;
@@ -65,19 +66,19 @@ impl Queue {
     }
 
     pub fn at(tools: &Path) -> Queue {
-        let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
-        let ms = env("QUEUE_GIT_TIMEOUT_MS")
-            .and_then(|v| v.to_str()?.parse::<u64>().ok())
-            .filter(|n| *n > 0)
-            .unwrap_or(60000);
+        Queue::at_with(tools, &ShipEnv::from_process())
+    }
+
+    pub fn at_with(tools: &Path, env: &ShipEnv) -> Queue {
         Queue::new(
             tools,
-            env("PR_WATCH_REPO").map_or_else(
-                || tools.parent().unwrap_or(tools).to_path_buf(),
-                PathBuf::from,
-            ),
-            env("QUEUE_GIT").map_or_else(|| PathBuf::from("/usr/bin/git"), PathBuf::from),
-            Duration::from_millis(ms),
+            env.repo
+                .clone()
+                .unwrap_or_else(|| tools.parent().unwrap_or(tools).to_path_buf()),
+            env.git
+                .clone()
+                .unwrap_or_else(|| PathBuf::from("/usr/bin/git")),
+            Duration::from_millis(env.git_timeout_ms.unwrap_or(60000)),
         )
     }
 

@@ -448,10 +448,7 @@ impl TrainWorld for TrainReal<'_> {
     }
 
     fn coalesce_secs(&self) -> u64 {
-        std::env::var("PRW_TRAIN_COALESCE")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(super::train::COALESCE_SECS)
+        self.real.coalesce.unwrap_or(super::train::COALESCE_SECS)
     }
 
     fn fetch_main(&self) -> String {

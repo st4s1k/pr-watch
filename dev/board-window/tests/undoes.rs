@@ -3,6 +3,7 @@ use prw_dev::ship::cicheck::RunCancelled;
 use prw_dev::ship::handpush::{HandPush, Here};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::ownchecks::OwnChecks;
+use prw_dev::ship::shipenv::ShipEnv;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
 use prw_dev::ship::train::{
@@ -20,13 +21,14 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 const SESSION: &str = r#"#!/bin/sh
-echo "$*" >> "$CALLS"
+echo "$*" >> "${0%/*}/calls"
 exit 0
 "#;
 
 struct Fixture {
     w: World,
     answer: PathBuf,
+    env: ShipEnv,
     sha_a: String,
     sha_b: String,
     sha_c: String,
@@ -45,20 +47,20 @@ impl Fixture {
         let w = queueworld::ready(name);
         let work = w.tmp.join("work");
         fs::create_dir_all(&work).unwrap();
-        let (answer, calls) = (w.tmp.join("answer"), w.tmp.join("calls"));
+        let answer = w.tmp.join("answer");
         let program = w.q.tools.join("board-window/target/release/prw-dev");
         fs::create_dir_all(program.parent().unwrap()).unwrap();
         fs::write(&program, SESSION).unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
         fs::write(w.clone.join(".git/info/exclude"), "/dev/board-window/\n").unwrap();
-        for env in ["PR_WATCH_REPO", "LANE", "WORKER", "WHO", "QUEUE_GIT"] {
-            std::env::remove_var(env);
-        }
-        std::env::set_var("PR_WATCH_WORK", &work);
         std::env::set_var("HOME", w.tmp.join("home"));
         std::env::set_var("PATH", "/usr/bin:/bin");
-        std::env::set_var("PRW_TRAIN_COALESCE", "0");
-        std::env::set_var("CALLS", &calls);
+        let env = ShipEnv {
+            work: Some(work),
+            home: w.tmp.join("home"),
+            coalesce: Some(0),
+            ..ShipEnv::default()
+        };
 
         fs::write(w.clone.join("a.txt"), "a v1\n").unwrap();
         fs::write(w.clone.join("b.txt"), "b v1\n").unwrap();
@@ -78,6 +80,7 @@ impl Fixture {
         Self {
             w,
             answer,
+            env,
             sha_a,
             sha_b,
             sha_c,
@@ -118,7 +121,11 @@ impl Fixture {
 
     fn ship(&self, sha: &str, title: &str) -> i32 {
         let answer = self.answer.display().to_string();
-        Shipping::main(&self.w.q.tools, &[sha.into(), answer, title.into()])
+        Shipping::run(
+            &self.w.q.tools,
+            &[sha.into(), answer, title.into()],
+            &self.env,
+        )
     }
 }
 
@@ -243,7 +250,7 @@ fn train_car_refused_before_batch_and_other_cars_go_on() {
 
     let spy = SpyTrain::new();
     let hand_bad = Lane::by_hand(&bad_code);
-    let real_bad = Ship::on(queueworld::queue_of(&f.w.clone), hand_bad.clone());
+    let real_bad = Ship::on_with(queueworld::queue_of(&f.w.clone), hand_bad.clone(), &f.env);
     let how_bad = Shipping::new(
         &real_bad, &real_bad, &real_bad, &real_bad, &real_bad, &real_bad,
     )
@@ -256,7 +263,7 @@ fn train_car_refused_before_batch_and_other_cars_go_on() {
     assert_eq!(spy.checks.get(), 0, "no cloud/train check for bad car");
 
     let hand_good = Lane::by_hand(&good_code);
-    let real_good = Ship::on(queueworld::queue_of(&f.w.clone), hand_good.clone());
+    let real_good = Ship::on_with(queueworld::queue_of(&f.w.clone), hand_good.clone(), &f.env);
     let how_good = Shipping::new(
         &real_good, &real_good, &real_good, &real_good, &real_good, &real_good,
     )
@@ -271,9 +278,10 @@ fn hand_push_refuses_head_that_puts_files_back() {
     let bad = f.reset_commit();
     git(&f.w.clone, &["checkout", "-q", "-B", "push-bad", &bad]);
 
-    let real = Ship::on(
+    let real = Ship::on_with(
         queueworld::queue_of(&f.w.clone),
         Lane::of("", "", "a push by hand", ""),
+        &f.env,
     );
     let here = Here {
         dir: f.w.clone.clone(),

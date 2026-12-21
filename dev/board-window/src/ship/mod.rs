@@ -35,6 +35,7 @@ pub mod release;
 mod runnerfail;
 mod savedchecks;
 pub mod sessionend;
+pub mod shipenv;
 pub mod shipped;
 pub mod shipping;
 pub mod shipworld;

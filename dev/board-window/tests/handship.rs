@@ -1,6 +1,7 @@
 use crate::queueworld::{self, git, World};
 use crate::shipkit;
 use prw_dev::ship::lane::Lane;
+use prw_dev::ship::shipenv::ShipEnv;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
 use prw_dev::ship::train::{Landed, StackedCar, TrainCar, TrainWorld};
@@ -12,7 +13,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 const SESSION: &str = r#"#!/bin/sh
-echo "$*" >> "$CALLS"
+echo "$*" >> "${0%/*}/calls"
 [ "$2" = session ] && printf '%s' '{"result":"FAILED fix · no","model":"opus","limitWait":{"seconds":0,"again":""}}' > "$5"
 exit 0
 "#;
@@ -22,6 +23,7 @@ struct Hand {
     work: PathBuf,
     answer: PathBuf,
     calls: PathBuf,
+    env: ShipEnv,
 }
 
 fn commit(repo: &Path, file: &str, text: &str, subject: &str) -> String {
@@ -36,25 +38,27 @@ impl Hand {
         let w = queueworld::ready(name);
         let work = w.tmp.join("work");
         fs::create_dir_all(&work).unwrap();
-        let (answer, calls) = (w.tmp.join("answer"), w.tmp.join("calls"));
+        let answer = w.tmp.join("answer");
         let program = w.q.tools.join("board-window/target/release/prw-dev");
+        let calls = program.parent().unwrap().join("calls");
         fs::create_dir_all(program.parent().unwrap()).unwrap();
         fs::write(&program, SESSION).unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
         fs::write(w.clone.join(".git/info/exclude"), "/dev/board-window/\n").unwrap();
-        for name in ["PR_WATCH_REPO", "LANE", "WORKER", "WHO", "QUEUE_GIT"] {
-            std::env::remove_var(name);
-        }
-        std::env::set_var("PR_WATCH_WORK", &work);
         std::env::set_var("HOME", w.tmp.join("home"));
         std::env::set_var("PATH", "/usr/bin:/bin");
-        std::env::set_var("PRW_TRAIN_COALESCE", "0");
-        std::env::set_var("CALLS", &calls);
+        let env = ShipEnv {
+            work: Some(work.clone()),
+            home: w.tmp.join("home"),
+            coalesce: Some(0),
+            ..ShipEnv::default()
+        };
         Hand {
             w,
             work,
             answer,
             calls,
+            env,
         }
     }
 
@@ -72,7 +76,11 @@ impl Hand {
 
     fn ship(&self, sha: &str, title: &str) -> i32 {
         let answer = self.answer.display().to_string();
-        Shipping::main(&self.w.q.tools, &[sha.into(), answer, title.into()])
+        Shipping::run(
+            &self.w.q.tools,
+            &[sha.into(), answer, title.into()],
+            &self.env,
+        )
     }
 
     fn answered(&self) -> String {
@@ -162,6 +170,27 @@ fn a_red_ship_by_hand_ends_with_what_failed_and_touches_no_lane() {
         own.len() >= 2 && own.iter().all(|l| l[17..].starts_with("[hand]   ")),
         "{log}"
     );
+}
+
+#[test]
+fn each_ship_takes_its_lane_from_its_own_settings() {
+    let by_hand = Hand::new("hand-own-lane");
+    let mut app = Hand::new("app-own-lane");
+    app.env.lane = "queue".into();
+    let broken = |h: &Hand| h.built("bad.sh", "if then (\n", "A broken script");
+    let (first, second) = (broken(&by_hand), broken(&app));
+
+    assert_eq!(by_hand.ship(&first, "A broken script."), 1);
+    assert_eq!(app.ship(&second, "A broken script."), 1);
+
+    assert!(
+        by_hand.answered().starts_with("held: "),
+        "{}",
+        by_hand.answered()
+    );
+    assert_eq!(by_hand.sessions(), 0, "no session on a ship by hand");
+    assert!(app.sessions() >= 1, "the app lane's fix session");
+    assert_eq!(app.answered(), "stopping\n");
 }
 
 #[test]
@@ -268,9 +297,10 @@ fn a_train_led_by_a_lane_keeps_no_mark_for_a_car_by_hand() {
     let h = Hand::new("hand-car");
     let sha = h.built("item.txt", "hi\n", "The item");
     let hand = Lane::by_hand(&sha);
-    let app = Ship::on(
+    let app = Ship::on_with(
         queueworld::queue_of(&h.w.clone),
         Lane::of("queue", "", "", ""),
+        &h.env,
     );
     let train = TrainReal::of(&app);
     let car = TrainCar {
@@ -299,9 +329,9 @@ fn a_train_led_by_a_lane_keeps_no_mark_for_a_car_by_hand() {
 
 #[test]
 fn the_app_lanes_red_ship_still_gets_its_fix_session() {
-    let h = Hand::new("app-red");
+    let mut h = Hand::new("app-red");
     let sha = h.built("bad.sh", "if then (\n", "A broken script");
-    std::env::set_var("LANE", "queue");
+    h.env.lane = "queue".into();
 
     assert_eq!(h.ship(&sha, "A broken script."), 1);
 

@@ -20,6 +20,7 @@ use super::queueby::QueueBy;
 use super::rebase::{Rebase, RebaseWorld as _};
 use super::release::{ReleaseCut, ScanStop, ShipRelease, SymbolsKeep};
 use super::sessionend::SessionEnd;
+use super::shipenv::ShipEnv;
 use super::suite::Suite;
 use super::symbols::Symbols;
 use super::trylock::TryLock;
@@ -96,6 +97,7 @@ pub struct Real {
     pub lane: Lane,
     pub work: PathBuf,
     pub home: PathBuf,
+    pub coalesce: Option<u64>,
     pub draw: fn(&Real, &str, &str) -> bool,
     pub loud: bool,
     pub said: RefCell<Vec<String>>,
@@ -106,10 +108,11 @@ pub struct Real {
 
 impl Real {
     pub fn on(q: Queue, lane: Lane) -> Real {
-        let named = std::env::var_os("PR_WATCH_WORK")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from);
-        let work = named.unwrap_or_else(|| {
+        Real::on_with(q, lane, &ShipEnv::from_process())
+    }
+
+    pub fn on_with(q: Queue, lane: Lane, env: &ShipEnv) -> Real {
+        let work = env.work.clone().unwrap_or_else(|| {
             q.branch
                 .repo
                 .parent()
@@ -117,12 +120,12 @@ impl Real {
                 .join("pr-watch-work")
         });
         let work = fs::canonicalize(&work).unwrap_or(work);
-        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         Real {
             q,
             lane,
             work,
-            home,
+            home: env.home.clone(),
+            coalesce: env.coalesce,
             draw: Real::draw_again,
             loud: true,
             said: RefCell::new(vec![]),
@@ -138,6 +141,7 @@ impl Real {
             lane: self.lane.clone(),
             work: self.work.clone(),
             home: self.home.clone(),
+            coalesce: self.coalesce,
             draw: self.draw,
             loud: self.loud,
             said: RefCell::new(vec![]),
@@ -171,10 +175,14 @@ impl Real {
     }
 
     pub fn at(tools: &Path, folder: &str) -> Real {
-        let env = |name: &str| std::env::var(name).unwrap_or_default();
-        Real::on(
-            Queue::at(tools),
-            Lane::of(&env("LANE"), &env("WORKER"), &env("WHO"), folder),
+        Real::at_with(tools, folder, &ShipEnv::from_process())
+    }
+
+    pub fn at_with(tools: &Path, folder: &str, env: &ShipEnv) -> Real {
+        Real::on_with(
+            Queue::at_with(tools, env),
+            Lane::of(&env.lane, &env.worker, &env.who, folder),
+            env,
         )
     }
 
@@ -186,11 +194,10 @@ impl Real {
     }
 
     pub fn filled(&self, text: &str) -> String {
-        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         Texts::fill(
             text,
             &self.q.tools,
-            &SessionWorld::app_state_dir(&home),
+            &SessionWorld::app_state_dir(&self.home),
             &self.work,
             &self.q.branch.repo,
         )

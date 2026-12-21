@@ -120,7 +120,9 @@ login):
 
   Only a tree whose full check is green lands (2026-12-18, the bors rule: test the exact commit, then land that commit).
   A commit replayed over a moved main, in a ship, the merge train, the doctor's push or `hand-push`, gets the full check
-  again when the move touched code (`ship/push.rs`, `ship/trainworld.rs`), under the landing lock. A move of docs only
+  again when the move touched code (`ship/push.rs`, `ship/trainworld.rs`), under the landing lock. A move of the CI
+  set-up counts as code: `linux-check.yml` and `.github/actions/`, where the compiler is pinned. So does any file of a
+  crate the dev board builds with, a font or a fixture too, as CI's own filter counts them. A move of docs only
   carries the earlier green over. Measured on GitHub runs of 2026-12-17: the short check took 5.7 minutes in the middle,
   the full check of one change 8.0, so a landing whose main moved by code waits about 2 minutes more. When the cloud is
   not reachable this Mac runs the full cargo steps (fmt, clippy, guard tests, tests) of the change's crates, once.

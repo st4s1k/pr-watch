@@ -1376,7 +1376,7 @@ fn backfill_quota_skips_pre_cutoff_files_and_unchanged_history() {
         .set_modified(at("2026-12-05 11:10").into())
         .unwrap();
 
-    let mut rec_with_later = itemcosts::read(&mut Kept::default(), t.path());
+    let mut rec_with_later = itemcosts::owned(t.path());
     rec_with_later.insert(
         "later".into(),
         ItemCost {

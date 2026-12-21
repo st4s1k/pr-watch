@@ -1,3 +1,4 @@
+use std::any::{Any, TypeId};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,11 +10,11 @@ use serde::de::DeserializeOwned;
 use super::hang::{LogEnd, Usual};
 use super::listings::Listings;
 use super::partsrow::PartsKept;
-use super::quota::QuotaReading;
 use super::series::CachedLog;
 use super::transcripts::Places;
 
 pub(crate) type Mark = Option<(SystemTime, u64)>;
+type Shared = Arc<dyn Any + Send + Sync>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct BackfillMark {
@@ -44,7 +45,7 @@ pub struct Kept {
     pub(crate) parts: PartsKept,
     pub(crate) agy_cache: HashMap<PathBuf, (Mark, Arc<BTreeMap<String, CachedLog>>)>,
     pub(crate) prw_callers: HashMap<PathBuf, (DbMark, Arc<[String]>)>,
-    pub(crate) history: Option<(PathBuf, Mark, Arc<[QuotaReading]>)>,
+    typed: HashMap<(PathBuf, TypeId), (Mark, Option<Shared>)>,
 }
 
 impl Kept {
@@ -69,13 +70,29 @@ impl Kept {
         text
     }
 
+    /// The file parsed straight into `T`, kept until its mark changes: an unchanged file is
+    /// parsed once, and a missing or broken one answers `None` until it changes.
     pub fn parsed<T: DeserializeOwned + Send + Sync + 'static>(
         &mut self,
         path: &Path,
     ) -> Option<Arc<T>> {
-        let text = fs::read_to_string(path).ok()?;
-        self.parsed += 1;
-        serde_json::from_str(&text).ok().map(Arc::new)
+        let mark = mark(path);
+        let key = (path.to_path_buf(), TypeId::of::<T>());
+        if let Some((was, value)) = self.typed.get(&key) {
+            if *was == mark {
+                return value.clone().and_then(|v| v.downcast().ok());
+            }
+        }
+        self.reads += 1;
+        let value = mark
+            .and_then(|_| fs::read_to_string(path).ok())
+            .and_then(|text| {
+                self.parsed += 1;
+                serde_json::from_str::<T>(&text).ok().map(Arc::new)
+            });
+        let shared = value.clone().map(|v| v as Shared);
+        self.typed.insert(key, (mark, shared));
+        value
     }
 
     pub fn json(&mut self, path: &Path) -> Option<serde_json::Value> {

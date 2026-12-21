@@ -16,6 +16,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 const DAYS: i64 = 14;
@@ -407,10 +408,17 @@ pub(super) fn file(tools: &Path) -> PathBuf {
     DevHome::of(tools).join("state/item-costs.json")
 }
 
-pub fn read(kept: &mut Kept, tools: &Path) -> Costs {
-    kept.json(&file(tools))
-        .and_then(|j| serde_json::from_value(j).ok())
-        .unwrap_or_default()
+pub fn read(kept: &mut Kept, tools: &Path) -> Arc<Costs> {
+    kept.parsed(&file(tools)).unwrap_or_default()
+}
+
+/// The costs to change and save: read through a `Kept` of their own, dropped first, so the
+/// value comes out without a copy.
+pub fn owned(tools: &Path) -> Costs {
+    let mut own = Kept::default();
+    let rec = read(&mut own, tools);
+    drop(own);
+    Arc::unwrap_or_clone(rec)
 }
 
 pub(super) fn save(tools: &Path, rec: &Costs) {
@@ -461,7 +469,7 @@ fn started(
     let Some(item) = buildcosts::item_of(&mut kept, tools, lane_of(folder), title) else {
         return;
     };
-    let mut rec = read(&mut kept, tools);
+    let mut rec = owned(tools);
     QuotaBackfill::backfill_sources(&mut kept, tools, &mut rec);
     QuotaBackfill::backfill_quota(&mut kept, tools, &mut rec);
     let now = Timestamp::now();
@@ -560,7 +568,7 @@ fn rebased(tools: &Path, folder: &str, title: &str, answer: &str) {
     let Some(item) = buildcosts::item_of(&mut kept, tools, lane_of(folder), title) else {
         return;
     };
-    let mut rec = read(&mut kept, tools);
+    let mut rec = owned(tools);
     if let Some(row) = rec.get_mut(&item.id) {
         push(row, &name_of(answer));
         save(tools, &rec);
@@ -571,13 +579,13 @@ pub fn shipped_now(tools: &Path, id: &str) {
     let _ = locked(tools, || shipped(tools, id));
 }
 
-pub fn backfill_quota_now(kept: &mut Kept, tools: &Path, rec: &mut Costs) {
+pub fn backfill_quota_now(kept: &mut Kept, tools: &Path, rec: &mut Arc<Costs>) {
     QuotaBackfill::backfill_quota_now(kept, tools, rec);
 }
 
 fn shipped(tools: &Path, id: &str) {
     let mut kept = Kept::default();
-    let mut rec = read(&mut kept, tools);
+    let mut rec = owned(tools);
     let Some(row) = rec.get(id) else {
         return;
     };

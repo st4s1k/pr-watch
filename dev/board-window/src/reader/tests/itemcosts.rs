@@ -291,8 +291,7 @@ fn two_writers_at_once_lose_no_row() {
             let tools = tools.clone();
             std::thread::spawn(move || {
                 locked(&tools, || {
-                    let mut kept = Kept::default();
-                    let mut rec = read(&mut kept, &tools);
+                    let mut rec = owned(&tools);
                     std::thread::sleep(std::time::Duration::from_millis(20));
                     rec.insert(format!("id{n}"), ItemCost::default());
                     save(&tools, &rec);
@@ -951,6 +950,7 @@ fn three_small_agy_builds_across_one_percent_boundary_get_proportional_quota_pct
     )
     .unwrap();
 
+    let mut rec = Arc::new(rec);
     backfill_quota_now(&mut Kept::default(), &tools, &mut rec);
     let _ = std::fs::remove_dir_all(&dir);
 

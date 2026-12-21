@@ -170,25 +170,8 @@ pub fn read_history(state: &Path) -> Vec<QuotaReading> {
         .unwrap_or_default()
 }
 
-pub fn read_history_kept(kept: &mut Kept, state: &Path) -> Arc<[QuotaReading]> {
-    let path = state.join(HISTORY_FILE);
-    let mark = super::kept::mark(&path);
-    if let Some((was_at, was, history)) = &kept.history {
-        if *was_at == path && *was == mark {
-            return Arc::clone(history);
-        }
-    }
-    kept.reads += 1;
-    let text = mark.and_then(|_| fs::read_to_string(&path).ok());
-    if text.is_some() {
-        kept.parsed += 1;
-    }
-    let history: Arc<[QuotaReading]> = text
-        .and_then(|t| serde_json::from_str::<Vec<QuotaReading>>(&t).ok())
-        .unwrap_or_default()
-        .into();
-    kept.history = Some((path, mark, Arc::clone(&history)));
-    history
+pub fn read_history_kept(kept: &mut Kept, state: &Path) -> Arc<Vec<QuotaReading>> {
+    kept.parsed(&state.join(HISTORY_FILE)).unwrap_or_default()
 }
 
 fn bracket_readings(

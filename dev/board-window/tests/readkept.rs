@@ -2,8 +2,8 @@ use crate::common;
 use common::{ago, commit_files, git, tag_head, tagged_repo, Tools, World};
 use prw_dev::reader::log::PastLog;
 use prw_dev::reader::procs::{panes_from_meta_kept, Proc};
-use prw_dev::reader::{git_runs, Kept, Moment};
 use prw_dev::reader::quota::{self, QuotaReading};
+use prw_dev::reader::{git_runs, Kept, Moment};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -208,9 +208,7 @@ fn costs_row(n: usize, title: &str) -> Value {
 }
 
 fn history_row(n: usize) -> Value {
-    let limit = |family: &str, span: &str| {
-        json!({"family": family, "span": span, "left": 42.5, "refill": "in 3 h"})
-    };
+    let limit = |family: &str, span: &str| json!({"family": family, "span": span, "left": 42.5, "refill": "in 3 h"});
     json!({"at": 1_765_000_000 + n * 180, "limits": [
         limit("Claude models", "FiveHours"),
         limit("Gemini models", "Week"),
@@ -251,7 +249,13 @@ const RELEASES: &str = ".progress-releases-2.json";
 fn three_big_files(w: &World, scale: usize) {
     let item = |n| (format!("item-{n:05}"), costs_row(n, "A made-up item title"));
     big(w, COSTS, 580_941 / scale, item, false);
-    big(w, HISTORY, 1_489_300 / scale, |n| (String::new(), history_row(n)), true);
+    big(
+        w,
+        HISTORY,
+        1_489_300 / scale,
+        |n| (String::new(), history_row(n)),
+        true,
+    );
     let tag = |n| (format!("{n:040x}"), releases_row(n));
     big(w, RELEASES, 412_913 / scale, tag, false);
 }
@@ -272,7 +276,10 @@ fn an_unchanged_file_is_parsed_once() {
     let mut kept = Kept::default();
     let first = kept.parsed::<BTreeMap<String, u32>>(&file).unwrap();
     let second = kept.parsed::<BTreeMap<String, u32>>(&file).unwrap();
-    assert!(Arc::ptr_eq(&first, &second), "the kept value is handed out again");
+    assert!(
+        Arc::ptr_eq(&first, &second),
+        "the kept value is handed out again"
+    );
     assert_eq!(kept.parsed, 1, "one parse for two calls");
     assert_eq!(first["b"], 2);
 }
@@ -285,7 +292,11 @@ fn a_changed_file_is_parsed_again() {
     let mut kept = Kept::default();
     assert_eq!(*kept.parsed::<Vec<u32>>(&file).unwrap(), [1, 2]);
     put(&w, "one.json", "[1, 2, 3]");
-    assert_eq!(*kept.parsed::<Vec<u32>>(&file).unwrap(), [1, 2, 3], "new length");
+    assert_eq!(
+        *kept.parsed::<Vec<u32>>(&file).unwrap(),
+        [1, 2, 3],
+        "new length"
+    );
     put(&w, "one.json", "[7, 8, 9]");
     let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
     fs::File::options()
@@ -294,7 +305,11 @@ fn a_changed_file_is_parsed_again() {
         .unwrap()
         .set_modified(later)
         .unwrap();
-    assert_eq!(*kept.parsed::<Vec<u32>>(&file).unwrap(), [7, 8, 9], "same length, new time");
+    assert_eq!(
+        *kept.parsed::<Vec<u32>>(&file).unwrap(),
+        [7, 8, 9],
+        "same length, new time"
+    );
     assert_eq!(kept.parsed, 3);
 }
 
@@ -308,7 +323,10 @@ fn a_file_that_does_not_parse_is_tried_again_only_when_it_changes() {
     let tried = kept.parsed;
     assert_eq!(tried, 1, "the broken text was parsed once");
     assert!(kept.parsed::<Vec<u32>>(&file).is_none());
-    assert_eq!(kept.parsed, tried, "an unchanged broken file is not parsed again");
+    assert_eq!(
+        kept.parsed, tried,
+        "an unchanged broken file is not parsed again"
+    );
     put(&w, "one.json", "[1, 2]");
     assert_eq!(*kept.parsed::<Vec<u32>>(&file).unwrap(), [1, 2]);
 }
@@ -367,7 +385,9 @@ fn an_unchanged_read_with_the_three_big_files_takes() {
     let w = World::new("big-three-speed");
     three_big_files(&w, 1);
     for name in [COSTS, HISTORY, RELEASES] {
-        let size = fs::metadata(w.path().join("state").join(name)).unwrap().len();
+        let size = fs::metadata(w.path().join("state").join(name))
+            .unwrap()
+            .len();
         println!("{name}: {size} bytes");
     }
     let (mut kept, mut read) = (Kept::default(), json!({}));
@@ -380,9 +400,9 @@ fn an_unchanged_read_with_the_three_big_files_takes() {
         times.push(start.elapsed().as_secs_f64() * 1000.0);
     }
     println!(
-        "unchanged read: middle {:.1} ms, parsed per read {:.2}",
+        "unchanged read: middle {:.1} ms, {} parses in 20 reads",
         middle(times),
-        (kept.parsed - warm) as f64 / 20.0
+        kept.parsed - warm
     );
     let history = quota::read_history_kept(&mut kept, &w.path().join("state"));
     let mut trip = vec![];
@@ -393,5 +413,8 @@ fn an_unchanged_read_with_the_three_big_files_takes() {
         trip.push(start.elapsed().as_secs_f64() * 1000.0);
         assert_eq!(back.len(), history.len());
     }
-    println!("quota_history through the read's JSON: middle {:.1} ms", middle(trip));
+    println!(
+        "quota_history through the read's JSON: middle {:.1} ms",
+        middle(trip)
+    );
 }

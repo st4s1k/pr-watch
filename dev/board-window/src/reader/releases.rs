@@ -23,6 +23,7 @@ use serde_json::{Map, Value};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
 
 const SHOWN: usize = 10;
 const SKIP: [&str; 3] = ["Release ", "Skills: edits", "Merge "];
@@ -65,7 +66,7 @@ struct Subjects<'a> {
     git: &'a mut Kept,
     repo: &'a Path,
     file: std::path::PathBuf,
-    kept: Map<String, Value>,
+    kept: Arc<Map<String, Value>>,
     tags: Option<Result<BTreeMap<String, String>, Error>>,
     changed: bool,
 }
@@ -134,14 +135,17 @@ impl Subjects<'_> {
             .filter(|s| !s.is_empty())
             .map(String::from)
             .collect();
-        self.kept.insert(sha, Value::from(subjects.clone()));
+        Arc::make_mut(&mut self.kept).insert(sha, Value::from(subjects.clone()));
         self.changed = true;
         Ok(subjects)
     }
 
     fn save(&self) {
         if self.changed {
-            save(&self.file, &Value::Object(self.kept.clone()).to_string());
+            save(
+                &self.file,
+                &serde_json::to_string(&*self.kept).unwrap_or_default(),
+            );
         }
     }
 }
@@ -170,10 +174,7 @@ fn app(
     let today = lines.iter().filter(|(at, _)| came_today(*at, now)).count();
     lines.drain(..lines.len().saturating_sub(SHOWN.max(today)));
     let file = DevHome::of(tools).join("state/.progress-releases-2.json");
-    let held = kept
-        .json(&file)
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default();
+    let held = kept.parsed(&file).unwrap_or_default();
     let mut subjects = Subjects {
         git: kept,
         repo: tools.parent().unwrap_or(tools),
@@ -236,12 +237,8 @@ pub fn since(
         })
         .collect();
     let file = DevHome::of(tools).join("state/.progress-releases-2.json");
-    let held = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default();
     let mut own = Kept::default();
+    let held = own.parsed(&file).unwrap_or_default();
     let mut subjects = Subjects {
         git: &mut own,
         repo: tools.parent().unwrap_or(tools),

@@ -285,6 +285,36 @@ fn a_second_read_runs_no_git_for_a_kept_tag() {
 }
 
 #[test]
+fn a_new_tag_is_saved_beside_the_tags_already_kept() {
+    let t = Tools::new("kept-beside");
+    let old = "0".repeat(40);
+    let file = t.path().join("state/.progress-releases-2.json");
+    t.file(
+        "state/.progress-releases-2.json",
+        &json!({ &old: ["An older subject"] }).to_string(),
+    );
+    commit_files(&t, "First", &[("a.txt", "a")]);
+    tag_head(&t, "v1.0.0");
+    commit_files(&t, "Fix the pipe", &[("b.txt", "b")]);
+    tag_head(&t, "v1.0.1");
+    push(&t);
+    let mut kept = Kept::default();
+    releases::read(&mut kept, t.path(), &[], &now());
+    let lines = ["2026-10-31 10:00   released v1.0.1".to_string()];
+    let got = releases::read(&mut kept, t.path(), &lines, &now());
+    let row = got.rows.iter().find(|r| r.tag == "v1.0.1").unwrap();
+    assert_eq!(row.titles, ["Fix the pipe"]);
+    let saved: serde_json::Map<String, Value> =
+        serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(saved[&old], json!(["An older subject"]), "{saved:?}");
+    assert_eq!(saved.len(), 2, "the new tag is saved too: {saved:?}");
+    assert!(
+        saved.values().any(|v| *v == json!(["Fix the pipe"])),
+        "{saved:?}"
+    );
+}
+
+#[test]
 fn a_git_that_fails_is_red() {
     let t = Tools::new("gitfails");
     commit_files(&t, "First", &[("a.txt", "a")]);

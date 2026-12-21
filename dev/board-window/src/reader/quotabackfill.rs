@@ -10,6 +10,7 @@ use super::Kept;
 use crate::cmds::devhome::DevHome;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
 
 pub struct QuotaBackfill;
 
@@ -504,7 +505,7 @@ impl QuotaBackfill {
         changed
     }
 
-    pub fn backfill_quota_now(kept: &mut Kept, tools: &Path, rec: &mut Costs) {
+    pub fn backfill_quota_now(kept: &mut Kept, tools: &Path, rec: &mut Arc<Costs>) {
         let needs = rec.values().any(|r| {
             (r.source.is_empty() && !r.sessions.is_empty())
                 || (!r.shipped.is_empty()
@@ -523,6 +524,7 @@ impl QuotaBackfill {
         if kept.quota_backfill == Some(mark) {
             return;
         }
+        let rec = Arc::make_mut(rec);
         let sources_changed = Self::backfill_sources(kept, tools, rec);
         let quota_changed = Self::backfill_quota(kept, tools, rec);
         if !sources_changed && !quota_changed {
@@ -531,7 +533,7 @@ impl QuotaBackfill {
         }
         let _ = itemcosts::locked(tools, || {
             let mut inner = Kept::default();
-            let mut fresh = itemcosts::read(&mut inner, tools);
+            let mut fresh = itemcosts::owned(tools);
             let fresh_sources = Self::backfill_sources(&mut inner, tools, &mut fresh);
             let fresh_quota = Self::backfill_quota(&mut inner, tools, &mut fresh);
             if fresh_sources || fresh_quota {

@@ -9,7 +9,7 @@ pub(crate) mod errors_health {
     use std::sync::mpsc;
     use std::time::Duration;
 
-    use common::ghworld::{answer, node, open_list, world_for};
+    use common::ghworld::{answer, node, open_list, user, world_for};
     use common::server::Server;
     use common::PRW;
     use serde_json::{json, Value};
@@ -78,6 +78,7 @@ pub(crate) mod errors_health {
         json!({"answers": [
             list,
             answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr)]).to_string()),
+            user("me"),
         ]})
         .to_string()
     }

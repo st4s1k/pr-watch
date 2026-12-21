@@ -31,6 +31,7 @@ mod cards {
         ];
         answers.extend(common::reviewsworld::pass_answers("orders", 201, "ann"));
         answers.extend(common::reviewsworld::pass_answers("orders", 202, "bob"));
+        answers.push(common::ghworld::user("me"));
         w.s.world(&json!({ "answers": answers }).to_string());
     }
 
@@ -1354,6 +1355,7 @@ mod reviews_first_look {
             json!({"call": "POST repos/acme/orders/pulls/201/reviews", "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
         ];
         answers.extend(common::reviewsworld::pass_answers("orders", 202, "bob"));
+        answers.push(common::ghworld::user("me"));
         w.s.world(&json!({ "answers": answers }).to_string());
     }
 
@@ -6920,6 +6922,7 @@ mod reviews_workers {
             json!({"call": "POST repos/acme/orders/issues/201/comments", "body": {"id": 7001}}),
         ];
         answers.extend(common::reviewsworld::pass_answers("orders", 202, "bob"));
+        answers.push(common::ghworld::user("me"));
         w.s.world(&json!({ "answers": answers }).to_string());
     }
 

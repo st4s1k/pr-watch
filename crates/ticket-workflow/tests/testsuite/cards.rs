@@ -1179,6 +1179,7 @@ mod cards_rounds {
             json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
             json!({"call": format!("PUT {REVIEWS}/9001/dismissals"), "body": {}}),
             json!({"call": format!("PUT {REVIEWS}/9001"), "body": {}}),
+            common::ghworld::user("me"),
         ]})
         .to_string(),
     );

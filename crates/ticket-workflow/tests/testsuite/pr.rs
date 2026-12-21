@@ -1300,7 +1300,7 @@ mod pr_state {
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/auth", "name": "auth"}]}"#);
         let mut hang = common::ghworld::open_list("acme/auth", &[9]);
         hang["sleep_ms"] = json!(120_000);
-        s.world(&json!({"answers": [hang]}).to_string());
+        s.world(&json!({"answers": [hang, common::ghworld::user("me")]}).to_string());
         let began = Instant::now();
         let frozen = s.prw_with(
             &[("PRW_NOW", T0), ("PRW_REPO_LIMIT_SECS", "1")],

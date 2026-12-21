@@ -605,15 +605,9 @@ mod errors {
         check_once(&s);
         let server = serve(&s, &[("PRW_TIME_SCALE", "120")]);
         let has_pr = || {
-            get(&server, "/api/status")["repos"]
+            get(&server, "/api/status")["myPrs"]
                 .as_array()
-                .is_some_and(|repos| {
-                    repos.iter().any(|repo| {
-                        repo["prs"]
-                            .as_array()
-                            .is_some_and(|prs| prs.iter().any(|pr| pr["number"] == 167))
-                    })
-                })
+                .is_some_and(|prs| prs.iter().any(|pr| pr["number"] == 167))
         };
         assert!(
             has_pr(),

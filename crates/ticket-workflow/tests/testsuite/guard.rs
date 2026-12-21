@@ -1232,6 +1232,7 @@ mod leftovers_guard {
             &json!({"answers": [
                 crate::common::ghworld::open_list("acme/orders", &[167]),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+                crate::common::ghworld::user("me"),
             ]})
             .to_string(),
         );

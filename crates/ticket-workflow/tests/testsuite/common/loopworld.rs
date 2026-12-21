@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-use super::ghworld::{answer, node, open_list, world_for};
+use super::ghworld::{answer, node, open_list, user, world_for};
 use super::server::Server;
 
 pub const INSIDE: &str = "2026-11-02T10:00:00Z";
@@ -55,7 +55,7 @@ pub fn world(slow_ms: u64, bad: Option<&str>) -> String {
     if let Some(why) = bad {
         read = json!({"call": "POST graphql", "has": ["name=orders"], "status": 502, "body": {"message": why}});
     }
-    json!({"answers": [list, read]}).to_string()
+    json!({"answers": [list, read, user("me")]}).to_string()
 }
 
 pub fn open_errors(s: &Sandbox) -> Vec<Value> {

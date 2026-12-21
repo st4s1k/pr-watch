@@ -120,10 +120,10 @@ fn live_wakes_on_standing_files_and_skips_standing_tmp_files() {
     )]));
     assert!(live::wakes(&[PathBuf::from("state/standing-tools.json")]));
     assert!(live::its_own(&PathBuf::from(
-        "state/.standing-queue.123.0.tmp"
+        "state/.standing-queue.json.123.0.tmp"
     )));
     assert!(!live::wakes(&[PathBuf::from(
-        "state/.standing-queue.123.0.tmp"
+        "state/.standing-queue.json.123.0.tmp"
     )]));
 }
 

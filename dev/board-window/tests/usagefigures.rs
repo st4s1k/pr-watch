@@ -343,16 +343,14 @@ fn four_writers_of_one_usage_file_in_one_process_never_show_a_cut_file() {
     let c = Case::new("figures-writers");
     let path = c.at("usage", "usage-race.json");
     let values: Vec<Value> = (0..4)
-        .map(|w| {
-            Value::Array(
-                (0..30_000)
-                    .map(|k| json!(format!("w{w}-{k:05}")))
-                    .collect(),
-            )
-        })
+        .map(|w| Value::Array((0..30_000).map(|k| json!(format!("w{w}-{k:05}"))).collect()))
         .collect();
     let texts: Vec<String> = values.iter().map(Value::to_string).collect();
-    assert!(texts.iter().all(|t| t.len() > 300_000), "{}", texts[0].len());
+    assert!(
+        texts.iter().all(|t| t.len() > 300_000),
+        "{}",
+        texts[0].len()
+    );
     let writers: Vec<_> = values
         .into_iter()
         .map(|value| {
@@ -398,5 +396,10 @@ fn four_writers_of_one_usage_file_in_one_process_never_show_a_cut_file() {
         .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
         .collect();
     assert!(names.contains(&"usage-race.json".to_string()), "{names:?}");
-    assert!(!names.iter().any(|n| n.ends_with(".tmp")), "{names:?}");
+    assert!(
+        !names.iter().any(|n| std::path::Path::new(n)
+            .extension()
+            .is_some_and(|e| e == "tmp")),
+        "{names:?}"
+    );
 }

@@ -25,7 +25,7 @@ use std::fs;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::process::Command;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 const TAG: &str = "errors: ";
 const PRW_LIMIT: Duration = Duration::from_secs(60);
@@ -136,11 +136,6 @@ impl WatchWorld for Real {
     fn save_store(&mut self, entries: &[Entry]) {
         let path = self.ship.state("errors.json");
         let _ = path.parent().map(fs::create_dir_all);
-        let ms = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis();
-        let tmp = path.with_file_name(format!(".errors.json.{}.{ms}.tmp", std::process::id()));
         let list = Value::Array(
             Store::kept(entries)
                 .iter()
@@ -148,7 +143,7 @@ impl WatchWorld for Real {
                 .map(Value::Object)
                 .collect(),
         );
-        let _ = files::put(&path, &tmp, &files::pretty(&list));
+        let _ = files::put_unique(&path, &files::pretty(&list));
     }
 
     fn health(&mut self) -> Option<Value> {

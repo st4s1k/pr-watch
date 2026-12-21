@@ -9,12 +9,9 @@ use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const SCHEMA_VERSION: u32 = 1;
 pub const ENV_FILE: &str = "PRW_STANDING_FILE";
-
-static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 thread_local! {
     static CURRENT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
@@ -333,14 +330,8 @@ impl Standing {
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent)?;
         }
-        let stem = path
-            .file_stem()
-            .and_then(|n| n.to_str())
-            .unwrap_or("standing");
-        let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
-        let tmp = path.with_file_name(format!(".{stem}.{}.{seq}.tmp", std::process::id()));
         let text = serde_json::to_string_pretty(self).unwrap_or_default() + "\n";
-        files::put(path, &tmp, &text)
+        files::put_unique(path, &text)
     }
 
     pub fn usable(standing: Option<&Self>, runner_start: Option<Timestamp>) -> Option<&Self> {

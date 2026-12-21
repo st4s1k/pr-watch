@@ -152,16 +152,7 @@ pub fn update_record(
     with_lock(&lock, || {
         let mut record = object(path);
         change(&mut record);
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_default();
-        let ms = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis();
-        let tmp = path.with_file_name(format!(".{name}.{}.{ms}.tmp", std::process::id()));
-        put(path, &tmp, &pretty(&Value::Object(record)))
+        put_unique(path, &pretty(&Value::Object(record)))
     })?
 }
 

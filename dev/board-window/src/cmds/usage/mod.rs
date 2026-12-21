@@ -96,9 +96,8 @@ impl World {
     }
 
     pub fn put(&self, path: &Path, value: &Value) {
-        let tmp = PathBuf::from(format!("{}.{}.tmp", path.display(), std::process::id()));
         let _ = std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")));
-        let _ = crate::cmds::files::put(path, &tmp, &value.to_string());
+        let _ = crate::cmds::files::put_unique(path, &value.to_string());
     }
 
     pub fn iso(ms: i64) -> String {

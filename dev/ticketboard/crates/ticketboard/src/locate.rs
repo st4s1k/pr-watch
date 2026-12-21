@@ -25,7 +25,6 @@ pub struct Story {
     pub head: String,
     pub pinned: bool,
     pub folder: PathBuf,
-    pub used: String,
     pub tickets: Tickets,
     pub work_path: PathBuf,
     pub work_text: String,
@@ -34,7 +33,6 @@ pub struct Story {
     pub story_key: String,
     pub sx: Xml,
     pub rows: Vec<BTreeMap<String, String>>,
-    pub order: Vec<String>,
     pub subs_keys: Vec<String>,
     pub away: bool,
     pub own: PathBuf,
@@ -191,7 +189,7 @@ impl Story {
         let of_used = xmls
             .get(&used)
             .filter(|x| x.kind.to_lowercase().starts_with("sub"))
-            .map_or(used.clone(), |x| x.parent.clone());
+            .map_or(used, |x| x.parent.clone());
         let story_key = work
             .as_ref()
             .map(|w| w.key.clone())
@@ -230,7 +228,6 @@ impl Story {
             head,
             pinned: !key.is_empty(),
             folder,
-            used,
             tickets,
             work_path,
             work_text,
@@ -239,7 +236,6 @@ impl Story {
             story_key,
             sx,
             rows,
-            order,
             subs_keys,
             away,
             own,

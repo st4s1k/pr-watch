@@ -673,3 +673,14 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   set by the first good `GET /rest/api/3/myself`. One card read asked it once for the ticket list and once more for each
   ticket with news; now it asks once. A failed answer is not kept and is asked again. The fake fails a key's news when
   its events are the text `"fail"`. Live after `prw-dev run setup ticketboard`.
+- **0.48.10 Dates go through chrono** (2026-12-21, the planner's item: the crate already has chrono, so its own
+  calendar goes). `clock::parse`, `clock::stamp`, `ps_time` (`sessions.rs`) and the Jira card's "Oct 6" (`shown_at`)
+  now read and write dates with chrono. `Civil` and its day arithmetic are gone, and so is the Jira card's own list of
+  month names. `parse` still takes exactly `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ`, and a time it reads must stamp back
+  to the same text. That check is needed because chrono's parse also takes a space or a sign before a number.
+  Inputs that change: a day the month does not have (`2026-02-31`, or `Feb 31` for `ps_time`) was read as a day in
+  March and is now no time. So, in `parse`, are an hour from 24, a minute or second from 60 and a sign in a number
+  (`+026-01-01`), which the old code read. Neither Jira, gh nor `ps` writes such a text, so no answer of the board
+  changes. Five leftovers went with it:
+  `Work.todo` (its readers take the first of `todo_blocks`), `Bullet.loose`, `Story.used` and `Story.order`, which
+  nothing read, `strings` and `text_of` in `moves.rs` (it uses `jirasync::times`), and `map_json` in `jirasync.rs`.

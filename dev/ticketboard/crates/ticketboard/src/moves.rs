@@ -4,6 +4,7 @@ use serde_json::{json, Map, Value};
 
 use crate::facts::text;
 use crate::jira::asked;
+use crate::jirasync::times;
 use crate::Error;
 
 const MERGED: [&str; 4] = ["merged", "deploying", "deployed", "deploy failed"];
@@ -15,22 +16,15 @@ pub struct Known {
     pub prs: BTreeMap<String, BTreeMap<String, String>>,
 }
 
-fn strings(v: &Value) -> BTreeMap<String, String> {
-    let pairs = v.as_object().into_iter().flatten();
-    pairs.map(|(k, v)| (k.clone(), text_of(v))).collect()
-}
-
-fn text_of(v: &Value) -> String {
-    v.as_str().unwrap_or_default().to_string()
-}
-
 impl Known {
     pub fn of(v: &Value) -> Known {
         let prs = v["prs"].as_object().into_iter().flatten();
         Known {
             story: text(v, "story"),
-            status: strings(&v["status"]),
-            prs: prs.map(|(k, v)| (k.clone(), strings(v))).collect(),
+            status: times(&v["status"]).unwrap_or_default(),
+            prs: prs
+                .map(|(k, v)| (k.clone(), times(v).unwrap_or_default()))
+                .collect(),
         }
     }
 

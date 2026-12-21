@@ -8,7 +8,6 @@ pub struct Bullet {
     pub boxed: Option<bool>,
     pub more: Vec<String>,
     pub full: String,
-    pub loose: bool,
 }
 
 #[derive(Clone, Default)]
@@ -60,7 +59,6 @@ pub struct Work {
     pub stack: String,
     pub done: Vec<Bullet>,
     pub progress: BTreeMap<String, String>,
-    pub todo: BTreeMap<String, TodoBlock>,
     pub todo_blocks: BTreeMap<String, Vec<TodoBlock>>,
     pub acceptance: Vec<AcRow>,
     pub ac_total: u32,
@@ -359,7 +357,6 @@ impl Work {
                     boxed: state,
                     more: Vec::new(),
                     full: String::new(),
-                    loose: false,
                 });
             } else if !line.trim().is_empty()
                 && (line.starts_with("  ") || line.starts_with('\t'))
@@ -374,7 +371,6 @@ impl Work {
                     boxed: None,
                     more: Vec::new(),
                     full: String::new(),
-                    loose: true,
                 });
             }
         }
@@ -615,7 +611,6 @@ impl Work {
                 );
             }
         }
-        let mut todo = BTreeMap::new();
         let mut todo_blocks: BTreeMap<String, Vec<TodoBlock>> = BTreeMap::new();
         for sub in Self::subsections(Self::body(&secs, "todo")) {
             let Some(key) = Words::keys_in(&sub.name).into_iter().next() else {
@@ -632,7 +627,6 @@ impl Work {
                 base: base_of(&sub.name),
                 text: sub.lines.join("\n"),
             };
-            todo.entry(key.clone()).or_insert_with(|| block.clone());
             todo_blocks.entry(key).or_default().push(block);
         }
         let acs: BTreeSet<u32> = ac_plain(text)
@@ -660,7 +654,6 @@ impl Work {
                 .filter(|b| b.boxed.is_some())
                 .collect(),
             progress,
-            todo,
             todo_blocks,
             acceptance: Self::acceptance(&secs),
             ac_total: acs.last().copied().unwrap_or(0),

@@ -3,10 +3,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::thread;
 
+use chrono::{NaiveDate, NaiveTime};
 use serde_json::Value;
 
 use crate::board::summary_code;
-use crate::clock::{self, Civil, DAY};
+use crate::clock;
 use crate::facts::{str_of, text, Facts, Proc};
 use crate::tickets::{Tickets, Xml};
 use crate::words::{Words, CLOSED};
@@ -77,12 +78,13 @@ pub fn ps_time(text: &str) -> Option<i64> {
     if weekday.len() != 3 || year.len() != 4 {
         return None;
     }
-    let date = Civil {
-        year: number(year)?,
-        month: i64::try_from(month).ok()? + 1,
-        day: number(day)?,
-    };
-    let secs = date.days() * DAY + hour * 3600 + minute * 60 + second;
+    let date = NaiveDate::from_ymd_opt(
+        i32::try_from(number(year)?).ok()?,
+        u32::try_from(month).ok()? + 1,
+        u32::try_from(number(day)?).ok()?,
+    )?;
+    let midnight = date.and_time(NaiveTime::MIN).and_utc().timestamp();
+    let secs = midnight + hour * 3600 + minute * 60 + second;
     Some(secs * 1000)
 }
 

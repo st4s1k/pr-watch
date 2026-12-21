@@ -373,7 +373,7 @@ impl Job {
     fn todo(&self, work: Option<&Work>) -> TodoBlock {
         match &self.todo {
             None => work
-                .and_then(|w| w.todo.get(&self.key))
+                .and_then(|w| w.todo_blocks.get(&self.key)?.first())
                 .cloned()
                 .unwrap_or_default(),
             Some(own) => own.clone(),

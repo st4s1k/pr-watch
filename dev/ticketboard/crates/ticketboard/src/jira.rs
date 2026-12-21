@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::thread;
 
+use chrono::DateTime;
 use serde_json::{json, Value};
 
 use crate::clock;
@@ -25,9 +26,6 @@ const AT_ONCE: usize = 6;
 const MOST_LINKED: usize = 12;
 const MOST_NEWS: usize = 30;
 const CHAIN_MS: i64 = 10 * 60 * 1000;
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
 
 pub fn chains(events: &[JiraEvent]) -> Vec<JiraEvent> {
     let mut out: Vec<JiraEvent> = Vec::new();
@@ -159,9 +157,8 @@ fn shown_at(ms: i64, now_ms: i64) -> String {
         let minutes = at.rem_euclid(clock::DAY) / 60;
         return format!("{:02}:{:02}", minutes / 60, minutes % 60);
     }
-    let clock::Civil { month, day, .. } = clock::Civil::of_days(at.div_euclid(clock::DAY));
-    let month = usize::try_from(month - 1).unwrap_or(0);
-    format!("{} {day}", MONTHS[month % 12])
+    let day = DateTime::from_timestamp(at, 0).unwrap_or_default();
+    day.format("%b %-d").to_string()
 }
 
 fn rel_of(key: &str, story: &str, subs: &[String]) -> &'static str {

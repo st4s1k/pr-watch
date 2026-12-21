@@ -60,7 +60,7 @@ fn sections_bullets_and_tables() {
     assert_eq!(blocker.keys, ["ABC-1", "ABC-2"]);
     assert_eq!(blocker.why["ABC-1"], "on ABC-9");
     assert_eq!(blocker.why["ABC-2"], "waits on a release");
-    assert_eq!(work.todo["ABC-1"].base, "main");
+    assert_eq!(work.todo_blocks["ABC-1"][0].base, "main");
 }
 
 #[test]

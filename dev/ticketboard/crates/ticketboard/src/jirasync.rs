@@ -71,10 +71,6 @@ impl Ask {
     }
 }
 
-fn map_json(map: &BTreeMap<String, String>) -> Value {
-    json!(map)
-}
-
 pub fn probed(facts: &dyn Facts, cwd: &Path, ask: &Ask) -> Result<Value, Error> {
     let seen = facts.jira_probe(&ask.keys, &ask.story)?;
     let own = own_stamps(&ask.linked, &seen);
@@ -88,7 +84,7 @@ pub fn probed(facts: &dyn Facts, cwd: &Path, ask: &Ask) -> Result<Value, Error> 
         ("none", stamps_differ(known, &seen))
     };
     Ok(
-        json!({"ok": true, "seen": map_json(&seen), "own": map_json(&own), "sync": sync, "changed": changed}),
+        json!({"ok": true, "seen": json!(seen), "own": json!(own), "sync": sync, "changed": changed}),
     )
 }
 

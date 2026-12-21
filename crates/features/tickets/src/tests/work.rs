@@ -91,23 +91,23 @@ fn pick_repo_uses_reads_for_sibling_code_changes_and_branches_for_code_search() 
             repo.name.as_str() == "accounts" && *number == prw_types::PrNumber::new(5)
         })
         .returning(|_, _| Ok(vec!["src/Account.java".into()]));
-    let branches = MockGitHost::new();
+    let mut branches = MockGitHost::new();
     assert_eq!(
         Work::pick_repo(&dir, &conn, Some(&branches), Some(&reads), &sub),
         "accounts"
     );
+    reads.checkpoint();
+    branches.checkpoint();
 
-    let mut doc_reads = MockGitHost::new();
-    doc_reads
+    reads
         .expect_files()
         .times(1)
         .returning(|_, _| Ok(vec!["docs/guide.md".into()]));
-    let mut code_branches = MockGitHost::new();
-    code_branches
+    branches
         .expect_code_holds()
         .returning(|repo, name| Ok(repo.name.as_str() == "billing" && name == "PaymentGateway"));
     assert_eq!(
-        Work::pick_repo(&dir, &conn, Some(&code_branches), Some(&doc_reads), &sub),
+        Work::pick_repo(&dir, &conn, Some(&branches), Some(&reads), &sub),
         "billing"
     );
 

@@ -306,6 +306,66 @@ fn by_code_picks_the_sole_winning_repo_and_returns_none_on_tie_or_missing_branch
     );
 }
 
+#[test]
+fn a_failed_code_search_in_one_repo_picks_no_repo_and_searches_no_more() {
+    use prw_core::githost::MockGitHost;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let repo = |name: &str| Repo::at("", format!("acme/{name}").parse().unwrap());
+    let watched = [repo("accounts"), repo("billing")];
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&calls);
+    let mut limited = MockGitHost::new();
+    limited.expect_code_holds().returning(move |repo, _| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        match repo.name.as_str() {
+            "accounts" => Err(prw_core::HostError::Said("rate limit reached".into())),
+            _ => Ok(true),
+        }
+    });
+    let (picked, lines) = prw_core::log::captured(|| {
+        RepoPick::by_code(Some(&limited), &watched, "Fix InvoiceService")
+    });
+    assert_eq!(picked, None, "billing answering alone is no win");
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        1,
+        "the limit that failed one search fails the next too"
+    );
+    assert_eq!(
+        lines,
+        vec![
+            "tickets: GitHub code search failed in accounts, so no repo is picked by code: rate limit reached"
+                .to_string()
+        ]
+    );
+}
+
+#[test]
+fn a_code_search_that_fails_after_some_answered_picks_no_repo() {
+    use prw_core::githost::MockGitHost;
+
+    let repo = |name: &str| Repo::at("", format!("acme/{name}").parse().unwrap());
+    let watched = [repo("accounts"), repo("billing")];
+    let mut partly = MockGitHost::new();
+    partly
+        .expect_code_holds()
+        .returning(|repo, name| match (repo.name.as_str(), name) {
+            ("accounts", "InvoiceService") => Ok(true),
+            ("accounts", _) => Err(prw_core::HostError::Said("rate limit reached".into())),
+            _ => Ok(true),
+        });
+    assert_eq!(
+        RepoPick::by_code(
+            Some(&partly),
+            &watched,
+            "Fix InvoiceService and LedgerEntry"
+        ),
+        None,
+        "accounts and billing would be compared on different names"
+    );
+}
+
 mod random_texts {
     use proptest::prelude::*;
     use testkit::Texts;

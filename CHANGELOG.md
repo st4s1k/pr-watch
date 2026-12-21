@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A failed code search no longer starts a ticket in the wrong repo
+
+- **Fixed** When GitHub's code search fails for one repo, a new ticket is no longer started in the other repo just because that one answered. The session asks you for the repo instead, and the Activity log says which repo's search failed.
+
 ### The window fills by itself when its database could not be opened at the start
 
 - **Fixed** When the database cannot be opened as the app starts, the window tries again every second and fills as soon as it opens. Before, it stayed empty until you started the app again. The log says once why it could not open, and when it opened.

@@ -1,7 +1,7 @@
-use crate::Error;
 use std::collections::HashSet;
 
 use prw_core::githost::GitHost;
+use prw_core::log;
 use prw_types::settings::Repo;
 
 const NAMES_MAX: usize = 12;
@@ -137,12 +137,6 @@ impl<'a> RepoPick<'a> {
         }
     }
 
-    fn holds(branches: &dyn GitHost, repo: &Repo, name: &str) -> Result<bool, Error> {
-        branches
-            .code_holds(repo, name)
-            .map_err(|_| Error::Refused(format!("GitHub code search failed in {}", repo.name)))
-    }
-
     pub fn by_code(branches: Option<&dyn GitHost>, watched: &[Repo], text: &str) -> Option<String> {
         let names = Self::names_in(text);
         if watched.len() < 2 || names.is_empty() {
@@ -151,16 +145,21 @@ impl<'a> RepoPick<'a> {
         let branches = branches?;
         let mut counts = Vec::new();
         for repo in watched {
-            let found: Vec<bool> = names
+            let held = names
                 .iter()
-                .filter_map(|name| Self::holds(branches, repo, name).ok())
-                .collect();
-            if !found.is_empty() {
-                counts.push((
-                    repo.name.to_string(),
-                    found.iter().filter(|held| **held).count(),
-                ));
-            }
+                .try_fold(0, |held, name| {
+                    branches
+                        .code_holds(repo, name)
+                        .map(|found| held + usize::from(found))
+                })
+                .inspect_err(|why| {
+                    log::action(&format!(
+                        "tickets: GitHub code search failed in {}, so no repo is picked by code: {why}",
+                        repo.name
+                    ));
+                })
+                .ok()?;
+            counts.push((repo.name.to_string(), held));
         }
         Self::most(&counts)
     }

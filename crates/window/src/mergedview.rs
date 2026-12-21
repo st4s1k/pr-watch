@@ -47,7 +47,17 @@ impl MergedView<'_> {
             return None;
         }
         ui.add_space(theme::TIGHT_GAP);
-        let mut go = self.heading(ui, rows.len());
+        let heading_id = format!("{}-heading", self.which.key());
+        let heading_key = Folds::merged(&heading_id);
+        let before = self.folds.open(&heading_key, true);
+        let mut open = before;
+        let mut go = self.heading(ui, rows.len(), &mut open);
+        if open != before {
+            self.folds.keep(&heading_key, open);
+        }
+        if !open {
+            return go;
+        }
         for row in &rows {
             go = self.entry(ui, row).or(go);
         }
@@ -86,6 +96,8 @@ impl MergedView<'_> {
         let ticked = HandView {
             key: &row.key,
             hand,
+            indent: self.indent,
+            number: Some(row.number),
         }
         .ui(ui, self.folds);
         match ticked {
@@ -94,7 +106,7 @@ impl MergedView<'_> {
         }
     }
 
-    fn heading(&self, ui: &mut Ui, count: usize) -> Option<MergedGo> {
+    fn heading(&self, ui: &mut Ui, count: usize, open: &mut bool) -> Option<MergedGo> {
         let t = theme::tokens(ui.ctx());
         let narrow = ui.available_width() < theme::ROW_BREAK;
         let shown = Frame::new()
@@ -104,9 +116,9 @@ impl MergedView<'_> {
                 ui.set_min_width(ui.available_width());
                 ui.set_min_height(theme::HEAD_ROW);
                 if narrow {
-                    self.heading_over_links(ui, count)
+                    self.heading_over_links(ui, count, open)
                 } else {
-                    self.heading_beside_links(ui, count)
+                    self.heading_beside_links(ui, count, open)
                 }
             });
         let rect = shown.response.rect;
@@ -122,13 +134,17 @@ impl MergedView<'_> {
         shown.inner
     }
 
-    fn heading_beside_links(&self, ui: &mut Ui, count: usize) -> Option<MergedGo> {
+    fn heading_beside_links(&self, ui: &mut Ui, count: usize, open: &mut bool) -> Option<MergedGo> {
+        let links_open = *open;
         Sides::new()
             .shrink_left()
             .show(
                 ui,
-                |ui| self.title_words(ui, count),
+                |ui| self.title_words(ui, count, open),
                 |ui| {
+                    if !links_open {
+                        return None;
+                    }
                     let clear = self.clear_link(ui);
                     self.branches_link(ui).or(clear)
                 },
@@ -136,21 +152,24 @@ impl MergedView<'_> {
             .1
     }
 
-    fn heading_over_links(&self, ui: &mut Ui, count: usize) -> Option<MergedGo> {
+    fn heading_over_links(&self, ui: &mut Ui, count: usize, open: &mut bool) -> Option<MergedGo> {
         ui.horizontal(|ui| {
             ui.set_min_height(theme::HEAD_ROW);
-            self.title_words(ui, count);
+            self.title_words(ui, count, open);
         });
+        if !*open {
+            return None;
+        }
         ui.horizontal(|ui| {
             ui.set_min_height(theme::HEAD_ROW);
-            ui.add_space(theme::ICON + theme::SMALL_GAP);
+            ui.add_space(theme::CARET + theme::SMALL_GAP + theme::ICON + theme::SMALL_GAP);
             let branches = self.branches_link(ui);
             self.clear_link(ui).or(branches)
         })
         .inner
     }
 
-    fn title_words(&self, ui: &mut Ui, count: usize) {
+    fn title_words(&self, ui: &mut Ui, count: usize, open: &mut bool) {
         let t = theme::tokens(ui.ctx());
         let mut job = LayoutJob::default();
         job.append(
@@ -164,8 +183,19 @@ impl MergedView<'_> {
             TextFormat::simple(theme::regular(theme::BODY), t.muted),
         );
         ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
-        ui.add(Icon::Merge.image(theme::ICON).tint(t.violet));
-        let heading = ui.add(Label::new(job).truncate());
+        let (caret_rect, caret_response) =
+            ui.allocate_exact_size(Vec2::new(theme::CARET, theme::HEAD_ROW), Sense::click());
+        widgets::caret(ui, caret_rect.center(), *open);
+        caret_response.widget_info(|| {
+            WidgetInfo::selected(Role::Button, ui.is_enabled(), *open, &self.list.heading)
+        });
+        let icon = ui.add(
+            Icon::Merge
+                .image(theme::ICON)
+                .tint(t.violet)
+                .sense(Sense::click()),
+        );
+        let heading = ui.add(Label::new(job).truncate().sense(Sense::click()));
         heading.widget_info(|| {
             WidgetInfo::labeled(
                 Role::Heading,
@@ -173,6 +203,14 @@ impl MergedView<'_> {
                 format!("{} {count}", self.list.heading),
             )
         });
+        let clicked = caret_response
+            .on_hover_cursor(CursorIcon::PointingHand)
+            .clicked()
+            || icon.on_hover_cursor(CursorIcon::PointingHand).clicked()
+            || heading.on_hover_cursor(CursorIcon::PointingHand).clicked();
+        if clicked {
+            *open = !*open;
+        }
     }
 
     fn clear_link(&self, ui: &mut Ui) -> Option<MergedGo> {

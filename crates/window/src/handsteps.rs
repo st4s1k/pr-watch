@@ -1,6 +1,7 @@
 use crate::folds::Folds;
 use eframe::egui::{RichText, Ui};
 pub use prw_answers::handsteps::{HandStep, HandSteps};
+use prw_types::PrNumber;
 use prw_ui::controls;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
@@ -8,16 +9,39 @@ use prw_ui::widgets::{self, FoldNote};
 pub struct HandView<'a> {
     pub key: &'a str,
     pub hand: &'a HandSteps,
+    pub indent: f32,
+    pub number: Option<PrNumber>,
 }
 
-impl HandView<'_> {
+impl<'a> HandView<'a> {
+    pub fn plain(key: &'a str, hand: &'a HandSteps) -> Self {
+        Self {
+            key,
+            hand,
+            indent: 0.0,
+            number: None,
+        }
+    }
+
     pub fn ui(&self, ui: &mut Ui, folds: &mut Folds) -> Option<(String, bool)> {
         let hand = self.hand;
         let id = format!("hand:{}", self.key);
         let fold = Folds::merged(&id);
         let before = folds.open(&fold, !hand.done);
         let mut open = before;
-        widgets::fold_header(ui, &hand.word, "", FoldNote::default(), None, &mut open);
+        let label = match self.number {
+            Some(number) => format!("#{number} \u{b7} {}", hand.word),
+            None => hand.word.clone(),
+        };
+        if self.indent > 0.0 {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+                ui.add_space(self.indent);
+                widgets::fold_header(ui, &label, "", FoldNote::default(), None, &mut open);
+            });
+        } else {
+            widgets::fold_header(ui, &label, "", FoldNote::default(), None, &mut open);
+        }
         if open != before {
             folds.keep(&fold, open);
         }
@@ -28,7 +52,7 @@ impl HandView<'_> {
         let mut ticked = None;
         for step in &hand.steps {
             ui.horizontal(|ui| {
-                ui.add_space(theme::PAD + theme::CARET);
+                ui.add_space(self.indent + theme::PAD + theme::CARET);
                 if hand.tickable {
                     let mut on = step.ticked;
                     if controls::checkbox(ui, &mut on, &step.text).changed() {

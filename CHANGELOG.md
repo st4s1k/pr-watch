@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Merged today rows name the author and merger, hand steps sit under their PR, and the band folds
+
+- **Fixed** Merged today rows now show `by <author>` on line 2, and add `merged by <merger>` when someone else merged the PR.
+- **Fixed** A PR's "Left for you" hand steps fold now indents under its PR row and starts with `#<number> · `.
+- **Fixed** The "Merged today" heading now has a fold caret that hides its rows, hand steps, and action links when folded.
+
 ### Deleted unused helper functions
 
 - **Changed** Nothing changes for you. Removed 20 unused helper functions and constants across the workspace.

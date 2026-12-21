@@ -48,11 +48,33 @@ impl MergedRow<'_> {
         })
     }
 
-    fn who(&self) -> &str {
-        if self.0["byYou"] == true {
-            "you"
+    fn author_label(&self) -> Option<String> {
+        if self.0["authorYou"] == true {
+            return Some("by you".into());
+        }
+        [self.text("authorName"), self.text("author")]
+            .into_iter()
+            .find(|name| !name.is_empty())
+            .map(|name| format!("by {name}"))
+    }
+
+    fn merger_label(&self) -> Option<String> {
+        let author_you = self.0["authorYou"] == true;
+        let by_you = self.0["byYou"] == true;
+        if author_you && by_you {
+            return None;
+        }
+        let author = self.text("author");
+        let merged_by = self.text("mergedBy");
+        if !author.is_empty() && !merged_by.is_empty() && author.eq_ignore_ascii_case(merged_by) {
+            return None;
+        }
+        if by_you {
+            Some("merged by you".into())
+        } else if !merged_by.is_empty() {
+            Some(format!("merged by {merged_by}"))
         } else {
-            self.text("mergedBy")
+            None
         }
     }
 
@@ -61,7 +83,8 @@ impl MergedRow<'_> {
         let time = (at > 0).then(|| clock::when(at, now));
         let parts = [
             Some(format!("#{}", self.number())),
-            Some(self.who().to_string()),
+            self.author_label(),
+            self.merger_label(),
             time,
         ];
         parts

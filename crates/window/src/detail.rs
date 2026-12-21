@@ -123,7 +123,7 @@ impl Detail<'_> {
                         if let Some(hand) = &card.hand {
                             ui.add_space(theme::SECTION_GAP);
                             let key = &card.key;
-                            HandView { key, hand }.ui(ui, outs.folds);
+                            HandView::plain(key, hand).ui(ui, outs.folds);
                         }
                         if let Some(reviewers) = &card.reviewers {
                             ui.add_space(theme::SECTION_GAP);

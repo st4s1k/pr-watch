@@ -104,8 +104,8 @@ fn a_list_with_nothing_merged_is_left_out() {
 fn a_line_says_its_repo_number_who_merged_it_and_when_and_a_gone_branch_and_a_refusal() {
     let (prw, _) = Watching::new();
     let harness = reviews_window("merged-line.json", prw);
-    harness.get_by_label("web #75 \u{b7} sam \u{b7} 14:41");
-    harness.get_by_label("web #80 \u{b7} sam \u{b7} 10:12 \u{b7} branch deleted");
+    harness.get_by_label("web #75 \u{b7} by sam \u{b7} 14:41");
+    harness.get_by_label("web #80 \u{b7} by sam \u{b7} 10:12 \u{b7} branch deleted");
     harness.get_by_label("feature/bump not deleted: Protected branch (HTTP 422)");
 }
 
@@ -429,7 +429,7 @@ fn a_failed_read_keeps_the_lists() {
 fn a_merged_line_lists_its_steps_and_a_tick_sends_it() {
     let (prw, seen) = Watching::new();
     let mut harness = mine_window("merged-hand.json", prw.holding_merged_presses());
-    harness.get_by_role_and_label(egui::Role::Button, "Left for you \u{b7} 3 steps");
+    harness.get_by_role_and_label(egui::Role::Button, "#89 \u{b7} Left for you \u{b7} 3 steps");
     for step in [
         "Open the orders page",
         "Press Reload",
@@ -447,4 +447,81 @@ fn a_merged_line_lists_its_steps_and_a_tick_sends_it() {
             true
         )]
     );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn hand_steps_header_sits_under_its_pr_title_and_names_its_number() {
+    let (prw, _) = Watching::new();
+    let harness = mine_window("merged-hand-indent.json", prw);
+    let title = harness.get_by_role_and_label(egui::Role::Link, "Fix the login");
+    let hand =
+        harness.get_by_role_and_label(egui::Role::Button, "#89 \u{b7} Left for you \u{b7} 3 steps");
+    assert!(
+        hand.rect().left() >= title.rect().left(),
+        "hand {:?} sits left of title {:?}",
+        hand.rect(),
+        title.rect()
+    );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn merged_today_band_folds_from_its_caret_and_survives_reload() {
+    let path = common::watching::fresh("merged-band-fold.json");
+    let (prw, _) = Watching::new();
+    let mut harness = common::watching::window_on(path.clone(), prw, egui::vec2(1400.0, 900.0));
+    harness.run_steps(6);
+    harness.get_by_role_and_label(egui::Role::Link, "Fix the export");
+    harness.get_by_role_and_label(egui::Role::Button, "#89 \u{b7} Left for you \u{b7} 3 steps");
+    harness.get_by_role_and_label(egui::Role::Link, "Clear all");
+    harness.get_by_role_and_label(egui::Role::Link, "Delete merged branches\u{2026}");
+
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Merged today")
+        .click();
+    harness.run_steps(4);
+    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 2");
+    assert!(!shown(&harness, "Fix the export"));
+    assert!(!shown(&harness, "Fix the login"));
+    assert!(!shown(&harness, "#89 \u{b7} Left for you \u{b7} 3 steps"));
+    assert!(!shown(&harness, "Clear all"));
+    assert!(!shown(&harness, "Delete merged branches\u{2026}"));
+    drop(harness);
+
+    let (prw, _) = Watching::new();
+    let mut harness = common::watching::window_on(path, prw, egui::vec2(1400.0, 900.0));
+    harness.run_steps(6);
+    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 2");
+    assert!(!shown(&harness, "Fix the export"));
+    assert!(!shown(&harness, "Clear all"));
+
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Merged today")
+        .click();
+    harness.run_steps(4);
+    harness.get_by_role_and_label(egui::Role::Link, "Fix the export");
+    harness.get_by_role_and_label(egui::Role::Button, "#89 \u{b7} Left for you \u{b7} 3 steps");
+    harness.get_by_role_and_label(egui::Role::Link, "Clear all");
+    harness.get_by_role_and_label(egui::Role::Link, "Delete merged branches\u{2026}");
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn narrow_merged_today_head_has_no_collisions_open_or_folded() {
+    let (prw, _) = Watching::new();
+    let mut harness =
+        common::watching::window_sized("merged-narrow-head.json", prw, egui::vec2(520.0, 900.0));
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().focus_pane(Pane::Reviews);
+    harness.run_steps(8);
+    let frame = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(520.0, 900.0));
+    prw_ui::collision::assert_no_collisions(&harness.ctx, &harness.output().shapes, frame);
+
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Merged today")
+        .click();
+    harness.run_steps(4);
+    prw_ui::collision::assert_no_collisions(&harness.ctx, &harness.output().shapes, frame);
 }

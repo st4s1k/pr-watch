@@ -1564,7 +1564,10 @@ mod merged_list {
         assert_eq!(merged.code, 200, "{}", merged.body);
         let merged = merged.json();
         let row = &merged["prs"]["rows"][0];
-        assert_eq!(row["meta"], "#240 \u{b7} sam \u{b7} 10:00", "{merged}");
+        assert_eq!(
+            row["meta"], "#240 \u{b7} by Name of lena \u{b7} merged by sam \u{b7} 10:00",
+            "{merged}"
+        );
         assert_eq!(merged["prs"]["heading"], "Merged today", "{merged}");
         assert!(merged["mine"].is_null(), "{merged}");
         let none = server.page("/api/merged?repo=api").json();

@@ -610,6 +610,38 @@ fn poll_skips_unchanged_snapshots_by_version() {
 }
 
 #[test]
+fn frames_without_a_new_version_share_the_tabs_snapshot() {
+    let root = temp_dir("shared-snapshot");
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+        repo: None,
+        pr: None,
+    }];
+    let (prw, _log) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-shared-snapshot.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+
+    let held = Arc::clone(
+        harness.state().state.terminal.tabs[0]
+            .snapshot
+            .as_ref()
+            .unwrap(),
+    );
+    harness.run_steps(2);
+
+    let tab_snapshot = harness.state().state.terminal.tabs[0]
+        .snapshot
+        .as_ref()
+        .unwrap();
+    assert!(Arc::ptr_eq(&held, tab_snapshot));
+    assert_eq!(Arc::strong_count(&held), 2);
+}
+
+#[test]
 fn folder_list_refreshes_on_reopen_and_folder_picker_open() {
     let root = temp_dir("refresh-folders");
     let home = root.join("Home");

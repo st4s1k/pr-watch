@@ -6,6 +6,7 @@ use prw_types::computer::Computer;
 use prw_ui::tabs::TabMark;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 const DEFAULT_SIZE: ScreenSize = ScreenSize { cols: 80, rows: 24 };
 
@@ -86,7 +87,7 @@ pub struct TerminalTab {
     pub id: u64,
     pub cwd: PathBuf,
     pub size: ScreenSize,
-    pub snapshot: Option<TerminalSnapshot>,
+    pub snapshot: Option<Arc<TerminalSnapshot>>,
     pub selection: Option<TermSelection>,
     pub snap_bottom: bool,
     pub failed: Option<String>,
@@ -206,7 +207,7 @@ impl TerminalState {
     pub fn spawn_tab(&mut self, prw: &dyn Prw, cwd: PathBuf, size: ScreenSize) {
         match prw.terminal_spawn(cwd.clone(), size) {
             Ok(id) => {
-                let snapshot = prw.terminal_snapshot(id, None);
+                let snapshot = prw.terminal_snapshot(id, None).map(Arc::new);
                 self.tabs.push(TerminalTab {
                     id,
                     cwd,
@@ -230,7 +231,7 @@ impl TerminalState {
         for tab in &mut self.tabs {
             let since = tab.snapshot.as_ref().map(|snap| snap.version);
             if let Some(snapshot) = prw.terminal_snapshot(tab.id, since) {
-                tab.snapshot = Some(snapshot);
+                tab.snapshot = Some(Arc::new(snapshot));
             }
         }
     }
@@ -259,7 +260,7 @@ impl TerminalState {
                 if let Some(tab) = self.current_mut() {
                     prw.terminal_clear(tab.id);
                     tab.selection = None;
-                    tab.snapshot = prw.terminal_snapshot(tab.id, None);
+                    tab.snapshot = prw.terminal_snapshot(tab.id, None).map(Arc::new);
                 }
             }
             TerminalGo::Restart(at) => self.restart_tab(at, prw),
@@ -267,7 +268,7 @@ impl TerminalState {
                 if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
                     tab.size = size;
                     prw.terminal_resize(id, size);
-                    tab.snapshot = prw.terminal_snapshot(id, None);
+                    tab.snapshot = prw.terminal_snapshot(id, None).map(Arc::new);
                 }
             }
             TerminalGo::Write { id, bytes } => {
@@ -307,7 +308,7 @@ impl TerminalState {
                 tab.selection = None;
                 tab.snap_bottom = true;
                 tab.failed = None;
-                tab.snapshot = prw.terminal_snapshot(id, None);
+                tab.snapshot = prw.terminal_snapshot(id, None).map(Arc::new);
                 self.focus_next = true;
             }
             Err(err) => {

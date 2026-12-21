@@ -14,6 +14,7 @@ use prw_ui::icons::Icon;
 use prw_ui::tabs::{TabGo, TabLabels, TabStrip};
 use prw_ui::theme;
 use prw_ui::widgets;
+use std::sync::Arc;
 
 const FOLDER_LABEL: &str = "New in folder";
 
@@ -219,7 +220,7 @@ impl TerminalPane<'_> {
                 if let Some(why) = &tab.failed {
                     ui.label(RichText::new(why).color(t.red));
                 }
-                let Some(snapshot) = tab.snapshot.clone() else {
+                let Some(snapshot) = tab.snapshot.as_ref().map(Arc::clone) else {
                     ui.label(RichText::new("Starting shell\u{2026}").color(t.muted));
                     return resize_go;
                 };

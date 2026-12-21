@@ -223,8 +223,6 @@ pub struct ToolsMeta {
     #[serde(default)]
     pub note: String,
     #[serde(default)]
-    pub link: String,
-    #[serde(default)]
     pub branch: String,
     #[serde(default)]
     pub at_stages: BTreeMap<String, String>,

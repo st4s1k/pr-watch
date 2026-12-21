@@ -1,4 +1,3 @@
-use super::world::Real as TestsReal;
 use crate::cmds::systemsrun::{self, Step, COPY};
 use crate::cmds::windowstest::runs_of_commit;
 use crate::github::Github;
@@ -157,10 +156,6 @@ impl<'a> ActionsClient<'a> {
             find_poll: Duration::from_secs(FIND_POLL_SECS),
             poll: Duration::from_secs(POLL_SECS),
         }
-    }
-
-    pub fn from_real(real: &'a TestsReal) -> Self {
-        Self::new(&real.ship)
     }
 
     #[must_use]

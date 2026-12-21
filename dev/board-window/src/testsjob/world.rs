@@ -354,7 +354,7 @@ impl TestsWorld for Real {
     fn actions_suite(&mut self, sha: &str) -> ActionsSuite {
         let log = self.suite_log(sha);
         let tools = self.ship.q.tools.clone();
-        ActionsClient::from_real(self).run_suite(sha, &log, &mut || LoopCmd::stopped(&tools))
+        ActionsClient::new(&self.ship).run_suite(sha, &log, &mut || LoopCmd::stopped(&tools))
     }
 
     fn latest_actions_run(&mut self) -> Option<ActionsRun> {

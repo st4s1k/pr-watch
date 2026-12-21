@@ -262,36 +262,25 @@ fn by_is_kept_if_moves_only_from_the_named_stage_clear_ends_it() {
 }
 
 #[test]
-fn a_link_and_a_failed_check_stay_only_for_the_call_that_names_them() {
-    let (tools, file) = world("link");
+fn a_failed_check_stays_only_for_the_call_that_names_it() {
+    let (tools, file) = world("failed");
     run(&tools, &file, &["build", "--item", "On Antigravity"]);
-    assert_eq!(record(&file).unwrap()["tools"]["link"], "");
+    assert!(record(&file).unwrap()["tools"].get("link").is_none());
     run(
         &tools,
         &file,
-        &[
-            "build",
-            "--note",
-            "building on Antigravity",
-            "--link",
-            "https://claude.ai/code/session_01abc",
-        ],
+        &["build", "--note", "building on Antigravity"],
     );
     let r = record(&file).unwrap();
-    assert_eq!(
-        (&r["tools"]["note"], &r["tools"]["link"]),
-        (
-            &json!("building on Antigravity"),
-            &json!("https://claude.ai/code/session_01abc")
-        )
-    );
+    assert_eq!(r["tools"]["note"], "building on Antigravity");
+    assert!(r["tools"].get("link").is_none());
     run(
         &tools,
         &file,
         &["check", "--note", "a fix session", "--failed", "tests"],
     );
     let r = record(&file).unwrap();
-    assert_eq!(r["tools"]["link"], "");
+    assert!(r["tools"].get("link").is_none());
     assert_eq!(r["tools"]["failed"]["what"], "tests");
     assert!(r["tools"]["failed"]["at"]
         .as_str()
@@ -302,5 +291,34 @@ fn a_link_and_a_failed_check_stay_only_for_the_call_that_names_them() {
         &file,
         &["check", "--note", "the runner's own check"],
     );
-    assert!(record(&file).unwrap()["tools"].get("failed").is_none());
+    let r = record(&file).unwrap();
+    assert!(r["tools"].get("failed").is_none());
+    assert!(r["tools"].get("link").is_none());
+}
+
+#[test]
+fn a_kept_record_with_a_link_is_still_read_and_the_next_call_drops_it() {
+    let (tools, file) = world("kept-link");
+    assert_eq!(run(&tools, &file, &["build", "--item", "A small"]), 0);
+    let mut kept = record(&file).unwrap();
+    kept["tools"]["link"] = json!("x");
+    fs::write(&file, kept.to_string()).unwrap();
+    assert_eq!(
+        run(
+            &tools,
+            &file,
+            &["check", "--note", "the runner's own check"]
+        ),
+        0
+    );
+    let r = record(&file).unwrap();
+    assert_eq!(
+        (&r["item"], &r["tools"]["size"], &r["tools"]["note"]),
+        (
+            &json!("A small one."),
+            &json!("S"),
+            &json!("the runner's own check")
+        )
+    );
+    assert!(r["tools"].get("link").is_none());
 }

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const STAGES: [&str; 5] = ["build", "check", "merge", "live", "done"];
-pub const USAGE: &str = "tools-flight <stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE]";
+pub const USAGE: &str = "tools-flight <stage> [--item TITLE] [--note WORDS] [--branch NAME] [--by hand|runner] [--if STAGE]";
 const SESSION: &str = "building";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -130,7 +130,6 @@ pub fn moved(
     record.insert("stage".into(), stage.into());
     record.insert("since".into(), at[stage].clone());
     record.insert("note".into(), arg(args, "--note", "").into());
-    record.insert("link".into(), arg(args, "--link", "").into());
     record.insert("branch".into(), branch.into());
     record.insert("by".into(), arg(args, "--by", &by).into());
     record.insert("at".into(), Value::Object(at));
@@ -224,7 +223,6 @@ fn record_from_standing(s: &Standing) -> Map<String, Value> {
         m.insert("by".into(), Value::String(meta.by));
     }
     m.insert("note".into(), Value::String(meta.note));
-    m.insert("link".into(), Value::String(meta.link));
     m.insert("branch".into(), Value::String(meta.branch));
     if !meta.at_stages.is_empty() {
         let at = meta
@@ -313,7 +311,6 @@ fn standing_from_record(
             kind: text(record.get("kind")).to_string(),
             by: text(record.get("by")).to_string(),
             note,
-            link: text(record.get("link")).to_string(),
             branch: text(record.get("branch")).to_string(),
             at_stages,
             held,

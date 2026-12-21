@@ -244,13 +244,6 @@ impl LaneHead {
         out
     }
 
-    pub fn total_lines(rows: &[QueueRow], week_unit: Option<f64>) -> Vec<String> {
-        Self::source_totals(rows, week_unit)
-            .into_iter()
-            .map(|t| format!("{} {}", t.value, t.what))
-            .collect()
-    }
-
     fn with_totals(mut facts: Vec<Fact>, rows: &[QueueRow], snap: &Snapshot) -> Vec<Fact> {
         let unit = snap.usage.week_unit;
         for (i, total) in Self::source_totals(rows, unit).into_iter().enumerate() {

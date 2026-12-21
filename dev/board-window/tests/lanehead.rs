@@ -1051,11 +1051,6 @@ fn lane_totals_with_two_sources_show_two_lines_never_one_sum() {
     assert_eq!(totals[2].source, Step::Api);
     assert_eq!(totals[2].what, "Claude API credit");
     assert_eq!(totals[2].value, "≈ $0.40");
-    let lines = LaneHead::total_lines(&rows, Some(10.0));
-    assert_eq!(lines.len(), 3);
-    assert!(lines[0].contains("Gemini quota"));
-    assert!(lines[1].contains("Claude week"));
-    assert!(lines[2].contains("$0.40"));
 }
 
 #[test]

@@ -146,6 +146,52 @@ fn story_user_wait_mark_posts_to_each_open_story_pr_chat() {
 }
 
 #[test]
+fn story_user_wait_mark_skips_a_teammates_open_story_pr() {
+    let mut world = World::new("wait-chat-story-teammate");
+    prw_store::claimed::Claims(&world.conn)
+        .keep_read(std::sync::Arc::new(serde_json::json!({
+            "rows": [
+                {"key": "API-45", "subtask": true, "parent": {"key": "API-40"}},
+                {"key": "API-46", "subtask": true, "parent": {"key": "API-40"}}
+            ],
+            "family": []
+        })))
+        .unwrap();
+    let on = |ticket: &str| Picture {
+        ticket: Some(ticket.parse().unwrap()),
+        ..behind_picture()
+    };
+    world.pr("orders#42", Pr::YourCall, on("API-45"));
+    let theirs = Picture {
+        key: "orders#43".into(),
+        mine: false,
+        ..on("API-46")
+    };
+    prw_store::keep::Keep::on(&world.conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            &theirs.key,
+            0,
+            &serde_json::to_string(&theirs).unwrap(),
+        )
+        .unwrap();
+    let said = Said {
+        who: "you",
+        what: "Check both services before merge",
+        link: "",
+    };
+    Waits::set(&mut world.ctx(NOW), "orders#42", &said, true).unwrap();
+
+    let chats = Chat::all(&world.conn);
+    let written: Vec<&str> = chats
+        .iter()
+        .filter(|chat| !Chat::messages(&world.conn, &chat.id, 0).is_empty())
+        .filter_map(|chat| chat.args["pr"].as_str())
+        .collect();
+    assert_eq!(written, ["orders#42"]);
+}
+
+#[test]
 fn clearing_a_merge_after_mark_alone_resumes_the_pr() {
     let mut world = World::new("wait-clear-after-only");
     world.pr(KEY, Pr::YourCall, behind_picture());

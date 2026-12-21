@@ -167,11 +167,21 @@ fn a_send_has_the_words_trimmed_the_texts_and_the_files() {
     };
     input.attach_text();
     input.attach_file("shot.PNG", b"abc");
+    let send = input.send_data();
+    assert_eq!(send.text, "look at this");
     assert_eq!(
-        input.body(),
-        serde_json::json!({"text": "look at this",
-            "texts": [{"name": "log", "text": "line"}],
-            "files": [{"name": "shot.PNG", "b64": "YWJj"}]})
+        send.texts
+            .iter()
+            .map(|t| (t.name.as_str(), t.text.as_str()))
+            .collect::<Vec<_>>(),
+        [("log", "line")]
+    );
+    assert_eq!(
+        send.files
+            .iter()
+            .map(|f| (f.name.as_str(), f.b64.as_str()))
+            .collect::<Vec<_>>(),
+        [("shot.PNG", "YWJj")]
     );
     assert!(
         matches!(&input.rows[1], Row::File { picture: true, .. }),
@@ -195,10 +205,7 @@ fn a_pasted_picture_is_a_png_file_named_pasted_picture_png() {
     assert_eq!(input.why, "");
     assert_eq!(input.rows.len(), 1);
     assert_eq!(input.rows[0].title(), "pasted picture.png");
-    let b64 = input.body()["files"][0]["b64"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let b64 = input.send_data().files[0].b64.clone();
     let png = STANDARD.decode(b64).unwrap();
     let read = image::load_from_memory_with_format(&png, image::ImageFormat::Png).unwrap();
     assert_eq!((read.width(), read.height()), (3, 2));

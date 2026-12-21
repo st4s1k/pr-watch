@@ -64,10 +64,8 @@ pub struct WeekPlot {
     pub lit_day: Option<[f64; 2]>,
     pub staircase: Vec<[f64; 2]>,
     pub daily_ladder: Vec<[f64; 2]>,
-    pub plan_lines: Vec<Vec<[f64; 2]>>,
     pub week_line: Vec<[f64; 2]>,
     pub quiet_from: Option<f64>,
-    pub free_at: Option<f64>,
     pub pause_line: Vec<[f64; 2]>,
     pub go_on_line: Vec<[f64; 2]>,
     pub spend: Option<SpendBand>,
@@ -79,7 +77,6 @@ pub struct WeekPlot {
     pub builds: Vec<[f64; 2]>,
     pub used: Vec<[f64; 2]>,
     pub ahead: Vec<[f64; 2]>,
-    pub wait_dot: Option<[f64; 2]>,
     pub run_out: Option<RunOut>,
     pub five_h_limit: Option<WindowLimit>,
     pub lit_line: Option<String>,
@@ -315,15 +312,6 @@ impl WeekChart {
                     .style(LineStyle::Dashed { length: 4.0 }),
             );
         }
-        let builds_width = if lit_line == Some("builds") { LIT } else { 1.5 };
-        for piece in &plot.plan_lines {
-            p.line(
-                Self::line(piece.clone())
-                    .color(t.builds)
-                    .width(builds_width)
-                    .style(LineStyle::Dashed { length: 6.0 }),
-            );
-        }
         if !plot.week_line.is_empty() {
             p.line(
                 Self::line(plot.week_line.clone())
@@ -334,13 +322,6 @@ impl WeekChart {
         }
         if let Some(from) = plot.quiet_from {
             p.span(Span::new("", from..=100.0).fill(QUIET_BAND));
-        }
-        if let Some(x) = plot.free_at {
-            p.vline(
-                VLine::new("", x)
-                    .color(t.faint)
-                    .width(Self::line_width(lit_line, "free")),
-            );
         }
     }
 
@@ -460,15 +441,6 @@ impl WeekChart {
                     .color(t.muted)
                     .width(1.5)
                     .style(LineStyle::Dotted { spacing: 5.0 }),
-            );
-        }
-        if let Some(dot) = plot.wait_dot {
-            p.points(
-                Points::new("", vec![dot])
-                    .shape(MarkerShape::Circle)
-                    .radius(3.0)
-                    .filled(true)
-                    .color(t.builds),
             );
         }
         if let Some([x, y]) = plot.used.last().copied() {

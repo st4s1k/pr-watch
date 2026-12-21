@@ -77,16 +77,6 @@ impl Meter {
         self.cores.to_f32().unwrap_or_default()
     }
 
-    pub fn colour(&self, t: &Palette) -> Color32 {
-        if self.load > self.limit {
-            t.red
-        } else if self.load > self.cores_f32() {
-            t.amber
-        } else {
-            t.faint
-        }
-    }
-
     pub fn colour_in(&self, t: &Palette) -> Color32 {
         self.colour_with(MeterColours::from_palette(t))
     }

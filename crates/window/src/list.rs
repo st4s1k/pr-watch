@@ -244,14 +244,18 @@ impl List<'_> {
         match my_prs {
             Some(data) if data.band.cards.is_empty() => {
                 if data.cover.is_none() && read_failed.is_none() {
-                    Self::empty(ui, "No open PRs of yours in the watched repos");
+                    PaneHead::line(
+                        ui,
+                        "No open PRs of yours in the watched repos",
+                        theme::tokens(ui.ctx()).muted,
+                    );
                 }
             }
             Some(data) => {
                 Self::band(ui, &data.band, picks, folds, pending);
             }
             None if read_failed.is_none() => {
-                Self::empty(ui, "Reading My PRs…");
+                PaneHead::line(ui, "Reading My PRs…", theme::tokens(ui.ctx()).muted);
             }
             None => {}
         }
@@ -347,15 +351,6 @@ impl List<'_> {
                 );
             });
         retried
-    }
-
-    fn empty(ui: &mut Ui, words: &str) {
-        let t = theme::tokens(ui.ctx());
-        Frame::new()
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
-            .show(ui, |ui| {
-                ui.label(RichText::new(words).color(t.muted));
-            });
     }
 
     fn matches_repo(card: &Card, repo_filter: Option<&str>) -> bool {

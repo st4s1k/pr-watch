@@ -4,7 +4,7 @@ use egui_kittest::Harness;
 use prw_ui::loadmeter::{draw, limit_from, top, Meter};
 use prw_ui::loadpanel::LoadPanel;
 use prw_ui::loadreading::{Reading, Texts};
-use prw_ui::theme::SPRING_NIGHT;
+use prw_ui::theme::{Tone, SPRING_NIGHT};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -20,13 +20,13 @@ fn on_ten(load: f32) -> Meter {
 #[test]
 fn the_cells_and_the_colour_follow_the_load() {
     for (load, cells, colour) in [
-        (3.0, 2, SPRING_NIGHT.faint),
-        (12.0, 6, SPRING_NIGHT.amber),
-        (58.0, 10, SPRING_NIGHT.red),
+        (3.0, 2, SPRING_NIGHT.on_chrome_muted),
+        (12.0, 6, SPRING_NIGHT.on_chrome_tone(Tone::Amber)),
+        (58.0, 10, SPRING_NIGHT.on_chrome_tone(Tone::Red)),
     ] {
         let m = on_ten(load);
         assert_eq!(
-            (m.cells(), m.colour(&SPRING_NIGHT)),
+            (m.cells(), m.colour_in(&SPRING_NIGHT)),
             (cells, colour),
             "load {load}"
         );

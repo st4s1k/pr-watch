@@ -257,10 +257,8 @@ impl WeekChart {
             }),
             staircase: Self::staircase(u),
             daily_ladder: Self::daily_ladder(),
-            plan_lines: vec![],
             week_line: Snapshot::points(&chart["week_line"]),
             quiet_from: limits["quiet"].as_f64(),
-            free_at: None,
             pause_line: Snapshot::points(&limits["pause"]),
             go_on_line: Snapshot::points(&limits["go_on"]),
             spend: Self::spend_band(&limits["spend"]),
@@ -272,7 +270,6 @@ impl WeekChart {
             builds: Self::series(u, "builds"),
             used: Self::series(u, "points"),
             ahead: Snapshot::points(&chart["zig"]),
-            wait_dot: None,
             run_out: Self::runs_out(u).map(|x| RunOut {
                 x,
                 label: Self::when(u, x),

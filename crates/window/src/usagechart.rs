@@ -151,10 +151,8 @@ impl SourceChartView<'_> {
             lit_day,
             staircase: week.steps.clone(),
             daily_ladder: Vec::new(),
-            plan_lines: Vec::new(),
             week_line: week.week_line.clone(),
             quiet_from: Some(week.quiet_from),
-            free_at: None,
             pause_line: week.pause.clone(),
             go_on_line: week.go_on.clone(),
             spend: week.spend.as_ref().map(|s| SpendBand {
@@ -174,7 +172,6 @@ impl SourceChartView<'_> {
             builds: Vec::new(),
             used: week.total.clone(),
             ahead: week.zig.clone(),
-            wait_dot: None,
             run_out: week.run_out.as_ref().map(|r| RunOut {
                 x: r.x,
                 label: r.label.clone(),

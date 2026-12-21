@@ -294,7 +294,7 @@ impl MyTickets<'_> {
                 let listed = wanted.as_deref().map_or(&[][..], |needed| &needed.asks);
                 let needs = NeededCard::placed(listed, answer);
                 if let Some(why) = &asks.needed.failed {
-                    Self::line(ui, why, theme::tokens(ui.ctx()).red);
+                    PaneHead::line(ui, why, theme::tokens(ui.ctx()).red);
                 }
                 let mut opening = Opening {
                     folds,
@@ -365,21 +365,15 @@ impl MyTickets<'_> {
     fn says(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         if let Some(why) = &self.state.failed {
-            Self::line(ui, why, t.red);
+            PaneHead::line(ui, why, t.red);
         }
         match &self.state.answer {
-            Some(answer) if !answer.note.is_empty() => Self::line(ui, &answer.note, t.muted),
-            None if self.state.failed.is_none() => Self::line(ui, "Reading My tickets…", t.muted),
+            Some(answer) if !answer.note.is_empty() => PaneHead::line(ui, &answer.note, t.muted),
+            None if self.state.failed.is_none() => {
+                PaneHead::line(ui, "Reading My tickets…", t.muted)
+            }
             _ => {}
         }
-    }
-
-    fn line(ui: &mut Ui, words: &str, colour: egui::Color32) {
-        Frame::new()
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
-            .show(ui, |ui| {
-                ui.label(RichText::new(words).color(colour));
-            });
     }
 }
 

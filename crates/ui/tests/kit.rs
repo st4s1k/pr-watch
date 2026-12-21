@@ -231,7 +231,6 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "loadmeter.rs::fix",
     "loadmeter.rs::from_palette",
     "loadmeter.rs::cells",
-    "loadmeter.rs::colour",
     "loadmeter.rs::colour_in",
     "loadmeter.rs::tip",
     "loadmeter.rs::top",

@@ -4,7 +4,6 @@ use base64::Engine;
 use eframe::egui::{Color32, ColorImage, ImageSource};
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::{ExtendedColorType, ImageEncoder};
-use serde_json::{json, Value};
 use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -157,28 +156,6 @@ impl ChatInput {
             files,
             start: false,
         }
-    }
-
-    pub fn body(&self) -> Value {
-        let texts: Vec<Value> = self
-            .rows
-            .iter()
-            .filter_map(|row| match row {
-                Row::Text { name, text, .. } => Some(json!({"name": name, "text": text})),
-                Row::File { .. } => None,
-            })
-            .collect();
-        let files: Vec<Value> = self
-            .rows
-            .iter()
-            .filter_map(|row| match row {
-                Row::File { name, bytes, .. } => {
-                    Some(json!({"name": name, "b64": STANDARD.encode(bytes)}))
-                }
-                Row::Text { .. } => None,
-            })
-            .collect();
-        json!({"text": self.text.trim(), "texts": texts, "files": files})
     }
 
     pub fn clear(&mut self) {

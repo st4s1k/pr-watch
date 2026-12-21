@@ -367,10 +367,8 @@ impl Part for WeekChartPart {
             lit_day: None,
             staircase: vec![[0.0, 15.0], [50.0, 55.0], [100.0, 100.0]],
             daily_ladder: vec![],
-            plan_lines: vec![],
             week_line: vec![],
             quiet_from: Some(92.0),
-            free_at: None,
             pause_line: vec![],
             go_on_line: vec![],
             spend: None,
@@ -382,7 +380,6 @@ impl Part for WeekChartPart {
             builds: vec![[0.0, 0.0], [50.0, used_pct * 0.6]],
             used: vec![[0.0, 0.0], [50.0, used_pct]],
             ahead: vec![[50.0, used_pct], [100.0, (used_pct * 1.4).min(104.0)]],
-            wait_dot: None,
             run_out: show_run_out.then(|| RunOut {
                 x: 82.0,
                 label: "Sun 18:00".into(),

@@ -37,16 +37,6 @@ impl ClaimAskState {
         }
     }
 
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
-    }
-
-    pub fn is_reading_for(&self, key: &str) -> bool {
-        self.reading
-            .as_ref()
-            .is_some_and(|reading| reading.target.key == key)
-    }
-
     pub fn poll(&mut self, asking: &mut Option<Ask>) -> Option<ClaimRefused> {
         let reading = self.reading.as_ref()?;
         let outcome = PollReading::<Result<ClaimQuestion, String>>::recv_raw(&reading.receiver)?;

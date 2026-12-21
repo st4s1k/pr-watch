@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window's update line reads what the page already read
+
+- **Changed** The update line no longer reads the update status again every 10 seconds in a thread of its own. It uses what the page read after the last change, so the window spends less processor time.
+
 ### The span log says which repo and which read each GitHub call of a check was
 
 - **Added** Each GitHub read of a check writes a `github.read` line to the span log: its repo, its name as the check panel shows it ("probe", "PRs 11–20"), its time, and whether it answered, timed out or failed.

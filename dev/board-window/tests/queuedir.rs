@@ -641,6 +641,55 @@ fn drop_changed_since_commit_is_refused() {
     assert_eq!(files(&w.q, "later/tools"), vec!["one.json"]);
 }
 
+fn edited_with_a_broken_index(name: &str, extra: Value) -> World {
+    let w = ready(name);
+    put(&w.q, "queued", "tools", "one", "One thing.", extra, true);
+    let root = w.q.pairs.root.clone();
+    fs::write(root.join("items/one.md"), "Edited by hand.\n").unwrap();
+    let index = git(
+        &root,
+        &["rev-parse", "--path-format=absolute", "--git-path", "index"],
+    );
+    fs::write(&index, "not an index").unwrap();
+    let ran = |args: &[&str]| Command::new("git").arg("-C").arg(&root).args(args).output();
+    let read = ran(&["cat-file", "-e", "HEAD:tools/one.json"]).unwrap();
+    assert!(read.status.success(), "cat-file -e reads no index");
+    let status = ran(&["status", "--porcelain", "--", "tools/one.json"]).unwrap();
+    assert!(!status.status.success(), "status over a broken index fails");
+    assert!(status.stdout.is_empty(), "and prints nothing");
+    w
+}
+
+#[test]
+fn remove_when_git_cannot_check_for_changes_is_refused() {
+    let w = edited_with_a_broken_index("remove-unchecked", json!({"valuable": "worth a look"}));
+    let why = call(&w.q, &["remove", "tools", "One thing.", "parked"]).unwrap_err();
+    assert!(
+        why.contains("tools/one.json: git could not check it for changes, kept"),
+        "{why}"
+    );
+    assert_eq!(files(&w.q, "tools"), vec!["one.json"]);
+    assert_eq!(
+        fs::read_to_string(w.q.pairs.root.join("items/one.md")).unwrap(),
+        "Edited by hand.\n"
+    );
+}
+
+#[test]
+fn drop_when_git_cannot_check_for_changes_is_refused() {
+    let w = edited_with_a_broken_index("drop-unchecked", json!({}));
+    let why = call(&w.q, &["drop", "tools", "One thing.", "not now"]).unwrap_err();
+    assert!(
+        why.contains("tools/one.json: git could not check it for changes, kept"),
+        "{why}"
+    );
+    assert_eq!(files(&w.q, "tools"), vec!["one.json"]);
+    assert_eq!(
+        fs::read_to_string(w.q.pairs.root.join("items/one.md")).unwrap(),
+        "Edited by hand.\n"
+    );
+}
+
 #[test]
 fn remove_finds_queued_later_and_parked() {
     let w = ready("remove-finds");

@@ -96,6 +96,7 @@ pub struct ErrorsState {
     pub resolved_open: bool,
     pub details: HashSet<String>,
     pub(crate) reading: Reading<ErrorsAnswer>,
+    counted: Reading<Summary>,
     pressing: Option<Pressing>,
     was_shown: bool,
 }
@@ -110,15 +111,17 @@ impl ErrorsState {
     }
 
     pub fn set_answer(&mut self, answer: Option<ErrorsAnswer>) {
+        self.counted
+            .set_answer(answer.as_ref().map(|answer| answer.summary.clone()));
         self.reading.set_answer(answer);
     }
 
     pub fn open(&self) -> usize {
-        self.answer().map_or(0, |answer| answer.summary.open)
+        self.counted.answer().map_or(0, |summary| summary.open)
     }
 
     pub fn worst(&self) -> Option<Severity> {
-        self.answer().and_then(|answer| answer.summary.worst())
+        self.counted.answer().and_then(Summary::worst)
     }
 
     pub fn is_pressing(&self) -> bool {
@@ -130,9 +133,12 @@ impl ErrorsState {
     }
 
     pub fn read_round(&mut self, prw: &dyn Prw, shown: bool) {
-        self.read(prw);
         if shown {
+            self.read(prw);
             self.health.read(prw, false);
+        } else {
+            self.counted
+                .ask_as("Counting errors", || prw.errors_summary());
         }
     }
 
@@ -169,7 +175,9 @@ impl ErrorsState {
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> Option<Result<String, String>> {
         if let Some(answer) = self.reading.poll_once() {
             self.filter.forget_gone_source(&answer.errors);
+            self.counted.set_answer(Some(answer.summary.clone()));
         }
+        self.counted.poll(|| prw.errors_summary());
         let pressed = self.poll_press(prw);
         if self.health.poll(now) {
             self.read(prw);

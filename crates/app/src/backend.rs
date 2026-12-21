@@ -53,7 +53,7 @@ use prw_window::appearance::Appearance;
 use prw_window::chataddress::ChatAddress;
 use prw_window::claimask::ClaimQuestion;
 use prw_window::did::{DidPanel, DidPicker};
-use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
+use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal, Summary};
 use prw_window::expand::Comments;
 use prw_window::fields::Fields;
 use prw_window::health::Health;
@@ -426,6 +426,10 @@ impl Prw for BackendPrw {
                 .map(|panel| panel.answer)
                 .map_err(|r| r.words)
         })
+    }
+
+    fn errors_summary(&self) -> Receiver<Result<Summary, String>> {
+        self.on_thread(|rt| Reports::summary_typed(&rt.state_dir, Some(rt)).map_err(|r| r.words))
     }
 
     fn acknowledge_errors(&self, which: Acknowledge) -> Receiver<Result<String, String>> {

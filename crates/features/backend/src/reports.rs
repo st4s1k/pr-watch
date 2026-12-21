@@ -52,8 +52,11 @@ impl Reports {
 
     pub fn summary_typed(
         state_dir: &StateDir,
-        _runtime: Option<&AppRuntime>,
+        runtime: Option<&AppRuntime>,
     ) -> Result<Summary, Refusal> {
+        if let Some(slice) = runtime.and_then(|rt| rt.slices.load().errors.clone()) {
+            return Ok(slice.errors);
+        }
         Self::errors_typed(state_dir).map(|panel| panel.answer.summary)
     }
 

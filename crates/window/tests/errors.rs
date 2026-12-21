@@ -11,8 +11,7 @@ use prw_types::clock;
 use prw_window::accounts::Accounts;
 use prw_window::app::App;
 use prw_window::errors::{
-    Acknowledge, ErrorRow, ErrorsAnswer, ErrorsAsk, ErrorsState, Filter, Reveal, Severity,
-    Summary,
+    Acknowledge, ErrorRow, ErrorsAnswer, ErrorsAsk, ErrorsState, Filter, Reveal, Severity, Summary,
 };
 use prw_window::health::{Check, Health, HealthState, Moved, Said};
 use prw_window::logs::LogName;
@@ -587,7 +586,11 @@ fn with_the_pane_closed_six_rounds_read_the_summary_alone() {
         state.read_round(&recorder, false);
         state.poll(&recorder, f64::from(round));
     }
-    assert_eq!(reads(&log), (0, 6), "no full read, one summary read a round");
+    assert_eq!(
+        reads(&log),
+        (0, 6),
+        "no full read, one summary read a round"
+    );
     assert_eq!(state.open(), 2);
     assert_eq!(state.worst(), Some(Severity::Critical));
     assert!(state.answer().is_none(), "no rows were read");
@@ -618,7 +621,11 @@ fn a_new_summary_moves_the_count_and_keeps_the_rows_and_the_filter() {
     state.poll(&recorder, 2.0);
     assert_eq!(state.open(), 3);
     assert_eq!(state.worst(), Some(Severity::Warning));
-    assert_eq!(state.answer().unwrap().errors, rows, "the rows stay as read");
+    assert_eq!(
+        state.answer().unwrap().errors,
+        rows,
+        "the rows stay as read"
+    );
     assert_eq!(state.filter.source.as_deref(), Some("updates"));
 }
 
@@ -629,9 +636,11 @@ fn opening_the_pane_reads_in_full_at_once() {
     state.read_round(&recorder, false);
     state.poll(&recorder, 1.0);
     assert_eq!(reads(&log), (0, 1));
-    state.poll_pane(&recorder, 2.0, true);
+    state.opened(&recorder, true);
     assert_eq!(reads(&log), (1, 1), "the pane opens with a full read");
+    state.poll(&recorder, 2.0);
     assert_eq!(state.answer().map(|answer| answer.errors.len()), Some(4));
+    assert_eq!(reads(&log).1, 1, "no summary read while it is shown");
 }
 
 #[test]

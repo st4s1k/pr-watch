@@ -17,13 +17,21 @@ impl MineBand {
     }
 
     pub fn band(answer: &Value, now: i64) -> Value {
-        #[cfg(any(test, feature = "mocks"))]
-        BAND_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Self::band_of(&Self::rows(answer), answer, now)
+    }
+
+    fn rows(answer: &Value) -> Vec<Row<'_>> {
         let mut rows: Vec<Row> = list(&answer["myPrs"]).iter().map(Row::of).collect();
         rows.sort_by(Row::order);
+        rows
+    }
+
+    fn band_of(rows: &[Row], answer: &Value, now: i64) -> Value {
+        #[cfg(any(test, feature = "mocks"))]
+        BAND_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let cards: Vec<Value> = rows.iter().map(|row| row.json(answer, now)).collect();
         json!({
-            "count": rows.len(), "counts": Self::counts(&rows),
+            "count": rows.len(), "counts": Self::counts(rows),
             "cards": cards,
         })
     }
@@ -36,14 +44,14 @@ impl MineBand {
     }
 
     pub fn window(answer: &Value, now: i64) -> Value {
-        let mut band = Self::band(answer, now);
-        let rows: Vec<Row> = list(&answer["myPrs"]).iter().map(Row::of).collect();
-        for card in band["cards"].as_array_mut().into_iter().flatten() {
-            let key = card["key"].as_str().unwrap_or_default().to_string();
-            let extras = rows.iter().find(|row| row.key() == key);
-            let extras = extras.map(|row| row.window_extras(answer, now));
-            for (field, value) in extras.iter().filter_map(Value::as_object).flatten() {
-                card[field] = value.clone();
+        let rows = Self::rows(answer);
+        let mut band = Self::band_of(&rows, answer, now);
+        let cards = band["cards"].as_array_mut().into_iter().flatten();
+        for (card, row) in cards.zip(&rows) {
+            if let Value::Object(extras) = row.window_extras(answer, now) {
+                for (field, value) in extras {
+                    card[field] = value;
+                }
             }
         }
         let prs: Vec<&Value> = list(&answer["myPrs"]).iter().collect();

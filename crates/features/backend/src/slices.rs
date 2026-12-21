@@ -11,7 +11,7 @@ use prw_answers::slices::{
 use prw_answers::updates::UpdateStatus;
 use prw_cards::cover::Cover;
 use prw_cards::mineband::MineBand;
-use prw_cards::panel::Panel;
+use prw_cards::panel::{Bands, Panel};
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
 use prw_core::log::{self, Logs};
@@ -224,9 +224,21 @@ impl Sent {
                 &state,
                 now,
             );
+            let review_band = ReviewBand::window(&state, now);
+            let bands = Bands {
+                reviews: &review_band,
+                mine: &my_prs_raw["band"],
+            };
+            found.panel = Some(Panel::of_bands(
+                &state,
+                &update,
+                now,
+                cfg!(feature = "plus"),
+                bands,
+            ));
             found.my_prs = Self::decode_slice(&runtime.state_dir, "my_prs", my_prs_raw);
             let reviews_raw = json!({
-                "band": ReviewBand::window(&state, now),
+                "band": review_band,
                 "cover": Cover::of(&state, now),
             });
             found.reviews = Self::decode_slice(&runtime.state_dir, "reviews", reviews_raw);
@@ -235,12 +247,6 @@ impl Sent {
                 "queue",
                 ReviewQueue::window_for(&state, now, cfg!(feature = "plus")),
             );
-            found.panel = Some(Panel::of_typed(
-                &state,
-                &update,
-                now,
-                cfg!(feature = "plus"),
-            ));
             found.merged_source = Some(state["merged"].clone());
             found.mine_keys = Some(MineBand::keys(&state));
             found.update_line = Some(prw_updates::Line(&state["update"]).answer_typed());

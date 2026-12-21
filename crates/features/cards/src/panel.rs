@@ -29,11 +29,17 @@ pub struct IconInputs<'a> {
     pub now: i64,
 }
 
+pub struct Bands<'a> {
+    pub reviews: &'a Value,
+    pub mine: &'a Value,
+}
+
 pub struct Panel<'a> {
     answer: &'a Value,
     update: &'a UpdateStatus,
     now: i64,
     plus: bool,
+    bands: Bands<'a>,
 }
 
 impl Panel<'_> {
@@ -47,11 +53,32 @@ impl Panel<'_> {
     }
 
     pub fn of_typed(answer: &Value, update: &UpdateStatus, now: i64, plus: bool) -> PanelAnswer {
+        let reviews = ReviewBand::window(answer, now);
+        let mine = if plus {
+            MineBand::band(answer, now)
+        } else {
+            Value::Null
+        };
+        let bands = Bands {
+            reviews: &reviews,
+            mine: &mine,
+        };
+        Self::of_bands(answer, update, now, plus, bands)
+    }
+
+    pub fn of_bands(
+        answer: &Value,
+        update: &UpdateStatus,
+        now: i64,
+        plus: bool,
+        bands: Bands<'_>,
+    ) -> PanelAnswer {
         Panel {
             answer,
             update,
             now,
             plus,
+            bands,
         }
         .typed()
     }
@@ -259,8 +286,7 @@ impl Panel<'_> {
     }
 
     fn tiles(&self) -> Vec<PanelTile> {
-        let bands = ReviewBand::window(self.answer, self.now);
-        let all_rows: Vec<Value> = list(&bands["bands"])
+        let all_rows: Vec<Value> = list(&self.bands.reviews["bands"])
             .iter()
             .flat_map(|band| list(&band["rows"]).to_vec())
             .collect();
@@ -311,8 +337,7 @@ impl Panel<'_> {
             Self::tile("queued", "queued", "Queued", with_tag("Queued")),
         ];
         if self.plus {
-            let band = MineBand::band(self.answer, self.now);
-            let mine: Vec<PanelRow> = list(&band["cards"])
+            let mine: Vec<PanelRow> = list(&self.bands.mine["cards"])
                 .iter()
                 .map(|card| {
                     let said = text(&card["word"]).to_string();
